@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
-const RELEASE="exit-result-v1";
+const RELEASE="quota-safe-v2";
 const routes=["create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
@@ -28,10 +28,10 @@ export class FriendRoom extends DurableObject {
   }
   async save(rooms){
     const expiries=Object.values(rooms).map(r=>r.expiresAt);
-    if(expiries.length){await this.ctx.storage.setAlarm(nextAlarm(rooms));await this.ctx.storage.put("rooms",rooms)}
-    else{await this.ctx.storage.delete("rooms");await this.ctx.storage.deleteAlarm()}
+    if(expiries.length){const due=nextAlarm(rooms);if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due);await this.ctx.storage.put("rooms",rooms)}
+    else{await this.ctx.storage.delete("rooms");if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm()}
   }
-  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{const rooms=await this.ctx.storage.get("rooms")??{};prune(rooms,Date.now());advancePlacement(rooms,Date.now());await this.save(rooms)})}
+  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{const rooms=await this.ctx.storage.get("rooms")??{};const now=Date.now();prune(rooms,now);advancePlacement(rooms,now);await this.save(rooms)})}
 }
 async function smallBody(request){
   if(!request.body)return null;
