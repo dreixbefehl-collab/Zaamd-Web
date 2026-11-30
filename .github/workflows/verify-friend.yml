@@ -1,0 +1,33 @@
+name: Verify deployed FRIEND without redeploy
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify-friend.yml
+permissions:
+  contents: read
+concurrency:
+  group: zaamd-friend-worker
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check active release
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const expected=readFileSync("friend-worker.js","utf8").match(/const RELEASE="([^"]+)"/)[1];
+            const r=await fetch("https://zaamd-friend.zaamd-support.workers.dev/health",{signal:AbortSignal.timeout(10000)});
+            const v=await r.json();
+            console.log("Expected:",expected,"Active:",v.release,"HTTP:",r.status);
+            if(!r.ok||v.roomBackend!=="ready"||v.matchmaking!==false||v.release!==expected)process.exit(1);
+          '
+      - name: Verify two independent live sessions
+        run: node friend-live.test.mjs
