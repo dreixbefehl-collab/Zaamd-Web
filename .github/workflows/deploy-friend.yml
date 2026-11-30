@@ -11,6 +11,7 @@ on:
       - friend-room.test.mjs
       - friend-test-page.mjs
       - friend-live.test.mjs
+      - friend-ui.test.mjs
       - wrangler.jsonc
       - .github/workflows/deploy-friend.yml
 permissions:
@@ -48,6 +49,10 @@ jobs:
         run: |
           node friend-room.test.mjs
           node friend-battle.test.mjs
+      - name: Test mobile browser without production traffic
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
@@ -55,7 +60,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           for attempt in {1..12}; do
-            if curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==false||v.release!=="quota-safe-v2")process.exit(1);console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
+            if curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==false||v.release!=="mobile-ui-v3")process.exit(1);console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
             sleep 5
           done
           exit 1
