@@ -49,6 +49,8 @@ try{
  assert.equal(await white.title(),"Z_Armed FRIEND β版");
  assert.equal(await white.locator("#pboard button").count(),35);
  assert.equal(await black.locator("#pboard button").count(),35);
+ for(const viewer of [white,black]){for(const i of [27,30,7,0].map(i=>viewer===white?i:34-i)){const tile=cell(viewer,i),mark=tile.locator(':scope > .piece-crown-solo');assert.equal(await mark.count(),1);const pos=await mark.evaluate(m=>{const b=m.parentElement.getBoundingClientRect(),a=m.getBoundingClientRect(),s=getComputedStyle(m);return {left:a.left-b.left,top:a.top-b.top,right:b.right-a.right,bottom:b.bottom-a.bottom,rot:s.transform,font:parseFloat(s.fontSize)}});const own=viewer===white?i>=15:i>=15;assert.ok(own?pos.left<7&&pos.top<7:pos.right<7&&pos.bottom<7,JSON.stringify(pos));assert.equal(pos.rot,own?'none':'matrix(-1, 0, 0, -1, 0, 0)');assert.ok(pos.font<=14);}}
+
  assert.equal(await cell(white,27).locator("img").getAttribute("alt"),"騎");
  assert.equal(await cell(black,27).locator("img").getAttribute("alt"),"王");
  assert.ok(await cell(black,27).isEnabled());
