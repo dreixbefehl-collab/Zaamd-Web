@@ -7,13 +7,14 @@ on:
       - .github/workflows/deploy-community.yml
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: zaamd-community
   cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_COMMUNITY_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
@@ -26,6 +27,32 @@ jobs:
       - name: Verify COMMUNITY configuration
         run: node -e 'const c=JSON.parse(require("fs").readFileSync("wrangler-community.jsonc"));if(c.name!=="zaamd-community"||!["yes","no"].includes(c.vars.POSTING_OPEN))process.exit(1)'
       - run: node community.test.mjs
+      - name: Confirm static BGM assets published before Worker deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            ready=no
+            for i in $(seq 1 20); do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?head_sha=$GITHUB_SHA&per_page=5" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
+              if [ "$result" = success ]; then ready=yes; break; fi
+              if [ "$result" = failure ] || [ "$result" = cancelled ]; then exit 1; fi
+              sleep 10
+            done
+            test "$ready" = yes
+          fi
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const root='https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/';
+          const sizes=[4816228,4776191,5048751,4687192];
+          for(let i=0;i<4;i++){
+            const r=await fetch(root+'community-0'+(i+1)+'.mp3',{method:'HEAD',signal:AbortSignal.timeout(10000)});
+            assert.equal(r.status,200);
+            assert.match(r.headers.get('content-type')||'',/audio\/mpeg|application\/octet-stream/);
+            assert.equal(Number(r.headers.get('content-length')),sizes[i]);
+          }
+          console.log('Four static BGM files available, no full audio downloads.');
+          JS
       - name: Deploy COMMUNITY only
         run: npx --yes wrangler@4 deploy --config wrangler-community.jsonc
       - name: Verify current posting state and unauthorized moderation
@@ -43,7 +70,13 @@ jobs:
             try{const r=await get("/health");if(r.ok){const v=await r.json();if(v.service==="zaamd-community"&&v.postingEnabled===expected&&v.adminConfigured===true){h=v;break}}}catch{}
           }
           assert.ok(h,"Expected deployment not yet active or administrator secret missing");
-          const page=await get("/");assert.equal(page.status,200);assert.match(await page.text(),/スレッドを立てる/);
+          let htmlReady=false;
+          for(let attempt=0;attempt<3;attempt++){
+            if(attempt)await new Promise(r=>setTimeout(r,15000));
+            const page=await get("/");
+            if(page.ok&&(page.headers.get("content-security-policy")||"").includes("media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/")&&/id="bgmToggle"/.test(await page.text())){htmlReady=true;break;}
+          }
+          assert.ok(htmlReady,"New BGM page and media policy not active");
           const list=await post("list",{});assert.equal(list.status,200);assert.equal((await list.json()).enabled,expected);
           const invalid=await post("create",{});assert.equal(invalid.status,expected?400:503);
           const reports=await post("reports",{});assert.equal(reports.status,403);
