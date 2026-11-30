@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - friend-worker.js
+      - friend-room.mjs
+      - friend-room.test.mjs
       - wrangler.jsonc
       - .github/workflows/deploy-friend.yml
 permissions:
@@ -37,6 +39,9 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         with:
           node-version: '22'
+      - name: Test room lifecycle
+        if: steps.credentials.outputs.ready == 'true'
+        run: node friend-room.test.mjs
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
