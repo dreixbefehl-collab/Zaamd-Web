@@ -6,6 +6,8 @@ on:
     paths:
       - friend-worker.js
       - friend-room.mjs
+      - friend-battle.mjs
+      - friend-battle.test.mjs
       - friend-room.test.mjs
       - friend-test-page.mjs
       - friend-live.test.mjs
@@ -43,7 +45,9 @@ jobs:
           node-version: '22'
       - name: Test room lifecycle
         if: steps.credentials.outputs.ready == 'true'
-        run: node friend-room.test.mjs
+        run: |
+          node friend-room.test.mjs
+          node friend-battle.test.mjs
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
