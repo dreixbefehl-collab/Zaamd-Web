@@ -31,7 +31,7 @@ function depart(s,a,b){
 }
 function hit(s,a,b){kill(s,s.cells[b].pop());up(top(s,a))}
 const shots=(s,a)=>active(s,a).filter(b=>top(s,b)&&top(s,b).side!==s.turn&&!ranges(s,b).get(a)?.active);
-function scoreWinner(s){return s.score[s.turn]>=3?s.turn:s.score[other(s.turn)]>=3?other(s.turn):null}
+function scoreWinner(s){return s.score.black>=3?"black":s.score.white>=3?"white":null}
 function end(s,winner,reason){s.result={winner,reason};s.deadline=null}
 export const MAX_ROUNDS=30;
 export function newBattle(board,units,now){
@@ -51,7 +51,7 @@ export function legal(s){
   if(suppress(s,a))out.push({kind:"crush",a});
   if(p.k==="knight")for(const form of [1,2,3])if(form!==(p.form||1))out.push({kind:"transform",a,form});
   if(p.k==="emperor")for(const b of active(s,a).filter(b=>!top(s,b))){
-    const n=clone(s);depart(n,a,b);const next=active(n,b).filter(c=>!top(n,c));
+    const n=clone(s);depart(n,a,b);if(scoreWinner(n)){out.push({kind:"accelerate",a,b,c:null});continue}const next=active(n,b).filter(c=>!top(n,c));
     if(next.length)for(const c of next)out.push({kind:"accelerate",a,b,c});else out.push({kind:"accelerate",a,b,c:null});
   }
   if(p.k==="king")for(const b of shots(s,a)){
@@ -104,7 +104,7 @@ export function applyBattle(s,side,command,now,revision){
  else if(kind==="shoot")hit(n,a,b);
  else if(kind==="crush"){kill(n,n.cells[a].shift());up(top(n,a))}
  else if(kind==="transform")top(n,a).form=form;
- else if(kind==="accelerate"){depart(n,a,b);if(c!==null)depart(n,b,c)}
+ else if(kind==="accelerate"){depart(n,a,b);if(c!==null&&!scoreWinner(n))depart(n,b,c)}
  else if(kind==="burst"){hit(n,a,b);if(c!==null)hit(n,a,c)}
  else if(kind==="core_level"){kill(n,n.cells[a].pop());(index===undefined?top(n,b):n.cells[b][index]).lv=3}
  else if(kind==="revive"){const q=n.dead[side].splice(index,1)[0];kill(n,n.cells[a].pop());if(leader(q)&&q.side===q.original)n.score[other(side)]=Math.max(0,n.score[other(side)]-1.5);n.cells[b].push({...q,side:q.original,form:1})}

@@ -75,3 +75,10 @@ s=make([[30,"core_2","white"],[27,"king","white"],[6,"soldier","black"]]);s.scor
 s=make([[30,"core_2","white"],[27,"king","white"],[6,"soldier","black"]]);s.cells[27].unshift({k:"servant",side:"white",original:"white",lv:2});s=run(s,{kind:"core_level",a:30,b:27,index:0});assert.equal(s.cells[27][0].lv,3);
 s=make([[30,"core_2","white"],[27,"king","white"],[6,"soldier","black"]]);s.dead.white.push({k:"scholar",side:"white",original:"white",lv:2});s=run(s,{kind:"revive",a:30,b:30,index:0});assert.equal(top(s,30).lv,2);assert.equal(top(s,30).k,"scholar");
 console.log("Build 596 core and soldier regressions passed.");
+
+ // In the supplied app, simultaneous crown defeat awards Black the win,
+ // and acceleration stops immediately if the first move wins by capture.
+s=make([[17,"emperor","white"],[0,"core_2","black"],[6,"soldier","black"]],{white:"EMPEROR",black:"KING"});s.cells[17].unshift({k:"king",side:"black",original:"black",lv:1});s.score.white=1.5;
+const finAcc=legal(s).filter(a=>a.kind==="accelerate");assert.ok(finAcc.length);assert.ok(finAcc.every(a=>a.c===null));s=run(s,finAcc[0]);assert.deepEqual(s.result,{winner:"white",reason:"王冠3"});
+s=make([[17,"emperor","white"],[6,"soldier","black"]],{white:"EMPEROR",black:"KING"});s.score={white:3,black:3};s=run(s,legal(s).find(a=>a.kind==="move"));assert.deepEqual(s.result,{winner:"black",reason:"王冠3"});
+console.log("Immediate acceleration victory and simultaneous defeat tests passed.");
