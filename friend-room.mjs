@@ -132,6 +132,12 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     g.battle=result.state;return ok(view(code,room,seat));
   }
   if(action==="leave"){
+    const g=room.game;
+    if(g?.phase==="battle"&&!g.battle.result){
+      const side=g.white===seat?"white":"black";
+      const result=applyBattle(g.battle,side,{kind:"resign"},now,g.battle.revision);
+      if(result.state){g.battle=result.state;g.battle.result.reason="相手退出";}
+    }
     if(room.game?.battle?.result){
       room.left??={};room.left[seat]=true;
       if(room.left[opposite(seat)])delete rooms[code];

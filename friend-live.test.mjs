@@ -25,8 +25,8 @@ try{
   const moved=await post("battle",{...j,revision:first.revision,command});assert.equal(moved.status,200);assert.equal(moved.body.game.battle.turn,"black");
   const second=(await post("status",h)).body.game.battle;assert.deepEqual(second.cells,moved.body.game.battle.cells);assert.equal(second.revision,1);assert.equal(second.round,1);
   const reply=second.actions.find(x=>x.kind==="move");assert.ok(reply);const afterReply=(await post("battle",{...h,revision:1,command:reply})).body.game.battle;assert.equal(afterReply.turn,"white");assert.equal(afterReply.round,2);
-  const ended=(await post("battle",{...h,revision:2,command:{kind:"resign"}})).body.game.battle;assert.equal(ended.result.winner,"white");assert.equal((await post("leave",h)).status,200);host=null;
-  assert.deepEqual((await post("status",j)).body.game.battle.result,ended.result);
+  assert.equal((await post("leave",h)).status,200);host=null;
+  const ended=(await post("status",j)).body.game.battle;assert.deepEqual(ended.result,{winner:"white",reason:"相手退出"});assert.deepEqual(ended.actions,[]);
   assert.equal((await post("leave",j)).status,200);
   console.log("Two independent sessions: join, ready exchange, unauthorized access and cleanup passed.");
 }finally{if(host)await post("leave",{code:host.code,token:host.token}).catch(()=>{})}
