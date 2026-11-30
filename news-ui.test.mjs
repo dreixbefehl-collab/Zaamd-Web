@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+const index=readFileSync('index.html','utf8'),news=readFileSync('news.html','utf8');
+assert.match(index,/<h2>NEWS<\/h2>[\s\S]*?<small>OPEN<\/small>/);
+assert.ok(index.includes('href="news.html"'));assert.ok(!index.includes('<h2>NEWS</h2><p>開発状況・最新情報</p><small>COMING SOON</small>'));
+assert.equal((news.match(/class="news"/g)||[]).length,4);
+assert.ok(news.indexOf('id="news-open"')<news.indexOf('id="news-bgm"')&&news.indexOf('id="news-bgm"')<news.indexOf('id="news-friend"'));
+assert.match(news,/6桁の対戦コード/);assert.match(news,/正式版の公開日はまだ決まっていません/);
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+try{
+const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!=='https://news.invalid')return r.abort();if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:index});if(u.pathname==='/news.html')return r.fulfill({contentType:'text/html',body:news});return r.abort();});
+await page.goto('https://news.invalid/');
+await page.getByRole('link',{name:/NEWS/}).click();
+assert.equal(new URL(page.url()).pathname,'/news.html');
+assert.equal(await page.locator('.news').count(),4);
+assert.equal(await page.locator('.news[open]').count(),0);
+await page.locator('#news-friend summary').click();
+assert.equal(await page.locator('#news-friend .detail').isVisible(),true);
+assert.match(await page.locator('#news-friend .detail').innerText(),/アカウント登録は不要/);
+assert.equal(await page.locator('#news-friend .link').getAttribute('href'),'https://zaamd-friend.zaamd-support.workers.dev/test');
+await page.locator('#news-bgm summary').click();
+assert.match(await page.locator('#news-bgm .detail').innerText(),/森と妖精/);
+await page.locator('.back').click();
+assert.equal(new URL(page.url()).pathname,'/');
+assert.deepEqual(errors,[]);
+console.log('NEWS mobile navigation, four expandable announcements, FRIEND and BGM details passed.');
+}finally{await browser.close();}
