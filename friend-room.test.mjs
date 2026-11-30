@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import {transition,prune,WAIT_MS,MATCH_MS,MAX_ROOMS,randomCode,randomToken} from "./friend-room.mjs";
+import {testPage} from "./friend-test-page.mjs";
+import {Script} from "node:vm";
+assert.doesNotThrow(()=>new Script(testPage.match(/<script>([\s\S]*?)<\/script>/)[1]));
+import {transition,prune,WAIT_MS,MATCH_MS,MAX_ROOMS,RPS_MS,nextAlarm,randomCode,randomToken} from "./friend-room.mjs";
 let rooms={}, now=1000000, n=0;
 const code=()=> "012345", token=()=> (++n).toString(16).padStart(64,"0");
 const call=(action,input={},time=now)=>transition(rooms,action,input,time,code,token);
@@ -16,6 +19,7 @@ assert.equal(call("ready",{code:a.body.code,token:a.body.token}).body.hostReady,
 assert.equal(call("status",{code:a.body.code,token:g.body.token}).body.hostReady,true);
 assert.equal(call("ready",{code:a.body.code,token:g.body.token}).body.guestReady,true);
 assert.equal(call("status",{code:a.body.code,token:a.body.token}).body.guestReady,true);
+assert.equal(call("status",{code:a.body.code,token:a.body.token}).body.game.deadline,now+RPS_MS);assert.equal(nextAlarm(rooms),now+RPS_MS);
 const h={code:a.body.code,token:a.body.token},j={code:g.body.code,token:g.body.token};
 const play=(seat,action,value,round)=>call(action,{...seat,value,round});
 assert.equal(play(h,"unit","KING").status,409);
@@ -59,6 +63,7 @@ assert.equal(call("status",h,now+270001).body.game.battle.timeouts.black,1);
 assert.equal(call("leave",{code:a.body.code,token:"f".repeat(64)}).status,404);
 assert.equal(call("leave",{code:a.body.code,token:g.body.token}).body.state,"closed");
 assert.equal(call("status",{code:a.body.code,token:a.body.token}).status,404);
+const timeoutHost=call("create").body,timeoutGuest=call("join",{code:timeoutHost.code}).body;const th={code:timeoutHost.code,token:timeoutHost.token},tj={code:timeoutGuest.code,token:timeoutGuest.token};call("ready",th);call("ready",tj);call("hand",{...th,value:"rock",round:1});const expired=call("status",tj,now+RPS_MS).body.game;assert.equal(expired.last.host,"rock");assert.ok(["rock","paper","scissors"].includes(expired.last.guest));assert.equal(call("hand",{...tj,value:"paper",round:1},now+RPS_MS).status,409);call("leave",th,now+RPS_MS);
 const w=call("create");assert.equal(call("join",{code:w.body.code},now+WAIT_MS).status,404);
 const p=call("create");call("join",{code:p.body.code});prune(rooms,now+MATCH_MS);assert.equal(Object.keys(rooms).length,0);
 for(let i=0;i<MAX_ROOMS;i++)rooms[String(i).padStart(6,"0")]={expiresAt:now+WAIT_MS};

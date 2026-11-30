@@ -5,7 +5,7 @@ const tokenPattern=/^[0-9a-f]{64}$/;
 export function randomToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("")}
 export function randomCode(){let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=4294000000);return String(n%1000000).padStart(6,"0")}
 export function prune(rooms,now){for(const [code,room] of Object.entries(rooms))if(room.expiresAt<=now)delete rooms[code]}
-export const PLACE_MS=90000;
+export const PLACE_MS=90000,RPS_MS=15000;
 const formations={KING:["king","servant","guard","fighter"],KNIGHT:["knight","scholar","general","officer"],EMPEROR:["emperor","cannon","sword","shield"]};
 const slots={white:[27,31,32,33],black:[7,1,2,3]};
 const opposite=s=>s==="host"?"guest":"host";
@@ -26,16 +26,26 @@ function finishPlacement(g,at){
   else startBattle(g,at)
 }
 function startBattle(g,at){g.phase="battle";g.placing=null;g.deadline=null;g.battle=newBattle(g.board,{white:g.units[g.white],black:g.units[opposite(g.white)]},at)}
+function randomHand(){let v;do{v=crypto.getRandomValues(new Uint8Array(1))[0]}while(v===255);return ["rock","paper","scissors"][v%3]}
+function resolveHands(g,now){
+  const h=g.hands.host,j=g.hands.guest;
+  if(!h||!j)return;
+  const winner=h===j?null:({rock:"scissors",scissors:"paper",paper:"rock"}[h]===j?"host":"guest");
+  g.last={round:g.round,host:h,guest:j,winner};
+  if(winner){g.winner=winner;g.phase="unit_winner";g.deadline=null}
+  else{g.round++;g.hands={};g.deadline=now+RPS_MS}
+}
 export function advancePlacement(rooms,now){
   for(const room of Object.values(rooms)){
     const g=room.game;if(!g)continue;
+    if(g.phase==="rps"){if(!Number.isFinite(g.deadline))g.deadline=now+RPS_MS;if(g.deadline<=now){for(const seat of ["host","guest"])if(!g.hands[seat])g.hands[seat]=randomHand();resolveHands(g,now)}}
     if(g.phase==="placement_pending")startPlacement(g,now);
     while(g.phase==="placement"&&g.deadline<=now)finishPlacement(g,g.deadline);
     if(g.phase==="battle_pending")startBattle(g,now);
     if(g.phase==="battle")advanceBattle(g.battle,now);
   }
 }
-export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(r.game?.phase==="placement"?[r.game.deadline]:[]),...(r.game?.phase==="battle"&&!r.game.battle.result?[r.game.battle.deadline]:[])]))}
+export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(["placement","rps"].includes(r.game?.phase)&&Number.isFinite(r.game.deadline)?[r.game.deadline]:[]),...(r.game?.phase==="battle"&&!r.game.battle.result?[r.game.battle.deadline]:[])]))}
 export function transition(rooms,action,input,now,generateCode=randomCode,generateToken=randomToken){
   prune(rooms,now);
   advancePlacement(rooms,now);
@@ -45,7 +55,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     const g=room.game;
     const b=g?.battle,side=g?.white===seat?"white":"black";
     const battle=b?{...b,serverNow:now,actions:!b.result&&b.turn===side?legal(b):[],info:b.cells.map((a,i)=>a.length?{pu:pu(b,i,top(b,i)),level:level(b,i,top(b,i))+1}:null)}:null;
-    return {code,seat,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,battle,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
+    return {code,seat,serverNow:now,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,battle,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
   };
   if(action==="create"){
     if(Object.keys(rooms).length>=MAX_ROOMS)return fail(503,"capacity");
@@ -71,7 +81,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   const seat=token===room.host?"host":token===room.guest?"guest":null;
   if(!seat)return fail(404,"unavailable");
   if(action==="status")return ok(view(code,room,seat));
-  if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game)room.game={phase:"rps",round:1,hands:{},units:{}};return ok(view(code,room,seat))}
+  if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game)room.game={phase:"rps",round:1,hands:{},units:{},deadline:now+RPS_MS};return ok(view(code,room,seat))}
   if(["hand","unit","side"].includes(action)){
     const g=room.game, other=seat==="host"?"guest":"host";
     if(!g)return fail(409,"wrong_phase");
@@ -79,12 +89,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
       if(g.phase!=="rps"||input.round!==g.round||g.hands[seat])return fail(409,"wrong_phase");
       if(!["rock","paper","scissors"].includes(input.value))return fail(400,"invalid_input");
       g.hands[seat]=input.value;
-      if(g.hands.host&&g.hands.guest){
-        const h=g.hands.host,j=g.hands.guest;
-        const winner=h===j?null:({rock:"scissors",scissors:"paper",paper:"rock"}[h]===j?"host":"guest");
-        g.last={round:g.round,host:h,guest:j,winner};
-        if(winner){g.winner=winner;g.phase="unit_winner"}else{g.round++;g.hands={}}
-      }
+      resolveHands(g,now);
     }else if(action==="unit"){
       const allowed=g.phase==="unit_winner"?g.winner:g.phase==="unit_loser"?(g.winner==="host"?"guest":"host"):null;
       if(seat!==allowed)return fail(409,"wrong_phase");
