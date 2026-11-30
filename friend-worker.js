@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { transition, prune, advancePlacement, nextAlarm } from "./friend-room.mjs";
+import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 const routes=["create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -14,10 +14,11 @@ export class FriendRoom extends DurableObject {
       let budget=await this.ctx.storage.get("budget");
       if(!budget||budget.day!==day)budget={day,total:0,creates:0,joins:0};
       const action=path.slice(1);
-      if((budget.total>=1500&&action!=="leave")||budget.total>=1600||(action==="create"&&budget.creates>=60)||(action==="join"&&budget.joins>=240))return json({error:"daily_limit"},429);
+      const rooms=await this.ctx.storage.get("rooms")??{};
+      const blocked=budgetError(budget,action,rooms,now);
+      if(blocked)return json({error:blocked},429);
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
-      const rooms=await this.ctx.storage.get("rooms")??{};
       const before=JSON.stringify(rooms);
       const result=transition(rooms,action,input,now);
       if(before!==JSON.stringify(rooms))await this.save(rooms);

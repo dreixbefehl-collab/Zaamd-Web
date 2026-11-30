@@ -1,6 +1,17 @@
 import {newBattle,advanceBattle,applyBattle,legal,pu,level,top} from "./friend-battle.mjs";
 // Pure room lifecycle. Bounded connection-test room lifecycle.
 export const WAIT_MS=10*60_000, MATCH_MS=60*60_000, MAX_ROOMS=10;
+// Internal request budget: reserve room for admitted games before accepting new rooms.
+export const DAILY_REQUESTS=20000, CLEANUP_RESERVE=100, ROOM_RESERVE=1800;
+export function budgetError(budget,action,rooms,now){
+  if(budget.total>=DAILY_REQUESTS+CLEANUP_RESERVE||(budget.total>=DAILY_REQUESTS&&action!=="leave"))return "daily_limit";
+  if(action==="create"){
+    const active=Object.values(rooms).filter(r=>r.expiresAt>now).length;
+    if(budget.creates>=60||budget.total+ROOM_RESERVE*(active+1)>DAILY_REQUESTS)return "admission_limit";
+  }
+  if(action==="join"&&budget.joins>=240)return "admission_limit";
+  return null;
+}
 const tokenPattern=/^[0-9a-f]{64}$/;
 export function randomToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("")}
 export function randomCode(){let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=4294000000);return String(n%1000000).padStart(6,"0")}

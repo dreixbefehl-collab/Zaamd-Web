@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {testPage} from "./friend-test-page.mjs";
 import {Script} from "node:vm";
 assert.doesNotThrow(()=>new Script(testPage.match(/<script>([\s\S]*?)<\/script>/)[1]));
-import {transition,prune,WAIT_MS,MATCH_MS,MAX_ROOMS,RPS_MS,nextAlarm,randomCode,randomToken} from "./friend-room.mjs";
+import {transition,prune,WAIT_MS,MATCH_MS,MAX_ROOMS,RPS_MS,nextAlarm,budgetError,DAILY_REQUESTS,CLEANUP_RESERVE,ROOM_RESERVE,randomCode,randomToken} from "./friend-room.mjs";
 let rooms={}, now=1000000, n=0;
 const code=()=> "012345", token=()=> (++n).toString(16).padStart(64,"0");
 const call=(action,input={},time=now)=>transition(rooms,action,input,time,code,token);
@@ -71,3 +71,14 @@ for(let i=0;i<MAX_ROOMS;i++)rooms[String(i).padStart(6,"0")]={expiresAt:now+WAIT
 assert.equal(call("create").status,503);
 assert.match(randomCode(),/^\d{6}$/);assert.match(randomToken(),/^[0-9a-f]{64}$/);
 console.log("Room lifecycle: create, join, collision, third player, auth, leave, expiry, capacity passed.");
+
+const budget={total:0,creates:0,joins:0};
+assert.equal(budgetError(budget,"create",{},now),null);
+const reservedRooms={a:{expiresAt:now+MATCH_MS},b:{expiresAt:now+MATCH_MS}};
+budget.total=DAILY_REQUESTS-ROOM_RESERVE*3+1;
+assert.equal(budgetError(budget,"create",reservedRooms,now),"admission_limit");
+for(const action of ["status","battle","join","leave"])assert.equal(budgetError(budget,action,reservedRooms,now),null);
+assert.equal(budgetError(budget,"create",reservedRooms,now+MATCH_MS),null);
+budget.total=DAILY_REQUESTS;assert.equal(budgetError(budget,"status",reservedRooms,now),"daily_limit");assert.equal(budgetError(budget,"leave",reservedRooms,now),null);
+budget.total=DAILY_REQUESTS+CLEANUP_RESERVE;assert.equal(budgetError(budget,"leave",reservedRooms,now),"daily_limit");
+console.log("Daily budget and admission reserve tests passed.");
