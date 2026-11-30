@@ -18,13 +18,13 @@ try{
   assert.equal((await post("confirm",{...j,side:"white"})).body.game.placing,"black");
   for(const [index,value] of [[7,"king"],[1,"servant"],[2,"guard"],[3,"fighter"]])assert.equal((await post("place",{...h,side:"black",index,value})).status,200);
   const board=(await post("confirm",{...h,side:"black"})).body.game;
-  assert.equal(board.phase,"battle");assert.equal(board.battle.turn,"white");assert.equal(board.board.filter(Boolean).length,20);
+  assert.equal(board.phase,"battle");assert.equal(board.battle.turn,"white");assert.equal(board.battle.round,1);assert.equal(board.board.filter(Boolean).length,20);
   const synced=(await post("status",j)).body.game;assert.deepEqual(synced.board,board.board);
   const first=synced.battle;const command=first.actions.find(x=>x.kind==="move");assert.ok(command);
   assert.equal((await post("battle",{...h,revision:first.revision,command})).body.error,"wrong_turn");
   const moved=await post("battle",{...j,revision:first.revision,command});assert.equal(moved.status,200);assert.equal(moved.body.game.battle.turn,"black");
-  const second=(await post("status",h)).body.game.battle;assert.deepEqual(second.cells,moved.body.game.battle.cells);assert.equal(second.revision,1);
-  const reply=second.actions.find(x=>x.kind==="move");assert.ok(reply);assert.equal((await post("battle",{...h,revision:1,command:reply})).body.game.battle.turn,"white");
+  const second=(await post("status",h)).body.game.battle;assert.deepEqual(second.cells,moved.body.game.battle.cells);assert.equal(second.revision,1);assert.equal(second.round,1);
+  const reply=second.actions.find(x=>x.kind==="move");assert.ok(reply);const afterReply=(await post("battle",{...h,revision:1,command:reply})).body.game.battle;assert.equal(afterReply.turn,"white");assert.equal(afterReply.round,2);
   const ended=(await post("battle",{...h,revision:2,command:{kind:"resign"}})).body.game.battle;assert.equal(ended.result.winner,"white");assert.equal((await post("leave",h)).status,200);host=null;
   assert.deepEqual((await post("status",j)).body.game.battle.result,ended.result);
   assert.equal((await post("leave",j)).status,200);

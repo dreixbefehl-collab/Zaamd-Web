@@ -30,9 +30,11 @@ console.log("FRIEND battle rule regression tests passed.");
 const formations={KING:["king","servant","guard","fighter"],KNIGHT:["knight","scholar","general","officer"],EMPEROR:["emperor","cannon","sword","shield"]};
 function initial(w,b){const board=Array(35).fill(null);for(const side of ["white","black"]){const row=side==="white"?25:5,back=side==="white"?30:0,slots=side==="white"?[27,31,32,33]:[7,1,2,3];for(const i of [0,1,3,4])board[row+i]={k:"soldier",side};for(const i of [0,4])board[back+i]={k:"core_2",side};formations[side==="white"?w:b].forEach((k,j)=>board[slots[j]]={k,side})}return newBattle(board,{white:w,black:b},1000)}
 let seed=123456789,plies=0,completed=0;
+// Independent crown calculation, using the supplied app's board-based rule.
+function crownFromBoard(state,side){const leader={KING:'king',KNIGHT:'knight',EMPEROR:'emperor'}[state.units[side]];const pieces=state.cells.flat();return 1.5*(2-pieces.filter(p=>p.k==='core_2'&&p.side===side).length+Number(!pieces.some(p=>p.k===leader&&p.original===side&&p.side===side)))}
 function random(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n}
 for(const w of Object.keys(formations))for(const b of Object.keys(formations)){
- for(let trial=0;trial<3;trial++){
+ for(let trial=0;trial<12;trial++){
   let state=initial(w,b);
   for(let i=0;i<240&&!state.result;i++){
    const actions=legal(state);assert.ok(actions.length,w+" / "+b+" no legal action without result");
@@ -45,14 +47,14 @@ for(const w of Object.keys(formations))for(const b of Object.keys(formations)){
    assert.equal(next.cells.length,35);assert.ok(next.cells.every(c=>c.length<=2));
    for(const cell of next.cells)for(const piece of cell){assert.ok(["white","black"].includes(piece.side));assert.ok(piece.lv>=1&&piece.lv<=3)}
    for(const s of ["white","black"]){assert.ok(next.clock[s]>=0);assert.ok(next.stock[s]>=0);assert.ok(next.score[s]>=0)}
-   if(!next.result)assert.notEqual(next.turn,side);
+   assert.equal(next.score.white,crownFromBoard(next,'black'),'white crown count');assert.equal(next.score.black,crownFromBoard(next,'white'),'black crown count');assert.ok(next.round>=1&&next.round<=30);if(!next.result){assert.notEqual(next.turn,side);assert.equal(next.round,Math.floor(next.revision/2)+1)}
    state=next;plies++;
   }
-  if(!state.result){const loser=state.turn;state=run(state,{kind:"resign"},loser)}
+  assert.ok(state.result,'30-round game must terminate without artificial resignation');assert.ok(state.revision<=60)
   assert.ok(state.result);assert.ok(["white","black"].includes(state.result.winner));assert.deepEqual(legal(state),[]);completed++;
  }
 }
-assert.equal(completed,27);console.log("All nine public unit pairings: "+completed+" simulated games, "+plies+" legal actions.");
+assert.equal(completed,108);console.log("All nine public unit pairings: "+completed+" simulated games, "+plies+" legal actions.");
 // A suppressed soldier cannot be captured when the upper piece leaves.
 s=make([[17,"soldier","white"],[12,"soldier","black"],[6,"soldier","black"],[27,"king","white"]]);
 s=run(s,{kind:"suppress",a:17,b:12});s=run(s,{kind:"move",a:6,b:11});s=run(s,{kind:"move",a:12,b:7});assert.equal(top(s,12).side,"black");
