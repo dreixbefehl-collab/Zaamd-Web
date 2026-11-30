@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10141b">
+<meta name="description" content="鋼王騎帝 -ツァームド- 公式NEWS。ブラウザ体験版、フレンド対戦、COMMUNITY、Android版の開発状況をお知らせします。">
+<title>NEWS | 鋼王騎帝 -ツァームド-</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#303744,#10141b 60%);color:#e9e9ee;font:16px/1.7 system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 16px 64px}
+.back{display:inline-block;color:#dfc789;text-decoration:none;padding:10px 0}
+.back:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #d7bd77;outline-offset:3px}
+header{padding:22px 0 24px;border-bottom:1px solid #8e784c;margin-bottom:26px}
+.eyebrow,.date,.category{font-size:12px;color:#cbb47d;letter-spacing:.1em}
+h1{font-size:clamp(25px,6vw,37px);letter-spacing:.04em;margin:6px 0;color:#e9d7a3}
+header p{margin:0;color:#cbd2df}
+.news{margin:12px 0;border:1px solid #695e46;border-radius:7px;background:#171e29;overflow:hidden}
+.news summary{display:block;cursor:pointer;padding:17px 15px;list-style:none}
+.news summary::-webkit-details-marker{display:none}
+.news summary::after{content:"＋";color:#d8bb7a;float:right;margin-left:8px}
+.news[open] summary::after{content:"－"}
+.news summary:hover{background:#202a39}
+.news h2{font-size:18px;line-height:1.55;color:#edd9a3;margin:5px 0 0}
+.meta{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.news .detail{padding:2px 15px 20px;border-top:1px solid #514938}
+.news p{margin:13px 0}
+.news a{color:#e6cb8a;overflow-wrap:anywhere}
+.link{display:inline-block;margin-top:6px;padding:8px 12px;border:1px solid #937e55;border-radius:5px;text-decoration:none;font-size:14px}
+.note{font-size:13px;color:#bfc6d1}
+footer{text-align:center;color:#abb4c1;font-size:12px;margin-top:32px}
+@media(max-width:400px){.news h2{font-size:16px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">← TOP MENU</a>
+<header>
+<div class="eyebrow">Z_ARMED OFFICIAL NEWS</div>
+<h1>鋼王騎帝 -ツァームド-</h1>
+<p>開発状況・最新情報</p>
+</header>
+<div aria-label="公式ニュース一覧">
+<details class="news" id="news-open">
+<summary><div class="meta"><time class="date" datetime="2026-12-01">2026.12.01</time><span class="category">OFFICIAL</span></div><h2>公式交流サイト公開！</h2></summary>
+<div class="detail">
+<p>『鋼王騎帝 -ツァームド-』の公式交流サイトを公開しました。</p>
+<p>スマートフォンのブラウザで楽しめる無料体験版として、TRAINING（操作体験）、LOCAL（端末1台での対戦）、FRIEND（コードを使うフレンド対戦・β版）をご利用いただけます。</p>
+<p>機体・パイロットを紹介するDATABASE、RULE、MOVIE、交流掲示板COMMUNITYも公開しています。</p>
+<a class="link" href="./">トップメニューへ</a>
+</div></details>
+<details class="news" id="news-bgm">
+<summary><div class="meta"><time class="date" datetime="2026-12-01">2026.12.01</time><span class="category">MUSIC</span></div><h2>COMMUNITY専用BGMを追加！</h2></summary>
+<div class="detail">
+<p>公式交流掲示板COMMUNITYに、オリジナルのインストゥルメンタル4曲を追加しました。</p>
+<p>「ベビ・インスト」「少年のオルゴール」「森と妖精」「転がる歯車」を、重複を避けたランダム順で再生できます。</p>
+<p>掲示板にあるBGMボタンをタップして再生・停止できます。初期状態はOFFです。</p>
+<a class="link" href="https://zaamd-community.zaamd-support.workers.dev/">COMMUNITYへ</a>
+</div></details>
+<details class="news" id="news-friend">
+<summary><div class="meta"><time class="date" datetime="2026-12-01">2026.12.01</time><span class="category">BETA</span></div><h2>FRIEND：フレンド対戦β版を公開中！</h2></summary>
+<div class="detail">
+<p>遠くにいる友達とブラウザで遊べる「FRIEND」のβ版を公開中です。</p>
+<p>部屋を作成すると表示される6桁の対戦コードを相手に伝え、相手がコードを入力すると対戦できます。アカウント登録は不要、無料でお試しいただけます。</p>
+<p class="note">※β版のため、混雑時の人数制限や予告なしの調整・中断が生じる場合があります。正式Android版とは別のブラウザ体験版です。</p>
+<a class="link" href="https://zaamd-friend.zaamd-support.workers.dev/test">FRIEND β版で遊ぶ</a>
+</div></details>
+<details class="news" id="news-android">
+<summary><div class="meta"><time class="date" datetime="2026-12-01">2026.12.01</time><span class="category">DEVELOPMENT</span></div><h2>Android版『鋼王騎帝 -ツァームド-』開発中</h2></summary>
+<div class="detail">
+<p>Google Playでの正式リリースを目指し、Android版の制作を進めています。</p>
+<p>現在公開しているブラウザ体験版は、ゲームの操作感や対戦を試せる特別版です。正式版の公開日はまだ決まっていません。</p>
+<p>今後の新情報も、このNEWSでお知らせします。</p>
+</div></details>
+</div>
+<footer>© Z_Armed · OFFICIAL NEWS</footer>
+</main>
+</body>
+</html>
