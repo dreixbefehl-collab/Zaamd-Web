@@ -45,11 +45,13 @@ try{
  assert.ok(await cell(black,27).isEnabled());
  await cell(black,7).click();assert.ok(await black.locator("#pboard .inspect-range").count()>0);assert.equal(await black.locator("#battle-actions button").count(),1);
  await black.getByRole("button",{name:"選択解除",exact:true}).click();
- await cell(white,7).click();assert.ok(await white.locator("#pboard .inspect-range").count()>0);
+ await cell(white,7).click();assert.ok(await white.locator("#pboard .inspect-range").count()>0);assert.ok(await white.locator("#pboard .stage-1").count()>0);
  await white.getByRole("button",{name:"選択解除",exact:true}).click();
  assert.equal(await cell(black,7).locator("img").evaluate(e=>e.style.transform),"rotate(180deg)");
  await cell(white,27).click();
  assert.ok(await white.locator("#pboard .target").count()>0);
+ assert.ok(await white.locator("#pboard .future-range").count()>0);
+ assert.ok(await cell(white,27).locator(".cell-label").getByText("Pu0",{exact:true}).isVisible());
  await white.getByRole("button",{name:"変形 2式",exact:true}).click();
  await white.getByText("相手の手番",{exact:true}).waitFor();
  assert.match(await cell(white,27).locator("img").getAttribute("src"),/white_knight_2\.png$/);
