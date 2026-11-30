@@ -38,6 +38,7 @@ const cell=(page,i)=>page.locator("#pboard button").nth(i);
 const refresh=page=>page.locator("#refresh").click();
 try{
  const white=await session("host",host,360,340),black=await session("guest",guest,393,780);
+ assert.equal(await white.title(),"Z_Armed FRIEND β版");
  assert.equal(await white.locator("#pboard button").count(),35);
  assert.equal(await black.locator("#pboard button").count(),35);
  assert.equal(await cell(white,27).locator("img").getAttribute("alt"),"騎");
