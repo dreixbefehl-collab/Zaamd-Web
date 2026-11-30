@@ -56,3 +56,14 @@ assert.equal(completed,27);console.log("All nine public unit pairings: "+complet
 // A suppressed soldier cannot be captured when the upper piece leaves.
 s=make([[17,"soldier","white"],[12,"soldier","black"],[6,"soldier","black"],[27,"king","white"]]);
 s=run(s,{kind:"suppress",a:17,b:12});s=run(s,{kind:"move",a:6,b:11});s=run(s,{kind:"move",a:12,b:7});assert.equal(top(s,12).side,"black");
+
+ // A round ends only after Black's action. Normal wins take precedence.
+for(const [white,black,winner,reason] of [[0,0,"black","平行線"],[1.5,0,"white","30往復・王冠差"],[0,1.5,"black","30往復・王冠差"],[1.5,1.5,"black","平行線"]]){
+ let x=make([[27,"king","white"],[7,"knight","black"],[30,"core_2","white"],[0,"core_2","black"]]);
+ x.round=30;x.score={white,black};
+ x=run(x,legal(x).find(a=>a.kind==="move"));assert.equal(x.result,null);assert.equal(x.turn,"black");assert.equal(x.round,30);
+ x=run(x,legal(x).find(a=>a.kind==="move"));assert.equal(x.result.winner,winner);assert.equal(x.result.reason,reason);
+}
+let x=make([[27,"king","white"],[7,"knight","black"]]);assert.equal(x.round,1);x=run(x,legal(x).find(a=>a.kind==="move"));assert.equal(x.round,1);x=run(x,legal(x).find(a=>a.kind==="move"));assert.equal(x.round,2);
+x=make([[27,"king","white"],[7,"knight","black"]]);x.round=30;x.turn="black";advanceBattle(x,x.deadline);assert.deepEqual(x.result,{winner:"black",reason:"平行線"});
+console.log("30-round limit, crown comparison, Black tie-break and timeout pass tests passed.");

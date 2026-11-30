@@ -33,8 +33,9 @@ function hit(s,a,b){kill(s,s.cells[b].pop());up(top(s,a))}
 const shots=(s,a)=>active(s,a).filter(b=>top(s,b)&&top(s,b).side!==s.turn&&!ranges(s,b).get(a)?.active);
 function scoreWinner(s){return s.score[s.turn]>=3?s.turn:s.score[other(s.turn)]>=3?other(s.turn):null}
 function end(s,winner,reason){s.result={winner,reason};s.deadline=null}
+export const MAX_ROUNDS=30;
 export function newBattle(board,units,now){
- return {cells:board.map(p=>p?[piece(p.k,p.side)]:[]),units:{...units},turn:"white",score:{white:0,black:0},dead:{white:[],black:[]},stock:{white:0,black:0},clock:{white:900000,black:900000},timeouts:{white:0,black:0},startedAt:now,deadline:now+90000,revision:0,result:null};
+ return {cells:board.map(p=>p?[piece(p.k,p.side)]:[]),units:{...units},turn:"white",score:{white:0,black:0},dead:{white:[],black:[]},stock:{white:0,black:0},clock:{white:900000,black:900000},timeouts:{white:0,black:0},startedAt:now,deadline:now+90000,revision:0,round:1,result:null};
 }
 export function legal(s){
  if(s.result)return [];
@@ -70,6 +71,11 @@ export function legal(s){
 }
 function nextTurn(s,now){
  const w=scoreWinner(s);if(w){end(s,w,"王冠3");return}
+ s.round??=Math.min(MAX_ROUNDS,Math.floor(Math.max(0,s.revision-1)/2)+1);
+ if(s.turn==="black"){
+  if(s.round>=MAX_ROUNDS){end(s,s.score.white>s.score.black?"white":"black",s.score.white===s.score.black?"平行線":"30往復・王冠差");return}
+  s.round++;
+ }
  s.turn=other(s.turn);s.startedAt=now;s.deadline=now+Math.min(90000,s.clock[s.turn]);
  if(!legal(s).length)end(s,other(s.turn),"合法な行動なし");
 }
