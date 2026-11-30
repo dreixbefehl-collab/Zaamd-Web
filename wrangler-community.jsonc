@@ -1,0 +1,43 @@
+{
+  "name": "zaamd-community",
+  "main": "community-worker.js",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": true,
+  "vars": {
+    "POSTING_OPEN": "no"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BOARD",
+        "class_name": "Community"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Community"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "READ_LIMIT",
+      "namespace_id": "762311",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "WRITE_LIMIT",
+      "namespace_id": "762312",
+      "simple": {
+        "limit": 4,
+        "period": 60
+      }
+    }
+  ]
+}
