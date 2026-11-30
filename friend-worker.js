@@ -1,12 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
+const RELEASE="exit-result-v1";
 const routes=["create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
-    if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready"});
+    if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready",release:RELEASE});
     if(request.method!=="POST"||!routes.includes(path.slice(1)))return json({error:"not_found"},404);
     let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
     return this.ctx.blockConcurrencyWhile(async()=>{
@@ -46,7 +47,7 @@ export default {
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
       if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:false,connectionTest:true});
-      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("deployment-health-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready";return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",matchmaking:false,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
+      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:ready?result.release:null,matchmaking:false,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
     }
     const action=path.startsWith("/test-api/")?path.slice(10):"";
     if(request.method!=="POST"||!routes.includes(action))return json({error:"not_found"},404);
