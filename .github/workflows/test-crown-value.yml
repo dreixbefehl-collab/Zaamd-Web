@@ -1,0 +1,20 @@
+name: Test crown value preview only
+on:
+  push:
+    branches: [fix/crown-value]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node crown-display.test.mjs && node friend-room.test.mjs && node friend-battle.test.mjs
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node crown-local-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
