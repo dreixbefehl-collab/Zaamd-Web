@@ -3,9 +3,9 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {testPage} from './friend-test-page.mjs';
 for(const html of [readFileSync('index.html','utf8'),testPage]){
- const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)].map(m=>m[1]);
+ const scripts=html.split('<script>').slice(1).map(x=>x.split('</script>')[0]);
  for(const s of scripts)new vm.Script(s);
- const h=html.match(/function hasPieceCrown\\(p\\)[\\s\\S]*?el.prepend\\(mark\\);}/)[0];
+ const start=html.indexOf('function hasPieceCrown(p)'),end=html.indexOf('el.prepend(mark);}',start)+'el.prepend(mark);}'.length;assert.ok(start>=0&&end>start);const h=html.slice(start,end);
  const c=vm.createContext({document:{createElement(){return {setAttribute(k,v){this[k]=v}}}}});vm.runInContext(h,c);
  for(const k of ['king','knight','emperor','core_2'])assert.equal(c.hasPieceCrown({k,side:'white',original:'white'}),true);
  for(const k of ['king','knight','emperor']){assert.equal(c.hasPieceCrown({k,side:'black',original:'white'}),false);assert.equal(c.hasPieceCrown({k,side:'white'}),true)}
