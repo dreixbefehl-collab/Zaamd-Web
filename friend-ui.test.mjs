@@ -72,10 +72,10 @@ try{
  }
  // A new isolated scenario: select acceleration's second destination on the board.
  const emBoard=Array(35).fill(null);for(const [i,k,side] of [[22,"emperor","white"],[30,"core_2","white"],[7,"king","black"],[0,"core_2","black"]])emBoard[i]={k,side};
- const em=newBattle(emBoard,{white:"EMPEROR",black:"KING"},Date.now());em.revision=20;em.cells[10]=[{k:"soldier",side:"white",original:"white",lv:1},{k:"servant",side:"black",original:"black",lv:1}];em.cells[29]=[{k:"soldier",side:"white",original:"white",lv:1},{k:"shield",side:"white",original:"white",lv:1}];rooms[code].game.battle=em;
+ const em=newBattle(emBoard,{white:"EMPEROR",black:"KING"},Date.now());em.revision=20;em.cells[10]=[{k:"cannon",side:"white",original:"white",lv:2},{k:"servant",side:"black",original:"black",lv:1}];em.cells[29]=[{k:"sword",side:"white",original:"white",lv:3},{k:"shield",side:"white",original:"white",lv:1}];rooms[code].game.battle=em;
  await refresh(white);await white.getByText("自分の手番",{exact:true}).waitFor();
  await refresh(black);await cell(black,24).locator(".under").waitFor();
- for(const [page,offset] of [[white,false],[black,true]]){for(const [i,label] of [[10,"制圧：兵"],[29,"合流：兵"]]){const mark=cell(page,offset?34-i:i).locator(".under");assert.equal(await mark.textContent(),label);assert.ok(await mark.isVisible());assert.ok(await mark.evaluate(e=>e.scrollWidth<=e.clientWidth+1));}}
+ for(const [page,offset] of [[white,false],[black,true]]){for(const [i,label] of [[10,"制圧：砲 Lv2"],[29,"合流：剣 Lv3"]]){const mark=cell(page,offset?34-i:i).locator(".under");assert.equal(await mark.textContent(),label);assert.ok(await mark.isVisible());assert.ok(await mark.evaluate(e=>e.scrollWidth<=e.clientWidth+1));}}
  await cell(white,22).click();
  const acc=legal(em).find(a=>a.kind==="accelerate"&&a.c!==null);assert.ok(acc);
  await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();
@@ -85,6 +85,20 @@ try{
  await white.getByRole("button",{name:"取消（まだ行動していません）",exact:true}).click();assert.equal(rooms[code].game.battle.revision,20);
  await cell(white,22).click();await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();await cell(white,acc.c).click();
  await white.getByText("相手の手番",{exact:true}).waitFor();assert.equal(rooms[code].game.battle.cells[acc.c].at(-1).k,"emperor");
+ await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
+ // Core revival: select piece before destination; a tap alone never consumes the core.
+ const rvBoard=Array(35).fill(null);for(const [i,k,side] of [[30,"core_2","white"],[34,"core_2","white"],[27,"emperor","white"],[7,"king","black"],[0,"core_2","black"]])rvBoard[i]={k,side};
+ const rv=newBattle(rvBoard,{white:"EMPEROR",black:"KING"},Date.now());rv.revision=40;rv.dead.white=[{k:"cannon",side:"white",original:"white",lv:2},{k:"shield",side:"white",original:"white",lv:3}];rooms[code].game.battle=rv;
+ await refresh(white);await white.getByText("自分の手番",{exact:true}).waitFor();
+ await cell(white,30).click();await white.getByRole("button",{name:"核：復活",exact:true}).click();
+ assert.equal(await white.locator("#pboard .target").count(),0);
+ await white.getByRole("button",{name:"砲 Lv2",exact:true}).click();
+ await cell(white,30).click();assert.equal(rooms[code].game.battle.revision,40);
+ assert.ok(await white.getByText("復活先：使用する核の跡地",{exact:true}).isVisible());
+ await cell(white,31).click();assert.equal(rooms[code].game.battle.revision,40);
+ await white.getByRole("button",{name:"復活確定",exact:true}).click();
+ await white.getByText("相手の手番",{exact:true}).waitFor();
+ assert.equal(rooms[code].game.battle.cells[30].length,0);assert.equal(rooms[code].game.battle.cells[31].at(-1).k,"cannon");assert.equal(rooms[code].game.battle.cells[31].at(-1).lv,2);
  await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
  black.once("dialog",d=>d.accept());
  await black.locator("#leave").click();
