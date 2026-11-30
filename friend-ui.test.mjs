@@ -37,7 +37,7 @@ async function session(seat,token,width,height){
 const cell=(page,i)=>page.locator("#pboard button").nth(i);
 const refresh=page=>page.locator("#refresh").click();
 try{
- const white=await session("host",host,360,740),black=await session("guest",guest,393,780);
+ const white=await session("host",host,360,340),black=await session("guest",guest,393,780);
  assert.equal(await white.locator("#pboard button").count(),35);
  assert.equal(await black.locator("#pboard button").count(),35);
  assert.equal(await cell(white,27).locator("img").getAttribute("alt"),"騎");
@@ -52,6 +52,7 @@ try{
  assert.ok(await white.locator("#pboard .target").count()>0);
  assert.ok(await white.locator("#pboard .future-range").count()>0);
  assert.ok(await cell(white,27).locator(".cell-label").getByText("Pu0",{exact:true}).isVisible());
+ for(const page of [white,black]){const sizing=await page.locator("#pboard").evaluate(board=>{const cell=board.querySelector("button:has(.stats)"),img=cell.querySelector("img"),label=cell.querySelector(".cell-label");const b=cell.getBoundingClientRect(),i=img.getBoundingClientRect(),l=label.getBoundingClientRect();return {board:board.getBoundingClientRect().width,viewport:innerWidth,image:i.height/b.height,label:l.height/b.height,overflow:label.scrollWidth>label.clientWidth+1}});assert.ok(sizing.board>=sizing.viewport*.90,JSON.stringify(sizing));assert.ok(sizing.image>=.90,JSON.stringify(sizing));assert.ok(sizing.label<=.25,JSON.stringify(sizing));assert.equal(sizing.overflow,false,JSON.stringify(sizing));}
  await white.getByRole("button",{name:"変形 2式",exact:true}).click();
  await white.getByText("相手の手番",{exact:true}).waitFor();
  assert.match(await cell(white,27).locator("img").getAttribute("src"),/white_knight_2\.png$/);
