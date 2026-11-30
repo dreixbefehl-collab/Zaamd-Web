@@ -1,4 +1,4 @@
-import {newBattle,advanceBattle,applyBattle,legal,pu,level,top} from "./friend-battle.mjs";
+import {newBattle,advanceBattle,applyBattle,legal,pu,level,top,ranges} from "./friend-battle.mjs";
 // Pure room lifecycle. Bounded connection-test room lifecycle.
 export const WAIT_MS=10*60_000, MATCH_MS=60*60_000, MAX_ROOMS=10;
 // Internal request budget: reserve room for admitted games before accepting new rooms.
@@ -65,7 +65,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   const view=(code,room,seat)=>{
     const g=room.game;
     const b=g?.battle,side=g?.white===seat?"white":"black";
-    const battle=b?{...b,serverNow:now,actions:!b.result&&b.turn===side?legal(b):[],info:b.cells.map((a,i)=>a.length?{pu:pu(b,i,top(b,i)),level:level(b,i,top(b,i))+1}:null)}:null;
+    const battle=b?{...b,serverNow:now,actions:!b.result&&b.turn===side?legal(b):[],info:b.cells.map((a,i)=>a.length?{pu:pu(b,i,top(b,i)),level:level(b,i,top(b,i))+1,range:[...ranges(b,i)].filter(([,v])=>v.active).map(([j])=>j)}:null)}:null;
     return {code,seat,serverNow:now,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,battle,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
   };
   if(action==="create"){

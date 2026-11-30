@@ -42,7 +42,11 @@ try{
  assert.equal(await black.locator("#pboard button").count(),35);
  assert.equal(await cell(white,27).locator("img").getAttribute("alt"),"騎");
  assert.equal(await cell(black,27).locator("img").getAttribute("alt"),"王");
- assert.ok(await cell(black,27).isDisabled());
+ assert.ok(await cell(black,27).isEnabled());
+ await cell(black,7).click();assert.ok(await black.locator("#pboard .inspect-range").count()>0);assert.equal(await black.locator("#battle-actions button").count(),1);
+ await black.getByRole("button",{name:"選択解除",exact:true}).click();
+ await cell(white,7).click();assert.ok(await white.locator("#pboard .inspect-range").count()>0);
+ await white.getByRole("button",{name:"選択解除",exact:true}).click();
  assert.equal(await cell(black,7).locator("img").evaluate(e=>e.style.transform),"rotate(180deg)");
  await cell(white,27).click();
  assert.ok(await white.locator("#pboard .target").count()>0);
@@ -63,6 +67,20 @@ try{
   const fits=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
   assert.ok(fits,"mobile viewport horizontal overflow");
  }
+ // A new isolated scenario: select acceleration's second destination on the board.
+ const emBoard=Array(35).fill(null);for(const [i,k,side] of [[22,"emperor","white"],[30,"core_2","white"],[7,"king","black"],[0,"core_2","black"]])emBoard[i]={k,side};
+ const em=newBattle(emBoard,{white:"EMPEROR",black:"KING"},Date.now());em.revision=20;rooms[code].game.battle=em;
+ await refresh(white);await white.getByText("自分の手番",{exact:true}).waitFor();
+ await cell(white,22).click();
+ const acc=legal(em).find(a=>a.kind==="accelerate"&&a.c!==null);assert.ok(acc);
+ await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();
+ assert.ok(await white.getByText("加速：2回目の移動先を光っているマスから選択",{exact:true}).isVisible());
+ assert.equal(rooms[code].game.battle.revision,20);
+ assert.match(await cell(white,acc.c).getAttribute("class"),/target/);
+ await white.getByRole("button",{name:"取消（まだ行動していません）",exact:true}).click();assert.equal(rooms[code].game.battle.revision,20);
+ await cell(white,22).click();await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();await cell(white,acc.c).click();
+ await white.getByText("相手の手番",{exact:true}).waitFor();assert.equal(rooms[code].game.battle.cells[acc.c].at(-1).k,"emperor");
+ await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
  black.once("dialog",d=>d.accept());
  await black.locator("#leave").click();
  await black.getByText("ルームを作成する",{exact:true}).waitFor();
