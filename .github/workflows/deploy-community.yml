@@ -1,4 +1,4 @@
-name: Deploy COMMUNITY preview (posting closed)
+name: Deploy COMMUNITY
 on:
   workflow_dispatch:
   push:
@@ -23,23 +23,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify closed configuration
-        run: node -e 'const c=JSON.parse(require("fs").readFileSync("wrangler-community.jsonc"));if(c.name!=="zaamd-community"||c.vars.POSTING_OPEN!=="no")process.exit(1)'
+      - name: Verify COMMUNITY configuration
+        run: node -e 'const c=JSON.parse(require("fs").readFileSync("wrangler-community.jsonc"));if(c.name!=="zaamd-community"||!["yes","no"].includes(c.vars.POSTING_OPEN))process.exit(1)'
       - run: node community.test.mjs
       - name: Deploy COMMUNITY only
         run: npx --yes wrangler@4 deploy --config wrangler-community.jsonc
-      - name: Verify closed preview and unauthorized moderation
+      - name: Verify current posting state and unauthorized moderation
         run: |
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          const expected=JSON.parse(readFileSync("wrangler-community.jsonc","utf8")).vars.POSTING_OPEN==="yes";
           const base="https://zaamd-community.zaamd-support.workers.dev";
-          const get=async path=>fetch(base+path,{signal:AbortSignal.timeout(10000)});
-          const post=async(action,data)=>fetch(base+"/api/"+action,{method:"POST",headers:{"Content-Type":"application/json",Origin:base},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
-          const health=await get("/health");assert.equal(health.status,200);const h=await health.json();assert.equal(h.service,"zaamd-community");assert.equal(h.postingEnabled,false);assert.equal(h.adminConfigured,true,"Administrator secret missing or too short");
+          const get=path=>fetch(base+path,{signal:AbortSignal.timeout(10000)});
+          const post=(action,data)=>fetch(base+"/api/"+action,{method:"POST",headers:{"Content-Type":"application/json",Origin:base},body:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+          let h;
+          for(let attempt=0;attempt<3;attempt++){
+            if(attempt)await new Promise(r=>setTimeout(r,15000));
+            try{const r=await get("/health");if(r.ok){const v=await r.json();if(v.service==="zaamd-community"&&v.postingEnabled===expected&&v.adminConfigured===true){h=v;break}}}catch{}
+          }
+          assert.ok(h,"Expected deployment not yet active or administrator secret missing");
           const page=await get("/");assert.equal(page.status,200);assert.match(await page.text(),/スレッドを立てる/);
-          const list=await post("list",{});assert.equal(list.status,200);assert.equal((await list.json()).enabled,false);
-          const create=await post("create",{title:"verification",body:"verification"});assert.equal(create.status,503);assert.equal((await create.json()).error,"closed");
+          const list=await post("list",{});assert.equal(list.status,200);assert.equal((await list.json()).enabled,expected);
+          const invalid=await post("create",{});assert.equal(invalid.status,expected?400:503);
           const reports=await post("reports",{});assert.equal(reports.status,403);
           const remove=await post("deleteThread",{id:"0".repeat(24)});assert.equal(remove.status,403);
-          console.log("Preview available; administrator secret configured, posting closed and unauthorized moderation rejected.");
+          console.log("Expected posting state verified, administrator secret configured and unauthorized moderation rejected. No test posts created.");
           JS
