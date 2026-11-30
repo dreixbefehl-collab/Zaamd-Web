@@ -72,8 +72,10 @@ try{
  }
  // A new isolated scenario: select acceleration's second destination on the board.
  const emBoard=Array(35).fill(null);for(const [i,k,side] of [[22,"emperor","white"],[30,"core_2","white"],[7,"king","black"],[0,"core_2","black"]])emBoard[i]={k,side};
- const em=newBattle(emBoard,{white:"EMPEROR",black:"KING"},Date.now());em.revision=20;rooms[code].game.battle=em;
+ const em=newBattle(emBoard,{white:"EMPEROR",black:"KING"},Date.now());em.revision=20;em.cells[10]=[{k:"soldier",side:"white",original:"white",lv:1},{k:"servant",side:"black",original:"black",lv:1}];em.cells[29]=[{k:"soldier",side:"white",original:"white",lv:1},{k:"shield",side:"white",original:"white",lv:1}];rooms[code].game.battle=em;
  await refresh(white);await white.getByText("自分の手番",{exact:true}).waitFor();
+ await refresh(black);await cell(black,24).locator(".under").waitFor();
+ for(const [page,offset] of [[white,false],[black,true]]){for(const [i,label] of [[10,"制圧：兵"],[29,"合流：兵"]]){const mark=cell(page,offset?34-i:i).locator(".under");assert.equal(await mark.textContent(),label);assert.ok(await mark.isVisible());assert.ok(await mark.evaluate(e=>e.scrollWidth<=e.clientWidth+1));}}
  await cell(white,22).click();
  const acc=legal(em).find(a=>a.kind==="accelerate"&&a.c!==null);assert.ok(acc);
  await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();
@@ -90,6 +92,7 @@ try{
  await refresh(white);await white.locator("#resultOverlay").waitFor();
  assert.equal(await white.locator("#resultTitle").textContent(),"VICTORY");
  assert.match(await white.locator("#resultReason").textContent(),/相手退出/);
+ await white.locator("#resultClose").click({timeout:4500});assert.ok(await white.locator("#resultOverlay").isHidden());
  assert.deepEqual(errors,[]);assert.deepEqual([...missing],[],"Missing deployed piece images");
  console.log("Headless Chrome: two mobile viewports, orientation, legal highlights, transform sprite, move, turn sync and exit result passed (no production network).");
 }finally{await browser.close()}
