@@ -25,3 +25,34 @@ const burst=legal(s).find(x=>x.kind==="burst"&&x.b===0&&x.c===4);assert.ok(burst
 s=make([[27,"king","white"],[7,"knight","black"]]);advanceBattle(s,1000+5*90000);assert.equal(s.result.winner,"black");assert.equal(s.result.reason,"3回タイムアウト");
 s=make([[27,"king","white"],[7,"knight","black"]]);s.clock.white=1000;s.deadline=2000;advanceBattle(s,2000);assert.equal(s.result.reason,"時間切れ");
 console.log("FRIEND battle rule regression tests passed.");
+
+ // Play complete simulated games across all public unit pairings with the actual server engine.
+const formations={KING:["king","servant","guard","fighter"],KNIGHT:["knight","scholar","general","officer"],EMPEROR:["emperor","cannon","sword","shield"]};
+function initial(w,b){const board=Array(35).fill(null);for(const side of ["white","black"]){const row=side==="white"?25:5,back=side==="white"?30:0,slots=side==="white"?[27,31,32,33]:[7,1,2,3];for(const i of [0,1,3,4])board[row+i]={k:"soldier",side};for(const i of [0,4])board[back+i]={k:"core_2",side};formations[side==="white"?w:b].forEach((k,j)=>board[slots[j]]={k,side})}return newBattle(board,{white:w,black:b},1000)}
+let seed=123456789,plies=0,completed=0;
+function random(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n}
+for(const w of Object.keys(formations))for(const b of Object.keys(formations)){
+ for(let trial=0;trial<3;trial++){
+  let state=initial(w,b);
+  for(let i=0;i<240&&!state.result;i++){
+   const actions=legal(state);assert.ok(actions.length,w+" / "+b+" no legal action without result");
+   const aggressive=actions.filter(x=>["shoot","melee","burst","crush"].includes(x.kind));
+   const pool=aggressive.length&&random(3)!==0?aggressive:actions;
+   const cmd=pool[random(pool.length)],before=JSON.stringify(state),side=state.turn;
+   const out=applyBattle(state,side,cmd,state.startedAt+1000,state.revision);
+   assert.ok(out.state,JSON.stringify({w,b,cmd,error:out.error}));assert.equal(JSON.stringify(state),before,"input mutation");
+   const next=out.state;assert.equal(next.revision,state.revision+1);
+   assert.equal(next.cells.length,35);assert.ok(next.cells.every(c=>c.length<=2));
+   for(const cell of next.cells)for(const piece of cell){assert.ok(["white","black"].includes(piece.side));assert.ok(piece.lv>=1&&piece.lv<=3)}
+   for(const s of ["white","black"]){assert.ok(next.clock[s]>=0);assert.ok(next.stock[s]>=0);assert.ok(next.score[s]>=0)}
+   if(!next.result)assert.notEqual(next.turn,side);
+   state=next;plies++;
+  }
+  if(!state.result){const loser=state.turn;state=run(state,{kind:"resign"},loser)}
+  assert.ok(state.result);assert.ok(["white","black"].includes(state.result.winner));assert.deepEqual(legal(state),[]);completed++;
+ }
+}
+assert.equal(completed,27);console.log("All nine public unit pairings: "+completed+" simulated games, "+plies+" legal actions.");
+// A suppressed soldier cannot be captured when the upper piece leaves.
+s=make([[17,"soldier","white"],[12,"soldier","black"],[6,"soldier","black"],[27,"king","white"]]);
+s=run(s,{kind:"suppress",a:17,b:12});s=run(s,{kind:"move",a:6,b:11});s=run(s,{kind:"move",a:12,b:7});assert.equal(top(s,12).side,"black");
