@@ -1,3 +1,4 @@
+import {newBattle,advanceBattle,applyBattle,legal,pu,level,top} from "./friend-battle.mjs";
 // Pure room lifecycle. Bounded connection-test room lifecycle.
 export const WAIT_MS=10*60_000, MATCH_MS=60*60_000, MAX_ROOMS=10;
 const tokenPattern=/^[0-9a-f]{64}$/;
@@ -22,16 +23,19 @@ function finishPlacement(g,at){
   const side=g.placing,remaining=pool(g,side);
   for(const i of slots[side])if(!g.board[i])g.board[i]={k:remaining.shift(),side};
   if(side==="white"){g.placing="black";g.deadline=at+PLACE_MS}
-  else{g.phase="battle_pending";g.placing=null;g.deadline=null}
+  else startBattle(g,at)
 }
+function startBattle(g,at){g.phase="battle";g.placing=null;g.deadline=null;g.battle=newBattle(g.board,{white:g.units[g.white],black:g.units[opposite(g.white)]},at)}
 export function advancePlacement(rooms,now){
   for(const room of Object.values(rooms)){
     const g=room.game;if(!g)continue;
     if(g.phase==="placement_pending")startPlacement(g,now);
     while(g.phase==="placement"&&g.deadline<=now)finishPlacement(g,g.deadline);
+    if(g.phase==="battle_pending")startBattle(g,now);
+    if(g.phase==="battle")advanceBattle(g.battle,now);
   }
 }
-export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(r.game?.phase==="placement"?[r.game.deadline]:[])]))}
+export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(r.game?.phase==="placement"?[r.game.deadline]:[]),...(r.game?.phase==="battle"&&!r.game.battle.result?[r.game.battle.deadline]:[])]))}
 export function transition(rooms,action,input,now,generateCode=randomCode,generateToken=randomToken){
   prune(rooms,now);
   advancePlacement(rooms,now);
@@ -39,7 +43,9 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   const ok=(body)=>({status:200,body});
   const view=(code,room,seat)=>{
     const g=room.game;
-    return {code,seat,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
+    const b=g?.battle,side=g?.white===seat?"white":"black";
+    const battle=b?{...b,serverNow:now,actions:!b.result&&b.turn===side?legal(b):[],info:b.cells.map((a,i)=>a.length?{pu:pu(b,i,top(b,i)),level:level(b,i,top(b,i))+1}:null)}:null;
+    return {code,seat,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,battle,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
   };
   if(action==="create"){
     if(Object.keys(rooms).length>=MAX_ROOMS)return fail(503,"capacity");
@@ -101,6 +107,13 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
       else{if(g.board[input.index]||!pool(g,side).includes(input.value))return fail(400,"invalid_input");g.board[input.index]={k:input.value,side}}
     }else{if(pool(g,side).length)return fail(409,"incomplete");finishPlacement(g,now)}
     return ok(view(code,room,seat));
+  }
+  if(action==="battle"){
+    const g=room.game;if(g?.phase!=="battle")return fail(409,"wrong_phase");
+    const side=g.white===seat?"white":"black";
+    const result=applyBattle(g.battle,side,input.command,now,input.revision);
+    if(result.error)return fail(409,result.error);
+    g.battle=result.state;return ok(view(code,room,seat));
   }
   if(action==="leave"){delete rooms[code];return ok({state:"closed"})}
   return fail(400,"invalid_action");
