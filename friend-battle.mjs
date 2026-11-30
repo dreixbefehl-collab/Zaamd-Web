@@ -9,19 +9,19 @@ export const front=(i,side)=>side==="white"?i<15:i>=20;
 export const merge=(s,i)=>s.cells[i].length===2&&s.cells[i][0].side===top(s,i).side;
 export const suppress=(s,i)=>s.cells[i].length===2&&!merge(s,i);
 export const boost=(s,side)=>s.cells.some((a,i)=>merge(s,i)&&top(s,i).side===side&&front(i,side));
-export const pu=(s,i,p)=>p.k==="core_2"?0:Math.min(3-p.lv,boost(s,p.side)?2:Number(merge(s,i))+Number(front(i,p.side)));
+export const pu=(s,i,p)=>p.k==="core_2"||(p.k==="knight"&&p.form>1)?0:Math.min(3-p.lv,boost(s,p.side)?2:Number(merge(s,i))+Number(front(i,p.side)));
 export const level=(s,i,p)=>p.k==="soldier"?(front(i,p.side)||boost(s,p.side)?2:merge(s,i)?1:0):p.lv-1+pu(s,i,p);
 export function ranges(s,i){
  const p=top(s,i),m=new Map();if(!p)return m;
  const pats=p.k==="knight"&&p.form===2?Array(3).fill("...../.###./.#.#./.###./....."):p.k==="knight"&&p.form===3?Array(3).fill(".#.#./##.##/...../.#.#./....."):PATTERNS[p.k]||[];
  const l=level(s,i,p);
- pats.forEach((pat,t)=>[...pat.replaceAll("/","")].forEach((v,j)=>{if(v!=="#")return;const x=i%5+j%5-2,y=Math.floor(i/5)+(Math.floor(j/5)-2)*(p.side==="white"?1:-1);if(x<0||x>=5||y<0||y>=7)return;const n=y*5+x,e=m.get(n)||{tier:t,active:false};if(t===l)e.active=true;m.set(n,e)}));
+ pats.forEach((pat,t)=>[...pat.replaceAll("/","")].forEach((v,j)=>{if(v!=="#")return;const x=i%5+j%5-2,y=Math.floor(i/5)+(Math.floor(j/5)-2)*(p.side==="white"?1:-1);if(x<0||x>=5||y<0||y>=7)return;const n=y*5+x,e=m.get(n)||{tier:t,active:false};if(t===l||(p.k==="soldier"&&l===2&&merge(s,i)&&t===1))e.active=true;m.set(n,e)}));
  return m;
 }
 const active=(s,i)=>[...ranges(s,i)].filter(([,e])=>e.active).map(([j])=>j);
 const home=(i,side)=>side==="white"?i>=15:i<20;
 const up=p=>{if(big(p))p.lv=Math.min(3,p.lv+1)};
-function kill(s,p){if(p.k==="soldier")s.stock[other(p.side)]++;else if(big(p))s.dead[p.side].push({...p});if(p.k==="core_2"||(leader(p)&&p.side===p.original))s.score[other(p.side)]+=1.5}
+function kill(s,p){if(p.k==="soldier")s.stock[other(p.side)]++;else if(big(p))s.dead[p.original].push({...p,side:p.original});if(p.k==="core_2"||(leader(p)&&p.side===p.original))s.score[other(p.side)]+=1.5}
 function depart(s,a,b){
  const p=top(s,a);
  if(suppress(s,a)&&big(s.cells[a][0])&&s.units.white!==s.units.black){
@@ -61,8 +61,8 @@ export function legal(s){
   if(p.k==="core_2"&&s.cells[a].length===1){
     for(let b=0;b<35;b++){
       const q=top(s,b);
-      if(q&&q.side===side&&big(q)&&q.lv<3)out.push({kind:"core_level",a,b});
-      if(b!==a&&home(b,side)&&s.cells[b].length<2&&(!q||q.side===side))for(let index=0;index<s.dead[side].length;index++)out.push({kind:"revive",a,b,index});
+      if(s.score[other(side)]+1.5<3){for(let j=0;j<s.cells[b].length;j++){const v=s.cells[b][j];if(v.side===side&&big(v)&&v.lv<3)out.push(j===s.cells[b].length-1?{kind:"core_level",a,b}:{kind:"core_level",a,b,index:j})}}
+      if(home(b,side)&&s.cells[b].length<2&&(!q||q.side===side))for(let index=0;index<s.dead[side].length;index++){const v=s.dead[side][index];if(s.score[other(side)]+1.5-(leader(v)?1.5:0)<3)out.push({kind:"revive",a,b,index})}
     }
   }
  }
@@ -106,8 +106,8 @@ export function applyBattle(s,side,command,now,revision){
  else if(kind==="transform")top(n,a).form=form;
  else if(kind==="accelerate"){depart(n,a,b);if(c!==null)depart(n,b,c)}
  else if(kind==="burst"){hit(n,a,b);if(c!==null)hit(n,a,c)}
- else if(kind==="core_level"){kill(n,n.cells[a].pop());top(n,b).lv=3}
- else if(kind==="revive"){const q=n.dead[side].splice(index,1)[0];kill(n,n.cells[a].pop());if(leader(q)&&q.side===q.original)n.score[other(side)]=Math.max(0,n.score[other(side)]-1.5);n.cells[b].push({...q,lv:1,form:1})}
+ else if(kind==="core_level"){kill(n,n.cells[a].pop());(index===undefined?top(n,b):n.cells[b][index]).lv=3}
+ else if(kind==="revive"){const q=n.dead[side].splice(index,1)[0];kill(n,n.cells[a].pop());if(leader(q)&&q.side===q.original)n.score[other(side)]=Math.max(0,n.score[other(side)]-1.5);n.cells[b].push({...q,side:q.original,form:1})}
  else if(kind==="deploy"){n.cells[b].push(piece("soldier",side));n.stock[side]--}
  n.clock[side]=Math.max(0,n.clock[side]-Math.max(0,now-n.startedAt));n.revision++;nextTurn(n,now);return {state:n};
 }

@@ -18,7 +18,7 @@ for(const same of [false,true]){
 s=make([[17,"knight","white"],[6,"soldier","black"],[0,"core_2","black"]]);s=run(s,{kind:"transform",a:17,form:2});assert.equal(top(s,17).form,2);assert.equal([...ranges(s,17)].filter(([,v])=>v.active).length,8);
 s=make([[22,"emperor","white"],[6,"soldier","black"],[0,"core_2","black"]]);const acc=legal(s).find(x=>x.kind==="accelerate"&&x.c!==null);assert.ok(acc);s=run(s,acc);assert.equal(top(s,acc.c).k,"emperor");
 s=make([[30,"core_2","white"],[27,"king","white"],[0,"core_2","black"],[6,"soldier","black"]]);s=run(s,{kind:"core_level",a:30,b:27});assert.equal(top(s,27).lv,3);assert.equal(s.score.black,1.5);
-s=make([[30,"core_2","white"],[27,"servant","white"],[0,"core_2","black"],[6,"soldier","black"]]);s.dead.white.push({k:"king",side:"white",original:"white",lv:3});s.score.black=1.5;s=run(s,{kind:"revive",a:30,b:31,index:0});assert.equal(top(s,31).lv,1);assert.equal(s.score.black,1.5);
+s=make([[30,"core_2","white"],[27,"servant","white"],[0,"core_2","black"],[6,"soldier","black"]]);s.dead.white.push({k:"king",side:"white",original:"white",lv:3});s.score.black=1.5;s=run(s,{kind:"revive",a:30,b:31,index:0});assert.equal(top(s,31).lv,3);assert.equal(s.score.black,1.5);
 s=make([[27,"king","white"],[6,"soldier","black"],[0,"core_2","black"]]);s.stock.white=1;s=run(s,{kind:"deploy",b:31});assert.equal(top(s,31).k,"soldier");assert.equal(s.stock.white,0);
 s=make([[12,"king","white"],[0,"core_2","black"],[4,"core_2","black"],[13,"soldier","black"]]);top(s,12).lv=2;
 const burst=legal(s).find(x=>x.kind==="burst"&&x.b===0&&x.c===4);assert.ok(burst,"burst targets");s=run(s,burst);assert.equal(s.result.winner,"white");assert.equal(s.score.white,3);
@@ -67,3 +67,11 @@ for(const [white,black,winner,reason] of [[0,0,"black","平行線"],[1.5,0,"whit
 let x=make([[27,"king","white"],[7,"knight","black"]]);assert.equal(x.round,1);x=run(x,legal(x).find(a=>a.kind==="move"));assert.equal(x.round,1);x=run(x,legal(x).find(a=>a.kind==="move"));assert.equal(x.round,2);
 x=make([[27,"king","white"],[7,"knight","black"]]);x.round=30;x.turn="black";advanceBattle(x,x.deadline);assert.deepEqual(x.result,{winner:"black",reason:"平行線"});
 console.log("30-round limit, crown comparison, Black tie-break and timeout pass tests passed.");
+
+ // Match the supplied Build 596 source: union soldier ranges, original ownership, core safety and revival level.
+s=make([[12,"soldier","white"],[27,"king","white"],[6,"soldier","black"]]);s.cells[12].unshift({k:"soldier",side:"white",original:"white",lv:1});assert.equal([...ranges(s,12)].filter(([,v])=>v.active).length,12);
+s=make([[17,"soldier","white"],[12,"scholar","black"],[27,"king","white"],[0,"core_2","black"]]);s.cells[12][0].original="white";s.cells[12][0].lv=3;s=run(s,{kind:"melee",a:17,b:12});assert.equal(s.dead.white[0].side,"white");assert.equal(s.dead.white[0].lv,3);assert.equal(s.dead.black.length,0);
+s=make([[30,"core_2","white"],[27,"king","white"],[6,"soldier","black"]]);s.score.black=1.5;assert.ok(!legal(s).some(a=>a.kind==="core_level"));s.dead.white.push({k:"scholar",side:"white",original:"white",lv:2});assert.ok(!legal(s).some(a=>a.kind==="revive"));
+s=make([[30,"core_2","white"],[27,"king","white"],[6,"soldier","black"]]);s.cells[27].unshift({k:"servant",side:"white",original:"white",lv:2});s=run(s,{kind:"core_level",a:30,b:27,index:0});assert.equal(s.cells[27][0].lv,3);
+s=make([[30,"core_2","white"],[27,"king","white"],[6,"soldier","black"]]);s.dead.white.push({k:"scholar",side:"white",original:"white",lv:2});s=run(s,{kind:"revive",a:30,b:30,index:0});assert.equal(top(s,30).lv,2);assert.equal(top(s,30).k,"scholar");
+console.log("Build 596 core and soldier regressions passed.");
