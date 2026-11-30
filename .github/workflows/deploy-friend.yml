@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 5
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Deployment skipped: Cloudflare credentials are not configured yet."
+            echo "::error::Cloudflare credentials are not configured."
+            exit 1
           fi
       - uses: actions/setup-node@v4
         if: steps.credentials.outputs.ready == 'true'
