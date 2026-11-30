@@ -7,6 +7,8 @@ on:
       - friend-worker.js
       - friend-room.mjs
       - friend-room.test.mjs
+      - friend-test-page.mjs
+      - friend-live.test.mjs
       - wrangler.jsonc
       - .github/workflows/deploy-friend.yml
 permissions:
@@ -48,4 +50,7 @@ jobs:
       - name: Verify deployed room backend
         if: steps.credentials.outputs.ready == 'true'
         run: |
-          curl --fail --silent --show-error --max-time 10 --retry 2 --retry-delay 3 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==false)process.exit(1);console.log("Room backend ready; public matchmaking remains disabled.")})'
+          curl --fail --silent --show-error --max-time 10 --retry 2 --retry-delay 3 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==false)process.exit(1);console.log("Room backend ready; game matchmaking remains disabled.")})'
+      - name: Verify two independent live sessions
+        if: steps.credentials.outputs.ready == 'true'
+        run: node friend-live.test.mjs

@@ -18,5 +18,23 @@
         "FriendRoom"
       ]
     }
+  ],
+  "ratelimits": [
+    {
+      "name": "TEST_LIMIT",
+      "namespace_id": "762301",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "ATTEMPT_LIMIT",
+      "namespace_id": "762302",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
   ]
 }
