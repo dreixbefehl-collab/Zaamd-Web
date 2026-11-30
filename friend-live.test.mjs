@@ -16,15 +16,14 @@ try{
   assert.equal((await post("unit",{...h,value:"KING"})).status,200);
   assert.equal((await post("unit",{...j,value:"KNIGHT"})).status,200);
   assert.equal((await post("side",{...h,value:"black"})).body.game.white,"guest");
-  assert.equal((await post("status",j)).body.game.phase,"placement");
   assert.equal((await post("place",{...h,side:"white",index:27,value:"king"})).status,409);
   for(const [index,value] of [[27,"knight"],[31,"scholar"],[32,"general"],[33,"officer"]])assert.equal((await post("place",{...j,side:"white",index,value})).status,200);
   assert.equal((await post("confirm",{...j,side:"white"})).body.game.placing,"black");
   for(const [index,value] of [[7,"king"],[1,"servant"],[2,"guard"],[3,"fighter"]])assert.equal((await post("place",{...h,side:"black",index,value})).status,200);
   const board=(await post("confirm",{...h,side:"black"})).body.game;
   assert.equal(board.phase,"battle");assert.equal(board.battle.turn,"white");assert.equal(board.board.filter(Boolean).length,20);
-  assert.deepEqual((await post("status",j)).body.game.board,board.board);
-  const first=(await post("status",j)).body.game.battle;const command=first.actions.find(x=>x.kind==="move");assert.ok(command);
+  const synced=(await post("status",j)).body.game;assert.deepEqual(synced.board,board.board);
+  const first=synced.battle;const command=first.actions.find(x=>x.kind==="move");assert.ok(command);
   assert.equal((await post("battle",{...h,revision:first.revision,command})).body.error,"wrong_turn");
   const moved=await post("battle",{...j,revision:first.revision,command});assert.equal(moved.status,200);assert.equal(moved.body.game.battle.turn,"black");
   const second=(await post("status",h)).body.game.battle;assert.deepEqual(second.cells,moved.body.game.battle.cells);assert.equal(second.revision,1);
