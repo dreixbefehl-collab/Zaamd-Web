@@ -79,7 +79,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   const token=input?.token;
   if(!room||typeof token!=="string"||!tokenPattern.test(token))return fail(404,"unavailable");
   const seat=token===room.host?"host":token===room.guest?"guest":null;
-  if(!seat)return fail(404,"unavailable");
+  if(!seat||room.left?.[seat])return fail(404,"unavailable");
   if(action==="status")return ok(view(code,room,seat));
   if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game)room.game={phase:"rps",round:1,hands:{},units:{},deadline:now+RPS_MS};return ok(view(code,room,seat))}
   if(["hand","unit","side"].includes(action)){
@@ -120,6 +120,13 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     if(result.error)return fail(409,result.error);
     g.battle=result.state;return ok(view(code,room,seat));
   }
-  if(action==="leave"){delete rooms[code];return ok({state:"closed"})}
+  if(action==="leave"){
+    if(room.game?.battle?.result){
+      room.left??={};room.left[seat]=true;
+      if(room.left[opposite(seat)])delete rooms[code];
+      else room.expiresAt=Math.min(room.expiresAt,now+60000);
+    }else delete rooms[code];
+    return ok({state:"closed"});
+  }
   return fail(400,"invalid_action");
 }

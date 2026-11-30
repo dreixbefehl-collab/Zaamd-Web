@@ -14,7 +14,7 @@ export class FriendRoom extends DurableObject {
       let budget=await this.ctx.storage.get("budget");
       if(!budget||budget.day!==day)budget={day,total:0,creates:0,joins:0};
       const action=path.slice(1);
-      if(budget.total>=1500||(action==="create"&&budget.creates>=60)||(action==="join"&&budget.joins>=240))return json({error:"daily_limit"},429);
+      if((budget.total>=1500&&action!=="leave")||budget.total>=1600||(action==="create"&&budget.creates>=60)||(action==="join"&&budget.joins>=240))return json({error:"daily_limit"},429);
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
       const rooms=await this.ctx.storage.get("rooms")??{};
