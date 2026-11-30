@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
-import { transition, prune } from "./friend-room.mjs";
+import { transition, prune, advancePlacement, nextAlarm } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
-const routes=["create","join","status","ready","leave","hand","unit","side"];
+const routes=["create","join","status","ready","leave","hand","unit","side","place","confirm"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
   async fetch(request){
@@ -26,10 +26,10 @@ export class FriendRoom extends DurableObject {
   }
   async save(rooms){
     const expiries=Object.values(rooms).map(r=>r.expiresAt);
-    if(expiries.length){await this.ctx.storage.setAlarm(Math.min(...expiries));await this.ctx.storage.put("rooms",rooms)}
+    if(expiries.length){await this.ctx.storage.setAlarm(nextAlarm(rooms));await this.ctx.storage.put("rooms",rooms)}
     else{await this.ctx.storage.delete("rooms");await this.ctx.storage.deleteAlarm()}
   }
-  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{const rooms=await this.ctx.storage.get("rooms")??{};prune(rooms,Date.now());await this.save(rooms)})}
+  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{const rooms=await this.ctx.storage.get("rooms")??{};prune(rooms,Date.now());advancePlacement(rooms,Date.now());await this.save(rooms)})}
 }
 async function smallBody(request){
   if(!request.body)return null;
@@ -41,7 +41,7 @@ async function smallBody(request){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
-    if(request.method==="GET"&&path==="/test")return new Response(testPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/test")return new Response(testPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
       if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:false,connectionTest:true});

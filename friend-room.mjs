@@ -4,13 +4,42 @@ const tokenPattern=/^[0-9a-f]{64}$/;
 export function randomToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("")}
 export function randomCode(){let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0]}while(n>=4294000000);return String(n%1000000).padStart(6,"0")}
 export function prune(rooms,now){for(const [code,room] of Object.entries(rooms))if(room.expiresAt<=now)delete rooms[code]}
+export const PLACE_MS=90000;
+const formations={KING:["king","servant","guard","fighter"],KNIGHT:["knight","scholar","general","officer"],EMPEROR:["emperor","cannon","sword","shield"]};
+const slots={white:[27,31,32,33],black:[7,1,2,3]};
+const opposite=s=>s==="host"?"guest":"host";
+function startPlacement(g,now){
+  g.phase="placement";g.placing="white";g.deadline=now+PLACE_MS;
+  g.board=Array.from({length:35},()=>null);
+  for(const side of ["white","black"]){
+    const row=side==="white"?25:5,back=side==="white"?30:0;
+    for(const i of [0,1,3,4])g.board[row+i]={k:"soldier",side};
+    for(const i of [0,4])g.board[back+i]={k:"core_2",side};
+  }
+}
+function pool(g,side){const seat=side==="white"?g.white:opposite(g.white);return formations[g.units[seat]].filter(k=>!slots[side].some(i=>g.board[i]?.k===k))}
+function finishPlacement(g,at){
+  const side=g.placing,remaining=pool(g,side);
+  for(const i of slots[side])if(!g.board[i])g.board[i]={k:remaining.shift(),side};
+  if(side==="white"){g.placing="black";g.deadline=at+PLACE_MS}
+  else{g.phase="battle_pending";g.placing=null;g.deadline=null}
+}
+export function advancePlacement(rooms,now){
+  for(const room of Object.values(rooms)){
+    const g=room.game;if(!g)continue;
+    if(g.phase==="placement_pending")startPlacement(g,now);
+    while(g.phase==="placement"&&g.deadline<=now)finishPlacement(g,g.deadline);
+  }
+}
+export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(r.game?.phase==="placement"?[r.game.deadline]:[])]))}
 export function transition(rooms,action,input,now,generateCode=randomCode,generateToken=randomToken){
   prune(rooms,now);
+  advancePlacement(rooms,now);
   const fail=(status,error)=>({status,body:{error}});
   const ok=(body)=>({status:200,body});
   const view=(code,room,seat)=>{
     const g=room.game;
-    return {code,seat,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null}:null};
+    return {code,seat,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
   };
   if(action==="create"){
     if(Object.keys(rooms).length>=MAX_ROOMS)return fail(503,"capacity");
@@ -58,8 +87,19 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     }else{
       if(g.phase!=="side"||seat!==g.winner)return fail(409,"wrong_phase");
       if(!["white","black"].includes(input.value))return fail(400,"invalid_input");
-      g.choice=input.value;g.white=input.value==="white"?seat:other;g.phase="placement_pending";
+      g.choice=input.value;g.white=input.value==="white"?seat:other;startPlacement(g,now);
     }
+    return ok(view(code,room,seat));
+  }
+  if(action==="place"||action==="confirm"){
+    const g=room.game;
+    if(g?.phase!=="placement"||seat!==(g.placing==="white"?g.white:opposite(g.white))||input.side!==g.placing)return fail(409,"wrong_phase");
+    const side=g.placing;
+    if(action==="place"){
+      if(!Number.isInteger(input.index)||!slots[side].includes(input.index))return fail(400,"invalid_input");
+      if(input.value===null){g.board[input.index]=null}
+      else{if(g.board[input.index]||!pool(g,side).includes(input.value))return fail(400,"invalid_input");g.board[input.index]={k:input.value,side}}
+    }else{if(pool(g,side).length)return fail(409,"incomplete");finishPlacement(g,now)}
     return ok(view(code,room,seat));
   }
   if(action==="leave"){delete rooms[code];return ok({state:"closed"})}
