@@ -5,13 +5,13 @@ import vm from 'node:vm';
 const original=readFileSync('mission.html','utf8');
 assert.ok(readFileSync('index.html','utf8').includes('href="mission.html"'));
 for(const m of original.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
-const anchor='intro();})();';assert.equal(original.split(anchor).length,2);
+const anchor="if(progressRead('training'))intro();else location.replace('index.html#training');})();";assert.equal(original.split(anchor).length,2);
 const html=original.replace(anchor,()=> "window.missionTest={state:()=>({turn,round,phase,patrol,stock:{...stock},cells:structuredClone(cells)}),fixture:(kind)=>{setup();clearTimeout(cpuTimer);cells=Array.from({length:35},()=>[]);cells[2]=[piece('knight','black')];cells[32]=[piece('fighter','white')];if(kind==='danger'){cells[32]=[];cells[7]=[piece('fighter','white')];turn='black'}if(kind==='respawn'){turn='black'}if(kind==='patrol'){cells[32]=[];cells[30]=[piece('fighter','white')];cells[27]=[piece('soldier','black')];turn='black'}if(kind==='limit'){round=10;cells[7]=[piece('soldier','black')]}if(kind==='escape'){round=10;cells[32]=[];cells[6]=[piece('fighter','white')]}if(kind==='kill'){cells[32]=[];cells[8]=[piece('fighter','white')];cells[8][0].lv=2}if(kind==='stock'){cells[32]=[];cells[17]=[piece('fighter','white')];cells[11]=[piece('soldier','black')]}render()},cpuAct,end};"+anchor);
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
 const p=await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});p.setDefaultTimeout(8000);const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.route('**/*',r=>new URL(r.request().url()).pathname==='/mission.html'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
-await p.goto('https://mission.invalid/mission.html');await p.getByRole('button',{name:'MISSION START',exact:true}).click();
+await p.addInitScript(()=>localStorage.setItem('zaamd-web.progress.v1.training','1'));await p.goto('https://mission.invalid/mission.html');await p.getByRole('button',{name:'MISSION START',exact:true}).click();
 const board=p.locator('#lcBoard button'),state=()=>p.evaluate(()=>window.missionTest.state()),fixture=k=>p.evaluate(k=>window.missionTest.fixture(k),k);
 assert.equal(await board.count(),35);assert.equal((await state()).cells.flat().length,3);assert.equal((await state()).cells[2][0].k,'knight');assert.equal((await state()).cells[7][0].k,'soldier');assert.equal((await state()).cells[32][0].k,'fighter');assert.equal((await state()).round,1);assert.ok((await p.locator('#lcStatus').innerText()).includes('10 手'));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 // Real opening: fighter moves diagonally, patrol advances one.
