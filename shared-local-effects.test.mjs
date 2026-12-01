@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+const source=readFileSync('index.html','utf8'),anchor="$('lcOpen').onclick=";
+assert.equal(source.split(anchor).length,2);
+const html=source.replace(anchor,()=> "window.localEffectsTest={fixture:(kind)=>{clearInterval(timer);phase='play';turn='white';round=1;sel=null;mode='';cells=Array.from({length:35},()=>[]);cells[34]=[piece('core_2','white')];cells[0]=[piece('core_2','black')];cells[17]=[piece('fighter','white')];cells[11]=[piece('soldier','black')];cells[29]=[piece('soldier','black')];if(kind==='merge')cells[11]=[piece('soldier','white')];if(kind==='melee')cells[12]=[piece('soldier','black')];if(kind==='win'){cells[11]=[piece('core_2','black')];score.white=1.5}else score.white=0;score.black=0;clock={white:900,black:900};last=Date.now();deadline=last+90000;render()},state:()=>({phase,turn,clock:{...clock},round,deadline,last,busy:lcBusy,cells:structuredClone(cells),score:{...score}})};"+anchor);
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+try{
+const p=await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname==='/battle-effects.js')return r.fulfill({contentType:'application/javascript',body:readFileSync('battle-effects.js','utf8')});return u.pathname==='/'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort()});
+await p.goto('https://effects.invalid/');await p.locator('#trOpen').click();await p.locator('#trStart').click();
+await p.evaluate(()=>{window.events=[];const snd=window.ZaamdBattleSound,play=snd.play;snd.play=name=>{events.push(name);play(name)}});
+await p.locator('#trSE').click();assert.equal(await p.locator('#trSE').getAttribute('aria-pressed'),'false');await p.locator('#trSE').click();assert.equal(await p.locator('#trSE').getAttribute('aria-pressed'),'true');
+await p.getByRole('button',{name:'つぎへ',exact:true}).click();await p.getByRole('button',{name:'つぎへ',exact:true}).click();await p.locator('#trBoard button').nth(33).click();await p.locator('#trBoard button').nth(22).click();await p.locator('.zaamd-effect-layer').waitFor();await p.waitForFunction(()=>!trBusy);assert.equal(await p.evaluate(()=>trCells[22].at(-1).k),'fighter');assert.equal(await p.evaluate(()=>trCells[18].at(-1).k),'king');assert.ok((await p.evaluate(()=>events)).includes('move'));
+await p.locator('#trBack').click();await p.locator('#trBack').click();await p.locator('#lcOpen').click();await p.getByRole('button',{name:'KING',exact:true}).click();await p.getByRole('button',{name:'KNIGHT',exact:true}).click();await p.getByRole('button',{name:'先攻 WHITE',exact:true}).click();
+assert.equal(await p.evaluate(()=>document.getElementById('bgm').volume),.24);assert.equal(await p.locator('#lcSE').getAttribute('aria-pressed'),'true');
+const board=p.locator('#lcBoard button'),state=()=>p.evaluate(()=>localEffectsTest.state()),fixture=k=>p.evaluate(k=>localEffectsTest.fixture(k),k);
+await fixture('move');await board.nth(17).click();await board.nth(21).click();await p.locator('.zaamd-effect-layer').waitFor();assert.equal((await state()).turn,'white');assert.equal((await state()).cells[17][0].k,'fighter');await p.waitForFunction(()=>!localEffectsTest.state().busy);assert.equal((await state()).cells[21][0].k,'fighter');assert.equal((await state()).turn,'black');
+await fixture('merge');await board.nth(17).click();await board.nth(11).click();await p.getByRole('button',{name:'合流',exact:true}).click();await p.waitForFunction(()=>!localEffectsTest.state().busy);assert.equal((await state()).cells[11].length,2);
+await fixture('melee');await board.nth(17).click();await board.nth(11).click();await p.getByRole('button',{name:'格闘',exact:true}).click();await p.waitForFunction(()=>!localEffectsTest.state().busy);assert.equal((await state()).cells[11][0].k,'fighter');assert.equal((await state()).cells[11][0].lv,2);
+await fixture('win');await board.nth(17).click();await board.nth(11).click();await p.getByRole('button',{name:'射撃',exact:true}).click();await p.locator('.zaamd-effect-layer').waitFor();assert.equal(await p.getByRole('dialog').count(),0);await p.getByRole('dialog').waitFor();assert.equal((await state()).score.white,3);assert.equal((await state()).cells[17][0].lv,2);const ev=await p.evaluate(()=>events);assert.ok(ev.includes('merge')&&ev.includes('melee')&&ev.includes('shoot')&&ev.includes('impact'));
+assert.deepEqual(errors,[]);console.log('Training scripted moves, local move, merge, melee, shot and victory ordering passed');
+}finally{await browser.close()}

@@ -20,3 +20,4 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node crown-local-merged.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node mission-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node mission-progress.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node shared-local-effects.test.mjs
