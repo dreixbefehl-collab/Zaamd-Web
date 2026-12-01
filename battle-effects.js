@@ -73,3 +73,57 @@ window.ZaamdBattleEffects=(()=>{
  }
  return {play};
 })();
+
+/* Pilot lines and portrait IDs from Android build 596; type SE transcoded from se_type.wav. */
+window.ZaamdPilotDialogue=(()=>{
+ const pilots={
+ king:['アーキン・バーン','king','おっとっと！','これでどうだい！？','僕をフリーにしたら……。','共に闘おう！','制圧完了！','ごめん！！'],
+ servant:['レイ・コール','attendant','やばい！退散～！','そこだ！！','狙い撃ち～！','お茶を濁すわ！','逃げてみなさいよ！','いつまでそこにいるのよ。'],
+ guard:['ジェイク・ペイド','guard','逃げろ～！','おー当たった！w','あーそこにいちゃいけない！','ちょっとここで休憩w','制圧しちゃった！','あ、やっちゃった！'],
+ fighter:['アーツ・ロイアー','fighter','急かすなよ。','オラオラオラ！！','ここだろう？','俺達の力見せてやろうぜ。','逃がさねえぞ。','あばよ……！'],
+ knight:['ブル・キル','knight','時間を稼ぐ。','逃げきれん。','……。','やれやれ。','そう慌てるな。','悪かったな。'],
+ scholar:['オース・アイン','scholar','フ、先を急ぐか。','こんなものも避けられないのか。','雨あられ……。','私の後ろにいるといい。','困ったものだな。','気の毒だが……。'],
+ general:['ファン・オエル','general','退避する。','退場してもらうわ。','失敗だったわね。','また会ったわね。','あら、こんにちは。','仕方ないわね。'],
+ officer:['ギル・ターク','officer','こっちだ。','ぬるいな。','こんなものか？','合流完了。','さあ、どうした。','予定変更だ。'],
+ emperor:['皇帝','emperor','……。','……！！','消え去れ。','……。','どうした。','終わりだ。'],
+ cannon:['砲','cannon','コッチダ！！','ハハハハハ！！','ワタシノテガラダ！','コレデドウカナ！','ンン……！！イイゾ！！','ンー！キモチイイ！'],
+ sword:['剣','sword','この距離だな……。','切り捨てる。','これでいいだろう。','行くぞ……！','逃げてみろ……。','とどめだ。'],
+ shield:['盾','shield','ん～とりあえずこうね。','これでいいかしら。','ん……！！','さて、と……。','あらら、、、','可哀想だけど……！']
+ };
+ const forms={1:'頃合だ。',2:'白兵戦と行こうか……。',3:'弾幕を張る。'},keys={move:2,melee:3,shoot:4,merge:5,suppress:6,destroy:7};
+ const sound=new Audio('data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/8yjEAAwYAv5fQRACbbcZMBuutAAPg+D4fiAEAQDEH8Rh+XD/gmD5/wx8QA/6y4P/1g+/yn+DgIAgGPoDCh4beD4a+D0Fvk3/8yjECg9xOsgBh4gADnBkKoa2ZCyj5MkONW9cWcGIgD0LKHOqHpF6K2mJdLqjY2//XRzJ36zqlt/5YSi3//RWNsWAeHAX4oD/8yjEBw0ZAtQBgoAAJuXCHn0kxjfFxpJmY4qKO+PgXAK4PJEzgWqHCpf5mYLNQJq6iZA//sAYZd/9NfLiJ4sO8FgsZMm84F3/8yjEDRBZIrgBh2gABKC8imvwbBZHBALw8Td0TJJ1hPBKABAEnGX/+Zkmbpl83/g+Bw+f/y4HPn//4fD5fT//8uoRhK8UiN7/8yjEBg6I8swBh4gASCHyHE8H9x85iJRPFEmjZ2q58OhAVJIkCrGylWrl1jJFEy/OhUt/iERM/8BKex3//YRY9NXO6lyPXAD/8yjEBgsQ1twBgngAkN/3k0fEJFf/qCa8NCdZz//2e7ao48ESE6ox3LgQCOBX5BCdn/rV8EM/OHdccQyAx1SRMEyMmQUt2Sf/8yjEFBGhHrABgpAARUKXJg0IIXwKaMJrkNMTVEa4pcRuQQvrWtm/l9I0LiJ+1vLkDgH/6Aib6//5u6vt/1m1AwR8OB3wkA//8yjECA7Y8swBhZAA5FhyRCDGtlIR8idNjyOjxZofwC5C5SGTIYRqkpNLNSeOuapflmi38s0W//U4oe//htniys4f8XFCm2j/8yjEBwyI2tQBhXgAeAb/wFYyVqfP/7Pe+SxT1t//0+q39/YHcP1Wq3icHHA08t7H6//6P/v9NVWejXaELHZYfrWYnkicFLH/8yjEDxApDqwBgZgAaeYmqKQ7DdAqkwA/QmJkiZCEylol4cA4E0KV3SU/m5x6NnTekKRN/fvUFXtT//em2KoWHeBx68MA8uX/8yjECQ748tABhYgAciAoNGNXKIqJsZmbvZLjmB8YKgZMgiRiME22RdjQ3LiBugeZ4jCAOM/imEP/Zr//6f/T3mNxZlzvDdj/8yjECAv5EtgBgmgAzNzEeo4PNF0A4WRMvkgSg9CUNBxAdw4i6SP9Bk3mSUGvuri/////1DCXDDzKWyADwCKJS4XJIkxcJo//8yjEExDSCqQBgaAAmKXkPAEchmidRLIWSl42O/bqpUbK/WtVJXS/+rqskv//9FdFSnWd//yrVCxUDAX66vnp38NKPL+HVnX/8yjECglYASwBwAAAXw0o8v4dWGlfDSg6v4dWd/JT3+6Vlp3xE8Sz1UxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yjEHwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=');sound.preload='auto';sound.volume=.85;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));let active=null;
+ function cancel(){active?.cleanup();active=null;try{sound.pause();sound.currentTime=0}catch{}}
+ function lineFor(piece,kind,options={}){const p=pilots[piece?.k];if(!p||options.silent)return null;const line=kind==='transform'?forms[options.form]:options.skill==='burst'?'そこは危ないよ！':options.skill==='accelerate'?'どこを見ている？':p[keys[kind]];return line?{name:p[0],asset:p[1],line}:null}
+ function create(board,info,dual){
+  const panels=[],texts=[];
+  for(const side of dual?['black','white']:['white']){
+   const panel=document.createElement('div');panel.className='zaamd-pilot-dialogue';panel.dataset.side=side;
+   Object.assign(panel.style,{position:'fixed',zIndex:'9890',pointerEvents:'none',boxSizing:'border-box',display:'flex',alignItems:'center',gap:'7px',padding:'3px 7px',background:'linear-gradient(110deg,#10141bf7,#263445f5)',border:'1px solid #b6a16c',borderRadius:'4px',color:'#fff',overflow:'hidden',transform:side==='black'?'rotate(180deg)':'none'});
+   const img=document.createElement('img');img.src='assets/pilots/'+info.asset+'.webp';img.alt='';Object.assign(img.style,{height:'100%',maxWidth:'26%',objectFit:'contain',flexShrink:'0'});
+   const copy=document.createElement('div');Object.assign(copy.style,{minWidth:'0',flex:'1',lineHeight:'1.2',overflowWrap:'anywhere'});
+   const name=document.createElement('div');name.textContent=info.name;Object.assign(name.style,{fontSize:'11px',color:'#dfc889',marginBottom:'2px'});
+   const line=document.createElement('div');line.className='zaamd-pilot-line';Object.assign(line.style,{fontSize:'clamp(12px,3.8vw,16px)',fontWeight:'600'});copy.append(name,line);panel.append(img,copy);document.body.append(panel);panels.push(panel);texts.push(line);
+  }
+  function position(){const b=board.getBoundingClientRect(),page=document.getElementById('lcPage');if(!page||page.hidden||!board.isConnected)return;
+   for(const panel of panels){const black=panel.dataset.side==='black',status=document.getElementById(black?'lcBlack':'lcWhite').getBoundingClientRect(),actions=document.getElementById(black?'lcBlackActions':'lcActions').getBoundingClientRect();
+    const start=black?Math.max(0,status.top):b.bottom+2,end=black?b.top-2:Math.min(innerHeight,Math.max(status.bottom,actions.bottom));const h=Math.min(82,Math.max(0,end-start));
+    Object.assign(panel.style,{left:status.left+'px',width:status.width+'px',top:(black?end-h:start)+'px',height:h+'px',visibility:h<22?'hidden':'visible'});panel.querySelector('img').style.maxHeight=h<38?'28px':'100%';panel.querySelector('.zaamd-pilot-line').style.fontSize=h<38?'11px':'clamp(12px,3.8vw,16px)';
+   }
+  }
+  position();window.addEventListener('resize',position);window.addEventListener('scroll',position,true);
+  return {texts,cleanup(){window.removeEventListener('resize',position);window.removeEventListener('scroll',position,true);panels.forEach(p=>p.remove())}};
+ }
+ async function run(board,piece,kind,options,dual,isCurrent,action){
+  const info=lineFor(piece,kind,options);if(!info){if(isCurrent())await action();return}
+  cancel();let view;try{view=create(board,info,dual)}catch{if(isCurrent())await action();return}active=view;
+  const started=performance.now(),chars=Array.from(info.line);
+  try{
+   if(window.ZaamdBattleSound?.isEnabled()){try{sound.currentTime=0;sound.play().catch(()=>{})}catch{}}
+   for(let i=1;i<=chars.length;i++){if(active!==view||!isCurrent())return;for(const el of view.texts)el.textContent=chars.slice(0,i).join('');await wait(Math.max(0,started+430*i/chars.length-performance.now()))}
+   await wait(Math.max(0,started+1030-performance.now()));if(active!==view||!isCurrent())return;
+   await action();await wait(Math.max(0,started+2050-performance.now()));
+  }finally{if(active===view){view.cleanup();active=null}}
+ }
+ return {run,cancel,lineFor};
+})();
