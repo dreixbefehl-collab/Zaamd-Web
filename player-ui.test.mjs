@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {chromium} from 'playwright-core';
+import {accountPage} from './player-page.mjs';
+const home=await readFile('index.html','utf8');
+const player={name:'アーキン',wins:3,losses:1,net:2};
+const credential='a'.repeat(32)+'.'+'b'.repeat(64);
+let signed=false;
+const server=createServer((req,res)=>{
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ res.end(req.url==='/player'?accountPage:home);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2});
+ await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route('**/account-api/*',async route=>{
+  const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
+  if(action==='register'){signed=true;return route.fulfill({json:{player,credential}})}
+  if(action==='login'&&body.credential===credential){signed=true;return route.fulfill({json:{player}})}
+  if(action==='profile'&&signed)return route.fulfill({json:{player}});
+  if(action==='logout'||action==='delete'){signed=false;return route.fulfill({json:{deleted:true}})}
+  return route.fulfill({status:401,json:{error:'invalid_credential'}});
+ });
+ await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#playerCount').textContent==='9');
+ assert.equal(await page.locator('#playerRanking tr').count(),6);
+ assert.equal(await page.locator('#playerRanking tr').first().innerText(),'1\t騎士0\t9／1\t+8');
+ assert.ok(await page.locator('#lcOpen').isVisible());
+ await page.locator('#trOpen').click();assert.equal(await page.locator('#playerHub').isVisible(),false);
+ await page.locator('#trBack').click();assert.equal(await page.locator('#playerHub').isVisible(),true);
+ await page.goto(origin+'/player');
+ await page.locator('#name').fill('アーキン');await page.locator('#register button').click();
+ await page.locator('#recoveryCode').waitFor({state:'visible'});
+ assert.equal(await page.locator('#recoveryCode').innerText(),credential);
+ assert.equal(await page.locator('#net').innerText(),'+2');
+ assert.equal(await page.locator('#rate').innerText(),'75%');
+ await page.locator('#saved').click();assert.equal(await page.locator('#recoveryCode').textContent(),'');
+ await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});
+ await page.locator('#credential').fill(credential);await page.locator('#login button').click();
+ await page.locator('#profile').waitFor({state:'visible'});
+ await page.reload();await page.locator('#profile').waitFor({state:'visible'});
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('#delete').click();await page.locator('#guest').waitFor({state:'visible'});
+ assert.equal(await page.locator('#profile').isVisible(),false);
+ console.log('Player mobile UI prototype tests passed (mock API only)');
+}finally{await browser?.close();await new Promise(r=>server.close(r));}
