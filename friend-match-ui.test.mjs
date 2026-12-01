@@ -50,6 +50,11 @@ try{
  await d.locator('#cancelMatch').click();await d.waitForFunction(()=>!document.getElementById('autoMatch').hidden);
  assert.match(await d.locator('#status').innerText(),/キャンセル/);
  assert.equal(queue.some(x=>!x.session),false);
+ // The public menu advertises the actual wild-match route.
+ const fs=await import('node:fs');
+ const home=fs.readFileSync('index.html','utf8');
+ assert.match(home,/<h2>ONLINE<\/h2><p>野良戦・自動マッチング<\/p><small>β版 OPEN<\/small>/);
+ assert.ok(home.includes('https://zaamd-friend.zaamd-support.workers.dev/test?online=1'));
  assert.deepEqual(errors,[]);
  console.log('Two mobile strangers matched, played READY flow, canceled spare queue, all AJAX mocked and no production traffic.');
 }finally{await b.close();}

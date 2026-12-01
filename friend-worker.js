@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
-const RELEASE="friend-lobby-v10";
+const RELEASE="friend-lobby-v11";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
