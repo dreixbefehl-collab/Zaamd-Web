@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {accountRequest,DAILY_ACCOUNT_REQUESTS} from './player-service.mjs';
+const backing=new Map();
+const storage={async transaction(fn){
+ const copy=structuredClone(backing);
+ const tx={get:async k=>structuredClone(copy.get(k)),put:async(k,v)=>{copy.set(k,structuredClone(v))}};
+ const result=await fn(tx);backing.clear();for(const [k,v] of copy)backing.set(k,v);return result;
+}};
+const now=100000;
+const a=await accountRequest(storage,'register',{name:'アーキン'},now);
+assert.equal(a.status,200);
+const credential=a.body.credential;
+assert.equal((await accountRequest(storage,'register',{name:'アーキン'},now)).status,409);
+assert.equal((await accountRequest(storage,'login',{credential},now)).body.player.name,'アーキン');
+assert.equal((await accountRequest(storage,'profile',{credential:'invalid'},now)).status,401);
+assert.deepEqual((await accountRequest(storage,'ranking',{},now)).body,{registeredCount:1,top:[]});
+assert.equal(JSON.stringify([...backing]).includes(credential),false);
+assert.equal((await accountRequest(storage,'delete',{credential},now)).status,400);
+assert.equal((await accountRequest(storage,'delete',{credential,confirm:true},now)).status,200);
+assert.equal((await accountRequest(storage,'login',{credential},now)).status,401);
+assert.equal((await accountRequest(storage,'ranking',{},now)).body.registeredCount,0);
+backing.set('account-budget-v1',{day:0,requests:DAILY_ACCOUNT_REQUESTS,registrations:0});
+assert.equal((await accountRequest(storage,'ranking',{},now)).status,429);
+assert.equal((await accountRequest(storage,'ranking',{},now+86400000)).status,200);
+console.log('Account persistence prototype tests passed');
