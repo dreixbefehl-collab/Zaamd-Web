@@ -35,4 +35,12 @@ rooms={};queue=[];budget={total:19999,creates:0,joins:0};
 assert.equal(call("match").body.error,"admission_limit");
 rooms={};queue=[];budget={total:0,creates:60,joins:0};
 assert.equal(call("match").body.error,"admission_limit");
+// If 10 rooms are alive, a waiting client does not acquire an additional room.
+rooms={};queue=[];budget={total:0,creates:0,joins:0};
+const first=call("match").body;
+assert.equal(Object.keys(rooms).length,0);
+for(let i=0;i<MAX_ROOMS;i++)rooms[String(i).padStart(6,"0")]={expiresAt:now+WAIT_MS};
+assert.equal(call("match").body.error,"capacity");
+assert.equal(queue.length,1);
+assert.equal(call("cancelMatch",{token:first.token}).body.state,"cancelled");
 console.log("Matchmaking: search, match, secure tokens, ready, expiry, cancel, full rooms, budget limits passed.");

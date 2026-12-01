@@ -24,6 +24,7 @@ export class FriendRoom extends DurableObject {
       const before=JSON.stringify(rooms);
       let result;
       if(action==="match"||action==="cancelMatch"){
+        prune(rooms,now);advancePlacement(rooms,now);
         const queue=await this.ctx.storage.get("matchQueue")??[];
         const beforeQueue=JSON.stringify(queue);
         result=matchTransition(rooms,queue,action,input,now,budget);
