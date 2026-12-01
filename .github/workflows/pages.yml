@@ -28,21 +28,7 @@ jobs:
           needs_worker=no
           if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE_SHA" ]; then
             changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename')
-            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|player-.*\.mjs|community-page\.mjs|wrangler\.jsonc|\.github/workflows/deploy-friend\.yml)
-          cp index.html news.html *.jpg *.mp3 site/
-          unzip -o Zaamd_Web_DATABASE_assets.zip -d site
-          mkdir -p site/community-bgm
-          unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
-          test "$(find site/community-bgm -type f -name '*.mp3' | wc -l)" -eq 4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - name: Wait for Pages artifact metadata
-        run: sleep 30
-      - uses: actions/deploy-pages@v4
-        id: deployment
-; then needs_worker=yes; fi
+            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|player-.*\.mjs|community-page\.mjs|wrangler\.jsonc|\.github/workflows/deploy-friend\.yml)$'; then needs_worker=yes; fi
           fi
           if [ "$needs_worker" = yes ]; then
             ready=no
