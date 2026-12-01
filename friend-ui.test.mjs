@@ -25,10 +25,10 @@ async function session(seat,token,width,height){
    }
   }
   if(url.pathname.endsWith("/battle-effects.js"))return route.fulfill({contentType:"application/javascript",body:readFileSync("battle-effects.js","utf8")});
-  if(url.pathname.includes("/assets/pieces/")){
+  if(url.pathname.includes("/assets/pieces/")||url.pathname.includes("/assets/pilots/")){
    const name=decodeURIComponent(url.pathname.split("/Zaamd-Web/")[1]);
    if(!assetNames.has(name))missing.add(name);
-   if(assetNames.has(name))return route.fulfill({contentType:"image/png",body:execFileSync("unzip",["-p","Zaamd_Web_DATABASE_assets.zip",name],{maxBuffer:4*1024*1024})});
+   if(assetNames.has(name))return route.fulfill({contentType:name.endsWith(".webp")?"image/webp":"image/png",body:execFileSync("unzip",["-p","Zaamd_Web_DATABASE_assets.zip",name],{maxBuffer:4*1024*1024})});
   }
   return route.abort();
  });
@@ -66,18 +66,25 @@ try{
  assert.ok(await white.locator("#pboard .future-range").count()>0);
  assert.ok(await cell(white,27).locator(".cell-label").getByText("Pu0",{exact:true}).isVisible());
  for(const page of [white,black]){const sizing=await page.locator("#pboard").evaluate(board=>{const cell=board.querySelector("button:has(.stats)"),img=cell.querySelector("img"),label=cell.querySelector(".cell-label");const b=cell.getBoundingClientRect(),i=img.getBoundingClientRect(),l=label.getBoundingClientRect();return {board:board.getBoundingClientRect().width,viewport:innerWidth,image:i.height/b.height,label:l.height/b.height,overflow:label.scrollWidth>label.clientWidth+1}});assert.ok(sizing.board>=sizing.viewport*.90,JSON.stringify(sizing));assert.ok(sizing.image>=.90,JSON.stringify(sizing));assert.ok(sizing.label<=.25,JSON.stringify(sizing));assert.equal(sizing.overflow,false,JSON.stringify(sizing));}
+ assert.equal(await white.locator("#battleDialogue").getAttribute("aria-pressed"),"true");assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"true");
+ await black.locator("#battleDialogue").click();assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"false");assert.equal(await white.locator("#battleDialogue").getAttribute("aria-pressed"),"true");await black.locator("#battleDialogue").click();
+ const before=await white.locator("#pboard").boundingBox();
  await white.getByRole("button",{name:"変形 2式",exact:true}).click();
+ await white.locator(".zaamd-pilot-dialogue").waitFor({state:"attached"});assert.equal(await white.locator(".zaamd-pilot-dialogue").count(),1);
+ assert.equal(await white.locator(".zaamd-pilot-dialogue img").getAttribute("src"),"https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pilots/knight.webp");
+ assert.equal((await white.locator("#pboard").boundingBox()).width,before.width);
+ await white.waitForFunction(()=>document.querySelector(".zaamd-pilot-line")?.textContent==="白兵戦と行こうか……。");
  await white.locator(".zaamd-transform-piece").waitFor();
  assert.match(await white.locator(".zaamd-transform-piece").getAttribute("src"),/white_knight_2\.png$/);
  await white.getByText("相手の手番",{exact:true}).waitFor();
  assert.match(await cell(white,27).locator("img").getAttribute("src"),/white_knight_2\.png$/);
- await refresh(black);await black.locator(".zaamd-transform-piece").waitFor();await black.getByText("自分の手番",{exact:true}).waitFor();
- const state=rooms[code].game.battle,move=legal(state).find(a=>a.kind==="move");
+ await refresh(black);await black.locator(".zaamd-pilot-dialogue").waitFor({state:"attached"});await black.waitForFunction(()=>document.querySelector(".zaamd-pilot-line")?.textContent==="白兵戦と行こうか……。");assert.equal(await black.locator(".zaamd-pilot-dialogue").evaluate(e=>getComputedStyle(e).transform),"none");await black.locator(".zaamd-transform-piece").waitFor();await black.getByText("自分の手番",{exact:true}).waitFor();
+ await black.locator("#battleDialogue").click();assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"false");const state=rooms[code].game.battle,move=legal(state).find(a=>a.kind==="move");
  assert.ok(move);
  await cell(black,34-move.a).click();
  await cell(black,34-move.b).click();
  await black.getByRole("button",{name:"移動",exact:true}).click();
- await black.locator(".zaamd-effect-layer").waitFor();
+ await black.locator(".zaamd-effect-layer").waitFor();assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0);
  await black.getByText("相手の手番",{exact:true}).waitFor();
  await refresh(white);await white.locator(".zaamd-effect-layer").waitFor();await white.getByText("自分の手番",{exact:true}).waitFor();
  assert.equal(await white.evaluate(()=>document.getElementById("music").volume),.24);assert.equal(rooms[code].game.battle.lastAction.kind,"move");

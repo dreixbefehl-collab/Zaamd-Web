@@ -103,17 +103,17 @@ window.ZaamdPilotDialogue=(()=>{
  function setEnabled(value){enabled=Boolean(value);try{localStorage.setItem('zaamd-web.pilot-dialogue',enabled?'on':'off')}catch{}}
  function bind(ids){const buttons=ids.map(id=>document.getElementById(id)).filter(Boolean);const sync=()=>{for(const el of buttons){el.textContent='セリフ '+(enabled?'ON':'OFF');el.setAttribute('aria-pressed',String(enabled))}};for(const el of buttons)el.onclick=()=>{if(document.body.classList.contains('battle-fx-busy')||document.body.classList.contains('mission-animating'))return;setEnabled(!enabled);sync()};sync()}
  function lineFor(piece,kind,options={}){const p=pilots[piece?.k];if(!p||options.silent)return null;const line=kind==='transform'?forms[options.form]:options.skill==='burst'?'そこは危ないよ！':options.skill==='accelerate'?'どこを見ている？':p[keys[kind]];return line?{name:p[0],asset:p[1],line}:null}
- function create(board,info,dual){
+ function create(board,info,dual,options={}){
   const panels=[],texts=[];
   for(const side of dual?['black','white']:['white']){
    const panel=document.createElement('div');panel.className='zaamd-pilot-dialogue';panel.dataset.side=side;
    Object.assign(panel.style,{position:'fixed',zIndex:'9890',pointerEvents:'none',boxSizing:'border-box',display:'flex',alignItems:'center',gap:'7px',padding:'3px 7px',background:'linear-gradient(110deg,#10141bf7,#263445f5)',border:'1px solid #b6a16c',borderRadius:'4px',color:'#fff',overflow:'hidden',transform:side==='black'?'rotate(180deg)':'none'});
-   const img=document.createElement('img');img.src='assets/pilots/'+info.asset+'.webp';img.alt='';Object.assign(img.style,{height:'100%',maxWidth:'26%',objectFit:'contain',flexShrink:'0'});
+   const img=document.createElement('img');img.src=(options.assetRoot||'')+'assets/pilots/'+info.asset+'.webp';img.alt='';Object.assign(img.style,{height:'100%',maxWidth:'26%',objectFit:'contain',flexShrink:'0'});
    const copy=document.createElement('div');Object.assign(copy.style,{minWidth:'0',flex:'1',lineHeight:'1.2',overflowWrap:'anywhere'});
    const name=document.createElement('div');name.textContent=info.name;Object.assign(name.style,{fontSize:'11px',color:'#dfc889',marginBottom:'2px'});
    const line=document.createElement('div');line.className='zaamd-pilot-line';Object.assign(line.style,{fontSize:'clamp(12px,3.8vw,16px)',fontWeight:'600'});copy.append(name,line);panel.append(img,copy);document.body.append(panel);panels.push(panel);texts.push(line);
   }
-  function position(){const b=board.getBoundingClientRect(),page=document.getElementById('lcPage');if(!page||page.hidden||!board.isConnected)return;
+  function position(){const b=board.getBoundingClientRect();if(!board.isConnected)return;if(options.remote){const panel=panels[0],h=66,below=innerHeight-b.bottom-2,above=b.top-2;const bottom=below>=h,top=bottom?b.bottom+2:above>=h?b.top-h-2:Math.max(0,Math.min(innerHeight-h,b.bottom+2));Object.assign(panel.style,{left:b.left+'px',width:b.width+'px',top:top+'px',height:h+'px',visibility:bottom||above>=h?'visible':'hidden'});return}const page=document.getElementById('lcPage');if(!page||page.hidden)return;
    for(const panel of panels){const black=panel.dataset.side==='black',status=document.getElementById(black?'lcBlack':'lcWhite').getBoundingClientRect(),actions=document.getElementById(black?'lcBlackActions':'lcActions').getBoundingClientRect();
     const start=black?Math.max(0,status.top):b.bottom+2,end=black?b.top-2:Math.min(innerHeight,Math.max(status.bottom,actions.bottom));const h=Math.min(82,Math.max(0,end-start));
     Object.assign(panel.style,{left:status.left+'px',width:status.width+'px',top:(black?end-h:start)+'px',height:h+'px',visibility:h<22?'hidden':'visible'});panel.querySelector('img').style.maxHeight=h<38?'28px':'100%';panel.querySelector('.zaamd-pilot-line').style.fontSize=h<38?'11px':'clamp(12px,3.8vw,16px)';
@@ -124,7 +124,7 @@ window.ZaamdPilotDialogue=(()=>{
  }
  async function run(board,piece,kind,options,dual,isCurrent,action){
   const info=enabled?lineFor(piece,kind,options):null;if(!info){if(isCurrent())await action();return}
-  cancel();let view;try{view=create(board,info,dual)}catch{if(isCurrent())await action();return}active=view;
+  cancel();let view;try{view=create(board,info,dual,options)}catch{if(isCurrent())await action();return}active=view;
   const started=performance.now(),chars=Array.from(info.line);
   try{
    if(window.ZaamdBattleSound?.isEnabled())window.ZaamdBattleSound.play('pilot_type');
@@ -133,5 +133,5 @@ window.ZaamdPilotDialogue=(()=>{
    await action();await wait(Math.max(0,started+2050-performance.now()));
   }finally{if(active===view){view.cleanup();active=null}}
  }
- return {run,cancel,lineFor,setEnabled,isEnabled:()=>enabled,bind,stopSound};
+ return {run,cancel,lineFor,setEnabled,isEnabled:()=>enabled,bind,stopSound,supportsRemote:true};
 })();
