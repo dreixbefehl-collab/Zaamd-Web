@@ -30,6 +30,8 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node community-ui.test.mjs
+          mkdir -p test-bgm
+          unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d test-bgm
           CHROME_BIN="$(command -v google-chrome)" node community-bgm.test.mjs
       - name: Test account endpoints in isolated local Worker
         run: |
