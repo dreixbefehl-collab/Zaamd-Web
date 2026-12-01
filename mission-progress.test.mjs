@@ -18,7 +18,7 @@ assert.equal(await p.locator('#trText').innerText(),'TRAINING CLEAR！');
 assert.equal(await p.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.training')),'1');
 await p.getByRole('button',{name:'TRAINING MENU',exact:true}).click();assert.equal(await p.locator('#trBasicState').innerText(),'CLEAR');assert.equal(await p.locator('#trMissionLink').isVisible(),true);
 await p.reload();assert.equal(await p.locator('#trMissionLink').isVisible(),true);
-await p.locator('#trMissionLink').click();await p.getByRole('button',{name:'MISSION START',exact:true}).click();
+await p.locator('#trMissionLink').click();await p.locator('#introSound').click();await p.getByRole('button',{name:'タップして説明を表示'}).click();await p.getByRole('button',{name:'全文表示',exact:true}).click();await p.getByRole('button',{name:'MISSION START',exact:true}).click();
 const board=p.locator('#lcBoard button');
 for(const [a,b] of [[32,26],[26,20],[20,11],[11,0]]){await board.nth(a).click();await board.nth(b).click();await p.waitForTimeout(2100);await p.waitForFunction(()=>document.querySelector('.lc-result')||document.getElementById('lcStatus').textContent.includes('あなたの手番'))}
 assert.ok((await p.getByRole('dialog').innerText()).includes('CLEAR'));
