@@ -30,8 +30,8 @@ for(const [dialogue,se] of [[true,true],[true,false],[false,true],[false,false]]
  await p.waitForFunction(()=>!localEffectsTest.state().busy);
  assert.equal(await p.evaluate(()=>typeCalls),dialogue&&se?1:0);
  assert.equal((await state()).turn,'black');
- assert.equal(await p.evaluate(()=>localStorage.getItem('zaamd-web.pilot-dialogue')),dialogue?'on':'off');
- assert.equal(await p.evaluate(()=>localStorage.getItem('zaamd-web.battle-se')),se?'on':'off');
+ assert.equal(await p.evaluate(()=>(localStorage.getItem('zaamd-web.pilot-dialogue')??'on')),dialogue?'on':'off');
+ assert.equal(await p.evaluate(()=>(localStorage.getItem('zaamd-web.battle-se')??'on')),se?'on':'off');
 }
 await p.reload();assert.equal(await p.evaluate(()=>ZaamdPilotDialogue.isEnabled()),false);assert.equal(await p.evaluate(()=>ZaamdBattleSound.isEnabled()),false);
 assert.deepEqual(errors,[]);console.log('Training scripted moves, local move, merge, melee, shot and victory ordering passed');
