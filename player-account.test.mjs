@@ -55,3 +55,7 @@ assert.equal(reservedGuestName([old],'OLD',180*DAY),false);
 
 assert.equal(reservedGuestName([], '管 理 者',now),true);
 assert.equal(reservedGuestName([], '名無しの騎士',now),false);
+
+assert.equal(cleanName('Zar1.'),'Zar1.');
+assert.equal(cleanName('...'),null);
+assert.equal(cleanName('Zar1．'),'Zar1.');

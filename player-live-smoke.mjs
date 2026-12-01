@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 const base='https://zaamd-friend.zaamd-support.workers.dev';
 const community='https://zaamd-community.zaamd-support.workers.dev';
-const name='T'+randomBytes(4).toString('hex').slice(0,7);
+const name='T'+randomBytes(4).toString('hex').slice(0,6)+'.';
 const password=randomBytes(24).toString('hex');
 const post=async(origin,path,data,cookie='')=>{
  const r=await fetch(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
@@ -13,7 +13,7 @@ let cookie='';
 try{
  const h=await fetch(base+'/health',{signal:AbortSignal.timeout(10000)});assert.equal(h.status,200);assert.equal((await h.json()).accountApi,true);
  const ch=await fetch(community+'/health',{signal:AbortSignal.timeout(10000)});const cv=await ch.json();assert.equal(cv.accountBridge,true);assert.equal(cv.postingEnabled,true);
- const reg=await acct('register',{name,password,agreed:true});assert.equal(reg.status,200,'Registration status: '+reg.status);cookie=reg.cookie;assert.ok(cookie);
+ const reg=await acct('register',{name,password,agreed:true});assert.equal(reg.status,200,'Registration status: '+reg.status+' '+String(reg.body.error??''));cookie=reg.cookie;assert.ok(cookie);
  assert.match(reg.setCookie,/HttpOnly/i);assert.match(reg.setCookie,/Secure/i);assert.equal(reg.body.session,undefined);
  const profile=await acct('profile',{},cookie);assert.equal(profile.status,200);assert.equal(profile.body.player.name,name);assert.equal(profile.body.player.wins,0);
  const wrong=await acct('login',{name,password:password+'wrong'});assert.equal(wrong.status,401);

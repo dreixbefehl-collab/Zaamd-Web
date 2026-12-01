@@ -1,6 +1,7 @@
-import {pbkdf2,randomBytes,createHash,timingSafeEqual} from 'node:crypto';
-// Prototype: verify KDF CPU cost in the actual Worker before enabling accounts.
+import {scrypt,pbkdf2,randomBytes,createHash,timingSafeEqual} from 'node:crypto';
+// scrypt parameters follow OWASP's minimum recommended configuration.
 export const DAY=86400000, DORMANT_MS=90*DAY, DELETE_MS=180*DAY, SESSION_MS=30*DAY, KDF_ITERATIONS=600000;
+const SCRYPT_OPTIONS={N:16384,r:8,p:5,maxmem:32*1024*1024};
 const idPattern=/^[a-f0-9]{32}$/;
 const sessionPattern=/^[a-f0-9]{64}$/;
 const nameKey=name=>name.normalize('NFKC').trim().toLowerCase();
@@ -11,11 +12,11 @@ export function reservedGuestName(players,name,now){
  return ['管理者','運営','公式'].includes(k)||players.some(p=>now-p.lastActive<DELETE_MS&&guestNameKey(p.name)===k);
 }
 const hashToken=token=>createHash('sha256').update(token).digest('hex');
-const derive=(password,salt)=>new Promise((resolve,reject)=>pbkdf2(password,Buffer.from(salt,'hex'),KDF_ITERATIONS,32,'sha256',(e,key)=>e?reject(e):resolve(key)));
+const derive=(password,salt,algorithm='scrypt-v1')=>new Promise((resolve,reject)=>{const done=(e,key)=>e?reject(e):resolve(key);if(algorithm==='scrypt-v1')scrypt(password,Buffer.from(salt,'hex'),32,SCRYPT_OPTIONS,done);else if(algorithm==='pbkdf2-v1')pbkdf2(password,Buffer.from(salt,'hex'),KDF_ITERATIONS,32,'sha256',done);else reject(Error('unsupported password algorithm'))});
 export function cleanName(value){
  if(typeof value!=='string')return null;
  const name=value.trim().normalize('NFKC');
- if(!name||[...name].length>8||!/^[\p{L}\p{N}\p{M}_・ -]+$/u.test(name)||['guest','ゲスト','名無しの騎士','管理者','運営','公式'].includes(guestNameKey(name)))return null;
+ if(!name||!/[\p{L}\p{N}]/u.test(name)||[...name].length>8||!/^[\p{L}\p{N}\p{M}_・ .-]+$/u.test(name)||['guest','ゲスト','名無しの騎士','管理者','運営','公式'].includes(guestNameKey(name)))return null;
  return name;
 }
 export const validPassword=p=>typeof p==='string'&&[...p].length>=8&&[...p].length<=128&&!/[\u0000-\u001f\u007f]/.test(p);
@@ -31,14 +32,14 @@ export async function registerPlayer(players,value,password,now=Date.now()){
  if(players.some(p=>guestNameKey(p.name)===guestNameKey(name)))return {error:'name_taken'};
  const id=randomBytes(16).toString('hex'),salt=randomBytes(16).toString('hex');
  const passwordHash=(await derive(password,salt)).toString('hex');
- const p={id,name,salt,passwordHash,wins:0,losses:0,createdAt:now,lastActive:now,sessions:[]};
+ const p={id,name,salt,passwordHash,algorithm:'scrypt-v1',wins:0,losses:0,createdAt:now,lastActive:now,sessions:[]};
  players.push(p);return {player:publicPlayer(p),session:issueSession(p,now)};
 }
 export async function authenticate(players,name,password,now=Date.now()){
  const cleaned=cleanName(name);
  if(!cleaned||!validPassword(password))return null;
  const p=players.find(p=>nameKey(p.name)===nameKey(cleaned)&&now-p.lastActive<DELETE_MS);
- const actual=await derive(password,p?.salt??'0'.repeat(32));
+ const actual=await derive(password,p?.salt??'0'.repeat(32),p?(p.algorithm??'pbkdf2-v1'):'scrypt-v1');
  const expected=Buffer.from(p?.passwordHash??'0'.repeat(64),'hex');
  return timingSafeEqual(actual,expected)&&p?p:null;
 }

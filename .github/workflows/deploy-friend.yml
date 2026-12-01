@@ -79,7 +79,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           for attempt in {1..5}; do
-            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v12"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
+            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v13"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
             if [[ "$attempt" != "5" ]]; then sleep 10; fi
           done
           exit 1
