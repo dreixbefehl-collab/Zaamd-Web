@@ -1,34 +1,46 @@
-import {registerPlayer,authenticate,publicPlayer,leaderboard} from './player-account.mjs';
-// Prototype limits, intentionally conservative; not a public capacity promise.
+import {registerPlayer,authenticate,publicPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession} from './player-account.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
-const ok=body=>({status:200,body}), fail=(status,error)=>({status,body:{error}});
-export async function accountRequest(storage,action,input={},now=Date.now()){
- if(!['register','login','profile','ranking','delete'].includes(action))return fail(404,'not_found');
+const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
+const KEY='players-v2',BUDGET='account-budget-v2';
+// Intended for an internal alarm only. Never expose this function as a public action.
+export async function purgeInactive(storage,now=Date.now()){
+ return storage.transaction(async tx=>{const p=await tx.get(KEY)??[],live=prunePlayers(p,now);await tx.put(KEY,live);return p.length-live.length});
+}
+// Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
+// and remove the returned session from JSON before sending to the browser.
+export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
+ if(!['register','login','profile','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
-  const players=await tx.get('players-v1')??[];
+  const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
+  if(before!==JSON.stringify(players))await tx.put(KEY,players);
   const day=Math.floor(now/86400000);
-  let budget=await tx.get('account-budget-v1');
+  let budget=await tx.get(BUDGET);
   if(!budget||budget.day!==day)budget={day,requests:0,registrations:0};
   if(budget.requests>=DAILY_ACCOUNT_REQUESTS)return fail(429,'account_limit');
-  budget.requests++;
-  await tx.put('account-budget-v1',budget);
-  if(action==='ranking')return ok(leaderboard(players));
+  budget.requests++;await tx.put(BUDGET,budget);
+  if(action==='ranking')return ok(leaderboard(players,now));
   if(action==='register'){
+   if(input.agreed!==true)return fail(400,'agreement_required');
    if(players.length>=MAX_PLAYERS||budget.registrations>=DAILY_REGISTRATIONS)return fail(429,'registration_limit');
-   const result=await registerPlayer(players,input.name,now);
+   const result=await registerPlayer(players,input.name,input.password,now);
    if(result.error)return fail(result.error==='name_taken'?409:400,result.error);
-   budget.registrations++;
-   await tx.put('account-budget-v1',budget);
-   await tx.put('players-v1',players);
-   return ok(result);
+   budget.registrations++;await tx.put(BUDGET,budget);await tx.put(KEY,players);
+   return {...ok({player:result.player}),session:result.session};
   }
-  const player=await authenticate(players,input.credential);
-  if(!player)return fail(401,'invalid_credential');
+  if(action==='login'){
+   const p=await authenticate(players,input.name,input.password,now);
+   if(!p)return fail(401,'invalid_credential');
+   const token=issueSession(p,now);await tx.put(KEY,players);
+   return {...ok({player:publicPlayer(p)}),session:token};
+  }
+  const p=sessionPlayer(players,session,now,false);
+  if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
+  if(!p)return fail(401,'invalid_credential');
   if(action==='delete'){
    if(input.confirm!==true)return fail(400,'confirmation_required');
-   await tx.put('players-v1',players.filter(p=>p.id!==player.id));
-   return ok({deleted:true});
+   await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
-  return ok({player:publicPlayer(player)});
+  sessionPlayer(players,session,now);await tx.put(KEY,players);
+  return {...ok({player:publicPlayer(p)}),session};
  });
 }

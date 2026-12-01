@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
-import {registerPlayer,authenticate,leaderboard,recordOnlineResult,cleanName} from './player-account.mjs';
-const players=[];
-const a=await registerPlayer(players,'アーキン',1),b=await registerPlayer(players,'ブル',2);
-assert.equal((await authenticate(players,a.credential)).name,'アーキン');
-assert.equal(await authenticate(players,a.credential.slice(0,-1)+(a.credential.endsWith('0')?'1':'0')),null);
-assert.equal(await authenticate(players,'wrong'),null);
-assert.equal((await registerPlayer(players,' アーキン ')).error,'name_taken');
+import {registerPlayer,authenticate,leaderboard,recordOnlineResult,cleanName,sessionPlayer,prunePlayers,DAY} from './player-account.mjs';
+const players=[],now=1000,password='test password 123';
+const a=await registerPlayer(players,'アーキン',password,now),b=await registerPlayer(players,'ブル',password,now+1);
+assert.equal((await authenticate(players,'アーキン',password,now)).name,'アーキン');
+assert.equal(await authenticate(players,'アーキン','bad password',now),null);
+assert.equal(await authenticate(players,'wrong',password,now),null);
+assert.equal((await registerPlayer(players,' アーキン ',password,now)).error,'name_taken');
+assert.equal((await registerPlayer(players,'レイ','short',now)).error,'invalid_password');
 assert.equal(cleanName('GUEST'),null);
 assert.equal(cleanName('１２３４５６７８９'),null);
 assert.equal(cleanName('<script>'),null);
-assert.equal(JSON.stringify(players).includes(a.credential),false);
-assert.deepEqual(leaderboard(players),{registeredCount:2,top:[]});
+assert.notEqual(players[0].salt,players[1].salt);
+assert.notEqual(players[0].passwordHash,players[1].passwordHash);
+assert.equal(JSON.stringify(players).includes(password),false);
+assert.equal(JSON.stringify(players).includes(a.session),false);
+assert.equal(sessionPlayer(players,a.session,now+DAY).name,'アーキン');
+assert.equal(sessionPlayer(players,a.session,now+32*DAY),null);
+assert.deepEqual(leaderboard(players,now),{registeredCount:2,top:[]});
 const room=(host,guest,winner='white',autoMatch=true,white='host')=>({autoMatch,playerIds:{host,guest},game:{phase:'battle',white,battle:{result:{winner}}}});
 let r=room(players[0].id,players[1].id);
 assert.equal(recordOnlineResult(r,players),true);
@@ -24,12 +30,18 @@ assert.equal(recordOnlineResult(room(players[0].id,players[1].id,'white',false),
 assert.equal(recordOnlineResult(room(players[0].id,players[0].id),players),false);
 assert.equal(recordOnlineResult(room(players[0].id,players[1].id,null),players),false);
 assert.equal(recordOnlineResult(room(null,null),players),false);
-for(let i=0;i<7;i++){await registerPlayer(players,'騎士'+i,10+i);players.at(-1).wins=i+1;players.at(-1).losses=1;}
-const ranking=leaderboard(players);
+for(let i=0;i<7;i++){await registerPlayer(players,'騎士'+i,password,now+10+i);players.at(-1).wins=i+1;players.at(-1).losses=1;}
+const ranking=leaderboard(players,now+DAY);
 assert.equal(ranking.registeredCount,9);assert.equal(ranking.top.length,6);
 assert.equal(ranking.top[0].name,'騎士6');assert.equal(ranking.top[0].net,6);
 assert.equal(ranking.top[5].net,1);
 assert.equal(JSON.stringify(ranking).includes('credential'),false);
-const tie=[{id:'b',name:'B',wins:4,losses:2,createdAt:2},{id:'a',name:'A',wins:3,losses:1,createdAt:1}];
-assert.equal(leaderboard(tie).top[0].name,'B');
+const tie=[{id:'b',name:'B',wins:4,losses:2,createdAt:2,lastActive:now},{id:'a',name:'A',wins:3,losses:1,createdAt:1,lastActive:now}];
+assert.equal(leaderboard(tie,now).top[0].name,'B');
 console.log('Account prototype tests passed');
+
+const old={id:'old',name:'OLD',wins:99,losses:0,createdAt:0,lastActive:0,sessions:[]};
+assert.equal(leaderboard([old],90*DAY-1).top.length,1);
+assert.equal(leaderboard([old],90*DAY).top.length,0);
+assert.equal(leaderboard([old],180*DAY-1).registeredCount,1);
+assert.equal(prunePlayers([old],180*DAY).length,0);

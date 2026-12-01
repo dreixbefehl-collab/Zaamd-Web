@@ -1,41 +1,63 @@
-// Prototype only. No HTTP routes or production storage are connected yet.
-// Credential: random 256-bit recovery secret. Persist only its digest.
-const hex=bytes=>Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
-const randomHex=n=>hex(crypto.getRandomValues(new Uint8Array(n)));
-const digest=async s=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))));
+import {pbkdf2,randomBytes,createHash,timingSafeEqual} from 'node:crypto';
+// Prototype: verify KDF CPU cost in the actual Worker before enabling accounts.
+export const DAY=86400000, DORMANT_MS=90*DAY, DELETE_MS=180*DAY, SESSION_MS=30*DAY, KDF_ITERATIONS=600000;
 const idPattern=/^[a-f0-9]{32}$/;
-const credentialPattern=/^([a-f0-9]{32})\.([a-f0-9]{64})$/;
+const sessionPattern=/^[a-f0-9]{64}$/;
 const nameKey=name=>name.normalize('NFKC').toLowerCase();
+const hashToken=token=>createHash('sha256').update(token).digest('hex');
+const derive=(password,salt)=>new Promise((resolve,reject)=>pbkdf2(password,Buffer.from(salt,'hex'),KDF_ITERATIONS,32,'sha256',(e,key)=>e?reject(e):resolve(key)));
 export function cleanName(value){
  if(typeof value!=='string')return null;
  const name=value.trim().normalize('NFKC');
- if(!name||[...name].length>8||! /^[\p{L}\p{N}\p{M}_・ -]+$/u.test(name)||['guest','ゲスト'].includes(nameKey(name)))return null;
+ if(!name||[...name].length>8||!/^[\p{L}\p{N}\p{M}_・ -]+$/u.test(name)||['guest','ゲスト'].includes(nameKey(name)))return null;
  return name;
 }
-export async function registerPlayer(players,value,now=Date.now()){
+export const validPassword=p=>typeof p==='string'&&[...p].length>=8&&[...p].length<=128&&!/[\u0000-\u001f\u007f]/.test(p);
+export function prunePlayers(players,now){
+ const live=players.filter(p=>now-p.lastActive<DELETE_MS);
+ for(const p of live)p.sessions=(p.sessions??[]).filter(s=>s.expiresAt>now);
+ return live;
+}
+export async function registerPlayer(players,value,password,now=Date.now()){
  const name=cleanName(value);
  if(!name)return {error:'invalid_name'};
+ if(!validPassword(password))return {error:'invalid_password'};
  if(players.some(p=>nameKey(p.name)===nameKey(name)))return {error:'name_taken'};
- const id=randomHex(16),credential=id+'.'+randomHex(32);
- const player={id,name,credentialHash:await digest(credential),wins:0,losses:0,createdAt:now};
- // The caller must atomically enforce unique name/id in production.
- players.push(player);
- return {player:publicPlayer(player),credential};
+ const id=randomBytes(16).toString('hex'),salt=randomBytes(16).toString('hex');
+ const passwordHash=(await derive(password,salt)).toString('hex');
+ const p={id,name,salt,passwordHash,wins:0,losses:0,createdAt:now,lastActive:now,sessions:[]};
+ players.push(p);return {player:publicPlayer(p),session:issueSession(p,now)};
 }
-export async function authenticate(players,credential){
- const match=typeof credential==='string'&&credential.match(credentialPattern);
- if(!match)return null;
- const player=players.find(p=>p.id===match[1]);
- if(!player)return null;
- const actual=await digest(credential),expected=player.credentialHash;
- let diff=0;
- for(let i=0;i<64;i++)diff|=actual.charCodeAt(i)^expected.charCodeAt(i);
- return diff===0?player:null;
+export async function authenticate(players,name,password,now=Date.now()){
+ const cleaned=cleanName(name);
+ if(!cleaned||!validPassword(password))return null;
+ const p=players.find(p=>nameKey(p.name)===nameKey(cleaned)&&now-p.lastActive<DELETE_MS);
+ const actual=await derive(password,p?.salt??'0'.repeat(32));
+ const expected=Buffer.from(p?.passwordHash??'0'.repeat(64),'hex');
+ return timingSafeEqual(actual,expected)&&p?p:null;
 }
-export function publicPlayer(p){return {name:p.name,wins:p.wins,losses:p.losses,net:p.wins-p.losses};}
-export function leaderboard(players){
- const top=players.filter(p=>p.wins+p.losses>0).sort((a,b)=>(b.wins-b.losses)-(a.wins-a.losses)||b.wins-a.wins||a.createdAt-b.createdAt||a.id.localeCompare(b.id)).slice(0,6);
- return {registeredCount:players.length,top:top.map((p,i)=>({rank:i+1,...publicPlayer(p)}))};
+export function issueSession(p,now){
+ const token=randomBytes(32).toString('hex');
+ p.sessions=(p.sessions??[]).filter(s=>s.expiresAt>now).slice(-4);
+ p.sessions.push({hash:hashToken(token),expiresAt:now+SESSION_MS});p.lastActive=now;
+ return token;
+}
+export function sessionPlayer(players,token,now,touch=true){
+ if(typeof token!=='string'||!sessionPattern.test(token))return null;
+ const hash=hashToken(token);
+ for(const p of players){
+  if(now-p.lastActive>=DELETE_MS)continue;
+  const s=p.sessions?.find(s=>s.hash===hash&&s.expiresAt>now);
+  if(s){if(touch){p.lastActive=now;s.expiresAt=now+SESSION_MS}return p}
+ }
+ return null;
+}
+export function revokeSession(p,token){p.sessions=p.sessions.filter(s=>s.hash!==hashToken(token))}
+export function publicPlayer(p){return {name:p.name,wins:p.wins,losses:p.losses,net:p.wins-p.losses}}
+export function leaderboard(players,now=Date.now()){
+ const live=players.filter(p=>now-p.lastActive<DELETE_MS);
+ const top=live.filter(p=>now-p.lastActive<DORMANT_MS&&p.wins+p.losses>0).sort((a,b)=>(b.wins-b.losses)-(a.wins-a.losses)||b.wins-a.wins||a.createdAt-b.createdAt||a.id.localeCompare(b.id)).slice(0,6);
+ return {registeredCount:live.length,top:top.map((p,i)=>({rank:i+1,...publicPlayer(p)}))};
 }
 // Only trusted room state, never a client-supplied result. Room/player changes
 // must be persisted in the same storage transaction for exactly-once recording.

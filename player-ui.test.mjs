@@ -5,7 +5,7 @@ import {chromium} from 'playwright-core';
 import {accountPage} from './player-page.mjs';
 const home=await readFile('index.html','utf8');
 const player={name:'アーキン',wins:3,losses:1,net:2};
-const credential='a'.repeat(32)+'.'+'b'.repeat(64);
+const password='test password 123';
 let signed=false;
 const server=createServer((req,res)=>{
  res.setHeader('Content-Type','text/html; charset=utf-8');
@@ -20,8 +20,8 @@ try{
  await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('**/account-api/*',async route=>{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
-  if(action==='register'){signed=true;return route.fulfill({json:{player,credential}})}
-  if(action==='login'&&body.credential===credential){signed=true;return route.fulfill({json:{player}})}
+  if(action==='register'&&body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}
+  if(action==='login'&&body.name===player.name&&body.password===password){signed=true;return route.fulfill({json:{player}})}
   if(action==='profile'&&signed)return route.fulfill({json:{player}});
   if(action==='logout'||action==='delete'){signed=false;return route.fulfill({json:{deleted:true}})}
   return route.fulfill({status:401,json:{error:'invalid_credential'}});
@@ -33,14 +33,12 @@ try{
  await page.locator('#trOpen').click();assert.equal(await page.locator('#playerHub').isVisible(),false);
  await page.locator('#trBack').click();assert.equal(await page.locator('#playerHub').isVisible(),true);
  await page.goto(origin+'/player');
- await page.locator('#name').fill('アーキン');await page.locator('#register button').click();
- await page.locator('#recoveryCode').waitFor({state:'visible'});
- assert.equal(await page.locator('#recoveryCode').innerText(),credential);
+ await page.locator('#name').fill('アーキン');await page.locator('#password').fill(password);await page.locator('#agreement').check();await page.locator('#register button').click();
+ await page.locator('#profile').waitFor({state:'visible'});
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
- await page.locator('#saved').click();assert.equal(await page.locator('#recoveryCode').textContent(),'');
  await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});
- await page.locator('#credential').fill(credential);await page.locator('#login button').click();
+ await page.locator('#loginName').fill('アーキン');await page.locator('#loginPassword').fill(password);await page.locator('#login button').click();
  await page.locator('#profile').waitFor({state:'visible'});
  await page.reload();await page.locator('#profile').waitFor({state:'visible'});
  page.once('dialog',dialog=>dialog.accept());
