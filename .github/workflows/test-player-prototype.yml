@@ -23,3 +23,7 @@ jobs:
           node friend-room.test.mjs
           node friend-match.test.mjs
           node friend-battle.test.mjs
+      - name: Test mobile player UI without production traffic
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
