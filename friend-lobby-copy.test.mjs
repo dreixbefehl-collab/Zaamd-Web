@@ -31,6 +31,7 @@ await p.goto("https://split.invalid/test");
 assert.equal(await p.locator("#status").innerText(),"ルームを作成、または参加してください。");
 assert.equal(await p.locator("#friendActions").isVisible(),true);
 assert.equal(await p.locator("#onlineActions").isVisible(),false);
+await p.locator("#betaNotice summary").click();
 assert.match(await p.locator("#betaNotice").innerText(),/6桁の対戦コード/);
 assert.doesNotMatch(await p.locator("#betaNotice").innerText(),/野良戦は検索/);
 await p.locator("#create").click();await p.locator("#room").waitFor({state:"visible"});
