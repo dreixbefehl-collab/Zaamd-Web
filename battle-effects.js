@@ -2,7 +2,7 @@
 window.ZaamdBattleSound=(()=>{
  let context=null,master=null,noise=null,enabled=true;
  try{enabled=localStorage.getItem('zaamd-web.battle-se')!=='off'}catch(e){}
- function setEnabled(value){enabled=Boolean(value);try{localStorage.setItem('zaamd-web.battle-se',enabled?'on':'off')}catch(e){}if(master&&context)master.gain.setTargetAtTime(enabled ? 2.8 : 0,context.currentTime,.015)}
+ function setEnabled(value){enabled=Boolean(value);if(!enabled)window.ZaamdPilotDialogue?.stopSound();try{localStorage.setItem('zaamd-web.battle-se',enabled?'on':'off')}catch(e){}if(master&&context)master.gain.setTargetAtTime(enabled ? 2.8 : 0,context.currentTime,.015)}
  async function unlock(){if(!enabled)return false;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;if(!context){context=new C();master=context.createGain();master.gain.value=2.8;const limiter=context.createDynamicsCompressor();limiter.threshold.value=-10;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.12;master.connect(limiter);limiter.connect(context.destination);noise=context.createBuffer(1,context.sampleRate,context.sampleRate);const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1}await context.resume();return context.state==='running'}catch(e){return false}}
  function tone(type,f0,f1,duration,level,delay=0){const t=context.currentTime+delay,o=context.createOscillator(),g=context.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+duration);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(master);o.start(t);o.stop(t+duration+.01);o.onended=()=>{o.disconnect();g.disconnect()}}
  function grit(type,f0,f1,duration,level,delay=0){const t=context.currentTime+delay,n=context.createBufferSource(),f=context.createBiquadFilter(),g=context.createGain();n.buffer=noise;f.type=type;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+duration);f.Q.value=type==='bandpass'?2:.6;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);n.connect(f);f.connect(g);g.connect(master);n.start(t);n.stop(t+duration+.01);n.onended=()=>{n.disconnect();f.disconnect();g.disconnect()}}
@@ -92,8 +92,11 @@ window.ZaamdPilotDialogue=(()=>{
  };
  const forms={1:'頃合だ。',2:'白兵戦と行こうか……。',3:'弾幕を張る。'},keys={move:2,melee:3,shoot:4,merge:5,suppress:6,destroy:7};
  const sound=new Audio('data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/8yjEAAwYAv5fQRACbbcZMBuutAAPg+D4fiAEAQDEH8Rh+XD/gmD5/wx8QA/6y4P/1g+/yn+DgIAgGPoDCh4beD4a+D0Fvk3/8yjECg9xOsgBh4gADnBkKoa2ZCyj5MkONW9cWcGIgD0LKHOqHpF6K2mJdLqjY2//XRzJ36zqlt/5YSi3//RWNsWAeHAX4oD/8yjEBw0ZAtQBgoAAJuXCHn0kxjfFxpJmY4qKO+PgXAK4PJEzgWqHCpf5mYLNQJq6iZA//sAYZd/9NfLiJ4sO8FgsZMm84F3/8yjEDRBZIrgBh2gABKC8imvwbBZHBALw8Td0TJJ1hPBKABAEnGX/+Zkmbpl83/g+Bw+f/y4HPn//4fD5fT//8uoRhK8UiN7/8yjEBg6I8swBh4gASCHyHE8H9x85iJRPFEmjZ2q58OhAVJIkCrGylWrl1jJFEy/OhUt/iERM/8BKex3//YRY9NXO6lyPXAD/8yjEBgsQ1twBgngAkN/3k0fEJFf/qCa8NCdZz//2e7ao48ESE6ox3LgQCOBX5BCdn/rV8EM/OHdccQyAx1SRMEyMmQUt2Sf/8yjEFBGhHrABgpAARUKXJg0IIXwKaMJrkNMTVEa4pcRuQQvrWtm/l9I0LiJ+1vLkDgH/6Aib6//5u6vt/1m1AwR8OB3wkA//8yjECA7Y8swBhZAA5FhyRCDGtlIR8idNjyOjxZofwC5C5SGTIYRqkpNLNSeOuapflmi38s0W//U4oe//htniys4f8XFCm2j/8yjEBwyI2tQBhXgAeAb/wFYyVqfP/7Pe+SxT1t//0+q39/YHcP1Wq3icHHA08t7H6//6P/v9NVWejXaELHZYfrWYnkicFLH/8yjEDxApDqwBgZgAaeYmqKQ7DdAqkwA/QmJkiZCEylol4cA4E0KV3SU/m5x6NnTekKRN/fvUFXtT//em2KoWHeBx68MA8uX/8yjECQ748tABhYgAciAoNGNXKIqJsZmbvZLjmB8YKgZMgiRiME22RdjQ3LiBugeZ4jCAOM/imEP/Zr//6f/T3mNxZlzvDdj/8yjECAv5EtgBgmgAzNzEeo4PNF0A4WRMvkgSg9CUNBxAdw4i6SP9Bk3mSUGvuri/////1DCXDDzKWyADwCKJS4XJIkxcJo//8yjEExDSCqQBgaAAmKXkPAEchmidRLIWSl42O/bqpUbK/WtVJXS/+rqskv//9FdFSnWd//yrVCxUDAX66vnp38NKPL+HVnX/8yjECglYASwBwAAAXw0o8v4dWGlfDSg6v4dWd/JT3+6Vlp3xE8Sz1UxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/8yjEHwAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=');sound.preload='auto';sound.volume=.85;
- const wait=ms=>new Promise(r=>setTimeout(r,ms));let active=null;
- function cancel(){active?.cleanup();active=null;try{sound.pause();sound.currentTime=0}catch{}}
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));let active=null,enabled=true;try{enabled=localStorage.getItem('zaamd-web.pilot-dialogue')!=='off'}catch{}
+ function stopSound(){try{sound.pause();sound.currentTime=0}catch{}}
+ function cancel(){active?.cleanup();active=null;stopSound()}
+ function setEnabled(value){enabled=Boolean(value);try{localStorage.setItem('zaamd-web.pilot-dialogue',enabled?'on':'off')}catch{}}
+ function bind(ids){const buttons=ids.map(id=>document.getElementById(id)).filter(Boolean);const sync=()=>{for(const el of buttons){el.textContent='セリフ '+(enabled?'ON':'OFF');el.setAttribute('aria-pressed',String(enabled))}};for(const el of buttons)el.onclick=()=>{if(document.body.classList.contains('battle-fx-busy')||document.body.classList.contains('mission-animating'))return;setEnabled(!enabled);sync()};sync()}
  function lineFor(piece,kind,options={}){const p=pilots[piece?.k];if(!p||options.silent)return null;const line=kind==='transform'?forms[options.form]:options.skill==='burst'?'そこは危ないよ！':options.skill==='accelerate'?'どこを見ている？':p[keys[kind]];return line?{name:p[0],asset:p[1],line}:null}
  function create(board,info,dual){
   const panels=[],texts=[];
@@ -115,7 +118,7 @@ window.ZaamdPilotDialogue=(()=>{
   return {texts,cleanup(){window.removeEventListener('resize',position);window.removeEventListener('scroll',position,true);panels.forEach(p=>p.remove())}};
  }
  async function run(board,piece,kind,options,dual,isCurrent,action){
-  const info=lineFor(piece,kind,options);if(!info){if(isCurrent())await action();return}
+  const info=enabled?lineFor(piece,kind,options):null;if(!info){if(isCurrent())await action();return}
   cancel();let view;try{view=create(board,info,dual)}catch{if(isCurrent())await action();return}active=view;
   const started=performance.now(),chars=Array.from(info.line);
   try{
@@ -125,5 +128,5 @@ window.ZaamdPilotDialogue=(()=>{
    await action();await wait(Math.max(0,started+2050-performance.now()));
   }finally{if(active===view){view.cleanup();active=null}}
  }
- return {run,cancel,lineFor};
+ return {run,cancel,lineFor,setEnabled,isEnabled:()=>enabled,bind,stopSound};
 })();
