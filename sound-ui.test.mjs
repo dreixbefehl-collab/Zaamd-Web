@@ -11,7 +11,7 @@ try{
  const p=await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
  const errors=[],requests=[];p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin!=='https://sound.invalid')return r.abort();if(u.pathname==='/sound.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:html});const f=decodeURIComponent(u.pathname.slice(1));if(!files.includes(f))return r.abort();requests.push(f);return r.fulfill({contentType:'audio/mpeg',body:readFileSync(f.startsWith('community-bgm/')?'test-bgm/'+f.split('/').pop():f)});});
- await p.goto('https://sound.invalid/sound.html');assert.equal(requests.length,0);assert.equal(await p.locator('.track').count(),13);
+ await p.goto('https://sound.invalid/sound.html');assert.equal(requests.length,0);assert.equal(await p.locator('.track').count(),13);assert.equal(await p.locator('#audio').evaluate(a=>a.controlsList.contains('nodownload')),true);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  const tracks=p.locator('.track');
  for(const i of [0,4,7,12]){await tracks.nth(i).click();await p.waitForFunction(()=>{const a=document.getElementById('audio');return !a.paused&&a.currentTime>0});assert.equal(await p.locator('#current').innerText(),await tracks.nth(i).getAttribute('data-title'));assert.equal(await p.locator('.track[aria-pressed=true]').count(),1);}
