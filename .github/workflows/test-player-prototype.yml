@@ -1,0 +1,25 @@
+name: Test player accounts prototype
+on:
+  push:
+    branches: [prototype/player-accounts]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test registration, ranking and account storage
+        run: |
+          node player-account.test.mjs
+          node player-service.test.mjs
+      - name: Verify existing game rules
+        run: |
+          node friend-room.test.mjs
+          node friend-match.test.mjs
+          node friend-battle.test.mjs
