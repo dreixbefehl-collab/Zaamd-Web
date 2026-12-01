@@ -11,8 +11,9 @@ await p.goto('https://mission.invalid/mission.html');await p.waitForURL('**/inde
 await p.locator('#trStart').click();
 for(let i=0;i<45;i++){
  const step=await p.evaluate(()=>trSteps[trStep]||null);if(!step)break;
- if(step[1]==null)await p.getByRole('button',{name:'つぎへ',exact:true}).click();
+ await p.waitForFunction(()=>!trBusy);if(step[1]==null)await p.getByRole('button',{name:'つぎへ',exact:true}).click();
  else{await p.locator('#trBoard button').nth(step[1]).click();if(['格闘','射撃','制圧破壊','攻撃'].includes(step[2]))await p.getByRole('button',{name:step[2]==='攻撃'?'射撃':step[2],exact:true}).click()}
+ await p.waitForFunction(()=>!trBusy);
 }
 assert.equal(await p.locator('#trText').innerText(),'TRAINING CLEAR！');
 assert.equal(await p.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.training')),'1');

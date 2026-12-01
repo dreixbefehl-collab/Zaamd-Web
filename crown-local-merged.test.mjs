@@ -8,7 +8,7 @@ const html=source.replace(anchor,()=> "window.testMergedCrown=()=>{clearInterval
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
  const p=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/*',r=>new URL(r.request().url()).pathname==='/'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
+ await p.route('**/*',r=>new URL(r.request().url()).pathname==='/battle-effects.js'?r.fulfill({contentType:'application/javascript',body:readFileSync('battle-effects.js','utf8')}):new URL(r.request().url()).pathname==='/'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
  await p.goto('https://crown.invalid/');await p.locator('#lcOpen').click();
  await p.getByRole('button',{name:'KNIGHT',exact:true}).click();await p.getByRole('button',{name:'EMPEROR',exact:true}).click();await p.getByRole('button',{name:'先攻 WHITE',exact:true}).click();
  await p.evaluate(()=>window.testMergedCrown());
