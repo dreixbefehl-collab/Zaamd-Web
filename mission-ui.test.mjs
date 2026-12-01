@@ -16,6 +16,13 @@ const board=p.locator('#lcBoard button'),state=()=>p.evaluate(()=>window.mission
 assert.equal(await board.count(),35);assert.equal((await state()).cells.flat().length,3);assert.equal((await state()).cells[2][0].k,'knight');assert.equal((await state()).cells[7][0].k,'soldier');assert.equal((await state()).cells[32][0].k,'fighter');assert.equal((await state()).round,1);assert.ok((await p.locator('#lcStatus').innerText()).includes('10 手'));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 // Real opening: fighter moves diagonally, patrol advances one.
 await board.nth(32).click();await board.nth(26).click();assert.equal((await state()).turn,'black');await p.waitForFunction(()=>window.missionTest.state().turn==='white');assert.equal((await state()).cells[12][0].k,'soldier');assert.equal((await state()).round,2);
+// Continue from the real opening to a complete escape with no injected board state.
+for(const [a,b] of [[26,20],[20,11],[11,0]]){
+ await board.nth(a).click();await board.nth(b).click();
+ await p.waitForFunction(()=>{const s=window.missionTest.state();return s.turn==='white'||s.phase==='end'});
+}
+assert.ok((await p.getByRole('dialog').innerText()).includes('CLEAR'));
+assert.equal((await state()).round,4);
 // Knight takes priority over respawn.
 await fixture('danger');await p.evaluate(()=>window.missionTest.cpuAct());assert.ok((await p.getByRole('dialog').innerText()).includes('FAILED'));assert.equal((await state()).cells.flat().some(q=>q.k==='soldier'),false);
 // Respawn.
