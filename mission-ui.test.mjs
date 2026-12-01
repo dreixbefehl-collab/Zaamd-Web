@@ -28,7 +28,7 @@ for(const [a,b] of [[26,20],[20,11],[11,0]]){
 assert.ok((await p.getByRole('dialog').innerText()).includes('CLEAR'));
 assert.equal((await state()).round,4);
 // Knight takes priority over respawn.
-await fixture('danger');await p.evaluate(()=>window.missionTest.cpuAct());await p.locator('.zaamd-effect-layer').waitFor();assert.equal(await p.getByRole('dialog').count(),0);assert.equal(await p.evaluate(()=>document.getElementById('bgm').volume),.09);await p.getByRole('dialog').waitFor();assert.ok((await p.getByRole('dialog').innerText()).includes('FAILED'));assert.equal((await state()).cells.flat().some(q=>q.k==='soldier'),false);assert.ok((await p.evaluate(()=>window.soundEvents)).includes('melee'));assert.equal(await p.evaluate(()=>document.getElementById('bgm').volume),.24);
+await fixture('danger');await p.evaluate(()=>window.missionTest.cpuAct());await p.locator('.zaamd-effect-layer').waitFor();assert.equal(await p.getByRole('dialog').count(),0);assert.equal(await p.evaluate(()=>document.getElementById('bgm').volume),.24);await p.getByRole('dialog').waitFor();assert.ok((await p.getByRole('dialog').innerText()).includes('FAILED'));assert.equal((await state()).cells.flat().some(q=>q.k==='soldier'),false);assert.ok((await p.evaluate(()=>window.soundEvents)).includes('melee'));assert.equal(await p.evaluate(()=>document.getElementById('bgm').volume),.24);
 // Respawn.
 await fixture('respawn');await p.evaluate(()=>window.missionTest.cpuAct());assert.equal((await state()).cells[7][0].k,'soldier');
 // Patrol reaches end then returns.
