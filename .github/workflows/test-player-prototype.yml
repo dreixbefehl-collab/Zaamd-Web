@@ -18,6 +18,7 @@ jobs:
         run: |
           node player-account.test.mjs
           node player-service.test.mjs
+          node player-integration.test.mjs
       - name: Verify existing game rules
         run: |
           node friend-room.test.mjs

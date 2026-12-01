@@ -31,10 +31,12 @@ export function settleResults(rooms,previous,players,now){
 export function nextPurge(now){return (Math.floor(now/DAY)+1)*DAY}
 export async function saveGameState(storage,rooms,previous,now,extra={}){
  return storage.transaction(async tx=>{
-  const stored=await tx.get(PLAYER_KEY)??[],players=prunePlayers(stored,now);
-  const playerChanged=JSON.stringify(stored)!==JSON.stringify(players)||settleResults(rooms,previous,players,now);
+  const copy=structuredClone({rooms,previous});
+  const stored=await tx.get(PLAYER_KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
+  const recorded=settleResults(copy.rooms,copy.previous,players,now);
+  const playerChanged=before!==JSON.stringify(players)||recorded;
   if(playerChanged)await tx.put(PLAYER_KEY,players);
-  if(Object.keys(rooms).length)await tx.put('rooms',rooms);else await tx.delete('rooms');
+  if(Object.keys(copy.rooms).length)await tx.put('rooms',copy.rooms);else await tx.delete('rooms');
   for(const [k,v] of Object.entries(extra))await tx.put(k,v);
   return players.length;
  });

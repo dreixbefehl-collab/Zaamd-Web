@@ -51,7 +51,7 @@ export class FriendRoom extends DurableObject {
           if(cookie){
             const players=await this.ctx.storage.get(PLAYER_KEY)??[];
             playerId=accountIdentity(players,cookie,now);
-            if(!playerId)return json({error:"login_expired"},401);
+            if(!playerId){const response=json({error:"login_expired"},401);response.headers.set("Set-Cookie",sessionCookie("",true));return response;}
             // Only touch authenticated accounts on genuine search start, not polling.
             sessionPlayer(players,cookie,now);
             await this.ctx.storage.put(PLAYER_KEY,players);
@@ -69,7 +69,9 @@ export class FriendRoom extends DurableObject {
         const players=r.playerIds?(await this.ctx.storage.get(PLAYER_KEY)??[]):[];
         result.body.players=publicSeats(r,players);
       }
-      return json(result.body,result.status);
+      const response=json(result.body,result.status);
+      if(playerId&&result.status===200)response.headers.set('Set-Cookie',sessionCookie(readSession(request)));
+      return response;
     });
   }
   async schedulePurge(now){
