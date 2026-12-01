@@ -70,6 +70,7 @@ export function legal(s){
  return out;
 }
 function nextTurn(s,now){
+ delete s.presentationRevision;
  const w=scoreWinner(s);if(w){end(s,w,"王冠3");return}
  s.round??=Math.min(MAX_ROUNDS,Math.floor(Math.max(0,s.revision-1)/2)+1);
  if(s.turn==="black"){
@@ -94,7 +95,7 @@ export function applyBattle(s,side,command,now,revision){
  if(revision!==s.revision)return {error:"stale"};
  if(!["white","black"].includes(side)||!command||typeof command!=="object")return {error:"invalid_input"};
  if(command.kind==="resign"){const n=clone(s);end(n,other(side),"投了");n.revision++;return {state:n}}
- if(side!==s.turn)return {error:"wrong_turn"};
+ if(side!==s.turn||now<s.startedAt)return {error:"wrong_turn"};
  if(now>=s.deadline)return {error:"stale"};
  const match=legal(s).find(a=>Object.keys(a).length===Object.keys(command).length&&Object.keys(a).every(k=>a[k]===command[k]));
  if(!match)return {error:"illegal"};

@@ -79,14 +79,14 @@ try{
  await white.getByText("相手の手番",{exact:true}).waitFor();
  assert.match(await cell(white,27).locator("img").getAttribute("src"),/white_knight_2\.png$/);
  await refresh(black);await black.locator(".zaamd-pilot-dialogue").waitFor({state:"attached"});await black.waitForFunction(()=>document.querySelector(".zaamd-pilot-line")?.textContent==="白兵戦と行こうか……。");assert.equal(await black.locator(".zaamd-pilot-dialogue").evaluate(e=>getComputedStyle(e).transform),"none");await black.locator(".zaamd-transform-piece").waitFor();await black.getByText("自分の手番",{exact:true}).waitFor();
- await black.locator("#battleDialogue").click();assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"false");const state=rooms[code].game.battle,move=legal(state).find(a=>a.kind==="move");
+ await black.locator("#battleDialogue").click();assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"false");const state=rooms[code].game.battle,move=legal(state).find(a=>a.kind==="move");assert.equal(state.deadline-state.startedAt,90000);assert.ok(Date.now()>=state.startedAt);
  assert.ok(move);
  await cell(black,34-move.a).click();
  await cell(black,34-move.b).click();
  await black.getByRole("button",{name:"移動",exact:true}).click();
  await black.locator(".zaamd-effect-layer").waitFor();assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0);
  await black.getByText("相手の手番",{exact:true}).waitFor();
- await refresh(white);await white.locator(".zaamd-effect-layer").waitFor();await white.getByText("自分の手番",{exact:true}).waitFor();
+ await refresh(white);await white.locator(".zaamd-effect-layer").waitFor();await white.getByText("自分の手番",{exact:true}).waitFor();assert.equal(rooms[code].game.battle.deadline-rooms[code].game.battle.startedAt,90000);assert.ok(Date.now()>=rooms[code].game.battle.startedAt);
  assert.equal(await white.evaluate(()=>document.getElementById("music").volume),.24);assert.equal(rooms[code].game.battle.lastAction.kind,"move");
  assert.ok(await white.getByText("TURN 02 / 30",{exact:true}).isVisible());
  assert.equal(await cell(white,move.b).locator("img").count(),1);

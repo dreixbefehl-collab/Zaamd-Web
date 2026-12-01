@@ -1,6 +1,12 @@
 import {newBattle,advanceBattle,applyBattle,legal,pu,level,top,ranges,boost,front} from "./friend-battle.mjs";
 // Pure room lifecycle. Bounded connection-test room lifecycle.
 export const WAIT_MS=10*60_000, MATCH_MS=60*60_000, MAX_ROOMS=10;
+// Identical grace for both settings, bounded even if the receiving client disconnects.
+export const PRESENTATION_MS=2500, MAX_RECEIVE_WAIT_MS=5000;
+function presentationStart(b,at){b.startedAt=at;b.deadline=at+Math.min(90000,b.clock[b.turn])}
+function openPresentation(b,now){if(b.result)return;b.presentationRevision=b.revision;presentationStart(b,now+MAX_RECEIVE_WAIT_MS+PRESENTATION_MS)}
+function receivePresentation(g,seat,now){const b=g?.battle;if(!b||b.result||b.presentationRevision!==b.revision||b.turn!==(g.white===seat?"white":"black"))return;delete b.presentationRevision;presentationStart(b,Math.min(b.startedAt,now+PRESENTATION_MS))}
+
 // Internal request budget: reserve room for admitted games before accepting new rooms.
 export const DAILY_REQUESTS=20000, CLEANUP_RESERVE=100, ROOM_RESERVE=1800;
 export function budgetError(budget,action,rooms,now){
@@ -91,7 +97,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   if(!room||typeof token!=="string"||!tokenPattern.test(token))return fail(404,"unavailable");
   const seat=token===room.host?"host":token===room.guest?"guest":null;
   if(!seat||room.left?.[seat])return fail(404,"unavailable");
-  if(action==="status")return ok(view(code,room,seat));
+  if(action==="status"){receivePresentation(room.game,seat,now);return ok(view(code,room,seat))}
   if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game){if(room.autoMatch)room.expiresAt=now+MATCH_MS;room.game={phase:"rps",round:1,hands:{},units:{},deadline:now+RPS_MS}}return ok(view(code,room,seat))}
   if(["hand","unit","side"].includes(action)){
     const g=room.game, other=seat==="host"?"guest":"host";
@@ -129,7 +135,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     const side=g.white===seat?"white":"black";
     const result=applyBattle(g.battle,side,input.command,now,input.revision);
     if(result.error)return fail(409,result.error);
-    g.battle=result.state;return ok(view(code,room,seat));
+    g.battle=result.state;openPresentation(g.battle,now);return ok(view(code,room,seat));
   }
   if(action==="leave"){
     const g=room.game;
