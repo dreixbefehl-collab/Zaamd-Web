@@ -20,3 +20,4 @@ jobs:
           node --check friend-worker.js
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
