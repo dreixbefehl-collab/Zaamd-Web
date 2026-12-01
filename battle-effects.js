@@ -14,6 +14,8 @@ window.ZaamdBattleSound=(()=>{
  case 'melee':grit('bandpass',2200,550,.22,.27);tone('triangle',1190,450,.14,.10);tone('sine',220,95,.24,.22);grit('lowpass',850,140,.23,.18);break;
  case 'merge':tone('triangle',240,420,.16,.09);tone('sine',620,410,.085,.12,.13);grit('bandpass',1700,850,.09,.12,.15);break;
  case 'suppress':grit('bandpass',1350,480,.19,.18);tone('triangle',190,80,.20,.15);break;
+ case 'transform':tone('triangle',240,760,.52,.13);tone('sawtooth',110,380,.48,.065);grit('bandpass',480,1800,.52,.13);tone('sine',720,980,.23,.075,.22);break;
+ case 'transform_land':grit('bandpass',3100,620,.16,.25);tone('triangle',1150,320,.15,.17);tone('sine',180,75,.25,.23);grit('lowpass',1400,200,.24,.18);break;
  case 'deploy':tone('triangle',180,480,.18,.11);grit('bandpass',850,1300,.16,.10);break;
  }}catch(e){}}
  return {unlock,play,setEnabled,isEnabled:()=>enabled};
@@ -24,18 +26,30 @@ window.ZaamdBattleEffects=(()=>{
  function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  function center(el){const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height}}
- async function play(board,a,b,kind,side){
+ async function play(board,a,b,kind,side,options={}){
   const source=board.children[a],target=board.children[b],img=source?.querySelector('img');
   if(!source||!target)return;
   const from=center(source),to=center(target),layer=document.createElement('div');
   layer.className='zaamd-effect-layer';layer.setAttribute('aria-hidden','true');document.body.append(layer);
-  const duration=reduced()?100:kind==='shoot'?580:kind==='destroy'?400:520;
+  const duration=reduced()?100:kind==='transform'?800:kind==='shoot'?580:kind==='destroy'?400:520;
   const fx=(el,frames,ms)=>{const animation=el.animate(frames,{duration:ms,easing:'ease-in-out',fill:'forwards'});return animation.finished.catch(()=>{})};
   const ring=(p,color)=>{const el=document.createElement('div');Object.assign(el.style,{position:'absolute',left:p.x+'px',top:p.y+'px',width:p.w*.68+'px',height:p.h*.68+'px',border:'3px solid '+color,borderRadius:'50%',boxShadow:'0 0 16px '+color,transform:'translate(-50%,-50%)'});layer.append(el);return el};
   const color=side==='black'?'#ff784d':'#7cddff';
   try{
    const mark=ring(from,color);
-   if(kind==='shoot'){
+   if(kind==='transform'&&img&&options.image){
+    const ghost=img.cloneNode(true),rotation=side==='black'?180:0,r=img.getBoundingClientRect();
+    ghost.src=options.image;ghost.className='zaamd-transform-piece';ghost.alt='';ghost.setAttribute('aria-hidden','true');
+    Object.assign(ghost.style,{position:'absolute',left:(from.x-r.width/2)+'px',top:(from.y-r.height/2)+'px',width:r.width+'px',height:r.height+'px',objectFit:'contain',transformOrigin:'center',transform:'rotate('+rotation+'deg) scale(1.6)',filter:'drop-shadow(0 0 9px #7cddffaa)'});
+    // Load the target image before displaying it; never leave play blocked by a failed asset.
+    window.ZaamdBattleSound.play('transform');
+    await Promise.race([ghost.decode().catch(()=>{}),wait(160)]);
+    layer.append(ghost);img.style.visibility='hidden';
+    await fx(ghost,[{transform:'rotate('+rotation+'deg) scale(1.6)',opacity:1},{transform:'rotate('+rotation+'deg) scale(1)',opacity:1}],duration*.72);
+    window.ZaamdBattleSound.play('transform_land');
+    const landing=ring(from,'#bdefff');
+    await Promise.all([fx(landing,[{opacity:.9,scale:.7},{opacity:0,scale:1.65}],duration*.28),fx(ghost,[{filter:'drop-shadow(0 0 9px #7cddffaa)'},{filter:'drop-shadow(0 0 0 transparent)'}],duration*.28)]);
+   }else if(kind==='shoot'){
     await fx(mark,[{opacity:.3,scale:.75},{opacity:1,scale:1.1}],duration*.32);
     window.ZaamdBattleSound.play('shoot');
     const beam=document.createElement('div'),dx=to.x-from.x,dy=to.y-from.y;

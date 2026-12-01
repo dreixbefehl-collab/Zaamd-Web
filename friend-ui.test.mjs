@@ -67,9 +67,11 @@ try{
  assert.ok(await cell(white,27).locator(".cell-label").getByText("Pu0",{exact:true}).isVisible());
  for(const page of [white,black]){const sizing=await page.locator("#pboard").evaluate(board=>{const cell=board.querySelector("button:has(.stats)"),img=cell.querySelector("img"),label=cell.querySelector(".cell-label");const b=cell.getBoundingClientRect(),i=img.getBoundingClientRect(),l=label.getBoundingClientRect();return {board:board.getBoundingClientRect().width,viewport:innerWidth,image:i.height/b.height,label:l.height/b.height,overflow:label.scrollWidth>label.clientWidth+1}});assert.ok(sizing.board>=sizing.viewport*.90,JSON.stringify(sizing));assert.ok(sizing.image>=.90,JSON.stringify(sizing));assert.ok(sizing.label<=.25,JSON.stringify(sizing));assert.equal(sizing.overflow,false,JSON.stringify(sizing));}
  await white.getByRole("button",{name:"変形 2式",exact:true}).click();
+ await white.locator(".zaamd-transform-piece").waitFor();
+ assert.match(await white.locator(".zaamd-transform-piece").getAttribute("src"),/white_knight_2\.png$/);
  await white.getByText("相手の手番",{exact:true}).waitFor();
  assert.match(await cell(white,27).locator("img").getAttribute("src"),/white_knight_2\.png$/);
- await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
+ await refresh(black);await black.locator(".zaamd-transform-piece").waitFor();await black.getByText("自分の手番",{exact:true}).waitFor();
  const state=rooms[code].game.battle,move=legal(state).find(a=>a.kind==="move");
  assert.ok(move);
  await cell(black,34-move.a).click();
