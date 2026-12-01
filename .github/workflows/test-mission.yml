@@ -1,7 +1,7 @@
 name: Test MISSION prototype
 on:
   push:
-    branches: [feature/mission-prototype, fix/mission-action-effects]
+    branches: [feature/mission-prototype, fix/mission-action-effects, fix/mission-intro]
   workflow_dispatch:
 permissions:
   contents: read
