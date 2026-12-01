@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const dir=await mkdtemp(join(tmpdir(),'zaamd-account-'));
+const base='http://127.0.0.1:8791';
+const child=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8791','--persist-to',dir,'--config','wrangler.jsonc'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+let logs='';
+for(const s of [child.stdout,child.stderr])s.on('data',x=>{logs=(logs+x.toString()).slice(-4000)});
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function post(path,data={},cookie='',origin=base,ip='192.0.2.1'){
+ const headers={'Content-Type':'application/json','Origin':origin,'CF-Connecting-IP':ip};
+ if(cookie)headers.Cookie=cookie;
+ const r=await fetch(base+path,{method:'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+ const body=await r.json();
+ return {status:r.status,body,cookie:r.headers.get('set-cookie')};
+}
+const acct=(action,data={},cookie='',ip='192.0.2.1')=>post('/account-api/'+action,data,cookie,base,ip);
+const game=(action,data={},cookie='',ip='192.0.2.2')=>post('/test-api/'+action,data,cookie,base,ip);
+const good=async promise=>{const r=await promise;assert.equal(r.status,200,'HTTP '+r.status+' '+String(r.body.error||''));return r};
+try{
+ let ready=false;
+ for(let i=0;i<40;i++){try{const h=await fetch(base+'/health',{signal:AbortSignal.timeout(1000)});if(h.ok){ready=true;break}}catch{}await pause(1000)}
+ assert.ok(ready,'Local Worker not ready');
+ const password='test password 123';
+ assert.equal((await post('/account-api/register',{name:'偽登録',password,agreed:true},'','https://example.invalid')).status,403);
+ const registered=await good(acct('register',{name:'アーキン',password,agreed:true}));
+ assert.match(registered.cookie,/HttpOnly/i);assert.match(registered.cookie,/Secure/i);
+ assert.equal(registered.body.session,undefined);
+ const cookie=registered.cookie.split(';')[0];
+ assert.equal((await good(acct('profile',{},cookie))).body.player.name,'アーキン');
+ assert.equal((await acct('login',{name:'アーキン',password:'wrong password'})).status,401);
+ const ranking=await fetch(base+'/account-ranking');assert.ok(ranking.ok);assert.equal((await ranking.json()).registeredCount,1);
+ const start=(await good(game('match',{},cookie))).body;assert.equal(start.state,'waiting');
+ assert.equal((await game('match',{},cookie)).body.error,'account_busy');
+ const other=(await good(game('match',{playerId:'f'.repeat(32)},'','192.0.2.3'))).body;
+ assert.equal(other.state,'matched');
+ const host=(await good(game('match',{token:start.token},cookie))).body.session,guest=other.session;
+ const state=(await good(game('status',guest))).body;
+ assert.equal(state.players.host.name,'アーキン');assert.equal(state.players.guest.name,'GUEST');
+ assert.equal(state.players.host.wins,0);assert.equal(state.players.guest.wins,null);
+ const step=async(action,data,ip='192.0.2.4')=>(await good(game(action,data,'',ip))).body;
+ await step('ready',host);await step('ready',guest);
+ await step('hand',{...host,round:1,value:'rock'});await step('hand',{...guest,round:1,value:'scissors'});
+ await step('unit',{...host,value:'KING'});await step('unit',{...guest,value:'KNIGHT'});
+ await step('side',{...host,value:'white'});
+ for(const [index,value] of [[27,'king'],[31,'servant'],[32,'guard'],[33,'fighter']])await step('place',{...host,side:'white',index,value});
+ await step('confirm',{...host,side:'white'});
+ for(const [index,value] of [[7,'knight'],[1,'scholar'],[2,'general'],[3,'officer']])await step('place',{...guest,side:'black',index,value});
+ const battle=await step('confirm',{...guest,side:'black'});
+ assert.equal(battle.game.phase,'battle');
+ await step('leave',guest);
+ const ended=await step('status',host);assert.equal(ended.game.battle.result.winner,'white');
+ assert.equal(ended.players.host.wins,1);
+ await step('status',host);await step('leave',host);
+ const result=(await good(acct('profile',{},cookie))).body.player;
+ assert.equal(result.wins,1);assert.equal(result.losses,0);
+ const final=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal((await final.json()).top[0].net,1);
+ const login=await good(acct('login',{name:'アーキン',password}));const second=login.cookie.split(';')[0];
+ await good(acct('logout',{},cookie));assert.equal((await acct('profile',{},cookie)).status,401);
+ await good(acct('delete',{confirm:true},second));assert.equal((await acct('profile',{},second)).status,401);
+ console.log('Local workerd: registration, cookie auth, guest match, server-recorded win, TOP6, logout and deletion passed.');
+}catch(e){console.error(logs);throw e}finally{child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),pause(2000)]);await rm(dir,{recursive:true,force:true})}
