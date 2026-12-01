@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -18,6 +19,43 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Keep existing website until account backend is ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if ! grep -q 'id="playerHub"' index.html; then exit 0; fi
+          needs_worker=no
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE_SHA" ]; then
+            changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename')
+            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|player-.*\.mjs|community-page\.mjs|wrangler\.jsonc|\.github/workflows/deploy-friend\.yml)
+          cp index.html news.html *.jpg *.mp3 site/
+          unzip -o Zaamd_Web_DATABASE_assets.zip -d site
+          mkdir -p site/community-bgm
+          unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
+          test "$(find site/community-bgm -type f -name '*.mp3' | wc -l)" -eq 4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Wait for Pages artifact metadata
+        run: sleep 30
+      - uses: actions/deploy-pages@v4
+        id: deployment
+; then needs_worker=yes; fi
+          fi
+          if [ "$needs_worker" = yes ]; then
+            ready=no
+            for i in $(seq 1 60); do
+              state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-friend.yml/runs?head_sha=$GITHUB_SHA&per_page=5" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
+              if [ "$state" = success ]; then ready=yes; break; fi
+              if [ "$state" = failure ] || [ "$state" = cancelled ]; then exit 1; fi
+              sleep 10
+            done
+            test "$ready" = yes
+          fi
+          curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.accountApi!==true||v.roomBackend!=="ready")process.exit(1)})'
+          curl --fail --silent --show-error --max-time 15 https://zaamd-community.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.accountBridge!==true||v.postingEnabled!==true)process.exit(1)})'
       - run: |
           mkdir -p site
           cp index.html news.html *.jpg *.mp3 site/

@@ -8,7 +8,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +28,9 @@ jobs:
       - name: Test mobile player UI without production traffic
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-separation-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node community-ui.test.mjs
           mkdir -p test-bgm
@@ -37,3 +40,6 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
           node player-worker-local.test.mjs
+          npx wrangler deploy --dry-run --config wrangler.jsonc --outdir /tmp/zaamd-friend-dry
+          npx wrangler deploy --dry-run --config wrangler-community.jsonc --outdir /tmp/zaamd-community-dry
+          node --check player-live-smoke.mjs

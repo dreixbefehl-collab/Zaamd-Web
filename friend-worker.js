@@ -8,19 +8,26 @@ import {accountRequest} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
 const accountActions=new Set(['register','login','profile','logout','delete']);
-const RELEASE="friend-lobby-v11";
+const RELEASE="friend-lobby-v12";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
-    if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready",release:RELEASE});
+    if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready",release:RELEASE,accountApi:true});
     // Internal DO-only route, not exposed in the HTTP router.
     if(request.method==="POST"&&path==="/guest-name-check"){
       const input=await request.json();
       if(typeof input.name!=="string"||input.name.length>20)return json({error:"invalid"},400);
-      const players=await this.ctx.storage.get(PLAYER_KEY)??[];
-      return json({reserved:reservedGuestName(players,input.name,Date.now())});
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const now=Date.now(),day=Math.floor(now/86400000);
+        let b=await this.ctx.storage.get("guest-name-budget");
+        if(!b||b.day!==day)b={day,total:0};
+        if(b.total>=500)return json({error:"account_limit"},429);
+        b.total++;await this.ctx.storage.put("guest-name-budget",b);
+        const players=await this.ctx.storage.get(PLAYER_KEY)??[];
+        return json({reserved:reservedGuestName(players,input.name,now)});
+      });
     }
     if(request.method==="POST"&&path.startsWith("/account/")){
       const action=path.slice(9);
@@ -31,7 +38,7 @@ export class FriendRoom extends DurableObject {
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
-        if(result.clearSession)response.headers.set("Set-Cookie",sessionCookie("",true));
+        if(result.clearSession||(action==="profile"&&result.status===401))response.headers.set("Set-Cookie",sessionCookie("",true));
         return response;
       });
     }
@@ -162,7 +169,7 @@ export default {
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
       if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:true,connectionTest:true});
-      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,matchmaking:true,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
+      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,accountApi:ready&&result.accountApi===true,matchmaking:true,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
     }
     const action=path.startsWith("/test-api/")?path.slice(10):"";
     if(request.method!=="POST"||!routes.includes(action))return json({error:"not_found"},404);

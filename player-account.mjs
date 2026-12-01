@@ -8,7 +8,7 @@ export const guestNameKey=name=>name.normalize('NFKC').replace(/\p{Default_Ignor
 export function reservedGuestName(players,name,now){
  if(typeof name!=='string'||!name.trim())return false;
  const k=guestNameKey(name);
- return players.some(p=>now-p.lastActive<DELETE_MS&&guestNameKey(p.name)===k);
+ return ['管理者','運営','公式'].includes(k)||players.some(p=>now-p.lastActive<DELETE_MS&&guestNameKey(p.name)===k);
 }
 const hashToken=token=>createHash('sha256').update(token).digest('hex');
 const derive=(password,salt)=>new Promise((resolve,reject)=>pbkdf2(password,Buffer.from(salt,'hex'),KDF_ITERATIONS,32,'sha256',(e,key)=>e?reject(e):resolve(key)));

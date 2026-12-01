@@ -42,7 +42,7 @@ export class CommunityBridge extends WorkerEntrypoint{
 }
 export default {async fetch(request,env){const url=new URL(request.url);
  if(request.method==="GET"&&url.pathname==="/")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
- if(request.method==="GET"&&url.pathname==="/health")return json({service:"zaamd-community",adminConfigured:typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16,postingEnabled:env.POSTING_OPEN==="yes"&&typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16});
+ if(request.method==="GET"&&url.pathname==="/health")return json({service:"zaamd-community",accountBridge:true,adminConfigured:typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16,postingEnabled:env.POSTING_OPEN==="yes"&&typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16});
  const action=url.pathname.startsWith("/api/")?url.pathname.slice(5):"";
  if(request.method!=="POST"||![...readActions,...adminActions,"create","post","report"].includes(action))return json({error:"missing"},404);
  if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);

@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - community-worker.js
+      - community-store.mjs
+      - community-page.mjs
+      - wrangler-community.jsonc
       - .github/workflows/deploy-community.yml
 permissions:
   contents: read
@@ -31,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! grep -q "CommunityBridge" community-worker.js; then
             ready=no
             for i in $(seq 1 20); do
               result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?head_sha=$GITHUB_SHA&per_page=5" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
@@ -67,7 +71,7 @@ jobs:
           let h;
           for(let attempt=0;attempt<3;attempt++){
             if(attempt)await new Promise(r=>setTimeout(r,15000));
-            try{const r=await get("/health");if(r.ok){const v=await r.json();if(v.service==="zaamd-community"&&v.postingEnabled===expected&&v.adminConfigured===true){h=v;break}}}catch{}
+            try{const r=await get("/health");if(r.ok){const v=await r.json();if(v.service==="zaamd-community"&&v.accountBridge===true&&v.postingEnabled===expected&&v.adminConfigured===true){h=v;break}}}catch{}
           }
           assert.ok(h,"Expected deployment not yet active or administrator secret missing");
           let htmlReady=false;

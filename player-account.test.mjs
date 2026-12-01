@@ -52,3 +52,6 @@ assert.equal(reservedGuestName(players,'アー\u200bキン',now+DAY),true);
 assert.equal(reservedGuestName(players,'名無しの騎士',now+DAY),false);
 assert.equal(cleanName('名無しの騎士'),null);
 assert.equal(reservedGuestName([old],'OLD',180*DAY),false);
+
+assert.equal(reservedGuestName([], '管 理 者',now),true);
+assert.equal(reservedGuestName([], '名無しの騎士',now),false);
