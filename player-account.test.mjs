@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {registerPlayer,authenticate,leaderboard,recordOnlineResult,cleanName,sessionPlayer,prunePlayers,DAY} from './player-account.mjs';
+import {registerPlayer,authenticate,leaderboard,recordOnlineResult,cleanName,reservedGuestName,sessionPlayer,prunePlayers,DAY} from './player-account.mjs';
 const players=[],now=1000,password='test password 123';
 const a=await registerPlayer(players,'アーキン',password,now),b=await registerPlayer(players,'ブル',password,now+1);
 assert.equal((await authenticate(players,'アーキン',password,now)).name,'アーキン');
@@ -45,3 +45,10 @@ assert.equal(leaderboard([old],90*DAY-1).top.length,1);
 assert.equal(leaderboard([old],90*DAY).top.length,0);
 assert.equal(leaderboard([old],180*DAY-1).registeredCount,1);
 assert.equal(prunePlayers([old],180*DAY).length,0);
+
+assert.equal(reservedGuestName(players,' ｱｰｷﾝ ',now+DAY),true);
+assert.equal(reservedGuestName(players,'アー キン',now+DAY),true);
+assert.equal(reservedGuestName(players,'アー\u200bキン',now+DAY),true);
+assert.equal(reservedGuestName(players,'名無しの騎士',now+DAY),false);
+assert.equal(cleanName('名無しの騎士'),null);
+assert.equal(reservedGuestName([old],'OLD',180*DAY),false);

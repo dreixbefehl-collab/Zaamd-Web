@@ -11,6 +11,11 @@
       {
         "name": "BOARD",
         "class_name": "Community"
+      },
+      {
+        "name": "PLAYER_ROOMS",
+        "class_name": "FriendRoom",
+        "script_name": "zaamd-friend"
       }
     ]
   },

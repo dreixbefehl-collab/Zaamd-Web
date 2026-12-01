@@ -63,10 +63,12 @@ try{
  const final=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal((await final.json()).top[0].net,1);
  const forum=(action,data={},cookie='')=>post('/community-api/'+action,data,cookie,base,'192.0.2.5');
  const thread=(await good(forum('create',{title:'交流テスト',body:'本人の投稿',name:'偽名',registered:false},cookie))).body;
- await good(forum('post',{id:thread.id,body:'ゲストの投稿',name:'アーキン',registered:true,verifiedName:'アーキン'}));
+ assert.equal((await forum('post',{id:thread.id,body:'なりすまし',name:'アーキン',registered:true,verifiedName:'アーキン'})).body.error,'reserved_name');
+ assert.equal((await forum('post',{id:thread.id,body:'なりすまし',name:' ｱｰｷﾝ ' })).body.error,'reserved_name');
+ await good(forum('post',{id:thread.id,body:'ゲストの投稿',name:'別の騎士',registered:true,verifiedName:'アーキン'}));
  const posts=(await good(forum('read',{id:thread.id}))).body.thread.posts;
  assert.equal(posts[0].name,'アーキン');assert.equal(posts[0].registered,true);
- assert.equal(posts[1].name,'アーキン');assert.equal(posts[1].registered,undefined);
+ assert.equal(posts[1].name,'別の騎士');assert.equal(posts[1].registered,undefined);
  assert.equal((await forum('deleteThread',{id:thread.id},cookie)).status,404);
  assert.equal((await post('/community-api/post',{id:thread.id,body:'bad'},cookie,'https://example.invalid')).status,403);
  const login=await good(acct('login',{name:'アーキン',password}));const second=login.cookie.split(';')[0];

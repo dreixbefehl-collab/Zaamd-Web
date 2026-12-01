@@ -3,6 +3,16 @@ import {forum} from "./community-store.mjs";
 import {page} from "./community-page.mjs";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const adminActions=new Set(["reports","resolve","deletePost","deleteThread","lock"]);
+async function checkGuestName(env,action,input,verifiedName=null){
+ if(verifiedName!==null||!['create','post'].includes(action)||typeof input.name!=='string'||!input.name.trim())return null;
+ const name=input.name.trim();
+ if(name.length>20)return {status:400,body:{error:'invalid'}};
+ const r=await env.PLAYER_ROOMS.get(env.PLAYER_ROOMS.idFromName('connection-test-v1')).fetch('https://internal/guest-name-check',{method:'POST',body:JSON.stringify({name})});
+ if(!r.ok)return {status:503,body:{error:'unavailable'}};
+ const v=await r.json();
+ if(typeof v.reserved!=='boolean')return {status:503,body:{error:'unavailable'}};
+ return v.reserved?{status:409,body:{error:'reserved_name'}}:null;
+}
 const readActions=new Set(["list","read"]);
 export class Community extends DurableObject{
  async fetch(request){const action=new URL(request.url).pathname.slice(1),input=await request.json(),admin=request.headers.get("X-Admin")==="yes",enabled=request.headers.get("X-Enabled")==="yes";return this.ctx.blockConcurrencyWhile(async()=>{
@@ -24,6 +34,7 @@ export class CommunityBridge extends WorkerEntrypoint{
   if(!(await env.READ_LIMIT.limit({key:ip})).success)return {status:429,body:{error:'rate'}};
   if(!readActions.has(action)&&!(await env.WRITE_LIMIT.limit({key:ip})).success)return {status:429,body:{error:'rate'}};
   const enabled=env.POSTING_OPEN==="yes"&&typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16;
+  const blocked=await checkGuestName(env,action,input,verifiedName);if(blocked)return blocked;
   const cleanInput={...input,verifiedName};
   const r=await env.BOARD.get(env.BOARD.idFromName("community-v1")).fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(cleanInput),headers:{"X-Admin":"no","X-Enabled":enabled?"yes":"no","X-Verified":verifiedName!==null?"yes":"no"}});
   return {status:r.status,body:await r.json()};
@@ -39,6 +50,7 @@ export default {async fetch(request,env){const url=new URL(request.url);
  if(!readActions.has(action)&&!(await env.WRITE_LIMIT.limit({key:ip})).success)return json({error:"rate"},429);
  const admin=adminActions.has(action)&&await auth(request,env.ADMIN_KEY);if(adminActions.has(action)&&!admin)return json({error:"forbidden"},403);
  const input=await body(request);if(!input)return json({error:"invalid"},400);
+ const blocked=await checkGuestName(env,action,input);if(blocked)return json(blocked.body,blocked.status);
  const enabled=env.POSTING_OPEN==="yes"&&typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16;
  return await env.BOARD.get(env.BOARD.idFromName("community-v1")).fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(input),headers:{"X-Admin":admin?"yes":"no","X-Enabled":enabled?"yes":"no"}})
  }catch{return json({error:"unavailable"},503)}

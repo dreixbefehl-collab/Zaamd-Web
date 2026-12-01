@@ -3,13 +3,19 @@ import {pbkdf2,randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 export const DAY=86400000, DORMANT_MS=90*DAY, DELETE_MS=180*DAY, SESSION_MS=30*DAY, KDF_ITERATIONS=600000;
 const idPattern=/^[a-f0-9]{32}$/;
 const sessionPattern=/^[a-f0-9]{64}$/;
-const nameKey=name=>name.normalize('NFKC').toLowerCase();
+const nameKey=name=>name.normalize('NFKC').trim().toLowerCase();
+export const guestNameKey=name=>name.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu,'').replace(/\s+/gu,'').toLowerCase();
+export function reservedGuestName(players,name,now){
+ if(typeof name!=='string'||!name.trim())return false;
+ const k=guestNameKey(name);
+ return players.some(p=>now-p.lastActive<DELETE_MS&&guestNameKey(p.name)===k);
+}
 const hashToken=token=>createHash('sha256').update(token).digest('hex');
 const derive=(password,salt)=>new Promise((resolve,reject)=>pbkdf2(password,Buffer.from(salt,'hex'),KDF_ITERATIONS,32,'sha256',(e,key)=>e?reject(e):resolve(key)));
 export function cleanName(value){
  if(typeof value!=='string')return null;
  const name=value.trim().normalize('NFKC');
- if(!name||[...name].length>8||!/^[\p{L}\p{N}\p{M}_・ -]+$/u.test(name)||['guest','ゲスト'].includes(nameKey(name)))return null;
+ if(!name||[...name].length>8||!/^[\p{L}\p{N}\p{M}_・ -]+$/u.test(name)||['guest','ゲスト','名無しの騎士','管理者','運営','公式'].includes(guestNameKey(name)))return null;
  return name;
 }
 export const validPassword=p=>typeof p==='string'&&[...p].length>=8&&[...p].length<=128&&!/[\u0000-\u001f\u007f]/.test(p);
@@ -22,7 +28,7 @@ export async function registerPlayer(players,value,password,now=Date.now()){
  const name=cleanName(value);
  if(!name)return {error:'invalid_name'};
  if(!validPassword(password))return {error:'invalid_password'};
- if(players.some(p=>nameKey(p.name)===nameKey(name)))return {error:'name_taken'};
+ if(players.some(p=>guestNameKey(p.name)===guestNameKey(name)))return {error:'name_taken'};
  const id=randomBytes(16).toString('hex'),salt=randomBytes(16).toString('hex');
  const passwordHash=(await derive(password,salt)).toString('hex');
  const p={id,name,salt,passwordHash,wins:0,losses:0,createdAt:now,lastActive:now,sessions:[]};

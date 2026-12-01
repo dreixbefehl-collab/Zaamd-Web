@@ -5,7 +5,7 @@ import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest} from './player-service.mjs';
-import {sessionPlayer} from './player-account.mjs';
+import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
 const accountActions=new Set(['register','login','profile','logout','delete']);
 const RELEASE="friend-lobby-v11";
@@ -15,6 +15,13 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready",release:RELEASE});
+    // Internal DO-only route, not exposed in the HTTP router.
+    if(request.method==="POST"&&path==="/guest-name-check"){
+      const input=await request.json();
+      if(typeof input.name!=="string"||input.name.length>20)return json({error:"invalid"},400);
+      const players=await this.ctx.storage.get(PLAYER_KEY)??[];
+      return json({reserved:reservedGuestName(players,input.name,Date.now())});
+    }
     if(request.method==="POST"&&path.startsWith("/account/")){
       const action=path.slice(9);
       if(!accountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
