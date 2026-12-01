@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
+import {matchTransition,pruneQueue} from "./friend-match.mjs";
 const RELEASE="friend-lobby-v10";
-const routes=["create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
+const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
   async fetch(request){
@@ -21,7 +22,16 @@ export class FriendRoom extends DurableObject {
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
       const before=JSON.stringify(rooms);
-      const result=transition(rooms,action,input,now);
+      let result;
+      if(action==="match"||action==="cancelMatch"){
+        const queue=await this.ctx.storage.get("matchQueue")??[];
+        const beforeQueue=JSON.stringify(queue);
+        result=matchTransition(rooms,queue,action,input,now,budget);
+        if(beforeQueue!==JSON.stringify(queue))await this.ctx.storage.put("matchQueue",queue);
+        await this.ctx.storage.put("budget",budget);
+      }else{
+        result=transition(rooms,action,input,now);
+      }
       if(before!==JSON.stringify(rooms))await this.save(rooms);
       return json(result.body,result.status);
     });
@@ -46,7 +56,7 @@ export default {
     if(request.method==="GET"&&path==="/test")return new Response(testPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
-      if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:false,connectionTest:true});
+      if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:true,connectionTest:true});
       try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,matchmaking:false,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
     }
     const action=path.startsWith("/test-api/")?path.slice(10):"";
@@ -56,8 +66,8 @@ export default {
       const ip=request.headers.get("CF-Connecting-IP")||"unknown";
       const gate=await env.TEST_LIMIT.limit({key:ip});
       if(!gate.success)return json({error:"rate_limit"},429);
-      if(action==="create"||action==="join"){const attempt=await env.ATTEMPT_LIMIT.limit({key:ip});if(!attempt.success)return json({error:"rate_limit"},429)}
       const body=await smallBody(request);if(!body)return json({error:"invalid_input"},400);
+      if(action==="create"||action==="join"||(action==="match"&&body.token===undefined)){const attempt=await env.ATTEMPT_LIMIT.limit({key:ip});if(!attempt.success)return json({error:"rate_limit"},429)}
       const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
       return await stub.fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
     }catch{return json({error:"unavailable"},503)}
