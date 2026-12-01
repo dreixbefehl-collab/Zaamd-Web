@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-account-'));
 const base='http://127.0.0.1:8791';
-const child=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8791','--persist-to',dir,'--config','wrangler.jsonc'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+const localConfig='wrangler-community.local-test.jsonc';
+const communityConfig=JSON.parse(await readFile('wrangler-community.jsonc','utf8'));
+communityConfig.vars.ADMIN_KEY='local-only-test-admin-key';
+await writeFile(localConfig,JSON.stringify(communityConfig));
+const child=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8791','--persist-to',dir,'--config','wrangler.jsonc','--config',localConfig],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 let logs='';
 for(const s of [child.stdout,child.stderr])s.on('data',x=>{logs=(logs+x.toString()).slice(-4000)});
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -57,8 +61,16 @@ try{
  const result=(await good(acct('profile',{},cookie))).body.player;
  assert.equal(result.wins,1);assert.equal(result.losses,0);
  const final=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal((await final.json()).top[0].net,1);
+ const forum=(action,data={},cookie='')=>post('/community-api/'+action,data,cookie,base,'192.0.2.5');
+ const thread=(await good(forum('create',{title:'交流テスト',body:'本人の投稿',name:'偽名',registered:false},cookie))).body;
+ await good(forum('post',{id:thread.id,body:'ゲストの投稿',name:'アーキン',registered:true,verifiedName:'アーキン'}));
+ const posts=(await good(forum('read',{id:thread.id}))).body.thread.posts;
+ assert.equal(posts[0].name,'アーキン');assert.equal(posts[0].registered,true);
+ assert.equal(posts[1].name,'アーキン');assert.equal(posts[1].registered,undefined);
+ assert.equal((await forum('deleteThread',{id:thread.id},cookie)).status,404);
+ assert.equal((await post('/community-api/post',{id:thread.id,body:'bad'},cookie,'https://example.invalid')).status,403);
  const login=await good(acct('login',{name:'アーキン',password}));const second=login.cookie.split(';')[0];
  await good(acct('logout',{},cookie));assert.equal((await acct('profile',{},cookie)).status,401);
  await good(acct('delete',{confirm:true},second));assert.equal((await acct('profile',{},second)).status,401);
  console.log('Local workerd: registration, cookie auth, guest match, server-recorded win, TOP6, logout and deletion passed.');
-}catch(e){console.error(logs);throw e}finally{child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),pause(2000)]);await rm(dir,{recursive:true,force:true})}
+}catch(e){console.error(logs);throw e}finally{child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),pause(2000)]);await rm(dir,{recursive:true,force:true});await rm(localConfig,{force:true})}

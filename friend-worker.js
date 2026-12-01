@@ -3,6 +3,7 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./f
 import { testPage } from "./friend-test-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
+import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest} from './player-service.mjs';
 import {sessionPlayer} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
@@ -99,6 +100,29 @@ async function smallBody(request,limit=512){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&path==="/community")return new Response(playerCommunityPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="POST"&&path.startsWith("/community-api/")){
+      const action=path.slice(15);
+      if(!['list','read','create','post','report'].includes(action))return json({error:"missing"},404);
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      try{
+        const input=await smallBody(request,4096);if(!input)return json({error:"invalid"},400);
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        let verifiedName=null,refreshCookie=null;
+        if(['create','post'].includes(action)){
+          const cookie=readSession(request);
+          if(cookie){
+            if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate"},429);
+            const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+            const r=await stub.fetch("https://internal/account/profile",{method:"POST",body:"{}",headers:{Cookie:"__Host-zaamd-player="+cookie}});
+            if(!r.ok){const response=json({error:r.status===401?"login_expired":"unavailable"},r.status);if(r.status===401)response.headers.set("Set-Cookie",sessionCookie("",true));return response;}
+            verifiedName=(await r.json()).player.name;refreshCookie=r.headers.get("Set-Cookie");
+          }
+        }
+        const r=await env.COMMUNITY_BRIDGE.access(action,input,ip,verifiedName);
+        const response=json(r.body,r.status);if(refreshCookie)response.headers.set("Set-Cookie",refreshCookie);return response;
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="GET"&&path==="/player")return new Response(accountPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&path==="/account-ranking"){
       try{

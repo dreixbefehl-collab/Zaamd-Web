@@ -21,3 +21,15 @@ assert.equal((await call("list")).data.threads.length,0);
 assert.ok(page.includes("遊び方・ルール"));assert.ok(page.includes("textContent"));assert.ok(!page.includes("innerHTML"));
 new Function(page.match(/<script>([\s\S]*?)<\/script>/)[1]);
 console.log("Community tests passed: closed posting, thread creation, reply, limits, report, admin deletion, lock, text-only UI.");
+
+const fake=await call("create",{title:"認証テスト",body:"ゲスト",name:"アーキン",registered:true,verifiedName:"管理者"});
+assert.equal(fake.status,200);
+assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[0].registered,undefined);
+const verified=await forum(storage,"post",{id:fake.data.id,body:"本人",name:"偽名",registered:false},Date.now(),false,true,undefined,"アーキン");
+assert.equal(verified.status,200);
+const saved=(await call("read",{id:fake.data.id})).data.thread.posts;
+assert.equal(saved[1].name,"アーキン");
+assert.equal(saved[1].registered,true);
+assert.equal(saved[1].verifiedName,undefined);
+await call("deletePost",{id:fake.data.id,n:2},true);
+assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[1].registered,undefined);
