@@ -54,10 +54,12 @@ try{
  await page.goto('https://match-ui.invalid/test');
  await page.locator('#room').waitFor({state:'visible'});
  assert.equal(await page.locator('#code').innerText(),friendCode);
- assert.equal(await page.locator('#friendActions').isVisible(),true);
- assert.equal(await page.locator('#onlineActions').isVisible(),false);
+ assert.equal(await page.locator('#friendActions').getAttribute('hidden'),null);
+ assert.equal(await page.locator('#onlineActions').getAttribute('hidden'),'');
  await page.locator('#leave').click();
  await page.waitForFunction(()=>document.getElementById('lobby').hidden===false);
+ assert.equal(await page.locator('#friendActions').isVisible(),true);
+ assert.equal(await page.locator('#onlineActions').isVisible(),false);
  assert.deepEqual(errors,[]);
  console.log('FRIEND vs ONLINE: distinct controls, distinct session storage, preserved friend room, and cancel passed in mobile browser.');
 }finally{await browser.close();}
