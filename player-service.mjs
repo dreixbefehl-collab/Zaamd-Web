@@ -1,7 +1,7 @@
 import {registerPlayer,authenticate,publicPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession} from './player-account.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
-const KEY='players-v2',BUDGET='account-budget-v2';
+const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2';
 // Intended for an internal alarm only. Never expose this function as a public action.
 export async function purgeInactive(storage,now=Date.now()){
  return storage.transaction(async tx=>{const p=await tx.get(KEY)??[],live=prunePlayers(p,now);await tx.put(KEY,live);return p.length-live.length});
@@ -14,17 +14,18 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
   const day=Math.floor(now/86400000);
-  let budget=await tx.get(BUDGET);
+  const budgetKey=action==='ranking'?RANK_BUDGET:BUDGET;
+  let budget=await tx.get(budgetKey);
   if(!budget||budget.day!==day)budget={day,requests:0,registrations:0};
   if(budget.requests>=DAILY_ACCOUNT_REQUESTS)return fail(429,'account_limit');
-  budget.requests++;await tx.put(BUDGET,budget);
+  budget.requests++;await tx.put(budgetKey,budget);
   if(action==='ranking')return ok(leaderboard(players,now));
   if(action==='register'){
    if(input.agreed!==true)return fail(400,'agreement_required');
    if(players.length>=MAX_PLAYERS||budget.registrations>=DAILY_REGISTRATIONS)return fail(429,'registration_limit');
    const result=await registerPlayer(players,input.name,input.password,now);
    if(result.error)return fail(result.error==='name_taken'?409:400,result.error);
-   budget.registrations++;await tx.put(BUDGET,budget);await tx.put(KEY,players);
+   budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
    return {...ok({player:result.player}),session:result.session};
   }
   if(action==='login'){

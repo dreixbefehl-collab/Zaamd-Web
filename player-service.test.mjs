@@ -29,7 +29,7 @@ const c=await accountRequest(storage,'register',data,now+91*day);
 assert.equal(c.status,200);
 assert.equal(await purgeInactive(storage,now+271*day),1);
 assert.equal((await accountRequest(storage,'login',data,now+271*day)).status,401);
-backing.set('account-budget-v2',{day:271,requests:DAILY_ACCOUNT_REQUESTS,registrations:0});
+backing.set('ranking-budget-v2',{day:271,requests:DAILY_ACCOUNT_REQUESTS,registrations:0});
 assert.equal((await accountRequest(storage,'ranking',{},now+271*day)).status,429);
 assert.equal((await accountRequest(storage,'ranking',{},now+272*day)).status,200);
 console.log('Password, sessions, inactivity and storage tests passed');

@@ -1,0 +1,41 @@
+import {sessionPlayer,publicPlayer,recordOnlineResult,prunePlayers,DAY} from './player-account.mjs';
+export const PLAYER_KEY='players-v2';
+export const ACCOUNT_ORIGIN='https://dreixbefehl-collab.github.io';
+export const COOKIE='__Host-zaamd-player';
+export function readSession(request){
+ const values=(request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+'='));
+ if(values.length!==1)return null;
+ const token=values[0].slice(COOKIE.length+1);
+ return /^[a-f0-9]{64}$/.test(token)?token:null;
+}
+export const sessionCookie=(token,clear=false)=>COOKIE+'='+(clear?'':token)+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(clear?0:30*86400);
+export function accountIdentity(players,token,now){return sessionPlayer(players,token,now,false)?.id??null}
+export function publicSeats(room,players){
+ if(!room?.autoMatch)return undefined;
+ const guest={name:'GUEST',wins:null,losses:null,net:null};
+ return Object.fromEntries(['host','guest'].map(seat=>{const p=players.find(x=>x.id===room.playerIds?.[seat]);return [seat,p?publicPlayer(p):guest]}));
+}
+// Include references to rooms removed by leave() in the same transition.
+// All modified records and room markers are committed in one transaction.
+export function settleResults(rooms,previous,players,now){
+ let changed=false;
+ for(const room of new Set([...Object.values(previous),...Object.values(rooms)])){
+  if(!room.autoMatch||!room.playerIds||room.statsRecorded)continue;
+  if(recordOnlineResult(room,players)){
+   changed=true;
+   for(const id of Object.values(room.playerIds)){const p=players.find(x=>x.id===id);if(p)p.lastActive=now;}
+  }
+ }
+ return changed;
+}
+export function nextPurge(now){return (Math.floor(now/DAY)+1)*DAY}
+export async function saveGameState(storage,rooms,previous,now,extra={}){
+ return storage.transaction(async tx=>{
+  const stored=await tx.get(PLAYER_KEY)??[],players=prunePlayers(stored,now);
+  const playerChanged=JSON.stringify(stored)!==JSON.stringify(players)||settleResults(rooms,previous,players,now);
+  if(playerChanged)await tx.put(PLAYER_KEY,players);
+  if(Object.keys(rooms).length)await tx.put('rooms',rooms);else await tx.delete('rooms');
+  for(const [k,v] of Object.entries(extra))await tx.put(k,v);
+  return players.length;
+ });
+}

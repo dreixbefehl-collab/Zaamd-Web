@@ -2,6 +2,11 @@ import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
+import {accountPage} from './player-page.mjs';
+import {accountRequest} from './player-service.mjs';
+import {sessionPlayer} from './player-account.mjs';
+import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
+const accountActions=new Set(['register','login','profile','logout','delete']);
 const RELEASE="friend-lobby-v11";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -9,6 +14,19 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready",release:RELEASE});
+    if(request.method==="POST"&&path.startsWith("/account/")){
+      const action=path.slice(9);
+      if(!accountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
+      let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request));
+        if(action==="register"&&result.status===200)await this.schedulePurge(now);
+        const response=json(result.body,result.status);
+        if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
+        if(result.clearSession)response.headers.set("Set-Cookie",sessionCookie("",true));
+        return response;
+      });
+    }
     if(request.method!=="POST"||!routes.includes(path.slice(1)))return json({error:"not_found"},404);
     let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
     return this.ctx.blockConcurrencyWhile(async()=>{
@@ -21,39 +39,92 @@ export class FriendRoom extends DurableObject {
       if(blocked)return json({error:blocked},429);
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
-      const before=JSON.stringify(rooms);
+      const before=JSON.stringify(rooms),previous={...rooms};
+      let extra={}, playerId=null;
       let result;
       if(action==="match"||action==="cancelMatch"){
         prune(rooms,now);advancePlacement(rooms,now);
         const queue=await this.ctx.storage.get("matchQueue")??[];
         const beforeQueue=JSON.stringify(queue);
-        result=matchTransition(rooms,queue,action,input,now,budget);
-        if(beforeQueue!==JSON.stringify(queue))await this.ctx.storage.put("matchQueue",queue);
-        await this.ctx.storage.put("budget",budget);
+        if(action==="match"&&input.token===undefined){
+          const cookie=readSession(request);
+          if(cookie){
+            const players=await this.ctx.storage.get(PLAYER_KEY)??[];
+            playerId=accountIdentity(players,cookie,now);
+            if(!playerId)return json({error:"login_expired"},401);
+            // Only touch authenticated accounts on genuine search start, not polling.
+            sessionPlayer(players,cookie,now);
+            await this.ctx.storage.put(PLAYER_KEY,players);
+          }
+        }
+        result=matchTransition(rooms,queue,action,input,now,budget,undefined,undefined,playerId);
+        if(beforeQueue!==JSON.stringify(queue))extra.matchQueue=queue;
+        extra.budget=budget;
       }else{
         result=transition(rooms,action,input,now);
       }
-      if(before!==JSON.stringify(rooms))await this.save(rooms);
+      if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
+      if(result.status===200&&result.body.code&&result.body.seat&&rooms[result.body.code]?.autoMatch){
+        const r=rooms[result.body.code];
+        const players=r.playerIds?(await this.ctx.storage.get(PLAYER_KEY)??[]):[];
+        result.body.players=publicSeats(r,players);
+      }
       return json(result.body,result.status);
     });
   }
-  async save(rooms){
-    const expiries=Object.values(rooms).map(r=>r.expiresAt);
-    if(expiries.length){const due=nextAlarm(rooms);if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due);await this.ctx.storage.put("rooms",rooms)}
-    else{await this.ctx.storage.delete("rooms");if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm()}
+  async schedulePurge(now){
+    const old=await this.ctx.storage.getAlarm(),due=nextPurge(now);
+    if(old===null||old>due)await this.ctx.storage.setAlarm(due);
   }
-  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{const rooms=await this.ctx.storage.get("rooms")??{};const now=Date.now();prune(rooms,now);advancePlacement(rooms,now);await this.save(rooms)})}
+  async save(rooms,previous,now,extra={}){
+    const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra);
+    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity);
+    if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
+    else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
+  }
+  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
+    const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now();
+    prune(rooms,now);advancePlacement(rooms,now);await this.save(rooms,previous,now);
+  })}
 }
-async function smallBody(request){
+async function smallBody(request,limit=512){
   if(!request.body)return null;
   const reader=request.body.getReader(),parts=[];let total=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>512){await reader.cancel();return null}parts.push(value)}}finally{reader.releaseLock()}
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>limit){await reader.cancel();return null}parts.push(value)}}finally{reader.releaseLock()}
   const data=new Uint8Array(total);let i=0;for(const p of parts){data.set(p,i);i+=p.length}
   try{const v=JSON.parse(new TextDecoder().decode(data));return v&&typeof v==="object"&&!Array.isArray(v)?v:null}catch{return null}
 }
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&path==="/player")return new Response(accountPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/account-ranking"){
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        const r=await stub.fetch("https://internal/account/ranking",{method:"POST",body:"{}"});
+        const response=new Response(r.body,r);
+        response.headers.set("Access-Control-Allow-Origin",ACCOUNT_ORIGIN);
+        if(r.ok)response.headers.set("Cache-Control","public, max-age=60");
+        return response;
+      }catch{return json({error:"unavailable"},503)}
+    }
+    if(request.method==="POST"&&path.startsWith("/account-api/")){
+      const action=path.slice(13);
+      if(!accountActions.has(action))return json({error:"not_found"},404);
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
+        if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
+        const body=await smallBody(request,2048);if(!body)return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        const headers={"Content-Type":"application/json"};
+        const cookie=readSession(request);if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
+        return await stub.fetch("https://internal/account/"+action,{method:"POST",body:JSON.stringify(body),headers});
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="GET"&&path==="/test")return new Response(testPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
@@ -70,7 +141,9 @@ export default {
       const body=await smallBody(request);if(!body)return json({error:"invalid_input"},400);
       if(action==="create"||action==="join"||(action==="match"&&body.token===undefined)){const attempt=await env.ATTEMPT_LIMIT.limit({key:ip});if(!attempt.success)return json({error:"rate_limit"},429)}
       const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
-      return await stub.fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
+      const headers={"Content-Type":"application/json"};
+      if(action==="match"&&body.token===undefined){const session=readSession(request);if(session)headers.Cookie="__Host-zaamd-player="+session}
+      return await stub.fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(body),headers});
     }catch{return json({error:"unavailable"},503)}
   }
 };

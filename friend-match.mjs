@@ -3,7 +3,7 @@ export const MATCH_WAIT_MS=60_000, MATCH_RECEIPT_MS=120_000, MAX_WAITERS=20;
 const tokenPattern=/^[0-9a-f]{64}$/;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 export function pruneQueue(queue,now){for(let i=queue.length-1;i>=0;i--){const item=queue[i];if(!item||item.expiresAt<=now)queue.splice(i,1)}}
-export function matchTransition(rooms,queue,action,input,now,budget={},generateCode=randomCode,generateToken=randomToken){
+export function matchTransition(rooms,queue,action,input,now,budget={},generateCode=randomCode,generateToken=randomToken,playerId=null){
  pruneQueue(queue,now);
  if(action==="cancelMatch"){
    if(!tokenPattern.test(input?.token||""))return fail(400,"invalid_input");
@@ -20,18 +20,22 @@ export function matchTransition(rooms,queue,action,input,now,budget={},generateC
  if(Object.values(rooms).filter(r=>r.expiresAt>now).length>=MAX_ROOMS)return fail(503,"capacity");
  const blocked=budgetError(budget,"create",rooms,now);
  if(blocked)return fail(429,blocked);
- const pending=queue.find(x=>!x.session);
+ // Only a server-resolved player ID may be supplied by the caller.
+ const active=playerId&&Object.values(rooms).some(r=>r.expiresAt>now&&Object.values(r.playerIds??{}).includes(playerId));
+ if(active)return fail(409,"account_busy");
+ if(playerId&&queue.some(x=>!x.session&&x.playerId===playerId))return fail(409,"account_busy");
+ const pending=queue.find(x=>!x.session&&(!playerId||x.playerId!==playerId));
  if(!pending){
    if(queue.filter(x=>!x.session).length>=MAX_WAITERS)return fail(429,"admission_limit");
    const token=generateToken(),expiresAt=now+MATCH_WAIT_MS;
-   queue.push({token,expiresAt});
+   queue.push({token,expiresAt,...(playerId?{playerId}:{})});
    return ok({state:"waiting",token,expiresAt});
  }
  let code;
  for(let i=0;i<8;i++){const candidate=generateCode();if(/^\d{6}$/.test(candidate)&&!rooms[candidate]){code=candidate;break}}
  if(!code)return fail(503,"capacity");
  const hostToken=generateToken(),guestToken=generateToken(),guestReceipt=generateToken();
- rooms[code]={host:hostToken,guest:guestToken,expiresAt:now+WAIT_MS,autoMatch:true};
+ rooms[code]={host:hostToken,guest:guestToken,expiresAt:now+WAIT_MS,autoMatch:true,...(pending.playerId||playerId?{playerIds:{host:pending.playerId??null,guest:playerId}}:{})};
  pending.session={code,token:hostToken,seat:"host"};
  pending.expiresAt=now+MATCH_RECEIPT_MS;
  const session={code,token:guestToken,seat:"guest"};
