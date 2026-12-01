@@ -20,7 +20,7 @@ await fixture('merge');await board.nth(17).click();await board.nth(11).click();a
 await fixture('melee');await board.nth(17).click();await board.nth(11).click();await p.getByRole('button',{name:'格闘',exact:true}).click();await p.waitForFunction(()=>!localEffectsTest.state().busy);assert.equal((await state()).cells[11][0].k,'fighter');assert.equal((await state()).cells[11][0].lv,2);
 await fixture('win');await board.nth(17).click();await board.nth(11).click();await p.getByRole('button',{name:'射撃',exact:true}).click();await p.locator('.zaamd-effect-layer').waitFor();assert.equal(await p.getByRole('dialog').count(),0);await p.getByRole('dialog').waitFor();assert.equal((await state()).score.white,3);assert.equal((await state()).cells[17][0].lv,2);const ev=await p.evaluate(()=>events);assert.ok(ev.includes('merge')&&ev.includes('melee')&&ev.includes('shoot')&&ev.includes('impact'));
 // Verify all four combinations: type audio only when both toggles are on.
-await p.evaluate(()=>{window.typeCalls=0;const original=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(this.src.startsWith('data:audio/')){typeCalls++;return Promise.resolve()}return original.call(this)}});
+await p.evaluate(()=>{window.typeCalls=0;window.typeSamples=[];const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){if(this.buffer&&this.buffer.duration>.3&&this.buffer.duration<.6){typeCalls++;let peak=0;for(const v of this.buffer.getChannelData(0))peak=Math.max(peak,Math.abs(v));typeSamples.push({duration:this.buffer.duration,peak})}return start.apply(this,args)}});
 for(const [dialogue,se] of [[true,true],[true,false],[false,true],[false,false]]){
  await fixture('move');
  for(const [id,on] of [['lcDialogue',dialogue],['lcSE',se]])if((await p.locator('#'+id).getAttribute('aria-pressed'))!==String(on))await p.locator('#'+id).click();
@@ -28,7 +28,7 @@ for(const [dialogue,se] of [[true,true],[true,false],[false,true],[false,false]]
  await board.nth(17).click();await board.nth(21).click();
  if(dialogue){await p.locator('.zaamd-pilot-dialogue').first().waitFor();assert.equal(await p.locator('.zaamd-pilot-dialogue').count(),2)}else{await p.locator('.zaamd-effect-layer').waitFor();assert.equal(await p.locator('.zaamd-pilot-dialogue').count(),0)}
  await p.waitForFunction(()=>!localEffectsTest.state().busy);
- assert.equal(await p.evaluate(()=>typeCalls),dialogue&&se?1:0);
+ assert.equal(await p.evaluate(()=>typeCalls),dialogue&&se?1:0);if(dialogue&&se){const samples=await p.evaluate(()=>typeSamples);assert.equal(samples.length,1);assert.ok(samples[0].peak>.1&&samples[0].duration>.4&&samples[0].duration<.5,JSON.stringify(samples))}
  assert.equal((await state()).turn,'black');
  assert.equal(await p.evaluate(()=>(localStorage.getItem('zaamd-web.pilot-dialogue')??'on')),dialogue?'on':'off');
  assert.equal(await p.evaluate(()=>(localStorage.getItem('zaamd-web.battle-se')??'on')),se?'on':'off');
