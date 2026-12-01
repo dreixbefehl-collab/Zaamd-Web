@@ -109,5 +109,5 @@ export function applyBattle(s,side,command,now,revision){
  else if(kind==="core_level"){kill(n,n.cells[a].pop());(index===undefined?top(n,b):n.cells[b][index]).lv=3}
  else if(kind==="revive"){const q=n.dead[side].splice(index,1)[0];kill(n,n.cells[a].pop());if(leader(q)&&q.side===q.original)n.score[other(side)]=Math.max(0,n.score[other(side)]-1.5);n.cells[b].push({...q,side:q.original,form:1})}
  else if(kind==="deploy"){n.cells[b].push(piece("soldier",side));n.stock[side]--}
- n.clock[side]=Math.max(0,n.clock[side]-Math.max(0,now-n.startedAt));n.revision++;nextTurn(n,now);return {state:n};
+ n.clock[side]=Math.max(0,n.clock[side]-Math.max(0,now-n.startedAt));n.revision++;n.lastAction={...match,side,revision:n.revision};nextTurn(n,now);return {state:n};
 }

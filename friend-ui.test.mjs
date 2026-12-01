@@ -4,6 +4,7 @@ import {testPage} from "./friend-test-page.mjs";
 import {newBattle,legal} from "./friend-battle.mjs";
 import {transition} from "./friend-room.mjs";
 import {execFileSync} from "node:child_process";
+import {readFileSync} from "node:fs";
 const assetNames=new Set(execFileSync("unzip",["-Z1","Zaamd_Web_DATABASE_assets.zip"],{encoding:"utf8"}).trim().split(/\r?\n/).map(p=>p.replace(/^\.\//,"")));
 const board=Array(35).fill(null);
 for(const [i,k,side] of [[27,"knight","white"],[26,"soldier","white"],[30,"core_2","white"],[7,"king","black"],[6,"soldier","black"],[0,"core_2","black"]])board[i]={k,side};
@@ -23,6 +24,7 @@ async function session(seat,token,width,height){
     return route.fulfill({status:r.status,contentType:"application/json",body:JSON.stringify(r.body)});
    }
   }
+  if(url.pathname.endsWith("/battle-effects.js"))return route.fulfill({contentType:"application/javascript",body:readFileSync("battle-effects.js","utf8")});
   if(url.pathname.includes("/assets/pieces/")){
    const name=decodeURIComponent(url.pathname.split("/Zaamd-Web/")[1]);
    if(!assetNames.has(name))missing.add(name);
@@ -73,8 +75,10 @@ try{
  await cell(black,34-move.a).click();
  await cell(black,34-move.b).click();
  await black.getByRole("button",{name:"移動",exact:true}).click();
+ await black.locator(".zaamd-effect-layer").waitFor();
  await black.getByText("相手の手番",{exact:true}).waitFor();
- await refresh(white);await white.getByText("自分の手番",{exact:true}).waitFor();
+ await refresh(white);await white.locator(".zaamd-effect-layer").waitFor();await white.getByText("自分の手番",{exact:true}).waitFor();
+ assert.equal(await white.evaluate(()=>document.getElementById("music").volume),.24);assert.equal(rooms[code].game.battle.lastAction.kind,"move");
  assert.ok(await white.getByText("TURN 02 / 30",{exact:true}).isVisible());
  assert.equal(await cell(white,move.b).locator("img").count(),1);
  for(const page of [white,black]){
