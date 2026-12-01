@@ -6,6 +6,9 @@ on:
     paths:
       - friend-worker.js
       - friend-room.mjs
+      - friend-match.mjs
+      - friend-match.test.mjs
+      - friend-match-ui.test.mjs
       - friend-battle.mjs
       - friend-battle.test.mjs
       - friend-room.test.mjs
@@ -48,11 +51,13 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           node friend-room.test.mjs
+          node friend-match.test.mjs
           node friend-battle.test.mjs
       - name: Test mobile browser without production traffic
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
@@ -60,7 +65,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           for attempt in {1..5}; do
-            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==false||v.release!=="friend-lobby-v10"){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
+            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v11"){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
             if [[ "$attempt" != "5" ]]; then sleep 10; fi
           done
           exit 1

@@ -92,7 +92,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   const seat=token===room.host?"host":token===room.guest?"guest":null;
   if(!seat||room.left?.[seat])return fail(404,"unavailable");
   if(action==="status")return ok(view(code,room,seat));
-  if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game)room.game={phase:"rps",round:1,hands:{},units:{},deadline:now+RPS_MS};return ok(view(code,room,seat))}
+  if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game){if(room.autoMatch)room.expiresAt=now+MATCH_MS;room.game={phase:"rps",round:1,hands:{},units:{},deadline:now+RPS_MS}}return ok(view(code,room,seat))}
   if(["hand","unit","side"].includes(action)){
     const g=room.game, other=seat==="host"?"guest":"host";
     if(!g)return fail(409,"wrong_phase");
