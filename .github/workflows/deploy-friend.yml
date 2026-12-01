@@ -9,6 +9,7 @@ on:
       - friend-match.mjs
       - friend-match.test.mjs
       - friend-match-ui.test.mjs
+      - friend-separation-ui.test.mjs
       - friend-battle.mjs
       - friend-battle.test.mjs
       - friend-room.test.mjs
@@ -58,6 +59,7 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-separation-ui.test.mjs
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
