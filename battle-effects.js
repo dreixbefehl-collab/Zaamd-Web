@@ -2,16 +2,16 @@
 window.ZaamdBattleSound=(()=>{
  let context=null,master=null,noise=null,enabled=true;
  try{enabled=localStorage.getItem('zaamd-web.battle-se')!=='off'}catch(e){}
- function setEnabled(value){enabled=Boolean(value);try{localStorage.setItem('zaamd-web.battle-se',enabled?'on':'off')}catch(e){}if(master&&context)master.gain.setTargetAtTime(enabled ? .55 : 0,context.currentTime,.015)}
- async function unlock(){if(!enabled)return false;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;if(!context){context=new C();master=context.createGain();master.gain.value=.55;const limiter=context.createDynamicsCompressor();limiter.threshold.value=-18;limiter.ratio.value=5;master.connect(limiter);limiter.connect(context.destination);noise=context.createBuffer(1,context.sampleRate,context.sampleRate);const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1}await context.resume();return context.state==='running'}catch(e){return false}}
+ function setEnabled(value){enabled=Boolean(value);try{localStorage.setItem('zaamd-web.battle-se',enabled?'on':'off')}catch(e){}if(master&&context)master.gain.setTargetAtTime(enabled ? 1.4 : 0,context.currentTime,.015)}
+ async function unlock(){if(!enabled)return false;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;if(!context){context=new C();master=context.createGain();master.gain.value=1.4;const limiter=context.createDynamicsCompressor();limiter.threshold.value=-8;limiter.ratio.value=6;master.connect(limiter);limiter.connect(context.destination);noise=context.createBuffer(1,context.sampleRate,context.sampleRate);const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1}await context.resume();return context.state==='running'}catch(e){return false}}
  function tone(type,f0,f1,duration,level,delay=0){const t=context.currentTime+delay,o=context.createOscillator(),g=context.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+duration);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(master);o.start(t);o.stop(t+duration+.01);o.onended=()=>{o.disconnect();g.disconnect()}}
  function grit(type,f0,f1,duration,level,delay=0){const t=context.currentTime+delay,n=context.createBufferSource(),f=context.createBiquadFilter(),g=context.createGain();n.buffer=noise;f.type=type;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+duration);f.Q.value=type==='bandpass'?2:.6;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);n.connect(f);f.connect(g);g.connect(master);n.start(t);n.stop(t+duration+.01);n.onended=()=>{n.disconnect();f.disconnect();g.disconnect()}}
  function play(name){if(!enabled||!context||context.state!=='running')return;try{switch(name){
  case 'select':tone('sine',920,650,.055,.065);break;
  case 'move':tone('triangle',105,260,.18,.09);grit('bandpass',380,1050,.22,.13);break;
  case 'shoot':tone('sawtooth',690,125,.17,.105);grit('bandpass',2800,500,.19,.20);tone('sine',170,65,.19,.16);break;
- case 'impact':grit('lowpass',2200,110,.32,.29);tone('sine',110,36,.31,.26);break;
- case 'melee':grit('bandpass',2200,550,.17,.21);tone('triangle',1190,450,.14,.10);tone('sine',135,48,.24,.22);grit('lowpass',850,140,.23,.18);break;
+ case 'impact':grit('lowpass',2200,240,.32,.29);tone('sine',150,65,.31,.26);tone('triangle',460,110,.18,.12);break;
+ case 'melee':grit('bandpass',2200,550,.22,.27);tone('triangle',1190,450,.14,.10);tone('sine',135,48,.24,.22);grit('lowpass',850,140,.23,.18);break;
  case 'merge':tone('triangle',240,420,.16,.09);tone('sine',620,410,.085,.12,.13);grit('bandpass',1700,850,.09,.12,.15);break;
  case 'suppress':grit('bandpass',1350,480,.19,.18);tone('triangle',190,80,.20,.15);break;
  case 'deploy':tone('triangle',180,480,.18,.11);grit('bandpass',850,1300,.16,.10);break;
