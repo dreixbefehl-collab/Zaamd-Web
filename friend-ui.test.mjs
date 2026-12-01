@@ -84,7 +84,7 @@ try{
  await cell(black,34-move.a).click();
  await cell(black,34-move.b).click();
  await black.getByRole("button",{name:"移動",exact:true}).click();
- await black.locator(".zaamd-effect-layer").waitFor();assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0);
+ await black.waitForFunction(()=>presentationBattle?.lastAction?.kind==="move");if(rooms[code].game.battle.lastAction.dialogue){assert.equal(await black.locator(".zaamd-effect-layer").count(),0);assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0)}await black.locator(".zaamd-effect-layer").waitFor();assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0);
  await black.getByText("相手の手番",{exact:true}).waitFor();
  await refresh(white);await white.locator(".zaamd-effect-layer").waitFor();await white.getByText("自分の手番",{exact:true}).waitFor();assert.equal(rooms[code].game.battle.deadline-rooms[code].game.battle.startedAt,90000);assert.ok(Date.now()>=rooms[code].game.battle.startedAt);
  assert.equal(await white.evaluate(()=>document.getElementById("music").volume),.24);assert.equal(rooms[code].game.battle.lastAction.kind,"move");

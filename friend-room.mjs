@@ -3,9 +3,11 @@ import {newBattle,advanceBattle,applyBattle,legal,pu,level,top,ranges,boost,fron
 export const WAIT_MS=10*60_000, MATCH_MS=60*60_000, MAX_ROOMS=10;
 // Identical grace for both settings, bounded even if the receiving client disconnects.
 export const PRESENTATION_MS=2500, MAX_RECEIVE_WAIT_MS=5000;
+const pilotKinds=new Set(["king","servant","guard","fighter","knight","scholar","general","officer","emperor","cannon","sword","shield"]),spokenKinds=new Set(["move","merge","melee","shoot","suppress","crush","transform","burst","accelerate"]);
+function saveDialogue(room,seat,input){if(typeof input?.dialogue==="boolean"){room.dialogue??={};room.dialogue[seat]=input.dialogue}}
 function presentationStart(b,at){b.startedAt=at;b.deadline=at+Math.min(90000,b.clock[b.turn])}
-function openPresentation(b,now){if(b.result)return;b.presentationRevision=b.revision;presentationStart(b,now+MAX_RECEIVE_WAIT_MS+PRESENTATION_MS)}
-function receivePresentation(g,seat,now){const b=g?.battle;if(!b||b.result||b.presentationRevision!==b.revision||b.turn!==(g.white===seat?"white":"black"))return;delete b.presentationRevision;presentationStart(b,Math.min(b.startedAt,now+PRESENTATION_MS))}
+function openPresentation(b,now,room,previous){const a=b.lastAction;if(a?.revision!==b.revision)return;const hasLine=pilotKinds.has(previous.cells[a.a]?.at(-1)?.k)&&spokenKinds.has(a.kind);const dialogue=hasLine&&(room.dialogue?.host!==false||room.dialogue?.guest!==false);const fxMs=a.kind==="transform"?1100:a.kind==="burst"||a.kind==="accelerate"?1400:a.kind==="shoot"?750:650;a.dialogue=dialogue;a.presentationMs=dialogue?PRESENTATION_MS:fxMs;if(b.result)return;b.presentationRevision=b.revision;presentationStart(b,now+MAX_RECEIVE_WAIT_MS+a.presentationMs)}
+function receivePresentation(g,seat,now){const b=g?.battle;if(!b||b.result||b.presentationRevision!==b.revision||b.turn!==(g.white===seat?"white":"black"))return;delete b.presentationRevision;presentationStart(b,Math.min(b.startedAt,now+(b.lastAction?.presentationMs||PRESENTATION_MS)))}
 
 // Internal request budget: reserve room for admitted games before accepting new rooms.
 export const DAILY_REQUESTS=20000, CLEANUP_RESERVE=100, ROOM_RESERVE=1800;
@@ -81,7 +83,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     if(!code)return fail(503,"capacity");
     const token=generateToken();
     const room={host:token,guest:null,expiresAt:now+WAIT_MS};
-    rooms[code]=room;
+    saveDialogue(room,"host",input);rooms[code]=room;
     return ok({...view(code,room,"host"),token});
   }
   const code=input?.code;
@@ -90,13 +92,14 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   if(action==="join"){
     if(!room||room.guest)return fail(404,"unavailable");
     const token=generateToken();
-    room.guest=token;room.expiresAt=now+MATCH_MS;
+    room.guest=token;room.expiresAt=now+MATCH_MS;saveDialogue(room,"guest",input);
     return ok({...view(code,room,"guest"),token});
   }
   const token=input?.token;
   if(!room||typeof token!=="string"||!tokenPattern.test(token))return fail(404,"unavailable");
   const seat=token===room.host?"host":token===room.guest?"guest":null;
   if(!seat||room.left?.[seat])return fail(404,"unavailable");
+  saveDialogue(room,seat,input);
   if(action==="status"){receivePresentation(room.game,seat,now);return ok(view(code,room,seat))}
   if(action==="ready"){if(!room.guest)return fail(409,"waiting");room[seat+"Ready"]=true;if(room.hostReady&&room.guestReady&&!room.game){if(room.autoMatch)room.expiresAt=now+MATCH_MS;room.game={phase:"rps",round:1,hands:{},units:{},deadline:now+RPS_MS}}return ok(view(code,room,seat))}
   if(["hand","unit","side"].includes(action)){
@@ -135,7 +138,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     const side=g.white===seat?"white":"black";
     const result=applyBattle(g.battle,side,input.command,now,input.revision);
     if(result.error)return fail(409,result.error);
-    g.battle=result.state;openPresentation(g.battle,now);return ok(view(code,room,seat));
+    const previous=g.battle;g.battle=result.state;openPresentation(g.battle,now,room,previous);return ok(view(code,room,seat));
   }
   if(action==="leave"){
     const g=room.game;

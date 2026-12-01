@@ -1,3 +1,4 @@
+import {newBattle} from "./friend-battle.mjs";
 import assert from "node:assert/strict";
 import {testPage} from "./friend-test-page.mjs";
 import {Script} from "node:vm";
@@ -59,7 +60,7 @@ assert.equal(call("battle",{...h,revision:0,command},now+180001).body.error,"wro
 const moved=call("battle",{...j,revision:0,command},now+180001);assert.equal(moved.status,200);assert.equal(moved.body.game.battle.turn,"black");assert.equal(moved.body.game.battle.revision,1);
 assert.deepEqual(call("status",h,now+180001).body.game.battle.cells,moved.body.game.battle.cells);
 assert.equal(call("battle",{...j,revision:0,command},now+180001).body.error,"stale");
-const grace=call("status",h,now+180001).body.game.battle;assert.equal(grace.startedAt,now+182501);assert.equal(grace.deadline,grace.startedAt+90000);assert.equal(grace.clock.black,900000);
+const grace=call("status",h,now+180001).body.game.battle;assert.equal(grace.startedAt,now+180001+grace.lastAction.presentationMs);assert.equal(grace.deadline,grace.startedAt+90000);assert.equal(grace.clock.black,900000);
 const reply=grace.actions.find(x=>x.kind==="move");assert.ok(reply);
 assert.equal(call("battle",{...h,revision:1,command:reply},grace.startedAt-1).body.error,"wrong_turn");
 assert.equal(call("status",h,now+180999).body.game.battle.startedAt,grace.startedAt,"repeat status cannot extend grace");
@@ -88,3 +89,21 @@ assert.equal(budgetError(budget,"create",reservedRooms,now+MATCH_MS),null);
 budget.total=DAILY_REQUESTS;assert.equal(budgetError(budget,"status",reservedRooms,now),"daily_limit");assert.equal(budgetError(budget,"leave",reservedRooms,now),null);
 budget.total=DAILY_REQUESTS+CLEANUP_RESERVE;assert.equal(budgetError(budget,"leave",reservedRooms,now),"daily_limit");
 console.log("Daily budget and admission reserve tests passed.");
+
+// Both settings are piggybacked on existing authenticated requests, frozen per revision.
+for(const [hostOn,guestOn] of [[true,true],[true,false],[false,true],[false,false]]){
+ const code="654321",host="a".repeat(64),guest="b".repeat(64),at=1000,board=Array(35).fill(null);board[27]={k:"knight",side:"white"};board[7]={k:"king",side:"black"};
+ const b=newBattle(board,{white:"KNIGHT",black:"KING"},at);
+ const rr={[code]:{host,guest,expiresAt:at+MATCH_MS,game:{phase:"battle",white:"host",hands:{},units:{host:"KNIGHT",guest:"KING"},battle:b}}};
+ const req=(action,token,extra,time)=>transition(rr,action,{code,token,...extra},time);
+ req("status",guest,{dialogue:guestOn},at);
+ const moved=req("battle",host,{dialogue:hostOn,revision:0,command:{kind:"transform",a:27,form:2}},at+10);
+ assert.equal(moved.status,200);const a=moved.body.game.battle.lastAction;assert.equal(a.dialogue,hostOn||guestOn);assert.equal(a.presentationMs,hostOn||guestOn?2500:1100);
+ const received=req("status",guest,{dialogue:!guestOn},at+30).body.game.battle;
+ assert.equal(received.lastAction.dialogue,hostOn||guestOn,"setting change cannot change an in-flight action");
+ assert.equal(received.startedAt,at+30+a.presentationMs);assert.equal(received.deadline-received.startedAt,90000);assert.equal(received.clock.black,900000);
+ const reply=received.actions.find(x=>x.kind==="move");assert.ok(reply);
+ assert.equal(req("battle",guest,{revision:1,command:reply},received.startedAt-1).body.error,"wrong_turn");
+ assert.equal(req("battle",guest,{revision:1,command:reply},received.startedAt).status,200);
+}
+console.log("All four dialogue preference combinations, frozen timing and early-action rejection passed.");
