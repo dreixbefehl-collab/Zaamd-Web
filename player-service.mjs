@@ -45,3 +45,18 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   return {...ok({player:publicPlayer(p)}),session};
  });
 }
+
+// One-time correction of the owner's sole pre-release communication test.
+// No client input, no public reset action, and no changes to other accounts.
+export async function correctLaunchTestLoss(storage){
+ return storage.transaction(async tx=>{
+  const marker='maintenance-20261202-launch-test-loss-v1';
+  if(await tx.get(marker))return 'already_processed';
+  const players=await tx.get(KEY)??[];
+  const p=players.length===1?players[0]:null;
+  const exact=p?.name==='Zar1.'&&p.wins===0&&p.losses===1;
+  if(exact){p.losses=0;await tx.put(KEY,players);}
+  await tx.put(marker,exact?'corrected':'skipped');
+  return exact?'corrected':'skipped';
+ });
+}
