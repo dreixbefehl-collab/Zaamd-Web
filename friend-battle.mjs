@@ -35,7 +35,7 @@ function scoreWinner(s){return s.score.black>=3?"black":s.score.white>=3?"white"
 function end(s,winner,reason){s.result={winner,reason};s.deadline=null}
 export const MAX_ROUNDS=30;
 export function newBattle(board,units,now){
- return {cells:board.map(p=>p?[piece(p.k,p.side)]:[]),units:{...units},turn:"white",score:{white:0,black:0},dead:{white:[],black:[]},stock:{white:0,black:0},clock:{white:900000,black:900000},timeouts:{white:0,black:0},startedAt:now,deadline:now+90000,revision:0,round:1,result:null};
+ return {cells:board.map(p=>p?[piece(p.k,p.side)]:[]),units:{...units},turn:"white",score:{white:0,black:0},dead:{white:[],black:[]},stock:{white:0,black:0},clock:{white:900000,black:900000},timeouts:{white:0,black:0},musicStartedAt:now,startedAt:now,deadline:now+90000,revision:0,round:1,result:null};
 }
 export function legal(s){
  if(s.result)return [];
