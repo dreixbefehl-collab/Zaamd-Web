@@ -1,4 +1,4 @@
-import {registerPlayer,authenticate,publicPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession} from './player-account.mjs';
+import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession} from './player-account.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2';
@@ -32,7 +32,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    const p=await authenticate(players,input.name,input.password,now);
    if(!p)return fail(401,'invalid_credential');
    const token=issueSession(p,now);await tx.put(KEY,players);
-   return {...ok({player:publicPlayer(p)}),session:token};
+   return {...ok({player:titledPlayer(p,players,now)}),session:token};
   }
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
@@ -42,7 +42,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
   sessionPlayer(players,session,now);await tx.put(KEY,players);
-  return {...ok({player:publicPlayer(p)}),session};
+  return {...ok({player:titledPlayer(p,players,now)}),session};
  });
 }
 
