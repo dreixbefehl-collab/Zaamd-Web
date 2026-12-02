@@ -140,7 +140,8 @@ function cpuChoose(){
  tacticalRestore(after);
  const remaining=worst||own,actual=tacticalMap();
  const exposed=actual.black.filter(p=>actual.whiteRange.has(p.i)).length;
- const key=[Number(!danger),remaining[1],own[2],remaining[3],own[4],...safe,...remaining.slice(5),-exposed,...tacticalDistance(actual)];
+ const destination=m.kind==='shoot'||m.kind==='destroy'?m.i:m.j;
+ const key=[Number(!danger),remaining[1],Number(!actual.whiteRange.has(destination)),own[2],...safe,remaining[3],own[4],...tacticalDistance(actual),...remaining.slice(5),-exposed];
  if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}
  }}finally{tacticalRestore(initial)}
  return best
