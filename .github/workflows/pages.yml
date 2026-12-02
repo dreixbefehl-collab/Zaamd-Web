@@ -44,7 +44,9 @@ jobs:
           curl --fail --silent --show-error --max-time 15 https://zaamd-community.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.accountBridge!==true||v.postingEnabled!==true)process.exit(1)})'
       - run: |
           mkdir -p site
-          cp index.html news.html sound.html mission.html battle-effects.js *.jpg *.mp3 site/
+          cp index.html news.html sound.html mission*.html battle-effects.js *.jpg *.mp3 site/
+          test -s site/mission02.html
+          for page in mission*.html; do test -s "site/$page"; done
           unzip -o Zaamd_Web_DATABASE_assets.zip -d site
           mkdir -p site/community-bgm
           unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
