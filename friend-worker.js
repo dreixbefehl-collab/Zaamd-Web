@@ -8,7 +8,7 @@ import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
 const accountActions=new Set(['register','login','profile','logout','delete']);
-const RELEASE="friend-lobby-v14";
+const RELEASE="friend-lobby-v15";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
