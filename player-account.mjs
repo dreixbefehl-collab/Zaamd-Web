@@ -61,10 +61,19 @@ export function sessionPlayer(players,token,now,touch=true){
 }
 export function revokeSession(p,token){p.sessions=p.sessions.filter(s=>s.hash!==hashToken(token))}
 export function publicPlayer(p){return {name:p.name,wins:p.wins,losses:p.losses,net:p.wins-p.losses}}
+export const SECHS_TITLE='Sechs Lichtsäulen';
+function rankedTop(players,now){
+ return players.filter(p=>now-p.lastActive<DORMANT_MS&&p.wins+p.losses>0).sort((a,b)=>(b.wins-b.losses)-(a.wins-a.losses)||b.wins-a.wins||a.createdAt-b.createdAt||a.id.localeCompare(b.id)).slice(0,6);
+}
+export function titleHolders(players,now=Date.now()){
+ return new Set(rankedTop(players,now).filter(p=>p.wins>=10&&p.wins-p.losses>=6).map(p=>p.id));
+}
+export function titledPlayer(p,players,now=Date.now()){
+ return {...publicPlayer(p),...(titleHolders(players,now).has(p.id)?{title:SECHS_TITLE}:{})};
+}
 export function leaderboard(players,now=Date.now()){
- const live=players.filter(p=>now-p.lastActive<DELETE_MS);
- const top=live.filter(p=>now-p.lastActive<DORMANT_MS&&p.wins+p.losses>0).sort((a,b)=>(b.wins-b.losses)-(a.wins-a.losses)||b.wins-a.wins||a.createdAt-b.createdAt||a.id.localeCompare(b.id)).slice(0,6);
- return {registeredCount:live.length,top:top.map((p,i)=>({rank:i+1,...publicPlayer(p)}))};
+ const live=players.filter(p=>now-p.lastActive<DELETE_MS),top=rankedTop(live,now);
+ return {registeredCount:live.length,top:top.map((p,i)=>({rank:i+1,...publicPlayer(p),...(p.wins>=10&&p.wins-p.losses>=6?{title:SECHS_TITLE}:{})}))};
 }
 // Only trusted room state, never a client-supplied result. Room/player changes
 // must be persisted in the same storage transaction for exactly-once recording.
