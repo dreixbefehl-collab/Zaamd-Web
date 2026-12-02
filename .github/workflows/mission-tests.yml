@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 jobs:
-  mission02:
+  mission-regression:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: node --test mission02.test.mjs
+      - run: node --test mission02.test.mjs mission03.test.mjs
