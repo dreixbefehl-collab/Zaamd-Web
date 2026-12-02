@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {accountRequest,DAILY_ACCOUNT_REQUESTS,purgeInactive} from './player-service.mjs';
+import {accountRequest,DAILY_ACCOUNT_REQUESTS,purgeInactive,correctLaunchTestLoss} from './player-service.mjs';
 const backing=new Map();
 const storage={async transaction(fn){
  const copy=structuredClone(backing);
@@ -33,3 +33,5 @@ backing.set('ranking-budget-v2',{day:271,requests:DAILY_ACCOUNT_REQUESTS,registr
 assert.equal((await accountRequest(storage,'ranking',{},now+271*day)).status,429);
 assert.equal((await accountRequest(storage,'ranking',{},now+272*day)).status,200);
 console.log('Password, sessions, inactivity and storage tests passed');
+
+backing.clear();const owner={id:'test-owner',name:'Zar1.',wins:0,losses:1,sessions:[{hash:'keep'}],passwordHash:'keep',lastActive:now};backing.set('players-v2',[owner]);assert.equal(await correctLaunchTestLoss(storage),'corrected');assert.deepEqual(backing.get('players-v2'),[{...owner,losses:0}]);backing.set('players-v2',[owner]);assert.equal(await correctLaunchTestLoss(storage),'already_processed');assert.deepEqual(backing.get('players-v2'),[owner]);backing.clear();backing.set('players-v2',[owner,{name:'other',wins:1,losses:0}]);assert.equal(await correctLaunchTestLoss(storage),'skipped');assert.equal(backing.get('players-v2')[0].losses,1);
