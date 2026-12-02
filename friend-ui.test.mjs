@@ -97,7 +97,7 @@ try{
  const at=page=>page.evaluate(()=>({start:musicStart,room:musicRoom,afterMute:musicAt(musicRoom,400),atStart:musicAt(musicRoom,0),count:trackDurations.length}));
  const whiteTimeline=await at(white),blackTimeline=await at(black);
  assert.deepEqual(whiteTimeline,blackTimeline);
- assert.equal(whiteTimeline.count,8);assert.equal(rooms[code].game.battle.lastAction.kind,"move");
+ assert.equal(whiteTimeline.count,9);assert.equal(rooms[code].game.battle.lastAction.kind,"move");
  assert.ok(await white.getByText("TURN 02 / 30",{exact:true}).isVisible());
  assert.equal(await cell(white,move.b).locator("img").count(),1);
  for(const page of [white,black]){
