@@ -9,7 +9,7 @@ assert.ok(source.includes(boot));
 const expose=`globalThis.m={
  prepare({layout,player='white',n=1}){cells=Array.from({length:35},()=>[]);for(const [i,k,s] of layout)cells[i].push(piece(k,s));turn=player;round=n;phase='play';animating=false;stock={white:0,black:0};score={white:0,black:0};dead={white:[],black:[]};u={white:'KING',black:'KNIGHT'};},
  state(){return {turn,round,phase,cells,ally:alliesAlive(),general:generalIndex(),winner:crownWinner()}},
- end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, generalInImmediateDanger, breakthrough,
+ end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, generalInImmediateDanger,
  remove(i){cells[i].pop()},
  intercept(){render=()=>{};finish=(w,why)=>{phase='end';globalThis.out={w,why}};victory=(reason)=>{phase='story';globalThis.out={w:'white',reason}};arriveKnightUnit=()=>{phase='arrival';globalThis.out={arrival:true}};cpuAct=()=>{}}
 };`;
@@ -29,10 +29,10 @@ test('one ally remains playable, all four lost fails even with soldier',()=>{con
 test('CPU action advances round but player action does not',()=>{const c=fixture(layout,'white',14);c.m.end();assert.equal(c.m.state().turn,'black');assert.equal(c.m.state().round,14);const d=fixture(layout,'black',14);d.m.end();assert.equal(d.m.state().turn,'white');assert.equal(d.m.state().round,15);});
 test('opening and ending dialogue preserved',()=>{for(const line of ['あら、ダメじゃない。脱獄はしてはいけないって、習わなかったのかしら？','私も勉強嫌いだわ！撤退！','五番煎じだ……！','お勉強の時間はおしまいよ。','……。(もういいかそれで。)'])assert.ok(html.includes(line));});
 
-test('any original KING major can reach final row on last move',()=>{for(const k of ['king','servant','guard','fighter']){const c=fixture([[2,'general','black'],[0,k,'white']],'white',15);c.m.end();assert.equal(c.out.reason,'breakthrough')}});
-test('soldier does not count as breakthrough',()=>{const c=fixture([...layout,[0,'soldier','white']]);assert.equal(c.m.breakthrough(),false)});
+test('reaching final row does not win, including all four KING majors',()=>{for(const k of ['king','servant','guard','fighter']){const c=fixture([[2,'general','black'],[0,k,'white']],'white',1);assert.equal(c.m.state().winner,null);c.m.end();assert.equal(c.m.state().turn,'black');assert.equal(c.out,undefined)}});
+test('final row arrival on the last move fails if General remains',()=>{const c=fixture([[2,'general','black'],[0,'king','white']],'white',15);c.m.end();assert.equal(c.out.arrival,true)});
 test('CPU considers merge and leaves board unchanged during selection',()=>{const c=fixture(layout,'black');const before=JSON.stringify(c.m.state());assert.ok(c.m.cpuCandidates().some(m=>m.kind==='merge'));const choice=c.m.cpuChoose();assert.ok(choice);assert.equal(JSON.stringify(c.m.state()),before);assert.ok(c.m.cpuCandidates().some(m=>m.i===choice.i&&m.j===choice.j&&m.kind===choice.kind))});
-test('breakthrough dialogue',()=>assert.ok(html.includes('あら、逃げられちゃった。私も勉強嫌いだわ！追試はなしよ！')));
+test('General defeat is the only victory dialogue and objective',()=>{assert.ok(html.includes('15手以内に将を倒せ'));assert.ok(!html.includes('敵陣最奥'));assert.ok(!html.includes('mission-goal'));assert.ok(!html.includes('breakthrough'));assert.ok(html.includes('私も勉強嫌いだわ！撤退！'))});
 
 test('general must escape an immediate legal capture if safe reply exists',()=>{const c=fixture([[12,'general','black'],[6,'soldier','black'],[16,'guard','white'],[32,'fighter','white']],'black');assert.equal(c.m.generalInImmediateDanger(),true);const before=JSON.stringify(c.m.state());const m=c.m.cpuChoose();assert.ok(m);assert.equal(JSON.stringify(c.m.state()),before);c.m.cpuApply(m);assert.equal(c.m.generalInImmediateDanger(),false)});
 test('friendly cover protects general from single attacks',()=>{const c=fixture([[12,'general','black'],[12,'soldier','black'],[16,'guard','white']],'black');assert.equal(c.m.generalInImmediateDanger(),false)});
