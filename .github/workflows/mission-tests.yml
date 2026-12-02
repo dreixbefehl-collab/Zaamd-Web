@@ -1,0 +1,17 @@
+name: Mission regression tests
+on:
+  pull_request:
+    paths:
+      - 'mission*.html'
+      - 'mission*.test.mjs'
+      - 'index.html'
+      - '.github/workflows/mission-tests.yml'
+permissions:
+  contents: read
+jobs:
+  mission02:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test mission02.test.mjs
