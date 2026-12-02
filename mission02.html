@@ -44,7 +44,7 @@ function alliesAlive(){return cells.some(a=>a.some(p=>p.original==='white'&&p.si
 function generalIndex(){return cells.findIndex(a=>a.some(p=>p.k==='general'&&p.original==='black'&&p.side==='black'))}
 function breakthrough(){return cells.slice(0,5).some(a=>{const p=a.at(-1);return p?.side==='white'&&p.original==='white'&&units.KING.includes(p.k)})}
 function cpuCandidates(){const options=[];for(let i=0;i<35;i++){const p=top(i);if(p?.side!=='black')continue;if(suppress(i)&&cells[i][0].side==='white')options.push({i,j:i,kind:'destroy'});
- for(const [j,e] of ranges(i)){if(!e.active)continue;const q=top(j);if(!q)options.push({i,j,kind:'move'});else if(q.side==='black'){if(cells[j].length===1)options.push({i,j,kind:'merge'})}else{options.push({i,j,kind:'melee'});if(!ranges(j).get(i)?.active)options.push({i,j,kind:'shoot'});if(cells[j].length===1)options.push({i,j,kind:'suppress'})}}}
+ for(const [j,e] of ranges(i)){if(!e.active)continue;const q=top(j);if(!q)options.push({i,j,kind:'move'});else if(q.side==='black'){if(cells[j].length===1&&!(p.k==='soldier'&&q.k==='general'))options.push({i,j,kind:'merge'})}else{options.push({i,j,kind:'melee'});if(!ranges(j).get(i)?.active)options.push({i,j,kind:'shoot'});if(cells[j].length===1)options.push({i,j,kind:'suppress'})}}}
  return options}
 function cpuApply({i,j,kind}){if(kind==='destroy'){kill(cells[i].shift());up(top(i));return}if(kind==='melee'||kind==='shoot'){kill(cells[j].pop());up(top(i))}if(kind!=='shoot')depart(i,j)}
 // Mandatory one-ply survival rule for Fan; defensive replies may also be made by soldiers.
