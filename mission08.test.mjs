@@ -13,14 +13,14 @@ const expose=`globalThis.m={
  end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, tacticalMap, tacticalThreats, tacticalDistance, tacticalSnapshot, tacticalReplies, tacticalApply,
  commitCpu(m){cpuApply(m)},
  remove(i){cells[i].pop()},
- initialBoard,whiteUnit,blackUnit,routeKey,clearKey,
+ initialBoard,whiteUnit,blackUnit,routeKey,clearKey, realIntro:intro, realFinish:finish, enableRender(){render=this.restoreRender},
  musicFirst(){musicQueue=['STREET FLOWER2.mp3'];lastBattle=null;return [nextBattle(),nextBattle()]},
- intercept(){render=()=>{};finish=(w,why)=>{phase='end';globalThis.out={w,why}};cpuAct=()=>{}}
+ restoreRender:render, intercept(){render=()=>{};finish=(w,why)=>{phase='end';globalThis.out={w,why}};cpuAct=()=>{}}
 };`;
 function fixture(layout,player='white',n=1){
- const el=()=>({textContent:'',setAttribute(){},addEventListener(){},paused:true,style:{}});
- const elements=new Map();const document={getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)}};
- const window={ZaamdBattleSound:{isEnabled:()=>true},ZaamdBattleEffects:{play:async(...args)=>{window.beams.push(args.slice(1,5))}},beams:[],addEventListener(){}};
+ const el=()=>({textContent:'',children:[],setAttribute(){},addEventListener(){},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a},remove(){},removeAttribute(){},load(){},pause(){this.paused=true},play(){this.paused=false;return Promise.resolve()},paused:true,style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return true}}});
+ const elements=new Map();const document={body:el(),createElement:el,querySelectorAll(){return []},getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)}};
+ const window={localStorage:{data:new Map(),setItem(k,v){this.data.set(k,v)},getItem(k){return this.data.get(k)}},ZaamdBattleSound:{isEnabled:()=>true,unlock(){},play(){}},ZaamdBattleEffects:{play:async(...args)=>{window.beams.push(args.slice(1,5))}},beams:[],addEventListener(){}};
  const context=vm.createContext({document,window,console,setTimeout:fn=>{fn();return 1},clearTimeout(){},clearInterval(){},encodeURIComponent,Math});
  vm.runInContext(source.replace(boot,expose),context,{filename:'mission08-inline.js'});
  context.beams=window.beams;context.m.intercept();context.m.prepare({layout,player,n});return context;
@@ -35,3 +35,5 @@ test('legal CPU skill and reserve actions; no mutation during search',()=>{const
 test('player legal skill and core replies',()=>{const c=fixture(layout(),'black');const a=c.m.tacticalReplies();assert.ok(a.some(m=>m.kind==='whiteCoreLv'));if(expected[0]==='KNIGHT')assert.ok(a.some(m=>m.kind==='transform'));assert.ok(!a.some(m=>[30,34].includes(m.i)&&['move','melee','shoot'].includes(m.kind)))});
 test('CPU immediately takes winning crown',()=>{const c=fixture([[7,'cannon','black'],[12,'core_2','white'],[27,'knight','white'],[0,'core_2','black']],'black');c.m.setScore(1.5,'black');const m=c.m.cpuChoose();c.m.cpuApply(m);assert.equal(c.m.state().winner,'black')});
 test('route unlock only and clear saved only on victory',()=>{assert.ok(html.includes("&&progressRead(routeKey))intro()"));assert.ok(html.includes("if(w==='white')progressWrite(clearKey)"));assert.ok(!html.includes("progressWrite('mission07')"))});
+
+test('start button boots full board and plays special first track; finish saves only victory',()=>{const c=fixture([]);c.m.enableRender();c.m.realIntro();c.document.getElementById('missionStart').onclick();assert.equal(c.m.state().cells.flat().length,20);assert.equal(c.document.getElementById('lcBoard').children.length,35);assert.equal(c.document.getElementById('bgm').src,'STREET%20FLOWER2.mp3');c.m.realFinish('black','test');assert.equal(c.window.localStorage.getItem('zaamd-web.progress.v1.'+c.m.clearKey),undefined);c.m.realFinish('white','test');assert.equal(c.window.localStorage.getItem('zaamd-web.progress.v1.'+c.m.clearKey),'1')});
