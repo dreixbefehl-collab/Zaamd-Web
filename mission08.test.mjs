@@ -9,7 +9,7 @@ assert.ok(source.includes(boot));
 const expose=`globalThis.m={
  prepare({layout,player='white',n=1}){cells=Array.from({length:35},()=>[]);for(const [i,k,s] of layout)cells[i].push(piece(k,s));turn=player;round=n;phase='play';animating=false;stock={white:0,black:0};score={white:0,black:0};dead={white:[],black:[]};u={white:whiteUnit,black:blackUnit};},
  setStock(side,n){stock[side]=n}, setScore(n,side='white'){score[side]=n}, tacticalOutcome, hasPieceCrown,
- state(){return {turn,round,phase,cells,stock,score,ally:alliesAlive(),winner:crownWinner()}},
+ state(){return {turn,round,phase,cells,stock,score,winner:crownWinner()}},
  end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, tacticalMap, tacticalThreats, tacticalDistance, tacticalSnapshot, tacticalReplies, tacticalApply,
  commitCpu(m){cpuApply(m)},
  remove(i){cells[i].pop()},
