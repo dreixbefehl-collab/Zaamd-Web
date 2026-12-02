@@ -7,9 +7,10 @@ const source=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).jo
 const boot="if(progressRead('training')&&progressRead('mission01'))intro();else location.replace('index.html#training');";
 assert.ok(source.includes(boot));
 const expose=`globalThis.m={
- prepare({layout,player='white',n=1}){cells=Array.from({length:35},()=>[]);for(const [i,k,s] of layout)cells[i].push(piece(k,s));turn=player;round=n;phase='play';animating=false;stock={white:0,black:0};score={white:0,black:0};dead={white:[],black:[]};u={white:'KING',black:'KNIGHT'};},
+ prepare({layout,player='white',n=1}){cpuHistory=[];cpuLast=null;cells=Array.from({length:35},()=>[]);for(const [i,k,s] of layout)cells[i].push(piece(k,s));turn=player;round=n;phase='play';animating=false;stock={white:0,black:0};score={white:0,black:0};dead={white:[],black:[]};u={white:'KING',black:'KNIGHT'};},
  state(){return {turn,round,phase,cells,ally:alliesAlive(),general:generalIndex(),winner:crownWinner()}},
- end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, generalInImmediateDanger,
+ end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, generalInImmediateDanger, cpuPosition,
+ commitCpu(m){cpuHistory.push(cpuPosition());cpuApply(m);cpuRemember(m)},
  remove(i){cells[i].pop()},
  intercept(){render=()=>{};finish=(w,why)=>{phase='end';globalThis.out={w,why}};victory=(reason)=>{phase='story';globalThis.out={w:'white',reason}};arriveKnightUnit=()=>{phase='arrival';globalThis.out={arrival:true}};cpuAct=()=>{}}
 };`;
@@ -40,3 +41,6 @@ test('suppressed general is immediately threatened',()=>{const c=fixture([[12,'g
 
 test('CPU never covers General with a soldier, including reported opening',()=>{const opening=layout.map(([i,k,s])=>[k==='king'?18:i,k,s]);for(const l of [layout,opening]){const c=fixture(l,'black');assert.ok(!c.m.cpuCandidates().some(m=>m.kind==='merge'&&m.j===2));const choice=c.m.cpuChoose();assert.ok(choice);c.m.cpuApply(choice);const stack=c.m.state().cells[c.m.state().general];assert.equal(stack.at(-1).k,'general')}});
 test('soldier-to-soldier and General-to-soldier merges remain available',()=>{const c=fixture([[12,'general','black'],[21,'soldier','black'],[22,'soldier','black'],[32,'fighter','white']],'black');const m=c.m.cpuCandidates();assert.ok(m.some(x=>x.i===12&&x.j===21&&x.kind==='merge'));assert.ok(m.some(x=>x.i===21&&x.j===22&&x.kind==='merge'))});
+
+test('General advances to the blind front square of approaching King',()=>{for(const king of [17,18]){const c=fixture(layout.map(([i,k,s])=>[k==='king'?king:i,k,s]),'black');const m=c.m.cpuChoose();assert.equal(m.i,2);assert.equal(m.j,king-5);assert.equal(m.kind,'move');c.m.commitCpu(m);assert.equal(c.m.generalInImmediateDanger(),false)}});
+test('CPU stops cycling soldier merges and attacks an approaching stationary King',()=>{for(const king of [17,18,22,27]){const c=fixture(layout.map(([i,k,s])=>[k==='king'?king:i,k,s]),'black');const seen=new Set([c.m.cpuPosition()]);let attacked=false;for(let n=0;n<8;n++){const m=c.m.cpuChoose();assert.ok(m);const q=c.m.state().cells[m.j].at(-1);if(q?.k==='king'&&q.side==='white'&&['shoot','melee','destroy','suppress'].includes(m.kind))attacked=true;c.m.commitCpu(m);const key=c.m.cpuPosition();assert.ok(!seen.has(key));seen.add(key);if(c.m.state().winner)break;}assert.ok(attacked)}});
