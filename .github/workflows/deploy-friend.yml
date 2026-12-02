@@ -13,6 +13,7 @@ on:
       - friend-match-ui.test.mjs
       - friend-separation-ui.test.mjs
       - friend-battle.mjs
+      - friend-bgm-build.mjs
       - friend-battle.test.mjs
       - friend-room.test.mjs
       - friend-test-page.mjs
@@ -50,6 +51,8 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         with:
           node-version: '22'
+      - name: Prepare shared BGM durations
+        run: node friend-bgm-build.mjs
       - name: Test room lifecycle
         if: steps.credentials.outputs.ready == 'true'
         run: |
@@ -79,7 +82,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           for attempt in {1..5}; do
-            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v14"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
+            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v15"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
             if [[ "$attempt" != "5" ]]; then sleep 10; fi
           done
           exit 1
