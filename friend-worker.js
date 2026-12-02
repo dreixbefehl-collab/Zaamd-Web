@@ -8,7 +8,7 @@ import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
 const accountActions=new Set(['register','login','profile','logout','delete']);
-const RELEASE="friend-lobby-v15";
+const RELEASE="friend-lobby-v16";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
@@ -82,8 +82,9 @@ export class FriendRoom extends DurableObject {
       if(result.status===200&&result.body.code&&result.body.seat&&rooms[result.body.code]?.autoMatch){
         const r=rooms[result.body.code];
         const players=r.playerIds?(await this.ctx.storage.get(PLAYER_KEY)??[]):[];
-        result.body.players=publicSeats(r,players);
+        result.body.players=publicSeats(r,players,now);
       }
+      if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
       const response=json(result.body,result.status);
       if(playerId&&result.status===200)response.headers.set('Set-Cookie',sessionCookie(readSession(request)));
       return response;
