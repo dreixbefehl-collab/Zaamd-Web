@@ -47,9 +47,24 @@ function cpuCandidates(){const options=[];for(let i=0;i<35;i++){const p=top(i);i
  for(const [j,e] of ranges(i)){if(!e.active)continue;const q=top(j);if(!q)options.push({i,j,kind:'move'});else if(q.side==='black'){if(cells[j].length===1)options.push({i,j,kind:'merge'})}else{options.push({i,j,kind:'melee'});if(!ranges(j).get(i)?.active)options.push({i,j,kind:'shoot'});if(cells[j].length===1)options.push({i,j,kind:'suppress'})}}}
  return options}
 function cpuApply({i,j,kind}){if(kind==='destroy'){kill(cells[i].shift());up(top(i));return}if(kind==='melee'||kind==='shoot'){kill(cells[j].pop());up(top(i))}if(kind!=='shoot')depart(i,j)}
+// Mandatory one-ply survival rule for Fan; defensive replies may also be made by soldiers.
+function generalInImmediateDanger(){
+ const g=generalIndex();if(g<0)return true;
+ if(top(g)?.side==='white')return true; // suppression destruction or capture on departure
+ const exposed=top(g)?.k==='general'&&top(g).side==='black';
+ if(exposed&&cells.some((a,i)=>top(i)?.side==='white'&&ranges(i).get(g)?.active))return true;
+ // King's legal two-shot sequence can also expose and destroy a covered general.
+ const previous=turn;turn='white';
+ try{for(let i=0;i<35;i++){const p=top(i);if(p?.side!=='white'||p.k!=='king')continue;
+ for(const j of firstShots(i)){const victim=cells[j].pop(),lv=p.lv;up(p);
+ let danger=false;try{danger=top(g)?.k==='general'&&top(g).side==='black'&&shots(i).includes(g)}
+ finally{p.lv=lv;cells[j].push(victim)}
+ if(danger)return true;
+ }}return false}finally{turn=previous}
+}
 function cpuChoose(){
  const snapshot=JSON.stringify({cells,stock,score,dead});const restore=()=>{({cells,stock,score,dead}=JSON.parse(snapshot))};const dist=(i,j)=>Math.abs(i%5-j%5)+Math.abs(Math.floor(i/5)-Math.floor(j/5));
- const options=cpuCandidates();let best=null,bestValue=-Infinity;
+ const options=cpuCandidates();let best=null,bestValue=-Infinity,safeBest=null,safeValue=-Infinity;
  for(const m of options){restore();const p=top(m.i),target=top(m.j),general=p.k==='general';const oldRow=Math.floor(m.i/5);let value=0;
  if(['destroy','shoot','melee'].includes(m.kind))value+=target?.k==='soldier'?8:28;
  if(m.kind==='suppress')value+=target?.k==='soldier'?4:12;
@@ -71,8 +86,9 @@ function cpuChoose(){
  for(const i of blacks){if(merge(i))value+=4;const rr=ranges(i);for(const w of whites)if(rr.get(w)?.active)value+=3}
  if(general&&m.kind==='move'&&Math.floor(m.j/5)<oldRow)value-=11;
  if(value>bestValue){bestValue=value;best=m}
+ if((!alliesAlive()||!generalInImmediateDanger())&&value>safeValue){safeValue=value;safeBest=m}
  }
- restore();return best
+ restore();return safeBest||best
 }
 function cpuAct(){if(phase!=='play'||turn!=='black'||animating)return;const m=cpuChoose();if(!m){cpuNote='CPU 待機';end();return}cpuNote=names[top(m.i).k]+'：'+({destroy:'制圧破壊',melee:'格闘',shoot:'射撃',move:'移動',merge:'合流',suppress:'制圧'})[m.kind];perform(m.i,m.j,m.kind,()=>{cpuApply(m);end()})}
 async function arriveKnightUnit(){reinforcement=true;phase='arrival';sel=null;render();const e=actionEpoch;await storyLine('general','お勉強の時間はおしまいよ。',e);if(e!==actionEpoch)return;
