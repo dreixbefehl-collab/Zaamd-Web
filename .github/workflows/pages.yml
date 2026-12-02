@@ -46,6 +46,8 @@ jobs:
           mkdir -p site
           cp index.html news.html sound.html sitemap.xml mission*.html battle-effects.js *.jpg *.mp3 site/
           test -s site/sitemap.xml
+          cp google288830f57ae40557.html site/
+          cmp google288830f57ae40557.html site/google288830f57ae40557.html
           test -s site/mission02.html
           for page in mission*.html; do test -s "site/$page"; done
           unzip -o Zaamd_Web_DATABASE_assets.zip -d site
