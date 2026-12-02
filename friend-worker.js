@@ -4,17 +4,17 @@ import { testPage } from "./friend-test-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
 import {playerCommunityPage} from './community-page.mjs';
-import {accountRequest} from './player-service.mjs';
+import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
 const accountActions=new Set(['register','login','profile','logout','delete']);
-const RELEASE="friend-lobby-v13";
+const RELEASE="friend-lobby-v14";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
-    if(path==="/health"&&request.method==="GET")return json({roomBackend:"ready",release:RELEASE,accountApi:true});
+    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true});}
     // Internal DO-only route, not exposed in the HTTP router.
     if(request.method==="POST"&&path==="/guest-name-check"){
       const input=await request.json();
