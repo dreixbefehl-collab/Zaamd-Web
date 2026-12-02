@@ -9,7 +9,7 @@ assert.ok(source.includes(boot));
 const expose=`globalThis.m={
  prepare({layout,player='white',n=1}){cells=Array.from({length:35},()=>[]);for(const [i,k,s] of layout)cells[i].push(piece(k,s));turn=player;round=n;phase='play';animating=false;stock={white:0,black:0};score={white:0,black:0};dead={white:[],black:[]};u={white:'KING',black:'KNIGHT'};},
  state(){return {turn,round,phase,cells,ally:alliesAlive(),general:generalIndex(),winner:crownWinner()}},
- end, ranges, up, kill, depart, cpuChoose, cpuCandidates, breakthrough,
+ end, ranges, up, kill, depart, cpuChoose, cpuCandidates, cpuApply, generalInImmediateDanger, breakthrough,
  remove(i){cells[i].pop()},
  intercept(){render=()=>{};finish=(w,why)=>{phase='end';globalThis.out={w,why}};victory=(reason)=>{phase='story';globalThis.out={w:'white',reason}};arriveKnightUnit=()=>{phase='arrival';globalThis.out={arrival:true}};cpuAct=()=>{}}
 };`;
@@ -33,3 +33,7 @@ test('any original KING major can reach final row on last move',()=>{for(const k
 test('soldier does not count as breakthrough',()=>{const c=fixture([...layout,[0,'soldier','white']]);assert.equal(c.m.breakthrough(),false)});
 test('CPU considers merge and leaves board unchanged during selection',()=>{const c=fixture(layout,'black');const before=JSON.stringify(c.m.state());assert.ok(c.m.cpuCandidates().some(m=>m.kind==='merge'));const choice=c.m.cpuChoose();assert.ok(choice);assert.equal(JSON.stringify(c.m.state()),before);assert.ok(c.m.cpuCandidates().some(m=>m.i===choice.i&&m.j===choice.j&&m.kind===choice.kind))});
 test('breakthrough dialogue',()=>assert.ok(html.includes('あら、逃げられちゃった。私も勉強嫌いだわ！追試はなしよ！')));
+
+test('general must escape an immediate legal capture if safe reply exists',()=>{const c=fixture([[12,'general','black'],[6,'soldier','black'],[17,'guard','white'],[32,'fighter','white']],'black');assert.equal(c.m.generalInImmediateDanger(),true);const before=JSON.stringify(c.m.state());const m=c.m.cpuChoose();assert.ok(m);assert.equal(JSON.stringify(c.m.state()),before);c.m.cpuApply(m);assert.equal(c.m.generalInImmediateDanger(),false)});
+test('friendly cover protects general from single attacks',()=>{const c=fixture([[12,'general','black'],[12,'soldier','black'],[17,'guard','white']],'black');assert.equal(c.m.generalInImmediateDanger(),false)});
+test('suppressed general is immediately threatened',()=>{const c=fixture([[12,'general','black'],[12,'guard','white'],[6,'soldier','black']],'black');assert.equal(c.m.generalInImmediateDanger(),true)});
