@@ -49,11 +49,17 @@ assert.ok(winning);assert.equal(E.applyBattle(tactical,'white',winning,now+1,tac
 const trapBoard=Array(35).fill(null);
 for(const i of [0,4])trapBoard[i]={k:'core_2',side:'black'};
 for(const i of [30,34])trapBoard[i]={k:'core_2',side:'white'};
-trapBoard[22]={k:'fighter',side:'white'};trapBoard[26]={k:'guard',side:'white'};
+trapBoard[22]={k:'fighter',side:'white'};trapBoard[25]={k:'guard',side:'white'};
 trapBoard[17]={k:'soldier',side:'black'};trapBoard[12]={k:'cannon',side:'black'};
 const trap=newBattle(trapBoard,{white:'KING',black:'EMPEROR'},now);
 trap.cells[22][0].lv=3;
 assert.ok(E.legal(trap).some(a=>a.kind==='melee'&&a.a===22&&a.b===17));
+// Verify the trap itself: the cannon really can destroy the attacker,
+// and no other white piece can immediately recapture on that square.
+const exposed=E.applyBattle(trap,'white',{kind:'melee',a:22,b:17},now+1,0).state;
+assert.ok(E.legal(exposed).some(a=>a.kind==='melee'&&a.a===12&&a.b===17));
+const punished=E.applyBattle(exposed,'black',{kind:'melee',a:12,b:17},now+2,1).state;
+assert.ok(!E.legal(punished).some(a=>['melee','shoot','suppress'].includes(a.kind)&&a.b===17));
 const safe=gamer.chooseBattle(trap,now+1);assert.ok(safe);
 assert.notDeepEqual(safe,{kind:'melee',a:22,b:17},'Avoid needless fighter loss for a soldier');
 const html=makeCpuPage();assert.ok(html.includes('id="cpuDifficulty"'));assert.ok(html.includes('const cpuEngine='));assert.ok(!html.includes('fetch("/test-api/"'));assert.ok(!html.includes('function matchApi('));assert.ok(!html.includes('sessionStorage.getItem(sessionKey)'));
