@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = aba7155d2e5cadc2924e6d727eaad03c688c61c3。CPU勝利統合試験run 47274802023 全工程合格。ローカルWorker試験run 47275025798: [{"id":144846586529,"name":"test","status":"completed","conclusion":"success"},{"id":144846586900,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADでCPU報酬付き対局のRPS自動手選択を決定的にし、プレイヤーの準備操作待ちの再現制限を緩和。新run: [{"id":47275309354,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = c36d6e7f617369e1b233c17d54bc14964728a42f。ローカルWorker試験run 47275025798 は両ジョブ合格（NORMAL報酬処理112ms、2758B、試験対局28721ms）。RPS時間切れ対策run 47275309354: [{"id":144847517656,"name":"test","status":"completed","conclusion":"success"},{"id":144847517897,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADで長期対局の合法勝利、報酬確定後の応答喪失・再読込・再申請の検証を追加。期限切れ検証リースは再確認可能に修正。新run: [{"id":47275575993,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -78,6 +78,11 @@
 ## RPSタイムアウトと準備待ちの報酬保護（2026-12-04）
 - friend-room.mjs の自動ジャンケン手選択に内部注入用の引数を追加、報酬付きCPU戦と再現検証のみ同一seedの乱数を使う。既存FRIEND/対人ONLINE/通常CPUは既存のランダム処理を保持。共有ルールからfriend-cpu-engine.mjsを再生成。ジャンケン時間切れだけで報酬対象外にしない。人間の準備選択待ちはCPUの処理待ちとは区別し、長めの間隔を許す。CPU側の手番/選択が必要な場合の記録欠落検査は維持。
 - 再現試験に自動ジャンケンの一致と、CPU選択待ちの記録欠落拒否を追加。勝利・残高統合試験をジャンケン時間切れからの合法勝利に変更。未公開、合否未確認。長いバックグラウンド停止、45分・5000イベント上限、通信失敗時の再送、無料Cloudflare実環境での負荷、GAMER実戦評価はなお残る。先行ローカルWorker試験の結果も確認すること。
+
+## 長期対局・報酬応答喪失試験（2026-12-04）
+- friend-cpu-fixture.test.mjs に人間側の準備待ち/思考時間を追加。player-cpu-win.test.mjs で自動RPS後、準備10分・手番15秒思考を挟む合法NORMAL勝利と実際のアカウント確定を検証、イベント数とサイズを出力する。
+- friend-cpu-win-ui.test.mjs は実際の報酬確定の後にHTTP応答を切断し、残高が1のまま、同じタブ再読み込み後に保全済み証明を再送し、二重加算されず表示が復旧することを確認する。新規チケットが未確定証明を上書きしないことも検査。モック通信・テスト時計であり、本番環境は未検証。
+- 検証リース期限切れ（invalid_lease）は一時エラーとして再確認を許可。長時間バックグラウンド停止時のCPU手番欠落、45分/5000イベント上限、ブラウザ終了後の保全は残る制約。無料枠の実環境負荷、HARD/GAMERの合法勝利の報酬受取、GAMER実戦評価、新run両ジョブの合否確認を残す。本番変更なし。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
