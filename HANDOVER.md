@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 89d3f12929fc9af6c8aac9324822faa9747857e7。run 47277965538 全ジョブ合格。ユーザー公開合意に基づきPR #3をmainへマージ、main = cdfa422b2dabc52dbeab989fd99d35f04a4cda56。公開Actions: [{"id":47278485050,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47278485032,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。本番稼働確認は未完了。
+- 検証: prototype/online-cpu-practice = 89d3f12929fc9af6c8aac9324822faa9747857e7。run 47277965538 全ジョブ合格。公開main cdfa422b2dabc52dbeab989fd99d35f04a4cda56。Worker公開run 47278485032 両ジョブ合格、実通信2セッション・認証・COMMUNITY名保護成功。Pages run 47278485050: [{"id":144857976090,"name":"deploy","status":"in_progress","conclusion":null}]。Pages公開完了確認待ち。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -134,6 +134,10 @@
 ## ONLINE本番公開着手（2026-12-04）
 - ユーザーが公開を明示承認。main旧SHA 8f688febde74fe40d2b751ff4b0f48b5b3d78b64、検証HEAD 89d3f12929fc9af6c8aac9324822faa9747857e7、run 47277965538全ジョブ成功を再確認。PR #3 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/3 をmerge、main新SHA cdfa422b2dabc52dbeab989fd99d35f04a4cda56。Worker/Pages公開開始。Actionsの結果: [{"id":47278485050,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47278485032,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。公開完了の判定は両Actions成功と本番確認後。課金設定変更なし。
 - 次: 公開runの完了・成功、CPU_VERIFY migration v2、Pagesアイコン13点、既存FRIEND/COMMUNITY/PLAYER、ONLINE CPU待機と報酬を確認。実ユーザーの対戦・チップ残高・無料枠実使用量は未確認。失敗時に安易にmigrationを巻き戻さない。GAMERは現行核攻防型、強さは実機試遊で評価。
+
+## 本番Worker公開成功（2026-12-04）
+- Worker run 47278485032、deploy job 144857975621 と account-smoke job 144859037302 全工程成功。実通信2セッション・本番認証・COMMUNITY名保護も合格。Pages run 47278485050: [{"id":144857976090,"name":"deploy","status":"in_progress","conclusion":null}]。アイコン展開とアーティファクト準備合格。Pagesの最終デプロイ完了確認待ち。 本番CPU勝利チップ・アイコン交換・ユーザー実機・実使用量は未確認。
+- 次: Pagesの成功確認後、公開URLと実機プレイを確認。 GAMERの難易度比較は同じHARD相手に、HARD22/48勝、GAMER24/48勝。明確な格上とは断言しない。課金変更なし。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
