@@ -1,4 +1,4 @@
-import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession} from './player-account.mjs';
+import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,cleanComment} from './player-account.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2';
@@ -9,7 +9,7 @@ export async function purgeInactive(storage,now=Date.now()){
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
 export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
- if(!['register','login','profile','ranking','delete','logout'].includes(action))return fail(404,'not_found');
+ if(!['register','login','profile','updateProfile','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
@@ -37,6 +37,13 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
   if(!p)return fail(401,'invalid_credential');
+  if(action==='updateProfile'){
+   const comment=cleanComment(input.comment);
+   if(!PROFILE_ICONS.includes(input.icon)||comment===null)return fail(400,'invalid_profile');
+   p.icon=input.icon;p.comment=comment;
+   sessionPlayer(players,session,now);await tx.put(KEY,players);
+   return {...ok({player:titledPlayer(p,players,now)}),session};
+  }
   if(action==='delete'){
    if(input.confirm!==true)return fail(400,'confirmation_required');
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
