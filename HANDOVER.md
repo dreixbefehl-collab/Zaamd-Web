@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 89d3f12929fc9af6c8aac9324822faa9747857e7。応手比較run 47277965538: [{"id":144856261387,"name":"local-worker","status":"completed","conclusion":"success"},{"id":144856261585,"name":"gamer-reply-experiment","status":"completed","conclusion":"success"},{"id":144856261749,"name":"gamer-experiment","status":"completed","conclusion":"success"},{"id":144856261886,"name":"test","status":"completed","conclusion":"success"}]。48局比較完了、現行GAMERを公開候補に維持。main 8f688febde74fe40d2b751ff4b0f48b5b3d78b64との差分35ファイル、49コミット先行・0遅れ。未公開。
+- 検証: prototype/online-cpu-practice = 89d3f12929fc9af6c8aac9324822faa9747857e7。run 47277965538 全ジョブ合格。ユーザー公開合意に基づきPR #3をmainへマージ、main = cdfa422b2dabc52dbeab989fd99d35f04a4cda56。公開Actions: [{"id":47278485050,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47278485032,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。本番稼働確認は未完了。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -130,6 +130,10 @@
 - 追加48局（run 47277965538 job 144856261585）: HARD 6/12、現行GAMER 6/12、王冠応手探索 5/12、駒損失応手探索 5/12。全対局試験時間はそれぞれ6591ms/5453ms/7097ms/13261ms（GitHub CI、端末速度ではない）。探索追加の明確な利益なし。現行核攻防型GAMERを初回公開候補とし、追加探索は採用しない。直近の36+12局ではHARD22/48、現行GAMER24/48。統計的優位や対人の強さは未確認。実機の感触を優先して後日調整。
 - mainとの差分を確認: 35ファイル、49コミット先行、遅れなし。変更はFRIEND/ONLINE共有Worker、CPU・報酬・PLAYER、試験、CI、アイコンZIP展開に限定。MISSION/LOCAL/物語/音源等への直接変更なし。既存本番mainは不変。CPU_VERIFY SQLite DOのv2 migrationを含むため、本番公開時はWorker migrationとPagesの結果を確認し、復旧時にmigrationを安易に取り消さない。課金変更なし。無料枠の本番使用量は未確認。
 - 次: 全ジョブ合格を確認して公開合意を得る。実機試遊・本番通信/報酬/アイコン交換・FRIEND/ONLINE/PLAYERの確認を公開後に実施。試験を際限なく増やさない。
+
+## ONLINE本番公開着手（2026-12-04）
+- ユーザーが公開を明示承認。main旧SHA 8f688febde74fe40d2b751ff4b0f48b5b3d78b64、検証HEAD 89d3f12929fc9af6c8aac9324822faa9747857e7、run 47277965538全ジョブ成功を再確認。PR #3 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/3 をmerge、main新SHA cdfa422b2dabc52dbeab989fd99d35f04a4cda56。Worker/Pages公開開始。Actionsの結果: [{"id":47278485050,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47278485032,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。公開完了の判定は両Actions成功と本番確認後。課金設定変更なし。
+- 次: 公開runの完了・成功、CPU_VERIFY migration v2、Pagesアイコン13点、既存FRIEND/COMMUNITY/PLAYER、ONLINE CPU待機と報酬を確認。実ユーザーの対戦・チップ残高・無料枠実使用量は未確認。失敗時に安易にmigrationを巻き戻さない。GAMERは現行核攻防型、強さは実機試遊で評価。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
