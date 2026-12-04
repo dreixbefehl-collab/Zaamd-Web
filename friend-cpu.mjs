@@ -41,7 +41,7 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   // When no attack is available, advance or deploy rather than pass indefinitely.
   const enemy=E.other(side);
   if(next.result)return [next.result.winner===side?2:-2,0];
-  const target=a.kind==="crush"?b.cells[a.a][0]:E.top(b,a.b??-1);
+  const target=a.kind==="crush"?b.cells[a.a][0]:(a.b==null?null:E.top(b,a.b));
   const value=p=>!p?0:crowned(p)?100:p.k==="soldier"?10:25;
   let priority=0;
   if(a.kind==="crush")priority=50+(target&&crowned(target)?100:0);
