@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 5086c0b98affc0d918a86ee1e654eb50ad8acb13。main d7008b15bf660a6ccf2f2f5e1ac20836c334ce91。公開初回Worker run 47293383227 はfriend-ui.test.mjs:81の一過性演出待ちtimeoutで停止、Pages 47293383238も依存失敗。両方再実行済み、現在 [[{"name":"deploy","status":"in_progress","conclusion":null,"step":"Deploy FRIEND only"}],[{"name":"deploy","status":"in_progress","conclusion":null,"step":"Keep existing website until account backend is ready"}]]。COMMUNITY単独run 47293383233成功。ただしplayerCommunityPageの戻るリンクが漏れていたため検証HEADで補修、両ページ回帰試験を追加。新run [{"id":47295028342,"status":"in_progress","conclusion":null}]。
+- 検証: prototype/online-cpu-practice = 6d32179ef4f1b33d7a759c84c44a1f1c27d682d2。main d7008b15bf660a6ccf2f2f5e1ac20836c334ce91 公開成功（Worker 47293383227 deploy/account-smoke、Pages 47293383238、COMMUNITY 47293383233）。通常COMMUNITYリンク補修 5086c0b98affc0d918a86ee1e654eb50ad8acb13 run 47295028342 全ジョブ合格。新HUD・BGM配置・対戦中難易度変更不可を追加、新run [{"id":47296768308,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -217,6 +217,12 @@
 - UI公開初回Worker 47293383227は事前ブラウザ試験のfriend-ui.test.mjs:81でセリフDOM待ちtimeout（30秒）。Pages 47293383238もWorker失敗に伴い停止。前の全試験は成功済みなので両runの失敗ジョブを再実行。再実行状況 [[{"name":"deploy","status":"in_progress","conclusion":null,"step":"Deploy FRIEND only"}],[{"name":"deploy","status":"in_progress","conclusion":null,"step":"Keep existing website until account backend is ready"}]]。安全試験は省略していない。
 - COMMUNITY 47293383233成功、従来掲示板の上下リンクだけ反映。通常のFRIEND Worker /community が使用するplayerCommunityPageには未反映だったことをソース確認。検証HEAD 5086c0b98affc0d918a86ee1e654eb50ad8acb13で同じ上下リンクを追加、community.test.mjsで両HTMLの上下リンク2本・JS構文を検証し、検証workflowにも追加。新run [{"id":47295028342,"status":"in_progress","conclusion":null}]。未公開。
 - 次: 既存mainの再公開完了確認、補修HEAD試験合格確認後に別PRで公開。既存通知タスクは旧mainのrunを監視しているため、補修分と区別する。掲示板機能・データ変更なし。
+
+## 戦闘画面整理・難易度ロック（2026-12-04）
+- main d7008b15bf660a6ccf2f2f5e1ac20836c334ce91 の公開再試行成功を確認。通常COMMUNITY上下リンク補修 5086c0b98affc0d918a86ee1e654eb50ad8acb13 の全試験合格。
+- ユーザー指摘：BGMスイッチを戦闘SE・セリフと並べる、TURN/王冠/時計等を枠で区切る、対戦中の難易度変更が心配。従来の難易度変更は確認後の新規戦であり試合途中のCPU性能変更ではなかった。
+- HEAD 6d32179ef4f1b33d7a759c84c44a1f1c27d682d2：共通戦闘画面で既存BGMボタンをSE・セリフと同列に移動、曲名は直下。HUDを9小枠（手番/先後・TURN、自分/相手王冠、自分/相手/1手時計、兵ストック/タイムアウト）に整理。CPU戦中は難易度欄非表示・変更ハンドラも拒否、終了後に復帰。CPU iframeの戦闘開始を親に通知し、親の重複待機UIを隠し盤面付近へ移動。再戦時復帰。ルール・報酬・難易度性能変更なし。
+- 既存ブラウザ試験に音量設定の位置・HUD枠・時計の検証追加。新run [{"id":47296768308,"status":"in_progress","conclusion":null}]。実機表示未確認。次は新HEAD試験結果を確認し、難易度ロック試験も追加確認して公開。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
