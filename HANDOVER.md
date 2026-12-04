@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 1b64e725a0446d7020439486f2ea18e0aa86512e。run 47283730170全ジョブ合格。4.5秒遅延GAMER勝利5CHIP、実演出Worker NORMAL勝利1CHIP合格。公開承認済みPR #5をマージ、main 29ccdd49212842694fd6b4091eef0caa7b490e18。公開Actions [{"id":47284181736,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47284181727,"name":"Deploy website","status":"in_progress","conclusion":null}]。本番公開完了・実機確認は未完了。
+- 検証: prototype/online-cpu-practice = 7b23106ead90aedf913f487fb577f744cf816af7。本番 main 29ccdd49212842694fd6b4091eef0caa7b490e18（Worker run 47284181736成功、Pages run 47284181727）。ユーザーGAMER/HARD両勝利報酬失敗、invalid_proof / invalid_input。UI setup choose がunit/sideにもroundを添付し、replayの許可項目で拒否される具体的な原因を発見。修正・旧proof互換・直近拒否proof再確認・実ボタン試験を追加。新run [{"id":47287129250,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -180,6 +180,12 @@
 - run 47283730170全ジョブ成功。test job 144875260709で遅延GAMER勝利5CHIP、53イベント、91519ms、4.5秒遅延を確認。local-worker job 144875260351で実演出ブラウザNORMAL12ターン勝利、1CHIP、HTTP200、88イベント、最大間隔2822ms。実Worker報酬、重複防止、中断補填、対人戦報酬、ブラウザ再送も合格。
 - ユーザー承認済みPR #5 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/5 をmainにマージ。main 29ccdd49212842694fd6b4091eef0caa7b490e18、旧本番 f2b19083c76811e339c256a360374724603fe21b。公開Actions [{"id":47284181736,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47284181727,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開完了判定は両Actions成功後。元の実機失敗の根本原因は未確定。CPU強さ・ゲームルール・課金設定は不変。
 - 次: Worker/Pages公開成功を確認、ユーザーに再読み込み・勝利報酬/エラー理由の実機確認を依頼。GAMER強化は報酬確認後。
+
+## 実機報酬失敗の具体的原因と修正（2026-12-04）
+- 本番29ccdd49212842694fd6b4091eef0caa7b490e18。ユーザーGAMER/HARD両方勝利（平行線TURN30、王冠3 TURN21）、両方 [invalid_proof / invalid_input]。以前の遅延対策とは別。
+- friend-test-page.mjs renderGame.choose(action,value,label) が全ボタンで {value,round:g.round} をrunに渡していた。friend-cpu-replay.mjsはunit/sideのroundを許可せず正常な対戦を拒否。従来のテストがrun直接呼出しだったため見逃した。今回実コードで矛盾を確認。
+- HEAD 7b23106ead90aedf913f487fb577f744cf816af7：roundはhandのみ送る。旧proofのunit/sideのroundは直前の正しいroundと一致する整数のみ互換受理、ほかの未知キーは拒否。全難易度で旧形式の正常proof・改竄round拒否を検証。実Worker完走試験のセットアップを実ボタンclickに変更。旧拒否proofを同一タブsessionStorageからpendingへ復帰し再確認可能にする（ユーザーにはタブ保持・新規対戦しないよう依頼済み）。旧proofの有効なチケット・期限・未上書き・ログイン・サーバー再現が必要。直近1件のみ復元可能性あり、過去の全勝利分の回復は保証不可。テストrun [{"id":47287129250,"status":"in_progress","conclusion":null}]。未公開。
+- 次: 全ジョブ成功確認、合格後にhotfix公開。実機は同じタブ再読込後「未確定のCPU戦報酬があります」→再確認。チケット有効期限60分。実際の入金確認前に直ったと言わない。GAMER強化は別。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
