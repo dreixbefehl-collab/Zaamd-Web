@@ -33,7 +33,7 @@ export async function registerPlayer(players,value,password,now=Date.now()){
  const id=randomBytes(16).toString('hex'),salt=randomBytes(16).toString('hex');
  const passwordHash=(await derive(password,salt)).toString('hex');
  const p={id,name,salt,passwordHash,algorithm:'scrypt-v1',wins:0,losses:0,chips:0,ownedIcons:[],createdAt:now,lastActive:now,sessions:[]};
- players.push(p);return {player:{...publicPlayer(p),...profileFields(p),...chipFields(p)},session:issueSession(p,now)};
+ players.push(p);return {player:{...publicPlayer(p),...profileFields(p),...chipFields(p),...cpuRecordFields(p)},session:issueSession(p,now)};
 }
 export async function authenticate(players,name,password,now=Date.now()){
  const cleaned=cleanName(name);
@@ -63,6 +63,16 @@ export function revokeSession(p,token){p.sessions=p.sessions.filter(s=>s.hash!==
 export const PROFILE_ICONS=Object.freeze(['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']);
 export const ICON_PRICE=15, ONLINE_WIN_CHIPS=10, CPU_INTERRUPTION_CHIPS=2;
 export const CPU_WIN_CHIPS=Object.freeze({NORMAL:1,HARD:3,GAMER:5});
+export function cpuRecordFields(p){
+ const source=p.cpuWins??{};
+ return {cpuWins:Object.fromEntries(Object.keys(CPU_WIN_CHIPS).map(d=>[d,Number.isSafeInteger(source[d])&&source[d]>=0?source[d]:0]))};
+}
+export function recordVerifiedCpuWin(p,difficulty){
+ if(!Object.hasOwn(CPU_WIN_CHIPS,difficulty))throw new RangeError('invalid CPU difficulty');
+ const {cpuWins}=cpuRecordFields(p);
+ cpuWins[difficulty]=Math.min(Number.MAX_SAFE_INTEGER,cpuWins[difficulty]+1);
+ p.cpuWins=cpuWins;
+}
 export function chipFields(p){
  return {chips:Number.isSafeInteger(p.chips)&&p.chips>=0?p.chips:0,ownedIcons:PROFILE_ICONS.filter(icon=>Array.isArray(p.ownedIcons)&&p.ownedIcons.includes(icon))};
 }
