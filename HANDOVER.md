@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 5800cd0b7acc8981a63d6b6d4df546271d83610e。本番 main cdfa422b2dabc52dbeab989fd99d35f04a4cda56、公開後ユーザー実機でONLINE CPU開始不能（報酬確認中で停止）。修正検証run: [{"id":47280055827,"status":"in_progress","conclusion":null}]。本番修正未反映。
+- 検証: prototype/online-cpu-practice = 75c418b9f718262207bf53aef3dd2764872ae3fe。本番 main cdfa422b2dabc52dbeab989fd99d35f04a4cda56、CPU起動不具合修正run 47280055827: 実Workerゲストの起動/パー/終了は成功、登録者テスト用Cookie注入がInvalid cookie fieldsで失敗。今回HEADで実ブラウザログイン経由に変更。新run: [{"id":47280355861,"status":"in_progress","conclusion":null}]。本番未反映。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -147,6 +147,10 @@
 - ユーザー実機でONLINEのCPU iframeが「報酬確認中」のまま、難易度選択disabled、ジャンケン画面なし。正常操作ではない。原因候補: Workerバンドル後のcreateCpuSession/seededRandom.toString()をブラウザへ埋め込むことでバンドラ補助関数参照が混入。直接本番HTML取得は現環境で不可、原因は未確定。
 - 検証HEAD 5800cd0b7acc8981a63d6b6d4df546271d83610e：未バンドルの元関数を文字列として固定し、サーバー関数との完全一致テスト追加。実際のwrangler devから返るHTML・CSP・実認証APIでゲスト/登録者CPU開始、パー選択、待機終了をChromiumで確認する回帰試験追加。ゲームルール・GAMER・報酬仕様は変更なし。検証run [{"id":47280055827,"status":"in_progress","conclusion":null}]。本番への反映は修正試験合格後。
 - 次: 実Workerブラウザ試験の成否とエラー確認、合格後にhotfix公開。ユーザーに再読み込みと実機再試験をお願いする。修正前の公開はActions成功済みだが、CPU動作は不合格扱い。
+
+## CPU起動修正の実Worker試験（2026-12-04）
+- run 47280055827 local-worker job 144863169685: ゲストの実Worker/CSP/ブラウザでジャンケン、パー選択、待機終了に成功。登録者の試験用ブラウザCookie注入がChromium Invalid cookie fieldsで失敗（CPU起動前）。試験環境の設定問題。本体修正は維持。
+- HEAD 75c418b9f718262207bf53aef3dd2764872ae3fe でテストの登録者側を実際の/playerと/account-api/login・profileを使う方式へ変更。新run [{"id":47280355861,"status":"in_progress","conclusion":null}]。登録者CPU起動は未確認。本番未反映。両試験合格後hotfix公開。ゲームルール・CPU性能・課金設定不変。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
