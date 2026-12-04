@@ -29,6 +29,7 @@ jobs:
           node player-service.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
+          node community.test.mjs
       - name: Prepare verified BGM durations
         run: |
           if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi

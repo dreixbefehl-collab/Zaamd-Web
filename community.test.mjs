@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {forum} from "./community-store.mjs";
-import {page} from "./community-page.mjs";
+import {page,playerCommunityPage} from "./community-page.mjs";
 const store=new Map(),storage={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
 let next=0;const call=(a,d={},admin=false,enabled=true)=>forum(storage,a,d,Date.now(),admin,enabled,()=>String(++next).padStart(24,"0"));
 assert.equal((await call("create",{title:"test",body:"hello"},false,false)).status,503);
@@ -33,3 +33,6 @@ assert.equal(saved[1].registered,true);
 assert.equal(saved[1].verifiedName,undefined);
 await call("deletePost",{id:fake.data.id,n:2},true);
 assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[1].registered,undefined);
+
+for(const html of [page,playerCommunityPage]){const main=html.match(/<main>([\s\S]*?)<\/main>/)[1];const links=[...main.matchAll(/<a class="home-link" href="https:\/\/dreixbefehl-collab\.github\.io\/Zaamd-Web\/">← 公式サイトへ戻る<\/a>/g)];assert.equal(links.length,2);assert.ok(links[0].index<main.indexOf("<h1>"));assert.ok(links[1].index>main.indexOf('id="threadView"'));for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script[1]);}
+console.log("Both public and legacy COMMUNITY views have top/bottom home links");
