@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 75c418b9f718262207bf53aef3dd2764872ae3fe。本番 main cdfa422b2dabc52dbeab989fd99d35f04a4cda56、CPU起動不具合修正run 47280055827: 実Workerゲストの起動/パー/終了は成功、登録者テスト用Cookie注入がInvalid cookie fieldsで失敗。今回HEADで実ブラウザログイン経由に変更。新run: [{"id":47280355861,"status":"in_progress","conclusion":null}]。本番未反映。
+- 検証: prototype/online-cpu-practice = 75c418b9f718262207bf53aef3dd2764872ae3fe。run 47280355861 全ジョブ合格。実Workerブラウザで登録者/ゲストのCPU起動成功。修正PR #4をmainへマージ、main = f2b19083c76811e339c256a360374724603fe21b。公開Actions: [{"id":47280625201,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47280625139,"name":"Deploy website","status":"in_progress","conclusion":null}]。本番での修正確認未完了。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -151,6 +151,11 @@
 ## CPU起動修正の実Worker試験（2026-12-04）
 - run 47280055827 local-worker job 144863169685: ゲストの実Worker/CSP/ブラウザでジャンケン、パー選択、待機終了に成功。登録者の試験用ブラウザCookie注入がChromium Invalid cookie fieldsで失敗（CPU起動前）。試験環境の設定問題。本体修正は維持。
 - HEAD 75c418b9f718262207bf53aef3dd2764872ae3fe でテストの登録者側を実際の/playerと/account-api/login・profileを使う方式へ変更。新run [{"id":47280355861,"status":"in_progress","conclusion":null}]。登録者CPU起動は未確認。本番未反映。両試験合格後hotfix公開。ゲームルール・CPU性能・課金設定不変。
+
+## CPU起動hotfix公開着手（2026-12-04）
+- run 47280355861 全ジョブ成功。local-worker job 144864178140で実Worker/CSP・ゲストと実ログイン登録者のCPU起動、パー、終了合格。実Worker合法CPU報酬・重複防止・中断2/対人10報酬も合格。job 144864178137でブラウザCPU待機/マッチ切替/勝利報酬/再送合格。
+- 修正PR #4 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/4 をmainへマージ、main f2b19083c76811e339c256a360374724603fe21b。公開Actions [{"id":47280625201,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47280625139,"name":"Deploy website","status":"in_progress","conclusion":null}]。旧公開 cdfa422b2dabc52dbeab989fd99d35f04a4cda56 は実機CPU起動不具合あり。修正完了と判断するのは公開Actions成功・実機再試験後。課金、ゲームルール、GAMER性能不変。
+- 次: Worker・Pages公開run確認、ユーザーにページ再読み込みとONLINEジャンケン・登録者報酬再確認を依頼。未検証の本番実使用量は別途確認。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
