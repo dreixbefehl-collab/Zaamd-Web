@@ -69,4 +69,15 @@ jobs:
         with:
           node-version: '22'
       - name: Compare core priority candidates on training and holdout games
+        if: github.event_name == 'workflow_dispatch'
         run: node friend-cpu-priority-experiment.test.mjs
+  gamer-reply-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare bounded defensive reply candidates
+        run: node friend-cpu-reply-experiment.test.mjs
