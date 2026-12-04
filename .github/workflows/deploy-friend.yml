@@ -70,6 +70,7 @@ jobs:
           node friend-cpu-replay.test.mjs
           node player-cpu-reward.test.mjs
           node player-cpu-service.test.mjs
+          node player-cpu-win.test.mjs
           node friend-battle.test.mjs
           node player-account.test.mjs
           node player-service.test.mjs
@@ -81,6 +82,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-separation-ui.test.mjs
       - name: Wait for compatible COMMUNITY backend
         run: |
