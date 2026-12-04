@@ -71,6 +71,7 @@ jobs:
           node player-cpu-reward.test.mjs
           node player-cpu-service.test.mjs
           node player-cpu-win.test.mjs
+          node player-cpu-difficulties.test.mjs
           node friend-battle.test.mjs
           node player-account.test.mjs
           node player-service.test.mjs
