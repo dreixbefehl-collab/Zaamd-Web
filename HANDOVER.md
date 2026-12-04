@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 3090435c2aa4f6ae09ede5be1c12f0427511fe5c。CPU報酬枠分離run 47276101320 は両ジョブ合格。今回HEADでGAMERをHARDベースの核攻防型へ変更。新run: [{"id":47276561039,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = ed7ccec22095d3119cb3be3d5206ce059dbc8d35。GAMER核攻防型run 47276561039: [{"id":144851614990,"name":"test","status":"completed","conclusion":"failure"},{"id":144851615281,"name":"local-worker","status":"completed","conclusion":"success"}]。既存戦闘/核防御/格闘回避テストは合格、GAMER再現テストでillegal_action不一致。今回HEADで試験側のプレイヤー乱数をCPU乱数から分離。新run: [{"id":47276715709,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -106,6 +106,10 @@
 ## GAMER核攻防型の試作（2026-12-04）
 - ユーザー方針: HARDの性能に加えて核を取りに行く意識と核を取られない意識。前GAMERはHARD相手6戦全敗、HARDは4勝2敗。別の探索評価を廃止しHARDの評価を土台に核の危険度、安全な射程圧力、安全な大駒2機の接近・味方のカバーを追加。核の上の駒や制圧状態も確認。即勝利・王冠差・王冠駒の安全など既存HARD評価を維持。NORMAL/HARD、対戦ルールは変更なし。GAMERは報酬有無で同じ思考方策。新しいGAMERが強いことは未確定。
 - friend-cpu.test.mjs に核への即敗北回避を追加。以前の即勝利・不用意な格闘回避試験は維持。6seedの難易度比較、合法勝利報酬のテストも再実施する。結果確認後、必要に応じてGAMERのみ調整する。テスト結果と人間プレイ評価を区別。公開・課金プラン変更なし。
+
+## GAMER核攻防型の再現試験修正（2026-12-04）
+- run 47276561039 job 144851614990 で既存ルール108対局・CPU戦術テスト（核防御・即勝利・不要な格闘回避）合格。friend-cpu-replay.test.mjs のGAMER再現はillegal_actionで失敗。原因候補は試験で同一CPUセッションを使って人間側の手も選び、核攻防型の同順位選択でCPUの乱数列を進めていたこと。今回、人間役に独立したセッションとseedを与える修正のみ実施。本番コードや判定条件は変更なし。
+- 次: 新runの合否と3難易度比較ログを確認し、乱数分離で再現一致が回復したか確かめる。強さ改善の効果は未確認。実機評価・本番無料枠負荷・公開前差分確認は残る。公開はユーザー合意後。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
