@@ -14,7 +14,7 @@
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
 - 検証: prototype/online-cpu-practice = 46904a1ef19586123997738df73076c54a42d72e (Test both ONLINE profiles and winner on victory and defeat screens)。mainに対して28コミット先行、0遅れ、20ファイル差分。未マージ。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
-- 2026-12-04、同じjobの再実行を要求し成功応答。再試行job 144828361702 は確認時 in_progress、Node工程実行中。最終結論未確認。次回は同runの最新attemptのjobsと結論を確認。
+- 2026-12-04、同じjobの再実行を要求し成功応答。再試行job 144828361702: in_progress / 最終結論未確定。工程: Set up job: success / Run actions/checkout@v4: success / Run actions/setup-node@v4: success / Test existing rules and practice: success / Prepare verified BGM durations: success / Test mobile browser with mocked network only: in_progress / Post Run actions/setup-node@v4: pending / Post Run actions/checkout@v4: pending。次回は同runの最新attemptのjobsと結論を確認。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回はmain・検証コード・本番Workerに変更なし。
 
 ## 進行中の採用仕様・実装状況
