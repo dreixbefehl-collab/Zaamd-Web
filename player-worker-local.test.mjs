@@ -128,6 +128,8 @@ try{
      else{const index=(side==='white'?[27,31,32,33]:[7,1,2,3]).find(i=>!g.board[i]);click(battleNames[g.pool[0]]);document.querySelector('#pboard').children[side==='white'?index:34-index].click()}
      await wait(100);
     }else if(g.phase==='battle'&&g.battle.turn===side&&cpuAt()>=g.battle.startedAt&&cpuAt()<g.battle.deadline){
+     if(!document.getElementById('cpuDifficultyBar').hidden||!document.getElementById('cpuDifficulty').disabled)throw Error('Difficulty must be hidden and disabled in live battle');
+     const difficulty=document.getElementById('cpuDifficulty'),before=localDifficulty;difficulty.value=before==='GAMER'?'NORMAL':'GAMER';difficulty.dispatchEvent(new Event('change'));if(localDifficulty!==before||difficulty.value!==before)throw Error('Difficulty change during battle must be rejected');
      const command=player.chooseBattle(g.battle,cpuAt());if(command)await run('battle',{command,revision:g.battle.revision});
     }else await wait(100);
    }
