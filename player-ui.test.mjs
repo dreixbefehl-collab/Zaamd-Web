@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -17,6 +18,7 @@ let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2});
+ await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/*.webp',route=>route.fulfill({contentType:'image/webp',body:execFileSync('unzip',['-p','Zaamd_Profile_Icons.zip',new URL(route.request().url()).pathname.split('/Zaamd-Web/')[1]])}));
  await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('**/account-api/*',async route=>{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
@@ -39,6 +41,10 @@ try{
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
  assert.equal(await page.locator('#profileComment option').count(),83);
+ for(const icon of ['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']){
+  await page.locator('#profileIcon').selectOption(icon);
+  await page.waitForFunction(icon=>{const img=document.querySelector('#profileIconPreview');return img.src.endsWith('/assets/profile-icons/'+icon+'.webp')&&img.complete&&img.naturalWidth===320&&img.naturalHeight===320},icon);
+ }
  await page.locator('#profileIcon').selectOption('knight');
  await page.locator('#profileComment').selectOption('王:database');
  await page.locator('#editProfile button').click();

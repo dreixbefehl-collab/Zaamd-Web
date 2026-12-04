@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {testPage} from './friend-test-page.mjs';
@@ -14,6 +15,7 @@ try{
   p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/*',async r=>{
    const url=new URL(r.request().url());
+   if(url.origin==='https://dreixbefehl-collab.github.io'&&/^\/Zaamd-Web\/assets\/profile-icons\/[a-z]+\.webp$/.test(url.pathname))return r.fulfill({contentType:'image/webp',body:execFileSync('unzip',['-p','Zaamd_Profile_Icons.zip',url.pathname.split('/Zaamd-Web/')[1]])});
    if(url.origin!=='https://practice.invalid')return r.abort();
    if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
    if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeCpuPage()});
@@ -60,7 +62,9 @@ try{
   assert.ok(await p.locator('#opponentProfile').getByText('テスト騎士',{exact:true}).isVisible());
   assert.ok(await p.locator('#opponentProfile').getByText('名無しの騎士',{exact:true}).isVisible());
   assert.ok(await p.locator('#opponentProfile').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
-  assert.match(await p.locator('#opponentProfile img').getAttribute('src'),/knight\.webp$/);
+  assert.match(await p.locator('#opponentProfile img').first().getAttribute('src'),/\/assets\/profile-icons\/knight\.webp$/);
+  assert.match(await p.locator('#opponentProfile img').last().getAttribute('src'),/\/assets\/profile-icons\/guest\.webp$/);
+  await p.waitForFunction(()=>[...document.querySelectorAll('#opponentProfile img')].length===2&&[...document.querySelectorAll('#opponentProfile img')].every(img=>img.complete&&img.naturalWidth===320&&img.naturalHeight===320));
  }
  await a.locator('#ready').click();await b.locator('#ready').click();
  await a.locator('#refresh').click();
@@ -72,6 +76,7 @@ try{
  for(const p of [a,b]){
   await p.locator('#refresh').click();await p.locator('#resultOverlay').waitFor();
   assert.ok(await p.locator('#resultWinner').getByText('テスト騎士',{exact:true}).isVisible());
+  await p.waitForFunction(()=>{const img=document.querySelector('#resultWinner img');return img?.src.endsWith('/assets/profile-icons/knight.webp')&&img.complete&&img.naturalWidth===320});
   assert.ok(await p.locator('#resultWinner').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
  }
  assert.equal((await Promise.all([a,b].map(p=>p.locator('#resultTitle').textContent()))).sort().join(','),'LOSE,VICTORY');

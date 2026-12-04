@@ -51,6 +51,8 @@ jobs:
           test -s site/mission02.html
           for page in mission*.html; do test -s "site/$page"; done
           unzip -o Zaamd_Web_DATABASE_assets.zip -d site
+          unzip -o Zaamd_Profile_Icons.zip 'assets/profile-icons/*.webp' -d site
+          for icon in king attendant guard fighter knight scholar general officer emperor cannon sword shield guest; do test -s "site/assets/profile-icons/$icon.webp"; done
           mkdir -p site/community-bgm
           unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
           test "$(find site/community-bgm -type f -name '*.mp3' | wc -l)" -eq 4
