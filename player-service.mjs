@@ -1,4 +1,4 @@
-import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,cleanComment} from './player-account.mjs';
+import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote} from './player-account.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2';
@@ -38,9 +38,8 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
   if(!p)return fail(401,'invalid_credential');
   if(action==='updateProfile'){
-   const comment=cleanComment(input.comment);
-   if(!PROFILE_ICONS.includes(input.icon)||comment===null)return fail(400,'invalid_profile');
-   p.icon=input.icon;p.comment=comment;
+   if(!PROFILE_ICONS.includes(input.icon)||!validQuote(input.quoteId))return fail(400,'invalid_profile');
+   p.icon=input.icon;p.quoteId=input.quoteId;delete p.comment;
    sessionPlayer(players,session,now);await tx.put(KEY,players);
    return {...ok({player:titledPlayer(p,players,now)}),session};
   }
