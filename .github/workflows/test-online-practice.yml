@@ -41,3 +41,21 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
+  local-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare verified BGM durations
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+      - name: Test actual local Worker and SQLite Durable Objects (no deployment)
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
+          node player-worker-local.test.mjs

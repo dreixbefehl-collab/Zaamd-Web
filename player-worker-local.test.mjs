@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {playCpuFixture} from './friend-cpu-fixture.test.mjs';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-account-'));
 const base='http://127.0.0.1:8791';
 const localConfig='wrangler-community.local-test.jsonc';
@@ -36,6 +37,32 @@ try{
  assert.equal((await good(acct('profile',{},cookie))).body.player.name,'アーキン');
  assert.equal((await acct('login',{name:'アーキン',password:'wrong password'})).status,401);
  const ranking=await fetch(base+'/account-ranking');assert.ok(ranking.ok);assert.equal((await ranking.json()).registeredCount,1);
+ // Exercise real HTTP and isolated verifier DO with a server-issued random ticket.
+ assert.equal((await acct('cpuTicket',{difficulty:'NORMAL'})).status,401);
+ assert.equal((await acct('cpuProofSettle',{verdict:{verified:true,won:true}},cookie)).status,404);
+ assert.equal((await acct('cpuProofContext',{},cookie)).status,404);
+ let ticket,proof,issuedAt;
+ for(let i=0;i<12;i++){
+  issuedAt=Date.now();
+  ticket=(await good(acct('cpuTicket',{difficulty:'NORMAL'},cookie))).body.ticket;
+  proof=playCpuFixture(ticket);
+  if(proof.verdict.won&&proof.verdict.elapsed<=180000)break;
+  proof=null;await pause(1100);
+ }
+ assert.ok(proof,'A legal NORMAL winning fixture was not found in 12 issued tickets');
+ assert.equal((await acct('cpuClaim',{id:ticket.id,events:proof.events})).status,401);
+ assert.equal((await acct('cpuClaim',{id:ticket.id,events:[[0,'win',true]],won:true},cookie)).status,409);
+ // Do not modify the server clock or seed: the real elapsed-time gate must pass.
+ await pause(Math.max(0,issuedAt+proof.verdict.elapsed+1000-Date.now()));
+ const claimStart=performance.now();
+ const claim=await good(acct('cpuClaim',{id:ticket.id,events:proof.events},cookie));
+ console.log(JSON.stringify({test:'local_workerd_cpu_claim',elapsedMs:Math.round(performance.now()-claimStart),proofBytes:Buffer.byteLength(JSON.stringify(proof.events)),gameMs:proof.verdict.elapsed}));
+ assert.equal(claim.body.receipt.awarded,1);
+ assert.equal((await good(acct('cpuClaim',{id:ticket.id,events:proof.events},cookie))).body.receipt.chips,1);
+ const cpuProfile=(await good(acct('profile',{},cookie))).body.player;
+ assert.equal(cpuProfile.chips,1);assert.equal(cpuProfile.wins,0);assert.equal(cpuProfile.losses,0);
+ assert.equal((await acct('exchangeIcon',{icon:'king'},cookie)).body.error,'insufficient_chips');
+ const interrupted=(await good(acct('cpuTicket',{difficulty:'HARD'},cookie))).body.ticket;
  const start=(await good(game('match',{},cookie))).body;assert.equal(start.state,'waiting');
  assert.equal((await game('match',{},cookie)).body.error,'account_busy');
  const other=(await good(game('match',{playerId:'f'.repeat(32)},'','192.0.2.3'))).body;
@@ -45,7 +72,13 @@ try{
  assert.equal(state.players.host.name,'アーキン');assert.equal(state.players.guest.name,'名無しの騎士');
  assert.equal(state.players.host.wins,0);assert.equal(state.players.guest.wins,null);
  const step=async(action,data,ip='192.0.2.4')=>(await good(game(action,data,'',ip))).body;
- await step('ready',host);await step('ready',guest);
+ await step('ready',{...host,interruptedCpuTicket:interrupted.id});
+ assert.equal((await good(acct('profile',{},cookie))).body.player.chips,1);
+ await step('ready',guest);
+ assert.deepEqual((await step('status',host)).rewards,{interruption:2,win:0});
+ assert.deepEqual((await step('status',guest)).rewards,{interruption:0,win:0});
+ assert.equal((await good(acct('profile',{},cookie))).body.player.chips,3);
+ assert.equal((await good(acct('cpuClaim',{id:interrupted.id,events:[[0,'request','status',{}]]},cookie))).body.receipt.awarded,2);
  await step('hand',{...host,round:1,value:'rock'});await step('hand',{...guest,round:1,value:'scissors'});
  await step('unit',{...host,value:'KING'});await step('unit',{...guest,value:'KNIGHT'});
  await step('side',{...host,value:'white'});
@@ -56,10 +89,10 @@ try{
  assert.equal(battle.game.phase,'battle');
  await step('leave',guest);
  const ended=await step('status',host);assert.equal(ended.game.battle.result.winner,'white');
- assert.equal(ended.players.host.wins,1);
+ assert.equal(ended.players.host.wins,1);assert.deepEqual(ended.rewards,{interruption:2,win:10});
  await step('status',host);await step('leave',host);
  const result=(await good(acct('profile',{},cookie))).body.player;
- assert.equal(result.wins,1);assert.equal(result.losses,0);
+ assert.equal(result.wins,1);assert.equal(result.losses,0);assert.equal(result.chips,13);
  const final=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal((await final.json()).top[0].net,1);
  const forum=(action,data={},cookie='')=>post('/community-api/'+action,data,cookie,base,'192.0.2.5');
  const thread=(await good(forum('create',{title:'交流テスト',body:'本人の投稿',name:'偽名',registered:false},cookie))).body;
@@ -74,5 +107,5 @@ try{
  const login=await good(acct('login',{name:'アーキン',password}));const second=login.cookie.split(';')[0];
  await good(acct('logout',{},cookie));assert.equal((await acct('profile',{},cookie)).status,401);
  await good(acct('delete',{confirm:true},second));assert.equal((await acct('profile',{},second)).status,401);
- console.log('Local workerd: registration, cookie auth, guest match, server-recorded win, TOP6, logout and deletion passed.');
+ console.log('Local workerd: registration, legal CPU win, proof replay, duplicate claim, 2-chip interruption, 10-chip online win, guest match, TOP6, logout and deletion passed.');
 }catch(e){console.error(logs);throw e}finally{child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),pause(2000)]);await rm(dir,{recursive:true,force:true});await rm(localConfig,{force:true})}
