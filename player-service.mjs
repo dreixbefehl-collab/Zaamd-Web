@@ -1,4 +1,5 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
+import {issueCpuTicket,reserveCpuProof,completeCpuProof} from './player-cpu-reward.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2';
@@ -9,7 +10,7 @@ export async function purgeInactive(storage,now=Date.now()){
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
 export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
- if(!['register','login','profile','updateProfile','exchangeIcon','ranking','delete','logout'].includes(action))return fail(404,'not_found');
+ if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
@@ -37,6 +38,17 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
   if(!p)return fail(401,'invalid_credential');
+  if(action==='cpuTicket'||action==='cpuProofContext'||action==='cpuProofSettle'){
+   // Context and settlement are internal-only routes, not accepted from public clients.
+   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now):
+    action==='cpuProofContext'?reserveCpuProof(p,input.id,now):
+    completeCpuProof(p,input.id,input.lease,input.verdict,now);
+   if(!outcome.error)sessionPlayer(players,session,now);
+   // Invalid proofs can still release the reservation; persist that change.
+   await tx.put(KEY,players);
+   if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   return {...ok(outcome),session};
+  }
   if(action==='updateProfile'){
    if(!canEquipIcon(p,input.icon)||!validQuote(input.quoteId))return fail(400,'invalid_profile');
    p.icon=input.icon;p.quoteId=input.quoteId;delete p.comment;

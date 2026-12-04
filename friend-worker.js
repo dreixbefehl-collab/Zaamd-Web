@@ -8,7 +8,10 @@ import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
-const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','logout','delete']);
+import {verifyCpuReplay} from './friend-cpu-replay.mjs';
+import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
+const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','logout','delete']);
+const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -32,7 +35,7 @@ export class FriendRoom extends DurableObject {
     }
     if(request.method==="POST"&&path.startsWith("/account/")){
       const action=path.slice(9);
-      if(!accountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
+      if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
         const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request));
@@ -113,6 +116,14 @@ async function smallBody(request,limit=512){
   const data=new Uint8Array(total);let i=0;for(const p of parts){data.set(p,i);i+=p.length}
   try{const v=JSON.parse(new TextDecoder().decode(data));return v&&typeof v==="object"&&!Array.isArray(v)?v:null}catch{return null}
 }
+// Separate Durable Object: expensive replays do not occupy the shared room/account object.
+export class CpuReplayVerifier extends DurableObject {
+ async fetch(request){
+  if(request.method!=='POST'||new URL(request.url).pathname!=='/verify')return json({error:'not_found'},404);
+  const body=await smallBody(request,262144);if(!body)return json({verified:false,reason:'invalid_input'},400);
+  return json(verifyCpuReplay({transition,legal,applyBattle,ranges,top,other,advancePlacement},body.ticket,body.events));
+ }
+}
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
@@ -160,10 +171,25 @@ export default {
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
         if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
-        const body=await smallBody(request,2048);if(!body)return json({error:"invalid_input"},400);
+        const body=await smallBody(request,action==='cpuClaim'?240000:2048);if(!body)return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
         const cookie=readSession(request);if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
+        if(action==='cpuClaim'){
+          if(!cookie)return json({error:'invalid_credential'},401);
+          if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);
+          const internal=(name,data)=>stub.fetch("https://internal/account/"+name,{method:"POST",body:JSON.stringify(data),headers});
+          const ctx=await internal('cpuProofContext',{id:body.id});
+          if(!ctx.ok)return ctx;
+          const context=await ctx.json();
+          if(context.receipt)return json({receipt:context.receipt});
+          if(!context.ticket||!context.lease)return json({error:'unavailable'},503);
+          const verifier=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName(context.ticket.id));
+          const proof=await verifier.fetch("https://internal/verify",{method:"POST",body:JSON.stringify({ticket:context.ticket,events:body.events})});
+          if(!proof.ok)return json({error:'unavailable'},503);
+          const verdict=await proof.json();
+          return await internal('cpuProofSettle',{id:body.id,lease:context.lease,verdict});
+        }
         return await stub.fetch("https://internal/account/"+action,{method:"POST",body:JSON.stringify(body),headers});
       }catch{return json({error:"unavailable"},503)}
     }

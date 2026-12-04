@@ -1,4 +1,4 @@
-// Server-side ticket/settlement building block. Not yet exposed via HTTP.
+// Server-side ticket/settlement; context and verdict routes are internal only.
 // The caller must load the authenticated player in a storage transaction,
 // and commit both chip balance and ticket state atomically.
 import {randomBytes} from 'node:crypto';
@@ -34,4 +34,24 @@ export function settleCpuTicket(p,id,verdict,now){
  const receipt={awarded,chips:chipFields(p).chips,difficulty:t.difficulty};
  p.cpuTicket.result=receipt;
  return {receipt:{...receipt}};
+}
+
+export const PROOF_LEASE_MS=45000,MAX_PROOF_ATTEMPTS=3;
+export function reserveCpuProof(p,id,now){
+ const found=lookupCpuTicket(p,id,now);
+ if(found.error||found.receipt)return found;
+ const t=p.cpuTicket;
+ if(t.proofLease&&t.proofLease.until>now)return {error:'retry_later'};
+ if((t.proofAttempts??0)>=MAX_PROOF_ATTEMPTS)return {error:'proof_limit'};
+ const lease=randomBytes(16).toString('hex');
+ t.proofAttempts=(t.proofAttempts??0)+1;t.proofLease={id:lease,until:now+PROOF_LEASE_MS};
+ return {ticket:publicTicket(t),lease};
+}
+export function completeCpuProof(p,id,lease,verdict,now){
+ const found=lookupCpuTicket(p,id,now);
+ if(found.error||found.receipt)return found;
+ const t=p.cpuTicket;
+ if(typeof lease!=='string'||lease!==t.proofLease?.id||now>=t.proofLease.until)return {error:'invalid_lease'};
+ delete t.proofLease;
+ return settleCpuTicket(p,id,verdict,now);
 }
