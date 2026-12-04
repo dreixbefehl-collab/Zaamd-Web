@@ -65,7 +65,7 @@ try{
    await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
    assert.match(await cpu.locator('#cpuLabel').innerText(),authenticated?/勝利でチップ獲得/:/ゲスト：報酬対象外/);
    await cpu.getByRole('button',{name:'パー',exact:true}).click();
-   await cpu.getByText(/前回：自分/).waitFor({timeout:10000});
+   await cpu.locator('.rps-summary').waitFor({timeout:10000});
    await page.locator('#cancelMatch').click();
    await page.locator('#practiceFrame').waitFor({state:'detached'});
    assert.deepEqual(errors,[]);

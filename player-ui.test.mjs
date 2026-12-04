@@ -50,20 +50,21 @@ try{
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
  assert.equal(await page.locator('#profileComment option').count(),83);
+ assert.equal(await page.locator('#profileIconGrid button').count(),13);assert.equal(await page.locator('#profileIconGrid button[data-icon="king"] span').textContent(),'アーキン・バーン');assert.equal(await page.locator('#profileIconGrid button[data-icon="knight"] span').textContent(),'ブル・キル');
  for(const icon of ['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']){
-  await page.locator('#profileIcon').selectOption(icon);
+  await page.locator('#iconChooser summary').click();const card=page.locator('#profileIconGrid button[data-icon="'+icon+'"]');await card.locator('img').waitFor({state:'visible'});await card.click();
   await page.waitForFunction(icon=>{const img=document.querySelector('#profileIconPreview');return img.src.endsWith('/assets/profile-icons/'+icon+'.webp')&&img.complete&&img.naturalWidth===320&&img.naturalHeight===320},icon);
  }
- await page.locator('#profileIcon').selectOption('knight');
+ await page.locator('#iconChooser summary').click();await page.locator('#profileIconGrid button[data-icon="knight"]').click();
  assert.equal(await page.locator('#chips').innerText(),'15');
- assert.equal(await page.locator('#editProfile button').isDisabled(),true);
+ assert.equal(await page.locator('#editProfile button[type="submit"]').isDisabled(),true);
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('#exchangeIcon').click();
  await page.getByText('アイコンを交換しました。',{exact:false}).waitFor();
  assert.equal(await page.locator('#chips').innerText(),'0');
  assert.deepEqual(player.ownedIcons,['knight']);
  await page.locator('#profileComment').selectOption('王:database');
- await page.locator('#editProfile button').click();
+ await page.locator('#editProfile button[type="submit"]').click();
  await page.getByText('プロフィールを保存しました。',{exact:true}).waitFor();
  assert.equal(player.icon,'knight');assert.equal(player.quoteId,'王:database');
  await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});
