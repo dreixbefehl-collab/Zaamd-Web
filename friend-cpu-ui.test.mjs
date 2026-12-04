@@ -30,6 +30,16 @@ try{
  const cpu=a.frameLocator('#practiceFrame');
  await cpu.getByText('ジャンケン 第1回').waitFor();
  await a.waitForFunction(()=>!!sessionStorage.getItem("zaamd-match-session"));
+ const matchSession=await a.evaluate(()=>sessionStorage.getItem("zaamd-match-session"));
+ assert.equal(await cpu.locator('#cpuDifficulty').inputValue(),'HARD');
+ await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
+ await cpu.getByText('ジャンケン 第1回').waitFor();
+ await cpu.locator('#cpuDifficulty').selectOption('GAMER');
+ await cpu.getByText('ジャンケン 第1回').waitFor();
+ assert.equal(await cpu.locator('#cpuDifficulty').inputValue(),'GAMER');
+ assert.equal(await a.evaluate(()=>sessionStorage.getItem("zaamd-match-session")),matchSession);
+ assert.equal(queue.filter(x=>!x.session).length,1);
+
  assert.equal(queue.filter(x=>!x.session).length,1);
  await cpu.getByRole('button',{name:'パー',exact:true}).click();
  await cpu.getByText(/前回：自分/).waitFor();
