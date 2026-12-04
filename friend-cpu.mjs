@@ -1,5 +1,6 @@
 // Local-only opponent; uses the same legal actions and battle transitions as FRIEND.
-export function createCpuSession(E, random=Math.random, start=Date.now()){
+export function createCpuSession(E, random=Math.random, start=Date.now(), difficulty="HARD"){
+ if(!["NORMAL","HARD"].includes(difficulty))throw new RangeError("Unknown CPU difficulty");
  const code="000001",host={code,token:"a".repeat(64)},guest={code,token:"b".repeat(64)},rooms={};
  let signature="",cpuSince=null;
  const call=(seat,action,data,at)=>E.transition(rooms,action,{...(seat==="host"?host:guest),...data},at,()=>code,()=>action==="create"?host.token:guest.token);
@@ -35,9 +36,25 @@ export function createCpuSession(E, random=Math.random, start=Date.now()){
   return [0,s.score[side]-s.score[enemy],-danger,crownThreat,-threatened.filter(x=>x.p.k!=="soldier").length,safeTargets.filter(x=>x.p.k!=="soldier").length,strength(side)-strength(enemy),safeTargets.length,-threatened.length,safe.length,progress,mr.size];
  }
  function compare(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]??0)-(b[i]??0);if(d)return d}return 0}
+ function normalRank(b,a,next,side){
+  // Adapt the earliest MISSION attack-first policy to the full battle rules.
+  // When no attack is available, advance or deploy rather than pass indefinitely.
+  const enemy=E.other(side);
+  if(next.result)return [next.result.winner===side?2:-2,0];
+  const target=a.kind==="crush"?b.cells[a.a][0]:E.top(b,a.b??-1);
+  const value=p=>!p?0:crowned(p)?100:p.k==="soldier"?10:25;
+  let priority=0;
+  if(a.kind==="crush")priority=50+(target&&crowned(target)?100:0);
+  else if(a.kind==="shoot"||a.kind==="melee")priority=value(target)+(a.kind==="shoot"?8:0);
+  else if(a.kind==="burst")priority=value(target)+value(a.c==null?null:E.top(b,a.c))+8;
+  else if(a.kind==="merge"&&E.top(b,a.a)?.k==="soldier"&&target?.k!=="soldier")priority=2;
+  const advance=i=>side==="white"?6-Math.floor(i/5):Math.floor(i/5);
+  const progress=["move","accelerate"].includes(a.kind)?advance(a.c??a.b)-advance(a.a):0;
+  return [0,priority,progress,a.kind==="deploy"?1:0,-(next.score[enemy]-b.score[enemy])];
+ }
  function chooseBattle(b,at){
   const side=b.turn,actions=E.legal(b);let best=null,ties=[];
-  for(const a of actions){const result=E.applyBattle(b,side,a,at,b.revision);if(!result.state)continue;const r=rank(result.state,side);if(!best||compare(r,best)>0){best=r;ties=[a]}else if(compare(r,best)===0)ties.push(a)}
+  for(const a of actions){const result=E.applyBattle(b,side,a,at,b.revision);if(!result.state)continue;const r=difficulty==="NORMAL"?normalRank(b,a,result.state,side):rank(result.state,side);if(!best||compare(r,best)>0){best=r;ties=[a]}else if(compare(r,best)===0)ties.push(a)}
   return ties.length?pick(ties):null
  }
  function step(at=Date.now(),dialogue=true){
