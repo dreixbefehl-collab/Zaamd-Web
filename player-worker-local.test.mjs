@@ -104,16 +104,18 @@ try{
   const played=await frame.evaluate(async()=>{
    const player=createLocalCpu(cpuEngine,makeRandom(888),0,'HARD',true);
    const end=Date.now()+240000,wait=ms=>new Promise(r=>setTimeout(r,ms));
+   const click=label=>{const b=[...document.querySelectorAll('#game button')].find(b=>!b.disabled&&b.textContent===label);if(!b)return false;b.click();return true};
    while(Date.now()<end){
     if(busy||starting||!game){await wait(100);continue}
     const g=game,side=g.white==='host'?'white':'black';
     if(g.battle?.result)return {won:g.battle.result.winner===side,round:g.battle.round,reason:g.battle.result.reason};
-    if(g.phase==='rps'&&!g.submitted&&Date.now()>=rpsLock)await run('hand',{value:'paper',round:g.round});
-    else if(g.phase==='unit_winner'&&g.winner==='host'||g.phase==='unit_loser'&&g.winner==='guest')await run('unit',{value:'KING'});
-    else if(g.phase==='side'&&g.winner==='host')await run('side',{value:'white'});
+    if(g.phase==='rps'&&!g.submitted&&Date.now()>=rpsLock){click('パー');await wait(100)}
+    else if(g.phase==='unit_winner'&&g.winner==='host'||g.phase==='unit_loser'&&g.winner==='guest'){click('KING');await wait(100)}
+    else if(g.phase==='side'&&g.winner==='host'){click('先攻 WHITE');await wait(100)}
     else if(g.phase==='placement'&&g.placing===side){
-     if(!g.pool.length)await run('confirm',{side});
-     else{const index=(side==='white'?[27,31,32,33]:[7,1,2,3]).find(i=>!g.board[i]);await run('place',{side,index,value:g.pool[0]})}
+     if(!g.pool.length)click('配置確定');
+     else{const index=(side==='white'?[27,31,32,33]:[7,1,2,3]).find(i=>!g.board[i]);click(battleNames[g.pool[0]]);document.querySelector('#pboard').children[side==='white'?index:34-index].click()}
+     await wait(100);
     }else if(g.phase==='battle'&&g.battle.turn===side&&cpuAt()>=g.battle.startedAt&&cpuAt()<g.battle.deadline){
      const command=player.chooseBattle(g.battle,cpuAt());if(command)await run('battle',{command,revision:g.battle.revision});
     }else await wait(100);
@@ -126,6 +128,8 @@ try{
   console.log(JSON.stringify({test:'actual_animated_browser_claim',status:claims[0].status,body:claims[0].body,played,events:claims[0].proof.events.length,maxStepGap:Math.max(...claims[0].proof.events.slice(1).map((e,i)=>e[0]-claims[0].proof.events[i][0]))}));
   assert.equal(claims[0].status,200,JSON.stringify(claims[0].body));
   assert.equal(claims[0].body.receipt.awarded,1);
+  const setup=claims[0].proof.events.filter(e=>e[1]==='request'&&['unit','side'].includes(e[2]));assert.ok(setup.length>0);assert.ok(setup.every(e=>!Object.hasOwn(e[3],'round')),'Actual setup buttons must emit canonical payload');
+  console.log('Actual setup button clicks and canonical reward payload passed');
   assert.deepEqual(errors,[]);
   await page.locator('#cancelMatch').click();await ctx.close();
   await good(acct('delete',{confirm:true},reg.cookie.split(';')[0],'192.0.2.19'));
