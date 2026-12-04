@@ -22,6 +22,10 @@ jobs:
           node friend-cpu.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
+      - name: Prepare verified BGM durations
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
       - name: Test mobile browser with mocked network only
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
