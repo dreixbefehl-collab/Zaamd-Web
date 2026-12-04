@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 1b64e725a0446d7020439486f2ea18e0aa86512e。本番 main f2b19083c76811e339c256a360374724603fe21b。run 47283515006 の遅延GAMER試験は4.5秒遅延が実際に発生しないfixture条件で失敗。既存再現・長時間勝利・報酬試験は合格。実Worker [{"name":"local-worker","id":144874549115,"status":"completed","conclusion":"success"}]。HEADでCPU手番のtickに4.5秒遅延を確実に適用する試験修正。新run [{"id":47283730170,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 1b64e725a0446d7020439486f2ea18e0aa86512e。本番 main f2b19083c76811e339c256a360374724603fe21b。run 47283730170 の基本試験・4.5秒遅延GAMER報酬試験合格。ユーザー公開承認済み、PR #5作成済み、全ジョブ確認後マージ。現在 [{"name":"local-worker","id":144875260351,"status":"in_progress","conclusion":null},{"name":"gamer-reply-experiment","id":144875260621,"status":"completed","conclusion":"success"},{"name":"test","id":144875260709,"status":"in_progress","conclusion":null},{"name":"gamer-experiment","id":144875260853,"status":"completed","conclusion":"success"}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -171,6 +171,10 @@
 ## 遅延GAMER試験条件の修正（2026-12-04）
 - run 47283515006 test job 144874548693: 既存108対局、全難易度再現、長時間勝利、報酬基盤合格。新遅延GAMERのassert「4.5秒以上のstep間隔が存在」が失敗。演出開始前のtickでCPUが応手していたため、at>=battle.startedAt条件だと遅延が起きなかった。テストの不備であり報酬改善の合否は未確認。
 - HEAD 1b64e725a0446d7020439486f2ea18e0aa86512e はfixtureのみ修正、CPU手番中のtick間隔を4.5秒に指定。報酬検証の本体変更は3f128368のまま。新run [{"id":47283730170,"status":"in_progress","conclusion":null}]。前run実Worker [{"name":"local-worker","id":144874549115,"status":"completed","conclusion":"success"}]。試験合格を確認後、hotfix公開（未実施）。実機の元の報酬失敗原因は未確定。
+
+## 報酬修正の公開準備（2026-12-04）
+- ユーザーが公開を承認。run 47283730170のTest existing rules and practiceステップ成功。遅延GAMER試験も当該ステップに含む。最終ブラウザ・実Workerの全ジョブ完了確認は残る。
+- main f2b19083c76811e339c256a360374724603fe21b、候補 1b64e725a0446d7020439486f2ea18e0aa86512e。差分8ファイル・4コミット、behind 0。PR #5 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/5 作成、未マージ。全ジョブ成功時のみマージしWorker/Pages公開確認。元の実機報酬失敗原因は未確定。ゲームルール・難易度・課金設定変更なし。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
