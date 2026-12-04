@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {chromium} from 'playwright-core';
 import {accountPage} from './player-page.mjs';
 const home=await readFile('index.html','utf8');
-const player={name:'アーキン',wins:3,losses:1,net:2,chips:15,ownedIcons:[],icon:'guest'};
+const player={name:'アーキン',wins:3,losses:1,net:2,chips:15,cpuWins:{NORMAL:2,HARD:3,GAMER:4},ownedIcons:[],icon:'guest'};
 const password='test password 123';
 let signed=false,registerCalls=0;
 const server=createServer((req,res)=>{
@@ -51,7 +51,8 @@ try{
  assert.equal(await page.locator('#rate').innerText(),'75%');
  assert.equal(await page.locator('#profileComment option').count(),83);
  assert.equal(await page.locator('#profileIconGrid button').count(),13);assert.equal(await page.locator('#profileIconGrid button[data-icon="king"] span').textContent(),'アーキン・バーン');assert.equal(await page.locator('#profileIconGrid button[data-icon="knight"] span').textContent(),'ブル・キル');
- await page.locator('#iconChooser summary').click();const geometry=await page.locator('#profileIconGrid').evaluate(grid=>{const b=[...grid.querySelectorAll('button')],r=b.map(x=>x.getBoundingClientRect()),g=grid.getBoundingClientRect();return {ids:b.map(x=>x.dataset.icon),center:Math.abs(r[0].left+r[0].width/2-(g.left+g.width/2)),pairs:r.slice(1).every((x,i)=>i%2===0||Math.abs(x.top-r[i].top)<1),width:Math.abs(r[0].width-r[1].width),separate:r[0].bottom<r[1].top}});assert.deepEqual(geometry.ids,['guest','king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']);assert.ok(geometry.center<1&&geometry.pairs&&geometry.width<1&&geometry.separate,JSON.stringify(geometry));await page.locator('#iconChooser summary').click();
+ assert.equal(await page.locator('#cpuNormalWins').textContent(),'2');assert.equal(await page.locator('#cpuHardWins').textContent(),'3');assert.equal(await page.locator('#cpuGamerWins').textContent(),'4');
+  await page.locator('#iconChooser summary').click();const geometry=await page.locator('#profileIconGrid').evaluate(grid=>{const b=[...grid.querySelectorAll('button')],r=b.map(x=>x.getBoundingClientRect()),g=grid.getBoundingClientRect();return {ids:b.map(x=>x.dataset.icon),center:Math.abs(r[0].left+r[0].width/2-(g.left+g.width/2)),pairs:r.slice(1).every((x,i)=>i%2===0||Math.abs(x.top-r[i].top)<1),width:Math.abs(r[0].width-r[1].width),separate:r[0].bottom<r[1].top}});assert.deepEqual(geometry.ids,['guest','king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']);assert.ok(geometry.center<1&&geometry.pairs&&geometry.width<1&&geometry.separate,JSON.stringify(geometry));await page.locator('#iconChooser summary').click();
  for(const icon of ['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']){
   await page.locator('#iconChooser summary').click();const card=page.locator('#profileIconGrid button[data-icon="'+icon+'"]');await card.locator('img').waitFor({state:'visible'});await card.click();
   await page.waitForFunction(icon=>{const img=document.querySelector('#profileIconPreview');return img.src.endsWith('/assets/profile-icons/'+icon+'.webp')&&img.complete&&img.naturalWidth===320&&img.naturalHeight===320},icon);
