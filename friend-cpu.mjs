@@ -68,9 +68,27 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
     const covered=mine.some(y=>y.i!==x.i&&y.r.has(x.i));
     return 2*(10-d)+Number(covered);
    }).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b,0);
-  // Keep HARD's result/score/crown safety and material priorities. Insert
-  // core-specific defense and safe pressure before general movement goals.
-  return [...hard.slice(0,3),-coreDanger,corePressure,...hard.slice(3,7),approach,...hard.slice(7)];
+  // Use the actual legal replies, not range alone, to assess an immediate
+  // loss of a crown. A covered core cannot be captured through its top piece.
+  let maxCrownLoss=0,maxCoreLoss=0;
+  for(const a of E.legal(s)){
+   const targets=a.kind==="crush"?[s.cells[a.a][0]]:
+    a.kind==="burst"?[E.top(s,a.b),a.c==null?null:E.top(s,a.c)]:
+    ["shoot","melee"].includes(a.kind)?[E.top(s,a.b)]:[];
+   const lost=targets.filter(p=>p&&p.side===side&&crowned(p));
+   // Departing a suppressed original leader may award a crown as well.
+   const stack=s.cells[a.a]??[],below=stack[0],above=stack.at(-1);
+   const converts=["move","merge","melee","suppress","accelerate"].includes(a.kind)&&
+    stack.length===2&&above?.side===enemy&&below?.side===side&&
+    below.k!=="core_2"&&crowned(below)&&s.units.white!==s.units.black;
+   maxCrownLoss=Math.max(maxCrownLoss,lost.length+Number(converts));
+   maxCoreLoss=Math.max(maxCoreLoss,lost.filter(p=>p.k==="core_2").length);
+  }
+  const immediateLoss=s.score[enemy]+1.5*maxCrownLoss>=3?1:0;
+  // Never prefer a speculative core attack to an avoidable immediate defeat.
+  // Keep HARD's major-piece safety and material before extra attack ambition.
+  return [hard[0],-immediateLoss,hard[1],-maxCrownLoss,hard[2],-maxCoreLoss,-coreDanger,
+   ...hard.slice(3,7),corePressure,approach,...hard.slice(7)];
  }
  function compare(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]??0)-(b[i]??0);if(d)return d}return 0}
  function normalRank(b,a,next,side){

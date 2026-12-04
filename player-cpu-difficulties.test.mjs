@@ -16,10 +16,20 @@ for(const [difficulty,reward] of [['NORMAL',1],['HARD',3],['GAMER',5]]){
  for(const seed of [1,2,3,4,5,6]){
   const ticket={version:PROOF_VERSION,difficulty,seed};
   const start=performance.now(),proof=playCpuFixture(ticket,{playerDifficulty:'HARD'});
-  samples.push({seed,playerWon:proof.verdict.won,events:proof.events.length,elapsedMs:Math.round(performance.now()-start)});
+  samples.push({seed,playerWon:proof.verdict.won,events:proof.events.length,elapsedMs:Math.round(performance.now()-start),...proof.stats});
   if(proof.verdict.won){playerWins++;winner??={ticket,...proof}}
  }
  console.log(JSON.stringify({test:'difficulty_sample',difficulty,playerPolicy:'HARD',games:samples.length,cpuWins:samples.length-playerWins,playerWins,samples}));
+ if(difficulty!=='NORMAL'){
+  const varied=[];
+  for(let seed=7;seed<=18;seed++){
+   const ticket={version:PROOF_VERSION,difficulty,seed};
+   const proof=playCpuFixture(ticket,{playerDifficulty:'HARD',playerSeed:888+seed,playerSide:seed%2?'white':'black',playerUnit:['KING','KNIGHT','EMPEROR'][(seed-7)%3]});
+   varied.push({seed,playerWon:proof.verdict.won,...proof.stats});
+   if(proof.verdict.won)winner??={ticket,...proof};
+  }
+  console.log(JSON.stringify({test:'difficulty_varied',difficulty,games:varied.length,cpuWins:varied.filter(x=>!x.playerWon).length,cpuCoreLosses:varied.reduce((n,x)=>n+2-x.cpuCores,0),playerCoreLosses:varied.reduce((n,x)=>n+2-x.playerCores,0),samples:varied}));
+ }
  // Stronger test player and alternate setups are used ONLY to find a real legal winning proof.
  // A loss in the comparison sample must not count as an implementation failure.
  for(let seed=1;!winner&&seed<=24;seed++){

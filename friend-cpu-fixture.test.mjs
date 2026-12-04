@@ -37,7 +37,9 @@ export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThin
  const verdict=verifyCpuReplay(engine,ticket,events);
  assert.equal(verdict.verified,true,JSON.stringify(verdict));
  assert.equal(verdict.won,v.body.game.battle.result.winner===mine);
- return {events,verdict};
+ const final=v.body.game.battle,enemy=engine.other(mine);
+ const cores=who=>final.cells.flat().filter(p=>p.k==='core_2'&&p.side===who).length;
+ return {events,verdict,stats:{playerSide:mine,playerUnit:final.units[mine],cpuUnit:final.units[enemy],playerCores:cores(mine),cpuCores:cores(enemy),playerCrowns:final.score[mine],cpuCrowns:final.score[enemy],reason:final.result.reason,round:final.round}};
 }
 export function winningFixture(difficulty='NORMAL',options={}){
  for(let seed=1;seed<=20;seed++){
