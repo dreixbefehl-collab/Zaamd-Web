@@ -8,7 +8,7 @@ import {transition} from './friend-room.mjs';
 import {newBattle} from './friend-battle.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
- const rooms={},queue=[],budget={total:0,creates:0,joins:0},errors=[],requests=[];let seq=0;
+ const rooms={},queue=[],budget={total:0,creates:0,joins:0},errors=[],requests=[],claims=[];let seq=0,releaseClaim;const claimGate=new Promise(r=>releaseClaim=r);
  const token=()=>String(++seq).padStart(64,'0'),code=()=>String(100000+seq++);
  async function open(){
   const p=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
@@ -19,6 +19,7 @@ try{
    if(url.origin!=='https://practice.invalid')return r.abort();
    if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
    if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeCpuPage()});
+   if(url.pathname==='/account-api/cpuClaim'){claims.push(r.request().postDataJSON());await claimGate;return r.fulfill({json:{receipt:{awarded:3,chips:3,difficulty:'HARD'}}})}
    if(url.pathname==='/account-api/cpuTicket')return r.fulfill({status:401,json:{error:'invalid_credential'}});
    if(url.pathname.startsWith('/test-api/')){
     const a=url.pathname.slice(10),input=r.request().postDataJSON(),at=Date.now();
@@ -53,11 +54,18 @@ try{
  await cpu.getByRole('button',{name:'パー',exact:true}).click();
  await cpu.getByText(/前回：自分/).waitFor();
  assert.ok(requests.every(x=>x.a==='match'),'CPU play must not call the room API');
+ const proof={id:'a'.repeat(32),events:[[0,'request','status',{}]]};
+ // Stand-in for a completed local win; this test concerns transport survival, not proof validity.
+ await a.evaluate(proof=>{void window.claimCpuReward(proof)},proof);
+ await a.waitForFunction(()=>!!sessionStorage.getItem('zaamd-pending-cpu-reward-v1'));
+ assert.equal(claims.length,1);
  const b=await open();await b.locator('#room').waitFor({state:'visible'});
  await a.evaluate(()=>checkMatch());
  await a.locator('#room').waitFor({state:'visible'});
  assert.equal(await a.locator('#practiceFrame').count(),0);
  assert.equal(await b.locator('#practiceFrame').count(),0);
+ releaseClaim();await a.getByText('CPU戦：+3 CHIP 獲得！',{exact:true}).waitFor();
+ assert.equal(await a.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);assert.equal(claims.length,1);
  assert.equal(await a.locator('#code').innerText(),await b.locator('#code').innerText());
  assert.ok(await a.locator('#matchFound').isVisible());assert.ok(await b.locator('#matchFound').isVisible());
  for(const p of [a,b]){
