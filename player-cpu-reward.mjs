@@ -2,7 +2,7 @@
 // The caller must load the authenticated player in a storage transaction,
 // and commit both chip balance and ticket state atomically.
 import {randomBytes} from 'node:crypto';
-import {CPU_WIN_CHIPS,addChips,chipFields} from './player-account.mjs';
+import {CPU_WIN_CHIPS,addChips,chipFields,recordVerifiedCpuWin} from './player-account.mjs';
 import {PROOF_VERSION,MAX_DURATION} from './friend-cpu-replay.mjs';
 const validDifficulty=d=>typeof d==='string'&&Object.hasOwn(CPU_WIN_CHIPS,d);
 export const TICKET_TTL=60*60_000;
@@ -30,7 +30,7 @@ export function settleCpuTicket(p,id,verdict,now){
  const t=found.ticket;
  if(verdict?.verified!==true||typeof verdict.won!=='boolean'||verdict.difficulty!==t.difficulty||!Number.isSafeInteger(verdict.elapsed)||verdict.elapsed<0||verdict.elapsed>MAX_DURATION||verdict.elapsed>now-t.issuedAt+2000)return {error:'invalid_proof'};
  const awarded=verdict.won?CPU_WIN_CHIPS[t.difficulty]:0;
- if(awarded)addChips(p,awarded);
+ if(awarded){addChips(p,awarded);recordVerifiedCpuWin(p,t.difficulty);}
  const receipt={awarded,chips:chipFields(p).chips,difficulty:t.difficulty};
  p.cpuTicket.result=receipt;
  return {receipt:{...receipt}};
