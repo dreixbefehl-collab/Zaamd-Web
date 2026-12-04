@@ -45,6 +45,27 @@ tactical.cells[9][0].lv=3;tactical.score.white=1.5;
 const gamer=createCpuSession(E,()=>0,now,'GAMER');
 const winning=gamer.chooseBattle(tactical,now+1);
 assert.ok(winning);assert.equal(E.applyBattle(tactical,'white',winning,now+1,tactical.revision).state.result?.winner,'white');
+// A defended core must not become an exposed immediate capture merely to move forward.
+// The test position has a single surviving white core and a black cannon in range.
+const defenseBoard=Array(35).fill(null);
+defenseBoard[0]={k:'core_2',side:'black'};defenseBoard[4]={k:'core_2',side:'black'};
+defenseBoard[30]={k:'core_2',side:'white'};
+defenseBoard[25]={k:'soldier',side:'white'};defenseBoard[31]={k:'guard',side:'white'};
+defenseBoard[20]={k:'cannon',side:'black'};
+const defense=newBattle(defenseBoard,{white:'KING',black:'EMPEROR'},now);
+defense.cells[20][0].lv=3;defense.score.black=1.5;
+// Assert the chosen action is legal and never leaves a one-action core loss
+// when there is a legal way to prevent it.
+const losesCore=state=>!state.result&&E.legal(state).some(a=>{
+ if(!['shoot','melee','burst','crush'].includes(a.kind))return false;
+ const n=E.applyBattle(state,'black',a,state.startedAt,state.revision).state;
+ return n?.result?.winner==='black'&&n.cells[30].every(p=>p.k!=='core_2');
+});
+const options=E.legal(defense).map(a=>({a,state:E.applyBattle(defense,'white',a,now+1,defense.revision).state})).filter(x=>x.state);
+const safeOptions=options.filter(x=>!losesCore(x.state));
+assert.ok(safeOptions.length,'A core-saving action must exist');
+const coreSafe=gamer.chooseBattle(defense,now+1);
+assert.ok(coreSafe);assert.equal(losesCore(E.applyBattle(defense,'white',coreSafe,now+1,defense.revision).state),false);
 // A level-3 fighter should not trade itself for a soldier with a cannon waiting behind it.
 const trapBoard=Array(35).fill(null);
 for(const i of [0,4])trapBoard[i]={k:'core_2',side:'black'};
