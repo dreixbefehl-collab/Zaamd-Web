@@ -17,9 +17,11 @@ export function verifyCpuReplay(engine,ticket,events){
   const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
   let previous=0,lastStep=0,last=null;
   for(const e of events){
-   if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<previous||e[0]>MAX_DURATION||e[0]-previous>5000)return invalid('invalid_time');
+   if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<previous||e[0]>MAX_DURATION||e[0]-previous>(last?.battle?MAX_DURATION:5000))return invalid('invalid_time');
    const [at,kind,action,data]=e;previous=at;
-   if(at-lastStep>2500)return invalid('missing_cpu_tick');
+   const battle=last?.battle;
+   const cpuTurn=battle&&battle.turn===(last.white==='host'?'black':'white');
+   if((!battle&&at-lastStep>2500)||(cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500))return invalid('missing_cpu_tick');
    let v;
    if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){

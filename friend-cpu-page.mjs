@@ -1,6 +1,7 @@
 import {testPage} from './friend-test-page.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 import {createCpuSession} from './friend-cpu.mjs';
+import {seededRandom,MAX_EVENTS,MAX_DURATION} from './friend-cpu-replay.mjs';
 // Derive the local practice UI from the existing battle UI, without its network transport.
 export function makeCpuPage(){
  let html=testPage;
@@ -10,6 +11,7 @@ export function makeCpuPage(){
  one('</style></head>','\nhtml,body{overflow-x:hidden}main{padding:4px 2px}main>h1,main>p:first-of-type,main>.intro,main>.footer-note,main>p:last-child,#room>h2,#code,#seat,#ready,#refresh,#leave,#status,#lobby{display:none!important}#room{margin:0;padding:3px;border:0}#cpuLabel{color:#f5dc97;text-align:center;font-weight:bold;margin:6px 0}#cpuRestart{font-size:13px;padding:7px;width:auto}#cpuDifficultyBar{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0;font-size:13px}#cpuDifficulty{font:inherit;color:inherit;background:#252b35;border:1px solid #9c8858;border-radius:4px;padding:6px 10px}#matchFound{display:none!important}</style></head>');
  one('<section id="room" hidden>','<div id="cpuLabel">CPU戦（戦績対象外）</div><div id="cpuDifficultyBar"><label for="cpuDifficulty">CPU難易度</label><select id="cpuDifficulty"><option value="NORMAL">NORMAL</option><option value="HARD" selected>HARD</option><option value="GAMER">GAMER</option></select></div><section id="room" hidden>');
  one('<button id="leave">ルームから退出</button>','<button id="leave" hidden>ルームから退出</button><button id="cpuRestart" type="button">CPU戦をやり直す</button>');
+ one('<p id="resultReason"></p>','<p id="resultReason"></p><p id="cpuRewardResult" role="status" style="color:#f5dc97;font-weight:bold"></p><button id="cpuRewardRetry" hidden>報酬を再確認</button>');
  const pollStart=html.indexOf('setInterval(()=>{\n if(!session||busy||autoStopped||document.hidden)return;');
  const pollEnd=html.indexOf('const music=$("music")',pollStart);
  if(pollStart<0||pollEnd<0)throw Error("Practice polling marker");
@@ -19,14 +21,25 @@ export function makeCpuPage(){
  const script=[
   'const cpuEngine='+cpuEngineSource+';',
   'const createLocalCpu='+createCpuSession.toString()+';',
-  'let localCpu=null,localDifficulty="HARD";',
+  'const makeRandom='+seededRandom.toString()+';',
+  'const eventLimit='+MAX_EVENTS+',durationLimit='+MAX_DURATION+';',
+  'let localCpu=null,localDifficulty="HARD",rewardTicket=null,events=[],epoch=0,generation=0,rewardStatus="",rewardSent=false,rewardPayload=null,starting=false;',
+  'const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";',
   'const localDialogue=()=>window.ZaamdPilotDialogue?.supportsRemote?window.ZaamdPilotDialogue.isEnabled():false;',
-  'async function cpuRender(v){if(!v)return;if(v.status!==200){$("cpuLabel").textContent="CPU戦：操作を再試行してください。";return}await display(v.body);$("cpuLabel").textContent="CPU戦（戦績対象外）"}',
-  'async function run(action,extra={}){if(busy||!localCpu)return;busy=true;controls();try{await cpuRender(localCpu.request(action,{...extra,dialogue:localDialogue()},Date.now()))}finally{busy=false;controls();syncMusic();showResult()}}',
-  'async function cpuTick(){if(busy||!localCpu||document.hidden||game?.battle?.result)return;busy=true;let changed=false;try{const v=localCpu.step(Date.now(),localDialogue());if(v){changed=true;controls();await cpuRender(v)}}finally{busy=false;if(changed){controls();syncMusic();showResult()}}}',
-  'function startCpu(){clearTimeout(resultTimer);$("resultOverlay").hidden=true;resultKey=null;lastRevision=null;rpsSeen=null;rpsLock=0;game=null;localCpu=createLocalCpu(cpuEngine,Math.random,Date.now(),localDifficulty);session=localCpu.session;autoStopped=false;busy=false;void run("status")}',
-  '$("cpuRestart").onclick=()=>{if(busy)return;if(game?.phase==="battle"&&!game.battle.result&&!confirm("CPU戦をやり直しますか？"))return;startCpu()};',
-  '$("cpuDifficulty").onchange=()=>{const next=$("cpuDifficulty").value;if(busy||(game?.phase==="battle"&&!game.battle.result&&!confirm("難易度を変更してCPU戦をやり直しますか？"))){$("cpuDifficulty").value=localDifficulty;return}localDifficulty=next;startCpu()};',
+  'function rewardLabel(){ $("cpuLabel").textContent="CPU戦（戦績対象外）"+(rewardStatus?" ／ "+rewardStatus:"") }',
+  'function invalidateReward(){rewardTicket=null;events=[];rewardStatus="報酬対象外";rewardLabel()}',
+  'function record(entry){if(!rewardTicket)return;if(entry[0]>durationLimit||events.length>=eventLimit){invalidateReward();return}events.push(entry)}',
+  'function cpuAt(){return Math.max(0,Date.now()-epoch)}',
+  'async function rewardApi(action,data,timeout=3500){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const res=await fetch("/account-api/"+action,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(data),signal:controller.signal});const v=await res.json();return {...v,ok:res.ok,status:res.status}}finally{clearTimeout(timer)}}',
+  'async function submitReward(){if(!rewardPayload||rewardSent)return;rewardSent=true;$("cpuRewardRetry").hidden=true;$("cpuRewardResult").textContent="チップ獲得を確認中…";const current=generation;try{const v=await rewardApi("cpuClaim",rewardPayload,40000);if(current!==generation)return;if(v.ok&&Number.isInteger(v.receipt?.awarded)){$("cpuRewardResult").textContent="+"+v.receipt.awarded+" CHIP 獲得！　所持 "+v.receipt.chips+" CHIP";rewardPayload=null}else if(v.status===429||v.status>=500){$("cpuRewardResult").textContent="報酬未確定：再確認できます。";$("cpuRewardRetry").hidden=false}else{$("cpuRewardResult").textContent="報酬を確認できませんでした。";rewardPayload=null}}catch{if(current===generation){$("cpuRewardResult").textContent="通信できませんでした。報酬未確定です。";$("cpuRewardRetry").hidden=false}}finally{if(current===generation)rewardSent=false}}',
+  'function finishReward(){const b=game?.battle;if(!b?.result||rewardSent||rewardPayload||$("cpuRewardResult").textContent)return;if(b.result.winner!==(game.white==="host"?"white":"black"))return;if(!rewardTicket){$("cpuRewardResult").textContent="チップ報酬対象外";return}rewardPayload={id:rewardTicket.id,events:events.slice()};rewardTicket=null;void submitReward()}',
+  '$("cpuRewardRetry").onclick=()=>void submitReward();',
+  'async function cpuRender(v){if(!v)return;if(v.status!==200){$("cpuLabel").textContent="CPU戦：操作を再試行してください。";return}await display(v.body);rewardLabel()}',
+  'async function run(action,extra={}){if(busy||!localCpu)return;busy=true;controls();try{const data={...extra,dialogue:localDialogue()},at=cpuAt(),v=localCpu.request(action,data,at);if(v.status===200)record([at,"request",action,data]);else invalidateReward();await cpuRender(v)}finally{busy=false;controls();syncMusic();showResult();finishReward()}}',
+  'async function cpuTick(){if(busy||!localCpu||document.hidden||game?.battle?.result)return;busy=true;let changed=false;try{const at=cpuAt(),dialogue=localDialogue(),v=localCpu.step(at,dialogue);record([at,"step",dialogue]);if(v){changed=true;controls();await cpuRender(v)}}finally{busy=false;if(changed){controls();syncMusic();showResult();finishReward()}}}',
+  'async function startCpu(){if(starting||rewardSent)return;starting=true;const current=++generation;clearTimeout(resultTimer);$("resultOverlay").hidden=true;$("cpuRewardResult").textContent="";$("cpuRewardRetry").hidden=true;resultKey=null;lastRevision=null;rpsSeen=null;rpsLock=0;game=null;localCpu=null;rewardTicket=null;events=[];rewardPayload=null;rewardStatus="";busy=true;$("cpuDifficulty").disabled=true;$("cpuRestart").disabled=true;if(rewardEnabled){rewardStatus="報酬確認中";rewardLabel();try{const v=await rewardApi("cpuTicket",{difficulty:localDifficulty});if(v.ok&&v.ticket?.difficulty===localDifficulty&&Number.isInteger(v.ticket.seed)){rewardTicket=v.ticket;rewardStatus="勝利でチップ獲得"}else rewardStatus=v.status===401?"ゲスト：報酬対象外":"報酬対象外"}catch{rewardStatus="通信なし：報酬対象外"}}if(current!==generation)return;epoch=Date.now();localCpu=createLocalCpu(cpuEngine,rewardTicket?makeRandom(rewardTicket.seed):Math.random,0,localDifficulty,!!rewardTicket,invalidateReward);session=localCpu.session;autoStopped=false;starting=false;busy=false;$("cpuDifficulty").disabled=false;$("cpuRestart").disabled=false;rewardLabel();void run("status")}',
+  '$("cpuRestart").onclick=()=>{if(busy||starting||rewardSent)return;if(rewardPayload&&!confirm("未確定の報酬を破棄して再戦しますか？"))return;if(game?.phase==="battle"&&!game.battle.result&&!confirm("CPU戦をやり直しますか？"))return;startCpu()};',
+  '$("cpuDifficulty").onchange=()=>{const next=$("cpuDifficulty").value;if(busy||starting||rewardSent||(rewardPayload&&!confirm("未確定の報酬を破棄しますか？"))||(game?.phase==="battle"&&!game.battle.result&&!confirm("難易度を変更してCPU戦をやり直しますか？"))){$("cpuDifficulty").value=localDifficulty;return}localDifficulty=next;startCpu()};',
   'setInterval(cpuTick,700);',
   'const sendPractice=(type,data)=>{if(window.parent!==window)window.parent.postMessage({type,...data},location.origin)};',
   'const reportHeight=()=>sendPractice("zaamd-practice-height",{height:Math.ceil(document.querySelector("main").getBoundingClientRect().height)+12});',

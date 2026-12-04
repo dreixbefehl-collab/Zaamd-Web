@@ -19,6 +19,7 @@ try{
    if(url.origin!=='https://practice.invalid')return r.abort();
    if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
    if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeCpuPage()});
+   if(url.pathname==='/account-api/cpuTicket')return r.fulfill({status:401,json:{error:'invalid_credential'}});
    if(url.pathname.startsWith('/test-api/')){
     const a=url.pathname.slice(10),input=r.request().postDataJSON(),at=Date.now();
     requests.push({a,input});
@@ -35,6 +36,7 @@ try{
  const a=await open();await a.locator('#practiceFrame').waitFor({state:'visible'});
  const cpu=a.frameLocator('#practiceFrame');
  await cpu.getByText('ジャンケン 第1回').waitFor();
+ assert.match(await cpu.locator('#cpuLabel').innerText(),/ゲスト：報酬対象外/);
  await a.waitForFunction(()=>!!sessionStorage.getItem("zaamd-match-session"));
  const matchSession=await a.evaluate(()=>sessionStorage.getItem("zaamd-match-session"));
  assert.equal(await cpu.locator('#cpuDifficulty').inputValue(),'HARD');
