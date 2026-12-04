@@ -17,6 +17,15 @@ assert.equal((await accountRequest(storage,'profile',{session},now)).status,401)
 assert.equal((await accountRequest(storage,'updateProfile',{icon:'knight',quoteId:'王:database'},now)).status,401);
 assert.equal((await accountRequest(storage,'updateProfile',{icon:'bad',quoteId:'王:database'},now,session)).status,400);
 assert.equal((await accountRequest(storage,'updateProfile',{icon:'knight',comment:'自由入力'},now,session)).status,400);
+assert.equal(a.body.player.chips,0);assert.equal(a.body.player.icon,'guest');assert.deepEqual(a.body.player.ownedIcons,[]);
+assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight',chips:999},now)).status,401);
+assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight',chips:999},now,session)).body.error,'insufficient_chips');
+assert.equal((await accountRequest(storage,'updateProfile',{icon:'knight',quoteId:'王:database'},now,session)).status,400);
+const seeded=backing.get('players-v2');seeded[0].chips=15;backing.set('players-v2',seeded);
+const exchanged=await accountRequest(storage,'exchangeIcon',{icon:'knight',price:0},now,session);
+assert.equal(exchanged.status,200);assert.equal(exchanged.body.player.chips,0);assert.deepEqual(exchanged.body.player.ownedIcons,['knight']);
+assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight'},now,session)).body.player.chips,0);
+assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'guest'},now,session)).status,400);
 const updated=await accountRequest(storage,'updateProfile',{icon:'knight',quoteId:'王:database'},now,session);
 assert.equal(updated.status,200);assert.equal(updated.body.player.comment,'後悔してもいいんだ。');
 assert.equal(updated.body.player.icon,'knight');assert.equal(updated.body.player.wins,0);

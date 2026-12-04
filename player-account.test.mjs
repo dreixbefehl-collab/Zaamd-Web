@@ -21,7 +21,7 @@ const room=(host,guest,winner='white',autoMatch=true,white='host')=>({autoMatch,
 let r=room(players[0].id,players[1].id);
 assert.equal(recordOnlineResult(r,players),true);
 assert.equal(recordOnlineResult(r,players),false);
-assert.equal(players[0].wins,1);assert.equal(players[1].losses,1);
+assert.equal(players[0].wins,1);assert.equal(players[0].chips,10);assert.equal(players[1].chips,0);assert.equal(players[1].losses,1);
 assert.equal(recordOnlineResult(room(players[0].id,null,'black'),players),true);
 assert.equal(players[0].losses,1);
 assert.equal(recordOnlineResult(room(null,players[1].id,'white',true,'guest'),players),true);

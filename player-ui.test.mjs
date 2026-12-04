@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {chromium} from 'playwright-core';
 import {accountPage} from './player-page.mjs';
 const home=await readFile('index.html','utf8');
-const player={name:'アーキン',wins:3,losses:1,net:2};
+const player={name:'アーキン',wins:3,losses:1,net:2,chips:15,ownedIcons:[],icon:'guest'};
 const password='test password 123';
 let signed=false;
 const server=createServer((req,res)=>{
@@ -24,6 +24,7 @@ try{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
   if(action==='register'&&body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}
   if(action==='login'&&body.name===player.name&&body.password===password){signed=true;return route.fulfill({json:{player}})}
+  if(action==='exchangeIcon'&&signed&&player.chips>=15){player.chips-=15;player.ownedIcons.push(body.icon);return route.fulfill({json:{player}})}
   if(action==='updateProfile'&&signed){Object.assign(player,{icon:body.icon,quoteId:body.quoteId});return route.fulfill({json:{player}})}
   if(action==='profile'&&signed)return route.fulfill({json:{player}});
   if(action==='logout'||action==='delete'){signed=false;return route.fulfill({json:{deleted:true}})}
@@ -46,6 +47,13 @@ try{
   await page.waitForFunction(icon=>{const img=document.querySelector('#profileIconPreview');return img.src.endsWith('/assets/profile-icons/'+icon+'.webp')&&img.complete&&img.naturalWidth===320&&img.naturalHeight===320},icon);
  }
  await page.locator('#profileIcon').selectOption('knight');
+ assert.equal(await page.locator('#chips').innerText(),'15');
+ assert.equal(await page.locator('#editProfile button').isDisabled(),true);
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('#exchangeIcon').click();
+ await page.getByText('アイコンを交換しました。',{exact:false}).waitFor();
+ assert.equal(await page.locator('#chips').innerText(),'0');
+ assert.deepEqual(player.ownedIcons,['knight']);
  await page.locator('#profileComment').selectOption('王:database');
  await page.locator('#editProfile button').click();
  await page.getByText('プロフィールを保存しました。',{exact:true}).waitFor();
