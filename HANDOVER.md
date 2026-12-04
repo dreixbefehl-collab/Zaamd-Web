@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 6d0a56bdf3a78579e86dd1d1dbda5aac91076434。第二調整run 47277022066: [{"id":144853138876,"name":"test","status":"completed","conclusion":"success"},{"id":144853139217,"name":"local-worker","status":"in_progress","conclusion":null}]。比較HARD/GAMERとも9勝9敗、追加12局はHARD5勝/GAMER8勝。今回HEADはオフライン優先順位比較試験のみ追加。新run: [{"id":47277657742,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 89d3f12929fc9af6c8aac9324822faa9747857e7。優先順位実験run 47277657742: [{"id":144855244147,"name":"test","status":"completed","conclusion":"success"},{"id":144855244359,"name":"gamer-experiment","status":"completed","conclusion":"success"},{"id":144855244442,"name":"local-worker","status":"completed","conclusion":"success"}]。HARD36局16勝、現行GAMER36局18勝、別条件18局は双方7勝。今回HEADは別条件48局の合法応手確認実験を追加（本体AI変更なし）。新run: [{"id":47277965538,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -120,6 +120,11 @@
 - 第二調整run 47277022066 のNode/ブラウザ合格。18局はHARD/GAMERとも9勝9敗。追加12局の核損失HARD6/GAMER9、敵核減少HARD7/GAMER11（自壊も含む残数差であり撃破数ではない）。攻撃成果増加と自核損失増加が併存。安易な優先順位変更を本番へ入れない。
 - friend-cpu-priority-experiment.test.mjsを追加。現行HARD、現行GAMER、HARDベースの核優先順位4候補を同条件18局ずつ比較。候補上位2つと両基準を未使用seedの18局ずつで再試験、計180局。勝数・自核減少・敵核減少・終局理由・先後/ユニットを記録。試験専用の候補関数、ゲーム本体・報酬処理には適用しない。CI gamer-experiment別ジョブを追加。
 - 次: 新runの全ジョブと比較ログを取得し、未使用seedの成績を重視して候補採否を判断。HARDを超えることが未確認なら過剰な試行錯誤を避け、実機試遊用に選択できる形も検討。ただし公開はユーザー合意後。NORMAL/HARD・ルール・本番は変更なし。
+
+## GAMER優先順位実験の結果・合法応手比較（2026-12-04）
+- 180局比較完了（job 144855244359成功）。調整18局: HARD9勝/現行GAMER11勝/同順位核評価9勝/攻撃重視11勝/防御重視11勝/バランス11勝。未使用18局: HARD7勝/現行GAMER7勝/攻撃重視7勝/防御重視7勝。現行GAMERを明確に上回る候補なし。HARD16/36、GAMER18/36は小標本で強さを保証しない。
+- friend-cpu-reply-experiment.test.mjsを追加。現行GAMERの上位4候補とHARD最上位の手について、敵の合法な応手を実際に適用し、即敗北・王冠・核・駒損失を評価する2種類の試験用方策を比較。新seed12局ずつ、HARDと現行GAMERも含む計48局。処理時間も記録。試験専用、報酬・本体ルール・公開AI変更なし。過去180局試験は手動実行時のみ再実行。
+- 次: 新runの結果を確認。明瞭な改善がなければ探索の追加を見送り、現行GAMERを実機で確認する方向へ進める。試験候補の最悪処理時間・再現一致は採用時に要確認。公開合意前に本番変更しない。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
