@@ -17,6 +17,7 @@ on:
       - friend-battle.test.mjs
       - friend-room.test.mjs
       - friend-test-page.mjs
+      - friend-cpu*.mjs
       - friend-live.test.mjs
       - friend-ui.test.mjs
       - wrangler.jsonc
@@ -65,6 +66,7 @@ jobs:
         run: |
           node friend-room.test.mjs
           node friend-match.test.mjs
+          node friend-cpu.test.mjs
           node friend-battle.test.mjs
           node player-account.test.mjs
           node player-service.test.mjs
@@ -75,6 +77,7 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-separation-ui.test.mjs
       - name: Wait for compatible COMMUNITY backend
         run: |
@@ -90,7 +93,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           for attempt in {1..5}; do
-            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v16"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
+            if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v17"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
             if [[ "$attempt" != "5" ]]; then sleep 10; fi
           done
           exit 1
