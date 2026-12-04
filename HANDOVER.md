@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 7b23106ead90aedf913f487fb577f744cf816af7。run 47287129250全ジョブ成功。実Workerの実ボタン操作で13ターン勝利、1CHIP成功。PR #6マージ、main 56933cdcc9db7f399f6666b66b3c01aba993a266。公開Actions [{"id":47287592243,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47287592197,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開確認・ユーザー実機再確認未完了。
+- 検証: prototype/online-cpu-practice = b9bbea759d01f6e541883a01f4eb5504ce8c4ba7。本番main 56933cdcc9db7f399f6666b66b3c01aba993a266。実機GAMER勝利5CHIP、PLAYER残高8CHIP確認。新規登録のパスワード確認入力・登録/ログイン表示切替を追加。新run [{"id":47290815091,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -191,6 +191,11 @@
 - run 47287129250全ジョブ成功。local-worker job 144886405158: 実Worker・実セットアップボタン・実演出でNORMAL13ターン王冠3勝利、1CHIP、HTTP200、94イベント。実UIのunit/sideにroundがないことを確認。test job 144886405229: 全難易度の旧形式互換・誤round拒否、遅延GAMER勝利5CHIP、再送・復元・二重受取防止合格。
 - ユーザーは過去チップ補填不要、今後の正常化優先と明示。手動付与なし。PR #6 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/6 をmainへマージ。main 56933cdcc9db7f399f6666b66b3c01aba993a266。公開Actions [{"id":47287592243,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47287592197,"name":"Deploy website","status":"in_progress","conclusion":null}]。ルール・CPU性能・課金変更なし。
 - 次: Worker/Pages公開成功確認。同じタブ再読込後、未確定報酬表示があれば再確認または新規対戦。ユーザーは過去報酬復元を希望していないため再試合の正常動作優先。実機確認前に完全解決と断定しない。
+
+## 実機報酬正常化・登録安全性改善（2026-12-04）
+- 実ボタン報酬修正のWorker run 47287592243全ジョブ成功。Pages run 47287592197 [{"status":"completed","conclusion":"success"}]。ユーザー実機で旧HARD勝利報酬3CHIP復元、GAMER20ターン王冠3勝利で5CHIP獲得、PLAYER所持8CHIPを画像確認。実機の報酬不具合解消を確認。セリフ選択欄のパイロット名は識別用、対戦相手にはlineのみ表示。
+- ユーザーから登録時の入力間違い対策要望。HEAD b9bbea759d01f6e541883a01f4eb5504ce8c4ba7：PLAYER新規登録に必須のパスワード確認欄、一致しない場合送信阻止・インライン警告、登録2欄とログイン欄それぞれ任意の表示切替、初期非表示・成功後クリア/非表示。確認入力は送信しない。認証API・既存アカウント・パスワード保存・チップ・ルール変更なし。
+- player-ui.test.mjsで空欄・不一致・表示切替・登録/ログイン成功・成功後クリア試験、player-worker-local.test.mjsで実Workerフォーム登録/ログインおよび既存報酬試験追加。run [{"id":47290815091,"status":"in_progress","conclusion":null}]。未公開。全ジョブ成功後に本番反映。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
