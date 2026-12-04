@@ -26,4 +26,10 @@ for(const [i,difficulty,reward] of [[0,'NORMAL',1],[1,'HARD',3],[2,'GAMER',5]]){
 const {ticket}=issueCpuTicket(p,'HARD',now+40000);
 assert.equal(settleCpuTicket(p,ticket.id,{verified:true,won:false,difficulty:'HARD',elapsed:1000},now+41000).receipt.awarded,0);
 assert.equal(p.chips,9);
+assert.deepEqual(p.cpuWins,{NORMAL:1,HARD:1,GAMER:1});
+const next=issueCpuTicket(p,'HARD',now+50000).ticket;
+const verdict={verified:true,won:true,difficulty:'HARD',elapsed:1000};
+settleCpuTicket(p,next.id,verdict,now+51000);settleCpuTicket(p,next.id,verdict,now+51001);
+assert.deepEqual(p.cpuWins,{NORMAL:1,HARD:2,GAMER:1});
+assert.equal(p.wins,7);assert.equal(p.losses,2);
 console.log('CPU reward tickets: all rewards, expiration, identity, difficulty, duplicate settlement and ranking exclusion passed');
