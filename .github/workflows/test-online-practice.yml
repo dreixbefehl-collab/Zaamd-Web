@@ -1,0 +1,83 @@
+name: Test ONLINE CPU practice
+on:
+  push:
+    branches: [prototype/online-cpu-practice]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test existing rules and practice
+        run: |
+          node friend-room.test.mjs
+          node friend-match.test.mjs
+          node friend-battle.test.mjs
+          node friend-cpu.test.mjs
+          node friend-cpu-replay.test.mjs
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-cpu-win.test.mjs
+          node player-cpu-difficulties.test.mjs
+          node player-account.test.mjs
+          node player-service.test.mjs
+          node player-integration.test.mjs
+          node player-title.test.mjs
+      - name: Prepare verified BGM durations
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+      - name: Test mobile browser with mocked network only
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-separation-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
+  local-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare verified BGM durations
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+      - name: Test actual local Worker and SQLite Durable Objects (no deployment)
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
+          node player-worker-local.test.mjs
+  gamer-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare core priority candidates on training and holdout games
+        if: github.event_name == 'workflow_dispatch'
+        run: node friend-cpu-priority-experiment.test.mjs
+  gamer-reply-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare bounded defensive reply candidates
+        run: node friend-cpu-reply-experiment.test.mjs

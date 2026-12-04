@@ -34,7 +34,7 @@ try{
  assert.match(friendCode,/^\d{6}$/);
  assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-friend-session')).code),friendCode);
  // ONLINE has no code entry, and does not restore FRIEND session.
- await page.goto('https://match-ui.invalid/test?online=1');
+ await page.goto('https://match-ui.invalid/test?online=1&legacy=1');
  assert.equal(await page.locator('h1').innerText(),'ONLINE');
  assert.equal(await page.title(),'Z_Armed ONLINE β版');
  assert.equal(await page.locator('#friendActions').isVisible(),false);

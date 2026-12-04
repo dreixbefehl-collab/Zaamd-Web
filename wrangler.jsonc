@@ -8,6 +8,10 @@
       {
         "name": "ROOMS",
         "class_name": "FriendRoom"
+      },
+      {
+        "name": "CPU_VERIFY",
+        "class_name": "CpuReplayVerifier"
       }
     ]
   },
@@ -16,6 +20,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "FriendRoom"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "CpuReplayVerifier"
       ]
     }
   ],

@@ -15,6 +15,8 @@ export function matchTransition(rooms,queue,action,input,now,budget={},generateC
  if(input?.token!==undefined){
    if(!tokenPattern.test(input.token))return fail(400,"invalid_input");
    const item=queue.find(x=>x.token===input.token);if(!item)return fail(404,"unavailable");
+   // Active practice clients renew a short lease; a disconnected or hidden client expires normally.
+   if(input.renew===true&&!item.session&&item.expiresAt-now<=30_000)item.expiresAt=now+MATCH_WAIT_MS;
    return ok(item.session?{state:"matched",token:item.token,session:item.session}:{state:"waiting",token:item.token,expiresAt:item.expiresAt});
  }
  if(Object.values(rooms).filter(r=>r.expiresAt>now).length>=MAX_ROOMS)return fail(503,"capacity");
@@ -35,7 +37,7 @@ export function matchTransition(rooms,queue,action,input,now,budget={},generateC
  for(let i=0;i<8;i++){const candidate=generateCode();if(/^\d{6}$/.test(candidate)&&!rooms[candidate]){code=candidate;break}}
  if(!code)return fail(503,"capacity");
  const hostToken=generateToken(),guestToken=generateToken(),guestReceipt=generateToken();
- rooms[code]={host:hostToken,guest:guestToken,expiresAt:now+WAIT_MS,autoMatch:true,...(pending.playerId||playerId?{playerIds:{host:pending.playerId??null,guest:playerId}}:{})};
+ rooms[code]={host:hostToken,guest:guestToken,expiresAt:now+WAIT_MS,autoMatch:true,matchedAt:now,...(pending.playerId||playerId?{playerIds:{host:pending.playerId??null,guest:playerId}}:{})};
  pending.session={code,token:hostToken,seat:"host"};
  pending.expiresAt=now+MATCH_RECEIPT_MS;
  const session={code,token:guestToken,seat:"guest"};

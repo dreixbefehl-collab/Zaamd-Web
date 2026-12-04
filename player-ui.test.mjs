@@ -1,10 +1,11 @@
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright-core';
 import {accountPage} from './player-page.mjs';
 const home=await readFile('index.html','utf8');
-const player={name:'アーキン',wins:3,losses:1,net:2};
+const player={name:'アーキン',wins:3,losses:1,net:2,chips:15,ownedIcons:[],icon:'guest'};
 const password='test password 123';
 let signed=false;
 const server=createServer((req,res)=>{
@@ -17,11 +18,14 @@ let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2});
+ await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/*.webp',route=>route.fulfill({contentType:'image/webp',body:execFileSync('unzip',['-p','Zaamd_Profile_Icons.zip',new URL(route.request().url()).pathname.split('/Zaamd-Web/')[1]])}));
  await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('**/account-api/*',async route=>{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
   if(action==='register'&&body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}
   if(action==='login'&&body.name===player.name&&body.password===password){signed=true;return route.fulfill({json:{player}})}
+  if(action==='exchangeIcon'&&signed&&player.chips>=15){player.chips-=15;player.ownedIcons.push(body.icon);return route.fulfill({json:{player}})}
+  if(action==='updateProfile'&&signed){Object.assign(player,{icon:body.icon,quoteId:body.quoteId});return route.fulfill({json:{player}})}
   if(action==='profile'&&signed)return route.fulfill({json:{player}});
   if(action==='logout'||action==='delete'){signed=false;return route.fulfill({json:{deleted:true}})}
   return route.fulfill({status:401,json:{error:'invalid_credential'}});
@@ -37,6 +41,23 @@ try{
  await page.locator('#profile').waitFor({state:'visible'});
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
+ assert.equal(await page.locator('#profileComment option').count(),83);
+ for(const icon of ['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']){
+  await page.locator('#profileIcon').selectOption(icon);
+  await page.waitForFunction(icon=>{const img=document.querySelector('#profileIconPreview');return img.src.endsWith('/assets/profile-icons/'+icon+'.webp')&&img.complete&&img.naturalWidth===320&&img.naturalHeight===320},icon);
+ }
+ await page.locator('#profileIcon').selectOption('knight');
+ assert.equal(await page.locator('#chips').innerText(),'15');
+ assert.equal(await page.locator('#editProfile button').isDisabled(),true);
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('#exchangeIcon').click();
+ await page.getByText('アイコンを交換しました。',{exact:false}).waitFor();
+ assert.equal(await page.locator('#chips').innerText(),'0');
+ assert.deepEqual(player.ownedIcons,['knight']);
+ await page.locator('#profileComment').selectOption('王:database');
+ await page.locator('#editProfile button').click();
+ await page.getByText('プロフィールを保存しました。',{exact:true}).waitFor();
+ assert.equal(player.icon,'knight');assert.equal(player.quoteId,'王:database');
  await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});
  await page.locator('#loginName').fill('アーキン');await page.locator('#loginPassword').fill(password);await page.locator('#login button').click();
  await page.locator('#profile').waitFor({state:'visible'});

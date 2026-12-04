@@ -25,7 +25,7 @@ try{
    }
    return route.abort();
   });
-  await p.goto('https://match.invalid/test?online=1');
+  await p.goto('https://match.invalid/test?online=1&legacy=1');
   return p;
  }
  const a=await make(),c=await make();
