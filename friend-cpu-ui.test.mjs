@@ -49,6 +49,24 @@ try{
  const c=await open();await c.locator('#practiceFrame').waitFor({state:'visible'});
  await c.locator('#cancelMatch').click();await c.locator('#practiceFrame').waitFor({state:'detached'});
  assert.equal(queue.some(x=>!x.session),false);
+ // A broken match connection must not reset the local game.
+ const d=await open();
+ await d.locator('#practiceFrame').waitFor({state:'visible'});
+ await d.waitForFunction(()=>!!sessionStorage.getItem("zaamd-match-session"));
+ await d.route('**/test-api/match',r=>r.abort());
+ await d.evaluate(()=>checkMatch());
+ await d.getByText('対人戦の検索停止中（CPU戦は続けられます）').waitFor();
+ const local=d.frameLocator('#practiceFrame');
+ await local.getByText('ジャンケン 第1回').waitFor();
+ await local.getByRole('button',{name:'パー',exact:true}).click();
+ await local.getByText(/前回：自分/).waitFor();
+ await d.unroute('**/test-api/match');
+ await d.getByRole('button',{name:'対人戦の検索を再開'}).click();
+ await d.getByText('CPU戦をしながら対戦相手を検索中…').waitFor();
+ await local.getByText(/前回：自分/).waitFor();
+ await d.locator('#cancelMatch').click();
+ await d.locator('#practiceFrame').waitFor({state:'detached'});
+ assert.equal(queue.some(x=>!x.session),false);
  assert.deepEqual(errors,[]);
  console.log('Mobile browsers: offline CPU while waiting, automatic match, both frames removed, READY and cancellation passed.');
 }finally{await browser.close()}
