@@ -1,7 +1,7 @@
 import {testPage} from './friend-test-page.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
-import {createCpuSession} from './friend-cpu.mjs';
-import {seededRandom,MAX_EVENTS,MAX_DURATION} from './friend-cpu-replay.mjs';
+import {cpuSessionSource,cpuRandomSource} from './friend-cpu-browser-source.mjs';
+import {MAX_EVENTS,MAX_DURATION} from './friend-cpu-replay.mjs';
 // Derive the local practice UI from the existing battle UI, without its network transport.
 export function makeCpuPage(){
  let html=testPage;
@@ -20,8 +20,8 @@ export function makeCpuPage(){
  if(start<0||end<0)throw Error("Practice transport marker");
  const script=[
   'const cpuEngine='+cpuEngineSource+';',
-  'const createLocalCpu='+createCpuSession.toString()+';',
-  'const makeRandom='+seededRandom.toString()+';',
+  'const createLocalCpu='+cpuSessionSource+';',
+  'const makeRandom='+cpuRandomSource+';',
   'const eventLimit='+MAX_EVENTS+',durationLimit='+MAX_DURATION+';',
   'let localCpu=null,localDifficulty="HARD",rewardTicket=null,events=[],epoch=0,generation=0,rewardStatus="",rewardSent=false,rewardPayload=null,starting=false;',
   'const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";',

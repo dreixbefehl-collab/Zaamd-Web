@@ -4,6 +4,7 @@ import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {playCpuFixture} from './friend-cpu-fixture.test.mjs';
+import {chromium} from 'playwright-core';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-account-'));
 const base='http://127.0.0.1:8791';
 const localConfig='wrangler-community.local-test.jsonc';
@@ -34,6 +35,42 @@ try{
  assert.match(registered.cookie,/HttpOnly/i);assert.match(registered.cookie,/Secure/i);
  assert.equal(registered.body.session,undefined);
  const cookie=registered.cookie.split(';')[0];
+ // Test actual bundled Worker HTML, real CSP and actual account API in Chromium.
+ // Mock-HTML tests do not detect bundler-generated references in serialized functions.
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ try{
+  for(const authenticated of [false,true]){
+   const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+   const page=await ctx.newPage(),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   if(authenticated){
+    await page.goto(base+'/player',{waitUntil:'domcontentloaded'});
+    const login=await page.evaluate(async password=>{
+     const response=await fetch('/account-api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'アーキン',password})});
+     return {status:response.status,body:await response.json()};
+    },password);
+    assert.equal(login.status,200,'Real browser login');
+    const profile=await page.evaluate(async()=>{
+     const response=await fetch('/account-api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+     return {status:response.status,body:await response.json()};
+    });
+    assert.equal(profile.status,200,'Browser must retain the real login cookie');
+    assert.equal(profile.body.player.name,'アーキン');
+   }
+   await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
+   const cpu=page.frameLocator('#practiceFrame');
+   await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
+   assert.match(await cpu.locator('#cpuLabel').innerText(),authenticated?/勝利でチップ獲得/:/ゲスト：報酬対象外/);
+   await cpu.getByRole('button',{name:'パー',exact:true}).click();
+   await cpu.getByText(/前回：自分/).waitFor({timeout:10000});
+   await page.locator('#cancelMatch').click();
+   await page.locator('#practiceFrame').waitFor({state:'detached'});
+   assert.deepEqual(errors,[]);
+   await ctx.close();
+  }
+  console.log('Actual bundled Worker browser: guest and registered CPU startup, hand and cancellation passed.');
+ }finally{await browser.close()}
+ await pause(1100);
  assert.equal((await good(acct('profile',{},cookie))).body.player.name,'アーキン');
  assert.equal((await acct('login',{name:'アーキン',password:'wrong password'})).status,401);
  const ranking=await fetch(base+'/account-ranking');assert.ok(ranking.ok);assert.equal((await ranking.json()).registeredCount,1);

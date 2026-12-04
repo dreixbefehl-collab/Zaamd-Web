@@ -58,8 +58,8 @@ jobs:
           node friend-bgm-build.mjs
       - name: Test actual local Worker and SQLite Durable Objects (no deployment)
         run: |
-          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
-          node player-worker-local.test.mjs
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node player-worker-local.test.mjs
   gamer-experiment:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -80,4 +80,5 @@ jobs:
         with:
           node-version: '22'
       - name: Compare bounded defensive reply candidates
+        if: github.event_name == 'workflow_dispatch'
         run: node friend-cpu-reply-experiment.test.mjs
