@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 3f128368d18243d179bfe88b043ff5a36328f435。本番 main f2b19083c76811e339c256a360374724603fe21b。診断改善run 47282702070全ジョブ合格、実演出ブラウザNORMAL14ターン勝利/1CHIP成功（96イベント、最大イベント間隔2760ms）。実機の報酬失敗は未再現。HEADで短いCPU更新遅延許容とCPUタイムアウト勝利拒否を追加。新run [{"id":47283515006,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 1b64e725a0446d7020439486f2ea18e0aa86512e。本番 main f2b19083c76811e339c256a360374724603fe21b。run 47283515006 の遅延GAMER試験は4.5秒遅延が実際に発生しないfixture条件で失敗。既存再現・長時間勝利・報酬試験は合格。実Worker [{"name":"local-worker","id":144874549115,"status":"completed","conclusion":"success"}]。HEADでCPU手番のtickに4.5秒遅延を確実に適用する試験修正。新run [{"id":47283730170,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -167,6 +167,10 @@
 - run 47282702070全ジョブ成功。local-worker job 144871904388: 実Worker/ログイン/実battle-effects.js/実時間NORMAL勝利14ターン、1CHIP、HTTP200、96イベント、最大間隔2760ms。既存ブラウザ・再送・実Worker報酬試験も合格。ユーザーの報酬失敗は未再現。原因確定ではない。
 - replayの旧条件はCPU応手更新が2.5秒超遅れると拒否する。HEAD 3f128368d18243d179bfe88b043ff5a36328f435 では実際のstepイベントのみ8秒まで許容し、期限をまたぐ遅延とCPUタイムアウトを利用した勝利は拒否。通常のプレイヤー操作の検証、seed、勝敗の再現、チケット有効期限、二重付与防止は維持。ルール・CPU性能・チップ価格変更なし。8秒超の遅延等は依然拒否する場合あり。
 - player-cpu-win.test.mjsにCPU応手4.5秒遅延のGAMER合法勝利5CHIP、CPU期限を超える証明拒否、二重付与防止の試験追加。新run [{"id":47283515006,"status":"in_progress","conclusion":null}]。次: 合格確認・必要なら失敗修正・本番公開。その後ユーザー実機で再試験、失敗時は表示理由を確認。元の失敗試合は復元できていない。強さ調整は報酬修正後。
+
+## 遅延GAMER試験条件の修正（2026-12-04）
+- run 47283515006 test job 144874548693: 既存108対局、全難易度再現、長時間勝利、報酬基盤合格。新遅延GAMERのassert「4.5秒以上のstep間隔が存在」が失敗。演出開始前のtickでCPUが応手していたため、at>=battle.startedAt条件だと遅延が起きなかった。テストの不備であり報酬改善の合否は未確認。
+- HEAD 1b64e725a0446d7020439486f2ea18e0aa86512e はfixtureのみ修正、CPU手番中のtick間隔を4.5秒に指定。報酬検証の本体変更は3f128368のまま。新run [{"id":47283730170,"status":"in_progress","conclusion":null}]。前run実Worker [{"name":"local-worker","id":144874549115,"status":"completed","conclusion":"success"}]。試験合格を確認後、hotfix公開（未実施）。実機の元の報酬失敗原因は未確定。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
