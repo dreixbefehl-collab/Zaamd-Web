@@ -5,17 +5,17 @@ import {createCpuSession} from './friend-cpu.mjs';
 import {seededRandom,verifyCpuReplay,PROOF_VERSION} from './friend-cpu-replay.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 export const engine=Function('return '+cpuEngineSource)();
-export function playCpuFixture(ticket,{timeoutRps=false}={}){
+export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD'}={}){
  const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
- const player=createCpuSession(engine,seededRandom(888),0,'HARD',true);
+ const player=createCpuSession(engine,seededRandom(888),0,playerDifficulty,true);
  let at=0,v=cpu.request('status',{dialogue:false},at),events=[[0,'request','status',{dialogue:false}]];
  const req=(action,data)=>{at++;const input={...data,dialogue:false};events.push([at,'request',action,input]);v=cpu.request(action,input,at);assert.equal(v.status,200)};
  const tick=()=>{at+=700;events.push([at,'step',false]);v=cpu.step(at,false)??v;assert.equal(v.status,200)};
  if(timeoutRps){while(at<15000)tick();}
  for(let i=0;i<20&&v.body.game.phase==='rps';i++){req('hand',{value:'paper',round:v.body.game.round});tick()}
  let g=v.body.game;assert.notEqual(g.phase,'rps');
- if(g.winner==='host')req('unit',{value:'KING'});else tick();
- g=v.body.game;if(g.winner==='guest')req('unit',{value:'KING'});else tick();
+ if(g.winner==='host'){const until=at+setupWaitMs;while(at<until)tick();req('unit',{value:'KING'})}else tick();
+ g=v.body.game;if(g.winner==='guest'){const until=at+setupWaitMs;while(at<until)tick();req('unit',{value:'KING'})}else tick();
  g=v.body.game;if(g.winner==='host')req('side',{value:'white'});else tick();
  g=v.body.game;const mine=g.white==='host'?'white':'black';
  for(let i=0;i<2&&v.body.game.phase==='placement';i++){
@@ -24,9 +24,12 @@ export function playCpuFixture(ticket,{timeoutRps=false}={}){
   req('confirm',{side:mine});
  }
  assert.equal(v.body.game.phase,'battle');
+ let lastPlayerRevision=-1,thinkUntil=0;
  for(let i=0;i<3500&&!v.body.game.battle.result;i++){
   const battle=v.body.game.battle;
   if(battle.turn===mine&&at>=battle.startedAt&&at<battle.deadline){
+   if(lastPlayerRevision!==battle.revision){lastPlayerRevision=battle.revision;thinkUntil=at+playerThinkMs}
+   if(at<thinkUntil){tick();continue}
    const command=player.chooseBattle(battle,at);assert.ok(command);req('battle',{command,revision:battle.revision});
   }else tick();
  }

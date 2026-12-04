@@ -43,6 +43,8 @@ try{
    if(ctx.status!==200||ctx.body.receipt)return route.fulfill({status:ctx.status,json:ctx.body});
    const verdict=verifyCpuReplay(engine,ctx.body.ticket,proof.events);
    const res=await call('cpuProofSettle',{id:proof.id,lease:ctx.body.lease,verdict},at+1);
+   // Lose the response AFTER the real account transaction commits.
+   if(claims.length===1&&res.status===200)return route.abort();
    return route.fulfill({status:res.status,json:res.body});
   }
   return route.abort();
@@ -62,10 +64,20 @@ try{
   },event);
  }
  await cpu.getByText('VICTORY',{exact:true}).first().waitFor();
- await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
+ await page.getByText('CPU戦の報酬は未確定です。通信回復後に再確認できます。',{exact:true}).waitFor();
+ assert.equal(db.get('players-v2')[0].chips,1);
  assert.equal(claims.length,1);assert.deepEqual(claims[0].events,fixture.events);
+ // A reload of the same tab must preserve the proof and prevent a new ticket from replacing it.
+ await page.reload();
+ await page.getByText('未確定のCPU戦報酬があります。',{exact:true}).waitFor();
+ await page.frameLocator('#practiceFrame').getByText('前の報酬が未確定：今回の報酬対象外',{exact:false}).waitFor();
+ assert.equal(ticketCount,2);
+ await page.locator('#pendingCpuRewardRetry').click();
+ await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
+ assert.equal(claims.length,2);assert.deepEqual(claims[1],claims[0]);
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);
  assert.equal(db.get('players-v2')[0].chips,1);
  assert.equal(db.get('players-v2')[0].wins,0);
  assert.deepEqual(errors,[]);
- console.log('Mobile browser: legal complete CPU win, actual replay and account settlement, UI receipt passed');
+ console.log('Mobile browser: legal complete CPU win, actual replay and account settlement, lost response, reload and exactly-once UI receipt passed');
 }finally{await browser.close()}

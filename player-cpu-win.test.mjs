@@ -9,7 +9,9 @@ const session=registered.session;
 const db=new Map([['players-v2',players]]);
 const storage={async transaction(fn){const copy=structuredClone(db);const result=await fn({get:async k=>structuredClone(copy.get(k)),put:async(k,v)=>copy.set(k,structuredClone(v))});db.clear();for(const [k,v] of copy)db.set(k,v);return result}};
 const call=(action,input={},at=now)=>accountRequest(storage,action,input,at,session);
-const fixture=winningFixture('NORMAL',{timeoutRps:true});
+const fixture=winningFixture('NORMAL',{timeoutRps:true,setupWaitMs:10*60_000,playerThinkMs:15000});
+assert.ok(fixture.verdict.elapsed>=600000,'Long setup and real legal victory required');
+console.log(JSON.stringify({test:'long_cpu_match',elapsedMs:fixture.verdict.elapsed,events:fixture.events.length,bytes:Buffer.byteLength(JSON.stringify(fixture.events))}));
 const issued=await call('cpuTicket',{difficulty:fixture.ticket.difficulty});
 assert.equal(issued.status,200);
 // Test-only deterministic seed, not a client parameter or production API.
