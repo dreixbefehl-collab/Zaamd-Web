@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 9ff9b9137f5bb0618a76fc90ce0aca30fea7f0b5。全難易度比較/報酬run 47275804178: [{"id":144849134511,"name":"local-worker","status":"completed","conclusion":"success"},{"id":144849134868,"name":"test","status":"completed","conclusion":"success"}]（Node試験成功確認済み）。長期戦/再送run 47275575993: [{"id":144848396663,"name":"test","status":"in_progress","conclusion":null},{"id":144848397154,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADでCPU報酬受付枠をアカウント枠から分離。新run: [{"id":47276101320,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 3090435c2aa4f6ae09ede5be1c12f0427511fe5c。CPU報酬枠分離run 47276101320 は両ジョブ合格。今回HEADでGAMERをHARDベースの核攻防型へ変更。新run: [{"id":47276561039,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -102,6 +102,10 @@
 2026-12-04T05:42:26.9913766Z All three difficulty rewards verified using complete legal wins; no ranking impact
 2026-12-04T05:43:54.5054579Z Mobile browser: legal complete CPU win, actual replay and account settlement, lost response, reload and exactly-once UI receipt passed 
 - 次: 比較試験の勝数と処理時間を確認、新run合否確認。公開前の最終差分・既存機能・制約を確認し、実機GAMER評価や実Cloudflare使用量は未検証と明示。公開は合意後。
+
+## GAMER核攻防型の試作（2026-12-04）
+- ユーザー方針: HARDの性能に加えて核を取りに行く意識と核を取られない意識。前GAMERはHARD相手6戦全敗、HARDは4勝2敗。別の探索評価を廃止しHARDの評価を土台に核の危険度、安全な射程圧力、安全な大駒2機の接近・味方のカバーを追加。核の上の駒や制圧状態も確認。即勝利・王冠差・王冠駒の安全など既存HARD評価を維持。NORMAL/HARD、対戦ルールは変更なし。GAMERは報酬有無で同じ思考方策。新しいGAMERが強いことは未確定。
+- friend-cpu.test.mjs に核への即敗北回避を追加。以前の即勝利・不用意な格闘回避試験は維持。6seedの難易度比較、合法勝利報酬のテストも再実施する。結果確認後、必要に応じてGAMERのみ調整する。テスト結果と人間プレイ評価を区別。公開・課金プラン変更なし。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
