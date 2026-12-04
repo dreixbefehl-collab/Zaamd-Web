@@ -27,11 +27,11 @@ assert.equal(cpu.request('leave',{},now+9001).status,400);
 // Exercise successive legal actions, including actions with no target square.
 for(let i=0;i<4;i++){
  const b=v.body.game.battle;if(b.result)break;
- const at=now+10000+i*10000;
+ const at=Math.max(b.startedAt+1,now+10000+i*10000);
  const command=b.actions.find(a=>a.kind==='move')??b.actions[0];assert.ok(command);
  v=cpu.request('battle',{command,revision:b.revision},at);assert.equal(v.status,200);
  if(v.body.game.battle.result)break;
- cpu.step(at+1);v=cpu.step(at+8000);assert.equal(v.status,200);assert.equal(v.body.game.battle.revision,b.revision+2);
+ cpu.step(at+1);v=cpu.step(Math.max(at+8000,v.body.game.battle.startedAt+1000));assert.equal(v.status,200);assert.equal(v.body.game.battle.revision,b.revision+2);
 }
 }
 const html=makeCpuPage();assert.ok(html.includes('const cpuEngine='));assert.ok(!html.includes('fetch("/test-api/"'));assert.ok(!html.includes('function matchApi('));assert.ok(!html.includes('sessionStorage.getItem(sessionKey)'));
