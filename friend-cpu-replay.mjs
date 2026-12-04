@@ -1,0 +1,41 @@
+// Experimental proof replay only. Not connected to public reward endpoints.
+import {createCpuSession} from './friend-cpu.mjs';
+export const PROOF_VERSION=1,MAX_EVENTS=5000,MAX_DURATION=45*60_000;
+const difficulties=new Set(['NORMAL','HARD','GAMER']);
+const actions=new Set(['status','hand','unit','side','place','confirm','battle']);
+export function seededRandom(seed){
+ if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('invalid_seed');
+ let s=seed>>>0;
+ return ()=>{s=(s+0x6d2b79f5)>>>0;let t=Math.imul(s^(s>>>15),1|s);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296;};
+}
+const invalid=reason=>({verified:false,reason});
+export function verifyCpuReplay(engine,ticket,events){
+ if(ticket?.version!==PROOF_VERSION||!difficulties.has(ticket.difficulty)||!Number.isInteger(ticket.seed)||ticket.seed<0||ticket.seed>0xffffffff)return invalid('invalid_ticket');
+ if(!Array.isArray(events)||!events.length||events.length>MAX_EVENTS)return invalid('invalid_events');
+ try{
+  // Relative timestamps avoid trusting the device's wall clock.
+  const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
+  let previous=0,last=null;
+  for(const e of events){
+   if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<previous||e[0]>MAX_DURATION||e[0]-previous>5000)return invalid('invalid_time');
+   const [at,kind,action,data]=e;previous=at;
+   let v;
+   if(kind==='step'&&e.length===3&&typeof action==='boolean')v=cpu.step(at,action);
+   else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
+    // Never forward client-supplied seat, room code, token or injected result.
+    const allowed={status:['dialogue'],hand:['value','round','dialogue'],unit:['value','dialogue'],side:['value','dialogue'],place:['side','index','value','dialogue'],confirm:['side','dialogue'],battle:['command','revision','dialogue']}[action];
+    if(Object.keys(data).some(k=>!allowed.includes(k)))return invalid('invalid_input');
+    if(data.command?.kind==='resign')return invalid('resign');
+    v=cpu.request(action,data,at);
+   }else return invalid('invalid_event');
+   if(v?.status!==undefined&&v.status!==200)return invalid('illegal_action');
+   if(v?.body?.game)last=v.body.game;
+   if(last?.battle?.result){
+    if(e!==events.at(-1))return invalid('after_result');
+    const result=last.battle.result;
+    return {verified:true,won:result.winner===(last.white==='host'?'white':'black'),difficulty:ticket.difficulty,elapsed:at};
+   }
+  }
+  return invalid('unfinished');
+ }catch{return invalid('replay_error');}
+}

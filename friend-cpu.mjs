@@ -1,9 +1,14 @@
 // Local-only opponent; uses the same legal actions and battle transitions as FRIEND.
-export function createCpuSession(E, random=Math.random, start=Date.now(), difficulty="HARD"){
+export function createCpuSession(E, random=Math.random, start=Date.now(), difficulty="HARD",verification=false){
  if(!["NORMAL","HARD","GAMER"].includes(difficulty))throw new RangeError("Unknown CPU difficulty");
  const code="000001",host={code,token:"a".repeat(64)},guest={code,token:"b".repeat(64)},rooms={};
  let signature="",cpuSince=null;
- const call=(seat,action,data,at)=>E.transition(rooms,action,{...(seat==="host"?host:guest),...data},at,()=>code,()=>action==="create"?host.token:guest.token);
+ const call=(seat,action,data,at)=>{
+  // The replay prototype rejects nondeterministic RPS timeouts; ordinary play is unchanged.
+  const g=rooms[code]?.game;
+  if(verification&&g?.phase==="rps"&&at>=g.deadline)throw Error("unverifiable_rps_timeout");
+  return E.transition(rooms,action,{...(seat==="host"?host:guest),...data},at,()=>code,()=>action==="create"?host.token:guest.token);
+ };
  call("host","create",{dialogue:true},start);call("guest","join",{dialogue:false},start);
  call("host","ready",{},start);call("guest","ready",{},start);
  const formations=["KING","KNIGHT","EMPEROR"];
@@ -99,6 +104,7 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
  }
  function chooseGamer(b,at){
   const side=b.turn,enemy=E.other(side),start=Date.now(),limit=450;
+  let replies=0;const exhausted=()=>verification?replies>=160:Date.now()-start>limit;
   const candidates=[];
   for(const a of E.legal(b)){
    const n=E.applyBattle(b,side,a,at,b.revision).state;if(!n)continue;
@@ -123,11 +129,11 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   if(quiet){const i=beam.indexOf(quiet);if(i>=0)beam.splice(i,1);beam.unshift(quiet)}
   let best=null,bestValue=-Infinity;
   for(const c of beam){
-   if(Date.now()-start>limit&&best)break;
+   if(exhausted()&&best)break;
    if(c.n.result){if(c.v>bestValue){best=c.a;bestValue=c.v}continue}
    let worst=Infinity,complete=true;
    for(const reply of E.legal(c.n)){
-    if(Date.now()-start>limit){complete=false;break}
+    if(exhausted()){complete=false;break}replies++;
     const n=E.applyBattle(c.n,enemy,reply,c.n.startedAt,c.n.revision).state;if(!n)continue;
     const v=gamerValue(n,side);worst=Math.min(worst,v);
     if(worst<=-100000)break;
