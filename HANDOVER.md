@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 75c418b9f718262207bf53aef3dd2764872ae3fe。run 47280355861 全ジョブ合格。実Workerブラウザで登録者/ゲストのCPU起動成功。修正PR #4をmainへマージ、main = f2b19083c76811e339c256a360374724603fe21b。公開Actions: [{"id":47280625201,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47280625139,"name":"Deploy website","status":"in_progress","conclusion":null}]。本番での修正確認未完了。
+- 検証: prototype/online-cpu-practice = dfa0435ee4daac810a6180534dccc333233d1bb7。本番 main f2b19083c76811e339c256a360374724603fe21b（Worker run 47280625201/Pages run 47280625139成功）。ユーザー実機CPU起動と19ターン王冠3勝利確認、報酬確認失敗。原因未確定。拒否理由表示・失敗proof保存・実演出ありブラウザ完走試験の検証run [{"id":47282702070,"name":"Test ONLINE CPU practice","status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -156,6 +156,12 @@
 - run 47280355861 全ジョブ成功。local-worker job 144864178140で実Worker/CSP・ゲストと実ログイン登録者のCPU起動、パー、終了合格。実Worker合法CPU報酬・重複防止・中断2/対人10報酬も合格。job 144864178137でブラウザCPU待機/マッチ切替/勝利報酬/再送合格。
 - 修正PR #4 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/4 をmainへマージ、main f2b19083c76811e339c256a360374724603fe21b。公開Actions [{"id":47280625201,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47280625139,"name":"Deploy website","status":"in_progress","conclusion":null}]。旧公開 cdfa422b2dabc52dbeab989fd99d35f04a4cda56 は実機CPU起動不具合あり。修正完了と判断するのは公開Actions成功・実機再試験後。課金、ゲームルール、GAMER性能不変。
 - 次: Worker・Pages公開run確認、ユーザーにページ再読み込みとONLINEジャンケン・登録者報酬再確認を依頼。未検証の本番実使用量は別途確認。
+
+## 実機CPU勝利報酬不具合（2026-12-04）
+- 起動hotfix f2b19083c76811e339c256a360374724603fe21b のWorker/Pages公開成功。ユーザー実機でCPU対戦できた、VICTORY 王冠3 TURN19/30、報酬を確認できませんでした。GAMERの強さは「とりたてて強くは無い」。難易度表示はスクショから判別不可。旧画面は拒否proofを消すため当該勝利の復元・付与は現時点で不可。勝利報酬の修復が優先。
+- 検証HEAD dfa0435ee4daac810a6180534dccc333233d1bb7：player-service.mjsで検証由来の安全な理由コードをinvalid_proofに付加、親とCPU画面で拒否理由表示、最後の拒否proofを同一タブsessionStorageに保存（新規対戦を妨げない、旧試合の復元は不可）。二重付与防止、照合・時間制約は変更しない。
+- player-worker-local.test.mjsに実Worker/実ログイン/実発行seed/実時間/実battle-effects.jsでNORMALを最後までプレイして勝利・1 CHIPを検証する試験を追加。既存の仮想時間・演出なしのテストと異なる。実ブラウザ試験の成否と拒否理由コードの確認が次。GAMERのルール・性能変更なし。修正は未公開。根本原因を確認できていないので直ったと言わない。
+- 次: 新runの実演出ブラウザ勝利報酬ログを確認し、原因が再現すれば修正。実機でのエラーコード/残高の確認も必要。原因が明確でない場合は報酬診断改善をテスト合格後に公開し、再現条件を絞る。証明なしのチップ付与や検証の無効化はしない。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
