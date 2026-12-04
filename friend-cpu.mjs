@@ -4,10 +4,10 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
  const code="000001",host={code,token:"a".repeat(64)},guest={code,token:"b".repeat(64)},rooms={};
  let signature="",cpuSince=null;
  const call=(seat,action,data,at)=>{
-  // The replay prototype rejects nondeterministic RPS timeouts; ordinary play is unchanged.
-  const g=rooms[code]?.game;
-  if(verification&&g?.phase==="rps"&&at>=g.deadline){if(onUnverifiable)onUnverifiable();else throw Error("unverifiable_rps_timeout")}
-  return E.transition(rooms,action,{...(seat==="host"?host:guest),...data},at,()=>code,()=>action==="create"?host.token:guest.token);
+  // Only reward/replay sessions use a seeded timeout draw. Public FRIEND/ONLINE
+  // and ordinary CPU sessions retain the existing cryptographic random draw.
+  const timeoutHand=verification?()=>["rock","paper","scissors"][Math.min(2,Math.max(0,Math.floor(random()*3)))]:undefined;
+  return E.transition(rooms,action,{...(seat==="host"?host:guest),...data},at,()=>code,()=>action==="create"?host.token:guest.token,timeoutHand);
  };
  call("host","create",{dialogue:true},start);call("guest","join",{dialogue:false},start);
  call("host","ready",{},start);call("guest","ready",{},start);

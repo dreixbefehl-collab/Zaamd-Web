@@ -35,7 +35,15 @@ assert.deepEqual(verifyCpuReplay(E,ticket,events),{verified:false,reason:'unfini
 assert.equal(verifyCpuReplay(E,ticket,[[0,'request','status',{token:'x'}]]).verified,false);
 assert.equal(verifyCpuReplay(E,ticket,[[0,'win','NORMAL',{}]]).verified,false);
 assert.equal(verifyCpuReplay(E,ticket,[[6000,'step',true]]).verified,false);
-assert.deepEqual(verifyCpuReplay(E,ticket,[[1000,'request','status',{}],[2000,'request','status',{}],[3000,'request','status',{}]]),{verified:false,reason:'missing_cpu_tick'});
+assert.deepEqual(verifyCpuReplay(E,ticket,[[3000,'request','status',{}]]),{verified:false,reason:'missing_cpu_tick'});
+assert.deepEqual(verifyCpuReplay(E,ticket,[[0,'request','status',{}],[1,'request','hand',{value:'paper',round:1}],[3001,'request','status',{}]]),{verified:false,reason:'missing_cpu_tick'});
+const lateA=createCpuSession(E,seededRandom(ticket.seed),0,difficulty,true);
+const lateB=createCpuSession(E,seededRandom(ticket.seed),0,difficulty,true);
+for(const session of [lateA,lateB])session.request('status',{},0);
+const autoA=lateA.step(15000,false),autoB=lateB.step(15000,false);
+assert.deepEqual(autoA,autoB,'RPS timeout must replay deterministically');
+assert.ok(autoA.body.game.last);
+assert.deepEqual(verifyCpuReplay(E,ticket,[[0,'request','status',{}],[15000,'step',false]]),{verified:false,reason:'unfinished'});
 assert.equal(verifyCpuReplay(E,ticket,[[15000,'step',true]]).verified,false);
 // Run a complete legal game; outcome is computed by replay, not reported by client.
 for(let i=0;i<3000&&!v.body.game.battle.result;i++){

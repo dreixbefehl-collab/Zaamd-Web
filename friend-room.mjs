@@ -54,10 +54,10 @@ function resolveHands(g,now){
   if(winner){g.winner=winner;g.phase="unit_winner";g.deadline=null}
   else{g.round++;g.hands={};g.deadline=now+RPS_MS}
 }
-export function advancePlacement(rooms,now){
+export function advancePlacement(rooms,now,chooseTimeoutHand=randomHand){
   for(const room of Object.values(rooms)){
     const g=room.game;if(!g)continue;
-    if(g.phase==="rps"){if(!Number.isFinite(g.deadline))g.deadline=now+RPS_MS;if(g.deadline<=now){for(const seat of ["host","guest"])if(!g.hands[seat])g.hands[seat]=randomHand();resolveHands(g,now)}}
+    if(g.phase==="rps"){if(!Number.isFinite(g.deadline))g.deadline=now+RPS_MS;if(g.deadline<=now){for(const seat of ["host","guest"])if(!g.hands[seat])g.hands[seat]=chooseTimeoutHand();resolveHands(g,now)}}
     if(g.phase==="placement_pending")startPlacement(g,now);
     while(g.phase==="placement"&&g.deadline<=now)finishPlacement(g,g.deadline);
     if(g.phase==="battle_pending")startBattle(g,now);
@@ -65,9 +65,9 @@ export function advancePlacement(rooms,now){
   }
 }
 export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(["placement","rps"].includes(r.game?.phase)&&Number.isFinite(r.game.deadline)?[r.game.deadline]:[]),...(r.game?.phase==="battle"&&!r.game.battle.result?[r.game.battle.deadline]:[])]))}
-export function transition(rooms,action,input,now,generateCode=randomCode,generateToken=randomToken){
+export function transition(rooms,action,input,now,generateCode=randomCode,generateToken=randomToken,chooseTimeoutHand=randomHand){
   prune(rooms,now);
-  advancePlacement(rooms,now);
+  advancePlacement(rooms,now,chooseTimeoutHand);
   const fail=(status,error)=>({status,body:{error}});
   const ok=(body)=>({status:200,body});
   const view=(code,room,seat)=>{

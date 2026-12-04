@@ -9,7 +9,7 @@ const session=registered.session;
 const db=new Map([['players-v2',players]]);
 const storage={async transaction(fn){const copy=structuredClone(db);const result=await fn({get:async k=>structuredClone(copy.get(k)),put:async(k,v)=>copy.set(k,structuredClone(v))});db.clear();for(const [k,v] of copy)db.set(k,v);return result}};
 const call=(action,input={},at=now)=>accountRequest(storage,action,input,at,session);
-const fixture=winningFixture();
+const fixture=winningFixture('NORMAL',{timeoutRps:true});
 const issued=await call('cpuTicket',{difficulty:fixture.ticket.difficulty});
 assert.equal(issued.status,200);
 // Test-only deterministic seed, not a client parameter or production API.
@@ -25,4 +25,4 @@ assert.equal((await call('cpuProofContext',{id},finish+2)).body.receipt.chips,1)
 const p=(await call('profile',{},finish+3)).body.player;
 assert.equal(p.chips,1);assert.equal(p.wins,0);assert.equal(p.losses,0);
 assert.equal((await call('exchangeIcon',{icon:'king'},finish+4)).body.error,'insufficient_chips');
-console.log('Real legal CPU win -> replay -> authenticated account transaction -> persisted reward passed');
+console.log('Real legal CPU win after automatic RPS timeout -> replay -> authenticated account transaction -> persisted reward passed');

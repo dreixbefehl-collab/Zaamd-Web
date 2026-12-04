@@ -5,12 +5,13 @@ import {createCpuSession} from './friend-cpu.mjs';
 import {seededRandom,verifyCpuReplay,PROOF_VERSION} from './friend-cpu-replay.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 export const engine=Function('return '+cpuEngineSource)();
-export function playCpuFixture(ticket){
+export function playCpuFixture(ticket,{timeoutRps=false}={}){
  const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
  const player=createCpuSession(engine,seededRandom(888),0,'HARD',true);
  let at=0,v=cpu.request('status',{dialogue:false},at),events=[[0,'request','status',{dialogue:false}]];
  const req=(action,data)=>{at++;const input={...data,dialogue:false};events.push([at,'request',action,input]);v=cpu.request(action,input,at);assert.equal(v.status,200)};
  const tick=()=>{at+=700;events.push([at,'step',false]);v=cpu.step(at,false)??v;assert.equal(v.status,200)};
+ if(timeoutRps){while(at<15000)tick();}
  for(let i=0;i<20&&v.body.game.phase==='rps';i++){req('hand',{value:'paper',round:v.body.game.round});tick()}
  let g=v.body.game;assert.notEqual(g.phase,'rps');
  if(g.winner==='host')req('unit',{value:'KING'});else tick();
@@ -35,10 +36,10 @@ export function playCpuFixture(ticket){
  assert.equal(verdict.won,v.body.game.battle.result.winner===mine);
  return {events,verdict};
 }
-export function winningFixture(difficulty='NORMAL'){
+export function winningFixture(difficulty='NORMAL',options={}){
  for(let seed=1;seed<=20;seed++){
   const ticket={version:PROOF_VERSION,seed,difficulty};
-  const proof=playCpuFixture(ticket);
+  const proof=playCpuFixture(ticket,options);
   if(proof.verdict.won)return {ticket,...proof};
  }
  throw Error('No legal winning fixture found');

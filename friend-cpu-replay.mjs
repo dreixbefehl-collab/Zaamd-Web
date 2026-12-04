@@ -1,4 +1,4 @@
-// Experimental proof replay only. Not connected to public reward endpoints.
+// Reconstruct CPU matches from a server-issued seed and recorded player inputs.
 import {createCpuSession} from './friend-cpu.mjs';
 export const PROOF_VERSION=1,MAX_EVENTS=5000,MAX_DURATION=45*60_000;
 const difficulties=new Set(['NORMAL','HARD','GAMER']);
@@ -17,11 +17,17 @@ export function verifyCpuReplay(engine,ticket,events){
   const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
   let previous=0,lastStep=0,last=null;
   for(const e of events){
-   if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<previous||e[0]>MAX_DURATION||e[0]-previous>(last?.battle?MAX_DURATION:5000))return invalid('invalid_time');
+   if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<previous||e[0]>MAX_DURATION||e[0]-previous>MAX_DURATION)return invalid('invalid_time');
    const [at,kind,action,data]=e;previous=at;
    const battle=last?.battle;
    const cpuTurn=battle&&battle.turn===(last.white==='host'?'black':'white');
-   if((!battle&&at-lastStep>2500)||(cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500))return invalid('missing_cpu_tick');
+   const setupCpuPending=!last||
+    last.phase==='rps'&&last.submitted||
+    last.phase==='unit_winner'&&last.winner==='guest'||
+    last.phase==='unit_loser'&&last.winner==='host'||
+    last.phase==='side'&&last.winner==='guest'||
+    last.phase==='placement'&&last.placing===(last.white==='host'?'black':'white');
+   if((!battle&&setupCpuPending&&at-lastStep>2500)||(cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500))return invalid('missing_cpu_tick');
    let v;
    if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
