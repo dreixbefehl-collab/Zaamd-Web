@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 07de613df295eccdf3c97d5813fa87d490290d4b。本番main 56933cdcc9db7f399f6666b66b3c01aba993a266。パスワード改善単独run 47290815091全ジョブ成功。ユーザー要望によりアイコン画像・パイロット名選択、対戦準備UI整理を追加。新run [{"id":47292315907,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 73a8996c08f512094386b8741bd6287e9ee38515。本番main 56933cdcc9db7f399f6666b66b3c01aba993a266。パスワード・アイコン・準備UI run 47292315907全ジョブ成功。CPU説明文削減・上下戻るリンクを追加、新run [{"id":47293042628,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -202,6 +202,11 @@
 - HEAD 07de613df295eccdf3c97d5813fa87d490290d4b：PLAYERの文字だけのselectを開閉式の画像付き2列アイコン一覧13枚へ変更。既存PROFILE_QUOTESのパイロット名・画像・無料/所有済み/価格のみ。砲・剣・盾はDATABASEとPROFILE_QUOTESでもそれが正式パイロット名。プレビュー・選択・交換・保存処理維持。交換ボタンをアイコン直下へ移動。
 - 共通FRIEND/ONLINE/CPUの準備画面：ジャンケン結果を自分/勝敗/相手の一つの表示に統合、重複文・未選択表示を削除。現在の操作見出しを強調。3ユニット選択ボタンに既存の白リーダー駒画像を添付、選択済みユニットもリーダー駒で識別。追加の性能分類・説明なし。バトル本体、ルール、CPU・報酬・通信・既存アカウントは変更なし。
 - player-ui.test.mjsを実カード操作に変更、CPUの旧結果文を参照する試験を新結果要素へ更新。新run [{"id":47292315907,"status":"in_progress","conclusion":null}]。全ジョブ合格確認後に本番へ反映。実機表示未確認。
+
+## CPU待機画面の簡素化と戻る導線（2026-12-04）
+- 直前のパスワード・アイコン・対戦準備UIのrun 47292315907全ジョブ合格。ユーザーはCPU戦中の戦績対象外・勝利報酬などの説明が操作を埋もれさせる、公式サイトへ戻るリンクを上下両方に設置と指摘。
+- HEAD 73a8996c08f512094386b8741bd6287e9ee38515：ONLINEのプレイ中は登録説明・繰り返しの待機説明・戦績対象外・通常報酬説明を隠し、折りたたみの「野良戦の遊び方」へまとめた。検索中の表示と終了ボタンは短く小さく、操作画面の余白縮小。例外の報酬対象外/通信エラー/未確定報酬と勝利後の報酬表示は維持。内部状態はdata-reward-stateで試験。FRIEND/ONLINE、PLAYER、COMMUNITYのページ上下に同じ公式サイトリンク、ONLINEの上下とも既存の検索キャンセル処理を適用。CPU iframe内の重複リンクは非表示。トップページ内各モードは今回未変更。
+- 既存ゲームルール・報酬・認証・マッチ処理は変更なし。新run [{"id":47293042628,"status":"in_progress","conclusion":null}]。試験後に本番反映。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
