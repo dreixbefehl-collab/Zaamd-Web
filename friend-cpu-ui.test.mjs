@@ -25,6 +25,7 @@ try{
     requests.push({a,input});
     const v=['match','cancelMatch'].includes(a)?matchTransition(rooms,queue,a,input,at,budget,code,token):transition(rooms,a,input,at,code,token);
     if(v.status===200&&v.body.code&&v.body.seat&&rooms[v.body.code]?.autoMatch){
+     if(rooms[v.body.code].game)v.body.rewards={interruption:v.body.seat==='host'?2:0,win:rooms[v.body.code].game.battle?.result&&v.body.seat==='host'?10:0};
      v.body.players={host:{name:'テスト騎士',icon:'knight',comment:'後悔してもいいんだ。',wins:1,losses:0},guest:{name:'名無しの騎士',icon:null,comment:'',wins:null,losses:null}};
     }
     return r.fulfill({status:v.status,contentType:'application/json',body:JSON.stringify(v.body)});
@@ -71,6 +72,8 @@ try{
  await a.locator('#ready').click();await b.locator('#ready').click();
  await a.locator('#refresh').click();
  await a.getByText(/ジャンケン 第/).waitFor();
+ assert.ok(await a.getByText('CPU戦の中断補填：+2 CHIP 獲得！',{exact:true}).isVisible());
+ assert.equal(await b.locator('#interruptionBonus').isVisible(),false);
  assert.equal(Object.keys(rooms).length,1);
  const room=Object.values(rooms)[0],at=Date.now();
  room.game={...room.game,phase:'battle',white:'host',battle:newBattle(Array(35).fill(null),{white:'KING',black:'KNIGHT'},at)};
@@ -82,6 +85,7 @@ try{
   assert.ok(await p.locator('#resultWinner').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
  }
  assert.equal((await Promise.all([a,b].map(p=>p.locator('#resultTitle').textContent()))).sort().join(','),'LOSE,VICTORY');
+ assert.ok(await a.getByText('+10 CHIP 獲得！',{exact:true}).isVisible());assert.equal(await b.locator('#onlineRewardResult').isVisible(),false);
  for(const p of [a,b])await p.locator('#resultClose').click({timeout:5000});
  await a.locator('#leave').click();await b.locator('#leave').click();
  const c=await open();await c.locator('#practiceFrame').waitFor({state:'visible'});

@@ -7,7 +7,7 @@ import {accountPage} from './player-page.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
-import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState} from './player-integration.mjs';
+import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
 const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','logout','delete']);
@@ -80,6 +80,10 @@ export class FriendRoom extends DurableObject {
         if(beforeQueue!==JSON.stringify(queue))extra.matchQueue=queue;
         extra.budget=budget;
       }else{
+        if(action==='ready'){
+          const r=rooms[input.code],seat=r&&typeof input.token==='string'?(input.token===r.host?'host':input.token===r.guest?'guest':null):null;
+          if(seat&&r.expiresAt>now)nominateInterruptedCpu(r,seat,input.interruptedCpuTicket);
+        }
         result=transition(rooms,action,input,now);
       }
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
@@ -87,6 +91,7 @@ export class FriendRoom extends DurableObject {
         const r=rooms[result.body.code];
         const players=r.playerIds?(await this.ctx.storage.get(PLAYER_KEY)??[]):[];
         result.body.players=publicSeats(r,players,now);
+        result.body.rewards=seatRewards(r,result.body.seat);
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
       const response=json(result.body,result.status);

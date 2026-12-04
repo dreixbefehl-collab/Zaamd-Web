@@ -41,6 +41,7 @@ export function makeCpuPage(){
   '$("cpuRestart").onclick=()=>{if(busy||starting||rewardSent)return;if(rewardPayload&&!confirm("未確定の報酬を破棄して再戦しますか？"))return;if(game?.phase==="battle"&&!game.battle.result&&!confirm("CPU戦をやり直しますか？"))return;startCpu()};',
   '$("cpuDifficulty").onchange=()=>{const next=$("cpuDifficulty").value;if(busy||starting||rewardSent||(rewardPayload&&!confirm("未確定の報酬を破棄しますか？"))||(game?.phase==="battle"&&!game.battle.result&&!confirm("難易度を変更してCPU戦をやり直しますか？"))){$("cpuDifficulty").value=localDifficulty;return}localDifficulty=next;startCpu()};',
   'setInterval(cpuTick,700);',
+  'window.getInterruptedCpuTicket=()=>rewardTicket&&game&&!game.battle?.result&&!presentationBattle?.result&&events.some(e=>e[1]==="request"&&e[2]!=="status")?rewardTicket.id:null;',
   'const sendPractice=(type,data)=>{if(window.parent!==window)window.parent.postMessage({type,...data},location.origin)};',
   'const reportHeight=()=>sendPractice("zaamd-practice-height",{height:Math.ceil(document.querySelector("main").getBoundingClientRect().height)+12});',
   'new ResizeObserver(reportHeight).observe(document.querySelector("main"));',

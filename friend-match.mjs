@@ -37,7 +37,7 @@ export function matchTransition(rooms,queue,action,input,now,budget={},generateC
  for(let i=0;i<8;i++){const candidate=generateCode();if(/^\d{6}$/.test(candidate)&&!rooms[candidate]){code=candidate;break}}
  if(!code)return fail(503,"capacity");
  const hostToken=generateToken(),guestToken=generateToken(),guestReceipt=generateToken();
- rooms[code]={host:hostToken,guest:guestToken,expiresAt:now+WAIT_MS,autoMatch:true,...(pending.playerId||playerId?{playerIds:{host:pending.playerId??null,guest:playerId}}:{})};
+ rooms[code]={host:hostToken,guest:guestToken,expiresAt:now+WAIT_MS,autoMatch:true,matchedAt:now,...(pending.playerId||playerId?{playerIds:{host:pending.playerId??null,guest:playerId}}:{})};
  pending.session={code,token:hostToken,seat:"host"};
  pending.expiresAt=now+MATCH_RECEIPT_MS;
  const session={code,token:guestToken,seat:"guest"};

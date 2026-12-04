@@ -61,7 +61,7 @@ export function sessionPlayer(players,token,now,touch=true){
 }
 export function revokeSession(p,token){p.sessions=p.sessions.filter(s=>s.hash!==hashToken(token))}
 export const PROFILE_ICONS=Object.freeze(['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']);
-export const ICON_PRICE=15, ONLINE_WIN_CHIPS=10;
+export const ICON_PRICE=15, ONLINE_WIN_CHIPS=10, CPU_INTERRUPTION_CHIPS=2;
 export const CPU_WIN_CHIPS=Object.freeze({NORMAL:1,HARD:3,GAMER:5});
 export function chipFields(p){
  return {chips:Number.isSafeInteger(p.chips)&&p.chips>=0?p.chips:0,ownedIcons:PROFILE_ICONS.filter(icon=>Array.isArray(p.ownedIcons)&&p.ownedIcons.includes(icon))};
@@ -108,7 +108,7 @@ export function recordOnlineResult(room,players){
  if(winId&&winId===loseId){room.statsRecorded=true;return false;}
  const winnerPlayer=idPattern.test(winId??'')?players.find(p=>p.id===winId):null;
  const loserPlayer=idPattern.test(loseId??'')?players.find(p=>p.id===loseId):null;
- if(winnerPlayer){winnerPlayer.wins++;addChips(winnerPlayer,ONLINE_WIN_CHIPS);}
+ if(winnerPlayer){winnerPlayer.wins++;addChips(winnerPlayer,ONLINE_WIN_CHIPS);room.winRewardSeat=winSeat;}
  if(loserPlayer)loserPlayer.losses++;
  room.statsRecorded=true;
  return Boolean(winnerPlayer||loserPlayer);
