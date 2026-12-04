@@ -17,6 +17,7 @@ assert.equal((await accountRequest(storage,'profile',{session},now)).status,401)
 assert.equal((await accountRequest(storage,'updateProfile',{icon:'knight',quoteId:'王:database'},now)).status,401);
 assert.equal((await accountRequest(storage,'updateProfile',{icon:'bad',quoteId:'王:database'},now,session)).status,400);
 assert.equal((await accountRequest(storage,'updateProfile',{icon:'knight',comment:'自由入力'},now,session)).status,400);
+assert.deepEqual(a.body.player.cpuWins,{NORMAL:0,HARD:0,GAMER:0});
 assert.equal(a.body.player.chips,0);assert.equal(a.body.player.icon,'guest');assert.deepEqual(a.body.player.ownedIcons,[]);
 assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight',chips:999},now)).status,401);
 assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight',chips:999},now,session)).body.error,'insufficient_chips');
