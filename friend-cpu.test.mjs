@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 import {createCpuSession} from './friend-cpu.mjs';
+import {newBattle} from './friend-battle.mjs';
 import {makeCpuPage} from './friend-cpu-page.mjs';
 import {matchTransition,MATCH_WAIT_MS} from './friend-match.mjs';
 const source="(()=>{\n"+readFileSync('friend-battle.mjs','utf8').replace(/\bexport\s+(?=(?:const|function)\b)/g,"")+"\n"+readFileSync('friend-room.mjs','utf8').replace(/^import[^\n]*\n/,"").replace(/\bexport\s+(?=(?:const|function)\b)/g,"")+"\nreturn {transition,legal,applyBattle,ranges,top,other,advancePlacement};\n})()";
@@ -9,7 +10,7 @@ assert.equal(cpuEngineSource,source,'Regenerate local engine from current rules'
 const E=Function('return '+cpuEngineSource)();
 let now=1_000_000;
 assert.throws(()=>createCpuSession(E,()=>0,now,'INVALID'),RangeError);
-for(const difficulty of ['HARD','NORMAL']){
+for(const difficulty of ['HARD','NORMAL','GAMER']){
 const cpu=createCpuSession(E,()=>0,now,difficulty);
 let v=cpu.request('status',{},now);assert.equal(v.body.game.phase,'rps');
 v=cpu.request('hand',{value:'paper',round:1},now+1);assert.equal(v.status,200);
@@ -34,7 +35,28 @@ for(let i=0;i<4;i++){
  cpu.step(at+1);v=cpu.step(Math.max(at+8000,v.body.game.battle.startedAt+1000));assert.equal(v.status,200);assert.equal(v.body.game.battle.revision,b.revision+2);
 }
 }
-const html=makeCpuPage();assert.ok(html.includes('const cpuEngine='));assert.ok(!html.includes('fetch("/test-api/"'));assert.ok(!html.includes('function matchApi('));assert.ok(!html.includes('sessionStorage.getItem(sessionKey)'));
+// GAMER must recognize a terminal win even if the attacker is exposed.
+const board=Array(35).fill(null);
+board[0]={k:'core_2',side:'black'};board[4]={k:'core_2',side:'black'};
+board[30]={k:'core_2',side:'white'};board[34]={k:'core_2',side:'white'};
+board[9]={k:'cannon',side:'white'};board[12]={k:'general',side:'black'};
+const tactical=newBattle(board,{white:'EMPEROR',black:'KNIGHT'},now);
+tactical.cells[9][0].lv=3;tactical.score.white=1.5;
+const gamer=createCpuSession(E,()=>0,now,'GAMER');
+const winning=gamer.chooseBattle(tactical,now+1);
+assert.ok(winning);assert.equal(E.applyBattle(tactical,'white',winning,now+1,tactical.revision).state.result?.winner,'white');
+// A level-3 fighter should not trade itself for a soldier with a cannon waiting behind it.
+const trapBoard=Array(35).fill(null);
+for(const i of [0,4])trapBoard[i]={k:'core_2',side:'black'};
+for(const i of [30,34])trapBoard[i]={k:'core_2',side:'white'};
+trapBoard[22]={k:'fighter',side:'white'};trapBoard[26]={k:'guard',side:'white'};
+trapBoard[17]={k:'soldier',side:'black'};trapBoard[12]={k:'cannon',side:'black'};
+const trap=newBattle(trapBoard,{white:'KING',black:'EMPEROR'},now);
+trap.cells[22][0].lv=3;
+assert.ok(E.legal(trap).some(a=>a.kind==='melee'&&a.a===22&&a.b===17));
+const safe=gamer.chooseBattle(trap,now+1);assert.ok(safe);
+assert.notDeepEqual(safe,{kind:'melee',a:22,b:17},'Avoid needless fighter loss for a soldier');
+const html=makeCpuPage();assert.ok(html.includes('id="cpuDifficulty"'));assert.ok(html.includes('const cpuEngine='));assert.ok(!html.includes('fetch("/test-api/"'));assert.ok(!html.includes('function matchApi('));assert.ok(!html.includes('sessionStorage.getItem(sessionKey)'));
 let rooms={},q=[],budget={total:0,creates:0,joins:0},idx=0;
 const call=(input,at)=>matchTransition(rooms,q,'match',input,at,budget,()=>String(100000+idx++),()=>String(++idx).padStart(64,'0'));
 const first=call({},now).body;
