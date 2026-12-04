@@ -36,7 +36,14 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     completeCpuProof(p,input.id,input.lease,input.verdict,now);
    if(!outcome.error)sessionPlayer(players,session,now);
    await tx.put(KEY,players);
-   if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   if(outcome.error){
+    if(action==='cpuProofSettle'&&outcome.error==='invalid_proof'){
+     const allowed=new Set(['invalid_ticket','invalid_events','invalid_time','missing_cpu_tick','invalid_input','resign','invalid_event','illegal_action','after_result','unfinished','replay_error']);
+     const reason=input.verdict?.verified===true?'settlement_mismatch':allowed.has(input.verdict?.reason)?input.verdict.reason:'replay_error';
+     return {status:409,body:{error:'invalid_proof',reason}};
+    }
+    return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   }
    return {...ok(outcome),session};
   }
   const budgetKey=action==='ranking'?RANK_BUDGET:BUDGET;

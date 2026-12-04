@@ -27,7 +27,15 @@ export function verifyCpuReplay(engine,ticket,events){
     last.phase==='unit_loser'&&last.winner==='host'||
     last.phase==='side'&&last.winner==='guest'||
     last.phase==='placement'&&last.placing===(last.white==='host'?'black':'white');
-   if((!battle&&setupCpuPending&&at-lastStep>2500)||(cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500))return invalid('missing_cpu_tick');
+   // A mobile browser can delay its next tick during animations or brief
+   // scheduling stalls. Permit a bounded late actual tick, never a player
+   // request in its place or an overdue CPU deadline.
+   const tickGrace=kind==='step'?8000:2500;
+   const setupGrace=last&&kind==='step'?8000:2500;
+   if(!battle&&setupCpuPending&&at-lastStep>2500&&
+      (at-lastStep>setupGrace||Number.isFinite(last?.deadline)&&at>=last.deadline))return invalid('missing_cpu_tick');
+   if(cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500&&
+      (at>Math.max(lastStep,battle.startedAt)+tickGrace||at>=battle.deadline))return invalid('missing_cpu_tick');
    let v;
    if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
@@ -39,6 +47,11 @@ export function verifyCpuReplay(engine,ticket,events){
    }else return invalid('invalid_event');
    if(v?.status!==undefined&&v.status!==200)return invalid('illegal_action');
    if(v?.body?.game)last=v.body.game;
+   // A jump from a player turn into an overdue CPU turn must not create
+   // reward-eligible wins by starving the local opponent of turns.
+   const replayBattle=last?.battle,cpuSide=last?.white==='host'?'black':'white';
+   if(replayBattle&&((replayBattle.timeouts?.[cpuSide]??0)>0||
+      replayBattle.result?.reason==='時間切れ'&&replayBattle.clock?.[cpuSide]===0))return invalid('missing_cpu_tick');
    if(last?.battle?.result){
     if(e!==events.at(-1))return invalid('after_result');
     const result=last.battle.result;
