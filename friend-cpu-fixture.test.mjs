@@ -5,8 +5,8 @@ import {createCpuSession} from './friend-cpu.mjs';
 import {seededRandom,verifyCpuReplay,PROOF_VERSION} from './friend-cpu-replay.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 export const engine=Function('return '+cpuEngineSource)();
-export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD',playerSeed=888,playerSide='white',playerUnit='KING'}={}){
- const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
+export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD',playerSeed=888,playerSide='white',playerUnit='KING',cpuFactory=createCpuSession,verify=true}={}){
+ const cpu=cpuFactory(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
  const player=createCpuSession(engine,seededRandom(playerSeed),0,playerDifficulty,true);
  let at=0,v=cpu.request('status',{dialogue:false},at),events=[[0,'request','status',{dialogue:false}]];
  const req=(action,data)=>{at++;const input={...data,dialogue:false};events.push([at,'request',action,input]);v=cpu.request(action,input,at);assert.equal(v.status,200)};
@@ -34,9 +34,8 @@ export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThin
   }else tick();
  }
  assert.ok(v.body.game.battle.result,'fixture must finish');
- const verdict=verifyCpuReplay(engine,ticket,events);
- assert.equal(verdict.verified,true,JSON.stringify(verdict));
- assert.equal(verdict.won,v.body.game.battle.result.winner===mine);
+ const verdict=verify?verifyCpuReplay(engine,ticket,events):{won:v.body.game.battle.result.winner===mine,elapsed:at,difficulty:ticket.difficulty};
+ if(verify){assert.equal(verdict.verified,true,JSON.stringify(verdict));assert.equal(verdict.won,v.body.game.battle.result.winner===mine);}
  const final=v.body.game.battle,enemy=engine.other(mine);
  const cores=who=>final.cells.flat().filter(p=>p.k==='core_2'&&p.side===who).length;
  return {events,verdict,stats:{playerSide:mine,playerUnit:final.units[mine],cpuUnit:final.units[enemy],playerCores:cores(mine),cpuCores:cores(enemy),playerCrowns:final.score[mine],cpuCrowns:final.score[enemy],reason:final.result.reason,round:final.round}};

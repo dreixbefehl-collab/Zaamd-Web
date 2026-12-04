@@ -60,3 +60,13 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
           node player-worker-local.test.mjs
+  gamer-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare core priority candidates on training and holdout games
+        run: node friend-cpu-priority-experiment.test.mjs
