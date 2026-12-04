@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = ed7ccec22095d3119cb3be3d5206ce059dbc8d35。GAMER核攻防型run 47276561039: [{"id":144851614990,"name":"test","status":"completed","conclusion":"failure"},{"id":144851615281,"name":"local-worker","status":"completed","conclusion":"success"}]。既存戦闘/核防御/格闘回避テストは合格、GAMER再現テストでillegal_action不一致。今回HEADで試験側のプレイヤー乱数をCPU乱数から分離。新run: [{"id":47276715709,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 5e40e6c23c0fb805258d8dfbf0b21aee88a105bc。乱数分離run 47276715709 は両ジョブ合格、GAMER比較1勝5敗（旧0勝6敗）、HARD4勝2敗、NORMAL0勝6敗。今回HEADでGAMERの核防御/王冠即敗北回避とHARD安全評価順序を修正。新run: [{"id":47277022066,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -110,6 +110,11 @@
 ## GAMER核攻防型の再現試験修正（2026-12-04）
 - run 47276561039 job 144851614990 で既存ルール108対局・CPU戦術テスト（核防御・即勝利・不要な格闘回避）合格。friend-cpu-replay.test.mjs のGAMER再現はillegal_actionで失敗。原因候補は試験で同一CPUセッションを使って人間側の手も選び、核攻防型の同順位選択でCPUの乱数列を進めていたこと。今回、人間役に独立したセッションとseedを与える修正のみ実施。本番コードや判定条件は変更なし。
 - 次: 新runの合否と3難易度比較ログを確認し、乱数分離で再現一致が回復したか確かめる。強さ改善の効果は未確認。実機評価・本番無料枠負荷・公開前差分確認は残る。公開はユーザー合意後。
+
+## GAMER核攻防型の第二調整（2026-12-04）
+- run 47276715709 全工程合格。旧GAMER全敗から1勝5敗に改善したがHARD4勝2敗に及ばない。GAMER勝利記録再現51ms・2407B、3難易度1/3/5報酬・再送・ローカルWorker合格。6局のみで人間への強さは未評価。
+- GAMERのみ、次の合法な相手行動の王冠/核損失リスク（直接捕獲、連射、制圧破壊、敵による原所属の王冠駒の鹵獲）を追加。即敗北リスクを優先し、HARDの大駒安全・駒の優位評価を追加の核圧力/接近より前に置く。相手応手の評価は合法手リストからの近似であり、全応手の厳密探索ではない。NORMAL/HARD/ルール不変。
+- 比較試験にユニット・先後・seedの異なる追加12局ずつ（HARD/GAMER）、終局時の核数・王冠数・理由・ラウンドを追加。合否と勝率/負荷は未確認。次: 新runの結果、GAMERがHARDを上回るか・核損失が減るかを確認し、改善不足なら再調整。公開は合意後。既存機能は凍結。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
