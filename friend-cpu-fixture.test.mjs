@@ -5,12 +5,12 @@ import {createCpuSession} from './friend-cpu.mjs';
 import {seededRandom,verifyCpuReplay,PROOF_VERSION} from './friend-cpu-replay.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 export const engine=Function('return '+cpuEngineSource)();
-export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD',playerSeed=888,playerSide='white',playerUnit='KING',cpuFactory=createCpuSession,verify=true}={}){
+export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD',playerSeed=888,playerSide='white',playerUnit='KING',cpuFactory=createCpuSession,verify=true,cpuTickDelayMs=0}={}){
  const cpu=cpuFactory(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
  const player=createCpuSession(engine,seededRandom(playerSeed),0,playerDifficulty,true);
  let at=0,v=cpu.request('status',{dialogue:false},at),events=[[0,'request','status',{dialogue:false}]];
  const req=(action,data)=>{at++;const input={...data,dialogue:false};events.push([at,'request',action,input]);v=cpu.request(action,input,at);assert.equal(v.status,200)};
- const tick=()=>{at+=700;events.push([at,'step',false]);v=cpu.step(at,false)??v;assert.equal(v.status,200)};
+ const tick=(delta=700)=>{at+=delta;events.push([at,'step',false]);v=cpu.step(at,false)??v;assert.equal(v.status,200)};
  if(timeoutRps){while(at<15000)tick();}
  for(let i=0;i<20&&v.body.game.phase==='rps';i++){req('hand',{value:'paper',round:v.body.game.round});tick()}
  let g=v.body.game;assert.notEqual(g.phase,'rps');
@@ -31,7 +31,7 @@ export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThin
    if(lastPlayerRevision!==battle.revision){lastPlayerRevision=battle.revision;thinkUntil=at+playerThinkMs}
    if(at<thinkUntil){tick();continue}
    const command=player.chooseBattle(battle,at);assert.ok(command);req('battle',{command,revision:battle.revision});
-  }else tick();
+  }else tick(cpuTickDelayMs&&battle.turn!==mine&&at>=battle.startedAt?cpuTickDelayMs:700);
  }
  assert.ok(v.body.game.battle.result,'fixture must finish');
  const verdict=verify?verifyCpuReplay(engine,ticket,events):{won:v.body.game.battle.result.winner===mine,elapsed:at,difficulty:ticket.difficulty};
