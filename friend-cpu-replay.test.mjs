@@ -8,6 +8,8 @@ const ticket={version:PROOF_VERSION,difficulty,seed:123};
 const random=seededRandom(123),random2=seededRandom(123);
 assert.deepEqual(Array.from({length:20},()=>random()),Array.from({length:20},()=>random2()));
 const cpu=createCpuSession(E,seededRandom(ticket.seed),0,ticket.difficulty,true);
+// The test player's decision must never advance the opponent's RNG.
+const player=createCpuSession(E,seededRandom(888),0,ticket.difficulty,true);
 let at=0,v=cpu.request('status',{},at),events=[[at,'request','status',{}]];
 const request=(action,data)=>{at+=1;events.push([at,'request',action,data]);v=cpu.request(action,data,at);assert.equal(v.status,200)};
 const step=(delta=1)=>{at+=delta;events.push([at,'step',true]);v=cpu.step(at,true)??v;assert.equal(v.status,200)};
@@ -49,7 +51,7 @@ assert.equal(verifyCpuReplay(E,ticket,[[15000,'step',true]]).verified,false);
 for(let i=0;i<3000&&!v.body.game.battle.result;i++){
  const b=v.body.game.battle;
  if(b.turn===mine&&at>=b.startedAt&&at<b.deadline){
-  const command=cpu.chooseBattle(b,at);assert.ok(command);request('battle',{command,revision:b.revision});
+  const command=player.chooseBattle(b,at);assert.ok(command);request('battle',{command,revision:b.revision});
  }else step(700);
 }
 const result=v.body.game.battle.result;assert.ok(result,'game should finish');
