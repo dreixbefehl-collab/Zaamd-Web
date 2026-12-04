@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 092d0e09cf906ff4467ab3f56b1dc2abe4e3dd37。CPU画面接続run 47273805555 全工程合格。補填2CHIP/対人勝利10CHIP表示run 47274181488: [{"id":144843814036,"status":"completed","conclusion":"success"}]。今回HEADでCPU勝利報酬の対人移行時保全を追加。新run: [{"id":47274449620,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = a4af8de0e064faac36bee599f69348954f23280a。前回の補填/対人勝利表示run 47274181488 は全工程合格。報酬保護run 47274449620: [{"id":144844683947,"status":"completed","conclusion":"success"}]。今回HEADで合法なCPU勝利から実再現・アカウント残高確定までのNode/ブラウザ試験追加。新run: [{"id":47274802023,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -67,6 +67,10 @@
 - friend-cpu-ui.test.mjs に、親画面に未確定報酬を持たせ、対人マッチ時のiframe除去後にモック報酬レスポンスを返し、1回だけ申請されること・表示・保存消去を確認する試験を追加。実際のCPU勝利証明のブラウザ試験とは別物。sessionStorageは同じタブのみで、別端末/タブ/ブラウザ終了、試合ID期限超過、別タブで新ID発行した場合は保証しない。
 - 次: 今回runの結果確認、実際の登録者CPU勝利から申請までのブラウザ統合試験、通信障害・再送・両READYの補填・対人勝利の実Workerローカル試験。現在のCPU報酬はRPSタイムアウトや長い非表示/演出の記録欠落で対象外となる可能性あり。無料枠の検証負荷、GAMER実戦、公開前の既存機能回帰確認を残す。本番変更なし。
 
+## CPU勝利報酬の統合テスト（2026-12-04）
+- friend-cpu-fixture.test.mjs（テスト専用の合法対局生成器、CPUとプレイヤーの乱数を分離）、player-cpu-win.test.mjs（本物の合法勝利記録→再現検証→認証付き取引→残高1・戦績不変を確認）、friend-cpu-win-ui.test.mjs（モバイルブラウザ上の実画面run/cpuTickを仮想時刻で最後まで動かし、実再現/アカウント処理で報酬を確定）を追加。テスト用seedは試験ストレージのみ固定。ネットワークはモック、実Cloudflareにはアクセスしない。ゲームルールや本番機能は変更していない。Actionsに両試験を追加、公開時の事前試験にも組み込み。
+- 次: 今回runの合否を確認。ブラウザ試験で時刻/演出/記録の不整合があれば原因を特定して修正。実Worker/DOのローカルHTTP統合試験、全難易度の報酬実証、通信失敗再送、長期戦/タイムアウト/画面非表示の扱い、無料基盤の負荷、GAMER強さの確認は残る。未公開。
+ 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
 2. ブラウザ試験でCPU単独/通信断/待機解除/2人マッチ/対戦切替/戦績非反映/ゲストと登録者/勝敗表示/プロフィール変更保存を確認。テストが対象を網羅しない場合だけ追加。12アイコン素材が公開アセットに実在し、表示されるかも確認する。
