@@ -33,7 +33,7 @@ export async function registerPlayer(players,value,password,now=Date.now()){
  const id=randomBytes(16).toString('hex'),salt=randomBytes(16).toString('hex');
  const passwordHash=(await derive(password,salt)).toString('hex');
  const p={id,name,salt,passwordHash,algorithm:'scrypt-v1',wins:0,losses:0,createdAt:now,lastActive:now,sessions:[]};
- players.push(p);return {player:publicPlayer(p),session:issueSession(p,now)};
+ players.push(p);return {player:{...publicPlayer(p),...profileFields(p)},session:issueSession(p,now)};
 }
 export async function authenticate(players,name,password,now=Date.now()){
  const cleaned=cleanName(name);
@@ -60,7 +60,18 @@ export function sessionPlayer(players,token,now,touch=true){
  return null;
 }
 export function revokeSession(p,token){p.sessions=p.sessions.filter(s=>s.hash!==hashToken(token))}
+export const PROFILE_ICONS=Object.freeze(['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']);
+export function cleanComment(value){
+ if(typeof value!=='string'||/[\p{C}\p{Zl}\p{Zp}]/u.test(value))return null;
+ const comment=value.normalize('NFKC').trim();
+ if([...comment].length>16||!/^[-\p{L}\p{N}\p{M} ・、。！？!?ー～〜.,]+$/u.test(comment)&&comment!=='')return null;
+ const key=comment.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+ // Initial conservative filter; never treat it as comprehensive moderation.
+ if(/殺す|死ね|しね|殺害|脅迫|レイプ|強姦|児童ポルノ|セックス|fuck|rape|kill(?:you)?|https?|www|[0-9]{7,}/u.test(key))return null;
+ return comment;
+}
 export function publicPlayer(p){return {name:p.name,wins:p.wins,losses:p.losses,net:p.wins-p.losses}}
+export function profileFields(p){return {icon:PROFILE_ICONS.includes(p.icon)?p.icon:'fighter',comment:cleanComment(p.comment)??''}}
 export const SECHS_TITLE='Sechs Lichtsäulen';
 function rankedTop(players,now){
  return players.filter(p=>now-p.lastActive<DORMANT_MS&&p.wins+p.losses>0).sort((a,b)=>(b.wins-b.losses)-(a.wins-a.losses)||b.wins-a.wins||a.createdAt-b.createdAt||a.id.localeCompare(b.id)).slice(0,6);
@@ -69,7 +80,7 @@ export function titleHolders(players,now=Date.now()){
  return new Set(rankedTop(players,now).filter(p=>p.wins>=10&&p.wins-p.losses>=6).map(p=>p.id));
 }
 export function titledPlayer(p,players,now=Date.now()){
- return {...publicPlayer(p),...(titleHolders(players,now).has(p.id)?{title:SECHS_TITLE}:{})};
+ return {...publicPlayer(p),...profileFields(p),...(titleHolders(players,now).has(p.id)?{title:SECHS_TITLE}:{})};
 }
 export function leaderboard(players,now=Date.now()){
  const live=players.filter(p=>now-p.lastActive<DELETE_MS),top=rankedTop(live,now);
