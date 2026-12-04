@@ -41,9 +41,22 @@ try{
  try{
   for(const authenticated of [false,true]){
    const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
-   if(authenticated)await ctx.addCookies([{name:cookie.split('=')[0],value:cookie.slice(cookie.indexOf('=')+1),url:base,secure:true,httpOnly:true,sameSite:'Strict'}]);
    const page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
+   if(authenticated){
+    await page.goto(base+'/player',{waitUntil:'domcontentloaded'});
+    const login=await page.evaluate(async password=>{
+     const response=await fetch('/account-api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'アーキン',password})});
+     return {status:response.status,body:await response.json()};
+    },password);
+    assert.equal(login.status,200,'Real browser login');
+    const profile=await page.evaluate(async()=>{
+     const response=await fetch('/account-api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+     return {status:response.status,body:await response.json()};
+    });
+    assert.equal(profile.status,200,'Browser must retain the real login cookie');
+    assert.equal(profile.body.player.name,'アーキン');
+   }
    await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
    const cpu=page.frameLocator('#practiceFrame');
    await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
