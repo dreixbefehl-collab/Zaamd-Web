@@ -26,6 +26,7 @@ export function makeCpuPage(){
   'let localCpu=null,localDifficulty="HARD",rewardTicket=null,events=[],epoch=0,generation=0,rewardStatus="",rewardSent=false,rewardPayload=null,starting=false;',
   'const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";',
   'const localDialogue=()=>window.ZaamdPilotDialogue?.supportsRemote?window.ZaamdPilotDialogue.isEnabled():false;',
+  'function cpuFailureCode(v){return [v?.error,v?.reason].filter(x=>typeof x==="string"&&/^[a-z_]{1,40}$/.test(x)).join(" / ")||"unknown"}',
   'function rewardLabel(){ $("cpuLabel").textContent="CPU戦（戦績対象外）"+(rewardStatus?" ／ "+rewardStatus:"") }',
   'function invalidateReward(){rewardTicket=null;events=[];rewardStatus="報酬対象外";rewardLabel()}',
   'function record(entry){if(!rewardTicket)return;if(entry[0]>durationLimit||events.length>=eventLimit){invalidateReward();return}events.push(entry)}',

@@ -3,8 +3,7 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {playCpuFixture,engine} from './friend-cpu-fixture.test.mjs';
-import {verifyCpuReplay} from './friend-cpu-replay.mjs';
+import {playCpuFixture} from './friend-cpu-fixture.test.mjs';
 import {chromium} from 'playwright-core';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-account-'));
 const base='http://127.0.0.1:8791';
@@ -86,8 +85,9 @@ try{
   await page.evaluate(()=>localStorage.setItem('zaamd-web.pilot-dialogue','on'));
   page.on('response',async res=>{if(res.url().endsWith('/account-api/cpuClaim')){try{claims.push({status:res.status(),body:await res.json(),proof:res.request().postDataJSON()})}catch{}}});
   await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
-  const cpu=page.frameLocator('#practiceFrame'),frame=page.frames().find(f=>f.url().includes('/practice?'))??await new Promise(resolve=>page.on('framenavigated',f=>{if(f.url().includes('/practice?'))resolve(f)}));
+  const cpu=page.frameLocator('#practiceFrame');
   await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
+  const frame=page.frames().find(f=>f.url().includes('/practice?'));assert.ok(frame);
   await pause(1100);await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
   await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='NORMAL'&&rewardTicket?.difficulty==='NORMAL');
   // Select a real issued seed likely to produce a win against NORMAL, without changing it.
