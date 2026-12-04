@@ -62,8 +62,8 @@ try{
   assert.ok(await p.locator('#opponentProfile').getByText('テスト騎士',{exact:true}).isVisible());
   assert.ok(await p.locator('#opponentProfile').getByText('名無しの騎士',{exact:true}).isVisible());
   assert.ok(await p.locator('#opponentProfile').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
-  assert.match(await p.locator('#opponentProfile img').first().getAttribute('src'),/\/assets\/profile-icons\/knight\.webp$/);
-  assert.match(await p.locator('#opponentProfile img').last().getAttribute('src'),/\/assets\/profile-icons\/guest\.webp$/);
+  assert.match(await p.locator('#opponentProfile .player-card').filter({hasText:'テスト騎士'}).locator('img').getAttribute('src'),/\/assets\/profile-icons\/knight\.webp$/);
+  assert.match(await p.locator('#opponentProfile .player-card').filter({hasText:'名無しの騎士'}).locator('img').getAttribute('src'),/\/assets\/profile-icons\/guest\.webp$/);
   await p.waitForFunction(()=>[...document.querySelectorAll('#opponentProfile img')].length===2&&[...document.querySelectorAll('#opponentProfile img')].every(img=>img.complete&&img.naturalWidth===320&&img.naturalHeight===320));
  }
  await a.locator('#ready').click();await b.locator('#ready').click();
