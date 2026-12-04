@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 9cf765c2c8402c6acf8874bb71bb3ce30754e226。画像run 47272191742 とチップ基盤run 47272554530 は全工程合格。CPU再現試作HEAD 34de021e8cbfea5d29ec95bd279aa3578529102f / run 47272852828: [{"id":144839405264,"status":"completed","conclusion":"success"}]。今回HEADはCPU報酬ID・確定処理の部品と3難易度の再現ベンチマークを追加。新run: [{"id":47273101354,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = c70161fc873282f192648ab669769887b0d332ee。画像run 47272191742、チップ基盤run 47272554530、CPU再現試作run 47272852828 は全工程合格。チケット/3難易度測定run 47273101354: [{"id":144840232117,"status":"in_progress","conclusion":null}]。今回HEADで認証付きチケット発行・再現検証専用DO・アカウントへの原子的報酬確定を検証ブランチで接続。新run: [{"id":47273408007,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -45,6 +45,12 @@
 - 再現テストでNORMAL/HARD/GAMERの完走・ログサイズ・再現処理時間を計測するよう変更。CPU tickを意図的に省略する操作も検出。GitHub Actionsで計測、実測結果は未確認。通常ゲームは変更しない。
 - Cloudflare公式の通常Free WorkerはHTTP CPU 10ms、DOのドキュメントでは呼出し既定30秒。実際の契約・runtime・CPU使用量は未確認。全再現は本番対戦と同じDOの処理を長時間占有させないこと。必要なら検証専用DO/分割・通信負荷制限を検討。課金プランへ無断移行禁止。
 - 次: 新runの結果と計測値を確認。再現結果を実アカウントへ付与する前に、安全なルーティング、トランザクション、通信失敗時の再送、難易度固定と試合終了演出を設計・実装。公開は行わない。
+
+## CPU報酬サーバー接続（2026-12-04）
+- player-service.mjs / player-cpu-reward.mjs / friend-worker.js / wrangler.jsonc に認証付きcpuTicket/cpuClaimを実装。cpuClaimから内部専用のcontext予約・検証用DO・settleへ分ける。結果は既存アカウント格納のトランザクションで確定。外部から内部verdictを直接送れない。別アカウント・期限・重複・不正ログ・並行受領を拒否。45秒の予約/最大3試行は暫定の負荷保護。検証DOは試合ID別、通常対戦と同じDOを長時間占有しない。wrangler v2 migration は検証ブランチのみ。Cloudflareへ未デプロイ。
+- player-cpu-service.test.mjs を追加し、認証・予約・無効証明・再試行・5チップ一回だけ・ランキング非反映を検証する。テスト/本番Workerデプロイ前のテスト設定に追加。実際のHTTP/DO構成はまだローカル統合試験が必要。
+- 未実装: CPU画面へのチケット/seed/記録接続、勝利時の申請/再送・報酬表示、ゲスト/オフライン/画面非表示・RPSタイムアウト時の扱い、対人勝利のチップ獲得表示。CPU再現の計測値・本番Free環境のCPU/通信負荷は未確定。既存ルールの無断変更・課金移行・本番公開禁止。
+- 次は新runの合否と前runのベンチマークを確認。CPU画面へ接続する際、チケット発行に失敗してもCPU戦は開始/継続させ、報酬未確定を正確に表示する。記録制限・時計・再送・マッチング移行との競合をテストする。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
