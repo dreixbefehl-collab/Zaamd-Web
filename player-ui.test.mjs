@@ -22,6 +22,7 @@ try{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
   if(action==='register'&&body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}
   if(action==='login'&&body.name===player.name&&body.password===password){signed=true;return route.fulfill({json:{player}})}
+  if(action==='updateProfile'&&signed){Object.assign(player,{icon:body.icon,quoteId:body.quoteId});return route.fulfill({json:{player}})}
   if(action==='profile'&&signed)return route.fulfill({json:{player}});
   if(action==='logout'||action==='delete'){signed=false;return route.fulfill({json:{deleted:true}})}
   return route.fulfill({status:401,json:{error:'invalid_credential'}});
@@ -37,6 +38,12 @@ try{
  await page.locator('#profile').waitFor({state:'visible'});
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
+ assert.equal(await page.locator('#profileComment option').count(),83);
+ await page.locator('#profileIcon').selectOption('knight');
+ await page.locator('#profileComment').selectOption('王:database');
+ await page.locator('#editProfile button').click();
+ await page.getByText('プロフィールを保存しました。',{exact:true}).waitFor();
+ assert.equal(player.icon,'knight');assert.equal(player.quoteId,'王:database');
  await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});
  await page.locator('#loginName').fill('アーキン');await page.locator('#loginPassword').fill(password);await page.locator('#login button').click();
  await page.locator('#profile').waitFor({state:'visible'});
