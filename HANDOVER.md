@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 2d2e8edfdfbd1058236a5e95c737683a2af16ce8。run 47297619920 全ジョブ成功。main 8dedcad1c971f69c4fcec3ff77936425aa6476b1 本番公開成功・ユーザー実機好評。NEWS/INFORMATION告知のみmain b3fca3303b78068fad1c09e0405246c63bb96691へ追加、公開Actions [{"id":47300858041,"name":"Deploy website","status":"in_progress","conclusion":null}]。
+- 検証: UI公開 8dedcad1c971f69c4fcec3ff77936425aa6476b1 は実機好評。告知 b3fca3303b78068fad1c09e0405246c63bb96691 Pages run 47300858041 成功。新main b9d809279b2a4bed0984cdec5c16b4eff250e1b5 最新NEWSタイトル下自動表示・INFORMATION整理、公開Actions [{"id":47301385470,"name":"Deploy website","status":"in_progress","conclusion":null}]。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -242,6 +242,11 @@
 - ユーザーが新UIを実機確認し「かなり良くなってる」と評価。NEWSとINFORMATIONへのCPU待機機能の告知を依頼。
 - main b3fca3303b78068fad1c09e0405246c63bb96691：index.htmlのINFORMATIONにCPU戦しながら自動マッチング・3難易度を短く追加。news.html最上段に12月4日付ONLINE更新記事、登録者の勝利報酬1/3/5 CHIP・アイコン交換・無料ゲスト利用・ランキング戦績対象外を明記、ONLINEへのリンクを追加。旧ONLINE記事の導線を現行仕様に更新し、NEWSの下部にも既存デザインのTOP MENUリンクを追加。変更はこの2ファイルのみ。ゲーム・サーバー処理変更なし。
 - 公開Actions [{"id":47300858041,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages公開成功を確認する。
+
+## 最新NEWSの常設導線（2026-12-04）
+- ユーザー要望によりINFORMATIONは基本紹介のみとし、直前に追加したONLINE告知と旧FRIEND β告知を削除（NEWS記事は保存）。
+- main b9d809279b2a4bed0984cdec5c16b4eff250e1b5：タイトル画像直下・PLAYERランキング上に最新NEWSを1件だけ日付・見出し・詳細リンクで表示。Pagesビルドで scripts/latest-news.py がnews.htmlの日付最新記事を抽出して静的カード生成。同日記事は先頭優先。今後の告知はnews.html上部に記事追加すれば自動反映。記事固有リンクで該当detailsを自動展開。ゲームやWorkerに変更なし。
+- 前回告知のPages run 47300858041成功確認。今回 [{"id":47301385470,"name":"Deploy website","status":"in_progress","conclusion":null}] の公開結果を確認する。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
