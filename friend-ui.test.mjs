@@ -66,6 +66,7 @@ try{
  assert.ok(await white.locator("#pboard .future-range").count()>0);
  assert.ok(await cell(white,27).locator(".cell-label").getByText("Pu0",{exact:true}).isVisible());
  for(const page of [white,black]){const sizing=await page.locator("#pboard").evaluate(board=>{const cell=board.querySelector("button:has(.stats)"),img=cell.querySelector("img"),label=cell.querySelector(".cell-label");const b=cell.getBoundingClientRect(),i=img.getBoundingClientRect(),l=label.getBoundingClientRect();return {board:board.getBoundingClientRect().width,viewport:innerWidth,image:i.height/b.height,label:l.height/b.height,overflow:label.scrollWidth>label.clientWidth+1}});assert.ok(sizing.board>=sizing.viewport*.90,JSON.stringify(sizing));assert.ok(sizing.image>=.90,JSON.stringify(sizing));assert.ok(sizing.label<=.25,JSON.stringify(sizing));assert.equal(sizing.overflow,false,JSON.stringify(sizing));}
+ for(const p of [white,black]){assert.equal(await p.locator(".remote-audio-controls #musicToggle").count(),1);assert.equal(await p.locator(".battle-hud .hud-card").count(),9);assert.equal(await p.locator("#clockSelf").isVisible(),true);}
  assert.equal(await white.locator("#battleDialogue").getAttribute("aria-pressed"),"true");assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"true");
  await black.locator("#battleDialogue").click();assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"false");assert.equal(await white.locator("#battleDialogue").getAttribute("aria-pressed"),"true");await black.locator("#battleDialogue").click();
  const before=await white.locator("#pboard").boundingBox();
@@ -98,7 +99,7 @@ try{
  const whiteTimeline=await at(white),blackTimeline=await at(black);
  assert.deepEqual(whiteTimeline,blackTimeline);
  assert.equal(whiteTimeline.count,9);assert.equal(rooms[code].game.battle.lastAction.kind,"move");
- assert.ok(await white.getByText("TURN 02 / 30",{exact:true}).isVisible());
+ assert.ok(await white.getByLabel("TURN 02 / 30",{exact:true}).isVisible());
  assert.equal(await cell(white,move.b).locator("img").count(),1);
  for(const page of [white,black]){
   const fits=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
