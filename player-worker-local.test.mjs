@@ -3,7 +3,8 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {playCpuFixture} from './friend-cpu-fixture.test.mjs';
+import {playCpuFixture,engine} from './friend-cpu-fixture.test.mjs';
+import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {chromium} from 'playwright-core';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-account-'));
 const base='http://127.0.0.1:8791';
@@ -38,6 +39,7 @@ try{
  // Test actual bundled Worker HTML, real CSP and actual account API in Chromium.
  // Mock-HTML tests do not detect bundler-generated references in serialized functions.
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ const fxSource=await readFile('battle-effects.js','utf8');
  try{
   for(const authenticated of [false,true]){
    const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
@@ -57,6 +59,8 @@ try{
     assert.equal(profile.status,200,'Browser must retain the real login cookie');
     assert.equal(profile.body.player.name,'アーキン');
    }
+   // Use the repository's actual effects script, not a disabled animation stub.
+   await page.route('https://dreixbefehl-collab.github.io/**',route=>new URL(route.request().url()).pathname.endsWith('/battle-effects.js')?route.fulfill({contentType:'application/javascript',body:fxSource}):route.abort());
    await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
    const cpu=page.frameLocator('#practiceFrame');
    await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
@@ -69,6 +73,62 @@ try{
    await ctx.close();
   }
   console.log('Actual bundled Worker browser: guest and registered CPU startup, hand and cancellation passed.');
+  // Separate account, genuine login/ticket, real time and real animation code.
+  // This must use the Worker-generated HTML and its isolated replay verifier.
+  const name='報酬ブラウザ試験',password2='browser reward test 123';
+  const reg=await good(acct('register',{name,password:password2,agreed:true},'','192.0.2.19'));
+  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+  const page=await ctx.newPage(),errors=[],claims=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://dreixbefehl-collab.github.io/**',route=>new URL(route.request().url()).pathname.endsWith('/battle-effects.js')?route.fulfill({contentType:'application/javascript',body:fxSource}):route.abort());
+  await page.goto(base+'/player',{waitUntil:'domcontentloaded'});
+  assert.equal(await page.evaluate(async ({name,password})=>(await fetch('/account-api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,password})})).status,{name,password:password2}),200);
+  await page.evaluate(()=>localStorage.setItem('zaamd-web.pilot-dialogue','on'));
+  page.on('response',async res=>{if(res.url().endsWith('/account-api/cpuClaim')){try{claims.push({status:res.status(),body:await res.json(),proof:res.request().postDataJSON()})}catch{}}});
+  await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
+  const cpu=page.frameLocator('#practiceFrame'),frame=page.frames().find(f=>f.url().includes('/practice?'))??await new Promise(resolve=>page.on('framenavigated',f=>{if(f.url().includes('/practice?'))resolve(f)}));
+  await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
+  await pause(1100);await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
+  await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='NORMAL'&&rewardTicket?.difficulty==='NORMAL');
+  // Select a real issued seed likely to produce a win against NORMAL, without changing it.
+  let planned=false;
+  for(let n=0;n<8;n++){
+   const t=await frame.evaluate(()=>rewardTicket);
+   const p=playCpuFixture(t);
+   if(p.verdict.won&&p.stats.round<=20){planned=true;break}
+   await pause(1100);await frame.evaluate(()=>startCpu());
+   await frame.waitForFunction(()=>!starting&&!busy&&rewardTicket?.difficulty==='NORMAL');
+  }
+  assert.ok(planned,'Could not find a short legal winning NORMAL match');
+  assert.equal(await frame.evaluate(()=>!!window.ZaamdBattleEffects&&window.ZaamdPilotDialogue?.isEnabled()),true);
+  const played=await frame.evaluate(async()=>{
+   const player=createLocalCpu(cpuEngine,makeRandom(888),0,'HARD',true);
+   const end=Date.now()+240000,wait=ms=>new Promise(r=>setTimeout(r,ms));
+   while(Date.now()<end){
+    if(busy||starting||!game){await wait(100);continue}
+    const g=game,side=g.white==='host'?'white':'black';
+    if(g.battle?.result)return {won:g.battle.result.winner===side,round:g.battle.round,reason:g.battle.result.reason};
+    if(g.phase==='rps'&&!g.submitted&&Date.now()>=rpsLock)await run('hand',{value:'paper',round:g.round});
+    else if(g.phase==='unit_winner'&&g.winner==='host'||g.phase==='unit_loser'&&g.winner==='guest')await run('unit',{value:'KING'});
+    else if(g.phase==='side'&&g.winner==='host')await run('side',{value:'white'});
+    else if(g.phase==='placement'&&g.placing===side){
+     if(!g.pool.length)await run('confirm',{side});
+     else{const index=(side==='white'?[27,31,32,33]:[7,1,2,3]).find(i=>!g.board[i]);await run('place',{side,index,value:g.pool[0]})}
+    }else if(g.phase==='battle'&&g.battle.turn===side&&cpuAt()>=g.battle.startedAt&&cpuAt()<g.battle.deadline){
+     const command=player.chooseBattle(g.battle,cpuAt());if(command)await run('battle',{command,revision:g.battle.revision});
+    }else await wait(100);
+   }
+   throw Error('Timed out in actual animated game');
+  });
+  assert.equal(played.won,true,JSON.stringify(played));
+  await page.waitForFunction(()=>document.querySelector('#pendingCpuRewardText')?.textContent.includes('CHIP 獲得')||document.querySelector('#pendingCpuRewardText')?.textContent.includes('確認できませんでした'),{},{timeout:60000});
+  assert.equal(claims.length,1,JSON.stringify(claims.map(x=>({status:x.status,body:x.body}))));
+  console.log(JSON.stringify({test:'actual_animated_browser_claim',status:claims[0].status,body:claims[0].body,played,events:claims[0].proof.events.length,maxStepGap:Math.max(...claims[0].proof.events.slice(1).map((e,i)=>e[0]-claims[0].proof.events[i][0]))}));
+  assert.equal(claims[0].status,200,JSON.stringify(claims[0].body));
+  assert.equal(claims[0].body.receipt.awarded,1);
+  assert.deepEqual(errors,[]);
+  await page.locator('#cancelMatch').click();await ctx.close();
+  await good(acct('delete',{confirm:true},reg.cookie.split(';')[0],'192.0.2.19'));
  }finally{await browser.close()}
  await pause(1100);
  assert.equal((await good(acct('profile',{},cookie))).body.player.name,'アーキン');
