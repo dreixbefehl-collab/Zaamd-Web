@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = a4af8de0e064faac36bee599f69348954f23280a。前回の補填/対人勝利表示run 47274181488 は全工程合格。報酬保護run 47274449620: [{"id":144844683947,"status":"completed","conclusion":"success"}]。今回HEADで合法なCPU勝利から実再現・アカウント残高確定までのNode/ブラウザ試験追加。新run: [{"id":47274802023,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = ad9215a4ea67a71871335c79b05d0088681607f1。報酬保護run 47274449620 全工程合格。CPU勝利統合試験run 47274802023: [{"id":144845856065,"status":"completed","conclusion":"success","steps":[{"name":"Set up job","conclusion":"success"},{"name":"Run actions/checkout@v4","conclusion":"success"},{"name":"Run actions/setup-node@v4","conclusion":"success"},{"name":"Test existing rules and practice","conclusion":"success"},{"name":"Prepare verified BGM durations","conclusion":"success"},{"name":"Test mobile browser with mocked network only","conclusion":"success"},{"name":"Post Run actions/setup-node@v4","conclusion":"success"},{"name":"Post Run actions/checkout@v4","conclusion":"success"},{"name":"Complete job","conclusion":"success"}]}]。今回HEADで実workerdローカルHTTP/SQLiteの報酬試験を追加。新run: [{"id":47275025798,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -71,6 +71,10 @@
 - friend-cpu-fixture.test.mjs（テスト専用の合法対局生成器、CPUとプレイヤーの乱数を分離）、player-cpu-win.test.mjs（本物の合法勝利記録→再現検証→認証付き取引→残高1・戦績不変を確認）、friend-cpu-win-ui.test.mjs（モバイルブラウザ上の実画面run/cpuTickを仮想時刻で最後まで動かし、実再現/アカウント処理で報酬を確定）を追加。テスト用seedは試験ストレージのみ固定。ネットワークはモック、実Cloudflareにはアクセスしない。ゲームルールや本番機能は変更していない。Actionsに両試験を追加、公開時の事前試験にも組み込み。
 - 次: 今回runの合否を確認。ブラウザ試験で時刻/演出/記録の不整合があれば原因を特定して修正。実Worker/DOのローカルHTTP統合試験、全難易度の報酬実証、通信失敗再送、長期戦/タイムアウト/画面非表示の扱い、無料基盤の負荷、GAMER強さの確認は残る。未公開。
  
+## ローカルWorker統合試験（2026-12-04）
+- 既存 player-worker-local.test.mjs に本物のサーバー発行NORMALチケット・合法な勝利記録・実経過時間検査・専用検証DO・残高1確定・二重受取防止を追加。ゲストの受取、公開HTTPから内部確定API呼出し、不正証明を拒否。対人マッチ中断補填2・対人勝利10で合計13、CPU戦績非加算、COMMUNITY等の既存検証も維持。テスト用のランダムな対局で勝利記録を生成するため、12試行以内に勝てない場合は試験失敗。経過時間のため最大180秒待機するテスト。実行はGitHub Actionsの別ジョブ local-worker で Wrangler local / SQLite。クラウドへのデプロイ・本番通信はしない。実際の無料プランのCPU/ストレージ制限とは別。
+- 次: 先行runのブラウザ結果・新runの両ジョブの結果確認。不具合があればログに基づき修正。全難易度の勝利受取、長期戦/非表示/RPSタイムアウト、無料基盤の実負荷、GAMERの実戦評価、最終公開判定は残る。
+
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
 2. ブラウザ試験でCPU単独/通信断/待機解除/2人マッチ/対戦切替/戦績非反映/ゲストと登録者/勝敗表示/プロフィール変更保存を確認。テストが対象を網羅しない場合だけ追加。12アイコン素材が公開アセットに実在し、表示されるかも確認する。
