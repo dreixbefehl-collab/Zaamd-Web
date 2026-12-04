@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = c36d6e7f617369e1b233c17d54bc14964728a42f。ローカルWorker試験run 47275025798 は両ジョブ合格（NORMAL報酬処理112ms、2758B、試験対局28721ms）。RPS時間切れ対策run 47275309354: [{"id":144847517656,"name":"test","status":"completed","conclusion":"success"},{"id":144847517897,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADで長期対局の合法勝利、報酬確定後の応答喪失・再読込・再申請の検証を追加。期限切れ検証リースは再確認可能に修正。新run: [{"id":47275575993,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 69ac08aaf0241ac97ff33572cf34bddba87b5882。RPS時間切れ対策run 47275309354 両ジョブ合格。長期対局・報酬応答喪失run 47275575993: [{"id":144848396663,"name":"test","status":"in_progress","conclusion":null},{"id":144848397154,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADで3難易度の合法勝利・実残高確定試験と難易度比較試験追加。新run: [{"id":47275804178,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -83,6 +83,11 @@
 - friend-cpu-fixture.test.mjs に人間側の準備待ち/思考時間を追加。player-cpu-win.test.mjs で自動RPS後、準備10分・手番15秒思考を挟む合法NORMAL勝利と実際のアカウント確定を検証、イベント数とサイズを出力する。
 - friend-cpu-win-ui.test.mjs は実際の報酬確定の後にHTTP応答を切断し、残高が1のまま、同じタブ再読み込み後に保全済み証明を再送し、二重加算されず表示が復旧することを確認する。新規チケットが未確定証明を上書きしないことも検査。モック通信・テスト時計であり、本番環境は未検証。
 - 検証リース期限切れ（invalid_lease）は一時エラーとして再確認を許可。長時間バックグラウンド停止時のCPU手番欠落、45分/5000イベント上限、ブラウザ終了後の保全は残る制約。無料枠の実環境負荷、HARD/GAMERの合法勝利の報酬受取、GAMER実戦評価、新run両ジョブの合否確認を残す。本番変更なし。
+
+## 全難易度報酬・難易度比較試験（2026-12-04）
+- player-cpu-difficulties.test.mjs を追加。NORMAL/HARD/GAMERに対し同一HARDプレイヤー方策・同じ6seedで合法対局、CPU勝数・プレイヤー勝数・イベント数・実行時間を出力する。サンプルが少なく、対人の強さや難易度順序を保証する試験ではない。
+- 各難易度の合法勝利証明を再現し認証付き残高確定、再申請、戦績非加算を検査。1/3/5CHIPで合計9CHIP。比較対局で勝利がなければGAMER方策・異なるユニット/先後/seedの最大24試行で勝利証明を探す。見つからない場合は試験未達として失敗する。テストストレージだけseed固定、実際の報酬処理を通す。既存ゲームロジックやGAMERのAIは変更しない。CIと公開前テストに追加。
+- 次: 先行runの全結果・新runの結果とサンプルログを確認。長期対局・負荷実測とGAMERの比較を報告。実環境の無料枠負荷・実機プレイは別途確認。必要ならGAMER調整を独立工程とし、ユーザー合意前に本番公開しない。残る制約（長時間非表示、タブ終了、チケット期限、試行回数）も公開判断時に明示する。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
