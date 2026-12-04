@@ -3,7 +3,8 @@ import {cpuEngineSource} from './friend-cpu-engine.mjs';
 import {createCpuSession} from './friend-cpu.mjs';
 import {PROOF_VERSION,seededRandom,verifyCpuReplay} from './friend-cpu-replay.mjs';
 const E=Function('return '+cpuEngineSource)();
-const ticket={version:PROOF_VERSION,difficulty:'NORMAL',seed:123};
+for(const difficulty of ['NORMAL','HARD','GAMER']){
+const ticket={version:PROOF_VERSION,difficulty,seed:123};
 const random=seededRandom(123),random2=seededRandom(123);
 assert.deepEqual(Array.from({length:20},()=>random()),Array.from({length:20},()=>random2()));
 const cpu=createCpuSession(E,seededRandom(ticket.seed),0,ticket.difficulty,true);
@@ -34,6 +35,7 @@ assert.deepEqual(verifyCpuReplay(E,ticket,events),{verified:false,reason:'unfini
 assert.equal(verifyCpuReplay(E,ticket,[[0,'request','status',{token:'x'}]]).verified,false);
 assert.equal(verifyCpuReplay(E,ticket,[[0,'win','NORMAL',{}]]).verified,false);
 assert.equal(verifyCpuReplay(E,ticket,[[6000,'step',true]]).verified,false);
+assert.deepEqual(verifyCpuReplay(E,ticket,[[1000,'request','status',{}],[2000,'request','status',{}],[3000,'request','status',{}]]),{verified:false,reason:'missing_cpu_tick'});
 assert.equal(verifyCpuReplay(E,ticket,[[15000,'step',true]]).verified,false);
 // Run a complete legal game; outcome is computed by replay, not reported by client.
 for(let i=0;i<3000&&!v.body.game.battle.result;i++){
@@ -43,8 +45,10 @@ for(let i=0;i<3000&&!v.body.game.battle.result;i++){
  }else step(700);
 }
 const result=v.body.game.battle.result;assert.ok(result,'game should finish');
-const verified=verifyCpuReplay(E,ticket,events);
-assert.deepEqual(verified,{verified:true,won:result.winner===mine,difficulty:'NORMAL',elapsed:at});
+const start=performance.now();const verified=verifyCpuReplay(E,ticket,events);const elapsedMs=performance.now()-start;
+assert.deepEqual(verified,{verified:true,won:result.winner===mine,difficulty,elapsed:at});
+console.log(JSON.stringify({benchmark:'cpu_replay',difficulty,wallMs:Math.round(elapsedMs),events:events.length,bytes:Buffer.byteLength(JSON.stringify(events)),winner:result.winner}));
 assert.equal(verifyCpuReplay(E,ticket,[...events,[at,'step',true]]).verified,false);
 const forged=structuredClone(events);const move=forged.find(e=>e[2]==='battle');if(move){move[3].revision=999999;assert.equal(verifyCpuReplay(E,ticket,forged).verified,false)}
-console.log('CPU replay prototype: deterministic full game, server-derived result and malformed proof rejection passed');
+}
+console.log('CPU replay prototype: deterministic full games for all difficulties and malformed proof rejection passed');

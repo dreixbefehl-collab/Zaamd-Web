@@ -15,12 +15,13 @@ export function verifyCpuReplay(engine,ticket,events){
  try{
   // Relative timestamps avoid trusting the device's wall clock.
   const cpu=createCpuSession(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
-  let previous=0,last=null;
+  let previous=0,lastStep=0,last=null;
   for(const e of events){
    if(!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<previous||e[0]>MAX_DURATION||e[0]-previous>5000)return invalid('invalid_time');
    const [at,kind,action,data]=e;previous=at;
+   if(at-lastStep>2500)return invalid('missing_cpu_tick');
    let v;
-   if(kind==='step'&&e.length===3&&typeof action==='boolean')v=cpu.step(at,action);
+   if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
     // Never forward client-supplied seat, room code, token or injected result.
     const allowed={status:['dialogue'],hand:['value','round','dialogue'],unit:['value','dialogue'],side:['value','dialogue'],place:['side','index','value','dialogue'],confirm:['side','dialogue'],battle:['command','revision','dialogue']}[action];

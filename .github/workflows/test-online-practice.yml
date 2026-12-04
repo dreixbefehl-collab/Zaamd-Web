@@ -21,6 +21,7 @@ jobs:
           node friend-battle.test.mjs
           node friend-cpu.test.mjs
           node friend-cpu-replay.test.mjs
+          node player-cpu-reward.test.mjs
           node player-account.test.mjs
           node player-service.test.mjs
           node player-integration.test.mjs
