@@ -31,7 +31,7 @@ export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThin
    if(lastPlayerRevision!==battle.revision){lastPlayerRevision=battle.revision;thinkUntil=at+playerThinkMs}
    if(at<thinkUntil){tick();continue}
    const command=player.chooseBattle(battle,at);assert.ok(command);req('battle',{command,revision:battle.revision});
-  }else tick(cpuTickDelayMs&&battle.turn!==mine&&at>=battle.startedAt?cpuTickDelayMs:700);
+  }else tick(cpuTickDelayMs&&battle.turn!==mine?cpuTickDelayMs:700);
  }
  assert.ok(v.body.game.battle.result,'fixture must finish');
  const verdict=verify?verifyCpuReplay(engine,ticket,events):{won:v.body.game.battle.result.winner===mine,elapsed:at,difficulty:ticket.difficulty};
