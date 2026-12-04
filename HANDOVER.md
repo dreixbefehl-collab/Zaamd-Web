@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 2d2e8edfdfbd1058236a5e95c737683a2af16ce8。run 47297619920 全ジョブ成功。PR #8統合済み main 8dedcad1c971f69c4fcec3ff77936425aa6476b1。公開Actions [{"id":47298663177,"name":"Test COMMUNITY (not public)","status":"completed","conclusion":"success"},{"id":47298663189,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47298663181,"name":"Deploy COMMUNITY","status":"in_progress","conclusion":null},{"id":47298663188,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開・実機確認未完了。
+- 検証: prototype/online-cpu-practice = 2d2e8edfdfbd1058236a5e95c737683a2af16ce8。run 47297619920 全ジョブ成功。PR #8 main 8dedcad1c971f69c4fcec3ff77936425aa6476b1 本番公開成功。Worker deploy/account-smoke 47298663189、COMMUNITY 47298663181、Pages 47298663188、COMMUNITY試験 47298663177 全ジョブ成功。ユーザー実機表示確認のみ未完了。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -233,6 +233,10 @@
 - run 47297619920 の4ジョブ全成功。無料アイコン中央独立、既存12枚の6行2列整列、BGM移動・退出回帰、9枠HUD、CPU戦中難易度ロック、実Worker報酬、COMMUNITY両画面の上下リンクを検証。
 - PR #8 をmainへマージ。main 8dedcad1c971f69c4fcec3ff77936425aa6476b1。公開Actions [{"id":47298663177,"name":"Test COMMUNITY (not public)","status":"completed","conclusion":"success"},{"id":47298663189,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47298663181,"name":"Deploy COMMUNITY","status":"in_progress","conclusion":null},{"id":47298663188,"name":"Deploy website","status":"in_progress","conclusion":null}]。旧公開main d7008b15bf660a6ccf2f2f5e1ac20836c334ce91。
 - 次: 公開Actions全成功確認後、スマホ実機表示を確認する。ルール・CPU性能・チップ・登録データに変更なし。
+
+## HUD・アイコン整列の公開完了（2026-12-04）
+- PR #8 main 8dedcad1c971f69c4fcec3ff77936425aa6476b1 の公開成功確認。Worker deploy/account-smoke、COMMUNITY、Pages、COMMUNITY試験の全ジョブがsuccess。最新正常公開コミットは 8dedcad1c971f69c4fcec3ff77936425aa6476b1。
+- 無料アイコンの中央独立、12人の2列整列、戦闘HUD枠、BGM/SE/セリフ横並び、CPU戦中難易度ロック、COMMUNITY上下リンクが公開済み。ユーザーのスマホでの表示確認のみ未完了。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
