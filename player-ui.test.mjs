@@ -36,7 +36,7 @@ try{
  assert.ok(await page.locator('#lcOpen').isVisible());
  await page.locator('#trOpen').click();assert.equal(await page.locator('#playerHub').isVisible(),false);
  await page.locator('#trBack').click();assert.equal(await page.locator('#playerHub').isVisible(),true);
- await page.goto(origin+'/player');
+ await page.goto(origin+'/player');assert.equal(await page.locator('.home-link').count(),2);
  await page.locator('#name').fill('アーキン');await page.locator('#password').fill(password);await page.locator('#agreement').check();
  await page.locator('#register button').click();assert.equal(registerCalls,0);assert.equal(await page.locator('#passwordConfirm').evaluate(e=>e.validity.valueMissing),true);
  await page.locator('#passwordConfirm').fill('wrong password');assert.equal(await page.locator('#passwordError').isVisible(),true);

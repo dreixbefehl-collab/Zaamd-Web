@@ -63,7 +63,7 @@ try{
    await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
    const cpu=page.frameLocator('#practiceFrame');
    await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
-   assert.match(await cpu.locator('#cpuLabel').innerText(),authenticated?/勝利でチップ獲得/:/ゲスト：報酬対象外/);
+   assert.equal(await cpu.locator('#cpuLabel').getAttribute('data-reward-state'),authenticated?'勝利でチップ獲得':'ゲスト：報酬対象外');assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);
    await cpu.getByRole('button',{name:'パー',exact:true}).click();
    await cpu.locator('.rps-summary').waitFor({timeout:10000});
    await page.locator('#cancelMatch').click();
