@@ -103,13 +103,24 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   for(const a of E.legal(b)){
    const n=E.applyBattle(b,side,a,at,b.revision).state;if(!n)continue;
    if(n.result?.winner===side)return a;
-   candidates.push({a,n,v:gamerValue(n,side)});
+   // An unsupported melee that trades a valuable unit for a smaller one
+   // is not a good fallback when the search budget runs out.
+   let penalty=0;
+   if(a.kind==="melee"&&!n.result&&n.score[side]===b.score[side]){
+    const attacker=E.top(b,a.a),target=E.top(b,a.b);
+    if(attacker&&target&&material(attacker)>material(target)){
+     const incoming=n.cells.some((_,i)=>E.top(n,i)?.side===enemy&&E.ranges(n,i).get(a.b)?.active);
+     const covered=n.cells.some((_,i)=>i!==a.b&&E.top(n,i)?.side===side&&E.ranges(n,i).get(a.b)?.active);
+     if(incoming&&!covered)penalty=2*(material(attacker)-material(target))+3;
+    }
+   }
+   candidates.push({a,n,penalty,v:gamerValue(n,side)-penalty});
   }
   candidates.sort((x,y)=>y.v-x.v);
   if(!candidates.length)return null;
   // Search a small beam; include a non-attacking alternative when available.
   const beam=candidates.slice(0,6),quiet=candidates.find(x=>["move","accelerate","merge","deploy","transform"].includes(x.a.kind));
-  if(quiet&&!beam.includes(quiet))beam.push(quiet);
+  if(quiet){const i=beam.indexOf(quiet);if(i>=0)beam.splice(i,1);beam.unshift(quiet)}
   let best=null,bestValue=-Infinity;
   for(const c of beam){
    if(Date.now()-start>limit&&best)break;
@@ -122,7 +133,7 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
     if(worst<=-100000)break;
    }
    if(!complete)break;
-   const score=Number.isFinite(worst)?(worst<=-100000?worst:0.8*worst+0.2*c.v):c.v;
+   const score=Number.isFinite(worst)?(worst<=-100000?worst:0.8*worst+0.2*c.v-c.penalty):c.v;
    if(score>bestValue){best=c.a;bestValue=score}
   }
   return best??candidates[0].a;
