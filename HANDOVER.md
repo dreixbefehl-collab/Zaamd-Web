@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = b9bbea759d01f6e541883a01f4eb5504ce8c4ba7。本番main 56933cdcc9db7f399f6666b66b3c01aba993a266。実機GAMER勝利5CHIP、PLAYER残高8CHIP確認。新規登録のパスワード確認入力・登録/ログイン表示切替を追加。新run [{"id":47290815091,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 07de613df295eccdf3c97d5813fa87d490290d4b。本番main 56933cdcc9db7f399f6666b66b3c01aba993a266。パスワード改善単独run 47290815091全ジョブ成功。ユーザー要望によりアイコン画像・パイロット名選択、対戦準備UI整理を追加。新run [{"id":47292315907,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -196,6 +196,12 @@
 - 実ボタン報酬修正のWorker run 47287592243全ジョブ成功。Pages run 47287592197 [{"status":"completed","conclusion":"success"}]。ユーザー実機で旧HARD勝利報酬3CHIP復元、GAMER20ターン王冠3勝利で5CHIP獲得、PLAYER所持8CHIPを画像確認。実機の報酬不具合解消を確認。セリフ選択欄のパイロット名は識別用、対戦相手にはlineのみ表示。
 - ユーザーから登録時の入力間違い対策要望。HEAD b9bbea759d01f6e541883a01f4eb5504ce8c4ba7：PLAYER新規登録に必須のパスワード確認欄、一致しない場合送信阻止・インライン警告、登録2欄とログイン欄それぞれ任意の表示切替、初期非表示・成功後クリア/非表示。確認入力は送信しない。認証API・既存アカウント・パスワード保存・チップ・ルール変更なし。
 - player-ui.test.mjsで空欄・不一致・表示切替・登録/ログイン成功・成功後クリア試験、player-worker-local.test.mjsで実Workerフォーム登録/ログインおよび既存報酬試験追加。run [{"id":47290815091,"status":"in_progress","conclusion":null}]。未公開。全ジョブ成功後に本番反映。
+
+## PLAYER・対戦準備UI改善（2026-12-04）
+- パスワード改善単独run 47290815091全ジョブ成功。ユーザーはこれと以下のUI改善を一緒に実施希望。独自のユニット分類・追加説明・アイコン選択時の駒記号併記は不要と明示。
+- HEAD 07de613df295eccdf3c97d5813fa87d490290d4b：PLAYERの文字だけのselectを開閉式の画像付き2列アイコン一覧13枚へ変更。既存PROFILE_QUOTESのパイロット名・画像・無料/所有済み/価格のみ。砲・剣・盾はDATABASEとPROFILE_QUOTESでもそれが正式パイロット名。プレビュー・選択・交換・保存処理維持。交換ボタンをアイコン直下へ移動。
+- 共通FRIEND/ONLINE/CPUの準備画面：ジャンケン結果を自分/勝敗/相手の一つの表示に統合、重複文・未選択表示を削除。現在の操作見出しを強調。3ユニット選択ボタンに既存の白リーダー駒画像を添付、選択済みユニットもリーダー駒で識別。追加の性能分類・説明なし。バトル本体、ルール、CPU・報酬・通信・既存アカウントは変更なし。
+- player-ui.test.mjsを実カード操作に変更、CPUの旧結果文を参照する試験を新結果要素へ更新。新run [{"id":47292315907,"status":"in_progress","conclusion":null}]。全ジョブ合格確認後に本番へ反映。実機表示未確認。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
