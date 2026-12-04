@@ -176,10 +176,12 @@ export default {
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
         if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
+        const cookie=readSession(request);
+        if((action==='cpuTicket'||action==='cpuClaim')&&!cookie)return json({error:'invalid_credential'},401);
         const body=await smallBody(request,action==='cpuClaim'?240000:2048);if(!body)return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
-        const cookie=readSession(request);if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
+        if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
         if(action==='cpuClaim'){
           if(!cookie)return json({error:'invalid_credential'},401);
           if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);

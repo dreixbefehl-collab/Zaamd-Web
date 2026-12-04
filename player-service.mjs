@@ -1,8 +1,8 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
-import {issueCpuTicket,reserveCpuProof,completeCpuProof} from './player-cpu-reward.mjs';
-export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500;
+import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket} from './player-cpu-reward.mjs';
+export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500, DAILY_CPU_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
-const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2';
+const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2',CPU_BUDGET='cpu-reward-budget-v1';
 // Intended for an internal alarm only. Never expose this function as a public action.
 export async function purgeInactive(storage,now=Date.now()){
  return storage.transaction(async tx=>{const p=await tx.get(KEY)??[],live=prunePlayers(p,now);await tx.put(KEY,live);return p.length-live.length});
@@ -15,6 +15,30 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
   const day=Math.floor(now/86400000);
+  // Reward requests never exhaust the existing account/login/profile budget.
+  // A reserved proof can settle even if the day's intake limit is reached.
+  if(['cpuTicket','cpuProofContext','cpuProofSettle'].includes(action)){
+   const p=sessionPlayer(players,session,now,false);
+   if(!p)return fail(401,'invalid_credential');
+   if(action==='cpuProofContext'){
+    const found=lookupCpuTicket(p,input.id,now);
+    if(found.error)return fail(409,found.error);
+    if(found.receipt)return ok(found);
+   }
+   if(action!=='cpuProofSettle'){
+    let cpuBudget=await tx.get(CPU_BUDGET);
+    if(!cpuBudget||cpuBudget.day!==day)cpuBudget={day,requests:0};
+    if(cpuBudget.requests>=DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
+    cpuBudget.requests++;await tx.put(CPU_BUDGET,cpuBudget);
+   }
+   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now):
+    action==='cpuProofContext'?reserveCpuProof(p,input.id,now):
+    completeCpuProof(p,input.id,input.lease,input.verdict,now);
+   if(!outcome.error)sessionPlayer(players,session,now);
+   await tx.put(KEY,players);
+   if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   return {...ok(outcome),session};
+  }
   const budgetKey=action==='ranking'?RANK_BUDGET:BUDGET;
   let budget=await tx.get(budgetKey);
   if(!budget||budget.day!==day)budget={day,requests:0,registrations:0};
@@ -38,17 +62,6 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
   if(!p)return fail(401,'invalid_credential');
-  if(action==='cpuTicket'||action==='cpuProofContext'||action==='cpuProofSettle'){
-   // Context and settlement are internal-only routes, not accepted from public clients.
-   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now):
-    action==='cpuProofContext'?reserveCpuProof(p,input.id,now):
-    completeCpuProof(p,input.id,input.lease,input.verdict,now);
-   if(!outcome.error)sessionPlayer(players,session,now);
-   // Invalid proofs can still release the reservation; persist that change.
-   await tx.put(KEY,players);
-   if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
-   return {...ok(outcome),session};
-  }
   if(action==='updateProfile'){
    if(!canEquipIcon(p,input.icon)||!validQuote(input.quoteId))return fail(400,'invalid_profile');
    p.icon=input.icon;p.quoteId=input.quoteId;delete p.comment;

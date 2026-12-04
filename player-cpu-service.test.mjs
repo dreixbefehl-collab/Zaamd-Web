@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {accountRequest} from './player-service.mjs';
+import {accountRequest,DAILY_CPU_REQUESTS} from './player-service.mjs';
 import {registerPlayer} from './player-account.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 const now=100000,players=[];
@@ -33,4 +33,15 @@ const p=store.get('players-v2')[0];assert.equal(p.chips,5);assert.equal(p.wins,0
 const replacement=await call('cpuTicket',{difficulty:'NORMAL'},now+11000);
 assert.equal((await call('cpuProofSettle',{id,lease:next.body.lease,verdict},now+11001)).status,409);
 assert.notEqual(replacement.body.ticket.id,id);
+const reserved=await call('cpuProofContext',{id:replacement.body.ticket.id},now+16000);
+assert.equal(reserved.status,200);
+store.set('cpu-reward-budget-v1',{day:0,requests:DAILY_CPU_REQUESTS});
+assert.equal((await call('cpuTicket',{difficulty:'HARD'},now+16001)).body.error,'cpu_reward_limit');
+assert.equal((await call('profile',{},now+16002)).status,200);
+assert.equal((await call('exchangeIcon',{icon:'king'},now+16003)).body.error,'insufficient_chips');
+const final=await call('cpuProofSettle',{id:replacement.body.ticket.id,lease:reserved.body.lease,verdict:{verified:true,won:true,difficulty:'NORMAL',elapsed:5000}},now+16004);
+assert.equal(final.status,200);assert.equal(final.body.receipt.chips,6);
+assert.equal((await call('cpuProofContext',{id:replacement.body.ticket.id},now+16005)).body.receipt.chips,6);
+assert.equal((await call('cpuTicket',{difficulty:'HARD'},now+86400000)).status,200);
+console.log('CPU budget: intake cap, account isolation, reserved settlement, existing receipt and next-day reset passed');
 console.log('CPU reward account transaction: auth, proof reservation, invalid proof, exactly-once award and ranking exclusion passed');
