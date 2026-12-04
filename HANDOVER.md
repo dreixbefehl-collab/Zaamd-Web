@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 69ac08aaf0241ac97ff33572cf34bddba87b5882。RPS時間切れ対策run 47275309354 両ジョブ合格。長期対局・報酬応答喪失run 47275575993: [{"id":144848396663,"name":"test","status":"in_progress","conclusion":null},{"id":144848397154,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADで3難易度の合法勝利・実残高確定試験と難易度比較試験追加。新run: [{"id":47275804178,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 9ff9b9137f5bb0618a76fc90ce0aca30fea7f0b5。全難易度比較/報酬run 47275804178: [{"id":144849134511,"name":"local-worker","status":"completed","conclusion":"success"},{"id":144849134868,"name":"test","status":"completed","conclusion":"success"}]（Node試験成功確認済み）。長期戦/再送run 47275575993: [{"id":144848396663,"name":"test","status":"in_progress","conclusion":null},{"id":144848397154,"name":"local-worker","status":"completed","conclusion":"success"}]。今回HEADでCPU報酬受付枠をアカウント枠から分離。新run: [{"id":47276101320,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -88,6 +88,20 @@
 - player-cpu-difficulties.test.mjs を追加。NORMAL/HARD/GAMERに対し同一HARDプレイヤー方策・同じ6seedで合法対局、CPU勝数・プレイヤー勝数・イベント数・実行時間を出力する。サンプルが少なく、対人の強さや難易度順序を保証する試験ではない。
 - 各難易度の合法勝利証明を再現し認証付き残高確定、再申請、戦績非加算を検査。1/3/5CHIPで合計9CHIP。比較対局で勝利がなければGAMER方策・異なるユニット/先後/seedの最大24試行で勝利証明を探す。見つからない場合は試験未達として失敗する。テストストレージだけseed固定、実際の報酬処理を通す。既存ゲームロジックやGAMERのAIは変更しない。CIと公開前テストに追加。
 - 次: 先行runの全結果・新runの結果とサンプルログを確認。長期対局・負荷実測とGAMERの比較を報告。実環境の無料枠負荷・実機プレイは別途確認。必要ならGAMER調整を独立工程とし、ユーザー合意前に本番公開しない。残る制約（長時間非表示、タブ終了、チケット期限、試行回数）も公開判断時に明示する。
+
+## 無料通信基盤の保護（2026-12-04）
+- Cloudflare公式（2026-11-13更新） https://developers.cloudflare.com/durable-objects/platform/pricing/ と /platform/limits/ を確認。FreeはDOリクエスト10万/日、13,000 GB-s/日、SQLite行書込10万/日（アカウント全体、実使用量は未確認）。DO CPU既定30秒。上限超過時は対象操作が失敗、日次枠UTC 0時更新。通常Workerの枠や他サービスの使用量も考慮。課金移行なし。
+- player-service.mjs でCPU報酬の新規チケット/証明予約を独立した500回/日の暫定受付枠へ分離。既存アカウントの500回/日・ランキング枠は維持。既に予約した検証の確定と受領済み結果の再取得は受付枠の上限で阻害しない。ゲストはCPU報酬APIのDOに到達させない。既存IP制限、アカウント認証、試合ID/検証リース、3試行制限は維持。試験に受付上限・アカウント処理維持・確定/再取得・翌日リセットを追加。新規受付上限に達すれば報酬対象外/再確認表示、CPU戦自体は継続可能。
+- 実計測ログ（取得できたもののみ）: 2026-12-04T05:42:18.5757652Z {"test":"long_cpu_match","elapsedMs":827419,"events":1202,"bytes":27629}
+2026-12-04T05:42:20.1975024Z {"test":"difficulty_sample","difficulty":"NORMAL","playerPolicy":"HARD","games":6,"cpuWins":0,"playerWins":6,"samples":[{"seed":1,"playerWon":true,"events":62,"elapsedMs":380},{"seed":2,"playerWon":true,"events":54,"elapsedMs":275},{"seed":3,"playerWon":true,"events":51,"elapsedMs":147},{"seed":4,"playerWon":true,"events":41,"elapsedMs":111},{"seed":5,"playerWon":true,"events":50,"elapsedMs":249},{"seed":6,"playerWon":true,"events":36,"elapsedMs":106}]}
+2026-12-04T05:42:20.2520181Z {"test":"verified_cpu_reward","difficulty":"NORMAL","awarded":1,"balance":1,"replayMs":52,"proofBytes":2711,"events":62,"gameMs":28021}
+2026-12-04T05:42:22.7584174Z {"test":"difficulty_sample","difficulty":"HARD","playerPolicy":"HARD","games":6,"cpuWins":4,"playerWins":2,"samples":[{"seed":1,"playerWon":false,"events":91,"elapsedMs":478},{"seed":2,"playerWon":false,"events":62,"elapsedMs":264},{"seed":3,"playerWon":true,"events":102,"elapsedMs":348},{"seed":4,"playerWon":false,"events":48,"elapsedMs":179},{"seed":5,"playerWon":true,"events":160,"elapsedMs":1062},{"seed":6,"playerWon":false,"events":34,"elapsedMs":174}]}
+2026-12-04T05:42:22.8680662Z {"test":"verified_cpu_reward","difficulty":"HARD","awarded":3,"balance":4,"replayMs":109,"proofBytes":4249,"events":102,"gameMs":50429}
+2026-12-04T05:42:26.5429156Z {"test":"difficulty_sample","difficulty":"GAMER","playerPolicy":"HARD","games":6,"cpuWins":0,"playerWins":6,"samples":[{"seed":1,"playerWon":true,"events":73,"elapsedMs":1106},{"seed":2,"playerWon":true,"events":32,"elapsedMs":362},{"seed":3,"playerWon":true,"events":32,"elapsedMs":488},{"seed":4,"playerWon":true,"events":32,"elapsedMs":474},{"seed":5,"playerWon":true,"events":40,"elapsedMs":757},{"seed":6,"playerWon":true,"events":41,"elapsedMs":488}]}
+2026-12-04T05:42:26.9912483Z {"test":"verified_cpu_reward","difficulty":"GAMER","awarded":5,"balance":9,"replayMs":447,"proofBytes":3210,"events":73,"gameMs":33624}
+2026-12-04T05:42:26.9913766Z All three difficulty rewards verified using complete legal wins; no ranking impact
+2026-12-04T05:43:54.5054579Z Mobile browser: legal complete CPU win, actual replay and account settlement, lost response, reload and exactly-once UI receipt passed 
+- 次: 比較試験の勝数と処理時間を確認、新run合否確認。公開前の最終差分・既存機能・制約を確認し、実機GAMER評価や実Cloudflare使用量は未検証と明示。公開は合意後。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
