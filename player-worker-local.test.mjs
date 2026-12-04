@@ -42,7 +42,7 @@ try{
  assert.equal(other.state,'matched');
  const host=(await good(game('match',{token:start.token},cookie))).body.session,guest=other.session;
  const state=(await good(game('status',guest))).body;
- assert.equal(state.players.host.name,'アーキン');assert.equal(state.players.guest.name,'GUEST');
+ assert.equal(state.players.host.name,'アーキン');assert.equal(state.players.guest.name,'名無しの騎士');
  assert.equal(state.players.host.wins,0);assert.equal(state.players.guest.wins,null);
  const step=async(action,data,ip='192.0.2.4')=>(await good(game(action,data,'',ip))).body;
  await step('ready',host);await step('ready',guest);
