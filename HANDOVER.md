@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 1b64e725a0446d7020439486f2ea18e0aa86512e。本番 main f2b19083c76811e339c256a360374724603fe21b。run 47283730170 の基本試験・4.5秒遅延GAMER報酬試験合格。ユーザー公開承認済み、PR #5作成済み、全ジョブ確認後マージ。現在 [{"name":"local-worker","id":144875260351,"status":"in_progress","conclusion":null},{"name":"gamer-reply-experiment","id":144875260621,"status":"completed","conclusion":"success"},{"name":"test","id":144875260709,"status":"in_progress","conclusion":null},{"name":"gamer-experiment","id":144875260853,"status":"completed","conclusion":"success"}]。未公開。
+- 検証: prototype/online-cpu-practice = 1b64e725a0446d7020439486f2ea18e0aa86512e。run 47283730170全ジョブ合格。4.5秒遅延GAMER勝利5CHIP、実演出Worker NORMAL勝利1CHIP合格。公開承認済みPR #5をマージ、main 29ccdd49212842694fd6b4091eef0caa7b490e18。公開Actions [{"id":47284181736,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47284181727,"name":"Deploy website","status":"in_progress","conclusion":null}]。本番公開完了・実機確認は未完了。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -175,6 +175,11 @@
 ## 報酬修正の公開準備（2026-12-04）
 - ユーザーが公開を承認。run 47283730170のTest existing rules and practiceステップ成功。遅延GAMER試験も当該ステップに含む。最終ブラウザ・実Workerの全ジョブ完了確認は残る。
 - main f2b19083c76811e339c256a360374724603fe21b、候補 1b64e725a0446d7020439486f2ea18e0aa86512e。差分8ファイル・4コミット、behind 0。PR #5 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/5 作成、未マージ。全ジョブ成功時のみマージしWorker/Pages公開確認。元の実機報酬失敗原因は未確定。ゲームルール・難易度・課金設定変更なし。
+
+## CPU報酬hotfix公開着手（2026-12-04）
+- run 47283730170全ジョブ成功。test job 144875260709で遅延GAMER勝利5CHIP、53イベント、91519ms、4.5秒遅延を確認。local-worker job 144875260351で実演出ブラウザNORMAL12ターン勝利、1CHIP、HTTP200、88イベント、最大間隔2822ms。実Worker報酬、重複防止、中断補填、対人戦報酬、ブラウザ再送も合格。
+- ユーザー承認済みPR #5 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/5 をmainにマージ。main 29ccdd49212842694fd6b4091eef0caa7b490e18、旧本番 f2b19083c76811e339c256a360374724603fe21b。公開Actions [{"id":47284181736,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47284181727,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開完了判定は両Actions成功後。元の実機失敗の根本原因は未確定。CPU強さ・ゲームルール・課金設定は不変。
+- 次: Worker/Pages公開成功を確認、ユーザーに再読み込み・勝利報酬/エラー理由の実機確認を依頼。GAMER強化は報酬確認後。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
