@@ -53,7 +53,7 @@ try{
  const cpu=page.frameLocator('#practiceFrame');
  await cpu.getByText('ジャンケン 第1回').waitFor();
  await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
- await cpu.getByText('勝利でチップ獲得',{exact:false}).waitFor();
+ await cpu.locator('#cpuLabel[data-reward-state="勝利でチップ獲得"]').waitFor({state:'attached'});assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);
  const frame=page.frames().find(f=>f.url().includes('/practice?'));
  assert.ok(frame);
  await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='NORMAL'&&rewardTicket?.difficulty==='NORMAL'&&events.length===1);

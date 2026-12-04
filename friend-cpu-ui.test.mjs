@@ -38,7 +38,7 @@ try{
  const a=await open();await a.locator('#practiceFrame').waitFor({state:'visible'});
  const cpu=a.frameLocator('#practiceFrame');
  await cpu.getByText('ジャンケン 第1回').waitFor();
- assert.match(await cpu.locator('#cpuLabel').innerText(),/ゲスト：報酬対象外/);
+ assert.equal(await cpu.locator('#cpuLabel').getAttribute('data-reward-state'),'ゲスト：報酬対象外');assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);assert.equal(await a.locator('.home-link').count(),2);assert.equal(await a.locator('#playerIntro').isVisible(),false);
  await a.waitForFunction(()=>!!sessionStorage.getItem("zaamd-match-session"));
  const matchSession=await a.evaluate(()=>sessionStorage.getItem("zaamd-match-session"));
  assert.equal(await cpu.locator('#cpuDifficulty').inputValue(),'HARD');
@@ -52,7 +52,7 @@ try{
 
  assert.equal(queue.filter(x=>!x.session).length,1);
  await cpu.getByRole('button',{name:'パー',exact:true}).click();
- await cpu.getByText(/前回：自分/).waitFor();
+ await cpu.locator('.rps-summary').waitFor();
  assert.ok(requests.every(x=>x.a==='match'),'CPU play must not call the room API');
  const proof={id:'a'.repeat(32),events:[[0,'request','status',{}]]};
  // Stand-in for a completed local win; this test concerns transport survival, not proof validity.
@@ -109,11 +109,11 @@ try{
  const local=d.frameLocator('#practiceFrame');
  await local.getByText('ジャンケン 第1回').waitFor();
  await local.getByRole('button',{name:'パー',exact:true}).click();
- await local.getByText(/前回：自分/).waitFor();
+ await local.locator('.rps-summary').waitFor();
  await d.unroute('**/test-api/match');
  await d.getByRole('button',{name:'対人戦の検索を再開'}).click();
- await d.getByText('CPU戦をしながら対戦相手を検索中…').waitFor();
- await local.getByText(/前回：自分/).waitFor();
+ await d.getByText('対人戦を検索中…',{exact:true}).waitFor();
+ await local.locator('.rps-summary').waitFor();
  await d.locator('#cancelMatch').click();
  await d.locator('#practiceFrame').waitFor({state:'detached'});
  assert.equal(queue.some(x=>!x.session),false);

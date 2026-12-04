@@ -63,9 +63,9 @@ try{
    await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
    const cpu=page.frameLocator('#practiceFrame');
    await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
-   assert.match(await cpu.locator('#cpuLabel').innerText(),authenticated?/勝利でチップ獲得/:/ゲスト：報酬対象外/);
+   assert.equal(await cpu.locator('#cpuLabel').getAttribute('data-reward-state'),authenticated?'勝利でチップ獲得':'ゲスト：報酬対象外');assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);
    await cpu.getByRole('button',{name:'パー',exact:true}).click();
-   await cpu.getByText(/前回：自分/).waitFor({timeout:10000});
+   await cpu.locator('.rps-summary').waitFor({timeout:10000});
    await page.locator('#cancelMatch').click();
    await page.locator('#practiceFrame').waitFor({state:'detached'});
    assert.deepEqual(errors,[]);
@@ -75,13 +75,24 @@ try{
   // Separate account, genuine login/ticket, real time and real animation code.
   // This must use the Worker-generated HTML and its isolated replay verifier.
   const name='報酬ブラウザ試験',password2='browser reward test 123';
-  const reg=await good(acct('register',{name,password:password2,agreed:true},'','192.0.2.19'));
+
   const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
   const page=await ctx.newPage(),errors=[],claims=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://dreixbefehl-collab.github.io/**',route=>new URL(route.request().url()).pathname.endsWith('/battle-effects.js')?route.fulfill({contentType:'application/javascript',body:fxSource}):route.abort());
   await page.goto(base+'/player',{waitUntil:'domcontentloaded'});
-  assert.equal(await page.evaluate(async ({name,password})=>(await fetch('/account-api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,password})})).status,{name,password:password2}),200);
+  await page.locator('#guest').waitFor({state:'visible'});
+  let registerRequests=0;page.on('request',req=>{if(req.url().endsWith('/account-api/register'))registerRequests++});
+  await page.locator('#name').fill(name);await page.locator('#password').fill(password2);await page.locator('#agreement').check();
+  await page.locator('#passwordConfirm').fill('wrong password');await page.locator('#register button').click();
+  assert.equal(await page.locator('#passwordError').isVisible(),true);assert.equal(registerRequests,0);
+  await page.locator('#showRegisterPassword').check();assert.equal(await page.locator('#passwordConfirm').getAttribute('type'),'text');
+  await page.locator('#passwordConfirm').fill(password2);await page.locator('#register button').click();
+  await page.locator('#profile').waitFor({state:'visible'});assert.equal(registerRequests,1);assert.equal(await page.locator('#playerName').innerText(),name);assert.equal(await page.locator('#passwordConfirm').inputValue(),'');assert.equal(await page.locator('#password').getAttribute('type'),'password');
+  await page.locator('#logout').click();await page.locator('#guest').waitFor({state:'visible'});
+  await page.locator('#loginName').fill(name);await page.locator('#loginPassword').fill(password2);await page.locator('#showLoginPassword').check();assert.equal(await page.locator('#loginPassword').getAttribute('type'),'text');await page.locator('#login button').click();
+  await page.locator('#profile').waitFor({state:'visible'});assert.equal(await page.locator('#loginPassword').getAttribute('type'),'password');assert.equal(await page.locator('#loginPassword').inputValue(),'');
+  console.log('Actual Worker registration: required matching password, visibility toggle, registration and login passed');
   await page.evaluate(()=>localStorage.setItem('zaamd-web.pilot-dialogue','on'));
   page.on('response',async res=>{if(res.url().endsWith('/account-api/cpuClaim')){try{claims.push({status:res.status(),body:await res.json(),proof:res.request().postDataJSON()})}catch{}}});
   await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
@@ -131,8 +142,9 @@ try{
   const setup=claims[0].proof.events.filter(e=>e[1]==='request'&&['unit','side'].includes(e[2]));assert.ok(setup.length>0);assert.ok(setup.every(e=>!Object.hasOwn(e[3],'round')),'Actual setup buttons must emit canonical payload');
   console.log('Actual setup button clicks and canonical reward payload passed');
   assert.deepEqual(errors,[]);
-  await page.locator('#cancelMatch').click();await ctx.close();
-  await good(acct('delete',{confirm:true},reg.cookie.split(';')[0],'192.0.2.19'));
+  await page.locator('#cancelMatch').click();await page.locator('#practiceFrame').waitFor({state:'detached'});
+  await page.goto(base+'/player');await page.locator('#profile').waitFor({state:'visible'});
+  page.once('dialog',d=>d.accept());await page.locator('#delete').click();await page.locator('#guest').waitFor({state:'visible'});await ctx.close();
  }finally{await browser.close()}
  await pause(1100);
  assert.equal((await good(acct('profile',{},cookie))).body.player.name,'アーキン');

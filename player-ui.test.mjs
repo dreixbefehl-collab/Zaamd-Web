@@ -7,7 +7,7 @@ import {accountPage} from './player-page.mjs';
 const home=await readFile('index.html','utf8');
 const player={name:'アーキン',wins:3,losses:1,net:2,chips:15,ownedIcons:[],icon:'guest'};
 const password='test password 123';
-let signed=false;
+let signed=false,registerCalls=0;
 const server=createServer((req,res)=>{
  res.setHeader('Content-Type','text/html; charset=utf-8');
  res.end(req.url==='/player'?accountPage:home);
@@ -22,7 +22,7 @@ try{
  await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('**/account-api/*',async route=>{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
-  if(action==='register'&&body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}
+  if(action==='register'){registerCalls++;assert.equal(Object.hasOwn(body,'passwordConfirm'),false);if(body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}}
   if(action==='login'&&body.name===player.name&&body.password===password){signed=true;return route.fulfill({json:{player}})}
   if(action==='exchangeIcon'&&signed&&player.chips>=15){player.chips-=15;player.ownedIcons.push(body.icon);return route.fulfill({json:{player}})}
   if(action==='updateProfile'&&signed){Object.assign(player,{icon:body.icon,quoteId:body.quoteId});return route.fulfill({json:{player}})}
@@ -36,31 +36,41 @@ try{
  assert.ok(await page.locator('#lcOpen').isVisible());
  await page.locator('#trOpen').click();assert.equal(await page.locator('#playerHub').isVisible(),false);
  await page.locator('#trBack').click();assert.equal(await page.locator('#playerHub').isVisible(),true);
- await page.goto(origin+'/player');
- await page.locator('#name').fill('アーキン');await page.locator('#password').fill(password);await page.locator('#agreement').check();await page.locator('#register button').click();
- await page.locator('#profile').waitFor({state:'visible'});
+ await page.goto(origin+'/player');assert.equal(await page.locator('.home-link').count(),2);
+ await page.locator('#name').fill('アーキン');await page.locator('#password').fill(password);await page.locator('#agreement').check();
+ await page.locator('#register button').click();assert.equal(registerCalls,0);assert.equal(await page.locator('#passwordConfirm').evaluate(e=>e.validity.valueMissing),true);
+ await page.locator('#passwordConfirm').fill('wrong password');assert.equal(await page.locator('#passwordError').isVisible(),true);
+ await page.locator('#register button').click();assert.equal(registerCalls,0);
+ assert.equal(await page.locator('#password').getAttribute('type'),'password');
+ await page.locator('#showRegisterPassword').check();assert.equal(await page.locator('#password').getAttribute('type'),'text');assert.equal(await page.locator('#passwordConfirm').getAttribute('type'),'text');
+ await page.locator('#showRegisterPassword').uncheck();assert.equal(await page.locator('#password').getAttribute('type'),'password');assert.equal(await page.locator('#passwordConfirm').getAttribute('type'),'password');
+ await page.locator('#passwordConfirm').fill(password);assert.equal(await page.locator('#passwordError').isVisible(),false);
+ await page.locator('#showRegisterPassword').check();await page.locator('#register button').click();
+ await page.locator('#profile').waitFor({state:'visible'});assert.equal(registerCalls,1);assert.equal(await page.locator('#password').inputValue(),'');assert.equal(await page.locator('#passwordConfirm').inputValue(),'');assert.equal(await page.locator('#password').getAttribute('type'),'password');
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
  assert.equal(await page.locator('#profileComment option').count(),83);
+ assert.equal(await page.locator('#profileIconGrid button').count(),13);assert.equal(await page.locator('#profileIconGrid button[data-icon="king"] span').textContent(),'アーキン・バーン');assert.equal(await page.locator('#profileIconGrid button[data-icon="knight"] span').textContent(),'ブル・キル');
  for(const icon of ['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']){
-  await page.locator('#profileIcon').selectOption(icon);
+  await page.locator('#iconChooser summary').click();const card=page.locator('#profileIconGrid button[data-icon="'+icon+'"]');await card.locator('img').waitFor({state:'visible'});await card.click();
   await page.waitForFunction(icon=>{const img=document.querySelector('#profileIconPreview');return img.src.endsWith('/assets/profile-icons/'+icon+'.webp')&&img.complete&&img.naturalWidth===320&&img.naturalHeight===320},icon);
  }
- await page.locator('#profileIcon').selectOption('knight');
+ await page.locator('#iconChooser summary').click();await page.locator('#profileIconGrid button[data-icon="knight"]').click();
  assert.equal(await page.locator('#chips').innerText(),'15');
- assert.equal(await page.locator('#editProfile button').isDisabled(),true);
+ assert.equal(await page.locator('#editProfile button[type="submit"]').isDisabled(),true);
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('#exchangeIcon').click();
  await page.getByText('アイコンを交換しました。',{exact:false}).waitFor();
  assert.equal(await page.locator('#chips').innerText(),'0');
  assert.deepEqual(player.ownedIcons,['knight']);
  await page.locator('#profileComment').selectOption('王:database');
- await page.locator('#editProfile button').click();
+ await page.locator('#editProfile button[type="submit"]').click();
  await page.getByText('プロフィールを保存しました。',{exact:true}).waitFor();
  assert.equal(player.icon,'knight');assert.equal(player.quoteId,'王:database');
  await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});
- await page.locator('#loginName').fill('アーキン');await page.locator('#loginPassword').fill(password);await page.locator('#login button').click();
+ await page.locator('#loginName').fill('アーキン');await page.locator('#loginPassword').fill(password);await page.locator('#showLoginPassword').check();assert.equal(await page.locator('#loginPassword').getAttribute('type'),'text');await page.locator('#showLoginPassword').uncheck();assert.equal(await page.locator('#loginPassword').getAttribute('type'),'password');await page.locator('#showLoginPassword').check();await page.locator('#login button').click();
  await page.locator('#profile').waitFor({state:'visible'});
+ assert.equal(await page.locator('#loginPassword').inputValue(),'');assert.equal(await page.locator('#loginPassword').getAttribute('type'),'password');
  await page.reload();await page.locator('#profile').waitFor({state:'visible'});
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('#delete').click();await page.locator('#guest').waitFor({state:'visible'});
