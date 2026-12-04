@@ -4,6 +4,7 @@ import {testPage} from './friend-test-page.mjs';
 import {makeCpuPage} from './friend-cpu-page.mjs';
 import {matchTransition} from './friend-match.mjs';
 import {transition} from './friend-room.mjs';
+import {newBattle} from './friend-battle.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
  const rooms={},queue=[],budget={total:0,creates:0,joins:0},errors=[],requests=[];let seq=0;
@@ -20,6 +21,9 @@ try{
     const a=url.pathname.slice(10),input=r.request().postDataJSON(),at=Date.now();
     requests.push({a,input});
     const v=['match','cancelMatch'].includes(a)?matchTransition(rooms,queue,a,input,at,budget,code,token):transition(rooms,a,input,at,code,token);
+    if(v.status===200&&v.body.code&&v.body.seat&&rooms[v.body.code]?.autoMatch){
+     v.body.players={host:{name:'テスト騎士',icon:'knight',comment:'後悔してもいいんだ。',wins:1,losses:0},guest:{name:'名無しの騎士',icon:null,comment:'',wins:null,losses:null}};
+    }
     return r.fulfill({status:v.status,contentType:'application/json',body:JSON.stringify(v.body)});
    }
    return r.abort()
@@ -51,10 +55,27 @@ try{
  assert.equal(await b.locator('#practiceFrame').count(),0);
  assert.equal(await a.locator('#code').innerText(),await b.locator('#code').innerText());
  assert.ok(await a.locator('#matchFound').isVisible());assert.ok(await b.locator('#matchFound').isVisible());
+ for(const p of [a,b]){
+  assert.equal(await p.locator('#opponentProfile .player-card').count(),2);
+  assert.ok(await p.locator('#opponentProfile').getByText('テスト騎士',{exact:true}).isVisible());
+  assert.ok(await p.locator('#opponentProfile').getByText('名無しの騎士',{exact:true}).isVisible());
+  assert.ok(await p.locator('#opponentProfile').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
+  assert.match(await p.locator('#opponentProfile img').getAttribute('src'),/knight\.webp$/);
+ }
  await a.locator('#ready').click();await b.locator('#ready').click();
  await a.locator('#refresh').click();
  await a.getByText(/ジャンケン 第/).waitFor();
  assert.equal(Object.keys(rooms).length,1);
+ const room=Object.values(rooms)[0],at=Date.now();
+ room.game={...room.game,phase:'battle',white:'host',battle:newBattle(Array(35).fill(null),{white:'KING',black:'KNIGHT'},at)};
+ room.game.battle.result={winner:'white',reason:'テスト勝利'};
+ for(const p of [a,b]){
+  await p.locator('#refresh').click();await p.locator('#resultOverlay').waitFor();
+  assert.ok(await p.locator('#resultWinner').getByText('テスト騎士',{exact:true}).isVisible());
+  assert.ok(await p.locator('#resultWinner').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
+ }
+ assert.equal((await Promise.all([a,b].map(p=>p.locator('#resultTitle').textContent()))).sort().join(','),'LOSE,VICTORY');
+ for(const p of [a,b])await p.locator('#resultClose').click({timeout:5000});
  await a.locator('#leave').click();await b.locator('#leave').click();
  const c=await open();await c.locator('#practiceFrame').waitFor({state:'visible'});
  await c.locator('#cancelMatch').click();await c.locator('#practiceFrame').waitFor({state:'detached'});
