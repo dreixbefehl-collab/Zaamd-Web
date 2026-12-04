@@ -1,4 +1,4 @@
-import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
+import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,cpuRecordFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket} from './player-cpu-reward.mjs';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500, DAILY_CPU_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
@@ -64,7 +64,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    const p=await authenticate(players,input.name,input.password,now);
    if(!p)return fail(401,'invalid_credential');
    const token=issueSession(p,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)}}),session:token};
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),...cpuRecordFields(p)}}),session:token};
   }
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
@@ -73,20 +73,20 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(!canEquipIcon(p,input.icon)||!validQuote(input.quoteId))return fail(400,'invalid_profile');
    p.icon=input.icon;p.quoteId=input.quoteId;delete p.comment;
    sessionPlayer(players,session,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)}}),session};
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),...cpuRecordFields(p)}}),session};
   }
   if(action==='exchangeIcon'){
    const error=exchangeIcon(p,input.icon);
    if(error)return fail(error==='insufficient_chips'?409:400,error);
    sessionPlayer(players,session,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)}}),session};
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),...cpuRecordFields(p)}}),session};
   }
   if(action==='delete'){
    if(input.confirm!==true)return fail(400,'confirmation_required');
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
   sessionPlayer(players,session,now);await tx.put(KEY,players);
-  return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)}}),session};
+  return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),...cpuRecordFields(p)}}),session};
  });
 }
 
