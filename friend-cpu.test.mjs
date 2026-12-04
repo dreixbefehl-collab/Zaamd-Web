@@ -8,7 +8,9 @@ const source="(()=>{\n"+readFileSync('friend-battle.mjs','utf8').replace(/\bexpo
 assert.equal(cpuEngineSource,source,'Regenerate local engine from current rules');
 const E=Function('return '+cpuEngineSource)();
 let now=1_000_000;
-const cpu=createCpuSession(E,()=>0,now);
+assert.throws(()=>createCpuSession(E,()=>0,now,'INVALID'),RangeError);
+for(const difficulty of ['HARD','NORMAL']){
+const cpu=createCpuSession(E,()=>0,now,difficulty);
 let v=cpu.request('status',{},now);assert.equal(v.body.game.phase,'rps');
 v=cpu.request('hand',{value:'paper',round:1},now+1);assert.equal(v.status,200);
 v=cpu.step(now+2);assert.equal(v.body.game.winner,'host');
@@ -22,6 +24,16 @@ const command=v.body.game.battle.actions.find(a=>a.kind==='move');assert.ok(comm
 v=cpu.request('battle',{command,revision:0},now+9);assert.equal(v.status,200);assert.equal(v.body.game.battle.turn,'black');
 cpu.step(now+10);v=cpu.step(now+9000);assert.equal(v.body.game.battle.revision,2);assert.equal(v.body.game.battle.turn,'white');
 assert.equal(cpu.request('leave',{},now+9001).status,400);
+// Exercise successive legal actions, including actions with no target square.
+for(let i=0;i<4;i++){
+ const b=v.body.game.battle;if(b.result)break;
+ const at=now+10000+i*10000;
+ const command=b.actions.find(a=>a.kind==='move')??b.actions[0];assert.ok(command);
+ v=cpu.request('battle',{command,revision:b.revision},at);assert.equal(v.status,200);
+ if(v.body.game.battle.result)break;
+ cpu.step(at+1);v=cpu.step(at+8000);assert.equal(v.status,200);assert.equal(v.body.game.battle.revision,b.revision+2);
+}
+}
 const html=makeCpuPage();assert.ok(html.includes('const cpuEngine='));assert.ok(!html.includes('fetch("/test-api/"'));assert.ok(!html.includes('function matchApi('));assert.ok(!html.includes('sessionStorage.getItem(sessionKey)'));
 let rooms={},q=[],budget={total:0,creates:0,joins:0},idx=0;
 const call=(input,at)=>matchTransition(rooms,q,'match',input,at,budget,()=>String(100000+idx++),()=>String(++idx).padStart(64,'0'));
