@@ -59,6 +59,15 @@ const start=performance.now();const verified=verifyCpuReplay(E,ticket,events);co
 assert.deepEqual(verified,{verified:true,won:result.winner===mine,difficulty,elapsed:at});
 console.log(JSON.stringify({benchmark:'cpu_replay',difficulty,wallMs:Math.round(elapsedMs),events:events.length,bytes:Buffer.byteLength(JSON.stringify(events)),winner:result.winner}));
 assert.equal(verifyCpuReplay(E,ticket,[...events,[at,'step',true]]).verified,false);
+const legacy=structuredClone(events);const playback=createCpuSession(E,seededRandom(ticket.seed),0,difficulty,true);let state=null,setupCount=0;
+for(const e of legacy){
+ if(e[1]==='request'&&['unit','side'].includes(e[2])){e[3].round=state.round;setupCount++}
+ const result=e[1]==='step'?playback.step(e[0],e[2]):playback.request(e[2],e[3],e[0]);
+ if(result?.body?.game)state=result.body.game;
+}
+assert.ok(setupCount>0);assert.deepEqual(verifyCpuReplay(E,ticket,legacy),verified,'Old actual UI payload must verify');
+const malformed=structuredClone(legacy),setup=malformed.find(e=>e[1]==='request'&&['unit','side'].includes(e[2]));setup[3].round+=1;
+assert.equal(verifyCpuReplay(E,ticket,malformed).reason,'invalid_input');
 const forged=structuredClone(events);const move=forged.find(e=>e[2]==='battle');if(move){move[3].revision=999999;assert.equal(verifyCpuReplay(E,ticket,forged).verified,false)}
 }
 console.log('CPU replay prototype: deterministic full games for all difficulties and malformed proof rejection passed');

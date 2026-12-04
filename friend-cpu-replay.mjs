@@ -41,7 +41,11 @@ export function verifyCpuReplay(engine,ticket,events){
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
     // Never forward client-supplied seat, room code, token or injected result.
     const allowed={status:['dialogue'],hand:['value','round','dialogue'],unit:['value','dialogue'],side:['value','dialogue'],place:['side','index','value','dialogue'],confirm:['side','dialogue'],battle:['command','revision','dialogue']}[action];
-    if(Object.keys(data).some(k=>!allowed.includes(k)))return invalid('invalid_input');
+    // Older UI setup buttons included the current RPS round on unit/side.
+    // It was ignored by the game engine. Accept only that matching legacy
+    // field; all other unexpected keys remain rejected.
+    const legacyRound=(action==='unit'||action==='side')&&Object.hasOwn(data,'round')&&Number.isInteger(data.round)&&data.round===last?.round;
+    if(Object.keys(data).some(k=>!allowed.includes(k)&&!(k==='round'&&legacyRound)))return invalid('invalid_input');
     if(data.command?.kind==='resign')return invalid('resign');
     v=cpu.request(action,data,at);
    }else return invalid('invalid_event');

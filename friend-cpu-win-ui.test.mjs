@@ -78,6 +78,16 @@ try{
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);
  assert.equal(db.get('players-v2')[0].chips,1);
  assert.equal(db.get('players-v2')[0].wins,0);
+ // Saved legacy rejection is recoverable in the same tab, using the
+ // existing receipt (or a freshly replayed proof if not yet settled).
+ await page.evaluate(proof=>sessionStorage.setItem('zaamd-rejected-cpu-reward-v1',JSON.stringify({proof,code:'invalid_proof / invalid_input',at:Date.now()})),claims[0]);
+ await page.reload();
+ await page.getByText('未確定のCPU戦報酬があります。',{exact:true}).waitFor();
+ assert.equal(ticketCount,2);
+ await page.locator('#pendingCpuRewardRetry').click();
+ await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
+ assert.equal(claims.length,3);assert.equal(db.get('players-v2')[0].chips,1);
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-rejected-cpu-reward-v1')),null);
  assert.deepEqual(errors,[]);
  console.log('Mobile browser: legal complete CPU win, actual replay and account settlement, lost response, reload and exactly-once UI receipt passed');
 }finally{await browser.close()}
