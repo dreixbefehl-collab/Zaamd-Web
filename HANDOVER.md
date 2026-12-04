@@ -12,7 +12,7 @@
 ## 現在の状態（GitHubで確認）
 - 本番: main = 8f688febde74fe40d2b751ff4b0f48b5b3d78b64（ユーザーが Zaamd_Profile_Icons.zip のみ追加）。以前の正常公開SHA 70b21f93af7e9bbdc0da0f7a736ea396e673c867。アップロード後のPages: [{"id":47271867052,"status":"completed","conclusion":"success","name":"Deploy website"}]。機能は未公開。
 - Pages公開: Deploy website run 46991880283 成功、deploy-pages ステップ成功。公開サイトの実機挙動は今回未確認。
-- 検証: prototype/online-cpu-practice = 693956dd51fccec8556c85aa2b6fe0eb9361c368。CPU画面接続run 47273805555（job 144842563428）全工程合格。今回HEADでユーザー指定のCPU中断補填2CHIPと対人勝利10CHIP表示を追加。新run: [{"id":47274181488,"status":"in_progress","conclusion":null}]。未公開。
+- 検証: prototype/online-cpu-practice = 092d0e09cf906ff4467ab3f56b1dc2abe4e3dd37。CPU画面接続run 47273805555 全工程合格。補填2CHIP/対人勝利10CHIP表示run 47274181488: [{"id":144843814036,"status":"completed","conclusion":"success"}]。今回HEADでCPU勝利報酬の対人移行時保全を追加。新run: [{"id":47274449620,"status":"in_progress","conclusion":null}]。未公開。
 - Actions: Test ONLINE CPU practice run 47268145810（上記検証HEAD）。初回job 144823820386 は既存ルール/CPU/アカウントのNodeテスト工程成功、BGM準備中にキャンセル、スマホブラウザテストはスキップ。失敗と混同しない。
 - 2026-12-04 再試行job 144828361702 / run 47268145810: completed / success。全工程成功（既存ルール/CPU/アカウントNodeテスト、BGM準備、モック通信スマホブラウザテスト）。検証HEAD 46904a1ef19586123997738df73076c54a42d72e。
 - 公開ワークフロー .github/workflows/pages.yml はmainへのpushで公開し、site/の明示されたファイルのみ配信。HANDOVER.mdはその対象外。Workerの自動デプロイもmainへの対象パスpushのみ（workflow_dispatchを誤操作しない）。今回の担当は検証コードと引き継ぎ資料のみ変更。本番Workerには変更なし。
@@ -61,6 +61,11 @@
 - ユーザー正式決定: CPU戦中にONLINE対人戦が始まった場合、補填2CHIP。登録者限定。難易度に依存しない。対人戦にも勝てば計12CHIP。
 - friend-match.mjs / player-account.mjs / player-integration.mjs / friend-worker.js / friend-test-page.mjs / friend-cpu-page.mjs に接続。画面から中断時の有効なCPU試合IDを取得し、ルームの本人席のREADYに添付。両者READYで対人戦が始まった時にアカウント/ルームを同一トランザクションで更新。別人チケット、未登録、期限切れ、既に確定したチケットは対象外。CPUチケットには中断受領記録を残し、再送・再受領や同一試合のCPU勝利報酬との重複を防止。CPUで少なくとも一度操作済みで、結果未確定の試合を対象にするUI判断。キャンセルだけ・単なる待機は対象外。既に完了したCPU戦の報酬申請中にマッチが成立した場合の引継ぎは別途残る。チケット取得できない通信断や改ざんへの完全な対策も未確定。
 - 中断補填+2 CHIPと、サーバーで確定した対人勝利+10 CHIPを本人のみ表示。Node統合試験に中断・二重受け取り・他人チケット・戦績非反映を追加。モックブラウザで受領表示を確認する。実際のWorker HTTP/DO試験、登録者が実際にCPUを勝って受け取る一連の試験、マッチ切替時の申請保全、無料基盤の実負荷、GAMERの実戦評価が残る。今回のrun合格前に本番公開しない。
+
+## CPU勝利報酬の保全（2026-12-04）
+- 完了したCPU勝利の証明を勝敗演出前にONLINE親画面へ渡し、親画面が申請を担当する。iframe除去後も申請継続。sessionStorageに未確定の証明1件を保持し、同じタブ再読込後に手動再確認可能。未確定証明を上書きしない。未確定中は新CPU戦を報酬対象外として遊べる。通信切断/429/5xx/401は再確認対象。サーバー確定後だけ獲得表示。CPU勝利確定済み/申請中の試合は中断補填と二重付与しない。
+- friend-cpu-ui.test.mjs に、親画面に未確定報酬を持たせ、対人マッチ時のiframe除去後にモック報酬レスポンスを返し、1回だけ申請されること・表示・保存消去を確認する試験を追加。実際のCPU勝利証明のブラウザ試験とは別物。sessionStorageは同じタブのみで、別端末/タブ/ブラウザ終了、試合ID期限超過、別タブで新ID発行した場合は保証しない。
+- 次: 今回runの結果確認、実際の登録者CPU勝利から申請までのブラウザ統合試験、通信障害・再送・両READYの補填・対人勝利の実Workerローカル試験。現在のCPU報酬はRPSタイムアウトや長い非表示/演出の記録欠落で対象外となる可能性あり。無料枠の検証負荷、GAMER実戦、公開前の既存機能回帰確認を残す。本番変更なし。
 
 ## 次の工程（優先順）
 1. 完了: run 47268145810 の再試行は全工程合格。実アセット取り込み・画像テスト合格。今回のチップ基盤の新runの結果を確認し、CPU報酬の設計・実装へ進む。修正が必要なら同じ検証ブランチで、重複実装禁止。
