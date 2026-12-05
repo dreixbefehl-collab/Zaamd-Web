@@ -555,3 +555,6 @@
 ## TOP MENUナビ公開保留・統合試験の応答識別修正（2026-12-05）
 - ユーザー実機でTOP MENUナビ未表示。main 68ef0b8d050180d942258f85d060d46680b6aab2 のFRIEND run 47482901249 deploy/account-smoke、Pages run 47482901262 deploy成功。プロフィール背景全体化公開済み（実機未確認）。TOP MENUナビは未公開。
 - QA 4eebb798 / run 47482982285 はtest（ナビ10ステップのモバイル試験含む）成功、local-workerはMISSION遷移時の応答取得が直前のhome waiting pulseを捕捉しcpu期待と不一致。QA 4d059d726a4daf668ab4a901a6e37eb5f70811dc でCPU statusのリクエストに対応する応答を待つよう試験条件を修正。実装側・通信頻度は変更なし。再試験結果未確定。本番反映は合格後。個別対戦は別QAで未完成。無料プラン維持。
+
+## TOP MENUナビ総合試験合格・本番反映開始（2026-12-05）
+- prototype/rear-line-menu 4d059d726a4daf668ab4a901a6e37eb5f70811dc / run 47483338081 全4ジョブ成功（test/local-worker実試験）。mainを68ef0b8から同コミットへ非force更新成功。公開処理・実機確認は未完了。個別対戦QA 02f6b63は別ブランチ、local-worker合格・test失敗（friend-cpu.test.mjsの生成エンジン差分）。次は現mainと統合し、既存エンジンに影響しない接続方式を検討、画面・報酬表示・試験を完成させる。無料プラン維持。
