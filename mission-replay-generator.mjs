@@ -30,6 +30,7 @@ export function generateMissionReplay(html,id){
  if(id==='mission06')overrides.push("lessonResult=passed=>finish(passed?'white':'black','lesson');");
  for(const name of overrides.flatMap(x=>[...x.matchAll(/^(\w+)=/g)].map(m=>m[1])))if(!source.includes('function '+name+'('))throw Error(id+' missing '+name);
  replace(boot[0],overrides.join('\n')+"\nsetup();\nreturn {state:()=>({phase,turn,round,winner:replayWinner,cells:JSON.parse(JSON.stringify(cells)),stock:{...stock},score:{...score},selection:sel,mode}),cpuAct,board,actions};");
+ replace('function ranges(i){','function ranges(i){chargeWork();');
  replace(';(()=>{const $=',';return (()=>{const $=');
- return '// GENERATED from '+id+'.html; regenerate when rules change.\nexport function '+id+'ReplayEngine(runtime){\nconst {document,window,setTimeout,clearTimeout,clearInterval,confirm}=runtime;\n'+source+'\n}\n';
+ return '// GENERATED from '+id+'.html; regenerate when rules change.\nexport function '+id+'ReplayEngine(runtime){\nconst {document,window,setTimeout,clearTimeout,clearInterval,confirm,chargeWork}=runtime;\n'+source+'\n}\n';
 }
