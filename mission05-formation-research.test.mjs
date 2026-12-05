@@ -32,8 +32,9 @@ function formationMetrics(map){
  return [Number(safeCannon),escapeCovered-escapes.length,forward,supports,nearby,cover.size];
 }
 `;
-async function make(mode){
+async function make(mode,limit){
  let s=original;
+ if(limit===15){s=exact(s,'const LIMIT=10;','const LIMIT=15;');s=exact(s,"victory('10ターン生存した')","victory('15ターン生存した')");}
  if(mode!=='base'){
   s=exact(s,'function cpuChoose(){',formation+'\nfunction cpuChoose(){');
   const old='const key=[-danger,remaining[1],remaining[2],own[2],remaining[3],own[3],...safe,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];';
@@ -42,7 +43,7 @@ async function make(mode){
   if(mode==='purpose'||mode==='purposeSafe'){
    // Test the demonstrated principle: a deployed soldier matters when it
    // creates a credible winning threat after the opponent's legal response.
-   s=exact(s,'const replies=tacticalReplies();let worst=null;','const replies=tacticalReplies();let worst=null,replyCount=0,winningReplies=0,worstSoldierLoss=0;const totalAfter=cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black;');
+   s=exact(s,'const replies=tacticalReplies();let worst=null;',`const replies=tacticalReplies();let worst=null,replyCount=0,winningReplies=0,worstSoldierLoss=0;const totalAfter=cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black;`);
    s=exact(s,'const result=tacticalOutcome();if(!worst||tacticalCompare(result,worst)<0)worst=result;',`const result=tacticalOutcome();if(!worst||tacticalCompare(result,worst)<0)worst=result;
     replyCount++;
     worstSoldierLoss=Math.max(worstSoldierLoss,totalAfter-(cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black));
@@ -75,12 +76,12 @@ function cpuAct(){`);
  runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work};','return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work,trace:game.testTrace,options:game.testOptions,preview:game.preview};');
  return (await import(mod(runtime))).createMissionReplay;
 }
-function run(make,policy,seed){
+function run(make,policy,seed,limit){
  const g=make('mission05');let rng=seed;
  const click=(k,i)=>assert.ok(g.input([k,i]),'illegal input');
  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0,'missing action '+t);click('action',i)};
  try{
- for(let n=0;n<10&&g.state().phase==='play';n++){
+ for(let n=0;n<limit&&g.state().phase==='play';n++){
   const choices=g.options().filter(m=>['move','merge','melee','shoot','suppress','destroy','deploy','transform'].includes(m.kind)).map(m=>({m,v:g.preview(m,policy)})).sort((a,b)=>b.v-a.v);
   if(!choices.length)break;
   rng=(Math.imul(rng,1664525)+1013904223)>>>0;
@@ -96,12 +97,14 @@ function run(make,policy,seed){
  return {complete:s.phase==='end',winner:s.winner,round:s.round,work:g.work(),deploys:t.filter(x=>x.kind==='deploy').length,soldierActions:t.filter(x=>x.piece==='soldier').length,cannonActions:t.filter(x=>x.piece==='cannon').length,merges:t.filter(x=>x.kind==='merge').length,reserveTurns:t.filter(x=>x.deploys>0).length};
 }
 const results=[];
-for(const mode of ['base','formation','balanced','purpose','purposeSafe']){
- const create=await make(mode);
- for(const policy of ['escape','attack','mixed'])for(const seed of [7,61,311,27011])results.push({mode,policy,seed,...run(create,policy,seed)});
+const modes=['base','purpose','purposeSafe'];
+for(const limit of [10,15])for(const mode of modes){
+ const create=await make(mode,limit);
+ for(const policy of ['escape','attack','mixed'])for(const seed of [7,61,311,27011])results.push({limit,mode,policy,seed,...run(create,policy,seed,limit)});
 }
-for(const mode of ['base','formation','balanced','purpose','purposeSafe']){
- const a=results.filter(x=>x.mode===mode),done=a.filter(x=>x.complete);
- console.log(JSON.stringify({mode,total:a.length,complete:done.length,cpuWins:done.filter(x=>x.winner==='black').length,playerWins:done.filter(x=>x.winner==='white').length,deploys:done.reduce((s,x)=>s+x.deploys,0),soldierActions:done.reduce((s,x)=>s+x.soldierActions,0),merges:done.reduce((s,x)=>s+x.merges,0),rows:a}));
+for(const limit of [10,15])for(const mode of modes){
+ const a=results.filter(x=>x.limit===limit&&x.mode===mode),done=a.filter(x=>x.complete);
+ assert.ok(done.every(x=>x.round<=limit),'turn ceiling');
+ console.log(JSON.stringify({limit,mode,total:a.length,complete:done.length,cpuWins:done.filter(x=>x.winner==='black').length,playerWins:done.filter(x=>x.winner==='white').length,deploys:done.reduce((s,x)=>s+x.deploys,0),soldierActions:done.reduce((s,x)=>s+x.soldierActions,0),merges:done.reduce((s,x)=>s+x.merges,0),rows:a}));
 }
-console.log('Offline legal-policy comparison; neither a forced-win proof nor a release approval.');
+console.log('Offline paired 10/15-turn comparison; original layout and other missions unchanged. Neither a forced-win proof nor release approval.');
