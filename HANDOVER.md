@@ -491,3 +491,6 @@
 
 ## 本番REAR LINE直接アクセスの有効化（2026-12-05）
 - 前段main 219caa04077d3e6f619743aa831cf8b53c6ff3b5 のPages run 47477229798 も成功。COMMUNITY/FRIEND/Pagesの停止状態での反映は全成功。ユーザーの本番実装許可と実機確認希望を踏まえ、mainのwrangler.jsoncのみ更新（commit c25dab47ca0ae1e6df4e403cefa2f98d53cfea52）。REAR_SOCIAL_ENABLED=1、REAR_HOME_PREVIEW=1、REAR_HOME_LAUNCH=0。公開Worker上で新リアラインと新トップの直接アクセスを有効化する設定。専用認証環境ではないためデプロイ後はURLを知る人もアクセス可能。旧トップからの自動切替はOFF維持。デプロイ成功・実URLの動作は未確認、まだユーザーへ実機確認開始を案内しない。直接URLでは旧Pagesの端末ローカルクリア情報が自動引継ぎされない（旧データは消さない）。アカウントは既存Worker同一origin。ゲームルール、DBバインディング、プラン変更なし。次は本番CI完了確認後、必要ならクリア情報の移行導線を確認して実機案内。一般トップ自動切替は承認後。
+
+## 公式URLからの新トップ移行準備（2026-12-05）
+- ユーザーは普段の公式URLをChromeから開き、ナビも表示する形を明示希望。一般トップ自動切替の実装を許可。main c25dab47ca0ae1e6df4e403cefa2f98d53cfea52（直接アクセスON、自動切替OFF）を親にQA 1008a795a87966204e39e16a4f02e82ff7358377 を作成、index.html のstaticLaunchScript true、wrangler REAR_HOME_LAUNCH=1、対応単体試験を更新。続くQA c2da4cac4790064a04fdf3cf315d4ea7b87a4d01 でローカルWorkerのOFF試験設定を明示（本番設定から独立）。現時点では自動切替はmain未反映。最新QAのCI成功と先行mainデプロイ成功確認後にmainへ非force反映、公開成功・公式URL経由動作を確認してユーザーに実機チェック開始を案内する。既存クリア引継ぎ・失敗時旧サイト維持・各初回ガイドを利用。無料プラン変更なし。
