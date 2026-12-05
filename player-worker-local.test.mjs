@@ -47,6 +47,9 @@ try{
   assert.equal((await post('/rear-background',{action:'read'},'')).status,401);
   assert.equal((await post('/rear-background',{action:'read'},cookie,'https://example.invalid')).status,403);
   assert.equal((await post('/rear-qa',{action:'save',selected:[]},cookie)).status,403);
+  assert.equal((await post('/rear-likes',{action:'read'},cookie)).status,403);
+  assert.equal((await post('/rear-likes',{action:'read'},'')).status,401);
+  assert.equal((await post('/rear-likes',{action:'read'},cookie,'https://example.invalid')).status,403);
   assert.equal((await post('/rear-qa',{action:'read'},'')).status,401);
   assert.equal((await post('/rear-qa',{action:'read'},cookie,'https://example.invalid')).status,403);
   assert.equal((await post('/rear-chat',{action:'post',text:'test'},cookie)).status,403);
