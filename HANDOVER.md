@@ -619,3 +619,8 @@
 ## NOVEL話別BGM・SOUND/リアライン全18曲（2026-12-05）
 - ユーザー承認：不足4曲（2話 Unit Deployment、6話 War Room Protocol、8話 Unit Lockdown、12話 Tactical Aftermathematical End）をSOUNDとリアラインBGMにも追加。prototype/web-novel 8e9a73810eb1e06fab1435e679c46fc971a86bf9に実装。既存14曲順序・ファイルは維持しSOUND末尾NOVEL欄4曲（15〜18）追加、リアラインは同じsoundCatalogで自動18曲。追加は本編公開Zaamd_BGM_v1.zip（SHA256 7ce89be20f54e47efbd9e8d6be7d23af4fa1cc65463689fbde5859f93a498cee、21399921bytes）からtools/import-novel-bgm.pyで4ファイルだけバイト同一抽出（mp3 2、m4a 2）、Pagesにnovel-bgm/で静的配信。既存8曲はWebの既存MP3使用。対戦用BGM選曲ルールは変更なし。novel-music.mjsに現行本編と同じ12話曲マップ、読書開始の操作でループ再生、同話ページ移動で継続、次/前話は切替、ON/OFF端末保存、一覧へ戻る/ページ離脱時停止。ブラウザ制約や失敗時案内あり。音源は静的配信でDO通信なし。
 - stage-novelで実Chrome試験追加（278画像、各話曲のうち1/2/12再生・ループ・同話継続・OFF保存・一覧停止、SOUND全18ファイル存在・新4曲含む実音声再生）。総合QAは18曲とUTF8修正を含む。現時点で未確定、main 7720b93のまま、公開は試験合格後。ユーザーから追加素材不要。WEB EDITION名称変更は別工程。
+
+## 第一章全話解放確定・音源試験修正（2026-12-05）
+- ユーザー承認：Web小説は第一章1〜12話を初めからすべて解放、対戦/登録/クリア条件なし、好きな話から読める、1→12連続閲覧、途中位置を保存。現行読書実装で満たす。第二章は非掲載。
+- stage run 47488839970で278枚と不足4曲の元ファイル同一抽出は成功、Chromeの初回BGM再生試験は失敗。ローカル試験サーバーのURLデコード欠落（曲名空白を%20のままファイル検索）を特定。総合run 47488839959はtest/gamer2件成功、local-workerのみ18曲を旧14曲と比較する試験が失敗。
+- prototype/web-novel 3835953ef0ba7c4583e0b580a26e865d592641d5で試験HTTPのURLデコードとRange/Content-Length、local-workerの18曲期待値を修正。NOVEL BGMは自動再生失敗時専用再生ボタンを表示し、ON/OFFは常に切替可能に改善。再試験開始、結果未確定。mainは7720b93のまま、未公開。次は最新stageと総合run全ジョブ合格後mainを非force更新し、FRIENDとPagesの公開完了確認。追加素材・ユーザー操作なし。
