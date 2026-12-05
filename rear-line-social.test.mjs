@@ -1,9 +1,16 @@
+import {menuGuides,withMenuGuide} from './menu-guide.mjs';
 import {rearHomeBack,rearHomePage,rearInfoPage} from './rear-line-home.mjs';
 import {readFileSync} from 'node:fs';
 import {collectProgress,progressFragment,parseProgressFragment,mergeProgress,PROGRESS_PREFIX} from './rear-line-progress.mjs';
 import assert from 'node:assert/strict';
 import {rearSocial} from './rear-line-social.mjs';
 import {reserveRearRequest,REAR_BUDGET_KEY,REAR_SOFT,REAR_HARD,rearResetAt} from './rear-line-budget.mjs';
+assert.deepEqual(menuGuides('https://test.invalid/rear-home').map(g=>g[0]),['training','local','database','rule','movie']);
+assert.equal(menuGuides('https://test.invalid/test?online=1')[0][0],'online');
+assert.equal(menuGuides('https://test.invalid/test')[0][0],'friend');
+for(const path of ['/player','/community','/practice','/rear-info/news.html','/rear-info/sound.html','/rear-mission/mission.html'])assert.equal(menuGuides('https://test.invalid'+path).length,1);
+assert.equal(menuGuides('https://test.invalid/unknown').length,0);
+assert.match(withMenuGuide('<html><head></head><body></body></html>','https://test.invalid/rear-home'),/zaamd-web.menu-guide.v1./);
 const previewOrigin='https://test.invalid';
 const readTemplate=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
 const previewHome=rearHomePage(readTemplate('index.html'),previewOrigin+'/rear-home');
