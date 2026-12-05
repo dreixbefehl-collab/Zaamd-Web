@@ -5,6 +5,8 @@
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
 ### REAR LINE活動表示・ミッション観戦（2026-12-05 JST）
+- 【公開完了】main e2812540aef03cadd33ae9b3afc8660fdc5d9585 の本番FRIEND Worker 47509411644・Pages 47509411664 とも completed/success。自動ミッション観戦・解禁制限の公開完了。ユーザーは先行公開の活動表示をスマホで確認し、待機者が分かることを好評。新観戦の実機確認はまだ。無料枠の本番使用量未取得、課金設定・DB変更なし。
+
 - 【本番昇格】公開候補 e2812540aef03cadd33ae9b3afc8660fdc5d9585 のStage 47508941983／ONLINE CPU practice 47508942148 がともにcompleted/success。旧main b6ddb492515bb01006f37b07be03a2d915ae0b23から非forceでmainへ昇格済み。本番FRIEND Worker・Pages配信の成功確認はまだ完了していない。最新確認: [{"id":47509411644,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47509411664,"name":"Deploy website","status":"in_progress","conclusion":null}]。次は両配信の成功確認、スマホ実機確認。追加改修・課金プラン変更・実データ操作なし。
 
 - 公開候補 e2812540aef03cadd33ae9b3afc8660fdc5d9585 のStage 47508941983成功、ONLINE CPU practice 47508942148 内のtest・mission-reward-local（実観戦）・両gamer実験は成功、local-workerのみ未完了。全合格までmain昇格しない。ユーザーへ実装済み9区分（待機中・対人戦中・CPU戦中・MISSION挑戦中・TRAINING中・COMMUNITY滞在中・PLAYER滞在中・離席中・OFFLINE）を説明。離席中は未分類画面等を含み、実際の離席とは限らない。5分以上在席記録更新なしで登録者OFFLINE、ゲストは一覧から除外。
