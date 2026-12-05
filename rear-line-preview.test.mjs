@@ -13,6 +13,7 @@ const roster=await previewRoster(storage,ownerToken,now);
 assert.equal(roster.length,2);
 assert.deepEqual(Object.keys(roster[0]).sort(),['icon','name']);
 assert.ok(rearLinePreviewPage(roster).includes('REAR LINE'));
+assert.ok(rearLinePreviewPage(roster).includes('/profile-icons/guest.webp'));
 assert.ok(!rearLinePreviewPage(roster).includes(owner.id));
 assert.ok(!rearLinePreviewPage([{name:'<script>',icon:'guest'}]).includes('<script>'));
 const replacement={...other,id:'c'.repeat(32),name:'Zar1.',sessions:[]};
