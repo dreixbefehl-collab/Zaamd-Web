@@ -1,7 +1,11 @@
+import {rearHomeBack} from './rear-line-home.mjs';
 import {collectProgress,progressFragment,parseProgressFragment,mergeProgress,PROGRESS_PREFIX} from './rear-line-progress.mjs';
 import assert from 'node:assert/strict';
 import {rearSocial} from './rear-line-social.mjs';
 import {reserveRearRequest,REAR_BUDGET_KEY,REAR_SOFT,REAR_HARD,rearResetAt} from './rear-line-budget.mjs';
+const originalLink='<a href="https://dreixbefehl-collab.github.io/Zaamd-Web/">戻る</a><img src="https://dreixbefehl-collab.github.io/Zaamd-Web/assets/test.png">';
+assert.equal(rearHomeBack(originalLink,'https://test.invalid/player'),originalLink);
+assert.equal(rearHomeBack(originalLink,'https://test.invalid/player?rear=1'),originalLink.replace('href="https://dreixbefehl-collab.github.io/Zaamd-Web/"','href="https://test.invalid/rear-home"'));
 const oldFlags=new Map([[PROGRESS_PREFIX+'training','1'],[PROGRESS_PREFIX+'mission01','1'],['unrelated','1']]);
 const newFlags=new Map([[PROGRESS_PREFIX+'mission02','1']]);
 const flags=collectProgress(k=>oldFlags.get(k));
