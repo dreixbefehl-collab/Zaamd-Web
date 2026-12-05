@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {joinGuest,guestActor,guestRoster,GUEST_KEY,GUEST_ACTIVE,GUEST_TTL} from './rear-line-guests.mjs';
+import {sendLike} from './rear-line-likes.mjs';
+const now=Date.now(),map=new Map(),storage={transaction:fn=>fn({get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))})};
+const a=await joinGuest(storage,null,now),b=await joinGuest(storage,null,now);
+assert.equal(a.status,200);assert.equal(b.status,200);assert.notEqual(a.token,b.token);
+assert.equal((await joinGuest(storage,a.token,now+1000)).token,a.token);
+const list=map.get(GUEST_KEY),ga=await guestActor(list,a.token,now+1000),gb=await guestActor(list,b.token,now+1000);
+assert.notEqual(ga.id,gb.id);assert.equal(ga.name,gb.name);assert.equal(await guestActor(list,'f'.repeat(64),now+1000),null);
+assert.ok(!JSON.stringify(list).includes(a.token));
+const roster=await guestRoster(list,ga,now+1000);assert.equal(roster.length,2);assert.equal(roster.filter(x=>x.canLike).length,1);
+assert.notEqual(roster[0].likeTarget,roster[1].likeTarget);assert.ok(!JSON.stringify(roster).includes(ga.id));assert.ok(!JSON.stringify(roster).includes(ga.tokenHash));
+assert.equal((await guestRoster(list,ga,now+GUEST_ACTIVE+1001)).length,0);
+assert.equal(await guestActor(list,a.token,now+GUEST_TTL+1001),null);
+assert.equal(sendLike(ga,gb,now+1000,new Set(),crypto.randomUUID()).reward,0);assert.equal(gb.receivedLikes,1);assert.equal(gb.chips,undefined);
+console.log('Anonymous identity, roster, privacy and no-CHIP rules passed');
