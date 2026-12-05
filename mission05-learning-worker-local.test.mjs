@@ -141,7 +141,7 @@ try{
  for(let i=2;i<boardFrames.length;i++)assert.notEqual(frames[i],frames[i-1],'duplicate board frame');
  assert.deepEqual(viewerErrors,[]);
  console.log(JSON.stringify({test:'mission05_live_spectator',frames:frames.length,bytes:frames.reduce((n,s)=>n+Buffer.byteLength(s),0),noViewerFrames:0}));
- await viewerContext.close();
+ await viewer.goto(base+'/rear-line');
  assert.equal(requests.length,2,JSON.stringify(requests));
  assert.deepEqual(Object.keys(requests[1].body),['id']);
  assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission05')),'1');
@@ -159,6 +159,15 @@ try{
  if(await page.locator('#introSkip').isEnabled())await page.locator('#introSkip').click();
  if(await page.locator('#introDialogue').getAttribute('aria-pressed')==='true')await page.locator('#introDialogue').click();
  await page.locator('#missionStart').click();
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦公開中',null,{timeout:15000});
+ const secondRoster=await viewer.evaluate(async()=>{const r=await fetch('/rear-presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'waiting'})});return (await r.json()).roster});
+ const secondHost=secondRoster.find(p=>p.name==='任務検証騎士');
+ assert.ok(secondHost?.missionWatch?.id);
+ const frameOffset=frames.length;
+ await viewer.goto(base+'/rear-mission-watch#'+secondHost.missionWatch.id+',mission05');
+ await viewer.locator('#watchBoard').waitFor({timeout:15000});
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦中 1人');
+ assert.equal(frames.length,frameOffset+1);
  const nextReplay=createMissionReplay('mission05');
  let changed=false;
  for(const [kind,index] of mission05Win){
@@ -169,14 +178,31 @@ try{
   if(await page.evaluate(()=>learningTest.trace().some(t=>t.changed))){changed=true;break}
  }
  assert.equal(changed,true);assert.deepEqual(await page.evaluate(()=>learningTest.read()),saved);
- // End the learned attempt by legal surrender. No new reward on defeat.
- await page.locator('#lcActions > button').getByText('投了',{exact:true}).count().then(n=>assert.equal(n,1));
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'投了',exact:true}).click();
- await page.locator('.lc-result-side > strong').getByText('FAILED',{exact:true}).waitFor();
- assert.equal(requests.filter(x=>x.url.endsWith('/missionClaim')).length,1);
- assert.equal((await good(post('profile',{},cookie))).body.player.chips,8);
- assert.deepEqual(errors,[]);
- console.log('Learning overlay: real first reward and spectator frames, persisted candidate, changed second attempt, no reward on surrender.');
- console.log('Actual local Worker + mobile browser: real mission05 win, exactly two reward requests, receipt, progress, balance and monthly ranking passed');
+ // Continue the changed match legally to a real CLEAR, not a forced result.
+ for(let i=0;i<10;i++){
+  const s=await page.evaluate(()=>learningTest.state());if(s.phase!=='play')break;
+  assert.equal(s.turn,'white');
+  const m=await page.evaluate(()=>learningTest.chooseReply());assert.ok(m);
+  const board=i=>page.locator('#lcBoard > button').nth(i).click();
+  const action=async text=>{const b=page.locator('#lcActions > button').filter({hasText:text});assert.equal(await b.count(),1);await b.click()};
+  if(m.kind==='deploy'){await action(/^兵投入 /);await board(m.j)}
+  else {await board(m.i);if(m.kind==='transform')await action(new RegExp('^変形 '+m.form+'$'));else if(m.kind==='destroy')await action(/^制圧破壊$/);else{await board(m.j);if(m.kind!=='move')await action(new RegExp('^'+({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind])+'$'))}}
+  await page.waitForFunction(n=>{const s=learningTest.state();return s.phase!=='play'||(s.round>n&&s.turn==='white'&&!s.animating)},s.round,{timeout:15000});
+ }
+ if((await page.evaluate(()=>learningTest.state())).phase==='finale')for(let i=0;i<3;i++)await page.locator('.mission-story button').click({timeout:15000});
+ await page.locator('.lc-result-side > strong').getByText('CLEAR',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:25000});
+ await viewer.getByText('MISSION CLEAR',{exact:true}).waitFor({timeout:15000});
+ const changedFrames=frames.slice(frameOffset).map(x=>JSON.parse(x));
+ assert.ok(changedFrames.length>1);assert.equal(changedFrames.at(-1).result,'white');
+ assert.equal(requests.length,4,JSON.stringify(requests));
+ assert.deepEqual(Object.keys(requests[3].body),['id']);
+ assert.equal((await good(post('profile',{},cookie))).body.player.chips,12);
+ const finalRanking=await (await fetch(base+'/account-ranking')).json();
+ assert.equal(finalRanking.monthlyTop.find(x=>x.name==='任務検証騎士').earned,12);
+ assert.ok(await page.evaluate(()=>learningTest.read()));assert.deepEqual(errors,[]);assert.deepEqual(viewerErrors,[]);
+ await viewerContext.close();
+ console.log(JSON.stringify({test:'learned_mission05_real_clear',rewardRequests:requests.length,secondFrames:changedFrames.length,chips:12}));
+ console.log('Actual local Worker: baseline and learned legal CLEAR, reward receipts, progress, monthly ranking and spectator terminal state passed');
 } catch(e){console.error(logs);throw e}
 finally{if(browser)await browser.close();proc.kill();await pause(500);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true});await rm(testWorker,{force:true});await rm(testHtml,{force:true})}
