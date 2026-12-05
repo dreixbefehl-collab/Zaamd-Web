@@ -4,7 +4,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
-import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA} from './rear-line-preview.mjs';
+import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes} from './rear-line-preview.mjs';
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
@@ -26,7 +26,13 @@ export class FriendRoom extends DurableObject {
       const result=await recordVisit(this.ctx.storage,session,Date.now(),status);
       const roster=result.status===200&&status==='waiting'?await previewRoster(this.ctx.storage,session):null;
       const chat=roster===null?null:await previewChat(this.ctx.storage,session,{action:'read'});
-      return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{})},result.status);
+      const likes=result.status===200&&status!=='pvp'?await previewLikes(this.ctx.storage,session,{action:'read'}):null;
+      return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{}),...(likes?.status===200?{likes:likes.body}: {})},result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-likes"){
+      const session=readSession(request),input=await request.json(),result=await previewLikes(this.ctx.storage,session,input);
+      const roster=result.status===200&&input.action==='send'?await previewRoster(this.ctx.storage,session):null;
+      return json({...result.body,...(roster?{roster}:{})},result.status);
     }
     if(request.method==="POST"&&path==="/rear-qa"){
       const session=readSession(request),input=await request.json(),result=await previewQA(this.ctx.storage,session,input);
@@ -158,6 +164,17 @@ export class CpuReplayVerifier extends DurableObject {
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="POST"&&path==="/rear-likes"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"rear-likes:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,512);if(!input||!['send','read','ack'].includes(input.action)||Object.keys(input).some(k=>!['action','target','requestId','id'].includes(k)))return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-likes",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="POST"&&path==="/rear-qa"){
       if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
       const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
