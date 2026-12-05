@@ -4,6 +4,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
+import {previewRoster,rearLinePreviewPage} from './rear-line-preview.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
@@ -19,6 +20,10 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true});}
+    if(request.method==="POST"&&path==="/rear-line-preview"){
+      const roster=await previewRoster(this.ctx.storage,readSession(request));
+      return roster===null?json({error:"not_found"},404):json({roster});
+    }
     // Internal DO-only route, not exposed in the HTTP router.
     if(request.method==="POST"&&path==="/guest-name-check"){
       const input=await request.json();
@@ -132,6 +137,23 @@ export class CpuReplayVerifier extends DurableObject {
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&path==="/rear-line"){
+      const cookie=readSession(request);
+      const headers={"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
+      const closed=()=>new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REAR LINE</title><h1>REAR LINE</h1><p>COMING SOON</p><a href="/player">PLAYER</a> <a href="/rear-line">再確認</a></html>',{status:403,headers});
+      if(!cookie)return closed();
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        const r=await stub.fetch("https://internal/rear-line-preview",{method:"POST",headers:{Cookie:"__Host-zaamd-player="+cookie}});
+        if(r.status===404)return closed();
+        if(!r.ok)return json({error:"unavailable"},503);
+        const data=await r.json();
+        if(!Array.isArray(data.roster))return json({error:"unavailable"},503);
+        return new Response(rearLinePreviewPage(data.roster),{headers});
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="GET"&&path==="/community")return new Response(playerCommunityPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if(request.method==="POST"&&path.startsWith("/community-api/")){
       const action=path.slice(15);
