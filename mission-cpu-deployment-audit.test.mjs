@@ -97,7 +97,7 @@ function run(make,id,seed,limit,layout,probe=false){
  click('board',m.j);if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind]);
  }
  }catch(e){if(e.message!=='work_limit')throw e;return {complete:false,reason:'work_limit',trace:g.trace(),stats:g.stats(),work:g.work()}}
- const s=g.state();return {complete:s.phase==='end',winner:s.winner,round:s.round,trace:g.trace(),work:g.work()};
+ const s=g.state();return {complete:s.phase==='end',winner:s.winner,round:s.round,trace:g.trace(),stats:g.stats(),work:g.work()};
 }
 const results=[];
 for(const id of ids){
@@ -110,6 +110,7 @@ for(const id of ids){
   if(['02','03','04','05','06'].includes(id))for(const [seed,layout] of [[7,[27,31,32,33]],[61,[31,27,33,32]],[311,[32,33,27,31]],[113,[33,32,31,27]],[197,[27,32,31,33]],[27011,[31,33,32,27]],[27019,[32,31,33,27]],[27031,[33,27,32,31]]]){
    const a=run(create,id,seed,id==='05'?10:id==='06'?25:20,layout);
    rows.push({seed,complete:a.complete,winner:a.winner,round:a.round,work:a.work,reserveTurns:a.trace.filter(t=>t.stock>0).length,eligibleTurns:a.trace.filter(t=>t.candidates>0).length,deploys:a.trace.filter(t=>t.chosen==='deploy').length,strict:a.stats});
+   if(enabled==='strict'&&a.stats){assert.equal(a.trace.filter(t=>t.chosen==='deploy').length,a.stats.forced+a.stats.defensive,'every selected deployment has a terminal or defense reason');}
   }
   results.push({mission:id,enabled,probe,rows});
  }
