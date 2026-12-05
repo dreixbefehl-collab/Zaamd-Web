@@ -44,6 +44,15 @@ assert.equal((await send(null,g,reg.likeTarget)).status,409);map.delete('rooms')
 assert.equal((await call(null,h,{action:'pulse',status:'cpu'},now+2000)).status,200);
 assert.equal((await send(null,g,other.likeTarget,now+2000)).status,200);
 assert.equal((await send(sa,null,reg.likeTarget)).status,200);assert.equal(map.get('players-v2')[1].chips,24);
+await call(sa,null,{action:'pulse',status:'waiting'},now+3000);
+const ranked=(await call(sb,null,{action:'pulse',status:'waiting'},now+3000)).body.roster;
+assert.equal(ranked[0].name,'Zar1.');
+assert.equal(ranked[1].guest,true);
+assert.ok(!('priorityAt' in ranked[0]));
+const unrelated=(await call(sa,null,{action:'roster'},now+3000)).body.roster;
+assert.ok(unrelated.every(p=>!('priorityAt' in p)));
+const expired=(await call(sb,null,{action:'roster'},now+24*3600000)).body.roster;
+assert.equal(expired[0].name,b.name);
 assert.equal((await act(null,g,'chat',{action:'delete',id:msg.id})).status,200);
 assert.equal((await previewQA(storage,null,{action:'read'},now)).status,403);
 assert.equal((await previewBackground(storage,null,{action:'read'},now)).status,403);
