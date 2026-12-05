@@ -25,7 +25,8 @@ assert.equal(originalHtml.split(boot).length,2);
 await writeFile(testHtml,originalHtml.replace(boot,()=>diagnostic+';'+boot));
 await writeFile(testWorker,workerSource.replace("import mission05 from './mission05.html';","import mission05 from './"+testHtml+"';"));
 config.main=testWorker;
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1',MISSION05_LEARNING_ENABLED:'1'};
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1'};
+const learningEnabled=process.env.LEARNING_DISABLED!=='1';if(learningEnabled)config.vars.MISSION05_LEARNING_ENABLED='1';else delete config.vars.MISSION05_LEARNING_ENABLED;
 await writeFile(cfg,JSON.stringify(config));
 await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8793','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -58,7 +59,9 @@ try{
  assert.equal((await good(post('profile',{},cookie))).body.player.chips,4);
  console.log(JSON.stringify({test:'local_worker_mission05_claim',claimBytes:Buffer.byteLength(JSON.stringify({id:ticket.id})),wallMs:Math.round(elapsed)}));
  const guest=await fetch(base+'/rear-mission/mission05.html');assert.equal(guest.status,200);assert.ok(!(await guest.text()).includes('missionRewardClient.start();'));
- const member=await fetch(base+'/rear-mission/mission05.html',{headers:{Cookie:cookie}});assert.equal(member.status,200);const memberHtml=await member.text();assert.ok(memberHtml.includes('missionRewardClient.start();'));assert.ok(memberHtml.includes('window.ZaamdMissionLearning'),'actual candidate flag enabled');
+ const member=await fetch(base+'/rear-mission/mission05.html',{headers:{Cookie:cookie}});assert.equal(member.status,200);const memberHtml=await member.text();assert.ok(memberHtml.includes('missionRewardClient.start();'));assert.equal(memberHtml.includes('window.ZaamdMissionLearning'),learningEnabled,'candidate flag state');
+ const other=await fetch(base+'/rear-mission/mission06.html',{headers:{Cookie:cookie}});assert.equal(other.status,200);assert.ok(!(await other.text()).includes('window.ZaamdMissionLearning'),'other mission unaffected');
+ if(!learningEnabled){console.log('Default-off Worker route: Mission 05 learning absent; rewards and watch retained; Mission 06 unchanged.');assert.ok(memberHtml.includes('missionWatchClient.changed();'));}else{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],requests=[],frames=[];
@@ -212,6 +215,24 @@ try{
  assert.ok(await page.evaluate(()=>learningTest.read()));assert.deepEqual(errors,[]);assert.deepEqual(viewerErrors,[]);
  await viewerContext.close();
  console.log(JSON.stringify({test:'learned_mission05_real_clear',rewardRequests:requests.length,secondFrames:changedFrames.length,chips:12}));
+ // Surrender cannot reinforce a lesson or earn CHIP, even after a real move.
+ const learnedBeforeSurrender=await page.evaluate(()=>localStorage.getItem('zaamd-web.mission05.learning.v1'));
+ await page.goto(base+'/rear-mission/mission05.html');
+ await page.locator('#introSound').click();await page.locator('#introRead').click();
+ if(await page.locator('#introSkip').isEnabled())await page.locator('#introSkip').click();
+ if(await page.locator('#introDialogue').getAttribute('aria-pressed')==='true')await page.locator('#introDialogue').click();
+ await page.locator('#missionStart').click();
+ const surrenderReplay=createMissionReplay('mission05');
+ for(const [kind,index] of mission05Win){const before=surrenderReplay.state();assert.ok(surrenderReplay.input([kind,index]));const after=surrenderReplay.state();await page.locator(kind==='board'?'#lcBoard > button':'#lcActions > button').nth(index).click();if(after.round!==before.round){await page.waitForFunction(()=>{const s=learningTest.state();return s.turn==='white'&&!s.animating&&s.round>1});break}await page.waitForFunction(()=>!learningTest.state().animating)}
+ assert.ok(await page.evaluate(()=>learningTest.trace().length>0));
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'投了',exact:true}).click();
+ await page.locator('.lc-result-side > strong').getByText('FAILED',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.mission05.learning.v1')),learnedBeforeSurrender);
+ assert.equal(requests.filter(x=>x.url.endsWith('/missionClaim')).length,2);
+ assert.equal((await good(post('profile',{},cookie))).body.player.chips,12);
+ assert.deepEqual(errors,[]);
+ console.log('Release candidate surrender: saved learning unchanged, no reward claim.');
  console.log('Actual local Worker: baseline and learned legal CLEAR, reward receipts, progress, monthly ranking and spectator terminal state passed');
+ }
 } catch(e){console.error(logs);throw e}
 finally{if(browser)await browser.close();proc.kill();await pause(500);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true});await rm(testWorker,{force:true});await rm(testHtml,{force:true})}
