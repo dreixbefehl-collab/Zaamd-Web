@@ -35,6 +35,9 @@ try{
  assert.match(registered.cookie,/HttpOnly/i);assert.match(registered.cookie,/Secure/i);
  assert.equal(registered.body.session,undefined);
  const cookie=registered.cookie.split(';')[0];
+  const noRear=await fetch(base+'/rear-line');assert.equal(noRear.status,403);assert.match(await noRear.text(),/COMING SOON/);
+  const nonOwnerRear=await fetch(base+'/rear-line',{headers:{Cookie:cookie}});assert.equal(nonOwnerRear.status,403);assert.ok(!(await nonOwnerRear.text()).includes('アーキン'));
+  assert.equal((await post('/rear-line-preview',{},cookie)).status,404);
  // Test actual bundled Worker HTML, real CSP and actual account API in Chromium.
  // Mock-HTML tests do not detect bundler-generated references in serialized functions.
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
