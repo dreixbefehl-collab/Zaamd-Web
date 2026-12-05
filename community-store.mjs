@@ -1,3 +1,5 @@
+import {PROFILE_ICONS} from './player-account.mjs';
+export const validPostIcon=icon=>icon==='guest'||PROFILE_ICONS.includes(icon);
 // Separate, bounded, anonymous public forum. No IP addresses or credentials stored in posts.
 export const MAX_THREADS=100, MAX_POSTS=100;
 export const RULES="ツァームドに関する話題を自由にどうぞ。個人情報の公開、誹謗中傷、脅迫、違法な内容、荒らし・連投・宣伝は禁止。スレッド独自のルールもこの基本ルールの範囲で。";
@@ -5,7 +7,7 @@ const clean=(v,max,required=true)=>{if(typeof v!=="string")return required?null:
 const ok=(data)=>({status:200,data}),fail=(status,error)=>({status,data:{error}});
 const key=id=>"thread:"+id;
 const validId=id=>typeof id==="string"&&/^[a-f0-9]{24}$/.test(id);
-export async function forum(storage,action,input,now,admin=false,enabled=false,makeId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join(""),verifiedName=null){
+export async function forum(storage,action,input,now,admin=false,enabled=false,makeId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join(""),verifiedName=null,verifiedIcon=null){
  const list=await storage.get("index")??[];
  if(action==="list")return ok({threads:list.slice().sort((a,b)=>b.updated-a.updated),enabled});
  if(action==="read"){if(!validId(input.id))return fail(400,"invalid");const t=await storage.get(key(input.id));return t?ok({thread:t,enabled}):fail(404,"missing")}
@@ -18,7 +20,7 @@ export async function forum(storage,action,input,now,admin=false,enabled=false,m
   const t=await storage.get(key(input.id));if(!t)return fail(404,"missing");
   if(action==="deleteThread"){await storage.delete(key(t.id));await storage.put("index",list.filter(x=>x.id!==t.id));await storage.put("reports",reports.filter(r=>r.thread!==t.id));return ok({done:true})}
   if(action==="lock"){t.locked=!t.locked;await storage.put(key(t.id),t);await storage.put("index",list.map(x=>x.id===t.id?{...x,locked:t.locked}:x));return ok({done:true})}
-  const p=t.posts.find(x=>x.n===input.n);if(!p)return fail(404,"missing");p.name="";p.body="";delete p.registered;p.deleted=true;await storage.put(key(t.id),t);await storage.put("reports",reports.filter(r=>r.thread!==t.id||r.n!==p.n));return ok({done:true})
+  const p=t.posts.find(x=>x.n===input.n);if(!p)return fail(404,"missing");p.name="";p.body="";delete p.registered;delete p.icon;p.deleted=true;await storage.put(key(t.id),t);await storage.put("reports",reports.filter(r=>r.thread!==t.id||r.n!==p.n));return ok({done:true})
  }
  if(!enabled)return fail(503,"closed");
  if(action==="report"){
@@ -33,7 +35,7 @@ export async function forum(storage,action,input,now,admin=false,enabled=false,m
  if(!["create","post"].includes(action))return fail(404,"missing");
  const name=clean(verifiedName??input.name,20,false),body=clean(input.body,300);
  if(name===null||body===null)return fail(400,"invalid");
- const post={name:name||"名無しの騎士",body,at:now,...(verifiedName!==null?{registered:true}:{})};
+ const post={name:name||"名無しの騎士",body,at:now,...(verifiedName!==null?{registered:true,icon:validPostIcon(verifiedIcon)?verifiedIcon:'guest'}:{})};
  if(action==="create"){
   const title=clean(input.title,40);if(title===null)return fail(400,"invalid");if(list.length>=MAX_THREADS)return fail(429,"full");
   const id=makeId(),t={id,title,created:now,updated:now,locked:false,posts:[{...post,n:1}]};
