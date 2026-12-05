@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ownerPreviewFetch,isolatedPreviewHtml} from './owner-preview-gate.mjs';
+import {progressReturnScript} from './rear-line-progress.mjs';
+const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
+const cfg=read('./wrangler-owner-preview.jsonc'),prod=read('./wrangler.jsonc'),comm=read('./wrangler-community.jsonc');
+assert.notEqual(cfg.name,prod.name);assert.notEqual(cfg.name,comm.name);
+assert.equal(cfg.main,'owner-preview-worker.js');assert.equal(cfg.preview_urls,false);
+assert.equal(cfg.vars.REAR_HOME_LAUNCH,'0');assert.equal(cfg.vars.REAR_SOCIAL_ENABLED,'1');
+assert.ok(!cfg.services&&!cfg.routes);
+assert.deepEqual(cfg.durable_objects.bindings.map(x=>x.name).sort(),['BOARD','CPU_VERIFY','ROOMS']);
+assert.ok(cfg.durable_objects.bindings.every(x=>!x.script_name&&!x.environment));
+assert.ok(cfg.ratelimits.every(x=>![...prod.ratelimits,...comm.ratelimits].some(y=>x.namespace_id===y.namespace_id)));
+assert.ok(!('PREVIEW_PASSWORD' in cfg.vars));
+const env={...cfg.vars,PREVIEW_PASSWORD:'test-only-not-a-real-password-123456'};
+const origin='https://owner-preview.invalid';
+const auth='Basic '+btoa('owner:'+env.PREVIEW_PASSWORD);
+const req=(path,authorization,method='GET')=>new Request(origin+path,{method,headers:authorization?{Authorization:authorization}:{}});
+let calls=0;
+const delegate=async r=>{calls++;assert.equal(r.headers.get('Authorization'),null);return new Response('ok',{headers:{'Cache-Control':'public, max-age=60'}})};
+for(const path of ['/','/rear-home','/rear-line?embedded=1','/account-ranking','/health','/player','/community','/rear-mission/mission.html','/rear-info/news.html','/test','/practice','/rear-home-ready']){
+ const res=await ownerPreviewFetch(req(path),env,delegate);assert.equal(res.status,401,path);assert.ok(res.headers.has('WWW-Authenticate'));
+}
+for(const path of ['/account-api/register','/rear-chat','/rear-likes','/rear-presence','/community-api/post','/test-api/match'])assert.equal((await ownerPreviewFetch(req(path,'Basic bad','POST'),env,delegate)).status,401,path);
+assert.equal(calls,0);
+assert.equal((await ownerPreviewFetch(req('/rear-home',auth),{...env,PREVIEW_PASSWORD:''},delegate)).status,503);
+assert.equal((await ownerPreviewFetch(req('/rear-home',auth),{...env,REAR_HOME_LAUNCH:'1'},delegate)).status,503);
+assert.equal((await ownerPreviewFetch(new Request('https://zaamd-friend.zaamd-support.workers.dev/rear-home',{headers:{Authorization:auth}}),env,delegate)).status,503);
+assert.equal(calls,0);
+const redirect=await ownerPreviewFetch(req('/',auth),env,delegate);assert.equal(redirect.status,302);assert.equal(redirect.headers.get('Location'),'/rear-home');
+assert.equal((await ownerPreviewFetch(req('/rear-home-ready',auth),env,delegate)).status,503);
+const ok=await ownerPreviewFetch(req('/player',auth),env,delegate);assert.equal(ok.status,200);assert.equal(ok.headers.get('Cache-Control'),'no-store');assert.equal(calls,1);
+const classic='https://dreixbefehl-collab.github.io/Zaamd-Web/';
+const html='<html><body><a href="'+classic+'">戻る</a><a id="rearClassicReturn" href="'+classic+'?classic=1">戻る</a><a href="https://zaamd-community.zaamd-support.workers.dev/">従来の掲示板・運営管理</a><script>fetch("https://zaamd-friend.zaamd-support.workers.dev/account-ranking",{credentials:\'omit\',cache:\'no-store\'})</script>'+progressReturnScript()+'</body></html>';
+const out=isolatedPreviewHtml(html,origin,'/rear-home');
+assert.ok(out.includes('所有者専用・検証環境'));assert.ok(out.includes('href="'+origin+'/rear-home"'));assert.ok(out.includes('href="'+origin+'/community"'));assert.ok(out.includes('進行は引き継ぎません'));assert.ok(!out.includes('rear-progress-v1'));assert.ok(!out.includes('zaamd-friend.zaamd-support.workers.dev'));assert.ok(!out.includes('zaamd-community.zaamd-support.workers.dev'));assert.ok(out.includes("credentials:'same-origin'"));
+console.log('Owner preview gate and isolated bindings passed (no deployment)');

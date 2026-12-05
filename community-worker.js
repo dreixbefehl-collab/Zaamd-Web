@@ -25,12 +25,10 @@ export class Community extends DurableObject{
 async function body(request){if(!request.body)return null;const reader=request.body.getReader();let n=0,parts=[];try{while(true){const x=await reader.read();if(x.done)break;n+=x.value.length;if(n>4096){await reader.cancel();return null}parts.push(x.value)}}finally{reader.releaseLock()}try{const b=new Uint8Array(n);let at=0;for(const x of parts){b.set(x,at);at+=x.length}const v=JSON.parse(new TextDecoder().decode(b));return v&&typeof v==="object"&&!Array.isArray(v)?v:null}catch{return null}}
 async function auth(request,key){if(typeof key!=="string"||key.length<16)return false;const actual=request.headers.get("Authorization")||"";const enc=new TextEncoder();const a=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(actual))),b=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode("Bearer "+key)));let diff=0;for(let i=0;i<a.length;i++)diff|=a[i]^b[i];return diff===0}
 // Named service-binding entrypoint only. Never exposed by the public HTTP router.
-export class CommunityBridge extends WorkerEntrypoint{
- async access(action,input,ip,verifiedName=null,verifiedIcon=null){
+export async function communityAccess(env,action,input,ip,verifiedName=null,verifiedIcon=null){
   if(!['list','read','create','post','report'].includes(action))return {status:404,body:{error:'missing'}};
   if(!input||typeof input!=='object'||Array.isArray(input)||typeof ip!=='string'||ip.length>128)return {status:400,body:{error:'invalid'}};
   if(verifiedName!==null&&(typeof verifiedName!=='string'||[...verifiedName].length>8||!['create','post'].includes(action)))return {status:400,body:{error:'invalid'}};
-  const env=this.env;
   if(!(await env.READ_LIMIT.limit({key:ip})).success)return {status:429,body:{error:'rate'}};
   if(!readActions.has(action)&&!(await env.WRITE_LIMIT.limit({key:ip})).success)return {status:429,body:{error:'rate'}};
   const enabled=env.POSTING_OPEN==="yes"&&typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16;
@@ -38,7 +36,9 @@ export class CommunityBridge extends WorkerEntrypoint{
   const cleanInput={...input,verifiedName,verifiedIcon:verifiedName!==null&&validPostIcon(verifiedIcon)?verifiedIcon:null};
   const r=await env.BOARD.get(env.BOARD.idFromName("community-v1")).fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(cleanInput),headers:{"X-Admin":"no","X-Enabled":enabled?"yes":"no","X-Verified":verifiedName!==null?"yes":"no"}});
   return {status:r.status,body:await r.json()};
- }
+}
+export class CommunityBridge extends WorkerEntrypoint{
+ async access(...args){return communityAccess(this.env,...args)}
 }
 export default {async fetch(request,env){const url=new URL(request.url);
  if(request.method==="GET"&&url.pathname==="/")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
