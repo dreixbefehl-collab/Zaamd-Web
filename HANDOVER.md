@@ -375,3 +375,8 @@
 ## REAR LINE トップ常設の同一オリジン試作（2026-12-05）
 - prototype/rear-line-qa HEAD 41f020ef730c39351dc4df573daa7bcde7d7b892、Actions [{"id":47469499115,"status":"in_progress","conclusion":null}]。既存index.htmlをWorkerのテキストモジュールとして同梱、rear-line-home.mjsでPLAYER欄直下の既存枠を可視化し、同じWorkerオリジンの/rear-line?embedded=1を埋め込む試作。/rear-homeはREAR_SOCIAL_ENABLED='1'かつREAR_HOME_PREVIEW='1'の場合のみ。静的画像/BGM等は既存Pagesへのbase URL、PLAYER/ONLINE/FRIEND/COMMUNITY/rankingの既存リンクのみ同一Worker起点へ。埋め込み側で簡易UIを使用。Cookieを緩和せず、登録者を誤って名無しにしないことを別ブラウザコンテキストで検証するローカル試験追加。既存Pages URL・canonical・localStorageのTRAINING/MISSION進行データは未変更。別オリジンの進行は引き継がれないため/rear-homeは試作のまま。公開URL移行はユーザー未承認、実施しない。
 - お気に入りの前コミットはskip ciで未実行、今回のpushでまとめて検証。新runの合否未確認。既定の本番設定に公開フラグは追加していない。main未変更。次は試験合否、進行状況を失わず既存トップと認証をつなぐ設計、MISSION通知、匿名対人戦の状態照合、荒らし対策。前回ブロックされた既定モード用テストの追加は未実施。
+
+## 対人戦中のいいね受信仕様変更（2026-12-05）
+- ユーザーの新指示：対人戦中もいいね送信可。キラキラ・送信者名・報酬の通知は対戦終了後に表示する。旧「対人戦中への送信禁止」は撤回。累計とチップは受信時に加算し、既定週5/同一送信者週3、日本時間月曜0時リセット、ゲスト関与時0 CHIPは維持。通知受信箱は対人ルーム中readしない。UIのいいねボタンは対人戦中も利用可。prototype/rear-line-qa HEAD d6a6baa993167738d2129a40825278f9be085d87、Actions [{"id":47469870728,"status":"in_progress","conclusion":null}]。
+- 対人状態の実ルーム照合：friend-match.mjsのキューとroom.rearActorIds、FRIEND create/joinのroom.rearActorIdsにサーバー解決済みのリアライン識別子を記録（公開モードのみ）。既存playerIds/戦績/チップ/対戦ルールは変更なし。actual roomのactivePvpIdsにrearActorIds追加。匿名の自己申告状態は暫定補助。ローカル試験にゲスト2名の実FRIEND部屋で受信を保留、退室後に通知を取得する回帰検証を追加。ONLINEのroom識別子も単体試験追加。新run未確認。
+- 前回run 47469499115（お気に入り＋同一オリジンのトップ常設試作）は全4ジョブ成功。現行公式トップのURL/保存データを維持する本番統合、MISSION通知、初回直接対戦のゲスト識別子発行とゲームページ通知の接続は未完。公開スイッチOFF、main未変更。既存サイト・利用者に変更なし。
