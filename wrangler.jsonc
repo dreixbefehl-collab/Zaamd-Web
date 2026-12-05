@@ -56,5 +56,14 @@
       "service": "zaamd-community",
       "entrypoint": "CommunityBridge"
     }
+  ],
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.html"
+      ],
+      "fallthrough": true
+    }
   ]
 }
