@@ -514,3 +514,6 @@
 ## 公式URL自動切替の公開成功確認（2026-12-05）
 - main 6c6923bc46cb6f4fcd0ff660cc673f69b0e194ff のFRIEND run 47479796102 deploy/account-smoke成功、Pages run 47479796055 deploy成功。readinessを含む公開工程成功。従来URLからの自動移行ONを公開済み。実機Chromeでの通常URLからの表示・進行引継ぎはユーザー確認を依頼する段階。PLAYER背景導線 QA 32c759c98bc572bfe6e3aed45f297c842ab42dab のrun 47479860747 は確認時test成功、local-worker実行中。背景導線のmain反映は未実施。
 - 名無しの騎士もいいね送受信可能（ゲスト関与はCHIPなし）、ONLINE/FRIEND参加可能。リアライン一覧からの個別対戦申込は現状未実装。ユーザーが関心を示したので、仕様確認を経て今後検討。既存機能と混同しない。無料プラン変更なし。
+
+## PLAYER背景導線のCI合格・main反映（2026-12-05）
+- QA 32c759c98bc572bfe6e3aed45f297c842ab42dab / run 47479860747 全4ジョブ成功（任意CPU実験2ジョブskip）。mainを6c6923bc46cb6f4fcd0ff660cc673f69b0e194ffから32c759c98bc572bfe6e3aed45f297c842ab42dabへ非force更新成功。背景購入・変更の導線の本番デプロイは未確認。公式URL自動切替の前段デプロイは成功済みで、ユーザーは通常URLからリアラインと一言一覧を実機確認可能。背景導線は次回公開結果確認後に再確認。プラン変更なし。
