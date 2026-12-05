@@ -75,6 +75,16 @@ try{
  for(let i=0;i<3;i++)await next.click({timeout:15000});
  await page.locator('.lc-result .mission-chip-result').getByText('4 CHIP 獲得！',{exact:true}).count().catch(()=>0);
  await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:25000});
+ // A confirmed reward must share CLEAR's actual computed typography.
+ for(const width of [320,384,460]){
+  await page.setViewportSize({width,height:800});
+  const styles=await page.evaluate(()=>{
+   const title=document.querySelector('.lc-result-side > strong'),reward=document.querySelector('.mission-chip-result');
+   const a=getComputedStyle(title),b=getComputedStyle(reward),r=reward.getBoundingClientRect();
+   return {tag:reward.tagName,same:['fontSize','fontWeight','color','textShadow','letterSpacing'].every(k=>a[k]===b[k]),fits:r.left>=0&&r.right<=innerWidth&&reward.scrollWidth<=reward.clientWidth+1};
+  });
+  assert.deepEqual(styles,{tag:'STRONG',same:true,fits:true},'reward typography at '+width+'px');
+ }
  assert.equal(requests.length,2,JSON.stringify(requests));
  assert.deepEqual(Object.keys(requests[1].body),['id']);
  assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission05')),'1');
