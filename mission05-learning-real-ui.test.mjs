@@ -72,11 +72,8 @@ try{
  }
  await open();const first=await playKnown();
  assert.ok(first.trace.length>0);assert.ok(first.trace.every(x=>!x.changed));assert.equal(first.progress,'1');assert.ok(first.saved);
- assert.equal(first.saved.core.pending.length,0,'first defeat records evidence only');
- await page.getByRole('button',{name:'もう一度挑戦',exact:true}).click();const second=await playKnown();
- assert.deepEqual(second.trace,first.trace);assert.ok(second.saved.core.pending.length<=1);
- assert.ok(second.saved.core.pending.length===1,'repeated real loss arms one candidate');
- await open();const restored=await page.evaluate(()=>learningTest.read());assert.deepEqual(restored,second.saved);
+ assert.equal(first.saved.core.pending.length,1,'first real loss arms exactly one candidate');
+ await open();const restored=await page.evaluate(()=>learningTest.read());assert.deepEqual(restored,first.saved);
  // Follow the known legal input prefix until the learned move is used.
  const replay=createMissionReplay('mission05');let changed=false,prefix=0;
  for(const [kind,index] of mission05Win){
@@ -90,7 +87,7 @@ try{
  }
  assert.equal(changed,true);
  const beforeResult=await page.evaluate(()=>learningTest.read());
- assert.deepEqual(beforeResult,second.saved,'unfinished third battle has not saved learning');
+ assert.deepEqual(beforeResult,first.saved,'unfinished second battle has not saved learning');
  async function finishLegally(){
   for(let i=0;i<10;i++){
    const s=await page.evaluate(()=>learningTest.state());
@@ -107,9 +104,9 @@ try{
   if((await page.evaluate(()=>learningTest.state())).phase==='finale')for(let i=0;i<3;i++)await page.locator('.mission-story button').click({timeout:15000});
   const title=page.locator('.lc-result-side > strong');await title.waitFor();return {title:await title.textContent(),round:await page.evaluate(()=>learningTest.state().round),saved:await page.evaluate(()=>learningTest.read())};
  }
- const third=await finishLegally();
- assert.ok(['CLEAR','FAILED'].includes(third.title));assert.ok(third.saved);
- assert.equal(third.saved.core.pending.length<=second.saved.core.pending.length+1,true);
+ const second=await finishLegally();
+ assert.ok(['CLEAR','FAILED'].includes(second.title));assert.ok(second.saved);
+ assert.equal(second.saved.core.pending.length<=first.saved.core.pending.length+1,true);
  // Counterfactual uses the same input prefix, then the same deterministic
  // legal reply policy, without learning. It is a single paired scenario.
  await page.evaluate(()=>localStorage.removeItem(learningTest.key));await open();
@@ -121,5 +118,5 @@ try{
  }
  const baseline=await finishLegally();
  assert.deepEqual(errors,[]);assert.deepEqual(apiRequests,[]);
- console.log(JSON.stringify({experiment:'real_mission_completed_pair',learned:third.title,learnedRound:third.round,baseline:baseline.title,baselineRound:baseline.round,prefix,note:'One legal continuation pair, not general strength proof.'}));
+ console.log(JSON.stringify({experiment:'real_mission_completed_pair',learned:second.title,learnedRound:second.round,baseline:baseline.title,baselineRound:baseline.round,prefix,note:'One legal continuation pair, not general strength proof.'}));
 }finally{await browser.close()}
