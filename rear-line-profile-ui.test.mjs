@@ -281,7 +281,7 @@ try{
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
  // Menu guides appear only when their own section is opened, then stay closed on reload.
  const menuOrigin='https://menu-guide.invalid';
- const menuHtml=withMenuGuide('<!doctype html><html><head></head><body><section id="trPage" hidden><button>TOP MENU</button><h2>TRAINING</h2></section><section id="lcPage" hidden><button>TOP MENU</button><h2>LOCAL</h2></section></body></html>',menuOrigin+'/rear-home');
+ const menuHtml=withMenuGuide('<!doctype html><html><head></head><body><section id="trPage" hidden><button>TOP MENU</button><h2>TRAINING</h2><div id="trLesson" hidden>盤面</div></section><section id="lcPage" hidden><button>TOP MENU</button><h2>LOCAL</h2></section></body></html>',menuOrigin+'/rear-home');
  await page.route(menuOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:menuHtml}));
  await page.goto(menuOrigin+'/rear-home');
  assert.equal(await page.locator('[data-guide="training"] .menu-guide-panel').isVisible(),false);
@@ -295,6 +295,29 @@ try{
  assert.equal(await page.locator('[data-guide="training"] .menu-guide-panel').isVisible(),false);
  await page.locator('[data-guide="training"] .menu-guide-toggle').click();
  assert.equal(await page.locator('[data-guide="training"] .menu-guide-panel').isVisible(),true);
+ // The guide can be reopened per page but must not take space from the battle board.
+ const trainingGuide=page.locator('[data-guide="training"]');
+ assert.equal(await trainingGuide.locator('.menu-guide-toggle').getAttribute('aria-expanded'),'true');
+ await page.evaluate(()=>{document.getElementById('trLesson').hidden=false});
+ assert.equal(await trainingGuide.isVisible(),false);
+ await page.evaluate(()=>{document.getElementById('trLesson').hidden=true});
+ assert.equal(await trainingGuide.isVisible(),true);
+ await page.evaluate(()=>{document.getElementById('trPage').hidden=true});
+ await page.waitForFunction(()=>document.querySelector('[data-guide="training"] .menu-guide-panel').hidden);
+ await page.evaluate(()=>{document.getElementById('trPage').hidden=false});
+ assert.equal(await trainingGuide.locator('.menu-guide-panel').isVisible(),false);
+ await trainingGuide.locator('.menu-guide-toggle').click();
+ assert.equal(await trainingGuide.locator('.menu-guide-panel').isVisible(),true);
+ await trainingGuide.locator('.menu-guide-toggle').click();
+ assert.equal(await trainingGuide.locator('.menu-guide-panel').isVisible(),false);
+ await page.evaluate(()=>{document.getElementById('trPage').hidden=true;document.getElementById('lcPage').hidden=false});
+ const localGuide=page.locator('[data-guide="local"]');
+ await localGuide.locator('.menu-guide-toggle').click();
+ assert.equal(await localGuide.locator('.menu-guide-panel').isVisible(),true);
+ await page.evaluate(()=>document.body.classList.add('lc-match'));
+ assert.equal(await localGuide.isVisible(),false);
+ await page.evaluate(()=>document.body.classList.remove('lc-match'));
+ assert.equal(await localGuide.isVisible(),true);
  // Verify real COMMUNITY rendering of registered, historical, guest and deleted posts.
  const forumOrigin='https://community-icon.invalid',threadId='1'.repeat(24);
  await page.route(forumOrigin+'/**',async r=>{
