@@ -33,6 +33,7 @@ async function persistSocial(tx,players,guests,access){
 }
 function socialPvp(rooms,now,guests){
  const ids=activePvpIds(rooms,now);
+ // Guest heartbeat is a conservative fallback until all entry points issue a guest session.
  for(const g of guests)if(g.status==='pvp'&&now-g.lastActive<GUEST_ACTIVE)ids.add(g.id);
  return ids;
 }
