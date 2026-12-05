@@ -22,3 +22,16 @@ for(const rewards of [false,true])for(const watch of [false,true]){
  for(const [,script] of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(script);
 }
 console.log('Candidate template compiles with every reward/watch combination; no test hooks; surrender exclusion and one change per match present.');
+
+ // Directly test the shipped browser learner, not a separately copied algorithm.
+ const factory=window.ZaamdMissionLearning.createWinAwareLearner;
+ const makeTrace=n=>Array.from({length:n},(_,i)=>({stateKey:(i+1)+':synthetic',base:'original',chosen:'original',eligible:['original','alternative'],changed:false,trial:false}));
+ const pendingRound=n=>{const l=factory();l.observe({winner:'white',trace:makeTrace(n)});const p=l.snapshot().core.pending;assert.equal(p.length,1);return Number(p[0][0].split(':')[0])};
+ assert.equal(pendingRound(4),2);
+ assert.equal(pendingRound(6),2);
+ assert.equal(pendingRound(7),4);
+ assert.equal(pendingRound(9),4);
+ const existing={core:{accepted:[['2:synthetic',['original']]],pending:[],history:[['2:synthetic',['alternative']]]},evidence:[]};
+ const restored=factory(existing);assert.equal(JSON.stringify(restored.snapshot()),JSON.stringify(existing));
+ assert.equal(restored.memory().get('2:synthetic')[0],'original');
+ console.log('Actual candidate: short-loss priority, normal-loss priority, existing confirmed learning retained.');
