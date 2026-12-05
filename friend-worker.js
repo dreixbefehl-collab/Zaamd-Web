@@ -7,8 +7,18 @@ import {accountPage} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
-import {rearHomePage} from './rear-line-home.mjs';
+import {rearHomePage,rearMissionPage,MISSION_FILES} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
+import mission01 from './mission.html';
+import mission02 from './mission02.html';
+import mission03 from './mission03.html';
+import mission04 from './mission04.html';
+import mission05 from './mission05.html';
+import mission06 from './mission06.html';
+import mission07 from './mission07.html';
+import mission08 from './mission08.html';
+import mission08win from './mission08win.html';
+const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
@@ -214,10 +224,16 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&path.startsWith("/rear-mission/")){
+      if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
+      const template=missionTemplates.get(path.slice('/rear-mission/'.length));
+      if(!template)return json({error:"not_found"},404);
+      return presencePage(request,env,rearMissionPage(template,url.href),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    }
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       try{
-        return new Response(rearHomePage(homeTemplate,url.href),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+        return presencePage(request,env,rearHomePage(homeTemplate,url.href),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
       }catch{return json({error:"unavailable"},503)}
     }
     if(rearPublic(env)&&((request.method==="POST"&&socialPaths.has(path))||(request.method==="GET"&&path==="/rear-line"))){
