@@ -639,3 +639,6 @@
 ## NOVEL第一章・18曲の正式公開完了（2026-12-05）
 - main 3835953ef0ba7c4583e0b580a26e865d592641d5のFRIEND run 47489823202 deploy/account-smoke成功、Pages run 47489823205 deploy成功。小説〈Z〉第一章全12話・各話専用BGM・SOUND/リアライン18曲の本番配信完了。URL https://dreixbefehl-collab.github.io/Zaamd-Web/novel.html 。ユーザー実機での閲覧・音声確認は未実施。追加操作不要。
 - WEB EDITION名称変更2566802のstage 47490045443成功。総合47490045436のtestのみ旧最新NEWSリンク（news-online-cpu）を期待する検証が失敗、最新記事news-novelへの変更に伴うテスト条件の更新漏れ。25f3b78e2a9def730f4e03770d792568ce9b60a2でrear-line-social.test.mjsを修正し、名称・NOVEL導線の検証も追加。最新再試験結果未確定、名称変更未公開。mainは3835953のまま。次は名称変更QA全合格と本番配信、運営用引き継ぎ最終整理。
+
+## WEB EDITION名称変更の本番昇格（2026-12-05）
+- QA 25f3b78e2a9def730f4e03770d792568ce9b60a2 stage 47490238509成功、総合47490238561全4ジョブ成功。main 3835953→25f3b78e非force更新成功。FRIEND run 47490995375、Pages 47490995407実行中。配信完了未確認。小説と18曲は前版で公開済み。ユーザーからランキングをCHIP数にするか相談あり。既存勝ち越し数ランキングおよび称号は現状維持し、CHIPランキングの設計は相談中。ランキングや報酬・データ変更なし。
