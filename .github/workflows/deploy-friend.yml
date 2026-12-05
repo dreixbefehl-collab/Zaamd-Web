@@ -12,6 +12,7 @@ on:
       - sound.html
       - mission*.html
       - mission-reward-*.mjs
+      - mission05-learning-client*.mjs
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
@@ -86,6 +87,7 @@ jobs:
           node player-account.test.mjs
           node rear-line-preview.test.mjs
           node rear-line-release-config.test.mjs
+          node mission05-learning-client.test.mjs
           node player-service.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
@@ -123,6 +125,12 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: Verify deployed Mission 05 learning overlay
+        run: |
+          curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/rear-mission/mission05.html -o /tmp/mission05-live.html
+          grep -Fq 'window.ZaamdMissionLearning' /tmp/mission05-live.html
+          grep -Fq 'zaamd-web.mission05.learning.v1' /tmp/mission05-live.html
+          ! grep -Fq 'window.learningTest' /tmp/mission05-live.html
       - name: Verify two independent live sessions
         if: steps.credentials.outputs.ready == 'true'
         run: node friend-live.test.mjs
