@@ -1,5 +1,5 @@
 import {menuGuides,withMenuGuide} from './menu-guide.mjs';
-import {rearHomeBack,rearHomePage,rearInfoPage} from './rear-line-home.mjs';
+import {rearHomeBack,rearHomePage,rearInfoPage,rearMissionPage,MISSION_FILES} from './rear-line-home.mjs';
 import {readFileSync} from 'node:fs';
 import {collectProgress,progressFragment,parseProgressFragment,mergeProgress,PROGRESS_PREFIX,progressImportScript,staticLaunchScript} from './rear-line-progress.mjs';
 import assert from 'node:assert/strict';
@@ -30,6 +30,15 @@ assert.ok(previewNews.includes('href="'+previewOrigin+'/rear-info/news.html#news
 const previewSound=rearInfoPage(readTemplate('sound.html'),previewOrigin+'/rear-info/sound.html');
 assert.ok(previewSound.includes('href="'+previewOrigin+'/rear-home"'));
 assert.ok(previewSound.includes('data-file="community-bgm/community-04.mp3"'));
+// Every mission entry, locked redirect, return button and ending route stays on the preview origin.
+for(const filename of MISSION_FILES){
+ const raw=readTemplate(filename),rewritten=rearMissionPage(raw,previewOrigin+'/rear-mission/'+filename);
+ assert.ok(rewritten.includes("location.replace('"+previewOrigin+"/rear-home#training')"),filename+' locked return');
+ assert.ok(rewritten.includes("href=\""+previewOrigin+"/rear-home#training\""),filename+' menu return');
+ assert.ok(!/(?:href=|location\.(?:replace|assign)\(|routeUrl=w==='white'\?|:)(['"])(?:index|mission(?:0[2-8](?:win)?)?)\.html(?=[?#'"])/.test(rewritten),filename+' relative navigation');
+}
+const ending=rearMissionPage(readTemplate('mission07.html'),previewOrigin+'/rear-mission/mission07.html');
+assert.ok(ending.includes("routeUrl=w==='white'?'"+previewOrigin+"/rear-mission/mission08win.html?v=1':'"+previewOrigin+"/rear-mission/mission08.html?v=1'"));
 const originalLink='<a href="https://dreixbefehl-collab.github.io/Zaamd-Web/">戻る</a><img src="https://dreixbefehl-collab.github.io/Zaamd-Web/assets/test.png">';
 assert.equal(rearHomeBack(originalLink,'https://test.invalid/player'),originalLink);
 assert.equal(rearHomeBack(originalLink,'https://test.invalid/player?rear=1'),originalLink.replace('href="https://dreixbefehl-collab.github.io/Zaamd-Web/"','href="https://test.invalid/rear-home"'));
