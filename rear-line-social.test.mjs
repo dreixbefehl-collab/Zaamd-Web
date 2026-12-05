@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
 import {rearSocial} from './rear-line-social.mjs';
+import {presenceInterval,withPresence} from './rear-line-presence.mjs';
+assert.equal(presenceInterval('waiting',true,0),20000);
+assert.equal(presenceInterval('waiting',true,119999),20000);
+assert.equal(presenceInterval('waiting',true,120000),60000);
+assert.equal(presenceInterval('cpu',true,0),60000);
+assert.equal(presenceInterval('away',true,0),60000);
+assert.equal(presenceInterval('pvp',true,0),120000);
+assert.equal(presenceInterval('waiting',false,0),120000);
+assert.ok(!withPresence('<body></body>',true).includes('__REAR_INTERVAL__'));
 import {issueSession} from './player-account.mjs';
 import {GUEST_KEY} from './rear-line-guests.mjs';
 import {previewQA,previewBackground,previewRoster} from './rear-line-preview.mjs';
