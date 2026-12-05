@@ -12,7 +12,7 @@ export function recentLikeAt(p,id,now,since){
 export async function targetKey(id){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rear-like-v1:'+id));return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')}
 export function sendLike(sender,target,now,pvpIds,requestId){
  if(!sender||!target||!validId(sender.id)||!validId(target.id)||sender.id===target.id||now-target.lastActive>=DELETE_MS)return {error:'invalid_target'};
- if(pvpIds.has(target.id))return {error:'target_in_pvp'};
+ // PvP recipients may receive likes; delivery is deferred by the inbox reader.
  if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/.test(requestId))return {error:'invalid_input'};
  const recent=Array.isArray(sender.likeRequests)?sender.likeRequests.filter(r=>now-r.at<86400000&&r.at<=now):[];
  if(recent.some(r=>r.id===requestId))return {duplicate:true,reward:0};
