@@ -250,6 +250,9 @@ try{
  const initial=(await call(memberSession,'status')).body;
  assert.equal(initial.players.host.name,'名無しの騎士');assert.equal(initial.players.guest.name,'対戦検証騎士');
  assert.equal(initial.rewards.win,0);
+ const firstConsent=(await call(memberSession,'status',{watchConsent:true})).body;assert.equal(firstConsent.watch.public,false);
+ const bothConsent=(await call(guestSession,'status',{watchConsent:true})).body;assert.equal(bothConsent.watch.public,true);
+ const preWatch=(await good(post('/rear-presence',{status:'waiting'},outsider))).body.roster.find(x=>x.name==='対戦検証騎士');assert.equal(preWatch.watchId,undefined);
  await call(guestSession,'ready');
  let v=(await call(memberSession,'ready')).body;assert.equal(v.game.phase,'rps');
  assert.ok(v.expiresAt-Date.now()>59*60000);
@@ -264,6 +267,13 @@ try{
  for(const [index,value] of [[7,'knight'],[1,'scholar'],[2,'general'],[3,'officer']])await call(guestSession,'place',{side:'black',index,value});
  v=(await call(guestSession,'confirm',{side:'black'})).body;
  assert.equal(v.game.phase,'battle');
+ const watchRow=(await good(post('/rear-presence',{status:'waiting'},outsider))).body.roster.find(x=>x.name==='対戦検証騎士');assert.match(watchRow.watchId,/^[0-9a-f-]{36}$/);
+ const snapshot=(await good(post('/rear-watch-api',{action:'read',id:watchRow.watchId},outsider))).body.snapshot;
+ assert.equal(snapshot.cells.length,35);assert.equal(snapshot.revision,v.game.battle.revision);
+ assert.equal((await post('/rear-watch-api',{action:'read',id:watchRow.watchId},memberCookie)).status,403);
+ assert.equal((await post('/rear-watch-api',{action:'read',id:watchRow.watchId},outsider)).status,429);
+ assert.equal((await call(memberSession,'status',{watchConsent:false})).body.watch.public,false);
+ assert.equal((await post('/rear-watch-api',{action:'read',id:watchRow.watchId},outsider)).status,404);
  await call(guestSession,'leave');
  const won=(await call(memberSession,'status')).body;
  assert.equal(won.game.battle.result.winner,'white');assert.equal(won.rewards.win,10);

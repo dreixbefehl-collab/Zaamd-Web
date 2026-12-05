@@ -9,6 +9,8 @@ import {accountPageWithBackground} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
 import {challengeRequest} from './rear-line-challenge.mjs';
+import {updateWatchConsent,watchRequest,watchTarget} from './rear-line-spectator.mjs';
+import {watchPage} from './rear-line-watch-page.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
@@ -64,7 +66,7 @@ function rearGuestToken(request){
 }
 const rearGuestHeader=token=>rearGuestCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400';
 const hasAccountCookie=request=>(request.headers.get('Cookie')||'').split(';').some(x=>x.trim().startsWith('__Host-zaamd-player='));
-const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites'],['/rear-challenge','challenge']]);
+const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites'],['/rear-challenge','challenge'],['/rear-watch-api','watch']]);
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
@@ -77,6 +79,16 @@ export class FriendRoom extends DurableObject {
       if(this.rearPausedUntil>now)return rearLimit(this.rearPausedUntil);
       const gate=await reserveRearRequest(this.ctx.storage,now);
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
+      if(input.action==='watch')return this.ctx.blockConcurrencyWhile(async()=>{
+        const result=await this.ctx.storage.transaction(async tx=>{
+          const actor=session?sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
+          const state=await tx.get('rear-watch-leases-v1')??{},rooms=await tx.get('rooms')??{};
+          const result=watchRequest(state,rooms,actor?.id,input.input,now);
+          if(result.status===200)await tx.put('rear-watch-leases-v1',state);
+          return result;
+        });
+        return json(result.body,result.status);
+      });
       if(input.action==='challenge')return this.ctx.blockConcurrencyWhile(async()=>{
         const result=await challengeRequest(this.ctx.storage,session,rearGuestToken(request),input.input,Date.now());
         if(Number.isFinite(result.roomExpiresAt)){
@@ -196,6 +208,13 @@ export class FriendRoom extends DurableObject {
           if(seat&&r.expiresAt>now)nominateInterruptedCpu(r,seat,input.interruptedCpuTicket);
         }
         const wasGame=rooms[input.code]?.game;
+        if(action==='status'&&Object.hasOwn(input,'watchConsent')){
+          if(!rearPublic(this.env)||typeof input.watchConsent!=='boolean')return json({error:'invalid_input'},400);
+          const r=rooms[input.code],seat=r&&typeof input.token==='string'&&/^[a-f0-9]{64}$/.test(input.token)?(input.token===r.host?'host':input.token===r.guest?'guest':null):null;
+          if(!seat||r.left?.[seat])return json({error:'unavailable'},404);
+          const consent=updateWatchConsent(r,seat,input.watchConsent,now);
+          if(consent.status!==200)return json(consent.body,consent.status);
+        }
         result=transition(rooms,action,input,now);
         if(action==='ready'&&result.status===200&&!wasGame&&rooms[input.code]?.rearChallenge&&rooms[input.code].game){rooms[input.code].expiresAt=now+MATCH_MS;result.body.expiresAt=now+MATCH_MS;}
         if(result.status===200&&rearActorId&&['create','join'].includes(action)){
@@ -209,6 +228,10 @@ export class FriendRoom extends DurableObject {
         const players=r.playerIds?(await this.ctx.storage.get(PLAYER_KEY)??[]):[];
         result.body.players=publicSeats(r,players,now);
         result.body.rewards=seatRewards(r,result.body.seat);
+      }
+      if(rearPublic(this.env)&&result.status===200&&result.body.seat&&rooms[result.body.code]?.guest){
+        const r=rooms[result.body.code],seat=result.body.seat;
+        if(!r.game?.battle?.result)result.body.watch={enabled:r.spectatorConsent?.[seat]===true,public:!!r.spectatorId};
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
       const response=json(result.body,result.status);
@@ -468,6 +491,10 @@ export default {
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/practice")return presencePage(request,env,makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/rear-watch"){
+      if(!rearPublic(env))return json({error:"not_found"},404);
+      return new Response(watchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    }
     if(request.method==="GET"&&path==="/test")return presencePage(request,env,testPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-src 'self'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});

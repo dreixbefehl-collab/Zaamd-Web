@@ -1,4 +1,4 @@
-// Spectator prototype. No public API or game-state mutation is enabled here.
+// Spectator consent and lease logic; no game-rule changes.
 // Both players must authorize a room; never expose connection credentials or preparation.
 export const WATCH_MAX=3,WATCH_POLL_MS=15000,WATCH_LEASE_MS=90000,WATCH_DAILY_MAX=300;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
@@ -40,7 +40,7 @@ export function watchRequest(state,rooms,actorId,input,now){
  let leases=(Array.isArray(state.leases)?state.leases:[]).filter(x=>x.expiresAt>now&&Object.values(rooms??{}).some(r=>r.spectatorId===x.id&&consented(r,now)));
  if(input.action==='leave'){state.leases=leases.filter(x=>!(x.actor===actorId&&x.id===input.id));return ok({closed:true})}
  if(!room)return fail(404,'unavailable');
- if(seats.some(s=>actorAt(room,s)===actorId))return fail(403,'participant');
+ if(Object.values(rooms??{}).some(r=>r.expiresAt>now&&r.guest&&!r.game?.battle?.result&&seats.some(s=>actorAt(r,s)===actorId)))return fail(403,'participant');
  const day=Math.floor(now/86400000),used=state.day===day?state.used??0:0;
  if(used>=WATCH_DAILY_MAX)return fail(429,'watch_daily_limit');
  const own=leases.find(x=>x.actor===actorId&&x.id===input.id);
