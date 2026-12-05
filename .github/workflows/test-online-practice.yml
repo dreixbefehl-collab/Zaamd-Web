@@ -16,6 +16,7 @@ jobs:
           node-version: '22'
       - name: Test existing rules and practice
         run: |
+          node --test mission02.test.mjs mission03.test.mjs mission04.test.mjs mission05.test.mjs mission06.test.mjs mission07.test.mjs mission08.test.mjs mission08win.test.mjs
           node friend-room.test.mjs
           node friend-match.test.mjs
           node friend-battle.test.mjs
@@ -53,6 +54,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node mission02-retry-ui.test.mjs
   local-worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12
