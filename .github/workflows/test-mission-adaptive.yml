@@ -18,8 +18,10 @@ jobs:
         run: node mission-replay.test.mjs
       - name: Compare adaptive CPU with original and holdout opponents
         env:
-          ADAPTIVE_STAGE: '12'
-        run: node mission05-adaptive-experiment.test.mjs
+          ADAPTIVE_STAGE: '13'
+        run: |
+          MISSION05_LIMIT=10 node mission05-adaptive-experiment.test.mjs
+          MISSION05_LIMIT=15 node mission05-adaptive-experiment.test.mjs
   storage-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 5
