@@ -481,3 +481,7 @@
 ## 本番への誤デプロイ防止・依存関係確認（2026-12-05）
 - 最新検証HEAD 219caa04077d3e6f619743aa831cf8b53c6ff3b5。deploy-friend.yml、deploy-community.yml、pages.ymlのdeployジョブにmain限定のifを追加。Pagesのconcurrencyをrefごとに分け、検証ブランチの手動実行によるmain実行キャンセルを防ぐ。Friendのpush対象とPagesの依存待ちにmenu-guide.mjs、index/news/sound/mission*.htmlを追加。これらはWorker内に取り込まれるテンプレート。設定の読戻しで3ジョブの条件を確認。実デプロイによる試験は行っていない。run 47476846944 実行中、合否未確定。
 - 上記はprototype/rear-line-qaに限った変更で、mainや旧コミットにある既存workflowには未適用。既存デプロイワークフローを手動実行しないこと。専用Worker統合試験の登録が拒否された制約は引き続き未解決。利用可能なGitHub連携にworkflow dispatchやCloudflareの直接操作がないことを確認。実機環境は未デプロイ。統合試験を許可された実行環境で実施・結果確認するまで専用サイトの公開は保留。既存本番、プレイヤーデータ、ゲームルール、料金プラン、Zaamd2、Fumblezは変更なし。
+
+## 本番実装への方針変更・停止状態での段階反映（2026-12-05）
+- ユーザーより「実機専用確認がそんなに難しいなら 本サイトに実装してもいいよ」と本番実装の許可。一般公開の明示承認とは分け、初段はリアライン公開・新トップ・自動切替すべてOFFのまま。専用Workerの統合試験は未完了で、その制限を迂回して実行したものではない。専用Workerはデプロイしていない。
+- 検証HEAD 219caa04077d3e6f619743aa831cf8b53c6ff3b5 のrun 47476846944全4ジョブ成功（任意CPU実験2ジョブskip）確認。main比較は158コミットahead/0 behind、既存本番HEAD e7b7bad92828b6cd7af27dfdfd6ffa1fdf68ae1e、実行中main workflowなし、静的自動切替false、wrangler本番設定に公開有効化フラグなしを確認。非forceでmainを219caa04077d3e6f619743aa831cf8b53c6ff3b5へfast-forwardし読戻し一致。GitHubへの反映済み、実デプロイ未確認（直後のrun一覧は空）。次はmainのCOMMUNITY/FRIEND/Pagesの実行状況と公開側正常性を確認。無条件の本番フラグONは禁止、一般公開と既存データ保護を確認して進む。料金プラン・Zaamd2・Fumblezは変更なし。
