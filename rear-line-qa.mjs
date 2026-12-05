@@ -1,4 +1,6 @@
-// Original REAR LINE v1.4 question catalog. Prices for the website are not yet approved.
+// Original REAR LINE v1.4 question catalog; website prices approved 2026-12-05.
+import {chipFields} from './player-account.mjs';
+const premium=Object.freeze({dream:[7,8],reason:[7,9],like:[8,9],dislike:[7,9],role:[7,8,9],self:[8,9],want:[8,9],value:[8,9],motto:[8,9],peace:[7,9]});
 export const QUESTIONS=Object.freeze([
  ['dream','将来の夢','英雄/皇帝/金持ち/平和に暮らす/旅人/隠居/有名人/無職/赤ちゃん/特にない'],
  ['reason','戦う理由','正義/仲間のため/生きるため/強くなるため/金のため/モテたい/暇つぶし/断れなかった/なんとなく/忘れた'],
@@ -10,18 +12,33 @@ export const QUESTIONS=Object.freeze([
  ['value','大事なもの','仲間/家族/誇り/約束/命/自由/お金/自分/ごはん/特にない'],
  ['motto','座右の銘','勝てばいい/生きて帰る/急がば回れ/明日は明日の風が吹く/やる時はやる/なんとかなる/無理はしない/寝れば治る/金がすべて/知らんけど'],
  ['peace','もし戦争が終わったら','旅に出る/家に帰る/店を開く/のんびり暮らす/結婚する/Zを降りる/いっぱい寝る/働かない/また戦う/何も考えてない']
-].map(([id,label,answers])=>Object.freeze({id,label,answers:Object.freeze(answers.split('/'))})));
+].map(([id,label,answers])=>Object.freeze({id,label,answers:Object.freeze(answers.split('/')),prices:Object.freeze(answers.split('/').map((_,i)=>i<5?0:premium[id].includes(i)?10:5))})));
 export const MAX_QA=5,FREE_ANSWERS=5;
 export function validAnswers(input){
  if(!Array.isArray(input)||input.length>MAX_QA)return false;
  const seen=new Set();
  for(const a of input){
   if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).length!==2||!Object.hasOwn(a,'question')||!Object.hasOwn(a,'answer'))return false;
-  if(!QUESTIONS.some(q=>q.id===a.question)||seen.has(a.question)||!Number.isInteger(a.answer)||a.answer<0||a.answer>=FREE_ANSWERS)return false;
+  if(!QUESTIONS.some(q=>q.id===a.question)||seen.has(a.question)||!Number.isInteger(a.answer)||a.answer<0||a.answer>=10)return false;
   seen.add(a.question);
  }
  return true;
 }
-export function qaFields(p){return validAnswers(p?.profileQA)?p.profileQA.map(({question,answer})=>({question,answer})):[]}
+const key=({question,answer})=>question+':'+answer;
+const price=({question,answer})=>QUESTIONS.find(q=>q.id===question).prices[answer];
+export function ownedAnswers(p){
+ const raw=Array.isArray(p?.ownedQA)?p.ownedQA:[];
+ return QUESTIONS.flatMap(q=>q.prices.map((v,i)=>v>0&&raw.includes(q.id+':'+i)?q.id+':'+i:null).filter(Boolean));
+}
+export function qaFields(p){const owned=ownedAnswers(p);return validAnswers(p?.profileQA)?p.profileQA.filter(a=>price(a)===0||owned.includes(key(a))).map(({question,answer})=>({question,answer})):[]}
 export function publicQA(p){return qaFields(p).map(({question,answer})=>{const q=QUESTIONS.find(q=>q.id===question);return {question:q.label,answer:q.answers[answer]}})}
-export function qaEditor(p){return {catalog:QUESTIONS,selected:qaFields(p),max:MAX_QA,free:FREE_ANSWERS}}
+export function qaEditor(p){return {catalog:QUESTIONS,selected:qaFields(p),max:MAX_QA,chips:chipFields(p).chips,owned:ownedAnswers(p)}}
+export function saveQA(p,selected,maxCost){
+ if(!validAnswers(selected)||!Number.isSafeInteger(maxCost)||maxCost<0||maxCost>MAX_QA*10)return 'invalid_answers';
+ const owned=ownedAnswers(p),pending=selected.filter(a=>price(a)>0&&!owned.includes(key(a))),total=pending.reduce((sum,a)=>sum+price(a),0);
+ if(total>maxCost)return 'price_changed';
+ const {chips}=chipFields(p);
+ if(total>chips)return 'insufficient_chips';
+ p.chips=chips-total;p.ownedQA=[...owned,...pending.map(key)];p.profileQA=selected.map(({question,answer})=>({question,answer}));
+ return null;
+}
