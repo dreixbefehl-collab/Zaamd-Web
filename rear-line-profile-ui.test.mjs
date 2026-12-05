@@ -77,7 +77,7 @@ try{
  await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
  assert.match(await page.locator('#profileDialog .profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
  await page.locator('#profileClose').click();
- await page.route('https://rear-line.invalid/rear-qa',async r=>{const b=r.request().postDataJSON();return r.fulfill({json:{catalog:[{id:'dream',label:'将来の夢',answers:['英雄','皇帝','金持ち','平和に暮らす','旅人','隠居']}],selected:b.selected??[],max:5,free:5,qa:b.action==='save'?[{question:'将来の夢',answer:'英雄'}]:[],name:p.name}})});
+ await page.route('https://rear-line.invalid/rear-qa',async r=>{const b=r.request().postDataJSON();return r.fulfill({json:{catalog:[{id:'dream',label:'将来の夢',answers:['英雄','皇帝','金持ち','平和に暮らす','旅人','隠居']}],selected:b.selected??[],max:5,free:5,qa:b.action==='save'?[{question:'将来の夢',answer:'英雄'}]:[],roster:b.action==='save'?[{...p,qa:[{question:'将来の夢',answer:'英雄'}]}]:undefined}})});
  await page.locator('#qaEditorOpen').click();
  await page.locator('#qaChoices select').waitFor();
  assert.equal(await page.locator('#qaChoices option').last().isDisabled(),true);
