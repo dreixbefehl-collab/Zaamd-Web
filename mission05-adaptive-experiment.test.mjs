@@ -20,7 +20,7 @@ source=exact(source,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const eligible=ranked.filter(x=>eligibleKey(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=experimentMemory.get(stateKey)||[];
  const isTrial=experimentMemory.trialKeys?.has(stateKey)||false;
- const blocked=${['14','15','16','17'].includes(process.env.ADAPTIVE_STAGE)?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
+ const blocked=${['14','15','16','17','18'].includes(process.env.ADAPTIVE_STAGE)?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
  const pick=!blocked&&used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
  const chosen=pick?.m||best;
  experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||eligibleKey(pick.key),...(${process.env.ADAPTIVE_STAGE==="15"}?{bestKey,chosenKey:pick?.key||bestKey,ranking:ranked.slice().sort((a,b)=>-tacticalCompare(a.key,b.key)).slice(0,5).map(x=>({m:x.m,key:x.key}))}:{})});
@@ -82,7 +82,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10','11','12','13','14','15','16','17'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11','12','13','14','15','16','17','18'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -882,7 +882,7 @@ if(process.env.ADAPTIVE_STAGE==='14'){
 // Stage15: user video (last clear, 218–246 seconds). Follow the observed
 // right-flank opening, transform to form 2, retreat toward the cannon, and
 // capture if legal. Fall back to a legal attack policy when the CPU diverges.
-if(['15','16','17'].includes(process.env.ADAPTIVE_STAGE)){
+if(['15','16','17','18'].includes(process.env.ADAPTIVE_STAGE)){
  const {createWinAwareLearner}=await import('./mission05-learning-browser-experiment.mjs');
  const {createLearningStore,createLearningLifecycle}=await import('./mission05-learning-storage-experiment.mjs');
  const plan=[{kind:'move',i:27,j:19},{kind:'transform',i:19,j:19,form:2},{kind:'move',i:19,j:24},{kind:'move',i:24,j:28},{kind:'melee',i:28,j:22}];
@@ -907,9 +907,15 @@ if(['15','16','17'].includes(process.env.ADAPTIVE_STAGE)){
   }
   return g.state().phase==='end'?'ended':'turn_limit';
  }}
- if(process.env.ADAPTIVE_STAGE==='17'){
+ if(['17','18'].includes(process.env.ADAPTIVE_STAGE)){
   const learnerSource=read('./mission05-learning-browser-experiment.mjs');
   const upgraded=(await import(moduleURL(exact(learnerSource,'const order=[4,5,6,3,2,1,7,8,9];','const order=[2,3,1,4,5,6,7,8,9];')))).createWinAwareLearner;
+  const variants=[['unchanged',createWinAwareLearner],['upgraded',upgraded]];
+  if(process.env.ADAPTIVE_STAGE==='18'){
+   const oldOrder='const order=[4,5,6,3,2,1,7,8,9];';
+   const fixedEarly=threshold=>'const last=Math.max(0,...result.trace.map(x=>Number(x.stateKey.split(\':\',1)[0])));const order=last<='+threshold+'?[2,3,1,4,5,6,7,8,9]:[4,5,6,3,2,1,7,8,9];';
+   for(const threshold of [4,6])variants.push(['early_short_'+threshold,(await import(moduleURL(exact(learnerSource,oldOrder,fixedEarly(threshold))))).createWinAwareLearner]);
+  }
   const makeStore=kv=>createLearningStore({getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)});
   const play=(life,p)=>{const a=run(life.begin(),'safe',p);assert.equal(a.phase,'end');assert.ok(a.trace.filter(t=>t.changed).length<=1);for(const t of a.trace)life.record(t);if(a.trace.length)assert.equal(life.finish(a.winner),true);return a};
   const results=[];
@@ -917,7 +923,7 @@ if(['15','16','17'].includes(process.env.ADAPTIVE_STAGE)){
    const kv=new Map(),store=makeStore(kv),oldLife=createLearningLifecycle({store,createLearner:createWinAwareLearner});
    for(let i=0;i<warmup;i++)play(oldLife,videoPolicy(173,[]));
    const saved=[...kv.entries()];
-   for(const [name,factory] of [['unchanged',createWinAwareLearner],['upgraded',upgraded]]){
+   for(const [name,factory] of variants){
     const next=new Map(saved),persist=makeStore(next),life=createLearningLifecycle({store:persist,createLearner:factory});
     assert.deepEqual([...next.entries()],saved);
     const rows=[];
@@ -926,16 +932,16 @@ if(['15','16','17'].includes(process.env.ADAPTIVE_STAGE)){
    }
   }
   const independent=[];
-  for(const seed of [62003,62119,62207,62303,62401,62507]){
+  for(const seed of (process.env.ADAPTIVE_STAGE==='18'?[62003,62119,62207,62303,62401,62507,69001,69109,69221,69331]:[62003,62119,62207,62303,62401,62507])){
    const players=Array.from({length:12},(_,i)=>greedy(seed,3,63001+i*137));
    const baseline=players.map(p=>run(new Map(),'safe',p));
-   for(const [name,factory] of [['unchanged',createWinAwareLearner],['upgraded',upgraded]]){
+   for(const [name,factory] of variants){
     const life=createLearningLifecycle({store:makeStore(new Map()),createLearner:factory});
     const rows=players.map((p,i)=>({base:baseline[i].winner,actual:play(life,p).winner}));
     independent.push({seed,variant:name,wins:rows.filter(r=>r.actual==='black').length,oldWins:rows.filter(r=>r.base==='black').length,regressions:rows.filter(r=>r.base==='black'&&r.actual==='white').length});
    }
   }
-  console.log(JSON.stringify({experiment:'early_priority_saved_upgrade',results,independent,note:'Actual v1 saved histories preserved; new legal continuations. No change to published site.'}));
+  console.log(JSON.stringify({experiment:process.env.ADAPTIVE_STAGE==='18'?'short_loss_priority_holdout':'early_priority_saved_upgrade',results,independent,note:'Actual v1 saved histories preserved; new legal continuations. No change to published site.'}));
  }else if(process.env.ADAPTIVE_STAGE==='16'){
   // Only the order in which earlier positions are considered changes.
   // Preserve the browser learner, actual bounded storage and one-change rule.
