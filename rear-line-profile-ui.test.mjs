@@ -59,6 +59,10 @@ try{
  assert.equal(await trial.locator('#trialComment').textContent(),p.comment);
  assert.equal(await trial.locator('#trialWins').textContent(),'12');
  assert.match(await trial.locator('.profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
+ const backgroundLayout=el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect();return {ratio:r.width/r.height,size:c.backgroundSize,repeat:c.backgroundRepeat}};
+ const trialLayout=await trial.locator('.profile-card').evaluate(backgroundLayout);
+ assert.ok(Math.abs(trialLayout.ratio-9/16)<0.02);
+ assert.match(trialLayout.size,/contain/);assert.match(trialLayout.repeat,/no-repeat/);
  await page.locator('#backgroundTrialClose').click();
  assert.equal(await page.locator('#backgroundShopDialog').evaluate(el=>el.open),true);
  assert.equal(writes,0);assert.equal(shop.chips,23);assert.equal(shop.background,'default');
@@ -76,6 +80,9 @@ try{
  await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...p,background:'vault'});
  await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
  assert.match(await page.locator('#profileDialog .profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
+ const equippedLayout=await page.locator('#profileDialog .profile-card').evaluate(backgroundLayout);
+ assert.ok(Math.abs(equippedLayout.ratio-9/16)<0.02);
+ assert.equal(equippedLayout.size,trialLayout.size);assert.equal(equippedLayout.repeat,trialLayout.repeat);
  await page.locator('#profileClose').click();
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-chat',{detail:{messages:[{id:'demo',name:'<b>相手</b>',icon:'guest',text:'<img src=x onerror=alert(1)>',at:Date.now(),mine:false}]}})));
  assert.equal(await page.locator('#rearChatList strong').textContent(),'<b>相手</b>');
