@@ -79,3 +79,12 @@ jobs:
           node-version: '22'
       - name: Compare Mission 05 tactical formations with legal escape policies
         run: node mission05-formation-research.test.mjs
+  reward-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission-reward-recovery.test.mjs
