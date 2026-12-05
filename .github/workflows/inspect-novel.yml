@@ -1,0 +1,16 @@
+name: Inspect released chapter one assets
+on:
+  push:
+    branches: [prototype/web-novel]
+    paths: ['.github/workflows/inspect-novel.yml','tools/inspect-novel.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify public app assets
+        run: python3 tools/inspect-novel.py
