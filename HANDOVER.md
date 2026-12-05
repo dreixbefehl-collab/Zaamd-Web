@@ -406,3 +406,7 @@
 
 ## 休止表示・復帰のクライアント処理（2026-12-05）
 - prototype/rear-line-qa HEAD a8295cd08df4d6a04ed912856856bc7080b002b0、Actions [{"id":47471902524,"status":"in_progress","conclusion":null}]。rear-line-pause.mjsを追加、リアライン操作と滞在/通知専用の共通リクエスト処理で日次上限429を受けたら同じ画面からの無駄な通信を期限まで遮断。通常対戦通信は変更なし。各操作のエラー文を休止理由に統一。新規アクセス時の休止枠をサイトに合わせたHTML表示にして朝9時以降に再読込、非表示時は復帰時に再開。開いている通常画面の滞在更新も既存期限処理で復帰。ブラウザ試験で429後の再操作時の通信抑制を追加。新CIの合否未確認。前回無料枠保護 run 47471411561 全4ジョブ成功。アカウント全体の使用量実測や利用停止回避を保証するものではない。既存サイトへの統合・進行維持・負荷/実機確認は残る。main未変更、一般公開OFF。
+
+## 既存クリア情報の引継ぎ試作（2026-12-05）
+- prototype/rear-line-qa HEAD 1938437f2a01aa4728affd834629b8ab0afa725d、Actions [{"id":47472121051,"status":"in_progress","conclusion":null}]。rear-line-progress.mjsを追加し、TRAINING・MISSIONの既存12個のローカル進行キーだけを固定リストで転送・加算保存する。URLフラグメント（サーバーへ送信しない）で試作トップへ渡し、保存成功後に通常のURL/#trainingへ戻す。既存の進行を消さず、移行先のクリア情報も上書き消去しない。アカウント・ログイン・CHIP・任意のストレージ項目は対象外。旧サイトを模した別オリジンからブラウザで渡し、両方の進行と登録者セッション維持を試験に追加。旧公式index.htmlには入口・リダイレクト未追加。公開URL移行は未承認、実施していない。現在は一方向の引継ぎ試作で、旧サイトへの戻り・進行同期・静的サイトのフォールバック・オーナー実機確認は残る。
+- 前回休止UI run 47471902524: [{"name":"local-worker","id":145522207447,"status":"in_progress","conclusion":null,"failed":[]},{"name":"gamer-reply-experiment","id":145522207534,"status":"completed","conclusion":"success","failed":[]},{"name":"test","id":145522207613,"status":"completed","conclusion":"success","failed":[]},{"name":"gamer-experiment","id":145522207657,"status":"completed","conclusion":"success","failed":[]}]。新CI未確認。main未変更、公開フラグOFF。次はCI合否確認、戻り導線と既存URLの運用方針、実機確認。勝手な一般公開・有料プラン移行はしない。
