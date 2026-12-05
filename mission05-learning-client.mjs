@@ -7,10 +7,12 @@ html=exact(html,'function cpuChoose(){',`const {createLearningStore,createLearni
 let learningStorage=null;try{learningStorage=window.localStorage}catch{}\nconst learningStore=createLearningStore(learningStorage);
 const learningLife=createLearningLifecycle({store:learningStore,createLearner:createWinAwareLearner});
 let learningMemory=new Map(),learningTrace=[];
+window.addEventListener('pagehide',()=>learningLife.abandon());
 function cpuChoose(){`);
 html=exact(html,'let best=null,bestKey=null;\n try{for(const m of options){','let best=null,bestKey=null;const ranked=[];\n try{for(const m of options){');
 html=exact(html,'if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}','ranked.push({m,key});if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}');
 html=exact(html,' return best\n}\nfunction cpuAct()',` if(!best)return best;
+ try{
  const stateKey=round+":"+initial,id=m=>JSON.stringify(m);
  const eligible=ranked.filter(x=>x.key.slice(0,6).every((v,i)=>v===bestKey[i])&&x.key.at(-2)>=bestKey.at(-2)&&x.key.at(-1)>=bestKey.at(-1)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=learningMemory.get(stateKey)||[],isTrial=learningMemory.trialKeys?.has(stateKey)||false;
@@ -19,6 +21,7 @@ html=exact(html,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const chosen=pick?.m||best;
  const decision={stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick};
  learningTrace.push(decision);learningLife.record(decision);return chosen
+ }catch{learningLife.abandon();learningMemory=new Map();return best}
 }
 function cpuAct()`);
 html=exact(html,'function setup(){','function setup(){learningMemory=learningLife.begin();learningTrace=[];');
