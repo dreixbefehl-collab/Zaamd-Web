@@ -130,7 +130,7 @@ try{
  await loginPage.goto(base+'/rear-home');
  await loginPage.frameLocator('#rearLineHomeFrame').locator('#backgroundShopOpen').waitFor();
  // Preview MISSION uses its original game code with same-origin presence.
- const missionPulse=loginPage.waitForResponse(r=>r.url()===base+'/rear-presence'&&r.status()===200,{timeout:25000});
+ const missionPulse=loginPage.waitForResponse(r=>r.url()===base+'/rear-presence'&&r.status()===200&&r.request().postDataJSON()?.status==='cpu',{timeout:25000});
  await loginPage.goto(base+'/rear-mission/mission.html');
  assert.equal(await loginPage.locator('a[href*="/rear-home#training"]').count()>0,true);
  await loginPage.waitForFunction(()=>typeof window.zaamdPresenceGame==='function');
