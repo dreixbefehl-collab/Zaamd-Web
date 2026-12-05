@@ -86,7 +86,14 @@ try{
  assert.match(await trial.locator('.profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
  const backgroundLayout=el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect();return {ratio:r.width/r.height,size:c.backgroundSize,repeat:c.backgroundRepeat}};
  const trialLayout=await trial.locator('.profile-card').evaluate(backgroundLayout);
- assert.ok(Math.abs(trialLayout.ratio-9/16)<0.02);assert.match(trialLayout.size,/contain/);assert.match(trialLayout.repeat,/no-repeat/);
+ assert.ok(Math.abs(trialLayout.ratio-9/16)<0.02);assert.match(trialLayout.size,/cover/);assert.match(trialLayout.repeat,/no-repeat/);
+ const fullQA=Array.from({length:5},(_,i)=>({question:'質問 '+(i+1),answer:'回答 '+(i+1)+'　平和に暮らす'}));
+ const cardContainsAll=el=>{const qa=el.querySelector('.profile-qa'),likes=el.querySelector('p[id$="Likes"]'),r=el.getBoundingClientRect(),last=qa?.lastElementChild?.getBoundingClientRect();return !!likes&&!!last&&qa.children.length===5&&last.bottom<=r.bottom&&last.right<=r.right&&el.scrollWidth<=el.clientWidth+1};
+ await page.evaluate(detail=>window.dispatchEvent(new CustomEvent('zaamd-background-trial',{detail})),{name:'黄金の金庫',profile:{...p,background:'vault',qa:fullQA}});
+ assert.ok(await trial.locator('.profile-card').evaluate(cardContainsAll));
+ assert.equal(await trial.locator('#trialQA > div').count(),5);
+ await trial.locator('#trialQA > div').last().scrollIntoViewIfNeeded();
+ assert.equal(await trial.locator('#trialQA > div').last().isVisible(),true);
  await page.locator('#backgroundTrialClose').click();
  assert.equal(await page.locator('#backgroundShopDialog').evaluate(el=>el.open),true);
  assert.equal(writes,0);assert.equal(shop.chips,23);assert.equal(shop.background,'default');
@@ -106,6 +113,10 @@ try{
  assert.match(await page.locator('#profileDialog .profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
  const equippedLayout=await page.locator('#profileDialog .profile-card').evaluate(backgroundLayout);
  assert.ok(Math.abs(equippedLayout.ratio-9/16)<0.02);assert.equal(equippedLayout.size,trialLayout.size);assert.equal(equippedLayout.repeat,trialLayout.repeat);
+ await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...p,background:'vault',qa:fullQA});
+ assert.ok(await page.locator('#profileDialog .profile-card').evaluate(cardContainsAll));
+ assert.equal(await page.locator('#profileQA > div').count(),5);
+ await page.locator('#profileQA > div').last().scrollIntoViewIfNeeded();
  await page.locator('#profileClose').click();
  let qaState={catalog:[{id:'dream',label:'将来の夢',answers:['英雄','皇帝','金持ち','平和に暮らす','旅人','隠居','赤ちゃん'],prices:[0,0,0,0,0,5,10]}],selected:[],max:5,chips:23,owned:[],qa:[]},qaWrites=0;
  await page.route('https://rear-line.invalid/rear-qa',async r=>{const b=r.request().postDataJSON();if(b.action==='save'){qaWrites++;const cost=b.selected.reduce((sum,a)=>sum+(qaState.owned.includes(a.question+':'+a.answer)?0:qaState.catalog[0].prices[a.answer]),0);assert.equal(b.maxCost,cost);qaState={...qaState,chips:qaState.chips-cost,selected:b.selected,owned:[...new Set([...qaState.owned,...b.selected.filter(a=>qaState.catalog[0].prices[a.answer]>0).map(a=>a.question+':'+a.answer)])],qa:b.selected.map(a=>({question:'将来の夢',answer:qaState.catalog[0].answers[a.answer]}))}}return r.fulfill({json:{...qaState,roster:b.action==='save'?[{...p,qa:qaState.qa}]:undefined}})});
