@@ -1,3 +1,4 @@
+import {rearPausedHtml} from './rear-line-pause.mjs';
 import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
@@ -50,7 +51,7 @@ async function forwardRear(stub,headers,body){
  return r;
 }
 function rearLimitPage(resetAt){
- return new Response('REAR LINE — 通信保護のため一時休止中です。日本時間の午前9時以降に再開します。対戦・ゲームメニューはそのままご利用ください。',{status:429,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Retry-After':String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))),'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'"}});
+ return new Response(rearPausedHtml(resetAt),{status:429,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Retry-After':String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))),'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'"}});
 }
 const rearGuestCookie='__Host-zaamd-rear-guest';
 function rearGuestToken(request){
