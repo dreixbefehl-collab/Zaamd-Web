@@ -35,3 +35,30 @@ console.log('Candidate template compiles with every reward/watch combination; no
  const restored=factory(existing);assert.equal(JSON.stringify(restored.snapshot()),JSON.stringify(existing));
  assert.equal(restored.memory().get('2:synthetic')[0],'original');
  console.log('Actual candidate: short-loss priority, normal-loss priority, existing confirmed learning retained.');
+
+ // Actual shipped lifecycle and storage, including a previous unreadable record.
+ const {createLearningStore,createLearningLifecycle,createWinAwareLearner}=window.ZaamdMissionLearning;
+ const raw=new Map(),key='zaamd-web.mission05.learning.v1';
+ const storage={getItem:k=>raw.get(k)??null,setItem:(k,v)=>raw.set(k,v)};
+ const make=()=>createLearningLifecycle({store:createLearningStore(storage),createLearner:createWinAwareLearner});
+ const recordLoss=l=>{l.begin();for(const x of makeTrace(4))l.record(x);return l.finish('white')};
+ let life=make();assert.equal(recordLoss(life),true);
+ assert.equal(life.diagnostics().read,'empty');assert.equal(life.diagnostics().write,'ok');
+ const saved=raw.get(key);assert.equal(JSON.parse(saved).state.core.pending.length,1);
+ life=make();life.begin();assert.equal(life.diagnostics().read,'ok');
+ assert.equal(raw.get(key),saved,'reload alone never rewrites');
+ for(const bad of ['{broken',JSON.stringify({version:2,state:{}}),'x'.repeat(65537)]){
+  raw.set(key,bad);life=make();assert.equal(recordLoss(life),false);
+  assert.equal(life.diagnostics().write,'preserved_unreadable');assert.equal(raw.get(key),bad);
+ }
+ raw.set(key,saved);
+ const denied=createLearningLifecycle({store:createLearningStore({getItem:()=>saved,setItem(){throw Error('quota')}}),createLearner:createWinAwareLearner});
+ assert.equal(recordLoss(denied),false);assert.equal(denied.diagnostics().write,'unavailable');
+ assert.equal(raw.get(key),saved);
+ // Deliberately fill a valid near-limit v1 record. Preserve its schema and enforce the
+ // actual serialized byte ceiling after a completed battle.
+ const nearly={core:{accepted:[],pending:[],history:[]},evidence:Array.from({length:5},(_,i)=>[i+':'+ 'x'.repeat(12900),{wins:0,losses:1}])};
+ raw.set(key,JSON.stringify({version:1,state:nearly}));
+ life=make();assert.equal(recordLoss(life),true);
+ assert.ok(new TextEncoder().encode(raw.get(key)).length<=65536);
+ console.log('Shipped learning diagnostics: reload, invalid record preservation, denied storage and serialized capacity checked.');
