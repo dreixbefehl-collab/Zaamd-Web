@@ -54,6 +54,14 @@ try{
  await good(post('/rear-presence',{status:'pvp'},gb));
  assert.equal((await send(ga,other)).status,409);
  await good(post('/rear-presence',{status:'cpu'},gb));await good(send(ga,other));
+ // Actual FRIEND rooms must override a false or stale CPU presence hint.
+ const made=await good(post('/test-api/create',{},ga));
+ const paired=await good(post('/test-api/join',{code:made.body.code},gb));
+ assert.equal((await send(rc,self)).status,409);
+ assert.equal((await send(rc,other)).status,409);
+ await good(post('/test-api/leave',{code:made.body.code,token:made.body.token},ga));
+ await good(post('/test-api/leave',{code:paired.body.code,token:paired.body.token},gb)).catch(()=>{});
+ await good(post('/rear-presence',{status:'cpu'},gb));
  // Real browser receives its own cookie and renders public guest UI without third-party cookies.
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
