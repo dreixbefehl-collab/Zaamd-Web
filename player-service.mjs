@@ -58,12 +58,22 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     if(found.error)return fail(409,found.error);
     if(found.receipt)return ok(found);
    }
-   let budget=await tx.get(MISSION_BUDGET);
-   if(!budget||budget.day!==day)budget={day,requests:0};
-   if(budget.requests>=DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
-   budget.requests++;await tx.put(MISSION_BUDGET,budget);
-   const outcome=action==='missionTicket'?issueMissionTicket(p,input.mission,now):claimMissionClear(p,input.id,now);
-   if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   // Reserve both the start and its eventual settlement before issuing a ticket.
+   // A valid issued ticket must not lose its reward just because intake closes.
+   // Existing pre-change tickets can settle once; the number is bounded by
+   // the single outstanding ticket per authenticated account.
+   let outcome;
+   if(action==='missionTicket'){
+    let budget=await tx.get(MISSION_BUDGET);
+    if(!budget||budget.day!==day)budget={day,requests:0};
+    if(budget.requests+2>DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
+    outcome=issueMissionTicket(p,input.mission,now);
+    if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+    budget.requests+=2;await tx.put(MISSION_BUDGET,budget);
+   }else{
+    outcome=claimMissionClear(p,input.id,now);
+    if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   }
    sessionPlayer(players,session,now);await tx.put(KEY,players);
    return {...ok(outcome),session};
   }
