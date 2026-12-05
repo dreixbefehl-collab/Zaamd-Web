@@ -5,10 +5,9 @@ const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const safeCount=n=>Number.isSafeInteger(n)&&n>=0?n:0;
 export const likeCount=p=>safeCount(p.receivedLikes);
 // Per-viewer ordering uses received likes, including those beyond the CHIP cap.
-export const LIKE_PRIORITY_MS=24*3600000;
-export function recentLikeAt(p,id,now){
+export function recentLikeAt(p,id,now,since){
  const at=p?.recentLikeSenders?.[id];
- return Number.isSafeInteger(at)&&at<=now&&now-at<LIKE_PRIORITY_MS?at:0;
+ return Number.isSafeInteger(since)&&Number.isSafeInteger(at)&&at>=since&&at<=now?at:0;
 }
 export async function targetKey(id){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rear-like-v1:'+id));return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')}
 export function sendLike(sender,target,now,pvpIds,requestId){
@@ -22,7 +21,7 @@ export function sendLike(sender,target,now,pvpIds,requestId){
  const reward=sender.guest!==true&&target.guest!==true&&total<WEEK_CAP&&from<SENDER_CAP?1:0;
  if(reward){addChips(target,1);target.likeWeek={week,total:total+1,senders:{...prior.senders,[sender.id]:from+1}}}
  target.receivedLikes=Math.min(Number.MAX_SAFE_INTEGER,likeCount(target)+1);
- const priority=Object.entries(target.recentLikeSenders??{}).filter(([id,at])=>validId(id)&&Number.isSafeInteger(at)&&at<=now&&now-at<LIKE_PRIORITY_MS&&id!==sender.id);
+ const priority=Object.entries(target.recentLikeSenders??{}).filter(([id,at])=>validId(id)&&Number.isSafeInteger(at)&&at<=now&&id!==sender.id);
  priority.push([sender.id,now]);
  target.recentLikeSenders=Object.fromEntries(priority.sort((a,b)=>b[1]-a[1]).slice(0,400));
  const inbox=target.likeInbox??{pending:[],batch:null};
