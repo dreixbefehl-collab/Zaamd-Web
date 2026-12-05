@@ -77,6 +77,17 @@ try{
  await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
  assert.match(await page.locator('#profileDialog .profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
  await page.locator('#profileClose').click();
+ await page.route('https://rear-line.invalid/rear-qa',async r=>{const b=r.request().postDataJSON();return r.fulfill({json:{catalog:[{id:'dream',label:'将来の夢',answers:['英雄','皇帝','金持ち','平和に暮らす','旅人','隠居']}],selected:b.selected??[],max:5,free:5,qa:b.action==='save'?[{question:'将来の夢',answer:'英雄'}]:[],name:p.name}})});
+ await page.locator('#qaEditorOpen').click();
+ await page.locator('#qaChoices select').waitFor();
+ assert.equal(await page.locator('#qaChoices option').last().isDisabled(),true);
+ await page.locator('#qaChoices select').selectOption('0');
+ page.once('dialog',d=>d.accept());await page.locator('#qaSave').click();
+ await page.getByText('保存しました。',{exact:true}).waitFor();
+ await page.locator('#qaClose').click();
+ await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
+ assert.match(await page.locator('#profileQA').textContent(),/将来の夢英雄/);
+ await page.locator('#profileClose').click();
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-chat',{detail:{messages:[{id:'demo',name:'<b>相手</b>',icon:'guest',text:'<img src=x onerror=alert(1)>',at:Date.now(),mine:false}]}})));
  assert.equal(await page.locator('#rearChatList strong').textContent(),'<b>相手</b>');
  assert.equal(await page.locator('#rearChatList .chat-body img').count(),0);
