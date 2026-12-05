@@ -3,6 +3,7 @@ export const VISIT_KEY='rear-line-visits-v1',ACTIVE_MS=5*60_000,MIN_VISIT_MS=90_
 export const STATUS_LABELS=Object.freeze({waiting:'待機中',pvp:'対人戦中',cpu:'CPU戦中',away:'離席中',offline:'OFFLINE'});
 export function validVisitStatus(status){return ['waiting','pvp','cpu','away'].includes(status)}
 const readVisit=v=>Number.isSafeInteger(v)?{at:v,status:'away'}:v;
+export function onlineSince(visit,now){const v=readVisit(visit),at=v?.at;if(!Number.isSafeInteger(at)||at>now||now-at>=ACTIVE_MS)return null;return Number.isSafeInteger(v.since)&&v.since<=at?v.since:at}
 export async function recordVisit(storage,session,now=Date.now(),status='away'){
  if(!validVisitStatus(status))return {status:400};
  return storage.transaction(async tx=>{
@@ -17,7 +18,7 @@ export async function recordVisit(storage,session,now=Date.now(),status='away'){
   if(state.writes>=MAX_DAILY_VISITS)return {status:429};
   const liveIds=new Set(players.filter(p=>now-p.lastActive<DELETE_MS).map(p=>p.id));
   for(const id of Object.keys(state.visits))if(!liveIds.has(id))delete state.visits[id];
-  state.visits[actor.id]={at:now,status};state.writes++;
+  state.visits[actor.id]={at:now,status,since:onlineSince(prev,now)??now};state.writes++;
   await tx.put(VISIT_KEY,state);
   return {status:200};
  });
