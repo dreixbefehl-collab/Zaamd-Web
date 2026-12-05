@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
+import {withPresence} from './rear-line-presence.mjs';
 import {rearLinePreviewPage} from './rear-line-preview.mjs';
 const p={name:'Zar1.',icon:'guest',comment:'あいつには借りがある。',wins:12,losses:3,net:9,title:'Sechs Lichtsäulen',online:true,status:'waiting'};
 const q={name:'<script> & "テスト"',icon:'guest',comment:'<b>こんにちは</b>',wins:1,losses:2,net:-1,title:null,online:false,status:'offline'};
@@ -101,6 +102,18 @@ try{
  await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
  assert.match(await page.locator('#profileQA').textContent(),/将来の夢赤ちゃん/);
  await page.locator('#profileClose').click();
+ const otherLike={...q,likeTarget:'b'.repeat(64),canLike:true,likes:2};
+ await page.evaluate(players=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:players})),[{...p,canLike:false,likes:0},otherLike]);
+ let likeWrites=0;
+ await page.route('https://rear-line.invalid/rear-likes',async r=>{const b=r.request().postDataJSON();if(b.action==='send'){likeWrites++;assert.equal(b.target,otherLike.likeTarget);assert.match(b.requestId,/^[a-f0-9-]{36}$/);return r.fulfill({json:{ok:true,roster:[p,{...otherLike,likes:2+likeWrites}]}})}return r.fulfill({json:{ok:true}})});
+ await page.getByRole('button',{name:q.name+'のプロフィール',exact:true}).click();
+ await page.locator('#profileLike').click();
+ await page.getByText('いいねを送りました！',{exact:true}).waitFor();
+ assert.equal(likeWrites,1);assert.match(await page.locator('#profileLikes').textContent(),/3/);
+ await page.locator('#profileLike').click();await page.getByText('いいねを送りました！',{exact:true}).waitFor();assert.equal(likeWrites,2);
+ await page.evaluate(players=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:players})),[p,{...otherLike,online:true,status:'pvp',canLike:false}]);
+ assert.equal(await page.locator('#profileLike').evaluate(el=>el.hidden),true);
+ await page.locator('#profileClose').click();
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-chat',{detail:{messages:[{id:'demo',name:'<b>相手</b>',icon:'guest',text:'<img src=x onerror=alert(1)>',at:Date.now(),mine:false}]}})));
  assert.equal(await page.locator('#rearChatList strong').textContent(),'<b>相手</b>');
  assert.equal(await page.locator('#rearChatList .chat-body img').count(),0);
@@ -114,6 +127,22 @@ try{
  page.once('dialog',d=>d.accept());
  await page.getByRole('button',{name:'自分のコメントを削除'}).click();
  await page.getByText('まだコメントはありません。',{exact:true}).waitFor();
+ await page.route('https://rear-line.invalid/notification-test',r=>r.fulfill({contentType:'text/html',body:withPresence('<!doctype html><html><body>CPU</body></html>')}));
+ let acks=0;
+ await page.route('https://rear-line.invalid/rear-likes',r=>{acks++;assert.equal(r.request().postDataJSON().action,'ack');return r.fulfill({json:{ok:true}})});
+ await page.route('https://rear-line.invalid/rear-presence',r=>r.fulfill({json:{ok:true}}));
+ await page.goto('https://rear-line.invalid/notification-test');
+ const batch={id:'test-batch',items:[{name:'<b>騎士</b>',count:2,chips:1}]};
+ await page.evaluate(batch=>window.dispatchEvent(new CustomEvent('zaamd-rear-likes',{detail:batch})),batch);
+ await page.locator('.rear-like-notice').waitFor();
+ assert.match(await page.locator('.rear-like-notice').textContent(),/<b>騎士<\/b>さんからいいねをもらいました！ ×2/);
+ assert.equal(await page.locator('.rear-like-notice b').count(),0);
+ assert.equal(await page.locator('.rear-like-spark').count(),24);
+ assert.match(await page.locator('.rear-like-notice').textContent(),/\+ 1 CHIP/);
+ await page.waitForFunction(()=>!!sessionStorage.getItem('rear-like-notice:test-batch'));
+ await page.evaluate(batch=>window.dispatchEvent(new CustomEvent('zaamd-rear-likes',{detail:batch})),batch);
+ assert.equal(await page.locator('.rear-like-notice').count(),1);
+ assert.ok(acks>=1);
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
 }finally{await browser.close()}
