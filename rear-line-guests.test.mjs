@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import {joinGuest,guestActor,guestRoster,GUEST_KEY,GUEST_ACTIVE,GUEST_TTL} from './rear-line-guests.mjs';
+import {joinGuest,guestActor,guestRoster,GUEST_KEY,GUEST_ACTIVE,GUEST_TTL,touchGuest} from './rear-line-guests.mjs';
 import {sendLike} from './rear-line-likes.mjs';
-const now=Date.now(),map=new Map(),storage={transaction:fn=>fn({get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))})};
+let writes=0;
+const now=Date.now(),map=new Map(),storage={transaction:fn=>fn({get:async k=>structuredClone(map.get(k)),put:async(k,v)=>{writes++;map.set(k,structuredClone(v))}})};
 const a=await joinGuest(storage,null,now),b=await joinGuest(storage,null,now);
 assert.equal(a.status,200);assert.equal(b.status,200);assert.notEqual(a.token,b.token);
+assert.equal(writes,2);
 assert.equal((await joinGuest(storage,a.token,now+1000)).token,a.token);
+assert.equal(writes,2,'recent guest navigation must not write again');
 const list=map.get(GUEST_KEY),ga=await guestActor(list,a.token,now+1000),gb=await guestActor(list,b.token,now+1000);
 assert.notEqual(ga.id,gb.id);assert.equal(ga.name,gb.name);assert.equal(await guestActor(list,'f'.repeat(64),now+1000),null);
 assert.ok(!JSON.stringify(list).includes(a.token));
@@ -13,4 +16,21 @@ assert.notEqual(roster[0].likeTarget,roster[1].likeTarget);assert.ok(!JSON.strin
 assert.equal((await guestRoster(list,ga,now+GUEST_ACTIVE+1001)).length,0);
 assert.equal(await guestActor(list,a.token,now+GUEST_TTL+1001),null);
 assert.equal(sendLike(ga,gb,now+1000,new Set(),crypto.randomUUID()).reward,0);assert.equal(gb.receivedLikes,1);assert.equal(gb.chips,undefined);
+
+const before=writes;
+for(let i=1;i<=20;i++)assert.equal((await joinGuest(storage,a.token,now+i*1000)).token,a.token);
+assert.equal(writes,before);
+assert.equal((await touchGuest(storage,a.token,'cpu',now+21000)).status,200);
+assert.equal(writes,before+1,'a real status change must still be recorded');
+assert.equal((await joinGuest(storage,a.token,now+110999)).token,a.token);
+assert.equal(writes,before+1);
+assert.equal((await joinGuest(storage,a.token,now+111000)).token,a.token);
+assert.equal(writes,before+2,'refresh at the 90 second boundary');
+const fresh=await guestActor(map.get(GUEST_KEY),a.token,now+111000);
+assert.equal(fresh.status,'cpu');
+assert.equal(fresh.lastActive,now+111000);
+assert.equal((await joinGuest(storage,a.token,now+111000+GUEST_ACTIVE)).token,a.token);
+const returned=await guestActor(map.get(GUEST_KEY),a.token,now+111000+GUEST_ACTIVE);
+assert.equal(returned.onlineSince,now+111000+GUEST_ACTIVE);
+
 console.log('Anonymous identity, roster, privacy and no-CHIP rules passed');
