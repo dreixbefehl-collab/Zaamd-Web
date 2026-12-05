@@ -18,7 +18,7 @@ jobs:
         run: node mission-replay.test.mjs
       - name: Compare adaptive CPU with original and holdout opponents
         env:
-          ADAPTIVE_STAGE: '9'
+          ADAPTIVE_STAGE: '10'
         run: node mission05-adaptive-experiment.test.mjs
   storage-browser:
     runs-on: ubuntu-latest
