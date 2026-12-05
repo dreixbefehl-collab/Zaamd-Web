@@ -450,7 +450,7 @@ try{
  assert.equal(await page.locator('#watchBoard').isVisible(),false);
  // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
  const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
- const tourHtml=withHomeMenuGuide('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
+ const tourHtml=withHomeMenuGuide('<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
  await page.route(tourOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:tourHtml}));
  await page.goto(tourOrigin+'/rear-home');
  assert.equal(await page.locator('#homeMenuGuide').isVisible(),true);
