@@ -42,6 +42,8 @@ try{
   assert.equal((await post('/rear-presence',{},cookie,'https://example.invalid')).status,403);
   assert.equal((await post('/rear-presence',{id:'another'},cookie)).status,400);
   assert.equal((await post('/rear-presence',{},cookie)).status,200);
+  assert.equal((await post('/rear-presence',{status:'offline'},cookie)).status,400);
+  const blockedRoster=await post('/rear-presence',{status:'waiting'},cookie);assert.equal(blockedRoster.status,200);assert.equal(blockedRoster.body.roster,undefined);
  // Test actual bundled Worker HTML, real CSP and actual account API in Chromium.
  // Mock-HTML tests do not detect bundler-generated references in serialized functions.
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
