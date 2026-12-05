@@ -3,6 +3,11 @@
 最終更新: 2026-12-05 (JST) / 大型制作完了・運営移行
 
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
+
+### 運営修正中（2026-12-05 JST、本番は従来版）
+- ユーザー承認：月間CHIPランキングと六光柱を明確に分離し、説明を増やさない。六光柱はONLINEとREAR LINEの通算対人戦績を共通化し、従来条件（上位6・10勝・勝ち越し6）を維持。同じ相手との連戦は制限せず、自己対戦除外・サーバー確定・二重記録防止を維持。過去の指名対戦を推測で遡及加算しない。CPU/FRIEND/LOCALは称号対象外。
+- 検証ブランチ prototype/web-novel HEAD ea9047c9f95d9fa8131f070f2d5ee242cd20b097：ホームの月間CHIPと六光柱を別枠化、条件は折りたたみ、既存topの称号保持者を同じ応答で表示。指名対戦を既存recordOnlineResultで確定し、勝利10 CHIPは従来通り。既存残高・戦績・装飾・BGM・対戦ルール・無料枠は無変更。単体/統合/実ローカルWorker/モバイル表示の試験を更新。
+- 検証Actions 47493476676、47493476669 は確認時点in_progress。本番main 261e8e0c66141a1bba9be4b79509a423df21d7da は無変更。全QA成功を確認してから非force昇格し本番配信確認、当節を更新する。ユーザーの実データを使った試験はしない。
 - 対象: `dreixbefehl-collab/Zaamd-Web` のみ。公式入口 https://dreixbefehl-collab.github.io/Zaamd-Web/ 、通常は https://zaamd-friend.zaamd-support.workers.dev/rear-home へ移行する。Zaamd2本編・Fumblezとは別作品。Firebaseを再導入しない。
 - 現在のmain/検証済みHEAD: `261e8e0c66141a1bba9be4b79509a423df21d7da`（prototype/web-novelから非force昇格済み）。stage 47491704577と総合47491704567は全成功。最新月間ランキング配信はFRIEND 47492122301：deploy completed/success、account-smoke completed/success、Pages 47492122318：deploy completed/success。最新月間ランキングの本番配信完了確認済み。 前版の公開確認済み基準は25f3b78e2a9def730f4e03770d792568ce9b60a2（FRIEND 47490995375、Pages 47490995407成功）。
 - ユーザーは大型制作から運営へ移行する方針を承認。新機能の追加をむやみに行わない。ユーザーはスマホで随時サイトを確認し、出来栄えを高く評価。大型制作は終了し運営へ移行する。残作業は公開後の不具合対応・告知・運営、未確認の実機対人機能の確認。自動試験合格と実機対人確認を混同しない。実機確認のためにユーザーの戦績や残高を勝手に変更しない。
