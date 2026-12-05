@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {rearLinePreviewPage} from './rear-line-preview.mjs';
+const p={name:'Zar1.',icon:'guest',comment:'あいつには借りがある。',wins:12,losses:3,net:9,title:'Sechs Lichtsäulen',online:true,status:'waiting'};
+const q={name:'<script> & "テスト"',icon:'guest',comment:'<b>こんにちは</b>',wins:1,losses:2,net:-1,title:null,online:false,status:'offline'};
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+try{
+ const page=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',r=>r.abort());
+ await page.setContent(rearLinePreviewPage([p,q]),{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
+ assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),true);
+ assert.equal(await page.locator('#profileName').textContent(),p.name);
+ assert.equal(await page.locator('#profileWins').textContent(),'12');
+ assert.equal(await page.locator('#profileNet').textContent(),'+9');
+ assert.equal(await page.locator('#profileTitle').isVisible(),true);
+ await page.getByRole('button',{name:'閉じる',exact:true}).click();
+ await page.getByRole('button',{name:q.name+'のプロフィール',exact:true}).click();
+ assert.equal(await page.locator('#profileComment').textContent(),q.comment);
+ assert.equal(await page.locator('#profileComment b').count(),0);
+ assert.equal(await page.locator('#profileTitle').isVisible(),false);
+ await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...q,online:true,status:'cpu'});
+ assert.equal(await page.locator('#profileStatus').textContent(),'CPU戦中');
+ assert.equal(await page.locator('#onlineRoster button').count(),1);
+ await page.getByRole('button',{name:'閉じる',exact:true}).click();
+ await page.getByRole('button',{name:q.name+'のプロフィール',exact:true}).click();
+ assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),true);
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[]})));
+ assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),false);
+ assert.deepEqual(errors,[]);
+ console.log('REAR LINE profile mobile interaction and live refresh passed');
+}finally{await browser.close()}
