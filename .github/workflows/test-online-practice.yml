@@ -112,3 +112,21 @@ jobs:
           node-version: '22'
       - name: Find and verify real mission victory (no deployment)
         run: node mission-win-fixture.test.mjs
+  mission-reward-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare verified BGM durations
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+      - name: Test actual local mission reward and mobile win (no deployment)
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node mission-reward-worker-local.test.mjs
