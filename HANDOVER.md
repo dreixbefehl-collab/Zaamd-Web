@@ -293,3 +293,8 @@
 - https://dreixbefehl-collab.github.io/Zaamd-Web/
 - https://github.com/dreixbefehl-collab/Zaamd-Web/actions/runs/47268145810
 - https://github.com/dreixbefehl-collab/Zaamd-Web/actions/runs/46991880283
+
+## REAR LINE 背景素材公開・交換検証（2026-12-05）
+- main 5d4ea0889b9bba0d5906d1df00446edd66fe837c：ユーザーアップロードの Zaamd_Profile_Backgrounds.zip（f815dff49f0ed89c5c362b9cdc6469fac13c0592）をPagesで展開。run 47459991580 completed/success。9種類のファイル存在確認を含む。一般向けREAR LINEの公開ではない。
+- prototype/rear-line HEAD 7f9dd7e1bdf5424ba19017807977720394ec6895：背景交換フラグ有効化、所有者限定APIの150 CHIP交換・重複交換防止・装備・標準復帰の回帰試験、スマホブラウザの交換/装備/背景表示試験を追加。通常背景8種30 CHIP、黄金の金庫150 CHIP。課金・本番Worker・本番残高は変更なし。
+- 新HEADのActions状態 [{"id":47460284425,"status":"queued","conclusion":null}]。合格・実機確認は未確定。次は試験結果確認後、短い交流コメント機能を検証ブランチで実装する。一般公開前にアクセス制限と既存機能の回帰を確認する。
