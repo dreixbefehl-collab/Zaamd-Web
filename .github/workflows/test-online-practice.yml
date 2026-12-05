@@ -1,7 +1,7 @@
 name: Test ONLINE CPU practice
 on:
   push:
-    branches: [prototype/online-cpu-practice, prototype/rear-line, prototype/rear-line-qa, prototype/rear-line-launch, prototype/rear-line-menu, prototype/rear-line-battle, prototype/rear-line-music]
+    branches: [prototype/online-cpu-practice, prototype/rear-line, prototype/rear-line-qa, prototype/rear-line-launch, prototype/rear-line-menu, prototype/rear-line-battle, prototype/rear-line-music, prototype/rear-line-spectator]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
           node rear-line-guests.test.mjs
           node rear-line-social.test.mjs
           node rear-line-challenge.test.mjs
+          node rear-line-spectator.test.mjs
           node rear-line-release-config.test.mjs
           node owner-preview-gate.test.mjs
           node player-service.test.mjs
