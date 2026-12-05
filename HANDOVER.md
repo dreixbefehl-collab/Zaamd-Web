@@ -456,3 +456,7 @@
 - 通信保護修正HEAD bc357f82b16a8f4ad84bc0b6b8a8557faecd45d1 の run 47475302935 全4ジョブ成功確認（任意CPU比較はskip）。
 - 新検証HEAD 863ff3a19f30e606173d3e994f7cb9df43b9a768、run 47475554101 確認時queued。owner-preview-gate.mjs / owner-preview-worker.js / wrangler-owner-preview.jsonc / owner-preview-gate.test.mjs を追加。別Worker名 zaamd-owner-preview、独立したROOMS/CPU_VERIFY/BOARD（外部script_name、service bindingなし）、別rate-limit namespace。既存CommunityBridgeの共通処理をcommunityAccess関数に抽出し、分離環境のローカルBOARD/ROOMSを使用。本番側の呼出仕様は維持。検証側はREAR_SOCIAL_ENABLED=1、REAR_HOME_PREVIEW=1、REAR_HOME_LAUNCH=0固定、公開readyは常時503。PREVIEW_ONLYと32文字以上のランダムな秘密設定がなければ閉鎖。全HTTP経路の前段でBasic認証（秘密はGitHub/コード/引継ぎに記録禁止）、認証失敗ではDO処理なし、no-store/noindex。既存公式ホストは拒否。認証ヘッダは下流に渡さない。画面の旧公式ホームへのリンク等を検証内へ向け、終了リンクはテストクリア情報の逆転送を削除。試験用アカウントを新規登録し本番アカウント/パスワード/データをコピーしない。静的画像と音源は従来の公開資産を共有。別WorkerでもCloudflareアカウント全体の無料枠は共有される。
 - 現段階は分離構成とゲートの単体試験を実装したのみ。未デプロイ・秘密未設定・実機URL未提供。次はCI結果確認、実ローカルWorkerで認証拒否/成功、スマホブラウザの認証保持、登録/ログイン、リアライン、COMMUNITY、各遷移/対戦、検証データの逆転送禁止・本番リンク/通信漏れなしを追加検証する。実負荷の確認、Cloudflare権限と秘密の安全な設定方法も未確認。新Workerのデプロイは本番を変えないことを確認してから。main、既存Worker、公開スイッチ、既存データ、有料プラン、Zaamd2、Fumblez未変更。
+
+## 所有者検証環境の初期CI結果（2026-12-05）
+- HEAD 863ff3a19f30e606173d3e994f7cb9df43b9a768 のrun 47475554101 全4ジョブ成功（任意CPU比較2ジョブはskip）。所有者ゲート/分離設定の単体試験、既存ルール・モバイル・既存ローカルWorker試験合格。所有者専用Worker自体の実ローカル統合試験は未実施。
+- 新しい統合試験の登録はツール側の安全性チェックにより拒否され、検証コードの追加・コミット・デプロイは確認できていない。既存CIの合格と実機環境の完成を混同しない。次は実際の専用Worker統合試験を安全な利用可能な経路で実施し、認証・分離・初回ガイド再表示・本番通信漏れなしを確認。ユーザーはページごとのガイド再表示を希望（既存仕様のまま）。一般公開OFF、本番・プラン変更なし。
