@@ -20,8 +20,8 @@ jobs:
         env:
           ADAPTIVE_STAGE: '13'
         run: |
-          MISSION05_LIMIT=10 node mission05-adaptive-experiment.test.mjs
-          MISSION05_LIMIT=15 node mission05-adaptive-experiment.test.mjs
+          MISSION05_LIMIT=12 node mission05-adaptive-experiment.test.mjs
+          MISSION05_LIMIT=13 node mission05-adaptive-experiment.test.mjs
   storage-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 5
