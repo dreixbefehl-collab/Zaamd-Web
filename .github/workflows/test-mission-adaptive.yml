@@ -20,3 +20,15 @@ jobs:
         env:
           ADAPTIVE_STAGE: '8'
         run: node mission05-adaptive-experiment.test.mjs
+  storage-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated mobile storage lifecycle
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node mission05-learning-storage-ui.test.mjs
