@@ -33,5 +33,5 @@ export function rearHomePage(html,requestUrl){
  page=page.replaceAll(WORKER_HOME+'/account-ranking',origin+'/account-ranking');
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
- return previewNavigation(page,origin);
+ return previewNavigation(page,origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }
