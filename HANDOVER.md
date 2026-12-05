@@ -363,3 +363,7 @@
 - ユーザー確認：いいね送信者の優先表示はオンライン内のみ。オフラインになれば通常のOFFLINE欄へ、従来の最終訪問順。追加回帰テストあり。前run 47468071304（優先表示）・47467868629（共通交流）・47467637757（スクロール）は全4ジョブ成功。
 - prototype/rear-line-qa HEAD c073a6221e5eba747c958a3001c15b2b578b6a4a、Actions [{"id":47468437634,"status":"in_progress","conclusion":null}]。REAR_SOCIAL_ENABLED='1' の明示設定時のみ、Worker /rear-line と /rear-presence, /rear-likes, /rear-chat, /rear-qa, /rear-background を共通サービスへ転送。DO側も同じ設定を必須とし、内部/rear-socialの直接外部アクセスなし。ゲスト専用HttpOnly/Secure/SameSite=Strict cookie、登録Cookie優先、無効登録Cookieを勝手に名無し化しない。登録者はQA/背景編集可、ゲストは不可。既定wrangler.jsoncは未変更＝本番は従来の所有者限定。別ポート8792・別SQLiteのローカルWorkerで設定を有効化するHTTP＋スマホUI試験を追加、実データを使用しない。
 - 未完了：新runの合否、トップ常設枠の実際の接続（GitHub Pages/Workerの別オリジン・Strict Cookie問題）、MISSION通知、実対人ルームと名無しのサーバー照合、公開時の通報/荒らし対策。現段階の名無しPvP状態はheartbeat自己申告のため公開準備未完。公開スイッチは入れない。main未変更、実機公開なし。オフラインに移った際はオンライン優先が外れるが、24h内再訪時の再優先は現在の試作実装ではあり得る（期間の最終確定は未実施）。
+
+## いいね優先表示の確定仕様（2026-12-05）
+- ユーザー確定：24h優先を廃止。一度OFFLINEになった送信者は通常順位に戻り、再ログインしても旧いいねでは再優先しない。新たないいねで再優先。連続オンライン中は時間で解除しない。既存の最終通信から5分のOFFLINE判定を使用。累計・報酬・通知保存に影響なし。
+- prototype/rear-line-qa HEAD 850d3ca6234c62e49152f04c5908db9e3055283b、Actions [{"id":47468809731,"status":"queued","conclusion":null}]。登録者heartbeatにsince、ゲストにonlineSinceを記録。受信時刻が送信者の現在のオンライン期間内の場合だけ優先。閲覧者が離席中でも再接続した送信者の旧いいねは復活しない。登録/名無し両方の再入場・再送・無観測オフライン・24h以上連続オンラインを回帰検証。最新の合否は未確認。前run 47468437634（共通HTTP・実Workerローカル試験）は全4ジョブ合格。公開スイッチOFF、main変更なし。前記トップ/ミッション/名無し対人状態の連携は未完。
