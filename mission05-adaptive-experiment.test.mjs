@@ -79,7 +79,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10','11'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11','12'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -704,7 +704,8 @@ if(process.env.ADAPTIVE_STAGE==='10'){
 // Eleventh experiment: before exposing a new move to a player, compare one
 // proposed change against the prior CPU on three bounded legal continuations.
 // This is an offline feasibility test, not a production or mobile worker yet.
-if(process.env.ADAPTIVE_STAGE==='11'){
+if(['11','12'].includes(process.env.ADAPTIVE_STAGE)){
+ const vetoOnly=process.env.ADAPTIVE_STAGE==='12';
  const ref=createMissionReplay('mission05'),expected=[];
  for(const input of mission05Win){expected.push(JSON.stringify(ref.state()));assert.ok(ref.input(input))}
  assert.equal(ref.state().winner,'white');
@@ -738,7 +739,8 @@ if(process.env.ADAPTIVE_STAGE==='11'){
  const eleventh=[];
  for(const seq of sequences){
   const baseline=seq.players.map(p=>run(new Map(),'safe',p));
-  for(const screened of [false,true]){
+  for(const pairCount of (vetoOnly?[0,1,3]:[0,3])){
+   const screened=pairCount>0;
    let learner=createWinAwareLearner(null,undefined,1),rows=[],validation={proposed:0,accepted:0,rejected:0,invalid:0,work:0,maxWork:0,ms:0,maxMs:0},maxBytes=0;
    for(const [i,p] of seq.players.entries()){
     const before=learner.snapshot(),memory=learner.memory();
@@ -756,17 +758,17 @@ if(process.env.ADAPTIVE_STAGE==='11'){
       if(x?.prefix){
        const modified=new Map(memory);modified.trialKeys=new Set(memory.trialKeys||[]);modified.trialKeys.add(key);modified.set(key,choice.used);
        let gains=0,regressions=0,valid=true;
-       for(const seed of [27103,27211,27329]){
+       for(const seed of [27103,27211,27329].slice(0,pairCount)){
         const a=run(memory,'safe',fromPrefix(x.prefix,seed)),b=run(modified,'safe',fromPrefix(x.prefix,seed));work+=a.work+b.work;ms+=a.ms+b.ms;
         if(a.phase!=='end'||b.phase!=='end'||a.trace.find(t=>t.stateKey===key)?.chosen!==x.chosen||!b.trace.some(t=>t.stateKey===key&&t.chosen===choice.choice&&t.changed)){valid=false;break}
         if(a.winner==='black'&&b.winner!=='black')regressions++;
         if(a.winner!=='black'&&b.winner==='black')gains++;
         if(regressions||work>2000000){valid=false;break}
        }
-       ok=valid&&gains>0;
+       ok=valid&&(vetoOnly||gains>0);
       }
       if(!ok){after.core.pending=after.core.pending.filter(([k])=>k!==key);const stats={...learner.stats};learner=createWinAwareLearner(after,undefined,1);Object.assign(learner.stats,stats)}
-     }else validation.invalid++;
+     }else {validation.invalid++;after.core.pending=before.core.pending;const stats={...learner.stats};learner=createWinAwareLearner(after,undefined,1);Object.assign(learner.stats,stats)}
      if(ok)validation.accepted++;else validation.rejected++;
      validation.work+=work;validation.maxWork=Math.max(validation.maxWork,work);validation.ms+=ms;validation.maxMs=Math.max(validation.maxMs,ms);
     }
@@ -787,8 +789,8 @@ if(process.env.ADAPTIVE_STAGE==='11'){
      }
     }
    }
-   eleventh.push({sequence:seq.name,screened,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:rows.filter(x=>x.old!=='black'&&x.actual==='black').length,firstChange:rows.findIndex(x=>x.changed>0)+1,confirmed:confirmed.size,maxBytes,validation,audit:{games:audit.length,regressions:audit.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:audit.filter(x=>x.old!=='black'&&x.actual==='black').length}});
+   eleventh.push({sequence:seq.name,screened,pairCount,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:rows.filter(x=>x.old!=='black'&&x.actual==='black').length,firstChange:rows.findIndex(x=>x.changed>0)+1,confirmed:confirmed.size,maxBytes,validation,audit:{games:audit.length,regressions:audit.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:audit.filter(x=>x.old!=='black'&&x.actual==='black').length}});
   }
  }
- console.log(JSON.stringify({experiment:'single_candidate_counterfactual_guard',eleventh,note:'One candidate per defeat; bounded additional local computation measured on CI. No guarantee of global strength or mobile runtime. No production changes.'}));
+ console.log(JSON.stringify({experiment:vetoOnly?'counterfactual_veto_only':'single_candidate_counterfactual_guard',eleventh,note:'One candidate per defeat; neutral simulated results may permit a trial only in stage 12; actual victories still required to confirm. CI computation is not mobile runtime or a global strength guarantee. No production changes.'}));
 }
