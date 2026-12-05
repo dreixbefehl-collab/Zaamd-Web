@@ -9,8 +9,10 @@ import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQ
 import {rearSocial} from './rear-line-social.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
-import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack} from './rear-line-home.mjs';
+import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
+import newsTemplate from './news.html';
+import soundTemplate from './sound.html';
 import mission01 from './mission.html';
 import mission02 from './mission02.html';
 import mission03 from './mission03.html';
@@ -249,6 +251,11 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&['/rear-info/news.html','/rear-info/sound.html'].includes(path)){
+      if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
+      const template=path.endsWith('/news.html')?newsTemplate:soundTemplate;
+      return presencePage(request,env,rearInfoPage(template,url.href),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    }
     if(request.method==="GET"&&path.startsWith("/rear-mission/")){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       const template=missionTemplates.get(path.slice('/rear-mission/'.length));
