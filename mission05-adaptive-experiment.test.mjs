@@ -37,6 +37,9 @@ source=exact(source,',cpuAct,board,actions};',`,cpuAct,board,actions,
  return -1000*map.black.filter(x=>x.range.has(k)).length+12*Math.min(12,...map.black.map(x=>dist(x.i)))+5*Math.min(12,...map.black.filter(x=>x.p.k==="cannon").map(x=>dist(x.i)))+7*(cells.flat().filter(p=>p.side==="white").length-cells.flat().filter(p=>p.side==="black").length)+3*stock.white+Number(cells[k].length===2)*8
  }finally{tacticalRestore(before)}}
  };`);
+const experimentalLimit=process.env.ADAPTIVE_STAGE==='13'?Number(process.env.MISSION05_LIMIT||10):10;
+assert.ok([10,15].includes(experimentalLimit));
+if(experimentalLimit===15){source=exact(source,'const LIMIT=10;','const LIMIT=15;');source=exact(source,"victory('10ターン生存した')","victory('15ターン生存した')");}
 let runtime=read('./mission02-replay.mjs').replace(/from '(\.\/[^']+)'/g,(all,path)=>'from '+JSON.stringify(path==='./mission05-replay.generated.mjs'?moduleURL(source):new URL(path,import.meta.url).href));
 runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work};','return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work,configure:game.experimentConfigure,trace:game.experimentTrace,options:game.testOptions,preview:game.testPreview};');
 const {createMissionReplay}=await import(moduleURL(runtime));
@@ -71,7 +74,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
   click('board',m.j);
   if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind]);
  }
- for(let n=0;n<10&&g.state().phase==='play';n++){
+ for(let n=0;n<experimentalLimit&&g.state().phase==='play';n++){
   if(n===forkRound)rng=forkSeed;
   const moves=g.options().filter(m=>['move','merge','melee','shoot','suppress','transform','destroy','deploy'].includes(m.kind)).map(m=>({m,score:g.preview(m)})).sort((a,b)=>b.score-a.score);
   if(!moves.length)return 'no_moves';
@@ -79,7 +82,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10','11','12'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11','12','13'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -334,7 +337,7 @@ function createQueuedLearner(saved=null,priority=[4,5,6,3,2,1,7,8,9]){
    }
    if(!allowNew){trim();return;}
    const order=priority;
-   const trace=result.trace.filter(x=>canLearn(x)&&!accepted.has(x.stateKey)&&!pending.has(x.stateKey)&&x.eligible.length>1&&Number(x.stateKey.split(':',1)[0])<10)
+   const trace=result.trace.filter(x=>canLearn(x)&&!accepted.has(x.stateKey)&&!pending.has(x.stateKey)&&x.eligible.length>1&&Number(x.stateKey.split(':',1)[0])<experimentalLimit)
     .sort((a,b)=>order.indexOf(Number(a.stateKey.split(':',1)[0]))-order.indexOf(Number(b.stateKey.split(':',1)[0])));
    for(const x of trace){
     const alternatives=x.eligible.filter(a=>a!==x.base).slice(0,3),seen=history.get(x.stateKey)||[];
@@ -793,4 +796,41 @@ if(['11','12'].includes(process.env.ADAPTIVE_STAGE)){
   }
  }
  console.log(JSON.stringify({experiment:vetoOnly?'counterfactual_veto_only':'single_candidate_counterfactual_guard',eleventh,note:'One candidate per defeat; neutral simulated results may permit a trial only in stage 12; actual victories still required to confirm. CI computation is not mobile runtime or a global strength guarantee. No production changes.'}));
+}
+
+// Stage 13: compare only survival-limit changes first; all initial pieces
+// and CPU evaluation are identical. No production changes.
+if(process.env.ADAPTIVE_STAGE==='13'){
+ const seeds=[7,61,311,29,113,197,30011,30113,30223,30337,30449,30559,30661,30773,30881,30983];
+ const known=seed=>g=>{
+  for(const input of mission05Win){if(g.state().phase==='end')return 'ended';assert.ok(g.input(input),'known legal input')}
+  return g.state().phase==='end'?'ended':greedy(seed)(g);
+ };
+ const attack=seed=>g=>{
+  let rng=seed;
+  const click=(k,i)=>assert.ok(g.input([k,i]));
+  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0);click('action',i)};
+  for(let n=0;n<experimentalLimit&&g.state().phase==='play';n++){
+   const cannon=g.state().cells.findIndex(a=>a.some(p=>p.k==='cannon'&&p.side==='black'&&p.original==='black'));
+   const dist=i=>Math.abs(i%5-cannon%5)+Math.abs(Math.floor(i/5)-Math.floor(cannon/5));
+   const moves=g.options().filter(m=>['move','merge','melee','shoot','suppress','transform','destroy','deploy'].includes(m.kind)).map(m=>({m,score:g.preview(m)+(m.j===cannon&&['melee','shoot','suppress'].includes(m.kind)?500:0)+(m.i!==undefined&&['move','merge','melee'].includes(m.kind)?35*(dist(m.i)-dist(m.j)):0)})).sort((a,b)=>b.score-a.score);
+   if(!moves.length)return 'no_moves';
+   rng=(Math.imul(rng,1664525)+1013904223)>>>0;
+   const m=moves[Math.floor(rng/4294967296*Math.min(3,moves.length))].m;
+   if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j);continue}
+   click('board',m.i);
+   if(m.kind==='transform'){action('変形 '+m.form);continue}
+   if(m.kind==='destroy'){action('制圧破壊');continue}
+   click('board',m.j);if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind]);
+  }
+  return g.state().phase==='end'?'ended':'turn_limit';
+ };
+ const groups=[{name:'survival',players:seeds.map(x=>greedy(x))},{name:'attack',players:seeds.map(x=>attack(x))},{name:'known_clear_continuation',players:seeds.slice(0,8).map(x=>known(x))}];
+ const results=[];
+ for(const group of groups){
+  const games=group.players.map(p=>run(new Map(),'safe',p));
+  assert.ok(games.every(x=>x.phase==='end'));
+  results.push({group:group.name,games:games.length,cpuWins:games.filter(x=>x.winner==='black').length,playerWins:games.filter(x=>x.winner==='white').length,playerEarlyWins:games.filter(x=>x.winner==='white'&&x.round<experimentalLimit).length,meanRounds:games.reduce((n,x)=>n+x.round,0)/games.length,maxWork:Math.max(...games.map(x=>x.work)),meanWork:Math.round(games.reduce((n,x)=>n+x.work,0)/games.length),maxMs:Math.max(...games.map(x=>x.ms)),rows:games.map(x=>({winner:x.winner,round:x.round,work:x.work}))});
+ }
+ console.log(JSON.stringify({experiment:'mission05_survival_limit_comparison',limit:experimentalLimit,results,note:'Baseline only. Same legal policies for both limits; early player wins imply cannon defeat. Synthetic policies, not proof of human difficulty.'}));
 }
