@@ -273,7 +273,13 @@ try{
  await page.route(guideOrigin+'/rear-chat',r=>r.fulfill({json:{messages:[]}}));
  await page.goto(guideOrigin+'/rear-line');
  await page.locator('#rearGuide').waitFor();
- assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 5/);
+ assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 6/);
+ assert.match(await page.locator('#rearGuideTitle').textContent(),/ようこそ/);
+ assert.equal(await page.locator('#rearGuide').getAttribute('data-arrow'),'up');
+ assert.equal(await page.locator('#rearLineWelcome').evaluate(el=>el.nextElementSibling.id),'rearGuide');
+ await page.locator('#rearGuideNext').click();
+ assert.equal(await page.locator('#rearGuide').getAttribute('data-arrow'),'down');
+ assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'rearRosterScroll');
  assert.equal(await page.locator('#rearRosterScroll').evaluate(el=>el.classList.contains('rear-guide-focus')),true);
  await page.locator('#rearGuideNext').click();
  await page.locator('#rearGuideNext').click();
@@ -282,8 +288,14 @@ try{
  assert.match(await page.locator('#rearGuideText').textContent(),/チップは発生しません/);
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearChat').evaluate(el=>el.classList.contains('rear-guide-focus')),true);
+ assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'rearChat');
+ assert.ok(await page.locator('#rearGuide').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}));
+ await page.locator('#rearGuidePrev').click();
+ assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'rearRosterScroll');
+ await page.locator('#rearGuideNext').click();
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
+ assert.equal(await page.locator('.rear-guide-focus').count(),0);
  await page.reload();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
  await page.locator('#rearGuideOpen').click();
@@ -296,9 +308,12 @@ try{
  await page.reload();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
  await page.locator('#rearGuideOpen').click();
- assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 6/);
- for(let i=0;i<5;i++)await page.locator('#rearGuideNext').click();
+ assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 8/);
+ for(let i=0;i<6;i++)await page.locator('#rearGuideNext').click();
  assert.match(await page.locator('#rearGuideTitle').textContent(),/プロフィールを彩ろう/);
+ assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'backgroundShopOpen');
+ await page.locator('#rearGuideNext').click();
+ assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'qaEditorOpen');
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
  // Menu guides appear only when their own section is opened, then stay closed on reload.

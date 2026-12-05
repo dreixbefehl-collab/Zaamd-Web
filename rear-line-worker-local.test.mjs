@@ -157,7 +157,7 @@ try{
  }
  // Explicit return to the original static origin retains clears in both stores.
  await loginPage.route(originalHome+'*',r=>r.fulfill({contentType:'text/html',body:staticHome}));
- await loginPage.goto(originalHome);
+ await loginPage.goto(originalHome+'?classic=1');
  await loginPage.evaluate(()=>{localStorage.setItem('zaamd-web.progress.v1.mission03','1');localStorage.setItem('classic-only','keep')});
  await loginPage.goto(base+'/rear-home');
  await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.mission04','1'));
