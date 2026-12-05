@@ -26,7 +26,12 @@ assert.equal(changeBackground(wallet,'exchange','hangar',true),null);assert.equa
 assert.equal(changeBackground(wallet,'exchange','palace',true),'insufficient_chips');
 assert.equal(changeBackground(wallet,'equip','default',true),null);assert.equal(backgroundFields(wallet).background,'default');
 assert.equal((await previewBackground(storage,otherToken,{action:'read'},now)).status,403);
-assert.equal((await previewBackground(storage,ownerToken,{action:'read'},now)).body.ready,true);
+const initialShop=(await previewBackground(storage,ownerToken,{action:'read'},now)).body;
+assert.equal(initialShop.ready,true);
+assert.equal(initialShop.previewProfile.name,owner.name);
+assert.equal(initialShop.previewProfile.icon,roster[0].icon);
+assert.equal(initialShop.previewProfile.comment,roster[0].comment);
+assert.ok(!('id' in initialShop.previewProfile)&&!('chips' in initialShop.previewProfile)&&!('sessions' in initialShop.previewProfile));
 assert.equal((await previewBackground(storage,ownerToken,{action:'equip',id:'vault'},now)).body.error,'not_owned');
 const exchange=await previewBackground(storage,ownerToken,{action:'exchange',id:'vault'},now);
 assert.equal(exchange.status,200);assert.equal(exchange.body.chips,30);assert.equal(exchange.body.background,'default');
