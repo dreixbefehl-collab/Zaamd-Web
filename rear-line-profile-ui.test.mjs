@@ -12,6 +12,18 @@ try{
  const page=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>r.abort());
  await page.setContent(rearLinePreviewPage([p,q]),{waitUntil:'domcontentloaded'});
+
+ assert.equal(await page.locator('#onlineRoster .roster-comment').textContent(),p.comment);
+ assert.equal(await page.locator('#onlineRoster .roster-comment').isVisible(),true);
+ assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),false);
+ assert.equal(await page.locator('#offlineRoster .roster-comment').textContent(),q.comment);
+ assert.equal(await page.locator('#offlineRoster .roster-comment b').count(),0);
+ assert.equal(await page.locator('#onlineRoster .profile-open').evaluate(el=>getComputedStyle(el).flexDirection),'row');
+ const longQuote='長い一言コメントでも最後まで読めるようにする。'.repeat(4);
+ await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...p,comment:longQuote});
+ assert.equal(await page.locator('#onlineRoster .roster-comment').textContent(),longQuote);
+ assert.ok(await page.locator('#onlineRoster .roster-comment').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+ await page.evaluate(players=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:players})),[p,q]);
  await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
  assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),true);
  assert.equal(await page.locator('#profileName').textContent(),p.name);
@@ -26,6 +38,8 @@ try{
  await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...q,online:true,status:'cpu'});
  assert.equal(await page.locator('#profileStatus').textContent(),'CPU戦中');
  assert.equal(await page.locator('#onlineRoster button').count(),1);
+ assert.equal(await page.locator('#onlineRoster .roster-comment').textContent(),q.comment);
+ assert.equal(await page.locator('#onlineRoster .roster-comment b').count(),0);
  await page.getByRole('button',{name:'閉じる',exact:true}).click();
  await page.getByRole('button',{name:q.name+'のプロフィール',exact:true}).click();
  assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),true);
