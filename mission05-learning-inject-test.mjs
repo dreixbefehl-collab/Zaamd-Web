@@ -31,6 +31,6 @@ html=exact(html,boot,`window.learningTest={state:()=>({phase,round,turn,animatin
  const ranked=choices.map(m=>{const before=tacticalSnapshot();try{tacticalApply(m);if(!alliesAlive())return {m,score:-100000};if(!bossesRemaining())return {m,score:100000};const map=tacticalMap(),k=knightIndex(),dist=i=>Math.abs(i%5-k%5)+Math.abs(Math.floor(i/5)-Math.floor(k/5));return {m,score:-1000*map.black.filter(x=>x.range.has(k)).length+12*Math.min(12,...map.black.map(x=>dist(x.i)))+5*Math.min(12,...map.black.filter(x=>x.p.k==='cannon').map(x=>dist(x.i)))+7*(cells.flat().filter(p=>p.side==='white').length-cells.flat().filter(p=>p.side==='black').length)+3*stock.white+Number(cells[k].length===2)*8}}finally{tacticalRestore(before)}}).sort((a,b)=>b.score-a.score);return ranked[0]?.m||null
  }};window.addEventListener('pagehide',()=>learningLife.abandon());`+boot);
 // Separate test-only script before original inline IIFE, avoid global collision.
-html=exact(html,'<script>','<script>\n'+learner+'\n'+storage+'\n</script><script>');
+html=exact(html,'<head>','<head><script>\n'+learner+'\n'+storage+'\n</script>');
 return html;
 }
