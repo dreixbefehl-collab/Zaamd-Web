@@ -313,3 +313,8 @@
 - run 47460585961 全4ジョブ成功。単体の交流コメント認証・文字数・連投・削除・保存上限/期限、スマホ模擬ブラウザ投稿/削除・XSS安全表示、実Worker一般/匿名/別Origin拒否、既存ルール・CPU/報酬回帰合格。装飾枠なし、60文字維持。
 - ユーザー指示に従い所有者限定の実機確認用に PR #10 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/10 をmainにマージ。検証HEAD eb23d5d9dacabd04c76bb1e33be8b92731110160、旧main 5d4ea0889b9bba0d5906d1df00446edd66fe837c、新main 22bd20bfb889e6a43ee1fd08839f337cf87793d2。差分11ファイル、behind0。一般公開ではない。Worker/PagesのActions [{"id":47461023277,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47461023268,"name":"Deploy website","status":"in_progress","conclusion":null}]。完了は未確認。
 - 次: Worker/Pages公開成功確認、匿名REAR LINE 403/COMING SOON・既存ヘルスと一般アカウント拒否確認。ユーザーが既存Zar1.でPLAYERにログインした同じブラウザから https://zaamd-friend.zaamd-support.workers.dev/rear-line を開く。プロフィール詳細、背景画像/価格/装備（交換は実残高を消費するので本人判断）、投稿/削除を実機で確認。一般公開・通報/管理・指名対戦・月間CHIPランキング・他ページアイコン連携は未完了。課金変更なし。
+
+## REAR LINE 実機確認と背景試着改修（2026-12-05）
+- 所有者限定公開main 22bd20bfb889e6a43ee1fd08839f337cf87793d2：Worker run 47461023277・Pages run 47461023268 成功。ユーザーのスマホ画面でZar1.入場、待機中緑枠、交流コメント「リアライン開設！！」送信、プロフィールのアイコン/セリフ/戦績、背景ショップ残高23 CHIPと複数画像/価格を確認。購入・装備・コメント削除は実機未確認。一般公開なし。
+- ユーザー指示：標準＋背景9種類の2列順を維持。閉じるボタンと試着のみ改善、装飾枠なし。prototype/rear-line HEAD b51d2ba600f605dad39708efc2a3973331a45fda：ショップの画像一覧だけスクロールし閉じるボタン常時表示。全背景に試着ボタン、残高不足でも試着可（素材未準備時は不可）、認証済み本人の公開プロフィール項目をショップ応答に追加し、実際のプロフィールと同じ描画で選んだ背景を一時表示。試着はクライアント内のみ、交換・装備・残高変更なし。購入価格・並び・従来交換操作・アクセス制限維持。試着終了でショップに戻る。
+- 新試験：23 CHIPで150 CHIP背景の試着、本人アイコン/名前/セリフ/戦績、無書込・残高/装備不変、スクロール中閉じる位置不変、通常交換/装備と既存コメント回帰。Actions [{"id":47462293908,"status":"in_progress","conclusion":null}]。合格・本番反映・実機未確認。合格後に所有者限定版を更新し、実機確認を依頼する。
