@@ -439,3 +439,8 @@
 
 ## 次担当への引継ぎ時点（2026-12-05）
 - 最新検証HEAD f235d07d6057d72fac111adfeb8c9ae6da3972b4、run 47474460060 全4ジョブ成功（test / local-worker / gamer-experiment / gamer-reply-experiment）。一般公開・公式URL自動切替は未実施。次担当は先に静的入口ON時の正常遷移、準備未完了、タイムアウト、操作開始時の中止、classic=1の戻りループ防止をブラウザで試験すること。その後通信負荷・実機確認用のオーナー限定公開方法を検討する。ユーザー承認前に本番公開フラグをONにしない。既存のmain、対戦ルール、アカウント・戦績・CHIP、既存のクリア情報を保護する。CommunityとFriend Worker双方のデプロイ順序も確認。無料枠監視は既存の毎時タスクを維持、有料化はユーザーの判断のみ。作業工程ごとにdocs/handoverのHANDOVER.mdを更新する。Zaamd2・Fumblezは対象外。
+
+## 公式入口のブラウザ総合試験追加（2026-12-05 / 次担当）
+- 引継ぎ確認: prototype/rear-line-qa の開始HEAD f235d07d6057d72fac111adfeb8c9ae6da3972b4 と指定HEADが完全一致。run 47474460060 は全4ジョブ成功（任意CPU比較実験はskip、既存ルール・モバイル・実ローカルWorker成功）。main HEAD e7b7bad92828b6cd7af27dfdfd6ffa1fdf68ae1e を確認。
+- 最新検証HEAD 9f67fa3fbed6f9ea1fff15d3dfad114c39dd9392。rear-line-worker-local.test.mjs に実際の staticLaunchScript を使った384pxモバイルChromium試験を追加。ready=trueで遷移・固定クリアフラグ引継ぎ、503/ready=false/不正JSON/2.5秒超過で旧サイト維持、pointerdown/keydown/hashchangeによる遷移中止、classic=1と切替OFFで確認通信0を検証する。2オリジンともブラウザでモックし本番通信なし。既存ローカルWorkerの未公開ゲート503試験も維持。変更はテストのみ。run 47475004041 は確認時 in_progress、合否未確定。次にこのrunの合否・失敗箇所を確認し、必要なら修正。実WorkerのON条件・本番負荷・実機は別途検証する。
+- main、公開スイッチ、Worker、本番データ、対戦ルール、Zaamd2、Fumblezは今回変更なし。一般公開はユーザー承認後のみ。有料化禁止。次工程は総合試験の結果確認、通信負荷・無料枠保護、所有者限定実機環境（一般公開フラグをONにしない安全な方式）。
