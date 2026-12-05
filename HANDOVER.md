@@ -477,3 +477,7 @@
 ## MISSION・ナビ修正のCI合格確認（2026-12-05）
 - MISSION遷移修正 666b10f4f259b4705a70e6bbae170bf85da03f6b / run 47476161504、およびナビ改善 2a6ebe681ef30ff360f65866d35524c84116903b / run 47476315205、両方とも全4ジョブ成功（test/local-worker実試験、任意CPU比較2ジョブはskip）。最新確認済み検証HEAD 2a6ebe681ef30ff360f65866d35524c84116903b。
 - 所有者専用Workerの実統合試験は過去のツール安全性制限により未実施。迂回せず、実機確認前に解決が必要。未デプロイ。既存本番・公開フラグ・プレイヤーデータ・料金プランは変更なし。小規模改善を無限に続けず、次は専用環境の統合確認を最優先とする。
+
+## 本番への誤デプロイ防止・依存関係確認（2026-12-05）
+- 最新検証HEAD 219caa04077d3e6f619743aa831cf8b53c6ff3b5。deploy-friend.yml、deploy-community.yml、pages.ymlのdeployジョブにmain限定のifを追加。Pagesのconcurrencyをrefごとに分け、検証ブランチの手動実行によるmain実行キャンセルを防ぐ。Friendのpush対象とPagesの依存待ちにmenu-guide.mjs、index/news/sound/mission*.htmlを追加。これらはWorker内に取り込まれるテンプレート。設定の読戻しで3ジョブの条件を確認。実デプロイによる試験は行っていない。run 47476846944 実行中、合否未確定。
+- 上記はprototype/rear-line-qaに限った変更で、mainや旧コミットにある既存workflowには未適用。既存デプロイワークフローを手動実行しないこと。専用Worker統合試験の登録が拒否された制約は引き続き未解決。利用可能なGitHub連携にworkflow dispatchやCloudflareの直接操作がないことを確認。実機環境は未デプロイ。統合試験を許可された実行環境で実施・結果確認するまで専用サイトの公開は保留。既存本番、プレイヤーデータ、ゲームルール、料金プラン、Zaamd2、Fumblezは変更なし。
