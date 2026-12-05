@@ -39,18 +39,21 @@ async function make(mode){
   const old='const key=[-danger,remaining[1],remaining[2],own[2],remaining[3],own[3],...safe,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];';
   // Keep terminal safety first. Compare geometry rather than rewarding an action type.
   // Early formation can precede material; late pursuit prioritizes actual escape denial.
-  if(mode==='purpose'){
+  if(mode==='purpose'||mode==='purposeSafe'){
    // Test the demonstrated principle: a deployed soldier matters when it
    // creates a credible winning threat after the opponent's legal response.
-   s=exact(s,'const replies=tacticalReplies();let worst=null;','const replies=tacticalReplies();let worst=null,replyCount=0,winningReplies=0;');
+   s=exact(s,'const replies=tacticalReplies();let worst=null;','const replies=tacticalReplies();let worst=null,replyCount=0,winningReplies=0,worstSoldierLoss=0;const totalAfter=cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black;');
    s=exact(s,'const result=tacticalOutcome();if(!worst||tacticalCompare(result,worst)<0)worst=result;',`const result=tacticalOutcome();if(!worst||tacticalCompare(result,worst)<0)worst=result;
     replyCount++;
+    worstSoldierLoss=Math.max(worstSoldierLoss,totalAfter-(cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black));
     if(round<LIMIT&&result[1]>0){
      const k=knightIndex(),p=k<0?null:top(k);
      if(k<0||(p?.side==='black'&&suppress(k))||(p?.k==='knight'&&p.side==='white'&&cells.some((_,i)=>top(i)?.side==='black'&&ranges(i).get(k)?.active)))winningReplies++;
     }`);
   }
-  const key=mode==='purpose'
+  const key=mode==='purposeSafe'
+   ?'const f=formationMetrics(actual);const pressure=replyCount?Math.floor(1000*winningReplies/replyCount):0;const key=[-danger,remaining[1],Number(pressure===1000),-worstSoldierLoss,pressure,remaining[2],own[2],remaining[3],own[3],...safe,...f,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];'
+   :mode==='purpose'
    ?'const f=formationMetrics(actual);const pressure=replyCount?Math.floor(1000*winningReplies/replyCount):0;const key=[-danger,remaining[1],Number(pressure===1000),pressure,remaining[2],own[2],remaining[3],own[3],...safe,...f,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];'
    :mode==='formation'
    ?'const f=formationMetrics(actual);const key=[-danger,remaining[1],...f.slice(0,2),...safe.slice(0,2),...(round<=6?f.slice(2):[f[4],f[2],f[3],f[5]]),remaining[2],own[2],remaining[3],own[3],...safe.slice(2),...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];'
@@ -93,11 +96,11 @@ function run(make,policy,seed){
  return {complete:s.phase==='end',winner:s.winner,round:s.round,work:g.work(),deploys:t.filter(x=>x.kind==='deploy').length,soldierActions:t.filter(x=>x.piece==='soldier').length,cannonActions:t.filter(x=>x.piece==='cannon').length,merges:t.filter(x=>x.kind==='merge').length,reserveTurns:t.filter(x=>x.deploys>0).length};
 }
 const results=[];
-for(const mode of ['base','formation','balanced','purpose']){
+for(const mode of ['base','formation','balanced','purpose','purposeSafe']){
  const create=await make(mode);
  for(const policy of ['escape','attack','mixed'])for(const seed of [7,61,311,27011])results.push({mode,policy,seed,...run(create,policy,seed)});
 }
-for(const mode of ['base','formation','balanced','purpose']){
+for(const mode of ['base','formation','balanced','purpose','purposeSafe']){
  const a=results.filter(x=>x.mode===mode),done=a.filter(x=>x.complete);
  console.log(JSON.stringify({mode,total:a.length,complete:done.length,cpuWins:done.filter(x=>x.winner==='black').length,playerWins:done.filter(x=>x.winner==='white').length,deploys:done.reduce((s,x)=>s+x.deploys,0),soldierActions:done.reduce((s,x)=>s+x.soldierActions,0),merges:done.reduce((s,x)=>s+x.merges,0),rows:a}));
 }
