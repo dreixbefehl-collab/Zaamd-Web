@@ -18,6 +18,7 @@ jobs:
         run: |
           node mission-reward-config.test.mjs
           node player-mission-reward.test.mjs
+          node mission02-replay.test.mjs
           node --test mission02.test.mjs mission03.test.mjs mission04.test.mjs mission05.test.mjs mission06.test.mjs mission07.test.mjs mission08.test.mjs mission08win.test.mjs
           node friend-room.test.mjs
           node friend-match.test.mjs
