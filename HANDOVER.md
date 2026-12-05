@@ -547,3 +547,7 @@
 - main f501aa2 のFRIEND run 47481982943 deploy/account-smoke、Pages run 47481982793 deploy成功。青い復帰リンク撤去、一言設定・履歴廃止、吹き出しナビは公開処理完了、実機未確認。
 - QA ef92b9d のrun 47482228879 はlocal-worker成功、スマホ試験の全5回答が背景内に収まる判定で失敗。68ef0b8で背景カードを内容に応じて伸びるgrid（9:16最低比率を疑似要素で確保、内側コンテンツと重ねる）に修正。再試験未確定。
 - QA 02f6b63b863a1e0f0233a28890f023b51a89f6b4：rear-line-challenge.mjsにサーバー認証済actor/target解決、待機状態と既存部屋/キュー照合、申込状態と部屋・予算の原子的保存、当事者限定inboxを実装。friend-worker.jsの/rear-challengeを既存同一origin・通信予算制限経由で接続、承諾時に部屋期限アラーム設定。rearSocialの待機pulseに当事者の申込状態を相乗り。双方READY後は既存対戦同様60分有効。単体試験追加、最新CI未確定、main未反映。残りはプロフィール申込ボタン、受信・承諾・拒否・取消・入室UI、専用sessionStorageキーで既存FRIENDと分離、勝利報酬表示・publicSeatsの対応、ガイド追記、2端末Worker統合試験。勝利10CHIPのみ（ランキング別）、無料枠変更なし。現時点で個別対戦を実機で利用できない。
+
+## TOP MENUの吹き出し案内・背景修正の本番反映開始（2026-12-05）
+- ユーザーよりREAR LINEの下、TRAINING/LOCAL等のメニュー一覧上部にも楽しい吹き出しナビ希望。背景修正QA 68ef0b8d050180d942258f85d060d46680b6aab2 / run 47482577741 全4ジョブ成功。mainをf501aa2から68ef0b8へ非force更新成功。公開処理完了は未確認。
+- 対戦接続のQA 02f6b63/run 47482667546 はtest失敗、main未反映。この作業と分け、合格済み68ef0b8からprototype/rear-line-menuを作成。HEAD 4eebb79846becf9ead2dcbea7bec73182ecdcf32。rear-line-menu-guide.mjsを追加、rearHomePageでnav内の先頭にTOP MENU・？ガイドを設置。TRAINING, LOCAL, FRIEND, ONLINE, DATABASE, RULE, NEWS, COMMUNITY, MOVIE, SOUNDの全10項目を楽しい短文で案内、吹き出しは対象の行の直前に移動、矢印は左右対応、金色強調、次へ/戻る/閉じる、初回のみ自動、手動再表示、次へでスクロール。navとINFORMATIONの兄弟関係を維持、nav非表示時に閉じる。既存の各ページ内ガイドとREAR LINEガイドは独立、通信追加なし。スマホ試験追加、QA workflow対象ブランチ追加。最新CI合否未確認、本番未反映。次は背景公開結果、TOP MENU試験とmain反映、対戦QAの失敗修正・最新mainの変更を統合しAPI/UI/報酬表示の完成。無料プラン・既存データ・ゲームルール変更なし。
