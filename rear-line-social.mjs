@@ -4,6 +4,7 @@ import {joinGuest,touchGuest} from './rear-line-guests.mjs';
 import {recordVisit,validVisitStatus} from './rear-line-presence.mjs';
 import {previewRoster,previewChat,previewLikes,previewQA,previewBackground,previewFavorites} from './rear-line-preview.mjs';
 import {sessionPlayer} from './player-account.mjs';
+import {challengeInbox} from './rear-line-challenge.mjs';
 const fail=(status,error)=>({status,body:{error}});
 const validTag=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 async function dataTag(value){
@@ -36,7 +37,8 @@ export async function rearSocial(storage,session,guestToken,input,now=Date.now()
   const likes=input.status==='pvp'?null:await previewLikes(storage,session,{action:'read'},now,access);
   const roster=input.status==='waiting'?await previewRoster(storage,session,now,access):null;
   const chat=roster===null?null:await previewChat(storage,session,{action:'read'},now,access);
-  return {status:200,body:{guest:!session,...(roster===null?{}:await delta('roster',roster,input.rosterTag)),...(chat?.status===200?await delta('chat',chat.body,input.chatTag):{}),...(likes?.status===200?{likes:likes.body}:{})}};
+  const challenges=roster===null?null:await challengeInbox(storage,session,guestToken,now);
+  return {status:200,body:{guest:!session,...(challenges===null?{}:{challenges}),...(roster===null?{}:await delta('roster',roster,input.rosterTag)),...(chat?.status===200?await delta('chat',chat.body,input.chatTag):{}),...(likes?.status===200?{likes:likes.body}:{})}};
  }
  if(input.action==='roster'){
   if(Object.keys(input).length!==1)return fail(400,'invalid_input');

@@ -8,6 +8,7 @@ import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPageWithBackground} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
+import {challengeRequest} from './rear-line-challenge.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
@@ -63,7 +64,7 @@ function rearGuestToken(request){
 }
 const rearGuestHeader=token=>rearGuestCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400';
 const hasAccountCookie=request=>(request.headers.get('Cookie')||'').split(';').some(x=>x.trim().startsWith('__Host-zaamd-player='));
-const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites']]);
+const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites'],['/rear-challenge','challenge']]);
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
@@ -76,6 +77,14 @@ export class FriendRoom extends DurableObject {
       if(this.rearPausedUntil>now)return rearLimit(this.rearPausedUntil);
       const gate=await reserveRearRequest(this.ctx.storage,now);
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
+      if(input.action==='challenge')return this.ctx.blockConcurrencyWhile(async()=>{
+        const result=await challengeRequest(this.ctx.storage,session,rearGuestToken(request),input.input,Date.now());
+        if(Number.isFinite(result.roomExpiresAt)){
+          const old=await this.ctx.storage.getAlarm();
+          if(old===null||old>result.roomExpiresAt)await this.ctx.storage.setAlarm(result.roomExpiresAt);
+        }
+        return json(result.body,result.status);
+      });
       const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true);
       const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
