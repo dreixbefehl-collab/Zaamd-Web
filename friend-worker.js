@@ -5,6 +5,7 @@ import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes} from './rear-line-preview.mjs';
+import {rearSocial} from './rear-line-social.mjs';
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
@@ -17,10 +18,28 @@ const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
+const rearGuestCookie='__Host-zaamd-rear-guest';
+function rearGuestToken(request){
+ const values=(request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(rearGuestCookie+'='));
+ return values.length===1&&/^[a-f0-9]{64}$/.test(values[0].slice(rearGuestCookie.length+1))?values[0].slice(rearGuestCookie.length+1):null;
+}
+const rearGuestHeader=token=>rearGuestCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400';
+const hasAccountCookie=request=>(request.headers.get('Cookie')||'').split(';').some(x=>x.trim().startsWith('__Host-zaamd-player='));
+const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background']]);
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true});}
+    if(request.method==="POST"&&path==="/rear-social"){
+      if(!rearPublic(this.env))return json({error:"forbidden"},403);
+      const session=readSession(request);
+      if(!session&&hasAccountCookie(request))return json({error:"invalid_credential"},401);
+      const input=await request.json(),result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,Date.now(),true);
+      const response=json(result.body,result.status);
+      if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
+      return response;
+    }
     if(request.method==="POST"&&path==="/rear-presence"){
       const {status}=await request.json(),session=readSession(request);
       const result=await recordVisit(this.ctx.storage,session,Date.now(),status);
@@ -164,6 +183,36 @@ export class CpuReplayVerifier extends DurableObject {
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(rearPublic(env)&&((request.method==="POST"&&socialPaths.has(path))||(request.method==="GET"&&path==="/rear-line"))){
+      const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+      const account=readSession(request),guest=rearGuestToken(request);
+      if(!account&&hasAccountCookie(request))return json({error:"invalid_credential"},401);
+      const headers={'Content-Type':'application/json',Cookie:[account?'__Host-zaamd-player='+account:'',guest?rearGuestCookie+'='+guest:''].filter(Boolean).join('; ')};
+      try{
+        if(!(await env.TEST_LIMIT.limit({key:"rear-social:"+ip+":"+path})).success)return json({error:"rate_limit"},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        const forward=body=>stub.fetch("https://internal/rear-social",{method:"POST",body:JSON.stringify(body),headers});
+        if(request.method==="GET"){
+          const joined=await forward({action:'join'});
+          if(!joined.ok)return new Response('REAR LINE — PLAYERへ戻ってログインを確認してください。',{status:joined.status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
+          const data=await joined.json(),setCookie=joined.headers.get('Set-Cookie');
+          if(setCookie){const issued=setCookie.split(';')[0];headers.Cookie=[account?'__Host-zaamd-player='+account:'',issued].filter(Boolean).join('; ')}
+          const result=await forward({action:'pulse',status:'waiting'});
+          if(!result.ok)return json({error:"unavailable"},503);
+          const state=await result.json();
+          if(!Array.isArray(state.roster))return json({error:"unavailable"},503);
+          const page=new Response(withPresence(rearLinePreviewPage(state.roster,{guest:data.guest}),true),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+          if(setCookie)page.headers.set('Set-Cookie',setCookie);
+          return page;
+        }
+        if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+        if(!account&&!guest)return json({error:"invalid_credential"},401);
+        const input=await smallBody(request,2048);if(!input)return json({error:"invalid_input"},400);
+        const action=socialPaths.get(path);
+        if(action==='pulse'&&Object.keys(input).some(k=>k!=='status'))return json({error:"invalid_input"},400);
+        return await forward(action==='pulse'?{action,status:input.status??'away'}:{action,input});
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="POST"&&path==="/rear-likes"){
       if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
       const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
