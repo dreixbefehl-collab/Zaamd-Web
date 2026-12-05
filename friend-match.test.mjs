@@ -43,4 +43,14 @@ for(let i=0;i<MAX_ROOMS;i++)rooms[String(i).padStart(6,"0")]={expiresAt:now+WAIT
 assert.equal(call("match").body.error,"capacity");
 assert.equal(queue.length,1);
 assert.equal(call("cancelMatch",{token:first.token}).body.state,"cancelled");
+rooms={};queue=[];budget={total:0,creates:0,joins:0};
+const anon1='a'.repeat(32),anon2='b'.repeat(32);
+const a1=matchTransition(rooms,queue,'match',{},now,budget,code,token,null,anon1);
+const a2=matchTransition(rooms,queue,'match',{},now,budget,code,token,null,anon2);
+assert.equal(a1.body.state,'waiting');assert.equal(a2.body.state,'matched');
+const socialRoom=rooms[a2.body.session.code];
+assert.deepEqual(socialRoom.rearActorIds,{host:anon1,guest:anon2});
+assert.equal(socialRoom.playerIds,undefined);
+assert.ok(!JSON.stringify(a2.body).includes(anon1));
+assert.ok(!JSON.stringify(a2.body).includes(anon2));
 console.log("Matchmaking: search, match, secure tokens, ready, expiry, cancel, full rooms, budget limits passed.");
