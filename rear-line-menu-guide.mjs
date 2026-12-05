@@ -64,5 +64,49 @@ export function withHomeMenuGuide(html){
  new MutationObserver(()=>{if(nav.hidden||!nav.getClientRects().length)close()}).observe(nav,{attributes:true,attributeFilter:['hidden','style','class']});
  if(!seen())open();
  })();</script>`;
- return html.replace(nav,nav+markup).replace('</head>',style+'</head>').replace('</body>',script+'</body>');
+ return withPlayerHubGuide(html.replace(nav,nav+markup).replace('</head>',style+'</head>').replace('</body>',script+'</body>'));
+}
+
+export const PLAYER_HUB_GUIDE_KEY='zaamd-web.player-hub-guide.v1.seen';
+export const playerHubSteps=[
+ ['PLAYER','登録すると戦績の保存やCHIPの獲得ができます。'],
+ ['MONTHLY CHIP RANKING','今月獲得したCHIP数を競います。'],
+ ['Sechs Lichtsäulen','ONLINE・REAR LINEの対人戦で実力を示した者に与えられる特別称号です。']
+];
+const hubStyle=`<style>
+#playerHubGuideOpen,#playerHubGuide button{min-height:38px;border:1px solid #9c8858;border-radius:6px;background:#252d38;color:#e6d4a0;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+#playerHubGuideOpen{display:block;margin:8px 0 4px auto}
+#playerHubGuide{position:relative;text-align:left;overflow-wrap:anywhere;margin:10px 0 14px;padding:12px;border:1px solid #e6d4a0;border-radius:12px;background:#202938;box-shadow:0 0 12px #e6d4a044;scroll-margin-top:80px}
+#playerHubGuide::after{content:"";position:absolute;bottom:-7px;left:50%;width:12px;height:12px;background:#202938;border-bottom:1px solid #e6d4a0;border-right:1px solid #e6d4a0;transform:translateX(-50%) rotate(45deg)}
+#playerHubGuideTitle{font-size:15px;color:#e6d4a0;display:block;overflow-wrap:anywhere}
+#playerHubGuideStep{font-size:11px;color:#e6d4a0}
+#playerHubGuide p{line-height:1.65;text-align:left;color:#eee}
+#playerHubGuideActions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+#playerHubGuideNext{background:#e6d4a0!important;color:#151b25!important;font-weight:bold!important}
+#playerHub .player-hub-guide-focus{outline:2px solid #e6d4a0;outline-offset:3px;border-radius:5px}
+#playerHubGuide[hidden]{display:none!important}
+</style>`;
+export function withPlayerHubGuide(html){
+ if(!html.includes('id="playerHub"')||!html.includes('id="sechsPanel"'))return html;
+ const script='<script>(()=>{const key='+JSON.stringify(PLAYER_HUB_GUIDE_KEY)+',steps='+JSON.stringify(playerHubSteps)+';'+String.raw`
+ const hub=document.getElementById('playerHub');if(!hub||window.top!==window)return;
+ const targets=[hub.querySelector(':scope > a.db-btn'),document.getElementById('rankingMonth')?.parentElement,document.getElementById('sechsPanel')];
+ if(targets.some(t=>!t||t.parentElement!==hub))return;
+ const toggle=document.createElement('button');toggle.id='playerHubGuideOpen';toggle.type='button';toggle.textContent='？ ガイド';toggle.setAttribute('aria-controls','playerHubGuide');toggle.setAttribute('aria-expanded','false');
+ const panel=document.createElement('div');panel.id='playerHubGuide';panel.hidden=true;panel.setAttribute('aria-labelledby','playerHubGuideTitle');
+ panel.innerHTML='<div id="playerHubGuideStep"></div><strong id="playerHubGuideTitle"></strong><p id="playerHubGuideText"></p><div id="playerHubGuideActions"><button type="button" id="playerHubGuideSkip">スキップ</button><button type="button" id="playerHubGuidePrev">戻る</button><button type="button" id="playerHubGuideNext">次へ</button></div>';
+ targets[0].before(toggle,panel);
+ const $=id=>document.getElementById(id),header=hub.closest('header')||hub;let i=0,focus=null,checked=false;
+ function seen(){for(const n of ['localStorage','sessionStorage'])try{if(window[n].getItem(key)==='1')return true}catch{}return false}
+ function remember(){for(const n of ['localStorage','sessionStorage'])try{window[n].setItem(key,'1');return}catch{}}
+ function render(scroll=false){focus?.classList.remove('player-hub-guide-focus');focus=targets[i];focus.before(panel);focus.classList.add('player-hub-guide-focus');$('playerHubGuideStep').textContent=(i+1)+' / '+steps.length;$('playerHubGuideTitle').textContent=steps[i][0];$('playerHubGuideText').textContent=steps[i][1];$('playerHubGuidePrev').disabled=i===0;$('playerHubGuideNext').textContent=i===steps.length-1?'完了':'次へ';if(scroll)panel.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'})}
+ function close(){panel.hidden=true;focus?.classList.remove('player-hub-guide-focus');focus=null;toggle.setAttribute('aria-expanded','false');remember()}
+ function open(scroll=false){i=0;panel.hidden=false;toggle.setAttribute('aria-expanded','true');render(scroll)}
+ toggle.onclick=()=>panel.hidden?open(true):close();
+ $('playerHubGuideSkip').onclick=close;$('playerHubGuidePrev').onclick=()=>{if(i>0){i--;render(true)}};
+ $('playerHubGuideNext').onclick=()=>{if(i===steps.length-1)close();else{i++;render(true)}};
+ function check(){if(header.hidden||!hub.getClientRects().length){if(!panel.hidden){panel.hidden=true;focus?.classList.remove('player-hub-guide-focus');focus=null;toggle.setAttribute('aria-expanded','false')}return}if(checked)return;checked=true;if(!seen())open()}
+ new MutationObserver(check).observe(header,{attributes:true,attributeFilter:['hidden','style','class']});check();
+ })();</script>`;
+ return html.replace('</head>',hubStyle+'</head>').replace('</body>',script+'</body>');
 }

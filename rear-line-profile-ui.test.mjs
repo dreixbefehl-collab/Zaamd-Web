@@ -1,6 +1,6 @@
 import {watchPage} from './rear-line-watch-page.mjs';
 import {withRearMusic,soundCatalog} from './rear-line-music.mjs';
-import {withHomeMenuGuide,homeMenuSteps} from './rear-line-menu-guide.mjs';
+import {withHomeMenuGuide,homeMenuSteps,withPlayerHubGuide,playerHubSteps,PLAYER_HUB_GUIDE_KEY} from './rear-line-menu-guide.mjs';
 import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
 import {playerCommunityPage} from './community-page.mjs';
@@ -473,6 +473,27 @@ try{
  await page.waitForFunction(()=>document.getElementById('homeMenuGuide').hidden);
  await page.evaluate(()=>document.querySelector('nav').hidden=false);
  assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
+ // Player hub guide uses real published markup and independent local state.
+ const hubOrigin='https://player-hub-tour.invalid',hubMarkup=rawHome.slice(rawHome.indexOf('<div id="playerHub">'),rawHome.indexOf('<section id="rearLineHome"'));
+ const hubHtml=withPlayerHubGuide('<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;padding:16px}[hidden]{display:none!important}</style></head><body><header>'+hubMarkup+'</header></body></html>');
+ await page.route(hubOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:hubHtml}));
+ await page.goto(hubOrigin+'/rear-home');
+ assert.equal(await page.locator('#playerHubGuide').isVisible(),true);
+ for(let i=0;i<playerHubSteps.length;i++){
+  assert.equal(await page.locator('#playerHubGuideTitle').textContent(),playerHubSteps[i][0]);
+  assert.equal(await page.locator('#playerHubGuideText').textContent(),playerHubSteps[i][1]);
+  assert.equal(await page.locator('#playerHubGuideStep').textContent(),(i+1)+' / 3');
+  assert.equal(await page.locator('#playerHubGuide').evaluate(el=>el.nextElementSibling.classList.contains('player-hub-guide-focus')),true);
+  assert.ok(await page.locator('#playerHubGuide').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}));
+  await page.locator('#playerHubGuideNext').click();
+ }
+ assert.equal(await page.locator('#playerHubGuide').isVisible(),false);
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),PLAYER_HUB_GUIDE_KEY),'1');
+ await page.reload();assert.equal(await page.locator('#playerHubGuide').isVisible(),false);
+ await page.locator('#playerHubGuideOpen').click();await page.locator('#playerHubGuideNext').click();await page.locator('#playerHubGuidePrev').click();
+ assert.equal(await page.locator('#playerHubGuideTitle').textContent(),'PLAYER');
+ await page.locator('#playerHubGuideSkip').click();assert.equal(await page.locator('#playerHubGuide').isVisible(),false);
+ await page.reload();assert.equal(await page.locator('#playerHubGuide').isVisible(),false);
  // Menu guides appear only when their own section is opened, then stay closed on reload.
  const menuOrigin='https://menu-guide.invalid';
  const menuHtml=withMenuGuide('<!doctype html><html><head></head><body><section id="trPage" hidden><button>TOP MENU</button><h2>TRAINING</h2><div id="trLesson" hidden>盤面</div></section><section id="lcPage" hidden><button>TOP MENU</button><h2>LOCAL</h2></section></body></html>',menuOrigin+'/rear-home');
