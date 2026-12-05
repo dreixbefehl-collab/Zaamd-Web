@@ -99,7 +99,7 @@ try{
  assert.equal(await panel.locator('#rearRosterScroll').isVisible(),true);
  assert.equal(await page.locator('#rearLineHomeFrame').evaluate(el=>el.clientHeight),580);
  assert.equal(await page.locator('#rearLineHomeFrame').getAttribute('src'),base+'/rear-line?embedded=1');
- assert.equal(await page.locator('#playerHub a').getAttribute('href'),base+'/player');
+ assert.equal(await page.locator('#playerHub a').getAttribute('href'),base+'/player?rear=1');
  const loginContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
  const loginPage=await loginContext.newPage();
  await loginPage.route('https://dreixbefehl-collab.github.io/**',r=>r.abort());
@@ -137,6 +137,22 @@ try{
  await loginPage.goto(base+'/rear-home#training');
  assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.training')),'1');
  assert.equal(await loginPage.locator('#trMissionLink').getAttribute('href'),base+'/rear-mission/mission.html?v=continue1');
+ // A normal page entry still returns to the original Pages homepage.
+ const originalHome='https://dreixbefehl-collab.github.io/Zaamd-Web/';
+ await loginPage.goto(base+'/player');
+ assert.equal(await loginPage.locator('.home-link').first().getAttribute('href'),originalHome);
+ await loginPage.goto(base+'/rear-home');
+ await loginPage.locator('#playerHub a').click();
+ await loginPage.waitForURL(base+'/player?rear=1');
+ assert.equal(await loginPage.locator('.home-link').first().getAttribute('href'),base+'/rear-home');
+ await loginPage.locator('.home-link').first().click();
+ await loginPage.waitForURL(base+'/rear-home');
+ await loginPage.frameLocator('#rearLineHomeFrame').locator('#backgroundShopOpen').waitFor();
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission01')),'1');
+ for(const path of ['/test?rear=1','/test?online=1&rear=1','/community?rear=1']){
+  await loginPage.goto(base+path);
+  assert.equal(await loginPage.locator('.home-link').first().getAttribute('href'),base+'/rear-home');
+ }
  await loginContext.close();
  await ctx.close();
  console.log('Actual Worker enabled mode: separate guest cookies, registered priority, chat, like inbox, zero CHIP and mobile UI passed');
