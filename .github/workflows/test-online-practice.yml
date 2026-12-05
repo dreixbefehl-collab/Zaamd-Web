@@ -17,6 +17,7 @@ jobs:
       - name: Test existing rules and practice
         run: |
           node mission-reward-config.test.mjs
+          node rear-line-mission-unlock.test.mjs
           node player-mission-reward.test.mjs
           node player-mission-service.test.mjs
           node mission-reward-client.test.mjs

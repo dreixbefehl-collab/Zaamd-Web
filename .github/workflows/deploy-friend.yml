@@ -11,6 +11,7 @@ on:
       - news.html
       - sound.html
       - mission*.html
+      - mission-reward-*.mjs
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
