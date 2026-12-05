@@ -1,0 +1,24 @@
+import {chipFields} from './player-account.mjs';
+export const BACKGROUNDS=Object.freeze([['default','標準',0],['wasteland','荒野',30],['hangar','格納庫',30],['palace','王宮',30],['moonflowers','月夜の花畑',30],['crystal','水晶洞窟',30],['aurora','オーロラ',30],['teddy','クマのぬいぐるみ',30],['hotspring','温泉',30],['vault','黄金の金庫',150]].map(([id,name,price])=>Object.freeze({id,name,price})));
+export const BACKGROUNDS_READY=false; // Enable only after all nine actual assets are published and verified.
+export const backgroundUrl=id=>BACKGROUNDS.some(b=>b.id===id&&b.price>0)?'https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/'+id+'.webp':null;
+export function backgroundFields(p){
+ const ownedBackgrounds=BACKGROUNDS.filter(b=>b.price>0&&Array.isArray(p.ownedBackgrounds)&&p.ownedBackgrounds.includes(b.id)).map(b=>b.id);
+ return {ownedBackgrounds,background:ownedBackgrounds.includes(p.background)?p.background:'default'};
+}
+export function changeBackground(p,action,id,ready=BACKGROUNDS_READY){
+ const b=BACKGROUNDS.find(b=>b.id===id);if(!b)return 'invalid_background';
+ const {ownedBackgrounds}=backgroundFields(p);
+ if(action==='equip'){
+  if(id!=='default'&&!ownedBackgrounds.includes(id))return 'not_owned';
+  if(id!=='default'&&!ready)return 'assets_pending';
+  p.background=id;return null;
+ }
+ if(action!=='exchange'||b.price===0)return 'invalid_background';
+ if(ownedBackgrounds.includes(id))return null;
+ if(!ready)return 'assets_pending';
+ const {chips}=chipFields(p);
+ if(chips<b.price)return 'insufficient_chips';
+ p.chips=chips-b.price;p.ownedBackgrounds=[...ownedBackgrounds,id];return null;
+}
+export function backgroundShop(p){return {chips:chipFields(p).chips,...backgroundFields(p),catalog:BACKGROUNDS,ready:BACKGROUNDS_READY}}
