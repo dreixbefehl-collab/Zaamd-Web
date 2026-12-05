@@ -350,3 +350,8 @@
 - prototype/rear-line-qa HEAD 2b9e06fe729ebfa1e9af7c909baca9ef1b30fa57、Actions [{"id":47467637757,"status":"in_progress","conclusion":null}]。rear-line-preview.mjsの一覧を218px固定スクロール、コメント108px固定スクロール、一覧更新でスクロール位置維持。簡易ゲスト表示（編集ボタン・戦績非表示、登録案内）。index.htmlのPLAYER直下に580pxの常設枠を追加したがhiddenかつ未接続のまま。rear-line-guests.mjsで別管理のサーバー発行匿名セッション/同名識別/公開プロフィール投影の基礎、テスト。rear-line-likes.mjsで名無しが関与する場合のCHIPなしを実装、単体試験追加。
 - いいね前回run 47466855715は3ジョブ成功・モバイル試験1件失敗。通知試験用HTMLにcharset未指定のため文字化け。UTF-8指定を追加して再試験。新runの合否未確認。
 - 未完了：実際の匿名セッション発行API・コメント/いいね/通知の永続化への接続、ゲスト状態と対人戦の紐付け、静的トップ/MISSIONとWorkerの異なるオリジンで既存PLAYERセッションを正しく共有する構成（第三者Cookie依存を避ける）。ゲストIDの有効期限24h・最大200は試作値、運用は未確定。一般公開・本番デプロイ・既存ログイン方式変更なし。安全な認証設計と荒らし対策・報告手段を確認してから有効化。main変更なし。
+
+## 名無しと登録者の共通交流サーバー処理（2026-12-05）
+- prototype/rear-line-qa HEAD 4458e1fd22922a00002bfa584bc481fbc7c7f826、Actions [{"id":47467868629,"status":"in_progress","conclusion":null}]。rear-line-social.mjsのサーバー側明示enableが必要な共通ディスパッチャーを追加。rear-line-preview.mjsの一覧/コメント/いいねを共有し、既存所有者限定ルートはデフォルトで従来認可。登録セッションが無効な場合に名無しへ勝手に切り替えない。匿名セッションは別のGUEST_KEYで管理、同名でも別ID、ハッシュ識別子以外は一覧に出さない。guest pulse・共通コメント・自分の投稿だけ削除・クールダウン・相互いいね・報酬なし・通知確認・登録者の既定報酬維持をテスト。名無し通知は同一表示名でまとめて保存し、無制限な匿名IDの受信箱蓄積を防ぐ。
+- 旧スクロール・名無し基礎run 47467637757：[{"name":"gamer-experiment","status":"completed","conclusion":"success"},{"name":"test","status":"completed","conclusion":"success"},{"name":"gamer-reply-experiment","status":"completed","conclusion":"success"},{"name":"local-worker","status":"in_progress","conclusion":null}]。新テスト合否未確認。
+- 未完了：HTTP接続・トップ常設表示の実際の認証連携・MISSION通知・実対人ルームと名無しIDの対応（現時点の名無し対人状態は自己申告pulseの暫定検証のみ）・公開用通報/荒らし対策。現在トップ枠hidden、一般公開ルート未接続、main未変更。既存所有者限定運用のまま。公開モード切替前に全ルートの認可を統一し、匿名コメントが旧所有者ルートの書込みで消えないことを確認。既存登録者のプロフィール編集/背景購入はpublicモードで未接続。実機・本番反映はまだ不可。
