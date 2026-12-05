@@ -43,7 +43,7 @@ assert.equal(roster[0].wins,0);assert.equal(roster[0].losses,0);assert.equal(ros
 assert.ok(!('chips' in roster[0])&&!('ownedIcons' in roster[0])&&!('sessions' in roster[0]));
 assert.match(rearLinePreviewPage(roster),/id="profileDialog"/);
 assert.match(rearLinePreviewPage(roster),/data-profile=/);
-assert.deepEqual(Object.keys(roster[0]).sort(),['background','canLike','comment','icon','likeTarget','likes','losses','name','net','online','qa','status','title','wins']);
+assert.deepEqual(Object.keys(roster[0]).sort(),['background','canFavorite','canLike','comment','favorite','icon','likeTarget','likes','losses','name','net','online','qa','status','title','wins']);
 assert.ok(rearLinePreviewPage(roster).includes('REAR LINE'));
 assert.ok(rearLinePreviewPage(roster).includes('/profile-icons/guest.webp'));
 assert.ok(!rearLinePreviewPage(roster).includes(owner.id));
