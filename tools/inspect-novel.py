@@ -52,3 +52,18 @@ with tempfile.TemporaryDirectory() as tmp:
             selected=set()
             for i in hits[:150]: selected.update(range(max(0,i-3),min(len(lines),i+5)))
             for i in sorted(selected): print(f'{i+1}: {lines[i][:600]}')
+
+    with zipfile.ZipFile(dest) as archive:
+        content=archive.read('Zaamd_Clean_Rebuild/lib/main.dart').decode('utf-8')
+        lines=content.splitlines()
+        print('BGM SOURCE READER')
+        for i in range(4246-1,4465): print(f'{i+1}: {lines[i]}')
+        hits=[i for i,l in enumerate(lines) if re.search(r'storyBgm|storyMusic|episodeBgm|chapter1Bgm|novelBgm|Zaamd_BGM_v1|class .*Bgm',l,re.I)]
+        selected=set()
+        for i in hits: selected.update(range(max(0,i-8),min(len(lines),i+16)))
+        for i in sorted(selected): print(f'BGM {i+1}: {lines[i]}')
+    bgm=folder/'bgm.zip'
+    download(BASE+'Zaamd_BGM_v1.zip',bgm)
+    with zipfile.ZipFile(bgm) as archive:
+        for x in archive.infolist():
+            if not x.is_dir(): print('BGM ENTRY',x.filename,x.file_size)
