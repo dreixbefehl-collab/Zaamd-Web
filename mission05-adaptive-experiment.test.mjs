@@ -17,9 +17,11 @@ source=exact(source,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const equalSafety=k=>k.slice(0,6).every((v,i)=>v===bestKey[i])&&k.at(-2)>=bestKey.at(-2)&&k.at(-1)>=bestKey.at(-1);
  const eligible=ranked.filter(x=>experimentMode==="tie"?tacticalCompare(x.key,bestKey)===0:equalSafety(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=experimentMemory.get(stateKey)||[];
- const pick=used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
+ const isTrial=experimentMemory.trialKeys?.has(stateKey)||false;
+ const blocked=isTrial&&experimentTrace.some(x=>x.trial);
+ const pick=!blocked&&used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
  const chosen=pick?.m||best;
- experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,safety:!pick||equalSafety(pick.key)});
+ experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||equalSafety(pick.key)});
  return chosen
 }
 function cpuAct()`);
@@ -287,3 +289,78 @@ for(const seq of sequences){
  fourth.push({name:seq.name,games:seq.seeds.length,beforeWins:before.filter(x=>x==='black').length,afterWins:after.filter(x=>x==='black').length,regressions:trace.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:trace.filter(x=>x.old!=='black'&&x.actual==='black').length,trace,stats:learner.stats,confirmed:learner.snapshot().accepted.length,maxBytes,holdouts,holdoutRegressions:holdouts.filter(x=>x.old==='black'&&x.actual!=='black').length,holdoutGains:holdouts.filter(x=>x.old!=='black'&&x.actual==='black').length});
 }
 console.log(JSON.stringify({experiment:'incremental_no_extra_search',fourth,note:'Prototype only. Two wins confirm a trial, but no global monotonic-strength guarantee. Holdouts with zero changed decisions do not establish safety.'}));
+
+// Fifth experiment: keep different pending lessons independently, with a
+// bounded queue and at most one trial actually applied in each match.
+// Missing a position does not erase a useful lesson just because the user
+// alternates strategies. No speculative rollout at learning time.
+function createQueuedLearner(saved=null){
+ const accepted=new Map(saved?.accepted||[]),pending=new Map(saved?.pending||[]),history=new Map(saved?.history||[]);
+ const stats={trials:0,promotions:0,rejections:0,rollbacks:0,evictions:0};
+ const MAX_BYTES=65536;
+ const snapshot=()=>({accepted:[...accepted],pending:[...pending],history:[...history]});
+ const bytes=()=>Buffer.byteLength(JSON.stringify(snapshot()));
+ const touch=(m,k,v,limit)=>{m.delete(k);m.set(k,v);while(m.size>limit){m.delete(m.keys().next().value);stats.evictions++}};
+ const trim=()=>{while(bytes()>MAX_BYTES&&history.size)history.delete(history.keys().next().value);while(bytes()>MAX_BYTES&&pending.size)pending.delete(pending.keys().next().value);while(bytes()>MAX_BYTES&&accepted.size)accepted.delete(accepted.keys().next().value);assert.ok(bytes()<=MAX_BYTES)};
+ function memory(){
+  const m=new Map(accepted);m.trialKeys=new Set(pending.keys());
+  for(const [k,p] of pending)m.set(k,p.used);
+  return m;
+ }
+ function observe(result){
+  if(!['white','black'].includes(result.winner))return;
+  const trials=result.trace.filter(x=>x.trial);
+  assert.ok(trials.length<=1,'at most one applied experimental move per game');
+  const trial=trials[0];
+  if(trial){
+   const p=pending.get(trial.stateKey);assert.ok(p&&p.choice===trial.chosen);
+   if(result.winner==='black'){
+    p.wins++;
+    if(p.wins>=2){touch(accepted,trial.stateKey,p.used,8);pending.delete(trial.stateKey);stats.promotions++}
+   }else{pending.delete(trial.stateKey);stats.rejections++}
+  }
+  if(result.winner==='white'){
+   // Do not discard a confirmed lesson on a loss that included a trial.
+   if(!trial){
+    const affected=[...result.trace].reverse().find(x=>x.changed&&accepted.has(x.stateKey));
+    if(affected){accepted.delete(affected.stateKey);stats.rollbacks++}
+   }
+   const order=[4,5,6,3,2,1,7,8,9];
+   const trace=result.trace.filter(x=>!accepted.has(x.stateKey)&&!pending.has(x.stateKey)&&x.eligible.length>1&&Number(x.stateKey.split(':',1)[0])<10)
+    .sort((a,b)=>order.indexOf(Number(a.stateKey.split(':',1)[0]))-order.indexOf(Number(b.stateKey.split(':',1)[0])));
+   for(const x of trace){
+    const alternatives=x.eligible.filter(a=>a!==x.base).slice(0,3),seen=history.get(x.stateKey)||[];
+    const choice=alternatives.find(a=>!seen.includes(a));if(!choice)continue;
+    touch(history,x.stateKey,[...seen,choice],32);
+    touch(pending,x.stateKey,{used:[x.base,...alternatives.slice(0,alternatives.indexOf(choice))],choice,wins:0},8);stats.trials++;break;
+   }
+  }
+  trim();
+ }
+ return {memory,observe,snapshot,bytes,stats};
+}
+const fifth=[];
+for(const seq of [
+ {name:'mixed72',games:Array.from({length:72},(_,i)=>({seed:[7,61,311,29,113,197][i%6]}))},
+ {name:'shared_prefix60',games:Array.from({length:60},(_,i)=>({seed:[7,61,311][i%3],forkRound:6,forkSeed:7001+Math.floor(i/3)*37}))}
+]){
+ const variants=[['old_single_trial',createLearner],['queued_trials',createQueuedLearner]];
+ for(const [name,factory] of variants){
+  let learner=factory(),results=[],maxBytes=0,work=0;
+  for(const [index,spec] of seq.games.entries()){
+   const player=greedy(spec.seed,spec.forkRound,spec.forkSeed);
+   const old=run(new Map(),'safe',player),actual=run(learner.memory(),'safe',player);
+   if(index===0){assert.equal(actual.winner,old.winner);assert.equal(summary(actual).changed,0)}
+   results.push({old:old.winner,actual:actual.winner,changed:summary(actual).changed,work:actual.work,oldWork:old.work});
+   learner.observe(actual);maxBytes=Math.max(maxBytes,learner.bytes());work+=actual.work;
+   if(index===29){
+    const saved=JSON.parse(JSON.stringify(learner.snapshot())),copy=factory(saved);
+    assert.deepEqual(copy.snapshot(),saved);assert.deepEqual([...copy.memory()],[...learner.memory()]);
+    const stats={...learner.stats};learner=copy;Object.assign(learner.stats,stats);
+   }
+  }
+  const chunks=[];for(let i=0;i<results.length;i+=12){const c=results.slice(i,i+12);chunks.push({start:i+1,oldWins:c.filter(x=>x.old==='black').length,wins:c.filter(x=>x.actual==='black').length,regressions:c.filter(x=>x.old==='black'&&x.actual!=='black').length,changed:c.filter(x=>x.changed>0).length})}
+  fifth.push({sequence:seq.name,variant:name,games:results.length,oldWins:results.filter(x=>x.old==='black').length,wins:results.filter(x=>x.actual==='black').length,gains:results.filter(x=>x.old!=='black'&&x.actual==='black').length,regressions:results.filter(x=>x.old==='black'&&x.actual!=='black').length,changed:results.filter(x=>x.changed>0).length,confirmed:learner.snapshot().accepted.length,maxBytes,work,stats:learner.stats,chunks});
+ }
+}
+console.log(JSON.stringify({experiment:'queued_incremental_lessons',fifth,note:'Offline experiment; temporary trial losses are possible. Mixed and varied continuations test whether learning persists; no claim of monotonic improvement.'}));
