@@ -102,3 +102,13 @@ jobs:
       - name: Compare bounded defensive reply candidates
         if: github.event_name == 'workflow_dispatch'
         run: node friend-cpu-reply-experiment.test.mjs
+  mission-win-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Find and verify real mission victory (no deployment)
+        run: node mission-win-fixture.test.mjs
