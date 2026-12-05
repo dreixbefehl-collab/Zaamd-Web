@@ -498,3 +498,7 @@
 ## 本番直接アクセス反映完了・公式URL自動移行試験の保留（2026-12-05）
 - main c25dab47ca0ae1e6df4e403cefa2f98d53cfea52 のFRIEND run 47477628603 deploy/account-smoke成功、Pages run 47477628552 deploy成功。REAR_SOCIAL_ENABLED=1、REAR_HOME_PREVIEW=1、REAR_HOME_LAUNCH=0 の反映成功。新トップ直接URL https://zaamd-friend.zaamd-support.workers.dev/rear-home は実際のスマホ表示未確認。Web取得では旧トップも新トップも取得できず、ライブHTMLの独立照合は未完了。
 - QA c2da4cac4790064a04fdf3cf315d4ea7b87a4d01 / run 47477814849 はtest成功、local-worker失敗。player-worker-local.test.mjs:38 の従来OFF前提403に対しON設定で200となった。試験設定修正の書込操作はツール安全性制限により拒否され、ブランチ未変更。制限を迂回せず自動切替のmain反映は保留。直接アクセスは既に許可された本番機能であり、暫定スマホ確認に利用できる。旧Pagesのローカルクリア情報は直接URLでは引継ぎされない旨を説明する。旧トップ自動切替OFF、プラン変更なし。
+
+## 実機指摘：一言コメントを一覧に常時表示（2026-12-05）
+- ユーザーの実機スクリーンショットで直接URLのREAR LINE、登録プロフィール・ナビ・オンライン一覧・交流コメントが表示されたことを確認。通常URLの自動移行はまだ未解決。
+- ユーザー指示「オンライン一覧に表示されないと意味ない」「タップしなくてもコメントが出る」に対応。main c84f2e77f80ac396c3b24c928bd4cd06c5154113。rear-line-preview.mjs のONLINE/OFFLINEを3列アイコンから1列の横長リストへ変更。左アイコン、右に名前・状態・一言全文（折返し、空文字は省略）。初期HTMLと動的再描画両方に適用、HTMLエスケープ/textContent維持。詳細プロフィール・お気に入り・既存スクロール枠・通信/API・ゲームルール・データ変更なし。rear-line-profile-ui.test.mjs に一覧初期表示、長文、リアルタイム更新、HTML文字列の安全表示の試験追加。main反映済み、デプロイと実機表示未確認。QA c2da4cac4790064a04fdf3cf315d4ea7b87a4d01 はmainと分岐したためそのままmainへ反映しないこと。次はCI確認とユーザー実機再確認。自動切替試験の失敗・修正ツール制限は未解決、プラン変更なし。
