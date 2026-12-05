@@ -224,6 +224,8 @@ try{
  await loginContext.close();
  await ctx.close();
 
+ // The preceding local tests share one IP. Let its unchanged 30/minute window reset.
+ await pause(61000);
  // Isolated local member and anonymous guest: consent, separate sessions, legal
  // preparation, a completed result, and a single CHIP receipt.
  const memberAcc=await good(post('/account-api/register',{name:'対戦検証騎士',password:'local test only 123',agreed:true}));
