@@ -6,6 +6,7 @@ import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
+import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
@@ -117,7 +118,12 @@ export class FriendRoom extends DurableObject {
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
       const before=JSON.stringify(rooms),previous={...rooms};
-      let extra={}, playerId=null;
+      let extra={}, playerId=null,rearActorId=null;
+      if(rearPublic(this.env)&&['create','join','match'].includes(action)&&(action!=='match'||input.token===undefined)){
+        const session=readSession(request);
+        if(session)rearActorId=accountIdentity(await this.ctx.storage.get(PLAYER_KEY)??[],session,now);
+        else if(!hasAccountCookie(request))rearActorId=(await guestActor(await this.ctx.storage.get(GUEST_KEY),rearGuestToken(request),now))?.id??null;
+      }
       let result;
       if(action==="match"||action==="cancelMatch"){
         prune(rooms,now);advancePlacement(rooms,now);
@@ -134,7 +140,7 @@ export class FriendRoom extends DurableObject {
             await this.ctx.storage.put(PLAYER_KEY,players);
           }
         }
-        result=matchTransition(rooms,queue,action,input,now,budget,undefined,undefined,playerId);
+        result=matchTransition(rooms,queue,action,input,now,budget,undefined,undefined,playerId,rearActorId);
         if(beforeQueue!==JSON.stringify(queue))extra.matchQueue=queue;
         extra.budget=budget;
       }else{
@@ -143,6 +149,10 @@ export class FriendRoom extends DurableObject {
           if(seat&&r.expiresAt>now)nominateInterruptedCpu(r,seat,input.interruptedCpuTicket);
         }
         result=transition(rooms,action,input,now);
+        if(result.status===200&&rearActorId&&['create','join'].includes(action)){
+          const room=rooms[result.body.code],seat=result.body.seat;
+          if(room&&['host','guest'].includes(seat)){room.rearActorIds??={};room.rearActorIds[seat]=rearActorId;}
+        }
       }
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
       if(result.status===200&&result.body.code&&result.body.seat&&rooms[result.body.code]?.autoMatch){
@@ -395,7 +405,11 @@ export default {
       if(action==="create"||action==="join"||(action==="match"&&body.token===undefined)){const attempt=await env.ATTEMPT_LIMIT.limit({key:ip});if(!attempt.success)return json({error:"rate_limit"},429)}
       const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
       const headers={"Content-Type":"application/json"};
-      if(action==="match"&&body.token===undefined){const session=readSession(request);if(session)headers.Cookie="__Host-zaamd-player="+session}
+      if((action==="match"&&body.token===undefined)||(rearPublic(env)&&['create','join'].includes(action))){
+        const session=readSession(request),guest=rearPublic(env)?rearGuestToken(request):null;
+        if(session)headers.Cookie="__Host-zaamd-player="+session;
+        else if(guest&&!hasAccountCookie(request))headers.Cookie=rearGuestCookie+"="+guest;
+      }
       return await stub.fetch("https://internal/"+action,{method:"POST",body:JSON.stringify(body),headers});
     }catch{return json({error:"unavailable"},503)}
   }
