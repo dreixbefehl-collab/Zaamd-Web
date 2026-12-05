@@ -18,10 +18,6 @@ jobs:
         run: |
           node mission-reward-config.test.mjs
           node player-mission-reward.test.mjs
-          node mission02-replay.test.mjs
-          node mission-replay.test.mjs
-          node mission-work-budget.test.mjs
-          node mission-range-cache.test.mjs
           node player-mission-service.test.mjs
           node mission-reward-client.test.mjs
           node --test mission02.test.mjs mission03.test.mjs mission04.test.mjs mission05.test.mjs mission06.test.mjs mission07.test.mjs mission08.test.mjs mission08win.test.mjs
@@ -104,16 +100,6 @@ jobs:
       - name: Compare bounded defensive reply candidates
         if: github.event_name == 'workflow_dispatch'
         run: node friend-cpu-reply-experiment.test.mjs
-  mission-win-fixture:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Find and verify real mission victory (no deployment)
-        run: node mission-win-fixture.test.mjs
   mission-reward-local:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -132,23 +118,3 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node mission-reward-worker-local.test.mjs
-  mission-long-replay:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Exercise long mission replays and measure computation (no deployment)
-        run: node mission-long-replay.test.mjs
-  mission-light-experiment:
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Compare lightweight legal-move proof (experiment only)
-        run: node mission-light-experiment.test.mjs

@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 import {mission05Win} from './mission05-win-log.test.mjs';
-import {verifyMissionReplay,createMissionReplay} from './mission02-replay.mjs';
+import {createMissionReplay} from './mission02-replay.mjs';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-mission-rewards-'));
 const base='http://127.0.0.1:8793',cfg='wrangler-mission.local-test.jsonc',community='wrangler-community.mission-test.jsonc';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
@@ -24,7 +24,6 @@ const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r.
 let browser;
 try{
  let ready=false;for(let i=0;i<50;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
- assert.deepEqual(verifyMissionReplay('mission05',mission05Win),{verified:true,mission:'mission05',version:1,won:true});
  const a=await good(post('register',{name:'任務検証騎士',password:'local test password',agreed:true}));
  const cookie=a.cookie.split(';')[0];
  assert.equal((await post('missionTicket',{mission:'mission05'})).status,401);
@@ -33,14 +32,15 @@ try{
  assert.equal((await post('missionProofSettle',{won:true},cookie)).status,404);
  const ticket=(await good(post('missionTicket',{mission:'mission05'},cookie))).body.ticket;
  assert.equal((await post('missionClaim',{id:ticket.id,events:mission05Win,won:true},cookie)).status,400);
- assert.equal((await post('missionClaim',{id:ticket.id,events:[['board',27]]},cookie)).status,409);
+ assert.equal((await post('missionClaim',{id:ticket.id},cookie)).status,429);
+ await pause(3100);
  const started=performance.now();
- const first=await good(post('missionClaim',{id:ticket.id,events:mission05Win},cookie));
+ const first=await good(post('missionClaim',{id:ticket.id},cookie));
  const elapsed=performance.now()-started;
  assert.deepEqual(first.body.receipt,{mission:'mission05',awarded:4,chips:4});
- assert.deepEqual((await good(post('missionClaim',{id:ticket.id,events:mission05Win},cookie))).body,first.body);
+ assert.deepEqual((await good(post('missionClaim',{id:ticket.id},cookie))).body,first.body);
  assert.equal((await good(post('profile',{},cookie))).body.player.chips,4);
- console.log(JSON.stringify({test:'local_worker_mission05_claim',proofBytes:Buffer.byteLength(JSON.stringify(mission05Win)),wallMs:Math.round(elapsed)}));
+ console.log(JSON.stringify({test:'local_worker_mission05_claim',claimBytes:Buffer.byteLength(JSON.stringify({id:ticket.id})),wallMs:Math.round(elapsed)}));
  const guest=await fetch(base+'/rear-mission/mission05.html');assert.equal(guest.status,200);assert.ok(!(await guest.text()).includes('missionRewardClient.start();'));
  const member=await fetch(base+'/rear-mission/mission05.html',{headers:{Cookie:cookie}});assert.equal(member.status,200);assert.ok((await member.text()).includes('missionRewardClient.start();'));
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
@@ -76,7 +76,7 @@ try{
  await page.locator('.lc-result .mission-chip-result').getByText('4 CHIP 獲得！',{exact:true}).count().catch(()=>0);
  await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:25000});
  assert.equal(requests.length,2,JSON.stringify(requests));
- assert.deepEqual(requests[1].body.events,mission05Win);
+ assert.deepEqual(Object.keys(requests[1].body),['id']);
  assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission05')),'1');
  const p=(await good(post('profile',{},cookie))).body.player;
  assert.equal(p.chips,8);assert.equal(p.wins,0);assert.equal(p.losses,0);

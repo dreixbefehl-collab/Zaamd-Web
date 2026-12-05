@@ -6,7 +6,7 @@ for(const [id,n] of Object.entries(MISSION_WIN_CHIPS)){
  const html=readFileSync(new URL('./'+id+'.html',import.meta.url),'utf8');
  const page=withMissionRewardClient(html,id);
  if(!n){assert.equal(page,html);continue}
- assert.ok(page.includes('createMissionRewardClient('+JSON.stringify(id)+','+n+','));
+ assert.ok(page.includes('createMissionRewardClient('+JSON.stringify(id)+','+n+')'));
  assert.equal(page.split('missionRewardClient.start();').length,2);
  assert.equal(page.split('void missionRewardClient.finish(w,panel);').length,2);
  assert.ok(page.includes('async function post(action,body)'));
