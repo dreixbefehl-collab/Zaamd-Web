@@ -66,7 +66,7 @@ export function createWinAwareLearner(saved=null){
   const canLearn=x=>{
    const e=evidence.get(x.stateKey);
    if(e?.wins){stats.protected++;return false}
-   return !!e&&e.losses>=2;
+   return !!e&&e.losses>=1;
   };
   const before=core.stats.trials;
   core.observe(result,true,canLearn);
