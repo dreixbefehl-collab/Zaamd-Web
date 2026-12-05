@@ -288,7 +288,7 @@ export default {
           if(!result.ok)return json({error:"unavailable"},503);
           const state=await result.json();
           if(!Array.isArray(state.roster))return json({error:"unavailable"},503);
-          const page=new Response(withPresence(rearLinePreviewPage(state.roster,{guest:data.guest,embedded:url.searchParams.get('embedded')==='1'}),true),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+          const page=new Response(withPresence(rearLinePreviewPage(state.roster,{guest:data.guest,guide:true,embedded:url.searchParams.get('embedded')==='1'}),true),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
           if(setCookie)page.headers.set('Set-Cookie',setCookie);
           return page;
         }
