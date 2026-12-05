@@ -322,3 +322,5 @@
 - 背景試着改修 PR #11 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/11 作成。main 22bd20bfb889e6a43ee1fd08839f337cf87793d2 と検証HEAD b51d2ba600f605dad39708efc2a3973331a45fda の変更範囲はリアライン本体とテストの3ファイルのみ。run 47462293908 は単体試験成功、モバイル・実Worker試験実行中。全合格前はマージしない。一般公開なし。
 
 - run 47462293908：test job 145490516385 全成功（REAR LINEモバイル試験、残高不足時の試着、無消費、閉じる固定、既存交換とコメントを確認）。実Worker job 145490516380 は実行中。PR #11 はmergeable、未マージ。全合格確認後のみ限定公開更新。
+
+- run 47462293908 の4ジョブ全successを確認し、PR #11 をマージ。新main e7b7bad92828b6cd7af27dfdfd6ffa1fdf68ae1e、旧main 22bd20bfb889e6a43ee1fd08839f337cf87793d2。限定公開更新のActions [{"id":47462564376,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47462564329,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。公開完了未確認。Worker/Pages成功後、実機で閉じる固定・試着・残高不変確認を依頼。一般公開なし。
