@@ -430,3 +430,6 @@
 
 ## 旧サイトへのクリア情報の逆引継ぎ（2026-12-05）
 - prototype/rear-line-qa HEAD e2775a008a13c202c29a6e19f472661825870e13、Actions [{"id":47474022225,"status":"in_progress","conclusion":null}]。検証トップにのみ「従来のサイトへ戻る（クリア情報を引き継ぐ）」を追加。既存公式URLは変更せず、固定12キーのクリア情報だけをフラグメントで渡し、元のサイト・検証側の保存済みクリアを維持する。検証ブランチのindex.htmlに共通の進行取込スクリプトを埋込み、通常アクセス時は何もしない。共通生成スクリプトと静的埋込の一致、両オリジンでのクリア保持、無関係な項目保持、登録セッション維持のブラウザ試験を追加。自動リダイレクトや公開先変更なし。公開中のPagesにはまだ取込処理がないため、今は本番の旧サイトで逆引継ぎできる状態ではない。実際の往復はテスト中。一般公開前にスマホ確認、統合方式とリリース順序、総合負荷確認が必要。main未変更、公開フラグOFF。
+
+## トップ全体へのいいね通知演出（2026-12-05）
+- prototype/rear-line-qa HEAD 2942b7b851cefe684ce7fa11efc502bb5f3a19fc、Actions [{"id":47474198980,"status":"in_progress","conclusion":null}]。埋込REAR LINEの受信演出を同一オリジンの親トップへ渡し、金色の光24個と最新5件の通知・獲得CHIPをトップ画面全体に表示。実際のrearLineHomeFrameと/rear-home、親の可視状態・通知準備を確認できる時のみ渡し、その他は従来の表示。ACKは親の既存処理で1回、追加の通知取得APIはなし。通知・CHIP仕様変更なし。埋込表示とACK回数のブラウザ試験を追加。前回双方向進行引継ぎrun 47474022225: [{"name":"test","id":145529091339,"status":"completed","conclusion":"success","failed":[]},{"name":"local-worker","id":145529091535,"status":"in_progress","conclusion":null,"failed":[]},{"name":"gamer-reply-experiment","id":145529091603,"status":"completed","conclusion":"success","failed":[]},{"name":"gamer-experiment","id":145529091644,"status":"completed","conclusion":"success","failed":[]}]。今回CI未確認。main未変更、公開フラグOFF。既存公式URLからの本番移行方式は未承認のため変更せず。公開前の実機確認と総合負荷確認は残る。
