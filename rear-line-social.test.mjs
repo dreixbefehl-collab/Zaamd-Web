@@ -17,9 +17,11 @@ const previewHome=rearHomePage(readTemplate('index.html'),previewOrigin+'/rear-h
 assert.ok(readTemplate('index.html').includes(progressImportScript()));
 assert.ok(readTemplate('index.html').includes(staticLaunchScript(true)));
 assert.ok(!readTemplate('index.html').includes('</script>})();</script>'));
-assert.ok(previewHome.includes('href="https://dreixbefehl-collab.github.io/Zaamd-Web/?classic=1"'));
-assert.ok(previewHome.includes('id="rearClassicReturn"'));
-assert.equal(previewHome.split('#rear-progress-v1=').length>=2,true);
+assert.ok(!previewHome.includes('id="rearClassicReturn"'));
+const recoveryHome=rearHomePage(readTemplate('index.html'),previewOrigin+'/rear-home?recovery=1');
+assert.ok(recoveryHome.includes('href="https://dreixbefehl-collab.github.io/Zaamd-Web/?classic=1"'));
+assert.ok(recoveryHome.includes('id="rearClassicReturn"'));
+assert.ok(previewHome.includes('#rear-progress-v1='));
 assert.match(previewHome,/href="https:\/\/test\.invalid\/rear-info\/news\.html#news-online-cpu"/);
 assert.match(previewHome,/href="https:\/\/test\.invalid\/rear-info\/sound\.html"/);
 const previewNews=rearInfoPage(readTemplate('news.html'),previewOrigin+'/rear-info/news.html');

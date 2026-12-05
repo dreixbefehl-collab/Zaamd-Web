@@ -161,6 +161,8 @@ try{
  await loginPage.evaluate(()=>{localStorage.setItem('zaamd-web.progress.v1.mission03','1');localStorage.setItem('classic-only','keep')});
  await loginPage.goto(base+'/rear-home');
  await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.mission04','1'));
+ assert.equal(await loginPage.locator('#rearClassicReturn').count(),0);
+ await loginPage.goto(base+'/rear-home?recovery=1');
  await loginPage.locator('#rearClassicReturn').click();
  await loginPage.waitForURL(originalHome+'?classic=1');
  assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission04')),'1');

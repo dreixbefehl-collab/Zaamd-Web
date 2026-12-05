@@ -20,6 +20,15 @@ export function publicSeats(room,players,now=Date.now()){
 export function settleResults(rooms,previous,players,now){
  let changed=false;
  for(const room of new Set([...Object.values(previous),...Object.values(rooms)])){
+  if(room.rearChallenge===true&&!room.autoMatch){
+   const g=room.game,winner=g?.battle?.result?.winner;
+   if(room.statsRecorded||g?.phase!=='battle'||!['white','black'].includes(winner)||!['host','guest'].includes(g.white))continue;
+   const winSeat=winner==='white'?g.white:g.white==='host'?'guest':'host';
+   const winId=room.playerIds?.[winSeat],loseId=room.playerIds?.[winSeat==='host'?'guest':'host'];
+   const p=winId&&winId!==loseId?players.find(x=>x.id===winId):null;
+   if(p){addChips(p,ONLINE_WIN_CHIPS);p.lastActive=now;room.winRewardSeat=winSeat;changed=true;}
+   room.statsRecorded=true;continue;
+  }
   if(!room.autoMatch||!room.playerIds||room.statsRecorded)continue;
   if(recordOnlineResult(room,players)){
    changed=true;

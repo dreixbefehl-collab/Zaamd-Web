@@ -35,7 +35,7 @@ export function rearHomeBack(html,requestUrl){
  return html.replaceAll('href="'+STATIC_HOME+'"','href="'+esc(url.origin+'/rear-home')+'"');
 }
 export function rearHomePage(html,requestUrl){
- const origin=new URL(requestUrl).origin;
+ const url=new URL(requestUrl),origin=url.origin;
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';
  const frame='<iframe id="rearLineHomeFrame" title="REAR LINE" referrerpolicy="no-referrer"></iframe>';
  if(!html.includes(slot)||!html.includes(frame)||!html.includes('<head>'))throw Error('home_template_changed');
@@ -47,5 +47,6 @@ export function rearHomePage(html,requestUrl){
  page=page.replaceAll(WORKER_HOME+'/account-ranking',origin+'/account-ranking');
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
- return previewNavigation(page,origin).replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
+ return previewNavigation(page,origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }

@@ -65,6 +65,19 @@ const retry={...bonusRoom,interruptionsRecorded:false,interruptionRewards:undefi
 await saveGameState(storage,{retry},{},now+5000);
 assert.equal(data.get(PLAYER_KEY)[0].chips,12);
 assert.equal(data.get(PLAYER_KEY)[0].wins,1);
+// REAR LINE direct matches earn the existing win CHIP amount, without altering ranked ONLINE records.
+const beforeChallenge=structuredClone(data.get(PLAYER_KEY));
+const challenge={rearChallenge:true,playerIds:{host:id,guest:null},game:{phase:'battle',white:'host',battle:{result:{winner:'white'}}}};
+await saveGameState(storage,{challenge},{},now+6000);
+assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
+assert.equal(data.get(PLAYER_KEY)[0].wins,beforeChallenge[0].wins);
+assert.equal(data.get(PLAYER_KEY)[0].losses,beforeChallenge[0].losses);
+assert.equal(seatRewards(challenge,'host').win,10);
+await saveGameState(storage,data.get('rooms'),{},now+6001);
+assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
+const guestWin={rearChallenge:true,playerIds:{host:id,guest:null},game:{phase:'battle',white:'host',battle:{result:{winner:'black'}}}};
+await saveGameState(storage,{guestWin},{},now+6002);
+assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
 await saveGameState(storage,{}, {},now+181*DAY);
 assert.equal(data.get(PLAYER_KEY).length,0);
 console.log('Server-bound player identities, guest play, atomic result persistence, expiry and FRIEND exclusion passed');

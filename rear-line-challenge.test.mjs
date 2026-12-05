@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {challengeTransition,challengeView,CHALLENGE_TTL} from './rear-line-challenge.mjs';
-const now=Date.now(),a={id:'a',name:'登録騎士',online:true,status:'waiting'},b={id:'b',name:'名無しの騎士',online:true,status:'waiting'},c={id:'c',name:'第三者',online:true,status:'waiting'};
+const now=Date.now(),a={id:'a',name:'登録騎士',online:true,status:'waiting'},b={id:'b',name:'名無しの騎士',guest:true,online:true,status:'waiting'},c={id:'c',name:'第三者',online:true,status:'waiting'};
 const make=()=>({items:[],rooms:{},queue:[],budget:{day:Math.floor(now/86400000),total:0,creates:0,joins:0}});
 const s=make(),go=(actor,target,input,t=now)=>challengeTransition(s,actor,target,input,t);
 assert.equal(go(a,a,{action:'send',target:'a'}).status,400);
@@ -16,7 +16,8 @@ assert.equal(go(b,a,{action:'accept',id}).status,200);
 assert.equal(Object.keys(s.rooms).length,1);
 const code=Object.keys(s.rooms)[0],room=s.rooms[code];
 assert.equal(room.autoMatch,undefined);
-assert.equal(room.playerIds,undefined);
+assert.equal(room.rearChallenge,true);
+assert.deepEqual(room.playerIds,{host:a.id,guest:null});
 assert.deepEqual(room.rearActorIds,{host:a.id,guest:b.id});
 assert.equal(s.budget.creates,1);assert.equal(s.budget.joins,1);
 assert.equal(go(b,a,{action:'accept',id}).status,409);
