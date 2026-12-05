@@ -444,3 +444,5 @@
 - 引継ぎ確認: prototype/rear-line-qa の開始HEAD f235d07d6057d72fac111adfeb8c9ae6da3972b4 と指定HEADが完全一致。run 47474460060 は全4ジョブ成功（任意CPU比較実験はskip、既存ルール・モバイル・実ローカルWorker成功）。main HEAD e7b7bad92828b6cd7af27dfdfd6ffa1fdf68ae1e を確認。
 - 最新検証HEAD 9f67fa3fbed6f9ea1fff15d3dfad114c39dd9392。rear-line-worker-local.test.mjs に実際の staticLaunchScript を使った384pxモバイルChromium試験を追加。ready=trueで遷移・固定クリアフラグ引継ぎ、503/ready=false/不正JSON/2.5秒超過で旧サイト維持、pointerdown/keydown/hashchangeによる遷移中止、classic=1と切替OFFで確認通信0を検証する。2オリジンともブラウザでモックし本番通信なし。既存ローカルWorkerの未公開ゲート503試験も維持。変更はテストのみ。run 47475004041 は確認時 in_progress、合否未確定。次にこのrunの合否・失敗箇所を確認し、必要なら修正。実WorkerのON条件・本番負荷・実機は別途検証する。
 - main、公開スイッチ、Worker、本番データ、対戦ルール、Zaamd2、Fumblezは今回変更なし。一般公開はユーザー承認後のみ。有料化禁止。次工程は総合試験の結果確認、通信負荷・無料枠保護、所有者限定実機環境（一般公開フラグをONにしない安全な方式）。
+
+- 並行のコード確認: mainのwrangler.jsoncには公開3フラグの指定なし。検証コードの readiness は3フラグ全てONが必要だが、/rear-home と新リアラインのAPIはREAR_SOCIAL_ENABLED等で一般利用可能になるため、LAUNCHだけOFFにしてもオーナー限定にはならない。オーナー専用環境にはサーバー認証・固定内部ID照合を全プレビュー経路に適用する別の設計が必要（未実装）。通信保護は新リアライン処理の日次3,000件で低速化（120秒）、6,000件で拒否、UTC日次リセット（JST9時）。通常対戦等を含むCloudflareアカウント全体の使用量上限ではない。実負荷は未測定。本番の環境変数の実値は未確認、今回は変更していない。run 47475004041 は再確認時CPU比較2ジョブ成功、test/local-worker実行中。
