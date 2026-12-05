@@ -30,7 +30,8 @@ try{
  await page.unroute('**/*');
  await page.route('**/*',r=>r.abort());
  // A rendered page without a real origin is tested by serving it from a local mock.
- await page.route('https://rear-line.invalid/**',async r=>{const u=new URL(r.request().url());if(u.pathname==='/rear-background')return r.fulfill({json:{chips:180,background:'default',ownedBackgrounds:[],ready:false,catalog:[{id:'default',name:'標準',price:0},{id:'vault',name:'黄金の金庫',price:150}]}});return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([p,q])})});
+ let shop={chips:180,background:'default',ownedBackgrounds:[],ready:false,catalog:[{id:'default',name:'標準',price:0},{id:'vault',name:'黄金の金庫',price:150}]};
+ await page.route('https://rear-line.invalid/**',async r=>{const u=new URL(r.request().url());if(u.pathname==='/rear-background'){const {action,id}=r.request().postDataJSON();if(action==='exchange'&&id==='vault')shop={...shop,chips:30,ownedBackgrounds:['vault']};if(action==='equip'&&id==='vault')shop={...shop,background:id};return r.fulfill({json:shop})}return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([p,q])})});
  await page.goto('https://rear-line.invalid/',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'プロフィール背景',exact:true}).click();
  await page.locator('#backgroundGrid button').first().waitFor();
@@ -39,6 +40,20 @@ try{
  assert.match(await page.locator('#backgroundStatus').textContent(),/準備中/);
  await page.locator('#backgroundShopClose').click();
  assert.equal(await page.locator('#backgroundShopDialog').evaluate(el=>el.open),false);
+ shop={...shop,ready:true};
+ await page.getByRole('button',{name:'プロフィール背景',exact:true}).click();
+ const vault=page.getByRole('button',{name:/黄金の金庫/});
+ await vault.locator('img').waitFor();
+ assert.match(await vault.locator('img').getAttribute('src'),/profile-backgrounds\/vault\.webp$/);
+ page.once('dialog',d=>d.accept());
+ await vault.click();
+ await page.getByText('所持チップ：30 CHIP').waitFor();
+ await vault.click();
+ await vault.getByText('装備中').waitFor();
+ await page.locator('#backgroundShopClose').click();
+ await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...p,background:'vault'});
+ await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
+ assert.match(await page.locator('.profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
 }finally{await browser.close()}
