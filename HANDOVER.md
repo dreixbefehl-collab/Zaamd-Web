@@ -510,3 +510,7 @@
 ## 公式URL切替のCI合格・本番反映／PLAYER背景導線追加（2026-12-05）
 - prototype/rear-line-launch 6c6923bc46cb6f4fcd0ff660cc673f69b0e194ff のrun 47478965210 全4ジョブ成功（test/local-worker実試験、任意CPU比較2ジョブskip）。mainをc84f2e77f80ac396c3b24c928bd4cd06c5154113から6c6923bc46cb6f4fcd0ff660cc673f69b0e194ffへ非force反映成功。公式URL自動切替ONの公開処理開始。実デプロイ・通常URLからの実機移行は未確認。
 - ユーザーよりPLAYERプロフィール画面から背景購入画面が消えたとの報告。player-page.mjsには入口がなく、rear-line-preview.mjsに既存購入・試着・装備画面が残っていた。QA 32c759c98bc572bfe6e3aed45f297c842ab42dab に、REAR有効時のログイン済PLAYER内『プロフィール背景の購入・変更』リンクと、/rear-line#background-shop で既存ショップを自動表示する処理を追加。新規の購入処理や価格・データ変更なし。自動表示は読み取りのみ、ゲストは開かない。UI試験追加、player-uiの本番readiness通信をモック化し試験の外部依存を防止。背景導線はQAのみでCI未確認、本番未反映。次は公式URLデプロイの成功確認、QA合格後背景導線のmain反映。料金変更なし。
+
+## 公式URL自動切替の公開成功確認（2026-12-05）
+- main 6c6923bc46cb6f4fcd0ff660cc673f69b0e194ff のFRIEND run 47479796102 deploy/account-smoke成功、Pages run 47479796055 deploy成功。readinessを含む公開工程成功。従来URLからの自動移行ONを公開済み。実機Chromeでの通常URLからの表示・進行引継ぎはユーザー確認を依頼する段階。PLAYER背景導線 QA 32c759c98bc572bfe6e3aed45f297c842ab42dab のrun 47479860747 は確認時test成功、local-worker実行中。背景導線のmain反映は未実施。
+- 名無しの騎士もいいね送受信可能（ゲスト関与はCHIPなし）、ONLINE/FRIEND参加可能。リアライン一覧からの個別対戦申込は現状未実装。ユーザーが関心を示したので、仕様確認を経て今後検討。既存機能と混同しない。無料プラン変更なし。
