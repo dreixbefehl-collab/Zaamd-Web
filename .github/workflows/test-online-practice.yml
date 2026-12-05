@@ -21,6 +21,7 @@ jobs:
           node mission02-replay.test.mjs
           node mission-replay.test.mjs
           node mission-work-budget.test.mjs
+          node mission-range-cache.test.mjs
           node player-mission-service.test.mjs
           node mission-reward-client.test.mjs
           node --test mission02.test.mjs mission03.test.mjs mission04.test.mjs mission05.test.mjs mission06.test.mjs mission07.test.mjs mission08.test.mjs mission08win.test.mjs

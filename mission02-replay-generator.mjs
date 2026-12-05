@@ -1,3 +1,4 @@
+import {cacheReplayRanges} from './mission-replay-range-cache.mjs';
 // Build-time derivation from trusted repository source only; no runtime eval.
 // Changed source boundaries must fail regeneration, not silently drift.
 export function generateMission02(html){
@@ -23,7 +24,7 @@ export function generateMission02(html){
  replace("if(progressRead('training')&&progressRead('mission01'))intro();else location.replace('index.html#training');",`let winner=null;
  setup();
  return {state:()=>({phase,turn,round,winner,cells:JSON.parse(JSON.stringify(cells)),stock:{...stock},score:{...score},selection:sel,mode}),cpuAct,board,actions};`);
- replace('function ranges(i){','function ranges(i){chargeWork();');
+ source=cacheReplayRanges(source);
  replace(';(()=>{const $=',';return (()=>{const $=');
  return '// GENERATED from mission02.html; regenerate when rules change.\nexport function mission02ReplayEngine(runtime){\nconst {document,window,setTimeout,clearTimeout,clearInterval,confirm,chargeWork}=runtime;\n'+source+'\n}\n';
 }

@@ -1,0 +1,8 @@
+// Board-dependent effective level and merge are part of the key. Never
+// cache whole board outcomes or share caches across proofs/accounts.
+const rangeOriginal="function ranges(i){let p=top(i),m=new Map();if(!p)return m;let l=level(i,p);(p.form===2?Array(3).fill('...../.###./.#.#./.###./.....'):p.form===3?Array(3).fill('.#.#./##.##/...../.#.#./.....'):patterns[names[p.k]]||[]).forEach((pat,t)=>pat.replaceAll('/','').split('').forEach((v,j)=>{if(v!=='#')return;let x=i%5+j%5-2,y=Math.floor(i/5)+(Math.floor(j/5)-2)*(p.side==='white'?1:-1);if(x<0||x>=5||y<0||y>=7)return;let n=y*5+x,e=m.get(n)||{tier:t,active:false};if(t===l||(p.k==='soldier'&&l===2&&merge(i)&&t===1))e.active=true;m.set(n,e)}));return m}";
+const rangeCached="const replayRangeCache=new Map();function ranges(i){chargeWork();let p=top(i),m=new Map();if(!p)return m;let l=level(i,p);const key=i+'|'+p.side+'|'+p.k+'|'+(p.form||0)+'|'+l+'|'+Number(merge(i));const prior=replayRangeCache.get(key);if(prior)return prior;(p.form===2?Array(3).fill('...../.###./.#.#./.###./.....'):p.form===3?Array(3).fill('.#.#./##.##/...../.#.#./.....'):patterns[names[p.k]]||[]).forEach((pat,t)=>pat.replaceAll('/','').split('').forEach((v,j)=>{if(v!=='#')return;let x=i%5+j%5-2,y=Math.floor(i/5)+(Math.floor(j/5)-2)*(p.side==='white'?1:-1);if(x<0||x>=5||y<0||y>=7)return;let n=y*5+x,e=m.get(n)||{tier:t,active:false};if(t===l||(p.k==='soldier'&&l===2&&merge(i)&&t===1))e.active=true;m.set(n,e)}));if(replayRangeCache.size<12000)replayRangeCache.set(key,m);return m}";
+export function cacheReplayRanges(source){
+ if(source.split(rangeOriginal).length!==2)throw Error('range source changed: review cache dependencies');
+ return source.replace(rangeOriginal,()=>rangeCached);
+}
