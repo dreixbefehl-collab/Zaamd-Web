@@ -9,6 +9,20 @@ function previewNavigation(html,origin){
  // Rewrite only the exact same-site navigation references, not art, BGM or rules.
  return html.replace(/(href=|location\.href=)(['"])(index\.html|mission(?:0[2-8](?:win)?)?\.html)(?=[?#'"])/g,(all,attr,quote,file)=>attr+quote+esc(origin+(file==='index.html'?'/rear-home':'/rear-mission/'+file)));
 }
+function infoLinks(html,origin){
+ return html.replace(/href="(news|sound)\.html(?=[#"])/g,(_,file)=>'href="'+esc(origin+'/rear-info/'+file+'.html'));
+}
+function accountLinks(html,origin){
+ return html.replace(/href="https:\/\/zaamd-friend\.zaamd-support\.workers\.dev\/(player|test|community)(\?[^"]*)?"/g,(_,path,query)=>'href="'+esc(origin+'/'+path+(query?query+'&rear=1':'?rear=1'))+'"');
+}
+export function rearInfoPage(html,requestUrl){
+ const url=new URL(requestUrl),origin=url.origin;
+ if(!['/rear-info/news.html','/rear-info/sound.html'].includes(url.pathname)||!html.includes('<head>'))throw Error('invalid_info_template');
+ let page=html.replace('<head>','<head><base href="'+STATIC_HOME+'"><meta name="robots" content="noindex">')
+ .replaceAll('href="./"','href="'+esc(origin+'/rear-home')+'"')
+ .replace(/href="#([^"]*)"/g,(_,hash)=>'href="'+esc(origin+url.pathname+'#'+hash)+'"');
+ return previewNavigation(accountLinks(infoLinks(page,origin),origin),origin);
+}
 export function rearMissionPage(html,requestUrl){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  return previewNavigation(html.replace('<head>','<head><base href="'+STATIC_HOME+'">'),new URL(requestUrl).origin);
@@ -29,7 +43,7 @@ export function rearHomePage(html,requestUrl){
   .replace(slot,slot.replace(' hidden',''))
   .replace(frame,'<iframe id="rearLineHomeFrame" title="REAR LINE" referrerpolicy="no-referrer" src="'+esc(origin+'/rear-line?embedded=1')+'"></iframe>');
  // Preserve the original endpoint parameters and append a return-route hint.
- page=page.replace(/href="https:\/\/zaamd-friend\.zaamd-support\.workers\.dev\/(player|test|community)(\?[^"]*)?"/g,(_,path,query)=>'href="'+esc(origin+'/'+path+(query?query+'&rear=1':'?rear=1'))+'"');
+ page=accountLinks(infoLinks(page,origin),origin);
  page=page.replaceAll(WORKER_HOME+'/account-ranking',origin+'/account-ranking');
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
