@@ -46,7 +46,7 @@ async function make(mode){
    s=exact(s,'const result=tacticalOutcome();if(!worst||tacticalCompare(result,worst)<0)worst=result;',`const result=tacticalOutcome();if(!worst||tacticalCompare(result,worst)<0)worst=result;
     replyCount++;
     if(round<LIMIT&&result[1]>0){
-     const k=knightIndex(),p=top(k);
+     const k=knightIndex(),p=k<0?null:top(k);
      if(k<0||(p?.side==='black'&&suppress(k))||(p?.k==='knight'&&p.side==='white'&&cells.some((_,i)=>top(i)?.side==='black'&&ranges(i).get(k)?.active)))winningReplies++;
     }`);
   }
