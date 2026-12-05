@@ -27,6 +27,8 @@ on:
       - friend-live.test.mjs
       - friend-ui.test.mjs
       - wrangler.jsonc
+      - wrangler-live.jsonc
+      - rear-line-release-config.test.mjs
       - .github/workflows/deploy-friend.yml
 permissions:
   contents: read
@@ -82,6 +84,7 @@ jobs:
           node friend-battle.test.mjs
           node player-account.test.mjs
           node rear-line-preview.test.mjs
+          node rear-line-release-config.test.mjs
           node player-service.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
@@ -103,13 +106,20 @@ jobs:
           exit 1
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
-        run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+        run: npx --yes wrangler@4 deploy --config wrangler-live.jsonc
       - name: Verify deployed room backend
         if: steps.credentials.outputs.ready == 'true'
         run: |
           for attempt in {1..5}; do
             if curl --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.matchmaking!==true||v.release!=="friend-lobby-v17"||v.accountApi!==true){console.error("Backend not ready:",v.status,v.release);process.exit(1);}console.log("Active room backend release verified.")}catch{process.exit(1)}})'; then exit 0; fi
             if [[ "$attempt" != "5" ]]; then sleep 10; fi
+          done
+          exit 1
+      - name: Verify homepage readiness before publishing website
+        run: |
+          for attempt in {1..5}; do
+            if curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/rear-home-ready | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{if(JSON.parse(s).ready!==true)process.exit(1)}catch{process.exit(1)}})'; then exit 0; fi
+            sleep 5
           done
           exit 1
       - name: Verify two independent live sessions

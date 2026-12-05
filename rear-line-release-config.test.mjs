@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {staticLaunchScript} from './rear-line-progress.mjs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const local=JSON.parse(read('./wrangler.jsonc'));
+const live=JSON.parse(read('./wrangler-live.jsonc'));
+const {vars,...bindings}=live;
+assert.deepEqual(bindings,local,'Production and local Worker definitions must match except release flags');
+assert.equal(live.name,'zaamd-friend');
+assert.deepEqual(vars,{REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HOME_LAUNCH:'1'});
+assert.ok(read('./index.html').includes(staticLaunchScript(true)));
+assert.ok(read('./.github/workflows/deploy-friend.yml').includes('deploy --config wrangler-live.jsonc'));
+console.log('Release configuration, unchanged database bindings and canonical homepage transition verified');
