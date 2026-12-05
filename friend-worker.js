@@ -9,7 +9,7 @@ import {accountPageWithBackground} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
 import {challengeRequest} from './rear-line-challenge.mjs';
-import {updateWatchConsent,watchRequest,watchTarget} from './rear-line-spectator.mjs';
+import {prepareWatch,publicMatch,watchCount,watchRequest} from './rear-line-spectator.mjs';
 import {watchPage} from './rear-line-watch-page.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
@@ -208,13 +208,6 @@ export class FriendRoom extends DurableObject {
           if(seat&&r.expiresAt>now)nominateInterruptedCpu(r,seat,input.interruptedCpuTicket);
         }
         const wasGame=rooms[input.code]?.game;
-        if(action==='status'&&Object.hasOwn(input,'watchConsent')){
-          if(!rearPublic(this.env)||typeof input.watchConsent!=='boolean')return json({error:'invalid_input'},400);
-          const r=rooms[input.code],seat=r&&typeof input.token==='string'&&/^[a-f0-9]{64}$/.test(input.token)?(input.token===r.host?'host':input.token===r.guest?'guest':null):null;
-          if(!seat||r.left?.[seat])return json({error:'unavailable'},404);
-          const consent=updateWatchConsent(r,seat,input.watchConsent,now);
-          if(consent.status!==200)return json(consent.body,consent.status);
-        }
         result=transition(rooms,action,input,now);
         if(action==='ready'&&result.status===200&&!wasGame&&rooms[input.code]?.rearChallenge&&rooms[input.code].game){rooms[input.code].expiresAt=now+MATCH_MS;result.body.expiresAt=now+MATCH_MS;}
         if(result.status===200&&rearActorId&&['create','join'].includes(action)){
@@ -222,6 +215,7 @@ export class FriendRoom extends DurableObject {
           if(room&&['host','guest'].includes(seat)){room.rearActorIds??={};room.rearActorIds[seat]=rearActorId;}
         }
       }
+      if(rearPublic(this.env)&&result.status===200&&result.body.code&&rooms[result.body.code])prepareWatch(rooms[result.body.code],now);
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
       if(result.status===200&&result.body.code&&result.body.seat&&(rooms[result.body.code]?.autoMatch||rooms[result.body.code]?.rearChallenge)){
         const r=rooms[result.body.code];
@@ -229,9 +223,12 @@ export class FriendRoom extends DurableObject {
         result.body.players=publicSeats(r,players,now);
         result.body.rewards=seatRewards(r,result.body.seat);
       }
-      if(rearPublic(this.env)&&result.status===200&&result.body.seat&&rooms[result.body.code]?.guest){
-        const r=rooms[result.body.code],seat=result.body.seat;
-        if(!r.game?.battle?.result)result.body.watch={enabled:r.spectatorConsent?.[seat]===true,public:!!r.spectatorId};
+      if(rearPublic(this.env)&&result.status===200&&result.body.seat&&publicMatch(rooms[result.body.code])){
+        const r=rooms[result.body.code];
+        if(r.game?.phase==='battle'&&!r.game.battle.result&&r.spectatorId){
+          const state=await this.ctx.storage.get('rear-watch-leases-v1');
+          result.body.watch={count:watchCount(state,r,now)};
+        }
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
       const response=json(result.body,result.status);
@@ -251,7 +248,7 @@ export class FriendRoom extends DurableObject {
   }
   async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
     const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now();
-    prune(rooms,now);advancePlacement(rooms,now);await this.save(rooms,previous,now);
+    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);await this.save(rooms,previous,now);
   })}
 }
 async function smallBody(request,limit=512){

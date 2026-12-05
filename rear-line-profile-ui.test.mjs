@@ -423,7 +423,7 @@ try{
   assert.equal(await audio.evaluate(el=>el.paused),true);
   assert.deepEqual(musicErrors,[]);
  }finally{await musicContext.close()}
- // Watch navigation, full read-only board, and consent-revocation handling.
+ // Watch navigation, full read-only board, and match-end handling.
  const watchOrigin='https://watch-ui.invalid',watchId='aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',watchProfile={...q,name:'観戦対象',online:true,status:'pvp',canLike:true,watchId};
  const watchCells=Array.from({length:35},()=>[]);watchCells[0]=[{k:'king',side:'black',lv:1,form:1}];watchCells[34]=[{k:'knight',side:'white',lv:2,form:2},{k:'soldier',side:'white',lv:1,form:1}];
  let watchReads=0;
@@ -446,7 +446,7 @@ try{
  assert.equal(await page.locator('#watchBoard .stack img').count(),2);
  assert.match(await page.locator('#whiteScore').textContent(),/1.5/);
  await page.reload();
- await page.getByText('対戦が終了したか観戦許可が取り消されました。',{exact:true}).waitFor();
+ await page.getByText('対戦が終了したか、観戦できなくなりました。',{exact:true}).waitFor();
  assert.equal(await page.locator('#watchBoard').isVisible(),false);
  // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
  const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
