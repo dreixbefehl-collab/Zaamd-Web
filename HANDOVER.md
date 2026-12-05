@@ -551,3 +551,7 @@
 ## TOP MENUの吹き出し案内・背景修正の本番反映開始（2026-12-05）
 - ユーザーよりREAR LINEの下、TRAINING/LOCAL等のメニュー一覧上部にも楽しい吹き出しナビ希望。背景修正QA 68ef0b8d050180d942258f85d060d46680b6aab2 / run 47482577741 全4ジョブ成功。mainをf501aa2から68ef0b8へ非force更新成功。公開処理完了は未確認。
 - 対戦接続のQA 02f6b63/run 47482667546 はtest失敗、main未反映。この作業と分け、合格済み68ef0b8からprototype/rear-line-menuを作成。HEAD 4eebb79846becf9ead2dcbea7bec73182ecdcf32。rear-line-menu-guide.mjsを追加、rearHomePageでnav内の先頭にTOP MENU・？ガイドを設置。TRAINING, LOCAL, FRIEND, ONLINE, DATABASE, RULE, NEWS, COMMUNITY, MOVIE, SOUNDの全10項目を楽しい短文で案内、吹き出しは対象の行の直前に移動、矢印は左右対応、金色強調、次へ/戻る/閉じる、初回のみ自動、手動再表示、次へでスクロール。navとINFORMATIONの兄弟関係を維持、nav非表示時に閉じる。既存の各ページ内ガイドとREAR LINEガイドは独立、通信追加なし。スマホ試験追加、QA workflow対象ブランチ追加。最新CI合否未確認、本番未反映。次は背景公開結果、TOP MENU試験とmain反映、対戦QAの失敗修正・最新mainの変更を統合しAPI/UI/報酬表示の完成。無料プラン・既存データ・ゲームルール変更なし。
+
+## TOP MENUナビ公開保留・統合試験の応答識別修正（2026-12-05）
+- ユーザー実機でTOP MENUナビ未表示。main 68ef0b8d050180d942258f85d060d46680b6aab2 のFRIEND run 47482901249 deploy/account-smoke、Pages run 47482901262 deploy成功。プロフィール背景全体化公開済み（実機未確認）。TOP MENUナビは未公開。
+- QA 4eebb798 / run 47482982285 はtest（ナビ10ステップのモバイル試験含む）成功、local-workerはMISSION遷移時の応答取得が直前のhome waiting pulseを捕捉しcpu期待と不一致。QA 4d059d726a4daf668ab4a901a6e37eb5f70811dc でCPU statusのリクエストに対応する応答を待つよう試験条件を修正。実装側・通信頻度は変更なし。再試験結果未確定。本番反映は合格後。個別対戦は別QAで未完成。無料プラン維持。
