@@ -26,9 +26,7 @@ export function matchTransition(rooms,queue,action,input,now,budget={},generateC
  const active=playerId&&Object.values(rooms).some(r=>r.expiresAt>now&&Object.values(r.playerIds??{}).includes(playerId));
  if(active)return fail(409,"account_busy");
  if(playerId&&queue.some(x=>!x.session&&x.playerId===playerId))return fail(409,"account_busy");
- if(rearActorId&&queue.some(x=>!x.session&&x.rearActorId===rearActorId))return fail(409,'account_busy');
- if(rearActorId&&Object.values(rooms).some(r=>r.expiresAt>now&&Object.values(r.rearActorIds??{}).includes(rearActorId)))return fail(409,'account_busy');
- const pending=queue.find(x=>!x.session&&(!playerId||x.playerId!==playerId)&&(!rearActorId||x.rearActorId!==rearActorId));
+ const pending=queue.find(x=>!x.session&&(!playerId||x.playerId!==playerId));
  if(!pending){
    if(queue.filter(x=>!x.session).length>=MAX_WAITERS)return fail(429,"admission_limit");
    const token=generateToken(),expiresAt=now+MATCH_WAIT_MS;
