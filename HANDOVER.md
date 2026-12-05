@@ -371,3 +371,7 @@
 ## REAR LINE お気に入り（2026-12-05）
 - ユーザー承認：相手への通知なし、人数非公開、解除自由、オフラインでも保持。ONLINE順位は今のオンライン期間の受信いいね＞お気に入り＞通常。OFFLINE欄内はお気に入り優先。prototype/rear-line-qa HEAD a8028d9ad2f6b68f3cbb5d223d662849fcb2b105。登録者のお気に入りはアカウントに保持、ゲストのお気に入りは匿名セッションに保持。試作では対象は永続アカウントのみ（名無しをお気に入りにする機能は未採用、匿名セッションの期限があるため）。本人だけのレスポンスにfavorite/canFavorite、相手側には通知・変更なし。UIに☆/★ボタン、一覧の★マーク、解除。既存所有者限定HTTPおよび設定有効時の共通HTTPへ追加。
 - 旧run 47468809731は3ジョブ成功、単体テスト1件失敗（再入場で時刻を進めた後、コメント削除試験が過去時刻に戻りゲスト認証403）。時刻を単調に進める修正を追加。お気に入りの単体・モバイル・公開モードのローカルWorker試験コード追加済み。最後に予定していた既定モード用テスト更新はツール側でブロックされ未実施。最新変更のCI合否未確認。公開スイッチOFF、main変更なし、トップ・MISSION連携等は未完。
+
+## REAR LINE トップ常設の同一オリジン試作（2026-12-05）
+- prototype/rear-line-qa HEAD 41f020ef730c39351dc4df573daa7bcde7d7b892、Actions [{"id":47469499115,"status":"in_progress","conclusion":null}]。既存index.htmlをWorkerのテキストモジュールとして同梱、rear-line-home.mjsでPLAYER欄直下の既存枠を可視化し、同じWorkerオリジンの/rear-line?embedded=1を埋め込む試作。/rear-homeはREAR_SOCIAL_ENABLED='1'かつREAR_HOME_PREVIEW='1'の場合のみ。静的画像/BGM等は既存Pagesへのbase URL、PLAYER/ONLINE/FRIEND/COMMUNITY/rankingの既存リンクのみ同一Worker起点へ。埋め込み側で簡易UIを使用。Cookieを緩和せず、登録者を誤って名無しにしないことを別ブラウザコンテキストで検証するローカル試験追加。既存Pages URL・canonical・localStorageのTRAINING/MISSION進行データは未変更。別オリジンの進行は引き継がれないため/rear-homeは試作のまま。公開URL移行はユーザー未承認、実施しない。
+- お気に入りの前コミットはskip ciで未実行、今回のpushでまとめて検証。新runの合否未確認。既定の本番設定に公開フラグは追加していない。main未変更。次は試験合否、進行状況を失わず既存トップと認証をつなぐ設計、MISSION通知、匿名対人戦の状態照合、荒らし対策。前回ブロックされた既定モード用テストの追加は未実施。
