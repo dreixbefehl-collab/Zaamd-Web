@@ -32,7 +32,7 @@ function createQueuedLearner(saved=null){
     if(affected){accepted.delete(affected.stateKey);stats.rollbacks++}
    }
    if(!allowNew){trim();return;}
-   const order=[4,5,6,3,2,1,7,8,9];
+   const last=Math.max(0,...result.trace.map(x=>Number(x.stateKey.split(':',1)[0])));const order=last<=6?[2,3,1,4,5,6,7,8,9]:[4,5,6,3,2,1,7,8,9];
    const trace=result.trace.filter(x=>canLearn(x)&&!accepted.has(x.stateKey)&&!pending.has(x.stateKey)&&x.eligible.length>1&&Number(x.stateKey.split(':',1)[0])<10)
     .sort((a,b)=>order.indexOf(Number(a.stateKey.split(':',1)[0]))-order.indexOf(Number(b.stateKey.split(':',1)[0])));
    for(const x of trace){
