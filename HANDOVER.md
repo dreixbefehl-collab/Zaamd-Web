@@ -5,6 +5,8 @@
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
 ### REAR LINE活動表示・ミッション観戦（2026-12-05 JST）
+- 【本番昇格】公開候補 e2812540aef03cadd33ae9b3afc8660fdc5d9585 のStage 47508941983／ONLINE CPU practice 47508942148 がともにcompleted/success。旧main b6ddb492515bb01006f37b07be03a2d915ae0b23から非forceでmainへ昇格済み。本番FRIEND Worker・Pages配信の成功確認はまだ完了していない。最新確認: [{"id":47509411644,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47509411664,"name":"Deploy website","status":"in_progress","conclusion":null}]。次は両配信の成功確認、スマホ実機確認。追加改修・課金プラン変更・実データ操作なし。
+
 - 公開候補 e2812540aef03cadd33ae9b3afc8660fdc5d9585 のStage 47508941983成功、ONLINE CPU practice 47508942148 内のtest・mission-reward-local（実観戦）・両gamer実験は成功、local-workerのみ未完了。全合格までmain昇格しない。ユーザーへ実装済み9区分（待機中・対人戦中・CPU戦中・MISSION挑戦中・TRAINING中・COMMUNITY滞在中・PLAYER滞在中・離席中・OFFLINE）を説明。離席中は未分類画面等を含み、実際の離席とは限らない。5分以上在席記録更新なしで登録者OFFLINE、ゲストは一覧から除外。
 
 - 【公開準備】1a06e44febf890073c004078ed90f731d90810d5 の実観戦試験145638750545が成功。MISSION05実勝利まで観戦画面、未解禁ボタン非表示・直URL拒否、解禁後の入場、離脱・再入場、CLEAR、報酬2通信・残高・ランキング・文字サイズを確認。無観戦時盤面送信0、観戦試験全体22フレーム/10,158バイト（ホスト送信ペイロードのみ、接続・在席・配信複製・通信ヘッダー別、本番使用量ではない）。報酬申告41バイト・ローカル9ms。検証HEAD e2812540aef03cadd33ae9b3afc8660fdc5d9585 に本番有効フラグREAR_MISSION_WATCH_ENABLED=1とrelease config期待値を追加。まだmainはb6ddb492515bb01006f37b07be03a2d915ae0b23のまま。最新の全QA成功後に非forceでmain昇格、Worker/Pages双方の本番配信結果確認。上限は既定の1戦3人・全体6人・ホスト10、無料枠の実測未取得、DB/課金プラン変更なし。
