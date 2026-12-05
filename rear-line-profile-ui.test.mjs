@@ -112,8 +112,9 @@ try{
  await page.getByText('いいねを送りました！',{exact:true}).waitFor();
  assert.equal(likeWrites,1);assert.match(await page.locator('#profileLikes').textContent(),/3/);
  await page.locator('#profileLike').click();await page.getByText('いいねを送りました！',{exact:true}).waitFor();assert.equal(likeWrites,2);
- await page.evaluate(players=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:players})),[p,{...otherLike,online:true,status:'pvp',canLike:false}]);
- assert.equal(await page.locator('#profileLike').evaluate(el=>el.hidden),true);
+ await page.evaluate(players=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:players})),[p,{...otherLike,online:true,status:'pvp',canLike:true}]);
+ assert.equal(await page.locator('#profileLike').evaluate(el=>el.hidden),false);
+ assert.equal(await page.locator('#profileLike').isEnabled(),true);
  await page.locator('#profileClose').click();
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-chat',{detail:{messages:[{id:'demo',name:'<b>相手</b>',icon:'guest',text:'<img src=x onerror=alert(1)>',at:Date.now(),mine:false}]}})));
  assert.equal(await page.locator('#rearChatList strong').textContent(),'<b>相手</b>');
