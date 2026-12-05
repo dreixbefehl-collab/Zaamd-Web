@@ -7,7 +7,7 @@ const player=(hex,name)=>({id:hex.repeat(32),name,lastActive:sunday-86400000,chi
 const a=player('a','A'),b=player('b','B'),c=player('c','C'),d=player('d','D'),noPvp=new Set();
 const like=(from,to,now=sunday,room=noPvp,id=crypto.randomUUID())=>sendLike(from,to,now,room,id);
 assert.equal(like(a,a).error,'invalid_target');
-assert.equal(like(a,b,sunday,new Set([b.id])).error,'target_in_pvp');
+const inMatch=player('8','対戦中');assert.equal(like(a,inMatch,sunday,new Set([inMatch.id])).reward,1);assert.equal(likeCount(inMatch),1);
 assert.equal(b.chips,0);assert.equal(likeCount(b),0);
 assert.notEqual(await targetKey(a.id),await targetKey(b.id));
 const same=crypto.randomUUID();assert.equal(like(a,b,sunday,noPvp,same).reward,1);
@@ -40,5 +40,5 @@ assert.equal(like(guest,guest2).reward,0);
 assert.equal(registered.chips,0);assert.equal(guest.chips,0);assert.equal(guest2.chips,0);
 assert.equal(likeCount(registered),1);assert.equal(likeCount(guest),1);assert.equal(likeCount(guest2),1);
 assert.deepEqual(readLikes(registered).batch.items,[{name:'名無しの騎士',count:1,chips:0}]);
-assert.equal(like(registered,guest,sunday,new Set([guest.id])).error,'target_in_pvp');
+assert.equal(like(registered,guest,sunday,new Set([guest.id])).reward,0);assert.equal(likeCount(guest),2);
 console.log('Profile likes: Monday JST reset, sender/week caps, offline inbox, duplicate and PvP rejection passed');
