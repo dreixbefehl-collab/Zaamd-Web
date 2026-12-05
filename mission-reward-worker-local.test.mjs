@@ -9,7 +9,7 @@ import {createMissionReplay} from './mission02-replay.mjs';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-mission-rewards-'));
 const base='http://127.0.0.1:8793',cfg='wrangler-mission.local-test.jsonc',community='wrangler-community.mission-test.jsonc';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1'};
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1'};
 await writeFile(cfg,JSON.stringify(config));
 await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8793','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -45,7 +45,8 @@ try{
  const member=await fetch(base+'/rear-mission/mission05.html',{headers:{Cookie:cookie}});assert.equal(member.status,200);assert.ok((await member.text()).includes('missionRewardClient.start();'));
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
- const page=await ctx.newPage(),errors=[],requests=[];
+ const page=await ctx.newPage(),errors=[],requests=[],frames=[];
+ page.on('websocket',ws=>{if(ws.url().includes('/rear-mission-socket'))ws.on('framesent',f=>frames.push(f.payload))});
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',r=>{if(/\/account-api\/mission(?:Ticket|Claim)$/.test(r.url()))requests.push({url:r.url(),body:r.postDataJSON()})});
  const fx=await readFile('battle-effects.js','utf8');
@@ -58,6 +59,44 @@ try{
  await page.locator('#introRead').click();
  const dialogToggle=page.locator('#introDialogue');if(await dialogToggle.getAttribute('aria-pressed')==='true')await dialogToggle.click();
  await page.locator('#missionStart').click();
+ await page.locator('#missionWatchNotice').getByText('◉ 観戦公開中',{exact:true}).waitFor({timeout:15000});
+ assert.equal(frames.length,0,'no board frames without spectators');
+ const viewerContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+ const viewer=await viewerContext.newPage(),viewerErrors=[];
+ viewer.on('pageerror',e=>viewerErrors.push(e.message));
+ await viewer.route('https://dreixbefehl-collab.github.io/**',r=>r.abort());
+ await viewer.goto(base+'/rear-line');
+ const profile=viewer.getByRole('button',{name:'任務検証騎士のプロフィール',exact:true});
+ // Refresh by the existing roster endpoint, not a new polling loop.
+ const roster=await viewer.evaluate(async()=>{const r=await fetch('/rear-presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'waiting'})});return (await r.json()).roster});
+ const host=roster.find(p=>p.name==='任務検証騎士');
+ assert.equal(host.status,'mission');assert.equal(host.missionWatch.mission,'mission05');
+ await viewer.evaluate(roster=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:roster})),roster);
+ await profile.click();
+ assert.equal(await viewer.locator('#profileWatch').isVisible(),false,'locked viewer must not get watch button');
+ await viewer.goto(base+'/rear-mission-watch#'+host.missionWatch.id+',mission05');
+ await viewer.getByText('未解禁のミッションは観戦できません。',{exact:true}).waitFor();
+ assert.equal(await viewer.locator('#watchBoard').isVisible(),false);
+ assert.equal(frames.length,0);
+ await viewer.evaluate(()=>{for(const k of ['training','mission01','mission02','mission03','mission04'])localStorage.setItem('zaamd-web.progress.v1.'+k,'1')});
+ await viewer.goto(base+'/rear-line');
+ await profile.click();
+ await viewer.locator('#profileWatch').getByText('◉ ミッションを観戦する',{exact:true}).waitFor();
+ await viewer.locator('#profileWatch').click();
+ await viewer.locator('#watchBoard').waitFor({timeout:15000});
+ assert.equal(await viewer.locator('#watchBoard>div').count(),35);
+ assert.equal(await viewer.locator('#watchBoard button').count(),0);
+ await page.locator('#missionWatchNotice').getByText('◉ 観戦中 1人',{exact:true}).waitFor();
+ assert.equal(frames.length,1,'only the requested initial snapshot');
+ const initial=JSON.parse(frames[0]);assert.equal(initial.cells.length,35);
+ // Hidden spectators stop receiving. Re-enter normally to verify a new snapshot.
+ await viewer.goto(base+'/rear-line');
+ await page.locator('#missionWatchNotice').getByText('◉ 観戦公開中',{exact:true}).waitFor();
+ assert.equal(frames.length,1);
+ await profile.click();await viewer.locator('#profileWatch').click();
+ await viewer.locator('#watchBoard').waitFor({timeout:15000});
+ await page.locator('#missionWatchNotice').getByText('◉ 観戦中 1人',{exact:true}).waitFor();
+ assert.equal(frames.length,2);
  const replay=createMissionReplay('mission05');
  for(const [kind,index] of mission05Win){
   const before=replay.state();
@@ -85,6 +124,14 @@ try{
   });
   assert.deepEqual(styles,{tag:'STRONG',same:true,fits:true},'reward typography at '+width+'px');
  }
+ await viewer.getByText('MISSION CLEAR',{exact:true}).waitFor({timeout:15000});
+ assert.ok(frames.length>2,'changed board frames');
+ const boardFrames=frames.map(f=>JSON.parse(f));
+ assert.equal(boardFrames.at(-1).result,'white');
+ for(let i=2;i<boardFrames.length;i++)assert.notEqual(frames[i],frames[i-1],'duplicate board frame');
+ assert.deepEqual(viewerErrors,[]);
+ console.log(JSON.stringify({test:'mission05_live_spectator',frames:frames.length,bytes:frames.reduce((n,s)=>n+Buffer.byteLength(s),0),noViewerFrames:0}));
+ await viewerContext.close();
  assert.equal(requests.length,2,JSON.stringify(requests));
  assert.deepEqual(Object.keys(requests[1].body),['id']);
  assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission05')),'1');
