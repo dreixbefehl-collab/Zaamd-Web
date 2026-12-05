@@ -9,7 +9,7 @@ import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQ
 import {rearSocial} from './rear-line-social.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
-import {rearHomePage,rearMissionPage,MISSION_FILES} from './rear-line-home.mjs';
+import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
 import mission01 from './mission.html';
 import mission02 from './mission02.html';
@@ -234,7 +234,7 @@ export class CpuReplayVerifier extends DurableObject {
 }
 // Social participation must never prevent a game page from loading.
 async function presencePage(request,env,html,headers){
- const enabled=rearPublic(env),response=new Response(withPresence(html,enabled),{headers});
+ const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html,response=new Response(withPresence(page,enabled),{headers});
  if(!enabled||hasAccountCookie(request))return response;
  try{
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
