@@ -13,10 +13,19 @@ const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 const testWorker='friend-worker.learning-local-test.js',testHtml='mission05.learning-local-test.html';
 const workerSource=await readFile('friend-worker.js','utf8');
 assert.equal(workerSource.split("import mission05 from './mission05.html';").length,2);
-await writeFile(testHtml,injectMissionLearning(await readFile('mission05.html','utf8')));
+// Only diagnostic read-only hooks are added to the local template. The actual
+// candidate is installed by the Worker feature flag, not by the test injector.
+const originalHtml=await readFile('mission05.html','utf8');
+const instrumented=injectMissionLearning(originalHtml);
+const hook=instrumented.match(/window\.learningTest=\{[\s\S]*?\}\};window\.addEventListener\('pagehide'/);
+assert.ok(hook,'test diagnostic hook');
+const diagnostic=hook[0].slice(0,hook[0].lastIndexOf(';window.addEventListener')).replace('key:LEARNING_KEY',"key:'zaamd-web.mission05.learning.v1'");
+const boot="if(progressRead('training')&&progressRead('mission01')&&progressRead('mission02')&&progressRead('mission03')&&progressRead('mission04'))intro();";
+assert.equal(originalHtml.split(boot).length,2);
+await writeFile(testHtml,originalHtml.replace(boot,()=>diagnostic+';'+boot));
 await writeFile(testWorker,workerSource.replace("import mission05 from './mission05.html';","import mission05 from './"+testHtml+"';"));
 config.main=testWorker;
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1'};
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1',MISSION05_LEARNING_ENABLED:'1'};
 await writeFile(cfg,JSON.stringify(config));
 await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8793','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -49,7 +58,7 @@ try{
  assert.equal((await good(post('profile',{},cookie))).body.player.chips,4);
  console.log(JSON.stringify({test:'local_worker_mission05_claim',claimBytes:Buffer.byteLength(JSON.stringify({id:ticket.id})),wallMs:Math.round(elapsed)}));
  const guest=await fetch(base+'/rear-mission/mission05.html');assert.equal(guest.status,200);assert.ok(!(await guest.text()).includes('missionRewardClient.start();'));
- const member=await fetch(base+'/rear-mission/mission05.html',{headers:{Cookie:cookie}});assert.equal(member.status,200);assert.ok((await member.text()).includes('missionRewardClient.start();'));
+ const member=await fetch(base+'/rear-mission/mission05.html',{headers:{Cookie:cookie}});assert.equal(member.status,200);const memberHtml=await member.text();assert.ok(memberHtml.includes('missionRewardClient.start();'));assert.ok(memberHtml.includes('window.ZaamdMissionLearning'),'actual candidate flag enabled');
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],requests=[],frames=[];
