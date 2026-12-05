@@ -27,6 +27,18 @@ try{
  assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),true);
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[]})));
  assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),false);
+ await page.unroute('**/*');
+ await page.route('**/*',r=>r.abort());
+ // A rendered page without a real origin is tested by serving it from a local mock.
+ await page.route('https://rear-line.invalid/**',async r=>{const u=new URL(r.request().url());if(u.pathname==='/rear-background')return r.fulfill({json:{chips:180,background:'default',ownedBackgrounds:[],ready:false,catalog:[{id:'default',name:'標準',price:0},{id:'vault',name:'黄金の金庫',price:150}]}});return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([p,q])})});
+ await page.goto('https://rear-line.invalid/',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'プロフィール背景',exact:true}).click();
+ await page.locator('#backgroundGrid button').first().waitFor();
+ assert.match(await page.locator('#backgroundBalance').textContent(),/180 CHIP/);
+ assert.equal(await page.getByRole('button',{name:/黄金の金庫/}).isDisabled(),true);
+ assert.match(await page.locator('#backgroundStatus').textContent(),/準備中/);
+ await page.locator('#backgroundShopClose').click();
+ assert.equal(await page.locator('#backgroundShopDialog').evaluate(el=>el.open),false);
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
 }finally{await browser.close()}
