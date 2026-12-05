@@ -1,7 +1,7 @@
 import {menuGuides,withMenuGuide} from './menu-guide.mjs';
 import {rearHomeBack,rearHomePage,rearInfoPage} from './rear-line-home.mjs';
 import {readFileSync} from 'node:fs';
-import {collectProgress,progressFragment,parseProgressFragment,mergeProgress,PROGRESS_PREFIX} from './rear-line-progress.mjs';
+import {collectProgress,progressFragment,parseProgressFragment,mergeProgress,PROGRESS_PREFIX,progressImportScript} from './rear-line-progress.mjs';
 import assert from 'node:assert/strict';
 import {rearSocial} from './rear-line-social.mjs';
 import {reserveRearRequest,REAR_BUDGET_KEY,REAR_SOFT,REAR_HARD,rearResetAt} from './rear-line-budget.mjs';
@@ -14,6 +14,9 @@ assert.match(withMenuGuide('<html><head></head><body></body></html>','https://te
 const previewOrigin='https://test.invalid';
 const readTemplate=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
 const previewHome=rearHomePage(readTemplate('index.html'),previewOrigin+'/rear-home');
+assert.ok(readTemplate('index.html').includes(progressImportScript()));
+assert.ok(previewHome.includes('id="rearClassicReturn"'));
+assert.equal(previewHome.split('#rear-progress-v1=').length>=2,true);
 assert.match(previewHome,/href="https:\/\/test\.invalid\/rear-info\/news\.html#news-online-cpu"/);
 assert.match(previewHome,/href="https:\/\/test\.invalid\/rear-info\/sound\.html"/);
 const previewNews=rearInfoPage(readTemplate('news.html'),previewOrigin+'/rear-info/news.html');
