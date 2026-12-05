@@ -139,6 +139,7 @@ try{
  assert.equal(await loginPage.locator('#trMissionLink').getAttribute('href'),base+'/rear-mission/mission.html?v=continue1');
  // A normal page entry still returns to the original Pages homepage.
  const originalHome='https://dreixbefehl-collab.github.io/Zaamd-Web/';
+ const staticHome=await readFile('index.html','utf8');
  await loginPage.goto(base+'/player');
  assert.equal(await loginPage.locator('.home-link').first().getAttribute('href'),originalHome);
  await loginPage.goto(base+'/rear-home');
@@ -153,6 +154,20 @@ try{
   await loginPage.goto(base+path);
   assert.equal(await loginPage.locator('.home-link').first().getAttribute('href'),base+'/rear-home');
  }
+ // Explicit return to the original static origin retains clears in both stores.
+ await loginPage.route(originalHome,r=>r.fulfill({contentType:'text/html',body:staticHome}));
+ await loginPage.goto(originalHome);
+ await loginPage.evaluate(()=>{localStorage.setItem('zaamd-web.progress.v1.mission03','1');localStorage.setItem('classic-only','keep')});
+ await loginPage.goto(base+'/rear-home');
+ await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.mission04','1'));
+ await loginPage.locator('#rearClassicReturn').click();
+ await loginPage.waitForURL(originalHome);
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission04')),'1');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission03')),'1');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('classic-only')),'keep');
+ await loginPage.goto(base+'/rear-home');
+ await loginPage.frameLocator('#rearLineHomeFrame').locator('#backgroundShopOpen').waitFor();
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission04')),'1');
  await loginContext.close();
  await ctx.close();
  console.log('Actual Worker enabled mode: separate guest cookies, registered priority, chat, like inbox, zero CHIP and mobile UI passed');
