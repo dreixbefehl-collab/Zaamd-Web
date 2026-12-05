@@ -457,7 +457,7 @@ try{
  assert.equal(await page.locator('nav').evaluate(el=>el.nextElementSibling.id),'info');
  for(let i=0;i<homeMenuSteps.length;i++){
   assert.equal(await page.locator('nav>.home-menu-guide-focus h2').textContent(),homeMenuSteps[i][0]);
-  assert.match(await page.locator('#homeMenuGuideStep').textContent(),new RegExp((i+1)+' / 10'));
+  assert.match(await page.locator('#homeMenuGuideStep').textContent(),new RegExp((i+1)+' / '+homeMenuSteps.length));
   assert.ok(await page.locator('#homeMenuGuide').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}));
   await page.locator('#homeMenuGuideNext').click();
  }

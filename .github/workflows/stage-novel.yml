@@ -8,7 +8,7 @@ permissions:
 jobs:
   stage:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - name: Stage exact app images
@@ -17,6 +17,10 @@ jobs:
           cp novel.html novel-reader.mjs novel-catalog.mjs novel-preview/
           python3 tools/import-novel.py novel-preview
           node novel-reader.test.mjs
+      - name: Verify real images and reader navigation in mobile Chrome
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node novel-reader-ui.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Chapter1-preview
