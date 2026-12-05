@@ -1,13 +1,15 @@
 # 鋼王騎帝 -ツァームド- WEB EDITION 制作・運営引き継ぎ
 
-最終更新: 2026-12-05 (JST) / プレイヤー欄初回ガイド公開・実機確認完了
+最終更新: 2026-12-05 (JST) / MISSION 02再挑戦ヒント公開・実機確認完了
 
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
-### 運営修正中：MISSION 02「奇妙な援軍」再挑戦ヒント（2026-12-05 JST）
+### 運営修正完了：MISSION 02「奇妙な援軍」再挑戦ヒント（2026-12-05 JST）
 - ユーザー・初見プレイヤーの難易度感想を受け、難易度や15手制限、CPU、盤面を変えず、1回敗北した後の再挑戦時に攻略ヒントを出す方針を承認。文面は「将をタップして、行動範囲を確認しよう！」「将の行動範囲に入らず、周囲の兵を撃破しよう！」「将が自陣に攻め込んだら、兵投入で追い詰めよう！」の3点。
 - prototype/web-novel HEAD a6ccbbd0512d45d0918c4a4b9d1c241ccea502c2 に実装。既存の開始会話直後、操作開始前に吹き出し表示、OKで通常の戦闘開始。初回は非表示。敗北記録は独立した端末内キーに保存し再読込後も保持、クリア後にヒント用フラグのみ消去。既存クリア記録・通信・対人戦績・報酬・本編アプリは変更なし。
-- モバイルで初回非表示、敗北後再挑戦、再読込、ヒント中の操作不可、OK、クリア後の非表示を確認する試験を追加。既存MISSION 02〜08の回帰試験も検証CIに追加。検証Actions 47497421868・47497421841 全成功（MISSION回帰・モバイル・実ローカルWorker合格）。mainを非forceで a6ccbbd0512d45d0918c4a4b9d1c241ccea502c2 に昇格済み。初回本番配信はCloudflareデプロイAPIの504 Gateway Timeoutで失敗し、Pagesも既存配信維持のため停止。検証合格済みの同一コミットでFRIEND 47497784478・Pages 47497784498 の失敗ジョブを再実行済み。再実行のFRIEND 47497784478 はdeploy・account-smokeとも成功。Pages 47497784498 は既存バックエンド確認を通過しサイト構築中。最終公開確認は未完了。無料枠・既存データ・設定は変更なし。Actions [{"id":47497784498,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47497784478,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47497421841,"name":"Stage and verify chapter one","status":"completed","conclusion":"success"},{"id":47497421868,"name":"Test ONLINE CPU practice","status":"completed","conclusion":"success"}]。直前の正常公開は ac7b740cc2400f5240189adf010d0c3344ac5a2c。
+- モバイルで初回非表示、敗北後再挑戦、再読込、ヒント中の操作不可、OK、クリア後の非表示を確認する試験を追加。既存MISSION 02〜08の回帰試験も検証CIに追加。検証Actions 47497421868・47497421841 全成功（MISSION回帰・モバイル・実ローカルWorker合格）。mainを非forceで a6ccbbd0512d45d0918c4a4b9d1c241ccea502c2 に昇格済み。初回本番配信はCloudflareデプロイAPIの504 Gateway Timeoutで失敗し、Pagesも既存配信維持のため停止。検証合格済みの同一コミットでFRIEND 47497784478・Pages 47497784498 の失敗ジョブを再実行済み。再実行のFRIEND 47497784478 はdeploy・account-smokeとも成功。Pages 47497784498 は既存バックエンド確認を通過しサイト構築中。Pagesも再実行で成功。無料枠・既存データ・設定は変更なし。Actions [{"id":47497784498,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47497784478,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47497421841,"name":"Stage and verify chapter one","status":"completed","conclusion":"success"},{"id":47497421868,"name":"Test ONLINE CPU practice","status":"completed","conclusion":"success"}]。直前の正常公開は ac7b740cc2400f5240189adf010d0c3344ac5a2c。
+
+- ユーザーがスマホで敗北後のヒント表示を確認。表示はやや目立たないが現状で了承、追加改修なし。
 
 ### 運営修正完了：プレイヤー欄の初回ガイド（2026-12-05 JST）
 - ユーザーはランキング修正版のスマホ画面を確認し、PLAYER／月間CHIP／六光柱の短い吹き出しナビを承認。初回表示・次へ・戻る・完了・スキップ・任意再表示。通常画面の説明文は増やさない。
@@ -19,7 +21,7 @@
 - 検証ブランチ prototype/web-novel HEAD ea9047c9f95d9fa8131f070f2d5ee242cd20b097：ホームの月間CHIPと六光柱を別枠化、条件は折りたたみ、既存topの称号保持者を同じ応答で表示。指名対戦を既存recordOnlineResultで確定し、勝利10 CHIPは従来通り。既存残高・戦績・装飾・BGM・対戦ルール・無料枠は無変更。単体/統合/実ローカルWorker/モバイル表示の試験を更新。
 - 検証Actions 47493476676・47493476669 は全成功（既存ルール・単体/統合・モバイル・実ローカルWorker合格）。mainを非forceで ea9047c9f95d9fa8131f070f2d5ee242cd20b097 に昇格済み。本番FRIEND 47493832425（deploy・実セッション確認・account-smoke）とPages 47493832424 は全成功。旧正常公開は 261e8e0c66141a1bba9be4b79509a423df21d7da。スマホでのユーザー目視確認は未実施。ユーザーの実データを使った試験はしない。
 - 対象: `dreixbefehl-collab/Zaamd-Web` のみ。公式入口 https://dreixbefehl-collab.github.io/Zaamd-Web/ 、通常は https://zaamd-friend.zaamd-support.workers.dev/rear-home へ移行する。Zaamd2本編・Fumblezとは別作品。Firebaseを再導入しない。
-- 現在のmain/検証済みHEAD: `ac7b740cc2400f5240189adf010d0c3344ac5a2c`（prototype/web-novelから非force昇格済み）。検証・本番Actions全成功。前版の公開確認済み基準はea9047c9f95d9fa8131f070f2d5ee242cd20b097。
+- 現在のmain/検証済みHEAD: `a6ccbbd0512d45d0918c4a4b9d1c241ccea502c2`（検証・本番Actions成功、MISSION 02ヒント実機確認済み）。直前の正常公開はac7b740cc2400f5240189adf010d0c3344ac5a2c。
 - ユーザーは大型制作から運営へ移行する方針を承認。新機能の追加をむやみに行わない。ユーザーはスマホで随時サイトを確認し、出来栄えを高く評価。大型制作は終了し運営へ移行する。残作業は公開後の不具合対応・告知・運営、未確認の実機対人機能の確認。自動試験合格と実機対人確認を混同しない。実機確認のためにユーザーの戦績や残高を勝手に変更しない。
 
 ### 公開済みの主要機能
