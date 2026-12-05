@@ -279,10 +279,10 @@ try{
  assert.equal(won.game.battle.result.winner,'white');assert.equal(won.rewards.win,10);
  const balance=await good(post('/account-api/profile',{},memberCookie));
  assert.equal(balance.body.player.chips,memberAcc.body.player.chips+10);
- assert.equal(balance.body.player.wins,memberAcc.body.player.wins);
+ assert.equal(balance.body.player.wins,memberAcc.body.player.wins+1);
  await call(memberSession,'status');
  const repeated=await good(post('/account-api/profile',{},memberCookie));
- assert.equal(repeated.body.player.chips,balance.body.player.chips);
+ assert.equal(repeated.body.player.chips,balance.body.player.chips);assert.equal(repeated.body.player.wins,balance.body.player.wins);
  const monthly=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal(monthly.status,200);const monthRank=await monthly.json();assert.equal(monthRank.monthlyTop.find(p=>p.name==='対戦検証騎士')?.earned,10);
  await call(memberSession,'leave');
  assert.equal((await post('/rear-watch-api',{action:'read',id:watchRow.watchId},outsider)).status,404);

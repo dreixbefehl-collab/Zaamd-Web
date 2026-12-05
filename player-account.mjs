@@ -106,7 +106,7 @@ export function leaderboard(players,now=Date.now()){
 // must be persisted in the same storage transaction for exactly-once recording.
 export function recordOnlineResult(room,players,now=Date.now()){
  const g=room?.game, winner=g?.battle?.result?.winner;
- if(!room?.autoMatch||room.statsRecorded||g?.phase!=='battle'||!['white','black'].includes(winner)||!['host','guest'].includes(g.white))return false;
+ if((!room?.autoMatch&&room?.rearChallenge!==true)||room.statsRecorded||g?.phase!=='battle'||!['white','black'].includes(winner)||!['host','guest'].includes(g.white))return false;
  const ids=room.playerIds??{},other=g.white==='host'?'guest':'host';
  const winSeat=winner==='white'?g.white:other,loseSeat=winSeat==='host'?'guest':'host';
  const winId=ids[winSeat],loseId=ids[loseSeat];

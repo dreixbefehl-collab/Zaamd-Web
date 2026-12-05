@@ -1,5 +1,5 @@
 // REAR LINE challenges are consent-based, use the existing FRIEND room lifecycle,
-// Award CHIP only after a registered participant wins a completed battle.
+// Completed battles use the same registered-player result settlement as ONLINE.
 import {MAX_ROOMS,WAIT_MS,budgetError,randomCode,transition} from './friend-room.mjs';
 import {sessionPlayer,DELETE_MS} from './player-account.mjs';
 import {activeGuests,guestActor,GUEST_KEY,GUEST_ACTIVE} from './rear-line-guests.mjs';

@@ -65,12 +65,12 @@ const retry={...bonusRoom,interruptionsRecorded:false,interruptionRewards:undefi
 await saveGameState(storage,{retry},{},now+5000);
 assert.equal(data.get(PLAYER_KEY)[0].chips,12);
 assert.equal(data.get(PLAYER_KEY)[0].wins,1);
-// REAR LINE direct matches earn the existing win CHIP amount, without altering ranked ONLINE records.
+// REAR LINE direct matches share ranked ONLINE records and retain the existing win CHIP amount.
 const beforeChallenge=structuredClone(data.get(PLAYER_KEY));
 const challenge={rearChallenge:true,playerIds:{host:id,guest:null},game:{phase:'battle',white:'host',battle:{result:{winner:'white'}}}};
 await saveGameState(storage,{challenge},{},now+6000);
 assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
-assert.equal(data.get(PLAYER_KEY)[0].wins,beforeChallenge[0].wins);
+assert.equal(data.get(PLAYER_KEY)[0].wins,beforeChallenge[0].wins+1);
 assert.equal(data.get(PLAYER_KEY)[0].losses,beforeChallenge[0].losses);
 assert.equal(seatRewards(challenge,'host').win,10);
 await saveGameState(storage,data.get('rooms'),{},now+6001);
@@ -78,9 +78,22 @@ assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
 const guestWin={rearChallenge:true,playerIds:{host:id,guest:null},game:{phase:'battle',white:'host',battle:{result:{winner:'black'}}}};
 await saveGameState(storage,{guestWin},{},now+6002);
 assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
+assert.equal(data.get(PLAYER_KEY)[0].wins,beforeChallenge[0].wins+1);
+assert.equal(data.get(PLAYER_KEY)[0].losses,beforeChallenge[0].losses+1);
 assert.equal(monthlyChipCount(data.get(PLAYER_KEY)[0],now+6002),22);
 assert.equal(monthlyChipCount(data.get(PLAYER_KEY)[1],now+6002),10);
 assert.deepEqual(leaderboard(data.get(PLAYER_KEY),now+6002).monthlyTop.map(p=>p.earned),[22,10]);
+const rankedBefore=structuredClone(data.get(PLAYER_KEY));
+const rankedChallenge={rearChallenge:true,playerIds:{host:id,guest:id2},game:{phase:'battle',white:'host',battle:{result:{winner:'white'}}}};
+await saveGameState(storage,{rankedChallenge},{},now+6003);
+await saveGameState(storage,data.get('rooms'),{},now+6004);
+assert.equal(data.get(PLAYER_KEY)[0].wins,rankedBefore[0].wins+1);
+assert.equal(data.get(PLAYER_KEY)[1].losses,rankedBefore[1].losses+1);
+assert.equal(data.get(PLAYER_KEY)[0].chips,rankedBefore[0].chips+10);
+const same={rearChallenge:true,playerIds:{host:id,guest:id},game:{phase:'battle',white:'host',battle:{result:{winner:'white'}}}};
+await saveGameState(storage,{same},{},now+6005);
+assert.equal(data.get(PLAYER_KEY)[0].wins,rankedBefore[0].wins+1);
+assert.equal(data.get(PLAYER_KEY)[0].chips,rankedBefore[0].chips+10);
 await saveGameState(storage,{}, {},now+181*DAY);
 assert.equal(data.get(PLAYER_KEY).length,0);
 console.log('Server-bound player identities, guest play, atomic result persistence, expiry and FRIEND exclusion passed');
