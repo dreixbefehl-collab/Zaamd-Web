@@ -12,7 +12,9 @@ let runtime=read('./mission02-replay.mjs');
 const ids=["mission02","mission03","mission04","mission05","mission06","mission07","mission08","mission08win"];
 runtime=runtime.replace(/from '(\.\/[^']+)'/g,(_,p)=>{
  const s=read(p);assert.equal(s.split(cached).length,2);
- return 'from '+JSON.stringify(data(s.replace(cached,()=>old.replace('function ranges(i){','function ranges(i){chargeWork();')))));
+ const reference=old.replace('function ranges(i){','function ranges(i){chargeWork();');
+ const moduleSource=s.replace(cached,()=>reference);
+ return 'from '+JSON.stringify(data(moduleSource));
 });
 const {createMissionReplay:uncached}=await import(data(runtime));
 for(const id of ids){
@@ -35,8 +37,8 @@ for(const id of ids){
  assert.ok(moved,id);
 }
 for(const [name,create] of [['uncached',uncached],['cached',createMissionReplay]]){
- const start=performance.now(),g=create('mission05');
+ const start=performance.now(),cpuStart=process.cpuUsage(),g=create('mission05');
  for(const e of mission05Win)assert.ok(g.input(e));
  assert.equal(g.state().winner,'white');
- console.log(JSON.stringify({test:'range_cache_benchmark',mode:name,wallMs:Math.round(performance.now()-start),work:g.work()}));
+ console.log(JSON.stringify({test:'range_cache_benchmark',mode:name,wallMs:Math.round(performance.now()-start),work:g.work(),cpuMs:Math.round((process.cpuUsage(cpuStart).user+process.cpuUsage(cpuStart).system)/1000)}));
 }
