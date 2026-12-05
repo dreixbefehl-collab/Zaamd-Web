@@ -29,6 +29,7 @@ jobs:
           node rear-line-preview.test.mjs
           node rear-line-likes.test.mjs
           node rear-line-guests.test.mjs
+          node rear-line-social.test.mjs
           node player-service.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
