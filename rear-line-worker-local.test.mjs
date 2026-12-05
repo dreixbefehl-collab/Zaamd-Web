@@ -223,6 +223,53 @@ try{
 
  await loginContext.close();
  await ctx.close();
+
+ // Isolated local member and anonymous guest: consent, separate sessions, legal
+ // preparation, a completed result, and a single CHIP receipt.
+ const memberAcc=await good(post('/account-api/register',{name:'対戦検証騎士',password:'local test only 123',agreed:true}));
+ const memberCookie=memberAcc.cookie.split(';')[0],guestCookie=await joinGuest(),outsider=await joinGuest();
+ const memberRoster=(await good(post('/rear-presence',{status:'waiting'},memberCookie))).body.roster;
+ const memberRow=memberRoster.find(x=>x.name==='対戦検証騎士');
+ assert.ok(memberRow);
+ const invite=(await good(post('/rear-challenge',{action:'send',target:memberRow.likeTarget},guestCookie))).body.challenges[0];
+ assert.equal(invite.state,'pending');
+ assert.equal((await post('/rear-challenge',{action:'accept',id:invite.id},outsider)).status,404);
+ const inbox=(await good(post('/rear-presence',{status:'waiting'},memberCookie))).body.challenges;
+ assert.equal(inbox[0].id,invite.id);assert.equal(inbox[0].role,'recipient');
+ await good(post('/rear-challenge',{action:'accept',id:invite.id},memberCookie));
+ const guestSession=(await good(post('/rear-challenge',{action:'enter',id:invite.id},guestCookie))).body.session;
+ const memberSession=(await good(post('/rear-challenge',{action:'enter',id:invite.id},memberCookie))).body.session;
+ assert.equal(guestSession.code,memberSession.code);assert.notEqual(guestSession.token,memberSession.token);
+ assert.equal((await post('/rear-challenge',{action:'enter',id:invite.id},outsider)).status,404);
+ const call=(session,action,extra={})=>good(post('/test-api/'+action,{code:session.code,token:session.token,...extra}));
+ const initial=(await call(memberSession,'status')).body;
+ assert.equal(initial.players.host.name,'名無しの騎士');assert.equal(initial.players.guest.name,'対戦検証騎士');
+ assert.equal(initial.rewards.win,0);
+ await call(guestSession,'ready');
+ let v=(await call(memberSession,'ready')).body;assert.equal(v.game.phase,'rps');
+ assert.ok(v.expiresAt-Date.now()>59*60000);
+ const round=v.game.round;
+ await call(guestSession,'hand',{value:'rock',round});
+ await call(memberSession,'hand',{value:'paper',round});
+ await call(memberSession,'unit',{value:'KING'});
+ await call(guestSession,'unit',{value:'KNIGHT'});
+ await call(memberSession,'side',{value:'white'});
+ for(const [index,value] of [[27,'king'],[31,'servant'],[32,'guard'],[33,'fighter']])await call(memberSession,'place',{side:'white',index,value});
+ await call(memberSession,'confirm',{side:'white'});
+ for(const [index,value] of [[7,'knight'],[1,'scholar'],[2,'general'],[3,'officer']])await call(guestSession,'place',{side:'black',index,value});
+ v=(await call(guestSession,'confirm',{side:'black'})).body;
+ assert.equal(v.game.phase,'battle');
+ await call(guestSession,'leave');
+ const won=(await call(memberSession,'status')).body;
+ assert.equal(won.game.battle.result.winner,'white');assert.equal(won.rewards.win,10);
+ const balance=await good(post('/account-api/profile',{},memberCookie));
+ assert.equal(balance.body.player.chips,memberAcc.body.player.chips+10);
+ assert.equal(balance.body.player.wins,memberAcc.body.player.wins);
+ await call(memberSession,'status');
+ const repeated=await good(post('/account-api/profile',{},memberCookie));
+ assert.equal(repeated.body.player.chips,balance.body.player.chips);
+ await call(memberSession,'leave');
+ console.log('Real local REAR LINE invitation, anonymous match, preparation, victory CHIP and exactly-once settlement passed');
  console.log('Actual Worker enabled mode: separate guest cookies, registered priority, chat, like inbox, zero CHIP and mobile UI passed');
 }catch(e){console.error(logs);throw e}
 finally{if(browser)await browser.close();proc.kill();await pause(500);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}

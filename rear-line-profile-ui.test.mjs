@@ -285,7 +285,7 @@ try{
  await page.route(guideOrigin+'/rear-chat',r=>r.fulfill({json:{messages:[]}}));
  await page.goto(guideOrigin+'/rear-line');
  await page.locator('#rearGuide').waitFor();
- assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 6/);
+ assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 7/);
  assert.match(await page.locator('#rearGuideTitle').textContent(),/ようこそ/);
  assert.equal(await page.locator('#rearGuide').getAttribute('data-arrow'),'up');
  assert.equal(await page.locator('#rearLineWelcome').evaluate(el=>el.nextElementSibling.id),'rearGuide');
@@ -298,6 +298,8 @@ try{
  assert.match(await page.locator('#rearGuideTitle').textContent(),/お気に入り/);
  await page.locator('#rearGuideNext').click();
  assert.match(await page.locator('#rearGuideText').textContent(),/チップは発生しません/);
+ await page.locator('#rearGuideNext').click();
+ assert.match(await page.locator('#rearGuideTitle').textContent(),/挑戦/);
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearChat').evaluate(el=>el.classList.contains('rear-guide-focus')),true);
  assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'rearChat');
@@ -320,14 +322,54 @@ try{
  await page.reload();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
  await page.locator('#rearGuideOpen').click();
- assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 8/);
- for(let i=0;i<6;i++)await page.locator('#rearGuideNext').click();
+ assert.match(await page.locator('#rearGuideStep').textContent(),/1 \/ 9/);
+ for(let i=0;i<7;i++)await page.locator('#rearGuideNext').click();
  assert.match(await page.locator('#rearGuideTitle').textContent(),/プロフィールを彩ろう/);
  assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'backgroundShopOpen');
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'qaEditorOpen');
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
+ // Invitation UI: all network is mocked; ordinary FRIEND and ONLINE sessions stay separate.
+ const inviteOrigin='https://challenge-ui.invalid',inviteId='a'.repeat(8)+'-1111-4222-8333-'+'b'.repeat(12);
+ const targetProfile={...q,name:'名無しの騎士',guest:true,online:true,status:'waiting',canLike:true,likeTarget:'c'.repeat(64)};
+ const offer={id:inviteId,name:'名無しの騎士',role:'sender',state:'pending',expiresAt:Date.now()+180000};
+ let inviteCalls=[];
+ await page.route(inviteOrigin+'/**',async r=>{
+  const u=new URL(r.request().url());
+  if(u.pathname==='/rear-challenge'){
+   const b=r.request().postDataJSON();inviteCalls.push(b);
+   if(b.action==='send')return r.fulfill({json:{challenges:[offer]}});
+   if(b.action==='cancel'||b.action==='decline')return r.fulfill({json:{challenges:[]}});
+   if(b.action==='accept')return r.fulfill({json:{challenges:[{...offer,role:'recipient',state:'accepted'}]}});
+   if(b.action==='enter')return r.fulfill({json:{session:{code:'123456',seat:'guest',token:'d'.repeat(64)}}});
+  }
+  if(u.pathname==='/test')return r.fulfill({contentType:'text/html',body:'<!doctype html><p>接続先</p>'});
+  return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([{...p,canLike:false},targetProfile],{guest:true})});
+ });
+ await page.goto(inviteOrigin+'/rear-line');
+ await page.evaluate(()=>{sessionStorage.setItem('zaamd-friend-session','friend-keep');sessionStorage.setItem('zaamd-online-session','online-keep')});
+ await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
+ assert.equal(await page.locator('#profileChallenge').isVisible(),false);
+ await page.locator('#profileClose').click();
+ await page.getByRole('button',{name:targetProfile.name+'のプロフィール',exact:true}).click();
+ await page.locator('#profileChallenge').click();
+ await page.getByText('対戦を申し込みました！',{exact:true}).waitFor();
+ assert.deepEqual(inviteCalls[0],{action:'send',target:targetProfile.likeTarget});
+ await page.getByRole('button',{name:'取り消す',exact:true}).click();
+ await page.waitForFunction(()=>document.getElementById('rearChallengePanel').hidden);
+ const incoming={...offer,role:'recipient'};
+ await page.evaluate(v=>window.dispatchEvent(new CustomEvent('zaamd-rear-challenges',{detail:[v]})),incoming);
+ await page.getByRole('button',{name:'拒否する',exact:true}).click();
+ await page.waitForFunction(()=>document.getElementById('rearChallengePanel').hidden);
+ await page.evaluate(v=>window.dispatchEvent(new CustomEvent('zaamd-rear-challenges',{detail:[v]})),incoming);
+ await page.getByRole('button',{name:'承諾する',exact:true}).click();
+ await page.getByRole('button',{name:'対戦へ進む',exact:true}).click();
+ await page.waitForURL(inviteOrigin+'/test?challenge=1&rear=1');
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-rear-battle-session'))),{code:'123456',seat:'guest',token:'d'.repeat(64)});
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-friend-session')),'friend-keep');
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-online-session')),'online-keep');
+ assert.deepEqual(inviteCalls.map(x=>x.action),['send','cancel','decline','accept','enter']);
  // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
  const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
  const tourHtml=withHomeMenuGuide('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
