@@ -1,5 +1,6 @@
 // Anonymous REAR LINE actors: separate from accounts, never credited CHIP.
 // Server issues bearer token; only a digest is stored. No public route enabled yet.
+import {validVisitStatus} from './rear-line-presence.mjs';
 import {targetKey} from './rear-line-likes.mjs';
 export const GUEST_KEY='rear-line-guests-v1',GUEST_TTL=24*3600000,GUEST_ACTIVE=5*60000,GUEST_MAX=200;
 const randomHex=bytes=>Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -17,9 +18,18 @@ export async function joinGuest(storage,token,now=Date.now()){
   return {status:200,token:issued};
  });
 }
+export async function touchGuest(storage,token,status,now=Date.now()){
+ if(!validVisitStatus(status))return {status:400};
+ return storage.transaction(async tx=>{
+  const list=activeGuests(await tx.get(GUEST_KEY),now),actor=await guestActor(list,token,now);
+  if(!actor)return {status:401};
+  if(actor.status!==status||now-actor.lastActive>=90000){actor.status=status;actor.lastActive=now;await tx.put(GUEST_KEY,list)}
+  return {status:200};
+ });
+}
 export async function guestRoster(list,actor,now,pvpIds=new Set()){
  return Promise.all(activeGuests(list,now).filter(g=>now-g.lastActive<GUEST_ACTIVE).map(async g=>({
   name:'名無しの騎士',icon:'guest',guest:true,comment:'',background:'default',qa:[],likes:Number.isSafeInteger(g.receivedLikes)?g.receivedLikes:0,
-  likeTarget:await targetKey(g.id),canLike:actor.id!==g.id&&!pvpIds.has(g.id),online:true,status:pvpIds.has(g.id)?'pvp':['waiting','cpu','away'].includes(g.status)?g.status:'away'
+  likeTarget:await targetKey(g.id),canLike:actor.id!==g.id&&!pvpIds.has(g.id),online:true,status:pvpIds.has(g.id)?'pvp':['waiting','cpu','away','pvp'].includes(g.status)?g.status:'away'
  })));
 }
