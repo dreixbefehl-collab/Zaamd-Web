@@ -32,3 +32,5 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node mission05-learning-storage-ui.test.mjs
+      - name: Exercise real Mission 05 in isolated mobile browser
+        run: CHROME_BIN="$(command -v google-chrome)" node mission05-learning-real-ui.test.mjs
