@@ -17,6 +17,14 @@ async function make(id,enabled){
   const act="const m=cpuChoose();if(!m){cpuNote='CPU 待機';end();return}";
   s=exact(s,act,act+"if(m.kind==='deploy'){cpuNote='兵：投入';window.ZaamdBattleSound.play('deploy');cpuApply(m);end();return}");
  }
+ if(enabled==='guarded'){
+  // Rank every ordinary action exactly as before. A deployment may replace
+  // the best ordinary move only if its tactical safety improves, or the
+  // same safety is accompanied by strictly stronger immediate threats.
+  s=exact(s,'let best=null,bestKey=null;','let best=null,bestKey=null,deployBest=null,deployKey=null;');
+  s=exact(s,'if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}',"if(m.kind==='deploy'){if(!deployKey||tacticalCompare(key,deployKey)>0){deployBest=m;deployKey=key}}else if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}");
+  s=exact(s,' return best\n}\nfunction cpuAct()', " if(!best)return deployBest;\n if(deployBest){const a=tacticalCompare(deployKey.slice(0,4),bestKey.slice(0,4)),b=tacticalCompare(deployKey.slice(4,7),bestKey.slice(4,7));if(a>0||(a===0&&b>0))return deployBest;}\n return best\n}\nfunction cpuAct()");
+ }
  s=exact(s,'function cpuChoose(){','let deployTrace=[];\nfunction originalCpuChoose(){');
  s=exact(s,'function cpuAct(){',"function cpuChoose(){const count=cpuCandidates().filter(m=>m.kind==='deploy').length,before=stock.black;const m=originalCpuChoose();deployTrace.push({round,stock:before,candidates:count,chosen:m?.kind??null});return m}\nfunction cpuAct(){");
  const hooks=[
@@ -55,13 +63,13 @@ function run(make,id,seed,limit,layout,probe=false){
 }
 const results=[];
 for(const id of ids){
- const early=['02','03','04'].includes(id),base=await make(id,false),variants=early?[[false,base],[true,await make(id,true)]]:[[false,base]];
+ const early=['02','03','04'].includes(id),base=await make(id,false),variants=early?[[false,base],[true,await make(id,true)],['guarded',await make(id,'guarded')]]:[[false,base]];
  for(const [enabled,create] of variants){
   const probe=run(create,id,7,0,[27,31,32,33],true);
   assert.equal(probe.count,early&&!enabled?0:probe.expected);
   const rows=[];
   // First verify 02–06 in natural play. Later missions receive candidate probes.
-  if(['02','03','04','05','06'].includes(id))for(const [seed,layout] of [[7,[27,31,32,33]],[61,[31,27,33,32]],[311,[32,33,27,31]],[113,[33,32,31,27]]]){
+  if(['02','03','04','05','06'].includes(id))for(const [seed,layout] of [[7,[27,31,32,33]],[61,[31,27,33,32]],[311,[32,33,27,31]],[113,[33,32,31,27]],[197,[27,32,31,33]],[27011,[31,33,32,27]],[27019,[32,31,33,27]],[27031,[33,27,32,31]]]){
    const a=run(create,id,seed,id==='05'?10:id==='06'?25:20,layout);
    rows.push({seed,complete:a.complete,winner:a.winner,round:a.round,work:a.work,reserveTurns:a.trace.filter(t=>t.stock>0).length,eligibleTurns:a.trace.filter(t=>t.candidates>0).length,deploys:a.trace.filter(t=>t.chosen==='deploy').length});
   }
