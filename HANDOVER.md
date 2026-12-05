@@ -5,6 +5,8 @@
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
 ### 2026-12-05 大型アップデートNEWS
+- 【本番昇格】ce87a28f470a96a11e050162ea5b840d063dc06d のStage 47512918126・ONLINE CPU practice 47512918115 ともcompleted/success、旧main e2812540aef03cadd33ae9b3afc8660fdc5d9585 から非force昇格済み。本番両配信の完了確認は未完了。 確認時点の配信: [{"id":47513248551,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47513248501,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。ゲーム・課金・データ変更なし。ユーザーは今日の進展に手応えを感じている。次は配信成功確認、実機LATEST NEWS→記事表示確認。
+
 - ユーザー指示により、検証HEAD ce87a28f470a96a11e050162ea5b840d063dc06d にNEWS記事 news-rear-line-update「大型アップデート！ REAR LINEで広がるツァームドの世界」を追加。REAR LINE交流・プロフィール・指名対戦・対人/解禁済みMISSION観戦、月間CHIP・MISSION報酬、小説第一章12話・音楽18曲・ガイド・COMMUNITYアイコンをまとめ、トップのLATEST NEWSを新記事へ変更。既存小説ニュース・過去記事は保持。rear-line-social.test.mjs の最新記事リンク期待値を更新。ゲーム/通信/課金/データ変更なし。検証CI成功後mainへ非force昇格、FRIEND/Pages配信確認。現在main e2812540aef03cadd33ae9b3afc8660fdc5d9585 維持、記事は未公開。
 
 
