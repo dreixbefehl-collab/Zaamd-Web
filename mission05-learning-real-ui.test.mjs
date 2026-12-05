@@ -30,7 +30,10 @@ function cpuAct()`);
 html=exact(html,'function setup(){','function setup(){learningMemory=learningLife.begin();learningTrace=[];');
 html=exact(html,'function finish(w,why){','function finish(w,why){learningLife.finish(w);');
 const boot="if(progressRead('training')&&progressRead('mission01')&&progressRead('mission02')&&progressRead('mission03')&&progressRead('mission04'))intro();else location.replace('index.html#training');";
-html=exact(html,boot,`window.learningTest={state:()=>({phase,round,turn,animating}),trace:()=>learningTrace,read:()=>learningStore.read(),key:LEARNING_KEY};window.addEventListener('pagehide',()=>learningLife.abandon());`+boot);
+html=exact(html,boot,`window.learningTest={state:()=>({phase,round,turn,animating}),trace:()=>learningTrace,read:()=>learningStore.read(),key:LEARNING_KEY,chooseReply:()=>{
+ const choices=tacticalReplies().filter(m=>['move','merge','melee','shoot','suppress','transform','destroy','deploy'].includes(m.kind));
+ const ranked=choices.map(m=>{const before=tacticalSnapshot();try{tacticalApply(m);if(!alliesAlive())return {m,score:-100000};if(!bossesRemaining())return {m,score:100000};const map=tacticalMap(),k=knightIndex(),dist=i=>Math.abs(i%5-k%5)+Math.abs(Math.floor(i/5)-Math.floor(k/5));return {m,score:-1000*map.black.filter(x=>x.range.has(k)).length+12*Math.min(12,...map.black.map(x=>dist(x.i)))+5*Math.min(12,...map.black.filter(x=>x.p.k==='cannon').map(x=>dist(x.i)))+7*(cells.flat().filter(p=>p.side==='white').length-cells.flat().filter(p=>p.side==='black').length)+3*stock.white+Number(cells[k].length===2)*8}}finally{tacticalRestore(before)}}).sort((a,b)=>b.score-a.score);return ranked[0]?.m||null
+ }};window.addEventListener('pagehide',()=>learningLife.abandon());`+boot);
 // Separate test-only script before original inline IIFE, avoid global collision.
 html=exact(html,'<script>','<script>\n'+learner+'\n'+storage+'\n</script><script>');
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
@@ -74,20 +77,49 @@ try{
  assert.deepEqual(second.trace,first.trace);assert.ok(second.saved.core.pending.length<=1);
  assert.ok(second.saved.core.pending.length===1,'repeated real loss arms one candidate');
  await open();const restored=await page.evaluate(()=>learningTest.read());assert.deepEqual(restored,second.saved);
- // Do not claim a win on a third attempt: only verify that the selected
- // learned branch can actually be reached using the unchanged input prefix.
- const replay=createMissionReplay('mission05');let changed=false;
+ // Follow the known legal input prefix until the learned move is used.
+ const replay=createMissionReplay('mission05');let changed=false,prefix=0;
  for(const [kind,index] of mission05Win){
   const before=replay.state();if(!replay.input([kind,index]))break;const after=replay.state();
-  await page.locator(kind==='board'?'#lcBoard > button':'#lcActions > button').nth(index).click();
+  await page.locator(kind==='board'?'#lcBoard > button':'#lcActions > button').nth(index).click();prefix++;
   if(after.phase!=='end'&&after.round!==before.round)await page.waitForFunction(n=>{const s=learningTest.state();return s.round===n&&s.turn==='white'&&!s.animating||s.phase!=='play'},after.round,{timeout:15000});
   else if(after.phase!=='end')await page.waitForFunction(()=>!learningTest.state().animating);
   const state=await page.evaluate(()=>({trace:learningTest.trace(),state:learningTest.state()}));
   if(state.trace.some(t=>t.changed)){changed=true;break}
   if(state.state.phase!=='play')break;
  }
- assert.equal(changed,true,'a learned alternative is applied in real battle');
- assert.deepEqual(await page.evaluate(()=>learningTest.read()),second.saved,'incomplete third battle cannot alter persisted learning');
+ assert.equal(changed,true);
+ const beforeResult=await page.evaluate(()=>learningTest.read());
+ assert.deepEqual(beforeResult,second.saved,'unfinished third battle has not saved learning');
+ async function finishLegally(){
+  for(let i=0;i<10;i++){
+   const s=await page.evaluate(()=>learningTest.state());
+   if(s.phase!=='play')break;
+   assert.equal(s.turn,'white');
+   const m=await page.evaluate(()=>learningTest.chooseReply());
+   assert.ok(m,'legal continuation exists');
+   const board=i=>page.locator('#lcBoard > button').nth(i).click();
+   const action=async text=>{const b=page.locator('#lcActions > button').filter({hasText:text});assert.equal(await b.count(),1);await b.click()};
+   if(m.kind==='deploy'){await action(/^兵投入 /);await board(m.j)}
+   else {await board(m.i);if(m.kind==='transform')await action(new RegExp('^変形 '+m.form+'$'));else if(m.kind==='destroy')await action(/^制圧破壊$/);else{await board(m.j);if(m.kind!=='move')await action(new RegExp('^'+({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind])+'$'))}}
+   await page.waitForFunction(n=>{const s=learningTest.state();return s.phase!=='play'||(s.round>n&&s.turn==='white'&&!s.animating)},s.round,{timeout:15000});
+  }
+  if((await page.evaluate(()=>learningTest.state())).phase==='finale')for(let i=0;i<3;i++)await page.locator('.mission-story button').click({timeout:15000});
+  const title=page.locator('.lc-result-side > strong');await title.waitFor();return {title:await title.textContent(),round:await page.evaluate(()=>learningTest.state().round),saved:await page.evaluate(()=>learningTest.read())};
+ }
+ const third=await finishLegally();
+ assert.ok(['CLEAR','FAILED'].includes(third.title));assert.ok(third.saved);
+ assert.equal(third.saved.core.pending.length<=second.saved.core.pending.length+1,true);
+ // Counterfactual uses the same input prefix, then the same deterministic
+ // legal reply policy, without learning. It is a single paired scenario.
+ await page.evaluate(()=>localStorage.removeItem(learningTest.key));await open();
+ for(const [kind,index] of mission05Win.slice(0,prefix)){
+  const s=await page.evaluate(()=>learningTest.state());
+  await page.locator(kind==='board'?'#lcBoard > button':'#lcActions > button').nth(index).click();
+  await page.waitForFunction(()=>!learningTest.state().animating);
+  if((await page.evaluate(()=>learningTest.state())).turn==='black')await page.waitForFunction(n=>{const s=learningTest.state();return s.phase!=='play'||(s.round>n&&s.turn==='white'&&!s.animating)},s.round,{timeout:15000});
+ }
+ const baseline=await finishLegally();
  assert.deepEqual(errors,[]);assert.deepEqual(apiRequests,[]);
- console.log('Real mobile mission experiment: two legal baseline wins, one learned candidate, reload, actual changed CPU action and no reward/API traffic. Third outcome not tested.');
+ console.log(JSON.stringify({experiment:'real_mission_completed_pair',learned:third.title,learnedRound:third.round,baseline:baseline.title,baselineRound:baseline.round,prefix,note:'One legal continuation pair, not general strength proof.'}));
 }finally{await browser.close()}
