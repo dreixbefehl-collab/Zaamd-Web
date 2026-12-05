@@ -126,3 +126,60 @@ for(const seed of [7,61,311]){
  second.push({seed,original:summary(original),trials:candidates.length,cpuWins:winning.length,compared});
 }
 console.log(JSON.stringify({experiment:'earlier_branch_shared_prefix',second,note:'Exploratory offline sample only; selecting an alternative using future outcomes is not yet a runtime learning algorithm'}));
+
+// Third experiment: a conservative selection gate, with separate screening
+// and untouched validation continuations. Only one override per learned line.
+// This is an offline design study, not a browser-side learning implementation.
+const third=[];
+for(const seed of [7,61,311]){
+ const original=run(new Map(),'safe',greedy(seed));
+ assert.equal(original.winner,'white');
+ const proposals=[];
+ for(const x of original.trace){
+  const round=Number(x.stateKey.split(':',1)[0]);
+  if(round>6)continue;
+  const alternatives=x.eligible.filter(a=>a!==x.chosen).slice(0,3);
+  for(let n=0;n<alternatives.length;n++){
+   const memory=new Map([[x.stateKey,[x.chosen,...alternatives.slice(0,n)]]]);
+   proposals.push({round,index:n,memory});
+  }
+ }
+ const trainingSeeds=[1409,1523,1667,1777,1901,2027];
+ const validationSeeds=[2203,2347,2477,2609,2741,2857,2999,3109,3251,3389,3517,3659];
+ const baselineCache=new Map();
+ const base=(round,forkSeed)=>{
+  const k=round+':'+forkSeed;
+  if(!baselineCache.has(k))baselineCache.set(k,run(new Map(),'safe',greedy(seed,round,forkSeed)));
+  return baselineCache.get(k);
+ };
+ const passed=[];let tested=0,screened=0,work=0;
+ for(const c of proposals){
+  const repeat=run(c.memory,'safe',greedy(seed));tested++;work+=repeat.work;
+  if(repeat.winner!=='black'||!summary(repeat).changed)continue;
+  screened++;
+  const trials=trainingSeeds.map(forkSeed=>{
+   const before=base(c.round,forkSeed),after=run(c.memory,'safe',greedy(seed,c.round,forkSeed));
+   work+=after.work;assert.ok(summary(after).changed>0);
+   return {before:before.winner,after:after.winner};
+  });
+  const regressions=trials.filter(x=>x.before==='black'&&x.after!=='black').length;
+  const gains=trials.filter(x=>x.before!=='black'&&x.after==='black').length;
+  if(regressions===0&&gains>0)passed.push({...c,gains,repeat:summary(repeat)});
+ }
+ // No access to the validation outcomes until the selection is locked.
+ passed.sort((a,b)=>b.gains-a.gains||a.round-b.round||a.index-b.index);
+ const chosen=passed[0];
+ let validation=[];
+ if(chosen){
+  validation=validationSeeds.map(forkSeed=>{
+   const before=base(chosen.round,forkSeed),after=run(chosen.memory,'safe',greedy(seed,chosen.round,forkSeed));
+   assert.ok(summary(after).changed>0);
+   return {forkSeed,before:before.winner,after:after.winner,changed:summary(after).changed};
+  });
+ }
+ third.push({seed,tested,screened,passed:passed.length,screeningWork:work,
+ chosen:chosen?{round:chosen.round,alternative:chosen.index,gains:chosen.gains,repeat:chosen.repeat}:null,
+ validation,validationRegressions:validation.filter(x=>x.before==='black'&&x.after!=='black').length,
+ validationGains:validation.filter(x=>x.before!=='black'&&x.after==='black').length});
+}
+console.log(JSON.stringify({experiment:'conservative_selection_blind_validation',third,note:'No changes to game. Screening uses synthetic continuations and is not yet a practical device-side algorithm. Validation failures mean reject or redesign, not tune on these same holdouts.'}));
