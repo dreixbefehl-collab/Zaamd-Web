@@ -25,7 +25,7 @@ html=exact(html,' return best\n}\nfunction cpuAct()',` if(!best)return best;
 function cpuAct()`);
 html=exact(html,'function setup(){','function setup(){learningMemory=learningLife.begin();learningTrace=[];');
 html=exact(html,'function finish(w,why){','function finish(w,why){learningLife.finish(w);');
-const boot="if(progressRead('training')&&progressRead('mission01')&&progressRead('mission02')&&progressRead('mission03')&&progressRead('mission04'))intro();else location.replace('index.html#training');";
+const boot="if(progressRead('training')&&progressRead('mission01')&&progressRead('mission02')&&progressRead('mission03')&&progressRead('mission04'))intro();";
 html=exact(html,boot,`window.learningTest={state:()=>({phase,round,turn,animating}),trace:()=>learningTrace,read:()=>learningStore.read(),key:LEARNING_KEY,chooseReply:()=>{
  const choices=tacticalReplies().filter(m=>['move','merge','melee','shoot','suppress','transform','destroy','deploy'].includes(m.kind));
  const ranked=choices.map(m=>{const before=tacticalSnapshot();try{tacticalApply(m);if(!alliesAlive())return {m,score:-100000};if(!bossesRemaining())return {m,score:100000};const map=tacticalMap(),k=knightIndex(),dist=i=>Math.abs(i%5-k%5)+Math.abs(Math.floor(i/5)-Math.floor(k/5));return {m,score:-1000*map.black.filter(x=>x.range.has(k)).length+12*Math.min(12,...map.black.map(x=>dist(x.i)))+5*Math.min(12,...map.black.filter(x=>x.p.k==='cannon').map(x=>dist(x.i)))+7*(cells.flat().filter(p=>p.side==='white').length-cells.flat().filter(p=>p.side==='black').length)+3*stock.white+Number(cells[k].length===2)*8}}finally{tacticalRestore(before)}}).sort((a,b)=>b.score-a.score);return ranked[0]?.m||null
