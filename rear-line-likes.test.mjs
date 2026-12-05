@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {monthlyChipCount} from './player-account.mjs';
 import {sendLike,readLikes,ackLikes,weekKey,likeCount,targetKey,recentLikeAt} from './rear-line-likes.mjs';
 const sunday=Date.parse('2026-12-06T23:59:59+09:00'),monday=sunday+1000;
 assert.notEqual(weekKey(sunday),weekKey(monday));
@@ -30,7 +31,7 @@ assert.equal(ackLikes(b,first.batch.id),true);assert.equal(ackLikes(b,first.batc
 const second=readLikes(b);assert.deepEqual(second.batch.items,[{name:'A',count:1,chips:1}]);
 assert.equal(ackLikes(b,second.batch.id),true);assert.equal(readLikes(b).batch,null);
 assert.equal(likeCount(b),15);assert.equal(like(a,b,monday).reward,1);assert.equal(like(a,b,monday).reward,1);assert.equal(like(a,b,monday).reward,0);
-assert.equal(b.chips,8);
+assert.equal(b.chips,8);assert.equal(monthlyChipCount(b,monday),8);
 const guest={...player('e','名無しの騎士'),guest:true};
 const guest2={...player('f','名無しの騎士'),guest:true};
 const registered=player('9','REGISTERED');

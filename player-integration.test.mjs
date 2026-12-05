@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {registerPlayer,DAY,leaderboard} from './player-account.mjs';
+import {registerPlayer,DAY,leaderboard,monthlyChipCount} from './player-account.mjs';
 import {accountIdentity,readSession,sessionCookie,publicSeats,settleResults,saveGameState,PLAYER_KEY,COOKIE,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {matchTransition} from './friend-match.mjs';
 import {transition} from './friend-room.mjs';
@@ -78,6 +78,9 @@ assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
 const guestWin={rearChallenge:true,playerIds:{host:id,guest:null},game:{phase:'battle',white:'host',battle:{result:{winner:'black'}}}};
 await saveGameState(storage,{guestWin},{},now+6002);
 assert.equal(data.get(PLAYER_KEY)[0].chips,beforeChallenge[0].chips+10);
+assert.equal(monthlyChipCount(data.get(PLAYER_KEY)[0],now+6002),22);
+assert.equal(monthlyChipCount(data.get(PLAYER_KEY)[1],now+6002),10);
+assert.deepEqual(leaderboard(data.get(PLAYER_KEY),now+6002).monthlyTop.map(p=>p.earned),[22,10]);
 await saveGameState(storage,{}, {},now+181*DAY);
 assert.equal(data.get(PLAYER_KEY).length,0);
 console.log('Server-bound player identities, guest play, atomic result persistence, expiry and FRIEND exclusion passed');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {monthlyChipCount} from './player-account.mjs';
 import {issueCpuTicket,lookupCpuTicket,settleCpuTicket,TICKET_TTL} from './player-cpu-reward.mjs';
 const now=100000,p={id:'player-a',wins:7,losses:2},other={id:'player-b'};
 assert.equal(issueCpuTicket(p,'__proto__',now).error,'invalid_ticket');
@@ -25,5 +26,5 @@ for(const [i,difficulty,reward] of [[0,'NORMAL',1],[1,'HARD',3],[2,'GAMER',5]]){
 }
 const {ticket}=issueCpuTicket(p,'HARD',now+40000);
 assert.equal(settleCpuTicket(p,ticket.id,{verified:true,won:false,difficulty:'HARD',elapsed:1000},now+41000).receipt.awarded,0);
-assert.equal(p.chips,9);
-console.log('CPU reward tickets: all rewards, expiration, identity, difficulty, duplicate settlement and ranking exclusion passed');
+assert.equal(p.chips,9);assert.equal(monthlyChipCount(p,now+41000),9);
+console.log('CPU reward tickets: all rewards, expiration, identity, difficulty, duplicate settlement, monthly CHIP counting and ONLINE ranking exclusion passed');

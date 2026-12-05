@@ -229,7 +229,7 @@ try{
  await step('status',host);await step('leave',host);
  const result=(await good(acct('profile',{},cookie))).body.player;
  assert.equal(result.wins,1);assert.equal(result.losses,0);assert.equal(result.chips,13);
- const final=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal((await final.json()).top[0].net,1);
+ const final=await fetch(base+'/account-ranking',{cache:'no-store'});const finalRank=await final.json();assert.equal(finalRank.top[0].net,1);assert.equal(finalRank.monthlyTop[0].earned,13);
  const forum=(action,data={},cookie='')=>post('/community-api/'+action,data,cookie,base,'192.0.2.5');
  const thread=(await good(forum('create',{title:'交流テスト',body:'本人の投稿',name:'偽名',registered:false},cookie))).body;
  assert.equal((await forum('post',{id:thread.id,body:'なりすまし',name:'アーキン',registered:true,verifiedName:'アーキン'})).body.error,'reserved_name');

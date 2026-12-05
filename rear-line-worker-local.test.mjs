@@ -283,6 +283,7 @@ try{
  await call(memberSession,'status');
  const repeated=await good(post('/account-api/profile',{},memberCookie));
  assert.equal(repeated.body.player.chips,balance.body.player.chips);
+ const monthly=await fetch(base+'/account-ranking',{cache:'no-store'});assert.equal(monthly.status,200);const monthRank=await monthly.json();assert.equal(monthRank.monthlyTop.find(p=>p.name==='対戦検証騎士')?.earned,10);
  await call(memberSession,'leave');
  assert.equal((await post('/rear-watch-api',{action:'read',id:watchRow.watchId},outsider)).status,404);
  console.log('Real local REAR LINE invitation, anonymous match, preparation, victory CHIP and exactly-once settlement passed');

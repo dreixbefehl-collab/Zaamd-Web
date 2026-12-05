@@ -21,7 +21,7 @@ try{
  const page=await browser.newPage({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2});
  await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/*.webp',route=>route.fulfill({contentType:'image/webp',body:execFileSync('unzip',['-p','Zaamd_Profile_Icons.zip',new URL(route.request().url()).pathname.split('/Zaamd-Web/')[1]])}));
  await page.route('https://zaamd-friend.zaamd-support.workers.dev/rear-home-ready',route=>route.fulfill({status:503,json:{ready:false},headers:{'Access-Control-Allow-Origin':'*'}}));
- await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,month:'2026-12',top:[],monthlyTop:Array.from({length:7},(_,i)=>({name:'騎士'+i,earned:60-i*5}))},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('**/account-api/*',async route=>{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
   if(action==='register'){registerCalls++;assert.equal(Object.hasOwn(body,'passwordConfirm'),false);if(body.agreed===true&&body.password===password){signed=true;return route.fulfill({json:{player}})}}
@@ -34,7 +34,8 @@ try{
  });
  await page.goto(origin+'/');await page.waitForFunction(()=>document.querySelector('#playerCount').textContent==='9');
  assert.equal(await page.locator('#playerRanking tr').count(),6);
- assert.equal(await page.locator('#playerRanking tr').first().innerText(),'1\t騎士0\t9／1\t+8');
+  assert.equal(await page.locator('#rankingMonth').innerText(),'2026年12月 獲得CHIPランキング');
+ assert.equal(await page.locator('#playerRanking tr').first().innerText(),'1\t騎士0\t60 CHIP');
  assert.ok(await page.locator('#lcOpen').isVisible());
  await page.locator('#trOpen').click();assert.equal(await page.locator('#playerHub').isVisible(),false);
  await page.locator('#trBack').click();assert.equal(await page.locator('#playerHub').isVisible(),true);
