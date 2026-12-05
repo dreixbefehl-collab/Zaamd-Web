@@ -20,7 +20,7 @@ const readLocal=String.raw`function read(key){for(const type of ['localStorage',
 const writeLocal=String.raw`function write(key,value){for(const type of ['localStorage','sessionStorage'])try{window[type].setItem(key,value);if(window[type].getItem(key)===value)return true}catch{}return false}`;
 const constants='const PROGRESS_PREFIX='+JSON.stringify(PROGRESS_PREFIX)+';const PROGRESS_KEYS='+JSON.stringify(PROGRESS_KEYS)+';';
 export function progressImportScript(){
- return '<script>(()=>{'+constants+readLocal+writeLocal+parseProgressFragment.toString()+mergeProgress.toString()+String.raw`const incoming=parseProgressFragment(location.hash);if(!incoming)return;if(!mergeProgress(incoming.keys,read,write))return;try{history.replaceState(null,'',location.pathname+location.search+(incoming.training?'#training':''))}catch{}})();</script>`;
+ return '<script>(()=>{'+constants+readLocal+writeLocal+parseProgressFragment.toString()+mergeProgress.toString()+String.raw`const incoming=parseProgressFragment(location.hash);if(!incoming)return;if(!mergeProgress(incoming.keys,read,write))return;try{history.replaceState(null,'',location.origin+location.pathname+location.search+(incoming.training?'#training':''))}catch{}})();</script>`;
 }
 // Prototype entry: first-party navigation, fragment contains only fixed offline flags.
 export function progressEntryScript(destination){
