@@ -1,3 +1,5 @@
+import {withMenuGuide} from './menu-guide.mjs';
+import {playerCommunityPage} from './community-page.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -224,6 +226,43 @@ try{
  assert.match(await page.locator('#rearGuideTitle').textContent(),/プロフィールを彩ろう/);
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
+ // Menu guides appear only when their own section is opened, then stay closed on reload.
+ const menuOrigin='https://menu-guide.invalid';
+ const menuHtml=withMenuGuide('<!doctype html><html><head></head><body><section id="trPage" hidden><button>TOP MENU</button><h2>TRAINING</h2></section><section id="lcPage" hidden><button>TOP MENU</button><h2>LOCAL</h2></section></body></html>',menuOrigin+'/rear-home');
+ await page.route(menuOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:menuHtml}));
+ await page.goto(menuOrigin+'/rear-home');
+ assert.equal(await page.locator('[data-guide="training"] .menu-guide-panel').isVisible(),false);
+ await page.evaluate(()=>{document.getElementById('trPage').hidden=false});
+ await page.locator('[data-guide="training"] .menu-guide-panel').waitFor();
+ await page.locator('[data-guide="training"] .menu-guide-close').click();
+ await page.evaluate(()=>{document.getElementById('trPage').hidden=true;document.getElementById('lcPage').hidden=false});
+ await page.locator('[data-guide="local"] .menu-guide-panel').waitFor();
+ await page.reload();
+ await page.evaluate(()=>{document.getElementById('trPage').hidden=false});
+ assert.equal(await page.locator('[data-guide="training"] .menu-guide-panel').isVisible(),false);
+ await page.locator('[data-guide="training"] .menu-guide-toggle').click();
+ assert.equal(await page.locator('[data-guide="training"] .menu-guide-panel').isVisible(),true);
+ // Verify real COMMUNITY rendering of registered, historical, guest and deleted posts.
+ const forumOrigin='https://community-icon.invalid',threadId='1'.repeat(24);
+ await page.route(forumOrigin+'/**',async r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/community')return r.fulfill({contentType:'text/html',body:playerCommunityPage});
+  if(path.endsWith('/list'))return r.fulfill({json:{threads:[{id:threadId,title:'アイコン試験',count:4,updated:0}],enabled:true}});
+  if(path.endsWith('/read'))return r.fulfill({json:{enabled:true,thread:{id:threadId,title:'アイコン試験',locked:false,posts:[
+   {n:1,name:'騎士A',registered:true,icon:'king',body:'投稿',at:0},
+   {n:2,name:'騎士B',registered:true,body:'旧投稿',at:0},
+   {n:3,name:'名無しの騎士',icon:'king',body:'ゲスト',at:0},
+   {n:4,deleted:true,registered:true,icon:'king',body:'',at:0}]}}});
+  if(path==='/account-api/profile')return r.fulfill({status:401,json:{error:'unauthorized'}});
+  return r.fulfill({json:{enabled:true}});
+ });
+ await page.goto(forumOrigin+'/community');
+ await page.getByRole('button',{name:/アイコン試験/}).click();
+ await page.locator('#post-1 .post-avatar').waitFor();
+ assert.match(await page.locator('#post-1 .post-avatar').getAttribute('src'),/\/king\.webp$/);
+ assert.match(await page.locator('#post-2 .post-avatar').getAttribute('src'),/\/guest\.webp$/);
+ assert.match(await page.locator('#post-3 .post-avatar').getAttribute('src'),/\/guest\.webp$/);
+ assert.equal(await page.locator('#post-4 .post-avatar').count(),0);
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
 }finally{await browser.close()}
