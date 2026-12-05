@@ -45,6 +45,11 @@ try{
  assert.equal((await good(post('/rear-chat',{action:'read'},rc))).body.messages[0].mine,false);
  assert.equal((await post('/rear-background',{action:'read'},ga)).status,403);
  assert.equal((await post('/rear-qa',{action:'read'},ga)).status,403);
+ await good(post('/rear-favorites',{target:target.likeTarget,enabled:true},ga));
+ assert.equal((await good(post('/rear-presence',{status:'waiting'},ga))).body.roster[0].favorite,true);
+ assert.equal((await good(post('/rear-presence',{status:'waiting'},gb))).body.roster.find(x=>x.name==='検証騎士').favorite,false);
+ assert.equal((await post('/rear-favorites',{target:other.likeTarget,enabled:true},ga)).status,400);
+ await good(post('/rear-favorites',{target:target.likeTarget,enabled:false},ga));
  await good(post('/rear-qa',{action:'read'},rc));await good(post('/rear-background',{action:'read'},rc));
  await good(post('/rear-presence',{status:'pvp'},gb));
  assert.equal((await send(ga,other)).status,409);
