@@ -97,6 +97,9 @@ try{
  const panel=page.frameLocator('#rearLineHomeFrame');
  await panel.locator('#rearGuestNotice').waitFor();
  assert.equal(await page.locator('#rearLineHome').isVisible(),true);
+ assert.equal(await page.locator('#rearMusicPlayer').isVisible(),true);
+ assert.equal(await page.locator('#rearMusicTrack option').count(),14);
+ assert.equal(await page.locator('#bgm').evaluate(el=>el.paused),true);
  assert.equal(await panel.locator('#rearRosterScroll').isVisible(),true);
  assert.equal(await page.locator('#rearLineHomeFrame').evaluate(el=>el.clientHeight),580);
  assert.equal(await page.locator('#rearLineHomeFrame').getAttribute('src'),base+'/rear-line?embedded=1');

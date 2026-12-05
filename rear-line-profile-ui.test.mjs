@@ -1,3 +1,4 @@
+import {withRearMusic,soundCatalog} from './rear-line-music.mjs';
 import {withHomeMenuGuide,homeMenuSteps} from './rear-line-menu-guide.mjs';
 import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
@@ -328,6 +329,57 @@ try{
  assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'qaEditorOpen');
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
+ // Music uses the actual homepage controller and SOUND catalogue, without media traffic.
+ const musicOrigin='https://music-test.invalid',homeAudio=await readFile('index.html','utf8'),soundHtml=await readFile('sound.html','utf8'),catalog=soundCatalog(soundHtml);
+ assert.equal(catalog.length,14);
+ const audioStart=homeAudio.indexOf("const audio=document.getElementById('bgm')"),audioEnd=homeAudio.indexOf('const units=',audioStart);
+ assert.ok(audioStart>=0&&audioEnd>audioStart);
+ const fixture='<html><head></head><body><button id="bgmToggle"></button><button id="lcBGM"></button><audio id="bgm" preload="none"></audio><div id="trMusicName"></div><div id="lcMusicName"></div><iframe id="rearLineHomeFrame"></iframe><script>'+homeAudio.slice(audioStart,audioEnd)+'const units=[];window.testScene=musicSwitch;</script></body></html>';
+ const musicHtml=withRearMusic(fixture,soundHtml);
+ const musicContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+ try{
+  await musicContext.addInitScript(()=>{let paused=true;Object.defineProperty(HTMLMediaElement.prototype,'paused',{get(){return paused}});HTMLMediaElement.prototype.play=function(){paused=false;this.dispatchEvent(new Event('play'));return Promise.resolve()};HTMLMediaElement.prototype.pause=function(){paused=true;this.dispatchEvent(new Event('pause'))};HTMLMediaElement.prototype.load=function(){}});
+  const mp=await musicContext.newPage(),musicErrors=[];mp.on('pageerror',e=>musicErrors.push(e.message));
+  await mp.route('**/*',r=>r.request().resourceType()==='document'&&r.request().url().startsWith(musicOrigin)?r.fulfill({contentType:'text/html',body:musicHtml}):r.abort());
+  await mp.goto(musicOrigin+'/rear-home');
+  assert.equal(await mp.locator('#rearMusicTrack option').count(),14);
+  assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'false');
+  const select=mp.locator('#rearMusicTrack'),mode=mp.locator('#rearMusicMode'),audio=mp.locator('#bgm');
+  await select.selectOption('9');
+  assert.match(await audio.getAttribute('src'),/STREET%20FLOWER2.mp3/);
+  assert.equal(await audio.evaluate(el=>el.paused),true);
+  await mp.locator('#rearMusicPlay').click();
+  assert.equal(await audio.evaluate(el=>el.paused),false);
+  assert.match(await mp.locator('#rearMusicState').textContent(),/STREET FLOWER/);
+  await mode.selectOption('all');
+  assert.equal(await audio.evaluate(el=>el.loop),false);
+  await audio.dispatchEvent('ended');
+  assert.equal(await select.inputValue(),'10');
+  assert.match(await audio.getAttribute('src'),/community-bgm\/community-01.mp3/);
+  await mp.locator('#rearMusicPrev').click();
+  assert.equal(await select.inputValue(),'9');
+  await mode.selectOption('shuffle');
+  await mp.locator('#rearMusicNext').click();
+  assert.notEqual(await select.inputValue(),'9');
+  await mp.locator('#rearMusicPrev').click();
+  assert.equal(await select.inputValue(),'9');
+  await mode.selectOption('repeat');
+  assert.equal(await audio.evaluate(el=>el.loop),true);
+  await mp.evaluate(()=>window.testScene('battle'));
+  assert.equal(await audio.evaluate(el=>el.loop),false);
+  assert.ok(!(await audio.getAttribute('src')).includes('STREET'));
+  assert.equal(await mp.locator('audio').count(),1);
+  await mp.evaluate(()=>window.testScene('menu'));
+  assert.match(await audio.getAttribute('src'),/STREET%20FLOWER2.mp3/);
+  assert.equal(await audio.evaluate(el=>el.loop),true);
+  await mp.locator('#rearMusicPlay').click();
+  assert.equal(await audio.evaluate(el=>el.paused),true);
+  await mp.reload();
+  assert.equal(await select.inputValue(),'9');
+  assert.equal(await mode.inputValue(),'repeat');
+  assert.equal(await audio.evaluate(el=>el.paused),true);
+  assert.deepEqual(musicErrors,[]);
+ }finally{await musicContext.close()}
  // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
  const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
  const tourHtml=withHomeMenuGuide('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
