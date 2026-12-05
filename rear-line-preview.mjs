@@ -77,7 +77,7 @@ export async function previewLikes(storage,session,input={},now=Date.now(),acces
   if(typeof input.target!=='string'||!/^[a-f0-9]{64}$/.test(input.target))return fail(400,'invalid_target');
   let target=null;for(const p of [...players,...guests.filter(g=>now-g.lastActive<GUEST_ACTIVE)]){if(validId(p.id)&&await targetKey(p.id)===input.target){target=p;break}}
   const result=sendLike(actor,target,now,pvpIds,input.requestId);
-  if(result.error)return fail(result.error==='target_in_pvp'?409:400,result.error);
+  if(result.error)return fail(400,result.error);
   if(!result.duplicate)await persistSocial(tx,players,guests,access);
   return {status:200,body:{ok:true,likes:likeCount(target),duplicate:!!result.duplicate}};
  });
@@ -116,7 +116,7 @@ export async function previewRoster(storage,session,now=Date.now(),access=null){
   const registered=(await Promise.all(players.filter(p=>now-p.lastActive<DELETE_MS)
    .map(async p=>{
     const {icon,comment}=profileFields(p),{name,wins,losses,net}=publicPlayer(p);
-    return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),favorite:favorites.has(p.id),canFavorite:p.id!==actor.id,priorityAt:recentLikeAt(actor,p.id,now,onlineSince(state?.visits?.[p.id],now)),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id&&!pvpIds.has(p.id),background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
+    return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),favorite:favorites.has(p.id),canFavorite:p.id!==actor.id,priorityAt:recentLikeAt(actor,p.id,now,onlineSince(state?.visits?.[p.id],now)),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id,background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
      ...visitState(p,state?.visits,now,pvpIds),...(p.id===actor.id?{online:true,sortAt:now,status:pvpIds.has(p.id)?'pvp':'waiting'}:{})};
    })))
    .sort((a,b)=>Number(b.online)-Number(a.online)||b.sortAt-a.sortAt||a.name.localeCompare(b.name))
