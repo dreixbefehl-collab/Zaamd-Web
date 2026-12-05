@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-social-')),base='http://127.0.0.1:8792';
 const cfg='wrangler-rear.local-test.jsonc',community='wrangler-community.rear-test.jsonc';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1'};
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HOME_LAUNCH:'0'};
 await writeFile(cfg,JSON.stringify(config));
 await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8792','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
