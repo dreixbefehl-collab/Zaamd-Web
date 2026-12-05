@@ -54,6 +54,10 @@ jobs:
           unzip -o Zaamd_Web_DATABASE_assets.zip -d site
           unzip -o Zaamd_Profile_Icons.zip 'assets/profile-icons/*.webp' -d site
           for icon in king attendant guard fighter knight scholar general officer emperor cannon sword shield guest; do test -s "site/assets/profile-icons/$icon.webp"; done
+          unzip -tq Zaamd_Profile_Backgrounds.zip
+          unzip -o Zaamd_Profile_Backgrounds.zip 'assets/profile-backgrounds/*.webp' -d site
+          for bg in wasteland hangar palace moonflowers crystal aurora teddy hotspring vault; do test -s "site/assets/profile-backgrounds/$bg.webp"; done
+          test "$(find site/assets/profile-backgrounds -type f -name '*.webp' | wc -l)" -eq 9
           mkdir -p site/community-bgm
           unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
           test "$(find site/community-bgm -type f -name '*.mp3' | wc -l)" -eq 4
