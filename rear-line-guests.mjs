@@ -10,10 +10,10 @@ export async function guestActor(list,token,now){if(typeof token!=='string'||!/^
 export async function joinGuest(storage,token,now=Date.now()){
  return storage.transaction(async tx=>{
   const list=activeGuests(await tx.get(GUEST_KEY),now),prior=await guestActor(list,token,now);
-  if(prior){prior.lastActive=now;await tx.put(GUEST_KEY,list);return {status:200,token}}
+  if(prior){if(now-prior.lastActive>=GUEST_ACTIVE)prior.onlineSince=now;else prior.onlineSince??=prior.lastActive;prior.lastActive=now;await tx.put(GUEST_KEY,list);return {status:200,token}}
   if(list.length>=GUEST_MAX)return {status:429};
   const issued=randomHex(32),id=randomHex(16);
-  list.push({id,tokenHash:await digest(issued),guest:true,name:'名無しの騎士',lastActive:now,status:'waiting'});
+  list.push({id,tokenHash:await digest(issued),guest:true,name:'名無しの騎士',lastActive:now,onlineSince:now,status:'waiting'});
   await tx.put(GUEST_KEY,list);
   return {status:200,token:issued};
  });
@@ -23,7 +23,7 @@ export async function touchGuest(storage,token,status,now=Date.now()){
  return storage.transaction(async tx=>{
   const list=activeGuests(await tx.get(GUEST_KEY),now),actor=await guestActor(list,token,now);
   if(!actor)return {status:401};
-  if(actor.status!==status||now-actor.lastActive>=90000){actor.status=status;actor.lastActive=now;await tx.put(GUEST_KEY,list)}
+  if(actor.status!==status||now-actor.lastActive>=90000){if(now-actor.lastActive>=GUEST_ACTIVE)actor.onlineSince=now;else actor.onlineSince??=actor.lastActive;actor.status=status;actor.lastActive=now;await tx.put(GUEST_KEY,list)}
   return {status:200};
  });
 }
