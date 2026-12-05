@@ -54,6 +54,20 @@ try{
  await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...p,background:'vault'});
  await page.getByRole('button',{name:p.name+'のプロフィール',exact:true}).click();
  assert.match(await page.locator('.profile-card').evaluate(el=>el.style.backgroundImage),/vault\.webp/);
+ await page.locator('#profileClose').click();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('zaamd-rear-chat',{detail:{messages:[{id:'demo',name:'<b>相手</b>',icon:'guest',text:'<img src=x onerror=alert(1)>',at:Date.now(),mine:false}]}})));
+ assert.equal(await page.locator('#rearChatList strong').textContent(),'<b>相手</b>');
+ assert.equal(await page.locator('#rearChatList .chat-body img').count(),0);
+ assert.equal(await page.locator('#rearChatList button').count(),0);
+ await page.route('https://rear-line.invalid/rear-chat',async r=>{const b=r.request().postDataJSON();return r.fulfill({json:{messages:b.action==='delete'?[]:[{id:'demo2',name:'Zar1.',icon:'guest',text:b.text??'hello',at:Date.now(),mine:true}]}})});
+ await page.locator('#chatInput').fill('対戦しよう！');
+ await page.locator('#chatSend').click();
+ await page.getByText('送信しました。',{exact:true}).waitFor();
+ assert.equal(await page.locator('#chatInput').inputValue(),'');
+ assert.equal(await page.locator('#rearChatList .chat-body div').textContent(),'対戦しよう！');
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'自分のコメントを削除'}).click();
+ await page.getByText('まだコメントはありません。',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
 }finally{await browser.close()}
