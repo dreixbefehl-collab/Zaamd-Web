@@ -214,6 +214,37 @@ try{
  await page.waitForFunction(()=>!document.getElementById('profileLike').disabled);
  assert.equal(limitedCalls,1);
  assert.ok(await page.locator('#rear-limit-notice').count());
+ // Soft-budget throttling must survive state changes, forced login refresh and tab resume.
+ const throttleOrigin='https://rear-throttle.invalid';
+ const throttlePage=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+ try{
+  await throttlePage.addInitScript(()=>{window.testNow=Date.now();Date.now=()=>window.testNow});
+  let pulses=[];
+  await throttlePage.route(throttleOrigin+'/**',r=>{
+   if(new URL(r.request().url()).pathname==='/rear-presence'){
+    pulses.push(r.request().postDataJSON().status);
+    return r.fulfill({json:{pollMs:120000,roster:[]}});
+   }
+   return r.fulfill({contentType:'text/html',body:withPresence('<!doctype html><html><head></head><body><script>let game=null,session=null,paired=false;window.testPulses=0;window.addEventListener("zaamd-rear-roster",()=>window.testPulses++);window.beginMatch=()=>{game={battle:{}}};</script></body></html>',true)});
+  });
+  await throttlePage.goto(throttleOrigin+'/test');
+  await throttlePage.waitForFunction(()=>window.testPulses===1);
+  assert.deepEqual(pulses,['away']);
+  await throttlePage.evaluate(()=>{
+   window.testNow+=30000;window.beginMatch();
+   document.dispatchEvent(new Event('pointerdown'));
+   window.dispatchEvent(new Event('zaamd-player-authenticated'));
+   document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await throttlePage.waitForTimeout(250);
+  assert.deepEqual(pulses,['away']);
+  await throttlePage.evaluate(()=>{
+   window.testNow+=90001;
+   document.dispatchEvent(new Event('pointerdown'));
+  });
+  await throttlePage.waitForFunction(()=>window.testPulses===2);
+  assert.deepEqual(pulses,['away','pvp']);
+ }finally{await throttlePage.close()}
  // First visit, replay, completion and guest/member guide differences.
  const guideOrigin='https://guide-test.invalid';
  await page.route(guideOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:rearLinePreviewPage([p,q],{guest:true,embedded:true,guide:true})}));
