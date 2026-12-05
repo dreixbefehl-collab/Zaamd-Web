@@ -24,10 +24,10 @@ export function mountNovel(doc,win,entries){
  let pos=null,loaded=false;
  const read=()=>{try{return savedPosition(catalog,JSON.parse(win.localStorage.getItem(NOVEL_KEY)||'null'))}catch{return null}};
  function save(){try{win.localStorage.setItem(NOVEL_KEY,JSON.stringify(pos))}catch{}}
- function list(){reader.hidden=true;index.hidden=false;const v=read();$('continueNovel').hidden=!v;if(v)$('continueNovel').textContent='続きを読む — '+catalog.find(e=>e.id===v.id).title+' '+(v.page+1)+'ページ';}
+ function list(){reader.hidden=true;index.hidden=false;const v=read();$('continueNovel').hidden=!v;if(v)$('continueNovel').textContent='続きを読む — '+catalog.find(e=>e.id===v.id).title+' '+(v.page===0&&catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?'表紙':(catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?v.page:v.page+1)+'ページ');}
  function render(next,scroll=true){
   if(!next)return;pos=next;loaded=false;index.hidden=true;reader.hidden=false;
-  const ep=catalog.find(x=>x.id===pos.id),label=(pos.page+1)+' / '+ep.pages.length;
+  const ep=catalog.find(x=>x.id===pos.id),label=pos.page===0&&ep.pages[0].endsWith('/000.jpg')?'表紙':((ep.pages[0].endsWith('/000.jpg')?pos.page:pos.page+1)+' / '+(ep.pages[0].endsWith('/000.jpg')?ep.pages.length-1:ep.pages.length));
   $('novelTitle').textContent='第'+ep.chapter+'章 第'+ep.episode+'話　'+ep.title;
   $('novelPosition').textContent=$('novelPositionBottom').textContent=label;
   for(const id of ['novelPrev','novelPrevBottom'])$(id).disabled=!stepPosition(catalog,pos,-1);
@@ -39,7 +39,7 @@ export function mountNovel(doc,win,entries){
  for(const id of ['novelPrev','novelPrevBottom'])$(id).onclick=()=>render(stepPosition(catalog,pos,-1));
  for(const id of ['novelNext','novelNextBottom'])$(id).onclick=()=>render(stepPosition(catalog,pos,1));
  $('novelRetry').onclick=()=>render(pos,false);$('novelBack').onclick=list;$('continueNovel').onclick=()=>render(read());
- let last=null,section=null;for(const e of catalog){if(last!==e.chapter){section=doc.createElement('section');section.className='chapter';const title=doc.createElement('h2');title.textContent='第'+e.chapter+'章';section.append(title);$('novelChapters').append(section);last=e.chapter}const b=doc.createElement('button');b.className='episode';b.type='button';b.textContent='第'+e.episode+'話　'+e.title;const small=doc.createElement('small');small.textContent=e.pages.length+'ページ';b.append(small);b.onclick=()=>render({id:e.id,page:0});section.append(b)}
+ let last=null,section=null;for(const e of catalog){if(last!==e.chapter){section=doc.createElement('section');section.className='chapter';const title=doc.createElement('h2');title.textContent='第'+e.chapter+'章';section.append(title);$('novelChapters').append(section);last=e.chapter}const b=doc.createElement('button');b.className='episode';b.type='button';b.textContent='第'+e.episode+'話　'+e.title;const small=doc.createElement('small');small.textContent=(e.pages.length-(e.pages[0].endsWith('/000.jpg')?1:0))+'パネル';b.append(small);b.onclick=()=>render({id:e.id,page:0});section.append(b)}
  $('novelEmpty').hidden=!!catalog.length;list();
 }
 if(typeof document!=='undefined')mountNovel(document,window,novelEpisodes);

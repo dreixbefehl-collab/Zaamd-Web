@@ -1,0 +1,24 @@
+name: Stage and verify chapter one
+on:
+  push:
+    branches: [prototype/web-novel]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage exact app images
+        run: |
+          mkdir -p novel-preview
+          cp novel.html novel-reader.mjs novel-catalog.mjs novel-preview/
+          python3 tools/import-novel.py novel-preview
+          node novel-reader.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chapter1-preview
+          path: novel-preview
+          retention-days: 3
