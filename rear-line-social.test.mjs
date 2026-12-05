@@ -15,7 +15,7 @@ const previewOrigin='https://test.invalid';
 const readTemplate=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
 const previewHome=rearHomePage(readTemplate('index.html'),previewOrigin+'/rear-home');
 assert.ok(readTemplate('index.html').includes(progressImportScript()));
-assert.ok(readTemplate('index.html').includes(staticLaunchScript()));
+assert.ok(readTemplate('index.html').includes(staticLaunchScript(true)));
 assert.ok(!readTemplate('index.html').includes('</script>})();</script>'));
 assert.ok(previewHome.includes('href="https://dreixbefehl-collab.github.io/Zaamd-Web/?classic=1"'));
 assert.ok(previewHome.includes('id="rearClassicReturn"'));
