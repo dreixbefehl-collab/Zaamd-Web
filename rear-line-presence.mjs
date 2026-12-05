@@ -24,7 +24,7 @@ export async function recordVisit(storage,session,now=Date.now(),status='away'){
  });
 }
 export function activePvpIds(rooms,now){
- return new Set(Object.values(rooms??{}).filter(r=>r.expiresAt>now&&r.guest&&!r.game?.battle?.result).flatMap(r=>Object.values(r.playerIds??{})).filter(Boolean));
+ return new Set(Object.values(rooms??{}).filter(r=>r.expiresAt>now&&r.guest&&!r.game?.battle?.result).flatMap(r=>[...Object.values(r.playerIds??{}),...Object.values(r.rearActorIds??{})]).filter(Boolean));
 }
 export function visitState(p,visits,now,pvpIds=new Set()){
  const v=readVisit(visits?.[p.id]),at=v?.at;
