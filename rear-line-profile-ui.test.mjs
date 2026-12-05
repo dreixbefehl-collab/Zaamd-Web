@@ -179,6 +179,28 @@ try{
  assert.equal(await page.locator('.rear-like-notice').count(),1);
  await page.waitForFunction(()=>document.querySelectorAll('.rear-like-notice').length===1);
  assert.ok(acks>=1);
+ // Embedded REAR LINE sends one notification to its own same-origin home.
+ const noticeOrigin='https://rear-notice.invalid';
+ let embeddedAcks=0;
+ await page.route(noticeOrigin+'/**',r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/rear-home')return r.fulfill({contentType:'text/html',body:withPresence('<!doctype html><html><head><meta charset="utf-8"></head><body><header><iframe id="rearLineHomeFrame" src="/rear-line"></iframe></header></body></html>',true)});
+  if(path==='/rear-line')return r.fulfill({contentType:'text/html',body:withPresence('<!doctype html><html><head><meta charset="utf-8"></head><body>REAR LINE</body></html>',true)});
+  if(path==='/rear-likes'){embeddedAcks++;assert.equal(r.request().postDataJSON().id,'embedded-batch');return r.fulfill({json:{ok:true}})}
+  return r.fulfill({json:{ok:true}});
+ });
+ await page.goto(noticeOrigin+'/rear-home');
+ const frame=page.frameLocator('#rearLineHomeFrame');
+ await frame.locator('body').waitFor();
+ await page.waitForFunction(()=>window.zaamdRearNoticeReady===true&&document.getElementById('rearLineHomeFrame').contentWindow.zaamdRearNoticeReady===true);
+ const embeddedAck=page.waitForResponse(r=>r.url()===noticeOrigin+'/rear-likes');
+ await frame.locator('body').evaluate((_,batch)=>window.dispatchEvent(new CustomEvent('zaamd-rear-likes',{detail:batch})),{...batch,id:'embedded-batch'});
+ await page.locator('.rear-like-notice').waitFor();
+ assert.equal(await page.locator('.rear-like-spark').count(),24);
+ assert.equal(await frame.locator('.rear-like-notice').count(),0);
+ await page.waitForFunction(()=>sessionStorage.getItem('rear-like-notice:embedded-batch')==='1');
+ await embeddedAck;
+ assert.equal(embeddedAcks,1);
  // One actual daily-limit response suppresses further manual and automatic requests.
  let limitedCalls=0;
  await page.route('https://rear-line.invalid/pause-test',r=>r.fulfill({contentType:'text/html',body:rearLinePreviewPage([{...p,canLike:false},{...q,likeTarget:'b'.repeat(64),canLike:true}])}));
