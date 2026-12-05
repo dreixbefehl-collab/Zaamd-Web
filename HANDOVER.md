@@ -397,3 +397,6 @@
 ## リアライン通信軽量化（2026-12-05）
 - prototype/rear-line-qa HEAD c801c8115e1674e5a419de9a000a412bded41d94。サーバーで閲覧者ごとの一覧・コメントの内容タグを算出し、前回と同一なら本文を省略。変更時は全内容返却、通知/報酬・認証・優先表示の仕様と更新周期は維持。クライアントは公開モードのみタグを送信。単体試験に同一時の省略・コメント変更時の再送・不正タグ拒否を追加。ローカルHTTP追加試験の更新はツールでブロックされたため未実施。途中コミットはskip ciで新規試験は未実行。サーバー呼出回数/DB読取回数そのものの削減は未実施。
 - 前回MISSION試験run 47470562348: [{"name":"gamer-reply-experiment","id":145517865959,"status":"completed","conclusion":"success","failed":[]},{"name":"gamer-experiment","id":145517866090,"status":"completed","conclusion":"success","failed":[]},{"name":"local-worker","id":145517866117,"status":"completed","conclusion":"success","failed":[]},{"name":"test","id":145517866128,"status":"completed","conclusion":"success","failed":[]}]。main未変更・公開フラグOFF。次は既存試験結果の確認と未検証事項、現行トップの統合・実機確認。
+
+## リアライン問い合わせ頻度調整（2026-12-05）
+- prototype/rear-line-qa HEAD 4839a2bab795248854d35648eac59011d9d21bd4、Actions [{"id":47471016471,"status":"queued","conclusion":null}]。公開モードで活動中の待機画面は20秒、2分以上操作なしの待機・CPU・離席は60秒、対人戦中120秒。タブ非表示中は既存どおり停止し、再表示/状態変更時は短い間隔制限内で速やかに更新。従来のOFFLINE判定5分、優先表示、CHIP、対人中通知保留は維持。待機時20秒→60秒の定常ポーリング回数は180→60回/時（70%弱減、通信費の実測値ではない）。旧モードの120秒間隔は維持。前回の同一内容送信省略を含め単体試験追加、今回CI未確認。実際のCloudflare無料枠内に収まるかは利用者数・他のAPI呼び出し・DB・対戦通信を含め検証が必要。main未変更・公開フラグOFF。現在の公式トップと進行データを維持する本番統合、実機テスト、負荷試験は残る。
