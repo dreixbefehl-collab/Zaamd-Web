@@ -41,6 +41,11 @@ assert.equal((await call(null,h,{action:'pulse',status:'pvp'},now+1000)).status,
 assert.equal((await send(null,g,other.likeTarget,now+1000)).status,409);
 map.set('rooms',{x:{expiresAt:now+60000,guest:'paired',playerIds:{host:b.id}}});
 assert.equal((await send(null,g,reg.likeTarget)).status,409);map.delete('rooms');
+const guestId=map.get(GUEST_KEY).find(x=>x.id!==map.get(GUEST_KEY)[0].id).id;
+map.set('rooms',{x:{expiresAt:now+60000,guest:'paired',rearActorIds:{guest:guestId}}});
+await call(null,h,{action:'pulse',status:'cpu'},now+1500);
+assert.equal((await send(null,g,other.likeTarget,now+1500)).status,409);
+map.delete('rooms');
 assert.equal((await call(null,h,{action:'pulse',status:'cpu'},now+2000)).status,200);
 assert.equal((await send(null,g,other.likeTarget,now+2000)).status,200);
 await call(sa,null,{action:'pulse',status:'waiting'},now+2000);
