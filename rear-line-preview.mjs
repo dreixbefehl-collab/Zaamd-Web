@@ -2,7 +2,7 @@ import {sessionPlayer,profileFields,publicPlayer,titleHolders,SECHS_TITLE,DELETE
 import {VISIT_KEY,visitState,activePvpIds,STATUS_LABELS} from './rear-line-presence.mjs';
 import {backgroundFields,backgroundShop,changeBackground,BACKGROUNDS_READY} from './rear-line-background.mjs';
 import {qaEditor,publicQA,saveQA} from './rear-line-qa.mjs';
-import {sendLike,readLikes,ackLikes,likeCount,targetKey} from './rear-line-likes.mjs';
+import {sendLike,readLikes,ackLikes,likeCount,targetKey,recentLikeAt} from './rear-line-likes.mjs';
 import {GUEST_KEY,activeGuests,guestActor,guestRoster,GUEST_ACTIVE} from './rear-line-guests.mjs';
 const OWNER_KEY='rear-line-preview-owner-v1';
 const EXISTING_BEFORE=Date.parse('2026-12-05T00:00:00+09:00');
@@ -96,13 +96,16 @@ export async function previewRoster(storage,session,now=Date.now(),access=null){
   const registered=(await Promise.all(players.filter(p=>now-p.lastActive<DELETE_MS)
    .map(async p=>{
     const {icon,comment}=profileFields(p),{name,wins,losses,net}=publicPlayer(p);
-    return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id&&!pvpIds.has(p.id),background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
+    return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),priorityAt:recentLikeAt(actor,p.id,now),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id&&!pvpIds.has(p.id),background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
      ...visitState(p,state?.visits,now,pvpIds),...(p.id===actor.id?{online:true,sortAt:now,status:pvpIds.has(p.id)?'pvp':'waiting'}:{})};
    })))
    .sort((a,b)=>Number(b.online)-Number(a.online)||b.sortAt-a.sortAt||a.name.localeCompare(b.name))
    .map(({sortAt,...visible})=>visible);
   const anonymous=await guestRoster(guests,actor,now,pvpIds);
-  return [...registered.filter(p=>p.online),...anonymous,...registered.filter(p=>!p.online)];
+  const guestPriority=new Map(await Promise.all(guests.map(async g=>[await targetKey(g.id),recentLikeAt(actor,g.id,now)])));
+  const online=[...registered.filter(p=>p.online),...anonymous.map(p=>({...p,priorityAt:guestPriority.get(p.likeTarget)??0}))];
+  online.sort((a,b)=>(b.priorityAt??0)-(a.priorityAt??0));
+  return [...online,...registered.filter(p=>!p.online)].map(({priorityAt,...visible})=>visible);
  });
 }
 export const CHAT_KEY='rear-line-chat-v1',CHAT_MAX=30,CHAT_TTL=24*60*60_000,CHAT_COOLDOWN=10_000;
