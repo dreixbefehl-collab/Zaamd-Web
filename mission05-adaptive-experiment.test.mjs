@@ -254,8 +254,31 @@ for(const seq of sequences){
    const serialized=JSON.stringify(learner.snapshot()),copy=createLearner(JSON.parse(serialized));
    assert.deepEqual([...copy.memory()],[...learner.memory()]);
    assert.deepEqual(copy.snapshot(),learner.snapshot());
+   const priorStats={...learner.stats};learner=copy;Object.assign(learner.stats,priorStats);
   }
  }
+ // Test confirmed memory on new continuations that actually reach the learned
+ // position; unrelated random openings often exercise no learned decision.
+ const shared=[],confirmedMemory=new Map(learner.snapshot().accepted),seenKeys=new Set();
+ for(const seed of [...new Set(seq.seeds)]){
+  const origin=run(confirmedMemory,'safe',greedy(seed));
+  for(const x of origin.trace){
+   if(!x.changed||!confirmedMemory.has(x.stateKey)||seenKeys.has(x.stateKey))continue;
+   seenKeys.add(x.stateKey);
+   const round=Number(x.stateKey.split(':',1)[0]);
+   const without=new Map(confirmedMemory);without.delete(x.stateKey);
+   const trials=[];
+   for(const forkSeed of [5501,5651,5801,5953,6101,6257,6407,6551]){
+    const player=greedy(seed,round,forkSeed);
+    const original=run(new Map(),'safe',player),prior=run(without,'safe',player),actual=run(confirmedMemory,'safe',player);
+    const applied=actual.trace.some(t=>t.stateKey===x.stateKey&&t.changed);
+    assert.ok(applied,'shared prefix must exercise the chosen memory');
+    trials.push({forkSeed,original:original.winner,prior:prior.winner,actual:actual.winner,applied});
+   }
+   shared.push({seed,round,trials,originalRegressions:trials.filter(t=>t.original==='black'&&t.actual!=='black').length,priorRegressions:trials.filter(t=>t.prior==='black'&&t.actual!=='black').length,originalGains:trials.filter(t=>t.original!=='black'&&t.actual==='black').length});
+  }
+ }
+ console.log(JSON.stringify({experiment:'confirmed_memory_shared_prefix',sequence:seq.name,confirmed:confirmedMemory.size,exercised:seenKeys.size,shared}));
  const holdouts=[];
  for(const seed of [4019,4133,4253,4391,4513,4637,4751,4871,4999,5107,5227,5347]){
   const old=run(new Map(),'safe',greedy(seed)),game=run(new Map(learner.snapshot().accepted),'safe',greedy(seed));
