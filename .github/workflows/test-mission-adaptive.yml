@@ -58,6 +58,7 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node mission05-learning-worker-local.test.mjs
+          LEARNING_DISABLED=1 CHROME_BIN="$(command -v google-chrome)" node mission05-learning-worker-local.test.mjs
   soldier-deployment:
     runs-on: ubuntu-latest
     timeout-minutes: 5
