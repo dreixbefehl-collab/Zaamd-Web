@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+const dir=await mkdtemp(join(tmpdir(),'zaamd-social-')),base='http://127.0.0.1:8792';
+const cfg='wrangler-rear.local-test.jsonc',community='wrangler-community.rear-test.jsonc';
+const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1'};
+await writeFile(cfg,JSON.stringify(config));
+await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
+const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8792','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+let logs='';for(const s of [proc.stdout,proc.stderr])s.on('data',x=>logs=(logs+x.toString()).slice(-5000));
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function post(path,body,cookie='',origin=base){
+ const res=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','Origin':origin,'Cookie':cookie},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')};
+}
+const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r));return r};
+let browser;
+try{
+ let ready=false;for(let i=0;i<40;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
+ assert.equal((await post('/rear-social',{action:'join'})).status,404);
+ assert.equal((await post('/rear-chat',{action:'read'})).status,401);
+ assert.equal((await post('/rear-chat',{action:'read'},'','https://example.invalid')).status,403);
+ assert.equal((await post('/rear-presence',{status:'waiting'},'__Host-zaamd-player=bad')).status,401);
+ const joinGuest=async()=>{const res=await fetch(base+'/rear-line');assert.equal(res.status,200,await res.clone().text());const cookie=res.headers.get('set-cookie');assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Strict/);const html=await res.text();assert.match(html,/名無しの騎士として参加中/);return cookie.split(';')[0]};
+ const ga=await joinGuest(),gb=await joinGuest();assert.notEqual(ga,gb);
+ const acc=await good(post('/account-api/register',{name:'検証騎士',password:'test password 123',agreed:true}));
+ const rc=acc.cookie.split(';')[0];
+ const rp=await fetch(base+'/rear-line',{headers:{Cookie:rc+'; '+ga}});
+ assert.equal(rp.status,200);assert.equal(rp.headers.get('set-cookie'),null);assert.ok(!(await rp.text()).includes('id="rearGuestNotice"'));
+ const roster=(await good(post('/rear-presence',{status:'waiting'},ga))).body.roster;
+ const target=roster.find(x=>x.name==='検証騎士'),other=roster.find(x=>x.guest&&x.canLike),self=roster.find(x=>x.guest&&!x.canLike);
+ assert.ok(target&&other&&self);
+ const send=(cookie,target)=>post('/rear-likes',{action:'send',target:target.likeTarget,requestId:crypto.randomUUID()},cookie);
+ assert.equal((await send(ga,self)).status,400);
+ await good(send(ga,target));await good(send(ga,other));await good(send(rc,self));
+ const received=(await good(post('/rear-likes',{action:'read'},rc))).body.batch;assert.equal(received.items[0].name,'名無しの騎士');assert.equal(received.items[0].chips,0);
+ await good(post('/rear-likes',{action:'ack',id:received.id},rc));
+ const chat=(await good(post('/rear-chat',{action:'post',text:'こんにちは！'},ga))).body.messages[0];
+ assert.equal(chat.name,'名無しの騎士');assert.equal(chat.mine,true);
+ assert.equal((await post('/rear-chat',{action:'delete',id:chat.id},gb)).status,404);
+ assert.equal((await good(post('/rear-chat',{action:'read'},rc))).body.messages[0].mine,false);
+ assert.equal((await post('/rear-background',{action:'read'},ga)).status,403);
+ assert.equal((await post('/rear-qa',{action:'read'},ga)).status,403);
+ await good(post('/rear-qa',{action:'read'},rc));await good(post('/rear-background',{action:'read'},rc));
+ await good(post('/rear-presence',{status:'pvp'},gb));
+ assert.equal((await send(ga,other)).status,409);
+ await good(post('/rear-presence',{status:'cpu'},gb));await good(send(ga,other));
+ // Real browser receives its own cookie and renders public guest UI without third-party cookies.
+ browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('https://dreixbefehl-collab.github.io/**',r=>r.abort());
+ await page.goto(base+'/rear-line');
+ await page.locator('#rearGuestNotice').waitFor();
+ assert.equal(await page.locator('#backgroundShopOpen').isVisible(),false);
+ await page.getByRole('button',{name:'検証騎士のプロフィール',exact:true}).click();
+ await page.locator('#profileLike').click();
+ await page.getByText('いいねを送りました！',{exact:true}).waitFor();
+ await page.locator('#profileClose').click();
+ await page.locator('#chatInput').fill('スマホ試験');
+ await page.locator('#chatSend').click();
+ await page.locator('#rearChatList').getByText('スマホ試験',{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);
+ const wallet=await good(post('/account-api/profile',{},rc));assert.equal(wallet.body.player.chips??0,acc.body.player.chips??0);
+ await ctx.close();
+ console.log('Actual Worker enabled mode: separate guest cookies, registered priority, chat, like inbox, zero CHIP and mobile UI passed');
+}catch(e){console.error(logs);throw e}
+finally{if(browser)await browser.close();proc.kill();await pause(500);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}
