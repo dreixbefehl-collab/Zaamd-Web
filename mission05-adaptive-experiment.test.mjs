@@ -907,6 +907,29 @@ if(process.env.ADAPTIVE_STAGE==='15'){
   }
   return g.state().phase==='end'?'ended':'turn_limit';
  }}
+ // Audit individual alternative decisions against the video-derived policy.
+ // A single loss can authorize only one new lesson in the live candidate;
+ // this offline search measures whether its restricted candidate pool has
+ // a useful answer at all. No candidate is installed in production.
+ const referenceEvents=[],reference=run(new Map(),'safe',videoPolicy(173,referenceEvents));
+ const sweeps=[];
+ if(reference.winner==='white'){
+  for(const x of reference.trace){
+   if(Number(x.stateKey.split(':')[0])>=10)continue;
+   const alternatives=x.eligible.filter(a=>a!==x.base).slice(0,3);
+   for(const [index,choice] of alternatives.entries()){
+    const memory=new Map([[x.stateKey,[x.base,...alternatives.slice(0,index)]]]);
+    const games=[];
+    for(const seed of [173,307,419]){
+     const events=[],a=run(memory,'safe',videoPolicy(seed,events));
+     assert.equal(a.phase,'end');
+     games.push({seed,winner:a.winner,round:a.round,changed:a.trace.some(t=>t.changed)});
+    }
+    sweeps.push({round:Number(x.stateKey.split(':')[0]),base:JSON.parse(x.base),choice:JSON.parse(choice),games});
+   }
+  }
+ }
+ console.log(JSON.stringify({experiment:'video_strategy_candidate_sweep',baseline:reference.winner,baselineRound:reference.round,candidates:sweeps,note:'Restricted alternatives at exact observed states, tested on three legal continuations; no production changes.'}));
  const rows=[],kv=new Map(),store=createLearningStore({getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)}),life=createLearningLifecycle({store,createLearner:createWinAwareLearner});
  for(let i=0;i<20;i++){
   const seed=173,baseEvents=[],events=[],old=run(new Map(),'safe',videoPolicy(seed,baseEvents)),actual=run(life.begin(),'safe',videoPolicy(seed,events));
