@@ -1,5 +1,5 @@
 import {addChips,DELETE_MS} from './player-account.mjs';
-export const WEEK_CAP=5,SENDER_CAP=3;
+export const WEEK_CAP=5,SENDER_CAP=3,NOTICE_LIMIT=5;
 export const weekKey=now=>Math.floor((now+9*3600000+3*86400000)/(7*86400000));
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const safeCount=n=>Number.isSafeInteger(n)&&n>=0?n:0;
@@ -25,21 +25,47 @@ export function sendLike(sender,target,now,pvpIds,requestId){
  priority.push([sender.id,now]);
  target.recentLikeSenders=Object.fromEntries(priority.sort((a,b)=>b[1]-a[1]).slice(0,400));
  const inbox=target.likeInbox??{pending:[],batch:null};
- const pending=Array.isArray(inbox.pending)?inbox.pending:[];
  const source=sender.guest===true?'anonymous':sender.id;
- const entry=pending.find(v=>v.sender===source);
- if(entry){entry.count++;entry.chips+=reward;entry.name=sender.name}else pending.push({sender:source,name:sender.name,count:1,chips:reward});
- target.likeInbox={pending,batch:inbox.batch??null};
+ const oldPending=Array.isArray(inbox.pending)?inbox.pending:[];
+ const summary=compactNotice([...oldPending,{sender:source,name:sender.name,count:1,chips:reward}],safeCount(inbox.omittedCount),safeCount(inbox.omittedChips));
+ target.likeInbox={pending:summary.items,omittedCount:summary.omittedCount,omittedChips:summary.omittedChips,batch:inbox.batch??null};
  sender.likeRequests=[...recent,{id:requestId,at:now}].slice(-256);
  return {reward};
+}
+// Keep only the five latest individual likes. Older entries retain their
+// full counts and CHIP totals without growing the stored notification queue.
+// Legacy grouped records have no per-like timestamps: retain their known order.
+function compactNotice(entries,omittedCount=0,omittedChips=0){
+ const items=[];
+ let remaining=NOTICE_LIMIT;
+ for(let i=entries.length-1;i>=0;i--){
+  const entry=entries[i],count=safeCount(entry?.count),chips=Math.min(count,safeCount(entry?.chips));
+  if(!count)continue;
+  const keep=Math.min(count,remaining),keptChips=Math.min(chips,keep);
+  omittedCount+=count-keep;omittedChips+=chips-keptChips;
+  if(keep){items.unshift({sender:entry.sender,name:entry.name,count:keep,chips:keptChips});remaining-=keep}
+ }
+ return {items,omittedCount,omittedChips};
+}
+function publicNotice(batch){
+ const compact=compactNotice(Array.isArray(batch.items)?batch.items:[],safeCount(batch.omittedCount),safeCount(batch.omittedChips));
+ const groups=new Map();
+ let totalChips=compact.omittedChips;
+ for(const entry of [...compact.items].reverse()){
+  totalChips+=entry.chips;
+  const group=groups.get(entry.sender);
+  if(group){group.count+=entry.count;group.chips+=entry.chips}
+  else groups.set(entry.sender,{name:entry.name,count:entry.count,chips:entry.chips});
+ }
+ return {id:batch.id,items:[...groups.values()],omittedCount:compact.omittedCount,totalChips};
 }
 export function readLikes(p){
  const inbox=p.likeInbox;
  if(!inbox)return {batch:null,changed:false};
  let changed=false;
- if(!inbox.batch&&inbox.pending?.length){inbox.batch={id:crypto.randomUUID(),items:inbox.pending};inbox.pending=[];changed=true}
+ if(!inbox.batch&&(inbox.pending?.length||inbox.omittedCount)){const summary=compactNotice(inbox.pending??[],safeCount(inbox.omittedCount),safeCount(inbox.omittedChips));inbox.batch={id:crypto.randomUUID(),...summary};inbox.pending=[];inbox.omittedCount=0;inbox.omittedChips=0;changed=true}
  const batch=inbox.batch;
- return {changed,batch:batch?{id:batch.id,items:batch.items.map(({name,count,chips})=>({name,count,chips}))}:null};
+ return {changed,batch:batch?publicNotice(batch):null};
 }
 export function ackLikes(p,id){
  if(!p.likeInbox?.batch||p.likeInbox.batch.id!==id)return false;
