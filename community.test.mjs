@@ -22,17 +22,24 @@ assert.ok(page.includes("遊び方・ルール"));assert.ok(page.includes("textC
 new Function(page.match(/<script>([\s\S]*?)<\/script>/)[1]);
 console.log("Community tests passed: closed posting, thread creation, reply, limits, report, admin deletion, lock, text-only UI.");
 
-const fake=await call("create",{title:"認証テスト",body:"ゲスト",name:"アーキン",registered:true,verifiedName:"管理者"});
+const fake=await call("create",{title:"認証テスト",body:"ゲスト",name:"アーキン",registered:true,verifiedName:"管理者",icon:"king",verifiedIcon:"king"});
 assert.equal(fake.status,200);
 assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[0].registered,undefined);
-const verified=await forum(storage,"post",{id:fake.data.id,body:"本人",name:"偽名",registered:false},Date.now(),false,true,undefined,"アーキン");
+const verified=await forum(storage,"post",{id:fake.data.id,body:"本人",name:"偽名",registered:false},Date.now(),false,true,undefined,"アーキン","king");
 assert.equal(verified.status,200);
 const saved=(await call("read",{id:fake.data.id})).data.thread.posts;
 assert.equal(saved[1].name,"アーキン");
 assert.equal(saved[1].registered,true);
+assert.equal(saved[0].icon,undefined);
+assert.equal(saved[1].icon,"king");
+assert.equal(saved[1].verifiedIcon,undefined);
 assert.equal(saved[1].verifiedName,undefined);
 await call("deletePost",{id:fake.data.id,n:2},true);
 assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[1].registered,undefined);
+assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[1].icon,undefined);
+assert.equal((await forum(storage,"post",{id:fake.data.id,body:"fallback"},Date.now(),false,true,undefined,"アーキン","../bad")).status,200);
+assert.equal((await call("read",{id:fake.data.id})).data.thread.posts[2].icon,"guest");
+assert.ok(page.includes("post-avatar")&&playerCommunityPage.includes("post-avatar"));
 
 for(const html of [page,playerCommunityPage]){const main=html.match(/<main>([\s\S]*?)<\/main>/)[1];const links=[...main.matchAll(/<a class="home-link" href="https:\/\/dreixbefehl-collab\.github\.io\/Zaamd-Web\/">← 公式サイトへ戻る<\/a>/g)];assert.equal(links.length,2);assert.ok(links[0].index<main.indexOf("<h1>"));assert.ok(links[1].index>main.indexOf('id="threadView"'));for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script[1]);}
 console.log("Both public and legacy COMMUNITY views have top/bottom home links");
