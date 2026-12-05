@@ -611,3 +611,7 @@
 ## 製品版小説確認済み・公開メニュー連携（2026-12-05）
 - stage run 47487471974成功、artifact 15918872163 の実画像から第1話・第2/3話の製品版機体確認用画像をユーザーに提示、本人「OKまちがいない」。正式採用。全画像の旧絵混入目視監査は未実施だが現行本編のバイト同一パネルを使う。第1章12話のみ、素材追加不要。
 - prototype/web-novel 7948d500c2a3919cc92b333fa105b81f5c0834e4：TOP MENU末尾NOVEL〈Z〉、11項目のガイド、NEWS先頭告知、sitemap、静的Pagesビルドに固定SHA256の画像抽出と読書ページ追加。12話表紙サムネイル、初回読書ガイド（端末保存）、タップ/キーボード拡大、読書位置、前後移動/次話接続。BGMのページ間シームレス継続は未実装、従来同様別ページに移動する。NOVELは登録・クリア条件なしの無料公開、静的ページでDB通信なし。全278画像decode、モバイル384x853、ページ移動・話をまたぐ・再開・拡大・ガイド・外部通信なしの実Chrome試験をstage workflowに追加。最新試験結果未確定。main 7720b93のまま、合格前に公開しない。WEB EDITIONの名称変更は別工程。
+
+## NOVELの話別BGM確認（2026-12-05）
+- ユーザーから本編の各話BGMについて確認依頼。現行Zaamd2のlib/main.dart 233〜249 `_StoryBgmPlan.byEpisode` を検査run 47488432397で直接確認。1 Target Lock、2 Unit Deployment、3 Commander's Gambit、4 Heavy Metal Strategy、5 Tactical Velocity、6 War Room Protocol、7 Overdriven Riffs、8 Unit Lockdown、9 Doubt（リミックス Remastered）、10 Target Lock2、11 Final Tactical Maneuver、12 Tactical Aftermathematical End。コードのコメントは仮選曲とあるが現行実装の設定。Zaamd_BGM_v1.zipに該当12音源全て存在（同検査ログ）。本編は話を開くと `_AppBgm.play` でループ、BGM OFFで停止、ONで再生。Web移植は現行設定を継承する提案、まだ音源取り込み・再生処理未実装。ブラウザ自動再生制約に対応し、話選択のユーザー操作で再生を試み、ページ間は継続・次話で切替・一覧へ戻れば停止、ON/OFF、静的配信を予定。ユーザーに選曲一覧を提示。
+- stage run 47488210880成功（全278枚実Chrome decode、読書位置等）。総合run 47488210839のtestはモックTOP MENU HTMLのcharset欠落でNOVEL〈Z〉が文字化けし失敗。e46bfff67bc13a2b71aca8f5f749a78ee31091fcでテストfixtureにUTF-8明記修正、再試験必要。mainは7720b93、NOVEL未公開。BGMを含めて最終試験してから公開する。
