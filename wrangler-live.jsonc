@@ -69,6 +69,7 @@
   "vars": {
     "REAR_SOCIAL_ENABLED": "1",
     "REAR_HOME_PREVIEW": "1",
-    "REAR_HOME_LAUNCH": "1"
+    "REAR_HOME_LAUNCH": "1",
+    "MISSION_REWARDS_ENABLED": "1"
   }
 }
