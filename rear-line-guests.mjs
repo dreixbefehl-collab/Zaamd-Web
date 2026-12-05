@@ -30,6 +30,6 @@ export async function touchGuest(storage,token,status,now=Date.now()){
 export async function guestRoster(list,actor,now,pvpIds=new Set()){
  return Promise.all(activeGuests(list,now).filter(g=>now-g.lastActive<GUEST_ACTIVE).map(async g=>({
   name:'名無しの騎士',icon:'guest',guest:true,comment:'',background:'default',qa:[],likes:Number.isSafeInteger(g.receivedLikes)?g.receivedLikes:0,
-  likeTarget:await targetKey(g.id),canLike:actor.id!==g.id,online:true,status:pvpIds.has(g.id)?'pvp':['waiting','cpu','away','pvp'].includes(g.status)?g.status:'away'
+  likeTarget:await targetKey(g.id),canLike:actor.id!==g.id,online:true,status:pvpIds.has(g.id)?'pvp':validVisitStatus(g.status)?g.status:'away'
  })));
 }
