@@ -23,6 +23,7 @@ import mission02 from './mission02.html';
 import mission03 from './mission03.html';
 import mission04 from './mission04.html';
 import mission05 from './mission05.html';
+import {withMission05Learning} from './mission05-learning-client.mjs';
 import mission06 from './mission06.html';
 import mission07 from './mission07.html';
 import mission08 from './mission08.html';
@@ -337,7 +338,10 @@ export default {
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       const template=missionTemplates.get(path.slice('/rear-mission/'.length));
       if(!template)return json({error:"not_found"},404);
-      return presencePage(request,env,rearMissionPage(template,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+      let pageTemplate=template;
+      // Opt-in candidate only, default off; a template mismatch keeps the original game.
+      if(env.MISSION05_LEARNING_ENABLED==='1'&&path==='/rear-mission/mission05.html')try{pageTemplate=withMission05Learning(template)}catch{}
+      return presencePage(request,env,rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
