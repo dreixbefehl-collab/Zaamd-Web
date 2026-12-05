@@ -374,7 +374,7 @@ try{
  assert.deepEqual(inviteCalls.map(x=>x.action),['send','cancel','decline','accept','enter']);
  // Music uses the actual homepage controller and SOUND catalogue, without media traffic.
  const musicOrigin='https://music-test.invalid',homeAudio=await readFile('index.html','utf8'),soundHtml=await readFile('sound.html','utf8'),catalog=soundCatalog(soundHtml);
- assert.equal(catalog.length,14);
+ assert.equal(catalog.length,18);
  const audioStart=homeAudio.indexOf("const audio=document.getElementById('bgm')"),audioEnd=homeAudio.indexOf('const units=',audioStart);
  assert.ok(audioStart>=0&&audioEnd>audioStart);
  const fixture='<html><head></head><body><button id="bgmToggle"></button><button id="lcBGM"></button><audio id="bgm" preload="none"></audio><div id="trMusicName"></div><div id="lcMusicName"></div><iframe id="rearLineHomeFrame"></iframe><script>'+homeAudio.slice(audioStart,audioEnd)+'const units=[];window.testScene=musicSwitch;</script></body></html>';
@@ -385,9 +385,10 @@ try{
   const mp=await musicContext.newPage(),musicErrors=[];mp.on('pageerror',e=>musicErrors.push(e.message));
   await mp.route('**/*',r=>r.request().resourceType()==='document'&&r.request().url().startsWith(musicOrigin)?r.fulfill({contentType:'text/html',body:musicHtml}):r.abort());
   await mp.goto(musicOrigin+'/rear-home');
-  assert.equal(await mp.locator('#rearMusicTrack option').count(),14);
+  assert.equal(await mp.locator('#rearMusicTrack option').count(),18);
   assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'false');
   const select=mp.locator('#rearMusicTrack'),mode=mp.locator('#rearMusicMode'),audio=mp.locator('#bgm');
+  for(const i of [14,15,16,17]){await select.selectOption(String(i));assert.match(await audio.getAttribute('src'),/novel-bgm\//);assert.equal(await audio.evaluate(el=>el.paused),true)}
   await select.selectOption('9');
   assert.match(await audio.getAttribute('src'),/STREET%20FLOWER2.mp3/);
   assert.equal(await audio.evaluate(el=>el.paused),true);

@@ -1,4 +1,5 @@
 import {novelEpisodes} from './novel-catalog.mjs';
+import {novelMusic} from './novel-music.mjs';
 export const NOVEL_KEY='zaamd-web.novel-progress.v1';
 export function validateEpisodes(entries){
  if(!Array.isArray(entries))throw Error('invalid catalogue');
@@ -22,12 +23,21 @@ export function stepPosition(entries,pos,direction){
 export function mountNovel(doc,win,entries){
  const $=id=>doc.getElementById(id),catalog=validateEpisodes(entries),index=$('novelIndex'),reader=$('novelReader'),img=$('novelPage');
  let pos=null;const guide=$('novelGuide');const guideKey='zaamd-web.novel-guide.v1';try{if(win.localStorage.getItem(guideKey)!=='1'){guide.open=true;win.localStorage.setItem(guideKey,'1')}}catch{}$('novelGuideClose').onclick=()=>{guide.open=false};function resetZoom(){img.classList.remove('zoomed');img.setAttribute('aria-pressed','false');$('novelImageWrap').scrollLeft=0}function toggleZoom(){if(img.hidden)return;const zoomed=img.classList.toggle('zoomed');img.setAttribute('aria-pressed',String(zoomed));if(!zoomed)$('novelImageWrap').scrollLeft=0}img.onclick=toggleZoom;img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleZoom()}};
+ const audio=$('novelBgm'),toggle=$('novelBgmToggle'),musicTitle=$('novelBgmTitle'),musicKey='zaamd-web.novel-bgm.v1';let musicOn=true,activeEpisode=null,playEpoch=0;
+ try{musicOn=win.localStorage.getItem(musicKey)!=='off'}catch{}
+ function musicButton(){toggle.textContent=musicOn?'BGM ON':'BGM OFF';toggle.setAttribute('aria-pressed',String(musicOn))}
+ function stopMusic(clear=false){++playEpoch;audio.pause();if(clear){audio.removeAttribute('src');audio.load();activeEpisode=null;musicTitle.textContent=''}}
+ function playMusic(){if(!musicOn||!activeEpisode||reader.hidden)return;const epoch=++playEpoch;const track=novelMusic[activeEpisode-1];musicTitle.textContent=track.title;audio.play().catch(()=>{if(epoch===playEpoch)musicTitle.textContent=track.title+' — BGMボタンで再生できます'})}
+ function selectMusic(episode){if(activeEpisode===episode)return;stopMusic(true);activeEpisode=episode;const track=novelMusic[episode-1];if(!track)return;musicTitle.textContent=track.title;if(musicOn){audio.src=track.file;playMusic()}}
+ toggle.onclick=()=>{if(musicOn&&audio.paused&&activeEpisode){if(!audio.getAttribute('src'))audio.src=novelMusic[activeEpisode-1].file;playMusic();return}musicOn=!musicOn;try{win.localStorage.setItem(musicKey,musicOn?'on':'off')}catch{}musicButton();if(musicOn&&activeEpisode){if(!audio.getAttribute('src'))audio.src=novelMusic[activeEpisode-1].file;playMusic()}else stopMusic()};musicButton();
+ audio.addEventListener('error',()=>{if(activeEpisode&&musicOn)musicTitle.textContent=novelMusic[activeEpisode-1].title+' — 音源を読み込めませんでした'});win.addEventListener('pagehide',()=>stopMusic());win.addEventListener('pageshow',e=>{if(e.persisted)playMusic()});
  const read=()=>{try{return savedPosition(catalog,JSON.parse(win.localStorage.getItem(NOVEL_KEY)||'null'))}catch{return null}};
  function save(){try{win.localStorage.setItem(NOVEL_KEY,JSON.stringify(pos))}catch{}}
- function list(){reader.hidden=true;index.hidden=false;const v=read();$('continueNovel').hidden=!v;if(v)$('continueNovel').textContent='続きを読む — '+catalog.find(e=>e.id===v.id).title+' '+(v.page===0&&catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?'表紙':(catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?v.page:v.page+1)+'ページ');}
+ function list(){stopMusic(true);reader.hidden=true;index.hidden=false;const v=read();$('continueNovel').hidden=!v;if(v)$('continueNovel').textContent='続きを読む — '+catalog.find(e=>e.id===v.id).title+' '+(v.page===0&&catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?'表紙':(catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?v.page:v.page+1)+'ページ');}
  function render(next,scroll=true){
   if(!next)return;pos=next;resetZoom();index.hidden=true;reader.hidden=false;
   const ep=catalog.find(x=>x.id===pos.id),label=pos.page===0&&ep.pages[0].endsWith('/000.jpg')?'表紙':((ep.pages[0].endsWith('/000.jpg')?pos.page:pos.page+1)+' / '+(ep.pages[0].endsWith('/000.jpg')?ep.pages.length-1:ep.pages.length));
+  selectMusic(ep.episode);
   $('novelTitle').textContent='第'+ep.chapter+'章 第'+ep.episode+'話　'+ep.title;
   $('novelPosition').textContent=$('novelPositionBottom').textContent=label;
   for(const id of ['novelPrev','novelPrevBottom'])$(id).disabled=!stepPosition(catalog,pos,-1);

@@ -46,8 +46,9 @@ jobs:
       - run: |
           mkdir -p site
           cp index.html news.html sound.html sitemap.xml mission*.html battle-effects.js *.jpg *.mp3 site/
-          cp novel.html novel-reader.mjs novel-catalog.mjs site/
+          cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs site/
           python3 tools/import-novel.py site
+          python3 tools/import-novel-bgm.py site
           node novel-reader.test.mjs
           python3 scripts/latest-news.py site/news.html site/index.html
           test -s site/sitemap.xml

@@ -14,13 +14,17 @@ jobs:
       - name: Stage exact app images
         run: |
           mkdir -p novel-preview
-          cp novel.html novel-reader.mjs novel-catalog.mjs novel-preview/
+          cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs *.mp3 novel-preview/
           python3 tools/import-novel.py novel-preview
+          python3 tools/import-novel-bgm.py novel-preview
+          mkdir -p test-bgm
+          unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d test-bgm
           node novel-reader.test.mjs
       - name: Verify real images and reader navigation in mobile Chrome
         run: |
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node novel-reader-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node sound-ui.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Chapter1-preview

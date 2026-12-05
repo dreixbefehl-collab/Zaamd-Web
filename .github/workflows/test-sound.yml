@@ -15,6 +15,7 @@ jobs:
           node-version: '22'
       - run: |
           mkdir -p test-bgm
+          if test -f tools/import-novel-bgm.py; then python3 tools/import-novel-bgm.py novel-preview; fi
           unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d test-bgm
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           CHROME_BIN="$(command -v google-chrome)" node sound-ui.test.mjs
