@@ -6,6 +6,7 @@ import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
+import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage,rearMissionPage,MISSION_FILES} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
@@ -32,6 +33,25 @@ const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
+// Best-effort isolate cache: the authoritative limit remains in the DO.
+let rearPausedUntil=0;
+function rearLimit(resetAt){
+ const response=json({error:'rear_daily_limit',resetAt},429);
+ response.headers.set('Retry-After',String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))));
+ return response;
+}
+async function forwardRear(stub,headers,body){
+ if(Date.now()<rearPausedUntil)return rearLimit(rearPausedUntil);
+ const r=await stub.fetch('https://internal/rear-social',{method:'POST',headers,body:JSON.stringify(body)});
+ if(r.status===429){
+  const b=await r.clone().json().catch(()=>null);
+  if(b?.error==='rear_daily_limit'&&b.resetAt===rearResetAt(Date.now()))rearPausedUntil=b.resetAt;
+ }
+ return r;
+}
+function rearLimitPage(resetAt){
+ return new Response('REAR LINE — 通信保護のため一時休止中です。日本時間の午前9時以降に再開します。対戦・ゲームメニューはそのままご利用ください。',{status:429,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Retry-After':String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))),'Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'"}});
+}
 const rearGuestCookie='__Host-zaamd-rear-guest';
 function rearGuestToken(request){
  const values=(request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(rearGuestCookie+'='));
@@ -48,8 +68,12 @@ export class FriendRoom extends DurableObject {
       if(!rearPublic(this.env))return json({error:"forbidden"},403);
       const session=readSession(request);
       if(!session&&hasAccountCookie(request))return json({error:"invalid_credential"},401);
-      const input=await request.json(),result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,Date.now(),true);
-      const response=json(result.body,result.status);
+      const input=await request.json(),now=Date.now();
+      if(this.rearPausedUntil>now)return rearLimit(this.rearPausedUntil);
+      const gate=await reserveRearRequest(this.ctx.storage,now);
+      if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
+      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true);
+      const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
       return response;
     }
@@ -215,7 +239,7 @@ async function presencePage(request,env,html,headers){
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   if(!(await env.TEST_LIMIT.limit({key:'rear-page:'+ip})).success)return response;
   const guest=rearGuestToken(request),stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
-  const joined=await stub.fetch('https://internal/rear-social',{method:'POST',headers:{'Content-Type':'application/json',Cookie:guest?rearGuestCookie+'='+guest:''},body:JSON.stringify({action:'join'})});
+  const joined=await forwardRear(stub,{'Content-Type':'application/json',Cookie:guest?rearGuestCookie+'='+guest:''},{action:'join'});
   const cookie=joined.headers.get('Set-Cookie');
   if(joined.ok&&cookie)response.headers.set('Set-Cookie',cookie);
  }catch{}
@@ -244,13 +268,15 @@ export default {
       try{
         if(!(await env.TEST_LIMIT.limit({key:"rear-social:"+ip+":"+path})).success)return json({error:"rate_limit"},429);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
-        const forward=body=>stub.fetch("https://internal/rear-social",{method:"POST",body:JSON.stringify(body),headers});
+        const forward=body=>forwardRear(stub,headers,body);
         if(request.method==="GET"){
           const joined=await forward({action:'join'});
+          if(joined.status===429){const b=await joined.clone().json().catch(()=>null);if(b?.error==='rear_daily_limit')return rearLimitPage(b.resetAt)}
           if(!joined.ok)return new Response('REAR LINE — PLAYERへ戻ってログインを確認してください。',{status:joined.status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
           const data=await joined.json(),setCookie=joined.headers.get('Set-Cookie');
           if(setCookie){const issued=setCookie.split(';')[0];headers.Cookie=[account?'__Host-zaamd-player='+account:'',issued].filter(Boolean).join('; ')}
           const result=await forward({action:'pulse',status:'waiting'});
+          if(result.status===429){const b=await result.clone().json().catch(()=>null);if(b?.error==='rear_daily_limit')return rearLimitPage(b.resetAt)}
           if(!result.ok)return json({error:"unavailable"},503);
           const state=await result.json();
           if(!Array.isArray(state.roster))return json({error:"unavailable"},503);
