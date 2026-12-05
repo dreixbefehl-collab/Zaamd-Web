@@ -18,8 +18,9 @@ export function sendLike(sender,target,now,pvpIds,requestId){
  target.receivedLikes=Math.min(Number.MAX_SAFE_INTEGER,likeCount(target)+1);
  const inbox=target.likeInbox??{pending:[],batch:null};
  const pending=Array.isArray(inbox.pending)?inbox.pending:[];
- const entry=pending.find(v=>v.sender===sender.id);
- if(entry){entry.count++;entry.chips+=reward;entry.name=sender.name}else pending.push({sender:sender.id,name:sender.name,count:1,chips:reward});
+ const source=sender.guest===true?'anonymous':sender.id;
+ const entry=pending.find(v=>v.sender===source);
+ if(entry){entry.count++;entry.chips+=reward;entry.name=sender.name}else pending.push({sender:source,name:sender.name,count:1,chips:reward});
  target.likeInbox={pending,batch:inbox.batch??null};
  sender.likeRequests=[...recent,{id:requestId,at:now}].slice(-256);
  return {reward};
