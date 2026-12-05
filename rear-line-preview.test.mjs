@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {issueSession} from './player-account.mjs';
-import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,CHAT_KEY,CHAT_TTL,CHAT_MAX} from './rear-line-preview.mjs';
+import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,CHAT_KEY,CHAT_TTL,CHAT_MAX} from './rear-line-preview.mjs';
 import {recordVisit,VISIT_KEY,visitState,ACTIVE_MS,withPresence,activePvpIds} from './rear-line-presence.mjs';
 import {BACKGROUNDS,backgroundFields,changeBackground} from './rear-line-background.mjs';
 const now=Date.parse('2026-12-05T10:00:00+09:00'),owner={id:'a'.repeat(32),name:'Zar1.',createdAt:now-5*86400000,lastActive:now,chips:180,sessions:[]},other={id:'b'.repeat(32),name:'テスト',createdAt:now,lastActive:now,sessions:[]};
@@ -43,7 +43,7 @@ assert.equal(roster[0].wins,0);assert.equal(roster[0].losses,0);assert.equal(ros
 assert.ok(!('chips' in roster[0])&&!('ownedIcons' in roster[0])&&!('sessions' in roster[0]));
 assert.match(rearLinePreviewPage(roster),/id="profileDialog"/);
 assert.match(rearLinePreviewPage(roster),/data-profile=/);
-assert.deepEqual(Object.keys(roster[0]).sort(),['background','comment','icon','losses','name','net','online','status','title','wins']);
+assert.deepEqual(Object.keys(roster[0]).sort(),['background','comment','icon','losses','name','net','online','qa','status','title','wins']);
 assert.ok(rearLinePreviewPage(roster).includes('REAR LINE'));
 assert.ok(rearLinePreviewPage(roster).includes('/profile-icons/guest.webp'));
 assert.ok(!rearLinePreviewPage(roster).includes(owner.id));
@@ -84,6 +84,18 @@ assert.equal((await previewChat(storage,ownerToken,{action:'delete',id:msg.id},n
 for(let i=2;i<=CHAT_MAX+3;i++)assert.equal((await previewChat(storage,ownerToken,{action:'post',text:'test '+i},now+i*10000)).status,200);
 assert.equal(backing.get(CHAT_KEY).messages.length,CHAT_MAX);
 assert.equal((await previewChat(storage,ownerToken,{action:'read'},now+CHAT_TTL+(CHAT_MAX+3)*10000)).body.messages.length,0);
+const qa=(await previewQA(storage,ownerToken,{action:'read'},now)).body;
+assert.equal(qa.catalog.length,10);assert.ok(qa.catalog.every(q=>q.answers.length===10));assert.deepEqual(qa.selected,[]);
+const selection=[{question:'dream',answer:0},{question:'role',answer:1}];
+const beforeQA=backing.get('players-v2')[0].chips;
+assert.equal((await previewQA(storage,null,{action:'read'},now)).status,403);
+assert.equal((await previewQA(storage,otherToken,{action:'save',selected:selection},now)).status,403);
+for(const selected of [[{question:'dream',answer:8}],[{question:'no',answer:0}],[...selection,selection[0]],Array(6).fill(selection[0]),[{question:'dream',answer:'自由入力'}]])assert.equal((await previewQA(storage,ownerToken,{action:'save',selected},now)).status,400);
+assert.equal((await previewQA(storage,ownerToken,{action:'save',selected:selection},now)).status,200);
+assert.deepEqual((await previewRoster(storage,ownerToken,now))[0].qa,[{question:'将来の夢',answer:'英雄'},{question:'戦場での役割',answer:'参謀'}]);
+assert.equal(backing.get('players-v2')[0].chips,beforeQA);
+assert.deepEqual((await previewQA(storage,ownerToken,{action:'read'},now)).body.selected,selection);
+assert.deepEqual((await previewQA(storage,ownerToken,{action:'save',selected:[]},now)).body.selected,[]);
 const replacement={...other,id:'c'.repeat(32),name:'Zar1.',sessions:[]};
 const replacementToken=issueSession(replacement,now);
 backing.set('players-v2',[replacement,other]);
