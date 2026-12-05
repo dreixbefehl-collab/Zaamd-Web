@@ -1,3 +1,4 @@
+import {progressEntryScript} from './rear-line-progress.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
@@ -109,8 +110,25 @@ try{
  const member=loginPage.frameLocator('#rearLineHomeFrame');
  await member.locator('#backgroundShopOpen').waitFor();
  assert.equal(await member.locator('#rearGuestNotice').count(),0);
+ // Simulate a visitor arriving from the existing static site with local clears.
+ // Only offline flags are merged; the original origin and registered session remain intact.
+ const oldOrigin='https://old-zaamd.invalid';
+ await loginPage.route(oldOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><button id="rearPreviewEntry">プレビュー</button>'+progressEntryScript(base+'/rear-home')}));
+ await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.mission02','1'));
+ await loginPage.goto(oldOrigin+'/#training');
+ await loginPage.evaluate(()=>{localStorage.setItem('zaamd-web.progress.v1.training','1');localStorage.setItem('zaamd-web.progress.v1.mission01','1');localStorage.setItem('unrelated','must-stay-local')});
+ await loginPage.locator('#rearPreviewEntry').click();
+ await loginPage.waitForURL(base+'/rear-home#training');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.training')),'1');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission01')),'1');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission02')),'1');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('unrelated')),null);
+ await loginPage.goto(oldOrigin+'/');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission01')),'1');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('unrelated')),'must-stay-local');
+ await loginPage.goto(base+'/rear-home');
+ await loginPage.frameLocator('#rearLineHomeFrame').locator('#backgroundShopOpen').waitFor();
  // Preview MISSION uses its original game code with same-origin presence.
- await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.training','1'));
  const missionPulse=loginPage.waitForResponse(r=>r.url()===base+'/rear-presence'&&r.status()===200,{timeout:25000});
  await loginPage.goto(base+'/rear-mission/mission.html');
  assert.equal(await loginPage.locator('a[href*="/rear-home#training"]').count()>0,true);
