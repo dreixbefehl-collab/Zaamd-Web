@@ -47,7 +47,7 @@ try{
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],requests=[],frames=[];
  page.on('websocket',ws=>{if(ws.url().includes('/rear-mission-socket'))ws.on('framesent',f=>frames.push(f.payload))});
- page.on('pageerror',e=>errors.push(e.message));
+ page.on('pageerror',e=>{errors.push(e.message);console.error('mission browser error:',e.message)});
  page.on('request',r=>{if(/\/account-api\/mission(?:Ticket|Claim)$/.test(r.url()))requests.push({url:r.url(),body:r.postDataJSON()})});
  const fx=await readFile('battle-effects.js','utf8');
  await page.route('https://dreixbefehl-collab.github.io/**',r=>new URL(r.request().url()).pathname.endsWith('/battle-effects.js')?r.fulfill({contentType:'application/javascript',body:fx}):r.abort());
@@ -57,13 +57,15 @@ try{
  await page.goto(base+'/rear-mission/mission05.html');
  await page.locator('#introSound').click();
  await page.locator('#introRead').click();
+ await page.locator('#missionNarration').waitFor();
+ if(await page.locator('#introSkip').isEnabled())await page.locator('#introSkip').click();
  const dialogToggle=page.locator('#introDialogue');if(await dialogToggle.getAttribute('aria-pressed')==='true')await dialogToggle.click();
  await page.locator('#missionStart').click();
- await page.locator('#missionWatchNotice').getByText('◉ 観戦公開中',{exact:true}).waitFor({timeout:15000});
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦公開中'&&!document.querySelector('#missionWatchNotice').hidden,null,{timeout:15000});
  assert.equal(frames.length,0,'no board frames without spectators');
  const viewerContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
  const viewer=await viewerContext.newPage(),viewerErrors=[];
- viewer.on('pageerror',e=>viewerErrors.push(e.message));
+ viewer.on('pageerror',e=>{viewerErrors.push(e.message);console.error('viewer browser error:',e.message)});
  await viewer.route('https://dreixbefehl-collab.github.io/**',r=>r.abort());
  await viewer.goto(base+'/rear-line');
  const profile=viewer.getByRole('button',{name:'任務検証騎士のプロフィール',exact:true});
@@ -81,21 +83,21 @@ try{
  await viewer.evaluate(()=>{for(const k of ['training','mission01','mission02','mission03','mission04'])localStorage.setItem('zaamd-web.progress.v1.'+k,'1')});
  await viewer.goto(base+'/rear-line');
  await profile.click();
- await viewer.locator('#profileWatch').getByText('◉ ミッションを観戦する',{exact:true}).waitFor();
+ await viewer.waitForFunction(()=>document.querySelector('#profileWatch')?.textContent==='◉ ミッションを観戦する'&&!document.querySelector('#profileWatch').hidden);
  await viewer.locator('#profileWatch').click();
  await viewer.locator('#watchBoard').waitFor({timeout:15000});
  assert.equal(await viewer.locator('#watchBoard>div').count(),35);
  assert.equal(await viewer.locator('#watchBoard button').count(),0);
- await page.locator('#missionWatchNotice').getByText('◉ 観戦中 1人',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦中 1人'&&!document.querySelector('#missionWatchNotice').hidden);
  assert.equal(frames.length,1,'only the requested initial snapshot');
  const initial=JSON.parse(frames[0]);assert.equal(initial.cells.length,35);
  // Hidden spectators stop receiving. Re-enter normally to verify a new snapshot.
  await viewer.goto(base+'/rear-line');
- await page.locator('#missionWatchNotice').getByText('◉ 観戦公開中',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦公開中'&&!document.querySelector('#missionWatchNotice').hidden);
  assert.equal(frames.length,1);
  await profile.click();await viewer.locator('#profileWatch').click();
  await viewer.locator('#watchBoard').waitFor({timeout:15000});
- await page.locator('#missionWatchNotice').getByText('◉ 観戦中 1人',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦中 1人'&&!document.querySelector('#missionWatchNotice').hidden);
  assert.equal(frames.length,2);
  const replay=createMissionReplay('mission05');
  for(const [kind,index] of mission05Win){
