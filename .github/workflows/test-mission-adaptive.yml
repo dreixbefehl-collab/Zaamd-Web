@@ -34,3 +34,13 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node mission05-learning-storage-ui.test.mjs
       - name: Exercise real Mission 05 in isolated mobile browser
         run: CHROME_BIN="$(command -v google-chrome)" node mission05-learning-real-ui.test.mjs
+  cross-mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Evaluate larger Mission 06 with its own crown safety criteria
+        run: node mission06-adaptive-feasibility.test.mjs
