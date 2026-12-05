@@ -79,7 +79,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -456,7 +456,7 @@ console.log(JSON.stringify({experiment:'paced_repeated_loss_evidence',sixth,note
 // exact board state. Require two observed CPU defeats before proposing a
 // different move, but allow different continuations to supply the evidence.
 // No new rollout, at most one proposal per loss and one live trial per game.
-function createWinAwareLearner(saved=null,priority){
+function createWinAwareLearner(saved=null,priority,lossThreshold=2){
  const core=createQueuedLearner(saved?.core,priority);
  const evidence=new Map(saved?.evidence||[]);
  const stats={protected:0,losses:0,wins:0};
@@ -476,7 +476,7 @@ function createWinAwareLearner(saved=null,priority){
   const canLearn=x=>{
    const e=evidence.get(x.stateKey);
    if(e?.wins){stats.protected++;return false}
-   return !!e&&e.losses>=2;
+   return !!e&&e.losses>=lossThreshold;
   };
   const before=core.stats.trials;
   core.observe(result,true,canLearn);
@@ -637,4 +637,66 @@ if(process.env.ADAPTIVE_STAGE==='9'){
   }
  }
  console.log(JSON.stringify({experiment:'real_fixture_multi_loss_learning',ninth,note:'Offline legal replay of known clear and varied replies after board divergence. Baseline known clear is not a broad regression benchmark; prior shared-position regressions remain open.'}));
+}
+
+// Tenth experiment: separate the amount of learning per defeat from its
+// latency. One or two losses before a trial, identical one-candidate cap.
+if(process.env.ADAPTIVE_STAGE==='10'){
+ const ref=createMissionReplay('mission05'),expected=[];
+ for(const input of mission05Win){expected.push(JSON.stringify(ref.state()));assert.ok(ref.input(input))}
+ assert.equal(ref.state().winner,'white');
+ const recorded=seed=>g=>{
+  for(const [i,input] of mission05Win.entries()){
+   if(g.state().phase==='end')return 'ended';
+   if(JSON.stringify(g.state())!==expected[i])return greedy(seed)(g);
+   assert.ok(g.input(input));
+  }
+  return g.state().phase==='end'?'ended':greedy(seed)(g);
+ };
+ const sequences=[
+  {name:'known_repeat12',players:Array.from({length:12},()=>recorded(173))},
+  {name:'known_varied24',players:Array.from({length:24},(_,i)=>recorded(19001+i*53))},
+  {name:'mixed36',players:Array.from({length:36},(_,i)=>greedy([7,61,311,29,113,197][i%6]))},
+  {name:'shared36_fresh',players:Array.from({length:36},(_,i)=>greedy([7,61,311][i%3],6,21001+Math.floor(i/3)*59))}
+ ];
+ const tenth=[];
+ for(const seq of sequences){
+  const baseline=seq.players.map(p=>run(new Map(),'safe',p));
+  for(const threshold of [1,2]){
+   let learner=createWinAwareLearner(null,undefined,threshold),rows=[],maxBytes=0;
+   for(const [i,p] of seq.players.entries()){
+    const old=baseline[i],actual=run(learner.memory(),'safe',p);
+    assert.equal(actual.phase,'end');
+    const changed=summary(actual).changed;
+    if(i===0||threshold===2&&i===1)assert.equal(changed,0);
+    const prior=learner.stats.trials;learner.observe(actual);
+    assert.ok(learner.stats.trials-prior<=(actual.winner==='white'?1:0));
+    assert.ok(actual.trace.filter(x=>x.trial).length<=1);
+    rows.push({old:old.winner,actual:actual.winner,changed,trial:actual.trace.some(x=>x.trial)});
+    maxBytes=Math.max(maxBytes,learner.bytes());
+    if(i===5){
+     const snap=JSON.parse(JSON.stringify(learner.snapshot())),copy=createWinAwareLearner(snap,undefined,threshold);
+     assert.deepEqual(copy.snapshot(),snap);assert.deepEqual([...copy.memory()],[...learner.memory()]);
+     const priorStats={...learner.stats};learner=copy;Object.assign(learner.stats,priorStats);
+    }
+   }
+   const chunks=[];
+   for(let i=0;i<rows.length;i+=6){const c=rows.slice(i,i+6);chunks.push({start:i+1,oldWins:c.filter(x=>x.old==='black').length,wins:c.filter(x=>x.actual==='black').length,regressions:c.filter(x=>x.old==='black'&&x.actual!=='black').length})}
+   const confirmed=new Map(learner.snapshot().core.accepted),audit=[];
+   for(const seed of [7,61,311]){
+    const origin=run(confirmed,'safe',greedy(seed));
+    for(const x of origin.trace){
+     if(!x.changed||!confirmed.has(x.stateKey))continue;
+     const round=Number(x.stateKey.split(':',1)[0]);
+     for(const fork of [23003,23117,23227,23339,23447,23557]){
+      const p=greedy(seed,round,fork),old=run(new Map(),'safe',p),actual=run(confirmed,'safe',p);
+      assert.ok(actual.trace.some(t=>t.changed&&t.stateKey===x.stateKey));
+      audit.push({old:old.winner,actual:actual.winner});
+     }
+    }
+   }
+   tenth.push({sequence:seq.name,threshold,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:rows.filter(x=>x.old!=='black'&&x.actual==='black').length,firstChange:rows.findIndex(x=>x.changed>0)+1,firstWin:rows.findIndex(x=>x.actual==='black')+1,confirmed:confirmed.size,maxBytes,stats:learner.stats,chunks,audit:{games:audit.length,regressions:audit.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:audit.filter(x=>x.old!=='black'&&x.actual==='black').length}});
+  }
+ }
+ console.log(JSON.stringify({experiment:'one_loss_vs_two_loss',tenth,note:'One loss may propose one candidate for next match, not a global buff. No production changes.'}));
 }
