@@ -4,7 +4,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
-import {previewRoster,rearLinePreviewPage,previewBackground,previewChat} from './rear-line-preview.mjs';
+import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA} from './rear-line-preview.mjs';
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
@@ -27,6 +27,10 @@ export class FriendRoom extends DurableObject {
       const roster=result.status===200&&status==='waiting'?await previewRoster(this.ctx.storage,session):null;
       const chat=roster===null?null:await previewChat(this.ctx.storage,session,{action:'read'});
       return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{})},result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-qa"){
+      const result=await previewQA(this.ctx.storage,readSession(request),await request.json());
+      return json(result.body,result.status);
     }
     if(request.method==="POST"&&path==="/rear-chat"){
       const result=await previewChat(this.ctx.storage,readSession(request),await request.json());
@@ -153,6 +157,17 @@ export class CpuReplayVerifier extends DurableObject {
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="POST"&&path==="/rear-qa"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"rear-qa:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,1024);if(!input||!['read','save'].includes(input.action)||Object.keys(input).some(k=>!['action','selected'].includes(k)))return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-qa",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="POST"&&path==="/rear-chat"){
       if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
       const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
