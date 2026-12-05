@@ -38,8 +38,8 @@ source=exact(source,',cpuAct,board,actions};',`,cpuAct,board,actions,
  }finally{tacticalRestore(before)}}
  };`);
 const experimentalLimit=process.env.ADAPTIVE_STAGE==='13'?Number(process.env.MISSION05_LIMIT||10):10;
-assert.ok([10,15].includes(experimentalLimit));
-if(experimentalLimit===15){source=exact(source,'const LIMIT=10;','const LIMIT=15;');source=exact(source,"victory('10ターン生存した')","victory('15ターン生存した')");}
+assert.ok([10,12,13,15].includes(experimentalLimit));
+if(experimentalLimit!==10){source=exact(source,'const LIMIT=10;','const LIMIT='+experimentalLimit+';');source=exact(source,"victory('10ターン生存した')","victory('"+experimentalLimit+"ターン生存した')");}
 let runtime=read('./mission02-replay.mjs').replace(/from '(\.\/[^']+)'/g,(all,path)=>'from '+JSON.stringify(path==='./mission05-replay.generated.mjs'?moduleURL(source):new URL(path,import.meta.url).href));
 runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work};','return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work,configure:game.experimentConfigure,trace:game.experimentTrace,options:game.testOptions,preview:game.testPreview};');
 const {createMissionReplay}=await import(moduleURL(runtime));
