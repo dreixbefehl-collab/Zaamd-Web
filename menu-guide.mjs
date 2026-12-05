@@ -10,6 +10,7 @@ export function menuGuides(url){
  const u=new URL(url),p=u.pathname;
  if(p==='/rear-home')return homeGuides;
  if(p==='/player')return [['player','PLAYER','main','登録・ログインすると、名前・アイコン・一言を設定できます。戦績やチップは登録したアカウントに保存されます。']];
+ if(p==='/test'&&u.searchParams.get('challenge')==='1')return [['rear-battle','REAR LINE BATTLE','main','お互いに準備完了を押して対戦開始！ 登録者が勝利すると10 CHIPを獲得できます。']];
  if(p==='/test')return u.searchParams.get('online')==='1'?[['online','ONLINE','main','相手を自動で探します。マッチング待ちの間はCPU戦を楽しめます。対人戦が始まったら画面の案内に従ってください。']]:[['friend','FRIEND','main','部屋を作ると6桁のコードが発行されます。友達に伝えるか、友達から受け取ったコードで参加しましょう。']];
  if(p==='/practice')return [['practice','CPU戦','main','NORMAL・HARD・GAMERから難易度を選べます。CPU戦で操作や戦術を練習しましょう。']];
  if(p==='/community')return [['community','COMMUNITY','main','スレッドを選んで書き込み、または新しい話題を立てましょう。登録者は登録名・投稿時のアイコンで参加できます。ネタバレは題名に明記し、ルールを守って交流しましょう。']];

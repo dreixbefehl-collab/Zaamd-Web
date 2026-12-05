@@ -1,7 +1,7 @@
 import {withMenuGuide} from './menu-guide.mjs';
 import {rearPausedHtml} from './rear-line-pause.mjs';
 import { DurableObject } from "cloudflare:workers";
-import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
+import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
@@ -195,7 +195,9 @@ export class FriendRoom extends DurableObject {
           const r=rooms[input.code],seat=r&&typeof input.token==='string'?(input.token===r.host?'host':input.token===r.guest?'guest':null):null;
           if(seat&&r.expiresAt>now)nominateInterruptedCpu(r,seat,input.interruptedCpuTicket);
         }
+        const wasGame=rooms[input.code]?.game;
         result=transition(rooms,action,input,now);
+        if(action==='ready'&&result.status===200&&!wasGame&&rooms[input.code]?.rearChallenge&&rooms[input.code].game){rooms[input.code].expiresAt=now+MATCH_MS;result.body.expiresAt=now+MATCH_MS;}
         if(result.status===200&&rearActorId&&['create','join'].includes(action)){
           const room=rooms[result.body.code],seat=result.body.seat;
           if(room&&['host','guest'].includes(seat)){room.rearActorIds??={};room.rearActorIds[seat]=rearActorId;}

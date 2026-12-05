@@ -65,7 +65,7 @@ export function challengeTransition(state,actor,target,input,now){
  if(host.status!==200)return host;
  const guest=transition(newRooms,'join',{code},now);
  if(guest.status!==200)return guest;
- const room=newRooms[code];room.rearActorIds={host:item.from,guest:item.to};room.rearChallenge=true;room.playerIds={host:target.guest===true?null:target.id,guest:actor.guest===true?null:actor.id};
+ const room=newRooms[code];room.expiresAt=now+WAIT_MS;room.rearActorIds={host:item.from,guest:item.to};room.rearChallenge=true;room.playerIds={host:target.guest===true?null:target.id,guest:actor.guest===true?null:actor.id};
  rooms[code]=room;
  budget.total+=2;budget.creates++;budget.joins++;
  item.state='accepted';item.code=code;item.expiresAt=now+WAIT_MS;
