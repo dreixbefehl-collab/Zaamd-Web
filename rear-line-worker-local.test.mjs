@@ -22,6 +22,7 @@ const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r)
 let browser;
 try{
  let ready=false;for(let i=0;i<40;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
+ const launchProbe=await fetch(base+'/rear-home-ready');assert.equal(launchProbe.status,503);assert.deepEqual(await launchProbe.json(),{ready:false});
  assert.equal((await post('/rear-social',{action:'join'})).status,404);
  assert.equal((await post('/rear-chat',{action:'read'})).status,401);
  assert.equal((await post('/rear-chat',{action:'read'},'','https://example.invalid')).status,403);
@@ -155,13 +156,13 @@ try{
   assert.equal(await loginPage.locator('.home-link').first().getAttribute('href'),base+'/rear-home');
  }
  // Explicit return to the original static origin retains clears in both stores.
- await loginPage.route(originalHome,r=>r.fulfill({contentType:'text/html',body:staticHome}));
+ await loginPage.route(originalHome+'*',r=>r.fulfill({contentType:'text/html',body:staticHome}));
  await loginPage.goto(originalHome);
  await loginPage.evaluate(()=>{localStorage.setItem('zaamd-web.progress.v1.mission03','1');localStorage.setItem('classic-only','keep')});
  await loginPage.goto(base+'/rear-home');
  await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.mission04','1'));
  await loginPage.locator('#rearClassicReturn').click();
- await loginPage.waitForURL(originalHome);
+ await loginPage.waitForURL(originalHome+'?classic=1');
  assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission04')),'1');
  assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission03')),'1');
  assert.equal(await loginPage.evaluate(()=>localStorage.getItem('classic-only')),'keep');
