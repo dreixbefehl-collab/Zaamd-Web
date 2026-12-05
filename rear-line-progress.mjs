@@ -28,3 +28,8 @@ export function progressEntryScript(destination){
  if(!['https:','http:'].includes(url.protocol)||url.pathname!=='/rear-home'||url.search||url.hash)throw Error('invalid_destination');
  return '<script>(()=>{'+constants+readLocal+collectProgress.toString()+progressFragment.toString()+';document.getElementById("rearPreviewEntry").addEventListener("click",()=>{location.href='+JSON.stringify(url.href)+'+progressFragment(collectProgress(read),location.hash==="#training")})})();</script>';
 }
+
+// The explicit fallback link transfers only local boolean clears, not a session.
+export function progressReturnScript(){
+ return '<script>(()=>{'+constants+readLocal+collectProgress.toString()+progressFragment.toString()+String.raw`const link=document.getElementById('rearClassicReturn');if(!link)return;link.addEventListener('click',()=>{link.href='https://dreixbefehl-collab.github.io/Zaamd-Web/'+progressFragment(collectProgress(read))})})();</script>`;
+}
