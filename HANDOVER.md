@@ -425,3 +425,5 @@
 ## 全メニュー初回ガイド・COMMUNITY投稿アイコン（2026-12-05）
 - ユーザー要望：全項目を開いたときに初回ナビ、COMMUNITY書き込みアイコン反映。prototype/rear-line-qa HEAD ca59c2d6f38e2487f4ccec747014fcb6afeeba28、Actions [{"id":47473503220,"status":"in_progress","conclusion":null}]。menu-guide.mjsでTRAINING/LOCAL/DATABASE/RULE/MOVIE/PLAYER/FRIEND/ONLINE/CPU戦/COMMUNITY/NEWS/SOUND/MISSION各入口に初回だけインライン案内。各メニュー独立の端末保存、閉じる・？ガイド再表示、通信なし。試作トップ・公開モードの両フラグON時のみ。MISSIONは共通初回ガイド、埋込CPUには重複表示しない。REAR LINE既存6/5段階ガイドは維持。ブラウザ試験を追加。
 - COMMUNITY: friend-worker.jsが認証済みprofileのiconを既存サービスbindingの追加引数で渡し、community-worker.jsは入力からの偽装値を上書き、community-store.mjsは固定のアイコンIDを登録投稿時点のスナップショットとして保存。非登録/旧投稿にアイコン情報なしの場合はguest.webp、削除済み投稿にはアイコンを出さない。現行・旧掲示板両方の表示とCSPの画像許可を追加。名前一致だけで既存投稿へアイコンを割当てない。画像は従来の静的ホスト・lazy loading。アカウント名・戦績・チップ等は変更しない。公開反映時はcommunity Workerとfriend Workerの両方を整合させる必要あり（互換性のためCommunity側を先行推奨）。単体/ブラウザテスト追加、今回CI未確認。前回REAR LINE初回ガイド run 47472948286全4ジョブ合格。main未変更、一般公開OFF。既存トップへの最終統合・逆方向進行引継ぎ・実機と総合負荷確認は残る。
+
+- 試験結果確定：run 47473503220 の local-worker / test / gamer-experiment / gamer-reply-experiment 全4ジョブ成功。メニュー別初回表示と再表示、COMMUNITY投稿アイコン保存・描画・旧投稿/ゲスト/削除済み表示の試験を通過。検証ブランチ ca59c2d6f38e2487f4ccec747014fcb6afeeba28。本番未反映。次工程は最終統合・逆引継ぎと実機確認。
