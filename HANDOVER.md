@@ -558,3 +558,8 @@
 
 ## TOP MENUナビ総合試験合格・本番反映開始（2026-12-05）
 - prototype/rear-line-menu 4d059d726a4daf668ab4a901a6e37eb5f70811dc / run 47483338081 全4ジョブ成功（test/local-worker実試験）。mainを68ef0b8から同コミットへ非force更新成功。公開処理・実機確認は未完了。個別対戦QA 02f6b63は別ブランチ、local-worker合格・test失敗（friend-cpu.test.mjsの生成エンジン差分）。次は現mainと統合し、既存エンジンに影響しない接続方式を検討、画面・報酬表示・試験を完成させる。無料プラン維持。
+
+## TOP MENU公開完了・個別対戦UI接続（2026-12-05）
+- main 4d059d726a4daf668ab4a901a6e37eb5f70811dc のFRIEND run 47483559654 deploy/account-smoke、Pages run 47483559663 deploy成功。TOP MENUナビ全10項目の公開処理完了、実機確認未実施。
+- 個別対戦の旧QA 02f6b63 はfriend-room変更によりCPU生成エンジン一致試験に失敗していた。最新mainからprototype/rear-line-battleを作成し31ab179baf738baa99924625400622aa114c7dd2でサーバー処理を統合、friend-room.mjsとゲームエンジンは変更せず、期限更新はWorker側に分離。291ac2fc7d5af812bdd3938bf61469afd7b35f99で待機中の他者プロフィールの申込ボタン、受信・承諾・拒否・取消・対戦へ進むUI、既存presence応答での通知、専用sessionStorage（zaamd-rear-battle-session）、専用対戦画面/test?challenge=1&rear=1、両者READY後60分、対戦者プロフィールと勝利10CHIP表示、ガイドの対戦項目を接続。明示入室操作が必要。ランキングは従来どおり別扱い。追加常時ポーリングなし。
+- 最新QA 89b1c7ee64b52b383678b7ef9f9d03a2d342c783 にブラウザの送信/取消/拒否/承諾/入室とFRIEND・ONLINE session分離試験、ローカルWorkerで登録者＋ゲストの申込、第三者拒否、両者READY、ジャンケン・配置・対戦開始、退出による勝利10CHIP、重複付与なしの試験を追加。結果未確定。本番未反映。次は最新CIを確認、失敗修正、総合合格後mainへ反映し公開確認。無料プラン・既存ゲームルール変更なし。
