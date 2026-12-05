@@ -33,9 +33,12 @@ import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
+import {verifyMissionReplay,MISSION02_MAX_INPUTS} from './mission02-replay.mjs';
+import {missionWinChips} from './mission-reward-config.mjs';
+const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
-const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','logout','delete']);
-const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
+const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','missionTicket','missionClaim','logout','delete']);
+const internalAccountActions=new Set([...accountActions].filter(a=>!['cpuClaim','missionClaim'].includes(a)).concat(['cpuProofContext','cpuProofSettle','missionProofContext','missionProofSettle']));
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -261,7 +264,13 @@ async function smallBody(request,limit=512){
 // Separate Durable Object: expensive replays do not occupy the shared room/account object.
 export class CpuReplayVerifier extends DurableObject {
  async fetch(request){
-  if(request.method!=='POST'||new URL(request.url).pathname!=='/verify')return json({error:'not_found'},404);
+  const path=new URL(request.url).pathname;
+  if(request.method==='POST'&&path==='/verify-mission'){
+   const body=await smallBody(request,16000);
+   if(!body||body.ticket?.version!==1||!missionWinChips(body.ticket?.mission))return json({verified:false,reason:'invalid_ticket'},400);
+   return json(verifyMissionReplay(body.ticket.mission,body.events));
+  }
+  if(request.method!=='POST'||path!=='/verify')return json({error:'not_found'},404);
   const body=await smallBody(request,262144);if(!body)return json({verified:false,reason:'invalid_input'},400);
   return json(verifyCpuReplay({transition,legal,applyBattle,ranges,top,other,advancePlacement},body.ticket,body.events));
  }
@@ -458,17 +467,35 @@ export default {
     if(request.method==="POST"&&path.startsWith("/account-api/")){
       const action=path.slice(13);
       if(!accountActions.has(action))return json({error:"not_found"},404);
+      if(['missionTicket','missionClaim'].includes(action)&&!missionRewardsEnabled(env))return json({error:'not_found'},404);
       if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
       try{
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
         if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         const cookie=readSession(request);
-        if((action==='cpuTicket'||action==='cpuClaim')&&!cookie)return json({error:'invalid_credential'},401);
-        const body=await smallBody(request,action==='cpuClaim'?240000:2048);if(!body)return json({error:"invalid_input"},400);
+        if(['cpuTicket','cpuClaim','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
+        const body=await smallBody(request,action==='cpuClaim'?240000:action==='missionClaim'?14000:2048);if(!body)return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
+        if(action==='missionTicket'){
+          if(Object.keys(body).length!==1||!missionWinChips(body.mission))return json({error:'invalid_input'},400);
+        }
+        if(action==='missionClaim'){
+          if(Object.keys(body).length!==2||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>MISSION02_MAX_INPUTS||body.events.some(e=>!Array.isArray(e)||e.length!==2||!['board','action'].includes(e[0])||!Number.isSafeInteger(e[1])||e[1]<0||e[1]>34))return json({error:'invalid_input'},400);
+          const internal=(name,data)=>stub.fetch("https://internal/account/"+name,{method:"POST",body:JSON.stringify(data),headers});
+          const ctx=await internal('missionProofContext',{id:body.id});
+          if(!ctx.ok)return ctx;
+          const context=await ctx.json();
+          if(context.receipt)return json({receipt:context.receipt});
+          if(!context.ticket||!context.lease)return json({error:'unavailable'},503);
+          const verifier=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName(context.ticket.id));
+          const proof=await verifier.fetch("https://internal/verify-mission",{method:"POST",body:JSON.stringify({ticket:context.ticket,events:body.events})});
+          if(!proof.ok)return json({error:'unavailable'},503);
+          const verdict=await proof.json();
+          return await internal('missionProofSettle',{id:body.id,lease:context.lease,verdict});
+        }
         if(action==='cpuClaim'){
           if(!cookie)return json({error:'invalid_credential'},401);
           if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);

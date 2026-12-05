@@ -1,5 +1,8 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket} from './player-cpu-reward.mjs';
+import {issueMissionTicket,lookupMissionTicket,reserveMissionProof,completeMissionProof} from './player-mission-reward.mjs';
+export const DAILY_MISSION_REQUESTS=100;
+const MISSION_BUDGET='mission-reward-budget-v1';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500, DAILY_CPU_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2',CPU_BUDGET='cpu-reward-budget-v1';
@@ -10,7 +13,7 @@ export async function purgeInactive(storage,now=Date.now()){
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
 export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
- if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','ranking','delete','logout'].includes(action))return fail(404,'not_found');
+ if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','missionTicket','missionProofContext','missionProofSettle','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
@@ -44,6 +47,29 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     }
     return fail(outcome.error==='retry_later'?429:409,outcome.error);
    }
+   return {...ok(outcome),session};
+  }
+  // Separate bounded intake; no effect on existing account/CPU/PvP budgets.
+  if(['missionTicket','missionProofContext','missionProofSettle'].includes(action)){
+   const p=sessionPlayer(players,session,now,false);
+   if(!p)return fail(401,'invalid_credential');
+   if(action==='missionProofContext'){
+    const found=lookupMissionTicket(p,input.id,now);
+    if(found.error)return fail(409,found.error);
+    if(found.receipt)return ok(found);
+   }
+   if(action!=='missionProofSettle'){
+    let budget=await tx.get(MISSION_BUDGET);
+    if(!budget||budget.day!==day)budget={day,requests:0};
+    if(budget.requests>=DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
+    budget.requests++;await tx.put(MISSION_BUDGET,budget);
+   }
+   const outcome=action==='missionTicket'?issueMissionTicket(p,input.mission,now):
+    action==='missionProofContext'?reserveMissionProof(p,input.id,now):
+    completeMissionProof(p,input.id,input.lease,input.verdict,now);
+   if(!outcome.error)sessionPlayer(players,session,now);
+   await tx.put(KEY,players);
+   if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
    return {...ok(outcome),session};
   }
   const budgetKey=action==='ranking'?RANK_BUDGET:BUDGET;
