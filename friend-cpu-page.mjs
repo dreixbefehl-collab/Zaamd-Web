@@ -6,7 +6,7 @@ import {MAX_EVENTS,MAX_DURATION} from './friend-cpu-replay.mjs';
 export function makeCpuPage(){
  let html=testPage;
  const one=(a,b)=>{if(html.split(a).length!==2)throw Error("Practice UI marker missing: "+a.slice(0,60));html=html.replace(a,()=>b)};
- one("onlineMode=new URLSearchParams(location.search).get('online')==='1'","onlineMode=false");
+ one("challengeMode=new URLSearchParams(location.search).get('challenge')==='1',onlineMode=!challengeMode&&new URLSearchParams(location.search).get('online')==='1'","challengeMode=false,onlineMode=false");
  one("try{session=JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{}","session=null;");
  one('</style></head>','\nhtml,body{overflow-x:hidden}main{padding:4px 2px}main>h1,main>p:first-of-type,main>.intro,main>.footer-note,main>.home-top,main>.home-bottom,main>p:last-child,#room>h2,#code,#seat,#ready,#refresh,#leave,#status,#lobby{display:none!important}#room{margin:0;padding:3px;border:0}#cpuLabel{color:#bfc6d1;text-align:center;font-size:12px;margin:4px 0}#cpuRestart{font-size:13px;padding:7px;width:auto}#cpuDifficultyBar{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0;font-size:13px}#cpuDifficulty{font:inherit;color:inherit;background:#252b35;border:1px solid #9c8858;border-radius:4px;padding:6px 10px}#matchFound{display:none!important}</style></head>');
  one('<section id="room" hidden>','<div id="cpuLabel" role="status" hidden></div><div id="cpuDifficultyBar"><label for="cpuDifficulty">CPU難易度</label><select id="cpuDifficulty"><option value="NORMAL">NORMAL</option><option value="HARD" selected>HARD</option><option value="GAMER">GAMER</option></select></div><section id="room" hidden>');
