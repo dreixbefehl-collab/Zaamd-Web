@@ -21,6 +21,7 @@ const online=structuredClone(friend);delete online.spectatorId;online.autoMatch=
 const read=(actor,t=now)=>watchRequest(state,rooms,actor,{action:'read',id},t);
 const before=structuredClone(rooms);
 assert.equal(read('a').status,403);assert.equal(read(null).status,403);
+const unrelated={...friend,rearActorIds:{host:'busy',guest:'other'}};assert.equal(watchRequest({}, {...rooms,'654321':unrelated},'busy',{action:'read',id},now).status,403);
 const result=read('c');assert.equal(result.status,200);
 assert.equal(result.body.snapshot.cells.length,35);
 assert.equal(result.body.snapshot.cells[0][0].k,'king');
