@@ -4,7 +4,9 @@
 
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
-### 運営追加中：登録者のMISSIONクリア報酬（2026-12-05 JST）
+### 運営公開完了：登録者のMISSIONクリア報酬（2026-12-05 JST）
+- 【公開完了】main aa251518e589439846a27e5395d116e034b6f7f5 の本番Actions FRIEND 47504792773（deploy・account-smoke）／Pages 47504792776 とも completed/success。軽量版MISSION報酬の公開成功。ユーザーのスマホでの獲得表示・月間CHIP反映の目視確認は未実施。旧正常公開a6ccbbd0512d45d0918c4a4b9d1c241ccea502c2。既存無料プラン、DB、アプリ本編は変更なし。追加開発はせず実機確認へ。
+
 - 【本番昇格】公開設定付き検証HEAD aa251518e589439846a27e5395d116e034b6f7f5 の全CI 47504390633・47504391031 が completed/success。mainを旧正常公開a6ccbbd0512d45d0918c4a4b9d1c241ccea502c2から非forceで昇格済み。FRIEND WorkerとPagesの本番配信Actionsの成功確認は未完了。新たな改修なし、既存無料枠・DB・アプリ本編は変更なし。次は本番Actions結果を確認してユーザーのスマホで実際のクリア報酬を確認する。
 
 - 【公開準備】軽量版実Worker＋モバイル試験145624753026合格。MISSION05の実勝利、報酬通信2回、二重受け取り防止、残高・月間ランキング一致を確認。クリア申告は41バイト、ローカルWorker計測11ms（旧厳密方式546ms、本番実測ではない）。検証ブランチ aa251518e589439846a27e5395d116e034b6f7f5 に本番用フラグMISSION_REWARDS_ENABLED=1を追加、release config試験も更新。まだmainへ反映していない。最新CI全成功後に非forceでmainへ昇格、FRIEND WorkerとPages双方の本番Actions成功を確認し、スマホ確認へ。既存無料プラン・DB・アプリ本編は変更しない。
