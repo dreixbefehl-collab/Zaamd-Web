@@ -1,4 +1,4 @@
-import {progressImportScript} from './rear-line-progress.mjs';
+import {progressReturnScript} from './rear-line-progress.mjs';
 // Prototype only: host the existing menu and its REAR LINE panel on the
 // account origin. Do not change the canonical Pages site or its progress data.
 const STATIC_HOME='https://dreixbefehl-collab.github.io/Zaamd-Web/';
@@ -39,7 +39,7 @@ export function rearHomePage(html,requestUrl){
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';
  const frame='<iframe id="rearLineHomeFrame" title="REAR LINE" referrerpolicy="no-referrer"></iframe>';
  if(!html.includes(slot)||!html.includes(frame)||!html.includes('<head>'))throw Error('home_template_changed');
- let page=html.replace('<head>','<head><base href="'+STATIC_HOME+'">'+progressImportScript())
+ let page=html.replace('<head>','<head><base href="'+STATIC_HOME+'">')
   .replace(slot,slot.replace(' hidden',''))
   .replace(frame,'<iframe id="rearLineHomeFrame" title="REAR LINE" referrerpolicy="no-referrer" src="'+esc(origin+'/rear-line?embedded=1')+'"></iframe>');
  // Preserve the original endpoint parameters and append a return-route hint.
@@ -47,5 +47,5 @@ export function rearHomePage(html,requestUrl){
  page=page.replaceAll(WORKER_HOME+'/account-ranking',origin+'/account-ranking');
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
- return previewNavigation(page,origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ return previewNavigation(page,origin).replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }
