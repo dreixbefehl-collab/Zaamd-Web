@@ -4,7 +4,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
-import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes} from './rear-line-preview.mjs';
+import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
@@ -26,7 +26,7 @@ function rearGuestToken(request){
 }
 const rearGuestHeader=token=>rearGuestCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400';
 const hasAccountCookie=request=>(request.headers.get('Cookie')||'').split(';').some(x=>x.trim().startsWith('__Host-zaamd-player='));
-const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background']]);
+const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites']]);
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
@@ -47,6 +47,11 @@ export class FriendRoom extends DurableObject {
       const chat=roster===null?null:await previewChat(this.ctx.storage,session,{action:'read'});
       const likes=result.status===200&&status!=='pvp'?await previewLikes(this.ctx.storage,session,{action:'read'}):null;
       return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{}),...(likes?.status===200?{likes:likes.body}: {})},result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-favorites"){
+      const session=readSession(request),input=await request.json(),result=await previewFavorites(this.ctx.storage,session,input);
+      const roster=result.status===200?await previewRoster(this.ctx.storage,session):null;
+      return json({...result.body,...(roster?{roster}:{})},result.status);
     }
     if(request.method==="POST"&&path==="/rear-likes"){
       const session=readSession(request),input=await request.json(),result=await previewLikes(this.ctx.storage,session,input);
@@ -211,6 +216,17 @@ export default {
         const action=socialPaths.get(path);
         if(action==='pulse'&&Object.keys(input).some(k=>k!=='status'))return json({error:"invalid_input"},400);
         return await forward(action==='pulse'?{action,status:input.status??'away'}:{action,input});
+      }catch{return json({error:"unavailable"},503)}
+    }
+    if(request.method==="POST"&&path==="/rear-favorites"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"rear-favorites:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,256);if(!input)return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-favorites",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="POST"&&path==="/rear-likes"){
