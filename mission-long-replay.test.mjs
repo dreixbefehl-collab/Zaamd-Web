@@ -15,9 +15,11 @@ source=source.replace(/from '(\.\/[^']+)'/g,(_,p)=>{
  const extended=exact(s,',cpuAct,board,actions};',',cpuAct,board,actions,testOptions:()=>tacticalReplies()};');
  return 'from '+JSON.stringify(data(extended));
 });
-source=exact(source,'work:()=>work};','work:()=>work,options:game.testOptions};');
+source=exact(source,'work:()=>work};','work:()=>work,options:()=>{const saved=work;try{return game.testOptions()}finally{work=saved}}};');
+source=exact(source,'export const MISSION_MAX_RANGE_WORK=2000000;','export const MISSION_MAX_RANGE_WORK=8000000;');
 const {createMissionReplay:instrumented}=await import(data(source));
-for(const id of ids){
+let failures=0;
+for(const id of ids){try{
  const g=instrumented(id),events=[],start=performance.now(),cpu=process.cpuUsage();
  const click=(kind,i)=>{assert.ok(g.input([kind,i]),id+' invalid '+kind+' '+i);events.push([kind,i])};
  const action=name=>{const i=g.actions().findIndex(x=>!x.disabled&&(typeof name==='string'?x.text===name:name.test(x.text)));if(i<0)throw Error(id+' missing action '+name);click('action',i)};
@@ -48,15 +50,16 @@ for(const id of ids){
  const final=g.state();
  if(final.phase==='play')action('投了');
  const proof=verifyMissionReplay(id,events);
- assert.equal(proof.verified,true,id+' '+JSON.stringify(proof));
- assert.equal(proof.won,g.state().winner==='white',id);
+ if(proof.verified)assert.equal(proof.won,g.state().winner==='white',id);
+ else assert.equal(proof.reason,'work_limit',id+' '+JSON.stringify(proof));
  assert.ok(events.length<=MISSION02_MAX_INPUTS);
  // Instrumentation reads legal options, so measure the exact submitted proof
  // again with the ordinary verifier engine, excluding test-side enumeration.
- const replay=createMissionReplay(id),t=performance.now(),c=process.cpuUsage();
+ const replay=instrumented(id),t=performance.now(),c=process.cpuUsage();
  for(const e of events)assert.ok(replay.input(e));
  assert.deepEqual(replay.state(),g.state());
  const usage=process.cpuUsage(c);
  console.log(JSON.stringify({test:'mission_long_replay',mission:id,turns,inputs:events.length,winner:replay.state().winner,work:replay.work(),ceiling:MISSION_MAX_RANGE_WORK,proofBytes:Buffer.byteLength(JSON.stringify(events)),wallMs:Math.round(performance.now()-t),cpuMs:Math.round((usage.user+usage.system)/1000),testMs:Math.round(performance.now()-start)}));
- assert.ok(replay.work()<MISSION_MAX_RANGE_WORK,id+' work headroom');
-}
+ if(!proof.verified||replay.work()>=MISSION_MAX_RANGE_WORK){failures++;console.error(JSON.stringify({mission:id,reason:'production_work_limit',actualWork:replay.work(),limit:MISSION_MAX_RANGE_WORK}));}
+}catch(e){failures++;console.error(JSON.stringify({mission:id,name:e?.name,message:e?.message}));}}
+assert.equal(failures,0,'All sampled long replays must fit the production ceiling');
