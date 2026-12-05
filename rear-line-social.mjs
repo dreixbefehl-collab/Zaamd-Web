@@ -2,7 +2,7 @@
 // no HTTP route currently exposes it. Account credentials never become guest IDs.
 import {joinGuest,touchGuest} from './rear-line-guests.mjs';
 import {recordVisit,validVisitStatus} from './rear-line-presence.mjs';
-import {previewRoster,previewChat,previewLikes} from './rear-line-preview.mjs';
+import {previewRoster,previewChat,previewLikes,previewQA,previewBackground} from './rear-line-preview.mjs';
 import {sessionPlayer} from './player-account.mjs';
 const fail=(status,error)=>({status,body:{error}});
 export async function rearSocial(storage,session,guestToken,input,now=Date.now(),enabled=false){
@@ -32,9 +32,10 @@ export async function rearSocial(storage,session,guestToken,input,now=Date.now()
   const roster=await previewRoster(storage,session,now,access);
   return roster===null?fail(403,'forbidden'):{status:200,body:{roster,guest:!session}};
  }
- if(!['chat','likes'].includes(input.action)||Object.keys(input).some(k=>!['action','input'].includes(k))||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return fail(400,'invalid_input');
- const result=input.action==='chat'?await previewChat(storage,session,input.input,now,access):await previewLikes(storage,session,input.input,now,access);
- if(result.status===200&&input.action==='likes'&&input.input.action==='send'){
+ if(!['chat','likes','qa','background'].includes(input.action)||Object.keys(input).some(k=>!['action','input'].includes(k))||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return fail(400,'invalid_input');
+ const handler={chat:previewChat,likes:previewLikes,qa:previewQA,background:previewBackground}[input.action];
+ const result=await handler(storage,session,input.input,now,access);
+ if(result.status===200&&((input.action==='likes'&&input.input.action==='send')||(input.action==='qa'&&input.input.action==='save'))){
   const roster=await previewRoster(storage,session,now,access);
   return {...result,body:{...result.body,...(roster?{roster}:{})}};
  }
