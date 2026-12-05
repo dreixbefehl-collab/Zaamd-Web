@@ -22,7 +22,7 @@ html=exact(html,' return best\n}\nfunction cpuAct()',` if(!best)return best;
 }
 function cpuAct()`);
 html=exact(html,'function setup(){','function setup(){learningMemory=learningLife.begin();learningTrace=[];');
-html=exact(html,'function finish(w,why){','function finish(w,why){if(why==='投了')learningLife.abandon();else learningLife.finish(w);');
+html=exact(html,'function finish(w,why){',"function finish(w,why){if(why==='投了')learningLife.abandon();else learningLife.finish(w);");
 html=exact(html,'<head>','<head><script>'+browserSource+'</script>');
 return html;
 }
