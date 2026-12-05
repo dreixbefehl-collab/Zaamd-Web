@@ -3,6 +3,7 @@ import {VISIT_KEY,visitState,activePvpIds,STATUS_LABELS} from './rear-line-prese
 import {backgroundFields,backgroundShop,changeBackground,BACKGROUNDS_READY} from './rear-line-background.mjs';
 import {qaEditor,publicQA,saveQA} from './rear-line-qa.mjs';
 import {sendLike,readLikes,ackLikes,likeCount,targetKey} from './rear-line-likes.mjs';
+import {GUEST_KEY,activeGuests,guestActor,guestRoster,GUEST_ACTIVE} from './rear-line-guests.mjs';
 const OWNER_KEY='rear-line-preview-owner-v1';
 const EXISTING_BEFORE=Date.parse('2026-12-05T00:00:00+09:00');
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -18,30 +19,47 @@ async function previewActor(tx,players,session,now){
   if(!validId(pin?.id)||actor.id!==pin.id)return null;
   return actor;
 }
-export async function previewLikes(storage,session,input={},now=Date.now()){
+// Public access is an explicit server-side option, never derived from request input.
+async function socialContext(tx,players,session,now,access){
+ if(!access?.publicEnabled)return {actor:await previewActor(tx,players,session,now),guests:[]};
+ const guests=activeGuests(await tx.get(GUEST_KEY),now);
+ // An invalid account session must not silently turn into a guest session.
+ const actor=session?sessionPlayer(players,session,now,false):await guestActor(guests,access.guestToken,now);
+ return {actor,guests};
+}
+async function persistSocial(tx,players,guests,access){
+ await tx.put('players-v2',players);
+ if(access?.publicEnabled)await tx.put(GUEST_KEY,guests);
+}
+function socialPvp(rooms,now,guests){
+ const ids=activePvpIds(rooms,now);
+ for(const g of guests)if(g.status==='pvp'&&now-g.lastActive<GUEST_ACTIVE)ids.add(g.id);
+ return ids;
+}
+export async function previewLikes(storage,session,input={},now=Date.now(),access=null){
  return storage.transaction(async tx=>{
-  const players=await tx.get('players-v2')??[],actor=await previewActor(tx,players,session,now);
+  const players=await tx.get('players-v2')??[],{actor,guests}=await socialContext(tx,players,session,now,access);
   const fail=(status,error)=>({status,body:{error}});
   if(!actor)return fail(403,'forbidden');
   if(!input||!['send','read','ack'].includes(input.action))return fail(400,'invalid_input');
   const allowed=input.action==='send'?['action','target','requestId']:input.action==='ack'?['action','id']:['action'];
   if(Object.keys(input).some(k=>!allowed.includes(k)))return fail(400,'invalid_input');
-  const pvpIds=activePvpIds(await tx.get('rooms'),now);
+  const pvpIds=socialPvp(await tx.get('rooms'),now,guests);
   if(input.action==='read'){
    if(pvpIds.has(actor.id))return {status:200,body:{batch:null}};
-   const r=readLikes(actor);if(r.changed)await tx.put('players-v2',players);
+   const r=readLikes(actor);if(r.changed)await persistSocial(tx,players,guests,access);
    return {status:200,body:{batch:r.batch}};
   }
   if(input.action==='ack'){
    if(typeof input.id!=='string')return fail(400,'invalid_input');
-   if(ackLikes(actor,input.id))await tx.put('players-v2',players);
+   if(ackLikes(actor,input.id))await persistSocial(tx,players,guests,access);
    return {status:200,body:{ok:true}};
   }
   if(typeof input.target!=='string'||!/^[a-f0-9]{64}$/.test(input.target))return fail(400,'invalid_target');
-  let target=null;for(const p of players){if(validId(p.id)&&await targetKey(p.id)===input.target){target=p;break}}
+  let target=null;for(const p of [...players,...guests.filter(g=>now-g.lastActive<GUEST_ACTIVE)]){if(validId(p.id)&&await targetKey(p.id)===input.target){target=p;break}}
   const result=sendLike(actor,target,now,pvpIds,input.requestId);
   if(result.error)return fail(result.error==='target_in_pvp'?409:400,result.error);
-  if(!result.duplicate)await tx.put('players-v2',players);
+  if(!result.duplicate)await persistSocial(tx,players,guests,access);
   return {status:200,body:{ok:true,likes:likeCount(target),duplicate:!!result.duplicate}};
  });
 }
@@ -70,12 +88,12 @@ export async function previewBackground(storage,session,input={},now=Date.now())
   return {status:200,body:shop()};
  });
 }
-export async function previewRoster(storage,session,now=Date.now()){
+export async function previewRoster(storage,session,now=Date.now(),access=null){
  return storage.transaction(async tx=>{
   const players=await tx.get('players-v2')??[];
-  const actor=await previewActor(tx,players,session,now);if(!actor)return null;
-  const state=await tx.get(VISIT_KEY),pvpIds=activePvpIds(await tx.get('rooms'),now),titles=titleHolders(players,now);
-  return (await Promise.all(players.filter(p=>now-p.lastActive<DELETE_MS)
+  const {actor,guests}=await socialContext(tx,players,session,now,access);if(!actor)return null;
+  const state=await tx.get(VISIT_KEY),pvpIds=socialPvp(await tx.get('rooms'),now,guests),titles=titleHolders(players,now);
+  const registered=(await Promise.all(players.filter(p=>now-p.lastActive<DELETE_MS)
    .map(async p=>{
     const {icon,comment}=profileFields(p),{name,wins,losses,net}=publicPlayer(p);
     return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id&&!pvpIds.has(p.id),background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
@@ -83,19 +101,21 @@ export async function previewRoster(storage,session,now=Date.now()){
    })))
    .sort((a,b)=>Number(b.online)-Number(a.online)||b.sortAt-a.sortAt||a.name.localeCompare(b.name))
    .map(({sortAt,...visible})=>visible);
+  const anonymous=await guestRoster(guests,actor,now,pvpIds);
+  return [...registered.filter(p=>p.online),...anonymous,...registered.filter(p=>!p.online)];
  });
 }
 export const CHAT_KEY='rear-line-chat-v1',CHAT_MAX=30,CHAT_TTL=24*60*60_000,CHAT_COOLDOWN=10_000;
-export async function previewChat(storage,session,input={},now=Date.now()){
+export async function previewChat(storage,session,input={},now=Date.now(),access=null){
  return storage.transaction(async tx=>{
-  const players=await tx.get('players-v2')??[],actor=await previewActor(tx,players,session,now);
+  const players=await tx.get('players-v2')??[],{actor,guests}=await socialContext(tx,players,session,now,access);
   const fail=(status,error)=>({status,body:{error}});
   if(!actor)return fail(403,'forbidden');
   if(!input||!['read','post','delete'].includes(input.action))return fail(400,'invalid_input');
   const keys=Object.keys(input),allowed=input.action==='post'?['action','text']:input.action==='delete'?['action','id']:['action'];
   if(keys.some(k=>!allowed.includes(k)))return fail(400,'invalid_input');
   const old=await tx.get(CHAT_KEY)??{messages:[],lastPost:{}};
-  const live=new Map(players.filter(p=>now-p.lastActive<DELETE_MS).map(p=>[p.id,p]));
+  const live=new Map([...players.filter(p=>now-p.lastActive<DELETE_MS),...guests].map(p=>[p.id,p]));
   let messages=(Array.isArray(old.messages)?old.messages:[]).filter(m=>live.has(m.author)&&Number.isSafeInteger(m.at)&&m.at<=now&&now-m.at<CHAT_TTL).slice(-CHAT_MAX);
   const lastPost=Object.fromEntries(Object.entries(old.lastPost??{}).filter(([id,at])=>live.has(id)&&Number.isSafeInteger(at)&&at<=now&&now-at<CHAT_COOLDOWN));
   if(input.action==='post'){
@@ -110,7 +130,7 @@ export async function previewChat(storage,session,input={},now=Date.now()){
    if(!messages.some(m=>m.id===input.id&&m.author===actor.id))return fail(404,'not_found');
    messages=messages.filter(m=>m.id!==input.id);await tx.put(CHAT_KEY,{messages,lastPost});
   }
-  return {status:200,body:{messages:messages.map(m=>({id:m.id,name:live.get(m.author).name,icon:profileFields(live.get(m.author)).icon,text:m.text,at:m.at,mine:m.author===actor.id}))}};
+  return {status:200,body:{messages:messages.map(m=>({id:m.id,name:live.get(m.author).name,icon:live.get(m.author).guest?'guest':profileFields(live.get(m.author)).icon,text:m.text,at:m.at,mine:m.author===actor.id}))}};
  });
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
