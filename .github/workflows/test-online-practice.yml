@@ -142,3 +142,13 @@ jobs:
           node-version: '22'
       - name: Exercise long mission replays and measure computation (no deployment)
         run: node mission-long-replay.test.mjs
+  mission-light-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare lightweight legal-move proof (experiment only)
+        run: node mission-light-experiment.test.mjs
