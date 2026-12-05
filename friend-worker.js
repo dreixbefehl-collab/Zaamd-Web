@@ -11,6 +11,7 @@ import {rearSocial} from './rear-line-social.mjs';
 import {challengeRequest} from './rear-line-challenge.mjs';
 import {prepareWatch,publicMatch,watchCount,watchRequest} from './rear-line-spectator.mjs';
 import {watchPage} from './rear-line-watch-page.mjs';
+import {connectMissionHost,connectMissionViewer,relayMissionBoard,endMissionSocket} from './rear-line-mission-relay.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
@@ -42,6 +43,7 @@ const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
+const missionWatchEnabled=env=>rearPublic(env)&&env.REAR_MISSION_WATCH_ENABLED==='1';
 // Best-effort isolate cache: the authoritative limit remains in the DO.
 let rearPausedUntil=0;
 function rearLimit(resetAt){
@@ -73,6 +75,23 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true});}
+    if(request.method==='GET'&&path==='/rear-mission-socket'){
+      if(!missionWatchEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
+      const session=readSession(request),guest=rearGuestToken(request),now=Date.now();
+      if(!session&&hasAccountCookie(request))return json({error:'invalid_credential'},401);
+      const params=new URL(request.url).searchParams,role=params.get('role');
+      if(!['host','viewer'].includes(role))return json({error:'invalid_input'},400);
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const gate=await reserveRearRequest(this.ctx.storage,now);
+        if(!gate.allowed)return rearLimit(gate.resetAt);
+        const actor=session?sessionPlayer(await this.ctx.storage.get(PLAYER_KEY)??[],session,now,false):await guestActor(await this.ctx.storage.get(GUEST_KEY),guest,now);
+        if(!actor)return json({error:'invalid_credential'},401);
+        const [client,server]=Object.values(new WebSocketPair());
+        const error=role==='host'?connectMissionHost(this.ctx,actor.id,params.get('mission'),server):connectMissionViewer(this.ctx,actor.id,params.get('id'),(params.get('progress')??'').split(',').filter(Boolean),server);
+        if(error)return json({error},error==='watch_capacity'?429:error==='mission_locked'?403:404);
+        return new Response(null,{status:101,webSocket:client});
+      });
+    }
     if(request.method==="POST"&&path==="/rear-social"){
       if(!rearPublic(this.env))return json({error:"forbidden"},403);
       const session=readSession(request);
@@ -238,6 +257,15 @@ export class FriendRoom extends DurableObject {
       return response;
     });
   }
+  webSocketMessage(ws,message){
+    if(!missionWatchEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}
+    relayMissionBoard(this.ctx,ws,message);
+  }
+  webSocketClose(ws,code,reason){
+    endMissionSocket(this.ctx,ws);
+    try{if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close()}catch{}
+  }
+  webSocketError(ws){endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
   async schedulePurge(now){
     const old=await this.ctx.storage.getAlarm(),due=nextPurge(now);
     if(old===null||old>due)await this.ctx.storage.setAlarm(due);
@@ -286,6 +314,16 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==='GET'&&path==='/rear-mission-socket'){
+      if(!missionWatchEnabled(env))return json({error:'not_found'},404);
+      if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
+      if(url.search.length>512||(!readSession(request)&&!rearGuestToken(request)))return json({error:'invalid_input'},400);
+      try{
+        if(!(await env.TEST_LIMIT.limit({key:'mission-watch:'+ (request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch(new Request('https://internal/rear-mission-socket'+url.search,request));
+      }catch{return json({error:'unavailable'},503)}
+    }
     if(request.method==="GET"&&path==="/rear-home-ready"){
       const ready=rearPublic(env)&&env.REAR_HOME_PREVIEW==='1'&&env.REAR_HOME_LAUNCH==='1';
       return Response.json({ready},{status:ready?200:503,headers:{"Cache-Control":"no-store","Access-Control-Allow-Origin":ACCOUNT_ORIGIN,"X-Content-Type-Options":"nosniff"}});
