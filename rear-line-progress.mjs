@@ -31,5 +31,13 @@ export function progressEntryScript(destination){
 
 // The explicit fallback link transfers only local boolean clears, not a session.
 export function progressReturnScript(){
- return '<script>(()=>{'+constants+readLocal+collectProgress.toString()+progressFragment.toString()+String.raw`const link=document.getElementById('rearClassicReturn');if(!link)return;link.addEventListener('click',()=>{link.href='https://dreixbefehl-collab.github.io/Zaamd-Web/'+progressFragment(collectProgress(read))})})();</script>`;
+ return '<script>(()=>{'+constants+readLocal+collectProgress.toString()+progressFragment.toString()+String.raw`const link=document.getElementById('rearClassicReturn');if(!link)return;link.addEventListener('click',()=>{link.href='https://dreixbefehl-collab.github.io/Zaamd-Web/?classic=1'+progressFragment(collectProgress(read))})})();</script>`;
+}
+
+// Disabled until a separately approved release. The classic site remains usable
+// if the readiness probe fails, or if a visitor starts using the classic page.
+export function staticLaunchScript(enabled=false,destination='https://zaamd-friend.zaamd-support.workers.dev/rear-home'){
+ const url=new URL(destination);
+ if(!['https:','http:'].includes(url.protocol)||url.pathname!=='/rear-home'||url.search||url.hash)throw Error('invalid_destination');
+ return '<script>(()=>{const enabled='+JSON.stringify(enabled)+',destination='+JSON.stringify(url.href)+';'+constants+readLocal+collectProgress.toString()+progressFragment.toString()+String.raw`if(!enabled||!['/Zaamd-Web/','/Zaamd-Web/index.html'].includes(location.pathname)||new URLSearchParams(location.search).has('classic'))return;let cancelled=false;const cancel=()=>{cancelled=true};for(const name of ['pointerdown','keydown','hashchange','touchstart'])window.addEventListener(name,cancel,{once:true,passive:true});const startHash=location.hash;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2500);(async()=>{try{const ready=await fetch(new URL('/rear-home-ready',destination),{credentials:'omit',cache:'no-store',signal:controller.signal});if(!ready.ok)return;const state=await ready.json();if(state.ready!==true||cancelled||document.hidden||location.hash!==startHash)return;location.replace(destination+progressFragment(collectProgress(read),startHash==='#training'))}catch{}finally{clearTimeout(timer)}})()})();</script>`;
 }
