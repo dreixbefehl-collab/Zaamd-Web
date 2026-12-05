@@ -26,13 +26,23 @@ try{
  assert.equal((await post('/rear-chat',{action:'read'},'','https://example.invalid')).status,403);
  assert.equal((await post('/rear-presence',{status:'waiting'},'__Host-zaamd-player=bad')).status,401);
  const joinGuest=async()=>{const res=await fetch(base+'/rear-line');assert.equal(res.status,200,await res.clone().text());const cookie=res.headers.get('set-cookie');assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Strict/);const html=await res.text();assert.match(html,/名無しの騎士として参加中/);return cookie.split(';')[0]};
+ // Direct visitors can participate without visiting REAR LINE first.
+ const direct=await fetch(base+'/test?online=1');
+ assert.equal(direct.status,200);
+ const directCookie=direct.headers.get('set-cookie');
+ assert.match(directCookie,/__Host-zaamd-rear-guest=/);
+ const dc=directCookie.split(';')[0];
+ assert.equal((await good(post('/rear-presence',{status:'cpu'},dc))).body.guest,true);
+ const continued=await fetch(base+'/practice',{headers:{Cookie:dc}});
+ assert.equal(continued.status,200);
+ assert.equal(continued.headers.get('set-cookie').split(';')[0],dc);
  const ga=await joinGuest(),gb=await joinGuest();assert.notEqual(ga,gb);
  const acc=await good(post('/account-api/register',{name:'検証騎士',password:'test password 123',agreed:true}));
  const rc=acc.cookie.split(';')[0];
  const rp=await fetch(base+'/rear-line',{headers:{Cookie:rc+'; '+ga}});
  assert.equal(rp.status,200);assert.equal(rp.headers.get('set-cookie'),null);assert.ok(!(await rp.text()).includes('id="rearGuestNotice"'));
  const roster=(await good(post('/rear-presence',{status:'waiting'},ga))).body.roster;
- const target=roster.find(x=>x.name==='検証騎士'),other=roster.find(x=>x.guest&&x.canLike),self=roster.find(x=>x.guest&&!x.canLike);
+ const target=roster.find(x=>x.name==='検証騎士'),other=(await good(post('/rear-presence',{status:'waiting'},gb))).body.roster.find(x=>x.guest&&!x.canLike),self=roster.find(x=>x.guest&&!x.canLike);
  assert.ok(target&&other&&self);
  const send=(cookie,target)=>post('/rear-likes',{action:'send',target:target.likeTarget,requestId:crypto.randomUUID()},cookie);
  assert.equal((await send(ga,self)).status,400);
