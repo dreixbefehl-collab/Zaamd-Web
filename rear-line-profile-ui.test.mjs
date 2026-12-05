@@ -15,6 +15,9 @@ try{
  await page.setContent(rearLinePreviewPage([p,q]),{waitUntil:'domcontentloaded'});
 
  assert.equal(await page.locator('#onlineRoster .roster-comment').textContent(),p.comment);
+ await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...p,rosterComment:'リアライン開設！！'});
+ assert.equal(await page.locator('#onlineRoster .roster-comment').textContent(),'リアライン開設！！');
+ await page.evaluate(players=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:players})),[p,q]);
  assert.equal(await page.locator('#onlineRoster .roster-comment').isVisible(),true);
  assert.equal(await page.locator('#profileDialog').evaluate(el=>el.open),false);
  assert.equal(await page.locator('#offlineRoster .roster-comment').textContent(),q.comment);

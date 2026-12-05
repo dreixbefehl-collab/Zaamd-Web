@@ -46,7 +46,7 @@ export async function rearSocial(storage,session,guestToken,input,now=Date.now()
  if(!['chat','likes','qa','background','favorites'].includes(input.action)||Object.keys(input).some(k=>!['action','input'].includes(k))||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return fail(400,'invalid_input');
  const handler={chat:previewChat,likes:previewLikes,qa:previewQA,background:previewBackground,favorites:previewFavorites}[input.action];
  const result=await handler(storage,session,input.input,now,access);
- if(result.status===200&&((input.action==='likes'&&input.input.action==='send')||(input.action==='qa'&&input.input.action==='save')||input.action==='favorites')){
+ if(result.status===200&&((input.action==='likes'&&input.input.action==='send')||(input.action==='qa'&&input.input.action==='save')||input.action==='favorites'||(input.action==='chat'&&['post','delete'].includes(input.input.action)))){
   const roster=await previewRoster(storage,session,now,access);
   return {...result,body:{...result.body,...(roster?{roster}:{})}};
  }

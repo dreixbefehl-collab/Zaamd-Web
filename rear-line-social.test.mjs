@@ -105,8 +105,9 @@ assert.ok(!JSON.stringify(roster).includes(g));
 const act=(session,token,action,input,at=now)=>call(session,token,{action,input},at);
 const post=await act(null,g,'chat',{action:'post',text:'こんにちは！'});
 assert.equal(post.status,200);
+assert.equal(post.body.roster.find(p=>p.likeTarget===self.likeTarget).rosterComment,'こんにちは！');
 const changed=(await call(null,g,{action:'pulse',status:'waiting',rosterTag:firstPulse.rosterTag,chatTag:firstPulse.chatTag})).body;
-assert.equal(changed.roster,undefined);assert.equal(changed.chat.messages[0].text,'こんにちは！');assert.notEqual(changed.chatTag,firstPulse.chatTag);
+assert.equal(changed.roster.find(p=>p.likeTarget===self.likeTarget).rosterComment,'こんにちは！');assert.equal(changed.roster.find(p=>p.likeTarget===other.likeTarget).rosterComment,'');assert.notEqual(changed.rosterTag,firstPulse.rosterTag);assert.equal(changed.chat.messages[0].text,'こんにちは！');assert.notEqual(changed.chatTag,firstPulse.chatTag);
 const msg=post.body.messages[0];assert.equal(msg.name,'名無しの騎士');assert.equal(msg.mine,true);
 assert.equal((await act(null,h,'chat',{action:'delete',id:msg.id})).status,404);
 assert.equal((await act(sb,null,'chat',{action:'read'})).body.messages[0].mine,false);
@@ -199,3 +200,23 @@ assert.equal((await previewQA(storage,null,{action:'read'},now)).status,403);
 assert.equal((await previewBackground(storage,null,{action:'read'},now)).status,403);
 assert.equal(await previewRoster(storage,sb,now),null);
 console.log('Shared registered/anonymous chat, likes, inbox, PvP protection, and CHIP isolation passed');
+
+
+ // The newest still-visible chat post takes priority without changing the saved battle quote.
+ const at=now+1000;
+ const first=await act(sa,null,'chat',{action:'post',text:'リアライン開設！！'},at);
+ assert.equal(first.status,200);
+ const mine=first.body.roster.find(p=>p.name===a.name);
+ assert.equal(mine.rosterComment,'リアライン開設！！');
+ assert.notEqual(mine.comment,mine.rosterComment);
+ const second=await act(sa,null,'chat',{action:'post',text:'対戦募集中！'},at+11000);
+ assert.equal(second.body.roster.find(p=>p.name===a.name).rosterComment,'対戦募集中！');
+ const view=await call(sb,null,{action:'roster'},at+11000);
+ assert.equal(view.body.roster.find(p=>p.name===a.name).rosterComment,'対戦募集中！');
+ const expiredView=await call(sb,null,{action:'roster'},at+11000+24*3600000);
+ assert.equal(expiredView.body.roster.find(p=>p.name===a.name).rosterComment,mine.comment);
+ const del=await act(sa,null,'chat',{action:'delete',id:second.body.messages.find(m=>m.text==='対戦募集中！').id},at+12000);
+ assert.equal(del.body.roster.find(p=>p.name===a.name).rosterComment,'リアライン開設！！');
+ const delFirst=await act(sa,null,'chat',{action:'delete',id:first.body.messages.find(m=>m.text==='リアライン開設！！').id},at+13000);
+ assert.equal(delFirst.body.roster.find(p=>p.name===a.name).rosterComment,mine.comment);
+ assert.equal(map.get('players-v2').find(p=>p.id===a.id).quoteId,a.quoteId);
