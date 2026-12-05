@@ -63,9 +63,9 @@ export async function previewLikes(storage,session,input={},now=Date.now(),acces
   return {status:200,body:{ok:true,likes:likeCount(target),duplicate:!!result.duplicate}};
  });
 }
-export async function previewQA(storage,session,input={},now=Date.now()){
+export async function previewQA(storage,session,input={},now=Date.now(),access=null){
  return storage.transaction(async tx=>{
-  const players=await tx.get('players-v2')??[],actor=await previewActor(tx,players,session,now);
+  const players=await tx.get('players-v2')??[],actor=access?.publicEnabled?sessionPlayer(players,session,now,false):await previewActor(tx,players,session,now);
   if(!actor)return {status:403,body:{error:'forbidden'}};
   if(!input||!['read','save'].includes(input.action)||Object.keys(input).some(k=>!['action',...(input.action==='save'?['selected','maxCost']:[])].includes(k)))return {status:400,body:{error:'invalid_input'}};
   if(input.action==='save'){
@@ -76,9 +76,9 @@ export async function previewQA(storage,session,input={},now=Date.now()){
   return {status:200,body:{...qaEditor(actor),qa:publicQA(actor)}};
  });
 }
-export async function previewBackground(storage,session,input={},now=Date.now()){
+export async function previewBackground(storage,session,input={},now=Date.now(),access=null){
  return storage.transaction(async tx=>{
-  const players=await tx.get('players-v2')??[],actor=await previewActor(tx,players,session,now);
+  const players=await tx.get('players-v2')??[],actor=access?.publicEnabled?sessionPlayer(players,session,now,false):await previewActor(tx,players,session,now);
   if(!actor)return {status:403,body:{error:'forbidden'}};
   const shop=()=>{const {icon,comment}=profileFields(actor),{name,wins,losses,net}=publicPlayer(actor);return {...backgroundShop(actor),previewProfile:{name,icon,comment,qa:publicQA(actor),likes:likeCount(actor),wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titleHolders(players,now).has(actor.id)?SECHS_TITLE:null,status:'waiting'}}};
   if(input.action==='read')return {status:200,body:shop()};
