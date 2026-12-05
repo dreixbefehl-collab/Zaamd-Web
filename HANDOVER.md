@@ -324,3 +324,8 @@
 - run 47462293908：test job 145490516385 全成功（REAR LINEモバイル試験、残高不足時の試着、無消費、閉じる固定、既存交換とコメントを確認）。実Worker job 145490516380 は実行中。PR #11 はmergeable、未マージ。全合格確認後のみ限定公開更新。
 
 - run 47462293908 の4ジョブ全successを確認し、PR #11 をマージ。新main e7b7bad92828b6cd7af27dfdfd6ffa1fdf68ae1e、旧main 22bd20bfb889e6a43ee1fd08839f337cf87793d2。限定公開更新のActions [{"id":47462564376,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47462564329,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。公開完了未確認。Worker/Pages成功後、実機で閉じる固定・試着・残高不変確認を依頼。一般公開なし。
+
+## REAR LINE 背景全体表示・遊びプロフィール再確認（2026-12-05）
+- main e7b7bad92828b6cd7af27dfdfd6ffa1fdf68ae1e：Worker 47462564329、Pages 47462564376 成功。実機スクショで閉じる固定、29 CHIP表示、クマ背景試着を確認。アイコンはブル。背景装備/購入は実機未確認。
+- ユーザー指示：複雑な配置変更不要、背景全体が映ればよい。prototype/rear-line HEAD b0d11b147e85bf33c18afd04ee4c30f38ede9a32：共通プロフィールカードのaspect-ratioを9:16、背景画像contain・no-repeatに変更。既存アイコン/文字配置・価格・並び・暗さを維持。試着と装備の両方をモバイル試験で比率・非トリミング・共通設定確認。Actions [{"id":47465101366,"status":"in_progress","conclusion":null}]。合否・公開未確認、一般公開なし。
+- 本編の旧仕様書 Zaamd_REAR_LINE_spec_v1.4_2026-10-18.txt の「遊びプロフィール」を再確認：10質問から5項目、各10程度の既定回答、約半数無料・残りCHIP解放。質問：将来の夢／戦う理由／好きなもの／苦手なもの／戦場での役割／自分を一言で／欲しいもの／大事なもの／座右の銘／もし戦争が終わったら。交流サイトでは未実装。旧本編の価格・編集回数制限を無断流用しない。サイト向け価格等の仕様決定後に着手。
