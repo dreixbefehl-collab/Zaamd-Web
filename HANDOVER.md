@@ -502,3 +502,7 @@
 ## 実機指摘：一言コメントを一覧に常時表示（2026-12-05）
 - ユーザーの実機スクリーンショットで直接URLのREAR LINE、登録プロフィール・ナビ・オンライン一覧・交流コメントが表示されたことを確認。通常URLの自動移行はまだ未解決。
 - ユーザー指示「オンライン一覧に表示されないと意味ない」「タップしなくてもコメントが出る」に対応。main c84f2e77f80ac396c3b24c928bd4cd06c5154113。rear-line-preview.mjs のONLINE/OFFLINEを3列アイコンから1列の横長リストへ変更。左アイコン、右に名前・状態・一言全文（折返し、空文字は省略）。初期HTMLと動的再描画両方に適用、HTMLエスケープ/textContent維持。詳細プロフィール・お気に入り・既存スクロール枠・通信/API・ゲームルール・データ変更なし。rear-line-profile-ui.test.mjs に一覧初期表示、長文、リアルタイム更新、HTML文字列の安全表示の試験追加。main反映済み、デプロイと実機表示未確認。QA c2da4cac4790064a04fdf3cf315d4ea7b87a4d01 はmainと分岐したためそのままmainへ反映しないこと。次はCI確認とユーザー実機再確認。自動切替試験の失敗・修正ツール制限は未解決、プラン変更なし。
+
+## 公式URL切替最優先・本番設定とローカル設定の分離（2026-12-05）
+- ユーザーより公式URLからの利用が最優先と再指示。前回のローカル試験ファイルへの修正はツール制限で拒否されたまま、同じ操作は繰り返さず、本番デプロイ設定そのものを分離する設計を採用。main c84f2e77f80ac396c3b24c928bd4cd06c5154113 から新規 prototype/rear-line-launch を作成、HEAD 6c6923bc46cb6f4fcd0ff660cc673f69b0e194ff。wrangler.jsoncは従来のフラグ未設定ローカル用、wrangler-live.jsoncは本番のREAR_SOCIAL_ENABLED/REAR_HOME_PREVIEW/REAR_HOME_LAUNCHを1。Worker名、DO、migration、service、ratelimits等は同一。設定一致の新試験を追加、FRIENDデプロイはlive設定を使用し、/rear-home-ready成功を公開完了条件に追加。Pages依存パス・QA対象ブランチを更新。indexの自動移行true、対応単体試験更新。既存の試験ファイルのOFF前提・ON試験は維持。新ブランチのCI合格確認前にmainへ反映しない。旧QA c2da4caは使用しない。
+- 一言一覧のmain c84f2e77 のFRIEND run 47478782183 deploy/account-smoke成功確認、Pages run 47478782126は実行中。自動切替は本番未反映、スマホ再確認はまだ不要。無料プラン、既存データ、ゲームルール変更なし。
