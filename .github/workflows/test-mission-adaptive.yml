@@ -17,4 +17,6 @@ jobs:
       - name: Confirm unchanged mission source and baseline replay
         run: node mission-replay.test.mjs
       - name: Compare adaptive CPU with original and holdout opponents
+        env:
+          ADAPTIVE_STAGE: '7'
         run: node mission05-adaptive-experiment.test.mjs
