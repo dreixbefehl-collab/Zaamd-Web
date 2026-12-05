@@ -27,4 +27,14 @@ const second=readLikes(b);assert.deepEqual(second.batch.items,[{name:'A',count:1
 assert.equal(ackLikes(b,second.batch.id),true);assert.equal(readLikes(b).batch,null);
 assert.equal(likeCount(b),15);assert.equal(like(a,b,monday).reward,1);assert.equal(like(a,b,monday).reward,1);assert.equal(like(a,b,monday).reward,0);
 assert.equal(b.chips,8);
+const guest={...player('e','名無しの騎士'),guest:true};
+const guest2={...player('f','名無しの騎士'),guest:true};
+const registered=player('9','REGISTERED');
+assert.equal(like(guest,registered).reward,0);
+assert.equal(like(registered,guest).reward,0);
+assert.equal(like(guest,guest2).reward,0);
+assert.equal(registered.chips,0);assert.equal(guest.chips,0);assert.equal(guest2.chips,0);
+assert.equal(likeCount(registered),1);assert.equal(likeCount(guest),1);assert.equal(likeCount(guest2),1);
+assert.deepEqual(readLikes(registered).batch.items,[{name:'名無しの騎士',count:1,chips:0}]);
+assert.equal(like(registered,guest,sunday,new Set([guest.id])).error,'target_in_pvp');
 console.log('Profile likes: Monday JST reset, sender/week caps, offline inbox, duplicate and PvP rejection passed');
