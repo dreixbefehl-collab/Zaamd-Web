@@ -17,10 +17,10 @@ async function delta(name,value,prior){
  const tag=await dataTag(value);
  return {[name+'Tag']:tag,...(tag===prior?{}:{[name]:value})};
 }
-export async function rearSocial(storage,session,guestToken,input,now=Date.now(),enabled=false){
+export async function rearSocial(storage,session,guestToken,input,now=Date.now(),enabled=false,missionTargets=[]){
  if(!enabled)return fail(403,'forbidden');
  if(!input||typeof input!=='object'||Array.isArray(input))return fail(400,'invalid_input');
- const access={publicEnabled:true,guestToken};
+ const access={publicEnabled:true,guestToken,missionTargets};
  if(input.action==='join'){
   if(Object.keys(input).length!==1)return fail(400,'invalid_input');
   if(session){

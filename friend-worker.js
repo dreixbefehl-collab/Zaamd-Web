@@ -10,8 +10,8 @@ import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQ
 import {rearSocial} from './rear-line-social.mjs';
 import {challengeRequest} from './rear-line-challenge.mjs';
 import {prepareWatch,publicMatch,watchCount,watchRequest} from './rear-line-spectator.mjs';
-import {watchPage} from './rear-line-watch-page.mjs';
-import {connectMissionHost,connectMissionViewer,relayMissionBoard,endMissionSocket} from './rear-line-mission-relay.mjs';
+import {watchPage,missionWatchPage} from './rear-line-watch-page.mjs';
+import {connectMissionHost,connectMissionViewer,relayMissionBoard,endMissionSocket,missionWatchTargets} from './rear-line-mission-relay.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
@@ -118,7 +118,7 @@ export class FriendRoom extends DurableObject {
         }
         return json(result.body,result.status);
       });
-      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true);
+      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[]);
       const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
       return response;
@@ -337,7 +337,7 @@ export default {
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       const template=missionTemplates.get(path.slice('/rear-mission/'.length));
       if(!template)return json({error:"not_found"},404);
-      return presencePage(request,env,rearMissionPage(template,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request))),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+      return presencePage(request,env,rearMissionPage(template,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
@@ -536,6 +536,10 @@ export default {
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/practice")return presencePage(request,env,makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/rear-mission-watch"){
+      if(!missionWatchEnabled(env))return json({error:"not_found"},404);
+      return new Response(missionWatchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    }
     if(request.method==="GET"&&path==="/rear-watch"){
       if(!rearPublic(env))return json({error:"not_found"},404);
       return new Response(watchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});

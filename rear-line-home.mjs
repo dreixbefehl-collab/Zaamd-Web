@@ -1,3 +1,4 @@
+import {withMissionWatchClient} from './rear-line-mission-client.mjs';
 import {withMissionRewardClient} from './mission-reward-client.mjs';
 import {withHomeMenuGuide} from './rear-line-menu-guide.mjs';
 import {withRearMusic} from './rear-line-music.mjs';
@@ -26,10 +27,10 @@ export function rearInfoPage(html,requestUrl){
  .replace(/href="#([^"]*)"/g,(_,hash)=>'href="'+esc(origin+url.pathname+'#'+hash)+'"');
  return previewNavigation(accountLinks(infoLinks(page,origin),origin),origin);
 }
-export function rearMissionPage(html,requestUrl,rewards=false){
+export function rearMissionPage(html,requestUrl,rewards=false,watch=false){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  const url=new URL(requestUrl),id=url.pathname.split('/').at(-1).replace(/\.html$/,'');
- return previewNavigation((rewards?withMissionRewardClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
+ return previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
 }
 // Only navigation links from the preview opt into its return route.
 // Ordinary production entry retains the existing canonical homepage.
