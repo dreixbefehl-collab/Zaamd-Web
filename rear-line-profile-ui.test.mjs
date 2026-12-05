@@ -177,6 +177,19 @@ try{
  assert.equal(await page.locator('.rear-like-notice').count(),1);
  await page.waitForFunction(()=>document.querySelectorAll('.rear-like-notice').length===1);
  assert.ok(acks>=1);
+ // One actual daily-limit response suppresses further manual and automatic requests.
+ let limitedCalls=0;
+ await page.route('https://rear-line.invalid/pause-test',r=>r.fulfill({contentType:'text/html',body:rearLinePreviewPage([{...p,canLike:false},{...q,likeTarget:'b'.repeat(64),canLike:true}])}));
+ await page.route('https://rear-line.invalid/rear-chat',r=>r.fulfill({json:{messages:[]}}));
+ await page.route('https://rear-line.invalid/rear-likes',r=>{limitedCalls++;return r.fulfill({status:429,json:{error:'rear_daily_limit',resetAt:Date.now()+60000}})});
+ await page.goto('https://rear-line.invalid/pause-test');
+ await page.getByRole('button',{name:q.name+'のプロフィール',exact:true}).click();
+ await page.locator('#profileLike').click();
+ await page.locator('#profileLikeStatus').getByText('通信保護のため一時休止中です。',{exact:true}).waitFor();
+ await page.locator('#profileLike').click();
+ await page.waitForFunction(()=>!document.getElementById('profileLike').disabled);
+ assert.equal(limitedCalls,1);
+ assert.ok(await page.locator('#rear-limit-notice').count());
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
 }finally{await browser.close()}
