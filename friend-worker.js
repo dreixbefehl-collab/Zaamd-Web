@@ -262,8 +262,8 @@ export default {
         if(!account&&!guest)return json({error:"invalid_credential"},401);
         const input=await smallBody(request,2048);if(!input)return json({error:"invalid_input"},400);
         const action=socialPaths.get(path);
-        if(action==='pulse'&&Object.keys(input).some(k=>k!=='status'))return json({error:"invalid_input"},400);
-        return await forward(action==='pulse'?{action,status:input.status??'away'}:{action,input});
+        if(action==='pulse'&&Object.keys(input).some(k=>!['status','rosterTag','chatTag'].includes(k)))return json({error:"invalid_input"},400);
+        return await forward(action==='pulse'?{...input,action,status:input.status??'away'}:{action,input});
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="POST"&&path==="/rear-favorites"){
