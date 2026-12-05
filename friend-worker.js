@@ -1,3 +1,4 @@
+import {withMenuGuide} from './menu-guide.mjs';
 import {rearPausedHtml} from './rear-line-pause.mjs';
 import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError } from "./friend-room.mjs";
@@ -236,7 +237,7 @@ export class CpuReplayVerifier extends DurableObject {
 }
 // Social participation must never prevent a game page from loading.
 async function presencePage(request,env,html,headers){
- const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html,response=new Response(withPresence(page,enabled),{headers});
+ const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html,response=new Response(withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled),{headers});
  if(!enabled||hasAccountCookie(request))return response;
  try{
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
