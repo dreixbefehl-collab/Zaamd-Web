@@ -635,3 +635,7 @@
 ## WEB EDITION名称・最終仕上げ（2026-12-05）
 - 小説/BGM本番main 3835953ef0ba7c4583e0b580a26e865d592641d5の配信 run FRIEND 47489823202、Pages 47489823205を確認中。公開成功をまだ断言しない。
 - prototype/web-novel 2566802581065dfc76381b961c799e8325f13a4e：トップの正式表記「鋼王騎帝 -ツァームド- WEB EDITION」、既存タイトル画像維持、WEB EDITIONを独立2行目（小さいサイズ）、公式Web版・交流サイトの補足、英語eyebrow、title/og:title、NEWS/SOUND/NOVELのtitleを統一。Workerはindex.htmlを直接テンプレートに読むため最新NEWSカードを小説公開記事に同期。Pages側は従来の自動生成維持。URL、ルール、ランキング、データ、課金設定は変更なし。試験開始、名称変更のmain公開は未実施。次は小説公開ジョブ完了と試験結果を確認し名称変更を昇格。実機確認は小説表示/BGM、リアライン対人・観戦。ユーザーの作業は不要。
+
+## NOVEL第一章・18曲の正式公開完了（2026-12-05）
+- main 3835953ef0ba7c4583e0b580a26e865d592641d5のFRIEND run 47489823202 deploy/account-smoke成功、Pages run 47489823205 deploy成功。小説〈Z〉第一章全12話・各話専用BGM・SOUND/リアライン18曲の本番配信完了。URL https://dreixbefehl-collab.github.io/Zaamd-Web/novel.html 。ユーザー実機での閲覧・音声確認は未実施。追加操作不要。
+- WEB EDITION名称変更2566802のstage 47490045443成功。総合47490045436のtestのみ旧最新NEWSリンク（news-online-cpu）を期待する検証が失敗、最新記事news-novelへの変更に伴うテスト条件の更新漏れ。25f3b78e2a9def730f4e03770d792568ce9b60a2でrear-line-social.test.mjsを修正し、名称・NOVEL導線の検証も追加。最新再試験結果未確定、名称変更未公開。mainは3835953のまま。次は名称変更QA全合格と本番配信、運営用引き継ぎ最終整理。
