@@ -1,6 +1,6 @@
 import {chipFields} from './player-account.mjs';
 export const BACKGROUNDS=Object.freeze([['default','標準',0],['wasteland','荒野',30],['hangar','格納庫',30],['palace','王宮',30],['moonflowers','月夜の花畑',30],['crystal','水晶洞窟',30],['aurora','オーロラ',30],['teddy','クマのぬいぐるみ',30],['hotspring','温泉',30],['vault','黄金の金庫',150]].map(([id,name,price])=>Object.freeze({id,name,price})));
-export const BACKGROUNDS_READY=false; // Enable only after all nine actual assets are published and verified.
+export const BACKGROUNDS_READY=true; // Main Pages deployment 47459991580 verified and extracted all nine assets.
 export const backgroundUrl=id=>BACKGROUNDS.some(b=>b.id===id&&b.price>0)?'https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/'+id+'.webp':null;
 export function backgroundFields(p){
  const ownedBackgrounds=BACKGROUNDS.filter(b=>b.price>0&&Array.isArray(p.ownedBackgrounds)&&p.ownedBackgrounds.includes(b.id)).map(b=>b.id);
