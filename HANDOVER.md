@@ -4,6 +4,10 @@
 
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
+### 2026-12-05 大型アップデートNEWS
+- ユーザー指示により、検証HEAD ce87a28f470a96a11e050162ea5b840d063dc06d にNEWS記事 news-rear-line-update「大型アップデート！ REAR LINEで広がるツァームドの世界」を追加。REAR LINE交流・プロフィール・指名対戦・対人/解禁済みMISSION観戦、月間CHIP・MISSION報酬、小説第一章12話・音楽18曲・ガイド・COMMUNITYアイコンをまとめ、トップのLATEST NEWSを新記事へ変更。既存小説ニュース・過去記事は保持。rear-line-social.test.mjs の最新記事リンク期待値を更新。ゲーム/通信/課金/データ変更なし。検証CI成功後mainへ非force昇格、FRIEND/Pages配信確認。現在main e2812540aef03cadd33ae9b3afc8660fdc5d9585 維持、記事は未公開。
+
+
 ### REAR LINE活動表示・ミッション観戦（2026-12-05 JST）
 - 【公開完了】main e2812540aef03cadd33ae9b3afc8660fdc5d9585 の本番FRIEND Worker 47509411644・Pages 47509411664 とも completed/success。自動ミッション観戦・解禁制限の公開完了。ユーザーは先行公開の活動表示をスマホで確認し、待機者が分かることを好評。新観戦の実機確認はまだ。無料枠の本番使用量未取得、課金設定・DB変更なし。
 
