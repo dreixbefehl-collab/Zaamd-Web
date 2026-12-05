@@ -58,7 +58,7 @@ assert.equal(offline.find(x=>x.name==='Zar1.').status,'offline');
 const again=now+6*60000+1000;
 await call(sa,null,{action:'pulse',status:'waiting'},again);
 await call(null,g,{action:'pulse',status:'waiting'},again);
-const rejoined=(await call(sb,null,{action:'roster'},again)).body.roster;
+const rejoined=(await call(sb,null,{action:'roster'},again+1)).body.roster;
 assert.equal(rejoined[0].name,b.name);
 assert.equal(rejoined.find(x=>x.name==='Zar1.').online,true);
 assert.equal((await send(sa,null,reg.likeTarget,again+1000)).status,200);
