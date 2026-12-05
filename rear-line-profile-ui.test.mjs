@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {withPresence} from './rear-line-presence.mjs';
 import {rearLinePreviewPage} from './rear-line-preview.mjs';
@@ -127,6 +128,9 @@ try{
  page.once('dialog',d=>d.accept());
  await page.getByRole('button',{name:'自分のコメントを削除'}).click();
  await page.getByText('まだコメントはありません。',{exact:true}).waitFor();
+ const home=await readFile(new URL('./index.html',import.meta.url),'utf8');
+ assert.ok(home.indexOf('id="playerHub"')<home.indexOf('id="rearLineHome"')&&home.indexOf('id="rearLineHome"')<home.indexOf('<nav aria-label="公開予定のコンテンツ">'));
+ assert.match(home,/id="rearLineHome" hidden/);
  const guestList=Array.from({length:36},(_,i)=>({...q,name:'名無しの騎士',guest:true,online:i<18,status:i<18?'waiting':'offline',likeTarget:i.toString(16).padStart(64,'0'),canLike:true}));
  await page.setContent(rearLinePreviewPage([p,...guestList],{guest:true,embedded:true}));
  assert.equal(await page.locator('#backgroundShopOpen').isVisible(),false);
@@ -155,6 +159,7 @@ try{
  await page.waitForFunction(()=>!!sessionStorage.getItem('rear-like-notice:test-batch'));
  await page.evaluate(batch=>window.dispatchEvent(new CustomEvent('zaamd-rear-likes',{detail:batch})),batch);
  assert.equal(await page.locator('.rear-like-notice').count(),1);
+ await page.waitForFunction(()=>document.querySelectorAll('.rear-like-notice').length===1);
  assert.ok(acks>=1);
  assert.deepEqual(errors,[]);
  console.log('REAR LINE profile mobile interaction and live refresh passed');
