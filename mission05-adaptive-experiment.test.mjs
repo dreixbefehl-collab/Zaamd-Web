@@ -183,3 +183,84 @@ for(const seed of [7,61,311]){
  validationGains:validation.filter(x=>x.before!=='black'&&x.after==='black').length});
 }
 console.log(JSON.stringify({experiment:'conservative_selection_blind_validation',third,note:'No changes to game. Screening uses synthetic continuations and is not yet a practical device-side algorithm. Validation failures mean reject or redesign, not tune on these same holdouts.'}));
+
+// Fourth experiment: incremental learner, without synthetic search on device.
+// Only past real game traces and results are available to the learner.
+// One trial at a time; never replace a confirmed override on a mere loss.
+// Cap memory and rollback a confirmed override if it causes a later defeat.
+function createLearner(saved=null){
+ const MAX_ACCEPTED=8,MAX_HISTORY=24,MAX_BYTES=65536;
+ let accepted=new Map(saved?.accepted||[]),history=new Map(saved?.history||[]),pending=saved?.pending||null,stats={trials:0,promotions:0,rejections:0,rollbacks:0,misses:0};
+ const touch=(m,k,v,limit)=>{m.delete(k);m.set(k,v);while(m.size>limit)m.delete(m.keys().next().value)};
+ const snapshot=()=>({accepted:[...accepted],history:[...history],pending});
+ const bytes=()=>Buffer.byteLength(JSON.stringify(snapshot()));
+ const trim=()=>{while(bytes()>MAX_BYTES&&history.size)history.delete(history.keys().next().value);while(bytes()>MAX_BYTES&&accepted.size)accepted.delete(accepted.keys().next().value);if(bytes()>MAX_BYTES)pending=null;assert.ok(bytes()<=MAX_BYTES)};
+ function memory(){const m=new Map(accepted);if(pending)m.set(pending.key,pending.used);return m}
+ function observe(result){
+  if(!['white','black'].includes(result.winner))return;
+  const wasUsed=pending&&result.trace.some(x=>x.stateKey===pending.key&&x.changed&&x.chosen===pending.choice);
+  if(pending){
+   if(wasUsed){
+    if(result.winner==='black'){
+     pending.wins++;
+     if(pending.wins>=2){
+      touch(accepted,pending.key,pending.used,MAX_ACCEPTED);stats.promotions++;pending=null;
+     }
+    }else{stats.rejections++;pending=null;}
+   }else if(++pending.misses>=3){stats.misses++;pending=null;}
+  }
+  if(result.winner==='white'){
+   // Preserve unrelated knowledge, remove only the last applied confirmed
+   // change on this loss. This is conservative, not causal proof.
+   const affected=[...result.trace].reverse().find(x=>x.changed&&accepted.has(x.stateKey));
+   if(affected){accepted.delete(affected.stateKey);stats.rollbacks++}
+   if(!pending){
+    // Prefer earlier decisions after exhausting middle-game opportunities.
+    const order=[4,5,6,3,2,1,7,8,9];
+    const trace=[...result.trace].filter(x=>!accepted.has(x.stateKey)&&x.eligible.length>1&&Number(x.stateKey.split(':',1)[0])<10)
+     .sort((a,b)=>order.indexOf(Number(a.stateKey.split(':',1)[0]))-order.indexOf(Number(b.stateKey.split(':',1)[0])));
+    for(const x of trace){
+     const alternatives=x.eligible.filter(a=>a!==x.base).slice(0,3);
+     const seen=history.get(x.stateKey)||[];
+     const choice=alternatives.find(a=>!seen.includes(a));
+     if(!choice)continue;
+     const used=[x.base,...alternatives.slice(0,alternatives.indexOf(choice))];
+     touch(history,x.stateKey,[...seen,choice],MAX_HISTORY);
+     pending={key:x.stateKey,used,choice,wins:0,misses:0};stats.trials++;break;
+    }
+   }
+  }
+  trim();
+ }
+ return {memory,observe,snapshot,bytes,stats};
+}
+const fourth=[];
+const sequences=[
+ {name:'repeat7',seeds:Array(20).fill(7)},
+ {name:'repeat61',seeds:Array(20).fill(61)},
+ {name:'repeat311',seeds:Array(20).fill(311)},
+ {name:'mixed',seeds:Array.from({length:36},(_,i)=>[7,61,311,29,113,197][i%6])}
+];
+for(const seq of sequences){
+ let learner=createLearner(),before=[],after=[],trace=[],maxBytes=0;
+ for(const [index,seed] of seq.seeds.entries()){
+  const old=run(new Map(),'safe',greedy(seed)),game=run(learner.memory(),'safe',greedy(seed));
+  if(index===0){assert.equal(game.winner,old.winner);assert.equal(summary(game).changed,0)}
+  before.push(old.winner);after.push(game.winner);
+  learner.observe(game);maxBytes=Math.max(maxBytes,learner.bytes());
+  trace.push({game:index+1,seed,old:old.winner,actual:game.winner,changed:summary(game).changed,confirmed:learner.snapshot().accepted.length,pending:!!learner.snapshot().pending});
+  // Round trip simulates page reload; history and choices are plain data.
+  if(index===9){
+   const serialized=JSON.stringify(learner.snapshot()),copy=createLearner(JSON.parse(serialized));
+   assert.deepEqual([...copy.memory()],[...learner.memory()]);
+   assert.deepEqual(copy.snapshot(),learner.snapshot());
+  }
+ }
+ const holdouts=[];
+ for(const seed of [4019,4133,4253,4391,4513,4637,4751,4871,4999,5107,5227,5347]){
+  const old=run(new Map(),'safe',greedy(seed)),game=run(new Map(learner.snapshot().accepted),'safe',greedy(seed));
+  holdouts.push({seed,old:old.winner,actual:game.winner,changed:summary(game).changed});
+ }
+ fourth.push({name:seq.name,games:seq.seeds.length,beforeWins:before.filter(x=>x==='black').length,afterWins:after.filter(x=>x==='black').length,regressions:trace.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:trace.filter(x=>x.old!=='black'&&x.actual==='black').length,trace,stats:learner.stats,confirmed:learner.snapshot().accepted.length,maxBytes,holdouts,holdoutRegressions:holdouts.filter(x=>x.old==='black'&&x.actual!=='black').length,holdoutGains:holdouts.filter(x=>x.old!=='black'&&x.actual==='black').length});
+}
+console.log(JSON.stringify({experiment:'incremental_no_extra_search',fourth,note:'Prototype only. Two wins confirm a trial, but no global monotonic-strength guarantee. Holdouts with zero changed decisions do not establish safety.'}));
