@@ -1,5 +1,17 @@
 import assert from 'node:assert/strict';
 import {rearSocial} from './rear-line-social.mjs';
+import {reserveRearRequest,REAR_BUDGET_KEY,REAR_SOFT,REAR_HARD,rearResetAt} from './rear-line-budget.mjs';
+const budgetTime=Date.parse('2026-12-05T08:59:59+09:00');
+let usage={day:Math.floor(budgetTime/86400000),used:REAR_SOFT-1},budgetWrites=0;
+const budgetStorage={transaction:fn=>fn({get:async k=>{assert.equal(k,REAR_BUDGET_KEY);return usage},put:async(k,v)=>{usage=v;budgetWrites++}})};
+assert.equal((await reserveRearRequest(budgetStorage,budgetTime)).pollMs,120000);
+usage.used=REAR_HARD-1;
+assert.equal((await reserveRearRequest(budgetStorage,budgetTime)).allowed,true);
+assert.equal((await reserveRearRequest(budgetStorage,budgetTime)).allowed,false);
+assert.equal(budgetWrites,2);
+assert.equal(rearResetAt(budgetTime),budgetTime+1000);
+assert.equal((await reserveRearRequest(budgetStorage,budgetTime+1000)).pollMs,0);
+assert.equal(usage.used,1);
 import {presenceInterval,withPresence} from './rear-line-presence.mjs';
 assert.equal(presenceInterval('waiting',true,0),20000);
 assert.equal(presenceInterval('waiting',true,119999),20000);
