@@ -6,6 +6,11 @@ on:
     paths:
       - player-*.mjs
       - rear-line-*.mjs
+      - menu-guide.mjs
+      - index.html
+      - news.html
+      - sound.html
+      - mission*.html
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
@@ -30,6 +35,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
