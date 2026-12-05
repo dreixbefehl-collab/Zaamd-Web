@@ -164,7 +164,7 @@ export default {
       try{
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
         if(!(await env.TEST_LIMIT.limit({key:"rear-qa:"+ip})).success)return json({error:"rate_limit"},429);
-        const input=await smallBody(request,1024);if(!input||!['read','save'].includes(input.action)||Object.keys(input).some(k=>!['action','selected'].includes(k)))return json({error:"invalid_input"},400);
+        const input=await smallBody(request,1024);if(!input||!['read','save'].includes(input.action)||Object.keys(input).some(k=>!['action','selected','maxCost'].includes(k)))return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         return await stub.fetch("https://internal/rear-qa",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
       }catch{return json({error:"unavailable"},503)}
