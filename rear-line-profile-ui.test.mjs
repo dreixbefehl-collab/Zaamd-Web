@@ -164,13 +164,14 @@ try{
  await page.route('https://rear-line.invalid/rear-likes',r=>{acks++;assert.equal(r.request().postDataJSON().action,'ack');return r.fulfill({json:{ok:true}})});
  await page.route('https://rear-line.invalid/rear-presence',r=>r.fulfill({json:{ok:true}}));
  await page.goto('https://rear-line.invalid/notification-test');
- const batch={id:'test-batch',items:[{name:'<b>騎士</b>',count:2,chips:1}]};
+ const batch={id:'test-batch',items:[{name:'<b>騎士</b>',count:2,chips:1},{name:'騎士2',count:1,chips:0},{name:'騎士3',count:1,chips:0},{name:'騎士4',count:1,chips:0}],omittedCount:25,totalChips:5};
  await page.evaluate(batch=>window.dispatchEvent(new CustomEvent('zaamd-rear-likes',{detail:batch})),batch);
  await page.locator('.rear-like-notice').waitFor();
  assert.match(await page.locator('.rear-like-notice').textContent(),/<b>騎士<\/b>さんからいいねをもらいました！ ×2/);
  assert.equal(await page.locator('.rear-like-notice b').count(),0);
  assert.equal(await page.locator('.rear-like-spark').count(),24);
- assert.match(await page.locator('.rear-like-notice').textContent(),/\+ 1 CHIP/);
+ assert.match(await page.locator('.rear-like-notice').textContent(),/\+ 5 CHIP/);
+ assert.equal(await page.locator('.rear-like-more').textContent(),'ほか25件のいいね');
  await page.waitForFunction(()=>!!sessionStorage.getItem('rear-like-notice:test-batch'));
  await page.evaluate(batch=>window.dispatchEvent(new CustomEvent('zaamd-rear-likes',{detail:batch})),batch);
  assert.equal(await page.locator('.rear-like-notice').count(),1);
