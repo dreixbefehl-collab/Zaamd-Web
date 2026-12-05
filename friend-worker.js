@@ -383,7 +383,7 @@ export default {
         return new Response(withPresence(rearLinePreviewPage(data.roster)),{headers:{...headers,'Content-Security-Policy':headers['Content-Security-Policy']+"; script-src 'unsafe-inline'; connect-src 'self'"}});
       }catch{return json({error:"unavailable"},503)}
     }
-    if(request.method==="GET"&&path==="/community")return presencePage(request,env,playerCommunityPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/community")return presencePage(request,env,playerCommunityPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="POST"&&path.startsWith("/community-api/")){
       const action=path.slice(15);
       if(!['list','read','create','post','report'].includes(action))return json({error:"missing"},404);
@@ -391,7 +391,7 @@ export default {
       try{
         const input=await smallBody(request,4096);if(!input)return json({error:"invalid"},400);
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-        let verifiedName=null,refreshCookie=null;
+        let verifiedName=null,verifiedIcon=null,refreshCookie=null;
         if(['create','post'].includes(action)){
           const cookie=readSession(request);
           if(cookie){
@@ -399,10 +399,10 @@ export default {
             const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
             const r=await stub.fetch("https://internal/account/profile",{method:"POST",body:"{}",headers:{Cookie:"__Host-zaamd-player="+cookie}});
             if(!r.ok){const response=json({error:r.status===401?"login_expired":"unavailable"},r.status);if(r.status===401)response.headers.set("Set-Cookie",sessionCookie("",true));return response;}
-            verifiedName=(await r.json()).player.name;refreshCookie=r.headers.get("Set-Cookie");
+            const player=(await r.json()).player;verifiedName=player.name;verifiedIcon=player.icon;refreshCookie=r.headers.get("Set-Cookie");
           }
         }
-        const r=await env.COMMUNITY_BRIDGE.access(action,input,ip,verifiedName);
+        const r=await env.COMMUNITY_BRIDGE.access(action,input,ip,verifiedName,verifiedIcon);
         const response=json(r.body,r.status);if(refreshCookie)response.headers.set("Set-Cookie",refreshCookie);return response;
       }catch{return json({error:"unavailable"},503)}
     }
