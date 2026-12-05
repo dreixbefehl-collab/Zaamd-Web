@@ -20,10 +20,10 @@ source=exact(source,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const eligible=ranked.filter(x=>eligibleKey(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=experimentMemory.get(stateKey)||[];
  const isTrial=experimentMemory.trialKeys?.has(stateKey)||false;
- const blocked=${process.env.ADAPTIVE_STAGE==='14'?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
+ const blocked=${['14','15'].includes(process.env.ADAPTIVE_STAGE)?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
  const pick=!blocked&&used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
  const chosen=pick?.m||best;
- experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||eligibleKey(pick.key)});
+ experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||eligibleKey(pick.key),...(${process.env.ADAPTIVE_STAGE==="15"}?{bestKey,chosenKey:pick?.key||bestKey,ranking:ranked.slice().sort((a,b)=>-tacticalCompare(a.key,b.key)).slice(0,5).map(x=>({m:x.m,key:x.key}))}:{})});
  return chosen
 }
 function cpuAct()`);
@@ -82,7 +82,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10','11','12','13','14'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11','12','13','14','15'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -877,4 +877,45 @@ if(process.env.ADAPTIVE_STAGE==='14'){
   results.push({sequence:seq.name,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual==='white').length,gains:rows.filter(x=>x.old==='white'&&x.actual==='black').length,changedGames:rows.filter(x=>x.changed).length,maxBytes});
  }
  console.log(JSON.stringify({experiment:'release_candidate_single_change',results,note:'Actual browser learner/store, identical candidate one-change selection on generated replay. Simulated legal policies, not human win rate.'}));
+}
+
+// Stage15: user video (last clear, 218–246 seconds). Follow the observed
+// right-flank opening, transform to form 3, retreat toward the cannon, and
+// capture if legal. Fall back to a legal attack policy when the CPU diverges.
+if(process.env.ADAPTIVE_STAGE==='15'){
+ const {createWinAwareLearner}=await import('./mission05-learning-browser-experiment.mjs');
+ const {createLearningStore,createLearningLifecycle}=await import('./mission05-learning-storage-experiment.mjs');
+ const plan=[{kind:'move',i:27,j:19},{kind:'transform',i:19,j:19,form:3},{kind:'move',i:19,j:24},{kind:'move',i:24,j:28},{kind:'melee',i:28,j:22}];
+ const boardInfo=s=>({round:s.round,knight:s.cells.findIndex(a=>a.some(p=>p.k==='knight'&&p.side==='white')),cannon:s.cells.findIndex(a=>a.some(p=>p.k==='cannon'&&p.side==='black')),blackSoldiers:s.cells.flatMap((a,i)=>a.some(p=>p.side==='black'&&p.k==='soldier')?[i]:[])});
+ function videoPolicy(seed,events){return g=>{
+  let rng=seed;
+  const click=(k,i)=>assert.ok(g.input([k,i]),'illegal video-policy input');
+  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0,'missing '+t);click('action',i)};
+  for(let n=0;n<10&&g.state().phase==='play';n++){
+   const s=g.state(),info=boardInfo(s),options=g.options().filter(m=>['move','merge','melee','shoot','suppress','transform','destroy','deploy'].includes(m.kind));
+   if(!options.length)return 'no_moves';
+   const capture=options.find(m=>g.preview(m)>=100000);
+   const desired=plan[s.round-1];
+   const scripted=desired&&options.find(m=>m.kind===desired.kind&&m.i===desired.i&&m.j===desired.j&&m.form===desired.form);
+   const distance=i=>Math.abs(i%5-info.cannon%5)+Math.abs(Math.floor(i/5)-Math.floor(info.cannon/5));
+   const ranked=options.map(m=>({m,score:g.preview(m)+(m.i===info.knight&&m.kind==='transform'&&m.form===3?180:0)+(m.i===info.knight&&m.kind==='move'?35*(distance(m.i)-distance(m.j)):0)})).sort((a,b)=>b.score-a.score);
+   rng=(Math.imul(rng,1664525)+1013904223)>>>0;
+   const m=capture||scripted||ranked[Math.floor(rng/4294967296*Math.min(2,ranked.length))].m;
+   if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j)}
+   else{click('board',m.i);if(m.kind==='transform')action('変形 '+m.form);else if(m.kind==='destroy')action('制圧破壊');else{click('board',m.j);if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind])}}
+   events.push({before:info,move:m,scripted:!!scripted,after:boardInfo(g.state()),winner:g.state().winner});
+  }
+  return g.state().phase==='end'?'ended':'turn_limit';
+ }}
+ const rows=[],kv=new Map(),store=createLearningStore({getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)}),life=createLearningLifecycle({store,createLearner:createWinAwareLearner});
+ for(let i=0;i<20;i++){
+  const seed=173,baseEvents=[],events=[],old=run(new Map(),'safe',videoPolicy(seed,baseEvents)),actual=run(life.begin(),'safe',videoPolicy(seed,events));
+  assert.equal(old.phase,'end');assert.equal(actual.phase,'end');assert.ok(actual.trace.filter(x=>x.changed).length<=1);
+  // Record only the standard decision fields; diagnostics must not enter storage.
+  for(const {ranking,bestKey,chosenKey,...t} of actual.trace)life.record(t);
+  if(actual.trace.length)assert.equal(life.finish(actual.winner),true);
+  rows.push({game:i+1,baseline:old.winner,baselineRound:old.round,winner:actual.winner,round:actual.round,changed:actual.trace.filter(x=>x.changed).map(x=>({round:Number(x.stateKey.split(':')[0]),base:JSON.parse(x.base),chosen:JSON.parse(x.chosen),alternatives:x.eligible.length})),events,work:actual.work});
+  if(i===0)console.log(JSON.stringify({experiment:'video_opening_baseline',events:baseEvents,trace:old.trace.map(({stateKey,eligible,...t})=>({round:Number(stateKey.split(':')[0]),eligible:eligible.length,...t})),note:'Reconstruction from video; divergent CPU moves invoke legal fallback. Not an exact replay unless all observed positions match.'}));
+ }
+ console.log(JSON.stringify({experiment:'video_opening_repeated_learning',rows,oldWins:rows.filter(x=>x.baseline==='black').length,wins:rows.filter(x=>x.winner==='black').length,note:'20 repeats of video-derived policy with actual browser learner; local simulation only.'}));
 }
