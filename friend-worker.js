@@ -5,7 +5,7 @@ import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage} from './rear-line-preview.mjs';
-import {recordVisit,withPresence} from './rear-line-presence.mjs';
+import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
@@ -22,8 +22,10 @@ export class FriendRoom extends DurableObject {
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true});}
     if(request.method==="POST"&&path==="/rear-presence"){
-      const result=await recordVisit(this.ctx.storage,readSession(request));
-      return json({ok:result.status===200},result.status);
+      const {status}=await request.json(),session=readSession(request);
+      const result=await recordVisit(this.ctx.storage,session,Date.now(),status);
+      const roster=result.status===200&&status==='waiting'?await previewRoster(this.ctx.storage,session):null;
+      return json({ok:result.status===200,...(roster===null?{}:{roster})},result.status);
     }
     if(request.method==="POST"&&path==="/rear-line-preview"){
       const roster=await previewRoster(this.ctx.storage,readSession(request));
@@ -148,9 +150,9 @@ export default {
       try{
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
         if(!(await env.TEST_LIMIT.limit({key:"presence:"+ip})).success)return json({error:"rate_limit"},429);
-        const input=await smallBody(request,128);if(!input||Object.keys(input).length)return json({error:"invalid_input"},400);
+        const input=await smallBody(request,128);if(!input||Object.keys(input).some(k=>k!=='status')||!validVisitStatus(input.status??'away'))return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
-        return await stub.fetch("https://internal/rear-presence",{method:"POST",headers:{Cookie:"__Host-zaamd-player="+cookie}});
+        return await stub.fetch("https://internal/rear-presence",{method:"POST",body:JSON.stringify({status:input.status??'away'}),headers:{Cookie:"__Host-zaamd-player="+cookie}});
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/rear-line"){
