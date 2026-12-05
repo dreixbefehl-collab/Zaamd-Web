@@ -33,3 +33,8 @@ $('delete').onclick=()=>{if(confirm('アカウントと戦績を削除します�
 task(async()=>{try{const r=await api('profile');render(r.player);status('ログイン中')}catch(e){render(null);if(e.status===401)status('ゲストとして利用中');else throw e}});
 })();
 </script></body></html>`;
+
+// Use the existing REAR LINE shop rather than a second purchase implementation.
+export function accountPageWithBackground(enabled=false){
+ return enabled?accountPage.replace('</form><p class="note">ONLINEの勝利でチップを集め、','</form><a id="profileBackgroundShop" href="/rear-line#background-shop" style="display:block;text-align:center;border:1px solid #9c8858;border-radius:5px;margin:12px 0;padding:10px">プロフィール背景の購入・変更</a><p class="note">ONLINEの勝利でチップを集め、'):accountPage;
+}

@@ -1,3 +1,4 @@
+import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import assert from 'node:assert/strict';
@@ -48,10 +49,13 @@ try{
  await page.unroute('**/*');
  await page.route('**/*',r=>r.abort());
  // A rendered page without a real origin is tested by serving it from a local mock.
+ assert.ok(!accountPageWithBackground(false).includes('id="profileBackgroundShop"'));
+ assert.ok(accountPageWithBackground(true).includes('href="/rear-line#background-shop"'));
  let writes=0,shop={chips:23,background:'default',ownedBackgrounds:[],ready:false,previewProfile:p,catalog:[{id:'default',name:'標準',price:0},...['wasteland','hangar','palace','moonflowers','crystal','aurora','teddy','hotspring'].map(id=>({id,name:id,price:30})),{id:'vault',name:'黄金の金庫',price:150}]};
  await page.route('https://rear-line.invalid/**',async r=>{const u=new URL(r.request().url());if(u.pathname==='/rear-background'){const {action,id}=r.request().postDataJSON();if(action!=='read')writes++;if(action==='exchange'&&id==='vault')shop={...shop,chips:30,ownedBackgrounds:['vault']};if(action==='equip'&&id==='vault')shop={...shop,background:id};return r.fulfill({json:shop})}return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([p,q])})});
- await page.goto('https://rear-line.invalid/',{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'プロフィール背景',exact:true}).click();
+ await page.goto('https://rear-line.invalid/rear-line#background-shop',{waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('#backgroundShopDialog').evaluate(el=>el.open),true);
+ assert.equal(writes,0);
  await page.locator('#backgroundGrid button').first().waitFor();
  assert.match(await page.locator('#backgroundBalance').textContent(),/23 CHIP/);
  assert.equal(await page.locator('[data-background-id="vault"]').isDisabled(),true);

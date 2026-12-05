@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright-core';
-import {accountPage} from './player-page.mjs';
+import {accountPageWithBackground} from './player-page.mjs';
+const accountPage=accountPageWithBackground(true);
 const home=await readFile('index.html','utf8');
 const player={name:'アーキン',wins:3,losses:1,net:2,chips:15,ownedIcons:[],icon:'guest'};
 const password='test password 123';
@@ -19,6 +20,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:360,height:800},isMobile:true,deviceScaleFactor:2});
  await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/*.webp',route=>route.fulfill({contentType:'image/webp',body:execFileSync('unzip',['-p','Zaamd_Profile_Icons.zip',new URL(route.request().url()).pathname.split('/Zaamd-Web/')[1]])}));
+ await page.route('https://zaamd-friend.zaamd-support.workers.dev/rear-home-ready',route=>route.fulfill({status:503,json:{ready:false},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('https://zaamd-friend.zaamd-support.workers.dev/account-ranking',route=>route.fulfill({json:{registeredCount:9,top:Array.from({length:7},(_,i)=>({name:'騎士'+i,wins:9-i,losses:1}))},headers:{'Access-Control-Allow-Origin':'*'}}));
  await page.route('**/account-api/*',async route=>{
   const action=route.request().url().split('/').at(-1),body=route.request().postDataJSON()||{};
@@ -37,6 +39,7 @@ try{
  await page.locator('#trOpen').click();assert.equal(await page.locator('#playerHub').isVisible(),false);
  await page.locator('#trBack').click();assert.equal(await page.locator('#playerHub').isVisible(),true);
  await page.goto(origin+'/player');assert.equal(await page.locator('.home-link').count(),2);
+ assert.equal(await page.locator('#profileBackgroundShop').isVisible(),false);
  await page.locator('#name').fill('アーキン');await page.locator('#password').fill(password);await page.locator('#agreement').check();
  await page.locator('#register button').click();assert.equal(registerCalls,0);assert.equal(await page.locator('#passwordConfirm').evaluate(e=>e.validity.valueMissing),true);
  await page.locator('#passwordConfirm').fill('wrong password');assert.equal(await page.locator('#passwordError').isVisible(),true);
@@ -58,6 +61,7 @@ try{
  }
  await page.locator('#iconChooser summary').click();await page.locator('#profileIconGrid button[data-icon="knight"]').click();
  assert.equal(await page.locator('#chips').innerText(),'15');
+ assert.equal(await page.locator('#profileBackgroundShop').isVisible(),true);
  assert.equal(await page.locator('#editProfile button[type="submit"]').isDisabled(),true);
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('#exchangeIcon').click();
