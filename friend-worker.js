@@ -252,6 +252,10 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&path==="/rear-home-ready"){
+      const ready=rearPublic(env)&&env.REAR_HOME_PREVIEW==='1'&&env.REAR_HOME_LAUNCH==='1';
+      return Response.json({ready},{status:ready?200:503,headers:{"Cache-Control":"no-store","Access-Control-Allow-Origin":ACCOUNT_ORIGIN,"X-Content-Type-Options":"nosniff"}});
+    }
     if(request.method==="GET"&&['/rear-info/news.html','/rear-info/sound.html'].includes(path)){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       const template=path.endsWith('/news.html')?newsTemplate:soundTemplate;
