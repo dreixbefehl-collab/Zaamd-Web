@@ -380,3 +380,8 @@
 - ユーザーの新指示：対人戦中もいいね送信可。キラキラ・送信者名・報酬の通知は対戦終了後に表示する。旧「対人戦中への送信禁止」は撤回。累計とチップは受信時に加算し、既定週5/同一送信者週3、日本時間月曜0時リセット、ゲスト関与時0 CHIPは維持。通知受信箱は対人ルーム中readしない。UIのいいねボタンは対人戦中も利用可。prototype/rear-line-qa HEAD d6a6baa993167738d2129a40825278f9be085d87、Actions [{"id":47469870728,"status":"in_progress","conclusion":null}]。
 - 対人状態の実ルーム照合：friend-match.mjsのキューとroom.rearActorIds、FRIEND create/joinのroom.rearActorIdsにサーバー解決済みのリアライン識別子を記録（公開モードのみ）。既存playerIds/戦績/チップ/対戦ルールは変更なし。actual roomのactivePvpIdsにrearActorIds追加。匿名の自己申告状態は暫定補助。ローカル試験にゲスト2名の実FRIEND部屋で受信を保留、退室後に通知を取得する回帰検証を追加。ONLINEのroom識別子も単体試験追加。新run未確認。
 - 前回run 47469499115（お気に入り＋同一オリジンのトップ常設試作）は全4ジョブ成功。現行公式トップのURL/保存データを維持する本番統合、MISSION通知、初回直接対戦のゲスト識別子発行とゲームページ通知の接続は未完。公開スイッチOFF、main未変更。既存サイト・利用者に変更なし。
+
+## いいね通知の最新5件集約（2026-12-05）
+- ユーザー承認：連続/蓄積した通知はキラキラ演出1回、最新5件のいいねを新しい順に表示し、同じ送信者は×件数でまとめる。残りは「ほかN件のいいね」。累計・CHIP報酬・優先表示の判定は省略しない。
+- prototype/rear-line-qa HEAD f7adb7fd614d271486d3a8660c66ded9dc56a7b0、Actions [{"id":47470128537,"status":"in_progress","conclusion":null}]。rear-line-likes.mjsで未通知キューを最新5個の個別いいね＋省略件数/省略CHIP合計に圧縮し、通知時に送信者別に集約する。通知の合計CHIPには省略分を含める。既存旧式の送信者別集約キューは個別時刻が無いので保存順を使用し、件数と報酬合計を維持する。既に取得したバッチIDとACKは従来どおり。受信側UIも最新5件・省略表示・全報酬を描画。30件/25件省略/5 CHIP、同一送信者集約、ACK後の新着、旧形式、スマホUIを試験追加。
+- 前回対人中受信保留run 47469870728: [{"id":145515573233,"name":"gamer-experiment","status":"completed","conclusion":"success"},{"id":145515573450,"name":"test","status":"completed","conclusion":"success"},{"id":145515573482,"name":"gamer-reply-experiment","status":"completed","conclusion":"success"},{"id":145515573613,"name":"local-worker","status":"completed","conclusion":"success"}]。今回新run合否未確認。公開フラグOFF、main変更なし。既存公式トップへの認証・進行維持接続、MISSION通知等は未完。
