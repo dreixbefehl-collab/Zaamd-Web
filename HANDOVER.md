@@ -603,3 +603,7 @@
 - ユーザーの正式指示：小説〈Z〉は第一章第1〜12話のみ掲載。第二章は掲載しない。旧プチブロック版PDFから再構成するのではなく、本編の製品版ページ表示と追加データを照合し移植する。Library旧PDFは1〜11話を発見したが第12話未発見。改めて素材を要求する前に本編データを確認する。
 - Zaamd2公開リポジトリ（main d1998c94683e64b3e4e29416a5247f45a21cf8cf）release ending-v1 に Zaamd_Story_Panels_Chapter1_v5.zip（7985143 bytes）、Zaamd_Story_Images_Chapter1_v1.zip（32756159）、Zaamd_Images_v9.zip（43230462）が現存しSHA256も確認。旧v1/v4パネルは使わない候補。現行アプリ実装が使用する版と組み立て方式は未確認。作業コンテナはGitHub DNS不可、GitHub fetchもZIPはUTF-8のみのため内容未取得。
 - prototype/web-novel 02ca075b612c0fec6cd111a256b94a0d80712413に読み取り専用検査workflow inspect-novel.ymlとtools/inspect-novel.pyを追加。公開ZIP3つを公式SHA256検証し、一時領域でファイル一覧/マニフェストを読む。現行mainの固定コミットのZaamd_Clean_Rebuild.zipからDartの小説関連コードを照合する。権限contents:read、Zaamd2無変更、公開サイト無変更。最新runを確認して実データを特定する。ユーザー側は現段階で準備不要。小説原稿はまだ未掲載。
+
+## 第一章全12話の製品版データ確認・移植試験（2026-12-05）
+- 読取専用検査 run 47487286002成功。Zaamd2現行mainのlib/main.dart 695/723/823〜837はZaamd_Images_v9.zipを実際に使用（Zaamd_Images/panels/配下）、3526〜3539/4304〜4307が正式12話タイトル、12話「夢の終わり」。製品版ZIPには12話全266 WebPパネル（各話8,13,11,10,12,25,25,30,30,35,33,34）、12 JPEG表紙、修正記録（旧絵→対応製品版の差し替え、個別修正）、マニフェストが揃う。旧v5でなく現行v9を利用。アプリは表紙に続きパネル1〜終端を表示。追加素材は不要と判断。画像そのものの視覚比較は未実施。
+- prototype/web-novel HEAD fe6b9249498fb2cfcf39a851b4947eb8c16b4959で正式12話カタログ、表紙を最初の000.jpg、パネル番号001以降、章1限定、tools/import-novel.pyを追加。現行公開ZIPのSHA256とサイズを固定検証、必要278枚のみ抽出しバイト同一・形式・数・パス検証、第二章なし。stage-novel.ymlは読み取り専用権限で試験用novel-previewを生成し3日間artifact保存、公開なし。最新試験結果未確定。次はstage結果と実ブラウザの表紙/本文/前後/読書位置確認、公開メニュー/ナビ・Pagesビルド連携、既存音楽の継続方法検討。ユーザー側は現時点で準備不要。本編repoは変更していない。main 7720b93は観戦公開済み。
