@@ -20,7 +20,7 @@ try{
   const {createLearningStore,createLearningLifecycle,LEARNING_KEY}=window.api;
   const createLearner=prior=>{
    const state=prior||{core:{accepted:[],pending:[],history:[]},evidence:[]};
-   return {memory:()=>state.evidence.length,observe:r=>{if(r.winner==='white')state.evidence.push(['test',r.trace.length])},snapshot:()=>state};
+   return {memory:()=>state.evidence.length,observe:r=>{if(r.winner==='white')state.evidence.push(['test',{wins:0,losses:Math.min(2,r.trace.length)}])},snapshot:()=>state};
   };
   window.store=createLearningStore(localStorage);
   window.life=createLearningLifecycle({store:window.store,createLearner});
@@ -46,6 +46,26 @@ try{
   return {memory,preserved,malformed,oversized,blockedRead:unavailable.read(),blockedWrite:unavailable.write(state),progress:localStorage.getItem('zaamd-web.progress.v1.mission05')};
  });
  assert.deepEqual(next,{memory:1,preserved:1,malformed:0,oversized:0,blockedRead:null,blockedWrite:false,progress:'1'});
+ const faults=await page.evaluate(()=>{
+  const empty={core:{accepted:[],pending:[],history:[]},evidence:[]};
+  const bad=[
+   {...empty,core:{...empty.core,pending:[['position',{used:[],choice:'x',wins:'1'}]]}},
+   {...empty,core:{...empty.core,accepted:[['position',null]]}},
+   {...empty,evidence:[['position',{wins:0,losses:99}]]},
+   {...empty,core:{...empty.core,history:[['position',['a','a']]]}},
+   {...empty,core:{...empty.core,accepted:[['position',['a']]],pending:[['position',{used:['a'],choice:'b',wins:0}]]}}
+  ];
+  const rejected=bad.map(state=>{localStorage.setItem(key,JSON.stringify({version:1,state}));return store.read()===null&&!store.write(state)});
+  localStorage.removeItem(key);store.write(empty);
+  const failObserve=api.createLearningLifecycle({store,createLearner:()=>({memory:()=>new Map(),observe(){throw Error('bad learner')},snapshot:()=>empty})});
+  failObserve.begin();failObserve.record({stateKey:'a'});const failedFinish=failObserve.finish('white');
+  const failBegin=api.createLearningLifecycle({store,createLearner:()=>({memory(){throw Error('bad memory')}})});
+  const fallback=failBegin.begin().size;
+  const failClone=api.createLearningLifecycle({store,createLearner:()=>({memory:()=>new Map(),observe(){throw Error('should not observe')},snapshot:()=>empty})});
+  failClone.begin();failClone.record({uncloneable(){}});const cloneFinish=failClone.finish('white');
+  return {rejected,failedFinish,fallback,cloneFinish,preserved:JSON.stringify(store.read())===JSON.stringify(empty),progress:localStorage.getItem('zaamd-web.progress.v1.mission05')};
+ });
+ assert.deepEqual(faults,{rejected:[true,true,true,true,true],failedFinish:false,fallback:0,cloneFinish:false,preserved:true,progress:'1'});
  assert.deepEqual(errors,[]);assert.ok(requests.every(p=>['/test','/learning.mjs'].includes(p)));
  console.log('Browser storage lifecycle: reload, completed-only, duplicate suppression, abandonment, corruption, size limit, unavailable storage and unrelated progress passed. Mock learner, no live mission integration.');
 }finally{await browser.close()}
