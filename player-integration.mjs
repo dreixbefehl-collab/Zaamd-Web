@@ -26,11 +26,11 @@ export function settleResults(rooms,previous,players,now){
    const winSeat=winner==='white'?g.white:g.white==='host'?'guest':'host';
    const winId=room.playerIds?.[winSeat],loseId=room.playerIds?.[winSeat==='host'?'guest':'host'];
    const p=winId&&winId!==loseId?players.find(x=>x.id===winId):null;
-   if(p){addChips(p,ONLINE_WIN_CHIPS);p.lastActive=now;room.winRewardSeat=winSeat;changed=true;}
+   if(p){addChips(p,ONLINE_WIN_CHIPS,now);p.lastActive=now;room.winRewardSeat=winSeat;changed=true;}
    room.statsRecorded=true;continue;
   }
   if(!room.autoMatch||!room.playerIds||room.statsRecorded)continue;
-  if(recordOnlineResult(room,players)){
+  if(recordOnlineResult(room,players,now)){
    changed=true;
    for(const id of Object.values(room.playerIds)){const p=players.find(x=>x.id===id);if(p)p.lastActive=now;}
   }
@@ -53,7 +53,7 @@ export function settleInterruptions(rooms,players,now){
   for(const seat of ['host','guest']){
    const p=players.find(p=>p.id===room.playerIds?.[seat]),t=p?.cpuTicket;
    if(!t||t.playerId!==p.id||t.id!==room.interruptedCpu[seat]||t.result||!Number.isFinite(room.matchedAt)||t.issuedAt>room.matchedAt||t.expiresAt<=room.matchedAt||t.expiresAt<=now)continue;
-   addChips(p,CPU_INTERRUPTION_CHIPS);
+   addChips(p,CPU_INTERRUPTION_CHIPS,now);
    t.result={awarded:CPU_INTERRUPTION_CHIPS,chips:chipFields(p).chips,difficulty:t.difficulty,reason:'interrupted'};
    delete t.proofLease;room.interruptionRewards[seat]=CPU_INTERRUPTION_CHIPS;p.lastActive=now;changed=true;
   }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {registerPlayer,authenticate,leaderboard,recordOnlineResult,cleanName,reservedGuestName,sessionPlayer,prunePlayers,DAY} from './player-account.mjs';
+import {addChips,monthlyChipCount,chipMonth,exchangeIcon,registerPlayer,authenticate,leaderboard,recordOnlineResult,cleanName,reservedGuestName,sessionPlayer,prunePlayers,DAY} from './player-account.mjs';
 const players=[],now=1000,password='test password 123';
 const a=await registerPlayer(players,'アーキン',password,now),b=await registerPlayer(players,'ブル',password,now+1);
 assert.equal((await authenticate(players,'アーキン',password,now)).name,'アーキン');
@@ -16,7 +16,7 @@ assert.equal(JSON.stringify(players).includes(password),false);
 assert.equal(JSON.stringify(players).includes(a.session),false);
 assert.equal(sessionPlayer(players,a.session,now+DAY).name,'アーキン');
 assert.equal(sessionPlayer(players,a.session,now+32*DAY),null);
-assert.deepEqual(leaderboard(players,now),{registeredCount:2,top:[]});
+assert.deepEqual(leaderboard(players,now),{registeredCount:2,month:chipMonth(now),monthlyTop:[],top:[]});
 const room=(host,guest,winner='white',autoMatch=true,white='host')=>({autoMatch,playerIds:{host,guest},game:{phase:'battle',white,battle:{result:{winner}}}});
 let r=room(players[0].id,players[1].id);
 assert.equal(recordOnlineResult(r,players),true);
@@ -59,3 +59,13 @@ assert.equal(reservedGuestName([], '名無しの騎士',now),false);
 assert.equal(cleanName('Zar1.'),'Zar1.');
 assert.equal(cleanName('...'),null);
 assert.equal(cleanName('Zar1．'),'Zar1.');
+
+// JST month boundary; legacy balance is not reconstructed as earnings.
+const dec=Date.parse('2026-12-31T14:59:59Z'),jan=dec+1000;
+const monthly=[{id:'a',name:'A',chips:100,wins:0,losses:0,lastActive:dec,createdAt:0},{id:'b',name:'B',chips:20,wins:0,losses:0,lastActive:dec,createdAt:1}];
+assert.equal(leaderboard(monthly,dec).monthlyTop.length,0);
+addChips(monthly[0],5,dec);addChips(monthly[1],10,dec);
+assert.equal(exchangeIcon(monthly[1],'king'),null);assert.equal(monthly[1].chips,15);assert.equal(monthlyChipCount(monthly[1],dec),10);
+assert.deepEqual(leaderboard(monthly,dec).monthlyTop.map(p=>[p.name,p.earned]),[['B',10],['A',5]]);
+assert.equal(chipMonth(dec),'2026-12');assert.equal(chipMonth(jan),'2027-01');assert.equal(leaderboard(monthly,jan).monthlyTop.length,0);assert.equal(monthly[0].chips,105);
+addChips(monthly[0],3,jan);assert.equal(monthlyChipCount(monthly[0],jan),3);assert.equal(leaderboard(monthly,jan).monthlyTop[0].earned,3);assert.equal(monthly[0].chips,108);

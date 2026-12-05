@@ -31,7 +31,7 @@ assert.equal(updated.status,200);assert.equal(updated.body.player.comment,'後�
 assert.equal(updated.body.player.icon,'knight');assert.equal(updated.body.player.wins,0);
 assert.equal((await accountRequest(storage,'profile',{},now,session)).body.player.quoteId,'王:database');
 assert.equal((await accountRequest(storage,'login',{name:data.name,password:'wrong password'},now)).status,401);
-assert.deepEqual((await accountRequest(storage,'ranking',{},now)).body,{registeredCount:1,top:[]});
+assert.deepEqual((await accountRequest(storage,'ranking',{},now)).body,{registeredCount:1,month:new Date(now+9*3600000).toISOString().slice(0,7),monthlyTop:[],top:[]});
 assert.equal(JSON.stringify([...backing]).includes(password),false);
 assert.equal(JSON.stringify([...backing]).includes(session),false);
 assert.equal((await accountRequest(storage,'logout',{},now,session)).clearSession,true);

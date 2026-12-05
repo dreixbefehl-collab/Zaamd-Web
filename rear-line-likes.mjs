@@ -19,7 +19,7 @@ export function sendLike(sender,target,now,pvpIds,requestId){
  const week=weekKey(now),prior=target.likeWeek?.week===week?target.likeWeek:{week,total:0,senders:{}};
  const from=safeCount(prior.senders?.[sender.id]),total=safeCount(prior.total);
  const reward=sender.guest!==true&&target.guest!==true&&total<WEEK_CAP&&from<SENDER_CAP?1:0;
- if(reward){addChips(target,1);target.likeWeek={week,total:total+1,senders:{...prior.senders,[sender.id]:from+1}}}
+ if(reward){addChips(target,1,now);target.likeWeek={week,total:total+1,senders:{...prior.senders,[sender.id]:from+1}}}
  target.receivedLikes=Math.min(Number.MAX_SAFE_INTEGER,likeCount(target)+1);
  const priority=Object.entries(target.recentLikeSenders??{}).filter(([id,at])=>validId(id)&&Number.isSafeInteger(at)&&at<=now&&id!==sender.id);
  priority.push([sender.id,now]);

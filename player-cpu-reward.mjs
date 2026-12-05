@@ -30,7 +30,7 @@ export function settleCpuTicket(p,id,verdict,now){
  const t=found.ticket;
  if(verdict?.verified!==true||typeof verdict.won!=='boolean'||verdict.difficulty!==t.difficulty||!Number.isSafeInteger(verdict.elapsed)||verdict.elapsed<0||verdict.elapsed>MAX_DURATION||verdict.elapsed>now-t.issuedAt+2000)return {error:'invalid_proof'};
  const awarded=verdict.won?CPU_WIN_CHIPS[t.difficulty]:0;
- if(awarded)addChips(p,awarded);
+ if(awarded)addChips(p,awarded,now);
  const receipt={awarded,chips:chipFields(p).chips,difficulty:t.difficulty};
  p.cpuTicket.result=receipt;
  return {receipt:{...receipt}};
