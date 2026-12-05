@@ -1,6 +1,10 @@
 // REAR LINE challenges are consent-based, use the existing FRIEND room lifecycle,
 // Award CHIP only after a registered participant wins a completed battle.
 import {MAX_ROOMS,WAIT_MS,budgetError,randomCode,transition} from './friend-room.mjs';
+import {sessionPlayer,DELETE_MS} from './player-account.mjs';
+import {activeGuests,guestActor,GUEST_KEY,GUEST_ACTIVE} from './rear-line-guests.mjs';
+import {VISIT_KEY,visitState,activePvpIds} from './rear-line-presence.mjs';
+import {targetKey} from './rear-line-likes.mjs';
 export const CHALLENGE_KEY='rear-line-challenges-v1';
 export const CHALLENGE_TTL=180000, CHALLENGE_COOLDOWN=30000, CHALLENGE_MAX=40;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
@@ -20,7 +24,7 @@ export function challengeTransition(state,actor,target,input,now){
  if(!input||!['send','accept','decline','cancel','enter'].includes(input.action))return fail(400,'invalid_input');
  const allowed=input.action==='send'?['action','target']:['action','id'];
  if(Object.keys(input).some(k=>!allowed.includes(k)))return fail(400,'invalid_input');
- const list=active(state.items,now);
+ const list=active(state.items,now).filter(x=>x.state!=='accepted'||(rooms[x.code]?.expiresAt>now&&!rooms[x.code]?.game?.battle?.result));
  const involving=(id)=>list.some(x=>['pending','accepted'].includes(x.state)&&(x.from===id||x.to===id));
  const ready=p=>p?.online===true&&p.status==='waiting'&&!occupied(p.id,rooms,queue,now);
  const success=body=>{state.items=list;return ok(body)};
@@ -51,7 +55,7 @@ export function challengeTransition(state,actor,target,input,now){
  if(item.to!==actor.id)return fail(403,'forbidden');
  if(target?.id!==item.from||!ready(actor)||!ready(target))return fail(409,'challenge_unavailable');
  if(Object.values(rooms).filter(r=>r.expiresAt>now).length>=MAX_ROOMS)return fail(503,'capacity');
- const blocked=budgetError(budget,'create',rooms,now)||budgetError(budget,'join',rooms,now);
+ const blocked=budgetError(budget,'create',rooms,now)||budgetError({...budget,total:budget.total+1},'join',rooms,now);
  if(blocked)return fail(429,blocked);
  let code=null;
  for(let i=0;i<8;i++){const candidate=randomCode();if(!rooms[candidate]){code=candidate;break}}
@@ -61,9 +65,53 @@ export function challengeTransition(state,actor,target,input,now){
  if(host.status!==200)return host;
  const guest=transition(newRooms,'join',{code},now);
  if(guest.status!==200)return guest;
- const room=newRooms[code];room.expiresAt=now+WAIT_MS;room.rearActorIds={host:item.from,guest:item.to};room.rearChallenge=true;room.playerIds={host:target.guest===true?null:target.id,guest:actor.guest===true?null:actor.id};
+ const room=newRooms[code];room.rearActorIds={host:item.from,guest:item.to};room.rearChallenge=true;room.playerIds={host:target.guest===true?null:target.id,guest:actor.guest===true?null:actor.id};
  rooms[code]=room;
  budget.total+=2;budget.creates++;budget.joins++;
  item.state='accepted';item.code=code;item.expiresAt=now+WAIT_MS;
  return success({challenges:challengeView(list,actor.id,now)});
+}
+
+async function resolveContext(tx,session,guestToken,now){
+ const players=await tx.get('players-v2')??[],guests=activeGuests(await tx.get(GUEST_KEY),now);
+ const actor=session?sessionPlayer(players,session,now,false):await guestActor(guests,guestToken,now);
+ return {actor,players,guests};
+}
+export async function challengeInbox(storage,session,guestToken,now){
+ return storage.transaction(async tx=>{
+  const {actor}=await resolveContext(tx,session,guestToken,now);
+  if(!actor)return [];
+  const rooms=await tx.get('rooms')??{};
+  const items=active(await tx.get(CHALLENGE_KEY),now).filter(x=>x.state!=='accepted'||(rooms[x.code]?.expiresAt>now&&!rooms[x.code]?.game?.battle?.result));
+  return challengeView(items,actor.id,now);
+ });
+}
+export async function challengeRequest(storage,session,guestToken,input,now){
+ return storage.transaction(async tx=>{
+  const {actor,players,guests}=await resolveContext(tx,session,guestToken,now);
+  if(!actor)return fail(403,'forbidden');
+  const rooms=await tx.get('rooms')??{},queue=await tx.get('matchQueue')??[],items=await tx.get(CHALLENGE_KEY)??[];
+  const day=Math.floor(now/86400000),storedBudget=await tx.get('budget'),budget=storedBudget?.day===day?storedBudget:{day,total:0,creates:0,joins:0};
+  const visits=(await tx.get(VISIT_KEY))?.visits,pvp=activePvpIds(rooms,now);
+  const eligible=[...players.filter(p=>now-p.lastActive<DELETE_MS),...guests];
+  const decorate=p=>p?{id:p.id,name:p.name,guest:p.guest===true,...(p.guest===true?{online:now-p.lastActive<GUEST_ACTIVE,status:pvp.has(p.id)?'pvp':p.status}:visitState(p,visits,now,pvp))}:null;
+  let target=null;
+  if(input?.action==='send'&&typeof input.target==='string'&&/^[a-f0-9]{64}$/.test(input.target)){
+   for(const p of eligible)if(await targetKey(p.id)===input.target){target=p;break}
+  }else if(input?.action==='accept'){
+   const item=items.find(x=>x.id===input.id&&x.to===actor.id);
+   target=eligible.find(p=>p.id===item?.from)??null;
+  }
+  const state={items,rooms,queue,budget};
+  const before=JSON.stringify(items);
+  const result=challengeTransition(state,decorate(actor),decorate(target),input,now);
+  if(result.status!==200)return result;
+  if(before!==JSON.stringify(state.items))await tx.put(CHALLENGE_KEY,state.items);
+  if(input.action==='accept'){
+   await tx.put('rooms',rooms);await tx.put('budget',budget);
+   const item=state.items.find(x=>x.id===input.id);
+   return {...result,roomExpiresAt:rooms[item.code].expiresAt};
+  }
+  return result;
+ });
 }

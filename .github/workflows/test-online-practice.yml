@@ -1,7 +1,7 @@
 name: Test ONLINE CPU practice
 on:
   push:
-    branches: [prototype/online-cpu-practice, prototype/rear-line, prototype/rear-line-qa, prototype/rear-line-launch, prototype/rear-line-menu]
+    branches: [prototype/online-cpu-practice, prototype/rear-line, prototype/rear-line-qa, prototype/rear-line-launch, prototype/rear-line-menu, prototype/rear-line-battle]
   workflow_dispatch:
 permissions:
   contents: read

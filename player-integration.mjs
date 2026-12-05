@@ -11,7 +11,7 @@ export function readSession(request){
 export const sessionCookie=(token,clear=false)=>COOKIE+'='+(clear?'':token)+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(clear?0:30*86400);
 export function accountIdentity(players,token,now){return sessionPlayer(players,token,now,false)?.id??null}
 export function publicSeats(room,players,now=Date.now()){
- if(!room?.autoMatch)return undefined;
+ if(!room?.autoMatch&&!room?.rearChallenge)return undefined;
  const guest={name:'名無しの騎士',wins:null,losses:null,net:null,icon:null,comment:''};
  return Object.fromEntries(['host','guest'].map(seat=>{const p=players.find(x=>x.id===room.playerIds?.[seat]);return [seat,p?titledPlayer(p,players,now):guest]}));
 }
