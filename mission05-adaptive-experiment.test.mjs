@@ -79,7 +79,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -699,4 +699,96 @@ if(process.env.ADAPTIVE_STAGE==='10'){
   }
  }
  console.log(JSON.stringify({experiment:'one_loss_vs_two_loss',tenth,note:'One loss may propose one candidate for next match, not a global buff. No production changes.'}));
+}
+
+// Eleventh experiment: before exposing a new move to a player, compare one
+// proposed change against the prior CPU on three bounded legal continuations.
+// This is an offline feasibility test, not a production or mobile worker yet.
+if(process.env.ADAPTIVE_STAGE==='11'){
+ const ref=createMissionReplay('mission05'),expected=[];
+ for(const input of mission05Win){expected.push(JSON.stringify(ref.state()));assert.ok(ref.input(input))}
+ assert.equal(ref.state().winner,'white');
+ const recorded=seed=>g=>{
+  for(const [i,input] of mission05Win.entries()){
+   if(g.state().phase==='end')return 'ended';
+   if(JSON.stringify(g.state())!==expected[i])return greedy(seed)(g);
+   assert.ok(g.input(input));
+  }
+  return g.state().phase==='end'?'ended':greedy(seed)(g);
+ };
+ function recordPrefix(player){return g=>{
+  const input=g.input,events=[];
+  g.input=event=>{
+   const n=g.trace().length,ok=input(event);
+   if(ok){events.push([...event]);for(const x of g.trace().slice(n))x.prefix=events.slice()}
+   return ok;
+  };
+  return player(g);
+ }}
+ function fromPrefix(prefix,seed){return g=>{
+  for(const event of prefix){if(g.state().phase==='end'||!g.input(event))return 'prefix_invalid'}
+  return g.state().phase==='end'?'ended':greedy(seed)(g);
+ }}
+ const sequences=[
+  {name:'known_repeat12',players:Array.from({length:12},()=>recorded(173))},
+  {name:'known_varied18',players:Array.from({length:18},(_,i)=>recorded(25001+i*61))},
+  {name:'mixed24',players:Array.from({length:24},(_,i)=>greedy([7,61,311,29,113,197][i%6]))},
+  {name:'shared24_fresh',players:Array.from({length:24},(_,i)=>greedy([7,61,311][i%3],6,26003+Math.floor(i/3)*67))}
+ ];
+ const eleventh=[];
+ for(const seq of sequences){
+  const baseline=seq.players.map(p=>run(new Map(),'safe',p));
+  for(const screened of [false,true]){
+   let learner=createWinAwareLearner(null,undefined,1),rows=[],validation={proposed:0,accepted:0,rejected:0,invalid:0,work:0,maxWork:0,ms:0,maxMs:0},maxBytes=0;
+   for(const [i,p] of seq.players.entries()){
+    const before=learner.snapshot(),memory=learner.memory();
+    const actual=run(memory,'safe',recordPrefix(p)),old=baseline[i];
+    assert.equal(actual.phase,'end');if(i===0)assert.equal(summary(actual).changed,0);
+    const prevTrials=learner.stats.trials;learner.observe(actual);
+    assert.ok(learner.stats.trials-prevTrials<=(actual.winner==='white'?1:0));
+    if(screened&&learner.stats.trials>prevTrials){
+     validation.proposed++;
+     const after=learner.snapshot(),oldHistory=new Map(before.core.history);
+     const candidate=after.core.pending.find(([k,v])=>!(oldHistory.get(k)||[]).includes(v.choice));
+     let ok=false,work=0,ms=0;
+     if(candidate){
+      const [key,choice]=candidate,x=actual.trace.find(t=>t.stateKey===key);
+      if(x?.prefix){
+       const modified=new Map(memory);modified.trialKeys=new Set(memory.trialKeys||[]);modified.trialKeys.add(key);modified.set(key,choice.used);
+       let gains=0,regressions=0,valid=true;
+       for(const seed of [27103,27211,27329]){
+        const a=run(memory,'safe',fromPrefix(x.prefix,seed)),b=run(modified,'safe',fromPrefix(x.prefix,seed));work+=a.work+b.work;ms+=a.ms+b.ms;
+        if(a.phase!=='end'||b.phase!=='end'||a.trace.find(t=>t.stateKey===key)?.chosen!==x.chosen||!b.trace.some(t=>t.stateKey===key&&t.chosen===choice.choice&&t.changed)){valid=false;break}
+        if(a.winner==='black'&&b.winner!=='black')regressions++;
+        if(a.winner!=='black'&&b.winner==='black')gains++;
+        if(regressions||work>2000000){valid=false;break}
+       }
+       ok=valid&&gains>0;
+      }
+      if(!ok){after.core.pending=after.core.pending.filter(([k])=>k!==key);const stats={...learner.stats};learner=createWinAwareLearner(after,undefined,1);Object.assign(learner.stats,stats)}
+     }else validation.invalid++;
+     if(ok)validation.accepted++;else validation.rejected++;
+     validation.work+=work;validation.maxWork=Math.max(validation.maxWork,work);validation.ms+=ms;validation.maxMs=Math.max(validation.maxMs,ms);
+    }
+    rows.push({old:old.winner,actual:actual.winner,changed:summary(actual).changed});
+    maxBytes=Math.max(maxBytes,learner.bytes());
+   }
+   const confirmed=new Map(learner.snapshot().core.accepted),audit=[],seen=new Set();
+   const origins=[...Array.from({length:3},(_,i)=>greedy([7,61,311][i])),recorded(173)];
+   for(const p of origins){
+    const origin=run(confirmed,'safe',recordPrefix(p));
+    for(const x of origin.trace){
+     if(!x.changed||!confirmed.has(x.stateKey)||seen.has(x.stateKey)||!x.prefix)continue;
+     seen.add(x.stateKey);
+     const oldMemory=new Map(confirmed);oldMemory.delete(x.stateKey);
+     for(const seed of [28109,28219,28333,28447,28559,28669]){
+      const a=run(oldMemory,'safe',fromPrefix(x.prefix,seed)),b=run(confirmed,'safe',fromPrefix(x.prefix,seed));
+      if(a.phase==='end'&&b.phase==='end'&&a.trace.some(t=>t.stateKey===x.stateKey)&&b.trace.some(t=>t.stateKey===x.stateKey&&t.changed))audit.push({old:a.winner,actual:b.winner});
+     }
+    }
+   }
+   eleventh.push({sequence:seq.name,screened,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:rows.filter(x=>x.old!=='black'&&x.actual==='black').length,firstChange:rows.findIndex(x=>x.changed>0)+1,confirmed:confirmed.size,maxBytes,validation,audit:{games:audit.length,regressions:audit.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:audit.filter(x=>x.old!=='black'&&x.actual==='black').length}});
+  }
+ }
+ console.log(JSON.stringify({experiment:'single_candidate_counterfactual_guard',eleventh,note:'One candidate per defeat; bounded additional local computation measured on CI. No guarantee of global strength or mobile runtime. No production changes.'}));
 }
