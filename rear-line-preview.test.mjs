@@ -60,16 +60,17 @@ backing.set('rooms',{a:{expiresAt:now+60000,guest:'token',playerIds:{host:other.
 assert.equal((await previewRoster(storage,ownerToken,now+12000)).find(p=>p.name===other.name).status,'pvp');
 backing.delete('rooms');
 assert.equal((await recordVisit(storage,otherToken,now+12000,'offline')).status,400);
+
+assert.equal(activePvpIds({a:{expiresAt:now+60000,guest:'token',playerIds:{host:other.id},game:{battle:{result:{winner:'white'}}}}},now).size,0);
+assert.equal((await previewRoster(storage,ownerToken,now+12000)).filter(p=>p.online).length,2);
+assert.equal((await previewRoster(storage,ownerToken,now+12000+ACTIVE_MS)).find(p=>p.name===other.name).online,false);
+assert.equal(visitState(other,{[other.id]:now+1},now).online,false);
 for(const [i,status] of ['mission','training','community','profile'].entries()){
  const at=now+18000+i*6000;
  assert.equal((await recordVisit(storage,otherToken,at,status)).status,200);
  assert.equal((await previewRoster(storage,ownerToken,at)).find(p=>p.name===other.name).status,status);
 }
 
-assert.equal(activePvpIds({a:{expiresAt:now+60000,guest:'token',playerIds:{host:other.id},game:{battle:{result:{winner:'white'}}}}},now).size,0);
-assert.equal((await previewRoster(storage,ownerToken,now+12000)).filter(p=>p.online).length,2);
-assert.equal((await previewRoster(storage,ownerToken,now+12000+ACTIVE_MS)).find(p=>p.name===other.name).online,false);
-assert.equal(visitState(other,{[other.id]:now+1},now).online,false);
 assert.ok(withPresence('<body></body>').includes('/rear-presence'));
 assert.ok(rearLinePreviewPage([{name:'<script>',icon:'guest'}]).includes('&lt;script&gt;'));
 assert.equal((await previewChat(storage,null,{action:'read'},now)).status,403);
