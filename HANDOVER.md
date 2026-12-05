@@ -358,3 +358,8 @@
 
 ## 受信いいねの一覧優先（2026-12-05）
 - ユーザー指示：自分にいいねを送ったオンラインプレイヤーを自分のREAR LINE一覧上部に優先表示。prototype/rear-line-qa HEAD ee3caacb1685f2953eb2e097e04efb7a8a37b8bb、Actions [{"id":47468071304,"status":"in_progress","conclusion":null}]。受信時に送信者別の時刻をサーバーで記録、閲覧者本人への受信に限りオンライン内で新しい順を優先、オフラインは従来どおり下部。名無しも有効な個別IDで対象。報酬上限後のいいねも対象、通知確認後も並び優先は維持。優先期間24時間・最大400件は試作判断（ユーザー未指定、調整可）。内部時刻は一覧レスポンスに含めない。単体/共有交流試験を追加。旧run 47467868629 [{"name":"gamer-reply-experiment","status":"completed","conclusion":"success","id":145509056343},{"name":"gamer-experiment","status":"completed","conclusion":"success","id":145509056611},{"name":"test","status":"in_progress","conclusion":null,"id":145509056710},{"name":"local-worker","status":"in_progress","conclusion":null,"id":145509056732}]。新run合否未確認、本番反映なし。HTTP/トップ常設認証連携など前項の未完了を継続。
+
+## REAR LINE 共通HTTP接続（2026-12-05）
+- ユーザー確認：いいね送信者の優先表示はオンライン内のみ。オフラインになれば通常のOFFLINE欄へ、従来の最終訪問順。追加回帰テストあり。前run 47468071304（優先表示）・47467868629（共通交流）・47467637757（スクロール）は全4ジョブ成功。
+- prototype/rear-line-qa HEAD c073a6221e5eba747c958a3001c15b2b578b6a4a、Actions [{"id":47468437634,"status":"in_progress","conclusion":null}]。REAR_SOCIAL_ENABLED='1' の明示設定時のみ、Worker /rear-line と /rear-presence, /rear-likes, /rear-chat, /rear-qa, /rear-background を共通サービスへ転送。DO側も同じ設定を必須とし、内部/rear-socialの直接外部アクセスなし。ゲスト専用HttpOnly/Secure/SameSite=Strict cookie、登録Cookie優先、無効登録Cookieを勝手に名無し化しない。登録者はQA/背景編集可、ゲストは不可。既定wrangler.jsoncは未変更＝本番は従来の所有者限定。別ポート8792・別SQLiteのローカルWorkerで設定を有効化するHTTP＋スマホUI試験を追加、実データを使用しない。
+- 未完了：新runの合否、トップ常設枠の実際の接続（GitHub Pages/Workerの別オリジン・Strict Cookie問題）、MISSION通知、実対人ルームと名無しのサーバー照合、公開時の通報/荒らし対策。現段階の名無しPvP状態はheartbeat自己申告のため公開準備未完。公開スイッチは入れない。main未変更、実機公開なし。オフラインに移った際はオンライン優先が外れるが、24h内再訪時の再優先は現在の試作実装ではあり得る（期間の最終確定は未実施）。
