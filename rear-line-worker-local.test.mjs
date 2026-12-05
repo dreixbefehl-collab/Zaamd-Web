@@ -1,4 +1,4 @@
-import {progressEntryScript} from './rear-line-progress.mjs';
+import {progressEntryScript,staticLaunchScript} from './rear-line-progress.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
@@ -169,6 +169,56 @@ try{
  await loginPage.goto(base+'/rear-home');
  await loginPage.frameLocator('#rearLineHomeFrame').locator('#backgroundShopOpen').waitFor();
  assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission04')),'1');
+
+ // Exercise the real generated classic-entry script in mobile Chromium.
+ // Both origins are intercepted: no requests to production, no production flag changes.
+ for(const scenario of ['ready','unready','false','invalid','timeout','pointer','keyboard','hash','classic','disabled']){
+  const switchCtx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
+  try{
+   const p=await switchCtx.newPage();
+   const target='https://rear-launch.invalid/rear-home';
+   const source='https://dreixbefehl-collab.github.io/Zaamd-Web/';
+   const oldUrl=source+(scenario==='classic'?'?classic=1':'')+'#training';
+   const fixture='<!doctype html><meta name="viewport" content="width=device-width"><button id="useClassic">遊ぶ</button><script>localStorage.setItem("zaamd-web.progress.v1.training","1");localStorage.setItem("zaamd-web.progress.v1.mission01","1");localStorage.setItem("unrelated","private-local");</script>'+staticLaunchScript(scenario!=='disabled',target);
+   let probes=0,visits=0,seen,release,finished;
+   const observed=new Promise(r=>{seen=r}),gate=new Promise(r=>{release=r}),done=new Promise(r=>{finished=r});
+   const deferred=['pointer','keyboard','hash'].includes(scenario);
+   await p.route(source+'*',route=>route.fulfill({contentType:'text/html',body:fixture}));
+   await p.route('https://rear-launch.invalid/**',async route=>{
+    if(new URL(route.request().url()).pathname==='/rear-home-ready'){
+     probes++;seen();
+     try{
+      assert.equal(route.request().method(),'GET');
+      if(deferred)await gate;
+      if(scenario==='timeout')await pause(2800);
+      await route.fulfill({status:scenario==='unready'?503:200,headers:{'Access-Control-Allow-Origin':'https://dreixbefehl-collab.github.io','Cache-Control':'no-store','Content-Type':'application/json'},body:scenario==='invalid'?'not-json':JSON.stringify({ready:!['unready','false'].includes(scenario)})});
+     }catch(e){if(scenario!=='timeout')throw e}finally{finished()}
+    }else{
+     visits++;await route.fulfill({contentType:'text/html',body:'<!doctype html><p>new home</p>'});
+    }
+   });
+   await p.goto(oldUrl);
+   if(['classic','disabled'].includes(scenario)){
+    await pause(200);assert.equal(probes,0,scenario);assert.equal(visits,0,scenario);assert.equal(p.url(),oldUrl,scenario);continue;
+   }
+   await Promise.race([observed,pause(5000).then(()=>{if(!probes)throw Error('missing launch probe: '+scenario)})]);
+   if(scenario==='pointer')await p.locator('#useClassic').dispatchEvent('pointerdown');
+   if(scenario==='keyboard')await p.keyboard.press('Enter');
+   if(scenario==='hash')await p.evaluate(()=>{location.hash='manual'});
+   release();
+   await done;
+   if(scenario==='ready'){
+    await p.waitForURL(target+'#rear-progress-v1=training,mission01&view=training',{timeout:5000});
+    assert.equal(visits,1);assert.equal(await p.evaluate(()=>localStorage.getItem('unrelated')),null);
+   }else{
+    await pause(200);assert.equal(visits,0,scenario);assert.equal(p.url(),scenario==='hash'?source+'#manual':oldUrl,scenario);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.mission01')),'1',scenario);
+   }
+   assert.equal(probes,1,scenario);
+  }finally{await switchCtx.close()}
+ }
+ console.log('Classic launch: mobile success, fallback, timeout, interaction cancellation and loop guard passed');
+
  await loginContext.close();
  await ctx.close();
  console.log('Actual Worker enabled mode: separate guest cookies, registered priority, chat, like inbox, zero CHIP and mobile UI passed');
