@@ -55,7 +55,7 @@ function learn(memory,result){
  return false;
 }
 function summary(r){const {trace,...other}=r;return {...other,choices:trace.length,changed:trace.filter(x=>x.changed).length,alternatives:trace.filter(x=>x.eligible.length>1).length}}
-function greedy(seed){return g=>{
+function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  let rng=seed;const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296};
  function apply(m){
   const click=(k,i)=>{if(!g.input([k,i]))throw Error('illegal generated input')};
@@ -68,6 +68,7 @@ function greedy(seed){return g=>{
   if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind]);
  }
  for(let n=0;n<10&&g.state().phase==='play';n++){
+  if(n===forkRound)rng=forkSeed;
   const moves=g.options().filter(m=>['move','merge','melee','shoot','suppress','transform','destroy','deploy'].includes(m.kind)).map(m=>({m,score:g.preview(m)})).sort((a,b)=>b.score-a.score);
   if(!moves.length)return 'no_moves';
   apply(moves[Math.floor(random()*Math.min(3,moves.length))].m);
@@ -91,3 +92,37 @@ for(const mode of ['tie','safe']){
  console.log(JSON.stringify({mode,holdouts,baselineCpuWins:holdouts.filter(x=>x.baseline.winner==='black').length,learnedCpuWins:holdouts.filter(x=>x.learned.winner==='black').length,holdoutChanged:holdouts.filter(x=>x.learned.changed>0).length,regressions:holdouts.filter(x=>x.baseline.winner==='black'&&x.learned.winner!=='black').length}));
 }
 console.log('Experiment finished; no production promotion authorized by this test.');
+
+// Second experiment: try earlier equally safe branches, then test new legal
+// player continuations sharing the learned position. Not a production learner.
+const second=[];
+for(const seed of [7,61,311]){
+ const original=run(new Map(),'safe',greedy(seed));
+ if(original.winner!=='white')continue;
+ const candidates=[];
+ for(const x of original.trace){
+  const round=Number(x.stateKey.split(':',1)[0]);
+  // The mission's survival timer makes changing only its final turn unhelpful.
+  if(round>=10)continue;
+  const alternatives=x.eligible.filter(a=>a!==x.chosen).slice(0,3);
+  for(let n=0;n<alternatives.length;n++){
+   const memory=new Map([[x.stateKey,[x.chosen,...alternatives.slice(0,n)]]]);
+   const result=run(memory,'safe',greedy(seed));
+   assert.ok(summary(result).changed>0);
+   candidates.push({round,index:n,memory,result});
+  }
+ }
+ const winning=candidates.filter(x=>x.result.winner==='black');
+ const compared=[];
+ for(const c of winning.slice(0,5)){
+  const trials=[];
+  for(const forkSeed of [503,619,733,887,991,1237]){
+   const player=greedy(seed,c.round,forkSeed);
+   const before=run(new Map(),'safe',player),after=run(c.memory,'safe',player);
+   trials.push({forkSeed,before:before.winner,after:after.winner,changed:summary(after).changed});
+  }
+  compared.push({round:c.round,alternative:c.index,training:summary(c.result),trials,regressions:trials.filter(x=>x.before==='black'&&x.after!=='black').length,gains:trials.filter(x=>x.before!=='black'&&x.after==='black').length});
+ }
+ second.push({seed,original:summary(original),trials:candidates.length,cpuWins:winning.length,compared});
+}
+console.log(JSON.stringify({experiment:'earlier_branch_shared_prefix',second,note:'Exploratory offline sample only; selecting an alternative using future outcomes is not yet a runtime learning algorithm'}));
