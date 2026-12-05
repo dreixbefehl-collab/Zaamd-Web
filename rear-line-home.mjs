@@ -13,6 +13,13 @@ export function rearMissionPage(html,requestUrl){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  return previewNavigation(html.replace('<head>','<head><base href="'+STATIC_HOME+'">'),new URL(requestUrl).origin);
 }
+// Only navigation links from the preview opt into its return route.
+// Ordinary production entry retains the existing canonical homepage.
+export function rearHomeBack(html,requestUrl){
+ const url=new URL(requestUrl);
+ if(url.searchParams.get('rear')!=='1')return html;
+ return html.replaceAll('href="'+STATIC_HOME+'"','href="'+esc(url.origin+'/rear-home')+'"');
+}
 export function rearHomePage(html,requestUrl){
  const origin=new URL(requestUrl).origin;
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';
@@ -21,9 +28,9 @@ export function rearHomePage(html,requestUrl){
  let page=html.replace('<head>','<head><base href="'+STATIC_HOME+'">'+progressImportScript())
   .replace(slot,slot.replace(' hidden',''))
   .replace(frame,'<iframe id="rearLineHomeFrame" title="REAR LINE" referrerpolicy="no-referrer" src="'+esc(origin+'/rear-line?embedded=1')+'"></iframe>');
- for(const path of ['/player','/test','/community','/account-ranking']){
-  page=page.replaceAll(WORKER_HOME+path,origin+path);
- }
+ // Preserve the original endpoint parameters and append a return-route hint.
+ page=page.replace(/href="https:\/\/zaamd-friend\.zaamd-support\.workers\.dev\/(player|test|community)(\?[^"]*)?"/g,(_,path,query)=>'href="'+esc(origin+'/'+path+(query?query+'&rear=1':'?rear=1'))+'"');
+ page=page.replaceAll(WORKER_HOME+'/account-ranking',origin+'/account-ranking');
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
  return previewNavigation(page,origin);
