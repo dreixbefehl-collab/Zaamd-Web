@@ -494,3 +494,7 @@
 
 ## 公式URLからの新トップ移行準備（2026-12-05）
 - ユーザーは普段の公式URLをChromeから開き、ナビも表示する形を明示希望。一般トップ自動切替の実装を許可。main c25dab47ca0ae1e6df4e403cefa2f98d53cfea52（直接アクセスON、自動切替OFF）を親にQA 1008a795a87966204e39e16a4f02e82ff7358377 を作成、index.html のstaticLaunchScript true、wrangler REAR_HOME_LAUNCH=1、対応単体試験を更新。続くQA c2da4cac4790064a04fdf3cf315d4ea7b87a4d01 でローカルWorkerのOFF試験設定を明示（本番設定から独立）。現時点では自動切替はmain未反映。最新QAのCI成功と先行mainデプロイ成功確認後にmainへ非force反映、公開成功・公式URL経由動作を確認してユーザーに実機チェック開始を案内する。既存クリア引継ぎ・失敗時旧サイト維持・各初回ガイドを利用。無料プラン変更なし。
+
+## 本番直接アクセス反映完了・公式URL自動移行試験の保留（2026-12-05）
+- main c25dab47ca0ae1e6df4e403cefa2f98d53cfea52 のFRIEND run 47477628603 deploy/account-smoke成功、Pages run 47477628552 deploy成功。REAR_SOCIAL_ENABLED=1、REAR_HOME_PREVIEW=1、REAR_HOME_LAUNCH=0 の反映成功。新トップ直接URL https://zaamd-friend.zaamd-support.workers.dev/rear-home は実際のスマホ表示未確認。Web取得では旧トップも新トップも取得できず、ライブHTMLの独立照合は未完了。
+- QA c2da4cac4790064a04fdf3cf315d4ea7b87a4d01 / run 47477814849 はtest成功、local-worker失敗。player-worker-local.test.mjs:38 の従来OFF前提403に対しON設定で200となった。試験設定修正の書込操作はツール安全性制限により拒否され、ブランチ未変更。制限を迂回せず自動切替のmain反映は保留。直接アクセスは既に許可された本番機能であり、暫定スマホ確認に利用できる。旧Pagesのローカルクリア情報は直接URLでは引継ぎされない旨を説明する。旧トップ自動切替OFF、プラン変更なし。
