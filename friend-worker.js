@@ -29,8 +29,9 @@ export class FriendRoom extends DurableObject {
       return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{})},result.status);
     }
     if(request.method==="POST"&&path==="/rear-qa"){
-      const result=await previewQA(this.ctx.storage,readSession(request),await request.json());
-      return json(result.body,result.status);
+      const session=readSession(request),input=await request.json(),result=await previewQA(this.ctx.storage,session,input);
+      const roster=result.status===200&&input.action==='save'?await previewRoster(this.ctx.storage,session):null;
+      return json({...result.body,...(roster?{roster}:{})},result.status);
     }
     if(request.method==="POST"&&path==="/rear-chat"){
       const result=await previewChat(this.ctx.storage,readSession(request),await request.json());
