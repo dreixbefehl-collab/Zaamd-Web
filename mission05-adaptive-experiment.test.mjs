@@ -880,12 +880,12 @@ if(process.env.ADAPTIVE_STAGE==='14'){
 }
 
 // Stage15: user video (last clear, 218–246 seconds). Follow the observed
-// right-flank opening, transform to form 3, retreat toward the cannon, and
+// right-flank opening, transform to form 2, retreat toward the cannon, and
 // capture if legal. Fall back to a legal attack policy when the CPU diverges.
 if(process.env.ADAPTIVE_STAGE==='15'){
  const {createWinAwareLearner}=await import('./mission05-learning-browser-experiment.mjs');
  const {createLearningStore,createLearningLifecycle}=await import('./mission05-learning-storage-experiment.mjs');
- const plan=[{kind:'move',i:27,j:19},{kind:'transform',i:19,j:19,form:3},{kind:'move',i:19,j:24},{kind:'move',i:24,j:28},{kind:'melee',i:28,j:22}];
+ const plan=[{kind:'move',i:27,j:19},{kind:'transform',i:19,j:19,form:2},{kind:'move',i:19,j:24},{kind:'move',i:24,j:28},{kind:'melee',i:28,j:22}];
  const boardInfo=s=>({round:s.round,knight:s.cells.findIndex(a=>a.some(p=>p.k==='knight'&&p.side==='white')),cannon:s.cells.findIndex(a=>a.some(p=>p.k==='cannon'&&p.side==='black')),blackSoldiers:s.cells.flatMap((a,i)=>a.some(p=>p.side==='black'&&p.k==='soldier')?[i]:[])});
  function videoPolicy(seed,events){return g=>{
   let rng=seed;
@@ -898,7 +898,7 @@ if(process.env.ADAPTIVE_STAGE==='15'){
    const desired=plan[s.round-1];
    const scripted=desired&&options.find(m=>m.kind===desired.kind&&m.i===desired.i&&m.j===desired.j&&m.form===desired.form);
    const distance=i=>Math.abs(i%5-info.cannon%5)+Math.abs(Math.floor(i/5)-Math.floor(info.cannon/5));
-   const ranked=options.map(m=>({m,score:g.preview(m)+(m.i===info.knight&&m.kind==='transform'&&m.form===3?180:0)+(m.i===info.knight&&m.kind==='move'?35*(distance(m.i)-distance(m.j)):0)})).sort((a,b)=>b.score-a.score);
+   const ranked=options.map(m=>({m,score:g.preview(m)+(m.i===info.knight&&m.kind==='transform'&&m.form===2?180:0)+(m.i===info.knight&&m.kind==='move'?35*(distance(m.i)-distance(m.j)):0)})).sort((a,b)=>b.score-a.score);
    rng=(Math.imul(rng,1664525)+1013904223)>>>0;
    const m=capture||scripted||ranked[Math.floor(rng/4294967296*Math.min(2,ranked.length))].m;
    if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j)}
