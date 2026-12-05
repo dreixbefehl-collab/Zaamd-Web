@@ -35,6 +35,21 @@ try{
  assert.match(registered.cookie,/HttpOnly/i);assert.match(registered.cookie,/Secure/i);
  assert.equal(registered.body.session,undefined);
  const cookie=registered.cookie.split(';')[0];
+  const noRear=await fetch(base+'/rear-line');assert.equal(noRear.status,403);assert.match(await noRear.text(),/COMING SOON/);
+  const nonOwnerRear=await fetch(base+'/rear-line',{headers:{Cookie:cookie}});assert.equal(nonOwnerRear.status,403);assert.ok(!(await nonOwnerRear.text()).includes('アーキン'));
+  assert.equal((await post('/rear-line-preview',{},cookie)).status,404);
+  assert.equal((await post('/rear-presence',{},'')).status,401);
+  assert.equal((await post('/rear-presence',{},cookie,'https://example.invalid')).status,403);
+  assert.equal((await post('/rear-presence',{id:'another'},cookie)).status,400);
+  assert.equal((await post('/rear-presence',{},cookie)).status,200);
+  assert.equal((await post('/rear-presence',{status:'offline'},cookie)).status,400);
+  assert.equal((await post('/rear-background',{action:'read'},cookie)).status,403);
+  assert.equal((await post('/rear-background',{action:'read'},'')).status,401);
+  assert.equal((await post('/rear-background',{action:'read'},cookie,'https://example.invalid')).status,403);
+  assert.equal((await post('/rear-chat',{action:'post',text:'test'},cookie)).status,403);
+  assert.equal((await post('/rear-chat',{action:'read'},'')).status,401);
+  assert.equal((await post('/rear-chat',{action:'read'},cookie,'https://example.invalid')).status,403);
+  const blockedRoster=await post('/rear-presence',{status:'waiting'},cookie);assert.equal(blockedRoster.status,200);assert.equal(blockedRoster.body.roster,undefined);assert.equal(blockedRoster.body.chat,undefined);
  // Test actual bundled Worker HTML, real CSP and actual account API in Chromium.
  // Mock-HTML tests do not detect bundler-generated references in serialized functions.
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - player-*.mjs
+      - rear-line-*.mjs
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
@@ -74,6 +75,7 @@ jobs:
           node player-cpu-difficulties.test.mjs
           node friend-battle.test.mjs
           node player-account.test.mjs
+          node rear-line-preview.test.mjs
           node player-service.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
@@ -85,6 +87,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-separation-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
       - name: Wait for compatible COMMUNITY backend
         run: |
           for i in $(seq 1 36); do

@@ -4,6 +4,8 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
+import {previewRoster,rearLinePreviewPage,previewBackground,previewChat} from './rear-line-preview.mjs';
+import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
@@ -19,6 +21,25 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true});}
+    if(request.method==="POST"&&path==="/rear-presence"){
+      const {status}=await request.json(),session=readSession(request);
+      const result=await recordVisit(this.ctx.storage,session,Date.now(),status);
+      const roster=result.status===200&&status==='waiting'?await previewRoster(this.ctx.storage,session):null;
+      const chat=roster===null?null:await previewChat(this.ctx.storage,session,{action:'read'});
+      return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{})},result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-chat"){
+      const result=await previewChat(this.ctx.storage,readSession(request),await request.json());
+      return json(result.body,result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-background"){
+      const result=await previewBackground(this.ctx.storage,readSession(request),await request.json());
+      return json(result.body,result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-line-preview"){
+      const roster=await previewRoster(this.ctx.storage,readSession(request));
+      return roster===null?json({error:"not_found"},404):json({roster});
+    }
     // Internal DO-only route, not exposed in the HTTP router.
     if(request.method==="POST"&&path==="/guest-name-check"){
       const input=await request.json();
@@ -132,7 +153,57 @@ export class CpuReplayVerifier extends DurableObject {
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
-    if(request.method==="GET"&&path==="/community")return new Response(playerCommunityPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="POST"&&path==="/rear-chat"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"rear-chat:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,1024);if(!input||!['read','post','delete'].includes(input.action)||Object.keys(input).some(k=>!['action','text','id'].includes(k)))return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-chat",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
+      }catch{return json({error:"unavailable"},503)}
+    }
+    if(request.method==="POST"&&path==="/rear-background"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"background:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,256);if(!input||!['read','exchange','equip'].includes(input.action)||Object.keys(input).some(k=>!['action','id'].includes(k)))return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-background",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
+      }catch{return json({error:"unavailable"},503)}
+    }
+    if(request.method==="POST"&&path==="/rear-presence"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"presence:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,128);if(!input||Object.keys(input).some(k=>k!=='status')||!validVisitStatus(input.status??'away'))return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-presence",{method:"POST",body:JSON.stringify({status:input.status??'away'}),headers:{Cookie:"__Host-zaamd-player="+cookie}});
+      }catch{return json({error:"unavailable"},503)}
+    }
+    if(request.method==="GET"&&path==="/rear-line"){
+      const cookie=readSession(request);
+      const headers={"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
+      const closed=()=>new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REAR LINE</title><h1>REAR LINE</h1><p>COMING SOON</p><a href="/player">PLAYER</a> <a href="/rear-line">再確認</a></html>',{status:403,headers});
+      if(!cookie)return closed();
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        const r=await stub.fetch("https://internal/rear-line-preview",{method:"POST",headers:{Cookie:"__Host-zaamd-player="+cookie}});
+        if(r.status===404)return closed();
+        if(!r.ok)return json({error:"unavailable"},503);
+        const data=await r.json();
+        if(!Array.isArray(data.roster))return json({error:"unavailable"},503);
+        return new Response(withPresence(rearLinePreviewPage(data.roster)),{headers:{...headers,'Content-Security-Policy':headers['Content-Security-Policy']+"; script-src 'unsafe-inline'; connect-src 'self'"}});
+      }catch{return json({error:"unavailable"},503)}
+    }
+    if(request.method==="GET"&&path==="/community")return new Response(withPresence(playerCommunityPage),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if(request.method==="POST"&&path.startsWith("/community-api/")){
       const action=path.slice(15);
       if(!['list','read','create','post','report'].includes(action))return json({error:"missing"},404);
@@ -155,7 +226,7 @@ export default {
         const response=json(r.body,r.status);if(refreshCookie)response.headers.set("Set-Cookie",refreshCookie);return response;
       }catch{return json({error:"unavailable"},503)}
     }
-    if(request.method==="GET"&&path==="/player")return new Response(accountPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/player")return new Response(withPresence(accountPage),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&path==="/account-ranking"){
       try{
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";
@@ -200,8 +271,8 @@ export default {
         return await stub.fetch("https://internal/account/"+action,{method:"POST",body:JSON.stringify(body),headers});
       }catch{return json({error:"unavailable"},503)}
     }
-    if(request.method==="GET"&&path==="/practice")return new Response(makeCpuPage(),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
-    if(request.method==="GET"&&path==="/test")return new Response(testPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-src 'self'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/practice")return new Response(withPresence(makeCpuPage()),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/test")return new Response(withPresence(testPage),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-src 'self'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
       if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:true,connectionTest:true});
