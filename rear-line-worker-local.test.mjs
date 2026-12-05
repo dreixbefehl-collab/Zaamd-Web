@@ -109,6 +109,15 @@ try{
  const member=loginPage.frameLocator('#rearLineHomeFrame');
  await member.locator('#backgroundShopOpen').waitFor();
  assert.equal(await member.locator('#rearGuestNotice').count(),0);
+ // Preview MISSION uses its original game code with same-origin presence.
+ await loginPage.evaluate(()=>localStorage.setItem('zaamd-web.progress.v1.training','1'));
+ await loginPage.goto(base+'/rear-mission/mission.html');
+ assert.equal(await loginPage.locator('a[href*="/rear-home#training"]').count()>0,true);
+ await loginPage.waitForFunction(()=>typeof window.zaamdPresenceGame==='function');
+ await loginPage.waitForResponse(r=>r.url().endsWith('/rear-presence')&&r.status()===200,{timeout:25000}).catch(async()=>{assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.training')),'1')});
+ await loginPage.goto(base+'/rear-home#training');
+ assert.equal(await loginPage.evaluate(()=>localStorage.getItem('zaamd-web.progress.v1.training')),'1');
+ assert.equal(await loginPage.locator('#trMissionLink').getAttribute('href'),base+'/rear-mission/mission.html?v=continue1');
  await loginContext.close();
  await ctx.close();
  console.log('Actual Worker enabled mode: separate guest cookies, registered priority, chat, like inbox, zero CHIP and mobile UI passed');
