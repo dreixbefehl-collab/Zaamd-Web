@@ -10,6 +10,8 @@
 - 実装済み、テスト済み、公開済みを厳密に区別。最新の正常公開を守り、検証結果が揃う前にmainへマージしたりWorkerをデプロイしない。
 
 ## 最新作業（最優先・2026-12-05 / REAR LINE）
+- 最新：交流コメントを含む run 47460585961 全成功。PR #10で所有者限定先行公開に着手、新main 22bd20bfb889e6a43ee1fd08839f337cf87793d2。本番Actions完了・実機確認は未確認。一般公開は別承認まで禁止。装飾枠なし。
+
 - ユーザー再確認：装飾枠は一切実装しない。プロフィール背景9種のみ。交流コメントは60文字を維持し、実際の使用感で再検討。最新検証HEAD eb23d5d9dacabd04c76bb1e33be8b92731110160、run 47460585961。背景交換run 47460284425は全成功。所有者限定の実機確認が可能になった時点でユーザーにURLと確認項目を案内する。一般公開は別途承認が必要。
 
 - 背景素材登録解決（2026-12-05）: ユーザーがmainへ Zaamd_Profile_Backgrounds.zip をアップロード（commit f815dff49f0ed89c5c362b9cdc6469fac13c0592）。GitHub blob 89435fc08237033e6147486ef4878f3a4ee56608 が手元ZIPのgit hash-objectと完全一致。9件のWebPを実デコード、寸法864または865×1536、正常。第4工程のrun 47457225364は全4ジョブ合格確認。
@@ -306,3 +308,8 @@
 - prototype/rear-line HEAD eb23d5d9dacabd04c76bb1e33be8b92731110160：ONLINE一覧とOFFLINE一覧の間に交流コメント欄、サーバー認証済み名前/アイコン、60 Unicodeコードポイント上限、最新30件、24h表示期限、10秒連投制限、自分の投稿削除、手動更新。閲覧・投稿・削除は所有者限定のpreviewActorで認可、同一Origin/JSON/セッション/IPレート制限、入力検証、textContentによる安全な表示。別の定期ポーリングは追加せず、既存の約120秒のpresence応答でコメント更新。期限経過分は表示から除外し次の書き込み時に整理。COMMUNITY・ルール・報酬・課金設定は変更なし。
 - run 47460585961 queued。単体試験・スマホ模擬通信・非所有者/未認証/異Originの実Workerアクセス拒否試験を追加。新試験の成功・実機の確認は未完了。本番Workerへの反映はしていない。
 - 次: runの結果確認、必要なら補修。装飾枠は実装しない（ユーザー再確認済み）。所有者限定の実機確認を先行し、一般公開前に交流コメントの通報・管理者削除/利用制限、負荷見積もり、アクセス制限の検証を行う。一般公開はユーザー合意まで禁止。
+
+## REAR LINE 所有者限定先行公開着手（2026-12-05）
+- run 47460585961 全4ジョブ成功。単体の交流コメント認証・文字数・連投・削除・保存上限/期限、スマホ模擬ブラウザ投稿/削除・XSS安全表示、実Worker一般/匿名/別Origin拒否、既存ルール・CPU/報酬回帰合格。装飾枠なし、60文字維持。
+- ユーザー指示に従い所有者限定の実機確認用に PR #10 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/10 をmainにマージ。検証HEAD eb23d5d9dacabd04c76bb1e33be8b92731110160、旧main 5d4ea0889b9bba0d5906d1df00446edd66fe837c、新main 22bd20bfb889e6a43ee1fd08839f337cf87793d2。差分11ファイル、behind0。一般公開ではない。Worker/PagesのActions [{"id":47461023277,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47461023268,"name":"Deploy website","status":"in_progress","conclusion":null}]。完了は未確認。
+- 次: Worker/Pages公開成功確認、匿名REAR LINE 403/COMING SOON・既存ヘルスと一般アカウント拒否確認。ユーザーが既存Zar1.でPLAYERにログインした同じブラウザから https://zaamd-friend.zaamd-support.workers.dev/rear-line を開く。プロフィール詳細、背景画像/価格/装備（交換は実残高を消費するので本人判断）、投稿/削除を実機で確認。一般公開・通報/管理・指名対戦・月間CHIPランキング・他ページアイコン連携は未完了。課金変更なし。
