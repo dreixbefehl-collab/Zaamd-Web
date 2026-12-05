@@ -44,6 +44,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
   local-worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12
