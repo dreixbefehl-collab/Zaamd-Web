@@ -4,7 +4,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPage} from './player-page.mjs';
-import {previewRoster,rearLinePreviewPage} from './rear-line-preview.mjs';
+import {previewRoster,rearLinePreviewPage,previewBackground} from './rear-line-preview.mjs';
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss} from './player-service.mjs';
@@ -26,6 +26,10 @@ export class FriendRoom extends DurableObject {
       const result=await recordVisit(this.ctx.storage,session,Date.now(),status);
       const roster=result.status===200&&status==='waiting'?await previewRoster(this.ctx.storage,session):null;
       return json({ok:result.status===200,...(roster===null?{}:{roster})},result.status);
+    }
+    if(request.method==="POST"&&path==="/rear-background"){
+      const result=await previewBackground(this.ctx.storage,readSession(request),await request.json());
+      return json(result.body,result.status);
     }
     if(request.method==="POST"&&path==="/rear-line-preview"){
       const roster=await previewRoster(this.ctx.storage,readSession(request));
@@ -144,6 +148,17 @@ export class CpuReplayVerifier extends DurableObject {
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==="POST"&&path==="/rear-background"){
+      if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
+      const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"background:"+ip})).success)return json({error:"rate_limit"},429);
+        const input=await smallBody(request,256);if(!input||!['read','exchange','equip'].includes(input.action)||Object.keys(input).some(k=>!['action','id'].includes(k)))return json({error:"invalid_input"},400);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-background",{method:"POST",body:JSON.stringify(input),headers:{Cookie:"__Host-zaamd-player="+cookie}});
+      }catch{return json({error:"unavailable"},503)}
+    }
     if(request.method==="POST"&&path==="/rear-presence"){
       if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
       const cookie=readSession(request);if(!cookie)return json({error:"invalid_credential"},401);
@@ -157,7 +172,7 @@ export default {
     }
     if(request.method==="GET"&&path==="/rear-line"){
       const cookie=readSession(request);
-      const headers={"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
+      const headers={"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
       const closed=()=>new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REAR LINE</title><h1>REAR LINE</h1><p>COMING SOON</p><a href="/player">PLAYER</a> <a href="/rear-line">再確認</a></html>',{status:403,headers});
       if(!cookie)return closed();
       try{
