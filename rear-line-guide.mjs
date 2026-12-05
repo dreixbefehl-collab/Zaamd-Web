@@ -1,0 +1,18 @@
+// First-visit guide is entirely local to the browser: no API or account writes.
+export const REAR_GUIDE_KEY='zaamd-web.rear-guide.v1.seen';
+export function guideSteps(guest){
+ const steps=[
+ {target:'rearRosterScroll',title:'オンラインの騎士',text:'ONLINEには現在サイトを利用している騎士が並びます。緑は待機中、赤は対人戦中、青はCPU戦中、黄は離席中。下へスクロールするとOFFLINEの登録騎士も見られます。'},
+ {target:'rearRosterScroll',title:'プロフィール',text:'騎士のアイコンをタップするとプロフィールが開きます。戦績や一言、遊びプロフィールなどを確認できます。名無しの騎士には登録者用の戦績はありません。'},
+ {target:'rearRosterScroll',title:'☆ お気に入り',text:'登録騎士のプロフィールで☆を押すと、自分の一覧で優先表示されます。相手には通知されません。もう一度押すと解除できます。'},
+ {target:'rearRosterScroll',title:'♡ いいね',text:guest?'プロフィールからいいねを送れます。名無しの騎士も送受信できますが、チップは発生しません。':'プロフィールからいいねを送れます。登録者同士なら受け取った側に1 CHIP（週5枚、同じ相手から週3枚まで）。対人戦中の通知は終了後に届きます。名無しの騎士とのいいねはチップ対象外です。'},
+ {target:'rearChat',title:'交流コメント',text:'ここで短いコメントを送って交流できます。60文字まで、最新30件・24時間表示されます。対戦の誘いや挨拶にどうぞ。'}
+ ];
+ if(!guest)steps.push({target:'backgroundShopOpen',title:'プロフィールを彩ろう',text:'プロフィール背景や遊びプロフィールを設定できます。無料のものや、チップで解放できるものがあります。'});
+ return steps;
+}
+export const rearGuideStyle='<style>#rearGuideOpen{min-height:32px;border:1px solid #695e46;border-radius:5px;background:#252d38;padding:3px 10px;font-size:12px;color:#e6d4a0}#rearGuideBar{display:flex;justify-content:flex-end;margin:3px 0}#rearGuide{margin:6px 0 10px;padding:10px;border:1px solid #e6d4a0;background:#202938;border-radius:6px;color:#eee;text-align:left}#rearGuide h2{margin:2px 0;font-size:15px}#rearGuide p{margin:5px 0;text-align:left;font-size:13px;line-height:1.6;color:#eee}#rearGuideStep{font-size:11px;color:#e6d4a0}#rearGuideActions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}#rearGuideActions button{min-height:36px;padding:4px 9px;border:1px solid #9c8858;background:#252d38;border-radius:5px;font-size:13px}.rear-guide-focus{outline:2px solid #e6d4a0;outline-offset:2px}</style>';
+export const rearGuideMarkup='<div id="rearGuideBar"><button id="rearGuideOpen" type="button" aria-controls="rearGuide">？ ガイド</button></div><section id="rearGuide" hidden aria-labelledby="rearGuideTitle"><div id="rearGuideStep"></div><h2 id="rearGuideTitle"></h2><p id="rearGuideText"></p><div id="rearGuideActions"><button id="rearGuideSkip" type="button">閉じる</button><button id="rearGuidePrev" type="button">戻る</button><button id="rearGuideNext" type="button">次へ</button></div></section>';
+export function rearGuideScript(guest){
+ return '<script>(()=>{const key='+JSON.stringify(REAR_GUIDE_KEY)+',steps='+JSON.stringify(guideSteps(guest))+';'+String.raw`const $=id=>document.getElementById(id),panel=$('rearGuide');if(!panel)return;let i=0,highlight=null;function seen(){for(const name of ['localStorage','sessionStorage'])try{if(window[name].getItem(key)==='1')return true}catch{}return false}function remember(){for(const name of ['localStorage','sessionStorage'])try{window[name].setItem(key,'1');return}catch{}}function render(){highlight?.classList.remove('rear-guide-focus');const step=steps[i];$('rearGuideStep').textContent='REAR LINE GUIDE '+(i+1)+' / '+steps.length;$('rearGuideTitle').textContent=step.title;$('rearGuideText').textContent=step.text;$('rearGuidePrev').disabled=i===0;$('rearGuideNext').textContent=i===steps.length-1?'完了':'次へ';highlight=$(step.target);highlight?.classList.add('rear-guide-focus')}function open(){i=0;panel.hidden=false;remember();render()}function close(){panel.hidden=true;highlight?.classList.remove('rear-guide-focus');highlight=null}$('rearGuideOpen').onclick=open;$('rearGuideSkip').onclick=close;$('rearGuidePrev').onclick=()=>{if(i>0){i--;render()}};$('rearGuideNext').onclick=()=>{if(i===steps.length-1)close();else{i++;render()}};if(!seen())open()})();</script>`;
+}
