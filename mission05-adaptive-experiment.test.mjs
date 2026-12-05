@@ -20,7 +20,7 @@ source=exact(source,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const eligible=ranked.filter(x=>eligibleKey(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=experimentMemory.get(stateKey)||[];
  const isTrial=experimentMemory.trialKeys?.has(stateKey)||false;
- const blocked=${['14','15'].includes(process.env.ADAPTIVE_STAGE)?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
+ const blocked=${['14','15','16'].includes(process.env.ADAPTIVE_STAGE)?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
  const pick=!blocked&&used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
  const chosen=pick?.m||best;
  experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||eligibleKey(pick.key),...(${process.env.ADAPTIVE_STAGE==="15"}?{bestKey,chosenKey:pick?.key||bestKey,ranking:ranked.slice().sort((a,b)=>-tacticalCompare(a.key,b.key)).slice(0,5).map(x=>({m:x.m,key:x.key}))}:{})});
@@ -82,7 +82,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10','11','12','13','14','15'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11','12','13','14','15','16'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -882,7 +882,7 @@ if(process.env.ADAPTIVE_STAGE==='14'){
 // Stage15: user video (last clear, 218–246 seconds). Follow the observed
 // right-flank opening, transform to form 2, retreat toward the cannon, and
 // capture if legal. Fall back to a legal attack policy when the CPU diverges.
-if(process.env.ADAPTIVE_STAGE==='15'){
+if(['15','16'].includes(process.env.ADAPTIVE_STAGE)){
  const {createWinAwareLearner}=await import('./mission05-learning-browser-experiment.mjs');
  const {createLearningStore,createLearningLifecycle}=await import('./mission05-learning-storage-experiment.mjs');
  const plan=[{kind:'move',i:27,j:19},{kind:'transform',i:19,j:19,form:2},{kind:'move',i:19,j:24},{kind:'move',i:24,j:28},{kind:'melee',i:28,j:22}];
@@ -907,6 +907,45 @@ if(process.env.ADAPTIVE_STAGE==='15'){
   }
   return g.state().phase==='end'?'ended':'turn_limit';
  }}
+ if(process.env.ADAPTIVE_STAGE==='16'){
+  // Only the order in which earlier positions are considered changes.
+  // Preserve the browser learner, actual bounded storage and one-change rule.
+  const learnerSource=read('./mission05-learning-browser-experiment.mjs');
+  const variants=[['current',createWinAwareLearner]];
+  const oldOrder='const order=[4,5,6,3,2,1,7,8,9];';
+  for(const [name,order] of [
+   ['early_on_short_loss',`const last=Math.max(1,...result.trace.map(x=>Number(x.stateKey.split(':',1)[0])));
+ const center=Math.max(1,Math.floor(last/2));
+ const order=last<=6?[1,2,3,4,5,6,7,8,9].sort((a,b)=>Math.abs(a-center)-Math.abs(b-center)||a-b):[4,5,6,3,2,1,7,8,9];`],
+   ['always_early', 'const order=[2,3,1,4,5,6,7,8,9];']
+  ]){
+   variants.push([name,(await import(moduleURL(exact(learnerSource,oldOrder,order)))).createWinAwareLearner]);
+  }
+  const sequences=[
+   {name:'video_repeat20',players:Array.from({length:20},()=>videoPolicy(173,[]))},
+   {name:'video_varied18',players:Array.from({length:18},(_,i)=>videoPolicy(51101+71*i,[]))},
+   {name:'mixed24',players:Array.from({length:24},(_,i)=>greedy([7,61,311,29,113,197][i%6]))},
+   {name:'shared24',players:Array.from({length:24},(_,i)=>greedy([7,61,311][i%3],6,52009+71*Math.floor(i/3)))}
+  ];
+  const results=[];
+  for(const seq of sequences){
+   const baseline=seq.players.map(p=>run(new Map(),'safe',p));
+   for(const [name,factory] of variants){
+    const kv=new Map(),store=createLearningStore({getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)}),life=createLearningLifecycle({store,createLearner:factory});
+    const rows=[];let maxBytes=0;
+    for(const [i,p] of seq.players.entries()){
+     const a=run(life.begin(),'safe',p);assert.equal(a.phase,'end');assert.ok(a.trace.filter(x=>x.changed).length<=1);
+     if(i===0)assert.equal(a.winner,baseline[i].winner);
+     for(const t of a.trace)life.record(t);
+     if(a.trace.length)assert.equal(life.finish(a.winner),true);
+     maxBytes=Math.max(maxBytes,...[...kv.values()].map(v=>Buffer.byteLength(v)));
+     rows.push({old:baseline[i].winner,actual:a.winner,round:a.round,changed:a.trace.filter(t=>t.changed).map(t=>Number(t.stateKey.split(':')[0]))});
+    }
+    results.push({sequence:seq.name,variant:name,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,firstWin:rows.findIndex(x=>x.actual==='black')+1,regressions:rows.filter(x=>x.old==='black'&&x.actual==='white').length,gains:rows.filter(x=>x.old==='white'&&x.actual==='black').length,maxBytes,rows});
+   }
+  }
+  console.log(JSON.stringify({experiment:'video_early_loss_priority_comparison',results,note:'Only learning order changes. No hardcoded counter or published changes. Video-derived attack policy and independent simulated continuations, not human win rate.'}));
+ }else{
  // Audit individual alternative decisions against the video-derived policy.
  // A single loss can authorize only one new lesson in the live candidate;
  // this offline search measures whether its restricted candidate pool has
@@ -941,4 +980,5 @@ if(process.env.ADAPTIVE_STAGE==='15'){
   if(i===0)console.log(JSON.stringify({experiment:'video_opening_baseline',events:baseEvents,trace:old.trace.map(({stateKey,eligible,...t})=>({round:Number(stateKey.split(':')[0]),eligible:eligible.length,...t})),note:'Reconstruction from video; divergent CPU moves invoke legal fallback. Not an exact replay unless all observed positions match.'}));
  }
  console.log(JSON.stringify({experiment:'video_opening_repeated_learning',rows,oldWins:rows.filter(x=>x.baseline==='black').length,wins:rows.filter(x=>x.winner==='black').length,note:'20 repeats of video-derived policy with actual browser learner; local simulation only.'}));
+ }
 }
