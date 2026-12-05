@@ -2,7 +2,7 @@ name: Deploy FRIEND Worker
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, release/mission05-learning-beta]
     paths:
       - player-*.mjs
       - rear-line-*.mjs
@@ -12,6 +12,7 @@ on:
       - sound.html
       - mission*.html
       - mission-reward-*.mjs
+      - mission05-learning-client*.mjs
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
@@ -37,7 +38,21 @@ concurrency:
   group: zaamd-friend-worker
   cancel-in-progress: false
 jobs:
+  mission05-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify tested learning candidate and release configuration
+        run: |
+          node mission05-learning-client.test.mjs
+          node rear-line-release-config.test.mjs
+          node mission-replay.test.mjs
   deploy:
+    needs: mission05-preflight
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
