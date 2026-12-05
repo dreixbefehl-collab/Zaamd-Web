@@ -488,3 +488,6 @@
 
 ## 本番段階反映・バックエンド成功確認（2026-12-05）
 - main 219caa04077d3e6f619743aa831cf8b53c6ff3b5 のCOMMUNITY run 47477229766 deploy成功。FRIEND run 47477229817 deploy・account-smokeとも成功（本番基本アカウント動作確認）。Pages run 47477229798 は最終artifact待ち工程実行中、公開完了未確認。新リアライン公開スイッチは設定上OFF。既存プレイヤー全員のデータの個別照合は未実施。ユーザーによる実機確認はまだ不要。次はPages成功と公開側確認後、一般公開の承認・段階切替を検討。無料プラン維持。
+
+## 本番REAR LINE直接アクセスの有効化（2026-12-05）
+- 前段main 219caa04077d3e6f619743aa831cf8b53c6ff3b5 のPages run 47477229798 も成功。COMMUNITY/FRIEND/Pagesの停止状態での反映は全成功。ユーザーの本番実装許可と実機確認希望を踏まえ、mainのwrangler.jsoncのみ更新（commit c25dab47ca0ae1e6df4e403cefa2f98d53cfea52）。REAR_SOCIAL_ENABLED=1、REAR_HOME_PREVIEW=1、REAR_HOME_LAUNCH=0。公開Worker上で新リアラインと新トップの直接アクセスを有効化する設定。専用認証環境ではないためデプロイ後はURLを知る人もアクセス可能。旧トップからの自動切替はOFF維持。デプロイ成功・実URLの動作は未確認、まだユーザーへ実機確認開始を案内しない。直接URLでは旧Pagesの端末ローカルクリア情報が自動引継ぎされない（旧データは消さない）。アカウントは既存Worker同一origin。ゲームルール、DBバインディング、プラン変更なし。次は本番CI完了確認後、必要ならクリア情報の移行導線を確認して実機案内。一般トップ自動切替は承認後。
