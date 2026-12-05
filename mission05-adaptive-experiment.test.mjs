@@ -16,13 +16,14 @@ source=exact(source,'if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey
 source=exact(source,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const stateKey=round+":"+initial, id=m=>JSON.stringify(m);
  const equalSafety=k=>k.slice(0,6).every((v,i)=>v===bestKey[i])&&k.at(-2)>=bestKey.at(-2)&&k.at(-1)>=bestKey.at(-1);
- const eligible=ranked.filter(x=>experimentMode==="tie"?tacticalCompare(x.key,bestKey)===0:equalSafety(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
+ const eligibleKey=k=>{if(experimentMode==="tie")return tacticalCompare(k,bestKey)===0;if(!equalSafety(k))return false;if(experimentMode==="pressure"||experimentMode==="distance"){if(!k.slice(6,10).every((v,i)=>v>=bestKey[i+6]))return false;if(experimentMode==="distance"&&!k.slice(10,12).every((v,i)=>v>=bestKey[i+10]))return false;}return true;};
+ const eligible=ranked.filter(x=>eligibleKey(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=experimentMemory.get(stateKey)||[];
  const isTrial=experimentMemory.trialKeys?.has(stateKey)||false;
  const blocked=isTrial&&experimentTrace.some(x=>x.trial);
  const pick=!blocked&&used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
  const chosen=pick?.m||best;
- experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||equalSafety(pick.key)});
+ experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||eligibleKey(pick.key)});
  return chosen
 }
 function cpuAct()`);
@@ -78,7 +79,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=process.env.ADAPTIVE_STAGE==='7';
+const onlySeventh=['7','8'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -488,7 +489,7 @@ function createWinAwareLearner(saved=null){
  }
  return {memory:core.memory,observe,snapshot,bytes,stats:core.stats,evidenceStats:()=>({...stats})};
 }
-if(onlySeventh){
+if(process.env.ADAPTIVE_STAGE==='7'){
  const seventh=[];
  for(const seq of [
   ...[7,61,311].map(seed=>({name:'repeat'+seed,games:Array.from({length:12},()=>({seed}))})),
@@ -536,4 +537,47 @@ if(onlySeventh){
   }
  }
  console.log(JSON.stringify({experiment:'win_aware_paced_learning',seventh,note:'Past wins are observational evidence, not a proof of causality or future strength. No production changes.'}));
+}
+
+// Eighth experiment: enforce preservation of safe pressure on the opponent,
+// and separately test preservation of safe future approach distances.
+// These are comparisons of existing key entries, not extra game-tree searches.
+if(process.env.ADAPTIVE_STAGE==='8'){
+ const eighth=[];
+ for(const seq of [
+  ...[7,61,311].map(seed=>({name:'repeat'+seed,games:Array.from({length:12},()=>({seed}))})),
+  {name:'mixed48',games:Array.from({length:48},(_,i)=>({seed:[7,61,311,29,113,197][i%6]}))},
+  {name:'shared48_fresh',games:Array.from({length:48},(_,i)=>({seed:[7,61,311][i%3],forkRound:6,forkSeed:13001+Math.floor(i/3)*43}))}
+ ]){
+  const players=seq.games.map(spec=>greedy(spec.seed,spec.forkRound,spec.forkSeed));
+  const baseline=players.map(p=>run(new Map(),'safe',p));
+  for(const mode of ['safe','pressure','distance']){
+   const learner=createWinAwareLearner(),rows=[];let maxBytes=0;
+   for(const [i,player] of players.entries()){
+    const old=baseline[i],actual=run(learner.memory(),mode,player);
+    const changed=summary(actual).changed;
+    if(!changed){assert.equal(actual.winner,old.winner);assert.equal(actual.work,old.work);}
+    if(i<2)assert.equal(changed,0);
+    const prior=learner.stats.trials;learner.observe(actual);
+    assert.ok(learner.stats.trials-prior<=(actual.winner==='white'?1:0));
+    maxBytes=Math.max(maxBytes,learner.bytes());rows.push({old:old.winner,actual:actual.winner,changed});
+   }
+   const confirmed=new Map(learner.snapshot().core.accepted),seen=new Set(),audit=[];
+   for(const seed of [...new Set(seq.games.map(g=>g.seed))]){
+    const origin=run(confirmed,mode,greedy(seed));
+    for(const x of origin.trace){
+     if(!x.changed||!confirmed.has(x.stateKey)||seen.has(x.stateKey))continue;
+     seen.add(x.stateKey);const round=Number(x.stateKey.split(':',1)[0]),trials=[];
+     for(const forkSeed of [15101,15217,15331,15443,15559,15671,15787,15889]){
+      const p=greedy(seed,round,forkSeed),old=run(new Map(),'safe',p),actual=run(confirmed,mode,p);
+      assert.ok(actual.trace.some(t=>t.stateKey===x.stateKey&&t.changed));
+      trials.push({old:old.winner,actual:actual.winner});
+     }
+     audit.push({round,tests:trials.length,regressions:trials.filter(t=>t.old==='black'&&t.actual!=='black').length,gains:trials.filter(t=>t.old!=='black'&&t.actual==='black').length});
+    }
+   }
+   eighth.push({sequence:seq.name,mode,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual!=='black').length,gains:rows.filter(x=>x.old!=='black'&&x.actual==='black').length,firstChanged:rows.findIndex(x=>x.changed>0)+1,confirmed:confirmed.size,maxBytes,stats:learner.stats,audit});
+  }
+ }
+ console.log(JSON.stringify({experiment:'tactical_pressure_guard',eighth,note:'Guards use existing evaluation vector only; no extra search. No production change.'}));
 }
