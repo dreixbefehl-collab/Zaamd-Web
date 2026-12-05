@@ -20,7 +20,7 @@ source=exact(source,' return best\n}\nfunction cpuAct()',` if(!best)return best;
  const eligible=ranked.filter(x=>eligibleKey(x.key)).sort((a,b)=>-tacticalCompare(a.key,b.key));
  const used=experimentMemory.get(stateKey)||[];
  const isTrial=experimentMemory.trialKeys?.has(stateKey)||false;
- const blocked=isTrial&&experimentTrace.some(x=>x.trial);
+ const blocked=${process.env.ADAPTIVE_STAGE==='14'?'experimentTrace.some(x=>x.changed)':'isTrial&&experimentTrace.some(x=>x.trial)'};
  const pick=!blocked&&used.includes(id(best))?eligible.find(x=>!used.includes(id(x.m))):null;
  const chosen=pick?.m||best;
  experimentTrace.push({stateKey,chosen:id(chosen),base:id(best),eligible:eligible.map(x=>id(x.m)),changed:!!pick,trial:isTrial&&!!pick,safety:!pick||eligibleKey(pick.key)});
@@ -82,7 +82,7 @@ function greedy(seed,forkRound=99,forkSeed=seed){return g=>{
  }
  return g.state().phase==='end'?'ended':'turn_limit';
 }}
-const onlySeventh=['7','8','9','10','11','12','13'].includes(process.env.ADAPTIVE_STAGE);
+const onlySeventh=['7','8','9','10','11','12','13','14'].includes(process.env.ADAPTIVE_STAGE);
 assert.equal(verifyMissionReplay('mission05',mission05Win).won,true);
 if(!onlySeventh){
 for(const mode of ['tie','safe']){
@@ -833,4 +833,48 @@ if(process.env.ADAPTIVE_STAGE==='13'){
   results.push({group:group.name,games:games.length,cpuWins:games.filter(x=>x.winner==='black').length,playerWins:games.filter(x=>x.winner==='white').length,playerEarlyWins:games.filter(x=>x.winner==='white'&&x.round<experimentalLimit).length,meanRounds:games.reduce((n,x)=>n+x.round,0)/games.length,maxWork:Math.max(...games.map(x=>x.work)),meanWork:Math.round(games.reduce((n,x)=>n+x.work,0)/games.length),maxMs:Math.max(...games.map(x=>x.ms)),rows:games.map(x=>({winner:x.winner,round:x.round,work:x.work}))});
  }
  console.log(JSON.stringify({experiment:'mission05_survival_limit_comparison',limit:experimentalLimit,results,note:'Baseline only. Same legal policies for both limits; early player wins imply cannon defeat. Synthetic policies, not proof of human difficulty.'}));
+}
+
+// Release-candidate policy: one changed action total per game, even confirmed.
+// Use the browser learner itself and serialize through the real bounded store
+// after each completed match, as the actual candidate does.
+if(process.env.ADAPTIVE_STAGE==='14'){
+ const {createWinAwareLearner:browserLearner}=await import('./mission05-learning-browser-experiment.mjs');
+ const {createLearningStore,createLearningLifecycle}=await import('./mission05-learning-storage-experiment.mjs');
+ const ref=createMissionReplay('mission05'),expected=[];
+ for(const input of mission05Win){expected.push(JSON.stringify(ref.state()));assert.ok(ref.input(input))}
+ assert.equal(ref.state().winner,'white');
+ const recorded=seed=>g=>{
+  for(const [i,input] of mission05Win.entries()){
+   if(g.state().phase==='end')return 'ended';
+   if(JSON.stringify(g.state())!==expected[i])return greedy(seed)(g);
+   assert.ok(g.input(input));
+  }
+  return g.state().phase==='end'?'ended':greedy(seed)(g);
+ };
+ const sequences=[
+  {name:'known_repeat12',players:Array.from({length:12},()=>recorded(173))},
+  {name:'known_varied24',players:Array.from({length:24},(_,i)=>recorded(19001+i*53))},
+  {name:'mixed36',players:Array.from({length:36},(_,i)=>greedy([7,61,311,29,113,197][i%6]))},
+  {name:'shared36_fresh',players:Array.from({length:36},(_,i)=>greedy([7,61,311][i%3],6,41011+Math.floor(i/3)*59))}
+ ];
+ const results=[];
+ for(const seq of sequences){
+  const kv=new Map(),store=createLearningStore({getItem:k=>kv.get(k)||null,setItem:(k,v)=>kv.set(k,v)});
+  const life=createLearningLifecycle({store,createLearner:browserLearner});
+  const rows=[];let maxBytes=0;
+  for(const [i,p] of seq.players.entries()){
+   const old=run(new Map(),'safe',p),actual=run(life.begin(),'safe',p);
+   assert.equal(old.phase,'end');assert.equal(actual.phase,'end');
+   assert.ok(actual.trace.filter(t=>t.changed).length<=1);
+   if(i===0){assert.equal(actual.winner,old.winner);assert.equal(actual.trace.filter(t=>t.changed).length,0)}
+   for(const t of actual.trace)life.record(t);
+   const saved=life.finish(actual.winner);
+   if(actual.trace.length)assert.equal(saved,true,'candidate save');
+   maxBytes=Math.max(maxBytes,...[...kv.values()].map(v=>Buffer.byteLength(v)));
+   rows.push({old:old.winner,actual:actual.winner,changed:actual.trace.some(t=>t.changed)});
+  }
+  results.push({sequence:seq.name,games:rows.length,oldWins:rows.filter(x=>x.old==='black').length,wins:rows.filter(x=>x.actual==='black').length,regressions:rows.filter(x=>x.old==='black'&&x.actual==='white').length,gains:rows.filter(x=>x.old==='white'&&x.actual==='black').length,changedGames:rows.filter(x=>x.changed).length,maxBytes});
+ }
+ console.log(JSON.stringify({experiment:'release_candidate_single_change',results,note:'Actual browser learner/store, identical candidate one-change selection on generated replay. Simulated legal policies, not human win rate.'}));
 }
