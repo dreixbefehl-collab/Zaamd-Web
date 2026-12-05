@@ -1,3 +1,4 @@
+import {withHomeMenuGuide} from './rear-line-menu-guide.mjs';
 import {progressReturnScript} from './rear-line-progress.mjs';
 // Prototype only: host the existing menu and its REAR LINE panel on the
 // account origin. Do not change the canonical Pages site or its progress data.
@@ -48,5 +49,5 @@ export function rearHomePage(html,requestUrl){
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
- return previewNavigation(page,origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ return previewNavigation(withHomeMenuGuide(page),origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }

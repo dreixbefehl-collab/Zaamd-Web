@@ -1,3 +1,4 @@
+import {withHomeMenuGuide,homeMenuSteps} from './rear-line-menu-guide.mjs';
 import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
 import {playerCommunityPage} from './community-page.mjs';
@@ -327,6 +328,30 @@ try{
  assert.equal(await page.locator('#rearGuide').evaluate(el=>el.nextElementSibling.id),'qaEditorOpen');
  await page.locator('#rearGuideNext').click();
  assert.equal(await page.locator('#rearGuide').isVisible(),false);
+ // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
+ const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
+ const tourHtml=withHomeMenuGuide('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
+ await page.route(tourOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:tourHtml}));
+ await page.goto(tourOrigin+'/rear-home');
+ assert.equal(await page.locator('#homeMenuGuide').isVisible(),true);
+ assert.equal(await page.locator('nav').evaluate(el=>el.nextElementSibling.id),'info');
+ for(let i=0;i<homeMenuSteps.length;i++){
+  assert.equal(await page.locator('nav>.home-menu-guide-focus h2').textContent(),homeMenuSteps[i][0]);
+  assert.match(await page.locator('#homeMenuGuideStep').textContent(),new RegExp((i+1)+' / 10'));
+  assert.ok(await page.locator('#homeMenuGuide').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}));
+  await page.locator('#homeMenuGuideNext').click();
+ }
+ assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
+ await page.reload();
+ assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
+ await page.locator('#homeMenuGuideOpen').click();
+ await page.locator('#homeMenuGuideNext').click();
+ await page.locator('#homeMenuGuidePrev').click();
+ assert.equal(await page.locator('nav>.home-menu-guide-focus h2').textContent(),'TRAINING');
+ await page.evaluate(()=>document.querySelector('nav').hidden=true);
+ await page.waitForFunction(()=>document.getElementById('homeMenuGuide').hidden);
+ await page.evaluate(()=>document.querySelector('nav').hidden=false);
+ assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
  // Menu guides appear only when their own section is opened, then stay closed on reload.
  const menuOrigin='https://menu-guide.invalid';
  const menuHtml=withMenuGuide('<!doctype html><html><head></head><body><section id="trPage" hidden><button>TOP MENU</button><h2>TRAINING</h2><div id="trLesson" hidden>盤面</div></section><section id="lcPage" hidden><button>TOP MENU</button><h2>LOCAL</h2></section></body></html>',menuOrigin+'/rear-home');
