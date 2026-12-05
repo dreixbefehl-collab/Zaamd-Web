@@ -10,6 +10,12 @@ import {injectMissionLearning} from './mission05-learning-inject-test.mjs';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-mission-rewards-'));
 const base='http://127.0.0.1:8793',cfg='wrangler-mission.local-test.jsonc',community='wrangler-community.mission-test.jsonc';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+const testWorker='friend-worker.learning-local-test.js',testHtml='mission05.learning-local-test.html';
+const workerSource=await readFile('friend-worker.js','utf8');
+assert.equal(workerSource.split("import mission05 from './mission05.html';").length,2);
+await writeFile(testHtml,injectMissionLearning(await readFile('mission05.html','utf8')));
+await writeFile(testWorker,workerSource.replace("import mission05 from './mission05.html';","import mission05 from './"+testHtml+"';"));
+config.main=testWorker;
 config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1'};
 await writeFile(cfg,JSON.stringify(config));
 await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -47,16 +53,12 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],requests=[],frames=[];
- page.on('websocket',ws=>{if(ws.url().includes('/rear-mission-socket'))ws.on('framesent',f=>frames.push(f.payload))});
+ page.on('websocket',ws=>{if(ws.url().includes('/rear-mission-socket')){console.log('mission socket opened in browser');ws.on('framesent',f=>frames.push(f.payload));ws.on('socketerror',e=>console.error('mission socket error',e))}});
  page.on('pageerror',e=>{errors.push(e.message);console.error('mission browser error:',e.message)});
  page.on('request',r=>{if(/\/account-api\/mission(?:Ticket|Claim)$/.test(r.url()))requests.push({url:r.url(),body:r.postDataJSON()})});
  const fx=await readFile('battle-effects.js','utf8');
  await page.route('https://dreixbefehl-collab.github.io/**',r=>new URL(r.request().url()).pathname.endsWith('/battle-effects.js')?r.fulfill({contentType:'application/javascript',body:fx}):r.abort());
- await page.route(base+'/rear-mission/mission05.html',async route=>{
-  const response=await route.fetch();const html=await response.text();
-  assert.ok(html.includes('missionRewardClient.start();'),'real member overlay present');
-  await route.fulfill({response,body:injectMissionLearning(html)});
- });
+ // The local Worker serves the test template directly; no document interception.
  await page.goto(base+'/player');
  assert.equal(await page.evaluate(async()=>{const r=await fetch('/account-api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'任務検証騎士',password:'local test password'})});return r.status}),200);
  await page.evaluate(()=>{for(const key of ['training','mission01','mission02','mission03','mission04'])localStorage.setItem('zaamd-web.progress.v1.'+key,'1')});
@@ -67,7 +69,7 @@ try{
  if(await page.locator('#introSkip').isEnabled())await page.locator('#introSkip').click();
  const dialogToggle=page.locator('#introDialogue');if(await dialogToggle.getAttribute('aria-pressed')==='true')await dialogToggle.click();
  await page.locator('#missionStart').click();
- await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦公開中'&&!document.querySelector('#missionWatchNotice').hidden,null,{timeout:15000});
+ await page.waitForFunction(()=>document.querySelector('#missionWatchNotice')?.textContent==='◉ 観戦公開中'&&!document.querySelector('#missionWatchNotice').hidden,null,{timeout:15000}).catch(async e=>{console.error('host state',await page.evaluate(()=>({state:window.learningTest?.state(),notice:document.querySelector('#missionWatchNotice')?.outerHTML,origin:location.origin})));throw e});
  assert.equal(frames.length,0,'no board frames without spectators');
  const viewerContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
  const viewer=await viewerContext.newPage(),viewerErrors=[];
@@ -177,4 +179,4 @@ try{
  console.log('Learning overlay: real first reward and spectator frames, persisted candidate, changed second attempt, no reward on surrender.');
  console.log('Actual local Worker + mobile browser: real mission05 win, exactly two reward requests, receipt, progress, balance and monthly ranking passed');
 } catch(e){console.error(logs);throw e}
-finally{if(browser)await browser.close();proc.kill();await pause(500);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}
+finally{if(browser)await browser.close();proc.kill();await pause(500);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true});await rm(testWorker,{force:true});await rm(testHtml,{force:true})}
