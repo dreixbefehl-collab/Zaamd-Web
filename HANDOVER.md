@@ -506,3 +506,7 @@
 ## 公式URL切替最優先・本番設定とローカル設定の分離（2026-12-05）
 - ユーザーより公式URLからの利用が最優先と再指示。前回のローカル試験ファイルへの修正はツール制限で拒否されたまま、同じ操作は繰り返さず、本番デプロイ設定そのものを分離する設計を採用。main c84f2e77f80ac396c3b24c928bd4cd06c5154113 から新規 prototype/rear-line-launch を作成、HEAD 6c6923bc46cb6f4fcd0ff660cc673f69b0e194ff。wrangler.jsoncは従来のフラグ未設定ローカル用、wrangler-live.jsoncは本番のREAR_SOCIAL_ENABLED/REAR_HOME_PREVIEW/REAR_HOME_LAUNCHを1。Worker名、DO、migration、service、ratelimits等は同一。設定一致の新試験を追加、FRIENDデプロイはlive設定を使用し、/rear-home-ready成功を公開完了条件に追加。Pages依存パス・QA対象ブランチを更新。indexの自動移行true、対応単体試験更新。既存の試験ファイルのOFF前提・ON試験は維持。新ブランチのCI合格確認前にmainへ反映しない。旧QA c2da4caは使用しない。
 - 一言一覧のmain c84f2e77 のFRIEND run 47478782183 deploy/account-smoke成功確認、Pages run 47478782126は実行中。自動切替は本番未反映、スマホ再確認はまだ不要。無料プラン、既存データ、ゲームルール変更なし。
+
+## 公式URL切替のCI合格・本番反映／PLAYER背景導線追加（2026-12-05）
+- prototype/rear-line-launch 6c6923bc46cb6f4fcd0ff660cc673f69b0e194ff のrun 47478965210 全4ジョブ成功（test/local-worker実試験、任意CPU比較2ジョブskip）。mainをc84f2e77f80ac396c3b24c928bd4cd06c5154113から6c6923bc46cb6f4fcd0ff660cc673f69b0e194ffへ非force反映成功。公式URL自動切替ONの公開処理開始。実デプロイ・通常URLからの実機移行は未確認。
+- ユーザーよりPLAYERプロフィール画面から背景購入画面が消えたとの報告。player-page.mjsには入口がなく、rear-line-preview.mjsに既存購入・試着・装備画面が残っていた。QA 32c759c98bc572bfe6e3aed45f297c842ab42dab に、REAR有効時のログイン済PLAYER内『プロフィール背景の購入・変更』リンクと、/rear-line#background-shop で既存ショップを自動表示する処理を追加。新規の購入処理や価格・データ変更なし。自動表示は読み取りのみ、ゲストは開かない。UI試験追加、player-uiの本番readiness通信をモック化し試験の外部依存を防止。背景導線はQAのみでCI未確認、本番未反映。次は公式URLデプロイの成功確認、QA合格後背景導線のmain反映。料金変更なし。
