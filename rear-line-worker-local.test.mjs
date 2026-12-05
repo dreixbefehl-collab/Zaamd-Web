@@ -52,15 +52,17 @@ try{
  await good(post('/rear-favorites',{target:target.likeTarget,enabled:false},ga));
  await good(post('/rear-qa',{action:'read'},rc));await good(post('/rear-background',{action:'read'},rc));
  await good(post('/rear-presence',{status:'pvp'},gb));
- assert.equal((await send(ga,other)).status,409);
+ await good(send(ga,other));assert.equal((await good(post('/rear-likes',{action:'read'},gb))).body.batch,null);
  await good(post('/rear-presence',{status:'cpu'},gb));await good(send(ga,other));
  // Actual FRIEND rooms must override a false or stale CPU presence hint.
  const made=await good(post('/test-api/create',{},ga));
  const paired=await good(post('/test-api/join',{code:made.body.code},gb));
- assert.equal((await send(rc,self)).status,409);
- assert.equal((await send(rc,other)).status,409);
+ await good(send(rc,self));await good(send(rc,other));
+ assert.equal((await good(post('/rear-likes',{action:'read'},ga))).body.batch,null);
+ assert.equal((await good(post('/rear-likes',{action:'read'},gb))).body.batch,null);
  await good(post('/test-api/leave',{code:made.body.code,token:made.body.token},ga));
- await good(post('/test-api/leave',{code:paired.body.code,token:paired.body.token},gb)).catch(()=>{});
+ assert.ok((await good(post('/rear-likes',{action:'read'},ga))).body.batch);
+ assert.ok((await good(post('/rear-likes',{action:'read'},gb))).body.batch);
  await good(post('/rear-presence',{status:'cpu'},gb));
  // Real browser receives its own cookie and renders public guest UI without third-party cookies.
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
