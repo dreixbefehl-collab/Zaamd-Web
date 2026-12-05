@@ -10,6 +10,10 @@
 - 実装済み、テスト済み、公開済みを厳密に区別。最新の正常公開を守り、検証結果が揃う前にmainへマージしたりWorkerをデプロイしない。
 
 ## 最新作業（最優先・2026-12-05 / REAR LINE）
+- 第4工程（背景交換・装備）: 第3工程HEAD 40ebfefa4f5cdfba757a551b038e9f4176b66bf4 のrun 47455582777 全4ジョブ合格確認。今回HEAD 98704cae856e21b7d9130fad2c08a3a0b4e361a9。rear-line-background.mjs に無料標準＋通常8種各30 CHIP＋黄金の金庫150 CHIP、所有・装備・残高不足・重複交換無消費を定義。既存CHIP残高を使用し、サーバーの単一トランザクションで交換。装備は所有済みのみ、無料で切替。REAR LINE内の背景ショップとプロフィール背景表示を実装、Zar1.固定ID限定、同一オリジンPOST /rear-background、IP制限。一般アカウント・匿名拒否。既存PLAYERや対戦報酬は未変更。
+- 素材9枚は会話添付23789/23791/23792/23793/23794/23795/23796/23797/23798.png（実体WebP）から無劣化で Zaamd_Profile_Backgrounds.zip にまとめ、assets/profile-backgrounds/{wasteland,hangar,palace,moonflowers,crystal,aurora,teddy,hotspring,vault}.webp の9件をZIP検証済み。今回のGitHub連携はローカルバイナリを転送できず、ZIPは未登録。BACKGROUNDS_READY=false で有料背景の交換・装備をサーバー側から拒否し、残高を減らさない。UIも準備中・交換不可。ZIP登録後、Pages展開と画像検証を追加し、画像が確認できてからフラグを有効化・再テストする。未確認の画像を有料交換させない。
+- 単体・実ローカルWorker・モバイル試験に価格、残高不足、二重交換、非所有装備拒否、認証、素材準備中のUIを追加。Actions [{"id":47457225364,"status":"in_progress","conclusion":null}] は確認時点の状態。合否未確認。main・Worker・本番Pagesは未変更。次: 第4工程最終HEAD試験確認、背景素材の登録・展開の解決、交流コメントへ。
+
 - 第3工程（個別プロフィール）: 5状態追加HEAD 57d60ba4223af7acbe0b9b88ada1b29397e74d33 のrun 47454884895 全4ジョブ合格確認。今回HEAD 40ebfefa4f5cdfba757a551b038e9f4176b66bf4。REAR LINEのアイコン/名前をタップすると同じ画面にプロフィール詳細ダイアログを開く。既存装備アイコン、名前、一言セリフ、訪問状態、対人WIN/LOSE/NET、既存六光柱称号を表示。背景は仮の黒系。CHIP残高・所有物・内部ID・セッション・正確な訪問時刻は一覧/詳細へ送らない。既存の許可済みZar1.限定一覧に公開プロフィール項目を追加し、タップ時の追加通信なし。自動一覧更新時は開いた詳細も更新、対象消失で閉じる。HTML属性をエスケープし、更新はtextContentを使用。背景装備・コメント・指名対戦は未実装。既存アカウント/報酬/戦績は無変更。
 - 単体テストに公開フィールド限定・個別詳細を追加、新規 rear-line-profile-ui.test.mjs で384pxモバイルのタップ、閉じる、称号、文字エスケープ、一覧更新、消失時閉鎖をモック通信で検証する。検証CIと本番前のWorkerテストに組み込み。Actions [{"id":47455582777,"status":"queued","conclusion":null}] は確認時点、合否未確定。本番/実機未確認、main変更なし。次は最終HEADテスト確認、背景交換/装備へ。
 
