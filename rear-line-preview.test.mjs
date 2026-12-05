@@ -43,7 +43,7 @@ assert.equal(roster[0].wins,0);assert.equal(roster[0].losses,0);assert.equal(ros
 assert.ok(!('chips' in roster[0])&&!('ownedIcons' in roster[0])&&!('sessions' in roster[0]));
 assert.match(rearLinePreviewPage(roster),/id="profileDialog"/);
 assert.match(rearLinePreviewPage(roster),/data-profile=/);
-assert.deepEqual(Object.keys(roster[0]).sort(),['background','canFavorite','canLike','comment','favorite','icon','likeTarget','likes','losses','name','net','online','qa','status','title','wins']);
+assert.deepEqual(Object.keys(roster[0]).sort(),['background','canFavorite','canLike','comment','favorite','icon','likeTarget','likes','losses','name','net','online','qa','rosterComment','status','title','wins']);
 assert.ok(rearLinePreviewPage(roster).includes('REAR LINE'));
 assert.ok(rearLinePreviewPage(roster).includes('/profile-icons/guest.webp'));
 assert.ok(!rearLinePreviewPage(roster).includes(owner.id));
@@ -82,7 +82,7 @@ assert.equal((await previewChat(storage,ownerToken,{action:'post',text:'連投'}
 assert.equal((await previewChat(storage,ownerToken,{action:'post',text:'😀'.repeat(60)},now+10000)).status,200);
 assert.equal((await previewChat(storage,ownerToken,{action:'delete',id:msg.id},now+10000)).status,404);
 for(let i=2;i<=CHAT_MAX+3;i++)assert.equal((await previewChat(storage,ownerToken,{action:'post',text:'test '+i},now+i*10000)).status,200);
-assert.equal(backing.get(CHAT_KEY).messages.length,CHAT_MAX);
+assert.equal(backing.get(CHAT_KEY).messages.length,1);
 assert.equal((await previewChat(storage,ownerToken,{action:'read'},now+CHAT_TTL+(CHAT_MAX+3)*10000)).body.messages.length,0);
 const qa=(await previewQA(storage,ownerToken,{action:'read'},now)).body;
 assert.equal(qa.catalog.length,10);assert.ok(qa.catalog.every(q=>q.answers.length===10));assert.deepEqual(qa.selected,[]);

@@ -54,7 +54,7 @@ try{
  const chat=(await good(post('/rear-chat',{action:'post',text:'こんにちは！'},ga))).body.messages[0];
  assert.equal(chat.name,'名無しの騎士');assert.equal(chat.mine,true);
  assert.equal((await post('/rear-chat',{action:'delete',id:chat.id},gb)).status,404);
- assert.equal((await good(post('/rear-chat',{action:'read'},rc))).body.messages[0].mine,false);
+ assert.deepEqual((await good(post('/rear-chat',{action:'read'},rc))).body.messages,[]);
  assert.equal((await post('/rear-background',{action:'read'},ga)).status,403);
  assert.equal((await post('/rear-qa',{action:'read'},ga)).status,403);
  await good(post('/rear-favorites',{target:target.likeTarget,enabled:true},ga));
@@ -90,7 +90,7 @@ try{
  await page.locator('#profileClose').click();
  await page.locator('#chatInput').fill('スマホ試験');
  await page.locator('#chatSend').click();
- await page.locator('#rearChatList').getByText('スマホ試験',{exact:true}).waitFor();
+ await page.locator('#onlineRoster .roster-comment').getByText('スマホ試験',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  const wallet=await good(post('/account-api/profile',{},rc));assert.equal(wallet.body.player.chips??0,acc.body.player.chips??0);
  await page.goto(base+'/rear-home');

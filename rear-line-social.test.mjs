@@ -110,7 +110,7 @@ const changed=(await call(null,g,{action:'pulse',status:'waiting',rosterTag:firs
 assert.equal(changed.roster.find(p=>p.likeTarget===self.likeTarget).rosterComment,'こんにちは！');assert.equal(changed.roster.find(p=>p.likeTarget===other.likeTarget).rosterComment,'');assert.notEqual(changed.rosterTag,firstPulse.rosterTag);assert.equal(changed.chat.messages[0].text,'こんにちは！');assert.notEqual(changed.chatTag,firstPulse.chatTag);
 const msg=post.body.messages[0];assert.equal(msg.name,'名無しの騎士');assert.equal(msg.mine,true);
 assert.equal((await act(null,h,'chat',{action:'delete',id:msg.id})).status,404);
-assert.equal((await act(sb,null,'chat',{action:'read'})).body.messages[0].mine,false);
+assert.deepEqual((await act(sb,null,'chat',{action:'read'})).body.messages,[]);
 assert.equal((await act(null,g,'chat',{action:'post',text:'連投'})).status,429);
 const send=(s,t,target,at=now)=>act(s,t,'likes',{action:'send',target,requestId:crypto.randomUUID()},at);
 assert.equal((await send(null,g,self.likeTarget)).status,400);
@@ -203,7 +203,7 @@ console.log('Shared registered/anonymous chat, likes, inbox, PvP protection, and
 
 
  // The newest still-visible chat post takes priority without changing the saved battle quote.
- const at=now+1000;
+ const at=later+2000;
  const first=await act(sa,null,'chat',{action:'post',text:'リアライン開設！！'},at);
  assert.equal(first.status,200);
  const mine=first.body.roster.find(p=>p.name===a.name);
@@ -216,7 +216,9 @@ console.log('Shared registered/anonymous chat, likes, inbox, PvP protection, and
  const expiredView=await call(sb,null,{action:'roster'},at+11000+24*3600000);
  assert.equal(expiredView.body.roster.find(p=>p.name===a.name).rosterComment,mine.comment);
  const del=await act(sa,null,'chat',{action:'delete',id:second.body.messages.find(m=>m.text==='対戦募集中！').id},at+12000);
- assert.equal(del.body.roster.find(p=>p.name===a.name).rosterComment,'リアライン開設！！');
+ assert.equal(del.body.roster.find(p=>p.name===a.name).rosterComment,mine.comment);
  const delFirst=await act(sa,null,'chat',{action:'delete',id:first.body.messages.find(m=>m.text==='リアライン開設！！').id},at+13000);
- assert.equal(delFirst.body.roster.find(p=>p.name===a.name).rosterComment,mine.comment);
+ assert.equal(delFirst.status,404);
+ assert.equal(second.body.messages.length,1);
+ assert.ok(map.get('rear-line-chat-v1').messages.every(m=>m.text!=='リアライン開設！！'&&m.text!=='対戦募集中！'));
  assert.equal(map.get('players-v2').find(p=>p.id===a.id).quoteId,a.quoteId);
