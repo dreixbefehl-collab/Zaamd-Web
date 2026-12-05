@@ -1,3 +1,4 @@
+import {watchPage} from './rear-line-watch-page.mjs';
 import {withRearMusic,soundCatalog} from './rear-line-music.mjs';
 import {withHomeMenuGuide,homeMenuSteps} from './rear-line-menu-guide.mjs';
 import {accountPageWithBackground} from './player-page.mjs';
@@ -422,6 +423,31 @@ try{
   assert.equal(await audio.evaluate(el=>el.paused),true);
   assert.deepEqual(musicErrors,[]);
  }finally{await musicContext.close()}
+ // Watch navigation, full read-only board, and consent-revocation handling.
+ const watchOrigin='https://watch-ui.invalid',watchId='aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',watchProfile={...q,name:'観戦対象',online:true,status:'pvp',canLike:true,watchId};
+ const watchCells=Array.from({length:35},()=>[]);watchCells[0]=[{k:'king',side:'black',lv:1,form:1}];watchCells[34]=[{k:'knight',side:'white',lv:2,form:2},{k:'soldier',side:'white',lv:1,form:1}];
+ let watchReads=0;
+ await page.route(watchOrigin+'/**',r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/rear-watch-api'){const data=r.request().postDataJSON();assert.equal(data.id,watchId);assert.equal(data.action,'read');watchReads++;
+   if(watchReads===1)return r.fulfill({json:{snapshot:{cells:watchCells,round:3,revision:4,turn:'white',score:{white:1.5,black:0},result:null},pollMs:15000}});
+   return r.fulfill({status:404,json:{error:'unavailable'}});
+  }
+  if(path==='/rear-watch')return r.fulfill({contentType:'text/html',body:watchPage});
+  return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([{...p,watchId:undefined},watchProfile],{guest:true})});
+ });
+ await page.goto(watchOrigin+'/rear-line');
+ await page.getByRole('button',{name:'観戦対象のプロフィール',exact:true}).click();
+ await page.locator('#profileWatch').click();
+ await page.waitForURL(watchOrigin+'/rear-watch#'+watchId);
+ await page.locator('#watchBoard').waitFor();
+ assert.equal(await page.locator('#watchBoard>div').count(),35);
+ assert.equal(await page.locator('#watchBoard button').count(),0);
+ assert.equal(await page.locator('#watchBoard .stack img').count(),2);
+ assert.match(await page.locator('#whiteScore').textContent(),/1.5/);
+ await page.reload();
+ await page.getByText('対戦が終了したか観戦許可が取り消されました。',{exact:true}).waitFor();
+ assert.equal(await page.locator('#watchBoard').isVisible(),false);
  // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
  const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
  const tourHtml=withHomeMenuGuide('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
