@@ -65,5 +65,10 @@
       ],
       "fallthrough": true
     }
-  ]
+  ],
+  "vars": {
+    "REAR_SOCIAL_ENABLED": "1",
+    "REAR_HOME_PREVIEW": "1",
+    "REAR_HOME_LAUNCH": "0"
+  }
 }
