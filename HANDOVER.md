@@ -653,3 +653,7 @@
 
 ## 月間CHIPランキング最新試験確認（2026-12-05）
 - 261e8e0c66141a1bba9be4b79509a423df21d7da のstage 47491704577成功、総合47491704567のtest 145585720554成功（報酬全経路、月境界、消費、旧残高、重複防止、TOP6実ChromeモックUI、既存ルール/称号回帰）、gamer2件成功。local-workerはin_progress/未確定。main 25f3b78eを維持、月間ランキング未公開。残りlocal-worker合格確認後にmain非force昇格し、FRIEND/Pages配信・account-smoke確認。ユーザー操作不要。
+
+## 月間CHIPランキング総合合格・本番昇格（2026-12-05）
+- 261e8e0c66141a1bba9be4b79509a423df21d7da のstage 47491704577成功、総合47491704567全4ジョブ成功。local-worker 145585720583で実Worker/SQLite DO、合法CPU勝利＋中断＋ONLINE勝利の月間13、リアライン指名対戦勝利の月間10、重複防止と既存戦績維持まで合格。main 25f3b78e→261e8e0c非force更新成功。
+- 本番配信ジョブ：Deploy FRIEND Worker 47492122301 in_progress/未確定、Deploy website 47492122318 in_progress/未確定。次はFRIEND deploy/account-smoke・Pages deployの成功確認。公開完了はまだ未確認。既存所持CHIP・購入装飾・戦績・称号は維持、過去獲得履歴は推定せず新規月間集計のみ開始。ユーザー操作不要。
