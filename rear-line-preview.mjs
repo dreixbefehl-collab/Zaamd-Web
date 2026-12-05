@@ -1,5 +1,5 @@
 import {sessionPlayer,profileFields,publicPlayer,titleHolders,SECHS_TITLE,DELETE_MS} from './player-account.mjs';
-import {VISIT_KEY,visitState,activePvpIds,STATUS_LABELS} from './rear-line-presence.mjs';
+import {VISIT_KEY,visitState,activePvpIds,STATUS_LABELS,onlineSince} from './rear-line-presence.mjs';
 import {backgroundFields,backgroundShop,changeBackground,BACKGROUNDS_READY} from './rear-line-background.mjs';
 import {qaEditor,publicQA,saveQA} from './rear-line-qa.mjs';
 import {sendLike,readLikes,ackLikes,likeCount,targetKey,recentLikeAt} from './rear-line-likes.mjs';
@@ -96,13 +96,13 @@ export async function previewRoster(storage,session,now=Date.now(),access=null){
   const registered=(await Promise.all(players.filter(p=>now-p.lastActive<DELETE_MS)
    .map(async p=>{
     const {icon,comment}=profileFields(p),{name,wins,losses,net}=publicPlayer(p);
-    return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),priorityAt:recentLikeAt(actor,p.id,now),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id&&!pvpIds.has(p.id),background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
+    return {name,icon,comment,qa:publicQA(p),likes:likeCount(p),priorityAt:recentLikeAt(actor,p.id,now,onlineSince(state?.visits?.[p.id],now)),likeTarget:await targetKey(p.id),canLike:p.id!==actor.id&&!pvpIds.has(p.id),background:BACKGROUNDS_READY?backgroundFields(p).background:'default',wins:wins??0,losses:losses??0,net:Number.isFinite(net)?net:0,title:titles.has(p.id)?SECHS_TITLE:null,
      ...visitState(p,state?.visits,now,pvpIds),...(p.id===actor.id?{online:true,sortAt:now,status:pvpIds.has(p.id)?'pvp':'waiting'}:{})};
    })))
    .sort((a,b)=>Number(b.online)-Number(a.online)||b.sortAt-a.sortAt||a.name.localeCompare(b.name))
    .map(({sortAt,...visible})=>visible);
   const anonymous=await guestRoster(guests,actor,now,pvpIds);
-  const guestPriority=new Map(await Promise.all(guests.map(async g=>[await targetKey(g.id),recentLikeAt(actor,g.id,now)])));
+  const guestPriority=new Map(await Promise.all(guests.map(async g=>[await targetKey(g.id),recentLikeAt(actor,g.id,now,now-g.lastActive<GUEST_ACTIVE?(g.onlineSince??g.lastActive):null)])));
   const online=[...registered.filter(p=>p.online),...anonymous.map(p=>({...p,priorityAt:guestPriority.get(p.likeTarget)??0}))];
   online.sort((a,b)=>(b.priorityAt??0)-(a.priorityAt??0));
   return [...online,...registered.filter(p=>!p.online)].map(({priorityAt,...visible})=>visible);
