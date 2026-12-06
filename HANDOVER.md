@@ -1156,3 +1156,5 @@
 ## MISSION 05適応CPUの最終回帰検査（2026-12-06 JST）
 - main a959d932df725422458fcb751e9ece23d3e60cf2。FRIEND run 47608494772、Pages run 47608494738成功。MISSION 05は15ターン・勝利4 CHIP。学習はWorker配信版で有効、既存端末学習キー保持。prototype/mission-adaptive-cpu の検証済みcandidate HTMLとadapt moduleはmainのmission05.htmlおよびmission05-learning-v2-client.mjsとblob SHA完全一致。先行release gate 47607983919のintegrated/worker成功。
 - qa/mission05-final-regression 6150b818bd64a4d1b20328173d90014e71d1c597に、実本番ファイルを直接利用する適応CPUオフライン/ローカルWorker試験、15ターン回帰試験修正、v2と類似局面キー/計画関数の公開検査、v2変更時のWorkerデプロイトリガー修正をまとめた。CPU思考、報酬、データ、課金設定は変更なし。QAの最新結果は未確定、main未変更。次は同コミットのCIを確認し、失敗があれば修正、合格後のみmain昇格。実際のユーザー対戦での強さは未確認。
+
+- 最終QA run 47609400877のworker 145955366433・integrated 145955366672とも全工程合格。main a959d932→6150b818bd64a4d1b20328173d90014e71d1c597 非force更新成功（ahead 1/behind 0、試験と配信検査5ファイルのみ）。本番配信結果は未確認。CPU思考そのものは前回公開版から変更なし。次はmainのWorker/Pages配信成功と実戦評価。
