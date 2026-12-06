@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {adversarialSearch,createThirdTryLearner,withMission05LearningV2} from './mission05-learning-v2-client.mjs';
+import {adversarialSearch,createThirdTryLearner,withMission05LearningV2,createMissionSearchMemory} from './mission05-learning-v2-client.mjs';
 import {readFileSync} from 'node:fs';
 // Greedy move A appears attractive, but opponent can force the bad leaf.
 // The engine must choose B when reading the opponent's strongest reply.
@@ -25,3 +25,10 @@ let ticks=0;const fast=adversarialSearch('root',5,{...api,now:()=>0},{budget:15}
 const slow=adversarialSearch('root',5,{...api,now:()=>++ticks*100000},{budget:15});
 assert.deepEqual(slow,fast);assert.equal(ticks,0);
 console.log('Identical node budget yields identical move on simulated slow and fast devices');
+
+const cacheStorage=new Map(),store={getItem:k=>cacheStorage.get(k)??null,setItem:(k,v)=>cacheStorage.set(k,v)};
+const cm=createMissionSearchMemory(store);let evalCalls=0;const compute=()=>{evalCalls++;return 42};
+assert.equal(cm.evaluate('full-board|black|3',compute),42);assert.equal(cm.evaluate('full-board|black|3',compute),42);assert.equal(evalCalls,1);
+const rootResult={move:{i:7,j:12,kind:'move'},score:42,completedDepth:5,target:5,nodes:1000,limited:false};cm.setRoot('full-board|3|5',rootResult);cm.save();
+const reopened=createMissionSearchMemory(store);assert.equal(reopened.evaluate('full-board|black|3',compute),42);assert.equal(evalCalls,1);assert.deepEqual(reopened.getRoot('full-board|3|5',()=>true),rootResult);assert.equal(reopened.getRoot('full-board|3|5',()=>false),null);assert.equal(reopened.getRoot('full-board|4|5',()=>true),null);assert.equal(reopened.evaluate('full-board|white|3',compute),42);assert.equal(evalCalls,2);assert.ok([...cacheStorage.values()][0].length<=262144);
+console.log('Persistent evaluation and root cache, legality, side/round/depth separation passed');

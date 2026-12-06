@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 import {withMission05LearningV2} from './mission05-learning-v2-client.mjs';
 import {generateMissionReplay} from './mission-replay-generator.mjs';
+process.on('uncaughtException',e=>{console.error('INTEGRATED FAILURE:',e.name,e.message,String(e.stack).split('\n').slice(1,5).map(l=>l.replace(/data:text\/javascript;base64,[A-Za-z0-9+/=]+/g,'<generated-replay>')).join('\n'));process.exit(1)});
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const mod=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
 const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,a.slice(0,90));return s.replace(a,()=>b)};
@@ -104,7 +105,7 @@ source=exact(source,'function cpuChoose(){',helper+'\nfunction cpuChoose(){');
 // Replay-only adaptation of the final cutscene; preserve the learning finish hook.
 source=exact(source,"finish=(w,why)=>{clearTimeout(cpuTimer);phase='end';sel=null;replayWinner=w;render()};","finish=(w,why)=>{learningLife.finish(w,why,round,bossesRemaining()>0);clearTimeout(cpuTimer);phase='end';sel=null;replayWinner=w;render()};");
 source=exact(source,"victory=()=>finish('white','victory');","victory=why=>finish('white',why);");
-source=exact(source,',cpuAct,board,actions};',",cpuAct,board,actions,configure:(b,w,anti)=>{memoryWhite=w;whiteAntiLoop=anti},whiteChoose,trace:()=>({black:learningTrace,white:traceWhite}),diagnostics:()=>learningLife.diagnostics(),formProbe:(fixture,target)=>{const saved=tacticalSnapshot(),r=round,oldTurn=turn;try{tacticalRestore(fixture);round=4;turn='black';const k=knightIndex(),c=bossIndex('cannon'),kn=top(k),ca=top(c);const original=JSON.stringify(kn),future=missionKnightThreats(k,c,kn,ca);if(JSON.stringify(kn)!==original)throw Error('form restoration');const search=missionAdversarial(fixture,target);if(tacticalSnapshot()!==fixture)throw Error('board restoration');return {move:search.move,depth:search.completedDepth,direct:[...future.direct],alternate:[...future.alternate],approach:[...future.approach],escapes:future.escapes}}finally{tacticalRestore(saved);round=r;turn=oldTurn}}};");
+source=exact(source,',cpuAct,board,actions};',",cpuAct,board,actions,configure:(b,w,anti)=>{memoryWhite=w;whiteAntiLoop=anti},whiteChoose,trace:()=>({black:learningTrace,white:traceWhite}),diagnostics:()=>learningLife.diagnostics(),formProbe:(fixture,target)=>{const saved=tacticalSnapshot(),r=round,oldTurn=turn;try{tacticalRestore(fixture);round=4;turn='black';const k=knightIndex(),c=bossIndex('cannon'),kn=top(k),ca=top(c);const original=JSON.stringify(kn),future=missionKnightThreats(k,c,kn,ca);if(JSON.stringify(kn)!==original)throw Error('form restoration');const search=missionAdversarial(fixture,target);if(tacticalSnapshot()!==fixture)throw Error('board restoration');return {move:search.move,depth:search.completedDepth,direct:[...future.direct],alternate:[...future.alternate],approach:[...future.approach],escapes:future.escapes,cacheHit:search.cacheHit,nodes:search.nodes,limited:search.limited,cache:missionSearchMemory.stats()}}finally{tacticalRestore(saved);round=r;turn=oldTurn}}};");
 let runtime=read('mission02-replay.mjs').replace(/from '(\.\/[^']+)'/g,(_,p)=>'from '+JSON.stringify(p==='./mission05-replay.generated.mjs'?mod(source):new URL(p,import.meta.url).href));
 runtime=exact(runtime,'export function createMissionReplay(mission,maxWork=MISSION_MAX_RANGE_WORK){','export function createMissionReplay(mission,maxWork=MISSION_MAX_RANGE_WORK,persistentStorage=new Map()){');
 runtime=exact(runtime,'const storage=new Map();','const storage=persistentStorage;');
@@ -220,9 +221,9 @@ const sequences=[['attack',27011],['video',27011],['attack',339]];
 for(const [policy,seed] of sequences){
  const storage=new Map();let losses=0;
  for(let n=1;n<=6;n++){
-  const before=JSON.stringify([...storage]),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
+  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v1')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
   assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');
-  if(g.winner==='black')assert.equal(JSON.stringify([...storage]),before);
+  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v1')),before);
   if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(5,1+losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
   else assert.equal(targets.length,0);
   console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
@@ -254,3 +255,7 @@ assert.ok(form2.direct.includes(33));
 console.log(JSON.stringify({formThreatProbe:{form1,form2}}));
 const raid=probe.formProbe(fixture(21,19,1,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[18,'soldier','white'],[33,'soldier','white']]),5);
 console.log(JSON.stringify({videoLikeRaid:raid}));
+
+const repeated=probe.formProbe(fixture(21,19,1,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[18,'soldier','white'],[33,'soldier','white']]),5);
+assert.deepEqual(repeated.move,raid.move);assert.equal(repeated.depth,raid.depth);assert.equal(repeated.nodes,raid.nodes);assert.equal(repeated.cacheHit,true);
+const six=probe.formProbe(fixture(21,19,1,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[18,'soldier','white'],[33,'soldier','white']]),6);console.log(JSON.stringify({sixPlyExperimental:six}));
