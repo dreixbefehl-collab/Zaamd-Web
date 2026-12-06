@@ -1218,3 +1218,6 @@
 - 1be4b2f22e74d8ae15a46e5ce52b31f74f883817 QA47625416682 all-missions/worker/integrated全成功。ユーザー確認：兵投入ループ補正は白側対孤高の騎士CPUのみ。mainを93b6d5ecからfast-forward完了。本番Actions確認中。公開後health ownerBalanceCorrection=corrected確認が必要。実機での全ミッション強度および05ループ対策の効果は未確認。
 
 - 1be4b2f2 本番公開完了。main総合47625593414、Worker47625593377（全ミッションoverlay・残高調整・通信/アカウント試験）、Pages47625593410全成功。Owner balance adjustment status: corrected確認済み。全MISSION02〜08' Lv1新世代、倍率報酬、05限定兵投入ループ対策、残高20 CHIP反映。実機強度/ループ対策の実効は未確認。
+
+
+- 2026-12-06 ミッション一覧の「4〜20」「5〜25」を現在の次回CLEAR報酬へ変更するユーザー指示。qa/mission-reward-preview 3658c2fec789229c7b8745fc400fc8873693c547に候補実装。既存REAR presenceの認証済み本人の応答（waiting/away）に8ミッションの現行報酬を付加、追加の定期通信・発券なし。ゲストはログイン後に表示、取得前は確認中、履歴復帰時に再確認。MISSION01、CPU・報酬額/決済・データの仕様は変更なし。アカウント分離、クリア後更新、ゲスト、8項目のUIテストを追加。候補QAの成功未確認、本番main/Worker/Pagesは未変更。合格後のみmainを更新し公開結果を確認する。
