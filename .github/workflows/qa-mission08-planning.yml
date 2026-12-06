@@ -14,3 +14,23 @@ jobs:
         with:
           node-version: '22'
       - run: node mission08-planning.test.mjs
+  exchange:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['base:exchange', 'crown:exchange', 'crown:exchangeCrown', 'base:crown']
+        leg: [1, 2]
+    env:
+      LAB_PAIR: ${{ matrix.pair }}
+      LAB_LEG: ${{ matrix.leg }}
+      LAB_DEPTH: '3'
+      LAB_PLIES: '60'
+      LAB_BUDGET: '24000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
