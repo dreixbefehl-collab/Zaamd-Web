@@ -46,6 +46,32 @@ async function make(mode,limit){
     tacticalRestore(saved);cpuApply(m);if(!alliesAlive())return true;
    }return false}finally{tacticalRestore(saved)}
   }
+  function tabletopRegression(){
+   const saved=tacticalSnapshot();
+   // User's photographs: right-side opening followed by a six-turn mating formation.
+   // This is an independent fixture, never a CPU opening book.
+   const seq=[
+    ['white','move',27,19],['black','move',7,16],
+    ['white','transform',19,19,2],['black','shoot',16,26],
+    ['white','move',19,18],['black','merge',16,6],
+    ['white','move',18,14],['black','deploy',9,9],
+    ['white','move',14,19],['black','merge',8,9],
+    ['white','move',19,13],['black','move',9,14]
+   ];
+   try{
+    for(let n=0;n<seq.length;n++){
+     const [side,kind,i,j,form]=seq[n];
+     const options=side==='white'?tacticalReplies():cpuCandidates();
+     const m=options.find(m=>m.kind===kind&&m.i===i&&m.j===j&&(kind!=='transform'||m.form===form));
+     if(!m){console.log(JSON.stringify({tabletop:'photo-6',verified:false,firstMismatch:n+1,side,kind,i,j}));return}
+     if(side==='white')tacticalApply(m);else cpuApply(m);
+    }
+    const after=tacticalSnapshot(),replies=tacticalReplies(),escape=[];
+    for(const reply of replies){tacticalRestore(after);tacticalApply(reply);if(!canFinishKnight())escape.push(reply)}
+    console.log(JSON.stringify({tabletop:'photo-6',verified:true,replies:replies.length,winningReplies:replies.length-escape.length,allRepliesLose:replies.length>0&&!escape.length,escape}));
+   }finally{tacticalRestore(saved)}
+  }
+  let tabletopChecked=false;
   function protectionRegression(){
    const saved=tacticalSnapshot();
    try{
@@ -94,7 +120,7 @@ async function make(mode,limit){
    :'const f=formationMetrics(actual);const key=[-danger,remaining[1],f[0],remaining[2],own[2],...f.slice(1),remaining[3],own[3],...safe,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];';
   s=exact(s,old,key);
  }
- if(mode==='guard')s=exact(s,'setup();\nreturn {state:', 'setup();protectionRegression();\nreturn {state:');
+ if(mode==='guard')s=exact(s,'setup();\nreturn {state:', 'setup();protectionRegression();if(!tabletopChecked){tabletopChecked=true;tabletopRegression()}\nreturn {state:');
  s=exact(s,'function cpuChoose(){','let trace=[];\nfunction originalChoose(){');
  s=exact(s,'function cpuAct(){',`function cpuChoose(){const before=tacticalSnapshot(),opts=cpuCandidates(),m=originalChoose();if(m&&!opts.some(a=>JSON.stringify(a)===JSON.stringify(m)))throw Error('illegal CPU move');if(tacticalSnapshot()!==before)throw Error('CPU simulation mutated board');trace.push({round,kind:m?.kind??'pass',piece:m?.kind==='deploy'?'soldier':top(m?.i)?.k,stock:stock.black,deploys:opts.filter(a=>a.kind==='deploy').length});return m}
 function cpuAct(){`);
