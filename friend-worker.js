@@ -36,6 +36,7 @@ import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance} from '
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
+import {cpuGrowthLevel,CPU_GROWTH_UNITS} from './player-cpu-reward.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
@@ -200,7 +201,7 @@ export class FriendRoom extends DurableObject {
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
       const before=JSON.stringify(rooms),previous={...rooms};
-      let extra={}, playerId=null,rearActorId=null;
+      let extra={}, playerId=null,rearActorId=null,cpuPreview=null;
       if(rearPublic(this.env)&&['create','join','match'].includes(action)&&(action!=='match'||input.token===undefined)){
         const session=readSession(request);
         if(session)rearActorId=accountIdentity(await this.ctx.storage.get(PLAYER_KEY)??[],session,now);
@@ -219,10 +220,13 @@ export class FriendRoom extends DurableObject {
             if(!playerId){const response=json({error:"login_expired"},401);response.headers.set("Set-Cookie",sessionCookie("",true));return response;}
             // Only touch authenticated accounts on genuine search start, not polling.
             sessionPlayer(players,cookie,now);
+            const actor=players.find(p=>p.id===playerId);
+            if(actor)cpuPreview={playerId,levels:Object.fromEntries(CPU_GROWTH_UNITS.map(u=>[u,cpuGrowthLevel(actor,u)]))};
             await this.ctx.storage.put(PLAYER_KEY,players);
           }
         }
         result=matchTransition(rooms,queue,action,input,now,budget,undefined,undefined,playerId,rearActorId);
+        if(action==="match"&&input.token===undefined&&result.status===200&&result.body.state==="waiting")result.body.cpuPreview=cpuPreview??{guest:true};
         if(beforeQueue!==JSON.stringify(queue))extra.matchQueue=queue;
         extra.budget=budget;
       }else{
