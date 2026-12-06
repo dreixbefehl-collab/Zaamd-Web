@@ -5,18 +5,22 @@ import {createCpuSession} from './friend-cpu.mjs';
 import {seededRandom,verifyCpuReplay,PROOF_VERSION} from './friend-cpu-replay.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 export const engine=Function('return '+cpuEngineSource)();
-export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD',playerSeed=888,playerSide='white',playerUnit='KING',cpuFactory=createCpuSession,verify=true,cpuTickDelayMs=0}={}){
+export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThinkMs=0,playerDifficulty='HARD',playerSeed=888,playerSide='white',playerUnit='KING',cpuFactory=createCpuSession,verify=true,cpuTickDelayMs=0,selectedCpuUnit=null}={}){
  const cpu=cpuFactory(engine,seededRandom(ticket.seed),0,ticket.difficulty,true);
  const player=createCpuSession(engine,seededRandom(playerSeed),0,playerDifficulty,true);
  let at=0,v=cpu.request('status',{dialogue:false},at),events=[[0,'request','status',{dialogue:false}]];
  const req=(action,data)=>{at++;const input={...data,dialogue:false};events.push([at,'request',action,input]);v=cpu.request(action,input,at);assert.equal(v.status,200)};
  const tick=(delta=700)=>{at+=delta;events.push([at,'step',false]);v=cpu.step(at,false)??v;assert.equal(v.status,200)};
+ let g;
+ if(selectedCpuUnit){req('cpuSetup',{playerUnit,cpuUnit:selectedCpuUnit,playerSide});}
+ else{
  if(timeoutRps){while(at<15000)tick();}
  for(let i=0;i<20&&v.body.game.phase==='rps';i++){req('hand',{value:'paper',round:v.body.game.round});tick()}
- let g=v.body.game;assert.notEqual(g.phase,'rps');
+ g=v.body.game;assert.notEqual(g.phase,'rps');
  if(g.winner==='host'){const until=at+setupWaitMs;while(at<until)tick();req('unit',{value:playerUnit})}else tick();
  g=v.body.game;if(g.winner==='guest'){const until=at+setupWaitMs;while(at<until)tick();req('unit',{value:playerUnit})}else tick();
  g=v.body.game;if(g.winner==='host')req('side',{value:playerSide});else tick();
+ }
  g=v.body.game;const mine=g.white==='host'?'white':'black';
  for(let i=0;i<2&&v.body.game.phase==='placement';i++){
   g=v.body.game;if(g.placing!==mine){tick();continue}
