@@ -7,12 +7,12 @@ for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(m[1]);
 const kv=new Map(),storage={getItem:k=>kv.get(k)??null,setItem:(k,v)=>kv.set(k,v)};
 const key='zaamd-web.mission05.learning.v2',old='zaamd-web.mission05.learning.v1';
 kv.set(old,JSON.stringify({version:1,state:{core:{accepted:[]}}}));const oldValue=kv.get(old);
-const state=r=>r+':board'+r;
+const state=(r,opening='A')=>r+':board'+r+(r===1?'':':'+opening);
 function play(end,alive,winner){
  const l=createThirdTryLearner(storage);l.begin();const choices=[];
  for(let r=1;r<=(alive?end:end-1);r++){
-  const ids=r===1?['A','B','C']:['X','Y'],base=ids[0],chosen=l.choose(state(r),base,ids,ids);
-  choices.push(chosen);l.record({round:r,stateKey:state(r),base,chosen,eligible:ids,changed:chosen!==base});
+  const ids=r===1?['A','B','C']:['X','Y'],base=ids[0],stateKey=state(r,choices[0]),chosen=l.choose(stateKey,base,ids,ids);
+  choices.push(chosen);l.record({round:r,stateKey,base,chosen,eligible:ids,changed:chosen!==base});
   l.after(JSON.stringify({cells:[[{k:'cannon',side:'black',lv:r>=2?2:1}]],position:r}),r);
  }
  assert.equal(l.finish(winner,alive?'15ターン生存した':'砲を倒した',end,alive),true);
@@ -23,9 +23,9 @@ const a=play(6,false,'white'),b=play(6,false,'white'),c=play(15,true,'white'),d=
 const ev=(v,k,id)=>Object.fromEntries(Object.fromEntries(v.saved.survival)[k]||[])[id];
 assert.equal(ev(b,state(1),'A').sum,8);assert.equal(ev(b,state(1),'A').destroyed,2);
 assert.equal(c.choices[0],'B');assert.equal(ev(d,state(1),'B').sum,28);assert.equal(ev(d,state(1),'B').timeouts,2);
-assert.equal(ev(d,state(3),'X').sum,28);
+assert.equal(ev(d,state(3,'A'),'X').sum,4);assert.equal(ev(d,state(3,'B'),'X').sum,24);
 assert.equal(Object.fromEntries(d.saved.records)[state(1)].choice,'B');
-assert.equal(Object.fromEntries(d.saved.records)[state(3)].choice,'Y');
+assert.equal(Object.fromEntries(d.saved.records)[state(3,'B')].choice,'Y');
 assert.equal(kv.get(old),oldValue);
 const l=createThirdTryLearner(storage);l.begin();l.record({round:1,stateKey:'abandoned',chosen:'Z',base:'Z',eligible:['Z'],changed:false});l.abandon();
 assert.equal(l.finish('white','砲を倒した',2,false),false);assert.equal(kv.get(key),JSON.stringify(d.saved));
