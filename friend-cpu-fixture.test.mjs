@@ -12,7 +12,7 @@ export function playCpuFixture(ticket,{timeoutRps=false,setupWaitMs=0,playerThin
  const req=(action,data)=>{at++;const input={...data,dialogue:false};events.push([at,'request',action,input]);v=cpu.request(action,input,at);assert.equal(v.status,200)};
  const tick=(delta=700)=>{at+=delta;events.push([at,'step',false]);v=cpu.step(at,false)??v;assert.equal(v.status,200)};
  let g;
- if(selectedCpuUnit){req('cpuSetup',{playerUnit,cpuUnit:selectedCpuUnit,playerSide});}
+ if(selectedCpuUnit){const input={playerUnit,cpuUnit:selectedCpuUnit,playerSide,dialogue:false};events=[[0,'request','cpuSetup',input]];v=cpu.request('cpuSetup',input,0);assert.equal(v.status,200);}
  else{
  if(timeoutRps){while(at<15000)tick();}
  for(let i=0;i<20&&v.body.game.phase==='rps';i++){req('hand',{value:'paper',round:v.body.game.round});tick()}
