@@ -226,8 +226,8 @@ for(const [group,seq,minWins,minAlive] of sequences){
   const before=JSON.stringify([...storage]);
   const [policy,seed]=seq[n],g=game(storage,new Map(),policy,seed,false),q=quality(g,'black');
   assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');if(g.winner==='black')assert.equal(JSON.stringify([...storage]),before);assert.equal(q.repeat,0);
-  assert.ok(Buffer.byteLength(storage.get('zaamd-web.mission05.learning.v2')||'')<=65536);
-  assert.ok(Buffer.byteLength(storage.get('zaamd-web.mission05.similarity.v1')||'')<=32768);
+  assert.ok(Buffer.byteLength(storage.get('zaamd-web.mission05.learning.v3')||'')<=65536);
+  assert.ok(Buffer.byteLength(storage.get('zaamd-web.mission05.similarity.v2')||'')<=32768);
   const plans=g.trace.black.filter(t=>t.goal);
   if(n<2)assert.equal(plans.length,0);
   const changed=g.trace.black.filter((t,i,a)=>t.previousStatus==='blocked'&&t.goal&&t.goal!==a[i-1]?.goal).length;
