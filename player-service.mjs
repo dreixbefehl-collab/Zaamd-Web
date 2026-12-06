@@ -1,7 +1,9 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket} from './player-cpu-reward.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear} from './player-mission-reward.mjs';
-export const DAILY_MISSION_REQUESTS=100;
+// Bounded daily reservation ceiling. Unused same-day settlement slots can be
+// reclaimed only when the same account replaces its outstanding ticket.
+export const DAILY_MISSION_REQUESTS=500;
 const MISSION_BUDGET='mission-reward-budget-v1';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500, DAILY_CPU_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
@@ -66,10 +68,13 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(action==='missionTicket'){
     let budget=await tx.get(MISSION_BUDGET);
     if(!budget||budget.day!==day)budget={day,requests:0};
-    if(budget.requests+2>DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
+    const previous=p.missionTicket;
+    const reclaim=previous?.reservedDay===day&&!previous.result?1:0;
+    if(budget.requests+2-reclaim>DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
     outcome=issueMissionTicket(p,input.mission,now);
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
-    budget.requests+=2;await tx.put(MISSION_BUDGET,budget);
+    p.missionTicket.reservedDay=day;
+    budget.requests+=2-reclaim;await tx.put(MISSION_BUDGET,budget);
    }else{
     outcome=claimMissionClear(p,input.id,now);
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);

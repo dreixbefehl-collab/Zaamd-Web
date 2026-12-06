@@ -24,3 +24,13 @@ const p=store.get('players-v2')[0];assert.equal(p.chips,4);assert.equal(monthlyC
 assert.equal((await call('cpuTicket',{difficulty:'NORMAL'},now+6002)).status,200);
 assert.equal((await call('missionTicket',{mission:'mission02'},now+86400000)).status,200);
 console.log('Lightweight mission account transaction: auth, fixed reward, duplicate receipt, independent budget and PvP isolation passed');
+
+// Replacing an unclaimed ticket consumes one new reservation, not two.
+store.set('mission-reward-budget-v1',{day:1,requests:DAILY_MISSION_REQUESTS-1});
+const replaced=await call('missionTicket',{mission:'mission02'},now+86400000+2000);
+assert.equal(replaced.status,200);assert.equal(store.get('mission-reward-budget-v1').requests,DAILY_MISSION_REQUESTS);
+assert.equal((await call('missionTicket',{mission:'mission02'},now+86400000+4000)).body.error,'mission_reward_limit');
+const paid=await call('missionClaim',{id:replaced.body.ticket.id},now+86400000+6000);
+assert.equal(paid.status,200);assert.equal(paid.body.receipt.awarded,8);
+assert.deepEqual((await call('missionClaim',{id:replaced.body.ticket.id},now+86400000+7000)).body,paid.body);
+console.log('Unused reserved slot reclaimed on replacement; cap still enforced and reserved payout survives the cap');
