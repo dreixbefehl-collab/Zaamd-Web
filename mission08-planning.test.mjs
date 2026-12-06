@@ -132,9 +132,21 @@ const badAudit=lab.audit(bad,'black',offer,opts);
 assert.equal(badAudit.status,'refuted',JSON.stringify(badAudit));
 assert.ok(badAudit.branches.some(b=>b.loss.destroyed.includes('black:cannon')&&b.proof.status==='refuted'));
 const chosen=lab.chooseBlack(bait,2,1,opts);
-assert.deepEqual(chosen.move,offer,JSON.stringify(chosen));
+assert.deepEqual(chosen.roles.retain,['black:cannon']);
+assert.equal(chosen.move.i,11,JSON.stringify(chosen));
+assert.notEqual(chosen.move.j,22);
+const reckless=lab.audit(bait,'black',offer,{...opts,retain:chosen.roles.retain});
+assert.equal(reckless.status,'refuted',JSON.stringify(reckless));
 assert.equal(chosen.audit.status,'proved');
 assert.equal(chosen.alternative.status,'refuted');
 assert.equal(lab.audit(bait,'black',offer,{plies:4,budget:1}).status,'unknown');
 assert.equal(lab.engine.snapshot(),original);
-console.log(JSON.stringify({sacrifice:true,move:chosen.move,baseline:chosen.base.move,baselineAudit:chosen.alternative.status,replies:audit.branches.length,lossBranches:audit.lossBranches,lossDetails:audit.branches.filter(b=>b.loss.destroyed.length||b.loss.disabled.length),noSupport:badAudit.status,nodes:audit.nodes,restored:true}));
+console.log(JSON.stringify({sacrifice:true,move:chosen.move,baseline:chosen.base.move,baselineAudit:chosen.alternative.status,roles:chosen.roles,oldOfferRetainingFinisher:reckless.status,selectedLossBranches:chosen.audit.lossBranches,replies:audit.branches.length,lossBranches:audit.lossBranches,lossDetails:audit.branches.filter(b=>b.loss.destroyed.length||b.loss.disabled.length),noSupport:badAudit.status,nodes:audit.nodes,restored:true}));
+
+// Finisher selection must follow the actual available role, not cannon's name.
+const whiteRoles=lab.candidates(original,'white');
+assert.ok(whiteRoles.some(h=>h.k==='scholar'&&h.at===12));
+const withoutCannon=make(baitPieces.filter(([i])=>i!==12));
+const changed=lab.chooseBlack(withoutCannon,2,1,{plies:2,budget:4000});
+assert.ok(!changed.roles.retain.includes('black:cannon'));
+assert.equal(lab.engine.snapshot(),original);
