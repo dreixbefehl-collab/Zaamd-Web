@@ -8,7 +8,7 @@ import {transition} from './friend-room.mjs';
 import {newBattle} from './friend-battle.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
- const rooms={},queue=[],budget={total:0,creates:0,joins:0},errors=[],requests=[],claims=[];let seq=0,releaseClaim;const claimGate=new Promise(r=>releaseClaim=r);
+ const rooms={},queue=[],budget={total:0,creates:0,joins:0},errors=[],requests=[],claims=[];let seq=0,tickets=0,releaseClaim;const claimGate=new Promise(r=>releaseClaim=r);
  const token=()=>String(++seq).padStart(64,'0'),code=()=>String(100000+seq++);
  async function open(){
   const p=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
@@ -20,7 +20,7 @@ try{
    if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
    if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeCpuPage()});
    if(url.pathname==='/account-api/cpuClaim'){claims.push(r.request().postDataJSON());await claimGate;return r.fulfill({json:{receipt:{awarded:3,chips:3,difficulty:'HARD'}}})}
-   if(url.pathname==='/account-api/cpuTicket')return r.fulfill({status:401,json:{error:'invalid_credential'}});
+   if(url.pathname==='/account-api/cpuTicket'){tickets++;return r.fulfill({status:401,json:{error:'invalid_credential'}});}
    if(url.pathname.startsWith('/test-api/')){
     const a=url.pathname.slice(10),input=r.request().postDataJSON(),at=Date.now();
     requests.push({a,input});
@@ -37,22 +37,20 @@ try{
  }
  const a=await open();await a.locator('#practiceFrame').waitFor({state:'visible'});
  const cpu=a.frameLocator('#practiceFrame');
- await cpu.getByText('ジャンケン 第1回').waitFor();
- assert.equal(await cpu.locator('#cpuLabel').getAttribute('data-reward-state'),'ゲスト：報酬対象外');assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);assert.equal(await a.locator('.home-link').count(),2);assert.equal(await a.locator('#playerIntro').isVisible(),false);
+ await cpu.locator('#cpuStart').waitFor();assert.equal(tickets,0);assert.equal(await a.locator('.home-link').count(),2);assert.equal(await a.locator('#playerIntro').isVisible(),false);
  await a.waitForFunction(()=>!!sessionStorage.getItem("zaamd-match-session"));
  const matchSession=await a.evaluate(()=>sessionStorage.getItem("zaamd-match-session"));
  assert.equal(await cpu.locator('#cpuDifficulty').inputValue(),'HARD');
  await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
- await cpu.getByText('ジャンケン 第1回').waitFor();
+ await cpu.locator('#cpuStart').waitFor();
  await cpu.locator('#cpuDifficulty').selectOption('GAMER');
- await cpu.getByText('ジャンケン 第1回').waitFor();
+ await cpu.locator('#cpuStart').waitFor();
  assert.equal(await cpu.locator('#cpuDifficulty').inputValue(),'GAMER');
  assert.equal(await a.evaluate(()=>sessionStorage.getItem("zaamd-match-session")),matchSession);
  assert.equal(queue.filter(x=>!x.session).length,1);
 
  assert.equal(queue.filter(x=>!x.session).length,1);
- await cpu.getByRole('button',{name:'パー',exact:true}).click();
- await cpu.locator('.rps-summary').waitFor();
+ await cpu.locator('#cpuPlayerUnit').selectOption('EMPEROR');await cpu.locator('#cpuEnemyUnit').selectOption('KING');await cpu.locator('#cpuPlayerSide').selectOption('black');assert.equal(tickets,0);assert.match(await cpu.locator('#cpuSetupSummary').innerText(),/EMPEROR VS KING.*GAMER.*後攻/);await cpu.locator('#cpuStart').click();await cpu.locator('#pboard').waitFor();assert.equal(tickets,1);assert.equal(await cpu.locator('#cpuLabel').getAttribute('data-reward-state'),'ゲスト：報酬対象外');assert.equal(await cpu.locator('#cpuDifficultyBar').isVisible(),false);
  assert.ok(requests.every(x=>x.a==='match'),'CPU play must not call the room API');
  const proof={id:'a'.repeat(32),events:[[0,'request','status',{}]]};
  // Stand-in for a completed local win; this test concerns transport survival, not proof validity.
@@ -107,13 +105,11 @@ try{
  await d.evaluate(()=>checkMatch());
  await d.getByText('対人戦の検索停止中（CPU戦は続けられます）').waitFor();
  const local=d.frameLocator('#practiceFrame');
- await local.getByText('ジャンケン 第1回').waitFor();
- await local.getByRole('button',{name:'パー',exact:true}).click();
- await local.locator('.rps-summary').waitFor();
+ await local.locator('#cpuStart').waitFor();await local.locator('#cpuStart').click();await local.locator('#pboard').waitFor();
  await d.unroute('**/test-api/match');
  await d.getByRole('button',{name:'対人戦の検索を再開'}).click();
  await d.getByText('対人戦を検索中…',{exact:true}).waitFor();
- await local.locator('.rps-summary').waitFor();
+ await local.locator('#pboard').waitFor();
  await d.locator('#cancelMatch').click();
  await d.locator('#practiceFrame').waitFor({state:'detached'});
  assert.equal(queue.some(x=>!x.session),false);
