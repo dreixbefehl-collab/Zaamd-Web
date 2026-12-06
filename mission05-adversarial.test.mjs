@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {adversarialSearch,createThirdTryLearner,withMission05LearningV2,createMissionSearchMemory} from './mission05-learning-v2-client.mjs';
+import {adversarialSearch,createThirdTryLearner,withMission05LearningV2,createMissionSearchMemory,missionSupplyCycleCost} from './mission05-learning-v2-client.mjs';
 import {readFileSync} from 'node:fs';
 // Greedy move A appears attractive, but opponent can force the bad leaf.
 // The engine must choose B when reading the opponent's strongest reply.
@@ -41,3 +41,17 @@ assert.equal(adversarialSearch('root',1,{...winApi,rootPenalty}).move,'a');
 const early=createThirdTryLearner({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});early.begin();
 assert.ok(early.failureCost('1:'+snap,id)>0);assert.equal(early.failureCost('1:'+snap,JSON.stringify({i:7,j:8,kind:'move'})),0);
 console.log('Repeated-loss evidence influences uncertain root choice without overriding proved wins');
+
+// The repeated supply exchange changes stock and rounds, not major positions.
+const board=(stock,whiteAt)=>{const b=JSON.parse(snap);b.stock={black:stock,white:stock};b.cells[whiteAt]=[{k:'soldier',side:'white',lv:1}];return JSON.stringify(b)};
+const supplyTrace=[{round:12,stateKey:'12:'+board(6,20),chosen:JSON.stringify({i:16,j:16,kind:'deploy'})},{round:13,stateKey:'13:'+board(5,16),chosen:JSON.stringify({i:7,j:16,kind:'shoot'})},{round:14,stateKey:'14:'+board(5,20),chosen:JSON.stringify({i:16,j:16,kind:'deploy'})},{round:15,stateKey:'15:'+board(4,16),chosen:JSON.stringify({i:7,j:16,kind:'shoot'})}];
+const supplyNow=board(4,20);
+assert.equal(missionSupplyCycleCost(supplyTrace,supplyNow,{kind:'deploy',i:16,j:16}),260);
+assert.equal(missionSupplyCycleCost(supplyTrace,supplyNow,{kind:'shoot',i:7,j:20}),0);
+assert.equal(missionSupplyCycleCost(supplyTrace.slice(-2),supplyNow,{kind:'deploy'}),0);
+const changed=JSON.parse(supplyNow);changed.cells[8]=changed.cells[7];changed.cells[7]=[];
+assert.equal(missionSupplyCycleCost(supplyTrace,JSON.stringify(changed),{kind:'deploy'}),0);
+const penalty=id=>missionSupplyCycleCost(supplyTrace,supplyNow,{kind:id==='a'?'deploy':'move'});
+assert.equal(adversarialSearch('root',1,{...api,rootPenalty:penalty}).move,'b');
+assert.equal(adversarialSearch('root',1,{...winApi,rootPenalty:penalty}).move,'a');
+console.log('Repeated supply exchange discouraged, normal deployment and proved wins preserved');
