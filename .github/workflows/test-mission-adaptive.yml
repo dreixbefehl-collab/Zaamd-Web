@@ -193,3 +193,12 @@ jobs:
         with:
           node-version: '22'
       - run: node mission05-selfplay-evidence.test.mjs
+  loss-cause-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission05-loss-cause-audit.test.mjs
