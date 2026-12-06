@@ -83,10 +83,9 @@ try{
    await page.route('https://dreixbefehl-collab.github.io/**',route=>new URL(route.request().url()).pathname.endsWith('/battle-effects.js')?route.fulfill({contentType:'application/javascript',body:fxSource}):route.abort());
    await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
    const cpu=page.frameLocator('#practiceFrame');
-   await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
+   await cpu.locator('#cpuStart').waitFor({timeout:15000});await cpu.locator('#cpuStart').click();await cpu.locator('#pboard').waitFor({timeout:10000});
    assert.equal(await cpu.locator('#cpuLabel').getAttribute('data-reward-state'),authenticated?'勝利でチップ獲得':'ゲスト：報酬対象外');assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);
-   await cpu.getByRole('button',{name:'パー',exact:true}).click();
-   await cpu.locator('.rps-summary').waitFor({timeout:10000});
+   assert.equal(await cpu.locator('#cpuDifficultyBar').isVisible(),false);
    await page.locator('#cancelMatch').click();
    await page.locator('#practiceFrame').waitFor({state:'detached'});
    assert.deepEqual(errors,[]);
@@ -118,17 +117,17 @@ try{
   page.on('response',async res=>{if(res.url().endsWith('/account-api/cpuClaim')){try{claims.push({status:res.status(),body:await res.json(),proof:res.request().postDataJSON()})}catch{}}});
   await page.goto(base+'/test?online=1',{waitUntil:'domcontentloaded'});
   const cpu=page.frameLocator('#practiceFrame');
-  await cpu.getByText('ジャンケン 第1回').waitFor({timeout:15000});
+  await cpu.locator('#cpuStart').waitFor({timeout:15000});
   const frame=page.frames().find(f=>f.url().includes('/practice?'));assert.ok(frame);
-  await pause(1100);await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
+  await cpu.locator('#cpuDifficulty').selectOption('NORMAL');await cpu.locator('#cpuStart').click();
   await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='NORMAL'&&rewardTicket?.difficulty==='NORMAL');
   // Select a real issued seed likely to produce a win against NORMAL, without changing it.
   let planned=false;
   for(let n=0;n<8;n++){
    const t=await frame.evaluate(()=>rewardTicket);
-   const p=playCpuFixture(t);
+   const p=playCpuFixture(t,{selectedCpuUnit:'KNIGHT',playerUnit:'KING',playerSide:'white'});
    if(p.verdict.won&&p.stats.round<=20){planned=true;break}
-   await pause(1100);await frame.evaluate(()=>startCpu());
+   await pause(1100);await frame.evaluate(()=>{showSetup();return startCpu()});
    await frame.waitForFunction(()=>!starting&&!busy&&rewardTicket?.difficulty==='NORMAL');
   }
   assert.ok(planned,'Could not find a short legal winning NORMAL match');
@@ -162,7 +161,7 @@ try{
   console.log(JSON.stringify({test:'actual_animated_browser_claim',status:claims[0].status,body:claims[0].body,played,events:claims[0].proof.events.length,maxStepGap:Math.max(...claims[0].proof.events.slice(1).map((e,i)=>e[0]-claims[0].proof.events[i][0]))}));
   assert.equal(claims[0].status,200,JSON.stringify(claims[0].body));
   assert.equal(claims[0].body.receipt.awarded,1);
-  const setup=claims[0].proof.events.filter(e=>e[1]==='request'&&['unit','side'].includes(e[2]));assert.ok(setup.length>0);assert.ok(setup.every(e=>!Object.hasOwn(e[3],'round')),'Actual setup buttons must emit canonical payload');
+  const setup=claims[0].proof.events.filter(e=>e[1]==='request'&&e[2]==='cpuSetup');assert.equal(setup.length,1);assert.equal(setup[0][3].playerUnit,'KING');assert.equal(setup[0][3].cpuUnit,'KNIGHT');assert.equal(setup[0][3].playerSide,'white');assert.ok(!Object.hasOwn(setup[0][3],'round'));
   console.log('Actual setup button clicks and canonical reward payload passed');
   assert.deepEqual(errors,[]);
   await page.locator('#cancelMatch').click();await page.locator('#practiceFrame').waitFor({state:'detached'});
