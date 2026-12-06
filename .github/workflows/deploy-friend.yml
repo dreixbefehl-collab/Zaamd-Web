@@ -93,6 +93,7 @@ jobs:
           node player-mission-reward.test.mjs
           node player-mission-service.test.mjs
           node mission-reward-config.test.mjs
+          node mission-reward-preview.test.mjs
           node mission-reward-client.test.mjs
           node mission-growth.test.mjs
           node player-integration.test.mjs
