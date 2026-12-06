@@ -117,7 +117,7 @@ function game(b,w,policy,seed,anti=false){
  function record(m){const after=g.state();const detail=x=>({round:x.round,stock:x.stock,cells:x.cells.map((a,i)=>a.length?{i,a}:null).filter(Boolean),winner:x.winner});
  events.push({white:m,before:detail(before),after:detail(after),black:g.trace().black.find(x=>Number(x.stateKey.split(':')[0])===before.round)||null});before=after;}
  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0,'missing '+t);click('action',i)};
- for(let n=0;n<15&&g.state().phase==='play';n++){
+ for(let n=0;n<25&&g.state().phase==='play';n++){
   const m=g.whiteChoose(policy,seed);assert.ok(m,'white legal action');
   if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j);record(m);continue}
   click('board',m.i);
@@ -134,7 +134,7 @@ function game(b,w,policy,seed,anti=false){
 // actions, never insert a target move or a winning transcript.
 const coord=i=>Number.isInteger(i)?'ABCDE'[i%5]+(Math.floor(i/5)+1):null;
 function measures(g){
- let unprotected=0,cycle=0,firstGain=16,firstDeploy=16,firstMerge=16;
+ let unprotected=0,cycle=0,firstGain=26,firstDeploy=26,firstMerge=26;
  const seen=new Set(),rows=[];
  for(const e of g.events){
   const r=e.before.round,pieces=e.after.cells.flatMap(c=>c.a);
@@ -170,7 +170,7 @@ function quality(g,side){
  // A surviving but stagnant cannon has not fulfilled its mission. Safety
  // remains essential; repeated identical boards cannot outrank progress.
  const key=side==='black'
-  ?[survives,-unsafe,-repeat,transformSafe,pressure,-denial,support,freedom,(16-m.firstGain)/15]
+  ?[survives,-unsafe,-repeat,transformSafe,pressure,-denial,support,freedom,(26-m.firstGain)/25]
   :[survives,-unsafe,-repeat,freedom,pressure,support];
  return {key,survives,unsafe,repeat,transformSafe,pressure,freedom,denial,support,firstGain:m.firstGain,firstDeploy:m.firstDeploy,firstMerge:m.firstMerge,winner:g.winner,round:g.round};
 }
@@ -189,13 +189,13 @@ function learn(g,side,agents){
  own.streak.set(path,streak);
  if(!loss||streak<2)return null;
  const lastChanged=trace.reduce((n,t)=>t.changed?Math.max(n,Number(t.stateKey.split(':')[0])):n,0);
- const viable=trace.filter(t=>t.eligible.length>1&&Number(t.stateKey.split(':')[0])<15);
+ const viable=trace.filter(t=>t.eligible.length>1&&Number(t.stateKey.split(':')[0])<25);
  const cutoff=firstRepeat(g);
  const priority=t=>{
   const r=Number(t.stateKey.split(':')[0]);
   if(side==='black'&&content.repeat>0.25)return Math.abs(r-Math.max(lastChanged+1,cutoff-1));
   if(lastChanged&&content.survives&&content.firstGain<7)return Math.abs(r-Math.max(lastChanged+1,Math.min(4,content.firstGain+1)));
-  if(lastChanged)return Math.abs(r-Math.min(14,lastChanged+1));
+  if(lastChanged)return Math.abs(r-Math.min(24,lastChanged+1));
   return r-1;
  };
  const ordered=[...viable].sort((a,b)=>priority(a)-priority(b));

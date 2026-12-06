@@ -66,7 +66,7 @@ try{
  assert.ok((await page.locator('#lcStatus').innerText()).includes('15'));
  async function finishLegally(policy,seed){
  let rng=seed;
-  for(let i=0;i<15;i++){
+  for(let i=0;i<25;i++){
    const s=await page.evaluate(()=>candidateTest.state());
    if(s.phase!=='play')break;
    assert.equal(s.turn,'white');
@@ -83,7 +83,7 @@ try{
  }
 
  const result=await finishLegally('mixed',27011);
- assert.equal(result.title,'CLEAR');assert.equal(result.round,15);
+ assert.equal(result.title,'CLEAR');assert.equal(result.round,25);
  await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
  assert.equal(dropped,true);assert.equal(tickets.length,1);assert.equal(claims.length,2);assert.deepEqual(claims[0],claims[1]);
  const p=(await good(post('profile',{},cookie))).body.player;assert.equal(p.chips,4);assert.equal(p.wins,0);assert.equal(p.losses,0);
