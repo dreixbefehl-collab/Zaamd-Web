@@ -15,6 +15,10 @@
 - selfplay-content run47596629244/job145915015807成功。attack組1戦目と30戦目は黒の棋譜が完全に同一。黒1手目砲C2→C4、2手目C4→C3、以降C3/C4往復、白騎D5/D6で合流分離反復、双方ストック0。黒1〜14手目はeligible=1（現選択のみ）、15手目は14候補だが学習対象外。白側は各手6〜17候補。黒が30敗しても試行不能だった理由を棋譜と候補数で確認。黒の評価先頭6項目一致・末尾2条件が学習候補を塞いでいる。
 - prototype 26ec1ed5cf32fbfe1cbb40fbe76432294f054996 / 52e02ea26779fd81f984fa6588c54b4fbe12b1d1：mission05-selfplay-unlimited.test.mjs。黒側だけ評価一致・末尾条件の候補フィルタを解除し、全合法手を順位付き学習候補にする。白側・初期選択・既存学習機構・3候補試行上限/1対戦1変更/2勝定着・保存スキーマは維持し、今回の候補制限解除単独の効果を比較する。3組各30戦、棋譜と候補数、初期/確定記憶の比較。白が黒手番前に終了した場合の棋譜重複記録を修正。結果未確認。全候補を試し切れるわけではないため、必要に応じ残りの学習制限も段階的に見直す。勝敗ではなく戦術内容を一次評価。main/Worker/CHIP/ユーザー学習データ未変更。
  
+### 2026-12-06 狙い再設定版のリリース照合
+- release gate47607983919のintegrated/worker両成功を再確認。main最新a959d932df725422458fcb751e9ece23d3e60cf2はWorkerデプロイ起動用コメント変更のみ。テスト済み適応学習blob ecc575e48b9246bc4011b16fde13eb62d41e57fc がmainのmission05-learning-v2-client.mjsに既に存在することを確認。mission05.htmlは候補同一、報酬/アカウント/REARも試験版と同一。重複更新不要。
+- Deploy FRIEND Worker run47608494772/job145952539971、Pages run47608494738を確認時実行中。公開完了は未確認。Worker成功後にaccount-smoke確認。実人間相手の強さは未保証。通常対戦の白CPUは別工程。
+ 
 ### 2026-12-06 狙い再設定版の本番反映開始
 - prototype release gate run47607983919 integrated job145950880710 / worker job145950880494 両成功。21戦：varied5勝/9生存、flank3勝/4生存、固定attack3勝/3生存、全再訪0・保存上限内。隔離モバイルブラウザ3戦：初戦15手CLEAR 4CHIP（応答喪失・同一請求再試行、二重付与なし）、2戦15手CLEAR 8CHIP、3戦9手FAILED（黒勝）、累計8CHIP、学習変更2・狙い評価8件、戦績不変、JSエラーなし。実人間相手の強さは未確認。
 - main旧75ae15347277d3ec54bcd6e91bbebe66365d3103のmission05.html/reward/player/homeと試験版のblob一致確認。mainのmission05-learning-v2-client.mjsのみ、合格済みadaptモジュールblob ecc575e48b9246bc4011b16fde13eb62d41e57fcに更新。main d28aeb2bac1fc442126951cd1a3c2578dcc09b9c、再取得でblob一致。既存Workerフック・報酬・他モード変更なし。旧v2ストレージを読み込み保持、類似記録32KiB追加。ロールバックは旧blob f4c3b6a544c32e401f4bcd6b8efab8cb41cf9be1。公開デプロイ完了未確認、次は該当commitのDeploy FRIEND Workerとaccount-smoke確認。REAR経由MISSION05限定。通常対戦白CPUの反復回避未実装は別課題。
