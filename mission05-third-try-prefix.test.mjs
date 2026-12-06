@@ -38,6 +38,11 @@ const selector=`
  const pick=experience?.choice?eligible.find(x=>id(x.m)===experience.choice):null;
  const chosen=pick?.m||best;
  const decision={stateKey,chosen:id(chosen),base:id(best),eligible:order.map(x=>id(x.m)),changed:!!pick&&id(chosen)!==id(best),trial:false};
+ `;
+const helper=`
+let memoryBlack=new Map(),memoryWhite=new Map(),traceBlack=[],traceWhite=[];
+function learnedPick(ranked,best,bestKey,initial,learningMemory,learningTrace){
+`+selector+`
  const saved=tacticalSnapshot(),side=learningTrace===traceBlack?'black':'white';
  try{
   if(side==='black')cpuApply(chosen);else tacticalApply(chosen);
