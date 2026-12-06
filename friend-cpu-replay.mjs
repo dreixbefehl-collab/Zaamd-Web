@@ -2,7 +2,7 @@
 import {createCpuSession} from './friend-cpu.mjs';
 export const PROOF_VERSION=1,MAX_EVENTS=5000,MAX_DURATION=45*60_000;
 const difficulties=new Set(['NORMAL','HARD','GAMER']);
-const actions=new Set(['status','hand','unit','side','place','confirm','battle']);
+const actions=new Set(['status','hand','unit','side','place','confirm','battle','cpuSetup']);
 export function seededRandom(seed){
  if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('invalid_seed');
  let s=seed>>>0;
@@ -40,7 +40,7 @@ export function verifyCpuReplay(engine,ticket,events){
    if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
     // Never forward client-supplied seat, room code, token or injected result.
-    const allowed={status:['dialogue'],hand:['value','round','dialogue'],unit:['value','dialogue'],side:['value','dialogue'],place:['side','index','value','dialogue'],confirm:['side','dialogue'],battle:['command','revision','dialogue']}[action];
+    const allowed={cpuSetup:['playerUnit','cpuUnit','playerSide','dialogue'],status:['dialogue'],hand:['value','round','dialogue'],unit:['value','dialogue'],side:['value','dialogue'],place:['side','index','value','dialogue'],confirm:['side','dialogue'],battle:['command','revision','dialogue']}[action];
     // Older UI setup buttons included the current RPS round on unit/side.
     // It was ignored by the game engine. Accept only that matching legacy
     // field; all other unexpected keys remain rejected.
