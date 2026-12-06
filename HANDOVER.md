@@ -19,6 +19,10 @@
 - prototype release gate run47607983919 integrated job145950880710 / worker job145950880494 両成功。21戦：varied5勝/9生存、flank3勝/4生存、固定attack3勝/3生存、全再訪0・保存上限内。隔離モバイルブラウザ3戦：初戦15手CLEAR 4CHIP（応答喪失・同一請求再試行、二重付与なし）、2戦15手CLEAR 8CHIP、3戦9手FAILED（黒勝）、累計8CHIP、学習変更2・狙い評価8件、戦績不変、JSエラーなし。実人間相手の強さは未確認。
 - main旧75ae15347277d3ec54bcd6e91bbebe66365d3103のmission05.html/reward/player/homeと試験版のblob一致確認。mainのmission05-learning-v2-client.mjsのみ、合格済みadaptモジュールblob ecc575e48b9246bc4011b16fde13eb62d41e57fcに更新。main d28aeb2bac1fc442126951cd1a3c2578dcc09b9c、再取得でblob一致。既存Workerフック・報酬・他モード変更なし。旧v2ストレージを読み込み保持、類似記録32KiB追加。ロールバックは旧blob f4c3b6a544c32e401f4bcd6b8efab8cb41cf9be1。公開デプロイ完了未確認、次は該当commitのDeploy FRIEND Workerとaccount-smoke確認。REAR経由MISSION05限定。通常対戦白CPUの反復回避未実装は別課題。
  
+### 2026-12-06 狙い再設定型CPUのリリース
+- release gate47607983919両job成功。integrated 145950880710：varied5勝9生存/10、flank3勝4生存/6、fixedAttack3勝3生存/5、blocked計27・別狙い23。worker145950880494：隔離スマホブラウザ1/2戦15手CLEAR、各4CHIP、初回応答喪失でも重複なし。3戦目9手FAILED、CPU勝利、CHIP累計8のまま。学習保存、目標観測8、変更2、アカウント対人戦績不変。実プレイヤーに対しては未確認。
+- main直前d28aeb2bac1fc442126951cd1a3c2578dcc09b9cを基にrelease/mission05-adaptive-goals作成、合格したblob ecc575e48b9246bc4011b16fde13eb62d41e57fcを既存mission05-learning-v2-client.mjsへ反映、他ファイル無変更。mainをaba49899d088c911787692fea1da6bda45452ef7にfast-forward成功。旧学習キー保持、別の類似キー32KiB追加。mission05.html/報酬/アカウント関連のblob一致確認。デプロイ結果はこの時点で未確認。次：該当commitのDeploy FRIEND Workerとaccount-smoke結果を確認し、公開版を案内する。
+ 
 ### 2026-12-06 狙いが阻まれたときの断念・勝利優先
 - ユーザー：進出後、当初の狙いが最終目標につながらないと分かったら相手に読まれたとみなし、その狙いを捨てて次を決める。早期完成希望。
 - prototype mission05-learning-adapt-client.mjs commit c7e4cf300b7c79b55da198acccf34bb43b567f0c (blob ecc575e48b9246bc4011b16fde13eb62d41e57fc)。毎手、直前の目標予測値と現局面からの候補を比較し achieved/reachable/blocked/unresolved を記録。探索した候補内で達成見込みが消えた場合、同じ目標の未達候補を除外し別目標へ。探索上限到達時は断定しない。相手の意図そのものを知るわけではない。次黒手での勝利が可能な代表白応手の割合と従来全白応手の次手勝利率を優先。12手目以降は勝利機会のない中間目標を候補から外す。14手目は次黒手を探索、15手目は存在しない次手を予測しない。学習済み手も他候補と再比較（有効な比較実験は優先維持）。2敗後から有効、既存の保存形式・CHIP処理変更なし。
