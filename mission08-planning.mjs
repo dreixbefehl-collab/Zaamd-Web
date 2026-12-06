@@ -1,9 +1,9 @@
 // Isolated board-game planning. Geometry is a hypothesis; only an exhaustive
 // bounded adversarial certificate is called a proved crown gain.
-export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5}={}){
+export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5,targetScore,maxEnemyScore}={}){
  const foe=side==='white'?'black':'white',start=api.score(root);
  if(![1.5,3].includes(gain))throw Error('invalid crown objective');
- const target=start[side]+gain, memo=new Map();
+ const target=targetScore??start[side]+gain, enemyLimit=maxEnemyScore??start[foe], memo=new Map();
  let nodes=0,cut=false;
  const tick=()=>{if(nodes>=budget){cut=true;return false}nodes++;return true};
  function visit(state,turn,left){
@@ -12,7 +12,7 @@ export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5}=
   if(winner)return {status:winner===side&&s[side]>=target?'proved':'refuted'};
   // A gain must survive the opponent's intervening turn, and must not
   // trade away a crown. A terminal own win supersedes the latter condition.
-  if(turn===side&&s[side]>=target&&s[foe]<=start[foe])return {status:'proved'};
+  if(turn===side&&s[side]>=target&&s[foe]<=enemyLimit)return {status:'proved'};
   if(left===0)return {status:'refuted'};
   const key=api.key(state)+'|'+turn+'|'+left,old=memo.get(key);if(old)return old;
   let unknown=false,count=0,chosen=null;
@@ -66,4 +66,28 @@ export function goldenCandidates(api,state,side){
   }
  }
  return result.sort((a,b)=>Number(b.immediate.length>0)-Number(a.immediate.length>0)||a.extra-b.extra||a.distance-b.distance||a.threats-b.threats||a.at-b.at||a.from-b.from);
+}
+
+// Audit one actual move, rather than rewarding a piece for being exposed.
+// The objective is fixed to the original position across every reply.
+export function auditSacrifice(api, root, side, move, {plies=4,budget=12000,gain=1.5}={}){
+ const foe=side==='white'?'black':'white',start=api.score(root),target=start[side]+gain;
+ const key=m=>JSON.stringify(Object.keys(m).sort().map(k=>[k,m[k]]));
+ const first=[...api.children(root,side)].find(c=>key(c.move)===key(move));
+ if(!first)return {status:'illegal',branches:[],nodes:0};
+ const win=api.winner(first.state);
+ if(win)return {status:win===side&&api.score(first.state)[side]>=target?'proved':'refuted',branches:[],nodes:1};
+ if(plies<2)return {status:'unknown',branches:[],nodes:1};
+ let nodes=1,complete=true;const branches=[];
+ for(const reply of api.children(first.state,foe)){
+  if(nodes>=budget){complete=false;break}
+  const loss=api.losses(first.state,reply.state,side);
+  const proof=proveCrownGain(api,reply.state,side,{plies:plies-2,budget:budget-nodes,gain,targetScore:target,maxEnemyScore:start[foe]});
+  nodes+=proof.nodes;
+  branches.push({reply:reply.move,loss,proof});
+  if(proof.cut){complete=false;break}
+ }
+ const status=branches.some(b=>b.proof.status==='refuted')?'refuted':
+  complete&&branches.length&&branches.every(b=>b.proof.status==='proved')?'proved':'unknown';
+ return {status,branches,nodes,complete,lossBranches:branches.filter(b=>b.loss.destroyed.length||b.loss.disabled.length||b.loss.soldiers>0).length};
 }
