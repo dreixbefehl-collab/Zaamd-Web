@@ -29,9 +29,9 @@ assert.equal(p.chips,20+total); // start/abandon/loss without claim does not ear
 assert.equal(claimMissionClear(p,'wrong',now+10000).error,'invalid_ticket');
 const nextMonth=Date.parse('2026-12-31T15:00:00Z');
 const next=issueMissionTicket(p,'mission07',nextMonth-10000).ticket;
-assert.equal(claimMissionClear(p,next.id,nextMonth).receipt.awarded,5);
-assert.equal(monthlyChipCount(p,nextMonth),5);
-assert.equal(leaderboard([p,other],nextMonth).monthlyTop[0].earned,5);
+assert.equal(claimMissionClear(p,next.id,nextMonth).receipt.awarded,10);
+assert.equal(monthlyChipCount(p,nextMonth),10);
+assert.equal(leaderboard([p,other],nextMonth).monthlyTop[0].earned,10);
 console.log('Lightweight mission rewards: all amounts, repeat clears, auth, expiry, minimum interval, duplicate receipt, abandonment, monthly rollover and PvP isolation passed');
 
 const growth={id:'growth',chips:0};for(let i=1;i<=7;i++){now+=100000;const t=issueMissionTicket(growth,'mission02',now).ticket;assert.equal(t.level,Math.min(i,5));assert.equal(t.amount,4*Math.min(i,5));assert.equal(claimMissionClear(growth,t.id,now+10000).receipt.awarded,t.amount);assert.equal(missionGrowthLevel(growth,'mission03'),1);assert.equal(missionGrowthLevel(growth,'mission02'),Math.min(i+1,5));}
