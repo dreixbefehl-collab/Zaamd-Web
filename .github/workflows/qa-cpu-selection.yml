@@ -18,3 +18,15 @@ jobs:
           node friend-cpu-replay.test.mjs
           node player-cpu-reward.test.mjs
           node player-integration.test.mjs
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: |
+          CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
