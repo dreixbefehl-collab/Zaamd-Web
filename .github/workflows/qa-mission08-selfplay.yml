@@ -15,11 +15,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: ['base:advance', 'base:balanced', 'base:crown', 'advance:balanced', 'advance:crown', 'balanced:crown']
+        pair: ['crown:crownAdvance', 'crown:crownAttack', 'crown:crownGuard', 'base:crownAdvance', 'base:crownAttack', 'base:crownGuard']
     env:
       LAB_PAIR: ${{ matrix.pair }}
       LAB_DEPTH: '2'
       LAB_PLIES: '70'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
+
+  full-depth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ['1', '2']
+    env:
+      LAB_PAIR: 'base:crown'
+      LAB_DEPTH: '5'
+      LAB_BUDGET: '180000'
+      LAB_PLIES: '70'
+      LAB_LEG: ${{ matrix.leg }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
