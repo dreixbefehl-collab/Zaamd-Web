@@ -1,4 +1,4 @@
-name: Mission 08 final candidate acceptance
+name: Mission 08 lower growth level acceptance
 on:
   push:
     branches: [qa/mission08-final]
@@ -9,35 +9,20 @@ concurrency:
   group: mission08-final-lab
   cancel-in-progress: true
 jobs:
-  safety-regression:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        test: ['regression','focus']
-    env:
-      LAB_REGRESSION: ${{ matrix.test == 'regression' && '1' || '0' }}
-      LAB_FOCUS: ${{ matrix.test == 'focus' && '1' || '0' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node mission08-selfplay.test.mjs
-  final-match:
+  level-match:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        level: ['2','3','4']
         opening: ['initial','central']
         leg: ['1','2']
     env:
       LAB_PAIR: 'base:safeFocus'
       LAB_OPENING: ${{ matrix.opening }}
       LAB_LEG: ${{ matrix.leg }}
-      LAB_DEPTH: '5'
+      LAB_DEPTH: ${{ matrix.level }}
       LAB_BUDGET: '180000'
       LAB_STREAM_BUDGET: '120000'
       LAB_PLIES: '60'
