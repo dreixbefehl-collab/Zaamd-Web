@@ -118,98 +118,96 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   const progress=["move","accelerate"].includes(a.kind)?advance(a.c??a.b)-advance(a.a):0;
   return [0,priority,progress,a.kind==="deploy"?1:0,-(next.score[enemy]-b.score[enemy])];
  }
- // Experimental, opt-in only. Old tickets and the current CPU still use
- // the original deterministic policy. Search actual legal game states,
- // with a fixed work budget rather than device-dependent wall time.
+ // The search below is the existing Mission05 adversarial search, unchanged.
+ function adversarialSearch(root,target,api,{budget=24000}={}){
+ const STOP={},cache=new Map();let nodes=0,completedDepth=0,best=null,score=null;
+ const tick=()=>{if(++nodes>budget)throw STOP};
+ const value=(s)=>{tick();return api.evaluate(s)};
+ function children(s,max,preferred){
+  tick();const list=api.children(s).map(c=>({...c,v:value(c.state)}));
+  list.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred)||(max?b.v-a.v:a.v-b.v));return list;
+ }
+ function visit(s,depth,alpha,beta,max,ply,known){
+  const v=known??value(s);if(api.terminal(s)||depth===0)return v;
+  const key=api.key(s)+'|'+depth+'|'+max,old=cache.get(key),a0=alpha,b0=beta;
+  if(old){if(old.flag===0)return old.v;if(old.flag===1)alpha=Math.max(alpha,old.v);else beta=Math.min(beta,old.v);if(alpha>=beta)return old.v}
+  const list=children(s,max,old?.id);if(!list.length)return v;
+  let result=max?-Infinity:Infinity,id=null;
+  for(const c of list){const x=visit(c.state,depth-1,alpha,beta,!max,ply+1,c.v);if(max?x>result:x<result){result=x;id=c.id}if(max)alpha=Math.max(alpha,result);else beta=Math.min(beta,result);if(alpha>=beta)break}
+  if(cache.size<24000)cache.set(key,{v:result,id,flag:result<=a0?2:result>=b0?1:0});return result;
+ }
+ try{
+  for(let depth=1;depth<=target;depth++){
+   let alpha=-Infinity,move=null;const list=children(root,true,best?.id);
+   if(!list.length)break;
+   for(const c of list){
+    const raw=visit(c.state,depth-1,alpha,Infinity,false,1,c.v);
+    // Preserve proved wins/losses. Root learning only discounts uncertain
+    // positional scores, so no known forced win is sacrificed for novelty.
+    const penalty=Math.max(0,Math.min(260,api.rootPenalty?.(c.id)||0));
+    const x=Math.abs(raw)>=99000?raw:raw-penalty;
+    if(move===null||x>alpha){alpha=x;move=c}
+   }
+   best=move;score=alpha;completedDepth=depth;
+   if(Math.abs(score)>=100000)break;
+  }
+ }catch(e){if(e!==STOP)throw e}
+ return {move:best?.move??null,score,completedDepth,target,nodes,limited:completedDepth<target&&Math.abs(score??0)<100000};
+}
  const growthLevel=Number.isInteger(growth?.level)&&growth.level>=1&&growth.level<=5?growth.level:0;
  let growthStats=null;
+ const trace=[],seen=new Map();
+ const evidence=new Map(Array.isArray(growth?.entries)?growth.entries.slice(-400):[]);
+ const key=s=>JSON.stringify([s.cells,s.dead,s.stock,s.score,s.turn,s.round,s.result,s.timeouts]);
  function searchGrowth(root,at){
-  const side=root.turn,enemy=E.other(side),target=growthLevel;
-  const cap=[0,180,480,780,1150,1800][target],STOP={},cache=new Map();
-  let work=0,completedDepth=0,best=null,bestScore=null;
-  const charge=()=>{if(work>=cap)throw STOP;work++};
-  const distance=(a,b)=>Math.abs(a%5-b%5)+Math.abs(Math.floor(a/5)-Math.floor(b/5));
-  const key=s=>JSON.stringify([s.cells,s.dead,s.stock,s.score,s.turn,s.round,s.result,s.clock,s.timeouts]);
+  const side=root.turn,foe=E.other(side),target=growthLevel;
+  const cache=new Map();
+  const major=p=>p.k!=="soldier"&&p.k!=="core_2";
   function evaluate(s){
-   if(s.result)return s.result.winner===side?1000000:s.result.winner===enemy?-1000000:0;
-   const k=key(s),old=cache.get(k);if(old!==undefined)return old;
-   const groups={white:[],black:[]},covered={white:new Set(),black:new Set()},cores={white:[],black:[]};
+   if(s.result)return s.result.winner===side?100000+Math.max(0,1000-s.round):-100000-Math.max(0,1000-s.round);
+   const k=key(s);if(cache.has(k))return cache.get(k);
+   const lists={white:[],black:[]},coverage={white:new Set(),black:new Set()};
    for(let i=0;i<35;i++){
-    for(const p of s.cells[i])if(p.k==="core_2")cores[p.side].push(i);
     const p=E.top(s,i);if(!p)continue;
-    const ranges=[...E.ranges(s,i)].filter(([,v])=>v.active).map(([j])=>j);
-    groups[p.side].push({i,p,ranges});for(const j of ranges)covered[p.side].add(j);
+    const range=new Set([...E.ranges(s,i)].filter(([,x])=>x.active).map(([j])=>j));
+    lists[p.side].push({i,p,range});for(const j of range)coverage[p.side].add(j);
    }
-   function position(who){
-    const foe=E.other(who),mine=groups[who],theirs=groups[foe],safe=mine.filter(x=>!covered[foe].has(x.i));
-    const crownPressure=theirs.filter(x=>crowned(x.p)&&safe.some(y=>y.ranges.includes(x.i))).length;
-    const coreThreat=cores[foe].filter(i=>safe.some(y=>y.ranges.includes(i))).length;
-    const exposed=mine.filter(x=>covered[foe].has(x.i));
-    // Recompute the available goal from each resulting board: pressure the
-    // surviving cores / leaders, protect threatened crowns, and advance
-    // cooperating pieces instead of committing to a stale destination.
-    const goals=[...new Set([...cores[foe],...theirs.filter(x=>crowned(x.p)).map(x=>x.i)])];
-    const major=safe.filter(x=>x.p.k!=="soldier"&&x.p.k!=="core_2");
-    const approach=major.map(x=>{
-     const d=goals.length?Math.min(...goals.map(i=>distance(i,x.i))):10;
-     const support=mine.some(y=>y.i!==x.i&&y.ranges.includes(x.i));
-     return 3*(10-d)+Number(support)*5;
-    }).sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);
-    const material=s.cells.flat().filter(p=>p.side===who).reduce((n,p)=>n+(p.k==="core_2"?0:p.k==="soldier"?8:22+p.lv*7),0);
-    return 500*s.score[who]+material+8*s.stock[who]+80*crownPressure+55*coreThreat+approach
-      -110*exposed.filter(x=>crowned(x.p)).length-22*exposed.filter(x=>x.p.k!=="soldier").length
-      +safe.reduce((n,x)=>n+x.ranges.filter(i=>theirs.some(y=>y.i===i)).length*5,0)+covered[who].size;
+   const dist=(i,j)=>Math.max(Math.abs(i%5-j%5),Math.abs(Math.floor(i/5)-Math.floor(j/5)));
+   function goal(who){
+    const enemy=E.other(who),mine=lists[who],theirs=lists[enemy],big=mine.filter(x=>major(x.p));
+    const safe=mine.filter(x=>!coverage[enemy].has(x.i)),safeCoverage=new Set(safe.flatMap(x=>[...x.range]));
+    // Mission growth's pressure, escape restriction and safety measures,
+    // applied to the actual surviving normal-battle crown targets.
+    const targets=theirs.filter(x=>major(x.p)||x.p.k==="core_2");
+    const pressure=targets.reduce((n,w)=>n+safe.filter(a=>a.range.has(w.i)).length*(crowned(w.p)?2:1),0);
+    const escape=theirs.filter(x=>major(x.p)).reduce((n,w)=>n+[...w.range].filter(j=>!safeCoverage.has(j)&&(!E.top(s,j)||E.top(s,j).side===enemy)).length,0);
+    const exposure=big.filter(x=>coverage[enemy].has(x.i)).length;
+    const crownExposure=mine.filter(x=>crowned(x.p)&&coverage[enemy].has(x.i)).length;
+    const approach=targets.length&&big.length?targets.reduce((n,w)=>n+6-Math.min(...big.map(a=>dist(a.i,w.i))),0):0;
+    const all=s.cells.flat().filter(p=>p.side===who);
+    const support=big.filter(x=>safe.some(y=>y.i!==x.i&&y.range.has(x.i))).length;
+    return 220*s.score[who]+105*all.filter(major).length+25*(all.filter(p=>p.k==="soldier").length+s.stock[who])+38*all.filter(major).reduce((n,p)=>n+p.lv,0)+48*pressure-13*escape-85*exposure-120*crownExposure+20*approach+2*coverage[who].size+12*support;
    }
-   const v=position(side)-position(enemy);cache.set(k,v);return v;
+   const v=goal(side)-goal(foe);if(cache.size<8000)cache.set(k,v);return v;
   }
-  function children(s,rootNode=false){
-   const list=[],max=s.turn===side;
-   for(const a of E.legal(s)){
-    charge();const n=E.applyBattle(s,s.turn,a,rootNode?at:s.startedAt,s.revision).state;if(!n)continue;
-    list.push({a,n,v:evaluate(n),id:JSON.stringify(a)});
+  function children(s){
+   const list=[];
+   for(const move of E.legal(s)){
+    const n=E.applyBattle(s,s.turn,move,s.startedAt,s.revision).state;
+    if(n)list.push({id:JSON.stringify(move),move,state:n});
    }
-   list.sort((a,b)=>(max?b.v-a.v:a.v-b.v)||(a.id<b.id?-1:a.id>b.id?1:0));
    return list;
   }
-  function search(s,depth,alpha,beta,ply,known){
-   if(s.result)return known>900000?known-ply:known< -900000?known+ply:known;
-   if(depth===0)return known;
-   const max=s.turn===side,list=children(s);
-   if(!list.length)return known;
-   // Selective depth extension. Root is never beam-pruned, and the full
-   // immediate reply set is evaluated before ordering deeper candidates.
-   const width=depth===1?list.length:Math.min(list.length,depth===2?5:3);
-   let value=max?-Infinity:Infinity;
-   for(const c of list.slice(0,width)){
-    const v=search(c.n,depth-1,alpha,beta,ply+1,c.v);
-    if(max){value=Math.max(value,v);alpha=Math.max(alpha,value)}
-    else{value=Math.min(value,v);beta=Math.min(beta,value)}
-    if(alpha>=beta)break;
-   }
-   return value;
-  }
-  try{
-   const list=children(root,true);
-   // Preserve the established GAMER's immediate tactical priorities as
-   // the safe fallback. Do not let an unfinished deeper search replace it.
-   for(const c of list)c.base=rank(c.n,side,true);
-   list.sort((a,b)=>compare(b.base,a.base)||b.v-a.v||(a.id<b.id?-1:a.id>b.id?1:0));
-   if(list.length){best=list[0].a;bestScore=list[0].v;completedDepth=1;}
-   // Full root generation, then a small set of promising alternatives.
-   // Finish one full round of comparison before increasing depth.
-   const candidates=list.slice(0,Math.min(list.length,4));
-   for(let depth=2;depth<=target&&Math.abs(bestScore??0)<900000;depth++){
-    let value=-Infinity,move=null;
-    for(const c of candidates){
-     const v=search(c.n,depth-1,value,Infinity,1,c.v);
-     if(v>value){value=v;move=c.a}
-    }
-    if(move){best=move;bestScore=value;completedDepth=depth}
-    candidates.sort((a,b)=>Number(JSON.stringify(b.a)===JSON.stringify(best))-Number(JSON.stringify(a.a)===JSON.stringify(best))||compare(b.base,a.base)||(a.id<b.id?-1:a.id>b.id?1:0));
-   }
-  }catch(e){if(e!==STOP)throw e}
-  growthStats={target,completedDepth,work,cap,score:bestScore};
-  return best;
+  const budget=target===1?1200:target===2?12000:target===3?24000:target===4?70000:180000;
+  const initial=key(root);
+  const result=adversarialSearch(root,target,{evaluate,terminal:s=>!!s.result,children,key,rootPenalty:id=>Math.min(220,55*(evidence.get(initial+"|"+id)||0)+35*(seen.get(initial+"|"+id)||0))},{budget});
+  growthStats={target,completedDepth:result.completedDepth,work:result.nodes,cap:budget+1,score:result.score};
+  if(result.move){const id=initial+"|"+JSON.stringify(result.move);trace.push(id);seen.set(id,(seen.get(id)||0)+1)}
+  return result.move;
+ }
+ function learnedEntries(){
+  for(const id of trace.slice(-60)){const n=evidence.get(id)||0;evidence.delete(id);evidence.set(id,Math.min(4,n+1))}
+  return [...evidence].slice(-400);
  }
  function chooseBattle(b,at){
   if(difficulty==="GAMER"&&growthLevel){const move=searchGrowth(b,at);if(move)return move}
@@ -236,5 +234,5 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   v=hostView(at,dialogue);if(v.status!==200)return v;
   const key=sig(v.body.game);if(key===signature)return null;return remember(v);
  }
- return {session:{...host,seat:"host"},request,step,chooseBattle,growthStats:()=>growthStats}
+ return {session:{...host,seat:"host"},request,step,chooseBattle,growthStats:()=>growthStats,learnedEntries}
 }
