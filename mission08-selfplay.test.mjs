@@ -110,6 +110,71 @@ function make(weights,budget){
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const moveKey=m=>Object.keys(m).sort().map(k=>k+':'+m[k]).join('|');
+
+ // Finite-horizon proof, not a positional score. Unknown is never counted
+ // as safe. Use a fresh budget for each candidate to avoid order bias.
+function auditLoss(board, initial, side, first, horizon=4, limit=6000){
+ let work=0;const enemy=swap(side),cache=new Map();
+ function visit(state,turn,left){
+  if(left===0)return false;
+  const key=JSON.stringify(state)+'|'+turn+'|'+left;
+  if(cache.has(key))return cache.get(key);
+  board.restore(state);
+  const moves=board.legal(turn);
+  if(!moves.length)return null;
+  moves.sort((a,b)=>Number(['shoot','melee','destroy','suppress'].includes(b.kind))-Number(['shoot','melee','destroy','suppress'].includes(a.kind)));
+  let unknown=false;
+  for(const m of moves){
+   if(work>=limit)return null;
+   work++;board.restore(state);const winner=board.apply(turn,m);
+   const v=winner?winner===enemy:visit(board.snapshot(),swap(turn),left-1);
+   if(v===null){unknown=true;continue}
+   if((turn===enemy&&v)||(turn===side&&!v)){cache.set(key,v);return v}
+  }
+  const v=unknown?null:turn===side; if(v!==null)cache.set(key,v);return v;
+ }
+ try{
+  board.restore(initial);work++;const winner=board.apply(side,first);
+  const v=winner?winner===enemy:visit(board.snapshot(),enemy,horizon-1);
+  return {status:v===null?'unknown':v?'forcedLoss':'notForcedWithinHorizon',work};
+ }finally{board.restore(initial)}
+}
+const fixtures=[{"job":146273720221,"opening":"central","side":"white","trace":[{"side":"white","m":{"i":26,"j":25,"kind":"merge"}},{"side":"black","m":{"i":15,"j":11,"k":21,"kind":"accelerate"}},{"side":"white","m":{"i":31,"j":27,"kind":"move"}},{"side":"black","m":{"i":21,"j":30,"kind":"melee"}},{"side":"white","m":{"i":25,"j":30,"kind":"shoot"}},{"side":"black","m":{"i":3,"j":14,"kind":"move"}},{"side":"white","m":{"i":19,"j":29,"kind":"merge"}},{"side":"black","m":{"i":0,"j":8,"n":0,"kind":"coreRevive"}},{"side":"white","m":{"i":22,"j":17,"kind":"move"}},{"side":"black","m":{"i":8,"j":11,"kind":"move"}},{"side":"white","m":{"i":17,"j":6,"kind":"shoot"}},{"side":"black","m":{"i":11,"j":5,"kind":"merge"}},{"side":"white","m":{"j":15,"kind":"deploy"}},{"side":"black","m":{"i":5,"j":15,"kind":"shoot"}},{"side":"white","m":{"i":17,"j":8,"kind":"shoot"}},{"side":"black","m":{"i":5,"j":10,"kind":"merge"}},{"side":"white","m":{"i":27,"j":16,"kind":"move"}},{"side":"black","m":{"i":10,"j":21,"k":32,"kind":"accelerate"}},{"side":"white","m":{"i":33,"j":22,"kind":"move"}},{"side":"black","m":{"i":32,"j":34,"kind":"melee"}}]},{"job":146273720279,"opening":"initial","side":"black","trace":[{"side":"white","m":{"i":27,"j":15,"kind":"move"}},{"side":"black","m":{"i":7,"j":12,"kind":"move"}},{"side":"white","m":{"i":15,"j":25,"kind":"merge"}},{"side":"black","m":{"i":2,"j":11,"kind":"move"}},{"side":"white","m":{"i":33,"j":23,"kind":"move"}},{"side":"black","m":{"i":12,"j":6,"kind":"merge"}},{"side":"white","m":{"i":31,"j":27,"kind":"move"}},{"side":"black","m":{"i":11,"j":16,"kind":"move"}},{"side":"white","m":{"i":25,"j":30,"kind":"merge"}},{"side":"black","m":{"i":16,"j":25,"kind":"shoot"}},{"side":"white","m":{"i":27,"j":22,"kind":"move"}},{"side":"black","m":{"i":1,"j":11,"kind":"move"}},{"side":"white","m":{"i":22,"j":16,"kind":"shoot"}},{"side":"black","m":{"i":6,"j":15,"k":20,"kind":"accelerate"}},{"side":"white","m":{"i":26,"j":25,"kind":"move"}},{"side":"black","m":{"i":20,"j":30,"kind":"melee"}},{"side":"white","m":{"i":25,"j":30,"kind":"melee"}},{"side":"black","m":{"i":11,"j":22,"kind":"melee"}},{"side":"white","m":{"i":32,"j":22,"kind":"suppress"}},{"side":"black","m":{"i":0,"j":19,"n":1,"kind":"coreRevive"}},{"side":"white","m":{"i":22,"j":28,"kind":"merge"}},{"side":"black","m":{"i":19,"j":29,"kind":"melee"}},{"side":"white","m":{"i":34,"j":25,"n":0,"kind":"whiteCoreRevive"}},{"side":"black","m":{"i":29,"j":23,"kind":"shoot"}},{"side":"white","m":{"i":25,"j":25,"kind":"transform","form":2}},{"side":"black","m":{"i":15,"j":15,"kind":"deploy"}},{"side":"white","m":{"i":28,"j":24,"kind":"move"}},{"side":"black","m":{"i":29,"j":34,"kind":"move"}},{"side":"white","m":{"i":28,"j":33,"kind":"move"}},{"side":"black","m":{"i":34,"j":28,"k":31,"kind":"accelerate"}},{"side":"white","m":{"i":30,"j":31,"kind":"melee"}}]},{"job":146273720414,"opening":"central","side":"white","trace":[{"side":"white","m":{"i":26,"j":25,"kind":"merge"}},{"side":"black","m":{"i":15,"j":11,"k":21,"kind":"accelerate"}},{"side":"white","m":{"i":31,"j":27,"kind":"move"}},{"side":"black","m":{"i":21,"j":30,"kind":"shoot"}},{"side":"white","m":{"i":27,"j":21,"kind":"shoot"}},{"side":"black","m":{"i":3,"j":14,"kind":"move"}},{"side":"white","m":{"i":19,"j":29,"kind":"merge"}},{"side":"black","m":{"i":0,"j":10,"n":0,"kind":"coreRevive"}},{"side":"white","m":{"i":33,"j":23,"kind":"move"}},{"side":"black","m":{"i":5,"j":6,"kind":"merge"}},{"side":"white","m":{"i":23,"j":14,"kind":"melee"}},{"side":"black","m":{"i":9,"j":14,"kind":"suppress"}},{"side":"white","m":{"i":25,"j":15,"kind":"move"}},{"side":"black","m":{"i":10,"j":15,"kind":"melee"}},{"side":"white","m":{"i":27,"j":26,"kind":"move"}},{"side":"black","m":{"i":15,"j":11,"k":18,"kind":"accelerate"}},{"side":"white","m":{"i":29,"j":17,"kind":"move"}},{"side":"black","m":{"i":14,"j":19,"kind":"move"}},{"side":"white","m":{"i":17,"j":22,"kind":"merge"}},{"side":"black","m":{"i":14,"j":18,"kind":"merge"}},{"side":"white","m":{"i":22,"j":10,"kind":"melee"}},{"side":"black","m":{"i":2,"j":7,"kind":"move"}},{"side":"white","m":{"i":28,"j":23,"kind":"move"}},{"side":"black","m":{"i":18,"j":22,"kind":"shoot"}},{"side":"white","m":{"i":10,"j":20,"kind":"move"}},{"side":"black","m":{"i":18,"j":29,"kind":"shoot"}},{"side":"white","m":{"i":20,"j":32,"kind":"move"}},{"side":"black","m":{"i":7,"j":16,"kind":"move"}},{"side":"white","m":{"i":26,"j":20,"kind":"move"}},{"side":"black","m":{"i":16,"j":27,"kind":"move"}},{"side":"white","m":{"i":32,"j":20,"kind":"merge"}},{"side":"black","m":{"i":11,"j":11,"kind":"deploy"}},{"side":"white","m":{"i":23,"j":18,"kind":"melee"}},{"side":"black","m":{"i":19,"j":18,"kind":"melee"}},{"side":"white","m":{"i":20,"j":25,"kind":"merge"}},{"side":"black","m":{"i":18,"j":28,"kind":"move"}},{"side":"white","m":{"i":25,"j":27,"kind":"shoot"}},{"side":"black","m":{"i":28,"j":34,"kind":"melee"}}]}];
+function runAudit(){
+ for(const fixture of fixtures){
+  if(process.env.LAB_AUDIT_JOB&&Number(process.env.LAB_AUDIT_JOB)!==fixture.job)continue;
+  const board=make(policies.safeNet,180000);let side='white';
+  if(fixture.opening==='central'){
+   for(const m of [{i:32,j:22,kind:'move'},{i:1,j:10,kind:'move'},{i:27,j:19,kind:'move'},{i:7,j:12,k:15,kind:'accelerate'}]){
+    assert.ok(board.legal(side).some(a=>moveKey(a)===moveKey(m)));assert.equal(board.apply(side,m),null);side=swap(side);
+   }
+  }
+  const own=[];
+  for(const {side:turn,m} of fixture.trace){
+   assert.equal(turn,side);const state=board.snapshot();assert.ok(board.legal(side).some(a=>moveKey(a)===moveKey(m)),'fixture legal');
+   if(side===fixture.side)own.push({state,m});
+   board.apply(side,m);side=swap(side);
+  }
+  for(const [i,{state,m}] of own.slice(-4).entries()){
+   board.restore(state);const legal=board.legal(fixture.side);
+   const selected=auditLoss(board,state,fixture.side,m,4,6000);
+   let witness=null,checked=0,unknown=0;
+   if(selected.status==='forcedLoss'){
+    for(const alt of legal){
+     if(moveKey(alt)===moveKey(m))continue;
+     checked++;const test=auditLoss(board,state,fixture.side,alt,4,6000);
+     if(test.status==='unknown')unknown++;
+     if(test.status==='notForcedWithinHorizon'){witness=alt;break}
+    }
+   }
+   assert.ok(same(board.snapshot(),state),'audit restores board');
+   console.log(JSON.stringify({job:fixture.job,ownTurn:own.length-Math.min(4,own.length)+i+1,score:state.score,legal:legal.length,selectedMove:m,selected,checked,unknown,witness}));
+  }
+ }
+}
+
+if(process.env.LAB_AUDIT==='1')runAudit();
+else {
 const depth=Number(process.env.LAB_DEPTH||2),budget=Number(process.env.LAB_BUDGET||12000),cap=Number(process.env.LAB_PLIES||70);
 const pair=(process.env.LAB_PAIR||'base:advance').split(':');
 assert.ok(pair.every(x=>policies[x]));assert.ok(depth>=2&&depth<=5);
@@ -149,3 +214,5 @@ for(const [white,black] of legs){
  games.push(record);console.log(JSON.stringify({game:record,trace}));
 }
 console.log(JSON.stringify({summary:true,pair,depth,budget,games}));
+
+}
