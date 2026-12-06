@@ -32,12 +32,16 @@ for(let level=1;level<=5;level++){
 }
 // Real matches against the current HARD policy, without changing production
 // policy or reward verification until the bounded-search cost is measured.
-for(const level of [1,3,5]){
- const factory=(...args)=>createCpuSession(...args,null,{level});
- for(const playerSide of ['white','black']){
+for(const level of [0,1,3,5]){
+ const factory=(...args)=>createCpuSession(...args,null,level?{level}:null);
+ let wins=0,totalMs=0,maxMs=0,maxBytes=0,count=0;
+ for(const [playerUnit,selectedCpuUnit] of [['KING','KNIGHT'],['KNIGHT','EMPEROR'],['EMPEROR','KING']])for(const playerSide of ['white','black']){
   const t=performance.now();
-  const r=playCpuFixture({version:PROOF_VERSION,seed:123,difficulty:'GAMER'},{playerSide,playerUnit:'KING',selectedCpuUnit:'KNIGHT',cpuFactory:factory,verify:false});
-  console.log(JSON.stringify({level,playerSide,cpuWon:!r.verdict.won,wallMs:Math.round(performance.now()-t),stats:r.stats}));
+  const r=playCpuFixture({version:PROOF_VERSION,seed:123,difficulty:'GAMER'},{playerSide,playerUnit,selectedCpuUnit,cpuFactory:factory,verify:false});
+  const wallMs=Math.round(performance.now()-t),bytes=Buffer.byteLength(JSON.stringify(r.events));
+  wins+=Number(!r.verdict.won);count++;totalMs+=wallMs;maxMs=Math.max(maxMs,wallMs);maxBytes=Math.max(maxBytes,bytes);
+  console.log(JSON.stringify({level,playerSide,cpuWon:!r.verdict.won,wallMs,bytes,stats:r.stats}));
  }
+ console.log(JSON.stringify({summary:true,level,wins,count,totalMs,maxMs,maxBytes}));
 }
 console.log('Experimental Gamer search deterministic legal actions and bounded work passed');
