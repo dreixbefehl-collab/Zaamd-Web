@@ -178,7 +178,7 @@ function quality(g,side){
  // remains essential; repeated identical boards cannot outrank progress.
  const key=side==='black'
   ?[survives,-unsafe,-repeat,transformSafe,pressure,-denial,support,freedom,(16-m.firstGain)/15]
-  :[survives,-unsafe,freedom,pressure,support];
+  :[survives,-unsafe,-repeat,freedom,pressure,support];
  return {key,survives,unsafe,repeat,transformSafe,pressure,freedom,denial,support,firstGain:m.firstGain,firstDeploy:m.firstDeploy,firstMerge:m.firstMerge,winner:g.winner,round:g.round};
 }
 const compare=(a,b)=>{for(let i=0;i<a.length;i++){const d=a[i]-b[i];if(Math.abs(d)>1e-8)return Math.sign(d)}return 0};
