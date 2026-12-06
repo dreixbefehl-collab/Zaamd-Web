@@ -58,3 +58,23 @@ const initialCandidates=lab.candidates(original,'black');
 assert.ok(initialCandidates.some(x=>x.k==='cannon'&&x.at===22),JSON.stringify(initialCandidates));
 assert.equal(lab.engine.snapshot(),original,'planner mutated actual board');
 console.log(JSON.stringify({actualRules:true,scholar:c,shielded:blocked,proof,noImmediate,initialCannon:initialCandidates.filter(x=>x.k==='cannon'),restored:true}));
+
+// A real two-step crown plan: advance the cannon into its actual dual-core
+// position, then take whichever core remains open after the defender responds.
+// The defender has two soldiers, each able to merge with one core, and a reserve.
+const staged=make([[0,piece('core_2','black')],[4,piece('core_2','black')],
+ [17,piece('cannon','black',2)],[30,piece('core_2','white')],[34,piece('core_2','white')],
+ [31,piece('soldier','white')],[33,piece('soldier','white')]],{white:0,black:0},{white:1,black:0});
+const stagedPlan=lab.plan(staged,'black',{plies:4,budget:40000});
+assert.equal(stagedPlan.proof.status,'proved',JSON.stringify(stagedPlan.proof));
+assert.equal(stagedPlan.proof.move.i,17);
+assert.equal(stagedPlan.proof.move.j,22);
+const advanced=lab.engine.step(staged,'black',stagedPlan.proof.move);
+const defender=lab.engine.legal(advanced,'white');
+assert.ok(defender.some(m=>m.kind==='merge'&&m.j===30));
+assert.ok(defender.some(m=>m.kind==='merge'&&m.j===34));
+assert.ok(defender.some(m=>m.kind==='deploy'));
+const selection=lab.chooseBlack(staged,2,1,{plies:4,budget:40000});
+assert.ok(lab.engine.legal(staged,'black').some(m=>JSON.stringify(m)===JSON.stringify(selection.move)));
+assert.equal(lab.engine.snapshot(),original);
+console.log(JSON.stringify({stagedProof:stagedPlan.proof,defenderReplies:defender.length,selected:selection.move,baseline:selection.base.move,restored:true}));
