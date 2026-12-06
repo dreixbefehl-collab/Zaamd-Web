@@ -30,3 +30,12 @@ jobs:
       - run: |
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
+  growth-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node friend-cpu-growth-experiment.test.mjs
