@@ -217,16 +217,16 @@ function learn(g,side,agents){
 
 
 
-const sequences=[['attack',27011],['video',27011],['attack',339]];
+const sequences=[['attack',27011],['video',27011],['attack',339],['video',339]];
 for(const [policy,seed] of sequences){
  const storage=new Map();let losses=0;
  for(let n=1;n<=6;n++){
-  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v2')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
+  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v3')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
   assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');
-  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v2')),before);
+  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v3')),before);
   if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(5,1+losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
   else assert.equal(targets.length,0);
-  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
+  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,learnedCosts:targets.map(t=>t.learnedCost),firstMoves:g.trace.black.slice(0,5).map(t=>JSON.parse(t.chosen)),winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
   if(g.winner==='white')losses++;
  }
 }

@@ -32,3 +32,12 @@ assert.equal(cm.evaluate('full-board|black|3',compute),42);assert.equal(cm.evalu
 const rootResult={move:{i:7,j:12,kind:'move'},score:42,completedDepth:5,target:5,nodes:1000,limited:false};cm.setRoot('full-board|3|5',rootResult);cm.save();
 const reopened=createMissionSearchMemory(store);assert.equal(reopened.evaluate('full-board|black|3',compute),42);assert.equal(evalCalls,1);assert.deepEqual(reopened.getRoot('full-board|3|5',()=>true),rootResult);assert.equal(reopened.getRoot('full-board|3|5',()=>false),null);assert.equal(reopened.getRoot('full-board|4|5',()=>true),null);assert.equal(reopened.evaluate('full-board|white|3',compute),42);assert.equal(evalCalls,2);assert.ok([...cacheStorage.values()][0].length<=262144);
 console.log('Persistent evaluation and root cache, legality, side/round/depth separation passed');
+
+// A proven win cannot be rejected just because the route lost before.
+const rootPenalty=id=>id==='a'?200:0;
+assert.equal(adversarialSearch('root',1,{...api,rootPenalty}).move,'b');
+const winApi={...api,evaluate:s=>s==='A'?100010:v[s]};
+assert.equal(adversarialSearch('root',1,{...winApi,rootPenalty}).move,'a');
+const early=createThirdTryLearner({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});early.begin();
+assert.ok(early.failureCost('1:'+snap,id)>0);assert.equal(early.failureCost('1:'+snap,JSON.stringify({i:7,j:8,kind:'move'})),0);
+console.log('Repeated-loss evidence influences uncertain root choice without overriding proved wins');
