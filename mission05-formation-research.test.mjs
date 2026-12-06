@@ -177,8 +177,8 @@ for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard','cand
  assert.ok(done.every(x=>x.round<=limit),'turn ceiling');
  console.log(JSON.stringify({limit,mode,total:a.length,complete:done.length,cpuWins:done.filter(x=>x.winner==='black').length,playerWins:done.filter(x=>x.winner==='white').length,deploys:done.reduce((s,x)=>s+x.deploys,0),soldierActions:done.reduce((s,x)=>s+x.soldierActions,0),merges:done.reduce((s,x)=>s+x.merges,0),rows:a}));
 }
-const guard=results.filter(x=>x.mode==='guard').map(({mode,...x})=>x);
-const candidate=results.filter(x=>x.mode==='candidate').map(({mode,...x})=>x);
+const guard=results.filter(x=>x.mode==='guard').map(({mode,work,...x})=>x);
+const candidate=results.filter(x=>x.mode==='candidate').map(({mode,work,...x})=>x);
 assert.equal(candidate.length,12);assert.ok(candidate.every(x=>x.complete));
 assert.deepEqual(candidate,guard,'actual HTML must match validated evaluator exactly');
 console.log('Candidate HTML replay parity and learning injection syntax verified.');
