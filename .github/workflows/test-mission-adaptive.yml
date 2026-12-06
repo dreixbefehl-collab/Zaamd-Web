@@ -137,3 +137,14 @@ jobs:
         with:
           node-version: '22'
       - run: node mission05-video-equilibrium.test.mjs
+  opening-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MISSION_MAX_RANGE_WORK: '2000000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission05-opening-plan.test.mjs
