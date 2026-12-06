@@ -1,0 +1,28 @@
+name: Mission 08 self-play lab
+on:
+  push:
+    branches: [qa/mission08-selfplay]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mission08-selfplay-lab
+  cancel-in-progress: true
+jobs:
+  screening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['base:advance', 'base:balanced', 'base:crown', 'advance:balanced', 'advance:crown', 'balanced:crown']
+    env:
+      LAB_PAIR: ${{ matrix.pair }}
+      LAB_DEPTH: '2'
+      LAB_PLIES: '70'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
