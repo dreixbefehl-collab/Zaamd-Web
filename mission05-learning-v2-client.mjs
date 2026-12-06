@@ -73,7 +73,8 @@ export function createThirdTryLearner(storage){
 const exact=(s,a,b)=>{if(s.split(a).length!==2)throw Error('mission_learning_v2_template_changed');return s.replace(a,()=>b)};
 export function withMission05LearningV2(html){
  html=exact(html,'function cpuChoose(){',[
- 'const learningLife=('+createThirdTryLearner.toString()+')(window.localStorage);',
+ 'let learningStorage=null;try{learningStorage=window.localStorage}catch{}',
+ 'const learningLife=('+createThirdTryLearner.toString()+')(learningStorage);',
  'let learningTrace=[];',
  'window.ZaamdMissionLearningStatus=()=>learningLife.diagnostics();',
  "window.addEventListener('pagehide',()=>learningLife.abandon());",
