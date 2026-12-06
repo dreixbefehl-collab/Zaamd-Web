@@ -209,6 +209,33 @@ function auditLoss(board, initial, side, first, horizon=4, limit=6000){
   return {status:v===null?'unknown':v?'forcedLoss':'notForcedWithinHorizon',work};
  }finally{board.restore(initial)}
 }
+function auditLossOrdered(board, initial, side, first, horizon=4, limit=6000){
+ let work=0;const enemy=swap(side),cache=new Map();
+ function visit(state,turn,left){
+  if(left===0)return false;
+  const key=JSON.stringify(state)+'|'+turn+'|'+left;
+  if(cache.has(key))return cache.get(key);
+  board.restore(state);
+  const moves=board.legal(turn);
+  if(!moves.length)return null;
+  const rank=m=>turn===enemy?Number(['shoot','melee','destroy','suppress','coreRevive','whiteCoreRevive','accelerate','burst'].includes(m.kind)):Number(['merge','deploy','suppress','transform'].includes(m.kind));moves.sort((a,b)=>rank(b)-rank(a));
+  let unknown=false;
+  for(const m of moves){
+   if(work>=limit)return null;
+   work++;board.restore(state);const winner=board.apply(turn,m);
+   const v=winner?winner===enemy:visit(board.snapshot(),swap(turn),left-1);
+   if(v===null){unknown=true;continue}
+   if((turn===enemy&&v)||(turn===side&&!v)){cache.set(key,v);return v}
+  }
+  const v=unknown?null:turn===side; if(v!==null)cache.set(key,v);return v;
+ }
+ try{
+  board.restore(initial);work++;const winner=board.apply(side,first);
+  const v=winner?winner===enemy:visit(board.snapshot(),enemy,horizon-1);
+  return {status:v===null?'unknown':v?'forcedLoss':'notForcedWithinHorizon',work};
+ }finally{board.restore(initial)}
+}
+
 const fixtures=[{"job":146273720221,"opening":"central","side":"white","trace":[{"side":"white","m":{"i":26,"j":25,"kind":"merge"}},{"side":"black","m":{"i":15,"j":11,"k":21,"kind":"accelerate"}},{"side":"white","m":{"i":31,"j":27,"kind":"move"}},{"side":"black","m":{"i":21,"j":30,"kind":"melee"}},{"side":"white","m":{"i":25,"j":30,"kind":"shoot"}},{"side":"black","m":{"i":3,"j":14,"kind":"move"}},{"side":"white","m":{"i":19,"j":29,"kind":"merge"}},{"side":"black","m":{"i":0,"j":8,"n":0,"kind":"coreRevive"}},{"side":"white","m":{"i":22,"j":17,"kind":"move"}},{"side":"black","m":{"i":8,"j":11,"kind":"move"}},{"side":"white","m":{"i":17,"j":6,"kind":"shoot"}},{"side":"black","m":{"i":11,"j":5,"kind":"merge"}},{"side":"white","m":{"j":15,"kind":"deploy"}},{"side":"black","m":{"i":5,"j":15,"kind":"shoot"}},{"side":"white","m":{"i":17,"j":8,"kind":"shoot"}},{"side":"black","m":{"i":5,"j":10,"kind":"merge"}},{"side":"white","m":{"i":27,"j":16,"kind":"move"}},{"side":"black","m":{"i":10,"j":21,"k":32,"kind":"accelerate"}},{"side":"white","m":{"i":33,"j":22,"kind":"move"}},{"side":"black","m":{"i":32,"j":34,"kind":"melee"}}]},{"job":146273720279,"opening":"initial","side":"black","trace":[{"side":"white","m":{"i":27,"j":15,"kind":"move"}},{"side":"black","m":{"i":7,"j":12,"kind":"move"}},{"side":"white","m":{"i":15,"j":25,"kind":"merge"}},{"side":"black","m":{"i":2,"j":11,"kind":"move"}},{"side":"white","m":{"i":33,"j":23,"kind":"move"}},{"side":"black","m":{"i":12,"j":6,"kind":"merge"}},{"side":"white","m":{"i":31,"j":27,"kind":"move"}},{"side":"black","m":{"i":11,"j":16,"kind":"move"}},{"side":"white","m":{"i":25,"j":30,"kind":"merge"}},{"side":"black","m":{"i":16,"j":25,"kind":"shoot"}},{"side":"white","m":{"i":27,"j":22,"kind":"move"}},{"side":"black","m":{"i":1,"j":11,"kind":"move"}},{"side":"white","m":{"i":22,"j":16,"kind":"shoot"}},{"side":"black","m":{"i":6,"j":15,"k":20,"kind":"accelerate"}},{"side":"white","m":{"i":26,"j":25,"kind":"move"}},{"side":"black","m":{"i":20,"j":30,"kind":"melee"}},{"side":"white","m":{"i":25,"j":30,"kind":"melee"}},{"side":"black","m":{"i":11,"j":22,"kind":"melee"}},{"side":"white","m":{"i":32,"j":22,"kind":"suppress"}},{"side":"black","m":{"i":0,"j":19,"n":1,"kind":"coreRevive"}},{"side":"white","m":{"i":22,"j":28,"kind":"merge"}},{"side":"black","m":{"i":19,"j":29,"kind":"melee"}},{"side":"white","m":{"i":34,"j":25,"n":0,"kind":"whiteCoreRevive"}},{"side":"black","m":{"i":29,"j":23,"kind":"shoot"}},{"side":"white","m":{"i":25,"j":25,"kind":"transform","form":2}},{"side":"black","m":{"i":15,"j":15,"kind":"deploy"}},{"side":"white","m":{"i":28,"j":24,"kind":"move"}},{"side":"black","m":{"i":29,"j":34,"kind":"move"}},{"side":"white","m":{"i":28,"j":33,"kind":"move"}},{"side":"black","m":{"i":34,"j":28,"k":31,"kind":"accelerate"}},{"side":"white","m":{"i":30,"j":31,"kind":"melee"}}]},{"job":146273720414,"opening":"central","side":"white","trace":[{"side":"white","m":{"i":26,"j":25,"kind":"merge"}},{"side":"black","m":{"i":15,"j":11,"k":21,"kind":"accelerate"}},{"side":"white","m":{"i":31,"j":27,"kind":"move"}},{"side":"black","m":{"i":21,"j":30,"kind":"shoot"}},{"side":"white","m":{"i":27,"j":21,"kind":"shoot"}},{"side":"black","m":{"i":3,"j":14,"kind":"move"}},{"side":"white","m":{"i":19,"j":29,"kind":"merge"}},{"side":"black","m":{"i":0,"j":10,"n":0,"kind":"coreRevive"}},{"side":"white","m":{"i":33,"j":23,"kind":"move"}},{"side":"black","m":{"i":5,"j":6,"kind":"merge"}},{"side":"white","m":{"i":23,"j":14,"kind":"melee"}},{"side":"black","m":{"i":9,"j":14,"kind":"suppress"}},{"side":"white","m":{"i":25,"j":15,"kind":"move"}},{"side":"black","m":{"i":10,"j":15,"kind":"melee"}},{"side":"white","m":{"i":27,"j":26,"kind":"move"}},{"side":"black","m":{"i":15,"j":11,"k":18,"kind":"accelerate"}},{"side":"white","m":{"i":29,"j":17,"kind":"move"}},{"side":"black","m":{"i":14,"j":19,"kind":"move"}},{"side":"white","m":{"i":17,"j":22,"kind":"merge"}},{"side":"black","m":{"i":14,"j":18,"kind":"merge"}},{"side":"white","m":{"i":22,"j":10,"kind":"melee"}},{"side":"black","m":{"i":2,"j":7,"kind":"move"}},{"side":"white","m":{"i":28,"j":23,"kind":"move"}},{"side":"black","m":{"i":18,"j":22,"kind":"shoot"}},{"side":"white","m":{"i":10,"j":20,"kind":"move"}},{"side":"black","m":{"i":18,"j":29,"kind":"shoot"}},{"side":"white","m":{"i":20,"j":32,"kind":"move"}},{"side":"black","m":{"i":7,"j":16,"kind":"move"}},{"side":"white","m":{"i":26,"j":20,"kind":"move"}},{"side":"black","m":{"i":16,"j":27,"kind":"move"}},{"side":"white","m":{"i":32,"j":20,"kind":"merge"}},{"side":"black","m":{"i":11,"j":11,"kind":"deploy"}},{"side":"white","m":{"i":23,"j":18,"kind":"melee"}},{"side":"black","m":{"i":19,"j":18,"kind":"melee"}},{"side":"white","m":{"i":20,"j":25,"kind":"merge"}},{"side":"black","m":{"i":18,"j":28,"kind":"move"}},{"side":"white","m":{"i":25,"j":27,"kind":"shoot"}},{"side":"black","m":{"i":28,"j":34,"kind":"melee"}}]}];
 function runAudit(){
  for(const fixture of fixtures){
@@ -379,6 +406,11 @@ function verifyEarlyLoss(){
   console.log(JSON.stringify({earlyRegression:true,selected,allLaterForced:next.length}));return;
  }
  const shard=Number(process.env.LAB_EARLY_GROUP),limit=180000;assert.ok(Number.isInteger(shard)&&shard>=0&&shard<7);
+ const unresolved=[0,2,5,9,10,11,12,13,14,15,16,19,20,25,26,27,28,30,31,32,38,40,41,42,43,44,45,48],prior=new Map([[24,"forcedLoss"],[29,"notForcedWithinHorizon"],[8,"notForcedWithinHorizon"],[17,"notForcedWithinHorizon"],[18,"notForcedWithinHorizon"],[21,"forcedLoss"],[22,"forcedLoss"],[23,"forcedLoss"],[33,"forcedLoss"],[34,"forcedLoss"],[35,"forcedLoss"],[36,"forcedLoss"],[37,"forcedLoss"],[39,"forcedLoss"],[1,"forcedLoss"],[3,"forcedLoss"],[4,"forcedLoss"],[6,"forcedLoss"],[7,"forcedLoss"],[49,"notForcedWithinHorizon"],[50,"notForcedWithinHorizon"],[46,"notForcedWithinHorizon"],[47,"forcedLoss"]]);
+ if(process.env.LAB_ORDERED==='1'){
+  const indexes=[...unresolved,7,8,17,49];
+  for(const i of indexes.slice(shard*5,shard*5+5)){const proof=auditLossOrdered(board,e.state,'white',legal[i],6,limit);assert.ok(same(board.snapshot(),e.state));if(prior.has(i)&&proof.status!=='unknown')assert.equal(proof.status,prior.get(i));console.log(JSON.stringify({orderedCandidate:i,move:legal[i],proof,prior:prior.get(i)||'unknown'}));}return;
+ }
  for(const [i,m] of legal.entries()){if(Math.floor(i/8)!==shard)continue;const proof=auditLoss(board,e.state,'white',m,6,limit);assert.ok(same(board.snapshot(),e.state));console.log(JSON.stringify({earlyCandidate:i,move:m,proof}));}
 }
 
