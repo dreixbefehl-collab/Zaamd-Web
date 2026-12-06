@@ -9,16 +9,11 @@ concurrency:
   group: mission08-safety-lab
   cancel-in-progress: true
 jobs:
-  audit:
+  regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        job: ['146273720221', '146273720279', '146273720414']
+    timeout-minutes: 15
     env:
-      LAB_AUDIT: '1'
-      LAB_AUDIT_JOB: ${{ matrix.job }}
+      LAB_REGRESSION: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,8 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: ['safeNet:safeWatch', 'crown:safeWatch']
-        opening: ['initial', 'central']
+        pair: ['safeWatch:safeRead', 'crown:safeRead']
+        opening: ['flank', 'contact']
         leg: ['1', '2']
     env:
       LAB_PAIR: ${{ matrix.pair }}
