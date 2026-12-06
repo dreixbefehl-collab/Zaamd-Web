@@ -1,0 +1,28 @@
+name: Mission05 survival and white anti-loop
+on:
+  push:
+    branches: [prototype/mission-adaptive-cpu]
+    paths:
+      - mission05-white-antiloop.test.mjs
+      - mission05-learning-v2-client.mjs
+      - mission05-survival-evidence.test.mjs
+      - .github/workflows/test-mission05-survival.yml
+  workflow_dispatch:
+jobs:
+  survival:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission05-survival-evidence.test.mjs
+  white-antiloop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission05-white-antiloop.test.mjs
