@@ -221,9 +221,9 @@ const sequences=[['attack',27011],['video',27011],['attack',339],['video',339]];
 for(const [policy,seed] of sequences){
  const storage=new Map();let losses=0;
  for(let n=1;n<=6;n++){
-  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v4')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
+  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v5')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
   assert.equal(g.diagnostics.status,g.blocked?'abandoned':g.winner==='black'?'ignored_win':'saved');
-  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v4')),before);
+  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v5')),before);
   if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(5,1+losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
   else assert.equal(targets.length,0);
   console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,blocked:g.blocked,learnedCosts:targets.map(t=>t.learnedCost),firstMoves:g.trace.black.slice(0,5).map(t=>JSON.parse(t.chosen)),winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
@@ -235,7 +235,7 @@ for(const [policy,seed] of sequences){
 // Verify actual depth on ordinary legal opening moves, even when three-ply wins
 // prevented a naturally accumulated second loss in the main sequence.
 for(const losses of [1,2,3,4,5]){
- const storage=new Map([['zaamd-web.mission05.similarity.v3',JSON.stringify({version:1,lossOnly:true,horizon:25,completedLosses:losses,goalStats:{},entries:[]})]]);
+ const storage=new Map([['zaamd-web.mission05.similarity.v4',JSON.stringify({version:1,lossOnly:true,horizon:25,completedLosses:losses,goalStats:{},entries:[]})]]);
  const g=create('mission05',24000000,storage);g.configure(storage,new Map(),false);
  const m=g.whiteChoose('attack',27011);const click=(k,i)=>assert.ok(g.input([k,i]));
  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0);click('action',i)};
