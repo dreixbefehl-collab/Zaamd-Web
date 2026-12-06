@@ -1216,3 +1216,5 @@
 - ユーザーが27265.mp4の意図を訂正：白兵投入→CPU兵投入→白兵で黒兵撃破→CPU砲が白兵射撃→反復。CPU自身が兵交換で残り時間を失うループだけを改善。1be4b2f22e74d8ae15a46e5ce52b31f74f883817で05の直近4手（投入・白兵への射撃×2、黒投入兵消失・黒stock減、大駒位置/レベル/形態不変）に限り次の兵投入に260のroot補正、確定勝敗評価は既存通り優先。通常投入/射撃、既存強評価、探索深度を変更しない。root keyにsupply-cycle-v1と補正条件。単体で反復認識、通常手、確定勝ち温存を検証追加。実戦再現未確認、全体展開とともに未公開。本番93b6d5ec。
 
 - 1be4b2f22e74d8ae15a46e5ce52b31f74f883817 QA47625416682 all-missions/worker/integrated全成功。ユーザー確認：兵投入ループ補正は白側対孤高の騎士CPUのみ。mainを93b6d5ecからfast-forward完了。本番Actions確認中。公開後health ownerBalanceCorrection=corrected確認が必要。実機での全ミッション強度および05ループ対策の効果は未確認。
+
+- 1be4b2f2 本番公開完了。main総合47625593414、Worker47625593377（全ミッションoverlay・残高調整・通信/アカウント試験）、Pages47625593410全成功。Owner balance adjustment status: corrected確認済み。全MISSION02〜08' Lv1新世代、倍率報酬、05限定兵投入ループ対策、残高20 CHIP反映。実機強度/ループ対策の実効は未確認。
