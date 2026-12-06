@@ -1,0 +1,23 @@
+name: Mission reward preview QA
+on:
+  push:
+    branches: [qa/mission-reward-preview]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node mission-reward-preview.test.mjs
+          node rear-line-social.test.mjs
+          node rear-line-preview.test.mjs
+          node player-mission-reward.test.mjs
+          node player-mission-service.test.mjs
+          node mission-reward-config.test.mjs
+          node mission-reward-client.test.mjs
+          node rear-line-release-config.test.mjs
