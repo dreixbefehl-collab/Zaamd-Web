@@ -8,6 +8,7 @@ on:
       - mission05.test.mjs
       - friend-worker.js
       - .github/workflows/deploy-friend.yml
+      - mission05-loss-only.test.mjs
       - mission05-exploration.test.mjs
       - mission05-adapt-integrated.test.mjs
       - mission05-adapt-worker-local.test.mjs
@@ -24,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test mission05.test.mjs mission05-exploration.test.mjs
+      - run: node --test mission05.test.mjs mission05-exploration.test.mjs mission05-loss-only.test.mjs
       - run: node mission05-adapt-integrated.test.mjs
   worker:
     runs-on: ubuntu-latest

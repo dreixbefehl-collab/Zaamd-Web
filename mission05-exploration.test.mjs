@@ -13,7 +13,8 @@ function fixture(wins=0){
 assert.equal(fixture().choose(state,old,[old,back,forward],[]),forward);
 assert.equal(fixture().choose(state,old,[old,back],[]),back);
 assert.equal(fixture().choose(state,old,[old],[]),old);
-assert.equal(fixture(1).choose(state,old,[old,back,forward],[]),old);
+// Mixed win/loss aggregates are discarded, not rewarded.
+assert.equal(fixture(1).hasChoice(state,[old]),false);
 const x=fixture();assert.equal(x.choose(state,old,[old,forward],[]),forward);assert.equal(x.choose(state,old,[old,forward],[]),old);
 const html=withMission05LearningV2(readFileSync('mission05.html','utf8'));
 assert.ok(html.includes('const trial=unseen.find(forward)||unseen[0]'));
