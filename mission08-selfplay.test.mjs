@@ -36,7 +36,7 @@ function labFeatures(map){
  return [a.lanes-b.lanes,a.cover-b.cover,a.pressure-b.pressure,b.danger-a.danger];
 }
 `;
-const policies={base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100]};
+const policies={base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -78,7 +78,8 @@ const depth=Number(process.env.LAB_DEPTH||2),budget=Number(process.env.LAB_BUDGE
 const pair=(process.env.LAB_PAIR||'base:advance').split(':');
 assert.ok(pair.every(x=>policies[x]));assert.ok(depth>=2&&depth<=5);
 const games=[];
-for(const [white,black] of [pair,[pair[1],pair[0]]]){
+const legs=process.env.LAB_LEG==='1'?[pair]:process.env.LAB_LEG==='2'?[[pair[1],pair[0]]]:[pair,[pair[1],pair[0]]];
+for(const [white,black] of legs){
  const bots={white:make(policies[white],budget),black:make(policies[black],budget)},board=bots.black;
  let side='white',winner=null,plies=0,reason='cap',maxMs=0,minDepth=depth;
  const seen=new Map(),trace=[];
