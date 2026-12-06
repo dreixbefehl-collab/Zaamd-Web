@@ -17,6 +17,17 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
  function hostView(at,dialogue){return call("host","status",{dialogue},at)}
  function remember(v){if(v.status===200&&v.body.game)signature=sig(v.body.game);return v}
  function request(action,data={},at=Date.now()){
+  // Local practice only: choose both formations and turn order before setup.
+  // Advance through the unchanged room transitions so placement and all
+  // subsequent battle rules are identical to the original setup.
+  if(action==="cpuSetup"){
+   const g=rooms[code].game;
+   if(g?.phase!=="rps"||g.round!==1||Object.keys(g.hands).length)return {status:409,body:{error:"wrong_phase"}};
+   if(!formations.includes(data.playerUnit)||!formations.includes(data.cpuUnit)||!["white","black"].includes(data.playerSide)||Object.keys(data).some(k=>!["playerUnit","cpuUnit","playerSide","dialogue"].includes(k)))return {status:400,body:{error:"invalid_input"}};
+   const plan=[["host","hand",{value:"rock",round:1}],["guest","hand",{value:"scissors",round:1}],["host","unit",{value:data.playerUnit}],["guest","unit",{value:data.cpuUnit}],["host","side",{value:data.playerSide}]];
+   for(const [seat,kind,input] of plan){const v=call(seat,kind,{...input,...(seat==="host"?{dialogue:data.dialogue}: {})},at);if(v.status!==200)return v}
+   return remember(hostView(at,data.dialogue));
+  }
   if(!["status","hand","unit","side","place","confirm","battle"].includes(action))return {status:400,body:{error:"invalid_action"}};
   return remember(call("host",action,data,at))
  }
