@@ -31,3 +31,20 @@ const l=createThirdTryLearner(storage);l.begin();l.record({round:1,stateKey:'aba
 assert.equal(l.finish('white','砲を倒した',2,false),false);assert.equal(kv.get(key),JSON.stringify(d.saved));
 const before=kv.get(key);kv.set(key,'broken');const bad=createThirdTryLearner(storage);bad.begin();bad.record({round:1,stateKey:state(1),chosen:'A',base:'A',eligible:['A','B'],changed:false});bad.after('{"cells":[]}',1);assert.equal(bad.finish('white','砲を倒した',2,false),false);assert.equal(kv.get(key),'broken');kv.set(key,before);
 console.log(JSON.stringify({test:'survival_evidence',early:ev(b,state(1),'A'),improved:ev(d,state(1),'B'),records:d.saved.records.map(([k,v])=>({k,choice:v.choice})),legacyPreserved:true,abandonAndInvalidPreserved:true}));
+
+const varied=new Map(),vs={getItem:k=>varied.get(k)??null,setItem:(k,v)=>varied.set(k,v)};
+function variedGame(variant){
+ const l=createThirdTryLearner(vs);l.begin();const moves=[];
+ for(let round=1;round<=10;round++){
+  const stateKey=round===1?'1:common-opening':round+':different-'+variant;
+  const base=round===1?'A':'X',eligible=round===1?['A','B']:['X','Y'];
+  const chosen=l.choose(stateKey,base,eligible,eligible);moves.push(chosen);
+  l.record({round,stateKey,base,chosen,eligible,changed:chosen!==base});
+  l.after(JSON.stringify({cells:[[{k:'cannon',side:'black',lv:1}]],variant,round}),round);
+ }
+ assert.equal(l.finish('white','砲を倒した',11,false),true);
+ return {moves,diag:l.diagnostics()};
+}
+const v1=variedGame('first'),v2=variedGame('second'),v3=variedGame('third');
+assert.equal(v1.moves[0],'A');assert.equal(v2.moves[0],'A');assert.equal(v2.diag.lesson,1);assert.equal(v3.moves[0],'B');
+console.log(JSON.stringify({test:'different_continuations_same_decision',first:v1.diag,second:v2.diag,third:v3.diag,opening:v3.moves[0]}));
