@@ -39,7 +39,7 @@ import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
-const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','missionTicket','missionClaim','logout','delete']);
+const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuStart','cpuWin','missionTicket','missionClaim','logout','delete']);
 const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
@@ -512,11 +512,17 @@ export default {
         if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         const cookie=readSession(request);
-        if(['cpuTicket','cpuClaim','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
+        if(['cpuTicket','cpuClaim','cpuStart','cpuWin','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
         const body=await smallBody(request,action==='cpuClaim'?240000:2048);if(!body)return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
+        if(action==='cpuStart'){
+          if(Object.keys(body).length!==2||!['NORMAL','HARD','GAMER'].includes(body.difficulty)||!['KING','KNIGHT','EMPEROR'].includes(body.cpuUnit))return json({error:'invalid_input'},400);
+        }
+        if(action==='cpuWin'){
+          if(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
+        }
         if(action==='missionTicket'){
           if(Object.keys(body).length!==1||!missionWinChips(body.mission))return json({error:'invalid_input'},400);
         }
