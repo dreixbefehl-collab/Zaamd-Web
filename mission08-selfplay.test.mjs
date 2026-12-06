@@ -123,7 +123,16 @@ function withStreamLeaf(h){
  return h;
 }
 
-const policies={safeStream:[7,5,60,100,35,0,0],safeLeaf:[7,5,60,100,35,0,0],safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
+
+// Extend the horizon only in constrained, close-to-decision positions.
+// Keep the original target-5 budget and never change the growth level.
+function withFocus(h){
+ const a='const horizon=timed?Math.min(target,Math.max(1,2*(LIMIT-r0))):target;';
+ const b='const horizon=timed?Math.min(target,Math.max(1,2*(LIMIT-r0))):(target===5&&score.black>=1.5&&score.white>=1.5&&cpuCandidates().length<=24?6:target);';
+ assert.equal(h.split(a).length,2);return h.replace(a,b);
+}
+
+const policies={safeFocus:[7,5,60,100,35,0,0],safeStream:[7,5,60,100,35,0,0],safeLeaf:[7,5,60,100,35,0,0],safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -134,10 +143,11 @@ function mirrorMove(m){
 }
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 function make(weights,budget){
- let h=(weights===policies.safeWatch||weights===policies.safeRead||weights===policies.safeLeaf||weights===policies.safeStream)?withPartialSafety(html):html;
+ let h=(weights===policies.safeWatch||weights===policies.safeRead||weights===policies.safeLeaf||(weights===policies.safeStream||weights===policies.safeFocus))?withPartialSafety(html):html;
  if(weights===policies.safeRead)h=withDepthHints(h);
- if(weights===policies.safeLeaf||weights===policies.safeStream)h=withLazyLeaf(h);
- if(weights===policies.safeStream)h=withStreamLeaf(h);
+ if(weights===policies.safeLeaf||(weights===policies.safeStream||weights===policies.safeFocus))h=withLazyLeaf(h);
+ if((weights===policies.safeStream||weights===policies.safeFocus))h=withStreamLeaf(h);
+ if(weights===policies.safeFocus)h=withFocus(h);
  h=h.replace('function growthSearch(initial,target){','let labGenerated=0;function growthSearch(initial,target){').replaceAll('const winner=crownWinner()||(timed','labGenerated++;const winner=crownWinner()||(timed');
  if(weights.some(Boolean))h=h.replace(baseLine,()=>{
  const extension=weights.slice(4).some(Boolean)?survivalFeatures:'';
@@ -334,7 +344,27 @@ function verifyBudgetSafety(){
  }
 }
 
-if(process.env.LAB_BUDGET_SAFETY==='1')verifyBudgetSafety();
+
+function verifyFocus(){
+ const fixture=fixtures.find(f=>f.job===146273720414),board=make(policies.safeStream,180000);let turn='white';
+ for(const m of [{i:32,j:22,kind:'move'},{i:1,j:10,kind:'move'},{i:27,j:19,kind:'move'},{i:7,j:12,k:15,kind:'accelerate'}]){assert.ok(board.legal(turn).some(a=>moveKey(a)===moveKey(m)));assert.equal(board.apply(turn,m),null);turn=swap(turn)}
+ const own=[];
+ for(const z of fixture.trace){assert.ok(board.legal(z.side).some(a=>moveKey(a)===moveKey(z.m)));if(z.side===fixture.side)own.push({state:board.snapshot(),m:z.m});board.apply(z.side,z.m)}
+ const e=own.at(-3),budget=120000;
+ for(const name of ['safeStream','safeFocus']){
+  const bot=make(policies[name],budget);bot.restore(e.state);const start=performance.now(),result=bot.choose(fixture.side,5,own.length-2+2),ms=performance.now()-start,move=mirrorMove(result.move);
+  assert.ok(same(bot.snapshot(),e.state));board.restore(e.state);const legal=board.legal(fixture.side);assert.ok(legal.some(a=>moveKey(a)===moveKey(move)));
+  assert.equal(result.target,name==='safeFocus'?6:5);assert.ok(result.nodes<=budget+1);
+  const proof=auditLoss(board,e.state,fixture.side,move,6,180000);
+  console.log(JSON.stringify({focus:name,result,move,legal:legal.length,proof,ms}));
+ }
+ const fresh=make(policies.safeFocus,90000),state=fresh.snapshot(),result=fresh.choose('black',5,1);
+ assert.equal(result.target,5);assert.ok(result.nodes<=90001);assert.ok(same(fresh.snapshot(),state));
+ console.log(JSON.stringify({focusInitial:true,result}));
+}
+
+if(process.env.LAB_FOCUS==='1')verifyFocus();
+else if(process.env.LAB_BUDGET_SAFETY==='1')verifyBudgetSafety();
 else if(process.env.LAB_STREAM==='1')verifyStream();
 else if(process.env.LAB_REGRESSION==='1')verifyLossCases();
 else if(process.env.LAB_AUDIT==='1')runAudit();
@@ -346,7 +376,7 @@ const games=[];
 const extraOpenings={"flank":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":12,"j":22,"k":16,"kind":"accelerate"},{"i":31,"j":27,"kind":"move"},{"i":16,"j":23,"k":19,"kind":"accelerate"},{"i":29,"j":24,"kind":"move"},{"i":19,"j":13,"k":7,"kind":"accelerate"}],"contact":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":2,"j":11,"kind":"move"},{"i":33,"j":23,"kind":"move"},{"i":12,"j":6,"kind":"merge"},{"i":31,"j":27,"kind":"move"},{"i":11,"j":16,"kind":"move"},{"i":25,"j":30,"kind":"merge"},{"i":16,"j":25,"kind":"shoot"},{"i":27,"j":22,"kind":"move"},{"i":1,"j":11,"kind":"move"}]};
 const legs=process.env.LAB_LEG==='1'?[pair]:process.env.LAB_LEG==='2'?[[pair[1],pair[0]]]:[pair,[pair[1],pair[0]]];
 for(const [white,black] of legs){
- const budgetFor=policy=>policy==='safeStream'?Number(process.env.LAB_STREAM_BUDGET||budget):budget;
+ const budgetFor=policy=>(policy==='safeStream'||policy==='safeFocus')?Number(process.env.LAB_STREAM_BUDGET||budget):budget;
  const bots={white:make(policies[white],budgetFor(white)),black:make(policies[black],budgetFor(black))},board=bots.black;
  let side='white',winner=null,plies=0,reason='cap',maxMs=0,minDepth=depth,partialSafetyUses=0,depthSum=0,nodesSum=0,depthHistogram={};
  const seen=new Map(),trace=[];
@@ -375,7 +405,7 @@ for(const [white,black] of legs){
   stats[side].exposedTurns+=Number(diag[side].exposed>0);
   stats[side].exposureSum+=diag[side].exposed;
   stats[side].controlSum+=diag[side].controlled;
-  trace.push({side,m,score:after.score,depth:r.completedDepth,partialSafetyDepth:r.partialSafetyDepth||0,ms:Math.round(elapsed),nodes:r.nodes,generated:bot.generated()-generatedBefore});
+  trace.push({side,m,score:after.score,depth:r.completedDepth,target:r.target,partialSafetyDepth:r.partialSafetyDepth||0,ms:Math.round(elapsed),nodes:r.nodes,generated:bot.generated()-generatedBefore});
   if(winner){reason='crown';plies++;break}side=swap(side);
  }
  const record={white,black,opening,budgets:{white:budgetFor(white),black:budgetFor(black)},stats,winner,winningPolicy:winner?({white,black})[winner]:null,reason,plies,score:board.snapshot().score,maxMs:Math.round(maxMs),minDepth,partialSafetyUses,depthSum,nodesSum,depthHistogram};
