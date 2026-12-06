@@ -1,4 +1,4 @@
-name: Mission 08 early loss audit
+name: Mission 08 alternate proof audit
 on:
   push:
     branches: [qa/mission08-focus]
@@ -17,6 +17,7 @@ jobs:
       matrix:
         group: ['regression','0','1','2','3','4','5','6']
     env:
+      LAB_ORDERED: '1'
       LAB_EARLY_GROUP: ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v4
