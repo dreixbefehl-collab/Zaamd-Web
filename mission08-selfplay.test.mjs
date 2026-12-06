@@ -138,6 +138,7 @@ function make(weights,budget){
  if(weights===policies.safeRead)h=withDepthHints(h);
  if(weights===policies.safeLeaf||weights===policies.safeStream)h=withLazyLeaf(h);
  if(weights===policies.safeStream)h=withStreamLeaf(h);
+ h=h.replace('function growthSearch(initial,target){','let labGenerated=0;function growthSearch(initial,target){').replaceAll('const winner=crownWinner()||(timed','labGenerated++;const winner=crownWinner()||(timed');
  if(weights.some(Boolean))h=h.replace(baseLine,()=>{
  const extension=weights.slice(4).some(Boolean)?survivalFeatures:'';
  const add=extension?'+survivalFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights.slice(4))+'[i],0)':'';
@@ -146,7 +147,7 @@ function make(weights,budget){
  if(budget!==180000)h=h.replace('target===4?70000:180000','target===4?70000:'+budget);
  let code=generateMissionReplay(h,'mission08');
  const probe=`lab:{
- snapshot:()=>JSON.parse(tacticalSnapshot()),
+ generated:()=>labGenerated,snapshot:()=>JSON.parse(tacticalSnapshot()),
  diagnostics:()=>{const m=tacticalMap();return Object.fromEntries(['white','black'].map(side=>[side,{exposed:m[side].filter(a=>!['soldier','core_2'].includes(a.p.k)&&m[other(side)+'Range'].has(a.i)).length,controlled:cells.filter(a=>a.some(p=>p.side===side&&!['soldier','core_2'].includes(p.k))&&a.at(-1).side!==side).length}]))},restore:s=>tacticalRestore(JSON.stringify(s)),
  legal:side=>{turn=side;return side==='black'?cpuCandidates():tacticalReplies()},
  choose:(side,depth,r)=>{round=r;turn=side;const saved=tacticalSnapshot(),units={...u};try{
@@ -301,7 +302,25 @@ function verifyLossCases(){
  }
 }
 
-if(process.env.LAB_REGRESSION==='1')verifyLossCases();
+
+function verifyStream(){
+ const starts=JSON.parse(JSON.stringify({"flank":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":12,"j":22,"k":16,"kind":"accelerate"},{"i":31,"j":27,"kind":"move"},{"i":16,"j":23,"k":19,"kind":"accelerate"},{"i":29,"j":24,"kind":"move"},{"i":19,"j":13,"k":7,"kind":"accelerate"}],"contact":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":2,"j":11,"kind":"move"},{"i":33,"j":23,"kind":"move"},{"i":12,"j":6,"kind":"merge"},{"i":31,"j":27,"kind":"move"},{"i":11,"j":16,"kind":"move"},{"i":25,"j":30,"kind":"merge"},{"i":16,"j":25,"kind":"shoot"},{"i":27,"j":22,"kind":"move"},{"i":1,"j":11,"kind":"move"}]}));
+ const name=process.env.LAB_OPENING||'contact',seq=starts[name];
+ const side=process.env.LAB_SIDE||'white',depth=Number(process.env.LAB_DEPTH||4);
+ const board=make(policies.safeLeaf,180000);let turn='white';
+ for(const m of seq){assert.ok(board.legal(turn).some(a=>moveKey(a)===moveKey(m)));assert.equal(board.apply(turn,m),null);turn=swap(turn)}
+ const state=board.snapshot(),legal=board.legal(side),results=[];
+ for(const policy of ['safeLeaf','safeStream']){
+  const bot=make(policies[policy],180000);bot.restore(state);const before=bot.generated(),t=performance.now(),v=bot.choose(side,depth,seq.length/2+1),ms=performance.now()-t;
+  const move=side==='white'?mirrorMove(v.move):v.move;assert.ok(legal.some(a=>moveKey(a)===moveKey(move)));assert.ok(same(bot.snapshot(),state));
+  results.push({policy,result:v,move,generated:bot.generated()-before,ms});
+ }
+ assert.ok(same(results[0].result,results[1].result));assert.ok(results[1].generated<=results[0].generated);
+ console.log(JSON.stringify({streamEquivalence:true,name,side,depth,results}));
+}
+
+if(process.env.LAB_STREAM==='1')verifyStream();
+else if(process.env.LAB_REGRESSION==='1')verifyLossCases();
 else if(process.env.LAB_AUDIT==='1')runAudit();
 else {
 const depth=Number(process.env.LAB_DEPTH||2),budget=Number(process.env.LAB_BUDGET||12000),cap=Number(process.env.LAB_PLIES||70);
