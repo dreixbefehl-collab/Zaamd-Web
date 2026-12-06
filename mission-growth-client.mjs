@@ -5,8 +5,8 @@ const mission08Source="\nconst missionGrowthKey='zaamd-web.'+missionGrowthId+'.g
 const css="#lcBoard{position:relative}#lcBoard[data-thinking=\"1\"]::after{content:'CPU 思考中…';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;padding:12px 20px;white-space:nowrap;background:rgba(15,23,34,.72);color:#fff6d9;border:1px solid rgba(231,209,158,.75);border-radius:7px;font-size:clamp(18px,5vw,26px);font-weight:bold;letter-spacing:.06em;text-shadow:0 1px 3px #000;pointer-events:none}";
 const supported=new Set(['mission02','mission03','mission04','mission06','mission07','mission08','mission08win']);
 function exact(s,a,b){if(s.split(a).length!==2)throw Error('mission_growth_template_changed:'+a);return s.replace(a,()=>b)}
-export function withMissionGrowth(html,id){if(!supported.has(id))return html;
- html=exact(html,'function cpuChoose(){','const missionGrowthId='+JSON.stringify(id)+';\n'+(id==='mission08'?mission08Source:source)+'\nfunction cpuChoose(){return growthChoose()}\nfunction growthBaselineChoose(){');
+export function withMissionGrowth(html,id,{legacy=false}={}){if(!supported.has(id))return html;
+ html=exact(html,'function cpuChoose(){','const missionGrowthId='+JSON.stringify(id)+';\n'+(id==='mission08'&&!legacy?mission08Source:source)+'\nfunction cpuChoose(){return growthChoose()}\nfunction growthBaselineChoose(){');
  html=exact(html,'function setup(){','function setup(){growthBegin();');
  html=exact(html,'function finish(w,why){','function finish(w,why){growthFinish(w,why);');
  html=exact(html,'function cpuAct(){','function cpuAct(){');
