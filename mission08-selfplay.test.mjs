@@ -86,7 +86,21 @@ function withPartialSafety(h){
  return h;
 }
 
-const policies={safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
+
+// Only reorder legal moves using best/cutoff moves observed at another
+// depth of THIS search. Never reuse a different-depth score as proof.
+function withDepthHints(h){
+ const patch=(a,b)=>{assert.equal(h.split(a).length,2);h=h.replace(a,()=>b)};
+ patch('const STOP={},cache=new Map();','const STOP={},cache=new Map(),hints=new Map();');
+ patch("const key=api.key(s)+'|'+depth+'|'+max,old=cache.get(key),a0=alpha,b0=beta;",
+ "const pos=api.key(s)+'|'+max,key=pos+'|'+depth,old=cache.get(key),a0=alpha,b0=beta;");
+ patch('const list=children(s,max,old?.id);','const list=children(s,max,old?.id??hints.get(pos)?.id);');
+ patch('if(cache.size<24000)cache.set(key,{v:result,id,flag:result<=a0?2:result>=b0?1:0});return result;',
+ 'if(cache.size<24000)cache.set(key,{v:result,id,flag:result<=a0?2:result>=b0?1:0});if(id!==null&&hints.size<24000&&depth>=(hints.get(pos)?.depth??0))hints.set(pos,{id,depth});return result;');
+ return h;
+}
+
+const policies={safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -97,7 +111,8 @@ function mirrorMove(m){
 }
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 function make(weights,budget){
- let h=weights===policies.safeWatch?withPartialSafety(html):html;
+ let h=(weights===policies.safeWatch||weights===policies.safeRead)?withPartialSafety(html):html;
+ if(weights===policies.safeRead)h=withDepthHints(h);
  if(weights.some(Boolean))h=h.replace(baseLine,()=>{
  const extension=weights.slice(4).some(Boolean)?survivalFeatures:'';
  const add=extension?'+survivalFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights.slice(4))+'[i],0)':'';
@@ -209,21 +224,54 @@ function verifyPartialSafety(){
 }
 verifyPartialSafety();
 
-if(process.env.LAB_AUDIT==='1')runAudit();
+
+function verifyLossCases(){
+ for(const fixture of fixtures.filter(f=>[146273720221,146273720414].includes(f.job))){
+  const board=make(policies.safeNet,180000);let turn='white';
+  for(const m of [{i:32,j:22,kind:'move'},{i:1,j:10,kind:'move'},{i:27,j:19,kind:'move'},{i:7,j:12,k:15,kind:'accelerate'}]){
+   assert.ok(board.legal(turn).some(a=>moveKey(a)===moveKey(m)));assert.equal(board.apply(turn,m),null);turn=swap(turn);
+  }
+  const own=[];
+  for(const z of fixture.trace){assert.ok(board.legal(z.side).some(a=>moveKey(a)===moveKey(z.m)));if(z.side===fixture.side)own.push({state:board.snapshot(),m:z.m});board.apply(z.side,z.m)}
+  const first=fixture.job===146273720221,e=own.at(first?-2:-3),horizon=first?4:6;
+  const old=auditLoss(board,e.state,fixture.side,e.m,horizon,30000);
+  assert.equal(old.status,'forcedLoss');
+  const alt=first?{j:15,kind:'deploy'}:{i:20,j:20,kind:'transform',form:2};
+  board.restore(e.state);assert.ok(board.legal(fixture.side).some(a=>moveKey(a)===moveKey(alt)));
+  assert.equal(auditLoss(board,e.state,fixture.side,alt,horizon,30000).status,'notForcedWithinHorizon');
+  if(first){
+   for(const name of ['safeNet','safeWatch','safeRead']){
+    const bot=make(policies[name],180000);bot.restore(e.state);const result=bot.choose(fixture.side,5,own.length-1+2),move=mirrorMove(result.move);
+    assert.ok(same(bot.snapshot(),e.state));board.restore(e.state);assert.ok(board.legal(fixture.side).some(a=>moveKey(a)===moveKey(move)));
+    const proof=auditLoss(board,e.state,fixture.side,move,4,30000);
+    if(name==='safeNet')assert.equal(proof.status,'forcedLoss');
+    if(name==='safeWatch')assert.equal(proof.status,'notForcedWithinHorizon');
+    console.log(JSON.stringify({regression:fixture.job,policy:name,result,move,proof}));
+   }
+  }
+  console.log(JSON.stringify({regression:fixture.job,horizon,old,alt}));
+ }
+}
+
+if(process.env.LAB_REGRESSION==='1')verifyLossCases();
+else if(process.env.LAB_AUDIT==='1')runAudit();
 else {
 const depth=Number(process.env.LAB_DEPTH||2),budget=Number(process.env.LAB_BUDGET||12000),cap=Number(process.env.LAB_PLIES||70);
 const pair=(process.env.LAB_PAIR||'base:advance').split(':');
 assert.ok(pair.every(x=>policies[x]));assert.ok(depth>=2&&depth<=5);
 const games=[];
+const extraOpenings={"flank":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":12,"j":22,"k":16,"kind":"accelerate"},{"i":31,"j":27,"kind":"move"},{"i":16,"j":23,"k":19,"kind":"accelerate"},{"i":29,"j":24,"kind":"move"},{"i":19,"j":13,"k":7,"kind":"accelerate"}],"contact":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":2,"j":11,"kind":"move"},{"i":33,"j":23,"kind":"move"},{"i":12,"j":6,"kind":"merge"},{"i":31,"j":27,"kind":"move"},{"i":11,"j":16,"kind":"move"},{"i":25,"j":30,"kind":"merge"},{"i":16,"j":25,"kind":"shoot"},{"i":27,"j":22,"kind":"move"},{"i":1,"j":11,"kind":"move"}]};
 const legs=process.env.LAB_LEG==='1'?[pair]:process.env.LAB_LEG==='2'?[[pair[1],pair[0]]]:[pair,[pair[1],pair[0]]];
 for(const [white,black] of legs){
  const bots={white:make(policies[white],budget),black:make(policies[black],budget)},board=bots.black;
- let side='white',winner=null,plies=0,reason='cap',maxMs=0,minDepth=depth,partialSafetyUses=0;
+ let side='white',winner=null,plies=0,reason='cap',maxMs=0,minDepth=depth,partialSafetyUses=0,depthSum=0,nodesSum=0,depthHistogram={};
  const seen=new Map(),trace=[];
  const opening=process.env.LAB_OPENING||'initial';
  const stats={white:{exposedTurns:0,exposureSum:0,majorLosses:0,controlSum:0},black:{exposedTurns:0,exposureSum:0,majorLosses:0,controlSum:0}};
- if(opening==='central'){
-  const seq=[{i:32,j:22,kind:'move'},{i:1,j:10,kind:'move'},{i:27,j:19,kind:'move'},{i:7,j:12,k:15,kind:'accelerate'}];
+ let openingPlies=0;
+ if(opening==='central'||extraOpenings[opening]){
+  const seq=extraOpenings[opening]??[{i:32,j:22,kind:'move'},{i:1,j:10,kind:'move'},{i:27,j:19,kind:'move'},{i:7,j:12,k:15,kind:'accelerate'}];
+  openingPlies=seq.length;
   for(const m of seq){assert.ok(board.legal(side).some(a=>moveKey(a)===moveKey(m)));assert.equal(board.apply(side,m),null);side=swap(side)}
  }else assert.equal(opening,'initial');
  for(;plies<cap;plies++){
@@ -231,8 +279,8 @@ for(const [white,black] of legs){
   seen.set(key,(seen.get(key)||0)+1);if(seen.get(key)>=3){reason='repeat';break}
   const legal=board.legal(side);if(!legal.length){reason='no_legal';break}
   const bot=bots[side];bot.restore(state);
-  const start=performance.now(),r=bot.choose(side,depth,Math.floor(plies/2)+1+(opening==='central'?2:0));
-  partialSafetyUses+=Number(!!r.partialSafetyDepth);maxMs=Math.max(maxMs,performance.now()-start);minDepth=Math.min(minDepth,r.completedDepth);
+  const start=performance.now(),r=bot.choose(side,depth,Math.floor(plies/2)+1+openingPlies/2);
+  depthSum+=r.completedDepth;nodesSum+=r.nodes;depthHistogram[r.completedDepth]=(depthHistogram[r.completedDepth]||0)+1;partialSafetyUses+=Number(!!r.partialSafetyDepth);maxMs=Math.max(maxMs,performance.now()-start);minDepth=Math.min(minDepth,r.completedDepth);
   assert.ok(same(bot.snapshot(),state),'search must restore board');
   const m=side==='white'?mirrorMove(r.move):r.move;
   assert.ok(m&&legal.some(a=>moveKey(a)===moveKey(m)),'illegal move '+JSON.stringify({side,m,legal}));
@@ -246,7 +294,7 @@ for(const [white,black] of legs){
   trace.push({side,m,score:after.score,depth:r.completedDepth,partialSafetyDepth:r.partialSafetyDepth||0});
   if(winner){reason='crown';plies++;break}side=swap(side);
  }
- const record={white,black,opening,stats,winner,winningPolicy:winner?({white,black})[winner]:null,reason,plies,score:board.snapshot().score,maxMs:Math.round(maxMs),minDepth,partialSafetyUses};
+ const record={white,black,opening,stats,winner,winningPolicy:winner?({white,black})[winner]:null,reason,plies,score:board.snapshot().score,maxMs:Math.round(maxMs),minDepth,partialSafetyUses,depthSum,nodesSum,depthHistogram};
  games.push(record);console.log(JSON.stringify({game:record,trace}));
 }
 console.log(JSON.stringify({summary:true,pair,depth,budget,games}));
