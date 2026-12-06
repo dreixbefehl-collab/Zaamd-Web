@@ -92,7 +92,7 @@ function game(b,w,policy,seed){
 function content(side,g,t){
  const round=Number(t.stateKey.split(':')[0]);
  const before=JSON.parse(t.stateKey.slice(t.stateKey.indexOf(':')+1));
- const after=g.events[Math.min(g.events.length-1,round+2)]?.after;
+ const after=g.events[Math.min(g.events.length-1,round+1)]?.after;
  if(!after)return null;
  const flatten=x=>x.cells.flatMap(a=>Array.isArray(a)?a:a.a);
  const major=side==='black'?'cannon':'knight';
