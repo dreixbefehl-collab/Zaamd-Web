@@ -73,7 +73,7 @@ export function goldenCandidates(api,state,side){
 export function auditSacrifice(api, root, side, move, {plies=4,budget=12000,gain=1.5}={}){
  const foe=side==='white'?'black':'white',start=api.score(root),target=start[side]+gain;
  const key=m=>JSON.stringify(Object.keys(m).sort().map(k=>[k,m[k]]));
- const first=[...api.children(root,side)].find(c=>key(c.move)===key(move));
+ let first=null;for(const c of api.children(root,side)){if(key(c.move)===key(move)){first=c;break}}
  if(!first)return {status:'illegal',branches:[],nodes:0};
  const win=api.winner(first.state);
  if(win)return {status:win===side&&api.score(first.state)[side]>=target?'proved':'refuted',branches:[],nodes:1};
