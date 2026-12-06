@@ -154,6 +154,9 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
  }catch(e){if(e!==STOP)throw e}
  return {move:best?.move??null,score,completedDepth,target,nodes,limited:completedDepth<target&&Math.abs(score??0)<100000};
 }
+ // Optional asynchronous move provider is browser-only; the legacy replay path
+ // remains synchronous and unchanged.
+ let pendingMove=null;
  const growthLevel=Number.isInteger(growth?.level)&&growth.level>=1&&growth.level<=5?growth.level:0;
  let growthStats=null;
  const trace=[],seen=new Map();
@@ -229,7 +232,27 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   }else if(g.phase==="battle"&&!g.battle.result&&g.battle.turn===(g.white==="guest"?"white":"black")){
    call("guest","status",{},at);
    const b=g.battle;cpuSince??=at;
-   if(at>=b.startedAt&&at>=cpuSince+550&&at<b.deadline){const command=chooseBattle(b,at);if(command){call("guest","battle",{command,revision:b.revision},at);cpuSince=null}}
+   if(at>=b.startedAt&&at>=cpuSince+550&&at<b.deadline){
+    let command;
+    if(growthLevel&&typeof growth?.requestMove==="function"){
+     if(!pendingMove||pendingMove.revision!==b.revision){
+      pendingMove={revision:b.revision,ready:false,command:null};
+      const p=pendingMove;
+      Promise.resolve().then(()=>growth.requestMove(structuredClone(b),at)).then(result=>{
+       p.command=result?.move??null;p.stats=result?.stats??null;p.ready=true;
+      },()=>{p.ready=true});
+      return null;
+     }
+     if(!pendingMove.ready)return null;
+     command=pendingMove.command;
+     if(command&&!E.legal(b).some(m=>JSON.stringify(m)===JSON.stringify(command)))command=null;
+     if(pendingMove.stats)growthStats=pendingMove.stats;
+     if(command){const id=key(b)+"|"+JSON.stringify(command);trace.push(id);seen.set(id,(seen.get(id)||0)+1)}
+     pendingMove=null;
+     if(!command)command=chooseBattle(b,at);
+    }else command=chooseBattle(b,at);
+    if(command){call("guest","battle",{command,revision:b.revision},at);cpuSince=null}
+   }
   }else cpuSince=null;
   v=hostView(at,dialogue);if(v.status!==200)return v;
   const key=sig(v.body.game);if(key===signature)return null;return remember(v);
