@@ -1,0 +1,104 @@
+// Prototype only: independent v2 memory, no network or reward changes.
+export function createThirdTryLearner(storage){
+ const key='zaamd-web.mission05.learning.v2',oldKey='zaamd-web.mission05.learning.v1',limit=65536;
+ let records=new Map(),streaks=new Map(),trace=[],active=false,writeAllowed=false,diag={status:'idle'},legacy=new Map();
+ const bytes=s=>new TextEncoder().encode(s).length;
+ function begin(){
+  trace=[];active=true;records=new Map();streaks=new Map();legacy=new Map();writeAllowed=false;diag={status:'active'};
+  try{
+   const raw=storage.getItem(key);
+   if(raw!==null){
+    if(bytes(raw)>limit)throw Error('oversize');
+    const v=JSON.parse(raw);
+    if(v?.version!==2||!Array.isArray(v.records)||!Array.isArray(v.streaks))throw Error('schema');
+    for(const [k,e] of v.records){
+     if(typeof k!=='string'||!e||typeof e.choice!=='string'||!Array.isArray(e.failed)||!e.failed.every(x=>typeof x==='string')||!Array.isArray(e.evidence))throw Error('record');
+     records.set(k,e);
+    }
+    for(const [k,n] of v.streaks){if(typeof k!=='string'||!Number.isInteger(n)||n<0||n>2)throw Error('streak');streaks.set(k,n)}
+   }
+   writeAllowed=true;
+  }catch{records=new Map();streaks=new Map();diag.status='preserved_unreadable'}
+  // Leave legacy memory untouched. Preserve its accepted decisions unless
+  // superseded by a new v2 lesson. Never import pending experiments.
+  try{const raw=storage.getItem(oldKey);if(raw&&bytes(raw)<=limit){const v=JSON.parse(raw);if(v?.version===1)for(const [k,a] of v.state?.core?.accepted||[])if(typeof k==='string'&&Array.isArray(a)&&a.every(x=>typeof x==='string'))legacy.set(k,a)}}catch{}
+ }
+ function choose(stateKey,base,eligible,oldEligible){
+  const rec=records.get(stateKey);
+  if(rec&&eligible.includes(rec.choice))return rec.choice;
+  const used=legacy.get(stateKey);
+  if(used?.includes(base))return oldEligible.find(id=>!used.includes(id))||base;
+  return base;
+ }
+ function record(t){if(active&&trace.length<15)trace.push(t)}
+ function after(snapshot){if(active&&trace.length)trace.at(-1).after=snapshot}
+ function abandon(){active=false;trace=[];diag.status='abandoned'}
+ function finish(winner,why){
+  if(!active||!['white','black'].includes(winner))return false;
+  active=false;
+  if(why==='投了'||!trace.length){diag.status='abandoned';return false}
+  const path=JSON.stringify(trace.slice(0,5).map(t=>[t.stateKey,t.chosen]));
+  const loss=winner==='white';
+  const count=loss?Math.min(2,(streaks.get(path)||0)+1):0;
+  streaks.delete(path);streaks.set(path,count);
+  let lesson=null;
+  if(loss&&count>=2){
+   const seen=new Set();let firstRepeat=15,repeats=0,firstGain=16;
+   for(const t of trace){if(t.after){if(seen.has(t.after)){firstRepeat=Math.min(firstRepeat,t.round);repeats++}seen.add(t.after);try{const s=JSON.parse(t.after);if(s.cells.flat().some(p=>p.side==='black'&&p.k==='cannon'&&p.lv>1))firstGain=Math.min(firstGain,t.round)}catch{}}}
+   const lastChanged=trace.reduce((n,t)=>t.changed?Math.max(n,t.round):n,0);
+   const survives=why==='15ターン生存した';
+   const priority=t=>repeats/Math.max(1,trace.length)>.25?Math.abs(t.round-Math.max(lastChanged+1,firstRepeat-1)):lastChanged&&survives&&firstGain<7?Math.abs(t.round-Math.max(lastChanged+1,Math.min(4,firstGain+1))):lastChanged?Math.abs(t.round-Math.min(14,lastChanged+1)):t.round-1;
+   const ordered=trace.filter(t=>t.round<15&&t.eligible.length>1).sort((a,b)=>priority(a)-priority(b));
+   for(const t of ordered){
+    if(lastChanged&&t.round<=lastChanged&&ordered.some(x=>x.round>lastChanged))continue;
+    const old=records.get(t.stateKey)||{choice:'',failed:[],evidence:[]};
+    const failed=[...new Set([...old.failed,t.chosen])];
+    const next=t.eligible.find(id=>id!==t.chosen&&!failed.includes(id));
+    if(!next)continue;
+    records.delete(t.stateKey);records.set(t.stateKey,{choice:next,failed,evidence:[...old.evidence,{choice:t.chosen,survives,firstGain,repeats,rounds:trace.length}].slice(-4)});
+    streaks.set(path,0);lesson={round:t.round,from:t.chosen,to:next};break;
+   }
+  }
+  const pack=()=>JSON.stringify({version:2,records:[...records],streaks:[...streaks]});
+  while(streaks.size>24)streaks.delete(streaks.keys().next().value);
+  while(bytes(pack())>limit&&streaks.size)streaks.delete(streaks.keys().next().value);
+  while(bytes(pack())>limit&&records.size)records.delete(records.keys().next().value);
+  diag={status:'save_failed',decisions:trace.length,changed:trace.filter(t=>t.changed).length,accepted:records.size,lesson:lesson?.round||null,bytes:bytes(pack())};
+  trace=[];
+  if(!writeAllowed)return false;
+  try{storage.setItem(key,pack());diag.status='saved';return true}catch{return false}
+ }
+ return {begin,choose,record,after,finish,abandon,diagnostics:()=>({...diag})};
+}
+const exact=(s,a,b)=>{if(s.split(a).length!==2)throw Error('mission_learning_v2_template_changed');return s.replace(a,()=>b)};
+export function withMission05LearningV2(html){
+ html=exact(html,'function cpuChoose(){',[
+ 'const learningLife=('+createThirdTryLearner.toString()+')(window.localStorage);',
+ 'let learningTrace=[];',
+ 'window.ZaamdMissionLearningStatus=()=>learningLife.diagnostics();',
+ "window.addEventListener('pagehide',()=>learningLife.abandon());",
+ 'function cpuChoose(){'
+ ].join('\n'));
+ html=exact(html,'let best=null,bestKey=null;\n try{for(const m of options){','let best=null,bestKey=null;const ranked=[];\n try{for(const m of options){');
+ html=exact(html,'if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}','ranked.push({m,key});if(!bestKey||tacticalCompare(key,bestKey)>0){best=m;bestKey=key}');
+ html=exact(html,' return best\n}\nfunction cpuAct()', [
+ ' if(!best||bestKey[2]===1)return best;',
+ ' try{',
+ ' const stateKey=round+":"+initial,id=m=>JSON.stringify(m),k0=knightIndex(),c0=bossIndex("cannon");',
+ ' const eligible=ranked.filter(x=>x.key.slice(0,2).every((v,i)=>v===bestKey[i]));',
+ ' const oldEligible=eligible.filter(x=>x.key.slice(0,6).every((v,i)=>v===bestKey[i])&&x.key.at(-2)>=bestKey.at(-2)&&x.key.at(-1)>=bestKey.at(-1)).sort((a,b)=>-tacticalCompare(a.key,b.key));',
+ ' const rank=x=>{const m=x.m,d=m.kind==="shoot"||m.kind==="destroy"?m.i:m.j;const cannonMove=m.i===c0&&top(c0)?.k==="cannon"&&m.kind==="move";const lateral=cannonMove&&k0>=0&&Math.abs(k0%5-2)>=1?Math.abs(d%5-k0%5):0;const advancing=top(m.i)?.k==="soldier"&&m.kind==="move"?Math.floor(d/5)-Math.floor(m.i/5):0;return [x.key[2],x.key[13],x.key[5],x.key[6],x.key[7],lateral,x.key[16],advancing,x.key[14],x.key[17],x.key[4]]};',
+ ' const order=[...eligible].sort((a,b)=>-tacticalCompare(rank(a),rank(b))||-tacticalCompare(a.key,b.key));',
+ ' const ids=order.map(x=>id(x.m)),chosen=learningLife.choose(stateKey,id(best),ids,oldEligible.map(x=>id(x.m)));',
+ ' const pick=eligible.find(x=>id(x.m)===chosen)?.m||best;',
+ ' const decision={stateKey,round,chosen:id(pick),base:id(best),eligible:ids,changed:id(pick)!==id(best)};',
+ ' learningTrace.push(decision);learningLife.record(decision);return pick;',
+ " }catch{learningLife.abandon();return best}",
+ '}',
+ 'function cpuAct()'
+ ].join('\n'));
+ html=exact(html,'function setup(){','function setup(){learningLife.begin();learningTrace=[];');
+ html=exact(html,'function end(){','function end(){if(turn==="black")learningLife.after(tacticalSnapshot());');
+ html=exact(html,'function finish(w,why){','function finish(w,why){learningLife.finish(w,why);');
+ return html;
+}
