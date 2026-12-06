@@ -1,12 +1,12 @@
-name: Mission 08 safety lab
+name: Mission 08 stream equivalence
 on:
   push:
-    branches: [qa/mission08-leaf]
+    branches: [qa/mission08-stream]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mission08-leaf-lab
+  group: mission08-stream-lab
   cancel-in-progress: true
 jobs:
   regression:
@@ -20,22 +20,20 @@ jobs:
         with:
           node-version: '22'
       - run: node mission08-selfplay.test.mjs
-  compare:
+  equivalence:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        pair: ['safeWatch:safeLeaf', 'safeRead:safeLeaf']
         opening: ['flank', 'contact']
-        leg: ['1', '2']
+        side: ['white', 'black']
+        depth: ['4','5']
     env:
-      LAB_PAIR: ${{ matrix.pair }}
+      LAB_STREAM: '1'
       LAB_OPENING: ${{ matrix.opening }}
-      LAB_LEG: ${{ matrix.leg }}
-      LAB_DEPTH: '5'
-      LAB_BUDGET: '180000'
-      LAB_PLIES: '60'
+      LAB_SIDE: ${{ matrix.side }}
+      LAB_DEPTH: ${{ matrix.depth }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
