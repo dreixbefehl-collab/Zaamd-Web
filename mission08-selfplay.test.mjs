@@ -363,7 +363,27 @@ function verifyFocus(){
  console.log(JSON.stringify({focusInitial:true,result}));
 }
 
-if(process.env.LAB_FOCUS==='1')verifyFocus();
+
+const earlyFixture={"job":146293094880,"opening":[{"i":27,"j":15,"kind":"move"},{"i":7,"j":12,"kind":"move"},{"i":15,"j":25,"kind":"merge"},{"i":12,"j":22,"k":16,"kind":"accelerate"},{"i":31,"j":27,"kind":"move"},{"i":16,"j":23,"k":19,"kind":"accelerate"},{"i":29,"j":24,"kind":"move"},{"i":19,"j":13,"k":7,"kind":"accelerate"}],"trace":[{"side":"white","m":{"i":27,"j":18,"kind":"move"}},{"side":"black","m":{"i":7,"j":17,"k":11,"kind":"accelerate"}},{"side":"white","m":{"i":18,"j":9,"kind":"melee"}},{"side":"black","m":{"i":8,"j":9,"kind":"melee"}},{"side":"white","m":{"i":32,"j":22,"kind":"move"}},{"side":"black","m":{"i":11,"j":18,"kind":"move"}},{"side":"white","m":{"j":17,"kind":"deploy"}},{"side":"black","m":{"i":18,"j":14,"kind":"move"}},{"side":"white","m":{"i":30,"j":18,"n":0,"kind":"whiteCoreRevive"}},{"side":"black","m":{"i":9,"j":14,"kind":"merge"}},{"side":"white","m":{"i":18,"j":14,"kind":"shoot"}},{"side":"black","m":{"i":2,"j":7,"kind":"move"}},{"side":"white","m":{"i":18,"j":9,"kind":"move"}},{"side":"black","m":{"i":14,"j":17,"kind":"shoot"}},{"side":"white","m":{"i":9,"j":14,"kind":"shoot"}},{"side":"black","m":{"i":4,"j":16,"n":0,"kind":"coreRevive"}},{"side":"white","m":{"i":25,"j":20,"kind":"move"}},{"side":"black","m":{"i":16,"j":21,"k":32,"kind":"accelerate"}},{"side":"white","m":{"i":33,"j":22,"kind":"merge"}},{"side":"black","m":{"i":32,"j":34,"kind":"melee"}}]};
+function verifyEarlyLoss(){
+ const board=make(policies.safeStream,120000);let turn='white';
+ for(const m of earlyFixture.opening){assert.ok(board.legal(turn).some(a=>moveKey(a)===moveKey(m)));assert.equal(board.apply(turn,m),null);turn=swap(turn)}
+ const own=[];
+ for(const z of earlyFixture.trace){assert.equal(z.side,turn);assert.ok(board.legal(turn).some(a=>moveKey(a)===moveKey(z.m)));if(turn==='white')own.push({state:board.snapshot(),m:z.m});board.apply(turn,z.m);turn=swap(turn)}
+ const e=own.at(-3),later=own.at(-2);board.restore(e.state);const legal=board.legal('white');
+ assert.equal(legal.length,51);assert.equal(e.state.score.white,0);assert.equal(e.state.score.black,1.5);
+ if(process.env.LAB_EARLY_GROUP==='regression'){
+  const selected=auditLoss(board,e.state,'white',e.m,6,180000);assert.equal(selected.status,'forcedLoss');
+  board.restore(later.state);const next=board.legal('white');assert.equal(next.length,46);
+  for(const m of next)assert.equal(auditLoss(board,later.state,'white',m,4,12000).status,'forcedLoss');
+  console.log(JSON.stringify({earlyRegression:true,selected,allLaterForced:next.length}));return;
+ }
+ const shard=Number(process.env.LAB_EARLY_GROUP),limit=180000;assert.ok(Number.isInteger(shard)&&shard>=0&&shard<7);
+ for(const [i,m] of legal.entries()){if(Math.floor(i/8)!==shard)continue;const proof=auditLoss(board,e.state,'white',m,6,limit);assert.ok(same(board.snapshot(),e.state));console.log(JSON.stringify({earlyCandidate:i,move:m,proof}));}
+}
+
+if(process.env.LAB_EARLY_GROUP!==undefined)verifyEarlyLoss();
+else if(process.env.LAB_FOCUS==='1')verifyFocus();
 else if(process.env.LAB_BUDGET_SAFETY==='1')verifyBudgetSafety();
 else if(process.env.LAB_STREAM==='1')verifyStream();
 else if(process.env.LAB_REGRESSION==='1')verifyLossCases();
