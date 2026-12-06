@@ -1,6 +1,6 @@
 // Isolated board-game planning. Geometry is a hypothesis; only an exhaustive
 // bounded adversarial certificate is called a proved crown gain.
-export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5,targetScore,maxEnemyScore}={}){
+export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5,targetScore,maxEnemyScore,retain=[]}={}){
  const foe=side==='white'?'black':'white',start=api.score(root);
  if(![1.5,3].includes(gain))throw Error('invalid crown objective');
  const target=targetScore??start[side]+gain, enemyLimit=maxEnemyScore??start[foe], memo=new Map();
@@ -12,7 +12,7 @@ export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5,t
   if(winner)return {status:winner===side&&s[side]>=target?'proved':'refuted'};
   // A gain must survive the opponent's intervening turn, and must not
   // trade away a crown. A terminal own win supersedes the latter condition.
-  if(turn===side&&s[side]>=target&&s[foe]<=enemyLimit)return {status:'proved'};
+  if(turn===side&&s[side]>=target&&s[foe]<=enemyLimit&&retain.every(id=>api.active(state,side,id)))return {status:'proved'};
   if(left===0)return {status:'refuted'};
   const key=api.key(state)+'|'+turn+'|'+left,old=memo.get(key);if(old)return old;
   let unknown=false,count=0,chosen=null;
@@ -70,7 +70,7 @@ export function goldenCandidates(api,state,side){
 
 // Audit one actual move, rather than rewarding a piece for being exposed.
 // The objective is fixed to the original position across every reply.
-export function auditSacrifice(api, root, side, move, {plies=4,budget=12000,gain=1.5}={}){
+export function auditSacrifice(api, root, side, move, {plies=4,budget=12000,gain=1.5,retain=[]}={}){
  const foe=side==='white'?'black':'white',start=api.score(root),target=start[side]+gain;
  const key=m=>JSON.stringify(Object.keys(m).sort().map(k=>[k,m[k]]));
  let first=null;for(const c of api.children(root,side)){if(key(c.move)===key(move)){first=c;break}}
@@ -82,7 +82,7 @@ export function auditSacrifice(api, root, side, move, {plies=4,budget=12000,gain
  for(const reply of api.children(first.state,foe)){
   if(nodes>=budget){complete=false;break}
   const loss=api.losses(first.state,reply.state,side);
-  const proof=proveCrownGain(api,reply.state,side,{plies:plies-2,budget:budget-nodes,gain,targetScore:target,maxEnemyScore:start[foe]});
+  const proof=proveCrownGain(api,reply.state,side,{plies:plies-2,budget:budget-nodes,gain,targetScore:target,maxEnemyScore:start[foe],retain});
   nodes+=proof.nodes;
   branches.push({reply:reply.move,loss,proof});
   if(proof.cut){complete=false;break}
@@ -90,4 +90,24 @@ export function auditSacrifice(api, root, side, move, {plies=4,budget=12000,gain
  const status=branches.some(b=>b.proof.status==='refuted')?'refuted':
   complete&&branches.length&&branches.every(b=>b.proof.status==='proved')?'proved':'unknown';
  return {status,branches,nodes,complete,lossBranches:branches.filter(b=>b.loss.destroyed.length||b.loss.disabled.length||b.loss.soldiers>0).length};
+}
+
+// Keep the scarce finishers whose actual geometry supplies a dual-core
+// option. This is a role constraint, not a fixed value for a named piece.
+// When there are several equivalent finishers, protect the best current
+// opportunity; if no dual-core opportunity exists, use the normal planner.
+export function strategicRoles(api,state,side,candidates){
+ const byPiece=new Map();
+ for(const h of candidates){
+  const p=api.pieces(state,side).find(p=>p.i===h.from);
+  if(!p)continue;
+  const id=p.original+':'+p.k;
+  // A currently usable range outranks a hypothetical promotion. Distance
+  // and enemy pressure are estimates, not a guaranteed route.
+  const cost=h.extra*4+h.distance+h.threats;
+  const old=byPiece.get(id);
+  if(!old||cost<old.cost)byPiece.set(id,{id,k:p.k,cost,goal:h.at});
+ }
+ const roles=[...byPiece.values()].sort((a,b)=>a.cost-b.cost||a.id.localeCompare(b.id));
+ return {roles,retain:roles.length?[roles[0].id]:[]};
 }
