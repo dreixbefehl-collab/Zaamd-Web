@@ -1,0 +1,16 @@
+name: Mission 08 CPU export QA
+on:
+  push:
+    branches: [qa/mission08-export]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-export.test.mjs
+      - run: node --check friend-worker.js
