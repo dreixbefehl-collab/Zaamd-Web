@@ -43,21 +43,42 @@ export function makePlanningLab(html){
  threats:(s,i,side)=>mapOf(s)[foe(side)].filter(a=>a.range.has(i)).length,
  enablers:(s,p,i)=>{const m=mapOf(s),threats=m[foe(p.side)].filter(a=>a.range.has(i));return m[p.side].filter(a=>a.i!==p.i&&major(a.p)&&threats.some(t=>a.range.has(t.i))).map(a=>a.i)},
  immediate:(s,p,cores)=>{const c=board(s);return [...new Set(engine.legal(s,p.side).filter(m=>m.i===p.i&&['shoot','melee','burst'].includes(m.kind)&&cores.includes(m.j)&&c[m.j].length===1).map(m=>m.j))]},
- *children(s,side){
+ *children(s,side,hints=[]){
   // Prioritize direct crown captures only for search ordering; never omit
   // an opponent reply. All actual legal moves remain in the iterator.
   const c=board(s),moves=engine.legal(s,side);
   const rank=m=>{const p=c[m.j]?.at(-1);return Number(p?.side===foe(side)&&['core_2','king','knight','emperor'].includes(p.k)&&['shoot','melee','burst'].includes(m.kind))};
-  moves.sort((a,b)=>rank(b)-rank(a));
+  const hint=m=>{
+   const landing=m.kind==='accelerate'?(m.k??m.j):m.j;
+   const moving=['move','merge','melee','suppress','accelerate'].includes(m.kind);
+   let n=0;
+   for(const h of hints){
+    const weight=1/(1+h.extra+h.distance+h.threats);
+    if(moving&&landing===h.at&&m.i===h.from)n=Math.max(n,3*weight);
+    // A different piece may occupy the goal temporarily, attack a blocker,
+    // or vacate it for the eventual attacker. These are ordering hints only.
+    if(moving&&landing===h.at&&m.i!==h.from)n=Math.max(n,weight);
+    if(h.occupant==='friendly'&&m.i===h.at&&moving&&landing!==h.at)n=Math.max(n,weight);
+    if(h.enablers.includes(m.i)&&['shoot','melee','suppress','burst'].includes(m.kind)&&mapOf(s)[foe(side)].some(t=>t.i===m.j&&t.range.has(h.at)))n=Math.max(n,2*weight);
+   }
+   return n;
+  };
+  moves.sort((a,b)=>rank(b)-rank(a)||hint(b)-hint(a));
   for(const move of moves)yield {move,state:engine.step(s,side,move)};
  }
  };
- return {engine,api,candidates:(s,side)=>goldenCandidates(api,s,side),
+ const plan=(s,side,opts)=>{
+  const candidates=goldenCandidates(api,s,side);
+  const ordered={...api,children:(state,turn)=>api.children(state,turn,state===s&&turn===side?candidates:[])};
+  return {candidates,proof:proveCrownGain(ordered,s,side,opts)};
+ };
+ return {engine,api,plan,candidates:(s,side)=>goldenCandidates(api,s,side),
  prove:(s,side,opts)=>proveCrownGain(api,s,side,opts),
  chooseBlack:(s,depth,round,opts)=>{
-  const proof=proveCrownGain(api,s,'black',opts),base=engine.baseline(s,depth,round);
+  const base=engine.baseline(s,depth,round);
+  const {proof,candidates}=plan(s,'black',opts);
   // Preserve a baseline forced match win, and never replace with an
   // unproved candidate. This is a first-stage bounded tactical planner.
-  return {move:proof.status==='proved'&&proof.move&&!(base.score>=99000)?proof.move:base.move,proof,base};
+  return {move:proof.status==='proved'&&proof.move&&!(base.score>=99000)?proof.move:base.move,proof,base,candidates};
  }};
 }
