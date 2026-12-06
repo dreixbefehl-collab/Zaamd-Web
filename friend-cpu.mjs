@@ -125,7 +125,7 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
  let growthStats=null;
  function searchGrowth(root,at){
   const side=root.turn,enemy=E.other(side),target=growthLevel;
-  const cap=[0,180,360,720,1100,1800][target],STOP={},cache=new Map();
+  const cap=[0,180,480,780,1150,1800][target],STOP={},cache=new Map();
   let work=0,completedDepth=0,best=null,bestScore=null;
   const charge=()=>{if(work>=cap)throw STOP;work++};
   const distance=(a,b)=>Math.abs(a%5-b%5)+Math.abs(Math.floor(a/5)-Math.floor(b/5));
@@ -190,15 +190,22 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   }
   try{
    const list=children(root,true);
+   // Preserve the established GAMER's immediate tactical priorities as
+   // the safe fallback. Do not let an unfinished deeper search replace it.
+   for(const c of list)c.base=rank(c.n,side,true);
+   list.sort((a,b)=>compare(b.base,a.base)||b.v-a.v||(a.id<b.id?-1:a.id>b.id?1:0));
    if(list.length){best=list[0].a;bestScore=list[0].v;completedDepth=1;}
+   // Full root generation, then a small set of promising alternatives.
+   // Finish one full round of comparison before increasing depth.
+   const candidates=list.slice(0,Math.min(list.length,4));
    for(let depth=2;depth<=target&&Math.abs(bestScore??0)<900000;depth++){
     let value=-Infinity,move=null;
-    for(const c of list){
+    for(const c of candidates){
      const v=search(c.n,depth-1,value,Infinity,1,c.v);
      if(v>value){value=v;move=c.a}
     }
     if(move){best=move;bestScore=value;completedDepth=depth}
-    list.sort((a,b)=>Number(JSON.stringify(b.a)===JSON.stringify(best))-Number(JSON.stringify(a.a)===JSON.stringify(best))||b.v-a.v||(a.id<b.id?-1:a.id>b.id?1:0));
+    candidates.sort((a,b)=>Number(JSON.stringify(b.a)===JSON.stringify(best))-Number(JSON.stringify(a.a)===JSON.stringify(best))||compare(b.base,a.base)||(a.id<b.id?-1:a.id>b.id?1:0));
    }
   }catch(e){if(e!==STOP)throw e}
   growthStats={target,completedDepth,work,cap,score:bestScore};
