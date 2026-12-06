@@ -111,7 +111,19 @@ function withLazyLeaf(h){
  return h;
 }
 
-const policies={safeLeaf:[7,5,60,100,35,0,0],safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
+
+// Preserve safeLeaf order and budget; construct child states only on demand.
+function withStreamLeaf(h){
+ const patch=(a,b)=>{assert.equal(h.split(a).length,2);h=h.replace(a,()=>b)};
+ patch('const list=depth===1?(()=>{tick();const opts=api.children(s);opts.sort((a,b)=>Number(b.id===old?.id)-Number(a.id===old?.id));return opts})():children(s,max,old?.id);if(!list.length)return v;',
+ 'const list=depth===1?(()=>{tick();if(api.leafChildren)return api.leafChildren(s,old?.id);const opts=api.children(s);opts.sort((a,b)=>Number(b.id===old?.id)-Number(a.id===old?.id));return opts})():children(s,max,old?.id);if(list.length===0)return v;');
+ patch('if(cache.size<24000)cache.set(key,{v:result,id,flag:result<=a0?2:result>=b0?1:0});return result;', 'if(id===null)return v;if(cache.size<24000)cache.set(key,{v:result,id,flag:result<=a0?2:result>=b0?1:0});return result;');
+ patch('function children(s){\n  if(s.winner)return [];', 'function* leafChildren(s,preferred){\n  if(s.winner)return;\n  tacticalRestore(s.board);turn=s.side;const opts=s.side===\'black\'?cpuCandidates():tacticalReplies();\n  const ordered=opts.length?opts:[null];ordered.sort((a,b)=>Number(JSON.stringify(b)===preferred)-Number(JSON.stringify(a)===preferred));\n  const next=s.side===\'black\'?\'white\':\'black\',nr=s.r+(s.side===\'black\'?1:0);\n  for(const m of ordered){tacticalRestore(s.board);turn=s.side;if(m)(s.side===\'black\'?cpuApply:tacticalApply)(m);const winner=crownWinner()||(timed&&s.side===\'white\'&&s.r>=LIMIT?\'black\':null);yield {id:JSON.stringify(m),move:m,state:{board:tacticalSnapshot(),side:next,r:nr,winner}}}\n }\n function children(s){\n  if(s.winner)return [];');
+ patch('terminal:s=>s.winner!==null,children,key:', 'terminal:s=>s.winner!==null,children,leafChildren,key:');
+ return h;
+}
+
+const policies={safeStream:[7,5,60,100,35,0,0],safeLeaf:[7,5,60,100,35,0,0],safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -122,9 +134,10 @@ function mirrorMove(m){
 }
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 function make(weights,budget){
- let h=(weights===policies.safeWatch||weights===policies.safeRead||weights===policies.safeLeaf)?withPartialSafety(html):html;
+ let h=(weights===policies.safeWatch||weights===policies.safeRead||weights===policies.safeLeaf||weights===policies.safeStream)?withPartialSafety(html):html;
  if(weights===policies.safeRead)h=withDepthHints(h);
- if(weights===policies.safeLeaf)h=withLazyLeaf(h);
+ if(weights===policies.safeLeaf||weights===policies.safeStream)h=withLazyLeaf(h);
+ if(weights===policies.safeStream)h=withStreamLeaf(h);
  if(weights.some(Boolean))h=h.replace(baseLine,()=>{
  const extension=weights.slice(4).some(Boolean)?survivalFeatures:'';
  const add=extension?'+survivalFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights.slice(4))+'[i],0)':'';
@@ -152,7 +165,7 @@ function make(weights,budget){
  const fn=new Function('return '+code.slice(code.indexOf('export function ')+7).replace(/;\s*$/,''))();
  const els=new Map(),document={body:element(),getElementById(id){if(!els.has(id))els.set(id,element());return els.get(id)},createElement:element,createTextNode(s){return {textContent:s}},querySelectorAll(){return []}};
  const window={localStorage:{getItem(){return null},setItem(){}},ZaamdBattleSound:{unlock(){},isEnabled(){return false},play(){}},addEventListener(){}};
- return fn({document,window,setTimeout:()=>1,clearTimeout(){},clearInterval(){},confirm:()=>true,chargeWork(){}}).lab;
+ let work=0;const lab=fn({document,window,setTimeout:()=>1,clearTimeout(){},clearInterval(){},confirm:()=>true,chargeWork(){work++}}).lab;lab.rangeWork=()=>work;return lab;
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const moveKey=m=>Object.keys(m).sort().map(k=>k+':'+m[k]).join('|');
@@ -275,7 +288,7 @@ function verifyLossCases(){
   board.restore(e.state);assert.ok(board.legal(fixture.side).some(a=>moveKey(a)===moveKey(alt)));
   assert.equal(auditLoss(board,e.state,fixture.side,alt,horizon,30000).status,'notForcedWithinHorizon');
   if(first){
-   for(const name of ['safeNet','safeWatch','safeRead','safeLeaf']){
+   for(const name of ['safeNet','safeWatch','safeRead','safeLeaf','safeStream']){
     const bot=make(policies[name],180000);bot.restore(e.state);const result=bot.choose(fixture.side,5,own.length-1+2),move=mirrorMove(result.move);
     assert.ok(same(bot.snapshot(),e.state));board.restore(e.state);assert.ok(board.legal(fixture.side).some(a=>moveKey(a)===moveKey(move)));
     const proof=auditLoss(board,e.state,fixture.side,move,4,30000);
