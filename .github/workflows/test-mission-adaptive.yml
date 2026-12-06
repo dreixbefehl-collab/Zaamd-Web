@@ -98,3 +98,13 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: CHROME_BIN="$(command -v google-chrome)" node mission05-candidate-real-ui.test.mjs
+  candidate-worker-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node mission05-candidate-worker-local.test.mjs
