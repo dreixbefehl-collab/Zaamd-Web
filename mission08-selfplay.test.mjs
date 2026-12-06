@@ -42,6 +42,7 @@ const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
  if(!m)return null;
  const n={...m};for(const k of ['i','j','k'])if(Number.isInteger(n[k]))n[k]=mirrorIndex(n[k]);
+ if(n.kind==='deploy')delete n.i;
  n.kind=({coreLv:'whiteCoreLv',coreRevive:'whiteCoreRevive',whiteCoreLv:'coreLv',whiteCoreRevive:'coreRevive'})[n.kind]??n.kind;return n;
 }
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
