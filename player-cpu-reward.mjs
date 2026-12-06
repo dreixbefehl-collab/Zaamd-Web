@@ -71,7 +71,7 @@ export function issueLightCpuTicket(p,input,now){
  const previous=p.cpuTicket;if(previous&&(now<previous.issuedAt||now-previous.issuedAt<MIN_ISSUE_INTERVAL))return {error:'retry_later'};
  const {difficulty,cpuUnit}=input,level=difficulty==='GAMER'?cpuGrowthLevel(p,cpuUnit):1;
  const t={mode:'light-v1',id:randomBytes(16).toString('hex'),playerId:p.id,difficulty,cpuUnit,level,amount:difficulty==='GAMER'?5*level:0,issuedAt:now,expiresAt:now+TICKET_TTL};
- p.cpuTicket=t;return {ticket:{mode:t.mode,id:t.id,playerId:p.id,difficulty,cpuUnit,level,amount:t.amount,expiresAt:t.expiresAt}};
+ p.cpuTicket=t;return {ticket:{mode:t.mode,id:t.id,playerId:p.id,difficulty,cpuUnit,level,amount:t.amount,expiresAt:t.expiresAt,levels:Object.fromEntries(CPU_GROWTH_UNITS.map(u=>[u,cpuGrowthLevel(p,u)]))}};
 }
 export function claimLightCpuWin(p,id,now){
  const found=lookupCpuTicket(p,id,now);if(found.error)return found;
