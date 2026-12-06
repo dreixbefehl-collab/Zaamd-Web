@@ -6,7 +6,7 @@ import {registerPlayer} from './player-account.mjs';
 import {accountRequest} from './player-service.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {engine,winningFixture} from './friend-cpu-fixture.test.mjs';
-const fixture=winningFixture(),now=Date.now(),players=[];
+const fixture=winningFixture('NORMAL',{selectedCpuUnit:'KNIGHT',playerUnit:'KING',playerSide:'white'}),now=Date.now(),players=[];
 const registration=await registerPlayer(players,'ブラウザ試験','test password',now);
 const db=new Map([['players-v2',players]]);
 const storage={async transaction(fn){const copy=structuredClone(db);const result=await fn({get:async k=>structuredClone(copy.get(k)),put:async(k,v)=>copy.set(k,structuredClone(v))});db.clear();for(const [k,v] of copy)db.set(k,v);return result}};
@@ -51,8 +51,8 @@ try{
  });
  await page.goto('https://reward.invalid/test?online=1');
  const cpu=page.frameLocator('#practiceFrame');
- await cpu.getByText('ジャンケン 第1回').waitFor();
- await cpu.locator('#cpuDifficulty').selectOption('NORMAL');
+ await cpu.locator('#cpuStart').waitFor();
+ await cpu.locator('#cpuDifficulty').selectOption('NORMAL');assert.equal(ticketCount,0);await cpu.locator('#cpuStart').click();
  await cpu.locator('#cpuLabel[data-reward-state="勝利でチップ獲得"]').waitFor({state:'attached'});assert.equal(await cpu.locator('#cpuLabel').isVisible(),false);
  const frame=page.frames().find(f=>f.url().includes('/practice?'));
  assert.ok(frame);
@@ -70,8 +70,8 @@ try{
  // A reload of the same tab must preserve the proof and prevent a new ticket from replacing it.
  await page.reload();
  await page.getByText('未確定のCPU戦報酬があります。',{exact:true}).waitFor();
- await page.frameLocator('#practiceFrame').getByText('前の報酬が未確定：今回の報酬対象外',{exact:false}).waitFor();
- assert.equal(ticketCount,2);
+ await page.frameLocator('#practiceFrame').locator('#cpuStart').click();await page.frameLocator('#practiceFrame').getByText('前の報酬が未確定：今回の報酬対象外',{exact:false}).waitFor();
+ assert.equal(ticketCount,1);
  await page.locator('#pendingCpuRewardRetry').click();
  await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
  assert.equal(claims.length,2);assert.deepEqual(claims[1],claims[0]);
@@ -83,7 +83,7 @@ try{
  await page.evaluate(proof=>sessionStorage.setItem('zaamd-rejected-cpu-reward-v1',JSON.stringify({proof,code:'invalid_proof / invalid_input',at:Date.now()})),claims[0]);
  await page.reload();
  await page.getByText('未確定のCPU戦報酬があります。',{exact:true}).waitFor();
- assert.equal(ticketCount,2);
+ assert.equal(ticketCount,1);
  await page.locator('#pendingCpuRewardRetry').click();
  await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
  assert.equal(claims.length,3);assert.equal(db.get('players-v2')[0].chips,1);
