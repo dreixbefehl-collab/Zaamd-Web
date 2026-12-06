@@ -1,0 +1,16 @@
+name: MISSION 08 planning QA
+on:
+  push:
+    branches: [qa/mission08-planning]
+permissions:
+  contents: read
+jobs:
+  planning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-planning.test.mjs
