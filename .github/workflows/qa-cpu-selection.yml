@@ -17,6 +17,7 @@ jobs:
           node friend-cpu.test.mjs
           node friend-cpu-replay.test.mjs
           node player-cpu-reward.test.mjs
+          node player-cpu-light.test.mjs
           node player-integration.test.mjs
   mobile:
     runs-on: ubuntu-latest
