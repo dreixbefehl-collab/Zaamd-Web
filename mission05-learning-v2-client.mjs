@@ -121,7 +121,7 @@ export function withMission05LearningV2(html){
  ' const order=[...eligible].sort((a,b)=>-tacticalCompare(rank(a),rank(b))||-tacticalCompare(a.key,b.key));',
  ' const ids=order.map(x=>id(x.m)),learned=learningLife.choose(stateKey,id(best),ids,oldEligible.map(x=>id(x.m)));',
  ' const initialPick=eligible.find(x=>id(x.m)===learned)||eligible.find(x=>id(x.m)===id(best));',
- ' const prior=mission05Moves.slice(-2),novel=x=>!prior.includes(id(x.m))&&!mission05Positions.has(x.post);',
+ ' const prior=mission05Moves.slice(-2),novel=x=>(!["move","merge","transform"].includes(x.m.kind)||!prior.includes(id(x.m)))&&!mission05Positions.has(x.post);',
  ' const repeat=initialPick&&!novel(initialPick);',
  ' const alternative=repeat?order.find(novel):null;',
  ' const selected=alternative||initialPick,pick=selected?.m||best;',
