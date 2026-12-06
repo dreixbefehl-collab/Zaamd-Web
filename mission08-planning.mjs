@@ -1,14 +1,15 @@
 // Isolated board-game planning. Geometry is a hypothesis; only an exhaustive
 // bounded adversarial certificate is called a proved crown gain.
-export function proveCrownGain(api, root, side, {plies=4,budget=12000}={}){
+export function proveCrownGain(api, root, side, {plies=4,budget=12000,gain=1.5}={}){
  const foe=side==='white'?'black':'white',start=api.score(root);
- const target=start[side]+1.5, memo=new Map();
+ if(![1.5,3].includes(gain))throw Error('invalid crown objective');
+ const target=start[side]+gain, memo=new Map();
  let nodes=0,cut=false;
  const tick=()=>{if(nodes>=budget){cut=true;return false}nodes++;return true};
  function visit(state,turn,left){
   if(!tick())return {status:'unknown'};
   const winner=api.winner(state),s=api.score(state);
-  if(winner)return {status:winner===side?'proved':'refuted'};
+  if(winner)return {status:winner===side&&s[side]>=target?'proved':'refuted'};
   // A gain must survive the opponent's intervening turn, and must not
   // trade away a crown. A terminal own win supersedes the latter condition.
   if(turn===side&&s[side]>=target&&s[foe]<=start[foe])return {status:'proved'};
@@ -29,7 +30,7 @@ export function proveCrownGain(api, root, side, {plies=4,budget=12000}={}){
   return out;
  }
  const result=visit(root,side,plies);
- return {...result,nodes,cut,plies,target};
+ return {...result,nodes,cut,plies,target,gain};
 }
 
 // The adapter supplies ranges from the actual game, at the actual piece,
@@ -59,6 +60,7 @@ export function goldenCandidates(api,state,side){
     placement,currentLevelRange:cores.every(i=>actual.includes(i)),distance,
     occupant:api.occupant(state,at,piece),threats:api.threats(state,at,side),
     enablers:api.enablers(state,piece,at),
+    frontage:api.frontage(state,at,side),
     // Only current legal attacks on a bare core, not a geometric projection.
     immediate:at===piece.i?api.immediate(state,piece,cores):[]});
   }
