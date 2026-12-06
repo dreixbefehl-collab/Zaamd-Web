@@ -4,6 +4,11 @@ on:
     branches: [qa/mission05-final-regression, qa/mission05-explore-new-routes, qa/mission05-adversarial-depth, qa/mission05-knight-form-threat, qa/mission05-learning-search-link, qa/mission-growth-all, main]
     paths:
       - mission05-learning-v2-client.mjs
+      - mission-growth-client.mjs
+      - mission-growth.test.mjs
+      - mission-reward-*.mjs
+      - player-mission-*.mjs
+      - player-service*.mjs
       - mission05.html
       - mission05.test.mjs
       - friend-worker.js
@@ -28,6 +33,15 @@ jobs:
           node-version: '22'
       - run: node --test mission05.test.mjs mission05-exploration.test.mjs mission05-loss-only.test.mjs mission05-adversarial.test.mjs
       - run: node mission05-adapt-integrated.test.mjs
+  all-missions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mission-growth.test.mjs mission-reward-config.test.mjs mission-reward-client.test.mjs player-mission-reward.test.mjs player-mission-service.test.mjs player-service.test.mjs
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 18

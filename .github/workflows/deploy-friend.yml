@@ -13,6 +13,7 @@ on:
       - mission*.html
       - mission-reward-*.mjs
       - mission05-learning*.mjs
+      - mission-growth*.mjs
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
@@ -89,6 +90,11 @@ jobs:
           node rear-line-release-config.test.mjs
           node mission05-learning-client.test.mjs
           node player-service.test.mjs
+          node player-mission-reward.test.mjs
+          node player-mission-service.test.mjs
+          node mission-reward-config.test.mjs
+          node mission-reward-client.test.mjs
+          node mission-growth.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
       - name: Test mobile browser without production traffic
@@ -133,6 +139,14 @@ jobs:
           grep -Fq 'zaamd-web.mission05.similarity.v5' /tmp/mission05-live.html
           grep -Fq 'function missionPlan(' /tmp/mission05-live.html
           ! grep -Fq 'window.learningTest' /tmp/mission05-live.html
+      - name: Verify all adaptive mission overlays and one-time balance adjustment
+        run: |
+          for mission in mission02 mission03 mission04 mission06 mission07 mission08 mission08win; do
+            curl --fail --silent --show-error --max-time 15 "https://zaamd-friend.zaamd-support.workers.dev/rear-mission/$mission.html" -o /tmp/mission-growth-live.html
+            grep -Fq "const missionGrowthId=\"$mission\"" /tmp/mission-growth-live.html
+            grep -Fq 'window.ZaamdMissionGrowthStatus' /tmp/mission-growth-live.html
+          done
+          curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);console.log("Owner balance adjustment status:",v.ownerBalanceCorrection);if(!["corrected","not_matched"].includes(v.ownerBalanceCorrection))process.exit(1)})'
       - name: Verify two independent live sessions
         if: steps.credentials.outputs.ready == 'true'
         run: node friend-live.test.mjs
