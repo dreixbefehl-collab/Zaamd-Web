@@ -2,6 +2,9 @@
 // No production files, deployment, accounts, storage, or reward requests.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {generateMissionReplay} from './mission-replay-generator.mjs';
+import {withMission05Learning} from './mission05-learning-client.mjs';
+import {Script} from 'node:vm';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const mod=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
 const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,a.slice(0,90));return s.replace(a,()=>b)};
@@ -34,7 +37,14 @@ function formationMetrics(map){
 `;
 async function make(mode,limit){
  let s=original;
- if(limit===15){s=exact(s,'const LIMIT=10;','const LIMIT=15;');s=exact(s,"victory('10ターン生存した')","victory('15ターン生存した')");}
+ if(mode==='candidate'){
+  const html=read('mission05-candidate.html');
+  assert.ok(html.includes('const LIMIT=15;')&&html.includes(layout));
+  assert.ok(!html.includes('10ターン'));
+  const injected=withMission05Learning(html);
+  for(const [,script] of injected.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(script);
+  s=generateMissionReplay(html,'mission05');
+ }else if(limit===15){s=exact(s,'const LIMIT=10;','const LIMIT=15;');s=exact(s,"victory('10ターン生存した')","victory('15ターン生存した')");}
  if(mode==='guard'){
   s=exact(s,"cells[j].length===1&&!(p.k==='soldier'&&bossKinds.includes(q.k))","cells[j].length===1");
   s=exact(s,'function cpuChoose(){',`function canFinishKnight(){
@@ -92,7 +102,7 @@ async function make(mode,limit){
   }
   function cpuChoose(){`);
  }
- if(mode!=='base'){
+ if(mode!=='base'&&mode!=='candidate'){
   s=exact(s,'function cpuChoose(){',formation+'\nfunction cpuChoose(){');
   const old='const key=[-danger,remaining[1],remaining[2],own[2],remaining[3],own[3],...safe,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];';
   // Keep terminal safety first. Compare geometry rather than rewarding an action type.
@@ -158,13 +168,18 @@ function run(make,policy,seed,limit){
 }
 const results=[];
 const modes=['base','purpose','purposeSafe'];
-for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard']:modes)){
+for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard','candidate']:modes)){
  const create=await make(mode,limit);
  for(const policy of ['escape','attack','mixed'])for(const seed of [7,61,311,27011])results.push({limit,mode,policy,seed,...run(create,policy,seed,limit)});
 }
-for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard']:modes)){
+for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard','candidate']:modes)){
  const a=results.filter(x=>x.limit===limit&&x.mode===mode),done=a.filter(x=>x.complete);
  assert.ok(done.every(x=>x.round<=limit),'turn ceiling');
  console.log(JSON.stringify({limit,mode,total:a.length,complete:done.length,cpuWins:done.filter(x=>x.winner==='black').length,playerWins:done.filter(x=>x.winner==='white').length,deploys:done.reduce((s,x)=>s+x.deploys,0),soldierActions:done.reduce((s,x)=>s+x.soldierActions,0),merges:done.reduce((s,x)=>s+x.merges,0),rows:a}));
 }
+const guard=results.filter(x=>x.mode==='guard').map(({mode,...x})=>x);
+const candidate=results.filter(x=>x.mode==='candidate').map(({mode,...x})=>x);
+assert.equal(candidate.length,12);assert.ok(candidate.every(x=>x.complete));
+assert.deepEqual(candidate,guard,'actual HTML must match validated evaluator exactly');
+console.log('Candidate HTML replay parity and learning injection syntax verified.');
 console.log('Offline paired 10/15-turn comparison; original layout and other missions unchanged. Neither a forced-win proof nor release approval.');
