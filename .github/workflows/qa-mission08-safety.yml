@@ -1,12 +1,12 @@
 name: Mission 08 safety lab
 on:
   push:
-    branches: [qa/mission08-safety]
+    branches: [qa/mission08-leaf]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mission08-safety-lab
+  group: mission08-leaf-lab
   cancel-in-progress: true
 jobs:
   regression:
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: ['safeWatch:safeRead', 'crown:safeRead']
+        pair: ['safeWatch:safeLeaf', 'safeRead:safeLeaf']
         opening: ['flank', 'contact']
         leg: ['1', '2']
     env:
