@@ -1,6 +1,6 @@
 import {withMissionGrowth} from './mission-growth-client.mjs';
 import {generateMissionReplay} from './mission-replay-generator.mjs';
-import {goldenCandidates,proveCrownGain,auditSacrifice} from './mission08-planning.mjs';
+import {goldenCandidates,proveCrownGain,auditSacrifice,strategicRoles} from './mission08-planning.mjs';
 // QA only. Use the exact published game rules, without browser/network effects.
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 export function makePlanningLab(html){
@@ -60,6 +60,7 @@ export function makePlanningLab(html){
  };
  const api={
  key:s=>s,score:s=>JSON.parse(s).score,
+ active:(s,side,id)=>board(s).some(a=>{const p=a.at(-1);return major(p)&&p.side===side&&p.original+':'+p.k===id}),
  losses:(before,after,side)=>{
   const a=JSON.parse(before),b=JSON.parse(after);
   const count=(x,pred)=>x.cells.flat().filter(pred).length;
@@ -126,19 +127,22 @@ export function makePlanningLab(html){
  prove:(s,side,opts)=>proveCrownGain(api,s,side,opts),
  chooseBlack:(s,depth,round,opts)=>{
   const base=engine.baseline(s,depth,round);
-  const {proof,candidates}=plan(s,'black',opts);
+  const candidates=goldenCandidates(api,s,'black');
+  const roles=strategicRoles(api,s,'black',candidates);
+  const protectedOpts={...opts,retain:roles.retain};
+  const {proof}=plan(s,'black',protectedOpts);
   // Preserve a baseline forced match win, and never replace with an
   // unproved candidate. This is a first-stage bounded tactical planner.
   let move=base.move,audit=null,alternative=null;
   if(proof.status==='proved'&&proof.move&&!(base.score>=99000)){
-   audit=auditSacrifice(api,s,'black',proof.move,opts);
+   audit=auditSacrifice(api,s,'black',proof.move,protectedOpts);
    if(audit.status==='proved'){
-    if(base.move&&JSON.stringify(base.move)!==JSON.stringify(proof.move))alternative=auditSacrifice(api,s,'black',base.move,opts);
+    if(base.move&&JSON.stringify(base.move)!==JSON.stringify(proof.move))alternative=auditSacrifice(api,s,'black',base.move,protectedOpts);
     // If the ordinary choice can force the same goal, do not override it
     // merely to introduce a sacrifice. Otherwise use the verified move.
     if(alternative?.status!=='proved')move=proof.move;
    }
   }
-  return {move,proof,base,candidates,audit,alternative};
+  return {move,proof,base,candidates,audit,alternative,roles};
  }};
 }
