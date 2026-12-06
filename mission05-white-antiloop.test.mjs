@@ -42,15 +42,24 @@ const selector=`
  // White test opponent only: when A,B,A or A,A would repeat, select a
  // different legal move of the same immediate safety class. A winning
  // action never enters this branch. Do not manufacture an unsafe move.
- if(!sideIsBlack&&whiteAntiLoop&&(learned===twoAgo||learned===previous)){
-  const alternative=order.find(x=>id(x.m)!==previous&&id(x.m)!==twoAgo);
-  if(alternative){chosen=alternative.m;loopBreak=true}
-  else loopBlocked=true;
+ if(!sideIsBlack&&whiteAntiLoop){
+  const repeats=id(chosen)===twoAgo||id(chosen)===previous;
+  // Longer cycles must not replace a two-action loop. Compare the actual
+  // board after the white action, not only the action's name or coordinates.
+  const seenAfter=m=>whitePositions.has(previewWhite(m));
+  const revisit=seenAfter(chosen);
+  if(repeats||revisit){
+   const distinct=order.filter(x=>id(x.m)!==previous&&id(x.m)!==twoAgo);
+   const alternative=distinct.find(x=>!seenAfter(x.m))||distinct[0];
+   if(alternative){chosen=alternative.m;loopBreak=true}
+   else loopBlocked=true;
+  }
  }
  const decision={stateKey,chosen:id(chosen),base:id(best),eligible:order.map(x=>id(x.m)),changed:learned!==id(best)&&!loopBreak,trial:false,loopBreak,loopBlocked};
  `;
 const helper=`
-let memoryBlack=new Map(),memoryWhite=new Map(),traceBlack=[],traceWhite=[],whiteMoves=[],whiteAntiLoop=false;
+let memoryBlack=new Map(),memoryWhite=new Map(),traceBlack=[],traceWhite=[],whiteMoves=[],whitePositions=new Set(),whiteAntiLoop=false;
+function previewWhite(m){const saved=tacticalSnapshot();try{tacticalApply(m);return tacticalSnapshot()}finally{tacticalRestore(saved)}}
 function learnedPick(ranked,best,bestKey,initial,learningMemory,learningTrace){
 `+selector+`
  const saved=tacticalSnapshot(),side=learningTrace===traceBlack?'black':'white';
@@ -95,8 +104,8 @@ function whiteChoose(policy,seed){
  if(!ranked.length)return null;
  const forced=policy==='video'?(round===1?{i:27,j:19,kind:'move'}:round===2?{i:19,j:19,kind:'transform',form:2}:null):null;
  const legal=forced&&ranked.find(x=>JSON.stringify(x.m)===JSON.stringify(forced));
- if(legal){whiteMoves.push(JSON.stringify(legal.m));return legal.m}
- const {m,key}=ranked[0];const chosen=key[0]===1?m:learnedPick(ranked,m,key,initial,memoryWhite,traceWhite);whiteMoves.push(JSON.stringify(chosen));return chosen;
+ if(legal){whiteMoves.push(JSON.stringify(legal.m));whitePositions.add(previewWhite(legal.m));return legal.m}
+ const {m,key}=ranked[0];const chosen=key[0]===1?m:learnedPick(ranked,m,key,initial,memoryWhite,traceWhite);whiteMoves.push(JSON.stringify(chosen));whitePositions.add(previewWhite(chosen));return chosen;
 }
 `;
 let source=generateMissionReplay(html,'mission05');
