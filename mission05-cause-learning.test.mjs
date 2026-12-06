@@ -31,7 +31,7 @@ function learnedPick(ranked,best,bestKey,initial,learningMemory,learningTrace){
 `+selector+`
  const saved=tacticalSnapshot(),side=learningTrace===traceBlack?'black':'white';
  try{
-  tacticalApply(chosen);
+  if(side==='black')cpuApply(chosen);else tacticalApply(chosen);
   const map=tacticalMap(),k=knightIndex(),c=bossIndex('cannon'),i=side==='black'?c:k;
   const own=side==='black'?map.black:map.white,enemy=side==='black'?map.white:map.black;
   const ownRange=side==='black'?map.blackRange:map.whiteRange;
