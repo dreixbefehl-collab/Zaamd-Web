@@ -9,22 +9,16 @@ concurrency:
   group: mission08-safety-lab
   cancel-in-progress: true
 jobs:
-  compare:
+  audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        pair: ['crown:safeNet', 'crown:contain', 'base:safeNet', 'base:contain']
-        opening: ['initial', 'central']
-        leg: ['1', '2']
+        job: ['146273720221', '146273720279', '146273720414']
     env:
-      LAB_PAIR: ${{ matrix.pair }}
-      LAB_OPENING: ${{ matrix.opening }}
-      LAB_LEG: ${{ matrix.leg }}
-      LAB_DEPTH: '5'
-      LAB_BUDGET: '180000'
-      LAB_PLIES: '60'
+      LAB_AUDIT: '1'
+      LAB_AUDIT_JOB: ${{ matrix.job }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
