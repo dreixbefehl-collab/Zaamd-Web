@@ -1,5 +1,5 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
-import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket} from './player-cpu-reward.mjs';
+import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,issueLightCpuTicket,claimLightCpuWin} from './player-cpu-reward.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear} from './player-mission-reward.mjs';
 // Bounded daily reservation ceiling. Unused same-day settlement slots can be
 // reclaimed only when the same account replaces its outstanding ticket.
@@ -15,7 +15,7 @@ export async function purgeInactive(storage,now=Date.now()){
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
 export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
- if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
+ if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','cpuStart','cpuWin','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
@@ -50,6 +50,26 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     return fail(outcome.error==='retry_later'?429:409,outcome.error);
    }
    return {...ok(outcome),session};
+  }
+  // New CPU matches use the same reservation/settlement model as missions.
+  if(['cpuStart','cpuWin'].includes(action)){
+   const p=sessionPlayer(players,session,now,false);
+   if(!p)return fail(401,'invalid_credential');
+   let outcome;
+   if(action==='cpuStart'){
+    let budget=await tx.get(CPU_BUDGET);
+    if(!budget||budget.day!==day)budget={day,requests:0};
+    const previous=p.cpuTicket;
+    const reclaim=previous?.mode==='light-v1'&&previous.reservedDay===day&&!previous.result?1:0;
+    if(budget.requests+2-reclaim>DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
+    outcome=issueLightCpuTicket(p,input,now);
+    if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+    p.cpuTicket.reservedDay=day;budget.requests+=2-reclaim;await tx.put(CPU_BUDGET,budget);
+   }else{
+    outcome=claimLightCpuWin(p,input.id,now);
+    if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   }
+   sessionPlayer(players,session,now);await tx.put(KEY,players);return {...ok(outcome),session};
   }
   // Independent lightweight mission budget; no CPU verifier or proof lease.
   if(['missionTicket','missionClaim'].includes(action)){
