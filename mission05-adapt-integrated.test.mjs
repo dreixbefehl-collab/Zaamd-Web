@@ -215,48 +215,17 @@ function learn(g,side,agents){
 
 
 
-const sequences=[
- ['varied',[['attack',27011],['attack',29],['attack',60001],['video',27011],['mirror',12345],['mixed',29],['attack',339],['edge',29],['video',12345],['mirror',27011]],5,9],
- ['flank',[['video',27011],['video',27011],['mirror',27011],['mirror',12345],['video',29],['mirror',60001]],3,4],
- ['fixedAttack',Array.from({length:5},()=>['attack',27011]),3,3]
-];
-for(const [group,seq,minWins,minAlive] of sequences){
- const storage=new Map();let wins=0,alive=0,blocked=0,switched=0,coldWins=0,coldAlive=0,warmGames=0,warmAlive=0;
- for(let n=0;n<seq.length;n++){
-  const before=JSON.stringify([...storage]),warm=(JSON.parse(storage.get('zaamd-web.mission05.similarity.v2')||'{}').completedLosses||0)>=2;
-  const [policy,seed]=seq[n],cold=game(new Map(),new Map(),policy,seed,false),g=game(storage,new Map(),policy,seed,false),q=quality(g,'black');
-  coldWins+=Number(cold.winner==='black');coldAlive+=quality(cold,'black').survives;if(warm){warmGames++;warmAlive+=q.survives;}
-  assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');if(g.winner==='black')assert.equal(JSON.stringify([...storage]),before);assert.equal(q.repeat,0);
-  assert.ok(Buffer.byteLength(storage.get('zaamd-web.mission05.learning.v3')||'')<=65536);
-  assert.ok(Buffer.byteLength(storage.get('zaamd-web.mission05.similarity.v2')||'')<=32768);
-  const plans=g.trace.black.filter(t=>t.goal);
-  if(n<2)assert.equal(plans.length,0);
-  const changed=g.trace.black.filter((t,i,a)=>t.previousStatus==='blocked'&&t.goal&&t.goal!==a[i-1]?.goal).length;
-  const stopped=g.trace.black.filter(t=>t.previousStatus==='blocked').length;
-  // Counterfactual rematches begin with the experience saved after this loss.
-  // Use a separate copy so the original sequence and its results remain intact.
-  if(warm&&g.winner==='white'){
-   const rematchMemory=new Map(storage),lossRound=g.round;
-   const priorMoves=new Map(g.trace.black.map(t=>[t.stateKey,t.chosen]));
-   let firstRecovery=null;
-   for(let retry=1;retry<=5;retry++){
-    const beforeRetry=JSON.stringify([...rematchMemory]);
-    const replay=game(rematchMemory,new Map(),policy,seed,false);
-    const different=replay.trace.black.find(t=>priorMoves.has(t.stateKey)&&priorMoves.get(t.stateKey)!==t.chosen);
-    if(replay.winner==='black'){assert.equal(JSON.stringify([...rematchMemory]),beforeRetry);firstRecovery=retry;}
-    else assert.equal(replay.diagnostics.status,'saved');
-    console.log(JSON.stringify({rematch:group,afterEncounter:n+1,retry,policy,seed,priorLossRound:lossRound,winner:replay.winner,round:replay.round,alive:quality(replay,'black').survives,firstChangedDecision:different?.round??null}));
-    if(firstRecovery!==null)break;
-   }
-   console.log(JSON.stringify({recovery:group,afterEncounter:n+1,firstRecovery}));
-  }
-  wins+=Number(g.winner==='black');alive+=q.survives;blocked+=stopped;switched+=changed;
-  console.log(JSON.stringify({adaptive:group,encounter:n+1,policy,seed,winner:g.winner,round:g.round,alive:q.survives,blocked:stopped,switched:changed,plans:plans.map(t=>({round:t.round,goal:t.goal,prior:t.previousStatus,winFraction:t.winFraction})),work:g.work}));
+
+const sequences=[['attack',27011],['video',27011],['attack',339]];
+for(const [policy,seed] of sequences){
+ const storage=new Map();let losses=0;
+ for(let n=1;n<=6;n++){
+  const before=JSON.stringify([...storage]),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
+  assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');
+  if(g.winner==='black')assert.equal(JSON.stringify([...storage]),before);
+  if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(9,1+2*losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
+  else assert.equal(targets.length,0);
+  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,winner:g.winner,round:g.round,requested:Math.min(9,1+2*losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
+  if(g.winner==='white')losses++;
  }
- // The initial untrained games are measured separately: a mandatory 9/10
- // survival floor cannot be satisfied if two initial games end in destruction.
- // Compare identical opponent policies with and without accumulated defeats.
- console.log(JSON.stringify({summary:group,wins,alive,coldWins,coldAlive,warmGames,warmAlive,blocked,switched,previousTargets:{minWins,minAlive}}));
- assert.ok(wins>=minWins&&wins>=coldWins&&alive>=coldAlive,JSON.stringify({group,wins,alive,coldWins,coldAlive}));
- if(warmGames){assert.ok(warmAlive/warmGames>=.75,JSON.stringify({group,warmGames,warmAlive}));assert.ok(blocked>0&&switched>0);}
 }

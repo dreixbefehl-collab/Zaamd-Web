@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {adversarialSearch,createThirdTryLearner,withMission05LearningV2} from './mission05-learning-v2-client.mjs';
+import {readFileSync} from 'node:fs';
+// Greedy move A appears attractive, but opponent can force the bad leaf.
+// The engine must choose B when reading the opponent's strongest reply.
+const tree={root:{a:'A',b:'B'},A:{x:'AX',y:'AY'},B:{x:'BX',y:'BY'},AX:{z:'AXZ'},AY:{z:'AYZ'},BX:{z:'BXZ'},BY:{z:'BYZ'}};
+const v={root:0,A:20,B:5,AX:10,AY:-30,BX:4,BY:3,AXZ:100,AYZ:-100,BXZ:8,BYZ:7};
+const api={now:()=>0,terminal:s=>!tree[s],evaluate:s=>v[s],key:s=>s,children:s=>Object.entries(tree[s]||{}).map(([move,state])=>({id:move,move,state}))};
+assert.equal(adversarialSearch('root',1,api).move,'a');
+const deep=adversarialSearch('root',3,api);assert.equal(deep.move,'b');assert.equal(deep.completedDepth,3);
+const bounded=adversarialSearch('root',5,api,{budget:15,maxMs:100});assert.ok(bounded.completedDepth<5);assert.ok(bounded.move);assert.equal(bounded.limited,true);
+const m=new Map(),l=createThirdTryLearner({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
+const cells=Array.from({length:35},()=>[]);cells[7]=[{k:'cannon',side:'black',lv:1}];cells[27]=[{k:'knight',side:'white',lv:1,form:2}];const snap=JSON.stringify({cells,stock:{black:0,white:0}}),id=JSON.stringify({i:7,j:12,kind:'move'});
+function end(w){l.record({stateKey:'1:'+snap,round:1,chosen:id,base:id,eligible:[id]});l.after(snap,1);l.finish(w,'終了',25,true)}
+l.begin();assert.equal(l.searchDepth(),1);end('white');l.begin();assert.equal(l.searchDepth(),3);end('black');l.begin();assert.equal(l.searchDepth(),3);end('white');l.begin();assert.equal(l.searchDepth(),5);end('white');l.begin();assert.equal(l.searchDepth(),7);end('white');l.begin();assert.equal(l.searchDepth(),9);
+assert.ok(withMission05LearningV2(readFileSync('mission05.html','utf8')).includes('missionAdversarial(initial,targetDepth)'));
+console.log('Adversarial minimax, actual completed depth, bounded fallback and loss-only depth progression passed');

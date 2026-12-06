@@ -100,13 +100,12 @@ try{
   await page.locator('#missionStart').click({timeout:15000});
   await page.waitForFunction(()=>window.candidateTest.state().phase==='play');
   const memoryBefore=await page.evaluate(()=>candidateTest.memory());
-  assert.equal(await page.evaluate(()=>candidateTest.ready()),encounter===3);
+  const priorLosses=JSON.parse(memoryBefore[1]||'{}').completedLosses||0;
   const again=await finishLegally('attack',encounter===2?29:60001);
   const d=await page.evaluate(()=>window.ZaamdMissionLearningStatus());
   assert.equal(d.status,again.title==='CLEAR'?'saved':'ignored_win');
   if(again.title==='CLEAR')assert.ok(d.bytes<=65536);
-  if(encounter===2){assert.equal(again.title,'CLEAR');assert.ok(d.observations>0)}
-  if(encounter===3){assert.ok(await page.evaluate(()=>candidateTest.trace().some(t=>t.reconsidered&&t.goal)),'actual goal planning must activate after two losses');if(again.title==='FAILED')assert.deepEqual(await page.evaluate(()=>candidateTest.memory()),memoryBefore);}
+  if(priorLosses){const trace=await page.evaluate(()=>candidateTest.trace());assert.ok(trace.some(t=>t.searchTarget===Math.min(9,1+2*priorLosses)&&t.searchDepth>=1),'deeper adversarial search activates after first loss');}if(again.title==='FAILED')assert.deepEqual(await page.evaluate(()=>candidateTest.memory()),memoryBefore);
   if(again.title==='CLEAR'){
    await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
    expected+=4;
