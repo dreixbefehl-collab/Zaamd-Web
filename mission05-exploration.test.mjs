@@ -7,7 +7,7 @@ const state='3:'+JSON.stringify({cells,stock:{black:0,white:0}});
 const old=JSON.stringify({i:7,j:6,kind:'move'}),back=JSON.stringify({i:7,j:2,kind:'move'}),forward=JSON.stringify({i:7,j:12,kind:'move'});
 function fixture(wins=0){
  const evidence={n:2,sum:8,max:4,wins,timeouts:2-wins,destroyed:0,repeats:0,failureStreak:2};
- const memory=new Map([['zaamd-web.mission05.learning.v3',JSON.stringify({version:2,horizon:25,records:[[state,{choice:old,failed:[],evidence:[]}]],streaks:[],survival:[[state,[[old,evidence]]]]})],['zaamd-web.mission05.similarity.v2',JSON.stringify({version:1,horizon:25,completedLosses:2,entries:[]})]]);
+ const memory=new Map([['zaamd-web.mission05.learning.v4',JSON.stringify({version:2,horizon:25,records:[[state,{choice:old,failed:[],evidence:[]}]],streaks:[],survival:[[state,[[old,evidence]]]]})],['zaamd-web.mission05.similarity.v3',JSON.stringify({version:1,horizon:25,completedLosses:2,entries:[]})]]);
  const learner=createThirdTryLearner({getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)});learner.begin();return learner;
 }
 assert.equal(fixture().choose(state,old,[old,back,forward],[]),forward);

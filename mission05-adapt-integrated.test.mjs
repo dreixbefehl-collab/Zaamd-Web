@@ -106,7 +106,7 @@ source=exact(source,'function cpuChoose(){',helper+'\nfunction cpuChoose(){');
 source=exact(source,"finish=(w,why)=>{clearTimeout(cpuTimer);phase='end';sel=null;replayWinner=w;render()};","finish=(w,why)=>{learningLife.finish(w,why,round,bossesRemaining()>0);clearTimeout(cpuTimer);phase='end';sel=null;replayWinner=w;render()};");
 source=exact(source,"victory=()=>finish('white','victory');","victory=why=>finish('white',why);");
 source=exact(source,',cpuAct,board,actions};',",cpuAct,board,actions,configure:(b,w,anti)=>{memoryWhite=w;whiteAntiLoop=anti},whiteChoose,trace:()=>({black:learningTrace,white:traceWhite}),diagnostics:()=>learningLife.diagnostics(),formProbe:(fixture,target)=>{const saved=tacticalSnapshot(),r=round,oldTurn=turn;try{tacticalRestore(fixture);round=4;turn='black';const k=knightIndex(),c=bossIndex('cannon'),kn=top(k),ca=top(c);const original=JSON.stringify(kn),future=missionKnightThreats(k,c,kn,ca);if(JSON.stringify(kn)!==original)throw Error('form restoration');const search=missionAdversarial(fixture,target);if(tacticalSnapshot()!==fixture)throw Error('board restoration');return {move:search.move,depth:search.completedDepth,direct:[...future.direct],alternate:[...future.alternate],approach:[...future.approach],escapes:future.escapes,cacheHit:search.cacheHit,nodes:search.nodes,limited:search.limited,cache:missionSearchMemory.stats()}}finally{tacticalRestore(saved);round=r;turn=oldTurn}}};");
-let runtime=read('mission02-replay.mjs').replace(/from '(\.\/[^']+)'/g,(_,p)=>'from '+JSON.stringify(p==='./mission05-replay.generated.mjs'?mod(source):new URL(p,import.meta.url).href));
+let runtime=read('mission02-replay.mjs').replace('export const MISSION_MAX_RANGE_WORK=2000000;','export const MISSION_MAX_RANGE_WORK=24000000;').replace(/from '(\.\/[^']+)'/g,(_,p)=>'from '+JSON.stringify(p==='./mission05-replay.generated.mjs'?mod(source):new URL(p,import.meta.url).href));
 runtime=exact(runtime,'export function createMissionReplay(mission,maxWork=MISSION_MAX_RANGE_WORK){','export function createMissionReplay(mission,maxWork=MISSION_MAX_RANGE_WORK,persistentStorage=new Map()){');
 runtime=exact(runtime,'const storage=new Map();','const storage=persistentStorage;');
 runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work};','return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work,configure:game.configure,whiteChoose:game.whiteChoose,trace:game.trace,diagnostics:game.diagnostics,formProbe:game.formProbe};');
@@ -221,9 +221,9 @@ const sequences=[['attack',27011],['video',27011],['attack',339]];
 for(const [policy,seed] of sequences){
  const storage=new Map();let losses=0;
  for(let n=1;n<=6;n++){
-  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v1')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
+  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v2')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
   assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');
-  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v1')),before);
+  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v2')),before);
   if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(5,1+losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
   else assert.equal(targets.length,0);
   console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
@@ -235,7 +235,7 @@ for(const [policy,seed] of sequences){
 // Verify actual depth on ordinary legal opening moves, even when three-ply wins
 // prevented a naturally accumulated second loss in the main sequence.
 for(const losses of [1,2,3,4,5]){
- const storage=new Map([['zaamd-web.mission05.similarity.v2',JSON.stringify({version:1,lossOnly:true,horizon:25,completedLosses:losses,goalStats:{},entries:[]})]]);
+ const storage=new Map([['zaamd-web.mission05.similarity.v3',JSON.stringify({version:1,lossOnly:true,horizon:25,completedLosses:losses,goalStats:{},entries:[]})]]);
  const g=create('mission05',24000000,storage);g.configure(storage,new Map(),false);
  const m=g.whiteChoose('attack',27011);const click=(k,i)=>assert.ok(g.input([k,i]));
  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0);click('action',i)};
