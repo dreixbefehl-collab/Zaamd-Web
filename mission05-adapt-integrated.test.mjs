@@ -104,11 +104,11 @@ source=exact(source,'function cpuChoose(){',helper+'\nfunction cpuChoose(){');
 // Replay-only adaptation of the final cutscene; preserve the learning finish hook.
 source=exact(source,"finish=(w,why)=>{clearTimeout(cpuTimer);phase='end';sel=null;replayWinner=w;render()};","finish=(w,why)=>{learningLife.finish(w,why,round,bossesRemaining()>0);clearTimeout(cpuTimer);phase='end';sel=null;replayWinner=w;render()};");
 source=exact(source,"victory=()=>finish('white','victory');","victory=why=>finish('white',why);");
-source=exact(source,',cpuAct,board,actions};',',cpuAct,board,actions,configure:(b,w,anti)=>{memoryWhite=w;whiteAntiLoop=anti},whiteChoose,trace:()=>({black:learningTrace,white:traceWhite}),diagnostics:()=>learningLife.diagnostics()};');
+source=exact(source,',cpuAct,board,actions};',',cpuAct,board,actions,configure:(b,w,anti)=>{memoryWhite=w;whiteAntiLoop=anti},whiteChoose,trace:()=>({black:learningTrace,white:traceWhite}),diagnostics:()=>learningLife.diagnostics(),formProbe:(fixture,target)=>{const saved=tacticalSnapshot(),r=round,oldTurn=turn;try{tacticalRestore(fixture);round=4;turn='black';const k=knightIndex(),c=bossIndex('cannon'),kn=top(k),ca=top(c);const original=JSON.stringify(kn),future=missionKnightThreats(k,c,kn,ca);if(JSON.stringify(kn)!==original)throw Error('form restoration');const search=missionAdversarial(fixture,target);if(tacticalSnapshot()!==fixture)throw Error('board restoration');return {move:search.move,depth:search.completedDepth,direct:[...future.direct],alternate:[...future.alternate],approach:[...future.approach],escapes:future.escapes}}finally{tacticalRestore(saved);round=r;turn=oldTurn}}};');
 let runtime=read('mission02-replay.mjs').replace(/from '(\.\/[^']+)'/g,(_,p)=>'from '+JSON.stringify(p==='./mission05-replay.generated.mjs'?mod(source):new URL(p,import.meta.url).href));
 runtime=exact(runtime,'export function createMissionReplay(mission,maxWork=MISSION_MAX_RANGE_WORK){','export function createMissionReplay(mission,maxWork=MISSION_MAX_RANGE_WORK,persistentStorage=new Map()){');
 runtime=exact(runtime,'const storage=new Map();','const storage=persistentStorage;');
-runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work};','return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work,configure:game.configure,whiteChoose:game.whiteChoose,trace:game.trace,diagnostics:game.diagnostics};');
+runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work};','return {state,input,actions:()=>game.actions.children.map(e=>({text:e.textContent,disabled:e.disabled})),work:()=>work,configure:game.configure,whiteChoose:game.whiteChoose,trace:game.trace,diagnostics:game.diagnostics,formProbe:game.formProbe};');
 const create=(await import(mod(runtime))).createMissionReplay;
 const blank=()=>new Map();
 function game(b,w,policy,seed,anti=false){
@@ -242,3 +242,15 @@ for(const losses of [2,3,4]){
  const t=g.trace().black[0];assert.equal(t.searchTarget,1+2*losses);assert.ok(t.searchDepth>=3&&t.searchDepth<=t.searchTarget);
  console.log(JSON.stringify({depthProbe:losses,requested:t.searchTarget,completed:t.searchDepth,nodes:t.searchNodes,limited:t.searchLimited,work:g.work()}));
 }
+
+// Reconstructed, not imported, video-like corner positions: D7 is threatened
+// by a knight at E6 in form II, but not in form I at level one.
+const fixture=(c,k,form,others=[])=>{const cells=Array.from({length:35},()=>[]);const add=(i,k,side,lv=1,form)=>cells[i].push({k,side,original:side,lv,...(form?{form}:{})});add(c,'cannon','black',3);add(k,'knight','white',1,form);for(const p of others)add(...p);return JSON.stringify({cells,stock:{white:0,black:1},score:{white:0,black:0},dead:{white:[],black:[]}})};
+const probe=create('mission05',2000000,new Map());
+const form1=probe.formProbe(fixture(33,29,1,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[19,'soldier','white']]),3);
+assert.ok(!form1.direct.includes(33));assert.ok(form1.alternate.includes(33));assert.ok(form1.approach.length>0);
+const form2=probe.formProbe(fixture(33,29,2,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[19,'soldier','white']]),3);
+assert.ok(form2.direct.includes(33));
+console.log(JSON.stringify({formThreatProbe:{form1,form2}}));
+const raid=probe.formProbe(fixture(21,19,1,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[18,'soldier','white'],[33,'soldier','white']]),5);
+console.log(JSON.stringify({videoLikeRaid:raid}));
