@@ -1,0 +1,33 @@
+name: Mission 08 safety lab
+on:
+  push:
+    branches: [qa/mission08-safety]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mission08-safety-lab
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['crown:safeNet', 'crown:contain', 'base:crown']
+        opening: ['initial', 'central']
+        leg: ['1', '2']
+    env:
+      LAB_PAIR: ${{ matrix.pair }}
+      LAB_OPENING: ${{ matrix.opening }}
+      LAB_LEG: ${{ matrix.leg }}
+      LAB_DEPTH: '3'
+      LAB_BUDGET: '24000'
+      LAB_PLIES: '60'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
