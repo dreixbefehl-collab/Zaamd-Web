@@ -107,7 +107,7 @@ try{
   const d=await page.evaluate(()=>window.ZaamdMissionLearningStatus());
   assert.equal(d.status,again.title==='CLEAR'?'saved':'ignored_win');
   if(again.title==='CLEAR')assert.ok(d.bytes<=65536);
-  if(priorLosses){const trace=await page.evaluate(()=>candidateTest.trace());assert.ok(trace.some(t=>t.searchTarget===Math.min(9,1+2*priorLosses)&&t.searchDepth>=1),'deeper adversarial search activates after first loss');}if(again.title==='FAILED')assert.deepEqual(await page.evaluate(()=>candidateTest.memory()),memoryBefore);
+  if(priorLosses){const trace=await page.evaluate(()=>candidateTest.trace());assert.ok(trace.some(t=>t.searchTarget===Math.min(5,1+priorLosses)&&t.searchDepth>=1),'deeper adversarial search activates after first loss');}if(again.title==='FAILED')assert.deepEqual(await page.evaluate(()=>candidateTest.memory()),memoryBefore);
   if(again.title==='CLEAR'){
    await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
    expected+=4;

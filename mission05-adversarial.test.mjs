@@ -12,7 +12,7 @@ const bounded=adversarialSearch('root',5,api,{budget:15,maxMs:100});assert.ok(bo
 const m=new Map(),l=createThirdTryLearner({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
 const cells=Array.from({length:35},()=>[]);cells[7]=[{k:'cannon',side:'black',lv:1}];cells[27]=[{k:'knight',side:'white',lv:1,form:2}];const snap=JSON.stringify({cells,stock:{black:0,white:0}}),id=JSON.stringify({i:7,j:12,kind:'move'});
 function end(w){l.record({stateKey:'1:'+snap,round:1,chosen:id,base:id,eligible:[id]});l.after(snap,1);l.finish(w,'終了',25,true)}
-l.begin();assert.equal(l.searchDepth(),1);end('white');l.begin();assert.equal(l.searchDepth(),3);end('black');l.begin();assert.equal(l.searchDepth(),3);end('white');l.begin();assert.equal(l.searchDepth(),5);end('white');l.begin();assert.equal(l.searchDepth(),7);end('white');l.begin();assert.equal(l.searchDepth(),9);
+l.begin();assert.equal(l.searchDepth(),1);end('white');l.begin();assert.equal(l.searchDepth(),2);end('black');l.begin();assert.equal(l.searchDepth(),2);end('white');l.begin();assert.equal(l.searchDepth(),3);end('white');l.begin();assert.equal(l.searchDepth(),4);end('white');l.begin();assert.equal(l.searchDepth(),5);end('white');l.begin();assert.equal(l.searchDepth(),5);
 assert.ok(withMission05LearningV2(readFileSync('mission05.html','utf8')).includes('missionAdversarial(initial,targetDepth)'));
 console.log('Adversarial minimax, actual completed depth, bounded fallback and loss-only depth progression passed');
 

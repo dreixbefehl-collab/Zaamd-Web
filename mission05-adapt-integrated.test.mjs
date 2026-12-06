@@ -112,7 +112,7 @@ runtime=exact(runtime,'return {state,input,actions:()=>game.actions.children.map
 const create=(await import(mod(runtime))).createMissionReplay;
 const blank=()=>new Map();
 function game(b,w,policy,seed,anti=false){
- const g=create('mission05',2000000,b);g.configure(b,w,anti);
+ const g=create('mission05',24000000,b);g.configure(b,w,anti);
  const events=[];let before=g.state();const click=(k,i)=>assert.ok(g.input([k,i]),'illegal input');
  function record(m){const after=g.state();const detail=x=>({round:x.round,stock:x.stock,cells:x.cells.map((a,i)=>a.length?{i,a}:null).filter(Boolean),winner:x.winner});
  events.push({white:m,before:detail(before),after:detail(after),black:g.trace().black.find(x=>Number(x.stateKey.split(':')[0])===before.round)||null});before=after;}
@@ -223,9 +223,9 @@ for(const [policy,seed] of sequences){
   const before=JSON.stringify([...storage]),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
   assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');
   if(g.winner==='black')assert.equal(JSON.stringify([...storage]),before);
-  if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(9,1+2*losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
+  if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(5,1+losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
   else assert.equal(targets.length,0);
-  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,winner:g.winner,round:g.round,requested:Math.min(9,1+2*losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
+  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
   if(g.winner==='white')losses++;
  }
 }
@@ -233,20 +233,20 @@ for(const [policy,seed] of sequences){
 // Force only the prior-defeat COUNTER in isolated test memory, not the board.
 // Verify actual depth on ordinary legal opening moves, even when three-ply wins
 // prevented a naturally accumulated second loss in the main sequence.
-for(const losses of [2,3,4]){
+for(const losses of [1,2,3,4,5]){
  const storage=new Map([['zaamd-web.mission05.similarity.v2',JSON.stringify({version:1,lossOnly:true,horizon:25,completedLosses:losses,goalStats:{},entries:[]})]]);
- const g=create('mission05',2000000,storage);g.configure(storage,new Map(),false);
+ const g=create('mission05',24000000,storage);g.configure(storage,new Map(),false);
  const m=g.whiteChoose('attack',27011);const click=(k,i)=>assert.ok(g.input([k,i]));
  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0);click('action',i)};
  if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j)}else{click('board',m.i);if(m.kind==='transform')action('変形 '+m.form);else if(m.kind==='destroy')action('制圧破壊');else{click('board',m.j);if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind])}}
- const t=g.trace().black[0];assert.equal(t.searchTarget,1+2*losses);assert.ok(t.searchDepth>=3&&t.searchDepth<=t.searchTarget);
+ const t=g.trace().black[0];assert.equal(t.searchTarget,Math.min(5,1+losses));assert.ok(t.searchDepth>=Math.min(3,t.searchTarget)&&t.searchDepth<=t.searchTarget);
  console.log(JSON.stringify({depthProbe:losses,requested:t.searchTarget,completed:t.searchDepth,nodes:t.searchNodes,limited:t.searchLimited,work:g.work()}));
 }
 
 // Reconstructed, not imported, video-like corner positions: D7 is threatened
 // by a knight at E6 in form II, but not in form I at level one.
 const fixture=(c,k,form,others=[])=>{const cells=Array.from({length:35},()=>[]);const add=(i,k,side,lv=1,form)=>cells[i].push({k,side,original:side,lv,...(form?{form}:{})});add(c,'cannon','black',3);add(k,'knight','white',1,form);for(const p of others)add(...p);return JSON.stringify({cells,stock:{white:0,black:1},score:{white:0,black:0},dead:{white:[],black:[]}})};
-const probe=create('mission05',2000000,new Map());
+const probe=create('mission05',24000000,new Map());
 const form1=probe.formProbe(fixture(33,29,1,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[19,'soldier','white']]),3);
 assert.ok(!form1.direct.includes(33));assert.ok(form1.alternate.includes(33));assert.ok(form1.approach.length>0);
 const form2=probe.formProbe(fixture(33,29,2,[[2,'soldier','black'],[6,'soldier','black'],[8,'soldier','black'],[19,'soldier','white']]),3);
