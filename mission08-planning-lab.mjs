@@ -30,6 +30,34 @@ export function makePlanningLab(html){
  const mapOf=s=>{if(mapState!==s){map=engine.map(s);mapState=s}return map};
  const foe=s=>s==='white'?'black':'white',major=p=>p&&p.k!=='soldier'&&p.k!=='core_2';
  const board=s=>JSON.parse(s).cells;
+ const initial=board(engine.snapshot());
+ // Describe actual defender deployment, not a hardcoded preference for a
+ // named piece or square. Front means toward the enemy's end of the board.
+ const frontage=(s,i,side)=>{
+  const c=board(s),enemy=foe(side),x=i%5,y=Math.floor(i/5);
+  const at=[['front',x,y+(side==='white'?-1:1)],['left',x-1,y],['right',x+1,y]].filter(([,a,b])=>a>=0&&a<5&&b>=0&&b<7);
+  return at.map(([relation,a,b])=>{
+   const j=b*5+a,p=c[j].at(-1),original=initial[j].at(-1);
+   return {relation,i:j,current:p?.k??null,side:p?.side??null,initial:original?.k??null,initialSide:original?.side??null,initialEnemySoldier:original?.side===enemy&&original.k==='soldier'};
+  });
+ };
+ // Only inspect real legal defender moves. A soldier that can attack the
+ // occupying major is a counter, regardless of whether it came from reserve.
+ // A move putting a soldier in range is not itself a proof of successful defense.
+ const soldierCounters=(s,at,attacker)=>{
+  const enemy=foe(attacker),c=board(s),p=c[at].at(-1);
+  if(!major(p)||p.side!==attacker)return [];
+  const result=[];
+  for(const move of engine.legal(s,enemy)){
+   if(move.kind!=='deploy'&&c[move.i]?.at(-1)?.k!=='soldier')continue;
+   const after=engine.step(s,enemy,move),next=board(after),q=next[at].at(-1);
+   if(!q||q.side!==attacker||q.k!==p.k){result.push({move,kind:'direct',at});continue}
+   const j=move.kind==='shoot'||move.kind==='destroy'?move.i:move.j;
+   if(next[j]?.at(-1)?.k!=='soldier'||next[j].at(-1).side!==enemy)continue;
+   if(mapOf(after)[enemy].some(a=>a.i===j&&a.range.has(at)))result.push({move,kind:'pressure',at:j});
+  }
+  return result;
+ };
  const api={
  key:s=>s,score:s=>JSON.parse(s).score,
  winner:s=>{const x=JSON.parse(s).score;return x.white>=3?'white':x.black>=3?'black':null},
@@ -37,7 +65,7 @@ export function makePlanningLab(html){
  cores:(s,side)=>board(s).flatMap((a,i)=>a.some(p=>p.k==='core_2'&&p.side===side)?[i]:[]),
  destinations:(s,p)=>board(s).flatMap((a,i)=>i===p.i||!a.length||a.at(-1).side===p.side?[i]:[]),
  placements:(s,p,i)=>i===p.i?['current']:board(s)[i].length===1?['vacant','merge']:['vacant'],
- project:engine.project,
+ project:engine.project,frontage,
  distance:(s,p,i)=>Math.max(Math.abs(p.i%5-i%5),Math.abs(Math.floor(p.i/5)-Math.floor(i/5))),
  occupant:(s,i,p)=>i===p.i?'self':board(s)[i].length?'friendly':'empty',
  threats:(s,i,side)=>mapOf(s)[foe(side)].filter(a=>a.range.has(i)).length,
@@ -53,7 +81,7 @@ export function makePlanningLab(html){
    const moving=['move','merge','melee','suppress','accelerate'].includes(m.kind);
    let n=0;
    for(const h of hints){
-    const weight=1/(1+h.extra+h.distance+h.threats);
+    const weight=1/(1+h.extra+h.distance+h.threats+(h.soldierCounters?.length??0)*0.15);
     if(moving&&landing===h.at&&m.i===h.from)n=Math.max(n,3*weight);
     // A different piece may occupy the goal temporarily, attack a blocker,
     // or vacate it for the eventual attacker. These are ordering hints only.
@@ -69,10 +97,22 @@ export function makePlanningLab(html){
  };
  const plan=(s,side,opts)=>{
   const candidates=goldenCandidates(api,s,side);
+  // Calculate counterplay for current and genuinely reachable positions.
+  // More distant candidates retain only their geometric hypothesis.
+  const legal=engine.legal(s,side),arrivals=new Map();
+  for(const h of candidates){
+   if(h.placement==='current'){h.soldierCounters=soldierCounters(s,h.at,side);continue}
+   if(!h.currentLevelRange)continue;
+   const m=legal.find(m=>m.i===h.from&&['move','merge','accelerate'].includes(m.kind)&&(m.kind==='accelerate'?(m.k??m.j):m.j)===h.at&&(h.placement==='merge')===(m.kind==='merge'));
+   if(!m)continue;
+   const id=JSON.stringify(m);if(!arrivals.has(id))arrivals.set(id,engine.step(s,side,m));
+   const next=arrivals.get(id),p=board(next)[h.at].at(-1);
+   if(p?.side===side&&p.k===h.k)h.soldierCounters=soldierCounters(next,h.at,side);
+  }
   const ordered={...api,children:(state,turn)=>api.children(state,turn,state===s&&turn===side?candidates:[])};
   return {candidates,proof:proveCrownGain(ordered,s,side,opts)};
  };
- return {engine,api,plan,candidates:(s,side)=>goldenCandidates(api,s,side),
+ return {engine,api,plan,soldierCounters,candidates:(s,side)=>goldenCandidates(api,s,side),
  prove:(s,side,opts)=>proveCrownGain(api,s,side,opts),
  chooseBlack:(s,depth,round,opts)=>{
   const base=engine.baseline(s,depth,round);
