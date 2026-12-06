@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {MISSION_WIN_CHIPS} from './mission-reward-config.mjs';
+import {MISSION_WIN_CHIPS,missionGrowthLevel} from './mission-reward-config.mjs';
 import {monthlyChipCount,leaderboard} from './player-account.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear,MISSION_TICKET_TTL,MISSION_MIN_CLEAR_MS} from './player-mission-reward.mjs';
 let now=Date.parse('2026-12-05T00:00:00Z');
@@ -8,10 +8,10 @@ const other={id:'b',name:'B',wins:0,losses:0,chips:0,lastActive:now,createdAt:no
 for(const m of ['mission','__proto__','unknown',null])assert.equal(issueMissionTicket(p,m,now).error,'invalid_ticket');
 assert.equal(issueMissionTicket(null,'mission02',now).error,'invalid_ticket');
 let total=0,previous;
-for(const [mission,n] of [...Object.entries(MISSION_WIN_CHIPS).filter(([,n])=>n>0),['mission02',3]]){
+for(const [mission,n] of [...Object.entries(MISSION_WIN_CHIPS).filter(([,n])=>n>0),['mission02',8]]){
  now+=100000;
  const {ticket:t}=issueMissionTicket(p,mission,now);
- assert.ok(t.id);assert.equal(t.playerId,undefined);
+ assert.ok(t.id);assert.equal(t.amount,n);assert.equal(t.level,missionGrowthLevel(p,mission));assert.equal(t.playerId,undefined);
  if(previous)assert.equal(lookupMissionTicket(p,previous,now).error,'invalid_ticket');previous=t.id;
  assert.equal(claimMissionClear(other,t.id,now+MISSION_MIN_CLEAR_MS).error,'invalid_ticket');
  assert.equal(issueMissionTicket(p,mission,now+1).error,'retry_later');
@@ -33,3 +33,5 @@ assert.equal(claimMissionClear(p,next.id,nextMonth).receipt.awarded,5);
 assert.equal(monthlyChipCount(p,nextMonth),5);
 assert.equal(leaderboard([p,other],nextMonth).monthlyTop[0].earned,5);
 console.log('Lightweight mission rewards: all amounts, repeat clears, auth, expiry, minimum interval, duplicate receipt, abandonment, monthly rollover and PvP isolation passed');
+
+const growth={id:'growth',chips:0};for(let i=1;i<=7;i++){now+=100000;const t=issueMissionTicket(growth,'mission02',now).ticket;assert.equal(t.level,Math.min(i,5));assert.equal(t.amount,4*Math.min(i,5));assert.equal(claimMissionClear(growth,t.id,now+10000).receipt.awarded,t.amount);assert.equal(missionGrowthLevel(growth,'mission03'),1);assert.equal(missionGrowthLevel(growth,'mission02'),Math.min(i+1,5));}

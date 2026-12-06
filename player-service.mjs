@@ -135,3 +135,15 @@ export async function correctLaunchTestLoss(storage){
   return exact?'corrected':'skipped';
  });
 }
+
+// Explicit owner-requested one-time balance correction, exact unique account only.
+// Do not change historical earned rankings, owned icons, credentials or PvP.
+export async function correctOwnerTestChipBalance(storage){
+ return storage.transaction(async tx=>{
+  const marker='maintenance-20261206-owner-chip-20-v1';const prior=await tx.get(marker);if(prior)return prior;
+  const players=await tx.get(KEY)??[],matches=players.filter(p=>p.name==='Zar1.');
+  const p=matches.length===1?matches[0]:null;
+  if(!p||!Number.isSafeInteger(p.chips)||p.chips<=100)return 'not_matched';
+  p.chips=20;await tx.put(KEY,players);await tx.put(marker,'corrected');return 'corrected';
+ });
+}
