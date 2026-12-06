@@ -233,6 +233,23 @@ for(const [group,seq,minWins,minAlive] of sequences){
   if(n<2)assert.equal(plans.length,0);
   const changed=g.trace.black.filter((t,i,a)=>t.previousStatus==='blocked'&&t.goal&&t.goal!==a[i-1]?.goal).length;
   const stopped=g.trace.black.filter(t=>t.previousStatus==='blocked').length;
+  // Counterfactual rematches begin with the experience saved after this loss.
+  // Use a separate copy so the original sequence and its results remain intact.
+  if(warm&&g.winner==='white'){
+   const rematchMemory=new Map(storage),lossRound=g.round;
+   const priorMoves=new Map(g.trace.black.map(t=>[t.stateKey,t.chosen]));
+   let firstRecovery=null;
+   for(let retry=1;retry<=5;retry++){
+    const beforeRetry=JSON.stringify([...rematchMemory]);
+    const replay=game(rematchMemory,new Map(),policy,seed,false);
+    const different=replay.trace.black.find(t=>priorMoves.has(t.stateKey)&&priorMoves.get(t.stateKey)!==t.chosen);
+    if(replay.winner==='black'){assert.equal(JSON.stringify([...rematchMemory]),beforeRetry);firstRecovery=retry;}
+    else assert.equal(replay.diagnostics.status,'saved');
+    console.log(JSON.stringify({rematch:group,afterEncounter:n+1,retry,policy,seed,priorLossRound:lossRound,winner:replay.winner,round:replay.round,alive:quality(replay,'black').survives,firstChangedDecision:different?.round??null}));
+    if(firstRecovery!==null)break;
+   }
+   console.log(JSON.stringify({recovery:group,afterEncounter:n+1,firstRecovery}));
+  }
   wins+=Number(g.winner==='black');alive+=q.survives;blocked+=stopped;switched+=changed;
   console.log(JSON.stringify({adaptive:group,encounter:n+1,policy,seed,winner:g.winner,round:g.round,alive:q.survives,blocked:stopped,switched:changed,plans:plans.map(t=>({round:t.round,goal:t.goal,prior:t.previousStatus,winFraction:t.winFraction})),work:g.work}));
  }
