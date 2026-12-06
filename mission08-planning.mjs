@@ -41,12 +41,12 @@ export function goldenCandidates(api,state,side){
  if(cores.length<2)return [];
  const result=[];
  for(const piece of own){
-  for(const at of api.destinations(state,piece)){
-   const actual=api.project(state,piece,at,piece.lv,piece.form||1);
+  for(const at of api.destinations(state,piece))for(const placement of api.placements(state,piece,at)){
+   const actual=api.project(state,piece,at,piece.lv,piece.form||1,placement);
    const variants=[];
    for(const form of piece.k==='knight'?[1,2,3]:[piece.form||1]){
     for(let lv=piece.lv;lv<=3;lv++){
-     const range=lv===piece.lv&&form===(piece.form||1)?actual:api.project(state,piece,at,lv,form);
+     const range=lv===piece.lv&&form===(piece.form||1)?actual:api.project(state,piece,at,lv,form,placement);
      if(cores.every(i=>range.includes(i))){
       variants.push({lv,form,extra:lv-piece.lv+Number(form!==(piece.form||1))});break
      }
@@ -56,8 +56,9 @@ export function goldenCandidates(api,state,side){
    variants.sort((a,b)=>a.extra-b.extra||a.lv-b.lv||a.form-b.form);
    const v=variants[0],distance=api.distance(state,piece,at);
    result.push({from:piece.i,k:piece.k,at,lv:v.lv,form:v.form,extra:v.extra,
-    currentRange:cores.every(i=>actual.includes(i)),distance,
+    placement,currentLevelRange:cores.every(i=>actual.includes(i)),distance,
     occupant:api.occupant(state,at,piece),threats:api.threats(state,at,side),
+    enablers:api.enablers(state,piece,at),
     // Only current legal attacks on a bare core, not a geometric projection.
     immediate:at===piece.i?api.immediate(state,piece,cores):[]});
   }
