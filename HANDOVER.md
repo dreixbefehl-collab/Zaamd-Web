@@ -19,6 +19,9 @@
 - release gate47607983919のintegrated/worker両成功を再確認。main最新a959d932df725422458fcb751e9ece23d3e60cf2はWorkerデプロイ起動用コメント変更のみ。テスト済み適応学習blob ecc575e48b9246bc4011b16fde13eb62d41e57fc がmainのmission05-learning-v2-client.mjsに既に存在することを確認。mission05.htmlは候補同一、報酬/アカウント/REARも試験版と同一。重複更新不要。
 - Deploy FRIEND Worker run47608494772/job145952539971、Pages run47608494738を確認時実行中。公開完了は未確認。Worker成功後にaccount-smoke確認。実人間相手の強さは未保証。通常対戦の白CPUは別工程。
  
+### 2026-12-06 Worker公開起動の確認
+- 学習モジュール単独のmain d28aeb2bac1fc442126951cd1a3c2578dcc09b9c ではDeploy websiteのみ起動、成功。後続main a959d932df725422458fcb751e9ece23d3e60cf2でfriend-worker.jsのコメント1行のみ変更されたことを旧版との比較で確認、実行コード同一・学習blob ecc575e48b9246bc4011b16fde13eb62d41e57fc維持。Deploy FRIEND Worker run47608494772/job145952539971が起動、確認時実行中。公開済みと断定しない。次はデプロイログとaccount-smoke確認。
+ 
 ### 2026-12-06 狙い再設定版の本番反映開始
 - prototype release gate run47607983919 integrated job145950880710 / worker job145950880494 両成功。21戦：varied5勝/9生存、flank3勝/4生存、固定attack3勝/3生存、全再訪0・保存上限内。隔離モバイルブラウザ3戦：初戦15手CLEAR 4CHIP（応答喪失・同一請求再試行、二重付与なし）、2戦15手CLEAR 8CHIP、3戦9手FAILED（黒勝）、累計8CHIP、学習変更2・狙い評価8件、戦績不変、JSエラーなし。実人間相手の強さは未確認。
 - main旧75ae15347277d3ec54bcd6e91bbebe66365d3103のmission05.html/reward/player/homeと試験版のblob一致確認。mainのmission05-learning-v2-client.mjsのみ、合格済みadaptモジュールblob ecc575e48b9246bc4011b16fde13eb62d41e57fcに更新。main d28aeb2bac1fc442126951cd1a3c2578dcc09b9c、再取得でblob一致。既存Workerフック・報酬・他モード変更なし。旧v2ストレージを読み込み保持、類似記録32KiB追加。ロールバックは旧blob f4c3b6a544c32e401f4bcd6b8efab8cb41cf9be1。公開デプロイ完了未確認、次は該当commitのDeploy FRIEND Workerとaccount-smoke確認。REAR経由MISSION05限定。通常対戦白CPUの反復回避未実装は別課題。
