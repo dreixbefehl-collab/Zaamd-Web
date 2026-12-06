@@ -62,6 +62,6 @@ export function rearHomePage(html,requestUrl,soundHtml,amounts=null,unavailable=
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
  // Re-fetch the menu only when restored from the browser back-forward cache.
- page=page.replace('</body>',`<script>window.addEventListener('pageshow',e=>{if(!e.persisted)return;if(!document.getElementById('trPage')?.hidden&&!document.getElementById('trHub')?.hidden)history.replaceState(null,'',location.pathname+location.search+'#training');location.reload()});</script></body>`);
+ page=page.replace('</body>',`<script>window.addEventListener('pageshow',e=>{if(!e.persisted)return;if(!document.getElementById('trPage')?.hidden&&!document.getElementById('trHub')?.hidden)history.replaceState(null,'',location.origin+location.pathname+location.search+'#training');location.reload()});</script></body>`);
  return previewNavigation(withHomeMenuGuide(withRearMusic(page,soundHtml)),origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }
