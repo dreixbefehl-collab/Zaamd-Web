@@ -1,13 +1,14 @@
 name: Mission05 adaptive goal release gate
 on:
   push:
-    branches: [qa/mission05-final-regression, qa/mission05-explore-new-routes, main]
+    branches: [qa/mission05-final-regression, qa/mission05-explore-new-routes, qa/mission05-defeat-route-diversity, main]
     paths:
       - mission05-learning-v2-client.mjs
       - mission05.html
       - mission05.test.mjs
       - friend-worker.js
       - .github/workflows/deploy-friend.yml
+      - mission05-route-diversity.test.mjs
       - mission05-loss-only.test.mjs
       - mission05-exploration.test.mjs
       - mission05-adapt-integrated.test.mjs
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test mission05.test.mjs mission05-exploration.test.mjs mission05-loss-only.test.mjs
+      - run: node --test mission05.test.mjs mission05-exploration.test.mjs mission05-loss-only.test.mjs mission05-route-diversity.test.mjs
       - run: node mission05-adapt-integrated.test.mjs
   worker:
     runs-on: ubuntu-latest

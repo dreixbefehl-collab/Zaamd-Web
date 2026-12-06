@@ -260,3 +260,16 @@ for(const [group,seq,minWins,minAlive] of sequences){
  assert.ok(wins>=minWins&&wins>=coldWins&&alive>=coldAlive,JSON.stringify({group,wins,alive,coldWins,coldAlive}));
  if(warmGames){assert.ok(warmAlive/warmGames>=.75,JSON.stringify({group,warmGames,warmAlive}));assert.ok(blocked>0&&switched>0);}
 }
+
+// Extended same-opponent regression: after every defeat, check actual selected
+// actions, not only the final win rate. Do not stop after the first win.
+for(const [policy,seed] of [['attack',27011],['video',27011],['mirror',12345],['attack',339]]){
+ const memory=new Map();let previous=null;
+ for(let n=1;n<=10;n++){
+  const before=JSON.stringify([...memory]),g=game(memory,new Map(),policy,seed,false),trials=g.trace.black.filter(t=>t.routeTrial);
+  if(g.winner==='black')assert.equal(JSON.stringify([...memory]),before);
+  const same=previous&&previous.trace.black.length===g.trace.black.length&&g.trace.black.every((t,i)=>t.chosen===previous.trace.black[i].chosen&&t.stateKey===previous.trace.black[i].stateKey);
+  console.log(JSON.stringify({extended:policy,seed,encounter:n,winner:g.winner,round:g.round,routeTrials:trials.map(t=>t.round),sameAsPreviousDefeat:!!same}));
+  if(g.winner==='white')previous=g;
+ }
+}
