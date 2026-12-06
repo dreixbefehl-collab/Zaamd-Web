@@ -1,7 +1,7 @@
 name: Mission05 adaptive goal release gate
 on:
   push:
-    branches: [qa/mission05-final-regression, qa/mission05-explore-new-routes, qa/mission05-adversarial-depth, qa/mission05-knight-form-threat, qa/mission05-learning-search-link, main]
+    branches: [qa/mission05-final-regression, qa/mission05-explore-new-routes, qa/mission05-adversarial-depth, qa/mission05-knight-form-threat, qa/mission05-learning-search-link, qa/mission-growth-all, main]
     paths:
       - mission05-learning-v2-client.mjs
       - mission05.html

@@ -14,7 +14,7 @@ assert.equal(workerSource.split("import mission05 from './mission05.html';").len
 // Only diagnostic read-only hooks are added to the local template. The actual
 // candidate is installed by the Worker feature flag, not by the test injector.
 const originalHtml=await readFile('mission05.html','utf8');
-const diagnostic="window.candidateTest={state:()=>({phase,round,turn,animating}),read:()=>JSON.parse(localStorage.getItem('zaamd-web.mission05.learning.v5')||'null'),memory:()=>['zaamd-web.mission05.learning.v5','zaamd-web.mission05.similarity.v4'].map(k=>localStorage.getItem(k)),ready:()=>learningLife.canPlan(),trace:()=>learningTrace,choices:({policy,seed})=>{const before=tacticalSnapshot(),ranked=[];try{for(const m of tacticalReplies()){tacticalRestore(before);tacticalApply(m);const wins=Number(!bossesRemaining()&&alliesAlive()),safe=Number(alliesAlive()&&(wins||!canFinishKnight()));const map=tacticalMap(),k=knightIndex(),c=bossIndex('cannon'),dist=(i,j)=>Math.max(Math.abs(i%5-j%5),Math.abs(Math.floor(i/5)-Math.floor(j/5)));const mobility=k>=0&&top(k)?.k==='knight'?[...ranges(k)].filter(([j,e])=>e.active&&!map.blackRange.has(j)&&!top(j)).length:0,form=k>=0?top(k)?.form||1:1,avoid=-1000*map.black.filter(a=>a.range.has(k)).length+22*mobility;let v=policy==='attack'?avoid-20*dist(c,k)+30*Number(form===2)+10*Number(m.kind==='melee'||m.kind==='shoot'):avoid+8*dist(c,k)+25*map.white.length-25*map.black.length+14*stock.white+20*Number(form===2);let hash=seed;for(const ch of JSON.stringify(m))hash=Math.imul(hash^ch.charCodeAt(0),16777619)>>>0;ranked.push({m,key:[wins,safe,0,0,0,0,v+(hash%13),0,0]})}}finally{tacticalRestore(before)}ranked.sort((a,b)=>-tacticalCompare(a.key,b.key));return ranked.map(x=>x.m)}}";
+const diagnostic="window.candidateTest={state:()=>({phase,round,turn,animating}),read:()=>JSON.parse(localStorage.getItem('zaamd-web.mission05.learning.v6')||'null'),memory:()=>['zaamd-web.mission05.learning.v6','zaamd-web.mission05.similarity.v5'].map(k=>localStorage.getItem(k)),ready:()=>learningLife.canPlan(),trace:()=>learningTrace,choices:({policy,seed})=>{const before=tacticalSnapshot(),ranked=[];try{for(const m of tacticalReplies()){tacticalRestore(before);tacticalApply(m);const wins=Number(!bossesRemaining()&&alliesAlive()),safe=Number(alliesAlive()&&(wins||!canFinishKnight()));const map=tacticalMap(),k=knightIndex(),c=bossIndex('cannon'),dist=(i,j)=>Math.max(Math.abs(i%5-j%5),Math.abs(Math.floor(i/5)-Math.floor(j/5)));const mobility=k>=0&&top(k)?.k==='knight'?[...ranges(k)].filter(([j,e])=>e.active&&!map.blackRange.has(j)&&!top(j)).length:0,form=k>=0?top(k)?.form||1:1,avoid=-1000*map.black.filter(a=>a.range.has(k)).length+22*mobility;let v=policy==='attack'?avoid-20*dist(c,k)+30*Number(form===2)+10*Number(m.kind==='melee'||m.kind==='shoot'):avoid+8*dist(c,k)+25*map.white.length-25*map.black.length+14*stock.white+20*Number(form===2);let hash=seed;for(const ch of JSON.stringify(m))hash=Math.imul(hash^ch.charCodeAt(0),16777619)>>>0;ranked.push({m,key:[wins,safe,0,0,0,0,v+(hash%13),0,0]})}}finally{tacticalRestore(before)}ranked.sort((a,b)=>-tacticalCompare(a.key,b.key));return ranked.map(x=>x.m)}}";
 const boot="if(progressRead('training')&&progressRead('mission01')&&progressRead('mission02')&&progressRead('mission03')&&progressRead('mission04'))intro();";
 assert.equal(originalHtml.split(boot).length,2);
 await writeFile(testHtml,originalHtml.replace(boot,()=>diagnostic+';'+boot));
@@ -92,7 +92,7 @@ try{
  const diag=await page.evaluate(()=>window.ZaamdMissionLearningStatus());assert.equal(diag.status,'saved');assert.equal(diag.changed,0);assert.ok(diag.observations>0);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({test:'adapt_worker_clear_retry',round:result.round,chips:p.chips,tickets:tickets.length,claims:claims.length,dropped,diagnostics:diag}));
- let expected=4;
+ let expected=4,clearCount=1;
  for(let encounter=2;encounter<=3;encounter++){
   // Reload, not just retry, to prove browser persistence across navigation.
   await page.goto(base+'/rear-mission/mission05.html');
@@ -109,15 +109,15 @@ try{
   if(again.title==='CLEAR')assert.ok(d.bytes<=65536);
   if(priorLosses){const trace=await page.evaluate(()=>candidateTest.trace());assert.ok(trace.some(t=>t.searchTarget===Math.min(5,1+priorLosses)&&t.searchDepth>=1),'deeper adversarial search activates after first loss');}if(again.title==='FAILED')assert.deepEqual(await page.evaluate(()=>candidateTest.memory()),memoryBefore);
   if(again.title==='CLEAR'){
-   await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
-   expected+=4;
+   const award=4*Math.min(5,1+clearCount);await page.waitForFunction(n=>document.querySelector('.lc-result .mission-chip-result')?.textContent===n+' CHIP 獲得！',award,{timeout:40000});
+   expected+=award;clearCount++;
   }else assert.equal(again.title,'FAILED');
   const account=(await good(post('profile',{},cookie))).body.player;
   assert.equal(account.chips,expected);assert.equal(account.wins,0);assert.equal(account.losses,0);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({test:'adapt_worker_persistence',encounter,title:again.title,round:again.round,chips:account.chips,diagnostics:d}));
  }
- assert.equal(tickets.length,3);assert.equal(claims.length,expected/4+1);
+ assert.equal(tickets.length,3);assert.equal(claims.length,clearCount+1);
 }catch(e){console.error(logs);throw e}finally{
  if(browser)await browser.close();proc.kill('SIGTERM');
  await rm(dir,{recursive:true,force:true});for(const f of [cfg,community,testWorker,testHtml])await rm(f,{force:true});

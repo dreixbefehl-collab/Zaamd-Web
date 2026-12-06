@@ -24,6 +24,7 @@ import mission03 from './mission03.html';
 import mission04 from './mission04.html';
 import mission05 from './mission05.html';
 import {withMission05LearningV2} from './mission05-learning-v2-client.mjs';
+import {withMissionGrowth} from './mission-growth-client.mjs';
 import mission06 from './mission06.html';
 import mission07 from './mission07.html';
 import mission08 from './mission08.html';
@@ -341,6 +342,7 @@ export default {
       let pageTemplate=template;
       // Mission05 adaptive goals: reconsider each reply, with an explicit environment rollback switch.
       if(env.MISSION05_LEARNING_ENABLED!=='0'&&path==='/rear-mission/mission05.html')try{pageTemplate=withMission05LearningV2(template)}catch{}
+      else if(env.MISSION_GROWTH_ENABLED!=='0')try{pageTemplate=withMissionGrowth(template,path.split('/').at(-1).replace(/\.html$/,''))}catch{}
       return presencePage(request,env,rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&path==="/rear-home"){
