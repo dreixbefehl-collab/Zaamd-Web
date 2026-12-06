@@ -192,6 +192,23 @@ function runAudit(){
  }
 }
 
+
+function verifyPartialSafety(){
+ const get=h=>new Function(h.slice(h.indexOf('function adversarialSearch'),h.indexOf('function createMissionSearchMemory'))+'\nreturn adversarialSearch')();
+ const root={id:'root',v:0},kids={root:[{id:'A',v:100},{id:'B',v:80},{id:'C',v:0}],A:[{id:'A1',v:-100001,terminal:true}],B:[{id:'B1',v:10}],C:[{id:'C1',v:20},{id:'C2',v:30},{id:'C3',v:40}]};
+ const api={evaluate:s=>s.v,terminal:s=>!!s.terminal,children:s=>(kids[s.id]||[]).map(c=>({id:c.id,move:c.id,state:c})),key:s=>s.id};
+ const old=get(html),watch=get(withPartialSafety(html));
+ const a=old(root,2,api,{budget:13}),b=watch(root,2,api,{budget:13});
+ assert.equal(a.move,'A');assert.equal(b.move,'B');assert.equal(b.partialSafetyDepth,2);assert.equal(a.nodes,b.nodes);assert.equal(b.completedDepth,1);
+ assert.equal(watch(root,2,api,{budget:10}).move,'A'); // no completed alternative
+ const fullA=old(root,2,api,{budget:100}),fullB=watch(root,2,api,{budget:100});
+ assert.equal(fullA.move,fullB.move);assert.equal(fullB.partialSafetyDepth,0);
+ kids.A[0]={id:'A1',v:-20};
+ const noProof=watch(root,2,api,{budget:13});assert.equal(noProof.move,'A');assert.equal(noProof.partialSafetyDepth,0);
+ console.log('partial-safety synthetic regression passed');
+}
+verifyPartialSafety();
+
 if(process.env.LAB_AUDIT==='1')runAudit();
 else {
 const depth=Number(process.env.LAB_DEPTH||2),budget=Number(process.env.LAB_BUDGET||12000),cap=Number(process.env.LAB_PLIES||70);
