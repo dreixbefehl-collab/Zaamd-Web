@@ -1,0 +1,44 @@
+name: Mission 05 release preflight
+on:
+  push:
+    branches: [release/mission05-fifteen]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node mission-replay.test.mjs
+          node mission05-learning-client.test.mjs
+          node mission-reward-recovery.test.mjs
+          node friend-room.test.mjs
+          node friend-match.test.mjs
+          node friend-cpu.test.mjs
+          node friend-cpu-replay.test.mjs
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-cpu-win.test.mjs
+          node player-cpu-difficulties.test.mjs
+          node friend-battle.test.mjs
+          node player-account.test.mjs
+          node rear-line-preview.test.mjs
+          node rear-line-release-config.test.mjs
+          node player-service.test.mjs
+          node player-integration.test.mjs
+          node player-title.test.mjs
+  browser-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node mission05-candidate-worker-local.test.mjs
