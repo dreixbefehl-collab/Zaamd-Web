@@ -35,12 +35,43 @@ function formationMetrics(map){
 async function make(mode,limit){
  let s=original;
  if(limit===15){s=exact(s,'const LIMIT=10;','const LIMIT=15;');s=exact(s,"victory('10ターン生存した')","victory('15ターン生存した')");}
+ if(mode==='guard'){
+  s=exact(s,"cells[j].length===1&&!(p.k==='soldier'&&bossKinds.includes(q.k))","cells[j].length===1");
+  s=exact(s,'function cpuChoose(){',`function canFinishKnight(){
+   const k=knightIndex();if(k<0)return true;if(!bossesRemaining())return false;
+   const saved=tacticalSnapshot();
+   try{for(const m of cpuCandidates()){
+    if(m.i!==k&&m.j!==k)continue;
+    if(m.kind==='deploy'||m.kind==='transform')continue;
+    tacticalRestore(saved);cpuApply(m);if(!alliesAlive())return true;
+   }return false}finally{tacticalRestore(saved)}
+  }
+  function protectionRegression(){
+   const saved=tacticalSnapshot();
+   try{
+    cells=Array.from({length:35},()=>[]);stock={white:0,black:0};
+    cells[7]=[piece('cannon','black')];cells[6]=[piece('soldier','black')];cells[12]=[{...piece('knight','white'),form:2}];
+    const guard=cpuCandidates().find(m=>m.i===6&&m.j===7&&m.kind==='merge');
+    if(!guard)throw Error('protective merge excluded');
+    cpuApply(guard);
+    if(top(7).k!=='soldier'||cells[7][0].k!=='cannon'||bossesInImmediateDanger())throw Error('protective merge incorrect');
+    const defended=tacticalSnapshot();
+    for(const m of tacticalReplies().filter(m=>m.j===7&&(m.kind==='melee'||m.kind==='shoot'))){tacticalRestore(defended);tacticalApply(m);if(!bossesRemaining())throw Error('covered cannon destroyed in one reply')}
+    cells=Array.from({length:35},()=>[]);stock={white:0,black:0};
+    cells[7]=[piece('cannon','black')];cells[11]=[piece('soldier','black')];cells[12]=[{...piece('knight','white'),form:2}];
+    if(!canFinishKnight())throw Error('exposed knight win missed');
+    cells[12].push(piece('soldier','white'));
+    if(canFinishKnight())throw Error('covered knight misclassified as immediate win');
+   }finally{tacticalRestore(saved)}
+  }
+  function cpuChoose(){`);
+ }
  if(mode!=='base'){
   s=exact(s,'function cpuChoose(){',formation+'\nfunction cpuChoose(){');
   const old='const key=[-danger,remaining[1],remaining[2],own[2],remaining[3],own[3],...safe,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];';
   // Keep terminal safety first. Compare geometry rather than rewarding an action type.
   // Early formation can precede material; late pursuit prioritizes actual escape denial.
-  if(mode==='purpose'||mode==='purposeSafe'){
+  if(mode==='purpose'||mode==='purposeSafe'||mode==='guard'){
    // Test the demonstrated principle: a deployed soldier matters when it
    // creates a credible winning threat after the opponent's legal response.
    s=exact(s,'const replies=tacticalReplies();let worst=null;',`const replies=tacticalReplies();let worst=null,replyCount=0,winningReplies=0,worstSoldierLoss=0;const totalAfter=cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black;`);
@@ -49,10 +80,12 @@ async function make(mode,limit){
     worstSoldierLoss=Math.max(worstSoldierLoss,totalAfter-(cells.flat().filter(p=>p.side==='black'&&p.k==='soldier').length+stock.black));
     if(round<LIMIT&&result[1]>0){
      const k=knightIndex(),p=k<0?null:top(k);
-     if(k<0||(p?.side==='black'&&suppress(k))||(p?.k==='knight'&&p.side==='white'&&cells.some((_,i)=>top(i)?.side==='black'&&ranges(i).get(k)?.active)))winningReplies++;
+     if(${mode==='guard'?'canFinishKnight()':"k<0||(p?.side==='black'&&suppress(k))||(p?.k==='knight'&&p.side==='white'&&cells.some((_,i)=>top(i)?.side==='black'&&ranges(i).get(k)?.active))"})winningReplies++;
     }`);
   }
-  const key=mode==='purposeSafe'
+  const key=mode==='guard'
+   ?'const f=formationMetrics(actual);const pressure=replyCount?Math.floor(1000*winningReplies/replyCount):0;const key=[-danger,remaining[1],Number(pressure===1000),-worstSoldierLoss,pressure,remaining[2],own[2],remaining[3],own[3],...safe,...f,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];'
+   :mode==='purposeSafe'
    ?'const f=formationMetrics(actual);const pressure=replyCount?Math.floor(1000*winningReplies/replyCount):0;const key=[-danger,remaining[1],Number(pressure===1000),-worstSoldierLoss,pressure,remaining[2],own[2],remaining[3],own[3],...safe,...f,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];'
    :mode==='purpose'
    ?'const f=formationMetrics(actual);const pressure=replyCount?Math.floor(1000*winningReplies/replyCount):0;const key=[-danger,remaining[1],Number(pressure===1000),pressure,remaining[2],own[2],remaining[3],own[3],...safe,...f,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];'
@@ -61,6 +94,7 @@ async function make(mode,limit){
    :'const f=formationMetrics(actual);const key=[-danger,remaining[1],f[0],remaining[2],own[2],...f.slice(1),remaining[3],own[3],...safe,...tacticalDistance(actual),...remaining.slice(4),own[8],own[9],Number(!actual.whiteRange.has(destination)),-exposed];';
   s=exact(s,old,key);
  }
+ if(mode==='guard')s=exact(s,'setup();\nreturn {state:', 'setup();protectionRegression();\nreturn {state:');
  s=exact(s,'function cpuChoose(){','let trace=[];\nfunction originalChoose(){');
  s=exact(s,'function cpuAct(){',`function cpuChoose(){const before=tacticalSnapshot(),opts=cpuCandidates(),m=originalChoose();if(m&&!opts.some(a=>JSON.stringify(a)===JSON.stringify(m)))throw Error('illegal CPU move');if(tacticalSnapshot()!==before)throw Error('CPU simulation mutated board');trace.push({round,kind:m?.kind??'pass',piece:m?.kind==='deploy'?'soldier':top(m?.i)?.k,stock:stock.black,deploys:opts.filter(a=>a.kind==='deploy').length});return m}
 function cpuAct(){`);
@@ -98,11 +132,11 @@ function run(make,policy,seed,limit){
 }
 const results=[];
 const modes=['base','purpose','purposeSafe'];
-for(const limit of [10,15])for(const mode of modes){
+for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard']:modes)){
  const create=await make(mode,limit);
  for(const policy of ['escape','attack','mixed'])for(const seed of [7,61,311,27011])results.push({limit,mode,policy,seed,...run(create,policy,seed,limit)});
 }
-for(const limit of [10,15])for(const mode of modes){
+for(const limit of [10,15])for(const mode of (limit===15?[...modes,'guard']:modes)){
  const a=results.filter(x=>x.limit===limit&&x.mode===mode),done=a.filter(x=>x.complete);
  assert.ok(done.every(x=>x.round<=limit),'turn ceiling');
  console.log(JSON.stringify({limit,mode,total:a.length,complete:done.length,cpuWins:done.filter(x=>x.winner==='black').length,playerWins:done.filter(x=>x.winner==='white').length,deploys:done.reduce((s,x)=>s+x.deploys,0),soldierActions:done.reduce((s,x)=>s+x.soldierActions,0),merges:done.reduce((s,x)=>s+x.merges,0),rows:a}));
