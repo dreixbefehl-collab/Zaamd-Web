@@ -5,6 +5,12 @@
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
 
+### 2026-12-06 候補HTMLの対戦・保存検証と報酬維持の方針
+- ユーザーは、CPUが十分に改善できなければミッション報酬廃止も検討する意向。ただし廃止の決定ではない。正常クリアへの付与維持を優先し、CPUの難度・獲得バランスと付与失敗は別の課題として扱う。
+- run47593061355 formation-research job145903656466合格。96戦全完了、候補HTMLから生成した実エンジンとguardの同一棋譜条件の12戦結果が一致（CPU10勝/プレイヤー2勝、逃走型4/4、投入12、兵行動40、合流11）。候補HTMLの学習注入構文も合格。candidate-real-ui job145903656686合格：隔離モバイルブラウザで9手目にプレイヤーFAILED、学習診断saved/read ok/write ok、決定8、候補あり3、変更0、evidence8、reload一致、外部APIなし。これは学習保存確認であり、敗北学習の選択変化や本番端末での安定性は未証明。reward-recovery、storage-browser、cross-mission、soldier-deployment、reward-watch-localも合格。
+- prototypeの0bff17da2e62e0988bf36de9c97a2deec2be22f3、148bbf4f68f4e421d89c8d37cba4cb31000fe8e9でmission05-candidate-worker-local.test.mjs追加。15ターンの実候補を隔離Workerで提供し、既知の比較試験プレイヤー方針で合法操作してCLEAR、初回claimを実際に決済して応答だけテストで消失させ、同ID再送、4CHIPのみ、月間値、PvP不変、学習保存を検査する。688819a03a72b6d27f202736f47c0d4567f8261bでCI追加。実行結果未確認。コードや試験用hookは本番未反映。
+- 次は候補Worker試験・他回帰の合否確認、現行mainとの差分の限定統合、必要な報酬/表示・生成replay整合の試験。本番URLの15ターン版公開はまだ。初期8駒・4CHIP・v1記録・本番データを維持。報酬廃止や本番制限解除は未実施。
+ 
 ### 2026-12-06 実装候補HTML作成・実機前の統合検証
 - run47592363296全7ジョブ合格。formation-research job145901430354の84戦全完了、15ターンguard 10/12 CPU勝利（逃走4/4）、purposeSafeも10/12、従来9/12。ユーザーの黒6手目の写真棋譜を既存ルールで再現、白合法応手20通りすべてに黒次手撃破可能を確認。特定分岐の詰みであり初期局面強制勝利ではない。
 - ユーザーが実機試験への進行を承認。prototype/mission-adaptive-cpu の94ec87b40d842a479107e3871eae4b965e6e32b9で、試験済みguard評価を実際のミッション画面の候補mission05-candidate.html（blob ea237af7cfe1ad1418b189bcf780c553122eb8be）へ移植。LIMIT=15、画面説明・導入・生存理由を統一、兵→砲の合流候補解禁、合法応手後の実撃破可能性、最大兵損失、陣形評価。初期8駒・報酬4CHIP・既存勝敗条件維持。旧mission05.htmlは比較基準として保持。9252b4f7ee79c79ac0f8075c41bcf89c92736086、d1b959d9eba2733b77f1d007c51a72045c55092eで候補HTMLから直接生成したreplayとguard方式の12戦を比較（合計96戦）、学習注入スクリプトの構文検査を追加。テスト専用fixtureのwork差は同一棋譜比較から除く。
