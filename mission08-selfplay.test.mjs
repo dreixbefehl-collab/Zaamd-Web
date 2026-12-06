@@ -100,7 +100,18 @@ function withDepthHints(h){
  return h;
 }
 
-const policies={safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
+
+// At depth one, there is no need to score every child before the
+// alpha-beta cutoff. Generate all legal children, but evaluate lazily.
+// Root ordering and all deeper search logic are unchanged.
+function withLazyLeaf(h){
+ const patch=(a,b)=>{assert.equal(h.split(a).length,2);h=h.replace(a,()=>b)};
+ patch('const list=children(s,max,old?.id);if(!list.length)return v;',
+ 'const list=depth===1?(()=>{tick();const opts=api.children(s);opts.sort((a,b)=>Number(b.id===old?.id)-Number(a.id===old?.id));return opts})():children(s,max,old?.id);if(!list.length)return v;');
+ return h;
+}
+
+const policies={safeLeaf:[7,5,60,100,35,0,0],safeRead:[7,5,60,100,35,0,0],safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -111,8 +122,9 @@ function mirrorMove(m){
 }
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 function make(weights,budget){
- let h=(weights===policies.safeWatch||weights===policies.safeRead)?withPartialSafety(html):html;
+ let h=(weights===policies.safeWatch||weights===policies.safeRead||weights===policies.safeLeaf)?withPartialSafety(html):html;
  if(weights===policies.safeRead)h=withDepthHints(h);
+ if(weights===policies.safeLeaf)h=withLazyLeaf(h);
  if(weights.some(Boolean))h=h.replace(baseLine,()=>{
  const extension=weights.slice(4).some(Boolean)?survivalFeatures:'';
  const add=extension?'+survivalFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights.slice(4))+'[i],0)':'';
@@ -224,6 +236,29 @@ function verifyPartialSafety(){
 }
 verifyPartialSafety();
 
+function verifyLazyLeaf(){
+ const get=h=>new Function(h.slice(h.indexOf('function adversarialSearch'),h.indexOf('function createMissionSearchMemory'))+'\nreturn adversarialSearch')();
+ const normal=get(withPartialSafety(html)),lazy=get(withLazyLeaf(withPartialSafety(html)));
+ // Compare against exhaustive minimax on deterministic varied trees.
+ // No transpositions; terminal nodes and uneven branches are included.
+ let seed=90210,saved=0;
+ const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+ for(let trial=0;trial<24;trial++){
+  const root={id:'r',v:0},children=new Map();
+  const grow=(s,d)=>{if(!d||s.terminal)return;const list=Array.from({length:2+rnd(4)},(_,i)=>({id:s.id+'.'+i,v:rnd(401)-200,terminal:false}));
+   for(const c of list){if(rnd(11)===0){c.terminal=true;c.v=rnd(2)?100010:-100010}else grow(c,d-1)}children.set(s.id,list)};
+  grow(root,4);
+  const api={evaluate:s=>s.v,terminal:s=>s.terminal===true,children:s=>(children.get(s.id)||[]).map(c=>({id:c.id,move:c.id,state:c})),key:s=>s.id};
+  const brute=(s,d,max)=>!d||s.terminal||!children.has(s.id)?s.v:(max?Math.max:Math.min)(...children.get(s.id).map(c=>brute(c,d-1,!max)));
+  const a=normal(root,4,api,{budget:100000}),b=lazy(root,4,api,{budget:100000});
+  for(const result of [a,b]){assert.equal(result.score,brute(root,result.completedDepth,true));assert.equal(brute(children.get(root.id).find(c=>c.id===result.move),result.completedDepth-1,false),result.score)}
+  assert.equal(a.score,b.score);assert.ok(b.nodes<=a.nodes);saved+=a.nodes-b.nodes;
+ }
+ assert.ok(saved>0);console.log(JSON.stringify({lazyLeafRegression:24,savedEvaluations:saved}));
+}
+verifyLazyLeaf();
+
+
 
 function verifyLossCases(){
  for(const fixture of fixtures.filter(f=>[146273720221,146273720414].includes(f.job))){
@@ -240,7 +275,7 @@ function verifyLossCases(){
   board.restore(e.state);assert.ok(board.legal(fixture.side).some(a=>moveKey(a)===moveKey(alt)));
   assert.equal(auditLoss(board,e.state,fixture.side,alt,horizon,30000).status,'notForcedWithinHorizon');
   if(first){
-   for(const name of ['safeNet','safeWatch','safeRead']){
+   for(const name of ['safeNet','safeWatch','safeRead','safeLeaf']){
     const bot=make(policies[name],180000);bot.restore(e.state);const result=bot.choose(fixture.side,5,own.length-1+2),move=mirrorMove(result.move);
     assert.ok(same(bot.snapshot(),e.state));board.restore(e.state);assert.ok(board.legal(fixture.side).some(a=>moveKey(a)===moveKey(move)));
     const proof=auditLoss(board,e.state,fixture.side,move,4,30000);
