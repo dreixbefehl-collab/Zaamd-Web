@@ -16,7 +16,7 @@
 - prototype 26ec1ed5cf32fbfe1cbb40fbe76432294f054996 / 52e02ea26779fd81f984fa6588c54b4fbe12b1d1：mission05-selfplay-unlimited.test.mjs。黒側だけ評価一致・末尾条件の候補フィルタを解除し、全合法手を順位付き学習候補にする。白側・初期選択・既存学習機構・3候補試行上限/1対戦1変更/2勝定着・保存スキーマは維持し、今回の候補制限解除単独の効果を比較する。3組各30戦、棋譜と候補数、初期/確定記憶の比較。白が黒手番前に終了した場合の棋譜重複記録を修正。結果未確認。全候補を試し切れるわけではないため、必要に応じ残りの学習制限も段階的に見直す。勝敗ではなく戦術内容を一次評価。main/Worker/CHIP/ユーザー学習データ未変更。
  
 ### 2026-12-06 MISSION05 v2 Worker公開デプロイ成功
-- main 75ae15347277d3ec54bcd6e91bbebe66365d3103 のDeploy FRIEND Worker run47602064702/job145932307399成功。2026-12-06 12:14:51 JST、Worker Version ID 4ee87a08-2c0c-4453-be74-60bf88855db9、MISSION05_LEARNING_ENABLED=1をログ確認。account-smoke job145932946194は確認時実行中。公開HTMLの直接取得はwebでアクセス不可、実ページの動作確認未完。ユーザーの実機確認はREAR経由のMISSION05で実施、静的Pages版は学習しない。
+- main 75ae15347277d3ec54bcd6e91bbebe66365d3103 のDeploy FRIEND Worker run47602064702/job145932307399成功。2026-12-06 12:14:51 JST、Worker Version ID 4ee87a08-2c0c-4453-be74-60bf88855db9、MISSION05_LEARNING_ENABLED=1をログ確認。account-smoke job145932946194も成功（12:15:12 JST、Live account smoke passed、対戦・投稿作成なし）。公開HTMLの直接取得はwebでアクセス不可、実ページの動作確認未完。ユーザーの実機確認はREAR経由のMISSION05で実施、静的Pages版は学習しない。
 - 通常対戦CPUの白限定膠着回避は別工程。main friend-cpu.mjs createCpuSession/chooseBattle はfriend-cpu-browser-source.mjsの生成文字列とfriend-cpu-replay.mjsのサーバー検証で共有。既存発行済みversion1チケットへの影響を避ける必要があるため、まだ変更なし。CPUの白側だけ反復回避、通常黒側は現状維持。生成元とブラウザ・サーバー検証の一致、旧チケット互換を試験してから公開。
  
 ### 2026-12-06 MISSION05学習v2本番反映開始
