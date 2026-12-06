@@ -67,7 +67,26 @@ function survivalFeatures(map){
  return [-(b.threatened+b.controlled+b.trapped),b.exits-w.exits,b.forward-w.forward];
 }
 `;
-const policies={safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
+
+// Keep the completed-depth policy unless the next, incomplete iteration has
+// already proved its move loses and found a fully evaluated non-losing
+// alternative at that SAME deeper horizon. No extra search nodes.
+function withPartialSafety(h){
+ const patch=(a,b)=>{assert.equal(h.split(a).length,2);h=h.replace(a,()=>b)};
+ patch('let nodes=0,completedDepth=0,best=null,score=null;',
+ 'let nodes=0,completedDepth=0,best=null,score=null,partial=null,partialSafetyDepth=0;');
+ patch('let alpha=-Infinity,move=null;const list=children(root,true,best?.id);',
+ 'partial={depth,bestLost:false,move:null,score:-Infinity};let alpha=-Infinity,move=null;const list=children(root,true,best?.id);');
+ patch('if(move===null||x>alpha){alpha=x;move=c}',
+ 'if(c.id===best?.id&&raw<=-99000)partial.bestLost=true;if(move===null||x>alpha){alpha=x;move=c;partial.move=c;partial.score=x}');
+ patch('}catch(e){if(e!==STOP)throw e}',
+ '}catch(e){if(e!==STOP)throw e;if(partial?.bestLost&&partial.move&&partial.score>-99000){best=partial.move;score=partial.score;partialSafetyDepth=partial.depth}}');
+ patch('return {move:best?.move??null,score,completedDepth,target,nodes,limited:',
+ 'return {move:best?.move??null,score,completedDepth,partialSafetyDepth,target,nodes,limited:');
+ return h;
+}
+
+const policies={safeWatch:[7,5,60,100,35,0,0],safeNet:[7,5,60,100,35,0,0],contain:[7,5,60,100,35,12,10],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -78,7 +97,7 @@ function mirrorMove(m){
 }
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 function make(weights,budget){
- let h=html;
+ let h=weights===policies.safeWatch?withPartialSafety(html):html;
  if(weights.some(Boolean))h=h.replace(baseLine,()=>{
  const extension=weights.slice(4).some(Boolean)?survivalFeatures:'';
  const add=extension?'+survivalFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights.slice(4))+'[i],0)':'';
@@ -182,7 +201,7 @@ const games=[];
 const legs=process.env.LAB_LEG==='1'?[pair]:process.env.LAB_LEG==='2'?[[pair[1],pair[0]]]:[pair,[pair[1],pair[0]]];
 for(const [white,black] of legs){
  const bots={white:make(policies[white],budget),black:make(policies[black],budget)},board=bots.black;
- let side='white',winner=null,plies=0,reason='cap',maxMs=0,minDepth=depth;
+ let side='white',winner=null,plies=0,reason='cap',maxMs=0,minDepth=depth,partialSafetyUses=0;
  const seen=new Map(),trace=[];
  const opening=process.env.LAB_OPENING||'initial';
  const stats={white:{exposedTurns:0,exposureSum:0,majorLosses:0,controlSum:0},black:{exposedTurns:0,exposureSum:0,majorLosses:0,controlSum:0}};
@@ -196,7 +215,7 @@ for(const [white,black] of legs){
   const legal=board.legal(side);if(!legal.length){reason='no_legal';break}
   const bot=bots[side];bot.restore(state);
   const start=performance.now(),r=bot.choose(side,depth,Math.floor(plies/2)+1+(opening==='central'?2:0));
-  maxMs=Math.max(maxMs,performance.now()-start);minDepth=Math.min(minDepth,r.completedDepth);
+  partialSafetyUses+=Number(!!r.partialSafetyDepth);maxMs=Math.max(maxMs,performance.now()-start);minDepth=Math.min(minDepth,r.completedDepth);
   assert.ok(same(bot.snapshot(),state),'search must restore board');
   const m=side==='white'?mirrorMove(r.move):r.move;
   assert.ok(m&&legal.some(a=>moveKey(a)===moveKey(m)),'illegal move '+JSON.stringify({side,m,legal}));
@@ -207,10 +226,10 @@ for(const [white,black] of legs){
   stats[side].exposedTurns+=Number(diag[side].exposed>0);
   stats[side].exposureSum+=diag[side].exposed;
   stats[side].controlSum+=diag[side].controlled;
-  trace.push({side,m,score:after.score,depth:r.completedDepth});
+  trace.push({side,m,score:after.score,depth:r.completedDepth,partialSafetyDepth:r.partialSafetyDepth||0});
   if(winner){reason='crown';plies++;break}side=swap(side);
  }
- const record={white,black,opening,stats,winner,winningPolicy:winner?({white,black})[winner]:null,reason,plies,score:board.snapshot().score,maxMs:Math.round(maxMs),minDepth};
+ const record={white,black,opening,stats,winner,winningPolicy:winner?({white,black})[winner]:null,reason,plies,score:board.snapshot().score,maxMs:Math.round(maxMs),minDepth,partialSafetyUses};
  games.push(record);console.log(JSON.stringify({game:record,trace}));
 }
 console.log(JSON.stringify({summary:true,pair,depth,budget,games}));
