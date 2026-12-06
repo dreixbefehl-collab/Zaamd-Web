@@ -15,3 +15,7 @@ function end(w){l.record({stateKey:'1:'+snap,round:1,chosen:id,base:id,eligible:
 l.begin();assert.equal(l.searchDepth(),1);end('white');l.begin();assert.equal(l.searchDepth(),3);end('black');l.begin();assert.equal(l.searchDepth(),3);end('white');l.begin();assert.equal(l.searchDepth(),5);end('white');l.begin();assert.equal(l.searchDepth(),7);end('white');l.begin();assert.equal(l.searchDepth(),9);
 assert.ok(withMission05LearningV2(readFileSync('mission05.html','utf8')).includes('missionAdversarial(initial,targetDepth)'));
 console.log('Adversarial minimax, actual completed depth, bounded fallback and loss-only depth progression passed');
+
+// The browser receives the same implementation, not the bundler's toString output.
+const browser=withMission05LearningV2(readFileSync('mission05.html','utf8'));
+assert.ok(browser.includes(adversarialSearch.toString()));assert.ok(!browser.includes('__name('));

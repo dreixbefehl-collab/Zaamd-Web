@@ -229,3 +229,16 @@ for(const [policy,seed] of sequences){
   if(g.winner==='white')losses++;
  }
 }
+
+// Force only the prior-defeat COUNTER in isolated test memory, not the board.
+// Verify actual depth on ordinary legal opening moves, even when three-ply wins
+// prevented a naturally accumulated second loss in the main sequence.
+for(const losses of [2,3,4]){
+ const storage=new Map([['zaamd-web.mission05.similarity.v2',JSON.stringify({version:1,lossOnly:true,horizon:25,completedLosses:losses,goalStats:{},entries:[]})]]);
+ const g=create('mission05',2000000,storage);g.configure(storage,new Map(),false);
+ const m=g.whiteChoose('attack',27011);const click=(k,i)=>assert.ok(g.input([k,i]));
+ const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0);click('action',i)};
+ if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j)}else{click('board',m.i);if(m.kind==='transform')action('変形 '+m.form);else if(m.kind==='destroy')action('制圧破壊');else{click('board',m.j);if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind])}}
+ const t=g.trace().black[0];assert.equal(t.searchTarget,1+2*losses);assert.ok(t.searchDepth>=3&&t.searchDepth<=t.searchTarget);
+ console.log(JSON.stringify({depthProbe:losses,requested:t.searchTarget,completed:t.searchDepth,nodes:t.searchNodes,limited:t.searchLimited,work:g.work()}));
+}
