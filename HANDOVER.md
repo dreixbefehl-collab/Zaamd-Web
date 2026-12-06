@@ -15,6 +15,12 @@
 - selfplay-content run47596629244/job145915015807成功。attack組1戦目と30戦目は黒の棋譜が完全に同一。黒1手目砲C2→C4、2手目C4→C3、以降C3/C4往復、白騎D5/D6で合流分離反復、双方ストック0。黒1〜14手目はeligible=1（現選択のみ）、15手目は14候補だが学習対象外。白側は各手6〜17候補。黒が30敗しても試行不能だった理由を棋譜と候補数で確認。黒の評価先頭6項目一致・末尾2条件が学習候補を塞いでいる。
 - prototype 26ec1ed5cf32fbfe1cbb40fbe76432294f054996 / 52e02ea26779fd81f984fa6588c54b4fbe12b1d1：mission05-selfplay-unlimited.test.mjs。黒側だけ評価一致・末尾条件の候補フィルタを解除し、全合法手を順位付き学習候補にする。白側・初期選択・既存学習機構・3候補試行上限/1対戦1変更/2勝定着・保存スキーマは維持し、今回の候補制限解除単独の効果を比較する。3組各30戦、棋譜と候補数、初期/確定記憶の比較。白が黒手番前に終了した場合の棋譜重複記録を修正。結果未確認。全候補を試し切れるわけではないため、必要に応じ残りの学習制限も段階的に見直す。勝敗ではなく戦術内容を一次評価。main/Worker/CHIP/ユーザー学習データ未変更。
  
+### 2026-12-06 MISSION05学習v2本番反映開始
+- 最終prototype run47601722394：survival、white-antiloop、integrated-v2、worker-v2全合格。integrated-v2 64戦で盤面再訪0、全保存成功。video固定序盤の3/4戦目B4へ、5/6戦目格闘→射撃で9手勝利。attack反復ありの白に対して初戦/2戦目14手砲喪失、3/4戦目に初手兵C1→C2合流を学習し12手勝利。未知の局面への強さは未保証。
+- worker-v2 job145931220304合格：隔離モバイルChromium＋Worker、3戦再読み込み、初回15手CLEAR 4CHIP（応答喪失、同一請求再試行2件で重複なし）、2戦目15手CLEAR累計8、3戦目12手CLEAR累計12・学習変更1、戦績不変。開始ボタン問題解消。
+- main旧2290218bb55369020163d627f54117849b652ef2からrelease/mission05-learning-v2を作成。テスト済みv2モジュールblob f4c3b6a544c32e401f4bcd6b8efab8cb41cf9be1 とfriend-worker.jsのMISSION05限定フックのみ。mainの元mission05.htmlが試験candidateと同一blob ea237af7cfe1ad1418b189bcf780c553122eb8be、reward/player/homeも同一確認。mainを75ae15347277d3ec54bcd6e91bbebe66365d3103にfast-forward（成功）。公開デプロイ完了は未確認。既存v1保存キー不変、v2は端末内64KiB、4CHIP・15手、アカウント/対人戦・他CPU未変更。WorkerのMISSION05_LEARNING_ENABLED=0で無効化可能。静的Pages版は元のまま、REAR経由Worker版のみ学習。
+- 次：Deploy FRIEND Workerとaccount-smokeの結果、公開HTMLにv2実装と15手が存在することを確認。通常対戦の白CPUへの反復回避はまだ実装していないため別工程。ユーザーには公開完了の確認後に実機テストを案内する。
+ 
 ### 2026-12-06 孤高の騎士の黒にも反復回避を限定適用
 - ユーザー指示：白側とMISSION05「孤高の騎士」の黒は膠着させない。他の黒CPUの拮抗戦術は維持する。白は現状模擬CPUで検証済み、通常モードの白への実装は未着手。
 - run47601310921 survival/white-antiloop/integrated-v2合格。v2実モジュール64戦で、video両組5/6戦目9手勝利、attack反復あり7/8戦目13手勝利。worker-v2 job145929925935失敗：開始ボタン非表示でタイムアウト、CHIP検証未到達。原因候補はWorkerバンドル後のFunction.toStringによるブラウザコードへの補助関数混入。確定原因ではない。ブラウザ用関数を固定文字列で埋め込み、pageerror出力を追加した。
