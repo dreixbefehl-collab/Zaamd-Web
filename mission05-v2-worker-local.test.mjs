@@ -41,7 +41,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],claims=[],tickets=[];
- page.on('pageerror',e=>errors.push(e.message));
+ page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
  page.on('request',r=>{if(r.url().endsWith('/account-api/missionTicket'))tickets.push(r.postDataJSON());if(r.url().endsWith('/account-api/missionClaim'))claims.push(r.postDataJSON())});
  const fx=await readFile('battle-effects.js','utf8');
  await page.route('https://dreixbefehl-collab.github.io/**',r=>new URL(r.request().url()).pathname.endsWith('/battle-effects.js')?r.fulfill({contentType:'application/javascript',body:fx}):r.abort());
@@ -60,7 +60,7 @@ try{
  await page.locator('#introSound').click();await page.locator('#introRead').click();
  if(await page.locator('#introSkip').isEnabled())await page.locator('#introSkip').click();
  if(await page.locator('#introDialogue').getAttribute('aria-pressed')==='true')await page.locator('#introDialogue').click();
- await page.locator('#missionStart').click();
+ await page.locator('#missionStart').click({timeout:15000});
  await page.waitForFunction(()=>window.candidateTest.state().phase==='play');
  assert.equal(await page.locator('#lcBoard > button').count(),35);
  assert.ok((await page.locator('#lcStatus').innerText()).includes('15'));
@@ -98,7 +98,7 @@ try{
   await page.locator('#introSound').click();await page.locator('#introRead').click();
   if(await page.locator('#introSkip').isEnabled())await page.locator('#introSkip').click();
   if(await page.locator('#introDialogue').getAttribute('aria-pressed')==='true')await page.locator('#introDialogue').click();
-  await page.locator('#missionStart').click();
+  await page.locator('#missionStart').click({timeout:15000});
   await page.waitForFunction(()=>window.candidateTest.state().phase==='play');
   const again=await finishLegally('mixed',27011);
   const d=await page.evaluate(()=>window.ZaamdMissionLearningStatus());
