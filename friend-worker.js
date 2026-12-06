@@ -25,6 +25,7 @@ import mission04 from './mission04.html';
 import mission05 from './mission05.html';
 import {withMission05LearningV2} from './mission05-learning-v2-client.mjs';
 import {withMissionGrowth} from './mission-growth-client.mjs';
+import {mission08ExportPage} from './mission08-export.mjs';
 import mission06 from './mission06.html';
 import mission07 from './mission07.html';
 import mission08 from './mission08.html';
@@ -334,6 +335,9 @@ export default {
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       const template=path.endsWith('/news.html')?newsTemplate:soundTemplate;
       return presencePage(request,env,rearInfoPage(template,url.href),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    }
+    if(request.method==="GET"&&path==="/cpu-lab-export"){
+      return new Response(mission08ExportPage(),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path.startsWith("/rear-mission/")){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
