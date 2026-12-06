@@ -39,6 +39,9 @@ export function rearHomeBack(html,requestUrl){
  if(url.searchParams.get('rear')!=='1')return html;
  return html.replaceAll('href="'+STATIC_HOME+'"','href="'+esc(url.origin+'/rear-home')+'"');
 }
+// Render the authenticated viewer's next-clear reward from the existing presence response.
+// Never mint tickets, use another player's data, or guess a level when offline.
+export const missionRewardPreviewScript=String.raw`<script>(()=>{const labels=[...document.querySelectorAll('[data-mission-reward]')],prefix='登録者獲得チップ：';const reset=()=>{for(const label of labels)label.textContent=prefix+'確認中…'};reset();window.zaamdMissionRewardPreview=data=>{if(data?.guest===true){for(const label of labels)label.textContent=prefix+'ログイン後に表示';return}if(data?.guest!==false||!data.missionRewards)return;for(const label of labels){const id=label.dataset.missionReward,base=['mission07','mission08','mission08win'].includes(id)?5:4,amount=data.missionRewards[id];label.textContent=prefix+(Number.isInteger(amount)&&amount>=base&&amount<=base*5&&amount%base===0?amount+' CHIP':'確認できません')}};window.addEventListener('pageshow',e=>{if(e.persisted)reset()});})();</script>`;
 export function rearHomePage(html,requestUrl,soundHtml){
  const url=new URL(requestUrl),origin=url.origin;
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';
@@ -53,5 +56,5 @@ export function rearHomePage(html,requestUrl,soundHtml){
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
- return previewNavigation(withHomeMenuGuide(withRearMusic(page,soundHtml)),origin).replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ return previewNavigation(withHomeMenuGuide(withRearMusic(page,soundHtml)),origin).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }
