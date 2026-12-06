@@ -19,3 +19,9 @@ console.log('Adversarial minimax, actual completed depth, bounded fallback and l
 // The browser receives the same implementation, not the bundler's toString output.
 const browser=withMission05LearningV2(readFileSync('mission05.html','utf8'));
 assert.ok(browser.includes(adversarialSearch.toString()));assert.ok(!browser.includes('__name('));
+
+// Device speed must not influence the chosen move or completed depth.
+let ticks=0;const fast=adversarialSearch('root',5,{...api,now:()=>0},{budget:15});
+const slow=adversarialSearch('root',5,{...api,now:()=>++ticks*100000},{budget:15});
+assert.deepEqual(slow,fast);assert.equal(ticks,0);
+console.log('Identical node budget yields identical move on simulated slow and fast devices');
