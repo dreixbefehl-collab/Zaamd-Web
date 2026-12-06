@@ -36,7 +36,7 @@ import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance} from '
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
-import {missionWinChips} from './mission-reward-config.mjs';
+import {missionWinChips,missionRewardAmounts} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
 const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','missionTicket','missionClaim','logout','delete']);
@@ -173,6 +173,11 @@ export class FriendRoom extends DurableObject {
         const players=await this.ctx.storage.get(PLAYER_KEY)??[];
         return json({reserved:reservedGuestName(players,input.name,now)});
       });
+    }
+    // Internal only: one authenticated read, no reservations, writes or session refresh.
+    if(request.method==="GET"&&path==="/mission-reward-preview"){
+      const player=sessionPlayer(await this.ctx.storage.get(PLAYER_KEY)??[],readSession(request),Date.now(),false);
+      return player?json({amounts:missionRewardAmounts(player)}):json({error:"invalid_credential"},401);
     }
     if(request.method==="POST"&&path.startsWith("/account/")){
       const action=path.slice(9);
@@ -348,7 +353,21 @@ export default {
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       try{
-        return presencePage(request,env,rearHomePage(homeTemplate,url.href,soundTemplate),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+        let amounts=null,unavailable=false;
+        const session=readSession(request);
+        if(session&&missionRewardsEnabled(env)){
+          unavailable=true;
+          try{
+            const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+            if((await env.TEST_LIMIT.limit({key:'mission-preview:'+ip})).success){
+              const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+              const preview=await stub.fetch('https://internal/mission-reward-preview',{headers:{Cookie:'__Host-zaamd-player='+session}});
+              if(preview.ok){amounts=(await preview.json()).amounts;unavailable=!amounts;}
+              else if(preview.status===401)unavailable=false;
+            }
+          }catch{}
+        }
+        return presencePage(request,env,rearHomePage(homeTemplate,url.href,soundTemplate,amounts,unavailable),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
       }catch{return json({error:"unavailable"},503)}
     }
     if(rearPublic(env)&&((request.method==="POST"&&socialPaths.has(path))||(request.method==="GET"&&path==="/rear-line"))){
