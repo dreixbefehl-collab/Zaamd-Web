@@ -1,4 +1,4 @@
-name: Mission 08 alternate proof audit
+name: Mission 08 selected move verification
 on:
   push:
     branches: [qa/mission08-focus]
@@ -9,16 +9,32 @@ concurrency:
   group: mission08-focus-lab
   cancel-in-progress: true
 jobs:
-  early-audit:
+  verification:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    env:
+      LAB_VERIFY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
+  verify-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        group: ['regression','0','1','2','3','4','5','6']
+        opening: ['flank','contact']
+        leg: ['1','2']
     env:
-      LAB_ORDERED: '1'
-      LAB_EARLY_GROUP: ${{ matrix.group }}
+      LAB_PAIR: 'safeFocus:safeVerify'
+      LAB_OPENING: ${{ matrix.opening }}
+      LAB_LEG: ${{ matrix.leg }}
+      LAB_DEPTH: '5'
+      LAB_BUDGET: '90000'
+      LAB_PLIES: '60'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
