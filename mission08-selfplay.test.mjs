@@ -36,7 +36,35 @@ function labFeatures(map){
  return [a.lanes-b.lanes,a.cover-b.cover,a.pressure-b.pressure,b.danger-a.danger];
 }
 `;
-const policies={base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
+
+const exchangeFeatures=`
+function exchangeRisk(map,side){
+ const foe=other(side),own=map[side],enemy=map[foe];
+ let risk=0;
+ for(const a of own.filter(a=>major(a.p))){
+  const threats=enemy.filter(b=>b.range.has(a.i));
+  if(!threats.length)continue;
+  let worst=0;
+  for(const b of threats){
+   // Melee/suppression leave the attacker on the occupied square; a
+   // legal shot leaves it at its source. Both must have a separate
+   // friendly responder before any exposure discount is justified.
+   const helpers=own.filter(c=>c.i!==a.i&&major(c.p));
+   const landing=helpers.some(c=>c.range.has(a.i));
+   const shot=!a.range.has(b.i);
+   const source=helpers.some(c=>c.range.has(b.i));
+   const crown=hasPieceCrown(a.p);
+   let cost=crown?140:85;
+   if(!crown&&major(b.p)&&landing&&(!shot||source))
+    cost=hasPieceCrown(b.p)?20:50;
+   worst=Math.max(worst,cost);
+  }
+  risk+=worst;
+ }
+ return risk;
+}
+`;
+const policies={exchange:[0,0,0,0,1],exchangeCrown:[7,5,60,100,1],base:[0,0,0,0],advance:[18,9,0,0],balanced:[12,8,32,55],crown:[7,5,60,100],crownAdvance:[14,10,60,100],crownAttack:[7,5,90,75],crownGuard:[7,5,45,140]};
 const mirrorIndex=i=>Math.floor((34-i)/5)*5+i%5;
 const swap=s=>s==='black'?'white':s==='white'?'black':s;
 function mirrorMove(m){
@@ -48,7 +76,12 @@ function mirrorMove(m){
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 function make(weights,budget){
  let h=html;
- if(weights.some(Boolean))h=h.replace(baseLine,()=>extra+baseLine.slice(0,-1)+'+labFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights)+'[i],0);');
+ if(weights.some(Boolean))h=h.replace(baseLine,()=>{
+  const exchange=weights[4]?exchangeFeatures:'';
+  const normal=weights.slice(0,4).some(Boolean)?'+labFeatures(map).reduce((sum,v,i)=>sum+v*'+JSON.stringify(weights)+'[i],0)':'';
+  const base=weights[4]?baseLine.replace('-85*exposure','-exchangeRisk(map,\'black\')+exchangeRisk(map,\'white\')'):baseLine;
+  return extra+exchange+base.slice(0,-1)+normal+';';
+ });
  if(budget!==180000)h=h.replace('target===4?70000:180000','target===4?70000:'+budget);
  let code=generateMissionReplay(h,'mission08');
  const probe=`lab:{
