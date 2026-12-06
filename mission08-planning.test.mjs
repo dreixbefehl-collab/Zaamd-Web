@@ -110,3 +110,31 @@ assert.equal(one.status,'proved',JSON.stringify(one));
 assert.equal(two.status,'refuted',JSON.stringify(two));
 assert.equal(lab.engine.snapshot(),original);
 console.log(JSON.stringify({frontage:scholarGoal.frontage,soldierCounters:counters,one,two,retaliation,restored:true}));
+
+// Multi-piece sacrifice: cannon threatens the two cores. If the knight
+// takes it, the sword can capture the knight instead. No scripted move
+// choice: both the baseline and planner must select from the real engine.
+const baitPieces=[[0,piece('core_2','black')],[4,piece('core_2','black')],
+ [12,piece('cannon','black',2)],[11,piece('sword','black',3)],
+ [27,piece('knight','white')],[30,piece('core_2','white')],[34,piece('core_2','white')]];
+const bait=make(baitPieces);
+const offer=lab.engine.legal(bait,'black').find(m=>m.i===12&&m.j===22&&m.kind==='move');
+assert.ok(offer);
+const opts={plies:4,budget:40000};
+const audit=lab.audit(bait,'black',offer,opts);
+assert.equal(audit.status,'proved',JSON.stringify(audit));
+assert.equal(audit.complete,true);
+assert.ok(audit.branches.some(b=>b.loss.destroyed.includes('black:cannon')&&b.proof.move?.i===11));
+assert.ok(audit.branches.some(b=>b.loss.disabled.includes('black:cannon')&&b.proof.move?.i===11));
+assert.ok(audit.branches.some(b=>!b.loss.destroyed.length&&!b.loss.disabled.length));
+const bad=make(baitPieces.filter(([i])=>i!==11));
+const badAudit=lab.audit(bad,'black',offer,opts);
+assert.equal(badAudit.status,'refuted',JSON.stringify(badAudit));
+assert.ok(badAudit.branches.some(b=>b.loss.destroyed.includes('black:cannon')&&b.proof.status==='refuted'));
+const chosen=lab.chooseBlack(bait,2,1,opts);
+assert.deepEqual(chosen.move,offer,JSON.stringify(chosen));
+assert.equal(chosen.audit.status,'proved');
+assert.equal(chosen.alternative.status,'refuted');
+assert.equal(lab.audit(bait,'black',offer,{plies:4,budget:1}).status,'unknown');
+assert.equal(lab.engine.snapshot(),original);
+console.log(JSON.stringify({sacrifice:true,move:chosen.move,baseline:chosen.base.move,baselineAudit:chosen.alternative.status,replies:audit.branches.length,lossBranches:audit.lossBranches,lossDetails:audit.branches.filter(b=>b.loss.destroyed.length||b.loss.disabled.length),noSupport:badAudit.status,nodes:audit.nodes,restored:true}));
