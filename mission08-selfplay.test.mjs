@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {withMissionGrowth} from './mission-growth-client.mjs';
 import {generateMissionReplay} from './mission-replay-generator.mjs';
 const raw=readFileSync(new URL('./mission08.html',import.meta.url),'utf8');
-const html=withMissionGrowth(raw,'mission08');
+const html=withMissionGrowth(raw,'mission08',{legacy:true});
 const baseLine='return 220*crowns+125*bosses+105*majorMaterial+25*material+38*strength+48*pressure-13*escape-85*exposure+20*approach+2*(map.blackRange.size-map.whiteRange.size);';
 assert.equal(html.split(baseLine).length,2);
 // No scripted formations or preferred pieces. Evaluate opportunities created
