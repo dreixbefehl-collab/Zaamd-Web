@@ -1,6 +1,6 @@
 import {withMissionGrowth} from './mission-growth-client.mjs';
 import {generateMissionReplay} from './mission-replay-generator.mjs';
-import {goldenCandidates,proveCrownGain} from './mission08-planning.mjs';
+import {goldenCandidates,proveCrownGain,auditSacrifice} from './mission08-planning.mjs';
 // QA only. Use the exact published game rules, without browser/network effects.
 function element(){return {children:[],hidden:false,paused:true,textContent:'',style:{setProperty(){}},classList:{add(){},remove(){},contains(){return false},toggle(){}},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(...x){this.children=x},setAttribute(){},removeAttribute(){},addEventListener(){},querySelectorAll(){return []},querySelector(){return null},remove(){},pause(){},load(){},play(){return Promise.resolve()}}}
 export function makePlanningLab(html){
@@ -60,6 +60,16 @@ export function makePlanningLab(html){
  };
  const api={
  key:s=>s,score:s=>JSON.parse(s).score,
+ losses:(before,after,side)=>{
+  const a=JSON.parse(before),b=JSON.parse(after);
+  const count=(x,pred)=>x.cells.flat().filter(pred).length;
+  const id=p=>p.original+':'+p.k;
+  const active=x=>new Set(x.cells.map(a=>a.at(-1)).filter(p=>major(p)&&p.side===side).map(id));
+  const alive=x=>new Set(x.cells.flat().filter(p=>major(p)&&p.side===side).map(id));
+  const aActive=active(a),bActive=active(b),aAlive=alive(a),bAlive=alive(b);
+  return {destroyed:[...aAlive].filter(k=>!bAlive.has(k)),disabled:[...aActive].filter(k=>bAlive.has(k)&&!bActive.has(k)),
+   soldiers:Math.max(0,count(a,p=>p.side===side&&p.k==='soldier')-count(b,p=>p.side===side&&p.k==='soldier'))};
+ },
  winner:s=>{const x=JSON.parse(s).score;return x.white>=3?'white':x.black>=3?'black':null},
  pieces:(s,side)=>board(s).flatMap((a,i)=>major(a.at(-1))&&a.at(-1).side===side?[{...a.at(-1),i}]:[]),
  cores:(s,side)=>board(s).flatMap((a,i)=>a.some(p=>p.k==='core_2'&&p.side===side)?[i]:[]),
@@ -112,13 +122,23 @@ export function makePlanningLab(html){
   const ordered={...api,children:(state,turn)=>api.children(state,turn,state===s&&turn===side?candidates:[])};
   return {candidates,proof:proveCrownGain(ordered,s,side,opts)};
  };
- return {engine,api,plan,soldierCounters,candidates:(s,side)=>goldenCandidates(api,s,side),
+ return {engine,api,plan,soldierCounters,audit:(s,side,move,opts)=>auditSacrifice(api,s,side,move,opts),candidates:(s,side)=>goldenCandidates(api,s,side),
  prove:(s,side,opts)=>proveCrownGain(api,s,side,opts),
  chooseBlack:(s,depth,round,opts)=>{
   const base=engine.baseline(s,depth,round);
   const {proof,candidates}=plan(s,'black',opts);
   // Preserve a baseline forced match win, and never replace with an
   // unproved candidate. This is a first-stage bounded tactical planner.
-  return {move:proof.status==='proved'&&proof.move&&!(base.score>=99000)?proof.move:base.move,proof,base,candidates};
+  let move=base.move,audit=null,alternative=null;
+  if(proof.status==='proved'&&proof.move&&!(base.score>=99000)){
+   audit=auditSacrifice(api,s,'black',proof.move,opts);
+   if(audit.status==='proved'){
+    if(base.move&&JSON.stringify(base.move)!==JSON.stringify(proof.move))alternative=auditSacrifice(api,s,'black',base.move,opts);
+    // If the ordinary choice can force the same goal, do not override it
+    // merely to introduce a sacrifice. Otherwise use the verified move.
+    if(alternative?.status!=='proved')move=proof.move;
+   }
+  }
+  return {move,proof,base,candidates,audit,alternative};
  }};
 }
