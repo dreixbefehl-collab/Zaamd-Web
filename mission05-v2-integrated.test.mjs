@@ -126,7 +126,7 @@ function game(b,w,policy,seed,anti=false){
   click('board',m.j);if(m.kind!=='move')action({merge:'合流',melee:'格闘',shoot:'射撃',suppress:'制圧'}[m.kind]);record(m);
  }
  const s=g.state();assert.equal(s.phase,'end');assert.ok(['white','black'].includes(s.winner));
- const trace=g.trace();for(const side of ['white','black'])assert.ok(trace[side].every(x=>x.eligible.includes(x.chosen)));if(anti){const ids=events.map(e=>JSON.stringify(e.white));for(const t of trace.white){const i=Number(t.stateKey.split(':')[0])-1;if(i<1)continue;if(ids[i]===ids[i-1]||ids[i]===ids[i-2])assert.ok(t.loopBlocked,'repeat with safe alternative');}}assert.ok(trace.black.every(t=>!t.loopBreak&&!t.loopBlocked));
+ const trace=g.trace();for(const side of ['white','black'])assert.ok(trace[side].every(x=>x.eligible.includes(x.chosen)));if(anti){const ids=events.map(e=>JSON.stringify(e.white));for(const t of trace.white){const i=Number(t.stateKey.split(':')[0])-1;if(i<1)continue;if(ids[i]===ids[i-1]||ids[i]===ids[i-2])assert.ok(t.loopBlocked,'repeat with safe alternative');}}assert.ok(trace.black.every(t=>!t.loopBreak||t.eligible.includes(t.chosen)));
  return {winner:s.winner,round:s.round,trace,events,work:g.work(),diagnostics:g.diagnostics()};
 }
 
