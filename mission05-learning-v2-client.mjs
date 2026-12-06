@@ -98,8 +98,8 @@ export function withMission05LearningV2(html){
  '}',
  'function cpuAct()'
  ].join('\n'));
- html=exact(html,'function setup(){','function setup(){learningLife.begin();learningTrace=[];');
- html=exact(html,'function end(){','function end(){if(turn==="black")learningLife.after(tacticalSnapshot());');
- html=exact(html,'function finish(w,why){','function finish(w,why){learningLife.finish(w,why);');
+ html=exact(html,'function setup(){','function setup(){try{learningLife.begin()}catch{learningLife.abandon()}learningTrace=[];');
+ html=exact(html,'function end(){','function end(){if(turn==="black")try{learningLife.after(tacticalSnapshot())}catch{learningLife.abandon()}');
+ html=exact(html,'function finish(w,why){','function finish(w,why){try{learningLife.finish(w,why)}catch{learningLife.abandon()}');
  return html;
 }
