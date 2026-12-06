@@ -1,0 +1,37 @@
+name: Mission05 adaptive goal release gate
+on:
+  push:
+    branches: [qa/mission05-final-regression, main]
+    paths:
+      - mission05-learning-v2-client.mjs
+      - mission05.html
+      - mission05.test.mjs
+      - friend-worker.js
+      - .github/workflows/deploy-friend.yml
+      - mission05-adapt-integrated.test.mjs
+      - mission05-adapt-worker-local.test.mjs
+      - .github/workflows/test-mission05-adapt.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mission05.test.mjs
+      - run: node mission05-adapt-integrated.test.mjs
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node mission05-adapt-worker-local.test.mjs

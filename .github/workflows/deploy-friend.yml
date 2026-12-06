@@ -12,7 +12,7 @@ on:
       - sound.html
       - mission*.html
       - mission-reward-*.mjs
-      - mission05-learning-client*.mjs
+      - mission05-learning*.mjs
       - community-page.mjs
       - friend-worker.js
       - friend-room.mjs
@@ -129,7 +129,9 @@ jobs:
         run: |
           curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/rear-mission/mission05.html -o /tmp/mission05-live.html
           grep -Fq 'window.ZaamdMissionLearning' /tmp/mission05-live.html
-          grep -Fq 'zaamd-web.mission05.learning.v1' /tmp/mission05-live.html
+          grep -Fq 'zaamd-web.mission05.learning.v2' /tmp/mission05-live.html
+          grep -Fq 'zaamd-web.mission05.similarity.v1' /tmp/mission05-live.html
+          grep -Fq 'function missionPlan(' /tmp/mission05-live.html
           ! grep -Fq 'window.learningTest' /tmp/mission05-live.html
       - name: Verify two independent live sessions
         if: steps.credentials.outputs.ready == 'true'
