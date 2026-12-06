@@ -25,3 +25,25 @@ jobs:
         with:
           node-version: '22'
       - run: node mission08-selfplay.test.mjs
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ['safeNet:safeWatch', 'crown:safeWatch']
+        opening: ['initial', 'central']
+        leg: ['1', '2']
+    env:
+      LAB_PAIR: ${{ matrix.pair }}
+      LAB_OPENING: ${{ matrix.opening }}
+      LAB_LEG: ${{ matrix.leg }}
+      LAB_DEPTH: '5'
+      LAB_BUDGET: '180000'
+      LAB_PLIES: '60'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
