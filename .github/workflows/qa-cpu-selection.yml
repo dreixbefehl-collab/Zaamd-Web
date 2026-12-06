@@ -34,7 +34,13 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-light-ui.test.mjs
   growth-experiment:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ['tactical', '0', '1', '3', '5:KNIGHT:white', '5:KNIGHT:black', '5:EMPEROR:white', '5:EMPEROR:black', '5:KING:white', '5:KING:black']
+    env:
+      GROWTH_CASE: ${{ matrix.scenario }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
