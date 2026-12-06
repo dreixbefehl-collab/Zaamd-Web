@@ -11,7 +11,8 @@ const layouts=[
  [[0,'core_2','black'],[4,'core_2','black'],[30,'core_2','white'],[25,'soldier','white'],[31,'guard','white'],[20,'cannon','black']],
  [[0,'core_2','black'],[4,'core_2','black'],[30,'core_2','white'],[34,'core_2','white'],[22,'fighter','white'],[25,'guard','white'],[17,'soldier','black'],[12,'cannon','black']]
 ];
-for(let level=1;level<=5;level++){
+const mode=process.env.GROWTH_CASE||'tactical';
+if(mode==='tactical')for(let level=1;level<=5;level++){
  const stats=[];
  for(let i=0;i<layouts.length;i++){
   const board=Array(35).fill(null);for(const [idx,k,side] of layouts[i])board[idx]={k,side};
@@ -32,16 +33,17 @@ for(let level=1;level<=5;level++){
 }
 // Real matches against the current HARD policy, without changing production
 // policy or reward verification until the bounded-search cost is measured.
-for(const level of [0,1,3,5]){
+if(mode!=='tactical')for(const level of [Number(mode.split(':')[0])]){
  const factory=(...args)=>createCpuSession(...args,null,level?{level}:null);
- let wins=0,totalMs=0,maxMs=0,maxBytes=0,count=0;
+ let wins=0,draws=0,totalMs=0,maxMs=0,maxBytes=0,count=0;
  for(const [playerUnit,selectedCpuUnit] of [['KING','KNIGHT'],['KNIGHT','EMPEROR'],['EMPEROR','KING']])for(const playerSide of ['white','black']){
+  if(mode.includes(':')&&mode!==[level,selectedCpuUnit,playerSide].join(':'))continue;
   const t=performance.now();
   const r=playCpuFixture({version:PROOF_VERSION,seed:123,difficulty:'GAMER'},{playerSide,playerUnit,selectedCpuUnit,cpuFactory:factory,verify:false});
   const wallMs=Math.round(performance.now()-t),bytes=Buffer.byteLength(JSON.stringify(r.events));
-  wins+=Number(!r.verdict.won);count++;totalMs+=wallMs;maxMs=Math.max(maxMs,wallMs);maxBytes=Math.max(maxBytes,bytes);
+  draws+=Number(r.stats.reason==='平行線');wins+=Number(!r.verdict.won&&r.stats.reason!=='平行線');count++;totalMs+=wallMs;maxMs=Math.max(maxMs,wallMs);maxBytes=Math.max(maxBytes,bytes);
   console.log(JSON.stringify({level,playerSide,cpuWon:!r.verdict.won,wallMs,bytes,stats:r.stats}));
  }
- console.log(JSON.stringify({summary:true,level,wins,count,totalMs,maxMs,maxBytes}));
+ console.log(JSON.stringify({summary:true,level,wins,draws,count,totalMs,maxMs,maxBytes}));
 }
 console.log('Experimental Gamer search deterministic legal actions and bounded work passed');
