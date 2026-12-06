@@ -1206,3 +1206,5 @@
 - 93b6d5ec6f45bc530e7530262832934ec59634e9 最終QA 47620205632 worker/integratedとも成功。mainをfc75b29eからfast-forward済み。公開ワークフロー完了は未確認。新世代Lv1開始、中央思考中・暫定実探索深度表示・敗戦学習統合・評価調整。ユーザー実機での強さは未確認。
 
 - 93b6d5ec 本番公開完了。main総合47620337360、Worker47620337373（overlay/アカウント検証含む）、Pages47620337385全成功。実機でのCPU強度は未確認、Lv1から再試験可能。
+
+- ユーザー実機動画27263.mp4・本人『Lv5勝てないほど強い、6手不要』、93b6d5ecを現強CPU安定版とする。次依頼：成長CPUをMISSION02〜08（08'含む）全体に展開、全プレイヤー敗戦数ゼロ開始、レベル倍率1〜5、02基本4 CHIP、本人Zar1.の残高20へ減額し同条件。qa/mission-growth-allでb304e853報酬サーバー難度固定（missionごとにCPU敗戦＝player clearで次段階、旧発行ticketは旧額/新成長なし、既存一日通信予算維持）、唯一のZar1.かつ残高>100を一度だけ20に調整するtransaction（既存health内部メンテナンス、marker、月間獲得ランキング/所有アイコン/勝敗/他アカウント保持）。191198e9で05の強評価を変えず学習v6/similarity.v5/search-cache.v6に移行、levelのみ可視化、実探索UI非表示。02,03,04,06,07,08,08winは独立growth.v1、初期既存CPUを保持し2〜5手固定予算minimax、実際のcrownWinner/時間切れルール、敗戦記憶root補正、端末キャッシュ、中央透過。登録者ticket levelと同期して最初のCPU手まで待機、報酬はticketのlevel×基本値、ゲスト端末内学習。529cb3eeで隔離実ルール探索・報酬/owner調整テスト追加、mainゲートと公開検証。まだ全て未公開、現本番93b6d5ec。実機で02〜08の強度未測定。旧reward-worker-localの旧11手fixture/額が新成長仕様と整合するか要確認。現QA合格後のみmainへ、health ownerBalanceCorrection=correctedを確認する。not_matchedなら残高未変更、本人確認情報の追加が必要。サーバー報酬は従来どおり認証チケット＋ブラウザCLEAR申告であり対局検証ではない。
