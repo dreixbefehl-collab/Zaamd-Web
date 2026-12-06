@@ -40,3 +40,38 @@ jobs:
         with:
           node-version: '22'
       - run: node mission08-selfplay.test.mjs
+
+  budget-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LAB_BUDGET_SAFETY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
+  budget-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        opening: ['flank', 'contact']
+        leg: ['1','2']
+        stream_budget: ['90000','120000']
+    env:
+      LAB_PAIR: 'safeWatch:safeStream'
+      LAB_OPENING: ${{ matrix.opening }}
+      LAB_LEG: ${{ matrix.leg }}
+      LAB_STREAM_BUDGET: ${{ matrix.stream_budget }}
+      LAB_DEPTH: '5'
+      LAB_BUDGET: '180000'
+      LAB_PLIES: '60'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission08-selfplay.test.mjs
