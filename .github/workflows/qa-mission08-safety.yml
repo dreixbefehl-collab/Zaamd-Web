@@ -1,4 +1,4 @@
-name: Mission 08 focused horizon
+name: Mission 08 early loss audit
 on:
   push:
     branches: [qa/mission08-focus]
@@ -9,33 +9,15 @@ concurrency:
   group: mission08-focus-lab
   cancel-in-progress: true
 jobs:
-  focus-audit:
+  early-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      LAB_FOCUS: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node mission08-selfplay.test.mjs
-  focus-match:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        opening: ['flank','contact']
-        leg: ['1','2']
+        group: ['regression','0','1','2','3','4','5','6']
     env:
-      LAB_PAIR: 'safeStream:safeFocus'
-      LAB_OPENING: ${{ matrix.opening }}
-      LAB_LEG: ${{ matrix.leg }}
-      LAB_STREAM_BUDGET: '120000'
-      LAB_DEPTH: '5'
-      LAB_BUDGET: '120000'
-      LAB_PLIES: '60'
+      LAB_EARLY_GROUP: ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
