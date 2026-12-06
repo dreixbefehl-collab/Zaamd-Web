@@ -1151,3 +1151,8 @@
 - main 261e8e0c66141a1bba9be4b79509a423df21d7da。FRIEND 47492122301 deploy/account-smoke、Pages 47492122318 deploy、全成功確認。月間CHIPランキングを含む最新版本番配信完了。
 - ユーザーはスマホで随時確認しており、出来栄えに満足。大型制作終了・運営引き継ぎを承認。個別機能の実機試験全項目および2人での対人・観戦は未確認であり、今後利用機会に確認。既存の所持CHIP・戦績・装飾を勝手に変更しない。新規実装より安定運営、広報、不具合対応を優先。
 - 冒頭の現行仕様を最新版へ更新。過去の制作記録は保持。Zaamd2/Fumblezは変更しない。無料枠監視継続、無断課金禁止。
+
+
+## MISSION 05適応CPUの最終回帰検査（2026-12-06 JST）
+- main a959d932df725422458fcb751e9ece23d3e60cf2。FRIEND run 47608494772、Pages run 47608494738成功。MISSION 05は15ターン・勝利4 CHIP。学習はWorker配信版で有効、既存端末学習キー保持。prototype/mission-adaptive-cpu の検証済みcandidate HTMLとadapt moduleはmainのmission05.htmlおよびmission05-learning-v2-client.mjsとblob SHA完全一致。先行release gate 47607983919のintegrated/worker成功。
+- qa/mission05-final-regression 6150b818bd64a4d1b20328173d90014e71d1c597に、実本番ファイルを直接利用する適応CPUオフライン/ローカルWorker試験、15ターン回帰試験修正、v2と類似局面キー/計画関数の公開検査、v2変更時のWorkerデプロイトリガー修正をまとめた。CPU思考、報酬、データ、課金設定は変更なし。QAの最新結果は未確定、main未変更。次は同コミットのCIを確認し、失敗があれば修正、合格後のみmain昇格。実際のユーザー対戦での強さは未確認。
