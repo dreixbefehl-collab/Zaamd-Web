@@ -1,49 +1,26 @@
-name: Mission 08 final candidate acceptance
+name: Mission 08 package validation
 on:
   push:
-    branches: [qa/mission08-final]
+    branches: [qa/mission08-package]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mission08-final-lab
+  group: mission08-package-lab
   cancel-in-progress: true
 jobs:
-  safety-regression:
+  package:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        test: ['regression','focus']
+        level: ['1','2','3','4','5']
     env:
-      LAB_REGRESSION: ${{ matrix.test == 'regression' && '1' || '0' }}
-      LAB_FOCUS: ${{ matrix.test == 'focus' && '1' || '0' }}
+      PACKAGE_LEVEL: ${{ matrix.level }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node mission08-selfplay.test.mjs
-  final-match:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        opening: ['initial','central']
-        leg: ['1','2']
-    env:
-      LAB_PAIR: 'base:safeFocus'
-      LAB_OPENING: ${{ matrix.opening }}
-      LAB_LEG: ${{ matrix.leg }}
-      LAB_DEPTH: '5'
-      LAB_BUDGET: '180000'
-      LAB_STREAM_BUDGET: '120000'
-      LAB_PLIES: '60'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node mission08-selfplay.test.mjs
+      - run: node mission08-package.test.mjs
