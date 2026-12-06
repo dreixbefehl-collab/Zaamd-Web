@@ -1,73 +1,40 @@
-name: Mission 08 stream equivalence
+name: Mission 08 focused horizon
 on:
   push:
-    branches: [qa/mission08-stream]
+    branches: [qa/mission08-focus]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mission08-stream-lab
+  group: mission08-focus-lab
   cancel-in-progress: true
 jobs:
-  regression:
+  focus-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
-      LAB_REGRESSION: '1'
+      LAB_FOCUS: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node mission08-selfplay.test.mjs
-  equivalence:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        opening: ['flank', 'contact']
-        side: ['white', 'black']
-        depth: ['4','5']
-    env:
-      LAB_STREAM: '1'
-      LAB_OPENING: ${{ matrix.opening }}
-      LAB_SIDE: ${{ matrix.side }}
-      LAB_DEPTH: ${{ matrix.depth }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node mission08-selfplay.test.mjs
-
-  budget-safety:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      LAB_BUDGET_SAFETY: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node mission08-selfplay.test.mjs
-  budget-match:
+  focus-match:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        opening: ['flank', 'contact']
+        opening: ['flank','contact']
         leg: ['1','2']
-        stream_budget: ['90000','120000']
     env:
-      LAB_PAIR: 'safeWatch:safeStream'
+      LAB_PAIR: 'safeStream:safeFocus'
       LAB_OPENING: ${{ matrix.opening }}
       LAB_LEG: ${{ matrix.leg }}
-      LAB_STREAM_BUDGET: ${{ matrix.stream_budget }}
+      LAB_STREAM_BUDGET: '120000'
       LAB_DEPTH: '5'
-      LAB_BUDGET: '180000'
+      LAB_BUDGET: '120000'
       LAB_PLIES: '60'
     steps:
       - uses: actions/checkout@v4
