@@ -6,3 +6,6 @@ export const missionWinChips=id=>typeof id==='string'&&Object.hasOwn(MISSION_WIN
 export const MISSION_GROWTH_GENERATION=1;
 export function missionGrowthLevel(player,id){const n=player?.missionGrowth?.generation===MISSION_GROWTH_GENERATION?player.missionGrowth.losses?.[id]:0;return missionWinChips(id)?Math.min(5,1+(Number.isSafeInteger(n)&&n>=0?n:0)):1}
 export function advanceMissionGrowth(player,id){if(!missionWinChips(id))return;if(player.missionGrowth?.generation!==MISSION_GROWTH_GENERATION)player.missionGrowth={generation:MISSION_GROWTH_GENERATION,losses:{}};player.missionGrowth.losses[id]=Math.min(4,missionGrowthLevel(player,id));}
+
+// Read-only next-win preview, using exactly the same level and amount as ticket issuance.
+export function missionRewardAmounts(player){return Object.fromEntries(Object.keys(MISSION_WIN_CHIPS).filter(id=>missionWinChips(id)>0).map(id=>[id,missionWinChips(id)*missionGrowthLevel(player,id)]))}
