@@ -64,7 +64,7 @@ try{
  await page.waitForFunction(()=>window.candidateTest.state().phase==='play');
  assert.equal(await page.locator('#lcBoard > button').count(),35);
  assert.ok((await page.locator('#lcStatus').innerText()).includes('25'));
- await page.evaluate(()=>{window.thinkingLabels=[];const el=document.querySelector('#lcStatus');new MutationObserver(()=>window.thinkingLabels.push(el.textContent)).observe(el,{childList:true,characterData:true,subtree:true})});
+ await page.evaluate(()=>{window.thinkingLabels=[];const el=document.querySelector('#lcBoard');new MutationObserver(()=>{window.thinkingLabels.push({state:el.getAttribute('data-thinking'),text:getComputedStyle(el,'::after').content})}).observe(el,{attributes:true,attributeFilter:['data-thinking']})});
  async function finishLegally(policy,seed){
   for(let i=0;i<25;i++){
    const s=await page.evaluate(()=>candidateTest.state());
@@ -83,7 +83,7 @@ try{
  }
 
  const result=await finishLegally('attack',27011);
- const thinkingLabels=await page.evaluate(()=>window.thinkingLabels);assert.ok(thinkingLabels.some(s=>s.includes('● CPU 思考中…')),'thinking mark must be shown before computation');assert.ok(thinkingLabels.some(s=>s.includes('CPU 行動中…')),'thinking mark switches to action');assert.ok(!(await page.locator('#lcStatus').innerText()).includes('思考中'));
+ const thinkingLabels=await page.evaluate(()=>window.thinkingLabels);assert.ok(thinkingLabels.some(s=>s.state==='1'&&s.text.includes('CPU 思考中')),'centered thinking mark must be shown before computation');assert.ok(thinkingLabels.some(s=>s.state==='0'),'thinking mark switches off');assert.equal(await page.locator('#lcBoard').getAttribute('data-thinking'),'0');
  assert.equal(result.title,'CLEAR');assert.ok(result.round>=1&&result.round<=25);
  await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
  assert.equal(dropped,true);assert.equal(tickets.length,1);assert.equal(claims.length,2);assert.deepEqual(claims[0],claims[1]);
