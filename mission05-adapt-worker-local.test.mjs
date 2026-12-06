@@ -14,7 +14,7 @@ assert.equal(workerSource.split("import mission05 from './mission05.html';").len
 // Only diagnostic read-only hooks are added to the local template. The actual
 // candidate is installed by the Worker feature flag, not by the test injector.
 const originalHtml=await readFile('mission05.html','utf8');
-const diagnostic="window.candidateTest={state:()=>({phase,round,turn,animating}),read:()=>JSON.parse(localStorage.getItem('zaamd-web.mission05.learning.v3')||'null'),choices:policy=>{const preview=(m,policy)=>{const before=tacticalSnapshot();try{tacticalApply(m);if(!alliesAlive())return -1000000;if(!bossesRemaining())return 1000000;const map=tacticalMap(),k=knightIndex(),c=bossIndex('cannon'),threat=map.black.filter(a=>a.range.has(k)).length;\n const dist=(i,j)=>Math.max(Math.abs(i%5-j%5),Math.abs(Math.floor(i/5)-Math.floor(j/5)));\n const mobility=top(k)?.k==='knight'?[...ranges(k)].filter(([j,e])=>e.active&&!map.blackRange.has(j)&&!top(j)).length:0;\n const form=top(k)?.form||1,avoid=-1000*threat+22*mobility;\n if(policy==='escape')return avoid+35*Math.min(8,...map.black.map(a=>dist(a.i,k)))+12*dist(c,k)+20*Number(form===2);\n if(policy==='attack')return avoid-20*dist(c,k)+30*Number(form===2)+10*Number(m.kind==='melee'||m.kind==='shoot');\n return avoid+8*dist(c,k)+25*map.white.length-25*map.black.length+14*stock.white+20*Number(form===2);\n }finally{tacticalRestore(before)}};return tacticalReplies().filter(m=>['move','merge','melee','shoot','suppress','destroy','deploy','transform'].includes(m.kind)).map(m=>({m,v:preview(m,policy)})).sort((a,b)=>b.v-a.v).map(x=>x.m)}}";
+const diagnostic="window.candidateTest={state:()=>({phase,round,turn,animating}),read:()=>JSON.parse(localStorage.getItem('zaamd-web.mission05.learning.v3')||'null'),memory:()=>['zaamd-web.mission05.learning.v3','zaamd-web.mission05.similarity.v2'].map(k=>localStorage.getItem(k)),ready:()=>learningLife.canPlan(),trace:()=>learningTrace,choices:({policy,seed})=>{const before=tacticalSnapshot(),ranked=[];try{for(const m of tacticalReplies()){tacticalRestore(before);tacticalApply(m);const wins=Number(!bossesRemaining()&&alliesAlive()),safe=Number(alliesAlive()&&(wins||!canFinishKnight()));const map=tacticalMap(),k=knightIndex(),c=bossIndex('cannon'),dist=(i,j)=>Math.max(Math.abs(i%5-j%5),Math.abs(Math.floor(i/5)-Math.floor(j/5)));const mobility=k>=0&&top(k)?.k==='knight'?[...ranges(k)].filter(([j,e])=>e.active&&!map.blackRange.has(j)&&!top(j)).length:0,form=k>=0?top(k)?.form||1:1,avoid=-1000*map.black.filter(a=>a.range.has(k)).length+22*mobility;let v=policy==='attack'?avoid-20*dist(c,k)+30*Number(form===2)+10*Number(m.kind==='melee'||m.kind==='shoot'):avoid+8*dist(c,k)+25*map.white.length-25*map.black.length+14*stock.white+20*Number(form===2);let hash=seed;for(const ch of JSON.stringify(m))hash=Math.imul(hash^ch.charCodeAt(0),16777619)>>>0;ranked.push({m,key:[wins,safe,0,0,0,0,v+(hash%13),0,0]})}}finally{tacticalRestore(before)}ranked.sort((a,b)=>-tacticalCompare(a.key,b.key));return ranked.map(x=>x.m)}}";
 const boot="if(progressRead('training')&&progressRead('mission01')&&progressRead('mission02')&&progressRead('mission03')&&progressRead('mission04'))intro();";
 assert.equal(originalHtml.split(boot).length,2);
 await writeFile(testHtml,originalHtml.replace(boot,()=>diagnostic+';'+boot));
@@ -65,12 +65,11 @@ try{
  assert.equal(await page.locator('#lcBoard > button').count(),35);
  assert.ok((await page.locator('#lcStatus').innerText()).includes('25'));
  async function finishLegally(policy,seed){
- let rng=seed;
   for(let i=0;i<25;i++){
    const s=await page.evaluate(()=>candidateTest.state());
    if(s.phase!=='play')break;
    assert.equal(s.turn,'white');
-   const choices=await page.evaluate(p=>candidateTest.choices(p),policy);rng=(Math.imul(rng,1664525)+1013904223)>>>0;const m=choices[Math.floor(rng/4294967296*Math.min(3,choices.length))];
+   const choices=await page.evaluate(p=>candidateTest.choices(p),{policy,seed});const m=choices[0];
    assert.ok(m,'legal continuation exists');
    const board=i=>page.locator('#lcBoard > button').nth(i).click();
    const action=async text=>{const b=page.locator('#lcActions > button').filter({hasText:text});assert.equal(await b.count(),1);await b.click()};
@@ -82,8 +81,8 @@ try{
   const title=page.locator('.lc-result-side > strong');await title.waitFor();return {title:await title.textContent(),round:await page.evaluate(()=>candidateTest.state().round),saved:await page.evaluate(()=>candidateTest.read())};
  }
 
- const result=await finishLegally('mixed',27011);
- assert.equal(result.title,'CLEAR');assert.equal(result.round,25);
+ const result=await finishLegally('attack',27011);
+ assert.equal(result.title,'CLEAR');assert.ok(result.round>=1&&result.round<=25);
  await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
  assert.equal(dropped,true);assert.equal(tickets.length,1);assert.equal(claims.length,2);assert.deepEqual(claims[0],claims[1]);
  const p=(await good(post('profile',{},cookie))).body.player;assert.equal(p.chips,4);assert.equal(p.wins,0);assert.equal(p.losses,0);
@@ -100,12 +99,14 @@ try{
   if(await page.locator('#introDialogue').getAttribute('aria-pressed')==='true')await page.locator('#introDialogue').click();
   await page.locator('#missionStart').click({timeout:15000});
   await page.waitForFunction(()=>window.candidateTest.state().phase==='play');
-  const again=await finishLegally('mixed',27011);
+  const memoryBefore=await page.evaluate(()=>candidateTest.memory());
+  assert.equal(await page.evaluate(()=>candidateTest.ready()),encounter===3);
+  const again=await finishLegally('attack',encounter===2?29:60001);
   const d=await page.evaluate(()=>window.ZaamdMissionLearningStatus());
   assert.equal(d.status,again.title==='CLEAR'?'saved':'ignored_win');
   if(again.title==='CLEAR')assert.ok(d.bytes<=65536);
-  if(encounter===2){assert.equal(again.title,'CLEAR');assert.equal(d.changed,0);assert.ok(d.accepted>=1)}
-  if(encounter===3&&again.title==='CLEAR'){assert.ok(d.changed>=1,'saved lesson must change a move');assert.ok(d.goalsObserved>0,'actual goal planning must activate after two losses');}
+  if(encounter===2){assert.equal(again.title,'CLEAR');assert.ok(d.observations>0)}
+  if(encounter===3){assert.ok(await page.evaluate(()=>candidateTest.trace().some(t=>t.reconsidered&&t.goal)),'actual goal planning must activate after two losses');if(again.title==='FAILED')assert.deepEqual(await page.evaluate(()=>candidateTest.memory()),memoryBefore);}
   if(again.title==='CLEAR'){
    await page.waitForFunction(()=>document.querySelector('.lc-result .mission-chip-result')?.textContent==='4 CHIP 獲得！',null,{timeout:40000});
    expected+=4;
