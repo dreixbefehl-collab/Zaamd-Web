@@ -5,6 +5,11 @@
 ## 最優先：現行仕様と残作業（この節が過去の記録より優先）
 
 
+### 2026-12-06 候補Worker全試験合格・公開用差分を準備
+- run47593261798全9ジョブ合格。candidate-worker-local job145904316500：実候補HTML＋学習＋隔離Workerで15ターン生存CLEAR、決済後に初回応答消失、同ID再送、発券1/申告2、残高4CHIPのみ・月間値4・PvP不変。学習saved/read ok/write ok、15決定/候補あり11/変更0/pending1/history1/evidence15/proposals1。正常クリア・通信復旧・候補生成まで合格。ただし実機での敗北学習の変化・本番端末は未確認。
+- main 6307fddff1e2e669cca9c0887d7187b0257be34aを再確認し、release/mission05-fifteenをこのmainから新規作成。候補のmission05.html（blob ea237af7cfe1ad1418b189bcf780c553122eb8be）、生成replay（71392c2454dc417a8ebc4fa08ace0ce4a2368669）、学習client（8b7fd85a61d287de13582b084e5aa8bb7d822088）、報酬client（9e8f66b3343926cba762d568e25a5a3daddec43d）、player-service（ea448454075a811f7d8d8be6d9c74e8a5010e356）、indexの15ターン表記（ea9852616274fd0b06ca413a8b684a79b6697b52）の6ファイルだけを統合した公開候補commit 2290218bb55369020163d627f54117849b652ef2。生成replayは現行generatorとrange-cacheの規則を適用して作成、CIで完全一致確認予定。prototypeの全体マージはしない。
+- releaseブランチだけに隔離回帰2ファイルとpreflight workflowを追加した試験commit 69b83baca3d2a2db030af7a9cb2ff1350613a13a、run47593515797 queued。coreは生成一致・学習・報酬・既存対戦/アカウント等、browser-workerは実15ターンHTMLで応答消失からの4CHIP復旧。合格した場合のみ、mainのheadを再確認して2290218…へ非forceでfast-forwardする（試験専用3ファイルは公開対象外）。mainの既存deploy-friend.yml/Pagesが起動する構造を確認、公開runの合格後に実機で15ターン・CHIP・学習を確認する。main/公開Worker/実データはこの時点で未変更。報酬廃止なし。
+ 
 ### 2026-12-06 候補HTMLの対戦・保存検証と報酬維持の方針
 - ユーザーは、CPUが十分に改善できなければミッション報酬廃止も検討する意向。ただし廃止の決定ではない。正常クリアへの付与維持を優先し、CPUの難度・獲得バランスと付与失敗は別の課題として扱う。
 - run47593061355 formation-research job145903656466合格。96戦全完了、候補HTMLから生成した実エンジンとguardの同一棋譜条件の12戦結果が一致（CPU10勝/プレイヤー2勝、逃走型4/4、投入12、兵行動40、合流11）。候補HTMLの学習注入構文も合格。candidate-real-ui job145903656686合格：隔離モバイルブラウザで9手目にプレイヤーFAILED、学習診断saved/read ok/write ok、決定8、候補あり3、変更0、evidence8、reload一致、外部APIなし。これは学習保存確認であり、敗北学習の選択変化や本番端末での安定性は未証明。reward-recovery、storage-browser、cross-mission、soldier-deployment、reward-watch-localも合格。
