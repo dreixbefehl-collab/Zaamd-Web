@@ -44,6 +44,20 @@ try{
  await frame.waitForFunction(()=>!!game&&!busy&&!starting);
  assert.match(await cpu.locator('#cpuMatchSummary').innerText(),/EMPEROR VS KING.*GAMER.*後攻.*CPU Lv.1.*5 CHIP/);
  assert.equal(await frame.evaluate(()=>!!window.getInterruptedCpuTicket()),true);
+ // Exercise the actual local worker on a small legal tactical position.
+ const result=await frame.evaluate(async()=>{
+  if(!searchWorker)throw Error("GAMER worker not created");
+  const cells=Array.from({length:35},()=>[]);
+  const piece=(k,side)=>({k,side,original:side,lv:1,form:1});
+  for(const i of [0,4])cells[i]=[piece("core_2","black")];
+  for(const i of [30,34])cells[i]=[piece("core_2","white")];
+  cells[22]=[piece("fighter","white")];cells[17]=[piece("soldier","black")];
+  const b={cells,units:{white:"KING",black:"KNIGHT"},turn:"white",score:{white:0,black:0},dead:{white:[],black:[]},stock:{white:0,black:0},clock:{white:900000,black:900000},timeouts:{white:0,black:0},startedAt:0,deadline:90000,revision:0,round:1,result:null};
+  const result=await new Promise((resolve,reject)=>{searchPending={resolve,reject};searchWorker.postMessage({board:b,at:1})});
+  return {legal:cpuEngine.legal(b).some(m=>JSON.stringify(m)===JSON.stringify(result.move)),stats:result.stats};
+ });
+ assert.equal(result.legal,true);assert.equal(result.stats.target,1);
+
  // Inject a terminal view only to test browser-to-account transport and UI.
  // Legal game behavior is covered separately by complete fixtures.
  await frame.evaluate(()=>{finishReward({white:'guest',battle:{result:{winner:'black',reason:'王冠3'}}})});
