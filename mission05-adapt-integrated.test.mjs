@@ -114,12 +114,12 @@ const create=(await import(mod(runtime))).createMissionReplay;
 const blank=()=>new Map();
 function game(b,w,policy,seed,anti=false){
  const g=create('mission05',24000000,b);g.configure(b,w,anti);
- const events=[];let before=g.state();const click=(k,i)=>assert.ok(g.input([k,i]),'illegal input');
+ const events=[];let blocked=false;let before=g.state();const click=(k,i)=>assert.ok(g.input([k,i]),'illegal input');
  function record(m){const after=g.state();const detail=x=>({round:x.round,stock:x.stock,cells:x.cells.map((a,i)=>a.length?{i,a}:null).filter(Boolean),winner:x.winner});
  events.push({white:m,before:detail(before),after:detail(after),black:g.trace().black.find(x=>Number(x.stateKey.split(':')[0])===before.round)||null});before=after;}
  const action=t=>{const i=g.actions().findIndex(a=>!a.disabled&&(typeof t==='string'?a.text===t:t.test(a.text)));assert.ok(i>=0,'missing '+t);click('action',i)};
  for(let n=0;n<25&&g.state().phase==='play';n++){
-  const m=g.whiteChoose(policy,seed);assert.ok(m,'white legal action');
+  const m=g.whiteChoose(policy,seed);if(!m){const state=g.state();console.log(JSON.stringify({blockedWhite:true,policy,seed,round:state.round,board:state.cells,stock:state.stock}));assert.equal(state.turn,'white');blocked=true;action('投了');break}
   if(m.kind==='deploy'){action(/^兵投入 /);click('board',m.j);record(m);continue}
   click('board',m.i);
   if(m.kind==='transform'){action('変形 '+m.form);record(m);continue}
@@ -128,7 +128,7 @@ function game(b,w,policy,seed,anti=false){
  }
  const s=g.state();assert.equal(s.phase,'end');assert.ok(['white','black'].includes(s.winner));
  const trace=g.trace();for(const side of ['white','black'])assert.ok(trace[side].every(x=>x.eligible.includes(x.chosen)));if(anti){const ids=events.map(e=>JSON.stringify(e.white));for(const t of trace.white){const i=Number(t.stateKey.split(':')[0])-1;if(i<1)continue;if(ids[i]===ids[i-1]||ids[i]===ids[i-2])assert.ok(t.loopBlocked,'repeat with safe alternative');}}assert.ok(trace.black.every(t=>!t.loopBreak||t.eligible.includes(t.chosen)));
- return {winner:s.winner,round:s.round,trace,events,work:g.work(),diagnostics:g.diagnostics()};
+ return {winner:s.winner,round:s.round,trace,events,blocked,work:g.work(),diagnostics:g.diagnostics()};
 }
 
 // Offline counterfactual audit. Discover alternatives from actual ranked legal
@@ -221,12 +221,12 @@ const sequences=[['attack',27011],['video',27011],['attack',339],['video',339]];
 for(const [policy,seed] of sequences){
  const storage=new Map();let losses=0;
  for(let n=1;n<=6;n++){
-  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v3')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
-  assert.equal(g.diagnostics.status,g.winner==='black'?'ignored_win':'saved');
-  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v3')),before);
+  const before=JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v4')),g=game(storage,new Map(),policy,seed,false),targets=g.trace.black.filter(t=>t.searchTarget);
+  assert.equal(g.diagnostics.status,g.blocked?'abandoned':g.winner==='black'?'ignored_win':'saved');
+  if(g.winner==='black')assert.equal(JSON.stringify([...storage].filter(([k])=>k!=='zaamd-web.mission05.search-cache.v4')),before);
   if(losses){assert.ok(targets.length);assert.ok(targets.every(t=>t.searchTarget===Math.min(5,1+losses)&&t.searchDepth>=1&&t.searchDepth<=t.searchTarget));}
   else assert.equal(targets.length,0);
-  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,learnedCosts:targets.map(t=>t.learnedCost),firstMoves:g.trace.black.slice(0,5).map(t=>JSON.parse(t.chosen)),winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
+  console.log(JSON.stringify({adversarial:policy,seed,encounter:n,priorLosses:losses,blocked:g.blocked,learnedCosts:targets.map(t=>t.learnedCost),firstMoves:g.trace.black.slice(0,5).map(t=>JSON.parse(t.chosen)),winner:g.winner,round:g.round,requested:Math.min(5,1+losses),depths:targets.map(t=>t.searchDepth),nodes:targets.map(t=>t.searchNodes),limited:targets.filter(t=>t.searchLimited).length,work:g.work}));
   if(g.winner==='white')losses++;
  }
 }
