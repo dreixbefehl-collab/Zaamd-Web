@@ -21,7 +21,7 @@
  
 ### 2026-12-06 狙い再設定型CPUのリリース
 - release gate47607983919両job成功。integrated 145950880710：varied5勝9生存/10、flank3勝4生存/6、fixedAttack3勝3生存/5、blocked計27・別狙い23。worker145950880494：隔離スマホブラウザ1/2戦15手CLEAR、各4CHIP、初回応答喪失でも重複なし。3戦目9手FAILED、CPU勝利、CHIP累計8のまま。学習保存、目標観測8、変更2、アカウント対人戦績不変。実プレイヤーに対しては未確認。
-- main直前d28aeb2bac1fc442126951cd1a3c2578dcc09b9cを基にrelease/mission05-adaptive-goals作成、合格したblob ecc575e48b9246bc4011b16fde13eb62d41e57fcを既存mission05-learning-v2-client.mjsへ反映、他ファイル無変更。mainをaba49899d088c911787692fea1da6bda45452ef7にfast-forward成功。旧学習キー保持、別の類似キー32KiB追加。mission05.html/報酬/アカウント関連のblob一致確認。デプロイ結果はこの時点で未確認。次：該当commitのDeploy FRIEND Workerとaccount-smoke結果を確認し、公開版を案内する。
+- main直前d28aeb2bac1fc442126951cd1a3c2578dcc09b9cを基にrelease/mission05-adaptive-goals作成、合格したblob ecc575e48b9246bc4011b16fde13eb62d41e57fcを既存mission05-learning-v2-client.mjsへ反映、他ファイル無変更。mainをaba49899d088c911787692fea1da6bda45452ef7にfast-forward成功。旧学習キー保持、別の類似キー32KiB追加。mission05.html/報酬/アカウント関連のblob一致確認。モジュール変更のみではDeploy websiteしか起動しなかったため、friend-worker.jsのコメントのみ更新しmain a959d932df725422458fcb751e9ece23d3e60cf2でWorkerデプロイを起動。実際のデプロイ結果は未確認。次：該当commitのDeploy FRIEND Workerとaccount-smoke結果を確認し、公開版を案内する。
  
 ### 2026-12-06 狙いが阻まれたときの断念・勝利優先
 - ユーザー：進出後、当初の狙いが最終目標につながらないと分かったら相手に読まれたとみなし、その狙いを捨てて次を決める。早期完成希望。
