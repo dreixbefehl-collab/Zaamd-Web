@@ -4,6 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
+import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
@@ -355,7 +356,7 @@ export default {
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       try{
-        return presencePage(request,env,rearHomePage(homeTemplate,url.href,soundTemplate),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+        return presencePage(request,env,(env.ARENA_PREVIEW_ENABLED==="1"&&env.GAMER_SAFEFOCUS_ENABLED==="1"&&env.LEVEL_SELECT_ENABLED==="1"?arenaHomeLink(rearHomePage(homeTemplate,url.href,soundTemplate)):rearHomePage(homeTemplate,url.href,soundTemplate)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
       }catch{return json({error:"unavailable"},503)}
     }
     if(rearPublic(env)&&((request.method==="POST"&&socialPaths.has(path))||(request.method==="GET"&&path==="/rear-line"))){
@@ -550,6 +551,10 @@ export default {
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/arena"){
+      if(env.ARENA_PREVIEW_ENABLED!=="1"||!rearPublic(env)||env.REAR_HOME_PREVIEW!=="1"||env.GAMER_SAFEFOCUS_ENABLED!=="1"||env.LEVEL_SELECT_ENABLED!=="1")return json({error:"not_found"},404);
+      return presencePage(request,env,makeArenaPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    }
     if(request.method==="GET"&&path==="/practice")return presencePage(request,env,env.GAMER_SAFEFOCUS_ENABLED==="1"?makeGamerPreviewPage({rewards:true,levels:env.LEVEL_SELECT_ENABLED==='1'}):makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; worker-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="GET"&&path==="/rear-mission-watch"){
       if(!missionWatchEnabled(env))return json({error:"not_found"},404);
