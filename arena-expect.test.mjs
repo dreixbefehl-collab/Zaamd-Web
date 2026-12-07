@@ -38,7 +38,7 @@ test('early voluntary exit refunds both currencies, exact five minutes is decisi
  const players=[player('white'),player('black'),a.player,b.player];
  const out=settleHumanExpect(s,players,{winner:'white',reason:'相手退出'},300999);assert.ok(out.ok);assert.equal(out.receipt.kind,'NO_CONTEST');assert.deepEqual(out.players.map(p=>[p.chips,p.expect]),[[100,20],[100,20],[100,20],[100,20]]);assert.equal(expectWallet(out.players[2],300999).chipAllowance,40);
  const decided=settleHumanExpect(s,players,{winner:'white',reason:'投了'},301000);assert.ok(decided.ok);assert.deepEqual(decided.players.map(p=>[p.chips,p.expect]),[[100,25],[100,20],[100,30],[100,10]]);
- assert.equal(classifyHumanExpect(s,{winner:'white',reason:'時間切れ'},301000).outcome.kind,'NO_CONTEST');assert.equal(classifyHumanExpect(s,{winner:'white',reason:'平行線'},301000).outcome.kind,'NO_CONTEST');
+ assert.equal(classifyHumanExpect(s,{winner:'white',reason:'時間切れ'},301000).outcome.kind,'DECIDED');assert.equal(classifyHumanExpect(s,{winner:'black',reason:'平行線'},301000).outcome.winner,'black');
 });
 test('missing account and overflow fail without partial mutation',()=>{
  const s=make(),r=stake(s,player('c'),'CHIP',10,'white');const p=[player('white'),player('black')];assert.equal(settleHumanExpect(r.state,p,{winner:'white',reason:'王冠3'},3000).error,'missing_account');
@@ -72,22 +72,22 @@ test('CPU owners are excluded from prediction, winner only gets five EXPECT, spe
  const r=settleCpuExpect(state,players,finish);assert.ok(r.ok);
  assert.deepEqual(r.players.map(p=>[p.chips,p.expect]),[[100,25],[100,20],[100,30],[100,27],[100,16]]);
  assert.ok(settleCpuExpect(r.state,r.players,finish).alreadySettled);
- for(const reason of ['cpu_search_failed','cpu_search_timeout','平行線']){
+ for(const reason of ['cpu_search_failed','cpu_search_timeout']){
   const cancelled=settleCpuExpect(state,players,{kind:'NO_CONTEST',winner:null,reason,finishedAt:3000});
   assert.ok(cancelled.ok);assert.deepEqual(cancelled.players.map(p=>[p.chips,p.expect]),Array(5).fill([100,20]));
  }
  assert.equal(settleCpuExpect(state,players,{...finish,reason:'unverified'}).ok,false);
 });
 
-test('draw, timeout, vanished room refund and do not change PvP outcome or award participants',async()=>{
+test('official parallel-line and timeout wins settle normally; only vanished room refunds',async()=>{
  const {settleExpectTransaction,EXPECT_ACTIVE_KEY,expectLedgerKey}=await import('./arena-expect.mjs');
  const s=make(),staked=stake(s,player('c'),'CHIP',10,'white'),state={...staked.state,transactional:true},players=[player('white'),player('black'),staked.player];
  for(const reason of ['平行線','時間切れ','3回タイムアウト','room_expired']){
   const result=reason==='room_expired'?null:{winner:'black',reason};
   const finish={result,finishedAt:3000,...(!result?{reason}:{})},m=new Map(),tx={get:async k=>m.get(k),put:async(k,v)=>m.set(k,structuredClone(v))};
   const r=await settleExpectTransaction(tx,{...state,finish},players);
-  assert.equal(r.state.settled.kind,'NO_CONTEST');assert.deepEqual(r.players.map(p=>[p.chips,p.expect]),[[100,20],[100,20],[100,20]]);
-  assert.equal(m.get(expectLedgerKey(s.id)).settled.kind,'NO_CONTEST');assert.equal(m.get(EXPECT_ACTIVE_KEY).id,s.id);
+  const vanished=reason==='room_expired';assert.equal(r.state.settled.kind,vanished?'NO_CONTEST':'DECIDED');assert.deepEqual(r.players.map(p=>[p.chips,p.expect]),vanished?[[100,20],[100,20],[100,20]]:[[100,23],[100,25],[90,20]]);
+  assert.equal(m.get(expectLedgerKey(s.id)).settled.kind,vanished?'NO_CONTEST':'DECIDED');assert.equal(m.get(EXPECT_ACTIVE_KEY).id,s.id);
   if(result)assert.deepEqual(result,{winner:'black',reason});
  }
  assert.equal(captureExpectFinish(state,{}, {},3000).finish.reason,'room_expired');
@@ -104,4 +104,12 @@ test('pending historic settlement retry restores recoverable points without repl
  assert.deepEqual(m.get(EXPECT_PENDING_KEY),[]);assert.equal(m.get(EXPECT_ACTIVE_KEY).id,'new-match');
  assert.ok(m.get(expectLedgerKey(state.id)).settled);assert.equal(m.get(expectLedgerKey(state.id)).pendingReason,undefined);
  assert.deepEqual(await retryExpectPending(tx,paid,'new-match',120000),paid);
+});
+
+test('all official normal victory reasons settle for both human and CPU matches, even before five minutes',()=>{
+ for(const reason of ['平行線','時間切れ','3回タイムアウト']){
+  const r=stake(make(),player('c'),'CHIP',10,'black');const players=[player('white'),player('black'),r.player];
+  const human=settleHumanExpect(r.state,players,{winner:'black',reason},3000);assert.ok(human.ok);assert.deepEqual(human.players.map(p=>[p.chips,p.expect]),[[100,23],[100,25],[100,30]]);
+  const cpu=settleCpuExpect({...r.state,kind:'CPU'},players,{kind:'DECIDED',winner:'black',reason,finishedAt:3000});assert.ok(cpu.ok);assert.deepEqual(cpu.players.map(p=>[p.chips,p.expect]),[[100,20],[100,25],[100,30]]);
+ }
 });
