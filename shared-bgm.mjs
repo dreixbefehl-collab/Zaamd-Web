@@ -16,3 +16,28 @@ export function withSharedBgmPreference(html){
  if(!html.includes('</head>'))throw Error('shared_bgm_head');
  return html.replace('</head>',preferenceScript+'</head>');
 }
+
+ // The mission templates share the same audio controller. Keep battle tracks and result logic intact.
+ export function withMissionBgm(html){
+  const anchor="const audio=document.getElementById('bgm'),btn=document.getElementById('bgmToggle');";
+  if(!html.includes(anchor))return html;
+  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('mission_bgm_marker: '+a.slice(0,60));html=html.replace(a,()=>b)};
+  const start=html.indexOf(anchor),end=html.indexOf("const menuTrack=",start);
+  if(end<0)throw Error('mission_bgm_controller');
+  html=html.slice(0,start)+anchor+"audio.volume=.24;function sync(){btn.textContent=window.ZaamdBgm.get()?'♫ BGM ON':'♫ BGM OFF';btn.setAttribute('aria-pressed',String(window.ZaamdBgm.get()))}audio.addEventListener('play',sync);audio.addEventListener('pause',sync);btn.addEventListener('click',()=>window.ZaamdBgm.set(!window.ZaamdBgm.get()));"+html.slice(end);
+  replace("musicScene='menu',musicEnabled=false,","musicScene='menu',musicEnabled=window.ZaamdBgm.get(),");
+  html=html.replaceAll("audio.play().catch(()=>{musicEnabled=false;sync()})","void missionBgmStart()");
+  html=html.replaceAll("musicEnabled=true;setup()","musicEnabled=window.ZaamdBgm.get();setup()");
+  const tail="audio.addEventListener('pause',musicLabel);";
+  replace(tail,tail+String.raw`
+   let missionBgmPending=false,missionBgmEpoch=0;
+   async function missionBgmStart(){if(!musicEnabled)return;const token=++missionBgmEpoch;if(document.getElementById('characterGuide')?.open){missionBgmPending=true;return}if(musicScene==='battle'&&!currentBattle)battleSource();missionBgmPending=false;try{await audio.play();if(!musicEnabled||document.getElementById('characterGuide')?.open)audio.pause();}catch{if(token===missionBgmEpoch&&musicEnabled){missionBgmPending=true;btn.title='BGM ON：最初の操作で再生します。';}}sync();musicLabel()}
+   function missionBgmApply(on){musicEnabled=on;if(on)void missionBgmStart();else{missionBgmEpoch++;missionBgmPending=false;audio.pause()}sync();musicLabel()}
+   window.ZaamdBgm.subscribe(missionBgmApply);
+   document.addEventListener('click',e=>{if(missionBgmPending&&musicEnabled&&!document.getElementById('characterGuide')?.open&&!e.target.closest('#characterGuide,#bgmToggle'))void missionBgmStart()});
+   window.addEventListener('zaamd-character-guide-close',()=>{if(musicEnabled&&missionBgmPending)void missionBgmStart()});
+   window.addEventListener('pagehide',()=>{missionBgmEpoch++;audio.pause()});
+   document.addEventListener('DOMContentLoaded',()=>missionBgmApply(window.ZaamdBgm.get()),{once:true});
+  `);
+  return withSharedBgmPreference(html);
+ }
