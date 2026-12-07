@@ -54,11 +54,11 @@ export function placeExpect(state,player,input,now){
  return {ok:true,state:next,player:nextPlayer,stake};
 }
 // Only server-owned finish information is accepted by the eventual integration.
-// Timeout/ambiguous draw and vanished rooms are deliberately unclassified until
-// their policy is agreed; never manufacture a winner or pay on a client report.
+// Conservative preview policy: ambiguous draws and confirmed timeout outcomes
+// refund the prediction; the underlying PvP result is untouched. Never infer a winner.
 export function classifyHumanExpect(state,result,finishedAt){
  if(!integer(finishedAt)||finishedAt<state.startedAt||!validSide(result?.winner))return fail('invalid_result');
- if(['平行線','時間切れ','3回タイムアウト'].includes(result.reason))return fail('needs_policy');
+ if(['平行線','時間切れ','3回タイムアウト'].includes(result.reason))return {ok:true,outcome:{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt}};
  const voluntary=['投了','相手退出'].includes(result.reason);
  if(!voluntary&&!['王冠3','30往復・王冠差','合法な行動なし'].includes(result.reason))return fail('needs_policy');
  return {ok:true,outcome:voluntary&&finishedAt-state.startedAt<NO_CONTEST_MS?{kind:'NO_CONTEST',winner:null,voluntary:true,finishedAt}:{kind:'DECIDED',winner:result.winner,voluntary,finishedAt}};
@@ -130,11 +130,11 @@ export async function lockExpectBeforeBoard(storage,room,actorId){
 // Capture terminal evidence while the authoritative room still exists, even when
 // leave/prune removed it from the active room map. Never infer a winner on expiry.
 export function captureExpectFinish(state,rooms,previous,now){
- if(!state||state.settled||state.finish)return state;
+ if(!state||state.kind==='CPU'||state.settled||state.finish)return state;
  const candidates=[...Object.values(rooms??{}),...Object.values(previous??{})].filter(r=>r.arenaBroadcast===true&&r.spectatorId===state.id);
  const ended=candidates.find(r=>r.game?.battle?.result);
  if(ended){const result=ended.game.battle.result;return {...state,finish:{result:{winner:result.winner,reason:result.reason},finishedAt:now}}}
- if(candidates.length&&!Object.values(rooms??{}).some(r=>r.spectatorId===state.id))return {...state,finish:{result:null,finishedAt:now,reason:'room_expired'}};
+ if((candidates.length||state.transactional)&&!Object.values(rooms??{}).some(r=>r.spectatorId===state.id))return {...state,finish:{result:null,finishedAt:now,reason:'room_expired'}};
  return state;
 }
 
@@ -158,12 +158,28 @@ export async function commitExpectStake(tx,playerKey,players,state,actor,input,n
 }
 // Called inside the existing room/account transaction. No external effects and
 // no client outcome. Unclassified finishes remain durable pending records.
-export async function settleExpectTransaction(tx,state,players){
- if(!state?.transactional||!state.finish||state.settled||state.pendingReason)return {state,players};
- const result=state.kind==='CPU'?settleCpuExpect(state,players,state.finish):state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):fail('needs_policy');
- const next=result.ok?result.state:{...state,pendingReason:result.error};
- await tx.put(expectLedgerKey(state.id),next);await tx.put(EXPECT_ACTIVE_KEY,next);
+export const EXPECT_PENDING_KEY='arena-expect-pending-v1';
+// An indexed list of unfinished liabilities, not a scan of all historic games.
+export async function settleExpectTransaction(tx,state,players,{active=true,retry=false}={}){
+ if(!state?.transactional||!state.finish||state.settled||state.pendingReason&&!retry)return {state,players};
+ const result=state.kind==='CPU'?settleCpuExpect(state,players,state.finish):state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):state.finish.reason==='room_expired'&&integer(state.finish.finishedAt)&&state.finish.finishedAt>=state.startedAt?settleExpectOutcome(state,players,{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt:state.finish.finishedAt},false):fail('needs_policy');
+ let next;
+ if(result.ok){next={...result.state};delete next.pendingReason}else next={...state,pendingReason:result.error};
+ const pending=await tx.get(EXPECT_PENDING_KEY)??[],updated=result.ok?pending.filter(id=>id!==state.id):pending.includes(state.id)?pending:[...pending,state.id];
+ if(updated!==pending&&JSON.stringify(updated)!==JSON.stringify(pending))await tx.put(EXPECT_PENDING_KEY,updated);
+ if(JSON.stringify(next)!==JSON.stringify(state)){await tx.put(expectLedgerKey(state.id),next);if(active)await tx.put(EXPECT_ACTIVE_KEY,next)}
  return {state:next,players:result.ok?result.players:players};
+}
+// Retry at most two existing debts on an already occurring save. Never replace
+// the active ledger with a historic one, never scan all finished games.
+export async function retryExpectPending(tx,players,activeId){
+ const ids=await tx.get(EXPECT_PENDING_KEY)??[];
+ for(const id of ids.filter(id=>id!==activeId).slice(0,2)){
+  const state=await tx.get(expectLedgerKey(id));
+  if(!state?.transactional||!state.finish||state.settled)continue;
+  const result=await settleExpectTransaction(tx,state,players,{active:false,retry:true});players=result.players;
+ }
+ return players;
 }
 
 // Authenticated private receipt projection; never expose other players' stakes or IDs.
