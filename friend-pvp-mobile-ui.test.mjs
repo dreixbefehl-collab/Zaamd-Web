@@ -7,12 +7,12 @@ import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 const errors=[];
 try{
- for(const [mode,width,height] of [['online',360,740],['challenge',393,780],['online',320,640],['challenge',360,740]]){
+ for(const [mode,width,height] of [['online',360,740],['challenge',393,780],['online',320,640],['challenge',360,740],['friend',320,640],['friend',360,740],['friend',393,780]]){
   const now=Date.now(),code='123456',host='a'.repeat(64),guest='b'.repeat(64),board=Array(35).fill(null);
   for(const [i,k,side] of [[27,'knight','white'],[26,'soldier','white'],[30,'core_2','white'],[7,'king','black'],[6,'soldier','black'],[0,'core_2','black']])board[i]={k,side};
   const rooms={[code]:{host,guest,hostReady:true,guestReady:true,expiresAt:now+3600000,game:{phase:'battle',round:1,hands:{},units:{host:'KNIGHT',guest:'KING'},white:'host',board,battle:newBattle(board,{white:'KNIGHT',black:'KING'},now)}}};
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
-  await context.addInitScript(({code,host,mode})=>sessionStorage.setItem(mode==='online'?'zaamd-online-session':'zaamd-rear-battle-session',JSON.stringify({code,token:host,seat:'host'})),{code,host,mode});
+  await context.addInitScript(({code,host,mode})=>sessionStorage.setItem(mode==='online'?'zaamd-online-session':mode==='challenge'?'zaamd-rear-battle-session':'zaamd-friend-session',JSON.stringify({code,token:host,seat:'host'})),{code,host,mode});
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin==='https://pvp-ui.test'&&url.pathname==='/test')return route.fulfill({contentType:'text/html; charset=utf-8',body:testPage});
@@ -23,7 +23,7 @@ try{
    return route.abort();
   });
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('https://pvp-ui.test/test?'+mode+'=1');await page.locator('#pboard button').nth(34).waitFor();
+  await page.goto('https://pvp-ui.test/test'+(mode==='friend'?'':'?'+mode+'=1'));await page.locator('#pboard button').nth(34).waitFor();
   assert.equal(await page.locator('main.pvp-compact.in-battle').count(),1);
   assert.equal(await page.locator('#pboard button').count(),35);
   assert.equal(await page.locator('.battle-hud .hud-card').count(),9);
@@ -40,5 +40,5 @@ try{
  }
  assert.doesNotThrow(()=>makeGamerPreviewPage({rewards:true,levels:true}));
  assert.deepEqual(errors,[]);
- console.log('ONLINE and REAR LINE compact mobile layout and actual legal action verified');
+ console.log('ONLINE, REAR LINE and FRIEND compact mobile layout and actual legal action verified');
 }finally{await browser.close()}
