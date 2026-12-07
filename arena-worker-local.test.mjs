@@ -213,10 +213,10 @@ try{
  const cpu=(cookie,mode,extra={})=>post('/arena-api',{action:'cpu-entry',mode,owner,...extra},cookie);
  assert.equal((await cpu(viewer,'read')).status,403);
  assert.equal((await cpu(wc,'enable')).status,400);
- assert.deepEqual((await good(cpu(member,'read'))).body,{enabled:false,units:[]});
- assert.equal((await good(cpu(member,'enable'))).body.enabled,true);
+ assert.deepEqual((await good(cpu(member,'read'))).body,{enabled:true,units:[]});
+ assert.equal((await good(cpu(member,'enable'))).body.automatic,true);
  assert.equal((await cpu(member,'publish',{entry})).body.error,'arena_level_locked');
- assert.equal((await good(cpu(member,'disable'))).body.enabled,false);
+ assert.deepEqual((await good(cpu(member,'disable'))).body,{enabled:true,automatic:true});
  // Exercise the actual workerd isolated search instance, never the room DO.
  const initialPosition=v6.game.battle;
  const searchInput={position:initialPosition,entry:{version:1,unit:'KING',level:5,evidence:[]}};
@@ -233,11 +233,10 @@ try{
  assert.equal((await good(post('/account-api/profile',{},cpuSpectator))).body.player.chips,10);
  const cpuNotice=noticeSocket(viewer);await until(()=>cpuNotice.ws.readyState===WebSocket.OPEN);
  // Positive publication and actual scheduled first turn in isolated workerd.
- // Synthetic unlock fixture only; real authenticated opt-in/publish/presence and real search.
+ // Synthetic unlock fixture only; real authenticated automatic publish/presence and real search.
  const owner2=(await good(post('/account-api/profile',{},wc))).body.progressOwner;
  await good(post('/__arena-fixture',[owner,owner2]));
  for(const [cookie,ownerId] of [[member,owner],[wc,owner2]]){
-  await good(post('/arena-api',{action:'cpu-entry',mode:'enable',owner:ownerId},cookie));
   await good(post('/arena-api',{action:'cpu-entry',mode:'publish',owner:ownerId,entry},cookie));
  }
  const inspect=async()=>(await good(post('/__arena-inspect',{}))).body;
