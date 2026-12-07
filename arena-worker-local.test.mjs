@@ -219,6 +219,11 @@ try{
  console.log('ARENA_WORKER_LV5_BENCH '+JSON.stringify({wallMs:actual.ms,depth:actual.body.depth,nodes:actual.body.nodes}));
  assert.equal((await post('/arena-search',searchInput,member)).status,404);
  const ranking=(await good(arena(member,'ranking'))).body;assert.deepEqual(ranking.top,[{rank:1,name:'アリーナ検証騎士',expect:11},{rank:2,name:'観戦検証騎士',expect:2}]);assert.deepEqual(ranking.self,{rank:1,expect:11});const publicRank=(await good(arena(viewer,'ranking'))).body;assert.deepEqual(publicRank.top,ranking.top);assert.equal(publicRank.self,null);assert.deepEqual((await good(arena(wc,'ranking'))).body.self,{rank:2,expect:2});
+ // A separate registered spectator obtains CHIP from a real PvP victory.
+ const third=(await good(post('/account-api/register',{name:'CPU観戦者',password:'arena local spectator 123',agreed:true}))).cookie.split(';')[0];
+ const funding=await online(third,await guest());await start(funding);await call(funding[1],'leave');await call(funding[0],'status');await call(funding[0],'leave');
+ assert.equal((await good(post('/account-api/profile',{},third))).body.player.chips,10);
+ const cpuNotice=noticeSocket(viewer);await until(()=>cpuNotice.ws.readyState===WebSocket.OPEN);
  // Positive publication and actual scheduled first turn in isolated workerd.
  // Synthetic unlock fixture only; real authenticated opt-in/publish/presence and real search.
  const owner2=(await good(post('/account-api/profile',{},wc))).body.progressOwner;
@@ -237,6 +242,20 @@ try{
   await good(post('/rear-presence',{status:'waiting'},wc));
  }
  const started=await inspect();assert.equal(started.slot.kind,'CPU');assert.equal(started.match.revision,0);assert.deepEqual(started.match.levels,[5,5]);
+ const cpuId=started.slot.id;
+ assert.deepEqual(await current(viewer),{active:true,id:cpuId,kind:'CPU'});
+ const noticeEvent=await until(()=>cpuNotice.messages.find(m=>m.id===cpuId));assert.equal(noticeEvent.kind,'CPU');cpuNotice.ws.close(1000);
+ const ownerIntro=(await good(arena(member,'intro',cpuId))).body;assert.equal(ownerIntro.prediction.eligible,false);
+ assert.equal((await stake(member,cpuId,1)).status,409);
+ const thirdIntro=(await good(arena(third,'intro',cpuId))).body;
+ assert.equal(thirdIntro.prediction.eligible,true);assert.equal(thirdIntro.kind,'CPU');assert.equal(thirdIntro.snapshot,undefined);
+ assert.deepEqual(Object.keys(thirdIntro.profiles.white).sort(),['background','comment','icon','name','qa','unit']);
+ await good(stake(third,cpuId,5));const cpuWatch=openSocket(third,cpuId);
+ const firstBoard=await until(()=>cpuWatch.messages.find(m=>m.type==='board'));assert.equal(firstBoard.hasPrediction,true);assert.equal(firstBoard.snapshot.cells.length,35);
+ assert.equal((await good(arena(third,'intro',cpuId))).body.prediction.eligible,false);
+ assert.equal((await stake(third,cpuId,1)).status,409);
+ const ownerWatch=openSocket(member,cpuId);await until(()=>ownerWatch.messages.find(m=>m.type==='board'));ownerWatch.ws.close(1000);
+ cpuWatch.ws.send('nice');assert.equal((await until(()=>cpuWatch.messages.find(m=>m.type==='nice'))).seq,1);
  // A human game can still start and play, but cannot steal the CPU broadcast.
  const overlap=await online(await guest(),await guest());await start(overlap);
  assert.equal((await inspect()).slot.id,started.slot.id);
@@ -249,6 +268,8 @@ try{
   await pause(1000);
  }
  assert.ok(cpuAdvanced,'CPU first turn not completed');assert.ok(checkedDuringSearch,'CPU job not observed during injected async latency');assert.equal((await inspect()).slot.id,started.slot.id);
+ const pushed=await until(()=>cpuWatch.messages.find(m=>m.type==='board'&&m.snapshot.revision>=1));assert.equal(pushed.snapshot.id,cpuId);cpuWatch.ws.close(1000);
+ assert.equal((await good(arena(third,'receipt',cpuId))).body.outcome,'ACTIVE');
  await call(overlap[0],'leave');await call(overlap[1],'leave');
  console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
