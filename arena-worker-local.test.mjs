@@ -11,8 +11,25 @@ const cfg='wrangler-arena.local-test.jsonc',community='wrangler-community.arena-
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 // Generated loopback-only harness; no equivalent public production endpoint.
-await writeFile(harness,`import worker,{FriendRoom,CpuReplayVerifier} from './friend-worker.js';export {FriendRoom,CpuReplayVerifier};export default {async fetch(request,env){if(new URL(request.url).pathname==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}return worker.fetch(request,env)}};`);
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1',ARENA_EXPECT_TEST_ENABLED:'1'};
+await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
+export {CpuReplayVerifier};
+export class FriendRoom extends BaseRoom {
+ async fetch(request){
+  const path=new URL(request.url).pathname;
+  if(path==='/__arena-fixture'){
+   // Isolated CI fixture grants Lv4 clear only, never a match result or points.
+   const owners=await request.json();
+   return this.ctx.blockConcurrencyWhile(async()=>{
+    await this.ctx.storage.transaction(async tx=>{const p=await tx.get('players-v2');for(const a of p)if(owners.includes(a.id))a.gamerUnitClears={KING:4};await tx.put('players-v2',p);await tx.delete('arena-cpu-schedule-v1')});
+    return Response.json({ok:true});
+   });
+  }
+  if(path==='/__arena-inspect'){const match=await this.ctx.storage.get('arena-cpu-match-v1'),slot=await this.ctx.storage.get('arena-broadcast-slot-v1');return Response.json({match:match?{id:match.id,revision:match.battle.revision,turn:match.battle.turn,job:!!match.job,finish:match.finish,levels:Object.values(match.owners).map(s=>s.entry.level)}:null,slot})}
+  return super.fetch(request);
+ }
+}
+export default {async fetch(request,env){const path=new URL(request.url).pathname;if(path==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}if(['/__arena-fixture','/__arena-inspect'].includes(path)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+path,{method:'POST',body:request.body})}return worker.fetch(request,env)}};`);
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1',ARENA_EXPECT_TEST_ENABLED:'1',ARENA_CPU_TEST_ENABLED:'1'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -198,6 +215,38 @@ try{
  console.log('ARENA_WORKER_LV5_BENCH '+JSON.stringify({wallMs:actual.ms,depth:actual.body.depth,nodes:actual.body.nodes}));
  assert.equal((await post('/arena-search',searchInput,member)).status,404);
  const ranking=(await good(arena(member,'ranking'))).body;assert.deepEqual(ranking.top,[{rank:1,name:'アリーナ検証騎士',expect:11},{rank:2,name:'観戦検証騎士',expect:2}]);assert.deepEqual(ranking.self,{rank:1,expect:11});const publicRank=(await good(arena(viewer,'ranking'))).body;assert.deepEqual(publicRank.top,ranking.top);assert.equal(publicRank.self,null);assert.deepEqual((await good(arena(wc,'ranking'))).body.self,{rank:2,expect:2});
+ // Positive publication and actual scheduled first turn in isolated workerd.
+ // Synthetic unlock fixture only; real authenticated opt-in/publish/presence and real search.
+ const owner2=(await good(post('/account-api/profile',{},wc))).body.progressOwner;
+ await good(post('/__arena-fixture',[owner,owner2]));
+ for(const [cookie,ownerId] of [[member,owner],[wc,owner2]]){
+  await good(post('/arena-api',{action:'cpu-entry',mode:'enable',owner:ownerId},cookie));
+  await good(post('/arena-api',{action:'cpu-entry',mode:'publish',owner:ownerId,entry},cookie));
+ }
+ const inspect=async()=>(await good(post('/__arena-inspect',{}))).body;
+ await good(post('/rear-presence',{status:'waiting'},member));
+ await good(post('/rear-presence',{status:'waiting'},wc));
+ // First presence may have recorded no pair, so clear only that fixture cooldown,
+ // not a live match or ledger, then exercise a fresh authenticated pulse.
+ if(!(await inspect()).match){
+  await good(post('/__arena-fixture',[owner,owner2]));
+  await good(post('/rear-presence',{status:'waiting'},wc));
+ }
+ const started=await inspect();assert.equal(started.slot.kind,'CPU');assert.equal(started.match.revision,0);assert.deepEqual(started.match.levels,[5,5]);
+ // A human game can still start and play, but cannot steal the CPU broadcast.
+ const overlap=await online(await guest(),await guest());await start(overlap);
+ assert.equal((await inspect()).slot.id,started.slot.id);
+ let cpuAdvanced=false,checkedDuringSearch=false;
+ for(let i=0;i<100;i++){
+  const state=await inspect();
+  if(state.match?.job&&!checkedDuringSearch){const t=performance.now();await call(overlap[0],'status');assert.ok(performance.now()-t<8000,'human status blocked by isolated CPU search');checkedDuringSearch=true}
+  if(state.match?.revision>=1){cpuAdvanced=true;break}
+  if(state.match?.finish)throw Error('CPU arena unexpectedly ended '+JSON.stringify(state.match.finish));
+  await pause(1000);
+ }
+ assert.ok(cpuAdvanced,'CPU first turn not completed');assert.ok(checkedDuringSearch,'CPU job not observed');assert.equal((await inspect()).slot.id,started.slot.id);
+ await call(overlap[0],'leave');await call(overlap[1],'leave');
+ console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
