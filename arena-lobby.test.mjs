@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {makeArenaPage,arenaHomeLink,arenaRewardBridge} from './arena-lobby.mjs';
-import {rearHomePage} from './rear-line-home.mjs';
+import {rearHomePage,rearMissionPage,rearInfoPage,MISSION_FILES} from './rear-line-home.mjs';
 import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
 test('bottom home link and exactly two permanent arena options',()=>{
  const home=rearHomePage(readFileSync(new URL('./index.html',import.meta.url),'utf8'),'https://arena.example/rear-home',readFileSync(new URL('./sound.html',import.meta.url),'utf8'));
@@ -50,4 +50,22 @@ test('CPU arena sync UI is isolated-gated and generated scripts compile',()=>{
  const normal=makeGamerPreviewPage({rewards:true,levels:true}),candidate=makeGamerPreviewPage({rewards:true,levels:true,arenaSync:true});
  assert.doesNotMatch(normal,/id="arenaCpuEntry"/);assert.match(candidate,/id="arenaCpuEntry"/);assert.match(candidate,/自動出場を有効にする/);assert.match(candidate,/if\(gamerServerUnits\[unit\]<4\)continue/);assert.match(candidate,/if\(!evidence.length\)continue/);
  for(const script of candidate.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+});
+
+test('all main navigation and mission continuations retain Worker origin despite static base',()=>{
+ const origin='https://arena.example',read=file=>readFileSync(new URL('./'+file,import.meta.url),'utf8');
+ const home=arenaHomeLink(rearHomePage(read('index.html'),origin+'/rear-home',read('sound.html')),origin+'/rear-home');
+ for(const path of ['/arena','/player?rear=1','/test?rear=1','/test?online=1&rear=1','/community?rear=1','/rear-info/news.html','/rear-info/sound.html',...MISSION_FILES.map(f=>'/rear-mission/'+f)])assert.ok(home.includes('href="'+origin+path),path);
+ assert.ok(home.includes("location.href='"+origin+"/rear-mission/mission.html?v=continue1"));
+ for(const file of MISSION_FILES){
+  const html=rearMissionPage(read(file),origin+'/rear-mission/'+file);
+  assert.ok(html.includes('href="'+origin+'/rear-home#training"'),file+' return anchor');
+  assert.ok(html.includes("location.href='"+origin+"/rear-home#training'"),file+' return action');
+  assert.doesNotMatch(html,/location\.href\s*=\s*['"](?:index|mission(?:0[2-8](?:win)?)?)\.html/,file+' relative assignment');
+  if(file==='mission07.html')for(const next of ['mission08.html','mission08win.html'])assert.ok(html.includes(origin+'/rear-mission/'+next),next);
+ }
+ for(const file of ['news.html','sound.html']){
+  const html=rearInfoPage(read(file),origin+'/rear-info/'+file);
+  assert.ok(html.includes('href="'+origin+'/rear-home"'),file+' return');
+ }
 });
