@@ -1604,3 +1604,6 @@
 
 
 - 2026-12-07 ユーザー追加依頼：他ページもスクロール不良を点検。前候補d7f49d2f8ac83db0981be6f3cd296fbd7eb7b62dのmobile（ARENA中央上下touch）、worker、dry-run合格確認。主要画面のiframeとスクロールCSSを調査。共通ガード解除でARENA/ONLINE CPU/REAR LINEを保護、さらにREAR LINEのプレイヤー一覧・交流コメント欄の縦overscroll containをautoに変更して端で親スクロールへ伝播、モーダル背景ギャラリーの独立スクロールは維持。候補 92e29f64d9d75f4c6ac50ab556e034be25a950d4 に実REAR LINE生成HTMLを580px iframeに入れ、一覧末端から中央touchで親側スクロールする試験とガード/コメント欄computed値を追加。外部YouTube iframe内部は制御不能。全ページ実機検証は未実施。最新CI [{"id":47840018211,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。main 3c179f1cbc3b35cf619a74ddedf835e44310a448のまま。最新4ジョブ合格後に公開、実機確認。
+
+
+- 2026-12-07 候補CI47840018211 regression/worker合格、mobileは追加試験で旧CSSのみ残る#rearChatListのDOM待ちtimeout。現行交流コメントは#rearChatフォーム、#rearChatList自体は未使用と実HTML確認。候補 bdf259173f38dc3481cb89e296d8b5abc07aa2ed で試験を実DOMに整合（現行フォーム存在、旧リスト不存在）、一覧末端touchによる親スクロールassertは維持。ARENA中央touchは前候補合格および今回ログで追加REAR LINE試験まで到達。最新CI []。main未変更、公開前。
