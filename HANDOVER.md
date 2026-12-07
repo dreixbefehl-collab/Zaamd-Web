@@ -1614,3 +1614,5 @@
 - 2026-12-08 mainと候補の一致を再確認。公開run [{"id":47906566623,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47906566536,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47841094093,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。Workerジョブ146932526607、Pagesジョブ146932526661。公開完了は両runのsuccess確認後に判定する。次回はこのrun IDから確認し、同じ修正を二重適用しない。
 
 - 2026-12-08 公開初回 Worker47906566536 は ffmpeg apt取得が遅く10分ジョブ上限で中断（Deploy FRIEND only未到達）、Pages47906566623 はWorker待機ゲートで失敗。候補テストは全4合格のまま。Workerジョブ146932526607の再実行、Pages失敗ジョブの再実行をAPIで要求。既存の安全ゲートを変更せず、ゲームコード/実データ変更なし。次回両runの最新attemptと結果を確認。再発時は両workflowのタイムアウト整合や実行環境を点検し、公開ゲートを省略しない。
+
+- 2026-12-08 再実行 Worker47906566536 deploy146940040741 と account-smoke146943127999 とも全工程成功。音声ツール準備・基本/モバイル試験・本番Workerデプロイ・ARENA/ホーム/MISSION/2独立セッション・認証/COMMUNITY保護の公開後検証成功。Pages47906566623 job146940142380 はWorker待機ゲート通過・成果物アップロード成功、確認時メタデータ待機中。main bdf259173f38dc3481cb89e296d8b5abc07aa2ed 維持。再発防止用release/deploy-timeout-recoveryを作成したがworkflow書込は拒否され、mainと差分なし。公開手順変更なし。次はPages完了確認・実機スクロール確認。
