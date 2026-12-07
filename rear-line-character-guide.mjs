@@ -73,17 +73,19 @@ function guideScript(mode){
  const write=k=>{for(const s of ['localStorage','sessionStorage'])try{window[s].setItem(key+k,'1');return}catch{}};
  let items=[],i=0,focus=null,active='',busy=false;
  const guideAudio=$('characterGuideAudio'),musicButton=$('characterGuideBgm'),musicState=$('characterGuideBgmState'),original=$('bgm'),guideTrack='https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/community-04.mp3';
- let suspended=false,resumeOriginal=false,wanted=false,epoch=0;
- function syncGuideMusic(){const on=!guideAudio.paused;musicButton.textContent=on?'♫ BGM ON':'♫ BGM OFF';musicButton.setAttribute('aria-pressed',String(on))}
+ let suspended=false,resumeOriginal=false,wanted=false,epoch=0,pending=false;
+ const musicKey=key+'music';function guidePreference(){try{return localStorage.getItem(musicKey)!=='off'}catch{return true}}function saveGuidePreference(on){try{localStorage.setItem(musicKey,on?'on':'off')}catch{}}
+ function syncGuideMusic(){const on=wanted||!guideAudio.paused;musicButton.textContent=on?'♫ BGM ON':'♫ BGM OFF';musicButton.setAttribute('aria-pressed',String(on))}
  function suppressOriginal(){if(!suspended||!original||original.paused)return;resumeOriginal=true;original.pause()}
  original?.addEventListener('play',suppressOriginal);
- function stopGuideMusic(){wanted=false;epoch++;guideAudio.pause();syncGuideMusic();musicState.textContent=''}
- async function playGuideMusic(){const seq=++epoch;wanted=true;musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.24;try{await guideAudio.play();if(seq!==epoch){if(!wanted)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;wanted=false;syncGuideMusic();musicState.textContent='BGMを再生できませんでした。もう一度押してください。'}}
- function beginGuideMusic(){suspended=true;resumeOriginal=!!original&&!original.paused;suppressOriginal();if(resumeOriginal)void playGuideMusic();else stopGuideMusic()}
+ function stopGuideMusic(){wanted=false;pending=false;epoch++;guideAudio.pause();syncGuideMusic();musicState.textContent=''}
+ async function playGuideMusic(){const seq=++epoch;wanted=true;pending=false;syncGuideMusic();musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.24;try{await guideAudio.play();if(seq!==epoch){if(!wanted)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;pending=true;syncGuideMusic();musicState.textContent='次の操作でBGMを再生します。'}}
+ function beginGuideMusic(){suspended=true;resumeOriginal=!!original&&!original.paused;suppressOriginal();if(guidePreference())void playGuideMusic();else stopGuideMusic()}
  function endGuideMusic(restore=true){if(!suspended)return;stopGuideMusic();suspended=false;const resume=resumeOriginal;resumeOriginal=false;if(restore&&resume&&original)original.play().catch(()=>{})}
  for(const e of ['play','playing','pause','ended'])guideAudio.addEventListener(e,syncGuideMusic);
  guideAudio.addEventListener('error',()=>{if(wanted){wanted=false;syncGuideMusic();musicState.textContent='音源を読み込めませんでした。もう一度押してください。'}});
- musicButton.onclick=()=>{if(wanted||!guideAudio.paused)stopGuideMusic();else void playGuideMusic()};
+ musicButton.onclick=()=>{if(wanted||!guideAudio.paused){saveGuidePreference(false);stopGuideMusic()}else{saveGuidePreference(true);void playGuideMusic()}};
+ panel.addEventListener('click',e=>{if(e.target.closest('#characterGuideBgm'))return;if(panel.open&&pending&&wanted)void playGuideMusic()});
  window.addEventListener('pagehide',()=>endGuideMusic(false));
  window.addEventListener('pageshow',e=>{if(e.persisted&&panel.open)beginGuideMusic()});
  function target(name){if(name==='PLAYER')return $('playerHub')?.querySelector('a.db-btn');if(name==='REAR LINE')return $('rearLineHome');if(name==='TRAINING')return $('trOpen');return [...document.querySelectorAll('nav article h2')].find(h=>h.textContent.trim()===name)?.closest('article')}
@@ -92,7 +94,7 @@ function guideScript(mode){
  $('characterGuideChapter').textContent=line.title;$('characterGuideCount').textContent=(i+1)+' / '+items.length;$('characterGuideSpeaker').textContent=line.speaker;$('characterGuideText').textContent=line.copy;
  const img=$('characterGuidePortrait'),root='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/';img.onerror=()=>{img.onerror=null;img.src=root+'profile-icons/'+line.portrait+'.webp'};img.src=root+'pilots/'+line.portrait+'.webp';img.alt=line.speaker;
  $('characterGuidePrev').disabled=i===0;$('characterGuideNext').textContent=i===items.length-1?'完了':'次へ';panel.scrollTop=0}
- function close(){endGuideMusic();if(panel.open)panel.close();clearFocus();active='';if(openButton?.getClientRects().length)openButton.focus({preventScroll:true})}
+ function close(){endGuideMusic();if(panel.open)panel.close();window.dispatchEvent(new Event('zaamd-character-guide-close'));clearFocus();active='';if(openButton?.getClientRects().length)openButton.focus({preventScroll:true})}
  function start(kind){if(panel.open)return;items=kind==='training'?training:kind==='mission03'?mission03:home;active=kind;i=0;write(kind);render();panel.showModal();beginGuideMusic();$('characterGuideNext').focus({preventScroll:true})}
  panel.addEventListener('close',()=>{if(!panel.open){clearFocus();endGuideMusic()}});panel.addEventListener('cancel',e=>{e.preventDefault();close()});$('characterGuideClose').onclick=close;
  $('characterGuidePrev').onclick=()=>{if(i>0){i--;render()}};$('characterGuideNext').onclick=()=>{if(i+1>=items.length)close();else{i++;render()}};
