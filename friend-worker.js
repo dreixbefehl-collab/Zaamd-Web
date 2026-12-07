@@ -5,7 +5,7 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS }
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
-import {selectArenaBroadcast,arenaBroadcastInfo,arenaProfiles,arenaAudience} from './arena-broadcast.mjs';
+import {selectArenaBroadcast,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaAudience} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
@@ -120,9 +120,7 @@ export class FriendRoom extends DurableObject {
           const rooms=await tx.get('rooms')??{};
           if(input.input.action==='current'){
             if(Object.keys(input.input).length!==1)return {status:400,body:{error:'invalid_input'}};
-            const selected=selectArenaBroadcast(rooms,now);
-            if(selected.changed)await tx.put('rooms',rooms);
-            return {status:200,body:arenaBroadcastInfo(selected.room,now)};
+            return {status:200,body:arenaBroadcastInfo(currentArenaBroadcast(rooms,now),now)};
           }
           const room=Object.values(rooms).find(r=>r.arenaBroadcast===true&&r.spectatorId===input.input.id);
           if(input.input.action==='read'&&!room)return {status:404,body:{error:'unavailable'}};
@@ -233,7 +231,7 @@ export class FriendRoom extends DurableObject {
       if(blocked)return json({error:blocked},429);
       budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
-      const before=JSON.stringify(rooms),previous={...rooms};
+      const before=JSON.stringify(rooms),previous={...rooms},arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null;
       let extra={}, playerId=null,rearActorId=null;
       if(rearPublic(this.env)&&['create','join','match'].includes(action)&&(action!=='match'||input.token===undefined)){
         const session=readSession(request);
@@ -273,7 +271,7 @@ export class FriendRoom extends DurableObject {
         }
       }
       if(rearPublic(this.env)&&result.status===200&&result.body.code&&rooms[result.body.code])prepareWatch(rooms[result.body.code],now);
-      if(arenaEnabled(this.env)&&result.status===200)selectArenaBroadcast(rooms,now);
+      if(arenaBefore){for(const room of Object.values(rooms))prepareWatch(room,now);selectArenaBroadcast(rooms,now,arenaBefore);}
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
       if(result.status===200&&result.body.code&&result.body.seat&&(rooms[result.body.code]?.autoMatch||rooms[result.body.code]?.rearChallenge)){
         const r=rooms[result.body.code];
@@ -314,8 +312,8 @@ export class FriendRoom extends DurableObject {
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
   async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
-    const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now();
-    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaEnabled(this.env))selectArenaBroadcast(rooms,now);await this.save(rooms,previous,now);
+    const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now(),arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null;
+    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)selectArenaBroadcast(rooms,now,arenaBefore);await this.save(rooms,previous,now);
   })}
 }
 async function smallBody(request,limit=512){
