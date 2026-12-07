@@ -1,0 +1,20 @@
+name: ARENA full CPU match
+on:
+  push:
+    branches: [prototype/gamer-arena]
+    paths:
+      - '.github/workflows/arena-full-match.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8
+      - run: ARENA_LOCAL_FULL_MATCH=1 node arena-worker-local.test.mjs
