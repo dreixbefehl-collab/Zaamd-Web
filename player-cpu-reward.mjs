@@ -72,7 +72,7 @@ export function claimCpuClear(p,id,now){
  const t=p.cpuTicket;
  if(t.version!==LIGHT_CPU_VERSION||t.difficulty!=='GAMER')return {error:'reward_disabled'};
  if(now-t.issuedAt<LIGHT_MIN_CLEAR_MS)return {error:'retry_later'};
- if(t.levelSelect){const current=()=>t.cpuUnit?gamerUnitCleared(p,t.cpuUnit):gamerClearedLevels(p),first=t.level>current(),awarded=first?CPU_WIN_CHIPS.GAMER*(t.cpuUnit?t.level:1):0;if(first){addChips(p,awarded,now);if(t.cpuUnit)recordGamerUnit(p,t.cpuUnit,t.level);else p.gamerClears=t.level}t.result={awarded,chips:chipFields(p).chips,difficulty:t.difficulty,level:t.level,cleared:current(),...(t.cpuUnit?{cpuUnit:t.cpuUnit}:{})};return {receipt:{...t.result}}}
+ if(t.levelSelect){const current=()=>t.cpuUnit?gamerUnitCleared(p,t.cpuUnit):gamerClearedLevels(p),first=t.level>current(),awarded=first?CPU_WIN_CHIPS.GAMER*(t.cpuUnit?t.level:1):0;if(first){addChips(p,awarded,now);if(t.cpuUnit)recordGamerUnit(p,t.cpuUnit,t.level);else p.gamerClears=t.level}if(t.cpuUnit&&t.level>=4&&p.gamerGuestPending?.[t.cpuUnit]===true)delete p.gamerGuestPending[t.cpuUnit];t.result={awarded,chips:chipFields(p).chips,difficulty:t.difficulty,level:t.level,cleared:current(),...(t.cpuUnit?{cpuUnit:t.cpuUnit}:{})};return {receipt:{...t.result}}}
  addChips(p,CPU_WIN_CHIPS.GAMER,now);
  t.result={awarded:CPU_WIN_CHIPS.GAMER,chips:chipFields(p).chips,difficulty:t.difficulty};
  return {receipt:{...t.result}};
