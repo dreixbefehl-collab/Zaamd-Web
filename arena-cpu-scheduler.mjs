@@ -3,7 +3,7 @@
 import {ARENA_SLOT_KEY,reserveArenaCpu,releaseArenaCpu,activeArenaSlot} from './arena-broadcast.mjs';
 import {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,failArenaCpuTurn} from './arena-cpu-match.mjs';
 import {ARENA_UNITS,arenaEntryConsentKey,arenaEntryUnitKey,selectArenaCpuPair} from './arena-entry.mjs';
-import {EXPECT_ACTIVE_KEY,newExpectMatch,expectLedgerKey,settleExpectTransaction} from './arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,newExpectMatch,expectLedgerKey,settleExpectTransaction} from './arena-expect.mjs';
 export const CPU_MATCH_KEY='arena-cpu-match-v1',CPU_SCHEDULE_KEY='arena-cpu-schedule-v1';
 // Conservative prototype limits; not account-wide Cloudflare consumption metrics.
 export const CPU_DAILY_MATCH_LIMIT=2,CPU_RECHECK_MS=60000,CPU_BETWEEN_MATCHES_MS=300000;
@@ -15,7 +15,7 @@ export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,p
  if(active)return {started:false,reason:'occupied'};
  const current=await tx.get(CPU_MATCH_KEY),expect=await tx.get(EXPECT_ACTIVE_KEY);
  if(expect?.transactional&&!expect.finish&&!expect.settled)return {started:false,reason:'expect_pending'};
- // Do not overwrite finished debt; only explicit settlement acknowledgement frees it.
+ // A terminal CPU match must first have a durable settlement or indexed liability.
  if(current)return {started:false,reason:'match_pending'};
  const meta=schedule(await tx.get(CPU_SCHEDULE_KEY),now);
  if(now<meta.nextCheckAt)return {started:false,reason:'cooldown'};
@@ -62,10 +62,13 @@ export async function completeStoredArenaCpuTurn(tx,id,token,move,now){
 }
 // Call only AFTER the authoritative outcome and all point liabilities have been
 // persisted in the same transaction. An unacknowledged terminal match retains slot.
-export async function releaseSettledArenaCpu(tx,id,now){
+export async function releaseSettledArenaCpu(tx,id,now,{deferred=false}={}){
  const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
  if(!match?.finish||match.id!==id||slot?.kind!=='CPU'||slot.id!==id)return false;
- const ledger=await tx.get(expectLedgerKey(id));if(ledger?.id!==id||!ledger.settled)return false;
+ const ledger=await tx.get(expectLedgerKey(id));if(ledger?.id!==id)return false;
+ if(!ledger.settled){
+  if(!deferred||!ledger.finish||!['missing_account','balance_limit'].includes(ledger.pendingReason)||!(await tx.get(EXPECT_PENDING_KEY)??[]).includes(id))return false;
+ }
  const meta=schedule(await tx.get(CPU_SCHEDULE_KEY),now);
  await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_BETWEEN_MATCHES_MS});
  await tx.put(ARENA_SLOT_KEY,releaseArenaCpu(slot,id));await tx.delete(CPU_MATCH_KEY);return true;
@@ -73,7 +76,8 @@ export async function releaseSettledArenaCpu(tx,id,now){
 export function arenaCpuDue(match){return !match||match.finish?Infinity:Math.min(match.expiresAt,match.job?.expiresAt??match.nextAt,match.battle.deadline)}
 
 // Atomically commit CPU outcome, all balance changes, receipt and shared slot
-// release. A failed settlement retains its ledger and never awards twice.
+// release. A recoverable accounting error may release only after its full
+// liability is durably indexed; retries use the original ledger, never a new match.
 export async function settleStoredArenaCpu(tx,playerKey,now,{retry=false}={}){
  const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
  if(!match?.finish||slot?.kind!=='CPU'||slot.id!==match.id)return {settled:false,reason:'not_finished'};
@@ -87,7 +91,11 @@ export async function settleStoredArenaCpu(tx,playerKey,now,{retry=false}={}){
  }
  const players=await tx.get(playerKey)??[];
  const result=await settleExpectTransaction(tx,state,players,{retry});
- if(!result.state?.settled)return {settled:false,reason:result.state?.pendingReason??'settlement_failed'};
+ if(!result.state?.settled){
+  const reason=result.state?.pendingReason??'settlement_failed';
+  const deferred=['missing_account','balance_limit'].includes(reason)&&await releaseSettledArenaCpu(tx,match.id,now,{deferred:true});
+  return {settled:false,reason,deferred};
+ }
  if(result.players!==players)await tx.put(playerKey,result.players);
  if(!await releaseSettledArenaCpu(tx,match.id,now))throw Error('arena_release_failed');
  return {settled:true,match,receipt:result.state.settled};
