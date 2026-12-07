@@ -6,6 +6,9 @@ import {makeArenaPage} from './arena-lobby.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
 import {withArenaStartNotice} from './arena-start-notice.mjs';
 import {accountPage} from './player-page.mjs';
+import {withCharacterGuide,characterGuideLines} from './rear-line-character-guide.mjs';
+import {withHomeMenuGuide} from './rear-line-menu-guide.mjs';
+import {readFileSync} from 'node:fs';
 import {createLevelProgress} from './level-progress.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 const id='12345678-1234-1234-1234-123456789abc',errors=[];
@@ -155,6 +158,36 @@ try{
   assert.equal(createLevelProgress({getItem:()=>saved.mission},'test').status().cleared,2);assert.equal(createLevelProgress({getItem:()=>saved.gamer},'test').status().cleared,4);assert.equal(saved.guest,null);assert.equal(saved.guestGamer,null);
   await page.waitForFunction(()=>document.querySelector('#guestTransferMessage').textContent.includes('ARENA出場データを同期しました'));assert.equal(arenaPublished,1);
   await page.reload();await page.locator('#profile').waitFor();assert.equal(await page.locator('#guestTransferResult').isVisible(),false);assert.equal(registrations,1);assert.equal(arenaPublished,1);await context.close();
+ }
+
+ // Character tour: initial display, all approved dialogue, replay and milestones.
+ {
+ const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+ const home=withCharacterGuide(withHomeMenuGuide(readFileSync('index.html','utf8')));
+ const mission=withCharacterGuide(readFileSync('mission03.html','utf8'),'mission03');
+ assert.ok(home.includes("zaamd-character-training-clear"));assert.ok(mission.includes("zaamd-character-mission03-clear"));
+ const fixture='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header><div id="playerHub"><a class="db-btn">PLAYER</a></div><div id="rearLineHome">REAR LINE</div></header><nav aria-label="公開予定のコンテンツ"><article><button id="trOpen">TRAINING</button></article><article><h2>ONLINE</h2></article><article><h2>EXPECT Z ARENA</h2></article></nav><section id="trPage" hidden><div id="trLesson"></div></section></body></html>';
+ let profileCalls=0;
+ await context.route('**/*',async route=>{const u=new URL(route.request().url());
+ if(u.origin==='https://arena.test'&&u.pathname==='/rear-home')return route.fulfill({contentType:'text/html; charset=utf-8',body:withCharacterGuide(fixture)});
+ if(u.origin==='https://arena.test'&&u.pathname==='/mission03')return route.fulfill({contentType:'text/html; charset=utf-8',body:withCharacterGuide("<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body><script>function finish(w){if(w==='white')progressWrite('mission03');}function progressRead(k){return !!localStorage.getItem(k)}function progressWrite(k){localStorage.setItem(k,'1')}</script></body></html>",'mission03')});
+ if(u.origin==='https://arena.test'&&u.pathname==='/account-api/profile'){profileCalls++;return route.fulfill({status:401,contentType:'application/json',body:'{}'})}
+ return route.abort()});
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/rear-home');await page.locator('#characterGuide').waitFor();
+ const lines=characterGuideLines();assert.equal(lines.length,31);
+ for(let i=0;i<lines.length;i++){
+ const l=lines[i];assert.equal(await page.locator('#characterGuideSpeaker').textContent(),l.speaker);assert.equal(await page.locator('#characterGuideText').textContent(),l.copy);
+ assert.ok(await page.locator('#characterGuide').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1&&b.top>=0&&b.bottom<=innerHeight+1}));
+ await page.locator('#characterGuideNext').click();
+ }
+ assert.equal(await page.locator('#characterGuide').isVisible(),false);
+ await page.reload();assert.equal(await page.locator('#characterGuide').isVisible(),false);
+ await page.getByRole('button',{name:'キャラクターによる交流サイト案内ガイド'}).click();await page.locator('#characterGuide').waitFor();
+ await page.locator('#characterGuideNext').click();await page.locator('#characterGuidePrev').click();assert.equal(await page.locator('#characterGuideSpeaker').textContent(),'ブル');await page.locator('#characterGuideClose').click();
+ await page.evaluate(()=>{document.querySelector('#trPage').hidden=false;window.dispatchEvent(new Event('zaamd-character-training-clear'))});await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'PLAYER登録');assert.equal(profileCalls,1);await page.locator('#characterGuideClose').click();
+ await page.goto('https://arena.test/mission03');await page.evaluate(()=>finish('black'));assert.equal(await page.locator('#characterGuide').isVisible(),false);
+ await page.evaluate(()=>finish('white'));await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'CPU戦・GAMER育成');await page.locator('#characterGuideClose').click();
+ await page.evaluate(()=>finish('white'));assert.equal(await page.locator('#characterGuide').isVisible(),false);await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
