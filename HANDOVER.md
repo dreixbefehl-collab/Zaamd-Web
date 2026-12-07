@@ -1592,3 +1592,6 @@
 
 
 - 2026-12-07 ユーザー報告：スマホの下方向引っ張り更新でトップに戻るため誤切断懸念、改善希望。前回ARENA戻る確認修正版5446b69a302f14cec4ee5b8f2dd8b42566c45b0dはWorker47835370338/Pages47835370201成功。候補 3c179f1cbc3b35cf619a74ddedf835e44310a448：refresh-guard.mjsでhtml,bodyのoverscroll-behavior-y:none（通常スクロール/タッチ処理を阻害しない）をWorker公開HTML共通presencePage、REAR LINE、各観戦ページへ適用。静的index/novelにも追加。indexのLOCAL/TRAINING/DATABASE/RULE/MOVIEはhistory.stateに表示区分を保存し実際のreload時に既存入口処理で区分復元、TOPへ戻ったら解除。ARENAは?view=solo/liveを同一URL履歴に保持し再読込時復元、明示戻りで消去。既存対人戦は同じ/testモードURLのsessionStorageセッションからstatus再取得する設計確認済み（再接続を新実装したわけではない）。CPU/LOCAL/MISSION途中盤面・報酬や勝敗の復元は未実装、ブラウザ外側のWebView更新や別URLへのリセットは制御保証不能、実機のトップに戻る原因は未再現。追加単体とChromiumモバイルreload試験、CSS computed値検証を候補に追加。静的旧NEWS/SOUND/MISSION直接URLはWorker提供版と異なり今回未変更。候補CI [{"id":47837001417,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。mainは5446b69a302f14cec4ee5b8f2dd8b42566c45b0d、未公開。次は候補CI合格・公開後に実機でスワイプ更新抑制を確認し、必要に応じ対人戦復帰とトップへ戻る現象を詳細検証。
+
+
+- 更新抑制・メニュー復元版 3c179f1cbc3b35cf619a74ddedf835e44310a448 候補CI47837001417全4合格。main期待SHA付き非force反映成功。公開workflow [{"id":47837001417,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。公開終了と実機引っ張り操作未確認。
