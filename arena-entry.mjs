@@ -58,3 +58,36 @@ export function publicArenaEntry(entry){
   const side=x=>Object.freeze({owner:x.owner,entry:pick(x.units)});
   return Object.freeze({white:side(pair[0]),black:side(pair[1])});
  }
+
+ // Authenticated, per-owner storage. Each unit has its own bounded record.
+ // These records never overwrite local learning or normal account progress.
+ export const arenaEntryConsentKey=id=>'arena-cpu-consent-v1:'+id;
+ export const arenaEntryUnitKey=(id,unit)=>'arena-cpu-entry-v1:'+id+':'+unit;
+ export async function arenaEntryRequest(tx,player,input,now){
+  const fail=error=>({status:409,body:{error}});
+  if(!player?.id)return {status:403,body:{error:'forbidden'}};
+  const keys=Object.keys(input??{}).sort().join(','),mode=input?.mode;
+  if(!['read','enable','disable','publish'].includes(mode)||keys!==(mode==='publish'?'action,entry,mode,owner':'action,mode,owner')||input.owner!==player.id)return {status:400,body:{error:'invalid_input'}};
+  const consentKey=arenaEntryConsentKey(player.id),consent=await tx.get(consentKey),enabled=consent?.enabled===true;
+  if(mode==='read'){
+   const units=[];for(const unit of ARENA_UNITS){const saved=await tx.get(arenaEntryUnitKey(player.id,unit));if(saved)try{verifyArenaEntry(player,saved.entry);units.push(unit)}catch{}}
+   return {status:200,body:{enabled,units}};
+  }
+  if(mode==='enable'||mode==='disable'){
+   const next=mode==='enable';
+   if(next!==enabled)await tx.put(consentKey,{enabled:next,updatedAt:now});
+   return {status:200,body:{enabled:next}};
+  }
+  if(!enabled)return fail('arena_disabled');
+  let entry;try{entry=verifyArenaEntry(player,input.entry)}catch(e){return fail(e.message)}
+  const key=arenaEntryUnitKey(player.id,entry.unit),previous=await tx.get(key);
+  // A blank device cannot replace a trained snapshot. A missing record is not
+  // synthesized from the server's clear count. Actual evidence is client-origin.
+  if(!entry.evidence.length)return fail('arena_evidence_missing');
+  const changed=JSON.stringify(previous?.entry)!==JSON.stringify(entry);
+  if(changed){
+   if(previous&&now-previous.updatedAt<60000)return {status:429,body:{error:'arena_sync_cooldown'}};
+   await tx.put(key,{entry,updatedAt:now});
+  }
+  return {status:200,body:{enabled:true,unit:entry.unit,level:5,changed}};
+ }
