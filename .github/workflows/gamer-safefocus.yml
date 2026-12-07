@@ -1,0 +1,24 @@
+name: Gamer safeFocus isolated port
+on:
+  push:
+    branches: [qa/gamer-safefocus]
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [white, black]
+        budget: [12000, 120000]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node friend-cpu-safefocus.test.mjs
+        env:
+          SIDE: ${{ matrix.side }}
+          BUDGET: ${{ matrix.budget }}
