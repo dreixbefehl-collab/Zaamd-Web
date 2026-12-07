@@ -48,7 +48,7 @@ try{
   await context.routeWebSocket('wss://arena.test/arena-notice-socket',ws=>{wire=ws});
   await context.route('**/*',async route=>{
    const u=new URL(route.request().url());
-   if(u.origin==='https://arena.test'){requests++;return route.fulfill({contentType:'text/html; charset=utf-8',body:withArenaStartNotice('<html lang="ja"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="under">TEST</button></body></html>')})}
+   if(u.origin==='https://arena.test'){requests++;return route.fulfill({contentType:'text/html; charset=utf-8',body:withArenaStartNotice('<html lang="ja"><head><base href="https://dreixbefehl-collab.github.io/Zaamd-Web/"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="under">TEST</button></body></html>')})}
    return route.abort();
   });
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -61,7 +61,7 @@ try{
    assert.deepEqual(await note.locator('.arena-start-player span').allTextContents(),[players.white.name,players.black.name]);
    assert.equal(await note.locator('img').count(),2);
    assert.equal(await note.locator('img').first().evaluate(e=>getComputedStyle(e).opacity),'0.62');
-   assert.equal(await note.locator('a').getAttribute('href'),'/arena-intro#'+noticeId);
+   assert.equal(await note.locator('a').evaluate(a=>a.href),'https://arena.test/arena-intro#'+noticeId);
    assert.ok(await note.evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&[...e.querySelectorAll('.arena-start-player span')].every(n=>n.scrollWidth<=n.clientWidth&&getComputedStyle(n).textOverflow!=='ellipsis')}));
   }
   assert.equal(requests,1);await context.close();
