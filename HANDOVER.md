@@ -1410,3 +1410,5 @@
 - 2026-12-07 独立GAMER候補CI47759605978 job146430762442成功。bundled ONLINE iframeでCPU3種切替、別々の解放数、開始時のみユニット付き発券、ゲスト学習分離/下位再戦固定、報酬の別々の初回付与/再戦0、旧残高15保持・旧共通記録保持、全MISSION生成/既存回帰、対人切替を確認。mainを競合なし非forceで4f7ac66a910925611ad9d25e475c3a905b6f6d31へ更新。本番Worker公開結果は未確認。旧共通の勝利・学習を任意のユニットへ移すことはせず、旧残高を減らさない。実機で独立解放と報酬を確認する。
 
 - 2026-12-07 独立GAMER公開CI47759700094 deploy/account-smoke成功。ユーザー本人が旧共通Lv1撃破はKINGのみ、他2種未撃破と確認。fix/owner-king-clear HEAD6956e35b0b487b59a17016d5c6adb09308eddf80。唯一の完全一致Zar1.かつ旧共通クリア1以上に限りKINGのclearを最低1へ一度だけ復元する内部maintenance。残高・月間CHIP・戦績・MISSION・他ユニット変更なし、重複名/旧クリアなしは適用せず、既にKING進行ありなら維持。旧共通学習は保存済みだが個別記録に転用していない。CI47760120297で単体/回帰確認中、まだ本番変更なし。
+
+- 2026-12-07 KING Lv1復元候補CI47760120297 tests成功。mainを6956e35b0b487b59a17016d5c6adb09308eddf80へ非force統合成功。公開後の/health ownerKingRestore=restoredまたはalready_restored確認が残る。現時点で実データ復元完了とは言わない。
