@@ -1,5 +1,5 @@
 import {sessionPlayer,titledPlayer,titleHolders,recordOnlineResult,prunePlayers,DAY,addChips,chipFields,CPU_INTERRUPTION_CHIPS,ONLINE_WIN_CHIPS} from './player-account.mjs';
-import {EXPECT_ACTIVE_KEY,expectStateForRoom,expectLedgerKey,settleExpectTransaction} from './arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,expectLedgerKey,settleExpectTransaction,retryExpectPending} from './arena-expect.mjs';
 export const PLAYER_KEY='players-v2';
 export const ACCOUNT_ORIGIN='https://dreixbefehl-collab.github.io';
 export const COOKIE='__Host-zaamd-player';
@@ -78,6 +78,7 @@ export async function saveGameState(storage,rooms,previous,now,extra={},expectTe
   if(expectTest){
    let state=extra[EXPECT_ACTIVE_KEY]??await tx.get(EXPECT_ACTIVE_KEY);
    const settled=await settleExpectTransaction(tx,state,players);state=settled.state;players=settled.players;
+   players=await retryExpectPending(tx,players,state?.id,now);
    const room=expectTest.nextRoom;
    if(room&&state?.id!==room.spectatorId){
     // Refuse to overwrite an unexpected unresolved active match. Finished
