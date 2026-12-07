@@ -113,3 +113,20 @@ test('all official normal victory reasons settle for both human and CPU matches,
   const cpu=settleCpuExpect({...r.state,kind:'CPU'},players,{kind:'DECIDED',winner:'black',reason,finishedAt:3000});assert.ok(cpu.ok);assert.deepEqual(cpu.players.map(p=>[p.chips,p.expect]),[[100,20],[100,25],[100,30]]);
  }
 });
+
+test('confirmed deleted account does not block rewards for remaining players, unknown missing account still does',async()=>{
+ const {markDeletedExpectAccount,settleExpectTransaction,EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey}=await import('./arena-expect.mjs');
+ let state={...make(),transactional:true};const participants=[player('white'),player('black')];
+ const gone=stake(state,player('gone'),'CHIP',10,'white');state=gone.state;const stay=stake(state,player('stay'),'CHIP',5,'white');state={...stay.state,finish:{result:{winner:'white',reason:'王冠3'},finishedAt:3000}};
+ const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v))};
+ await tx.put(EXPECT_ACTIVE_KEY,state);await tx.put(expectLedgerKey(state.id),state);
+ const players=[...participants,stay.player];
+ const failed=await settleExpectTransaction(tx,state,players);assert.equal(failed.state.pendingReason,'missing_account');
+ assert.deepEqual(m.get(EXPECT_PENDING_KEY),[state.id]);
+ await markDeletedExpectAccount(tx,'gone');
+ const recovered=await settleExpectTransaction(tx,await tx.get(EXPECT_ACTIVE_KEY),players,{retry:true});
+ assert.equal(recovered.state.settled.kind,'DECIDED');assert.deepEqual(recovered.players.map(p=>[p.id,p.chips,p.expect]),[['white',100,25],['black',100,23],['stay',100,25]]);
+ assert.deepEqual(m.get(EXPECT_PENDING_KEY),[]);
+ assert.equal(recovered.state.settled.credits.some(c=>c.playerId==='gone'),false);
+ assert.deepEqual((await settleExpectTransaction(tx,recovered.state,recovered.players)).players,recovered.players);
+});
