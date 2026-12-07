@@ -4,6 +4,7 @@
 // remains identical to the legacy full replay. Not connected to production.
 import {createCpuSession} from './friend-cpu.mjs';
 import {seededRandom,MAX_EVENTS,MAX_DURATION} from './friend-cpu-replay.mjs';
+const actions=new Set(['status','hand','unit','side','place','confirm','battle']);
 const invalid=reason=>({verified:false,reason});
 export function verifyGamerReplaySlice(engine,ticket,events,checkpoint=null,{gamerPolicy,eventsPerSlice=500}={}){
  if(ticket?.version!==2||ticket.difficulty!=='GAMER'||typeof gamerPolicy!=='function'||!Number.isInteger(ticket.seed)||ticket.seed<0||ticket.seed>0xffffffff)return invalid('invalid_ticket');
