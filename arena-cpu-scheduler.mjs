@@ -1,0 +1,69 @@
+// All coordinator functions are internal. Caller holds the room object's
+// serialization boundary and a storage transaction. Never wait for search there.
+import {ARENA_SLOT_KEY,reserveArenaCpu,releaseArenaCpu,activeArenaSlot} from './arena-broadcast.mjs';
+import {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,failArenaCpuTurn} from './arena-cpu-match.mjs';
+import {ARENA_UNITS,arenaEntryConsentKey,arenaEntryUnitKey,selectArenaCpuPair} from './arena-entry.mjs';
+export const CPU_MATCH_KEY='arena-cpu-match-v1',CPU_SCHEDULE_KEY='arena-cpu-schedule-v1';
+// Conservative prototype limits; not account-wide Cloudflare consumption metrics.
+export const CPU_DAILY_MATCH_LIMIT=2,CPU_RECHECK_MS=60000,CPU_BETWEEN_MATCHES_MS=300000;
+const dayAt=t=>Math.floor(t/86400000);
+const fresh=(p,v,now)=>{const at=Number.isInteger(v)?v:v?.at;return Number.isSafeInteger(at)&&at<=now&&now-at<300000&&now-p.lastActive<180*86400000&&p.arenaOptOut!==true};
+function schedule(old,now){return {...old,day:dayAt(now),starts:old?.day===dayAt(now)?old.starts:0,nextCheckAt:old?.nextCheckAt??0,previousPair:old?.previousPair??[]}}
+export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,pressureCap,random=Math.random}){
+ const stored=await tx.get(ARENA_SLOT_KEY),active=activeArenaSlot(rooms,now,stored);
+ if(active)return {started:false,reason:'occupied'};
+ const current=await tx.get(CPU_MATCH_KEY);
+ // Do not overwrite finished debt; only explicit settlement acknowledgement frees it.
+ if(current)return {started:false,reason:'match_pending'};
+ const meta=schedule(await tx.get(CPU_SCHEDULE_KEY),now);
+ if(now<meta.nextCheckAt)return {started:false,reason:'cooldown'};
+ if(meta.starts>=CPU_DAILY_MATCH_LIMIT)return {started:false,reason:'daily_limit'};
+ if(pressureCap<6)return {started:false,reason:'pressure'};
+ const candidates=players.filter(p=>fresh(p,visits?.[p.id],now)&&ARENA_UNITS.some(u=>p.gamerUnitClears?.[u]>=4));
+ const entries={};
+ // Only online, server-eligible owners; per-unit storage avoids a giant value.
+ for(const p of candidates){
+  const consent=await tx.get(arenaEntryConsentKey(p.id));
+  if(consent?.enabled!==true)continue;
+  const units={};
+  for(const unit of ARENA_UNITS)if(p.gamerUnitClears?.[unit]>=4){
+   const saved=await tx.get(arenaEntryUnitKey(p.id,unit));
+   if(saved?.entry?.evidence?.length)units[unit]=saved.entry;
+  }
+  entries[p.id]={enabled:true,units};
+ }
+ const pair=selectArenaCpuPair(candidates,visits,entries,now,{previousPair:meta.previousPair,random});
+ if(!pair){await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_RECHECK_MS});return {started:false,reason:'no_pair'}}
+ const reserved=reserveArenaCpu(rooms,now,stored,id);
+ if(!reserved.acquired)return {started:false,reason:'occupied'};
+ const match=newArenaCpuMatch({id,pair,now,seed});
+ await tx.put(ARENA_SLOT_KEY,reserved.slot);await tx.put(CPU_MATCH_KEY,match);
+ await tx.put(CPU_SCHEDULE_KEY,{...meta,starts:meta.starts+1,nextCheckAt:now+CPU_BETWEEN_MATCHES_MS,previousPair:[pair.white.owner,pair.black.owner]});
+ return {started:true,match};
+}
+// Persist claim before any long-running isolated computation. Only the matching
+// token may commit its response, including after unrelated human game writes.
+export async function claimStoredArenaCpuTurn(tx,now,token){
+ const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
+ if(!match||slot?.kind!=='CPU'||slot.id!==match.id)return null;
+ const result=claimArenaCpuTurn(match,now,token);
+ if(result.match!==match)await tx.put(CPU_MATCH_KEY,result.match);
+ return result;
+}
+export async function completeStoredArenaCpuTurn(tx,id,token,move,now){
+ const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
+ if(!match||match.id!==id||slot?.kind!=='CPU'||slot.id!==id)return null;
+ const result=move?finishArenaCpuTurn(match,token,move,now):{match:failArenaCpuTurn(match,token,now),accepted:false};
+ if(result.match!==match)await tx.put(CPU_MATCH_KEY,result.match);
+ return result;
+}
+// Call only AFTER the authoritative outcome and all point liabilities have been
+// persisted in the same transaction. An unacknowledged terminal match retains slot.
+export async function releaseSettledArenaCpu(tx,id,now){
+ const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
+ if(!match?.finish||match.id!==id||slot?.kind!=='CPU'||slot.id!==id)return false;
+ const meta=schedule(await tx.get(CPU_SCHEDULE_KEY),now);
+ await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_BETWEEN_MATCHES_MS});
+ await tx.put(ARENA_SLOT_KEY,releaseArenaCpu(slot,id));await tx.delete(CPU_MATCH_KEY);return true;
+}
+export function arenaCpuDue(match){return !match||match.finish?Infinity:Math.min(match.expiresAt,match.job?.expiresAt??match.nextAt,match.battle.deadline)}
