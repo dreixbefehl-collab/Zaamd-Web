@@ -1571,3 +1571,6 @@
 
 
 - 2026-12-07 全体遷移修正版743a3dd3c43c721b96bd9bdd29fc48c54f1ad891、候補CI47823013431全4ジョブ成功確認。main f9d8265fa190d6d9958dea9a703bc94230992963から期待SHA付き非force fast-forward成功。公開workflow確認時 [{"id":47823586818,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":47823586972,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47823586909,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47823013431,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。公開完了/実機遷移は未確認。次はWorker/Pages完了・公開ゲート結果を確認。修正は画面遷移と試験のみ、報酬・CPU・プレイヤーデータは変更なし。
+
+
+- 2026-12-07 公開後確認完了：743a3dd3c43c721b96bd9bdd29fc48c54f1ad891。候補CI47823013431、MISSION gate47823586818、Worker47823586972、Pages47823586909すべて成功。Workerの公開済みARENAルート/トップページリンク・通知リンク設定検証、MISSION overlay、2独立セッション、認証/COMMUNITY保護も成功。ユーザー実機での今回の修正後全遷移は未確認。今回発見した誤リンクは修正済み、未知の404全件を保証するものではない。公開処理完了。
