@@ -37,10 +37,11 @@ export const MAX_ROUNDS=30;
 export function newBattle(board,units,now){
  return {cells:board.map(p=>p?[piece(p.k,p.side)]:[]),units:{...units},turn:"white",score:{white:0,black:0},dead:{white:[],black:[]},stock:{white:0,black:0},clock:{white:900000,black:900000},timeouts:{white:0,black:0},musicStartedAt:now,specialBgm:null,startedAt:now,deadline:now+90000,revision:0,round:1,result:null};
 }
-export function legal(s){
+export function legal(s,firstOnly=false){
  if(s.result)return [];
  const out=[],side=s.turn;
  for(let a=0;a<35;a++){
+  if(firstOnly&&out.length)return out;
   const p=top(s,a);if(!p||p.side!==side)continue;
   for(const b of active(s,a)){
    const q=top(s,b);
@@ -78,7 +79,7 @@ function nextTurn(s,now){
   s.round++;
  }
  s.turn=other(s.turn);s.startedAt=now;s.deadline=now+Math.min(90000,s.clock[s.turn]);
- if(!legal(s).length)end(s,other(s.turn),"合法な行動なし");
+ if(!legal(s,true).length)end(s,other(s.turn),"合法な行動なし");
 }
 export function advanceBattle(s,now){
  while(!s.result&&s.deadline<=now){
@@ -99,6 +100,11 @@ export function applyBattle(s,side,command,now,revision){
  if(now>=s.deadline)return {error:"stale"};
  const match=legal(s).find(a=>Object.keys(a).length===Object.keys(command).length&&Object.keys(a).every(k=>a[k]===command[k]));
  if(!match)return {error:"illegal"};
+ return applyKnownLegalBattle(s,side,match,now);
+}
+// Internal search adapter: only commands already enumerated by legal(s).
+// Public battle requests must always go through applyBattle above.
+export function applyKnownLegalBattle(s,side,match,now){
  const n=clone(s),{kind,a,b,c,form,index}=match;
  if(["move","merge","suppress"].includes(kind))depart(n,a,b);
  else if(kind==="melee"){hit(n,a,b);depart(n,a,b)}
