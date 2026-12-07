@@ -17,7 +17,8 @@ const cpu=browserSession(browserE,seededRandom(ticket.seed),0,ticket.difficulty,
 const player=createCpuSession(E,seededRandom(888),0,'GAMER',true);
 let at=0,v=cpu.request('status',{},at),events=[[at,'request','status',{}]];
 const request=(action,data)=>{at+=1;events.push([at,'request',action,data]);v=cpu.request(action,data,at);assert.equal(v.status,200)};
-const step=(delta=1)=>{at+=delta;events.push([at,'step',true]);v=cpu.step(at,true)??v;assert.equal(v.status,200)};
+const asynchronous=process.env.ASYNC_THINK==='1';
+const step=(delta=1)=>{at+=delta;const pos=asynchronous?cpu.gamerPending(at):null;if(pos&&pos.deadline-at>13000){events.push([at,'think']);at+=12000}events.push([at,'step',true]);v=cpu.step(at,true)??v;assert.equal(v.status,200)};
 for(let i=0;i<20&&v.body.game.phase==='rps';i++){request('hand',{value:'paper',round:v.body.game.round});step()}
 assert.notEqual(v.body.game.phase,'rps');
 let g=v.body.game;
@@ -62,6 +63,19 @@ function replay(list,max=500){
  throw Error('non-terminating replay');
 }
 assert.deepEqual(replay(events,500),expected);
+if(asynchronous){
+ const i=events.findIndex(e=>e[1]==='think');assert.ok(i>=0);const head=events.slice(0,i+1),t=head.at(-1)[0];
+ // Explicitly persist a checkpoint immediately after the first think marker.
+ const first=verifyGamerReplaySlice(E,ticket,events,null,{gamerPolicy,eventsPerSlice:i+1});
+ assert.equal(first.pending,true);assert.equal(first.checkpoint.thinking.at,t);
+ assert.equal(first.checkpoint.next,i+1);
+ const bad=list=>verifyGamerReplaySlice(E,ticket,list,first.checkpoint,{gamerPolicy});
+ assert.equal(bad([...head,[t+12000,'request','status',{}]]).reason,'missing_cpu_tick');
+ assert.equal(bad([...head,[t+1,'think']]).reason,'missing_cpu_tick');
+ assert.equal(bad([...head,[first.checkpoint.thinking.deadline,'step',true]]).reason,'missing_cpu_tick');
+ assert.equal(replay([...head.slice(0,-1),[t+12000,'step',true]]).reason,'missing_cpu_tick');
+ console.log('Asynchronous think marker: delayed valid CPU step, durable boundary, no intervening requests, repeated start or deadline exploit');
+}
 assert.equal(verifyCpuReplay(E,ticket,events).verified,false,'old protocol must not accept new proof');
 assert.equal(replay([...events,[at,'step',true]]).verified,false);
 const forged=structuredClone(events);forged.find(e=>e[2]==='battle')[3].revision=999999;
