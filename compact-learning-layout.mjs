@@ -23,10 +23,9 @@ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([h
 #trPage[data-learning-layout="training"]:has(#trLesson:not([hidden]))>h2,body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])) footer{display:none}
 #trPage[data-learning-layout="training"] #trStatus:before{content:"TRAINING ｜ "}
 #trPage[data-learning-layout="training"] #trText{width:min(100%,420px);box-sizing:border-box;font-size:13px;line-height:1.4;min-height:0;margin:0;padding:3px 5px;text-align:left}
-#trPage[data-learning-layout="training"] #trBoard img.black{transform:none}
 #trPage[data-learning-layout="training"] #trMusicName,#lcPage[data-learning-layout="mission"] #lcMusicName{width:min(100%,420px);line-height:12px}
 </style>`;
-const script=String.raw`<script id="zaamd-compact-learning-script">(()=>{
+const script=String.raw`<script id="zaamd-compact-learning-script">document.addEventListener("DOMContentLoaded",()=>{
  const $=id=>document.getElementById(id),mission=document.querySelector('#lcPage[data-learning-layout="mission"]'),training=document.querySelector('#trPage[data-learning-layout="training"]'),lesson=$('trLesson');
  const page=mission||lesson,board=mission?$('lcBoard'):$('trBoard');if(!page||!board)return;
  const active=()=>!page.hidden&&(!training||!training.hidden)&&page.getClientRects().length>0;
@@ -52,7 +51,7 @@ const script=String.raw`<script id="zaamd-compact-learning-script">(()=>{
  const observer=new ResizeObserver(schedule);observer.observe(page);for(const el of page.children)observer.observe(el);
  const mutation=new MutationObserver(schedule);mutation.observe(page,{attributes:true,attributeFilter:['hidden','class'],childList:true,subtree:true,characterData:true});if(training)mutation.observe(training,{attributes:true,attributeFilter:['hidden']});
  window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);schedule();
-})();</script>`;
+},{once:true});</script>`;
 export function withCompactLearning(html,mode){
  if(mode==='mission'){
   const anchor='<section id="lcPage" hidden>';
