@@ -1,6 +1,6 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,claimCpuClear,LIGHT_CPU_VERSION} from './player-cpu-reward.mjs';
-import {playerLevelProgress,missionClearedLevels,gamerClearedLevels,gamerUnitCleared} from './mission-reward-config.mjs';
+import {playerLevelProgress,missionClearedLevels,gamerClearedLevels,gamerUnitCleared,recordGamerUnit} from './mission-reward-config.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear} from './player-mission-reward.mjs';
 // Bounded daily reservation ceiling. Unused same-day settlement slots can be
 // reclaimed only when the same account replaces its outstanding ticket.
@@ -174,5 +174,22 @@ export async function correctOwnerTestChipBalance(storage){
   const p=matches.length===1?matches[0]:null;
   if(!p||!Number.isSafeInteger(p.chips)||p.chips<=100)return 'not_matched';
   p.chips=20;await tx.put(KEY,players);await tx.put(marker,'corrected');return 'corrected';
+ });
+}
+
+// Owner confirmed that the single legacy GAMER clear was against KING.
+// One-time server-only correction, requiring an existing legacy clear and a
+// unique exact account. No currency, rankings, other units or mission changes.
+export async function restoreOwnerKingClear(storage){
+ return storage.transaction(async tx=>{
+  const marker='maintenance-20261207-owner-king-clear-v1',prior=await tx.get(marker);
+  if(prior)return prior;
+  const players=await tx.get(KEY)??[],matches=players.filter(p=>p.name==='Zar1.');
+  const p=matches.length===1?matches[0]:null;
+  if(!p||gamerClearedLevels(p)<1)return 'not_matched';
+  const already=gamerUnitCleared(p,'KING')>=1;
+  if(!already){recordGamerUnit(p,'KING',1);await tx.put(KEY,players)}
+  const status=already?'already_restored':'restored';
+  await tx.put(marker,status);return status;
  });
 }
