@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {withRefreshGuard} from './refresh-guard.mjs';
+import {withRefreshGuard,refreshGuardFrameScript} from './refresh-guard.mjs';
 import {makeArenaPage,arenaHomeLink,arenaRewardBridge} from './arena-lobby.mjs';
 import {rearHomePage,rearMissionPage,rearInfoPage,MISSION_FILES} from './rear-line-home.mjs';
 import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
@@ -87,3 +87,5 @@ test('home reload restores known section only and explicit top navigation clears
   assert.deepEqual(opened,[button]);assert.equal(history.state.zaamdHomeView,target);assert.equal(history.state.other,'preserved');node(target).hidden=true;listeners.forEach(cb=>cb());assert.equal(history.state.zaamdHomeView,null);
  }
 });
+
+ test('refresh guard remains at top level and lets same-origin embedded content scroll its protected parent',()=>{const script=refreshGuardFrameScript.slice(8,-9);let removed=0;const document={getElementById:()=>({remove(){removed++}})},location={origin:'https://arena.example'},top={location,document:{getElementById:()=>({})}};top.top=top;vm.runInNewContext(script,{window:top,location,document});assert.equal(removed,0);vm.runInNewContext(script,{window:{top},location,document});assert.equal(removed,1);vm.runInNewContext(script,{window:{top:{location:{origin:'https://other.example'},document:top.document}},location,document});assert.equal(removed,1);vm.runInNewContext(script,{window:{top:{location,document:{getElementById:()=>null}}},location,document});assert.equal(removed,1)});
