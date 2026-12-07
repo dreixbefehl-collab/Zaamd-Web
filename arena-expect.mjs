@@ -54,13 +54,12 @@ export function placeExpect(state,player,input,now){
  return {ok:true,state:next,player:nextPlayer,stake};
 }
 // Only server-owned finish information is accepted by the eventual integration.
-// Conservative preview policy: ambiguous draws and confirmed timeout outcomes
-// refund the prediction; the underlying PvP result is untouched. Never infer a winner.
+// All authoritative normal battle victory reasons are valid ARENA results.
+// Technical disappearance and early voluntary exits are separate cancellation cases.
 export function classifyHumanExpect(state,result,finishedAt){
  if(!integer(finishedAt)||finishedAt<state.startedAt||!validSide(result?.winner))return fail('invalid_result');
- if(['平行線','時間切れ','3回タイムアウト'].includes(result.reason))return {ok:true,outcome:{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt}};
  const voluntary=['投了','相手退出'].includes(result.reason);
- if(!voluntary&&!['王冠3','30往復・王冠差','合法な行動なし'].includes(result.reason))return fail('needs_policy');
+ if(!voluntary&&!['王冠3','30往復・王冠差','合法な行動なし','平行線','時間切れ','3回タイムアウト'].includes(result.reason))return fail('needs_policy');
  return {ok:true,outcome:voluntary&&finishedAt-state.startedAt<NO_CONTEST_MS?{kind:'NO_CONTEST',winner:null,voluntary:true,finishedAt}:{kind:'DECIDED',winner:result.winner,voluntary,finishedAt}};
 }
 // Pure atomic plan. Return new player records and a once-only receipt together.
@@ -76,10 +75,10 @@ export function settleCpuExpect(state,players,finish){
  if(state.settled)return {ok:true,alreadySettled:true,state,players,receipt:state.settled};
  if(state.kind!=='CPU'||!integer(finish?.finishedAt)||finish.finishedAt<state.startedAt)return fail('invalid_result');
  if(finish.kind==='NO_CONTEST'&&finish.winner===null){
-  if(!['平行線','cpu_search_failed','cpu_search_timeout'].includes(finish.reason))return fail('needs_policy');
+  if(!['cpu_search_failed','cpu_search_timeout'].includes(finish.reason))return fail('needs_policy');
   return settleExpectOutcome(state,players,{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt:finish.finishedAt},true);
  }
- if(finish.kind!=='DECIDED'||!validSide(finish.winner)||!['王冠3','30往復・王冠差','合法な行動なし'].includes(finish.reason))return fail('invalid_result');
+ if(finish.kind!=='DECIDED'||!validSide(finish.winner)||!['王冠3','30往復・王冠差','合法な行動なし','平行線','時間切れ','3回タイムアウト'].includes(finish.reason))return fail('invalid_result');
  return settleExpectOutcome(state,players,{kind:'DECIDED',winner:finish.winner,voluntary:false,finishedAt:finish.finishedAt},true);
 }
 function settleExpectOutcome(state,players,outcome,cpu){
