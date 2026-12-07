@@ -9,7 +9,7 @@ assert.equal(cpuRandomSource,seededRandom.toString(),'Regenerate browser RNG sou
 import {newBattle} from './friend-battle.mjs';
 import {makeCpuPage} from './friend-cpu-page.mjs';
 import {matchTransition,MATCH_WAIT_MS} from './friend-match.mjs';
-const source="(()=>{\n"+readFileSync('friend-battle.mjs','utf8').replace(/\bexport\s+(?=(?:const|function)\b)/g,"")+"\n"+readFileSync('friend-room.mjs','utf8').replace(/^import[^\n]*\n/,"").replace(/\bexport\s+(?=(?:const|function)\b)/g,"")+"\nreturn {transition,legal,applyBattle,ranges,top,other,advancePlacement};\n})()";
+const source="(()=>{\n"+readFileSync('friend-battle.mjs','utf8').replace(/\bexport\s+(?=(?:const|function)\b)/g,"")+"\n"+readFileSync('friend-room.mjs','utf8').replace(/^import[^\n]*\n/,"").replace(/\bexport\s+(?=(?:const|function)\b)/g,"")+"\nreturn {transition,legal,applyBattle,ranges,top,other,advancePlacement,applyKnownLegalBattle};\n})()";
 assert.equal(cpuEngineSource,source,'Regenerate local engine from current rules');
 const E=Function('return '+cpuEngineSource)();
 let now=1_000_000;

@@ -1,0 +1,12 @@
+import {writeFileSync,mkdirSync} from 'node:fs';
+import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
+import {gamerWorkerSource} from './friend-gamer-worker-source.mjs';
+let html=makeGamerPreviewPage();
+const a='const gamerClient=(', b=';)';
+const old='const gamerClient=('+ (await import('./friend-gamer-search-client.mjs')).createGamerSearchClient.toString()+')();';
+if(html.split(old).length!==2)throw Error('worker factory anchor');
+const worker=JSON.stringify(gamerWorkerSource).replace(/</g,'\\u003c');
+html=html.replace(old,()=>old.slice(0,-3)+'(()=>new Worker(URL.createObjectURL(new Blob(['+worker+'],{type:"application/javascript"}))));');
+html=html.replace('<title>','<title>GAMER実機試験 - ');
+html=html.replace('<section id="room" hidden>','<p style="text-align:center;color:#f5dc97;font-size:12px">GAMER 実機試験版 ｜ 報酬・オンライン通信なし</p><section id="room" hidden>');
+mkdirSync('gamer-device',{recursive:true});writeFileSync('gamer-device/GAMER-device.html',html);

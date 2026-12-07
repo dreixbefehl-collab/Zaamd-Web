@@ -1,0 +1,54 @@
+name: Level select acceptance
+on:
+  push:
+    branches: [qa/level-select]
+permissions:
+  contents: read
+jobs:
+  levels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node level-progress.test.mjs
+          node level-select-reward.test.mjs
+          node level-select-pages.test.mjs
+          node player-cpu-light-reward.test.mjs
+          node player-mission-service.test.mjs
+          node friend-cpu.test.mjs
+          node --check friend-worker.js
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          node level-select-browser.test.mjs
+          node friend-gamer-setup.test.mjs
+          node friend-gamer-mobile-comfort.test.mjs
+          node friend-gamer-light-ui.test.mjs
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node friend-bgm-build.mjs
+      - run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/level-release --config wrangler-live.jsonc

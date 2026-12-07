@@ -1,0 +1,65 @@
+name: Gamer final release candidate
+on:
+  push:
+    branches: [release/gamer-light]
+permissions:
+  contents: read
+jobs:
+  reward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node player-cpu-light-reward.test.mjs
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-integration.test.mjs
+          node player-mission-service.test.mjs
+          node friend-cpu.test.mjs
+          node friend-battle.test.mjs
+          node friend-cpu-replay.test.mjs
+          node --check friend-worker.js
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          node friend-gamer-mobile-comfort.test.mjs
+          node friend-gamer-setup.test.mjs
+          node friend-gamer-light-ui.test.mjs
+          node friend-gamer-preview.test.mjs
+          node friend-cpu-win-ui.test.mjs
+          node friend-gamer-device-build.mjs
+          node friend-gamer-device.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GAMER-device
+          path: gamer-device/GAMER-device.html
+          retention-days: 3
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node friend-bgm-build.mjs
+      - run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gamer-release --config wrangler-live.jsonc

@@ -4,6 +4,8 @@ import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
+import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
+import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPageWithBackground} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
@@ -25,6 +27,7 @@ import mission04 from './mission04.html';
 import mission05 from './mission05.html';
 import {withMission05LearningV2} from './mission05-learning-v2-client.mjs';
 import {withMissionGrowth} from './mission-growth-client.mjs';
+import {withMissionLevelSelect} from './mission-level-select-client.mjs';
 import {mission08ExportPage} from './mission08-export.mjs';
 import mission06 from './mission06.html';
 import mission07 from './mission07.html';
@@ -40,7 +43,7 @@ import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
-const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','missionTicket','missionClaim','logout','delete']);
+const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim','logout','delete']);
 const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
@@ -180,7 +183,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request));
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1'});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
@@ -347,7 +350,7 @@ export default {
       // Mission05 adaptive goals: reconsider each reply, with an explicit environment rollback switch.
       if(env.MISSION05_LEARNING_ENABLED!=='0'&&path==='/rear-mission/mission05.html')try{pageTemplate=withMission05LearningV2(template)}catch{}
       else if(env.MISSION_GROWTH_ENABLED!=='0')try{pageTemplate=withMissionGrowth(template,path.split('/').at(-1).replace(/\.html$/,''))}catch{}
-      return presencePage(request,env,rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+      return presencePage(request,env,(env.LEVEL_SELECT_ENABLED==='1'&&pageTemplate!==template?withMissionLevelSelect(rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),path.split('/').at(-1).replace(/\.html$/,''),{rewards:missionRewardsEnabled(env)&&Boolean(readSession(request))}):rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env))),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
@@ -516,17 +519,18 @@ export default {
         if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         const cookie=readSession(request);
-        if(['cpuTicket','cpuClaim','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
+        if(['cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
         const body=await smallBody(request,action==='cpuClaim'?240000:2048);if(!body)return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
         if(action==='missionTicket'){
-          if(Object.keys(body).length!==1||!missionWinChips(body.mission))return json({error:'invalid_input'},400);
+          if(Object.keys(body).some(k=>!['mission','level'].includes(k))||!missionWinChips(body.mission)||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
         }
         if(action==='missionClaim'){
           if(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
         }
+        if(action==='cpuClear'&&(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)))return json({error:'invalid_input'},400);
         if(action==='cpuClaim'){
           if(!cookie)return json({error:'invalid_credential'},401);
           if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);
@@ -545,7 +549,8 @@ export default {
         return await stub.fetch("https://internal/account/"+action,{method:"POST",body:JSON.stringify(body),headers});
       }catch{return json({error:"unavailable"},503)}
     }
-    if(request.method==="GET"&&path==="/practice")return presencePage(request,env,makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/practice")return presencePage(request,env,env.GAMER_SAFEFOCUS_ENABLED==="1"?makeGamerPreviewPage({rewards:true,levels:env.LEVEL_SELECT_ENABLED==='1'}):makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; worker-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="GET"&&path==="/rear-mission-watch"){
       if(!missionWatchEnabled(env))return json({error:"not_found"},404);
       return new Response(missionWatchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
