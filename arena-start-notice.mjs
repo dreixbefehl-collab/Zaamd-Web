@@ -1,6 +1,6 @@
 // Bounded, hibernating, read-only broadcast notices. No server polling.
 import {readArenaPressure} from './arena-live-relay.mjs';
-import {arenaBroadcastInfo,currentArenaBroadcast} from './arena-broadcast.mjs';
+import {arenaBroadcastInfo,currentArenaBroadcast,arenaCpuInfo} from './arena-broadcast.mjs';
 export const ARENA_NOTICE_TAG='arena-notice',ARENA_NOTICE_KEY='arena-notice-connect-v1',ARENA_NOTICE_DAILY=300;
 const att=ws=>ws.deserializeAttachment();
 const open=ctx=>ctx.getWebSockets(ARENA_NOTICE_TAG).filter(ws=>ws.readyState===1&&!att(ws)?.terminal);
@@ -19,9 +19,9 @@ export async function connectArenaNotice(ctx,actor,ws,now){
  if(!ok)return 'arena_protection';
  ctx.acceptWebSocket(ws,[ARENA_NOTICE_TAG]);ws.serializeAttachment({role:'arena-notice',actor,last:null});return null;
 }
-export function publishArenaStart(ctx,rooms,now,newSlot){
- if(newSlot?.kind!=='HUMAN')return;
- const room=currentArenaBroadcast(rooms,now),info=arenaBroadcastInfo(room,now);
+export function publishArenaStart(ctx,rooms,now,newSlot,cpu=null){
+ if(!['HUMAN','CPU'].includes(newSlot?.kind))return;
+ const room=newSlot.kind==='HUMAN'?currentArenaBroadcast(rooms,now):null,info=newSlot.kind==='CPU'?arenaCpuInfo(cpu):arenaBroadcastInfo(room,now);
  if(!info.active||info.id!==newSlot.id)return;
  const notice={type:'arena-start',id:info.id,kind:info.kind};
  for(const ws of open(ctx)){
@@ -35,7 +35,7 @@ const client=String.raw`<style>
 .arena-start-notice strong{display:block;font-size:26px;letter-spacing:.09em}.arena-start-notice a{display:inline-block;padding:8px 18px;margin-top:7px;color:#ffe5a0;background:#29291f;border:1px solid #b89a5e;border-radius:6px;text-decoration:none;pointer-events:auto;font-weight:bold}
 .arena-start-spark{position:absolute;pointer-events:none;color:#ffe8a5;animation:arena-start-glow 1s ease-in-out infinite alternate}@keyframes arena-start-glow{from{opacity:.35;transform:scale(.75)}to{opacity:1;transform:scale(1.2)}}@media(prefers-reduced-motion:reduce){.arena-start-spark{animation:none}}
 </style><script>(()=>{if(window.top!==window)return;let socket=null,shown=new Set(),attempted=false;function stop(){if(socket)try{socket.close(1000,'notice_done')}catch{}socket=null}
-function show(m){if(document.hidden||m?.type!=='arena-start'||!(/^[0-9a-f-]{36}$/).test(m.id)||!['ONLINE','REAR LINE'].includes(m.kind)||shown.has(m.id))return;const key='zaamd-arena-start:'+m.id;try{if(sessionStorage.getItem(key)==='1')return;sessionStorage.setItem(key,'1')}catch{}shown.add(m.id);document.querySelector('.arena-start-notice')?.remove();const n=document.createElement('div');n.className='arena-start-notice';n.setAttribute('role','status');const t=document.createElement('strong');t.textContent='放送開始！';const p=document.createElement('div');p.textContent='EXPECT Z ARENA ｜ '+m.kind;n.append(t,p);let busy=location.pathname==='/test'||location.pathname==='/practice'||location.pathname.startsWith('/rear-mission/');if(!busy){const a=document.createElement('a');a.href='/arena-intro#'+encodeURIComponent(m.id);a.textContent='観戦する';n.append(a)}for(let i=0;i<8;i++){const s=document.createElement('span');s.className='arena-start-spark';s.textContent='✦';s.style.left=(6+(i%4)*28)+'%';s.style.top=(i<4?'-8px':'calc(100% - 6px)');s.style.animationDelay=(i*.13)+'s';n.append(s)}document.body.append(n);setTimeout(()=>n.remove(),8000)}
+function show(m){if(document.hidden||m?.type!=='arena-start'||!(/^[0-9a-f-]{36}$/).test(m.id)||!['ONLINE','REAR LINE','CPU'].includes(m.kind)||shown.has(m.id))return;const key='zaamd-arena-start:'+m.id;try{if(sessionStorage.getItem(key)==='1')return;sessionStorage.setItem(key,'1')}catch{}shown.add(m.id);document.querySelector('.arena-start-notice')?.remove();const n=document.createElement('div');n.className='arena-start-notice';n.setAttribute('role','status');const t=document.createElement('strong');t.textContent='放送開始！';const p=document.createElement('div');p.textContent='EXPECT Z ARENA ｜ '+(m.kind==='CPU'?'GAMER Lv.5':m.kind);n.append(t,p);let busy=location.pathname==='/test'||location.pathname==='/practice'||location.pathname.startsWith('/rear-mission/');if(!busy){const a=document.createElement('a');a.href='/arena-intro#'+encodeURIComponent(m.id);a.textContent='観戦する';n.append(a)}for(let i=0;i<8;i++){const s=document.createElement('span');s.className='arena-start-spark';s.textContent='✦';s.style.left=(6+(i%4)*28)+'%';s.style.top=(i<4?'-8px':'calc(100% - 6px)');s.style.animationDelay=(i*.13)+'s';n.append(s)}document.body.append(n);setTimeout(()=>n.remove(),8000)}
 function connect(){if(attempted||document.hidden)return;attempted=true;try{const u=new URL('/arena-notice-socket',location.origin);u.protocol=u.protocol==='https:'?'wss:':'ws:';socket=new WebSocket(u.href);socket.onmessage=e=>{try{show(JSON.parse(e.data))}catch{}};socket.onerror=()=>{};socket.onclose=()=>{socket=null}}catch{}}
 window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});connect();
 })()</script>`;
