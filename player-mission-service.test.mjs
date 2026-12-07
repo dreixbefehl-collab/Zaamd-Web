@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {accountRequest,DAILY_MISSION_REQUESTS} from './player-service.mjs';
 import {registerPlayer,monthlyChipCount} from './player-account.mjs';
+import {joinGuest} from './rear-line-guests.mjs';
+import {parseGuestTransfer,readGuestTransfer,finishGuestTransfer,TRANSFER_MISSIONS} from './player-guest-transfer.mjs';
+import {GAMER_UNITS} from './mission-reward-config.mjs';
 const now=100000,players=[];
 const a=await registerPlayer(players,'テストA','test password A',now);
 const b=await registerPlayer(players,'テストB','test password B',now);
@@ -34,3 +37,46 @@ const paid=await call('missionClaim',{id:replaced.body.ticket.id},now+86400000+6
 assert.equal(paid.status,200);assert.equal(paid.body.receipt.awarded,8);
 assert.deepEqual((await call('missionClaim',{id:replaced.body.ticket.id},now+86400000+7000)).body,paid.body);
 console.log('Unused reserved slot reclaimed on replacement; cap still enforced and reserved payout survives the cap');
+
+ // Historical guest transfer: bounded award, no duplicate settlement or PvP.
+ {
+ const at=now+86400000+9000,guest=await joinGuest(storage,null,at);
+ assert.equal(guest.status,200);
+ const input={name:'移行TEST',password:'test password transfer',agreed:true,guestProgress:{id:'a'.repeat(32),missions:{mission02:3,mission07:2},gamer:{KING:4,KNIGHT:2}}};
+ const opts={levelSelect:true,lightCpu:true,guestToken:guest.token};
+ assert.equal(parseGuestTransfer({...input.guestProgress,missions:{mission02:6}}),null);
+ assert.equal(parseGuestTransfer({...input.guestProgress,missions:{mission:1}}),null);
+ assert.equal(parseGuestTransfer({...input.guestProgress,chips:999999}),null);
+ assert.equal((await accountRequest(storage,'register',input,at,null,{...opts,guestToken:null})).status,409);
+ const created=await accountRequest(storage,'register',input,at+1,null,opts);
+ assert.equal(created.status,200);assert.equal(created.body.player.chips,39);assert.equal(created.body.guestTransfer.awarded,39);
+ const p=store.get('players-v2').find(x=>x.id===created.body.guestTransfer.owner);
+ assert.equal(monthlyChipCount(p,at),0);assert.equal(p.wins,0);assert.equal(p.losses,0);assert.equal(p.missionClears.mission02,3);assert.equal(p.gamerUnitClears.KING,4);assert.equal(p.gamerGuestPending.KING,true);
+ const auth=(action,data={},n=at+5000)=>accountRequest(storage,action,data,n,created.session,opts);
+ const profile=await auth('profile');assert.equal(profile.body.levelProgress.missions.mission02,3);assert.deepEqual(profile.body.guestTransfer,created.body.guestTransfer);
+ assert.equal((await accountRequest(storage,'register',{...input,name:'移行別人'},at+2,null,opts)).body.error,'guest_transfer_used');
+ const guest2=await joinGuest(storage,null,at+3);
+ assert.equal((await accountRequest(storage,'register',{...input,name:'移行別人'},at+4,null,{...opts,guestToken:guest2.token})).body.error,'guest_transfer_used');
+ store.delete('mission-reward-budget-v1');
+ const repeat=await auth('missionTicket',{mission:'mission02',level:3},at+6000);assert.equal(repeat.status,200);
+ assert.equal((await auth('missionClaim',{id:repeat.body.ticket.id},at+10000)).body.receipt.awarded,0);
+ const next=await auth('missionTicket',{mission:'mission02',level:4},at+11000);assert.equal(next.status,200);
+ assert.equal((await auth('missionClaim',{id:next.body.ticket.id},at+15000)).body.receipt.awarded,16);
+ const cpu=await auth('cpuTicket',{difficulty:'GAMER',cpuUnit:'KING',level:4},at+16000);assert.equal(cpu.status,200);
+ assert.equal((await auth('cpuClear',{id:cpu.body.ticket.id},at+20000)).body.receipt.awarded,0);
+ assert.equal(store.get('players-v2').find(x=>x.id===p.id).gamerGuestPending?.KING,undefined);
+ // Browser migration only consumes scoped guest data on a matching receipt.
+ const local=new Map(),fake={getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)};
+ const raw=JSON.stringify({version:3,cleared:3});local.set('zaamd.mission.levels.v2.mission02.guest',raw);
+ local.set('zaamd.gamer.levels.v3.guest.KING',JSON.stringify({version:3,cleared:4}));
+ local.set('zaamd.mission.levels.v2.mission07.other-account',JSON.stringify({version:3,cleared:5}));
+ const transfer=readGuestTransfer(fake,()=>input.guestProgress.id,TRANSFER_MISSIONS,GAMER_UNITS);
+ assert.deepEqual(transfer.missions,{mission02:3});assert.deepEqual(transfer.gamer,{KING:4});
+ assert.equal(finishGuestTransfer(fake,{...created.body.guestTransfer,id:'b'.repeat(32)}),false);
+ assert.equal(finishGuestTransfer(fake,created.body.guestTransfer),true);
+ assert.equal(local.get('zaamd.mission.levels.v2.mission02.'+p.id),raw);
+ assert.equal(local.has('zaamd.mission.levels.v2.mission02.guest'),false);
+ assert.equal(readGuestTransfer(fake,()=>input.guestProgress.id,TRANSFER_MISSIONS,GAMER_UNITS),null);
+ assert.equal(finishGuestTransfer(fake,created.body.guestTransfer),false);
+ console.log('Guest transfer: registration, award cap, duplicate prevention, account isolation, registered replay, and scoped local migration passed');
+ }
