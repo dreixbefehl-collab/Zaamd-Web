@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
+import {withRefreshGuard} from './refresh-guard.mjs';
+import {makeArenaPage} from './arena-lobby.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
 import {withArenaStartNotice} from './arena-start-notice.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
@@ -65,6 +67,22 @@ try{
    assert.ok(await note.evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&[...e.querySelectorAll('.arena-start-player span')].every(n=>n.scrollWidth<=n.clientWidth&&getComputedStyle(n).textOverflow!=='ellipsis')}));
   }
   assert.equal(requests,1);await context.close();
+ }
+ // Real browser reload: restore the selected lobby view, not the menu.
+ {
+  const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+  await context.route('**/*',async route=>{const u=new URL(route.request().url());
+   if(u.origin==='https://arena.test'&&u.pathname==='/arena')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard(makeArenaPage())});
+   if(u.origin==='https://arena.test'&&u.pathname==='/practice')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard('<html><head></head><body>CPU setup</body></html>')});
+   if(u.origin==='https://arena.test'&&u.pathname==='/arena-api')return route.fulfill({contentType:'application/json',body:JSON.stringify({active:false})});
+   return route.abort();
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/arena');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
+  await page.locator('#arenaSolo').click();await page.waitForURL('**/arena?view=solo');await page.reload();await page.locator('#practiceArea').waitFor();
+  assert.equal(await page.frameLocator('#practiceFrame').locator('body').textContent(),'CPU setup');
+  await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.locator('#arenaLive').click();await page.waitForURL('**/arena?view=live');await page.reload();await page.locator('#arenaWatchPanel').waitFor();
+  await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.reload();await page.locator('#arenaMenu').waitFor();await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
