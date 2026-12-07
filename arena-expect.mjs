@@ -149,3 +149,12 @@ export async function settleExpectTransaction(tx,state,players){
  await tx.put(expectLedgerKey(state.id),next);await tx.put(EXPECT_ACTIVE_KEY,next);
  return {state:next,players:result.ok?result.players:players};
 }
+
+// Authenticated private receipt projection; never expose other players' stakes or IDs.
+export function ownExpectReceipt(state,player,now){
+ const stake=state&&player?entry(state,player.id)?.stake??null:null;
+ if(!stake)return {accepted:false,wallet:expectWallet(player,now)};
+ const credit=state.settled?.credits?.find(c=>c.playerId===player.id);
+ const outcome=state.settled?(state.settled.kind==='NO_CONTEST'?'NO_CONTEST':state.settled.winner===stake.side?'CORRECT':'INCORRECT'):state.finish?'PENDING':'ACTIVE';
+ return {accepted:true,stake:{...stake},outcome,credit:{chip:credit?.chip??0,expect:credit?.expect??0},wallet:expectWallet(player,now)};
+}

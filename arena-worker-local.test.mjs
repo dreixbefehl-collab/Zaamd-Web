@@ -124,13 +124,14 @@ try{
  const wallet=(await good(arena(member,'intro',fourthId))).body.prediction.wallet;assert.equal(wallet.chips,10);
  assert.equal((await stake(member,fourthId,11)).status,409);assert.equal((await stake(member,fourthId,0)).status,409);
  const a=await good(stake(member,fourthId,7));assert.equal(a.body.wallet.chips,3);assert.equal(a.body.wallet.chipAllowance,43);
+ const receipt=(await good(arena(member,'receipt',fourthId))).body;assert.deepEqual(receipt.stake,{currency:'CHIP',amount:7,side:'white'});assert.equal(receipt.outcome,'ACTIVE');assert.equal((await good(arena(wc,'receipt',fourthId))).body.accepted,false);assert.equal((await arena(viewer,'receipt',fourthId)).status,403);
  assert.equal((await stake(member,fourthId,7)).status,409);assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,3);
  await good(arena(wc,'intro',fourthId));await good(stake(wc,fourthId,5,'black'));
  const memberLive=openSocket(member,fourthId);await until(()=>memberLive.messages.find(m=>m.type==='board'));assert.equal((await stake(member,fourthId,1)).status,409);
  await call(fourth[1],'leave');await until(()=>memberLive.messages.find(m=>m.type==='board'&&m.snapshot.result));memberLive.ws.close(1000,'viewer_done');
- assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);assert.equal((await good(post('/account-api/profile',{},wc))).body.player.chips,10);
+ assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);assert.equal((await good(post('/account-api/profile',{},wc))).body.player.chips,10);const refund=(await good(arena(member,'receipt',fourthId))).body;assert.equal(refund.outcome,'NO_CONTEST');assert.deepEqual(refund.credit,{chip:7,expect:0});
  await call(fourth[0],'status');assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);await call(fourth[0],'leave');
- const fifth=await online(await guest(),await guest());await start(fifth);const fifthId=(await current(viewer)).id;const after=(await good(arena(member,'intro',fifthId))).body.prediction.wallet;assert.equal(after.chips,10);assert.equal(after.chipAllowance,43);await call(fifth[1],'leave');await call(fifth[0],'leave');
+ const fifth=await online(await guest(),await guest());await start(fifth);const fifthId=(await current(viewer)).id;const after=(await good(arena(member,'intro',fifthId))).body.prediction.wallet;assert.equal(after.chips,10);assert.equal(after.chipAllowance,43);assert.equal((await good(arena(member,'receipt',fourthId))).body.outcome,'NO_CONTEST');await call(fifth[1],'leave');await call(fifth[0],'leave');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
 finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}

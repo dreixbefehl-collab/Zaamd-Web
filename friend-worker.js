@@ -8,7 +8,7 @@ import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.m
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
-import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake} from './arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake,expectLedgerKey,ownExpectReceipt} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
@@ -150,14 +150,20 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake'].includes(input.input.action))return json({error:'invalid_input'},400);
-        const action=input.input.action,keys=action==='stake'?['action','id','currency','side','amount']:action==='intro'?['action','id']:['action'];
+        if(!input.input||!['current','intro','stake','receipt'].includes(input.input.action))return json({error:'invalid_input'},400);
+        const action=input.input.action,keys=action==='stake'?['action','id','currency','side','amount']:['intro','receipt'].includes(action)?['action','id']:['action'];
         if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
-        if(action==='stake'&&!expectTestEnabled(this.env))return json({error:'not_found'},404);
+        if(['stake','receipt'].includes(action)&&!expectTestEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[];
           const actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
           if(!actor)return {status:403,body:{error:'forbidden'}};
+          if(action==='receipt'){
+            if(!session)return {status:403,body:{error:'forbidden'}};
+            const id=input.input.id;if(typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))return {status:400,body:{error:'invalid_input'}};
+            const ledger=await tx.get(expectLedgerKey(id));
+            return {status:200,body:ownExpectReceipt(ledger,actor,Date.now())};
+          }
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0)return {status:429,body:{error:'arena_protection'}};
           const rooms=await tx.get('rooms')??{};
@@ -173,7 +179,7 @@ export class FriendRoom extends DurableObject {
           }
           const opened=openExpectIntro(state,session?actor:null,now);
           if(session&&opened.state!==stored)await tx.put(EXPECT_ACTIVE_KEY,opened.state);
-          return {status:200,body:{...info,profiles:arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,enabled:expectTestEnabled(this.env)&&state.transactional===true}}};
+          return {status:200,body:{...info,profiles:arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,receipt:session&&state.transactional?ownExpectReceipt(state,actor,now):null,enabled:expectTestEnabled(this.env)&&state.transactional===true}}};
         });
         return json(result.body,result.status);
       });
