@@ -1,0 +1,92 @@
+name: EXPECT Z ARENA release candidate
+on:
+  push:
+    branches: [release/expect-z-arena]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+      - run: |
+          node friend-room.test.mjs
+          node friend-match.test.mjs
+          node friend-cpu.test.mjs
+          node friend-cpu-replay.test.mjs
+          node friend-battle.test.mjs
+          node player-account.test.mjs
+          node player-service.test.mjs
+          node player-integration.test.mjs
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-cpu-win.test.mjs
+          node player-cpu-difficulties.test.mjs
+          node player-mission-reward.test.mjs
+          node player-mission-service.test.mjs
+          node mission-reward-config.test.mjs
+          node mission-reward-preview.test.mjs
+          node mission-reward-client.test.mjs
+          node mission-growth.test.mjs
+          node mission05-learning-client.test.mjs
+          node player-title.test.mjs
+          node rear-line-preview.test.mjs
+          node rear-line-release-config.test.mjs
+          node --test arena-release.test.mjs arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs arena-expect.test.mjs arena-intro-page.test.mjs
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          node friend-gamer-bundled-setup.test.mjs
+          node friend-ui.test.mjs
+          node friend-match-ui.test.mjs
+          node friend-cpu-ui.test.mjs
+          node friend-cpu-win-ui.test.mjs
+          node friend-separation-ui.test.mjs
+          node friend-pvp-mobile-ui.test.mjs
+          node rear-line-profile-ui.test.mjs
+          node arena-live-browser.test.mjs
+          node arena-intro-browser.test.mjs
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8
+      - run: node arena-worker-local.test.mjs
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if ! command -v ffprobe >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          node friend-bgm-build.mjs
+          npx --yes wrangler@4 deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/arena-release-bundle
+      - run: node rear-line-release-config.test.mjs
