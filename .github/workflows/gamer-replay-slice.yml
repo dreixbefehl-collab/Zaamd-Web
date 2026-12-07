@@ -24,3 +24,10 @@ jobs:
         env:
           BUDGET: ${{ matrix.budget }}
       - run: node friend-cpu-replay.test.mjs
+
+      - name: Asynchronous CPU clock replay
+        if: matrix.budget == 12000
+        run: node friend-gamer-replay-slice.test.mjs
+        env:
+          BUDGET: 12000
+          ASYNC_THINK: '1'
