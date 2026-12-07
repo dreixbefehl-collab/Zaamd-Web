@@ -7,6 +7,7 @@ import {arenaHomeLink} from './arena-lobby.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {testPage} from './friend-test-page.mjs';
 import {withMissionBgm,BGM_KEY} from './shared-bgm.mjs';
+import {withCompactLearning} from './compact-learning-layout.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -446,6 +447,46 @@ try{
   await mp.locator('#bgmToggle').click();await mp.goto(musicOrigin+'/community');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.reload();assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');
   assert.deepEqual(musicErrors,[]);
  }finally{await musicContext.close()}
+
+ // Compact learning: real mission markup/CSS and actual pilot overlay controller.
+ const layoutOrigin='https://learning-layout.invalid',layoutContext=await browser.newContext({viewport:{width:384,height:711},isMobile:true,hasTouch:true});
+ try{
+  await layoutContext.addInitScript(()=>{try{localStorage.setItem('zaamd-web.menu-guide.v1.mission','1');localStorage.setItem('zaamd-web.menu-guide.v1.training','1')}catch{}});
+  const lp=await layoutContext.newPage(),layoutErrors=[];lp.on('pageerror',e=>layoutErrors.push(e.message));
+  const files=['mission.html','mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html'];
+  const layoutPages=new Map();
+  const styles=html=>[...html.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/g)].map(m=>m[0]).join('');
+  const section=(html,id)=>{const start=html.indexOf('<section id="'+id+'"'),end=html.indexOf('</section>',start);assert.ok(start>=0&&end>start);return html.slice(start,end+10)};
+  const pieces=Array.from({length:35},()=>'<button aria-label="駒"></button>').join('');
+  const commands=['格闘','射撃','合流','移動'].map(x=>'<button class="db-btn">'+x+'</button>').join('');
+  for(const file of files){
+   const raw=await readFile(file,'utf8'),fragment=section(raw,'lcPage').replace('<div class="mission-tools">','<p id="missionWatchNotice">◉ 観戦公開中</p><div class="mission-tools">').replace('<div id="lcBoard"></div>','<div id="lcBoard">'+pieces+'</div>').replace('<div id="lcBlack" class="lc-side"></div>','<div id="lcBlack" class="lc-side">CPU / KNIGHT</div>').replace('<div id="lcWhite" class="lc-side"></div>','<div id="lcWhite" class="lc-side">PLAYER / KING</div>').replace('<p id="lcStatus"></p>','<p id="lcStatus">MISSION 01　残り9手 ｜ あなたの手番</p>').replace('<p id="lcHint" class="mission-hint"></p>','<p id="lcHint" class="mission-hint">黒兵が巡回中</p>').replace('id="lcActions" style="display:flex;gap:8px;flex-wrap:wrap"></div>','id="lcActions" style="display:flex;gap:8px;flex-wrap:wrap">'+commands+'</div>');
+   let html=withCompactLearning('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+styles(raw)+'</head><body class="lc-match"><main>'+fragment+'</main></body></html>','mission').replace('data-learning-layout="mission" hidden','data-learning-layout="mission"');
+   layoutPages.set('/rear-mission/'+file,withMenuGuide(html,layoutOrigin+'/rear-mission/'+file));
+  }
+  const trainingRaw=await readFile('index.html','utf8'),trainingFragment=section(trainingRaw,'trPage').replace('<div id="trBoard"></div>','<div id="trBoard">'+pieces+'</div>').replace('<div id="trStatus"></div>','<div id="trStatus">WHITE ♛ 0 ／ BLACK ♛ 0 ｜ 1 / 35</div>').replace('<p id="trText" aria-live="polite"></p>','<p id="trText" aria-live="polite">相手の王を選べ。格闘だ。</p>').replace('<div id="trActions"></div>','<div id="trActions">'+commands+'</div>');
+  const trainingHtml=withCompactLearning('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+styles(trainingRaw)+'</head><body><main><button id="bgmToggle">♫ BGM ON</button>'+trainingFragment+'<footer>© Z_Armed</footer></main></body></html>','training').replace('data-learning-layout="training" hidden','data-learning-layout="training"').replace('<div id="trLesson" hidden>','<div id="trLesson">').replace('<div id="trHub">','<div id="trHub" hidden>');
+  layoutPages.set('/rear-home',withMenuGuide(trainingHtml,layoutOrigin+'/rear-home'));
+  await layoutContext.route('**/*',r=>{const u=new URL(r.request().url());const body=layoutPages.get(u.pathname);return u.origin===layoutOrigin&&body?r.fulfill({contentType:'text/html; charset=utf-8',body}):r.abort()});
+  async function verifyLayout(path,boardId,actionsId,minWidth){
+   await lp.goto(layoutOrigin+path);await lp.waitForFunction(id=>document.getElementById(id).closest('[data-learning-layout]')?.style.getPropertyValue('--learning-board')||document.getElementById(id).closest('#trLesson')?.style.getPropertyValue('--learning-board'),boardId);
+   const metrics=await lp.evaluate(({boardId,actionsId})=>{const b=document.getElementById(boardId).getBoundingClientRect(),a=document.getElementById(actionsId).getBoundingClientRect(),cell=document.getElementById(boardId).firstElementChild.getBoundingClientRect();return {width:b.width,top:b.top,bottom:b.bottom,actionsTop:a.top,actionsBottom:a.bottom,height:innerHeight,cellW:cell.width,cellH:cell.height,scrollWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth}}, {boardId,actionsId});
+   assert.ok(metrics.width>=minWidth,JSON.stringify(metrics));assert.ok(metrics.top>=0&&metrics.bottom<=metrics.actionsTop+1&&metrics.actionsBottom<=metrics.height+2,JSON.stringify(metrics));assert.ok(Math.abs(metrics.cellW-metrics.cellH)<2,JSON.stringify(metrics));assert.ok(metrics.scrollWidth<=metrics.viewportWidth+1,JSON.stringify(metrics));
+  }
+  for(const file of files)await verifyLayout('/rear-mission/'+file,'lcBoard','lcActions',300);
+  await verifyLayout('/rear-home','trBoard','trActions',300);
+  assert.equal(await lp.locator('.compact-training-tools #bgmToggle').count(),1);assert.equal(await lp.locator('.compact-training-tools #trBack').count(),1);
+  await lp.evaluate(()=>document.getElementById('trLesson').hidden=true);await lp.waitForFunction(()=>document.getElementById('bgmToggle').parentElement.tagName==='MAIN');assert.equal(await lp.locator('#trPage>#trBack').count(),1);
+  await lp.setViewportSize({width:360,height:640});await verifyLayout('/rear-mission/mission.html','lcBoard','lcActions',250);
+  const effects=await readFile('battle-effects.js','utf8');await lp.addScriptTag({content:effects});
+  await lp.evaluate(()=>{window.ZaamdPilotDialogue.setEnabled(true);void window.ZaamdPilotDialogue.run(document.getElementById('lcBoard'),{k:'fighter',side:'white'},'move',{},false,()=>true,async()=>{});});
+  await lp.locator('.zaamd-pilot-dialogue').waitFor();
+  const overlay=await lp.evaluate(()=>{const p=document.querySelector('.zaamd-pilot-dialogue'),r=p.getBoundingClientRect(),b=document.getElementById('lcBoard').getBoundingClientRect(),a=document.getElementById('lcActions').getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,boardBottom:b.bottom,actionTop:a.top,actionBottom:a.bottom,viewport:innerHeight,visibility:getComputedStyle(p).visibility,pointer:getComputedStyle(p).pointerEvents}});
+  assert.ok(overlay.height>=44&&overlay.top>=overlay.boardBottom&&overlay.bottom>overlay.actionTop&&overlay.bottom<=overlay.viewport,JSON.stringify(overlay));assert.equal(overlay.visibility,'visible');assert.equal(overlay.pointer,'none');
+  await lp.evaluate(()=>window.ZaamdPilotDialogue.cancel());
+  await lp.setViewportSize({width:412,height:820});await verifyLayout('/rear-mission/mission08win.html','lcBoard','lcActions',360);
+  assert.deepEqual(layoutErrors,[]);
+ }finally{await layoutContext.close()}
  // Watch navigation, full read-only board, and match-end handling.
  const watchOrigin='https://watch-ui.invalid',watchId='aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',watchProfile={...q,name:'観戦対象',online:true,status:'pvp',canLike:true,watchId};
  const watchCells=Array.from({length:35},()=>[]);watchCells[0]=[{k:'king',side:'black',lv:1,form:1}];watchCells[34]=[{k:'knight',side:'white',lv:2,form:2},{k:'soldier',side:'white',lv:1,form:1}];
