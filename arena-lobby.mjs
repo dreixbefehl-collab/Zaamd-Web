@@ -6,10 +6,11 @@ export function arenaRewardBridge(){
  if(start<0||end<=start)throw Error('arena_reward_bridge_anchor');
  return '(()=>{const $=id=>document.getElementById(id),practiceMode=true;'+testPage.slice(start,end)+'})();';
 }
-export function arenaHomeLink(html){
+export function arenaHomeLink(html,requestUrl){
+ const arenaUrl=new URL('/arena',requestUrl).href;
  const anchor='</nav><section><h2>INFORMATION</h2>';
  if(html.split(anchor).length!==2)throw Error('arena_home_anchor');
- return html.replace(anchor,'<article><a class="db-btn db-open friend-open" href="/arena"><h2>EXPECT Z ARENA</h2><p>勝敗を予想しろ！</p><small>OPEN</small></a></article>'+anchor);
+ return html.replace(anchor,'<article><a class="db-btn db-open friend-open" href="'+arenaUrl+'"><h2>EXPECT Z ARENA</h2><p>勝敗を予想しろ！</p><small>OPEN</small></a></article>'+anchor);
 }
 export function makeArenaPage(){
  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EXPECT Z ARENA</title><style>
