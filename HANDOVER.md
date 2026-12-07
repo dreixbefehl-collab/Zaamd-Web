@@ -1346,3 +1346,5 @@
 - 配信失敗確定：CI47720845090/job146307899931のCloudflare API /workers/scripts/zaamd-mission08-device/deployments が `No access to the specified resource.` と応答しwrangler exit1。候補一致・隔離ブラウザ試験は成功。認証権限の具体的な不足箇所は未確定。live確認は未実行、実機用URLは案内不可。権限拡大・既存Workerへの代替配信・main変更は行わない。次は本人と許可された別配信方法（または本番から分離した試験専用Workerの権限設定）を選択する。本番変更・既存データ変更なし。
 
 - 2026-12-07 代替実機試験：別Workerへのアクセス拒否を受け、権限変更や既存本番への迂回は行わない。qa/mission08-device HEAD 4ce4d1d6d9f4ee079860e5b1ede14ef236b4186e に単一HTMLのダウンロード生成・file://モバイル相当試験・artifact生成workflowを追加。元mission08.htmlとsafeFocusモジュールのblob一致をゲートとする。BGM・駒画像は既存公開静的資産のみ読み込み、戦闘SEは同梱、connect-src none。試験レベル選択と学習は試験用ローカル保存（保存不可なら同画面内メモリのみ）。Android実機でのローカルHTML実行可否は未確認。既存専用Workerの自動配信トリガーは停止（手動のみ）。本番main/Worker/CHIP/既存学習データ未変更。完成したartifactの取得・試験結果確認が次工程。URLでの別環境配信は未解決。
+
+- 単一HTML代替試験CI47721326057/job146309417063で候補blob一致、HTML生成、file://のモバイル相当Chromeで5レベルの選択・起動・35マス・指定Lv・JS例外なし・意図しない外部通信なし、artifactアップロードが全て成功。artifact 16017857068（Zaamd-Mission08-test、14日保持）を取得しHTMLを展開、ユーザーへ直接ファイル提供。画像・音源は公開静的資産に依存するため実機では通信が必要、実AndroidのHTML実行や保存は未確認。次はユーザーに試験ファイルをブラウザで開いてもらう。正式な配信・本番反映は未実施。
