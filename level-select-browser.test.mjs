@@ -40,6 +40,14 @@ try{
  await p.evaluate(root=>{gamerTrace=[gamerEvidenceKey(root,{kind:'move',a:27,b:16})];const winner=game.white==='host'?'white':'black';finishReward({...game,battle:{result:{winner}}});openCpuSetup()},root);
  assert.equal(await p.locator('#gamerLevelButtons button:not(:disabled)').count(),2);
  assert.equal(await p.locator('#gamerLevelButtons button[data-level="1"]').innerText(),'Lv.1\nCLEAR');
+ await p.locator('[data-cpu-group=cpuUnit][data-value=KING]').click();
+ assert.equal(await p.locator('#gamerLevelButtons button:not(:disabled)').count(),1);
+ assert.equal(await p.evaluate(()=>gamerProgress.evidence(2).size),0);
+ await p.locator('[data-cpu-group=cpuUnit][data-value=KNIGHT]').click();
+ assert.equal(await p.locator('#gamerLevelButtons button:not(:disabled)').count(),1);
+ await p.locator('[data-cpu-group=cpuUnit][data-value=EMPEROR]').click();
+ assert.equal(await p.locator('#gamerLevelButtons button:not(:disabled)').count(),2);
+ assert.equal(await p.evaluate(()=>gamerProgress.evidence(2).size),1);
  await p.locator('#gamerLevelButtons button[data-level="1"]').click();await p.locator('#cpuStart').click();await p.waitForFunction(()=>!starting&&!busy&&game?.phase==='placement');
  assert.equal(await p.evaluate(()=>activeGamerLevel),1);
  await p.evaluate(()=>{gamerTrace=['repeat'];const winner=game.white==='host'?'white':'black';finishReward({...game,battle:{result:{winner}}});openCpuSetup()});
