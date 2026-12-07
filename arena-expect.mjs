@@ -68,7 +68,22 @@ export function classifyHumanExpect(state,result,finishedAt){
 export function settleHumanExpect(state,players,result,finishedAt){
  if(state.settled)return {ok:true,alreadySettled:true,state,players,receipt:state.settled};
  const classified=classifyHumanExpect(state,result,finishedAt);if(!classified.ok)return classified;
- const outcome=classified.outcome,next=structuredClone(players),receipts=[];
+ return settleExpectOutcome(state,players,classified.outcome,false);
+}
+// CPU owners cannot act on their board. Award only the winning owner, not
+// the losing owner; spectator payouts are identical to the human broadcast.
+export function settleCpuExpect(state,players,finish){
+ if(state.settled)return {ok:true,alreadySettled:true,state,players,receipt:state.settled};
+ if(state.kind!=='CPU'||!integer(finish?.finishedAt)||finish.finishedAt<state.startedAt)return fail('invalid_result');
+ if(finish.kind==='NO_CONTEST'&&finish.winner===null){
+  if(!['平行線','cpu_search_failed','cpu_search_timeout'].includes(finish.reason))return fail('needs_policy');
+  return settleExpectOutcome(state,players,{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt:finish.finishedAt},true);
+ }
+ if(finish.kind!=='DECIDED'||!validSide(finish.winner)||!['王冠3','30往復・王冠差','合法な行動なし'].includes(finish.reason))return fail('invalid_result');
+ return settleExpectOutcome(state,players,{kind:'DECIDED',winner:finish.winner,voluntary:false,finishedAt:finish.finishedAt},true);
+}
+function settleExpectOutcome(state,players,outcome,cpu){
+ const next=structuredClone(players),receipts=[];
  const find=id=>next.find(p=>p.id===id);
  const credit=(id,chip,expect,reason)=>{
   if(!id||(!chip&&!expect))return true;
@@ -91,7 +106,7 @@ export function settleHumanExpect(state,players,result,finishedAt){
   if(outcome.kind==='DECIDED'){
    const loser=outcome.winner==='white'?'black':'white';
    if(!credit(state.participants[outcome.winner],0,5,'winner'))return fail('missing_account');
-   if(!outcome.voluntary&&!credit(state.participants[loser],0,3,'completed'))return fail('missing_account');
+   if(!cpu&&!outcome.voluntary&&!credit(state.participants[loser],0,3,'completed'))return fail('missing_account');
   }
  }catch(e){if(e.message==='expect_balance_overflow')return fail('balance_limit');throw e}
  const receipt={...outcome,credits:receipts};
@@ -145,7 +160,7 @@ export async function commitExpectStake(tx,playerKey,players,state,actor,input,n
 // no client outcome. Unclassified finishes remain durable pending records.
 export async function settleExpectTransaction(tx,state,players){
  if(!state?.transactional||!state.finish||state.settled||state.pendingReason)return {state,players};
- const result=state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):fail('needs_policy');
+ const result=state.kind==='CPU'?settleCpuExpect(state,players,state.finish):state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):fail('needs_policy');
  const next=result.ok?result.state:{...state,pendingReason:result.error};
  await tx.put(expectLedgerKey(state.id),next);await tx.put(EXPECT_ACTIVE_KEY,next);
  return {state:next,players:result.ok?result.players:players};
