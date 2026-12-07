@@ -391,6 +391,11 @@ export class FriendRoom extends DurableObject {
   }
   async maybeStartArenaCpu(now){
     const result=await this.ctx.storage.transaction(async tx=>{
+      const current=await tx.get(CPU_MATCH_KEY);
+      if(current?.finish){
+        const settled=await settleStoredArenaCpu(tx,PLAYER_KEY,now,{retry:true});
+        return {started:false,reason:settled.settled?'settled':'settlement_pending'};
+      }
       const rooms=await tx.get('rooms')??{},players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
       const {cap}=await readArenaPressure(tx,now);
       return tryScheduleArenaCpu(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap});
