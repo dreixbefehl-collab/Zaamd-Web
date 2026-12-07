@@ -2,7 +2,9 @@
 // Production makeCpuPage and server routes are deliberately unchanged.
 import {makeCpuPage} from './friend-cpu-page.mjs';
 import {createGamerSearchClient} from './friend-gamer-search-client.mjs';
-export function makeGamerPreviewPage({rewards=false,setup=true}={}){
+import {createLevelProgress} from './level-progress.mjs';
+import {gamerEvidenceKey} from './friend-cpu-safefocus.mjs';
+export function makeGamerPreviewPage({rewards=false,setup=true,levels=setup}={}){
  let html=makeCpuPage();
  const one=(a,b)=>{if(html.split(a).length!==2)throw Error('preview anchor '+a.slice(0,100));html=html.replace(a,()=>b)};
  one('const createLocalCpu=', 'const gamerClient=('+createGamerSearchClient.toString()+')();let gamerChoice=null,previewStopped=false;const createLocalCpu=');
@@ -71,6 +73,25 @@ export function makeGamerPreviewPage({rewards=false,setup=true}={}){
   one('$("cpuDifficultyBar").hidden=!!liveBattle;', '$("cpuDifficultyBar").hidden=true;');
   one('$("cpuDifficultyBar").hidden=false;', '$("cpuDifficultyBar").hidden=true;');
   one('\nstartCpu();','\nconst cpuSetup={difficulty:"HARD",playerUnit:"KING",cpuUnit:"EMPEROR",side:"white"};function openCpuSetup(){gamerClient.cancel();generation++;clearTimeout(resultTimer);game=null;localCpu=null;rewardTicket=null;events=[];$("room").hidden=true;$("game").hidden=true;$("resultOverlay").hidden=true;$("cpuDifficultyBar").hidden=true;$("cpuLabel").hidden=true;$("cpuSetup").hidden=false;sendPractice("zaamd-practice-phase",{battle:false});}for(const b of document.querySelectorAll("[data-cpu-group]"))b.onclick=()=>{const key=b.dataset.cpuGroup;cpuSetup[key]=b.dataset.value;for(const x of document.querySelectorAll("[data-cpu-group]"))if(x.dataset.cpuGroup===key)x.setAttribute("aria-pressed",String(x===b))};$("cpuStart").onclick=()=>{if(starting||busy)return;localDifficulty=cpuSetup.difficulty;$("cpuDifficulty").value=localDifficulty;startCpu()};openCpuSetup();');
+ }
+ if(levels&&setup){
+  one('const createLocalCpu=', 'const createLevelProgress=('+createLevelProgress.toString()+'),gamerEvidenceKey=('+gamerEvidenceKey.toString()+');let gamerStorage=null;try{gamerStorage=localStorage}catch{}let gamerProgress=createLevelProgress(gamerStorage,"zaamd.gamer.levels.v2.guest"),activeGamerLevel=1,serverGamerCleared=null,gamerTrace=[],gamerWinRecorded=false,gamerProfileReady=!rewardEnabled,gamerProfileLoading=false;const createLocalCpu=');
+  one('gamerProfileReady=!rewardEnabled','gamerProfileReady=false');
+  one('gamerClient.search(position,{timeout:Math.max(1,Math.min(85000,remaining))})','gamerClient.search(position,{timeout:Math.max(1,Math.min(85000,remaining)),level:activeGamerLevel,evidence:[...gamerProgress.evidence(activeGamerLevel)],variety:true})');
+  one('v=active.step(end,dialogue)}','v=active.step(end,dialogue);if(v?.status===200&&v.body.game?.battle?.revision>position.revision&&gamerTrace.length<200)gamerTrace.push(gamerEvidenceKey(position,result.move))}');
+  one('const current=++generation;$("cpuSetup").hidden=true;','const current=++generation;gamerTrace=[];gamerWinRecorded=false;activeGamerLevel=cpuSetup.level;$("cpuSetup").hidden=true;');
+  one('function finishReward(finalGame=game){const b=finalGame?.battle;','function finishReward(finalGame=game){const b=finalGame?.battle;if(localDifficulty==="GAMER"&&b?.result&&b.result.winner===(finalGame.white==="host"?"white":"black")&&!gamerWinRecorded&&serverGamerCleared===null){gamerWinRecorded=true;gamerProgress.win(activeGamerLevel,gamerTrace)}');
+  if(rewards){
+   one('rewardApi("cpuTicket",{difficulty:localDifficulty})','rewardApi("cpuTicket",{difficulty:localDifficulty,...(localDifficulty==="GAMER"?{level:activeGamerLevel}:{})})');
+   one('rewardTicket=v.ticket;rewardStatus=','rewardTicket=v.ticket;if(localDifficulty==="GAMER"&&Number.isInteger(v.ticket.cleared)){serverGamerCleared=v.ticket.cleared;gamerProgress.syncCleared(serverGamerCleared)}rewardStatus=');
+   one('if(v.ok&&Number.isInteger(v.receipt?.awarded)){$("cpuRewardResult").textContent=', 'if(v.ok&&Number.isInteger(v.receipt?.awarded)){if(localDifficulty==="GAMER"&&!gamerWinRecorded&&Number.isInteger(v.receipt.cleared)){gamerWinRecorded=true;gamerProgress.win(activeGamerLevel,gamerTrace);serverGamerCleared=v.receipt.cleared;gamerProgress.syncCleared(serverGamerCleared)}$("cpuRewardResult").textContent=');
+  }
+  one('<span class="setup-label">自軍ユニット</span>','<div id="gamerLevelSelect" hidden><span class="setup-label">CPU LEVEL</span><div class="setup-options" id="gamerLevelButtons"></div></div><span class="setup-label">自軍ユニット</span>');
+  one('</style></head>','#gamerLevelButtons button{min-height:48px}#gamerLevelButtons small{display:block;font-size:9px;line-height:1.1}#gamerLevelButtons button:disabled{opacity:.4}</style></head>');
+  one('const cpuSetup={difficulty:"HARD",playerUnit:"KING",cpuUnit:"EMPEROR",side:"white"};','const cpuSetup={difficulty:"HARD",playerUnit:"KING",cpuUnit:"EMPEROR",side:"white",level:1};function renderGamerLevels(){const panel=$("gamerLevelSelect"),box=$("gamerLevelButtons"),isGamer=cpuSetup.difficulty==="GAMER",cleared=serverGamerCleared??gamerProgress.status().cleared,unlocked=Math.min(5,cleared+1);panel.hidden=!isGamer;cpuSetup.level=Math.min(cpuSetup.level,unlocked);box.replaceChildren();for(let lv=1;lv<=5;lv++){const b=document.createElement("button");b.type="button";b.disabled=lv>unlocked||gamerProfileLoading;b.dataset.level=String(lv);b.setAttribute("aria-pressed",String(cpuSetup.level===lv));b.textContent="Lv."+lv;const tag=document.createElement("small");tag.textContent=lv<=cleared?"CLEAR":lv>unlocked?"LOCK":"";b.append(tag);b.onclick=()=>{cpuSetup.level=lv;renderGamerLevels()};box.append(b)}$("cpuStart").disabled=isGamer&&gamerProfileLoading}async function loadGamerProgress(){if(gamerProfileReady||gamerProfileLoading)return;gamerProfileReady=true;if(!rewardEnabled)return;gamerProfileLoading=true;renderGamerLevels();try{const v=await rewardApi("profile",{});if(v.ok&&Number.isInteger(v.levelProgress?.gamer)&&typeof v.progressOwner==="string"){serverGamerCleared=v.levelProgress.gamer;gamerProgress=createLevelProgress(gamerStorage,"zaamd.gamer.levels.v2."+v.progressOwner);gamerProgress.syncCleared(serverGamerCleared)}}catch{}finally{gamerProfileLoading=false;cpuSetup.level=Math.min(5,(serverGamerCleared??gamerProgress.status().cleared)+1);renderGamerLevels()}}');
+  one('$("cpuSetup").hidden=false;sendPractice', '$("cpuSetup").hidden=false;cpuSetup.level=Math.min(5,(serverGamerCleared??gamerProgress.status().cleared)+1);renderGamerLevels();sendPractice');
+  one('String(x===b))};$("cpuStart").onclick=', 'String(x===b));renderGamerLevels();if(key==="difficulty"&&cpuSetup.difficulty==="GAMER")void loadGamerProgress()};$("cpuStart").onclick=');
+  one('if(starting||busy)return;localDifficulty=cpuSetup.difficulty;', 'if(starting||busy||gamerProfileLoading&&cpuSetup.difficulty==="GAMER")return;localDifficulty=cpuSetup.difficulty;');
  }
  return html;
 }
