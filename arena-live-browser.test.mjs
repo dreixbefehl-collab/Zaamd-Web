@@ -176,11 +176,9 @@ try{
  if(u.origin==='https://arena.test'&&u.pathname==='/account-api/profile'){profileCalls++;return route.fulfill({status:401,contentType:'application/json',body:'{}'})}
  return route.abort()});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/rear-home');await page.locator('#characterGuide').waitFor();
- assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM OFF');
- assert.equal(await page.locator('#characterGuideAudio').getAttribute('src'),null);
- await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');assert.match(await page.locator('#characterGuideAudio').getAttribute('src'),/community-04\.mp3$/);
+ assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');assert.match(await page.locator('#characterGuideAudio').getAttribute('src'),/community-04\.mp3$/);
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM OFF');
- await page.locator('#characterGuideBgm').click();
+ await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');
  const lines=characterGuideLines();assert.equal(lines.length,31);
  for(let i=0;i<lines.length;i++){
  const l=lines[i];assert.equal(await page.locator('#characterGuideSpeaker').textContent(),l.speaker);assert.equal(await page.locator('#characterGuideText').textContent(),l.copy);
@@ -193,7 +191,7 @@ try{
  assert.equal(await page.locator('#bgm').evaluate(a=>a.paused),true);assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');
  await page.locator('#characterGuideNext').click();await page.locator('#characterGuidePrev').click();assert.equal(await page.locator('#characterGuideSpeaker').textContent(),'ブル');await page.locator('#characterGuideBgm').click();await page.locator('#characterGuideClose').click();
  assert.equal(await page.locator('#bgm').evaluate(a=>a.paused),false);assert.equal(await page.locator('#bgm').getAttribute('src'),'original.mp3');assert.equal(await page.locator('#characterGuideAudio').evaluate(a=>a.paused),true);
- await page.evaluate(()=>{document.querySelector('#trPage').hidden=false;window.dispatchEvent(new Event('zaamd-character-training-clear'))});await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'PLAYER登録');assert.equal(profileCalls,1);await page.locator('#characterGuideClose').click();
+ await page.evaluate(()=>{document.querySelector('#trPage').hidden=false;window.dispatchEvent(new Event('zaamd-character-training-clear'))});await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'PLAYER登録');assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM OFF');assert.equal(profileCalls,1);await page.locator('#characterGuideClose').click();
  await page.goto('https://arena.test/mission03');await page.evaluate(()=>finish('black'));assert.equal(await page.locator('#characterGuide').isVisible(),false);
  await page.evaluate(()=>finish('white'));await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'CPU戦・GAMER育成');await page.locator('#characterGuideClose').click();
  await page.evaluate(()=>finish('white'));assert.equal(await page.locator('#characterGuide').isVisible(),false);await context.close();
