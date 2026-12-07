@@ -75,7 +75,7 @@ function guideScript(mode){
  function clearFocus(){focus?.classList.remove('character-guide-highlight');focus=null}
  function render(){const line=items[i];if(!line)return;clearFocus();if(active==='home'){focus=target(line.target);if(focus?.getClientRects().length){focus.classList.add('character-guide-highlight');focus.scrollIntoView({block:'start',behavior:'auto'})}}
  $('characterGuideChapter').textContent=line.title;$('characterGuideCount').textContent=(i+1)+' / '+items.length;$('characterGuideSpeaker').textContent=line.speaker;$('characterGuideText').textContent=line.copy;
- const img=$('characterGuidePortrait');img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pilots/'+line.portrait+'.webp';img.alt=line.speaker;
+ const img=$('characterGuidePortrait'),root='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/';img.onerror=()=>{img.onerror=null;img.src=root+'profile-icons/'+line.portrait+'.webp'};img.src=root+'pilots/'+line.portrait+'.webp';img.alt=line.speaker;
  $('characterGuidePrev').disabled=i===0;$('characterGuideNext').textContent=i===items.length-1?'完了':'次へ';panel.scrollTop=0}
  function close(){if(panel.open)panel.close();clearFocus();active='';if(openButton?.getClientRects().length)openButton.focus({preventScroll:true})}
  function start(kind){if(panel.open)return;items=kind==='training'?training:kind==='mission03'?mission03:home;active=kind;i=0;write(kind);render();panel.showModal();$('characterGuideNext').focus({preventScroll:true})}
@@ -86,7 +86,7 @@ function guideScript(mode){
   const nav=document.querySelector('nav[aria-label="公開予定のコンテンツ"]');let checked=false;
   function maybe(){if(checked||!nav?.getClientRects().length)return;checked=true;if(!read('home'))start('home')}
   if(nav)new MutationObserver(maybe).observe(nav,{attributes:true,attributeFilter:['hidden','style','class']});maybe();
-  window.addEventListener('zaamd-character-training-clear',async()=>{if(read('training')||busy)return;busy=true;try{const r=await fetch('/account-api/profile',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:'{}',signal:AbortSignal.timeout(3500)});if(r.ok){write('training');return}}catch{}finally{busy=false}start('training')});
+  window.addEventListener('zaamd-character-training-clear',async()=>{if(read('training')||busy)return;busy=true;try{const r=await fetch('/account-api/profile',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:'{}',signal:AbortSignal.timeout(3500)});if(r.ok){write('training');return}}catch{}finally{busy=false}if($('trPage')?.hidden===false&&!$('trLesson')?.hidden)start('training')});
  }else if(mode==='mission03')window.addEventListener('zaamd-character-mission03-clear',()=>{if(!read('mission03'))start('mission03')});
  })();</script>`;
 }
