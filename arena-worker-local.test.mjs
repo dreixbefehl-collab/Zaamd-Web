@@ -289,24 +289,24 @@ try{
   await pause(1000);
  }
  assert.ok(terminal,'CPU terminal broadcast missing');assert.equal((await inspect()).match,null,'CPU terminal match not released');
- const receipt=(await good(arena(cpuSpectator,'receipt',cpuId))).body;
+ const cpuReceipt=(await good(arena(cpuSpectator,'receipt',cpuId))).body;
  const whiteWon=terminal.type==='board'&&terminal.snapshot.result.winner==='white',blackWon=terminal.type==='board'&&terminal.snapshot.result.winner==='black';
  const winner=whiteWon?thirdIntro.profiles.white.name:blackWon?thirdIntro.profiles.black.name:null;
  if(!fullMatch)assert.equal(terminal.reason,'NO_CONTEST','injected technical failure must cancel');
  if(winner){
-  assert.equal(receipt.outcome,whiteWon?'CORRECT':'INCORRECT');
-  assert.deepEqual(receipt.credit,whiteWon?{chip:5,expect:5}:{chip:0,expect:0});
+  assert.equal(cpuReceipt.outcome,whiteWon?'CORRECT':'INCORRECT');
+  assert.deepEqual(cpuReceipt.credit,whiteWon?{chip:5,expect:5}:{chip:0,expect:0});
  }else{
-  assert.equal(terminal.reason,'NO_CONTEST');assert.equal(receipt.outcome,'NO_CONTEST');assert.deepEqual(receipt.credit,{chip:5,expect:0});
+  assert.equal(terminal.reason,'NO_CONTEST');assert.equal(cpuReceipt.outcome,'NO_CONTEST');assert.deepEqual(cpuReceipt.credit,{chip:5,expect:0});
  }
- assert.equal(receipt.wallet.chips,blackWon?5:10);assert.equal(receipt.wallet.expect,whiteWon?5:0);
+ assert.equal(cpuReceipt.wallet.chips,blackWon?5:10);assert.equal(cpuReceipt.wallet.expect,whiteWon?5:0);
  const finalRanking=(await good(arena(member,'ranking'))).body.top;
  assert.equal(finalRanking.find(x=>x.name==='アリーナ検証騎士').expect,11+(winner==='アリーナ検証騎士'?5:0));
  assert.equal(finalRanking.find(x=>x.name==='観戦検証騎士').expect,2+(winner==='観戦検証騎士'?5:0));
- assert.deepEqual((await good(arena(cpuSpectator,'receipt',cpuId))).body,receipt);
+ assert.deepEqual((await good(arena(cpuSpectator,'receipt',cpuId))).body,cpuReceipt);
  assert.deepEqual(await current(viewer),{active:false});
  ownerWatch.ws.close(1000);
- console.log('ARENA_CPU_TERMINAL '+JSON.stringify({fullMatch,terminal:terminal.type,result:terminal.snapshot?.result??terminal.reason,receipt:receipt.outcome,winner}));
+ console.log('ARENA_CPU_TERMINAL '+JSON.stringify({fullMatch,terminal:terminal.type,result:terminal.snapshot?.result??terminal.reason,cpuReceipt:cpuReceipt.outcome,winner}));
  console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
