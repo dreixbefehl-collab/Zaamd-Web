@@ -114,7 +114,7 @@ test('CPU lifecycle reaches terminal board only by legal moves, failed and timed
 });
 
 test('CPU scheduler reserves shared slot once, honors online eligibility and budget, and retains terminal liabilities',async()=>{
- const {tryScheduleArenaCpu,claimStoredArenaCpuTurn,completeStoredArenaCpuTurn,releaseSettledArenaCpu,CPU_MATCH_KEY,CPU_SCHEDULE_KEY,arenaCpuDue,CPU_DAILY_MATCH_LIMIT}=await import('./arena-cpu-scheduler.mjs');
+ const {tryScheduleArenaCpu,claimStoredArenaCpuTurn,completeStoredArenaCpuTurn,releaseSettledArenaCpu,settleStoredArenaCpu,CPU_MATCH_KEY,CPU_SCHEDULE_KEY,arenaCpuDue,CPU_DAILY_MATCH_LIMIT}=await import('./arena-cpu-scheduler.mjs');
  const {ARENA_SLOT_KEY,advanceArenaSlot}=await import('./arena-broadcast.mjs');
  const {arenaEntryConsentKey,arenaEntryUnitKey}=await import('./arena-entry.mjs');
  const now=1000000,id='00000000-0000-0000-0000-000000000011',token='00000000-0000-0000-0000-000000000012',other='00000000-0000-0000-0000-000000000013';
@@ -134,8 +134,8 @@ test('CPU scheduler reserves shared slot once, honors online eligibility and bud
  assert.equal((await completeStoredArenaCpuTurn(tx,id,token,legal(claimed.request.position)[0],due+1)).accepted,false);
  const nextDue=arenaCpuDue(completed.match);await claimStoredArenaCpuTurn(tx,nextDue,other);
  await completeStoredArenaCpuTurn(tx,id,other,null,nextDue+1);assert.equal(m.get(CPU_MATCH_KEY).finish.kind,'NO_CONTEST');assert.equal(m.get(ARENA_SLOT_KEY).id,id);
- // The caller is responsible for committing settlement before this release.
- assert.equal(await releaseSettledArenaCpu(tx,id,nextDue+2),true);assert.equal(m.has(CPU_MATCH_KEY),false);assert.equal(m.get(ARENA_SLOT_KEY),null);
+ // Settlement commits the ledger before the terminal reservation is released.
+ await tx.put('players-v2',players);assert.equal((await settleStoredArenaCpu(tx,'players-v2',nextDue+2)).settled,true);assert.equal(m.has(CPU_MATCH_KEY),false);assert.equal(m.get(ARENA_SLOT_KEY),null);
  assert.equal((await tryScheduleArenaCpu(tx,{...input,now:nextDue+3})).reason,'cooldown');
  await tx.put(CPU_SCHEDULE_KEY,{day:0,starts:CPU_DAILY_MATCH_LIMIT,nextCheckAt:0,previousPair:[]});
  assert.equal((await tryScheduleArenaCpu(tx,{...input,now:nextDue+3})).reason,'daily_limit');
