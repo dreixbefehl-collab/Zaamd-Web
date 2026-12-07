@@ -1,4 +1,5 @@
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew} from './arena-release.mjs';
+import {withRefreshGuard} from './refresh-guard.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
 import {rearPausedHtml} from './rear-line-pause.mjs';
 import { DurableObject } from "cloudflare:workers";
@@ -461,7 +462,7 @@ async function presencePage(request,env,html,headers){
  const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html;
  let content=withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled);
  if(arenaEnabled(env)){content=withArenaStartNotice(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace("connect-src 'self';","connect-src 'self' wss: ws:;")}}
- const response=new Response(content,{headers});
+ const response=new Response(withRefreshGuard(content),{headers});
  if(!enabled||hasAccountCookie(request))return response;
  try{
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
@@ -556,7 +557,7 @@ export default {
           const state=await result.json();
           if(!Array.isArray(state.roster))return json({error:"unavailable"},503);
           const rearHtml=withPresence(rearLinePreviewPage(state.roster,{guest:data.guest,guide:true,embedded:url.searchParams.get('embedded')==='1'}),true);
-          const page=new Response(arenaEnabled(env)?withArenaStartNotice(rearHtml):rearHtml,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"+(arenaEnabled(env)?" wss: ws:":"")+"; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+          const page=new Response(withRefreshGuard(arenaEnabled(env)?withArenaStartNotice(rearHtml):rearHtml),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"+(arenaEnabled(env)?" wss: ws:":"")+"; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
           if(setCookie)page.headers.set('Set-Cookie',setCookie);
           return page;
         }
@@ -648,7 +649,7 @@ export default {
         if(!r.ok)return json({error:"unavailable"},503);
         const data=await r.json();
         if(!Array.isArray(data.roster))return json({error:"unavailable"},503);
-        return new Response(withPresence(rearLinePreviewPage(data.roster)),{headers:{...headers,'Content-Security-Policy':headers['Content-Security-Policy']+"; script-src 'unsafe-inline'; connect-src 'self'"}});
+        return new Response(withRefreshGuard(withPresence(rearLinePreviewPage(data.roster))),{headers:{...headers,'Content-Security-Policy':headers['Content-Security-Policy']+"; script-src 'unsafe-inline'; connect-src 'self'"}});
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/community")return presencePage(request,env,playerCommunityPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
@@ -735,7 +736,7 @@ export default {
     if(request.method==="GET"&&path==="/practice")return presencePage(request,env,env.GAMER_SAFEFOCUS_ENABLED==="1"?makeGamerPreviewPage({rewards:true,levels:env.LEVEL_SELECT_ENABLED==='1',arenaSync:expectEnabled(env)}):makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; worker-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="GET"&&path==="/rear-mission-watch"){
       if(!missionWatchEnabled(env))return json({error:"not_found"},404);
-      return new Response(missionWatchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(missionWatchPage),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/arena-intro"){
       if(!arenaEnabled(env))return json({error:'not_found'},404);
@@ -743,11 +744,11 @@ export default {
     }
     if(request.method==="GET"&&path==="/arena-watch"){
       if(!arenaEnabled(env))return json({error:'not_found'},404);
-      return new Response(makeArenaWatchPage(),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(makeArenaWatchPage()),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/rear-watch"){
       if(!rearPublic(env))return json({error:"not_found"},404);
-      return new Response(watchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(watchPage),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/test")return presencePage(request,env,arenaEnabled(env)?withArenaParticipantNotice(testPage):testPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-src 'self'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
