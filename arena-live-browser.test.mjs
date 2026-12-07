@@ -181,6 +181,7 @@ try{
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM OFF');
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');
  const lines=characterGuideLines();assert.equal(lines.length,31);
+ assert.deepEqual([...new Set(lines.map(l=>l.id))],['welcome','training','mission','gamer','player','chip','online','rear','arena','end']);assert.deepEqual([...new Set(characterGuideLines('training').map(l=>l.id))],['player','chip']);assert.deepEqual([...new Set(characterGuideLines('mission03').map(l=>l.id))],['gamer']);assert.ok(lines.some(l=>l.copy.includes('EXPECTかCHIP')));assert.ok(lines.every(l=>!l.copy.includes('エクスペクト')));
  for(let i=0;i<lines.length;i++){
  const l=lines[i];assert.equal(await page.locator('#characterGuideSpeaker').textContent(),l.speaker);assert.equal(await page.locator('#characterGuideText').textContent(),l.copy);
  assert.ok(await page.locator('#characterGuide').evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1&&b.top>=0&&b.bottom<=innerHeight+1}));
