@@ -17,7 +17,7 @@ function adversarialSearch(root,target,api,{budget=24000}={}){
  }
  try{
   for(let depth=1;depth<=target;depth++){
-   partial={depth,bestLost:false,move:null,score:-Infinity};let alpha=-Infinity,move=null;const list=children(root,true,best?.id);
+   partial={depth,bestLost:false,move:null,score:-Infinity};let alpha=-Infinity,move=null;const list=children(root,true,best?.id);if(api.random&&depth===1){for(let i=0;i<list.length;){let j=i+1;while(j<list.length&&list[j].v===list[i].v)j++;for(let k=j-1;k>i;k--){const n=i+Math.floor(api.random()*(k-i+1));[list[k],list[n]]=[list[n],list[k]]}i=j}}
    if(!list.length)break;
    for(const c of list){
     const raw=visit(c.state,depth-1,alpha,Infinity,false,1,c.v);
@@ -37,7 +37,7 @@ function adversarialSearch(root,target,api,{budget=24000}={}){
 // Isolated port of the accepted safeFocus search. The same authoritative
 // FRIEND engine supplies legal commands, transitions and terminal verdicts.
 // No clock is charged to hypothetical moves, and no input board is mutated.
-export function gamerSafeFocus(E,root,{budget=120000}={}){
+export function gamerSafeFocus(E,root,{budget=120000,level=5,evidence=[],random=null}={}){
  const own=root.turn,foe=E.other(own);
  const crowned=p=>p.k==='core_2'||(['king','knight','emperor'].includes(p.k)&&p.side===p.original);
  const major=p=>!['soldier','core_2'].includes(p.k);
@@ -83,6 +83,9 @@ export function gamerSafeFocus(E,root,{budget=120000}={}){
  function child(s,m){const result=E.applyKnownLegalBattle(s,s.turn,m,s.startedAt);if(!result.state)throw Error('legal transition mismatch');return {id:JSON.stringify(m),move:m,state:result.state}}
  function children(s){return legal(s).map(m=>child(s,m))}
  function* leafChildren(s,preferred){const moves=legal(s);moves.sort((a,b)=>Number(JSON.stringify(b)===preferred)-Number(JSON.stringify(a)===preferred));for(const m of moves)yield child(s,m)}
- const target=root.score.white>=1.5&&root.score.black>=1.5&&legal(root).length<=24?6:5;
- return adversarialSearch(root,target,{evaluate,terminal:s=>!!s.result,children,leafChildren,key},{budget});
+ const target=level===5&&root.score.white>=1.5&&root.score.black>=1.5&&legal(root).length<=24?6:level;
+ const memory=new Map(evidence),rootKey=key(root)+'|';
+ return adversarialSearch(root,target,{evaluate,terminal:s=>!!s.result,children,leafChildren,key,random,rootPenalty:id=>Math.min(220,55*(memory.get(rootKey+id)||0))},{budget});
 }
+
+export function gamerEvidenceKey(s,m){return JSON.stringify([s.cells,s.stock,s.score,s.dead,s.turn,s.round,s.result])+'|'+JSON.stringify(m)}
