@@ -52,6 +52,7 @@ const style=`<style>
 #characterGuide{box-sizing:border-box;position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));margin:0 auto;width:min(96vw,540px);max-width:96vw;max-height:90dvh;overflow:auto;padding:12px;border:1px solid #d3ba7e;border-radius:14px;background:#151d29;color:#eee;text-align:left;box-shadow:0 10px 40px #0009;z-index:11000;font:14px/1.55 system-ui,sans-serif}
 #characterGuide:not([open]){display:none}#characterGuide::backdrop{background:#050a126b}
 #characterGuideHeader{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#e9d7a3;font-size:12px}
+#characterGuideBgm{min-height:38px;flex-shrink:0;padding:4px 8px;border:1px solid #a38d60;border-radius:6px;background:#26313e;color:#e9d7a3;font:inherit;cursor:pointer}#characterGuideBgmState{font-size:11px;color:#c9d0db;margin:4px 0 0;text-align:right}#characterGuideBgmState:empty{display:none}
 #characterGuideBody{display:flex;align-items:flex-end;gap:8px;margin:8px 0}
 #characterGuidePortrait{width:30%;max-width:138px;height:clamp(96px,35vw,176px);object-fit:contain;object-position:bottom center;flex-shrink:0}
 #characterGuideBubble{position:relative;flex:1;min-width:0;background:#273445;border:1px solid #b6a171;border-radius:13px;padding:9px 11px;overflow-wrap:anywhere}
@@ -64,22 +65,36 @@ const style=`<style>
 .character-guide-highlight{outline:2px solid #f5dea0!important;outline-offset:3px;box-shadow:0 0 16px #e6d4a099}
 @media(max-width:340px){#characterGuide{padding:8px}#characterGuidePortrait{width:26%}#characterGuideBubble{padding:7px 8px}#characterGuideControls button{padding:5px 8px}}
 </style>`;
-const dialog='<dialog id="characterGuide" aria-labelledby="characterGuideChapter"><div id="characterGuideHeader"><strong id="characterGuideChapter"></strong><span id="characterGuideCount"></span></div><div id="characterGuideBody"><img id="characterGuidePortrait" alt=""><div id="characterGuideBubble"><div id="characterGuideSpeaker"></div><p id="characterGuideText" aria-live="polite"></p></div></div><div id="characterGuideControls"><button type="button" id="characterGuideClose">スキップ</button><button type="button" id="characterGuidePrev">戻る</button><button type="button" id="characterGuideNext">次へ</button></div></dialog>';
+const dialog='<dialog id="characterGuide" aria-labelledby="characterGuideChapter"><div id="characterGuideHeader"><strong id="characterGuideChapter"></strong><span id="characterGuideCount"></span><button type="button" id="characterGuideBgm" aria-pressed="false" aria-label="ガイドBGMを切り替える">♫ BGM OFF</button></div><p id="characterGuideBgmState" role="status"></p><audio id="characterGuideAudio" preload="none" loop></audio><div id="characterGuideBody"><img id="characterGuidePortrait" alt=""><div id="characterGuideBubble"><div id="characterGuideSpeaker"></div><p id="characterGuideText" aria-live="polite"></p></div></div><div id="characterGuideControls"><button type="button" id="characterGuideClose">スキップ</button><button type="button" id="characterGuidePrev">戻る</button><button type="button" id="characterGuideNext">次へ</button></div></dialog>';
 function guideScript(mode){
  return '<script>(()=>{const mode='+JSON.stringify(mode)+',key='+JSON.stringify(CHARACTER_GUIDE_KEY)+',home='+JSON.stringify(characterGuideLines())+',training='+JSON.stringify(characterGuideLines('training'))+',mission03='+JSON.stringify(characterGuideLines('mission03'))+';'+String.raw`
  if(window.top!==window)return;const $=id=>document.getElementById(id),panel=$('characterGuide'),openButton=$('characterGuideOpen');if(!panel)return;
  const read=k=>{for(const s of ['localStorage','sessionStorage'])try{if(window[s].getItem(key+k)==='1')return true}catch{}return false};
  const write=k=>{for(const s of ['localStorage','sessionStorage'])try{window[s].setItem(key+k,'1');return}catch{}};
  let items=[],i=0,focus=null,active='',busy=false;
+ const guideAudio=$('characterGuideAudio'),musicButton=$('characterGuideBgm'),musicState=$('characterGuideBgmState'),original=$('bgm'),guideTrack='https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/community-04.mp3';
+ let suspended=false,resumeOriginal=false,wanted=false,epoch=0;
+ function syncGuideMusic(){const on=!guideAudio.paused;musicButton.textContent=on?'♫ BGM ON':'♫ BGM OFF';musicButton.setAttribute('aria-pressed',String(on))}
+ function suppressOriginal(){if(!suspended||!original||original.paused)return;resumeOriginal=true;original.pause()}
+ original?.addEventListener('play',suppressOriginal);
+ function stopGuideMusic(){wanted=false;epoch++;guideAudio.pause();syncGuideMusic();musicState.textContent=''}
+ async function playGuideMusic(){const seq=++epoch;wanted=true;musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.24;try{await guideAudio.play();if(seq!==epoch){if(!wanted)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;wanted=false;syncGuideMusic();musicState.textContent='BGMを再生できませんでした。もう一度押してください。'}}
+ function beginGuideMusic(){suspended=true;resumeOriginal=!!original&&!original.paused;suppressOriginal();if(resumeOriginal)void playGuideMusic();else stopGuideMusic()}
+ function endGuideMusic(restore=true){if(!suspended)return;stopGuideMusic();suspended=false;const resume=resumeOriginal;resumeOriginal=false;if(restore&&resume&&original)original.play().catch(()=>{})}
+ for(const e of ['play','playing','pause','ended'])guideAudio.addEventListener(e,syncGuideMusic);
+ guideAudio.addEventListener('error',()=>{if(wanted){wanted=false;syncGuideMusic();musicState.textContent='音源を読み込めませんでした。もう一度押してください。'}});
+ musicButton.onclick=()=>{if(wanted||!guideAudio.paused)stopGuideMusic();else void playGuideMusic()};
+ window.addEventListener('pagehide',()=>endGuideMusic(false));
+ window.addEventListener('pageshow',e=>{if(e.persisted&&panel.open)beginGuideMusic()});
  function target(name){if(name==='PLAYER')return $('playerHub')?.querySelector('a.db-btn');if(name==='REAR LINE')return $('rearLineHome');if(name==='TRAINING')return $('trOpen');return [...document.querySelectorAll('nav article h2')].find(h=>h.textContent.trim()===name)?.closest('article')}
  function clearFocus(){focus?.classList.remove('character-guide-highlight');focus=null}
  function render(){const line=items[i];if(!line)return;clearFocus();if(active==='home'){focus=target(line.target);if(focus?.getClientRects().length){focus.classList.add('character-guide-highlight');focus.scrollIntoView({block:'start',behavior:'auto'})}}
  $('characterGuideChapter').textContent=line.title;$('characterGuideCount').textContent=(i+1)+' / '+items.length;$('characterGuideSpeaker').textContent=line.speaker;$('characterGuideText').textContent=line.copy;
  const img=$('characterGuidePortrait'),root='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/';img.onerror=()=>{img.onerror=null;img.src=root+'profile-icons/'+line.portrait+'.webp'};img.src=root+'pilots/'+line.portrait+'.webp';img.alt=line.speaker;
  $('characterGuidePrev').disabled=i===0;$('characterGuideNext').textContent=i===items.length-1?'完了':'次へ';panel.scrollTop=0}
- function close(){if(panel.open)panel.close();clearFocus();active='';if(openButton?.getClientRects().length)openButton.focus({preventScroll:true})}
- function start(kind){if(panel.open)return;items=kind==='training'?training:kind==='mission03'?mission03:home;active=kind;i=0;write(kind);render();panel.showModal();$('characterGuideNext').focus({preventScroll:true})}
- panel.addEventListener('close',clearFocus);panel.addEventListener('cancel',e=>{e.preventDefault();close()});$('characterGuideClose').onclick=close;
+ function close(){endGuideMusic();if(panel.open)panel.close();clearFocus();active='';if(openButton?.getClientRects().length)openButton.focus({preventScroll:true})}
+ function start(kind){if(panel.open)return;items=kind==='training'?training:kind==='mission03'?mission03:home;active=kind;i=0;write(kind);render();panel.showModal();beginGuideMusic();$('characterGuideNext').focus({preventScroll:true})}
+ panel.addEventListener('close',()=>{if(!panel.open){clearFocus();endGuideMusic()}});panel.addEventListener('cancel',e=>{e.preventDefault();close()});$('characterGuideClose').onclick=close;
  $('characterGuidePrev').onclick=()=>{if(i>0){i--;render()}};$('characterGuideNext').onclick=()=>{if(i+1>=items.length)close();else{i++;render()}};
  if(openButton)openButton.onclick=()=>start('home');
  if(mode==='home'){
