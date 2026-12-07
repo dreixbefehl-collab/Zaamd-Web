@@ -11,8 +11,12 @@ const cfg='wrangler-arena.local-test.jsonc',community='wrangler-community.arena-
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 // Generated loopback-only harness; no equivalent public production endpoint.
-await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
-export {CpuReplayVerifier};
+await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier as BaseVerifier} from './friend-worker.js';
+// Artificial asynchronous latency exposes the room-lock boundary reliably.
+// Actual search is still executed unchanged by the base verifier afterwards.
+export class CpuReplayVerifier extends BaseVerifier {
+ async fetch(request){if(new URL(request.url).pathname==='/arena-search')await new Promise(r=>setTimeout(r,2500));return super.fetch(request)}
+}
 export class FriendRoom extends BaseRoom {
  async fetch(request){
   const path=new URL(request.url).pathname;
@@ -239,14 +243,14 @@ try{
  let cpuAdvanced=false,checkedDuringSearch=false;
  for(let i=0;i<100;i++){
   const state=await inspect();
-  if(state.match?.job&&!checkedDuringSearch){const t=performance.now();await call(overlap[0],'status');assert.ok(performance.now()-t<8000,'human status blocked by isolated CPU search');checkedDuringSearch=true}
+  if(state.match?.job&&!checkedDuringSearch){const t=performance.now();await call(overlap[0],'status');assert.ok(performance.now()-t<2000,'human status blocked during isolated async search wait');checkedDuringSearch=true}
   if(state.match?.revision>=1){cpuAdvanced=true;break}
   if(state.match?.finish)throw Error('CPU arena unexpectedly ended '+JSON.stringify(state.match.finish));
   await pause(1000);
  }
- assert.ok(cpuAdvanced,'CPU first turn not completed');assert.ok(checkedDuringSearch,'CPU job not observed');assert.equal((await inspect()).slot.id,started.slot.id);
+ assert.ok(cpuAdvanced,'CPU first turn not completed');assert.ok(checkedDuringSearch,'CPU job not observed during injected async latency');assert.equal((await inspect()).slot.id,started.slot.id);
  await call(overlap[0],'leave');await call(overlap[1],'leave');
- console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status passed');
+ console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
