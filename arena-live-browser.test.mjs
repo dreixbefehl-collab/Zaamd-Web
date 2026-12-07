@@ -8,6 +8,7 @@ import {withArenaStartNotice} from './arena-start-notice.mjs';
 import {accountPage} from './player-page.mjs';
 import {withCharacterGuide,characterGuideLines} from './rear-line-character-guide.mjs';
 import {withHomeMenuGuide} from './rear-line-menu-guide.mjs';
+import {withRearMusic} from './rear-line-music.mjs';
 import {readFileSync} from 'node:fs';
 import {createLevelProgress} from './level-progress.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
@@ -195,6 +196,20 @@ try{
  await page.goto('https://arena.test/mission03');await page.evaluate(()=>finish('black'));assert.equal(await page.locator('#characterGuide').isVisible(),false);
  await page.evaluate(()=>finish('white'));await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'CPU戦・GAMER育成');await page.locator('#characterGuideClose').click();
  await page.evaluate(()=>finish('white'));assert.equal(await page.locator('#characterGuide').isVisible(),false);await context.close();
+ }
+ // Menu music: exercise the production transform and original music code in isolation.
+ {
+ const ctx=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+ await ctx.addInitScript(()=>{const states=new WeakMap();let activated=false;Object.defineProperty(HTMLMediaElement.prototype,'paused',{configurable:true,get(){return !states.get(this)}});document.addEventListener('click',()=>{activated=true},{capture:true});HTMLMediaElement.prototype.play=function(){if(!activated)return Promise.reject(new Error('autoplay blocked'));states.set(this,true);this.dispatchEvent(new Event('play'));return Promise.resolve()};HTMLMediaElement.prototype.pause=function(){const was=states.get(this);states.set(this,false);if(was)this.dispatchEvent(new Event('pause'))}});
+ const raw=readFileSync('index.html','utf8'),from=raw.indexOf("const audio=document.getElementById('bgm')"),to=raw.indexOf('const units=',from);assert.ok(from>=0&&to>from);
+ const mini='<html><head></head><body><button id="bgmToggle">BGM</button><button id="lcBGM">BGM</button><button id="gesture">操作</button><div id="trMusicName"></div><div id="lcMusicName"></div><audio id="bgm" preload="none"></audio><iframe id="rearLineHomeFrame"></iframe><script>(()=>{'+raw.slice(from,to)+'const units=[];})();</script></body></html>';
+ await ctx.route('**/*',route=>new URL(route.request().url()).pathname==='/music-test'?route.fulfill({contentType:'text/html; charset=utf-8',body:withRearMusic(mini,readFileSync('sound.html','utf8'))}):route.abort());
+ const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto('https://music.test/music-test');
+ await p.waitForFunction(()=>document.getElementById('rearMusicState').textContent.includes('最初の操作'));
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.rear-music.v1')).on),true);
+ await p.locator('#gesture').click();await p.waitForFunction(()=>!document.getElementById('bgm').paused);
+ await p.locator('#bgmToggle').click();assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.rear-music.v1')).on),false);
+ await p.reload();await p.locator('#gesture').click();assert.equal(await p.locator('#bgm').evaluate(a=>a.paused),true);await ctx.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
