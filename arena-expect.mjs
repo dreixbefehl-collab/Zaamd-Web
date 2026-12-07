@@ -110,3 +110,14 @@ export async function lockExpectBeforeBoard(storage,room,actorId){
  const stored=await storage.get(EXPECT_ACTIVE_KEY),state=expectStateForRoom(stored,room),next=markExpectViewed(state,actorId);
  if(next!==stored)await storage.put(EXPECT_ACTIVE_KEY,next);
 }
+
+// Capture terminal evidence while the authoritative room still exists, even when
+// leave/prune removed it from the active room map. Never infer a winner on expiry.
+export function captureExpectFinish(state,rooms,previous,now){
+ if(!state||state.settled||state.finish)return state;
+ const candidates=[...Object.values(rooms??{}),...Object.values(previous??{})].filter(r=>r.arenaBroadcast===true&&r.spectatorId===state.id);
+ const ended=candidates.find(r=>r.game?.battle?.result);
+ if(ended){const result=ended.game.battle.result;return {...state,finish:{result:{winner:result.winner,reason:result.reason},finishedAt:now}}}
+ if(candidates.length&&!Object.values(rooms??{}).some(r=>r.spectatorId===state.id))return {...state,finish:{result:null,finishedAt:now,reason:'room_expired'}};
+ return state;
+}

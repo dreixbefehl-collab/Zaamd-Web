@@ -8,7 +8,7 @@ import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.m
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
-import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard} from './arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
@@ -341,6 +341,7 @@ export class FriendRoom extends DurableObject {
     if(old===null||old>due)await this.ctx.storage.setAlarm(due);
   }
   async save(rooms,previous,now,extra={}){
+    if(arenaEnabled(this.env)){const stored=await this.ctx.storage.get(EXPECT_ACTIVE_KEY);const next=captureExpectFinish(stored,rooms,previous,now);if(next!==stored)extra[EXPECT_ACTIVE_KEY]=next}
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra);
     if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY])}catch(e){console.warn('arena push failed',String(e))}
     const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity);
