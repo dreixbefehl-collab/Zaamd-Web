@@ -240,6 +240,8 @@ try{
   await good(post('/arena-api',{action:'cpu-entry',mode:'publish',owner:ownerId,entry},cookie));
  }
  const inspect=async()=>(await good(post('/__arena-inspect',{}))).body;
+ // Ensure three distinct fresh anonymous viewers in addition to the two owners.
+ for(let i=0;i<3;i++)await good(post('/rear-presence',{status:'waiting'},await guest()));
  await good(post('/rear-presence',{status:'waiting'},member));
  await good(post('/rear-presence',{status:'waiting'},wc));
  // First presence may have recorded no pair, so clear only that fixture cooldown,
