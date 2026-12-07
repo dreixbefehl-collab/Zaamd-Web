@@ -39,12 +39,10 @@ import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance} from '
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
-import {createGamerProofJob} from './friend-gamer-proof-job.mjs';
-import {gamerSafeFocus} from './friend-cpu-safefocus.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
-import {legal,applyBattle,applyKnownLegalBattle,ranges,top,other} from './friend-battle.mjs';
-const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','missionTicket','missionClaim','logout','delete']);
+import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
+const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim','logout','delete']);
 const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
@@ -184,7 +182,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{gamerOnly:this.env.GAMER_SAFEFOCUS_ENABLED==='1'});
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1'});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
@@ -299,21 +297,10 @@ async function smallBody(request,limit=512){
 export class CpuReplayVerifier extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
-  if(request.method!=='POST'||!['/verify','/verify-v2'].includes(path))return json({error:'not_found'},404);
+  if(request.method!=='POST'||path!=='/verify')return json({error:'not_found'},404);
   const body=await smallBody(request,262144);if(!body)return json({verified:false,reason:'invalid_input'},400);
-  const engine={transition,legal,applyBattle,ranges,top,other,advancePlacement,applyKnownLegalBattle};
-  if(path==='/verify')return json(verifyCpuReplay(engine,body.ticket,body.events));
-  // Internal route only, reached after account authentication and ticket lookup.
-  // Keep the original proof immutable; process at most one search per request.
-  this.gamerProofJob??=createGamerProofJob(this.ctx.storage,engine,b=>gamerSafeFocus(engine,b,{budget:120000}).move);
-  const started=body.events===undefined?await this.gamerProofJob.inspect(body.ticket):await this.gamerProofJob.start(body.ticket,body.events);
-  if(started.error)return json(started,409);
-  await this.ctx.storage.setAlarm(body.ticket.expiresAt);
-  if(started.done)return json(started);
-  const result=await this.gamerProofJob.advance(body.ticket);
-  return json(result,result.error?409:200);
+  return json(verifyCpuReplay({transition,legal,applyBattle,ranges,top,other,advancePlacement},body.ticket,body.events));
  }
- async alarm(){await this.ctx.storage.deleteAll();this.gamerProofJob=null}
 }
 // Social participation must never prevent a game page from loading.
 async function presencePage(request,env,html,headers){
@@ -531,7 +518,7 @@ export default {
         if(!(await env.TEST_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         if(['register','login','delete'].includes(action)&&!(await env.ATTEMPT_LIMIT.limit({key:ip})).success)return json({error:"rate_limit"},429);
         const cookie=readSession(request);
-        if(['cpuTicket','cpuClaim','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
+        if(['cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim'].includes(action)&&!cookie)return json({error:'invalid_credential'},401);
         const body=await smallBody(request,action==='cpuClaim'?240000:2048);if(!body)return json({error:"invalid_input"},400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
@@ -542,9 +529,10 @@ export default {
         if(action==='missionClaim'){
           if(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
         }
+        if(action==='cpuClear'&&(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)))return json({error:'invalid_input'},400);
         if(action==='cpuClaim'){
           if(!cookie)return json({error:'invalid_credential'},401);
-          if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||Object.keys(body).some(k=>!['id','events'].includes(k))||(body.events!==undefined&&(!Array.isArray(body.events)||!body.events.length||body.events.length>5000)))return json({error:'invalid_input'},400);
+          if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);
           const internal=(name,data)=>stub.fetch("https://internal/account/"+name,{method:"POST",body:JSON.stringify(data),headers});
           const ctx=await internal('cpuProofContext',{id:body.id});
           if(!ctx.ok)return ctx;
@@ -552,14 +540,9 @@ export default {
           if(context.receipt)return json({receipt:context.receipt});
           if(!context.ticket||!context.lease)return json({error:'unavailable'},503);
           const verifier=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName(context.ticket.id));
-          const v2=context.ticket.version===2;
-          if(!v2&&body.events===undefined)return json({error:'invalid_input'},400);
-          const proof=await verifier.fetch(v2?"https://internal/verify-v2":"https://internal/verify",{method:"POST",body:JSON.stringify({ticket:context.ticket,events:body.events})});
-          if(!proof.ok){if(v2&&proof.status===409)return json(await proof.json(),409);return json({error:'unavailable'},503)}
-          const result=await proof.json();
-          if(v2&&result.pending)return json({pending:true,processed:result.processed,slices:result.slices},202);
-          if(v2&&!result.done)return json({error:'unavailable'},503);
-          const verdict=v2?result.verdict:result;
+          const proof=await verifier.fetch("https://internal/verify",{method:"POST",body:JSON.stringify({ticket:context.ticket,events:body.events})});
+          if(!proof.ok)return json({error:'unavailable'},503);
+          const verdict=await proof.json();
           return await internal('cpuProofSettle',{id:body.id,lease:context.lease,verdict});
         }
         return await stub.fetch("https://internal/account/"+action,{method:"POST",body:JSON.stringify(body),headers});
