@@ -1,3 +1,4 @@
+import {withSharedBgmPreference} from './shared-bgm.mjs';
 // Reuse the single menu/battle audio element; media remains on GitHub Pages.
 export function soundCatalog(html){
  return [...html.matchAll(/data-file="([^"]+)" data-title="([^"]+)"/g)].map(([,file,title])=>({file,title}));
@@ -12,27 +13,31 @@ export function withRearMusic(html,soundHtml){
  replace('<iframe id="rearLineHomeFrame"',markup+'<iframe id="rearLineHomeFrame"');
  replace("audio.loop=scene==='menu';if(scene==='menu'){audio.src=encodeURIComponent(menuTrack);currentBattle=null}","audio.loop=scene==='menu'&&rearMode==='repeat';if(scene==='menu'){rearMenuSource();currentBattle=null}");
  replace("if(musicScene==='battle'&&musicEnabled){battleSource();audio.play().catch(()=>{musicEnabled=false;sync()})}","if(musicScene==='battle'&&musicEnabled){battleSource();audio.play().catch(()=>{musicEnabled=false;sync()})}else if(musicScene==='menu'&&musicEnabled&&rearMode!=='repeat'){rearStep(1,true)}");
- replace("musicEnabled=false;audio.pause();sync();musicLabel();return}musicEnabled=true;","rearWanted=false;rearPending=false;rearEpoch++;musicEnabled=false;audio.pause();rearSave();sync();musicLabel();return}rearWanted=true;rearPending=false;musicEnabled=true;rearSave();");
+ replace("audio.paused?'♫ BGM OFF':'♫ BGM ON';b.setAttribute('aria-pressed',String(!audio.paused))","window.ZaamdBgm.get()?'♫ BGM ON':'♫ BGM OFF';b.setAttribute('aria-pressed',String(window.ZaamdBgm.get()))");
+ const toggleStart=html.indexOf('async function toggleMusic(){'),toggleEnd=html.indexOf('for(const b of musicButtons)b.addEventListener',toggleStart);
+ if(toggleStart<0||toggleEnd<0)throw Error('REAR MUSIC toggle marker');
+ html=html.slice(0,toggleStart)+'async function toggleMusic(){window.ZaamdBgm.set(!window.ZaamdBgm.get())}'+html.slice(toggleEnd);
+ html=html.replaceAll("audio.play().catch(()=>{musicEnabled=false;sync()})","void rearStart()");
  const source=[
   'const rearTracks='+JSON.stringify(catalog).replace(/</g,'\\u003c')+';',
   'const rearKey="zaamd-web.rear-music.v1",rearSelect=document.getElementById("rearMusicTrack"),rearModeSelect=document.getElementById("rearMusicMode"),rearPlay=document.getElementById("rearMusicPlay"),rearState=document.getElementById("rearMusicState");',
-  'let rearIndex=0,rearMode="repeat",rearWanted=true,rearHistory=[],rearQueue=[],rearEpoch=0,rearPending=false;',
-  'try{const saved=JSON.parse(localStorage.getItem(rearKey)||"null");if(saved){const i=rearTracks.findIndex(t=>t.file===saved.file);if(i>=0)rearIndex=i;if(["repeat","all","shuffle"].includes(saved.mode))rearMode=saved.mode;rearWanted=saved.on!==false}}catch{}',
+  'let rearIndex=0,rearMode="repeat",rearWanted=window.ZaamdBgm.get(),rearHistory=[],rearQueue=[],rearEpoch=0,rearPending=false;',
+  'try{const saved=JSON.parse(localStorage.getItem(rearKey)||"null");if(saved){const i=rearTracks.findIndex(t=>t.file===saved.file);if(i>=0)rearIndex=i;if(["repeat","all","shuffle"].includes(saved.mode))rearMode=saved.mode;}}catch{}',
   'function rearSave(){try{localStorage.setItem(rearKey,JSON.stringify({file:rearTracks[rearIndex].file,mode:rearMode,on:rearWanted}))}catch{}}',
   'function rearMenuSource(){audio.loop=rearMode==="repeat";const src=rearTracks[rearIndex].file.split("/").map(encodeURIComponent).join("/");if(audio.getAttribute("src")!==src)audio.src=src;rearSelect.value=String(rearIndex);rearModeSelect.value=rearMode;}',
-  'function rearSync(){const playing=musicScene==="menu"&&!audio.paused;rearPlay.textContent=playing?"Ⅱ 停止":"▶ 再生";rearPlay.setAttribute("aria-pressed",String(playing));rearState.textContent=playing?"再生中： "+rearTracks[rearIndex].title:"BGM OFF";}',
-  'async function rearStart(){const epoch=++rearEpoch;rearWanted=true;rearSave();if(document.getElementById("characterGuide")?.open){rearPending=true;return}rearPending=false;musicEnabled=true;try{await audio.play()}catch{if(epoch!==rearEpoch)return;musicEnabled=false;rearPending=rearWanted;sync();rearSync();rearState.textContent="BGM ON：最初の操作で再生します。"}}',
+  'function rearSync(){const playing=musicScene==="menu"&&!audio.paused;rearPlay.textContent=rearWanted?"Ⅱ 停止":"▶ 再生";rearPlay.setAttribute("aria-pressed",String(rearWanted));rearState.textContent=playing?"再生中： "+rearTracks[rearIndex].title:rearWanted?"BGM ON：再生待ち":"BGM OFF";}',
+  'async function rearStart(){if(!rearWanted)return;const epoch=++rearEpoch;musicEnabled=true;if(document.getElementById("characterGuide")?.open){rearPending=true;sync();rearSync();return}if(musicScene==="battle"&&!currentBattle)battleSource();rearPending=false;try{await audio.play();if(!rearWanted||document.getElementById("characterGuide")?.open)audio.pause();}catch{if(epoch!==rearEpoch)return;rearPending=rearWanted;sync();rearSync();rearState.textContent="BGM ON：最初の操作で再生します。"}}',
   'function rearChoose(index,play){if(musicScene!=="menu"||!rearTracks[index])return;rearIndex=index;rearMenuSource();rearSave();if(play)void rearStart();else rearSync();}',
   'function rearStep(direction,ended=false){if(musicScene!=="menu")return;let index;if(rearMode==="shuffle"){if(direction<0&&rearHistory.length){index=rearHistory.pop();rearQueue.unshift(rearIndex)}else{if(!rearQueue.length){rearQueue=rearTracks.map((_,i)=>i).filter(i=>i!==rearIndex);for(let j=rearQueue.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[rearQueue[j],rearQueue[k]]=[rearQueue[k],rearQueue[j]]}}index=rearQueue.shift()??rearIndex;rearHistory.push(rearIndex);if(rearHistory.length>rearTracks.length*2)rearHistory.shift()}}else index=(rearIndex+direction+rearTracks.length)%rearTracks.length;rearChoose(index,musicEnabled||ended);}',
   'for(const [i,t] of rearTracks.entries()){const option=document.createElement("option");option.value=String(i);option.textContent=t.title;rearSelect.append(option)}',
   'rearMenuSource();rearSync();rearSelect.onchange=()=>{rearQueue=[];rearHistory=[];rearChoose(Number(rearSelect.value),musicEnabled)};',
   'rearModeSelect.onchange=()=>{rearMode=rearModeSelect.value;rearQueue=[];rearHistory=[];if(musicScene==="menu")audio.loop=rearMode==="repeat";rearSave()};',
   'document.getElementById("rearMusicPrev").onclick=()=>rearStep(-1);document.getElementById("rearMusicNext").onclick=()=>rearStep(1);',
-  'rearPlay.onclick=()=>{if(musicScene!=="menu")return;if(musicEnabled){rearEpoch++;void toggleMusic()}else void rearStart()};',
-  'for(const event of ["play","pause","ended","playing"])audio.addEventListener(event,rearSync);audio.addEventListener("error",()=>{if(musicScene==="menu"){musicEnabled=false;sync();rearSync();rearState.textContent="音源を読み込めませんでした。"}});',
-  'window.addEventListener("pagehide",()=>{audio.pause()});window.addEventListener("pageshow",e=>{if(e.persisted&&musicEnabled)audio.play().catch(()=>{musicEnabled=false;sync();rearSync()})});',
-  'function rearInitial(){if(rearWanted)void rearStart()}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",rearInitial,{once:true});else queueMicrotask(rearInitial);document.addEventListener("click",e=>{if(rearPending&&rearWanted&&!document.getElementById("characterGuide")?.open&&!e.target.closest("#characterGuide,#bgmToggle,#lcBGM,#rearMusicPlayer"))void rearStart()});window.addEventListener("zaamd-character-guide-close",()=>{if(rearPending&&rearWanted)void rearStart()});'
+  'rearPlay.onclick=()=>{if(musicScene!=="menu")return;void toggleMusic()};',
+  'for(const event of ["play","pause","ended","playing"])audio.addEventListener(event,rearSync);audio.addEventListener("error",()=>{if(musicScene==="menu"){rearPending=rearWanted;sync();rearSync();rearState.textContent="音源を読み込めませんでした。"}});',
+  'window.addEventListener("pagehide",()=>{rearEpoch++;audio.pause()});',
+  'function rearApply(on){rearWanted=on;musicEnabled=on;rearSave();if(on)void rearStart();else{rearEpoch++;rearPending=false;audio.pause()}sync();rearSync();musicLabel()}window.ZaamdBgm.subscribe(rearApply);function rearInitial(){rearApply(window.ZaamdBgm.get())}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",rearInitial,{once:true});else queueMicrotask(rearInitial);document.addEventListener("click",e=>{if(rearPending&&rearWanted&&!document.getElementById("characterGuide")?.open&&!e.target.closest("#characterGuide,#bgmToggle,#lcBGM,#rearMusicPlayer"))void rearStart()});window.addEventListener("zaamd-character-guide-close",()=>{if(rearPending&&rearWanted)void rearStart()});'
  ].join('\n');
  replace("audio.addEventListener('pause',musicLabel);const units=", "audio.addEventListener('pause',musicLabel);"+source+"const units=");
- return html;
+ return withSharedBgmPreference(html);
 }
