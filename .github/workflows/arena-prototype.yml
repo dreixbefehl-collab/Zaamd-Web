@@ -36,6 +36,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: CHROME_BIN="$(command -v google-chrome)" node arena-live-browser.test.mjs
       - run: CHROME_BIN="$(command -v google-chrome)" node arena-intro-browser.test.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node friend-pvp-mobile-ui.test.mjs
 
   worker:
     runs-on: ubuntu-latest
