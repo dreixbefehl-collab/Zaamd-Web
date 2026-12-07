@@ -1607,3 +1607,6 @@
 
 
 - 2026-12-07 候補CI47840018211 regression/worker合格、mobileは追加試験で旧CSSのみ残る#rearChatListのDOM待ちtimeout。現行交流コメントは#rearChatフォーム、#rearChatList自体は未使用と実HTML確認。候補 bdf259173f38dc3481cb89e296d8b5abc07aa2ed で試験を実DOMに整合（現行フォーム存在、旧リスト不存在）、一覧末端touchによる親スクロールassertは維持。ARENA中央touchは前候補合格および今回ログで追加REAR LINE試験まで到達。最新CI []。main未変更、公開前。
+
+
+- 2026-12-08 JST チャット閲覧不能から制作引き継ぎ再開。最終候補 bdf259173f38dc3481cb89e296d8b5abc07aa2ed のCI47841094093全4ジョブ成功（mobile146704643830、dry-run146704644245、worker146704644284、regression146704644319）。mainとの差分4ファイル（refresh-guard.mjs、rear-line-preview.mjs、arena-live-browser.test.mjs、arena-lobby.test.mjs）、6コミット先行・分岐なしを確認。ユーザーの前回公開指示および今回再開指示に基づき main 3c179f1cbc3b35cf619a74ddedf835e44310a448 → bdf259173f38dc3481cb89e296d8b5abc07aa2ed を期待SHA付き非force更新成功。Worker/Pagesの公開完了は未確認（直後の取得は候補CIのみ）。次は公開workflow完了の確認、スマホ実機でARENA中央/REAR LINE一覧の通常スクロールと引っ張り更新抑制を確認。CPU・ポイント・データ変更なし、外部YouTube iframeや全機種の実機確認は未実施。
