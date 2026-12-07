@@ -1,0 +1,8 @@
+// Release switches are server configuration only. Keep settlement enabled
+// while pausing new broadcasts; do not use the test switches in production.
+export const arenaPrerequisites=env=>env.REAR_SOCIAL_ENABLED==='1'&&env.REAR_HOME_PREVIEW==='1'&&env.GAMER_SAFEFOCUS_ENABLED==='1'&&env.LEVEL_SELECT_ENABLED==='1';
+export const arenaEnabled=env=>arenaPrerequisites(env)&&(env.ARENA_RELEASE_ENABLED==='1'||env.ARENA_PREVIEW_ENABLED==='1');
+export const expectEnabled=env=>arenaEnabled(env)&&(env.ARENA_RELEASE_ENABLED==='1'||env.ARENA_PREVIEW_ENABLED==='1'&&env.ARENA_EXPECT_TEST_ENABLED==='1');
+export const cpuArenaEnabled=env=>expectEnabled(env)&&(env.ARENA_RELEASE_ENABLED==='1'?env.ARENA_CPU_RELEASE_ENABLED==='1':env.ARENA_CPU_TEST_ENABLED==='1');
+export const arenaAcceptsNew=env=>arenaEnabled(env)&&env.ARENA_PAUSE_NEW!=='1';
+export const cpuArenaAcceptsNew=env=>cpuArenaEnabled(env)&&arenaAcceptsNew(env)&&env.ARENA_CPU_PAUSE_NEW!=='1';
