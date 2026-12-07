@@ -1,0 +1,39 @@
+name: Gamer lightweight release gate
+on:
+  push:
+    branches: [qa/gamer-safefocus]
+    paths:
+      - player-cpu-light-reward.test.mjs
+      - friend-gamer-light-ui.test.mjs
+      - .github/workflows/gamer-light.yml
+permissions:
+  contents: read
+jobs:
+  reward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node player-cpu-light-reward.test.mjs
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-integration.test.mjs
+          node player-mission-service.test.mjs
+          node friend-cpu.test.mjs
+          node --check friend-worker.js
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node friend-gamer-light-ui.test.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node friend-gamer-preview.test.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node friend-cpu-win-ui.test.mjs
