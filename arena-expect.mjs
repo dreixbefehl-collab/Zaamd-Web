@@ -1,0 +1,99 @@
+// Pure, server-side EXPECT accounting foundation. No public endpoint yet.
+// Commit ledger and player records together in a single authoritative transaction.
+export const EXPECT_WINDOW_MS=30000,CHIP_DAILY_LIMIT=50,NO_CONTEST_MS=300000;
+const dayAt=now=>Math.floor(now/86400000);
+const integer=n=>Number.isSafeInteger(n)&&n>=0;
+const balance=(p,key)=>integer(p?.[key])?p[key]:0;
+const entry=(state,id)=>Object.hasOwn(state.entries,id)?state.entries[id]:null;
+const own=(state,id)=>Object.values(state.participants).includes(id);
+const currencyKey=c=>c==='CHIP'?'chips':c==='EXPECT'?'expect':null;
+const validSide=s=>s==='white'||s==='black';
+const fail=error=>({ok:false,error});
+const plus=(a,b)=>{if(!integer(a)||!integer(b)||!integer(a+b))throw Error('expect_balance_overflow');return a+b};
+export function newExpectMatch(id,startedAt,participants){
+ if(typeof id!=='string'||!id||!integer(startedAt))throw Error('invalid_expect_match');
+ return {id,startedAt,participants:{white:participants?.white??null,black:participants?.black??null},entries:{},settled:null};
+}
+export function expectWallet(player,now){
+ const used=player?.expectChipDay?.day===dayAt(now)&&integer(player.expectChipDay.used)?player.expectChipDay.used:0;
+ return {chips:balance(player,'chips'),expect:balance(player,'expect'),chipAllowance:Math.max(0,CHIP_DAILY_LIMIT-used)};
+}
+function eligible(state,p){return !!p?.id&&!state.settled&&!own(state,p.id)}
+// A first introduction begins ONE personal 30s window. Reopening cannot reset it.
+export function openExpectIntro(state,player,now){
+ if(!eligible(state,player))return {state,eligible:false,remainingMs:0};
+ const prior=entry(state,player.id),wallet=expectWallet(player,now);
+ if(prior?.viewed||prior?.stake||Math.min(wallet.chips,wallet.chipAllowance)===0&&wallet.expect===0)return {state,eligible:false,remainingMs:0,wallet};
+ const openedAt=prior?.openedAt??now,remainingMs=Math.max(0,openedAt+EXPECT_WINDOW_MS-now);
+ const next=prior?state:{...state,entries:{...state.entries,[player.id]:{openedAt,viewed:false,stake:null}}};
+ return {state:next,eligible:remainingMs>0,remainingMs,wallet};
+}
+// Must be called before EVERY first board exposure, including ordinary REAR LINE.
+// Store by registered account ID, not socket/browser. No unlock on reconnect.
+export function markExpectViewed(state,playerId){
+ if(!playerId||state.settled)return state;
+ const prior=entry(state,playerId);
+ if(prior?.viewed)return state;
+ return {...state,entries:{...state.entries,[playerId]:{...(prior??{openedAt:null,stake:null}),viewed:true}}};
+}
+export function placeExpect(state,player,input,now){
+ if(!eligible(state,player))return fail('ineligible');
+ const prior=entry(state,player.id),key=currencyKey(input?.currency),amount=input?.amount;
+ if(!prior||prior.viewed||prior.stake||!integer(prior.openedAt)||now<prior.openedAt||now-prior.openedAt>=EXPECT_WINDOW_MS)return fail('closed');
+ if(!key||!validSide(input?.side)||!Number.isSafeInteger(amount)||amount<=0)return fail('invalid_input');
+ const wallet=expectWallet(player,now);
+ if(amount>balance(player,key))return fail('insufficient_balance');
+ if(key==='chips'&&amount>wallet.chipAllowance)return fail('chip_daily_limit');
+ // Ensure the maximum individual return is representable; settlement also checks
+ // overflow with current balances. No clamping that would silently lose points.
+ if(key==='expect'&&!integer(wallet.expect+amount)||key==='chips'&&!integer(wallet.expect+amount))return fail('balance_limit');
+ const nextPlayer={...player,[key]:balance(player,key)-amount};
+ if(key==='chips')nextPlayer.expectChipDay={day:dayAt(now),used:CHIP_DAILY_LIMIT-wallet.chipAllowance+amount};
+ const stake={currency:input.currency,amount,side:input.side};
+ const next={...state,entries:{...state.entries,[player.id]:{...prior,stake}}};
+ return {ok:true,state:next,player:nextPlayer,stake};
+}
+// Only server-owned finish information is accepted by the eventual integration.
+// Timeout/ambiguous draw and vanished rooms are deliberately unclassified until
+// their policy is agreed; never manufacture a winner or pay on a client report.
+export function classifyHumanExpect(state,result,finishedAt){
+ if(!integer(finishedAt)||finishedAt<state.startedAt||!validSide(result?.winner))return fail('invalid_result');
+ if(['平行線','時間切れ','3回タイムアウト'].includes(result.reason))return fail('needs_policy');
+ const voluntary=['投了','相手退出'].includes(result.reason);
+ if(!voluntary&&!['王冠3','30往復・王冠差','合法な行動なし'].includes(result.reason))return fail('needs_policy');
+ return {ok:true,outcome:voluntary&&finishedAt-state.startedAt<NO_CONTEST_MS?{kind:'NO_CONTEST',winner:null,voluntary:true,finishedAt}:{kind:'DECIDED',winner:result.winner,voluntary,finishedAt}};
+}
+// Pure atomic plan. Return new player records and a once-only receipt together.
+// Missing affected account is an explicit failure, never a silently lost stake.
+export function settleHumanExpect(state,players,result,finishedAt){
+ if(state.settled)return {ok:true,alreadySettled:true,state,players,receipt:state.settled};
+ const classified=classifyHumanExpect(state,result,finishedAt);if(!classified.ok)return classified;
+ const outcome=classified.outcome,next=structuredClone(players),receipts=[];
+ const find=id=>next.find(p=>p.id===id);
+ const credit=(id,chip,expect,reason)=>{
+  if(!id||(!chip&&!expect))return true;
+  const p=find(id);if(!p)return false;
+  // Refund is not newly earned CHIP, so do not call addChips/monthly rankings.
+  p.chips=plus(balance(p,'chips'),chip);p.expect=plus(balance(p,'expect'),expect);
+  receipts.push({playerId:id,chip,expect,reason});return true;
+ };
+ try{
+  for(const [id,e] of Object.entries(state.entries)){
+   const s=e.stake;if(!s)continue;
+   if(!find(id))return fail('missing_account');
+   if(outcome.kind==='NO_CONTEST'){
+    if(!credit(id,s.currency==='CHIP'?s.amount:0,s.currency==='EXPECT'?s.amount:0,'refund'))return fail('missing_account');
+   }else if(s.side===outcome.winner){
+    if(!credit(id,s.currency==='CHIP'?s.amount:0,s.currency==='CHIP'?s.amount:plus(s.amount,s.amount),'correct'))return fail('missing_account');
+   }
+  }
+  // Provisional no-contest awards: zero for both. No reward farming from early exits.
+  if(outcome.kind==='DECIDED'){
+   const loser=outcome.winner==='white'?'black':'white';
+   if(!credit(state.participants[outcome.winner],0,5,'winner'))return fail('missing_account');
+   if(!outcome.voluntary&&!credit(state.participants[loser],0,3,'completed'))return fail('missing_account');
+  }
+ }catch(e){if(e.message==='expect_balance_overflow')return fail('balance_limit');throw e}
+ const receipt={...outcome,credits:receipts};
+ return {ok:true,alreadySettled:false,state:{...state,settled:receipt},players:next,receipt};
+}

@@ -1,0 +1,46 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,classifyHumanExpect} from './arena-expect.mjs';
+const start=1000,make=()=>newExpectMatch('match',start,{white:'white',black:'black'}),player=(id,chips=100,expect=20)=>({id,chips,expect,monthlyChip:{month:'test',earned:19}});
+const stake=(state,p,currency,amount,side,now=2000)=>placeExpect(openExpectIntro(state,p,now).state,p,{currency,amount,side},now);
+test('one 30 second intro, viewed lock survives reopen and participants cannot stake',()=>{
+ const s=make(),p=player('viewer'),o=openExpectIntro(s,p,2000);assert.equal(o.remainingMs,30000);
+ assert.equal(openExpectIntro(o.state,p,31000).remainingMs,1000);
+ assert.equal(placeExpect(o.state,p,{currency:'CHIP',amount:1,side:'white'},32000).error,'closed');
+ assert.equal(openExpectIntro(markExpectViewed(s,p.id),p,2000).eligible,false);
+ assert.equal(openExpectIntro(markExpectViewed(o.state,p.id),p,2001).eligible,false);
+ assert.equal(openExpectIntro(s,player('white'),2000).eligible,false);
+ assert.equal(openExpectIntro(s,player('empty',0,0),2000).eligible,false);
+ assert.equal(openExpectIntro(s,player('expectOnly',0,4),2000).eligible,true);
+ assert.equal(openExpectIntro(s,null,2000).eligible,false);
+});
+test('positive integers, balance, one stake per match, cumulative 50 CHIP across matches and daily reset',()=>{
+ let s=make(),p=player('viewer'),o=openExpectIntro(s,p,2000);
+ for(const amount of [0,-1,1.5,NaN,Infinity])assert.equal(placeExpect(o.state,p,{currency:'CHIP',amount,side:'white'},2000).error,'invalid_input');
+ assert.equal(placeExpect(o.state,p,{currency:'EXPECT',amount:21,side:'white'},2000).error,'insufficient_balance');
+ assert.equal(placeExpect(o.state,p,{currency:'CHIP',amount:51,side:'white'},2000).error,'chip_daily_limit');
+ const r=placeExpect(o.state,p,{currency:'CHIP',amount:40,side:'white'},2000);assert.ok(r.ok);assert.equal(r.player.chips,60);assert.equal(expectWallet(r.player,2000).chipAllowance,10);
+ assert.equal(placeExpect(r.state,r.player,{currency:'CHIP',amount:1,side:'white'},2001).error,'closed');
+ const next=newExpectMatch('next',3000,{});
+ assert.equal(stake(next,r.player,'CHIP',11,'white',4000).error,'chip_daily_limit');
+ assert.ok(stake(next,r.player,'CHIP',10,'white',4000).ok);assert.equal(expectWallet(r.player,86400000).chipAllowance,50);assert.equal(p.chips,100);
+});
+test('correct CHIP returns original plus EXPECT, correct EXPECT doubles, wrong bets lost; normal early result, once only',()=>{
+ let s=make(),players=[player('white'),player('black'),player('c'),player('e'),player('wrong'),player('wrongE')];
+ for(const [id,c,a,side] of [['c','CHIP',10,'white'],['e','EXPECT',10,'white'],['wrong','CHIP',5,'black'],['wrongE','EXPECT',5,'black']]){
+  const i=players.findIndex(p=>p.id===id),r=stake(s,players[i],c,a,side);assert.ok(r.ok);s=r.state;players[i]=r.player;
+ }
+ const result=settleHumanExpect(s,players,{winner:'white',reason:'王冠3'},3000);assert.ok(result.ok);assert.deepEqual(result.players.map(p=>[p.id,p.chips,p.expect]),[['white',100,25],['black',100,23],['c',100,30],['e',100,30],['wrong',95,20],['wrongE',100,15]]);
+ assert.equal(result.players[2].monthlyChip.earned,19);assert.equal(expectWallet(result.players[2],3000).chipAllowance,40);
+ const again=settleHumanExpect(result.state,result.players,{winner:'white',reason:'王冠3'},3000);assert.ok(again.alreadySettled);assert.deepEqual(again.players,result.players);assert.equal(players[2].chips,90);
+});
+test('early voluntary exit refunds both currencies, exact five minutes is decisive, no refund resets CHIP daily cap',()=>{
+ let s=make(),a=stake(s,player('c'),'CHIP',10,'white'),b=stake(a.state,player('e'),'EXPECT',10,'black');s=b.state;
+ const players=[player('white'),player('black'),a.player,b.player];
+ const out=settleHumanExpect(s,players,{winner:'white',reason:'相手退出'},300999);assert.ok(out.ok);assert.equal(out.receipt.kind,'NO_CONTEST');assert.deepEqual(out.players.map(p=>[p.chips,p.expect]),[[100,20],[100,20],[100,20],[100,20]]);assert.equal(expectWallet(out.players[2],300999).chipAllowance,40);
+ const decided=settleHumanExpect(s,players,{winner:'white',reason:'投了'},301000);assert.ok(decided.ok);assert.deepEqual(decided.players.map(p=>[p.chips,p.expect]),[[100,25],[100,20],[100,30],[100,10]]);
+ assert.equal(classifyHumanExpect(s,{winner:'white',reason:'時間切れ'},301000).error,'needs_policy');assert.equal(classifyHumanExpect(s,{winner:'white',reason:'平行線'},301000).error,'needs_policy');
+});
+test('missing account and overflow fail without partial mutation',()=>{
+ const s=make(),r=stake(s,player('c'),'CHIP',10,'white');const p=[player('white'),player('black')];assert.equal(settleHumanExpect(r.state,p,{winner:'white',reason:'王冠3'},3000).error,'missing_account');
+ const list=[player('white'),player('black'),{...r.player,expect:Number.MAX_SAFE_INTEGER}];const before=structuredClone(list);assert.equal(settleHumanExpect(r.state,list,{winner:'white',reason:'王冠3'},3000).error,'balance_limit');assert.deepEqual(list,before);assert.equal(r.state.settled,null);
+});
