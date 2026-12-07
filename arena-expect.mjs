@@ -159,3 +159,10 @@ export function ownExpectReceipt(state,player,now){
  const outcome=state.settled?(state.settled.kind==='NO_CONTEST'?'NO_CONTEST':state.settled.winner===stake.side?'CORRECT':'INCORRECT'):state.finish?'PENDING':'ACTIVE';
  return {accepted:true,stake:{...stake},outcome,credit:{chip:credit?.chip??0,expect:credit?.expect??0},wallet:expectWallet(player,now)};
 }
+
+// Current balance, not lifetime winnings. Public rows omit private identifiers.
+export function expectRanking(players,now,actorId=null){
+ const rows=players.filter(p=>now-p.lastActive<180*86400000&&balance(p,'expect')>0).sort((a,b)=>balance(b,'expect')-balance(a,'expect')||a.createdAt-b.createdAt||a.id.localeCompare(b.id));
+ const rank=rows.findIndex(p=>p.id===actorId),actor=players.find(p=>p.id===actorId&&now-p.lastActive<180*86400000);
+ return {top:rows.slice(0,10).map((p,i)=>({rank:i+1,name:p.name,expect:balance(p,'expect')})),self:actor?{rank:rank<0?null:rank+1,expect:balance(actor,'expect')}:null};
+}
