@@ -38,7 +38,7 @@ try{
  const frame=a.frames().find(f=>f.url().includes('/practice?'));assert.ok(frame);
  await frame.waitForFunction(()=>!starting&&!busy&&game?.phase==='rps');
  assert.equal(await frame.evaluate(()=>localDifficulty),'HARD');assert.deepEqual(tickets,[{difficulty:'HARD'}]);
- await frame.locator('#cpuDifficulty').selectOption('NORMAL');await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='NORMAL');assert.equal(tickets.length,0);
+ await frame.locator('#cpuDifficulty').selectOption('NORMAL');await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='NORMAL');assert.deepEqual(tickets,[{difficulty:'HARD'},{difficulty:'NORMAL'}]);
  await frame.locator('#cpuDifficulty').selectOption('GAMER');await frame.waitForFunction(()=>!starting&&!busy&&localDifficulty==='GAMER');
  assert.deepEqual(tickets,[{difficulty:'HARD'},{difficulty:'NORMAL'},{difficulty:'GAMER'}]);
  const request=async(action,data)=>frame.evaluate(async({action,data})=>{window.fixtureAt+=1;await run(action,data)}, {action,data});
