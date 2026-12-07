@@ -1580,3 +1580,6 @@
 
 
 - 2026-12-07 ユーザー正式採用：CPU ARENAの新規開催はオンライン5人以上（Lv5所有者2人を含む）。先行自動出場CI47830748558全4成功確認。候補 a446c685d5c69bd8c6837458e053a68fef26ccc7：schedulerでREAR LINEと同じ5分有効な登録者presenceおよび匿名guestの生存記録から重複ID除外して人数判定、5未満なら開催枠/台帳/試合数を書かずonline_minimumを返す。既存の登録者pulseによる開催判定を維持し、匿名5人目の参加直後は次の登録者pulseで判定（追加pollなし）。開催中の人数減少で中断しない。登録済Lv5所有者2名、異なる所有者、非空同期データ、日2試合、間隔5分、通信量保護維持。NEWS/GUIDEに開催条件追記、unit試験で2/4/5人・重複・5分期限切れ・未来時刻、未開催時書込なしを検証、隔離Worker実試験に匿名参加者3人追加。最新CI [{"id":47832262657,"status":"in_progress","conclusion":null}]。main 743a3dd3c43c721b96bd9bdd29fc48c54f1ad891のまま。最新CI合格後、自動出場と人数条件をまとめて公開、Worker/Pages確認。人数はREAR LINEのIDベースで実人数や観戦参加人数を保証しない。
+
+
+- 2026-12-07 ユーザー公開指示。自動出場・オンライン5人条件統合版 a446c685d5c69bd8c6837458e053a68fef26ccc7 の候補CI47832262657（regression/worker/mobile/dry-run）全4成功。main 743a3dd3c43c721b96bd9bdd29fc48c54f1ad891から期待SHA付き非force fast-forward成功。公開workflow確認時 [{"id":47832773819,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47832773748,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47832262657,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。デプロイ終了および公開後実機確認はまだ未確認。次はWorker/Pages/MISSION gateの完了確認、公開後検証、HANDOVER更新。日2試合、5分間隔、無料枠保護、報酬・既存育成記録の保護を維持。
