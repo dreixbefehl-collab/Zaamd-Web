@@ -91,3 +91,10 @@ export function publicArenaEntry(entry){
   }
   return {status:200,body:{enabled:true,unit:entry.unit,level:5,changed}};
  }
+
+// Delete private saved entry data when its owning account is removed. A match
+// already in progress has a separate frozen snapshot until terminal settlement.
+export async function deleteArenaEntries(tx,id){
+ await tx.delete(arenaEntryConsentKey(id));
+ for(const unit of ARENA_UNITS)await tx.delete(arenaEntryUnitKey(id,unit));
+}
