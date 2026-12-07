@@ -183,10 +183,10 @@ export async function settleExpectTransaction(tx,state,players,{active=true,retr
  if(JSON.stringify(next)!==JSON.stringify(state)){await tx.put(expectLedgerKey(state.id),next);if(active)await tx.put(EXPECT_ACTIVE_KEY,next)}
  return {state:next,players:result.ok?result.players:players};
 }
-// Retry at most two existing debts on an already occurring save. Never replace
-// the active ledger with a historic one, never scan all finished games.
+// Retry at most two existing debts on an already occurring save, including a
+// finished active ledger. Never replace an unrelated active ledger.
 export async function retryExpectPending(tx,players,activeId,now){
- const ids=await tx.get(EXPECT_PENDING_KEY)??[],batch=ids.filter(id=>id!==activeId).slice(0,2);
+ const ids=await tx.get(EXPECT_PENDING_KEY)??[],batch=ids.slice(0,2);
  if(!batch.length)return players;
  const at=await tx.get('arena-expect-retry-at-v1')??0;
  if(now-at<60000)return players;
@@ -194,7 +194,8 @@ export async function retryExpectPending(tx,players,activeId,now){
  for(const id of batch){
   const state=await tx.get(expectLedgerKey(id));
   if(!state?.transactional||!state.finish||state.settled)continue;
-  const result=await settleExpectTransaction(tx,state,players,{active:false,retry:true});players=result.players;
+  const active=id===activeId&&(await tx.get(EXPECT_ACTIVE_KEY))?.id===id;
+  const result=await settleExpectTransaction(tx,state,players,{active,retry:true});players=result.players;
  }
  // Rotate unresolved debts, so the oldest failed account cannot starve others.
  const remaining=await tx.get(EXPECT_PENDING_KEY)??[];
