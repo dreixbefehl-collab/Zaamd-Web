@@ -382,7 +382,14 @@ try{
  assert.ok(audioStart>=0&&audioEnd>audioStart);
  const fixture='<html><head></head><body><button id="bgmToggle"></button><button id="lcBGM"></button><audio id="bgm" preload="none"></audio><div id="trMusicName"></div><div id="lcMusicName"></div><iframe id="rearLineHomeFrame"></iframe><script>'+homeAudio.slice(audioStart,audioEnd)+'const units=[];window.testScene=musicSwitch;</script></body></html>';
  const musicHtml=withRearMusic(fixture,soundHtml);
- const missionHtml=withMissionBgm(await readFile('mission.html','utf8'));
+ const missionSource=await readFile('mission.html','utf8');
+ const missionAudioStart=missionSource.indexOf("const audio=document.getElementById('bgm'),btn=document.getElementById('bgmToggle');");
+ const missionAudioTail="audio.addEventListener('pause',musicLabel);";
+ const missionAudioEnd=missionSource.indexOf(missionAudioTail,missionAudioStart)+missionAudioTail.length;
+ assert.ok(missionAudioStart>=0&&missionAudioEnd>missionAudioStart);
+ // Exercise the actual mission controller without the unrelated gated story, board assets or SE.
+ const missionHtml=withMissionBgm('<html><head></head><body><button id="bgmToggle"></button><audio id="bgm" preload="none"></audio><div id="trMusicName"></div><div id="lcMusicName"></div><script>'+missionSource.slice(missionAudioStart,missionAudioEnd)+"musicSwitch('battle');</script></body></html>");
+ assert.ok(withMissionBgm(missionSource).includes('missionBgmApply'));
  for(const file of ['mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html']){const html=withMissionBgm(await readFile(file,'utf8'));assert.ok(html.includes('missionBgmApply'));assert.ok(!html.includes('musicEnabled=true;setup()'));}
  const musicContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
  try{
