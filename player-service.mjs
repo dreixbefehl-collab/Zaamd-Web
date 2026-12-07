@@ -12,8 +12,12 @@ export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2',CPU_BUDGET='cpu-reward-budget-v1';
 // Intended for an internal alarm only. Never expose this function as a public action.
-export async function purgeInactive(storage,now=Date.now()){
- return storage.transaction(async tx=>{const p=await tx.get(KEY)??[],live=prunePlayers(p,now);await tx.put(KEY,live);return p.length-live.length});
+export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={}){
+ return storage.transaction(async tx=>{
+  const p=await tx.get(KEY)??[],live=prunePlayers(p,now);
+  if(arenaExpect){const retained=new Set(live.map(x=>x.id));for(const x of p)if(!retained.has(x.id)){await markDeletedExpectAccount(tx,x.id);await deleteArenaEntries(tx,x.id)}}
+  if(live.length!==p.length)await tx.put(KEY,live);return p.length-live.length;
+ });
 }
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
