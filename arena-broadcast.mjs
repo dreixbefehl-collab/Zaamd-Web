@@ -1,17 +1,24 @@
 // One official human broadcast; no additional battle simulation or polling.
 import {publicMatch,watchSnapshot} from './rear-line-spectator.mjs';
 const eligible=(room,now)=>publicMatch(room)&&!room.game?.battle?.result&&Boolean(watchSnapshot(room,now));
-// Persist selection on the existing authoritative room. Once aired, a room is never
-// selected again. Do not replace an ongoing broadcast when other matches arrive.
-export function selectArenaBroadcast(rooms,now,random=Math.random){
- const live=Object.values(rooms??{}).filter(room=>eligible(room,now));
- const active=live.find(room=>room.arenaBroadcast===true);
+// Capture phase state BEFORE transitions mutate room objects in place.
+export function arenaStartedIds(rooms){
+ return new Set(Object.entries(rooms??{}).filter(([,r])=>r.game?.phase==='battle').map(([code])=>code));
+}
+export function currentArenaBroadcast(rooms,now){
+ return Object.values(rooms??{}).find(room=>room.arenaBroadcast===true&&eligible(room,now))??null;
+}
+// Caller holds the existing serialized room transaction. Only new battle starts
+// may acquire the slot. A future authoritative CPU reservation blocks acquisition.
+export function selectArenaBroadcast(rooms,now,previousStarted,{cpuActive=false,random=Math.random}={}){
+ const active=currentArenaBroadcast(rooms,now);
  if(active)return {room:active,changed:false};
- const pool=live.filter(room=>!room.arenaBroadcast);
+ if(cpuActive||!(previousStarted instanceof Set))return {room:null,changed:false};
+ const pool=Object.entries(rooms??{}).filter(([code,room])=>!previousStarted.has(code)&&eligible(room,now)&&!room.arenaBroadcast).map(([,room])=>room);
  if(!pool.length)return {room:null,changed:false};
  const index=Math.floor(random()*pool.length);
  if(!Number.isInteger(index)||index<0||index>=pool.length)throw Error('invalid_arena_random');
- const room=pool[index];room.arenaBroadcast=true;
+ const room=pool[index];room.arenaBroadcast=true;room.arenaStartedAt=now;
  return {room,changed:true};
 }
 // Only independent public spectator identifier; never return room code/token,
