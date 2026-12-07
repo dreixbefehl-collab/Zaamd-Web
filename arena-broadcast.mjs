@@ -76,3 +76,20 @@ export function reserveArenaCpu(rooms,now,stored,id){
 export function releaseArenaCpu(stored,id){
  return stored?.kind==='CPU'&&stored.id===id?null:stored;
 }
+
+ // CPU broadcast uses the same explicitly projected public profile and board
+ // schema as humans, never stores a fake ONLINE room or exposes training data.
+ export function arenaCpuInfo(match){
+  if(!match||match.finish)return {active:false};
+  return {active:true,id:match.id,kind:'CPU'};
+ }
+ export function arenaCpuProfiles(match,players){
+  return Object.fromEntries(['white','black'].map(side=>{
+   const owner=match.owners[side],player=players.find(p=>p.id===owner.owner);
+   return [side,{...arenaProfile(player),unit:owner.entry.unit}];
+  }));
+ }
+ export function arenaCpuSnapshot(match,now){
+  if(!match||match.finish?.kind==='NO_CONTEST')return null;
+  return watchSnapshot({autoMatch:true,guest:true,expiresAt:Math.max(match.expiresAt,now+1),spectatorId:match.id,game:{phase:'battle',battle:match.battle}},now);
+ }
