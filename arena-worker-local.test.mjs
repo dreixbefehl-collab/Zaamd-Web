@@ -135,6 +135,47 @@ try{
  assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);assert.equal((await good(post('/account-api/profile',{},wc))).body.player.chips,10);const refund=(await good(arena(member,'receipt',fourthId))).body;assert.equal(refund.outcome,'NO_CONTEST');assert.deepEqual(refund.credit,{chip:7,expect:0});
  await call(fourth[0],'status');assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);await call(fourth[0],'leave');
  const fifth=await online(await guest(),await guest());await start(fifth);const fifthId=(await current(viewer)).id;const after=(await good(arena(member,'intro',fifthId))).body.prediction.wallet;assert.equal(after.chips,10);assert.equal(after.chipAllowance,43);assert.equal((await good(arena(member,'receipt',fourthId))).body.outcome,'NO_CONTEST');await call(fifth[1],'leave');await call(fifth[0],'leave');
+ // Real legal actions reach a normal crown victory, without changing clocks,
+ // injecting a result, or relying on spectator presence. Both actors cooperate
+ // deliberately in this test fixture; it is not a gameplay-strength test.
+ async function decisiveWhite(pair,initial){
+  let b=initial.game.battle;
+  const turn=async(seat,command)=>{
+   const s=(await call(seat,'status',{dialogue:false})).body.game.battle;
+   assert.ok(legal(s).some(a=>JSON.stringify(a)===JSON.stringify(command)),JSON.stringify(command));
+   await pause(Math.max(0,s.startedAt-Date.now())+80);
+   b=(await call(seat,'battle',{command,revision:s.revision,dialogue:false})).body.game.battle;
+  };
+  await turn(pair[0],{kind:'move',a:27,b:17});
+  await turn(pair[1],{kind:'core_level',a:0,b:2});
+  await turn(pair[0],{kind:'melee',a:17,b:7});
+  assert.deepEqual(b.result,{winner:'white',reason:'王冠3'});
+ }
+ const sixth=await online(await guest(),await guest()),v6=await start(sixth),sixthId=(await current(viewer)).id;
+ await good(arena(member,'intro',sixthId));await good(stake(member,sixthId,7,'white'));
+ await good(arena(wc,'intro',sixthId));await good(stake(wc,sixthId,5,'white'));
+ const leaving=openSocket(member,sixthId);assert.equal((await until(()=>leaving.messages.find(m=>m.type==='board'))).hasPrediction,true);
+ leaving.ws.close(1000,'viewer_done');
+ // wc predicts but never opens the board; member leaves and never returns.
+ await decisiveWhite(sixth,v6);
+ const earned=(await good(arena(member,'receipt',sixthId))).body,earnedOther=(await good(arena(wc,'receipt',sixthId))).body;
+ assert.equal(earned.outcome,'CORRECT');assert.deepEqual(earned.credit,{chip:7,expect:7});assert.equal(earned.wallet.chips,10);assert.equal(earned.wallet.expect,7);
+ assert.equal(earnedOther.outcome,'CORRECT');assert.deepEqual(earnedOther.credit,{chip:5,expect:5});assert.equal(earnedOther.wallet.expect,5);
+ await call(sixth[0],'status');assert.deepEqual((await good(arena(member,'receipt',sixthId))).body,earned);
+ await call(sixth[0],'leave');await call(sixth[1],'leave');
+ const seventh=await online(await guest(),await guest()),v7=await start(seventh),seventhId=(await current(viewer)).id;
+ const expectIntro=(await good(arena(member,'intro',seventhId))).body.prediction;
+ assert.equal(expectIntro.wallet.expect,7);assert.equal(expectIntro.wallet.chipAllowance,36);
+ assert.equal((await stake(member,seventhId,8,'white','EXPECT')).status,409);
+ const spent=(await good(stake(member,seventhId,4,'white','EXPECT'))).body;assert.equal(spent.wallet.expect,3);
+ await good(arena(wc,'intro',seventhId));await good(stake(wc,seventhId,3,'black','EXPECT'));
+ await decisiveWhite(seventh,v7);
+ const won=(await good(arena(member,'receipt',seventhId))).body,lost=(await good(arena(wc,'receipt',seventhId))).body;
+ assert.equal(won.outcome,'CORRECT');assert.deepEqual(won.credit,{chip:0,expect:8});assert.equal(won.wallet.expect,11);assert.equal(won.wallet.chips,10);assert.equal(won.wallet.chipAllowance,36);
+ assert.equal(lost.outcome,'INCORRECT');assert.deepEqual(lost.credit,{chip:0,expect:0});assert.equal(lost.wallet.expect,2);
+ await call(seventh[0],'status');assert.deepEqual((await good(arena(member,'receipt',seventhId))).body,won);
+ await call(seventh[0],'leave');await call(seventh[1],'leave');
+ console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
 finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}
