@@ -1,6 +1,6 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,claimCpuClear,LIGHT_CPU_VERSION} from './player-cpu-reward.mjs';
-import {playerLevelProgress,missionClearedLevels,gamerClearedLevels} from './mission-reward-config.mjs';
+import {playerLevelProgress,missionClearedLevels,gamerClearedLevels,gamerUnitCleared} from './mission-reward-config.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear} from './player-mission-reward.mjs';
 // Bounded daily reservation ceiling. Unused same-day settlement slots can be
 // reclaimed only when the same account replaces its outstanding ticket.
@@ -33,7 +33,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     const prev=p.cpuTicket;
     const reclaim=prev?.version===LIGHT_CPU_VERSION&&prev.reservedDay===day&&!prev.result?1:0;
     if(budget.requests+2-reclaim>DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
-    outcome=issueCpuTicket(p,input.difficulty,now,{light:true,level:input.level??(levelSelect&&input.difficulty==='GAMER'?Math.min(5,gamerClearedLevels(p)+1):undefined)});
+    outcome=issueCpuTicket(p,input.difficulty,now,{light:true,cpuUnit:input.cpuUnit,level:input.level??(levelSelect&&input.difficulty==='GAMER'?Math.min(5,(input.cpuUnit?gamerUnitCleared(p,input.cpuUnit):gamerClearedLevels(p))+1):undefined)});
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
     p.cpuTicket.reservedDay=day;
     budget.requests+=2-reclaim;await tx.put(CPU_BUDGET,budget);
