@@ -1556,3 +1556,6 @@
 
 
 - 2026-12-07 ユーザー指摘：NEWSのCHIP返還＋EXPECTとEXPECT2倍の別表現が紛らわしい。release/expect-z-arena HEAD 587fdf0b8b9c2fe7fc4dab8c1f788aafb0b7b271でNEWSを『予想が的中すると、使用したポイントが返還され、さらに使用したポイントと同数のEXPECTを獲得できます。不的中の場合は、使用したポイントを失います。』に統一、ARENA GUIDE表・予想額確認プレビューも元のポイント返還＋同数EXPECT表示に統一、lobby回帰期待値更新。精算コード・残高・報酬・制限変更なし。最新CI [{"id":47815903378,"status":"queued","conclusion":null}]。main 3682be7からの公開結果 [{"id":47814487153,"name":"Mission05 adaptive goal release gate","status":"completed","conclusion":"success"},{"id":47814487472,"name":"Deploy FRIEND Worker","status":"completed","conclusion":"success"},{"id":47814487518,"name":"Deploy website","status":"completed","conclusion":"success"},{"id":47813566987,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。文言修正は候補のみ、CI合格後main非force反映・Worker/Pages確認。
+
+
+- 2026-12-07 文言統一版CI47815903378全4job成功確認、ユーザー正式公開指示により main 3682be713118f6d3cea5bcb05af83fa83066f441 → 587fdf0b8b9c2fe7fc4dab8c1f788aafb0b7b271 を期待SHA付き非force fast-forward成功。変更はNEWS・ARENA GUIDE・予想確定画面の文言3か所とlobbyテストのみ。公開workflow確認時 [{"id":47816225530,"name":"Deploy website","status":"queued","conclusion":null},{"id":47815903378,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。実公開完了は未確認、次はWorker/Pages完了確認。精算・報酬・制限・実データ変更なし。
