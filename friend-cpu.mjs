@@ -1,16 +1,16 @@
 // Local-only opponent; uses the same legal actions and battle transitions as FRIEND.
-export function createCpuSession(E, random=Math.random, start=Date.now(), difficulty="HARD",verification=false,onUnverifiable=null){
+export function createCpuSession(E, random=Math.random, start=Date.now(), difficulty="HARD",verification=false,onUnverifiable=null,options={}){
  if(!["NORMAL","HARD","GAMER"].includes(difficulty))throw new RangeError("Unknown CPU difficulty");
- const code="000001",host={code,token:"a".repeat(64)},guest={code,token:"b".repeat(64)},rooms={};
- let signature="",cpuSince=null;
+ const code="000001",host={code,token:"a".repeat(64)},guest={code,token:"b".repeat(64)},rooms=options.checkpoint?JSON.parse(JSON.stringify(options.checkpoint.rooms)):{};
+ let signature=options.checkpoint?.signature??"",cpuSince=options.checkpoint?.cpuSince??null;
  const call=(seat,action,data,at)=>{
   // Only reward/replay sessions use a seeded timeout draw. Public FRIEND/ONLINE
   // and ordinary CPU sessions retain the existing cryptographic random draw.
   const timeoutHand=verification?()=>["rock","paper","scissors"][Math.min(2,Math.max(0,Math.floor(random()*3)))]:undefined;
   return E.transition(rooms,action,{...(seat==="host"?host:guest),...data},at,()=>code,()=>action==="create"?host.token:guest.token,timeoutHand);
  };
- call("host","create",{dialogue:true},start);call("guest","join",{dialogue:false},start);
- call("host","ready",{},start);call("guest","ready",{},start);
+ if(!options.checkpoint){call("host","create",{dialogue:true},start);call("guest","join",{dialogue:false},start);
+ call("host","ready",{},start);call("guest","ready",{},start)}
  const formations=["KING","KNIGHT","EMPEROR"];
  const pick=a=>a[Math.min(a.length-1,Math.max(0,Math.floor(random()*a.length)))];
  const sig=v=>JSON.stringify([v.phase,v.round,v.submitted,v.last,v.winner,v.units,v.white,v.placing,v.deadline,v.board,v.battle?.revision,v.battle?.result,v.battle?.startedAt]);
@@ -108,6 +108,7 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   return [0,priority,progress,a.kind==="deploy"?1:0,-(next.score[enemy]-b.score[enemy])];
  }
  function chooseBattle(b,at){
+  if(difficulty==="GAMER"&&options.gamerPolicy){const m=options.gamerPolicy(b);if(!m||!E.legal(b).some(a=>JSON.stringify(a)===JSON.stringify(m)))throw Error("invalid_gamer_policy");return m}
   const side=b.turn,actions=E.legal(b);let best=null,ties=[];
   for(const a of actions){const result=E.applyBattle(b,side,a,at,b.revision);if(!result.state)continue;const r=difficulty==="NORMAL"?normalRank(b,a,result.state,side):rank(result.state,side,difficulty==="GAMER");if(!best||compare(r,best)>0){best=r;ties=[a]}else if(compare(r,best)===0)ties.push(a)}
   return ties.length?pick(ties):null
@@ -131,5 +132,12 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   v=hostView(at,dialogue);if(v.status!==200)return v;
   const key=sig(v.body.game);if(key===signature)return null;return remember(v);
  }
- return {session:{...host,seat:"host"},request,step,chooseBattle}
+ // A read-only copy for an asynchronous browser search. No random draws,
+ // clocks or room state are advanced here.
+ function gamerPending(at){
+  const g=rooms[code]?.game,b=g?.battle;
+  if(difficulty!=="GAMER"||!options.gamerPolicy||g?.phase!=="battle"||!b||b.result||b.turn!==(g.white==="guest"?"white":"black")||cpuSince===null||at<b.startedAt||at<cpuSince+550||at>=b.deadline)return null;
+  return JSON.parse(JSON.stringify(b));
+ }
+ return {session:{...host,seat:"host"},request,step,chooseBattle,gamerPending,checkpoint:()=>JSON.parse(JSON.stringify({rooms,signature,cpuSince}))}
 }
