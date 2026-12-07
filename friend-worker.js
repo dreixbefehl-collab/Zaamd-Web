@@ -5,6 +5,7 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS }
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
+import {arenaEntryRequest} from './arena-entry.mjs';
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
@@ -150,8 +151,14 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt','ranking'].includes(input.input.action))return json({error:'invalid_input'},400);
-        const action=input.input.action,keys=action==='stake'?['action','id','currency','side','amount']:['intro','receipt'].includes(action)?['action','id']:['action'];
+        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry'].includes(input.input.action))return json({error:'invalid_input'},400);
+        const action=input.input.action;
+        if(action==='cpu-entry'){
+          if(!expectTestEnabled(this.env)||!session)return json({error:'forbidden'},403);
+          const result=await this.ctx.storage.transaction(async tx=>{const player=sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false);if(!player)return {status:403,body:{error:'forbidden'}};const {cap}=await readArenaPressure(tx,now);if(cap===0&&input.input.mode!=='disable')return {status:429,body:{error:'arena_protection'}};return arenaEntryRequest(tx,player,input.input,now)});
+          return json(result.body,result.status);
+        }
+        const keys=action==='stake'?['action','id','currency','side','amount']:['intro','receipt'].includes(action)?['action','id']:['action'];
         if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
         if(['stake','receipt','ranking'].includes(action)&&!expectTestEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
@@ -499,7 +506,7 @@ export default {
         }
         if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
         if(!account&&!guest)return json({error:"invalid_credential"},401);
-        const input=await smallBody(request,2048);if(!input)return json({error:"invalid_input"},400);
+        const input=await smallBody(request,path==='/arena-api'&&expectTestEnabled(env)&&account?65536:2048);if(!input)return json({error:"invalid_input"},400);
         const action=socialPaths.get(path);
         if(action==='pulse'&&Object.keys(input).some(k=>!['status','rosterTag','chatTag'].includes(k)))return json({error:"invalid_input"},400);
         return await forward(action==='pulse'?{...input,action,status:input.status??'away'}:{action,input});
