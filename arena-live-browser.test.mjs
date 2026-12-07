@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
+import {rearLinePreviewPage} from './rear-line-preview.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
 import {makeArenaPage} from './arena-lobby.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
@@ -91,6 +92,32 @@ try{
   const scrolled=await page.evaluate(()=>scrollY);await drag(180,540);await page.waitForFunction(previous=>scrollY<previous-80,scrolled);await cdp.detach();
   await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.locator('#arenaLive').click();await page.waitForURL('**/arena?view=live');await page.reload();await page.locator('#arenaWatchPanel').waitFor();
   await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.reload();await page.locator('#arenaMenu').waitFor();await context.close();
+ }
+
+ // REAR LINE uses real nested roster/chat scroll areas inside the home iframe.
+ {
+  const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+  const roster=Array.from({length:12},(_,i)=>({name:'TEST '+i,icon:'guest',online:true,status:'waiting',comment:'Test player'}));
+  await context.route('**/*',async route=>{const u=new URL(route.request().url());
+   if(u.origin==='https://arena.test'&&u.pathname==='/rear-scroll-test')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}iframe{display:block;width:100%;height:580px;border:0}</style></head><body><div style="height:40px">HOME</div><iframe id="rearLineHomeFrame" src="/rear-line?embedded=1"></iframe><div style="height:1200px">MENU</div></body></html>')});
+   if(u.origin==='https://arena.test'&&u.pathname==='/rear-line')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard(rearLinePreviewPage(roster,{embedded:true,guest:true}))});
+   return route.abort();
+  });
+  const page=await context.newPage();await page.goto('https://arena.test/rear-scroll-test');
+  const frame=page.frameLocator('#rearLineHomeFrame'),list=frame.locator('#rearRosterScroll');
+  await list.waitFor();
+  assert.equal(await frame.locator('html').evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
+  assert.equal(await list.evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
+  assert.equal(await frame.locator('#rearChatList').evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
+  await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
+  const rect=await list.boundingBox();assert.ok(rect&&rect.height>100);
+  const cdp=await context.newCDPSession(page),x=Math.round(rect.x+rect.width/2),from=Math.round(rect.y+rect.height-20),to=Math.round(rect.y+20);
+  const before=await page.evaluate(()=>scrollY+document.querySelector('iframe').contentWindow.scrollY);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:from}]});
+  for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(from+(to-from)*i/12)}]});await page.waitForTimeout(20)}
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(before=>scrollY+document.querySelector('iframe').contentWindow.scrollY>before+40,before);await cdp.detach();await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
