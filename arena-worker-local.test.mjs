@@ -268,7 +268,7 @@ try{
   await pause(1000);
  }
  assert.ok(cpuAdvanced,'CPU first turn not completed');assert.ok(checkedDuringSearch,'CPU job not observed during injected async latency');assert.equal((await inspect()).slot.id,started.slot.id);
- const pushed=await until(()=>cpuWatch.messages.find(m=>m.type==='board'&&m.snapshot.revision>=1));assert.equal(pushed.snapshot.id,cpuId);cpuWatch.ws.close(1000);
+ const cpuPushed=await until(()=>cpuWatch.messages.find(m=>m.type==='board'&&m.snapshot.revision>=1));assert.equal(cpuPushed.snapshot.id,cpuId);cpuWatch.ws.close(1000);
  assert.equal((await good(arena(cpuSpectator,'receipt',cpuId))).body.outcome,'ACTIVE');
  await call(overlap[0],'leave');await call(overlap[1],'leave');
  console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
