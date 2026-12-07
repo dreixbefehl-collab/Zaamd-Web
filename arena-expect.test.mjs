@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,classifyHumanExpect} from './arena-expect.mjs';
+import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,classifyHumanExpect,captureExpectFinish,archiveExpectFinish} from './arena-expect.mjs';
 const start=1000,make=()=>newExpectMatch('match',start,{white:'white',black:'black'}),player=(id,chips=100,expect=20)=>({id,chips,expect,monthlyChip:{month:'test',earned:19}});
 const stake=(state,p,currency,amount,side,now=2000)=>placeExpect(openExpectIntro(state,p,now).state,p,{currency,amount,side},now);
 test('one 30 second intro, viewed lock survives reopen and participants cannot stake',()=>{
@@ -43,4 +43,13 @@ test('early voluntary exit refunds both currencies, exact five minutes is decisi
 test('missing account and overflow fail without partial mutation',()=>{
  const s=make(),r=stake(s,player('c'),'CHIP',10,'white');const p=[player('white'),player('black')];assert.equal(settleHumanExpect(r.state,p,{winner:'white',reason:'王冠3'},3000).error,'missing_account');
  const list=[player('white'),player('black'),{...r.player,expect:Number.MAX_SAFE_INTEGER}];const before=structuredClone(list);assert.equal(settleHumanExpect(r.state,list,{winner:'white',reason:'王冠3'},3000).error,'balance_limit');assert.deepEqual(list,before);assert.equal(r.state.settled,null);
+});
+
+test('terminal evidence uses server observation time and preserves first result even after deletion',()=>{
+ const s=make(),room={arenaBroadcast:true,spectatorId:s.id,game:{battle:{result:{winner:'white',reason:'相手退出'}}}};
+ const ended=captureExpectFinish(s,{}, {code:room},2000);assert.deepEqual(ended.finish,{result:{winner:'white',reason:'相手退出'},finishedAt:2000});assert.equal(captureExpectFinish(ended,{}, {},99999),ended);
+ const archived=archiveExpectFinish(undefined,ended);assert.equal(archived.length,1);assert.equal(archiveExpectFinish(archived,ended),archived);assert.equal(archived[0].id,s.id);
+ const active={...room,game:{battle:{result:null}}};assert.equal(captureExpectFinish(s,{code:active},{code:active},2000),s);
+ const vanished=captureExpectFinish(s,{}, {code:active},2000);assert.deepEqual(vanished.finish,{result:null,finishedAt:2000,reason:'room_expired'});
+ let history=archived;for(let i=0;i<40;i++)history=archiveExpectFinish(history,{...ended,id:'next'+i});assert.equal(history.length,32);assert.equal(history.at(-1).id,'next39');
 });

@@ -121,3 +121,11 @@ export function captureExpectFinish(state,rooms,previous,now){
  if(candidates.length&&!Object.values(rooms??{}).some(r=>r.spectatorId===state.id))return {...state,finish:{result:null,finishedAt:now,reason:'room_expired'}};
  return state;
 }
+
+export const EXPECT_FINISH_KEY='arena-expect-finish-preview-v1',EXPECT_FINISH_LIMIT=32;
+export function archiveExpectFinish(journal,state){
+ if(!state?.finish)return journal;
+ const existing=Array.isArray(journal)?journal:[];
+ if(existing.some(e=>e.id===state.id))return journal;
+ return [...existing,{id:state.id,startedAt:state.startedAt,finish:state.finish}].slice(-EXPECT_FINISH_LIMIT);
+}
