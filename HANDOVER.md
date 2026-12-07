@@ -1414,3 +1414,5 @@
 - 2026-12-07 KING Lv1復元候補CI47760120297 tests成功。mainを6956e35b0b487b59a17016d5c6adb09308eddf80へ非force統合成功。公開後の/health ownerKingRestore=restoredまたはalready_restored確認が残る。現時点で実データ復元完了とは言わない。
 
 - 2026-12-07 ユーザー実機KING GAMER Lv4敗北、強度に好評。Lv1〜5の各初回報酬を5/10/15/20/25 CHIPへ正式変更承認。各ユニット75、3種225。既クリア分差額不要、再戦0、既存残高維持。fix/gamer-level-rewards HEAD4dc696935903a20aef230eedc42c18bb64b2c7d9。ユニット付き初回発券の精算額Lv×5、旧共通発券は5維持、NEWS/ONLINE案内/解放済み未クリアのレベルボタン報酬表示修正、15段階と旧Lv3クリアからLv4の20 CHIP試験を追加。CI開始確認中。未公開。前回KING復元Worker CI47760181121 deploy/account-smoke成功済み、実アカウント復元結果の値は未確認。CPU評価・学習・MISSION・対人・補填変更なし。
+
+- 2026-12-07 GAMER段階報酬候補CI47763227445 browser job146442366683成功。mainへ4dc696935903a20aef230eedc42c18bb64b2c7d9を競合なし非force統合。本番公開完了は未確認。次はWorker/Pages公開成功の確認と実機で未クリアLvの報酬表示/勝利時の付与確認。差額付与なし、学習記録とCPU性能変更なし。
