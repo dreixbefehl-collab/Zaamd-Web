@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
+import {withArenaStartNotice} from './arena-start-notice.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 const id='12345678-1234-1234-1234-123456789abc',errors=[];
 try{
@@ -39,6 +40,31 @@ try{
   assert.match(await page.locator('#blackProfile').textContent(),/BLACK PLAYER/);wire.send(JSON.stringify({type:'audience',audience:audience.slice(0,2)}));await page.waitForFunction(()=>document.querySelector('#arenaCount').textContent==='2');
   wire.send(JSON.stringify({type:'board',snapshot:{...moved,revision:3,result:{winner:'white',reason:'投了'}}}));await page.getByText('WHITE VICTORY ｜ 投了',{exact:true}).waitFor();if(hasPrediction){await page.locator('#arenaResultTitle').getByText(outcome==='CORRECT'?'的中！':'NO CONTEST',{exact:true}).waitFor();assert.equal(reads,1);assert.match(await page.locator('#arenaResultDetail').textContent(),/5 CHIP返還/)}else{assert.equal(reads,0);assert.equal(await page.locator('#arenaResult').isVisible(),false)}
   assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
+ }
+ // Start notification: 8 full-width characters and 8 Latin characters at mobile widths.
+ for(const width of [280,320,360,393]){
+  const context=await browser.newContext({viewport:{width,height:640},isMobile:true,hasTouch:true});
+  let wire,requests=0;
+  await context.routeWebSocket('wss://arena.test/arena-notice-socket',ws=>{wire=ws});
+  await context.route('**/*',async route=>{
+   const u=new URL(route.request().url());
+   if(u.origin==='https://arena.test'){requests++;return route.fulfill({contentType:'text/html; charset=utf-8',body:withArenaStartNotice('<html lang="ja"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="under">TEST</button></body></html>')})}
+   return route.abort();
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('https://arena.test/');await page.waitForFunction(()=>document.readyState==='complete');
+  for(let i=0;!wire&&i<30;i++)await new Promise(r=>setTimeout(r,100));assert.ok(wire);
+  const players={white:{name:'天地玄黄宇宙洪荒',icon:'king'},black:{name:'ABCDEFGH',icon:'knight'}};
+  for(const [kind,label,noticeId] of [['CPU','CPUバトル ｜ GAMER Lv.5',id],['ONLINE','プレイヤーバトル','22345678-1234-1234-1234-123456789abc']]){
+   wire.send(JSON.stringify({type:'arena-start',id:noticeId,kind,players}));
+   const note=page.locator('.arena-start-notice');await note.getByText(label,{exact:true}).waitFor();
+   assert.deepEqual(await note.locator('.arena-start-player span').allTextContents(),[players.white.name,players.black.name]);
+   assert.equal(await note.locator('img').count(),2);
+   assert.equal(await note.locator('img').first().evaluate(e=>getComputedStyle(e).opacity),'0.62');
+   assert.equal(await note.locator('a').getAttribute('href'),'/arena-intro#'+noticeId);
+   assert.ok(await note.evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&[...e.querySelectorAll('.arena-start-player span')].every(n=>n.scrollWidth<=n.clientWidth&&getComputedStyle(n).textOverflow!=='ellipsis')}));
+  }
+  assert.equal(requests,1);await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
