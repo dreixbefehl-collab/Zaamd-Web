@@ -69,7 +69,7 @@ try{
  assert.equal((await arena(viewer,'read',active.id)).status,400); // retired polling route
  assert.equal(await denied(member,active.id),403);
  const intro=(await good(arena(viewer,'intro',active.id))).body;assert.equal(intro.prediction.eligible,false);assert.equal(intro.prediction.enabled,false);assert.deepEqual(Object.keys(intro.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(intro.snapshot,undefined);assert.equal((await arena(member,'intro',active.id)).status,403);
- const watcher=await good(post('/account-api/register',{name:'観戦検証騎士',password:'arena test watcher 123'}));const wc=watcher.cookie.split(';')[0];
+ const watcher=await good(post('/account-api/register',{name:'観戦検証騎士',password:'arena test watcher 123',agreed:true}));const wc=watcher.cookie.split(';')[0];
  const beforeIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(beforeIntro.prediction.enabled,false);
  const ordinary=await good(post('/rear-watch-api',{action:'read',id:active.id},wc));assert.equal(ordinary.body.snapshot.id,active.id);
  const afterIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(afterIntro.prediction.eligible,false);
@@ -89,7 +89,7 @@ try{
  const pushed=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.revision===moved.revision));assert.deepEqual(pushed.snapshot.cells.map(c=>c.map(p=>p.k)),moved.cells.map(c=>c.map(p=>p.k)));
  const beforeCount=live.messages.filter(m=>m.type==='board').length;await call(first[0],'status');await pause(150);assert.equal(live.messages.filter(m=>m.type==='board').length,beforeCount);
  // The second match starts while the first occupies the arena.
- const second=await online(await guest(),await guest()),v2=await start(second);
+ const second=await online(wc,await guest()),v2=await start(second);
  assert.equal(v2.watch.arena,undefined);assert.deepEqual(await current(viewer),active);assert.equal(notice.messages.length,1);
  await call(first[1],'leave');
  const final=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.result));assert.equal(final.snapshot.result.winner,'white');live.ws.close(1000,'viewer_done');
@@ -106,10 +106,15 @@ try{
  const third=await online(await guest(),await guest());const v3=await start(third);
  assert.equal(v3.watch.arena,true);const next=await current(viewer);assert.equal(next.active,true);assert.notEqual(next.id,active.id);
  assert.equal((await until(()=>notice.messages.find(m=>m.id===next.id))).kind,'ONLINE');assert.equal(notice.messages.length,2);notice.ws.close(1000);ownNotice.ws.close(1000);
+ const positive=(await good(arena(member,'intro',next.id))).body;assert.equal(positive.prediction.eligible,true);assert.equal(positive.prediction.wallet.chips,10);assert.ok(positive.prediction.remainingMs>0);assert.ok(positive.prediction.remainingMs<=30000);
+ const reenter=(await good(arena(member,'intro',next.id))).body;assert.ok(reenter.prediction.remainingMs<=positive.prediction.remainingMs);
+ await good(post('/rear-watch-api',{action:'read',id:next.id},member));assert.equal((await good(arena(member,'intro',next.id))).body.prediction.eligible,false);await good(post('/rear-watch-api',{action:'leave',id:next.id},member));
  const nextLive=openSocket(viewer,next.id);await until(()=>nextLive.messages.find(m=>m.type==='board'));
  assert.equal((await call(second[0],'status')).body.watch.arena,undefined);
- await call(third[1],'leave');await until(()=>nextLive.messages.find(m=>m.type==='board'&&m.snapshot.result));nextLive.ws.close(1000,'viewer_done');assert.deepEqual(await current(viewer),{active:false});
- await call(third[0],'leave');await call(second[1],'leave');await call(second[0],'leave');
+ await call(second[1],'leave');await call(second[0],'leave');
+ const wsIntro=(await good(arena(wc,'intro',next.id))).body;assert.equal(wsIntro.prediction.eligible,true);const accountLive=openSocket(wc,next.id);await until(()=>accountLive.messages.find(m=>m.type==='board'));assert.equal((await good(arena(wc,'intro',next.id))).body.prediction.eligible,false);
+ await call(third[1],'leave');await until(()=>accountLive.messages.find(m=>m.type==='board'&&m.snapshot.result));accountLive.ws.close(1000,'viewer_done');await until(()=>nextLive.messages.find(m=>m.type==='board'&&m.snapshot.result));nextLive.ws.close(1000,'viewer_done');assert.deepEqual(await current(viewer),{active:false});
+ await call(third[0],'leave');
  assert.deepEqual(await current(viewer),{active:false});
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}

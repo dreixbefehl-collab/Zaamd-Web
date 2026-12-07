@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import {makeArenaIntroPage} from './arena-intro-page.mjs';
+test('profile-only intro has free viewing, no board or stake action',()=>{const page=makeArenaIntroPage();assert.match(page,/対戦者紹介/);assert.match(page,/遊びプロフィール/);assert.match(page,/無料で観戦する/);assert.match(page,/action:'intro'/);assert.doesNotMatch(page,/action:'stake'|watchBoard|勝率|setInterval/);new vm.Script(page.match(/<script>([\s\S]*?)<\/script>/)[1])});

@@ -24,7 +24,7 @@ test('menu opens only selected mode, accepts height messages only from own ifram
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)};
  const window={addEventListener:(k,f)=>handlers[k]=f},context={document:{getElementById:node},window,location:{origin:'https://arena.example'},confirm:()=>true,fetch:async()=>({ok:true,json:async()=>({active:true,id:'12345678-1234-1234-1234-123456789abc',kind:'ONLINE'})}),sessionStorage:{getItem:()=>null}};
  vm.runInNewContext(script,context);
- node('arenaLive').onclick();await new Promise(r=>setImmediate(r));assert.equal(node('arenaWatchLink').href,'/arena-watch#12345678-1234-1234-1234-123456789abc');assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('arenaGuide').hidden,true);assert.equal(node('practiceFrame').src,undefined);
+ node('arenaLive').onclick();await new Promise(r=>setImmediate(r));assert.equal(node('arenaWatchLink').href,'/arena-intro#12345678-1234-1234-1234-123456789abc');assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('arenaGuide').hidden,true);assert.equal(node('practiceFrame').src,undefined);
  node('arenaBack').onclick();assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
  node('arenaSolo').onclick();assert.equal(node('practiceFrame').src,'/practice?reward=1');assert.equal(node('arenaHeading').hidden,true);assert.equal(node('arenaGuide').hidden,true);
  const frame=node('practiceFrame');handlers.message({origin:'https://other.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,undefined);
