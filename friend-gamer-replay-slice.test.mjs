@@ -68,3 +68,25 @@ const forged=structuredClone(events);forged.find(e=>e[2]==='battle')[3].revision
 assert.equal(replay(forged,7).verified,false);
 assert.equal(replay([[0,'request','status',{token:'x'}]]).verified,false);
 console.log('Resumable replay: generated browser session agrees with server, persistent JSON boundaries, invalid event and forged action rejection');
+
+if(budget===12000){
+ const {createGamerProofJob}=await import('./friend-gamer-proof-job.mjs');
+ const db=new Map(),store={async get(k){return structuredClone(db.get(k))},async put(k,v){db.set(k,structuredClone(v))},async transaction(fn){const copy=new Map(db);await fn({put:async(k,v)=>copy.set(k,structuredClone(v))});db.clear();for(const [k,v] of copy)db.set(k,v)}};
+ const proofTicket={...ticket,id:'a'.repeat(32),expiresAt:900000};
+ let now=1000,calls=0;
+ const makeJob=()=>createGamerProofJob(store,E,b=>{calls++;return gamerPolicy(b)},()=>now);
+ let job=makeJob();
+ assert.deepEqual(await job.start(proofTicket,events),{pending:true,processed:0,slices:0});
+ assert.equal((await job.start(proofTicket,[...events,[at,'step',true]])).error,'proof_conflict');
+ assert.equal((await job.advance({...proofTicket,seed:124})).error,'invalid_ticket');
+ let status=await job.advance(proofTicket);
+ assert.ok(status.pending);assert.ok(status.processed>0);
+ const checkpointStatus=structuredClone(status);
+ job=makeJob();assert.deepEqual(await job.inspect(proofTicket),checkpointStatus);
+ assert.deepEqual(await job.start(proofTicket,events),checkpointStatus);
+ while(status.pending){status=await job.advance(proofTicket);job=makeJob()}
+ assert.deepEqual(status,{done:true,verdict:expected});
+ const count=calls;assert.deepEqual(await job.advance(proofTicket),status);assert.equal(calls,count);
+ now=proofTicket.expiresAt;assert.equal((await job.inspect(proofTicket)).error,'invalid_ticket');
+ console.log('Server-only stored proof: immutable inputs, cold restart, idempotent verdict, wrong identity and expiration passed');
+}
