@@ -77,3 +77,38 @@ test('server Lv5 adapter matches exact browser search and measures legal moves w
  }
  console.log('ARENA_LV5_BENCH '+JSON.stringify(samples));
 });
+
+test('authoritative CPU lifecycle locks frozen Lv5 pair, job token and revision, then rejects stale completion',async()=>{
+ const {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,arenaCpuBoard,CPU_ARENA_OPEN_MS,CPU_ARENA_GAP_MS}=await import('./arena-cpu-match.mjs');
+ const now=1000000,id='00000000-0000-0000-0000-000000000001',token='00000000-0000-0000-0000-000000000002',other='00000000-0000-0000-0000-000000000003';
+ const make=(owner,unit)=>({owner,entry:{version:1,unit,level:5,evidence:[['h:0000000000000001',2]]}});
+ const pair={white:make('owner-white','KING'),black:make('owner-black','KNIGHT')};
+ const match=newArenaCpuMatch({id,pair,now,seed:23});
+ pair.white.entry.evidence[0][1]=4;assert.equal(match.owners.white.entry.evidence[0][1],2);
+ assert.throws(()=>newArenaCpuMatch({id,pair:{white:pair.white,black:pair.white},now,seed:23}),/same_cpu_owner/);
+ assert.throws(()=>newArenaCpuMatch({id,pair:{white:{...pair.white,entry:{...pair.white.entry,level:4}},black:pair.black},now,seed:23}),/invalid_cpu_pair/);
+ assert.equal(claimArenaCpuTurn(match,now,token).request,undefined);
+ const claimed=claimArenaCpuTurn(match,now+CPU_ARENA_OPEN_MS,token);assert.equal(claimed.request.entry.level,5);assert.equal(claimed.request.entry.unit,'KING');
+ assert.equal(claimArenaCpuTurn(claimed.match,now+CPU_ARENA_OPEN_MS,other).request,undefined);
+ const move=legal(match.battle)[0],at=now+CPU_ARENA_OPEN_MS+1000;
+ assert.equal(finishArenaCpuTurn(claimed.match,other,move,at).accepted,false);
+ const completed=finishArenaCpuTurn(claimed.match,token,move,at);assert.equal(completed.accepted,true);assert.equal(completed.match.battle.revision,1);assert.equal(completed.match.battle.turn,'black');
+ assert.equal(finishArenaCpuTurn(completed.match,token,move,at).accepted,false);
+ const next=claimArenaCpuTurn(completed.match,at+CPU_ARENA_GAP_MS,other);assert.equal(next.request.entry.unit,'KNIGHT');
+ assert.doesNotMatch(JSON.stringify(arenaCpuBoard(next.match)),/owner-white|owner-black|evidence|token/);
+});
+test('CPU lifecycle reaches terminal board only by legal moves, failed and timed-out search cancels without invented winner',async()=>{
+ const {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,failArenaCpuTurn,CPU_ARENA_OPEN_MS,CPU_ARENA_GAP_MS}=await import('./arena-cpu-match.mjs');
+ const now=1000000,id='00000000-0000-0000-0000-000000000001',token='00000000-0000-0000-0000-000000000002';
+ const pair={white:{owner:'a',entry:{version:1,unit:'KING',level:5,evidence:[]}},black:{owner:'b',entry:{version:1,unit:'KNIGHT',level:5,evidence:[]}}};
+ const match=newArenaCpuMatch({id,pair,now,seed:23}),at=now+CPU_ARENA_OPEN_MS,claimed=claimArenaCpuTurn(match,at,token);
+ assert.equal(failArenaCpuTurn(claimed.match,token,at).finish.winner,null);
+ assert.equal(finishArenaCpuTurn(claimed.match,token,{kind:'resign'},at).match.finish.kind,'NO_CONTEST');
+ assert.equal(claimArenaCpuTurn(claimed.match,claimed.match.job.expiresAt,token).match.finish.reason,'cpu_search_timeout');
+ let current=match;
+ for(let i=0;i<60&&!current.finish;i++){
+  const t=current.nextAt,job=claimArenaCpuTurn(current,t,token);assert.ok(job.request);
+  const actions=legal(current.battle);const result=finishArenaCpuTurn(job.match,token,actions[0],t+1000);assert.ok(result.accepted);current=result.match;
+ }
+ assert.ok(current.finish);assert.equal(current.job,null);assert.equal(current.nextAt,null);assert.equal(current.finish.winner,current.battle.result.reason==='平行線'?null:current.battle.result.winner);
+});
