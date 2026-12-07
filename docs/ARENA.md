@@ -1,4 +1,6 @@
-# GAMER ARENA — 2026-12-07 prototype design
+# EXPECT Z ARENA — 2026-12-07 prototype design
+
+Official tagline: 勝敗を予想しろ！
 
 User approved starting this project. Keep production ONLINE, MISSION, CHIP, and CPU learning untouched during development. Firebase prohibited; existing Cloudflare free-tier protection is mandatory.
 
