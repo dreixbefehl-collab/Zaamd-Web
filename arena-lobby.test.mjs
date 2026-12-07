@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
+import {withRefreshGuard} from './refresh-guard.mjs';
 import {makeArenaPage,arenaHomeLink,arenaRewardBridge} from './arena-lobby.mjs';
 import {rearHomePage,rearMissionPage,rearInfoPage,MISSION_FILES} from './rear-line-home.mjs';
 import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
@@ -26,7 +27,7 @@ test('bottom home link and exactly two permanent arena options',()=>{
 test('menu opens only selected mode, accepts height messages only from own iframe, can return',async()=>{
  const page=makeArenaPage(),script=page.match(/<script>([\s\S]*?)<\/script>/)[1],nodes=new Map(),handlers={},confirms=[];
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)};
- const window={addEventListener:(k,f)=>handlers[k]=f},context={document:{getElementById:node},window,location:{origin:'https://arena.example'},confirm:message=>{confirms.push(message);return true},fetch:async()=>({ok:true,json:async()=>({active:true,id:'12345678-1234-1234-1234-123456789abc',kind:'ONLINE'})}),sessionStorage:{getItem:()=>null}};
+ const window={addEventListener:(k,f)=>handlers[k]=f},context={document:{getElementById:node},window,location:{origin:'https://arena.example'},URLSearchParams,confirm:message=>{confirms.push(message);return true},fetch:async()=>({ok:true,json:async()=>({active:true,id:'12345678-1234-1234-1234-123456789abc',kind:'ONLINE'})}),sessionStorage:{getItem:()=>null}};
  vm.runInNewContext(script,context);
  node('arenaLive').onclick();await new Promise(r=>setImmediate(r));assert.equal(node('arenaWatchLink').href,'/arena-intro#12345678-1234-1234-1234-123456789abc');assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('arenaGuide').hidden,true);assert.equal(node('arenaRanking').hidden,true);assert.equal(node('practiceFrame').src,undefined);
  node('arenaBack').onclick();assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
@@ -43,7 +44,7 @@ test('menu opens only selected mode, accepts height messages only from own ifram
 test('ranking is loaded on demand, refreshes only on request and displays current balance safely',async()=>{
  const html=makeArenaPage(),script=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')),nodes=new Map(),requests=[];
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},replaceChildren(...items){this.children=items},removeAttribute(k){delete this[k]}});return nodes.get(id)};
- const context={document:{getElementById:node,createElement:tag=>({tag,textContent:''})},window:{addEventListener(){}},location:{origin:'https://arena.example'},sessionStorage:{getItem:()=>null},fetch:async(_,opts)=>{requests.push(JSON.parse(opts.body));return {ok:true,json:async()=>({top:[{rank:1,name:'<B>',expect:12}],self:{rank:1,expect:12}})}}};
+ const context={document:{getElementById:node,createElement:tag=>({tag,textContent:''})},window:{addEventListener(){}},location:{origin:'https://arena.example'},URLSearchParams,sessionStorage:{getItem:()=>null},fetch:async(_,opts)=>{requests.push(JSON.parse(opts.body));return {ok:true,json:async()=>({top:[{rank:1,name:'<B>',expect:12}],self:{rank:1,expect:12}})}}};
  vm.runInNewContext(script,context);assert.equal(requests.length,0);
  node('arenaRanking').open=true;node('arenaRanking').ontoggle();await new Promise(r=>setImmediate(r));assert.deepEqual(requests,[{action:'ranking'}]);assert.equal(node('arenaRankRows').children[0].textContent,'<B> ｜ 12 EXPECT');assert.equal(node('arenaRankSelf').textContent,'あなた：12 EXPECT ｜ 1位');
  node('arenaRanking').ontoggle();assert.equal(requests.length,1);node('arenaRankRefresh').onclick();await new Promise(r=>setImmediate(r));assert.equal(requests.length,2);
@@ -72,3 +73,6 @@ test('all main navigation and mission continuations retain Worker origin despite
   assert.ok(html.includes('href="'+origin+'/rear-home"'),file+' return');
  }
 });
+
+ test('refresh guard is idempotent and keeps ordinary page scroll available',()=>{const html='<html><head></head><body>game</body></html>',guarded=withRefreshGuard(html);assert.match(guarded,/html,body\{overscroll-behavior-y:none\}/);assert.equal(withRefreshGuard(guarded),guarded);assert.match(guarded,/<body>game<\/body>/);assert.doesNotMatch(guarded,/touch-action|preventDefault|overflow:hidden/)});
+ test('arena restores its selected subpage on reload and clears it on explicit return',()=>{for(const view of ['solo','live']){const nodes=new Map(),changes=[],node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)},location={origin:'https://arena.example',href:'https://arena.example/arena?view='+view,search:'?view='+view};const context={document:{getElementById:node},window:{addEventListener(){}},location,URL,URLSearchParams,history:{replaceState(_s,_t,url){changes.push(url);location.href=url}},sessionStorage:{getItem:()=>null},fetch:async()=>({ok:true,json:async()=>({active:false})})};const html=makeArenaPage();vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);assert.equal(node(view==='solo'?'practiceArea':'arenaWatchPanel').hidden,false);if(view==='solo')assert.equal(node('practiceFrame').src,'/practice?reward=1');node('arenaBack').onclick();assert.equal(changes.at(-1),'https://arena.example/arena');assert.equal(node('arenaMenu').hidden,false)}});
