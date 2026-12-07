@@ -80,6 +80,14 @@ async function start([h,g]){
 }
 try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
+ // Test actual composed mission routes before allowing a production release.
+ const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);assert.match(await homePage.text(),/id="characterGuideOpen"/);
+ for(const id of ['mission02','mission03','mission04','mission05','mission06','mission07','mission08','mission08win']){
+  const page=await fetch(base+'/rear-mission/'+id+'.html');assert.equal(page.status,200,id+' composed mission page');const html=await page.text();
+  assert.match(html,/id="missionLevelSelect"/,id+' level selector');
+  if(id==='mission03'){assert.match(html,/id="characterGuide"/);assert.match(html,/zaamd-character-mission03-clear/);assert.match(html,/window\.ZaamdMissionGrowthStatus/);}
+ }
+
  const reg=await good(post('/account-api/register',{name:'アリーナ検証騎士',password:'arena local test 123',agreed:true}));
  const member=reg.cookie.split(';')[0],opponent=await guest(),viewer=await guest();
  assert.equal((await arena('')).status,401);
