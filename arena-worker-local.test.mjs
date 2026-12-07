@@ -7,8 +7,11 @@ import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-arena-')),base='http://127.0.0.1:8797';
-const cfg='wrangler-arena.local-test.jsonc',community='wrangler-community.arena-test.jsonc';
+const cfg='wrangler-arena.local-test.jsonc',community='wrangler-community.arena-test.jsonc',harness='arena-worker.local-test-harness.mjs';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+config.main=harness;
+// Generated loopback-only harness; no equivalent public production endpoint.
+await writeFile(harness,`import worker,{FriendRoom,CpuReplayVerifier} from './friend-worker.js';export {FriendRoom,CpuReplayVerifier};export default {async fetch(request,env){if(new URL(request.url).pathname==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}return worker.fetch(request,env)}};`);
 config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1',ARENA_EXPECT_TEST_ENABLED:'1'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
@@ -185,8 +188,17 @@ try{
  assert.equal((await good(cpu(member,'enable'))).body.enabled,true);
  assert.equal((await cpu(member,'publish',{entry})).body.error,'arena_level_locked');
  assert.equal((await good(cpu(member,'disable'))).body.enabled,false);
+ // Exercise the actual workerd isolated search instance, never the room DO.
+ const initialPosition=v6.game.battle;
+ const searchInput={position:initialPosition,entry:{version:1,unit:'KING',level:5,evidence:[]}};
+ const search=async input=>{const start=performance.now(),r=await fetch(base+'/__arena-local-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(65000)});return {status:r.status,body:await r.json(),ms:Math.round(performance.now()-start)}};
+ assert.equal((await search({...searchInput,entry:{...searchInput.entry,level:4}})).status,409);
+ const actual=await search(searchInput);assert.equal(actual.status,200,JSON.stringify(actual));
+ assert.ok(legal(initialPosition).some(m=>JSON.stringify(m)===JSON.stringify(actual.body.move)));assert.ok(actual.body.depth>=1);assert.ok(actual.body.nodes<=120001);
+ console.log('ARENA_WORKER_LV5_BENCH '+JSON.stringify({wallMs:actual.ms,depth:actual.body.depth,nodes:actual.body.nodes}));
+ assert.equal((await post('/arena-search',searchInput,member)).status,404);
  const ranking=(await good(arena(member,'ranking'))).body;assert.deepEqual(ranking.top,[{rank:1,name:'アリーナ検証騎士',expect:11},{rank:2,name:'観戦検証騎士',expect:2}]);assert.deepEqual(ranking.self,{rank:1,expect:11});const publicRank=(await good(arena(viewer,'ranking'))).body;assert.deepEqual(publicRank.top,ranking.top);assert.equal(publicRank.self,null);assert.deepEqual((await good(arena(wc,'ranking'))).body.self,{rank:2,expect:2});
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
-finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}
+finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true});await rm(harness,{force:true})}
