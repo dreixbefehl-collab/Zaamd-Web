@@ -1586,3 +1586,6 @@
 
 
 - 2026-12-07 22:45頃 自動出場/5人条件版a446c685d5c69bd8c6837458e053a68fef26ccc7のWorker47832773819、Pages47832773748とも公開成功確認。ユーザー実機でARENA CPU BATTLE設定画面から戻る際に不必要なブラウザconfirm報告。arena-lobby.mjsにbattle falseでも報酬確認confirmを必ず表示する実装を確認。ユーザー了承により候補 5446b69a302f14cec4ee5b8f2dd8b42566c45b0d で設定画面/終了済は確認なしで戻る、対戦開始中/配置中/対戦中のみ『対戦を中断しますか？』、子iframeのrewardSentまたは親のpendingCpuFlight中は戻る操作を止めてインライン案内、未確定報酬は従来の親保留パネルから再確認可能。同期的な子状態getterを追加し既存phase messageをfallbackに利用、追加通信なし。報酬処理・ポイント・ゲームルール変更なし。単体テストで確認なし/中断確認/子親報酬処理中の戻り防止を追加。候補CI [{"id":47834599437,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。本番mainはa446c685d5c69bd8c6837458e053a68fef26ccc7のまま、実機修正後は未確認。次は候補全4合格後に公開とデプロイ確認。
+
+
+- 2026-12-07 ARENA戻る確認修正版 5446b69a302f14cec4ee5b8f2dd8b42566c45b0d、候補CI47834599437 mobile/worker/regression/dry-run 全4成功。main a446c685d5c69bd8c6837458e053a68fef26ccc7から期待SHA付き非force fast-forward成功。公開workflow確認時 [{"id":47835370201,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47834599437,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。デプロイ完了・実機確認は未確認。次はWorker/Pagesの公開結果確認。既存報酬や対戦仕様の変更なし。
