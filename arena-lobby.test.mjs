@@ -48,7 +48,7 @@ test('ranking is loaded on demand, refreshes only on request and displays curren
 
 test('CPU arena sync UI is isolated-gated and generated scripts compile',()=>{
  const normal=makeGamerPreviewPage({rewards:true,levels:true}),candidate=makeGamerPreviewPage({rewards:true,levels:true,arenaSync:true});
- assert.doesNotMatch(normal,/id="arenaCpuEntry"/);assert.match(candidate,/id="arenaCpuEntry"/);assert.match(candidate,/自動出場を有効にする/);assert.match(candidate,/if\(gamerServerUnits\[unit\]<4\)continue/);assert.match(candidate,/if\(!evidence.length\)continue/);
+ assert.doesNotMatch(normal,/id="arenaCpuEntry"/);assert.match(candidate,/id="arenaCpuEntry"/);assert.match(candidate,/自動的に出場資格を獲得/);assert.doesNotMatch(candidate,/arenaCpuToggle|自動出場を有効にする|自動出場を停止/);assert.match(candidate,/function loadArenaEntry\(\)\{void syncArenaEntry\(\)\}/);assert.match(candidate,/if\(gamerServerUnits\[unit\]<4\)continue/);assert.match(candidate,/if\(!evidence.length\)continue/);
  for(const script of candidate.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
 });
 
