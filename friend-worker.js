@@ -1,6 +1,7 @@
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew} from './arena-release.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
+import {withCharacterGuide} from './rear-line-character-guide.mjs';
 import {rearPausedHtml} from './rear-line-pause.mjs';
 import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
@@ -527,7 +528,9 @@ export default {
       // Mission05 adaptive goals: reconsider each reply, with an explicit environment rollback switch.
       if(env.MISSION05_LEARNING_ENABLED!=='0'&&path==='/rear-mission/mission05.html')try{pageTemplate=withMission05LearningV2(template)}catch{}
       else if(env.MISSION_GROWTH_ENABLED!=='0')try{pageTemplate=withMissionGrowth(template,path.split('/').at(-1).replace(/\.html$/,''))}catch{}
-      return presencePage(request,env,(env.LEVEL_SELECT_ENABLED==='1'&&pageTemplate!==template?withMissionLevelSelect(rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),path.split('/').at(-1).replace(/\.html$/,''),{rewards:missionRewardsEnabled(env)&&Boolean(readSession(request))}):rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env))),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+      const missionPage=(env.LEVEL_SELECT_ENABLED==='1'&&pageTemplate!==template?withMissionLevelSelect(rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),path.split('/').at(-1).replace(/\.html$/,''),{rewards:missionRewardsEnabled(env)&&Boolean(readSession(request))}):rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)));
+      const guidedPage=path==='/rear-mission/mission03.html'?withCharacterGuide(missionPage,'mission03'):missionPage;
+      return presencePage(request,env,guidedPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
