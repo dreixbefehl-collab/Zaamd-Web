@@ -97,7 +97,7 @@ try{
  const v=await start(first);assert.equal(v.watch.arena,true);
  const active=await current(viewer);assert.equal(active.active,true);assert.equal(active.kind,'ONLINE');
  assert.deepEqual(Object.keys(active).sort(),['active','id','kind']);
- const announced=await until(()=>notice.messages.find(m=>m.type==='arena-start'));assert.deepEqual(announced,{type:'arena-start',id:active.id,kind:'ONLINE'});assert.equal(ownNotice.messages.length,0);
+ const announced=await until(()=>notice.messages.find(m=>m.type==='arena-start'));assert.deepEqual({type:announced.type,id:announced.id,kind:announced.kind},{type:'arena-start',id:active.id,kind:'ONLINE'});assert.deepEqual(Object.values(announced.players).map(p=>p.name).sort(),['アリーナ検証騎士','名無しの騎士'].sort());assert.ok(Object.values(announced.players).every(p=>Object.keys(p).sort().join(',')==='icon,name'));assert.equal(ownNotice.messages.length,0);
  assert.equal((await call(first[0],'status')).body.watch.arena,true);
  assert.equal((await arena(viewer,'read',active.id)).status,400); // retired polling route
  assert.equal(await denied(member,active.id),403);
@@ -252,7 +252,7 @@ try{
  const started=await inspect();assert.equal(started.slot.kind,'CPU');assert.equal(started.match.revision,0);assert.deepEqual(started.match.levels,[5,5]);
  const cpuId=started.slot.id;
  assert.deepEqual(await current(viewer),{active:true,id:cpuId,kind:'CPU'});
- const noticeEvent=await until(()=>cpuNotice.messages.find(m=>m.id===cpuId));assert.equal(noticeEvent.kind,'CPU');cpuNotice.ws.close(1000);
+ const noticeEvent=await until(()=>cpuNotice.messages.find(m=>m.id===cpuId));assert.equal(noticeEvent.kind,'CPU');assert.deepEqual(Object.values(noticeEvent.players).map(p=>p.name).sort(),['アリーナ検証騎士','観戦検証騎士'].sort());assert.ok(Object.values(noticeEvent.players).every(p=>Object.keys(p).sort().join(',')==='icon,name'));cpuNotice.ws.close(1000);
  const ownerIntro=(await good(arena(member,'intro',cpuId))).body;assert.equal(ownerIntro.prediction.eligible,false);
  assert.equal((await stake(member,cpuId,1)).status,409);
  const thirdIntro=(await good(arena(cpuSpectator,'intro',cpuId))).body;
