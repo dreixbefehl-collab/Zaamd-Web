@@ -6,6 +6,8 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
 import {arenaEntryRequest} from './arena-entry.mjs';
+import {tryScheduleArenaCpu,claimStoredArenaCpuTurn,completeStoredArenaCpuTurn,settleStoredArenaCpu,CPU_MATCH_KEY,arenaCpuDue} from './arena-cpu-scheduler.mjs';
+import {VISIT_KEY} from './rear-line-presence.mjs';
 import {chooseArenaGamerMove} from './arena-gamer-search.mjs';
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
@@ -62,6 +64,8 @@ const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
 const arenaEnabled=env=>rearPublic(env)&&env.ARENA_PREVIEW_ENABLED==='1'&&env.REAR_HOME_PREVIEW==='1'&&env.GAMER_SAFEFOCUS_ENABLED==='1'&&env.LEVEL_SELECT_ENABLED==='1';
 // Explicitly isolated Wrangler test config only; never add to deploy configuration.
 const expectTestEnabled=env=>arenaEnabled(env)&&env.ARENA_EXPECT_TEST_ENABLED==='1';
+// Independent local-only gate: do not enable before CPU live UI and recovery pass.
+const cpuArenaTestEnabled=env=>expectTestEnabled(env)&&env.ARENA_CPU_TEST_ENABLED==='1';
 const missionWatchEnabled=env=>rearPublic(env)&&env.REAR_MISSION_WATCH_ENABLED==='1';
 // Best-effort isolate cache: the authoritative limit remains in the DO.
 let rearPausedUntil=0;
@@ -211,6 +215,7 @@ export class FriendRoom extends DurableObject {
         return json(result.body,result.status);
       });
       const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[]);
+      if(cpuArenaTestEnabled(this.env)&&session&&input.action==='pulse'&&result.status===200){try{await this.ctx.blockConcurrencyWhile(()=>this.maybeStartArenaCpu(Date.now()))}catch(e){console.warn('arena cpu schedule failed',String(e))}}
       const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
       return response;
@@ -369,7 +374,8 @@ export class FriendRoom extends DurableObject {
     if(arenaEnabled(this.env)){const stored=await this.ctx.storage.get(EXPECT_ACTIVE_KEY),next=captureExpectFinish(stored,rooms,previous,now);if(next!==stored){extra[EXPECT_ACTIVE_KEY]=next;const journal=await this.ctx.storage.get(EXPECT_FINISH_KEY),archived=archiveExpectFinish(journal,next);if(archived!==journal)extra[EXPECT_FINISH_KEY]=archived}}
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectTestEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null);
     if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY])}catch(e){console.warn('arena push failed',String(e))}
-    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity);
+    const cpuDue=cpuArenaTestEnabled(this.env)?arenaCpuDue(await this.ctx.storage.get(CPU_MATCH_KEY)):Infinity;
+    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue);
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
@@ -380,10 +386,39 @@ export class FriendRoom extends DurableObject {
     const next=advanceArenaSlot(rooms,now,allow?before:null,stored);
     if(JSON.stringify(stored)!==JSON.stringify(next))extra[ARENA_SLOT_KEY]=next;
   }
-  async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
-    const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now(),arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null,extra={};
-    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)await this.updateArenaReservation(rooms,now,arenaBefore,extra);await this.save(rooms,previous,now,extra);
-  })}
+  async maybeStartArenaCpu(now){
+    const result=await this.ctx.storage.transaction(async tx=>{
+      const rooms=await tx.get('rooms')??{},players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
+      const {cap}=await readArenaPressure(tx,now);
+      return tryScheduleArenaCpu(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap});
+    });
+    if(result.started){const due=arenaCpuDue(result.match),old=await this.ctx.storage.getAlarm();if(old===null||old>due)await this.ctx.storage.setAlarm(due)}
+    return result;
+  }
+  async alarm(){
+    const work=await this.ctx.blockConcurrencyWhile(async()=>{
+      const rooms=await this.ctx.storage.get('rooms')??{},previous={...rooms},now=Date.now(),arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null,extra={};
+      prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)await this.updateArenaReservation(rooms,now,arenaBefore,extra);
+      let claimed=null,token=null;
+      if(cpuArenaTestEnabled(this.env)){
+        token=crypto.randomUUID();claimed=await this.ctx.storage.transaction(tx=>claimStoredArenaCpuTurn(tx,now,token));
+        if(claimed?.match.finish)await this.ctx.storage.transaction(tx=>settleStoredArenaCpu(tx,PLAYER_KEY,now));
+      }
+      await this.save(rooms,previous,now,extra);
+      return claimed?.request?{id:claimed.match.id,token,request:claimed.request}:null;
+    });
+    if(!work)return;
+    // Await the isolated search OUTSIDE the shared room/account lock.
+    let move=null;
+    try{const stub=this.env.CPU_VERIFY.get(this.env.CPU_VERIFY.idFromName('arena-search-runtime-v1'));
+      const r=await stub.fetch('https://internal/arena-search',{method:'POST',body:JSON.stringify(work.request)});if(r.ok)move=(await r.json()).move??null;
+    }catch(e){console.warn('arena cpu search failed',String(e))}
+    await this.ctx.blockConcurrencyWhile(async()=>{
+      const now=Date.now();const result=await this.ctx.storage.transaction(tx=>completeStoredArenaCpuTurn(tx,work.id,work.token,move,now));
+      if(result?.match.finish)await this.ctx.storage.transaction(tx=>settleStoredArenaCpu(tx,PLAYER_KEY,now));
+      const rooms=await this.ctx.storage.get('rooms')??{};await this.save(rooms,rooms,now);
+    });
+  }
 }
 async function smallBody(request,limit=512){
   if(!request.body)return null;
