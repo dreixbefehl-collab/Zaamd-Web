@@ -1,5 +1,6 @@
 name: ARENA full CPU match
 # Dedicated long run; ordinary regression CI uses a bounded cancellation scenario.
+# Revalidate after official parallel-line and clock victory classification correction.
 on:
   push:
     branches: [prototype/gamer-arena]
