@@ -12,7 +12,7 @@ try{
   const url=new URL(route.request().url());requests.push(url.origin+url.pathname);
   if(url.origin!=='https://preview.invalid')return route.abort();
   if(url.pathname==='/gamer-search-worker.js')return route.fulfill({contentType:'application/javascript',body:gamerWorkerSource});
-  if(url.pathname==='/practice')return route.fulfill({contentType:'text/html',body:makeGamerPreviewPage(),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'none'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
+  if(url.pathname==='/practice')return route.fulfill({contentType:'text/html',body:makeGamerPreviewPage({setup:false}),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'none'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
   if(url.pathname==='/parent')return route.fulfill({contentType:'text/html',body:'<iframe id="preview" src="/practice"></iframe><script>window.ticks=0;setInterval(()=>ticks++,100)</script>'});
   return route.abort();
  });
