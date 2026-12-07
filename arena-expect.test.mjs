@@ -38,7 +38,7 @@ test('early voluntary exit refunds both currencies, exact five minutes is decisi
  const players=[player('white'),player('black'),a.player,b.player];
  const out=settleHumanExpect(s,players,{winner:'white',reason:'相手退出'},300999);assert.ok(out.ok);assert.equal(out.receipt.kind,'NO_CONTEST');assert.deepEqual(out.players.map(p=>[p.chips,p.expect]),[[100,20],[100,20],[100,20],[100,20]]);assert.equal(expectWallet(out.players[2],300999).chipAllowance,40);
  const decided=settleHumanExpect(s,players,{winner:'white',reason:'投了'},301000);assert.ok(decided.ok);assert.deepEqual(decided.players.map(p=>[p.chips,p.expect]),[[100,25],[100,20],[100,30],[100,10]]);
- assert.equal(classifyHumanExpect(s,{winner:'white',reason:'時間切れ'},301000).error,'needs_policy');assert.equal(classifyHumanExpect(s,{winner:'white',reason:'平行線'},301000).error,'needs_policy');
+ assert.equal(classifyHumanExpect(s,{winner:'white',reason:'時間切れ'},301000).outcome.kind,'NO_CONTEST');assert.equal(classifyHumanExpect(s,{winner:'white',reason:'平行線'},301000).outcome.kind,'NO_CONTEST');
 });
 test('missing account and overflow fail without partial mutation',()=>{
  const s=make(),r=stake(s,player('c'),'CHIP',10,'white');const p=[player('white'),player('black')];assert.equal(settleHumanExpect(r.state,p,{winner:'white',reason:'王冠3'},3000).error,'missing_account');
