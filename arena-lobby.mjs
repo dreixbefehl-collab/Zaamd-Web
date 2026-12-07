@@ -26,7 +26,7 @@ export function makeArenaPage(){
  <h2>勝敗予想のキングになろう！</h2>
  <p>CPUを育てたり、開催中のバトルを観戦したり、勝者を予想してEXPECTを集めよう！</p>
  <h3>2つの楽しみ方</h3>
- <p><strong>CPU BATTLE</strong>：アリーナ出場を目指して、自分のGAMER CPUを育成しよう！ Lv.5を解禁すると、育てたCPUがアリーナの出場候補になります。<br><strong>ARENA LIVE</strong>：開催中の試合を観戦・応援。勝者を予想することもできます。</p>
+ <p><strong>CPU BATTLE</strong>：アリーナ出場を目指して、自分のGAMER CPUを育成しよう！ Lv.5を解禁し、アリーナ自動出場を有効にすると、育てたCPUが出場候補になります。<br><strong>ARENA LIVE</strong>：開催中の試合を観戦・応援。勝者を予想することもできます。</p>
  <h3>CHIPとEXPECTとは？</h3>
  <p><strong>CHIP</strong>：ゲーム内で獲得し、プロフィール装飾の解放や勝敗予想に使えるポイント。<br><strong>EXPECT</strong>：アリーナで獲得する勝敗予想専用のポイント。ほかのものとは交換できません。</p>
  <h3>勝敗予想のルール</h3>
@@ -34,7 +34,7 @@ export function makeArenaPage(){
  <table aria-label="勝敗予想の結果"><thead><tr><th scope="col">使ったポイント</th><th scope="col">的中！</th><th scope="col">不的中</th></tr></thead><tbody><tr><th scope="row">10 CHIP</th><td>10 CHIP返還<br>＋10 EXPECT</td><td>−10 CHIP</td></tr><tr><th scope="row">10 EXPECT</th><td>20 EXPECT受取<br>（元の10を含む）</td><td>−10 EXPECT</td></tr></tbody></table>
  <p class="arena-guide-limit">CHIPを使えるのは1日合計50 CHIPまで！</p>
  <p class="note">EXPECTは所持数の範囲で使用できます。的中して戻ったCHIPも、その日の使用枠には戻りません。</p>
- <p>予想するかどうかは自由。ポイントがなくても観戦やNICEによる応援を楽しめます。</p>
+ <p>予想するかどうかは自由。ポイントがなくても観戦やNICEによる応援を楽しめます。CHIPとEXPECTはゲーム内専用ポイントで、現金への換金や有料購入はできません。</p>
  <p class="note">観戦は途中退出・再入場できます。予想したポイントは、観戦に戻らなくても試合結果に応じて自動精算されます。</p>
  <p class="note">一度盤面を見た試合には予想参加できません。対人放送の開始から5分未満に自主退出・投了で終了した場合はNO CONTESTとなり、使用したポイントが返還されます。5分未満でも正常決着は成立します。</p>
  </div></details>
@@ -42,7 +42,7 @@ export function makeArenaPage(){
  <button id="arenaBack" type="button" hidden>← ARENA MENU</button>
  <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" allow="autoplay" referrerpolicy="no-referrer"></iframe></section>
  <div id="pendingCpuRewardPanel" hidden><p id="pendingCpuRewardText" role="status"></p><button id="pendingCpuRewardRetry" type="button" hidden>CPU戦の報酬を再確認</button></div>
- <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p id="arenaLiveStatus" role="status">開催状況を確認してください。</p><a id="arenaWatchLink" hidden>放送中の対戦を観戦する</a><button id="arenaLiveRefresh" type="button">開催状況を更新</button><p class="note">開発版：観戦・NICE対応。EXPECT受付は準備中です。</p></section>
+ <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p id="arenaLiveStatus" role="status">開催状況を確認してください。</p><a id="arenaWatchLink" hidden>放送中の対戦を観戦する</a><button id="arenaLiveRefresh" type="button">開催状況を更新</button><p class="note">放送は開催条件や通信保護の状況により制限される場合があります。</p></section>
  <script>
  ${arenaRewardBridge()}
  (()=>{const $=id=>document.getElementById(id),frame=$('practiceFrame');let mode='menu',battle=false,liveGeneration=0,requested=location.search?new URLSearchParams(location.search).get('broadcast'):null;
