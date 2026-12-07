@@ -1,4 +1,11 @@
 // EXPECT Z ARENA permanent lobby. No matchmaking or new network polling.
+import {testPage} from './friend-test-page.mjs';
+// Keep the ONLINE pending-reward bridge and storage keys identical.
+export function arenaRewardBridge(){
+ const start=testPage.indexOf('const cpuRewardStorageKey='),end=testPage.indexOf('function updatePractice(active){',start);
+ if(start<0||end<=start)throw Error('arena_reward_bridge_anchor');
+ return '(()=>{const $=id=>document.getElementById(id),practiceMode=true;'+testPage.slice(start,end)+'})();';
+}
 export function arenaHomeLink(html){
  const anchor='</nav><section><h2>INFORMATION</h2>';
  if(html.split(anchor).length!==2)throw Error('arena_home_anchor');
@@ -14,9 +21,11 @@ export function makeArenaPage(){
  <button id="arenaLive" type="button"><strong>ARENA LIVE</strong><small>開催中バトル観戦</small></button>
  </section>
  <button id="arenaBack" type="button" hidden>← ARENA MENU</button>
- <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" referrerpolicy="no-referrer"></iframe></section>
+ <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" allow="autoplay" referrerpolicy="no-referrer"></iframe></section>
+ <div id="pendingCpuRewardPanel" hidden><p id="pendingCpuRewardText" role="status"></p><button id="pendingCpuRewardRetry" type="button" hidden>CPU戦の報酬を再確認</button></div>
  <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p role="status">現在、放送機能は準備中です。</p><p class="note">開催中の対戦がここに表示されます。</p></section>
  <script>
+ ${arenaRewardBridge()}
  (()=>{const $=id=>document.getElementById(id),frame=$('practiceFrame');let mode='menu',battle=false;
  function show(next){mode=next;$('arenaHeading').hidden=next==='solo';$('arenaMenu').hidden=next!=='menu';$('arenaBack').hidden=next==='menu';$('practiceArea').hidden=next!=='solo';$('arenaWatchPanel').hidden=next!=='live'}
  $('arenaSolo').onclick=()=>{if(mode!=='menu')return;show('solo');frame.src='/practice?reward=1'};
