@@ -31,7 +31,7 @@ export function makeArenaPage(){
  <p><strong>CHIP</strong>：ゲーム内で獲得し、プロフィール装飾の解放や勝敗予想に使えるポイント。<br><strong>EXPECT</strong>：アリーナで獲得する勝敗予想専用のポイント。ほかのものとは交換できません。</p>
  <h3>勝敗予想のルール</h3>
  <p>観戦前に、CHIPまたはEXPECTを使って勝者を予想できます。</p>
- <table aria-label="勝敗予想の結果"><thead><tr><th scope="col">使ったポイント</th><th scope="col">的中！</th><th scope="col">不的中</th></tr></thead><tbody><tr><th scope="row">10 CHIP</th><td>10 CHIP返還<br>＋10 EXPECT</td><td>−10 CHIP</td></tr><tr><th scope="row">10 EXPECT</th><td>20 EXPECT受取<br>（元の10を含む）</td><td>−10 EXPECT</td></tr></tbody></table>
+ <table aria-label="勝敗予想の結果"><thead><tr><th scope="col">使ったポイント</th><th scope="col">的中！</th><th scope="col">不的中</th></tr></thead><tbody><tr><th scope="row">10 CHIP</th><td>10 CHIP返還<br>＋10 EXPECT</td><td>−10 CHIP</td></tr><tr><th scope="row">10 EXPECT</th><td>10 EXPECT返還<br>＋10 EXPECT</td><td>−10 EXPECT</td></tr></tbody></table>
  <p class="arena-guide-limit">CHIPを使えるのは1日合計50 CHIPまで！</p>
  <p class="note">EXPECTは所持数の範囲で使用できます。的中して戻ったCHIPも、その日の使用枠には戻りません。</p>
  <p>予想するかどうかは自由。ポイントがなくても観戦やNICEによる応援を楽しめます。CHIPとEXPECTはゲーム内専用ポイントで、現金への換金や有料購入はできません。</p>
