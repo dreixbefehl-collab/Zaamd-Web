@@ -32,3 +32,12 @@ test('menu opens only selected mode, accepts height messages only from own ifram
  node('arenaBack').onclick();assert.equal(frame.src,undefined);assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
  assert.equal(typeof window.claimCpuReward,'function');assert.equal(window.hasPendingCpuReward(),false);
 });
+
+test('ranking is loaded on demand, refreshes only on request and displays current balance safely',async()=>{
+ const script=makeArenaPage().match(/<script>([\\s\\S]*?)<\\/script>/)[1],nodes=new Map(),requests=[];
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},replaceChildren(...items){this.children=items},removeAttribute(k){delete this[k]}});return nodes.get(id)};
+ const context={document:{getElementById:node,createElement:tag=>({tag,textContent:''})},window:{addEventListener(){}},location:{origin:'https://arena.example'},sessionStorage:{getItem:()=>null},fetch:async(_,opts)=>{requests.push(JSON.parse(opts.body));return {ok:true,json:async()=>({top:[{rank:1,name:'<B>',expect:12}],self:{rank:1,expect:12}})}}};
+ vm.runInNewContext(script,context);assert.equal(requests.length,0);
+ node('arenaRanking').open=true;node('arenaRanking').ontoggle();await new Promise(r=>setImmediate(r));assert.deepEqual(requests,[{action:'ranking'}]);assert.equal(node('arenaRankRows').children[0].textContent,'<B> ｜ 12 EXPECT');assert.equal(node('arenaRankSelf').textContent,'あなた：12 EXPECT ｜ 1位');
+ node('arenaRanking').ontoggle();assert.equal(requests.length,1);node('arenaRankRefresh').onclick();await new Promise(r=>setImmediate(r));assert.equal(requests.length,2);
+});
