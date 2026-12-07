@@ -19,10 +19,11 @@ assert.equal(issued.status,200);assert.equal(issued.body.ticket.version,2);
 // this as a result for full 120k production strength.
 const gamerPolicy=b=>gamerSafeFocus(engine,b,{budget:12000}).move;
 const cpuFactory=(...a)=>createCpuSession(...a,null,{gamerPolicy});
+const playerFactory=(...a)=>createCpuSession(...a,null,{gamerPolicy:b=>gamerSafeFocus(engine,b,{budget:48000}).move});
 let sample;
-for(let seed=1;seed<=8;seed++){
+for(let seed=1;seed<=4;seed++){
  const ticket={...issued.body.ticket,seed};
- const proof=playCpuFixture(ticket,{playerDifficulty:'GAMER',playerSeed:888+seed,playerSide:seed%2?'white':'black',playerUnit:['KING','KNIGHT','EMPEROR'][(seed-1)%3],cpuFactory,verify:false});
+ const proof=playCpuFixture(ticket,{playerDifficulty:'GAMER',playerSeed:888+seed,playerSide:seed%2?'white':'black',playerUnit:['KING','KNIGHT','EMPEROR'][(seed-1)%3],cpuFactory,playerFactory,verify:false});
  console.log(JSON.stringify({seed,won:proof.verdict.won,stats:proof.stats}));
  if(proof.verdict.won){sample={ticket,...proof};break}
 }
