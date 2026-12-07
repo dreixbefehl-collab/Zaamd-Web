@@ -10,11 +10,11 @@ import {tryScheduleArenaCpu,claimStoredArenaCpuTurn,completeStoredArenaCpuTurn,s
 import {VISIT_KEY} from './rear-line-presence.mjs';
 import {chooseArenaGamerMove} from './arena-gamer-search.mjs';
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
-import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
+import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView,canArenaCpuView,publishArenaCpuBoards} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
 import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake,expectLedgerKey,ownExpectReceipt,expectRanking} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
-import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles} from './arena-broadcast.mjs';
+import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaCpuInfo,arenaCpuProfiles} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
@@ -124,7 +124,8 @@ export class FriendRoom extends DurableObject {
         const players=await this.ctx.storage.get(PLAYER_KEY)??[],actor=session?sessionPlayer(players,session,now,false):await guestActor(await this.ctx.storage.get(GUEST_KEY),guest,now);
         if(!actor)return json({error:'invalid_credential'},401);
         const rooms=await this.ctx.storage.get('rooms')??{},[client,server]=Object.values(new WebSocketPair());
-        const error=await connectArenaViewer(this.ctx,rooms,players,actor.id,params.get('id'),now,server);
+        const cpu=cpuArenaTestEnabled(this.env)?await this.ctx.storage.get(CPU_MATCH_KEY):null;
+        const error=await connectArenaViewer(this.ctx,rooms,players,actor.id,params.get('id'),now,server,cpu);
         if(error)return json({error},['watch_capacity','watch_duplicate','arena_protection'].includes(error)?429:error==='participant'?403:error==='invalid_input'?400:404);
         return new Response(null,{status:101,webSocket:client});
       });
@@ -180,11 +181,13 @@ export class FriendRoom extends DurableObject {
           if(cap===0)return {status:429,body:{error:'arena_protection'}};
           if(action==='ranking')return {status:200,body:expectRanking(players,now,session?actor.id:null)};
           const rooms=await tx.get('rooms')??{};
-          const room=currentArenaBroadcast(rooms,now),info=arenaBroadcastInfo(room,now);
+          const cpu=cpuArenaTestEnabled(this.env)?await tx.get(CPU_MATCH_KEY):null,activeCpu=cpu&&!cpu.finish?cpu:null;
+          const room=currentArenaBroadcast(rooms,now),info=activeCpu?arenaCpuInfo(activeCpu):arenaBroadcastInfo(room,now);
           if(input.input.action==='current')return {status:200,body:info};
-          const error=canArenaView(rooms,actor.id,input.input.id,now);
+          const error=activeCpu?canArenaCpuView(rooms,activeCpu,actor.id,input.input.id,now):canArenaView(rooms,actor.id,input.input.id,now);
           if(error)return {status:error==='participant'?403:error==='invalid_input'?400:404,body:{error}};
-          const stored=await tx.get(EXPECT_ACTIVE_KEY),state=expectStateForRoom(stored,room);
+          const stored=await tx.get(EXPECT_ACTIVE_KEY),state=activeCpu?stored:expectStateForRoom(stored,room);
+          if(activeCpu&&(state?.id!==activeCpu.id||state.kind!=='CPU'||!state.transactional||state.finish))return {status:409,body:{error:'ledger_mismatch'}};
           if(action==='stake'){
             if(!session)return {status:403,body:{error:'forbidden'}};
             const placed=await commitExpectStake(tx,PLAYER_KEY,players,state,actor,input.input,Date.now());
@@ -192,7 +195,7 @@ export class FriendRoom extends DurableObject {
           }
           const opened=openExpectIntro(state,session?actor:null,now);
           if(session&&opened.state!==stored)await tx.put(EXPECT_ACTIVE_KEY,opened.state);
-          return {status:200,body:{...info,profiles:arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,receipt:session&&state.transactional?ownExpectReceipt(state,actor,now):null,enabled:expectTestEnabled(this.env)&&state.transactional===true}}};
+          return {status:200,body:{...info,profiles:activeCpu?arenaCpuProfiles(activeCpu,players):arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,receipt:session&&state.transactional?ownExpectReceipt(state,actor,now):null,enabled:expectTestEnabled(this.env)&&state.transactional===true}}};
         });
         return json(result.body,result.status);
       });
@@ -392,7 +395,9 @@ export class FriendRoom extends DurableObject {
       const {cap}=await readArenaPressure(tx,now);
       return tryScheduleArenaCpu(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap});
     });
-    if(result.started){const due=arenaCpuDue(result.match),old=await this.ctx.storage.getAlarm();if(old===null||old>due)await this.ctx.storage.setAlarm(due)}
+    const match=result.started?result.match:await this.ctx.storage.get(CPU_MATCH_KEY);
+    if(match&&!match.finish){const due=arenaCpuDue(match),old=await this.ctx.storage.getAlarm();if(old===null||old>due)await this.ctx.storage.setAlarm(due)}
+    if(result.started)try{publishArenaStart(this.ctx,{},now,{kind:'CPU',id:match.id},match)}catch(e){console.warn('arena cpu notice failed',String(e))}
     return result;
   }
   async alarm(){
@@ -402,7 +407,7 @@ export class FriendRoom extends DurableObject {
       let claimed=null,token=null;
       if(cpuArenaTestEnabled(this.env)){
         token=crypto.randomUUID();claimed=await this.ctx.storage.transaction(tx=>claimStoredArenaCpuTurn(tx,now,token));
-        if(claimed?.match.finish)await this.ctx.storage.transaction(tx=>settleStoredArenaCpu(tx,PLAYER_KEY,now));
+        if(claimed?.match.finish){await this.ctx.storage.transaction(tx=>settleStoredArenaCpu(tx,PLAYER_KEY,now));publishArenaCpuBoards(this.ctx,claimed.match,now)}
       }
       await this.save(rooms,previous,now,extra);
       return claimed?.request?{id:claimed.match.id,token,request:claimed.request}:null;
@@ -416,6 +421,7 @@ export class FriendRoom extends DurableObject {
     await this.ctx.blockConcurrencyWhile(async()=>{
       const now=Date.now();const result=await this.ctx.storage.transaction(tx=>completeStoredArenaCpuTurn(tx,work.id,work.token,move,now));
       if(result?.match.finish)await this.ctx.storage.transaction(tx=>settleStoredArenaCpu(tx,PLAYER_KEY,now));
+      if(result?.match)publishArenaCpuBoards(this.ctx,result.match,now);
       const rooms=await this.ctx.storage.get('rooms')??{};await this.save(rooms,rooms,now);
     });
   }
