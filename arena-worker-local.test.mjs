@@ -72,7 +72,10 @@ try{
  const initial=await until(()=>live.messages.find(m=>m.type==='board'));assert.equal(initial.snapshot.revision,v.game.battle.revision);
  assert.equal(initial.snapshot.cells.length,35);assert.equal(initial.profiles.white.name,'アリーナ検証騎士');assert.deepEqual(Object.keys(initial.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(await denied(viewer,active.id),429);
  live.ws.send('nice');const cheer=await until(()=>live.messages.find(m=>m.type==='nice'));assert.equal(cheer.name,'名無しの騎士');assert.equal(cheer.seq,1);assert.equal((await until(()=>live.messages.find(m=>m.type==='nice-remaining'))).remaining,1);
- live.ws.send('nice');await until(()=>live.messages.some(m=>m.type==='nice'&&m.seq===2));live.ws.send('nice');await until(()=>live.messages.some(m=>m.type==='nice-remaining'&&m.remaining===0));
+ const other=openSocket(await guest(),active.id);const joined=await until(()=>other.messages.find(m=>m.type==='board'));assert.equal(joined.niceRemaining,2);assert.ok(joined.cooldownMs>0);
+ other.ws.send('nice');const rejected=await until(()=>other.messages.find(m=>m.type==='nice-remaining'));assert.equal(rejected.remaining,2);assert.ok(rejected.cooldownMs>0);
+ live.ws.send('nice');await until(()=>live.messages.filter(m=>m.type==='nice-remaining').length>=2);assert.equal(live.messages.filter(m=>m.type==='nice-remaining').at(-1).remaining,1);assert.equal(live.messages.filter(m=>m.type==='nice').length,1);
+ await pause(5100);live.ws.send('nice');await until(()=>live.messages.some(m=>m.type==='nice'&&m.seq===2));assert.equal((await until(()=>other.messages.find(m=>m.type==='nice'&&m.seq===2))).cooldownMs,5000);live.ws.send('nice');await until(()=>live.messages.some(m=>m.type==='nice-remaining'&&m.remaining===0));other.ws.close(1000,'viewer_done');
  const withCheer=(await call(first[0],'status')).body;assert.equal(withCheer.watch.nice.length,2);assert.equal(withCheer.watch.nice[0].seq,1);assert.equal(withCheer.game.battle.revision,v.game.battle.revision);await pause(100);assert.equal(live.messages.filter(m=>m.type==='nice').length,2);
  const hostState=withCheer.game.battle;
  const command=legal(hostState).find(x=>x.kind==='move');assert.ok(command);
