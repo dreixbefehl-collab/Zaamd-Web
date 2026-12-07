@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {chromium} from 'playwright-core';
+import {testPage} from './friend-test-page.mjs';
+import {matchTransition} from './friend-match.mjs';
+import {transition} from './friend-room.mjs';
+import {createGamerSearchClient} from './friend-gamer-search-client.mjs';
+import {createLevelProgress,levelEvidenceKey} from './level-progress.mjs';
+import {gamerEvidenceKey} from './friend-cpu-safefocus.mjs';
+import {gamerBrowserFunctions} from './friend-gamer-preview-page.mjs';
+for(const [k,f] of Object.entries({search:createGamerSearchClient,key:levelEvidenceKey,progress:createLevelProgress,evidence:gamerEvidenceKey}))assert.equal(gamerBrowserFunctions[k],f.toString());
+const bundled=await build({stdin:{contents:"export {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';",resolveDir:process.cwd()},bundle:true,keepNames:true,format:'esm',platform:'browser',write:false});
+const {makeGamerPreviewPage}=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+try{
+ const rooms={},queue=[],budget={total:0,creates:0,joins:0},errors=[],tickets=[];let seq=0;
+ const token=()=>String(++seq).padStart(64,'0'),code=()=>String(100000+seq++);
+ const p=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.route('**/*',async r=>{
+  const url=new URL(r.request().url());
+  if(url.origin!=='https://setup.invalid')return r.abort();
+  if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
+  if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeGamerPreviewPage({rewards:true,levels:true}),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
+  if(url.pathname==='/account-api/profile')return r.fulfill({json:{levelProgress:{gamer:2},progressOwner:'a'.repeat(32)}});
+  if(url.pathname==='/account-api/cpuTicket'){const t=r.request().postDataJSON();tickets.push(t);return r.fulfill({json:{ticket:{id:'a'.repeat(32),version:3,seed:123,difficulty:t.difficulty,level:t.level,cleared:2,expiresAt:Date.now()+3600000}}})}
+  if(url.pathname.startsWith('/test-api/')){
+   const a=url.pathname.slice(10),input=r.request().postDataJSON(),now=Date.now();
+   const v=['match','cancelMatch'].includes(a)?matchTransition(rooms,queue,a,input,now,budget,code,token):transition(rooms,a,input,now,code,token);
+   return r.fulfill({status:v.status,json:v.body});
+  }
+  return r.abort();
+ });
+ await p.goto('https://setup.invalid/test?online=1');
+ const frame=p.frameLocator('#practiceFrame');
+ await frame.locator('#cpuSetup').waitFor();
+ assert.equal(await frame.locator('#cpuDifficultyBar').isVisible(),false);
+ await frame.locator('[data-cpu-group=difficulty][data-value=GAMER]').click();
+ await frame.locator('#gamerLevelButtons [data-level="3"]:not(:disabled)').waitFor();
+ assert.equal(await frame.locator('#gamerLevelButtons button:not(:disabled)').count(),3);
+ const f=p.frames().find(f=>f.url().includes('/practice?'));assert.ok(f);
+ await f.waitForFunction(()=>document.getElementById('cpuStart').getBoundingClientRect().bottom<=innerHeight);
+ assert.equal(await frame.locator('#cpuDifficultyBar').isVisible(),false);
+ assert.equal(tickets.length,0);
+ await frame.locator('#cpuStart').click();
+ await f.waitForFunction(()=>!starting&&!busy&&game?.phase==='placement');
+ assert.deepEqual(tickets,[{difficulty:'GAMER',level:3}]);
+ assert.deepEqual(errors,[]);
+ console.log('Bundled Worker browser source, actual ONLINE iframe height, single difficulty selection, level selection and one ticket on START passed');
+}finally{await browser.close()}
