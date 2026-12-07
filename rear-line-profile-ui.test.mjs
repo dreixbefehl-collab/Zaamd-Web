@@ -386,7 +386,10 @@ try{
   await mp.route('**/*',r=>r.request().resourceType()==='document'&&r.request().url().startsWith(musicOrigin)?r.fulfill({contentType:'text/html',body:musicHtml}):r.abort());
   await mp.goto(musicOrigin+'/rear-home');
   assert.equal(await mp.locator('#rearMusicTrack option').count(),18);
-  assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'false');
+  assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'true');
+   assert.equal(await mp.locator('#bgm').evaluate(el=>el.paused),false);
+   await mp.locator('#rearMusicPlay').click();
+   assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'false');
   const select=mp.locator('#rearMusicTrack'),mode=mp.locator('#rearMusicMode'),audio=mp.locator('#bgm');
   for(const i of [14,15,16,17]){await select.selectOption(String(i));assert.match(await audio.getAttribute('src'),/novel-bgm\//);assert.equal(await audio.evaluate(el=>el.paused),true)}
   await select.selectOption('9');
