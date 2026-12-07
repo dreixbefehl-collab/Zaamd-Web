@@ -1,0 +1,37 @@
+name: Gamer reward integration QA
+on:
+  push:
+    branches: [qa/gamer-safefocus]
+    paths:
+      - friend-gamer-reward-integration.test.mjs
+      - .github/workflows/gamer-reward-integration.yml
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node friend-gamer-reward-integration.test.mjs
+      - run: |
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-cpu-win.test.mjs
+          node player-service.test.mjs
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check friend-worker.js
+      - run: node friend-bgm-build.mjs
+      - run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gamer-qa-bundle --config wrangler-live.jsonc
