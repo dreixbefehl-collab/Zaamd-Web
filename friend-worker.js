@@ -524,7 +524,7 @@ export default {
         const headers={"Content-Type":"application/json"};
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
         if(action==='missionTicket'){
-          if(Object.keys(body).length!==1||!missionWinChips(body.mission))return json({error:'invalid_input'},400);
+          if(Object.keys(body).some(k=>!['mission','level'].includes(k))||!missionWinChips(body.mission)||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
         }
         if(action==='missionClaim'){
           if(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
