@@ -1595,3 +1595,6 @@
 
 
 - 更新抑制・メニュー復元版 3c179f1cbc3b35cf619a74ddedf835e44310a448 候補CI47837001417全4合格。main期待SHA付き非force反映成功。公開workflow [{"id":47837001417,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。公開終了と実機引っ張り操作未確認。
+
+
+- 2026-12-07 更新抑制・画面復元版 3c179f1cbc3b35cf619a74ddedf835e44310a448：ユーザー実機で引っ張り更新が発動しなくなったと報告、改善を確認。公開workflow確認時 [{"id":47837721519,"name":"Mission05 adaptive goal release gate","status":"completed","conclusion":"success"},{"id":47837721602,"name":"Deploy FRIEND Worker","status":"completed","conclusion":"success"},{"id":47837721779,"name":"Deploy website","status":"completed","conclusion":"success"},{"id":47837001417,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。他ブラウザ、途中盤面の復元および通常スクロールの全画面実機確認は未確認。
