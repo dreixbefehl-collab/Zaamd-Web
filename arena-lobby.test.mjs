@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {makeArenaPage,arenaHomeLink,arenaRewardBridge} from './arena-lobby.mjs';
+import {rearHomePage} from './rear-line-home.mjs';
+import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
+test('bottom home link and exactly two permanent arena options',()=>{
+ const home=rearHomePage(readFileSync(new URL('./index.html',import.meta.url),'utf8'),'https://arena.example/rear-home',readFileSync(new URL('./sound.html',import.meta.url),'utf8'));
+ const linked=arenaHomeLink(home);
+ assert.match(linked,/<a class="db-btn db-open friend-open" href="\/arena"><h2>EXPECT Z ARENA<\/h2>/);
+ const page=makeArenaPage();assert.match(page,/勝敗を予想しろ！/);assert.match(page,/ひとりでCPU戦・GAMER育成/);assert.match(page,/開催中バトル観戦/);
+ assert.match(page,/放送機能は準備中/);
+ assert.doesNotMatch(page,/<iframe[^>]+src=/);
+ assert.doesNotMatch(page,/\/test-api\/|matchApi\(|setInterval\(/);
+ assert.match(makeGamerPreviewPage({rewards:true,levels:true}),/zaamd\.gamer\.levels\.v3\./);
+ assert.match(arenaRewardBridge(),/zaamd-pending-cpu-reward-v1/);
+ assert.match(arenaRewardBridge(),/\/account-api\/cpuClear/);
+});
+test('menu opens only selected mode, accepts height messages only from own iframe, can return',()=>{
+ const page=makeArenaPage(),script=page.match(/<script>([\s\S]*?)<\/script>/)[1],nodes=new Map(),handlers={};
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)};
+ const window={addEventListener:(k,f)=>handlers[k]=f},context={document:{getElementById:node},window,location:{origin:'https://arena.example'},confirm:()=>true,sessionStorage:{getItem:()=>null}};
+ vm.runInNewContext(script,context);
+ node('arenaLive').onclick();assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('practiceFrame').src,undefined);
+ node('arenaBack').onclick();assert.equal(node('arenaMenu').hidden,false);
+ node('arenaSolo').onclick();assert.equal(node('practiceFrame').src,'/practice?reward=1');assert.equal(node('arenaHeading').hidden,true);
+ const frame=node('practiceFrame');handlers.message({origin:'https://other.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,undefined);
+ handlers.message({origin:'https://arena.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,'500px');
+ node('arenaBack').onclick();assert.equal(frame.src,undefined);assert.equal(node('arenaMenu').hidden,false);
+ assert.equal(typeof window.claimCpuReward,'function');assert.equal(window.hasPendingCpuReward(),false);
+});
