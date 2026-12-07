@@ -183,7 +183,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1'});
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1'});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
@@ -550,7 +550,7 @@ export default {
       }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
-    if(request.method==="GET"&&path==="/practice")return presencePage(request,env,env.GAMER_SAFEFOCUS_ENABLED==="1"?makeGamerPreviewPage({rewards:true}):makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; worker-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/practice")return presencePage(request,env,env.GAMER_SAFEFOCUS_ENABLED==="1"?makeGamerPreviewPage({rewards:true,levels:env.LEVEL_SELECT_ENABLED==='1'}):makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; worker-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="GET"&&path==="/rear-mission-watch"){
       if(!missionWatchEnabled(env))return json({error:"not_found"},404);
       return new Response(missionWatchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
