@@ -143,6 +143,9 @@ jobs:
                grep -Fq 'EXPECT Z ARENA' /tmp/arena-live.html &&
                grep -Fq 'id="arenaSolo"' /tmp/arena-live.html &&
                grep -Fq 'id="arenaLive"' /tmp/arena-live.html &&
+               curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/rear-home -o /tmp/arena-home-live.html &&
+               grep -Fq 'href="https://zaamd-friend.zaamd-support.workers.dev/arena"><h2>EXPECT Z ARENA</h2>' /tmp/arena-home-live.html &&
+               grep -Fq "a.href=location.origin+'/arena-intro#'" /tmp/arena-home-live.html &&
                curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/arena-intro -o /tmp/arena-intro-live.html &&
                curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/arena-watch -o /tmp/arena-watch-live.html; then
               exit 0
