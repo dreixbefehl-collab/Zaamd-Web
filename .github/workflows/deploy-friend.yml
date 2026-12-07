@@ -27,6 +27,9 @@ on:
       - friend-room.test.mjs
       - friend-test-page.mjs
       - friend-cpu*.mjs
+      - friend-gamer-*.mjs
+      - level-progress.mjs
+      - mission-level-select-client.mjs
       - friend-live.test.mjs
       - friend-ui.test.mjs
       - wrangler.jsonc
@@ -100,7 +103,8 @@ jobs:
           node player-title.test.mjs
       - name: Test mobile browser without production traffic
         run: |
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12
+          CHROME_BIN="$(command -v google-chrome)" node friend-gamer-bundled-setup.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-match-ui.test.mjs
           CHROME_BIN="$(command -v google-chrome)" node friend-cpu-ui.test.mjs
