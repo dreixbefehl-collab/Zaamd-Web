@@ -1,0 +1,24 @@
+name: ONLINE bundled CPU setup regression
+on:
+  push:
+    branches: [fix/online-cpu-setup-display]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          node friend-gamer-bundled-setup.test.mjs
+          node friend-gamer-setup.test.mjs
+          node level-select-browser.test.mjs
+          node friend-gamer-light-ui.test.mjs
+          node level-progress.test.mjs
+          node level-select-reward.test.mjs
