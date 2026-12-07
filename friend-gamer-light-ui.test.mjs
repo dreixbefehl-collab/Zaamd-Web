@@ -18,7 +18,7 @@ try{
    const url=new URL(r.request().url());
    if(url.origin!=='https://gamer.invalid')return r.abort();
    if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
-   if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeGamerPreviewPage({rewards:true}),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
+   if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeGamerPreviewPage({rewards:true,setup:false}),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
    if(url.pathname==='/gamer-search-worker.js'){workerRequested=true;await workerGate;try{return await r.fulfill({contentType:'application/javascript',body:gamerWorkerSource})}catch{return}}
    if(url.pathname==='/account-api/cpuTicket'){tickets.push(r.request().postDataJSON());return r.fulfill({status:401,json:{error:'invalid_credential'}})}
    if(url.pathname==='/account-api/cpuClear'){
