@@ -14,12 +14,29 @@ export function arenaHomeLink(html){
 export function makeArenaPage(){
  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EXPECT Z ARENA</title><style>
  *{box-sizing:border-box} [hidden]{display:none!important}body{margin:0;color:#edf0f5;background:#101620;font:16px system-ui,sans-serif}main{max-width:540px;margin:auto;padding:12px}h1{color:#e6c98d;text-align:center;font-size:clamp(22px,7vw,36px);letter-spacing:.07em;margin:16px 0 4px}p{line-height:1.5}a,button{color:#f2d89b;font:inherit}button{background:#29291f;border:1px solid #b89a5e;border-radius:8px;padding:12px;width:100%;cursor:pointer}button strong,button small{display:block}button strong{font-size:19px}button small{margin-top:6px;color:#e1d8c4;font-size:13px;font-weight:normal}#arenaMenu{display:grid;gap:12px;margin:20px 0}.tagline{text-align:center;color:#e6c98d}.note{color:#c2c8d2;font-size:13px}#practiceFrame{width:100%;border:0;display:block;background:#101620;min-height:360px}#arenaBack{margin:0 0 6px;padding:7px}#arenaWatchPanel{text-align:center;border:1px solid #81704b;border-radius:8px;padding:20px 12px}#arenaWatchPanel h2{color:#e6c98d;font-size:18px}
+ .arena-guide{border:1px solid #81704b;border-radius:8px;background:#171e29;margin:8px 0;color:#edf0f5}.arena-guide summary{cursor:pointer;padding:12px;color:#e6c98d;font-weight:700;font-size:14px}.arena-guide-content{padding:0 12px 12px;font-size:13px;line-height:1.5}.arena-guide-content h2{font-size:18px;color:#f2d89b;margin:8px 0}.arena-guide-content h3{font-size:14px;color:#e6c98d;margin:12px 0 4px}.arena-guide-content p{margin:4px 0 8px}.arena-guide-content table{width:100%;border-collapse:collapse;font-size:12px;text-align:center;table-layout:fixed}.arena-guide-content th,.arena-guide-content td{border:1px solid #665d46;padding:6px 2px;overflow-wrap:anywhere}.arena-guide-content .arena-guide-limit{font-weight:700;color:#f2d89b;margin-top:10px}
  </style></head><body><main>
  <div id="arenaHeading"><a href="/rear-home">← TOP MENU</a><h1>EXPECT Z ARENA</h1><p class="tagline">勝敗を予想しろ！</p></div>
  <section id="arenaMenu" aria-label="ARENAメニュー">
  <button id="arenaSolo" type="button"><strong>CPU BATTLE</strong><small>ひとりでCPU戦・GAMER育成</small></button>
  <button id="arenaLive" type="button"><strong>ARENA LIVE</strong><small>開催中バトル観戦</small></button>
  </section>
+ <details id="arenaGuide" class="arena-guide"><summary>？ ARENA GUIDE — 遊び方</summary>
+ <div class="arena-guide-content">
+ <h2>勝敗予想のキングになろう！</h2>
+ <p>CPUを育てたり、開催中のバトルを観戦したり、勝者を予想してEXPECTを集めよう！</p>
+ <h3>2つの楽しみ方</h3>
+ <p><strong>CPU BATTLE</strong>：ひとりでCPU戦。GAMERを育成できます。<br><strong>ARENA LIVE</strong>：開催中の試合を観戦・応援。勝者を予想することもできます。</p>
+ <h3>CHIPとEXPECTとは？</h3>
+ <p><strong>CHIP</strong>：ゲーム内で獲得し、プロフィール装飾の解放や勝敗予想に使えるポイント。<br><strong>EXPECT</strong>：アリーナで獲得する勝敗予想専用のポイント。ほかのものとは交換できません。</p>
+ <h3>勝敗予想のルール</h3>
+ <p>観戦前に、CHIPまたはEXPECTを使って勝者を予想できます。</p>
+ <table aria-label="勝敗予想の結果"><thead><tr><th scope="col">使ったポイント</th><th scope="col">的中！</th><th scope="col">不的中</th></tr></thead><tbody><tr><th scope="row">10 CHIP</th><td>10 CHIP返還<br>＋10 EXPECT</td><td>−10 CHIP</td></tr><tr><th scope="row">10 EXPECT</th><td>20 EXPECT受取<br>（元の10を含む）</td><td>−10 EXPECT</td></tr></tbody></table>
+ <p class="arena-guide-limit">CHIPを使えるのは1日合計50 CHIPまで！</p>
+ <p class="note">EXPECTは所持数の範囲で使用できます。的中して戻ったCHIPも、その日の使用枠には戻りません。</p>
+ <p>予想するかどうかは自由。ポイントがなくても観戦やNICEによる応援を楽しめます。</p>
+ <p class="note">一度盤面を見た試合には予想参加できません。対人放送の開始から5分未満に自主退出・投了で終了した場合はNO CONTESTとなり、使用したポイントが返還されます。5分未満でも正常決着は成立します。</p>
+ </div></details>
  <button id="arenaBack" type="button" hidden>← ARENA MENU</button>
  <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" allow="autoplay" referrerpolicy="no-referrer"></iframe></section>
  <div id="pendingCpuRewardPanel" hidden><p id="pendingCpuRewardText" role="status"></p><button id="pendingCpuRewardRetry" type="button" hidden>CPU戦の報酬を再確認</button></div>
@@ -27,7 +44,7 @@ export function makeArenaPage(){
  <script>
  ${arenaRewardBridge()}
  (()=>{const $=id=>document.getElementById(id),frame=$('practiceFrame');let mode='menu',battle=false,liveGeneration=0;
- function show(next){mode=next;$('arenaHeading').hidden=next==='solo';$('arenaMenu').hidden=next!=='menu';$('arenaBack').hidden=next==='menu';$('practiceArea').hidden=next!=='solo';$('arenaWatchPanel').hidden=next!=='live'}
+ function show(next){mode=next;$('arenaHeading').hidden=next==='solo';$('arenaMenu').hidden=next!=='menu';$('arenaGuide').hidden=next!=='menu';$('arenaBack').hidden=next==='menu';$('practiceArea').hidden=next!=='solo';$('arenaWatchPanel').hidden=next!=='live'}
  $('arenaSolo').onclick=()=>{if(mode!=='menu')return;show('solo');frame.src='/practice?reward=1'};
  async function refreshLive(){const generation=++liveGeneration,status=$('arenaLiveStatus'),link=$('arenaWatchLink'),button=$('arenaLiveRefresh');link.hidden=true;link.removeAttribute('href');button.disabled=true;status.textContent='開催状況を確認中…';try{const r=await fetch('/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'current'})});const data=await r.json();if(generation!==liveGeneration||mode!=='live')return;if(!r.ok){status.textContent='開催状況を確認できませんでした。';return}if(data.active===true&&/^[0-9a-f-]{36}$/.test(data.id)&&['ONLINE','REAR LINE'].includes(data.kind)){status.textContent=data.kind+' 放送中';link.href='/arena-watch#'+data.id;link.hidden=false}else status.textContent='現在は開催待ちです。'}catch{if(generation===liveGeneration&&mode==='live')status.textContent='通信できませんでした。'}finally{if(generation===liveGeneration)button.disabled=false}}
  $('arenaLive').onclick=()=>{if(mode==='menu'){show('live');void refreshLive()}};
