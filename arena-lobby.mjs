@@ -23,14 +23,16 @@ export function makeArenaPage(){
  <button id="arenaBack" type="button" hidden>← ARENA MENU</button>
  <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" allow="autoplay" referrerpolicy="no-referrer"></iframe></section>
  <div id="pendingCpuRewardPanel" hidden><p id="pendingCpuRewardText" role="status"></p><button id="pendingCpuRewardRetry" type="button" hidden>CPU戦の報酬を再確認</button></div>
- <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p role="status">現在、放送機能は準備中です。</p><p class="note">開催中の対戦がここに表示されます。</p></section>
+ <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p id="arenaLiveStatus" role="status">開催状況を確認してください。</p><a id="arenaWatchLink" hidden>放送中の対戦を観戦する</a><button id="arenaLiveRefresh" type="button">開催状況を更新</button><p class="note">開発版：現在は既存の観戦画面を使用します。</p></section>
  <script>
  ${arenaRewardBridge()}
- (()=>{const $=id=>document.getElementById(id),frame=$('practiceFrame');let mode='menu',battle=false;
+ (()=>{const $=id=>document.getElementById(id),frame=$('practiceFrame');let mode='menu',battle=false,liveGeneration=0;
  function show(next){mode=next;$('arenaHeading').hidden=next==='solo';$('arenaMenu').hidden=next!=='menu';$('arenaBack').hidden=next==='menu';$('practiceArea').hidden=next!=='solo';$('arenaWatchPanel').hidden=next!=='live'}
  $('arenaSolo').onclick=()=>{if(mode!=='menu')return;show('solo');frame.src='/practice?reward=1'};
- $('arenaLive').onclick=()=>{if(mode==='menu')show('live')};
- $('arenaBack').onclick=()=>{if(mode==='solo'){if(!confirm(battle?'CPU戦を終了してアリーナへ戻りますか？':'報酬の確認が済んでいることを確認し、アリーナへ戻りますか？'))return;frame.removeAttribute('src');battle=false}show('menu')};
+ async function refreshLive(){const generation=++liveGeneration,status=$('arenaLiveStatus'),link=$('arenaWatchLink'),button=$('arenaLiveRefresh');link.hidden=true;link.removeAttribute('href');button.disabled=true;status.textContent='開催状況を確認中…';try{const r=await fetch('/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'current'})});const data=await r.json();if(generation!==liveGeneration||mode!=='live')return;if(!r.ok){status.textContent='開催状況を確認できませんでした。';return}if(data.active===true&&/^[0-9a-f-]{36}$/.test(data.id)&&['ONLINE','REAR LINE'].includes(data.kind)){status.textContent=data.kind+' 放送中';link.href='/rear-watch#'+data.id;link.hidden=false}else status.textContent='現在は開催待ちです。'}catch{if(generation===liveGeneration&&mode==='live')status.textContent='通信できませんでした。'}finally{if(generation===liveGeneration)button.disabled=false}}
+ $('arenaLive').onclick=()=>{if(mode==='menu'){show('live');void refreshLive()}};
+ $('arenaLiveRefresh').onclick=()=>{if(mode==='live')void refreshLive()};
+ $('arenaBack').onclick=()=>{if(mode==='solo'){if(!confirm(battle?'CPU戦を終了してアリーナへ戻りますか？':'報酬の確認が済んでいることを確認し、アリーナへ戻りますか？'))return;frame.removeAttribute('src');battle=false}liveGeneration++;show('menu')};
  window.addEventListener('message',e=>{if(mode!=='solo'||e.origin!==location.origin||e.source!==frame.contentWindow)return;const d=e.data;if(d?.type==='zaamd-practice-height'&&Number.isFinite(d.height)&&d.height>=0)frame.style.height=Math.max(360,Math.min(5000,Math.ceil(d.height)))+'px';if(d?.type==='zaamd-practice-phase')battle=d.battle===true});
  })();
  </script></main></body></html>`;
