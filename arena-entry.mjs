@@ -40,9 +40,9 @@ export function publicArenaEntry(entry){
   for(const p of players){
    const v=visits?.[p.id],at=Number.isInteger(v)?v:v?.at;
    if(!Number.isSafeInteger(at)||at>now||now-at>=300000||p.arenaOptOut===true||now-p.lastActive>=180*86400000)continue;
-   const snapshots=entries?.[p.id];if(!snapshots||snapshots.enabled!==true)continue;
+   const snapshots=entries?.[p.id];if(!snapshots)continue;
    const units=[];
-   for(const unit of ARENA_UNITS){try{const entry=verifyArenaEntry(p,snapshots.units?.[unit]);if(entry.unit===unit)units.push(entry)}catch{}}
+   for(const unit of ARENA_UNITS){try{const entry=verifyArenaEntry(p,snapshots.units?.[unit]);if(entry.unit===unit&&entry.evidence.length)units.push(entry)}catch{}}
    if(units.length)candidates.push({owner:p.id,units});
   }
   const pairs=[];
@@ -68,17 +68,16 @@ export function publicArenaEntry(entry){
   if(!player?.id)return {status:403,body:{error:'forbidden'}};
   const keys=Object.keys(input??{}).sort().join(','),mode=input?.mode;
   if(!['read','enable','disable','publish'].includes(mode)||keys!==(mode==='publish'?'action,entry,mode,owner':'action,mode,owner')||input.owner!==player.id)return {status:400,body:{error:'invalid_input'}};
-  const consentKey=arenaEntryConsentKey(player.id),consent=await tx.get(consentKey),enabled=consent?.enabled===true;
+  // Lv5 eligibility is automatic; old toggle records are retained only for account deletion.
+  const enabled=true;
   if(mode==='read'){
-   const units=[];for(const unit of ARENA_UNITS){const saved=await tx.get(arenaEntryUnitKey(player.id,unit));if(saved)try{verifyArenaEntry(player,saved.entry);units.push(unit)}catch{}}
+   const units=[];for(const unit of ARENA_UNITS){const saved=await tx.get(arenaEntryUnitKey(player.id,unit));if(saved)try{const entry=verifyArenaEntry(player,saved.entry);if(entry.unit===unit&&entry.evidence.length)units.push(unit)}catch{}}
    return {status:200,body:{enabled,units}};
   }
   if(mode==='enable'||mode==='disable'){
-   const next=mode==='enable';
-   if(next!==enabled)await tx.put(consentKey,{enabled:next,updatedAt:now});
-   return {status:200,body:{enabled:next}};
+   // Stale clients may still call these modes; never change automatic eligibility.
+   return {status:200,body:{enabled:true,automatic:true}};
   }
-  if(!enabled)return fail('arena_disabled');
   let entry;try{entry=verifyArenaEntry(player,input.entry)}catch(e){return fail(e.message)}
   const key=arenaEntryUnitKey(player.id,entry.unit),previous=await tx.get(key);
   // A blank device cannot replace a trained snapshot. A missing record is not
