@@ -76,3 +76,14 @@ test('all main navigation and mission continuations retain Worker origin despite
 
  test('refresh guard is idempotent and keeps ordinary page scroll available',()=>{const html='<html><head></head><body>game</body></html>',guarded=withRefreshGuard(html);assert.match(guarded,/html,body\{overscroll-behavior-y:none\}/);assert.equal(withRefreshGuard(guarded),guarded);assert.match(guarded,/<body>game<\/body>/);assert.doesNotMatch(guarded,/touch-action|preventDefault|overflow:hidden/)});
  test('arena restores its selected subpage on reload and clears it on explicit return',()=>{for(const view of ['solo','live']){const nodes=new Map(),changes=[],node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)},location={origin:'https://arena.example',href:'https://arena.example/arena?view='+view,search:'?view='+view};const context={document:{getElementById:node},window:{addEventListener(){}},location,URL,URLSearchParams,history:{replaceState(_s,_t,url){changes.push(url);location.href=url}},sessionStorage:{getItem:()=>null},fetch:async()=>({ok:true,json:async()=>({active:false})})};const html=makeArenaPage();vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);assert.equal(node(view==='solo'?'practiceArea':'arenaWatchPanel').hidden,false);if(view==='solo')assert.equal(node('practiceFrame').src,'/practice?reward=1');node('arenaBack').onclick();assert.equal(changes.at(-1),'https://arena.example/arena');assert.equal(node('arenaMenu').hidden,false)}});
+
+test('home reload restores known section only and explicit top navigation clears it',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8'),script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('zaamdHomeView'));
+ assert.ok(script);assert.match(html,/id="zaamd-refresh-guard"/);
+ for(const [target,button] of [['trPage','trOpen'],['lcPage','lcOpen'],['db','dbOpen'],['rulePage','ruleOpen'],['moviePage','movieOpen']]){
+  const nodes=new Map(),listeners=[],opened=[];const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,click(){opened.push(id);node(target).hidden=false}});return nodes.get(id)};
+  const history={state:{zaamdHomeView:target,other:'preserved'},replaceState(state){this.state=state}};
+  vm.runInNewContext(script,{document:{getElementById:node},history,location:{href:'https://arena.example/rear-home'},performance:{getEntriesByType:()=>[{type:'reload'}]},MutationObserver:class{constructor(cb){listeners.push(cb)}observe(){}}});
+  assert.deepEqual(opened,[button]);assert.equal(history.state.zaamdHomeView,target);assert.equal(history.state.other,'preserved');node(target).hidden=true;listeners.forEach(cb=>cb());assert.equal(history.state.zaamdHomeView,null);
+ }
+});
