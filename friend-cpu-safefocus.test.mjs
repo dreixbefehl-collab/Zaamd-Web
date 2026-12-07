@@ -15,3 +15,14 @@ console.log(JSON.stringify({side:own,budget,ms,...r,deterministic:true}));
 const end=structuredClone(b);end.round=30;end.turn='black';end.score.white=1.5;const e=gamerSafeFocus(E,end,{budget:12000});assert.ok(E.legal(end).some(m=>JSON.stringify(m)===JSON.stringify(e.move)));
 const n=E.applyBattle(end,'black',e.move,0,0).state;assert.ok(n.result,'30 round limit must terminate');
 console.log(JSON.stringify({endMove:e.move,result:n.result}));
+
+// Ensure search adapter and validated public transition agree for every
+// candidate across successive legal moves, both sides and terminal rounds.
+let state=structuredClone(b);
+for(let ply=0;ply<12&&!state.result;ply++){
+ const actions=E.legal(state);assert.equal(!!E.legal(state,true).length,!!actions.length);
+ for(const m of actions)assert.deepEqual(E.applyKnownLegalBattle(state,state.turn,m,state.startedAt),E.applyBattle(state,state.turn,m,state.startedAt,state.revision));
+ const m=actions[(ply*17+7)%actions.length];if(!m)break;
+ state=E.applyBattle(state,state.turn,m,state.startedAt,state.revision).state;
+}
+console.log('Known-legal transition matches public validator for all sampled moves');
