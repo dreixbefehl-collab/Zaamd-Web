@@ -14,9 +14,9 @@ const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2
 // Intended for an internal alarm only. Never expose this function as a public action.
 export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={}){
  return storage.transaction(async tx=>{
-  const p=await tx.get(KEY)??[],live=prunePlayers(p,now);
+  const p=await tx.get(KEY)??[],before=JSON.stringify(p),live=prunePlayers(p,now);
   if(arenaExpect){const retained=new Set(live.map(x=>x.id));for(const x of p)if(!retained.has(x.id)){await markDeletedExpectAccount(tx,x.id);await deleteArenaEntries(tx,x.id)}}
-  if(live.length!==p.length)await tx.put(KEY,live);return p.length-live.length;
+  if(before!==JSON.stringify(live))await tx.put(KEY,live);return p.length-live.length;
  });
 }
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
