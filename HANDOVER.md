@@ -1550,3 +1550,6 @@
 
 
 - 2026-12-07 20:52 JST頃 ユーザー提供Cloudflare管理画面で実測確認：過去24時間Workersリクエスト1.27k/呼出1.26k/エラー0、12/07 Durable Objects duration3.03 GB-s、requests819、SQL storage53.25kB、read3.45k/write1.39k、KV0。公式pricingの無料枠（13,000GB-s、100,000req、5M read、100k write/日、5GB storage）比は約0.023%、0.819%、0.069%、1.39%、0.0011%。公開前時点で十分余裕、公開後増加は未計測。最新CI47813566987全4合格。NEWS 12/07、正式公開候補3682be713118f6d3cea5bcb05af83fa83066f441。main非force反映前に両headを照合し、公開後Worker/Pages確認を行う。現時点で本番未変更。
+
+
+- 2026-12-07 正式公開開始：使用量実測・最新CI合格を確認後、main 39cbec3f60892a422f593b3b0aa376b675da33cd → 3682be713118f6d3cea5bcb05af83fa83066f441 を期待SHA付き非force fast-forward、成功。公開workflow確認時 [{"id":47814487518,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47814487472,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47813566987,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。Worker/Pages完了と実際の公開動作は未確認。次は公開workflow結果確認、/arena・NEWS・既存機能の公開動作確認。CPU日2試合、内部圧力制限、無料プラン維持。公開後の使用量・CPU実負荷は別途確認。
