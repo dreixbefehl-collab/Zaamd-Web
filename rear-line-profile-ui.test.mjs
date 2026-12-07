@@ -5,6 +5,8 @@ import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
 import {arenaHomeLink} from './arena-lobby.mjs';
 import {playerCommunityPage} from './community-page.mjs';
+import {testPage} from './friend-test-page.mjs';
+import {withMissionBgm,BGM_KEY} from './shared-bgm.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -380,11 +382,13 @@ try{
  assert.ok(audioStart>=0&&audioEnd>audioStart);
  const fixture='<html><head></head><body><button id="bgmToggle"></button><button id="lcBGM"></button><audio id="bgm" preload="none"></audio><div id="trMusicName"></div><div id="lcMusicName"></div><iframe id="rearLineHomeFrame"></iframe><script>'+homeAudio.slice(audioStart,audioEnd)+'const units=[];window.testScene=musicSwitch;</script></body></html>';
  const musicHtml=withRearMusic(fixture,soundHtml);
+ const missionHtml=withMissionBgm(await readFile('mission.html','utf8'));
+ for(const file of ['mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html']){const html=withMissionBgm(await readFile(file,'utf8'));assert.ok(html.includes('missionBgmApply'));assert.ok(!html.includes('musicEnabled=true;setup()'));}
  const musicContext=await browser.newContext({viewport:{width:384,height:800},isMobile:true,hasTouch:true});
  try{
   await musicContext.addInitScript(()=>{let paused=true;Object.defineProperty(HTMLMediaElement.prototype,'paused',{get(){return paused}});HTMLMediaElement.prototype.play=function(){paused=false;this.dispatchEvent(new Event('play'));return Promise.resolve()};HTMLMediaElement.prototype.pause=function(){paused=true;this.dispatchEvent(new Event('pause'))};HTMLMediaElement.prototype.load=function(){}});
   const mp=await musicContext.newPage(),musicErrors=[];mp.on('pageerror',e=>musicErrors.push(e.message));
-  await mp.route('**/*',r=>r.request().resourceType()==='document'&&r.request().url().startsWith(musicOrigin)?r.fulfill({contentType:'text/html',body:musicHtml}):r.abort());
+  await mp.route('**/*',r=>{const u=new URL(r.request().url());if(r.request().resourceType()==='document'&&u.origin===musicOrigin){const body=u.pathname==='/community'?playerCommunityPage:u.pathname==='/test'?testPage:u.pathname==='/mission'?missionHtml:musicHtml;return r.fulfill({contentType:'text/html; charset=utf-8',body})}return r.abort()});
   await mp.goto(musicOrigin+'/rear-home');
   assert.equal(await mp.locator('#rearMusicTrack option').count(),18);
   assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'true');
@@ -426,6 +430,13 @@ try{
   assert.equal(await select.inputValue(),'9');
   assert.equal(await mode.inputValue(),'repeat');
   assert.equal(await audio.evaluate(el=>el.paused),true);
+  // Cross-page preference, including a cached homepage and a complete community/battle page.
+  assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'off');
+  await mp.goto(musicOrigin+'/community');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.locator('#bgmToggle').click();assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'true');
+  await mp.goto(musicOrigin+'/test');assert.equal(await mp.locator('#musicToggle').getAttribute('aria-pressed'),'true');await mp.locator('#musicToggle').click();assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'off');
+  await mp.goto(musicOrigin+'/mission');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.locator('#bgmToggle').click();assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'on');
+  await mp.goto(musicOrigin+'/rear-home');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'true');assert.equal(await mp.locator('#rearMusicTrack').inputValue(),'9');
+  await mp.locator('#bgmToggle').click();await mp.goto(musicOrigin+'/community');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.reload();assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');
   assert.deepEqual(musicErrors,[]);
  }finally{await musicContext.close()}
  // Watch navigation, full read-only board, and match-end handling.
