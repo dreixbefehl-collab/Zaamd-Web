@@ -1,0 +1,22 @@
+name: Level select acceptance
+on:
+  push:
+    branches: [qa/level-select]
+permissions:
+  contents: read
+jobs:
+  levels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node level-progress.test.mjs
+          node level-select-reward.test.mjs
+          node level-select-pages.test.mjs
+          node player-cpu-light-reward.test.mjs
+          node player-mission-service.test.mjs
+          node friend-cpu.test.mjs
+          node --check friend-worker.js
