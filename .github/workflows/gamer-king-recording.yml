@@ -1,0 +1,19 @@
+name: Recorded KING opening audit
+on:
+  push:
+    branches: [release/gamer-light]
+    paths:
+      - friend-gamer-king-recording.test.mjs
+      - .github/workflows/gamer-king-recording.yml
+permissions:
+  contents: read
+jobs:
+  opening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node friend-gamer-king-recording.test.mjs
