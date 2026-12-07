@@ -1,6 +1,7 @@
 import {withMissionWatchClient} from './rear-line-mission-client.mjs';
 import {withMissionRewardClient} from './mission-reward-client.mjs';
 import {withHomeMenuGuide} from './rear-line-menu-guide.mjs';
+import {withCharacterGuide} from './rear-line-character-guide.mjs';
 import {withRearMusic} from './rear-line-music.mjs';
 import {progressReturnScript} from './rear-line-progress.mjs';
 // Prototype only: host the existing menu and its REAR LINE panel on the
@@ -30,7 +31,8 @@ export function rearInfoPage(html,requestUrl){
 export function rearMissionPage(html,requestUrl,rewards=false,watch=false){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  const url=new URL(requestUrl),id=url.pathname.split('/').at(-1).replace(/\.html$/,'');
- return previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
+ const page=previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
+ return id==='mission03'?withCharacterGuide(page,'mission03'):page;
 }
 // Only navigation links from the preview opt into its return route.
 // Ordinary production entry retains the existing canonical homepage.
@@ -56,5 +58,5 @@ export function rearHomePage(html,requestUrl,soundHtml){
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
- return previewNavigation(withHomeMenuGuide(withRearMusic(page,soundHtml)),origin).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ return previewNavigation(withCharacterGuide(withHomeMenuGuide(withRearMusic(page,soundHtml))),origin).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }
