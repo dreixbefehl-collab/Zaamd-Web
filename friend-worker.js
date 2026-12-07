@@ -6,7 +6,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount} from './arena-live-relay.mjs';
-import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaAudience} from './arena-broadcast.mjs';
+import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
@@ -130,26 +130,15 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','read','leave'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||input.input.action!=='current'||Object.keys(input.input).length!==1)return json({error:'invalid_input'},400);
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[];
           const actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
           if(!actor)return {status:403,body:{error:'forbidden'}};
+          const {cap}=await readArenaPressure(tx,now);
+          if(cap===0)return {status:429,body:{error:'arena_protection'}};
           const rooms=await tx.get('rooms')??{};
-          if(input.input.action==='current'){
-            if(Object.keys(input.input).length!==1)return {status:400,body:{error:'invalid_input'}};
-            return {status:200,body:arenaBroadcastInfo(currentArenaBroadcast(rooms,now),now)};
-          }
-          const room=Object.values(rooms).find(r=>r.arenaBroadcast===true&&r.spectatorId===input.input.id);
-          if(input.input.action==='read'&&!room)return {status:404,body:{error:'unavailable'}};
-          if(input.input.action==='read'&&(await readArenaPressure(tx,now)).cap===0)return {status:429,body:{error:'arena_protection'}};
-          const state=await tx.get('rear-watch-leases-v1')??{};
-          const result=watchRequest(state,rooms,actor.id,input.input,now);
-          if(result.status===200){
-            await tx.put('rear-watch-leases-v1',state);
-            if(input.input.action==='read')Object.assign(result.body,{profiles:arenaProfiles(room,players),audience:arenaAudience(state,room.spectatorId,players,now)});
-          }
-          return result;
+          return {status:200,body:arenaBroadcastInfo(currentArenaBroadcast(rooms,now),now)};
         });
         return json(result.body,result.status);
       });
@@ -629,7 +618,7 @@ export default {
     }
     if(request.method==="GET"&&path==="/arena-watch"){
       if(!arenaEnabled(env))return json({error:'not_found'},404);
-      return new Response(makeArenaWatchPage(),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(makeArenaWatchPage(),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/rear-watch"){
       if(!rearPublic(env))return json({error:"not_found"},404);

@@ -7,9 +7,9 @@ try{
  for(const [width,height] of [[320,640],[360,740],[393,780]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
   const cells=Array.from({length:35},()=>[]);cells[0]=[{k:'king',side:'black',lv:1,form:1}];cells[34]=[{k:'knight',side:'white',lv:2,form:2}];
-  const snapshot={id,cells,score:{white:1.5,black:1.5},round:1,turn:'white',result:null};
+  const snapshot={id,cells,score:{white:1.5,black:1.5},round:1,revision:1,turn:'white',result:null};
   const profiles={black:{name:'BLACK PLAYER',icon:'guest',unit:'KING'},white:{name:'WHITE PLAYER',icon:'guest',unit:'KNIGHT'}},audience=Array.from({length:12},(_,i)=>({name:'VIEWER '+i,icon:'guest'}));
-  let reads=0;await context.route('**/*',async route=>{
+  let reads=0,connections=0,wire;await context.routeWebSocket('wss://arena.test/arena-socket**',ws=>{connections++;wire=ws;ws.send(JSON.stringify({type:'board',snapshot,profiles,audience}))});await context.route('**/*',async route=>{
    const url=new URL(route.request().url());if(url.origin==='https://arena.test'&&url.pathname==='/arena-watch')return route.fulfill({contentType:'text/html; charset=utf-8',body:makeArenaWatchPage()});
    if(url.origin==='https://arena.test'&&url.pathname==='/arena-api'){reads++;return route.fulfill({contentType:'application/json',body:JSON.stringify({snapshot,profiles,audience,pollMs:15000})})}
    return route.abort();
@@ -33,7 +33,10 @@ try{
   await page.locator('#arenaFlip').click();
   assert.equal(await page.locator('#watchBoard').evaluate(b=>b.previousElementSibling.id),'blackProfile');
   assert.equal(await page.locator('#arenaFlip').getAttribute('aria-pressed'),'false');
-  assert.equal(reads,before);assert.equal(reads,1);
+  assert.equal(reads,before);assert.equal(reads,0);assert.equal(connections,1);
+  const moved=structuredClone(snapshot);moved.revision=2;moved.round=2;moved.cells[1]=moved.cells[0];moved.cells[0]=[];wire.send(JSON.stringify({type:'board',snapshot:moved}));await page.getByText('TURN 2 ｜ WHITE',{exact:true}).waitFor();assert.equal(await page.locator('#watchBoard>div').first().locator('img').count(),0);assert.match(await page.locator('#watchBoard>div').nth(1).locator('img').getAttribute('src'),/black_king\.png$/);
+  assert.match(await page.locator('#blackProfile').textContent(),/BLACK PLAYER/);wire.send(JSON.stringify({type:'audience',audience:audience.slice(0,2)}));await page.waitForFunction(()=>document.querySelector('#arenaCount').textContent==='2');
+  wire.send(JSON.stringify({type:'board',snapshot:{...moved,revision:3,result:{winner:'white',reason:'投了'}}}));await page.getByText('WHITE VICTORY ｜ 投了',{exact:true}).waitFor();assert.equal(reads,0);
   assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
  }
  assert.deepEqual(errors,[]);

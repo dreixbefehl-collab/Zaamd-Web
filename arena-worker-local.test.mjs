@@ -63,16 +63,11 @@ try{
  const active=await current(viewer);assert.equal(active.active,true);assert.equal(active.kind,'ONLINE');
  assert.deepEqual(Object.keys(active).sort(),['active','id','kind']);
  assert.equal((await call(first[0],'status')).body.watch.arena,true);
- const snapshot=(await good(arena(viewer,'read',active.id))).body;
- assert.equal(snapshot.snapshot.cells.length,35);assert.equal(snapshot.snapshot.revision,v.game.battle.revision);
- assert.equal(snapshot.profiles.white.name,'アリーナ検証騎士');
- assert.deepEqual(Object.keys(snapshot.profiles.white).sort(),['background','comment','icon','name','qa','unit']);
- assert.equal((await arena(member,'read',active.id)).status,403);
- await good(arena(viewer,'leave',active.id));
+ assert.equal((await arena(viewer,'read',active.id)).status,400); // retired polling route
  assert.equal(await denied(member,active.id),403);
  const live=openSocket(viewer,active.id);
  const initial=await until(()=>live.messages.find(m=>m.type==='board'));assert.equal(initial.snapshot.revision,v.game.battle.revision);
- assert.equal(initial.profiles.white.name,'アリーナ検証騎士');assert.equal(await denied(viewer,active.id),429);
+ assert.equal(initial.snapshot.cells.length,35);assert.equal(initial.profiles.white.name,'アリーナ検証騎士');assert.deepEqual(Object.keys(initial.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(await denied(viewer,active.id),429);
  const hostState=(await call(first[0],'status')).body.game.battle;
  const command=legal(hostState).find(x=>x.kind==='move');assert.ok(command);
  const moved=(await call(first[0],'battle',{command,revision:hostState.revision})).body.game.battle;
@@ -82,7 +77,9 @@ try{
  const second=await online(await guest(),await guest()),v2=await start(second);
  assert.equal(v2.watch.arena,undefined);assert.deepEqual(await current(viewer),active);
  await call(first[1],'leave');
- const final=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.result));assert.equal(final.snapshot.result.winner,'white');await until(()=>live.ws.readyState===WebSocket.CLOSED);
+ const final=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.result));assert.equal(final.snapshot.result.winner,'white');live.ws.close(1000,'viewer_done');
+ // Terminal sockets must release their seat even while the local proxy completes the close handshake.
+ console.log('Terminal board received; client close requested, state',live.ws.readyState);
  const finished=(await call(first[0],'status')).body;assert.equal(finished.game.battle.result.winner,'white');assert.equal(finished.rewards.win,10);
  assert.deepEqual(await current(viewer),{active:false}); // no retroactive selection
  const balance=(await good(post('/account-api/profile',{},member))).body.player;
@@ -93,8 +90,9 @@ try{
  // New start can acquire the free slot despite the old second match continuing.
  const third=await online(await guest(),await guest());const v3=await start(third);
  assert.equal(v3.watch.arena,true);const next=await current(viewer);assert.equal(next.active,true);assert.notEqual(next.id,active.id);
+ const nextLive=openSocket(viewer,next.id);await until(()=>nextLive.messages.find(m=>m.type==='board'));
  assert.equal((await call(second[0],'status')).body.watch.arena,undefined);
- await call(third[1],'leave');assert.deepEqual(await current(viewer),{active:false});
+ await call(third[1],'leave');await until(()=>nextLive.messages.find(m=>m.type==='board'&&m.snapshot.result));nextLive.ws.close(1000,'viewer_done');assert.deepEqual(await current(viewer),{active:false});
  await call(third[0],'leave');await call(second[1],'leave');await call(second[0],'leave');
  assert.deepEqual(await current(viewer),{active:false});
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');

@@ -1,4 +1,4 @@
-// Read-only arena view reuses the existing spectator board renderer and lease polling.
+// Read-only arena view reuses the existing board renderer with WebSocket push.
 import {watchPage} from './rear-line-watch-page.mjs';
 export function makeArenaWatchPage(){
  let page=watchPage;
@@ -8,10 +8,26 @@ export function makeArenaWatchPage(){
  one('<h1>◉ LIVE BATTLE</h1><p>観戦モード・15秒ごとに更新</p>','<div class="arena-heading"><h1>◉ EXPECT Z ARENA</h1><button id="arenaFlip" type="button" aria-pressed="false" aria-label="盤面の上下切り替え">⇅ 上下切替</button></div><div id="blackProfile" class="arena-player"></div>');
  one('<p id="watchState" role="status">接続中…</p>','<div id="whiteProfile" class="arena-player"></div><div class="audience-title">観戦者 <span id="arenaCount">0</span>人</div><div id="arenaAudience" aria-label="観戦者一覧"></div><button id="arenaNice" disabled>NICE — 準備中</button><p id="watchState" role="status">接続中…</p>');
  one('href="/rear-home">← REAR LINEへ戻る','href="/arena">← ARENA MENU');
- one("fetch('/rear-watch-api'","fetch('/arena-api'");
+ const begin=page.indexOf('let timer=null'),end=page.indexOf('function render(s){',begin);
+ if(begin<0||end<=begin)throw Error('arena socket prefix anchor');
+ page=page.slice(0,begin)+`let socket=null,closed=false,lastRevision=-1,profiles={},audience=[],snapshot=null;
+ function stop(message){closed=true;status.textContent=message;if(socket)try{socket.close(1000,'viewer_done')}catch{}}
+ `+page.slice(end);
  one('function render(s){',`const flip=$('arenaFlip');let flipped=false;flip.onclick=()=>{flipped=!flipped;flip.setAttribute('aria-pressed',String(flipped));board.classList.toggle('flipped',flipped);board.before($(flipped?'whiteProfile':'blackProfile'));board.after($(flipped?'blackProfile':'whiteProfile'));};function avatar(p){const img=document.createElement('img');img.alt='';img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^[a-z]+$/.test(p?.icon??'')?p.icon:'guest')+'.webp';return img}function renderProfiles(data){for(const side of ['black','white']){const p=data.profiles?.[side]??{},el=$(side+'Profile'),name=document.createElement('strong'),unit=document.createElement('span');name.textContent=p.name??'名無しの騎士';unit.textContent=side.toUpperCase()+' '+(p.unit??'')+' ♛ '+(data.snapshot?.score?.[side]??0);el.replaceChildren(avatar(p),name,unit)}const viewers=Array.isArray(data.audience)?data.audience:[];$('arenaCount').textContent=String(viewers.length);$('arenaAudience').replaceChildren(...viewers.map(p=>{const el=document.createElement('div'),name=document.createElement('small');name.textContent=p.name;el.append(avatar(p),name);return el}))}function render(s){`);
- one('render(r.data.snapshot);','renderProfiles(r.data);render(r.data.snapshot);');
- one('リアラインから再度お試しください。','アリーナから再度お試しください。');
+ const tail=page.indexOf('function schedule(ms)');
+ if(tail<0)throw Error('arena socket tail anchor');
+ page=page.slice(0,tail)+`function connect(){
+ if(!/^[0-9a-f-]{36}$/.test(id)){stop('観戦する対戦をアリーナで選んでください。');return}
+ try{const url=new URL('/arena-socket',location.origin);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.searchParams.set('id',id);socket=new WebSocket(url.href);
+ socket.onmessage=e=>{if(closed)return;try{const m=JSON.parse(e.data);if(m.type==='board'&&m.snapshot?.id===id&&Number.isSafeInteger(m.snapshot.revision)&&m.snapshot.revision>lastRevision){lastRevision=m.snapshot.revision;snapshot=m.snapshot;if(m.profiles)profiles=m.profiles;if(Array.isArray(m.audience))audience=m.audience;renderProfiles({profiles,audience,snapshot});render(snapshot)}else if(m.type==='audience'&&Array.isArray(m.audience)){audience=m.audience;if(snapshot)renderProfiles({profiles,audience,snapshot})}else if(m.type==='ended')stop('放送が終了しました。')}catch{}};
+ socket.onclose=()=>{if(!closed)stop('観戦できませんでした。満員・通信保護・放送終了の場合があります。')};
+ socket.onerror=()=>{if(!closed)stop('観戦できませんでした。満員・通信保護・通信状況をご確認ください。')};
+ }catch{stop('通信できませんでした。')}
+ }
+ $('watchBack').onclick=()=>stop('観戦を終了しました。');
+ window.addEventListener('pagehide',()=>stop('観戦を終了しました。'));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!closed)stop('観戦を終了しました。再度アリーナからお入りください。')});
+ connect();})();</script></body></html>`;
  return page;
 }
 // Apply only to the gated participant page, never CPU practice or private FRIEND.

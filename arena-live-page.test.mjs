@@ -8,7 +8,7 @@ test('arena spectator page uses shared read-only board and black-above-white lay
  const p=makeArenaWatchPage();
  assert.ok(p.indexOf('id="blackProfile"')<p.indexOf('id="watchBoard"'));
  assert.ok(p.indexOf('id="watchBoard"')<p.indexOf('id="whiteProfile"'));
- assert.match(p,/overflow-x:auto/);assert.match(p,/fetch\('\/arena-api'/);
+ assert.match(p,/overflow-x:auto/);assert.match(p,/new WebSocket\(/);assert.doesNotMatch(p,/fetch\(|setTimeout\(poll|function poll\(/);
  assert.match(p,/id="arenaNice" disabled/);assert.doesNotMatch(p,/test-api\/|battle-actions|格闘|射撃/);
  const scripts=[...p.matchAll(/<script>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,1);new vm.Script(scripts[0][1]);
 });

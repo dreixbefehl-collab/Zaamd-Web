@@ -14,7 +14,7 @@ export async function readArenaPressure(storage,now){
  const [rear,battle]=await Promise.all([storage.get(REAR_BUDGET_KEY),storage.get('budget')]);
  return arenaPressure(rear,battle,now);
 }
-const sockets=ctx=>ctx.getWebSockets(ARENA_VIEW_TAG).filter(ws=>ws.readyState===1);
+const sockets=ctx=>ctx.getWebSockets(ARENA_VIEW_TAG).filter(ws=>ws.readyState===1&&!ws.deserializeAttachment()?.terminal);
 const att=ws=>ws.deserializeAttachment();
 const send=(ws,data)=>{if(ws.readyState===1)try{ws.send(JSON.stringify(data))}catch{}};
 const close=(ws,reason)=>{try{ws.close(1000,reason)}catch{}};
@@ -61,10 +61,10 @@ export function publishArenaBoards(ctx,rooms,now){
  for(const ws of list){
   const a=att(ws),room=Object.values(rooms).find(r=>r.arenaBroadcast===true&&r.spectatorId===a.id);
   const snapshot=room&&watchSnapshot(room,now);
-  if(!snapshot){send(ws,{type:'ended'});close(ws,'ended');continue}
+  if(!snapshot){send(ws,{type:'ended'});ws.serializeAttachment({...a,terminal:true});close(ws,'ended');continue}
   if(snapshot.revision!==a.revision||snapshot.result){
    send(ws,{type:'board',snapshot});
-   ws.serializeAttachment({...a,revision:snapshot.revision});
+   ws.serializeAttachment({...a,revision:snapshot.revision,terminal:!!snapshot.result});
   }
   if(snapshot.result)close(ws,'finished');
  }
