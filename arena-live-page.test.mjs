@@ -15,7 +15,7 @@ test('arena spectator page uses shared read-only board and black-above-white lay
 test('selection notice only added to gated participant page',()=>{
  const p=withArenaParticipantNotice(testPage);
  assert.match(p,/v\.watch\?\.arena!==true/);assert.match(p,/アリーナでの戦いに選ばれました！/);
- assert.match(p,/pointer-events:none/);assert.match(p,/showArenaSelection\(v\)/);
+ assert.match(p,/pointer-events:none/);assert.match(p,/showArenaSelection\(v\)/);assert.match(p,/showParticipantNice\(v\)/);
  assert.doesNotMatch(testPage,/arenaSelectedNotice/);
  for(const script of p.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
 });
