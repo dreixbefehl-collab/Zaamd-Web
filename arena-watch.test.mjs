@@ -171,3 +171,19 @@ test('CPU stored settlement commits rewards and refunds before releasing shared 
  };
  await run(true);await run(false);
 });
+
+test('CPU public projections use normal board and profile schema without private owner or learning data',async()=>{
+ const {newArenaCpuMatch}=await import('./arena-cpu-match.mjs');
+ const {arenaCpuInfo,arenaCpuProfiles,arenaCpuSnapshot}=await import('./arena-broadcast.mjs');
+ const id='00000000-0000-0000-0000-000000000031',now=1000000;
+ const make=(owner,unit)=>({owner,entry:{version:1,unit,level:5,evidence:[['h:0000000000000001',2]]}});
+ const match=newArenaCpuMatch({id,pair:{white:make('private-a','KING'),black:make('private-b','KNIGHT')},now,seed:1});
+ const profiles=arenaCpuProfiles(match,[{id:'private-a',name:'A'},{id:'private-b',name:'B'}]),snapshot=arenaCpuSnapshot(match,now);
+ assert.deepEqual(arenaCpuInfo(match),{active:true,id,kind:'CPU'});
+ assert.equal(profiles.white.name,'A');assert.equal(profiles.black.unit,'KNIGHT');
+ assert.deepEqual(Object.keys(profiles.white).sort(),['background','comment','icon','name','qa','unit']);
+ assert.equal(snapshot.cells.length,35);assert.equal(snapshot.revision,0);assert.equal(snapshot.id,id);
+ assert.doesNotMatch(JSON.stringify({profiles,snapshot}),/private-a|private-b|evidence|h:0000000000000001/);
+ const cancelled={...match,finish:{kind:'NO_CONTEST',winner:null}};
+ assert.equal(arenaCpuSnapshot(cancelled,now),null);assert.deepEqual(arenaCpuInfo(cancelled),{active:false});
+});
