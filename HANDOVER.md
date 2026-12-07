@@ -1544,3 +1544,6 @@
 
 
 - 2026-12-07 公開直前確認：release/expect-z-arena の追加精算CI47813270593は確認時 mobile:completed/success, dry-run:completed/success, regression:in_progress/-, worker:completed/success。main比較behind0、main 39cbec3f60892a422f593b3b0aa376b675da33cd（公開未変更）。実設定のARENA_RELEASE_ENABLED/ARENA_CPU_RELEASE_ENABLED、CPU日2試合、観戦接続300/日、内部予算比率50/70/80%で観戦12→6→3→0、CPU新規開催cap>=6、pauseは既存精算維持を確認。これはCloudflare実測消費率ではない。deploy-friend.ymlにarena-*.mjs変更起動、アリーナ単体回帰、正式gate時に/arena（入口2ボタン含む）/arena-intro/arena-watchのHTTP確認を追加、PagesのWorker待機判定にもarena-*.mjs追加。候補HEAD 3682be713118f6d3cea5bcb05af83fa83066f441、最新CI [{"id":47813566987,"status":"in_progress","conclusion":null}]。実Cloudflareアカウント使用量は未取得、無料枠の実値確認が残る。main/実データ/公開変更なし。次は最新全4job確認、Cloudflare使用量確認、NEWS日付照合、正式反映、Worker/Pages確認。
+
+
+- 2026-12-07 追加精算修正CI47813270593 regression/mobile/worker/dry-run 全4成功確認。公開手順変更後のCI47813566987は確認時 mobile:in_progress/-, worker:in_progress/-, regression:in_progress/-, dry-run:completed/success。main比較 behind0、base 39cbec3f60892a422f593b3b0aa376b675da33cd。公式Cloudflare資料再確認：GraphQL analyticsは課金計量の代替ではない。アカウントレベルWorkers/Durable Objects使用状況のダッシュボード確認が必要、直接取得できる接続なし。トークンの新規公開・権限変更・有料移行は行わない。main/本番変更なし。最新CI完了後、実使用状況確認を経て公開判定。
