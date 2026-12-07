@@ -3,6 +3,7 @@
 import {ARENA_SLOT_KEY,reserveArenaCpu,releaseArenaCpu,activeArenaSlot} from './arena-broadcast.mjs';
 import {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,failArenaCpuTurn} from './arena-cpu-match.mjs';
 import {ARENA_UNITS,arenaEntryConsentKey,arenaEntryUnitKey,selectArenaCpuPair} from './arena-entry.mjs';
+import {EXPECT_ACTIVE_KEY,newExpectMatch,expectLedgerKey,settleExpectTransaction} from './arena-expect.mjs';
 export const CPU_MATCH_KEY='arena-cpu-match-v1',CPU_SCHEDULE_KEY='arena-cpu-schedule-v1';
 // Conservative prototype limits; not account-wide Cloudflare consumption metrics.
 export const CPU_DAILY_MATCH_LIMIT=2,CPU_RECHECK_MS=60000,CPU_BETWEEN_MATCHES_MS=300000;
@@ -12,7 +13,8 @@ function schedule(old,now){return {...old,day:dayAt(now),starts:old?.day===dayAt
 export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,pressureCap,random=Math.random}){
  const stored=await tx.get(ARENA_SLOT_KEY),active=activeArenaSlot(rooms,now,stored);
  if(active)return {started:false,reason:'occupied'};
- const current=await tx.get(CPU_MATCH_KEY);
+ const current=await tx.get(CPU_MATCH_KEY),expect=await tx.get(EXPECT_ACTIVE_KEY);
+ if(expect?.transactional&&!expect.finish&&!expect.settled)return {started:false,reason:'expect_pending'};
  // Do not overwrite finished debt; only explicit settlement acknowledgement frees it.
  if(current)return {started:false,reason:'match_pending'};
  const meta=schedule(await tx.get(CPU_SCHEDULE_KEY),now);
@@ -37,7 +39,8 @@ export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,p
  const reserved=reserveArenaCpu(rooms,now,stored,id);
  if(!reserved.acquired)return {started:false,reason:'occupied'};
  const match=newArenaCpuMatch({id,pair,now,seed});
- await tx.put(ARENA_SLOT_KEY,reserved.slot);await tx.put(CPU_MATCH_KEY,match);
+ const ledger={...newExpectMatch(id,now,{white:pair.white.owner,black:pair.black.owner}),kind:'CPU',transactional:true};
+ await tx.put(ARENA_SLOT_KEY,reserved.slot);await tx.put(CPU_MATCH_KEY,match);await tx.put(EXPECT_ACTIVE_KEY,ledger);await tx.put(expectLedgerKey(id),ledger);
  await tx.put(CPU_SCHEDULE_KEY,{...meta,starts:meta.starts+1,nextCheckAt:now+CPU_BETWEEN_MATCHES_MS,previousPair:[pair.white.owner,pair.black.owner]});
  return {started:true,match};
 }
@@ -67,3 +70,19 @@ export async function releaseSettledArenaCpu(tx,id,now){
  await tx.put(ARENA_SLOT_KEY,releaseArenaCpu(slot,id));await tx.delete(CPU_MATCH_KEY);return true;
 }
 export function arenaCpuDue(match){return !match||match.finish?Infinity:Math.min(match.expiresAt,match.job?.expiresAt??match.nextAt,match.battle.deadline)}
+
+// Atomically commit CPU outcome, all balance changes, receipt and shared slot
+// release. A failed settlement retains its ledger and never awards twice.
+export async function settleStoredArenaCpu(tx,playerKey,now){
+ const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
+ if(!match?.finish||slot?.kind!=='CPU'||slot.id!==match.id)return {settled:false,reason:'not_finished'};
+ let state=await tx.get(EXPECT_ACTIVE_KEY);
+ if(state?.id!==match.id||state.kind!=='CPU'||!state.transactional)return {settled:false,reason:'ledger_mismatch'};
+ if(!state.finish)state={...state,finish:match.finish};
+ const players=await tx.get(playerKey)??[];
+ const result=await settleExpectTransaction(tx,state,players);
+ if(!result.state?.settled)return {settled:false,reason:result.state?.pendingReason??'settlement_failed'};
+ if(result.players!==players)await tx.put(playerKey,result.players);
+ if(!await releaseSettledArenaCpu(tx,match.id,now))throw Error('arena_release_failed');
+ return {settled:true,match,receipt:result.state.settled};
+}
