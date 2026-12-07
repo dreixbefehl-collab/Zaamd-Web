@@ -4,6 +4,7 @@ import {registerPlayer,monthlyChipCount} from './player-account.mjs';
 import {joinGuest} from './rear-line-guests.mjs';
 import {parseGuestTransfer,readGuestTransfer,finishGuestTransfer,TRANSFER_MISSIONS} from './player-guest-transfer.mjs';
 import {GAMER_UNITS} from './mission-reward-config.mjs';
+import {verifyArenaEntry} from './arena-entry.mjs';
 const now=100000,players=[];
 const a=await registerPlayer(players,'テストA','test password A',now);
 const b=await registerPlayer(players,'テストB','test password B',now);
@@ -51,7 +52,7 @@ console.log('Unused reserved slot reclaimed on replacement; cap still enforced a
  const created=await accountRequest(storage,'register',input,at+1,null,opts);
  assert.equal(created.status,200);assert.equal(created.body.player.chips,39);assert.equal(created.body.guestTransfer.awarded,39);
  const p=store.get('players-v2').find(x=>x.id===created.body.guestTransfer.owner);
- assert.equal(monthlyChipCount(p,at),0);assert.equal(p.wins,0);assert.equal(p.losses,0);assert.equal(p.missionClears.mission02,3);assert.equal(p.gamerUnitClears.KING,4);assert.equal(p.gamerGuestPending.KING,true);
+ assert.equal(monthlyChipCount(p,at),0);assert.equal(p.wins,0);assert.equal(p.losses,0);assert.equal(p.missionClears.mission02,3);assert.equal(p.gamerUnitClears.KING,4);assert.equal(verifyArenaEntry(p,{version:1,unit:'KING',level:5,evidence:[['h:1234567890abcdef',1]]}).unit,'KING');assert.throws(()=>verifyArenaEntry(p,{version:1,unit:'KNIGHT',level:5,evidence:[['h:1234567890abcdef',1]]}),/arena_level_locked/);
  const auth=(action,data={},n=at+5000)=>accountRequest(storage,action,data,n,created.session,opts);
  const profile=await auth('profile');assert.equal(profile.body.levelProgress.missions.mission02,3);assert.deepEqual(profile.body.guestTransfer,created.body.guestTransfer);
  assert.equal((await accountRequest(storage,'register',{...input,name:'移行別人'},at+2,null,opts)).body.error,'guest_transfer_used');
@@ -64,7 +65,7 @@ console.log('Unused reserved slot reclaimed on replacement; cap still enforced a
  assert.equal((await auth('missionClaim',{id:next.body.ticket.id},at+15000)).body.receipt.awarded,16);
  const cpu=await auth('cpuTicket',{difficulty:'GAMER',cpuUnit:'KING',level:4},at+16000);assert.equal(cpu.status,200);
  assert.equal((await auth('cpuClear',{id:cpu.body.ticket.id},at+20000)).body.receipt.awarded,0);
- assert.equal(store.get('players-v2').find(x=>x.id===p.id).gamerGuestPending?.KING,undefined);
+ assert.equal(store.get('players-v2').find(x=>x.id===p.id).gamerUnitClears.KING,4);
  // Browser migration only consumes scoped guest data on a matching receipt.
  const local=new Map(),fake={getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)};
  const raw=JSON.stringify({version:3,cleared:3});local.set('zaamd.mission.levels.v2.mission02.guest',raw);
