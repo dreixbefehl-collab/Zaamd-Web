@@ -1,3 +1,4 @@
+import {deleteArenaEntries} from './arena-entry.mjs';
 import {markDeletedExpectAccount} from './arena-expect.mjs';
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,claimCpuClear,LIGHT_CPU_VERSION} from './player-cpu-reward.mjs';
@@ -20,7 +21,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
  if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClear','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
-  if(before!==JSON.stringify(players)){if(arenaExpect){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id))await markDeletedExpectAccount(tx,p.id)}await tx.put(KEY,players)}
+  if(before!==JSON.stringify(players)){if(arenaExpect){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id)){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}}await tx.put(KEY,players)}
   const day=Math.floor(now/86400000);
   // Lightweight CPU tickets use the same reserved settlement approach as missions.
   // NORMAL/HARD tickets exist only for the existing ONLINE interruption bonus.
@@ -144,7 +145,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   }
   if(action==='delete'){
    if(input.confirm!==true)return fail(400,'confirmation_required');
-   if(arenaExpect)await markDeletedExpectAccount(tx,p.id);
+   if(arenaExpect){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
   sessionPlayer(players,session,now);await tx.put(KEY,players);
