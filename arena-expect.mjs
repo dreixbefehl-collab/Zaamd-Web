@@ -82,11 +82,12 @@ export function settleCpuExpect(state,players,finish){
  return settleExpectOutcome(state,players,{kind:'DECIDED',winner:finish.winner,voluntary:false,finishedAt:finish.finishedAt},true);
 }
 function settleExpectOutcome(state,players,outcome,cpu){
+ const deleted=new Set(state.deletedAccounts??[]);
  const next=structuredClone(players),receipts=[];
  const find=id=>next.find(p=>p.id===id);
  const credit=(id,chip,expect,reason)=>{
   if(!id||(!chip&&!expect))return true;
-  const p=find(id);if(!p)return false;
+  const p=find(id);if(!p)return deleted.has(id);
   // Refund is not newly earned CHIP, so do not call addChips/monthly rankings.
   p.chips=plus(balance(p,'chips'),chip);p.expect=plus(balance(p,'expect'),expect);
   receipts.push({playerId:id,chip,expect,reason});return true;
@@ -94,7 +95,7 @@ function settleExpectOutcome(state,players,outcome,cpu){
  try{
   for(const [id,e] of Object.entries(state.entries)){
    const s=e.stake;if(!s)continue;
-   if(!find(id))return fail('missing_account');
+   if(!find(id)){if(deleted.has(id))continue;return fail('missing_account')}
    if(outcome.kind==='NO_CONTEST'){
     if(!credit(id,s.currency==='CHIP'?s.amount:0,s.currency==='EXPECT'?s.amount:0,'refund'))return fail('missing_account');
    }else if(s.side===outcome.winner){
@@ -158,6 +159,19 @@ export async function commitExpectStake(tx,playerKey,players,state,actor,input,n
 // Called inside the existing room/account transaction. No external effects and
 // no client outcome. Unclassified finishes remain durable pending records.
 export const EXPECT_PENDING_KEY='arena-expect-pending-v1';
+// Confirmed account removal only: annotate affected unresolved ledgers, never
+// retain a profile, password, or other account data. Existing stakes are not
+// transferred to newly registered accounts. Unknown missing IDs remain pending.
+export async function markDeletedExpectAccount(tx,id){
+ const active=await tx.get(EXPECT_ACTIVE_KEY),ids=await tx.get(EXPECT_PENDING_KEY)??[];
+ const mark=async(state,isActive)=>{
+  if(!state?.transactional||state.settled||(!own(state,id)&&!entry(state,id)?.stake)||state.deletedAccounts?.includes(id))return;
+  const next={...state,deletedAccounts:[...(state.deletedAccounts??[]),id]};
+  await tx.put(expectLedgerKey(state.id),next);if(isActive)await tx.put(EXPECT_ACTIVE_KEY,next);
+ };
+ await mark(active,true);
+ for(const key of ids){if(key!==active?.id)await mark(await tx.get(expectLedgerKey(key)),false)}
+}
 // An indexed list of unfinished liabilities, not a scan of all historic games.
 export async function settleExpectTransaction(tx,state,players,{active=true,retry=false}={}){
  if(!state?.transactional||!state.finish||state.settled||state.pendingReason&&!retry)return {state,players};
