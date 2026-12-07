@@ -1,0 +1,26 @@
+name: Gamer resumable proof prototype
+on:
+  push:
+    branches: [qa/gamer-safefocus]
+    paths:
+      - friend-gamer-replay-slice*
+      - .github/workflows/gamer-replay-slice.yml
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        budget: [12000, 120000]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node friend-gamer-replay-slice.test.mjs
+        env:
+          BUDGET: ${{ matrix.budget }}
+      - run: node friend-cpu-replay.test.mjs
