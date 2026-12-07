@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,classifyHumanExpect,captureExpectFinish,archiveExpectFinish} from './arena-expect.mjs';
+import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,classifyHumanExpect,captureExpectFinish,archiveExpectFinish,expectRanking} from './arena-expect.mjs';
 const start=1000,make=()=>newExpectMatch('match',start,{white:'white',black:'black'}),player=(id,chips=100,expect=20)=>({id,chips,expect,monthlyChip:{month:'test',earned:19}});
 const stake=(state,p,currency,amount,side,now=2000)=>placeExpect(openExpectIntro(state,p,now).state,p,{currency,amount,side},now);
 test('one 30 second intro, viewed lock survives reopen and participants cannot stake',()=>{
@@ -52,4 +52,11 @@ test('terminal evidence uses server observation time and preserves first result 
  const active={...room,game:{battle:{result:null}}};assert.equal(captureExpectFinish(s,{code:active},{code:active},2000),s);
  const vanished=captureExpectFinish(s,{}, {code:active},2000);assert.deepEqual(vanished.finish,{result:null,finishedAt:2000,reason:'room_expired'});
  let history=archived;for(let i=0;i<40;i++)history=archiveExpectFinish(history,{...ended,id:'next'+i});assert.equal(history.length,32);assert.equal(history.at(-1).id,'next39');
+});
+
+test('EXPECT rank uses current balance only, positive active accounts, bounded top ten, private self rank',()=>{
+ const now=200*86400000,players=Array.from({length:12},(_,i)=>({...player('id'+i,10000-i,20-i),name:'P'+i,createdAt:i,lastActive:now}));
+ players.push({...player('zero',999999,0),name:'Zero',createdAt:0,lastActive:now},{...player('expired',0,999),name:'Old',createdAt:0,lastActive:0});
+ const r=expectRanking(players,now,'id11');assert.equal(r.top.length,10);assert.deepEqual(r.top[0],{rank:1,name:'P0',expect:20});assert.deepEqual(r.self,{rank:12,expect:9});assert.equal(expectRanking(players,now,null).self,null);assert.deepEqual(expectRanking(players,now,'zero').self,{rank:null,expect:0});
+ players[0].expect=1;assert.equal(expectRanking(players,now).top[0].name,'P1');assert.doesNotMatch(JSON.stringify(r),/monthlyChip|id11|chips/);
 });
