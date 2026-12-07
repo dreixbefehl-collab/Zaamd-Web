@@ -1,7 +1,7 @@
 // One-time migration of historical device-only guest saves. These are not
 // server-verified clears. Accept only bounded levels, never client CHIP values.
 // A durable claim ID and the server-issued guest actor are consumed atomically.
-import {MISSION_WIN_CHIPS,GAMER_UNITS,recordMissionLevel,recordGamerUnit,playerLevelProgress} from './mission-reward-config.mjs';
+import {MISSION_WIN_CHIPS,GAMER_UNITS,recordMissionLevel,recordGamerUnit} from './mission-reward-config.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 export const TRANSFER_MISSIONS=Object.freeze(Object.keys(MISSION_WIN_CHIPS).filter(k=>MISSION_WIN_CHIPS[k]>0));
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -79,7 +79,7 @@ export function finishGuestTransfer(storage,receipt){
   // overwrite an account's newer training. A failed copy remains retryable.
   for(const [,to,raw] of copies)if(storage.getItem(to)===null)storage.setItem(to,raw);
   storage.setItem(idKey,JSON.stringify({id:prior.id,used:true}));
-  for(const [from,,raw] of copies)if(storage.getItem(from)===raw)storage.removeItem(from);
+  for(const [from,to,raw] of copies)if(storage.getItem(to)===raw&&storage.getItem(from)===raw)storage.removeItem(from);
   return true;
  }catch{return false}
 }
