@@ -7,6 +7,11 @@ on:
       - '.github/workflows/arena-prototype.yml'
       - 'friend-worker.js'
       - 'rear-line-presence.mjs'
+      - 'player-service.mjs'
+      - 'player-integration.mjs'
+      - 'player-service.test.mjs'
+      - 'player-page.mjs'
+      - 'index.html'
 permissions:
   contents: read
 jobs:
@@ -18,6 +23,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs arena-expect.test.mjs arena-intro-page.test.mjs
+
+      - run: node player-service.test.mjs
 
   mobile:
     runs-on: ubuntu-latest
