@@ -1,0 +1,33 @@
+name: Mission 08 downloadable phone test
+on:
+  push:
+    branches: [qa/mission08-device]
+    paths:
+      - mission08-device-download.mjs
+      - mission08-device-download.test.mjs
+      - .github/workflows/mission08-download.yml
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate
+        run: |
+          test "$(git hash-object mission08.html)" = c908b4eecc89bc039c0ee7892847f643bd7c3849
+          test "$(git hash-object mission-growth-client.mjs)" = 00e32bdd191dfc714bb0e45438c5bbe06e2304a5
+      - run: node mission08-device-download.mjs
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node mission08-device-download.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zaamd-Mission08-test
+          path: device-download/Zaamd-Mission08-test.html
+          retention-days: 14
+          if-no-files-found: error
