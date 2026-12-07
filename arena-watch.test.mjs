@@ -120,7 +120,7 @@ test('CPU scheduler reserves shared slot once, honors online eligibility and bud
  const now=1000000,id='00000000-0000-0000-0000-000000000011',token='00000000-0000-0000-0000-000000000012',other='00000000-0000-0000-0000-000000000013';
  const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
  const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4}})),visits={a:{at:now},b:{at:now}};
- for(const p of players){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
+ for(const p of players){if(p.id==='a')await tx.put(arenaEntryConsentKey(p.id),{enabled:false});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
  const input={rooms:{},players,visits,now,id,seed:1,pressureCap:12,random:()=>0};
  assert.equal((await tryScheduleArenaCpu(tx,{...input,pressureCap:3})).reason,'pressure');
  const started=await tryScheduleArenaCpu(tx,input);assert.equal(started.started,true);assert.equal(m.get(ARENA_SLOT_KEY).kind,'CPU');assert.equal(m.get(CPU_SCHEDULE_KEY).starts,1);
