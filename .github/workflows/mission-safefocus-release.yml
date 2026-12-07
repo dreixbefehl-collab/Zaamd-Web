@@ -1,0 +1,37 @@
+name: SafeFocus four-mission release gate
+on:
+  push:
+    branches: [release/mission07-08-safefocus]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mission: [mission06, mission07, mission08, mission08win]
+        level: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node mission-safefocus-release.test.mjs
+        env:
+          MISSION_ID: ${{ matrix.mission }}
+          PACKAGE_LEVEL: ${{ matrix.level }}
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node mission-growth.test.mjs
+          node mission-reward-config.test.mjs
+          node mission-reward-client.test.mjs
+          node player-mission-reward.test.mjs
