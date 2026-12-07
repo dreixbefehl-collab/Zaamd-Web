@@ -1,3 +1,4 @@
+import {deleteArenaEntries} from './arena-entry.mjs';
 import {sessionPlayer,titledPlayer,titleHolders,recordOnlineResult,prunePlayers,DAY,addChips,chipFields,CPU_INTERRUPTION_CHIPS,ONLINE_WIN_CHIPS} from './player-account.mjs';
 import {EXPECT_ACTIVE_KEY,expectStateForRoom,expectLedgerKey,settleExpectTransaction,retryExpectPending,markDeletedExpectAccount} from './arena-expect.mjs';
 export const PLAYER_KEY='players-v2';
@@ -76,7 +77,7 @@ export async function saveGameState(storage,rooms,previous,now,extra={},expectTe
   const flags=assignOpeningMusic(copy.rooms,players,now);
   for(const [k,v] of Object.entries(extra))await tx.put(k,v);
   if(expectTest){
-   if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id))await markDeletedExpectAccount(tx,p.id)}
+   if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id)){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}}
    let state=await tx.get(EXPECT_ACTIVE_KEY);
    const settled=await settleExpectTransaction(tx,state,players);state=settled.state;players=settled.players;
    players=await retryExpectPending(tx,players,state?.id,now);
