@@ -8,7 +8,7 @@ User approved starting this project. Keep production ONLINE, MISSION, CHIP, and 
 - ARENA competition: automatically pair eligible online registered players' unlocked GAMER Lv.5 KING/KNIGHT/EMPEROR snapshots. No manual matchmaking request. Freeze the selected unit's existing training evidence for the match. Neither owner controls the fight; observation does not train either CPU. Do not reveal the learning count/content or owner’s Lv.5 defeat count.
 - Before showing the board to a spectator, display the two providers' public profiles (name, icon, comment, human PvP wins/losses/win rate), and units. Hide ARENA history/win rate until the match ends. 30-second prediction choice; otherwise ordinary viewing. User wants this even for mid-match arrivals. Never accept a vote after the match ends or a spectator has already been shown the board. Mid-match external information leakage remains an unresolved fairness issue; first prototype has no stake settlement.
 - Show supporter avatars by side, separate ARENA cheers (no normal REAR LINE like reward) and shared sparkle effect. Batch and throttle reactions to conserve free tier. Do not expose individual stake amounts unless explicitly requested.
-- User wants CHIP as an option for predictions, alongside the discussed EXPECT system. EXPECT is not convertible into CHIP, cash, goods or decoration. No purchases, real-value prizes, transfers or external sales. Final payout rules, eligible stakes, and legal/platform acceptance remain undecided. Existing precedents do not establish legality. Do not enable CHIP wagering in production during this prototype.
+- User-approved EXPECT terminology and payout model: see EXPECT rules below. No purchases, real-value prizes, transfers or external sales. Legal/platform acceptance remains unverified; terminology does not change legal treatment. Prototype has no live balance settlement.
 - ARENA match result and statistics must not affect PvP stats, Sechs Lichtsäulen, or GAMER first-clear rewards.
 
 ## Automatic hosting (user revision, 2026-12-07)
@@ -17,6 +17,15 @@ User approved starting this project. Keep production ONLINE, MISSION, CHIP, and 
 - Proposed initial guardrails: only one active ARENA match, avoid immediate repeats of the same pairing, select an eligible unit automatically, respect opt-out, and do not start an empty/invalid match. No new constant polling; trigger from existing presence activity. These are provisional implementation defaults, not final user-approved timings.
 - Match result should remain available if a CPU owner goes offline; owners' live gameplay is independent. Frozen snapshots are private and isolated. Local learning cannot be obtained from a different device without synchronization; no fabricated evidence.
 - User reaffirmed that CHIP should be usable for predictions and cites FF XI precedent. This is a design preference, not a verified legal determination. Retain original CHIP proposal; no payout or stake code is activated by this change.
+
+## EXPECT rules (user revision, 2026-12-07)
+- Use EXPECT terminology for the prediction action and the dedicated point balance.
+- A spectator chooses CHIP or EXPECT and a positive integer amount within their balance. Participation is voluntary; no automatic deduction just for watching.
+- Correct CHIP prediction: return the committed CHIP amount in full, plus the same number of EXPECT points. Incorrect: lose the committed CHIP, receive no EXPECT.
+- Correct EXPECT prediction: return the committed EXPECT plus an equal EXPECT reward (2x total). Incorrect: lose the committed EXPECT.
+- CHIP participation has a daily cumulative usage cap; user proposed 50 or 100 CHIP, exact amount not decided. Count successful and unsuccessful predictions against the cap, not merely losses (implementation interpretation). EXPECT participation has no daily amount cap beyond the user's balance.
+- EXPECT cannot be exchanged for anything, including CHIP, decorations, money, goods or other benefits; no transfer, sale or purchase. Its purpose is repeated prediction participation. No exchange mechanism.
+- Proposed settlement safeguards (not yet approved details): reserve balance on confirmation; one prediction per match; cancellation/draw refunds; atomic idempotent settlement. Date boundary, draw handling, cap amount and late-join fairness remain open. No code or real balances changed by this documentation revision.
 
 ## Implementation sequence
 1. Freeze a read-only per-unit Lv.5 entry snapshot from current level-progress records. Keep private evidence out of public pre-match profile. (Module and tests in this branch.)
