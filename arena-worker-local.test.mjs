@@ -15,7 +15,14 @@ await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier
 // Artificial asynchronous latency exposes the room-lock boundary reliably.
 // Actual search is still executed unchanged by the base verifier afterwards.
 export class CpuReplayVerifier extends BaseVerifier {
- async fetch(request){if(new URL(request.url).pathname==='/arena-search')await new Promise(r=>setTimeout(r,2500));return super.fetch(request)}
+ async fetch(request){
+  if(new URL(request.url).pathname==='/arena-search'){
+   await new Promise(r=>setTimeout(r,2500));
+   // Only the local failure-injection test. Full-match mode never injects errors.
+   if(this.env.ARENA_LOCAL_FAIL_SEARCH==='1'&&(await request.clone().json()).position?.revision>=1)return Response.json({error:'search_failed'},{status:409});
+  }
+  return super.fetch(request);
+ }
 }
 export class FriendRoom extends BaseRoom {
  async fetch(request){
@@ -33,7 +40,8 @@ export class FriendRoom extends BaseRoom {
  }
 }
 export default {async fetch(request,env){const path=new URL(request.url).pathname;if(path==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}if(['/__arena-fixture','/__arena-inspect'].includes(path)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+path,{method:'POST',body:request.body})}return worker.fetch(request,env)}};`);
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1',ARENA_EXPECT_TEST_ENABLED:'1',ARENA_CPU_TEST_ENABLED:'1'};
+const fullMatch=process.env.ARENA_LOCAL_FULL_MATCH==='1';
+config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1',ARENA_EXPECT_TEST_ENABLED:'1',ARENA_CPU_TEST_ENABLED:'1'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -254,7 +262,7 @@ try{
  const firstBoard=await until(()=>cpuWatch.messages.find(m=>m.type==='board'));assert.equal(firstBoard.hasPrediction,true);assert.equal(firstBoard.snapshot.cells.length,35);
  assert.equal((await good(arena(cpuSpectator,'intro',cpuId))).body.prediction.eligible,false);
  assert.equal((await stake(cpuSpectator,cpuId,1)).status,409);
- const ownerWatch=openSocket(member,cpuId);await until(()=>ownerWatch.messages.find(m=>m.type==='board'));ownerWatch.ws.close(1000);
+ const ownerWatch=openSocket(member,cpuId);await until(()=>ownerWatch.messages.find(m=>m.type==='board'));
  cpuWatch.ws.send('nice');assert.equal((await until(()=>cpuWatch.messages.find(m=>m.type==='nice'))).seq,1);
  // A human game can still start and play, but cannot steal the CPU broadcast.
  const overlap=await online(await guest(),await guest());await start(overlap);
@@ -271,6 +279,34 @@ try{
  const cpuPushed=await until(()=>cpuWatch.messages.find(m=>m.type==='board'&&m.snapshot.revision>=1));assert.equal(cpuPushed.snapshot.id,cpuId);cpuWatch.ws.close(1000);
  assert.equal((await good(arena(cpuSpectator,'receipt',cpuId))).body.outcome,'ACTIVE');
  await call(overlap[0],'leave');await call(overlap[1],'leave');
+ // The predicting spectator has left. Wait for the server to settle without them.
+ let terminal=null;
+ const endBy=Date.now()+(fullMatch?22*60000:90000);
+ while(Date.now()<endBy){
+  terminal=ownerWatch.messages.find(m=>m.type==='ended'||m.type==='board'&&m.snapshot.result);
+  const state=await inspect();
+  if(terminal&&!state.match)break;
+  await pause(1000);
+ }
+ assert.ok(terminal,'CPU terminal broadcast missing');assert.equal((await inspect()).match,null,'CPU terminal match not released');
+ const receipt=(await good(arena(cpuSpectator,'receipt',cpuId))).body;
+ const whiteWon=terminal.type==='board'&&terminal.snapshot.result.winner==='white',blackWon=terminal.type==='board'&&terminal.snapshot.result.winner==='black';
+ const winner=whiteWon?thirdIntro.profiles.white.name:blackWon?thirdIntro.profiles.black.name:null;
+ if(!fullMatch)assert.equal(terminal.reason,'NO_CONTEST','injected technical failure must cancel');
+ if(winner){
+  assert.equal(receipt.outcome,whiteWon?'CORRECT':'INCORRECT');
+  assert.deepEqual(receipt.credit,whiteWon?{chip:5,expect:5}:{chip:0,expect:0});
+ }else{
+  assert.equal(terminal.reason,'NO_CONTEST');assert.equal(receipt.outcome,'NO_CONTEST');assert.deepEqual(receipt.credit,{chip:5,expect:0});
+ }
+ assert.equal(receipt.wallet.chips,blackWon?5:10);assert.equal(receipt.wallet.expect,whiteWon?5:0);
+ const finalRanking=(await good(arena(member,'ranking'))).body.top;
+ assert.equal(finalRanking.find(x=>x.name==='アリーナ検証騎士').expect,11+(winner==='アリーナ検証騎士'?5:0));
+ assert.equal(finalRanking.find(x=>x.name==='観戦検証騎士').expect,2+(winner==='観戦検証騎士'?5:0));
+ assert.deepEqual((await good(arena(cpuSpectator,'receipt',cpuId))).body,receipt);
+ assert.deepEqual(await current(viewer),{active:false});
+ ownerWatch.ws.close(1000);
+ console.log('ARENA_CPU_TERMINAL '+JSON.stringify({fullMatch,terminal:terminal.type,result:terminal.snapshot?.result??terminal.reason,receipt:receipt.outcome,winner}));
  console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
