@@ -14,7 +14,10 @@ const preferenceScript=String.raw`<script id="zaamdBgmPreference">(()=>{
 export function withSharedBgmPreference(html){
  if(html.includes('id="zaamdBgmPreference"'))return html;
  if(!html.includes('</head>'))throw Error('shared_bgm_head');
- return html.replace('</head>',preferenceScript+'</head>');
+ // Preserve the exact </style></head> marker used by CPU/GAMER template derivation.
+ const style=html.indexOf('<style>'),headEnd=html.indexOf('</head>');
+ const at=style>=0&&style<headEnd?style:headEnd;
+ return html.slice(0,at)+preferenceScript+html.slice(at);
 }
 
  // The mission templates share the same audio controller. Keep battle tracks and result logic intact.
