@@ -3,20 +3,22 @@
 // This intentionally trusts the normal browser's CLEAR notification.
 import {randomBytes} from 'node:crypto';
 import {addChips,chipFields} from './player-account.mjs';
-import {missionWinChips,missionGrowthLevel,advanceMissionGrowth} from './mission-reward-config.mjs';
+import {missionWinChips,missionGrowthLevel,advanceMissionGrowth,missionClearedLevels,recordMissionLevel} from './mission-reward-config.mjs';
 export const MISSION_TICKET_TTL=2*60*60_000;
 export const MISSION_MIN_ISSUE_INTERVAL=1000;
 export const MISSION_MIN_CLEAR_MS=3000;
 const validNow=n=>Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER-MISSION_TICKET_TTL;
 const fail=error=>({error});
-export function issueMissionTicket(p,mission,now){
+export function issueMissionTicket(p,mission,now,{level:requested}={}){
  if(!p?.id||!missionWinChips(mission)||!validNow(now))return fail('invalid_ticket');
  const previous=p.missionTicket;
  if(previous&&(now<previous.issuedAt||now-previous.issuedAt<MISSION_MIN_ISSUE_INTERVAL))return fail('retry_later');
- const level=missionGrowthLevel(p,mission),amount=missionWinChips(mission)*level;
- const t={id:randomBytes(16).toString('hex'),playerId:p.id,mission,level,amount,issuedAt:now,expiresAt:now+MISSION_TICKET_TTL};
+ const selected=requested!==undefined,cleared=missionClearedLevels(p,mission);
+ if(selected&&(!Number.isInteger(requested)||requested<1||requested>Math.min(5,cleared+1)))return fail('level_locked');
+ const level=selected?requested:missionGrowthLevel(p,mission),amount=selected&&level<=cleared?0:missionWinChips(mission)*level;
+ const t={id:randomBytes(16).toString('hex'),playerId:p.id,mission,level,amount,...(selected?{levelSelect:true}:{}),issuedAt:now,expiresAt:now+MISSION_TICKET_TTL};
  p.missionTicket=t;
- return {ticket:{id:t.id,mission:t.mission,expiresAt:t.expiresAt,level:t.level,amount:t.amount}};
+ return {ticket:{id:t.id,mission:t.mission,expiresAt:t.expiresAt,level:t.level,amount:t.amount,...(t.levelSelect?{cleared:missionClearedLevels(p,t.mission)}:{})}};
 }
 export function lookupMissionTicket(p,id,now){
  const t=p?.missionTicket;
@@ -29,6 +31,11 @@ export function claimMissionClear(p,id,now){
  const t=p.missionTicket;
  if(now-t.issuedAt<MISSION_MIN_CLEAR_MS)return fail('retry_later');
  const before=chipFields(p).chips;
+ if(t.levelSelect){
+  const cleared=missionClearedLevels(p,t.mission),first=t.level>cleared;
+  if(first){addChips(p,missionWinChips(t.mission)*t.level,now);recordMissionLevel(p,t.mission,t.level);}
+  t.result={mission:t.mission,level:t.level,cleared:missionClearedLevels(p,t.mission),awarded:chipFields(p).chips-before,chips:chipFields(p).chips};return {receipt:{...t.result}};
+ }
  // Pre-release outstanding tickets keep the old amount and never advance the new generation.
  const current=Number.isInteger(t.level)&&t.level>=1&&t.level<=5&&t.amount===missionWinChips(t.mission)*t.level;
  addChips(p,current?t.amount:t.mission==='mission02'?3:missionWinChips(t.mission),now);
