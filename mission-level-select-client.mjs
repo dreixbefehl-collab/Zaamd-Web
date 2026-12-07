@@ -25,7 +25,8 @@ export function withMissionLevelSelect(html,id,{rewards=false}={}){
   one(')(learningStorage);', ')(mission05ScopedStorage());');
   one('completedLosses=level-1;records.clear();survival.clear();similar.clear();streaks.clear();goalStats={};','completedLosses=level-1;');
   one('try{learningLife.begin()}catch','try{learningLife.begin();learningLife.syncLevel(missionLevelActive)}catch');
-  one('try{learningLife.finish(w,why,round,bossesRemaining()>0)}catch{learningLife.abandon()}','try{const first=missionLevelActive>missionLevelProgress.status().cleared;if(w==="white"&&why!=="投了"&&(first||missionLevelActive===5)){missionLevelWrite=Math.min(5,missionLevelActive+1);learningLife.finish(w,why,round,bossesRemaining()>0);missionLevelWrite=null;missionLevelProgress.win(missionLevelActive,[])}else learningLife.abandon()}catch{missionLevelWrite=null;learningLife.abandon()}');
+  one('try{learningLife.finish(w,why,round,bossesRemaining()>0)}catch{learningLife.abandon()}','try{const first=missionLevelActive>missionLevelProgress.status().cleared;if(w==="white"&&why!=="投了"&&(first||missionLevelActive===5)){missionLevelWrite=Math.min(5,missionLevelActive+1);learningLife.finish(w,why,round,bossesRemaining()>0);missionLevelWrite=null;missionLevelProgress.win(missionLevelActive,learningTrace.map(t=>t.stateKey+'|'+t.chosen))}else learningLife.abandon()}catch{missionLevelWrite=null;learningLife.abandon()}');
+  one('Math.max(learningLife.failureCost(stateKey,id),missionSupplyCycleCost(learningTrace,initial,m))','Math.max(learningLife.failureCost(stateKey,id),missionSupplyCycleCost(learningTrace,initial,m),Math.min(220,55*(missionLevelProgress.evidence(missionLevelActive).get(stateKey+"|"+id)||0)))');
   one('if(prior)return {...prior,cacheHit:true};','/* Re-evaluate root ties on each battle. */');
   const a0='const list=children(root,true,best?.id);';
   one(a0,a0+shuffle);
