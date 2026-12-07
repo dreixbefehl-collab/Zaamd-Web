@@ -89,3 +89,20 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
  assert.equal(settled.state.settled.kind,'DECIDED');assert.equal(settled.players[0].expect,5);
  console.log('ARENA confirmed account deletion preserves remaining reward settlement');
 }
+
+{
+ const {newExpectMatch,EXPECT_ACTIVE_KEY,expectLedgerKey}=await import('./arena-expect.mjs');
+ const {arenaEntryConsentKey,arenaEntryUnitKey}=await import('./arena-entry.mjs');
+ backing.clear();
+ const time=now+300*day,id='expired-arena-owner',survivor='active-arena-owner';
+ backing.set('players-v2',[{id,lastActive:time-180*day},{id:survivor,lastActive:time}]);
+ const state={...newExpectMatch('expiry-match',time-1000,{white:id,black:survivor}),transactional:true};
+ backing.set(EXPECT_ACTIVE_KEY,state);backing.set(expectLedgerKey(state.id),state);
+ backing.set(arenaEntryConsentKey(id),{enabled:true});backing.set(arenaEntryUnitKey(id,'KING'),{entry:{level:5}});
+ assert.equal(await purgeInactive(storage,time,{arenaExpect:true}),1);
+ assert.deepEqual(backing.get('players-v2').map(p=>p.id),[survivor]);
+ assert.deepEqual(backing.get(EXPECT_ACTIVE_KEY).deletedAccounts,[id]);assert.deepEqual(backing.get(expectLedgerKey(state.id)).deletedAccounts,[id]);
+ assert.equal(backing.has(arenaEntryConsentKey(id)),false);assert.equal(backing.has(arenaEntryUnitKey(id,'KING')),false);
+ assert.equal(await purgeInactive(storage,time,{arenaExpect:true}),0);
+ console.log('ARENA expiration purge preserves durable settlement evidence');
+}
