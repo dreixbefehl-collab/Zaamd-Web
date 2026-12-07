@@ -7,8 +7,10 @@ export function makeGamerPreviewPage({rewards=false}={}){
  const one=(a,b)=>{if(html.split(a).length!==2)throw Error('preview anchor '+a.slice(0,100));html=html.replace(a,()=>b)};
  one('const createLocalCpu=', 'const gamerClient=('+createGamerSearchClient.toString()+')();let gamerChoice=null,previewStopped=false;const createLocalCpu=');
  one('const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";',rewards?'const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";':'const rewardEnabled=false;');
- one('let localCpu=null,localDifficulty="HARD"','let localCpu=null,localDifficulty="GAMER"');
- one('<option value="HARD" selected>HARD</option><option value="GAMER">GAMER</option>','<option value="HARD">HARD</option><option value="GAMER" selected>GAMER</option>');
+ if(!rewards){
+  one('let localCpu=null,localDifficulty="HARD"','let localCpu=null,localDifficulty="GAMER"');
+  one('<option value="HARD" selected>HARD</option><option value="GAMER">GAMER</option>','<option value="HARD">HARD</option><option value="GAMER" selected>GAMER</option>');
+ }
  if(rewards){
   one('if(rewardEnabled&&window.parent.hasPendingCpuReward?.())','if(localDifficulty!=="GAMER"){rewardStatus="練習戦：勝利CHIPなし"}else if(rewardEnabled&&window.parent.hasPendingCpuReward?.())');
   one('v.ticket?.difficulty===localDifficulty&&Number.isInteger(v.ticket.seed)','v.ticket?.difficulty===localDifficulty&&v.ticket.version===2&&Number.isInteger(v.ticket.seed)');
