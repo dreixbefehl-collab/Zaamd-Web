@@ -14,7 +14,7 @@ export async function purgeInactive(storage,now=Date.now()){
 }
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
-export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
+export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{gamerOnly=false}={}){
  if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
@@ -36,7 +36,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     if(cpuBudget.requests>=DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
     cpuBudget.requests++;await tx.put(CPU_BUDGET,cpuBudget);
    }
-   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now):
+   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now,{gamerOnly}):
     action==='cpuProofContext'?reserveCpuProof(p,input.id,now):
     completeCpuProof(p,input.id,input.lease,input.verdict,now);
    if(!outcome.error)sessionPlayer(players,session,now);
