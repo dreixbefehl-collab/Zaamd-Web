@@ -175,6 +175,16 @@ try{
  assert.equal(lost.outcome,'INCORRECT');assert.deepEqual(lost.credit,{chip:0,expect:0});assert.equal(lost.wallet.expect,2);
  await call(seventh[0],'status');assert.deepEqual((await good(arena(member,'receipt',seventhId))).body,won);
  await call(seventh[0],'leave');await call(seventh[1],'leave');
+ // Real authenticated CPU entry API: no unlock by claiming a level.
+ const owner=(await good(post('/account-api/profile',{},member))).body.progressOwner;
+ const entry={version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]};
+ const cpu=(cookie,mode,extra={})=>post('/arena-api',{action:'cpu-entry',mode,owner,...extra},cookie);
+ assert.equal((await cpu(viewer,'read')).status,403);
+ assert.equal((await cpu(wc,'enable')).status,400);
+ assert.deepEqual((await good(cpu(member,'read'))).body,{enabled:false,units:[]});
+ assert.equal((await good(cpu(member,'enable'))).body.enabled,true);
+ assert.equal((await cpu(member,'publish',{entry})).body.error,'arena_level_locked');
+ assert.equal((await good(cpu(member,'disable'))).body.enabled,false);
  const ranking=(await good(arena(member,'ranking'))).body;assert.deepEqual(ranking.top,[{rank:1,name:'アリーナ検証騎士',expect:11},{rank:2,name:'観戦検証騎士',expect:2}]);assert.deepEqual(ranking.self,{rank:1,expect:11});const publicRank=(await good(arena(viewer,'ranking'))).body;assert.deepEqual(publicRank.top,ranking.top);assert.equal(publicRank.self,null);assert.deepEqual((await good(arena(wc,'ranking'))).body.self,{rank:2,expect:2});
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
