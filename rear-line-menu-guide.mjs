@@ -62,7 +62,7 @@ export function withHomeMenuGuide(html){
  $('homeMenuGuidePrev').onclick=()=>{if(i>0){i--;render(true)}};
  $('homeMenuGuideNext').onclick=()=>{if(i===steps.length-1)close();else{i++;render(true)}};
  new MutationObserver(()=>{if(nav.hidden||!nav.getClientRects().length)close()}).observe(nav,{attributes:true,attributeFilter:['hidden','style','class']});
- if(!seen())open();
+ if(!seen()&&!document.getElementById('characterGuideOpen'))open();
  })();</script>`;
  return withPlayerHubGuide(html.replace(nav,nav+markup).replace('</head>',style+'</head>').replace('</body>',script+'</body>'));
 }
@@ -105,7 +105,7 @@ export function withPlayerHubGuide(html){
  toggle.onclick=()=>panel.hidden?open(true):close();
  $('playerHubGuideSkip').onclick=close;$('playerHubGuidePrev').onclick=()=>{if(i>0){i--;render(true)}};
  $('playerHubGuideNext').onclick=()=>{if(i===steps.length-1)close();else{i++;render(true)}};
- function check(){if(header.hidden||!hub.getClientRects().length){if(!panel.hidden){panel.hidden=true;focus?.classList.remove('player-hub-guide-focus');focus=null;toggle.setAttribute('aria-expanded','false')}return}if(checked)return;checked=true;if(!seen())open()}
+ function check(){if(header.hidden||!hub.getClientRects().length){if(!panel.hidden){panel.hidden=true;focus?.classList.remove('player-hub-guide-focus');focus=null;toggle.setAttribute('aria-expanded','false')}return}if(checked)return;checked=true;if(!seen()&&!document.getElementById('characterGuideOpen'))open()}
  new MutationObserver(check).observe(header,{attributes:true,attributeFilter:['hidden','style','class']});check();
  })();</script>`;
  return html.replace('</head>',hubStyle+'</head>').replace('</body>',script+'</body>');
