@@ -1,7 +1,7 @@
 name: ONLINE bundled CPU setup regression
 on:
   push:
-    branches: [fix/online-cpu-setup-display]
+    branches: [fix/online-cpu-setup-display, fix/gamer-unit-progress]
 permissions:
   contents: read
 jobs:
@@ -20,5 +20,8 @@ jobs:
           node friend-gamer-setup.test.mjs
           node level-select-browser.test.mjs
           node friend-gamer-light-ui.test.mjs
+          node level-select-pages.test.mjs
+          node player-cpu-light-reward.test.mjs
+          node player-mission-service.test.mjs
           node level-progress.test.mjs
           node level-select-reward.test.mjs
