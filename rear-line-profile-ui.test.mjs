@@ -3,6 +3,7 @@ import {withRearMusic,soundCatalog} from './rear-line-music.mjs';
 import {withHomeMenuGuide,homeMenuSteps,withPlayerHubGuide,playerHubSteps,PLAYER_HUB_GUIDE_KEY} from './rear-line-menu-guide.mjs';
 import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
+import {arenaHomeLink} from './arena-lobby.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -454,8 +455,10 @@ try{
  assert.equal(await page.locator('#watchBoard').isVisible(),false);
  // The top menu tour uses the real menu order and never inserts a sibling between nav and INFORMATION.
  const tourOrigin='https://top-tour.invalid',rawHome=await readFile('index.html','utf8'),menu=rawHome.match(/<nav aria-label="公開予定のコンテンツ">[\s\S]*?<\/nav>/)[0];
- const tourHtml=withHomeMenuGuide('<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section id="info">INFORMATION</section></body></html>');
- await page.route(tourOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:tourHtml}));
+ const baseTourHtml=withHomeMenuGuide('<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{min-width:0} [hidden]{display:none!important}</style></head><body>'+menu+'<section><h2>INFORMATION</h2></section></body></html>');
+ const tourHtml=arenaHomeLink(baseTourHtml,tourOrigin+'/rear-home').replace('<section><h2>INFORMATION</h2>','<section id="info"><h2>INFORMATION</h2>');
+ assert.equal(homeMenuSteps.length,12);assert.equal(homeMenuSteps.at(-1)[0],'EXPECT Z ARENA');
+ await page.route(tourOrigin+'/**',r=>r.fulfill({contentType:'text/html',body:new URL(r.request().url()).pathname==='/no-arena'?baseTourHtml:tourHtml}));
  await page.goto(tourOrigin+'/rear-home');
  assert.equal(await page.locator('#homeMenuGuide').isVisible(),true);
  assert.equal(await page.locator('nav').evaluate(el=>el.nextElementSibling.id),'info');
@@ -463,6 +466,7 @@ try{
   assert.equal(await page.locator('nav>.home-menu-guide-focus h2').textContent(),homeMenuSteps[i][0]);
   assert.match(await page.locator('#homeMenuGuideStep').textContent(),new RegExp((i+1)+' / '+homeMenuSteps.length));
   assert.ok(await page.locator('#homeMenuGuide').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}));
+  if(i===11){assert.match(await page.locator('#homeMenuGuideText').textContent(),/EXPECTやCHIP/);assert.equal(await page.locator('#homeMenuGuideNext').textContent(),'完了');assert.equal(await page.locator('#homeMenuGuideDots span').count(),12);assert.equal(await page.locator('nav>.home-menu-guide-focus a').getAttribute('href'),tourOrigin+'/arena');}
   await page.locator('#homeMenuGuideNext').click();
  }
  assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
@@ -476,6 +480,7 @@ try{
  await page.waitForFunction(()=>document.getElementById('homeMenuGuide').hidden);
  await page.evaluate(()=>document.querySelector('nav').hidden=false);
  assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
+ await page.goto(tourOrigin+'/no-arena');await page.locator('#homeMenuGuideOpen').click();assert.match(await page.locator('#homeMenuGuideStep').textContent(),/1 \/ 11/);for(let i=0;i<10;i++)await page.locator('#homeMenuGuideNext').click();assert.match(await page.locator('#homeMenuGuideStep').textContent(),/11 \/ 11 — NOVEL/);assert.equal(await page.locator('#homeMenuGuideNext').textContent(),'完了');await page.locator('#homeMenuGuideNext').click();assert.equal(await page.locator('#homeMenuGuide').isVisible(),false);
  // Player hub guide uses real published markup and independent local state.
  const hubOrigin='https://player-hub-tour.invalid',hubMarkup=rawHome.slice(rawHome.indexOf('<div id="playerHub">'),rawHome.indexOf('<section id="rearLineHome"'));
  const hubHtml=withPlayerHubGuide('<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;padding:16px}[hidden]{display:none!important}</style></head><body><header>'+hubMarkup+'</header></body></html>');
