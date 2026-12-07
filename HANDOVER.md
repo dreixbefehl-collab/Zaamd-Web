@@ -1425,3 +1425,5 @@
 - 2026-12-07 EXPECT仕様確定：予想行為の名称もEXPECT。CHIP使用で的中→元CHIP全返還＋同額EXPECT、不的中→使用CHIP消失。EXPECT使用で的中→元EXPECT全返還＋同額EXPECT（受取総額2倍）、不的中→使用EXPECT消失。CHIPの1日累計使用量に上限（50または100案、未決定）、EXPECTは残高内で日次上限なし。EXPECTは何にも交換不可、予想継続用途。日次上限は的中・不的中問わず使用量で計算する解釈、日付境界・引分/中止返還等は未確定。docs/ARENA.md更新 HEAD 67531f3b0b554b38fc03b6defbcd9f8b6df80a5f。今回は仕様記録のみ。実装・本番公開・残高変更なし。法的適合性は未確定、名称変更で法的扱いは変わらない。
 
 - 2026-12-07 ユーザー正式決定：EXPECTのCHIP日次累計上限50。的中で返還されたCHIPもその日の使用枠を回復しない。初期公開は閲覧・観戦・応援自由、CHIP/EXPECT残高や予想参加を入場条件にしない。閲覧人数制限等は利用状況を見て再検討。法的話題の反復は希望しない。docs/ARENA.md更新 HEAD 36f1f3c2e808fed3949ae7528931cbc0ec8ad46e。今回は仕様書・引き継ぎ書のみ、本番/残高/実装変更なし。次工程CPU WATCH自動進行の開発。
+
+- 2026-12-07 アリーナ正式名称 EXPECT Z ARENA、キャッチコピー「勝敗を予想しろ！」ユーザー決定。prototype/gamer-arenaにarena-watch.mjsとarena-watch.test.mjs追加、両軍独立設定NORMAL/HARD/GAMER Lv1〜5、既存friend-roomの合法配置、friend-battle合法手/終戦、既存NORMAL/HARD方策とGAMER検索注入、別々の凍結学習記録、取消・重複step保護。CI47771474299 job146468714583 success（全9ユニット組合せの配置、NORMAL/HARDの2局完走合法手、既存GAMER Worker Lv1両側2手、snapshot分離・取消・不正手拒否）。HEAD678105dc6e3672655da04f2c6717999756012e2c。暫定仮想経過時間1秒/手、UI/実Worker制御・演出・BGM・実機/高Lv長時間試験未接続。実装は端末内の核のみ、共有対戦/EXPECT精算/本番公開/既存CHIP変更なし。次工程はCPU WATCHブラウザ画面・既存対戦演出接続と試験、専用育成入口。Firebase禁止・無料枠優先。
