@@ -4,6 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
+import {selectArenaBroadcast,arenaBroadcastInfo} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
@@ -50,6 +51,7 @@ const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
+const arenaEnabled=env=>rearPublic(env)&&env.ARENA_PREVIEW_ENABLED==='1'&&env.REAR_HOME_PREVIEW==='1'&&env.GAMER_SAFEFOCUS_ENABLED==='1'&&env.LEVEL_SELECT_ENABLED==='1';
 const missionWatchEnabled=env=>rearPublic(env)&&env.REAR_MISSION_WATCH_ENABLED==='1';
 // Best-effort isolate cache: the authoritative limit remains in the DO.
 let rearPausedUntil=0;
@@ -77,7 +79,7 @@ function rearGuestToken(request){
 }
 const rearGuestHeader=token=>rearGuestCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400';
 const hasAccountCookie=request=>(request.headers.get('Cookie')||'').split(';').some(x=>x.trim().startsWith('__Host-zaamd-player='));
-const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites'],['/rear-challenge','challenge'],['/rear-watch-api','watch']]);
+const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['/rear-chat','chat'],['/rear-qa','qa'],['/rear-background','background'],['/rear-favorites','favorites'],['/rear-challenge','challenge'],['/rear-watch-api','watch'],['/arena-api','arena']]);
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
@@ -107,6 +109,19 @@ export class FriendRoom extends DurableObject {
       if(this.rearPausedUntil>now)return rearLimit(this.rearPausedUntil);
       const gate=await reserveRearRequest(this.ctx.storage,now);
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
+      if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
+        if(!arenaEnabled(this.env))return json({error:'not_found'},404);
+        if(input.input?.action!=='current'||Object.keys(input.input).length!==1)return json({error:'invalid_input'},400);
+        const result=await this.ctx.storage.transaction(async tx=>{
+          const actor=session?sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
+          if(!actor)return {status:403,body:{error:'forbidden'}};
+          const rooms=await tx.get('rooms')??{};
+          const selected=selectArenaBroadcast(rooms,now);
+          if(selected.changed)await tx.put('rooms',rooms);
+          return {status:200,body:arenaBroadcastInfo(selected.room,now)};
+        });
+        return json(result.body,result.status);
+      });
       if(input.action==='watch')return this.ctx.blockConcurrencyWhile(async()=>{
         const result=await this.ctx.storage.transaction(async tx=>{
           const actor=session?sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
@@ -244,6 +259,7 @@ export class FriendRoom extends DurableObject {
         }
       }
       if(rearPublic(this.env)&&result.status===200&&result.body.code&&rooms[result.body.code])prepareWatch(rooms[result.body.code],now);
+      if(arenaEnabled(this.env)&&result.status===200)selectArenaBroadcast(rooms,now);
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
       if(result.status===200&&result.body.code&&result.body.seat&&(rooms[result.body.code]?.autoMatch||rooms[result.body.code]?.rearChallenge)){
         const r=rooms[result.body.code];
@@ -255,7 +271,7 @@ export class FriendRoom extends DurableObject {
         const r=rooms[result.body.code];
         if(r.game?.phase==='battle'&&!r.game.battle.result&&r.spectatorId){
           const state=await this.ctx.storage.get('rear-watch-leases-v1');
-          result.body.watch={count:watchCount(state,r,now)};
+          result.body.watch={count:watchCount(state,r,now),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true}:{})};
         }
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
@@ -285,7 +301,7 @@ export class FriendRoom extends DurableObject {
   }
   async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
     const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now();
-    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);await this.save(rooms,previous,now);
+    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaEnabled(this.env))selectArenaBroadcast(rooms,now);await this.save(rooms,previous,now);
   })}
 }
 async function smallBody(request,limit=512){
@@ -359,6 +375,7 @@ export default {
         return presencePage(request,env,(env.ARENA_PREVIEW_ENABLED==="1"&&env.GAMER_SAFEFOCUS_ENABLED==="1"&&env.LEVEL_SELECT_ENABLED==="1"?arenaHomeLink(rearHomePage(homeTemplate,url.href,soundTemplate)):rearHomePage(homeTemplate,url.href,soundTemplate)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
       }catch{return json({error:"unavailable"},503)}
     }
+    if(path==='/arena-api'&&!arenaEnabled(env))return json({error:'not_found'},404);
     if(rearPublic(env)&&((request.method==="POST"&&socialPaths.has(path))||(request.method==="GET"&&path==="/rear-line"))){
       const ip=request.headers.get("CF-Connecting-IP")||"unknown";
       const account=readSession(request),guest=rearGuestToken(request);
