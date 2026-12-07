@@ -6,6 +6,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
 import {arenaEntryRequest} from './arena-entry.mjs';
+import {chooseArenaGamerMove} from './arena-gamer-search.mjs';
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
@@ -395,6 +396,17 @@ async function smallBody(request,limit=512){
 export class CpuReplayVerifier extends DurableObject {
  async fetch(request){
   const path=new URL(request.url).pathname;
+  // Internal-only isolated computation; public Worker has no route to it.
+  // Use a different DO instance from room/account and normal replay tickets.
+  if(request.method==='POST'&&path==='/arena-search'){
+   if(!expectTestEnabled(this.env))return json({error:'not_found'},404);
+   const input=await smallBody(request,131072);
+   if(!input||Object.keys(input).sort().join(',')!=='entry,position'||!input.position||!input.entry)return json({error:'invalid_input'},400);
+   try{
+    const result=chooseArenaGamerMove(input.position,input.entry);
+    return json({move:result.move,depth:result.completedDepth,nodes:result.nodes});
+   }catch{return json({error:'search_failed'},409)}
+  }
   if(request.method!=='POST'||path!=='/verify')return json({error:'not_found'},404);
   const body=await smallBody(request,262144);if(!body)return json({verified:false,reason:'invalid_input'},400);
   return json(verifyCpuReplay({transition,legal,applyBattle,ranges,top,other,advancePlacement},body.ticket,body.events));
