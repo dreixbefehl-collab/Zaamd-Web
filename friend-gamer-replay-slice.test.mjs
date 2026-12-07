@@ -77,11 +77,13 @@ if(asynchronous){
  console.log('Asynchronous think marker: delayed valid CPU step, durable boundary, no intervening requests, repeated start or deadline exploit');
 }
 assert.equal(verifyCpuReplay(E,ticket,events).verified,false,'old protocol must not accept new proof');
+if(budget===12000){
 assert.equal(replay([...events,[at,'step',true]]).verified,false);
 const forged=structuredClone(events);forged.find(e=>e[2]==='battle')[3].revision=999999;
 assert.equal(replay(forged,7).verified,false);
 assert.equal(replay([[0,'request','status',{token:'x'}]]).verified,false);
 console.log('Resumable replay: generated browser session agrees with server, persistent JSON boundaries, invalid event and forged action rejection');
+}else console.log('Full 120k budget: one complete legal browser-to-server replay verified; adversarial replay regressions run at 12k to avoid repeated long full-match computation');
 
 if(budget===12000){
  const {createGamerProofJob}=await import('./friend-gamer-proof-job.mjs');
