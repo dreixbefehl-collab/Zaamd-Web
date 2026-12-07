@@ -29,7 +29,7 @@ export function publicArenaEntry(entry){
  export function verifyArenaEntry(player,input){
   if(!player?.id||input?.version!==1||input.level!==5||!ARENA_UNITS.includes(input.unit)||Object.keys(input).sort().join(',')!=='evidence,level,unit,version')throw Error('invalid_arena_entry');
   const cleared=player.gamerUnitClears?.[input.unit];
-  if(!Number.isInteger(cleared)||cleared<4||cleared>5||player.gamerGuestPending?.[input.unit]===true)throw Error('arena_level_locked');
+  if(!Number.isInteger(cleared)||cleared<4||cleared>5)throw Error('arena_level_locked');
   return Object.freeze({version:1,unit:input.unit,level:5,evidence:arenaEvidence(input.evidence)});
  }
  // Only fresh presence and distinct registered owners. Revalidate server unlock
