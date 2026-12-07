@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLevelProgress,levelEvidenceKey} from './level-progress.mjs';
-import {createArenaEntry,publicArenaEntry,arenaEvidence,ARENA_EVIDENCE_LIMIT,verifyArenaEntry,selectArenaCpuPair} from './arena-entry.mjs';
+import {createArenaEntry,publicArenaEntry,arenaEvidence,ARENA_EVIDENCE_LIMIT,verifyArenaEntry,selectArenaCpuPair,arenaEntryRequest,arenaEntryUnitKey} from './arena-entry.mjs';
 test('GAMER snapshots preserve actual per-unit evidence, without any learning writes',()=>{
  const memory=new Map();const storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
  const king=createLevelProgress(storage,'zaamd.gamer.levels.v3.example.KING');
@@ -51,4 +51,28 @@ test('official CPU pairing accepts only server-unlocked per-unit GAMER Lv5 and o
  const c=player('c',4);visits.c={at:now};entries.c={enabled:true,units:{KING:structuredClone(e)}};
  const next=selectArenaCpuPair([a,b,c],visits,entries,now,{previousPair:['a','b'],random:()=>0});
  assert.deepEqual([next.white.owner,next.black.owner],['a','c']);
+});
+
+test('private CPU publication requires own consent, actual Lv5 unlock and nonempty evidence',async()=>{
+ const m=new Map(),tx={get:async k=>m.get(k),put:async(k,v)=>m.set(k,structuredClone(v))},now=1000000;
+ const player={id:'a',gamerUnitClears:{KING:4,KNIGHT:3}};
+ const req=(mode,extra={},at=now)=>arenaEntryRequest(tx,player,{action:'cpu-entry',mode,owner:'a',...extra},at);
+ const entry={version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',2]]};
+ assert.deepEqual((await req('read')).body,{enabled:false,units:[]});
+ assert.equal((await req('publish',{entry})).body.error,'arena_disabled');
+ assert.equal((await req('enable',{owner:'b'})).status,400);
+ assert.equal((await req('enable')).body.enabled,true);
+ assert.equal((await req('publish',{entry:{...entry,unit:'KNIGHT'}})).body.error,'arena_level_locked');
+ assert.equal((await req('publish',{entry:{...entry,level:4}})).body.error,'invalid_arena_entry');
+ assert.equal((await req('publish',{entry})).body.changed,true);
+ assert.equal((await req('publish',{entry})).body.changed,false);
+ assert.equal((await req('publish',{entry:{...entry,evidence:[]}},now+60000)).body.error,'arena_evidence_missing');
+ const changed={...entry,evidence:[['h:0000000000000001',3]]};
+ assert.equal((await req('publish',{entry:changed},now+1)).status,429);
+ assert.equal((await req('publish',{entry:changed},now+60000)).body.changed,true);
+ assert.deepEqual((await req('read')).body,{enabled:true,units:['KING']});
+ assert.equal((await req('disable')).body.enabled,false);
+ assert.equal((await req('publish',{entry})).body.error,'arena_disabled');
+ assert.deepEqual(m.get(arenaEntryUnitKey('a','KING')).entry,changed);
+ assert.deepEqual((await arenaEntryRequest(tx,{id:'b'}, {action:'cpu-entry',mode:'read',owner:'b'},now)).body,{enabled:false,units:[]});
 });
