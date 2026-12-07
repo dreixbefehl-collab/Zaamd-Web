@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {accountRequest,DAILY_ACCOUNT_REQUESTS,purgeInactive,correctLaunchTestLoss,correctOwnerTestChipBalance} from './player-service.mjs';
+import {accountRequest,DAILY_ACCOUNT_REQUESTS,purgeInactive,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
 const backing=new Map();
 const storage={async transaction(fn){
  const copy=structuredClone(backing);
@@ -53,3 +53,19 @@ console.log('Password, sessions, inactivity and storage tests passed');
 backing.clear();const owner={id:'test-owner',name:'Zar1.',wins:0,losses:1,sessions:[{hash:'keep'}],passwordHash:'keep',lastActive:now};backing.set('players-v2',[owner]);assert.equal(await correctLaunchTestLoss(storage),'corrected');assert.deepEqual(backing.get('players-v2'),[{...owner,losses:0}]);backing.set('players-v2',[owner]);assert.equal(await correctLaunchTestLoss(storage),'already_processed');assert.deepEqual(backing.get('players-v2'),[owner]);backing.clear();backing.set('players-v2',[owner,{name:'other',wins:1,losses:0}]);assert.equal(await correctLaunchTestLoss(storage),'skipped');assert.equal(backing.get('players-v2')[0].losses,1);
 
 backing.clear();const ownerBalance={id:'owner',name:'Zar1.',chips:123,wins:7,losses:2,monthlyChip:{month:'2026-12',earned:100},ownedIcons:['king']};const untouched={id:'other',name:'Other',chips:150};backing.set('players-v2',[ownerBalance,untouched]);assert.equal(await correctOwnerTestChipBalance(storage),'corrected');assert.deepEqual(backing.get('players-v2'),[{...ownerBalance,chips:20},untouched]);backing.set('players-v2',[{...ownerBalance,chips:130},untouched]);assert.equal(await correctOwnerTestChipBalance(storage),'corrected');assert.equal(backing.get('players-v2')[0].chips,130);
+
+backing.clear();
+const legacyKing={id:'owner',name:'Zar1.',chips:55,gamerClears:1,wins:7,losses:2,missionGrowth:{generation:1,losses:{mission02:4}},ownedIcons:['king']},otherKing={id:'other',name:'Other',chips:100,gamerClears:1};
+backing.set('players-v2',[legacyKing,otherKing]);
+assert.equal(await restoreOwnerKingClear(storage),'restored');
+assert.deepEqual(backing.get('players-v2'),[{...legacyKing,gamerUnitClears:{KING:1}},otherKing]);
+assert.equal(await restoreOwnerKingClear(storage),'restored');
+assert.deepEqual(backing.get('players-v2'),[{...legacyKing,gamerUnitClears:{KING:1}},otherKing]);
+backing.clear();backing.set('players-v2',[{...legacyKing,gamerUnitClears:{KING:3,KNIGHT:1}}]);
+assert.equal(await restoreOwnerKingClear(storage),'already_restored');
+assert.deepEqual(backing.get('players-v2'),[{...legacyKing,gamerUnitClears:{KING:3,KNIGHT:1}}]);
+backing.clear();backing.set('players-v2',[legacyKing,{...otherKing,name:'Zar1.'}]);assert.equal(await restoreOwnerKingClear(storage),'not_matched');
+assert.deepEqual(backing.get('players-v2'),[legacyKing,{...otherKing,name:'Zar1.'}]);
+backing.clear();backing.set('players-v2',[{...legacyKing,gamerClears:0}]);assert.equal(await restoreOwnerKingClear(storage),'not_matched');
+assert.deepEqual(backing.get('players-v2'),[{...legacyKing,gamerClears:0}]);
+console.log('Confirmed legacy KING clear restoration only, unique account, no extra chips, idempotent and no downgrade passed');
