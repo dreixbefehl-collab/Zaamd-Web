@@ -188,22 +188,33 @@ test('CPU public projections use normal board and profile schema without private
  assert.equal(arenaCpuSnapshot(cancelled,now),null);assert.deepEqual(arenaCpuInfo(cancelled),{active:false});
 });
 
-test('CPU pending settlement retries without restarting a match or losing its shared reservation',async()=>{
- const {tryScheduleArenaCpu,settleStoredArenaCpu,CPU_MATCH_KEY}=await import('./arena-cpu-scheduler.mjs');
+test('CPU recoverable settlement releases only after debt is durable; old debt retries without replacing a new match',async()=>{
+ const {tryScheduleArenaCpu,settleStoredArenaCpu,CPU_MATCH_KEY,releaseSettledArenaCpu}=await import('./arena-cpu-scheduler.mjs');
  const {ARENA_SLOT_KEY}=await import('./arena-broadcast.mjs');
  const {arenaEntryConsentKey,arenaEntryUnitKey}=await import('./arena-entry.mjs');
- const {EXPECT_ACTIVE_KEY,expectLedgerKey}=await import('./arena-expect.mjs');
+ const {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey,retryExpectPending}=await import('./arena-expect.mjs');
  const now=1000000,id='00000000-0000-0000-0000-000000000041',pk='players-v2';
- const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
- const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4},chips:10,expect:0}));
- for(const p of players){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
- const started=await tryScheduleArenaCpu(tx,{rooms:{},players,visits:{a:{at:now},b:{at:now}},now,id,seed:1,pressureCap:12,random:()=>0});assert.ok(started.started);
- await tx.put(CPU_MATCH_KEY,{...started.match,finish:{kind:'DECIDED',winner:'white',reason:'王冠3',finishedAt:now+40000}});
- await tx.put(pk,[players[1]]);
- const failed=await settleStoredArenaCpu(tx,pk,now+40001);assert.equal(failed.reason,'missing_account');assert.equal(m.get(ARENA_SLOT_KEY).id,id);assert.equal(m.get(EXPECT_ACTIVE_KEY).pendingReason,'missing_account');
- const again=await settleStoredArenaCpu(tx,pk,now+40002,{retry:true});assert.equal(again.reason,'missing_account');
- await tx.put(pk,players);
- assert.equal((await settleStoredArenaCpu(tx,pk,now+40003,{retry:true})).settled,false);
- assert.equal((await settleStoredArenaCpu(tx,pk,now+100002,{retry:true})).settled,true);
- assert.deepEqual(m.get(pk).map(p=>p.expect),[5,0]);assert.equal(m.get(ARENA_SLOT_KEY),null);assert.equal(m.has(CPU_MATCH_KEY),false);assert.ok(m.get(expectLedgerKey(id)).settled);
+ for(const reason of ['missing_account','balance_limit']){
+  const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
+  const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4},chips:10,expect:0}));
+  for(const p of players){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
+  const started=await tryScheduleArenaCpu(tx,{rooms:{},players,visits:{a:{at:now},b:{at:now}},now,id,seed:1,pressureCap:12,random:()=>0});assert.ok(started.started);
+  await tx.put(CPU_MATCH_KEY,{...started.match,finish:{kind:'DECIDED',winner:'white',reason:'王冠3',finishedAt:now+40000}});
+  assert.equal(await releaseSettledArenaCpu(tx,id,now,{deferred:true}),false);
+  const blocked=reason==='missing_account'?[players[1]]:[{...players[0],expect:Number.MAX_SAFE_INTEGER},players[1]];
+  await tx.put(pk,blocked);
+  const failed=await settleStoredArenaCpu(tx,pk,now+40001);
+  assert.equal(failed.reason,reason);assert.equal(failed.deferred,true);assert.equal(failed.settled,false);
+  assert.equal(m.get(ARENA_SLOT_KEY),null);assert.equal(m.has(CPU_MATCH_KEY),false);assert.equal(m.get(EXPECT_ACTIVE_KEY).pendingReason,reason);
+  assert.deepEqual(m.get(EXPECT_PENDING_KEY),[id]);assert.equal(m.get(expectLedgerKey(id)).pendingReason,reason);assert.deepEqual(m.get(pk),blocked);
+  assert.equal((await settleStoredArenaCpu(tx,pk,now+40002)).settled,false);
+  if(reason==='missing_account')await tx.put(EXPECT_ACTIVE_KEY,{id:'new-match'});
+  const activeId=reason==='missing_account'?'new-match':id;
+  const paid=await retryExpectPending(tx,players,activeId,now+100002);
+  assert.deepEqual(paid.map(p=>p.expect),[5,0]);assert.deepEqual(m.get(EXPECT_PENDING_KEY),[]);assert.ok(m.get(expectLedgerKey(id)).settled);
+  assert.equal(m.get(EXPECT_ACTIVE_KEY).id,activeId);
+  if(reason==='balance_limit')assert.ok(m.get(EXPECT_ACTIVE_KEY).settled);
+  assert.deepEqual(await retryExpectPending(tx,paid,activeId,now+200002),paid);
+ }
 });
+
