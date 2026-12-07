@@ -127,7 +127,7 @@ try{
  {
   const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
   const owner='f'.repeat(32),missionKey='zaamd.mission.levels.v2.mission02.guest',gamerKey='zaamd.gamer.levels.v3.guest.KING';
-  let receipt=null,registrations=0;
+  let receipt=null,registrations=0,arenaPublished=0;
   const player={name:'新人',chips:12,wins:0,losses:0,net:0,icon:'guest',ownedIcons:[]};
   await context.route('**/*',async route=>{
    const u=new URL(route.request().url());
@@ -137,22 +137,24 @@ try{
    if(u.pathname==='/account-api/register'){
     registrations++;const data=route.request().postDataJSON();
     assert.deepEqual(data.guestProgress.missions,{mission02:2});
-    assert.deepEqual(data.guestProgress.gamer,{KING:1});
+    assert.deepEqual(data.guestProgress.gamer,{KING:4});
     receipt={...data.guestProgress,owner,awarded:12};
     return route.fulfill({contentType:'application/json',body:JSON.stringify({player,guestTransfer:receipt})});
    }
+   if(u.pathname==='/arena-api'){const data=route.request().postDataJSON();assert.equal(data.owner,owner);assert.equal(data.action,'cpu-entry');if(data.mode==='read')return route.fulfill({contentType:'application/json',body:JSON.stringify({enabled:true,units:[]})});assert.equal(data.mode,'publish');assert.deepEqual(data.entry,{version:1,unit:'KING',level:5,evidence:[['h:1234567890abcdef',1]]});arenaPublished++;return route.fulfill({contentType:'application/json',body:JSON.stringify({enabled:true,unit:'KING',level:5,changed:true})});}
    return route.abort();
   });
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto('https://arena.test/player');await page.locator('#guest').waitFor();
-  await page.evaluate(({missionKey,gamerKey})=>{const saved=n=>JSON.stringify({version:3,cleared:n,stages:[[],[],[],[]],base:[[],[],[],[],[]],recent:[]});localStorage.setItem(missionKey,saved(2));localStorage.setItem(gamerKey,saved(1))},{missionKey,gamerKey});
+  await page.evaluate(({missionKey,gamerKey})=>{const saved=n=>JSON.stringify({version:3,cleared:n,stages:[[],[],[],[]],base:[[],[],[],[],[]],recent:[]});localStorage.setItem(missionKey,saved(2));localStorage.setItem(gamerKey,JSON.stringify({...JSON.parse(saved(4)),stages:[[['h:1234567890abcdef',1]],[],[],[]]}))},{missionKey,gamerKey});
   await page.reload();await page.locator('#guestTransferPreview').waitFor();
   assert.equal(await page.locator('#guestChipAmount').textContent(),'12');
   await page.locator('#name').fill('新人');await page.locator('#password').fill('test password');await page.locator('#passwordConfirm').fill('test password');await page.locator('#agreement').check();await page.locator('#register button').click();
   await page.locator('#guestTransferResult').waitFor();assert.equal(await page.locator('#guestTransferAward').textContent(),'＋12');assert.equal(await page.locator('#chips').textContent(),'12');
   const saved=await page.evaluate(({owner,missionKey,gamerKey})=>({mission:localStorage.getItem('zaamd.mission.levels.v2.mission02.'+owner),gamer:localStorage.getItem('zaamd.gamer.levels.v3.'+owner+'.KING'),guest:localStorage.getItem(missionKey),guestGamer:localStorage.getItem(gamerKey)}),{owner,missionKey,gamerKey});
-  assert.equal(createLevelProgress({getItem:()=>saved.mission},'test').status().cleared,2);assert.equal(createLevelProgress({getItem:()=>saved.gamer},'test').status().cleared,1);assert.equal(saved.guest,null);assert.equal(saved.guestGamer,null);
-  await page.reload();await page.locator('#profile').waitFor();assert.equal(await page.locator('#guestTransferResult').isVisible(),false);assert.equal(registrations,1);await context.close();
+  assert.equal(createLevelProgress({getItem:()=>saved.mission},'test').status().cleared,2);assert.equal(createLevelProgress({getItem:()=>saved.gamer},'test').status().cleared,4);assert.equal(saved.guest,null);assert.equal(saved.guestGamer,null);
+  await page.waitForFunction(()=>document.querySelector('#guestTransferMessage').textContent.includes('ARENA出場データを同期しました'));assert.equal(arenaPublished,1);
+  await page.reload();await page.locator('#profile').waitFor();assert.equal(await page.locator('#guestTransferResult').isVisible(),false);assert.equal(registrations,1);assert.equal(arenaPublished,1);await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
