@@ -1601,3 +1601,6 @@
 
 
 - 2026-12-07 ユーザー実機報告：ARENA CPU BATTLE育成設定画面で左右端のみスクロール可能。直前の更新防止CSSが、内容高に拡張する同一origin iframe内にも適用され親への縦スクロール伝播を遮断していると判断。候補 d7f49d2f8ac83db0981be6f3cd296fbd7eb7b62d：refresh-guard.mjsで最上位同一origin文書にガードが存在する場合のみ子frameのガードstyleを解除。外側の引っ張り更新防止を維持、ARENA/ONLINE CPU埋め込みやREAR LINEにも共通対応。追加通信・勝敗・報酬変更なし。unitで最上位/同一origin保護あり/保護なし/別origin、モバイルChromiumで拡張iframe中心から上下のCDP touch dragと親scrollY、computed overscrollを検証する試験追加。候補CI [{"id":47839384001,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。main 3c179f1cbc3b35cf619a74ddedf835e44310a448のまま、テスト・実機修正後未確認。全4合格後公開し、中央スクロールと引っ張り更新防止の両立をユーザー実機確認。
+
+
+- 2026-12-07 ユーザー追加依頼：他ページもスクロール不良を点検。前候補d7f49d2f8ac83db0981be6f3cd296fbd7eb7b62dのmobile（ARENA中央上下touch）、worker、dry-run合格確認。主要画面のiframeとスクロールCSSを調査。共通ガード解除でARENA/ONLINE CPU/REAR LINEを保護、さらにREAR LINEのプレイヤー一覧・交流コメント欄の縦overscroll containをautoに変更して端で親スクロールへ伝播、モーダル背景ギャラリーの独立スクロールは維持。候補 92e29f64d9d75f4c6ac50ab556e034be25a950d4 に実REAR LINE生成HTMLを580px iframeに入れ、一覧末端から中央touchで親側スクロールする試験とガード/コメント欄computed値を追加。外部YouTube iframe内部は制御不能。全ページ実機検証は未実施。最新CI [{"id":47840018211,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。main 3c179f1cbc3b35cf619a74ddedf835e44310a448のまま。最新4ジョブ合格後に公開、実機確認。
