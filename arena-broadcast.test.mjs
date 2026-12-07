@@ -42,3 +42,38 @@ test('CPU reservation blocks new human start; lobby reads never select old battl
  assert.deepEqual(selectArenaBroadcast(rooms,now,arenaStartedIds(rooms)),{room:null,changed:false});
  assert.equal(a.arenaBroadcast,undefined);
 });
+
+import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot,reserveArenaCpu,releaseArenaCpu} from './arena-broadcast.mjs';
+test('one authoritative slot: human blocks CPU, CPU blocks human, no late selection',()=>{
+ const a=room(1),rooms={a},cpuId='12345678-1234-1234-1234-000000000090';
+ let slot=advanceArenaSlot(rooms,now,new Set(),null,{random:()=>0});
+ assert.deepEqual(slot,{kind:'HUMAN',id:a.spectatorId,startedAt:now});
+ assert.equal(ARENA_SLOT_KEY,'arena-broadcast-slot-v1');
+ assert.deepEqual(reserveArenaCpu(rooms,now,slot,cpuId),{slot,acquired:false});
+ a.game.battle.result={winner:'white'};
+ const before=arenaStartedIds(rooms);
+ slot=advanceArenaSlot(rooms,now+1,before,slot);
+ assert.equal(slot,null);
+ const reserved=reserveArenaCpu(rooms,now+1,slot,cpuId);
+ assert.equal(reserved.acquired,true);slot=reserved.slot;
+ const b=room(2);rooms.b=b;
+ assert.deepEqual(advanceArenaSlot(rooms,now+2,before,slot),slot);
+ assert.equal(b.arenaBroadcast,undefined);
+ assert.equal(reserveArenaCpu(rooms,now+2,slot,'12345678-1234-1234-1234-000000000091').acquired,false);
+ assert.deepEqual(releaseArenaCpu(slot,'wrong'),slot);
+ assert.deepEqual(activeArenaSlot(rooms,now+90000,slot),slot);
+ slot=releaseArenaCpu(slot,cpuId);assert.equal(slot,null);
+ const alreadyStarted=arenaStartedIds(rooms);
+ assert.equal(advanceArenaSlot(rooms,now+3,alreadyStarted,slot),null);
+ const c=room(3);rooms.c=c;
+ slot=advanceArenaSlot(rooms,now+4,alreadyStarted,slot,{random:()=>0});
+ assert.equal(slot.id,c.spectatorId);assert.equal(b.arenaBroadcast,undefined);
+ assert.deepEqual(releaseArenaCpu(slot,c.spectatorId),slot);
+});
+test('existing human marker is adopted without reselecting and releases after expiry',()=>{
+ const a=room(1),rooms={a};
+ selectArenaBroadcast(rooms,now,new Set(),{random:()=>0});
+ const slot=advanceArenaSlot(rooms,now+1,arenaStartedIds(rooms),undefined);
+ assert.equal(slot.startedAt,now);
+ assert.equal(advanceArenaSlot(rooms,a.expiresAt,arenaStartedIds(rooms),slot),null);
+});

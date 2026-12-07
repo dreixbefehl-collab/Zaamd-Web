@@ -5,7 +5,7 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS }
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
-import {selectArenaBroadcast,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaAudience} from './arena-broadcast.mjs';
+import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaAudience} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
@@ -271,7 +271,7 @@ export class FriendRoom extends DurableObject {
         }
       }
       if(rearPublic(this.env)&&result.status===200&&result.body.code&&rooms[result.body.code])prepareWatch(rooms[result.body.code],now);
-      if(arenaBefore){for(const room of Object.values(rooms))prepareWatch(room,now);selectArenaBroadcast(rooms,now,arenaBefore);}
+      if(arenaBefore){for(const room of Object.values(rooms))prepareWatch(room,now);await this.updateArenaReservation(rooms,now,arenaBefore,extra);}
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
       if(result.status===200&&result.body.code&&result.body.seat&&(rooms[result.body.code]?.autoMatch||rooms[result.body.code]?.rearChallenge)){
         const r=rooms[result.body.code];
@@ -311,9 +311,14 @@ export class FriendRoom extends DurableObject {
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
+  async updateArenaReservation(rooms,now,before,extra){
+    const stored=await this.ctx.storage.get(ARENA_SLOT_KEY)??null;
+    const next=advanceArenaSlot(rooms,now,before,stored);
+    if(JSON.stringify(stored)!==JSON.stringify(next))extra[ARENA_SLOT_KEY]=next;
+  }
   async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
-    const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now(),arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null;
-    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)selectArenaBroadcast(rooms,now,arenaBefore);await this.save(rooms,previous,now);
+    const rooms=await this.ctx.storage.get("rooms")??{},previous={...rooms},now=Date.now(),arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null,extra={};
+    prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)await this.updateArenaReservation(rooms,now,arenaBefore,extra);await this.save(rooms,previous,now,extra);
   })}
 }
 async function smallBody(request,limit=512){

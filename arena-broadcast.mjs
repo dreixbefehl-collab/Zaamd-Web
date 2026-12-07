@@ -49,3 +49,30 @@ export function arenaAudience(state,id,players,now){
   const p=arenaProfile(players.find(p=>p.id===actor));return {name:p.name,icon:p.icon};
  });
 }
+
+// One server-owned reservation shared by future competitive CPU broadcasts
+// and human matches. Only the serialized authoritative transition may write it.
+export const ARENA_SLOT_KEY='arena-broadcast-slot-v1';
+export function activeArenaSlot(rooms,now,stored){
+ if(stored?.kind==='CPU')return stored;
+ const room=currentArenaBroadcast(rooms,now);
+ return room?{kind:'HUMAN',id:room.spectatorId,startedAt:room.arenaStartedAt??now}:null;
+}
+export function advanceArenaSlot(rooms,now,previousStarted,stored,{random=Math.random}={}){
+ const current=activeArenaSlot(rooms,now,stored);
+ if(current?.kind==='CPU')return current;
+ selectArenaBroadcast(rooms,now,previousStarted,{random});
+ return activeArenaSlot(rooms,now,stored);
+}
+// Internal-only foundation: a verified CPU lifecycle must reserve and release
+// in the SAME serialized storage transaction as the rest of its match state.
+// No public endpoint may call these functions with client-supplied results.
+export function reserveArenaCpu(rooms,now,stored,id){
+ const current=activeArenaSlot(rooms,now,stored);
+ if(current)return {slot:current,acquired:false};
+ if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)||!Number.isSafeInteger(now)||now<0)throw Error('invalid_cpu_broadcast');
+ return {slot:{kind:'CPU',id,startedAt:now},acquired:true};
+}
+export function releaseArenaCpu(stored,id){
+ return stored?.kind==='CPU'&&stored.id===id?null:stored;
+}
