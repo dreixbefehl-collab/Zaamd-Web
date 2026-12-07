@@ -1565,3 +1565,6 @@
 
 
 - 2026-12-07 ユーザー実機でARENA入口復旧確認、f9d8265fa190d6d9958dea9a703bc94230992963 の公開Worker/Pagesおよび候補CI全成功。ユーザー依頼で全体遷移点検：index.html、rear-line-home.mjs、NEWS/SOUND/NOVEL、MISSION01〜08/08win全9HTML、PLAYER/FRIEND/ONLINE/COMMUNITY/REAR LINE/ARENA関連のリンク・遷移コードを確認。通知の観戦リンクも同じbase問題（a.href='/arena-intro#...'）、MISSIONクリア後/トップTRAINING続行の location.href= がpreviewNavigation変換対象外（旧Pages側へ遷移しうる）を発見。候補51783f2500b98eabe6c8d02e0aed9c05ca11cd1c：通知をlocation.origin付き、location.href代入を既存遷移変換に追加、全MISSION/主要メニュー/NEWS・SOUND戻り/通知の回帰試験追加、公開時に実際のrear-home HTMLでARENA入口および通知URL確認を追加。候補CI47821295636 queued確認、先行47821170476実行中。main/本番/ポイント不変更。公開ページ直接取得は閲覧ツール制約で失敗、全実機画面の動作確認完了とは扱わない。NEWS内旧COMMUNITY直リンクは現在の到達性未検証。次は候補CI確認・不合格なら修正・公開前差分確認。
+
+
+- 2026-12-07 21:42頃 ユーザーが全体遷移修正の公開を希望。CI47821295636 worker/dry-run成功、mobileは通知hrefの旧相対URL期待値、regressionはONLINE hrefのHTMLエスケープ(&amp;)を未考慮した追加assertで失敗。他51 ARENA unit成功。候補743a3dd3c43c721b96bd9bdd29fc48c54f1ad891でスマホ通知試験に実際のPages baseを加え、解決後のWorker URLをassert、ONLINE hrefの期待値を実HTMLに合わせて修正。最新CI [{"id":47823013431,"status":"in_progress","conclusion":null}]。main f9d8265fa190d6d9958dea9a703bc94230992963のまま。最新CI合格後に非force反映、公開ゲート確認。実際の通知クリック/全MISSIONの実機影響は未確認。
