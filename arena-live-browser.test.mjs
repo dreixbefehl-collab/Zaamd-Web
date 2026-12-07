@@ -24,7 +24,17 @@ try{
   assert.equal(await page.locator('#watchBoard>div').count(),35);
   assert.match(await page.locator('#watchBoard>div').first().locator('img').getAttribute('src'),/black_king\.png$/);
   assert.match(await page.locator('#watchBoard>div').last().locator('img').getAttribute('src'),/white_knight_2\.png$/);
-  assert.equal(reads,1);assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
+  const before=reads;
+  await page.locator('#arenaFlip').click();
+  assert.equal(await page.locator('#arenaFlip').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#watchBoard').evaluate(b=>b.previousElementSibling.id),'whiteProfile');
+  assert.equal(await page.locator('#watchBoard').evaluate(b=>b.nextElementSibling.id),'blackProfile');
+  assert.equal(await page.locator('#watchBoard').evaluate(b=>getComputedStyle(b).transform),'matrix(-1, 0, 0, -1, 0, 0)');
+  await page.locator('#arenaFlip').click();
+  assert.equal(await page.locator('#watchBoard').evaluate(b=>b.previousElementSibling.id),'blackProfile');
+  assert.equal(await page.locator('#arenaFlip').getAttribute('aria-pressed'),'false');
+  assert.equal(reads,before);assert.equal(reads,1);
+  assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
