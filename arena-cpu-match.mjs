@@ -45,7 +45,7 @@ export function finishArenaCpuTurn(match,token,move,now){
  const result=applyBattle(match.battle,job.side,move,now,job.revision);
  if(!result.state)return {match:cancel(match,now,'cpu_search_failed'),accepted:false};
  const battle=result.state;
- const finish=battle.result?{kind:battle.result.reason==='平行線'?'NO_CONTEST':'DECIDED',winner:battle.result.reason==='平行線'?null:battle.result.winner,reason:battle.result.reason,finishedAt:now}:null;
+ const finish=battle.result?{kind:'DECIDED',winner:battle.result.winner,reason:battle.result.reason,finishedAt:now}:null;
  return {match:{...match,battle,job:null,nextAt:finish?null:now+CPU_ARENA_GAP_MS,finish},accepted:true};
 }
 export function failArenaCpuTurn(match,token,now){
