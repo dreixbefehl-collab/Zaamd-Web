@@ -18,4 +18,8 @@ export function recordMissionLevel(p,id,level){
  p.missionClears??={};p.missionClears[id]=Math.max(missionClearedLevels(p,id),level);
 }
 export function gamerClearedLevels(p){return Number.isInteger(p?.gamerClears)?Math.min(5,Math.max(0,p.gamerClears)):0}
-export function playerLevelProgress(p){return {gamer:gamerClearedLevels(p),missions:Object.fromEntries(Object.keys(MISSION_WIN_CHIPS).filter(missionWinChips).map(id=>[id,missionClearedLevels(p,id)]))}}
+export const GAMER_UNITS=Object.freeze(['KING','KNIGHT','EMPEROR']);
+export const validGamerUnit=unit=>GAMER_UNITS.includes(unit);
+export function gamerUnitCleared(p,unit){const n=validGamerUnit(unit)?p?.gamerUnitClears?.[unit]:0;return Number.isInteger(n)?Math.min(5,Math.max(0,n)):0}
+export function recordGamerUnit(p,unit,level){if(!validGamerUnit(unit))return;p.gamerUnitClears??={};p.gamerUnitClears[unit]=Math.max(gamerUnitCleared(p,unit),level)}
+export function playerLevelProgress(p){return {gamer:gamerClearedLevels(p),gamerUnits:Object.fromEntries(GAMER_UNITS.map(unit=>[unit,gamerUnitCleared(p,unit)])),missions:Object.fromEntries(Object.keys(MISSION_WIN_CHIPS).filter(missionWinChips).map(id=>[id,missionClearedLevels(p,id)]))}}
