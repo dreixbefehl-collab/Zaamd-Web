@@ -1,3 +1,4 @@
+import {levelEvidenceKey} from './level-progress.mjs';
 function adversarialSearch(root,target,api,{budget=24000}={}){
  const STOP={},cache=new Map();let nodes=0,completedDepth=0,best=null,score=null,partial=null,partialSafetyDepth=0;
  const tick=()=>{if(++nodes>budget)throw STOP};
@@ -84,8 +85,8 @@ export function gamerSafeFocus(E,root,{budget=120000,level=5,evidence=[],random=
  function children(s){return legal(s).map(m=>child(s,m))}
  function* leafChildren(s,preferred){const moves=legal(s);moves.sort((a,b)=>Number(JSON.stringify(b)===preferred)-Number(JSON.stringify(a)===preferred));for(const m of moves)yield child(s,m)}
  const target=level===5&&root.score.white>=1.5&&root.score.black>=1.5&&legal(root).length<=24?6:level;
- const memory=new Map(evidence),rootKey=key(root)+'|';
- return adversarialSearch(root,target,{evaluate,terminal:s=>!!s.result,children,leafChildren,key,random,rootPenalty:id=>Math.min(220,55*(memory.get(rootKey+id)||0))},{budget});
+ const memory=new Map(evidence.map(([k,v])=>[levelEvidenceKey(k),v])),rootKey=key(root)+'|';
+ return adversarialSearch(root,target,{evaluate,terminal:s=>!!s.result,children,leafChildren,key,random,rootPenalty:id=>Math.min(220,55*(memory.get(levelEvidenceKey(rootKey+id))||0))},{budget});
 }
 
 export function gamerEvidenceKey(s,m){return JSON.stringify([s.cells,s.stock,s.score,s.dead,s.turn,s.round,s.result])+'|'+JSON.stringify(m)}
