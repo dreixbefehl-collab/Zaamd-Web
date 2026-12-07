@@ -11,7 +11,8 @@ export const homeMenuSteps=[
  ['COMMUNITY','騎士たちと語り合おう！','掲示板で戦術や感想を語ったり、新しい話題を立てたりできます。'],
  ['MOVIE','ツァームドの世界へ！','公式映像やキャラクター解説を楽しもう。物語のネタバレ表示にもご注意を。'],
  ['SOUND','戦いを彩る音楽！','オリジナルの主題歌や戦闘BGMを試聴。お気に入りの曲を見つけよう。'],
- ['NOVEL〈Z〉','物語の原点を読もう！','小説〈Z〉第一章・全12話。製品版のイラストとともに、ツァームドの物語を楽しめます。読書位置は端末に保存されます。']
+ ['NOVEL〈Z〉','物語の原点を読もう！','小説〈Z〉第一章・全12話。製品版のイラストとともに、ツァームドの物語を楽しめます。読書位置は端末に保存されます。'],
+ ['EXPECT Z ARENA','勝敗予想のキングを目指そう！','育てたGAMERやプレイヤー同士の戦いを観戦！ EXPECTやCHIPを使って勝敗予想に参加できます。観戦だけでも楽しめます。']
 ];
 const style=`<style>
 #homeMenuGuideBar,#homeMenuGuide{grid-column:1/-1;min-width:0}
@@ -37,10 +38,12 @@ const markup='<div id="homeMenuGuideBar"><strong>TOP MENU</strong><button id="ho
 export function withHomeMenuGuide(html){
  const nav='<nav aria-label="公開予定のコンテンツ">';
  if(!html.includes(nav))return html;
- const script='<script>(()=>{const key='+JSON.stringify(HOME_MENU_GUIDE_KEY)+',steps='+JSON.stringify(homeMenuSteps)+';'+String.raw`
+ const script='<script>(()=>{const key='+JSON.stringify(HOME_MENU_GUIDE_KEY)+',allSteps='+JSON.stringify(homeMenuSteps)+';'+String.raw`
  const $=id=>document.getElementById(id),panel=$('homeMenuGuide'),toggle=$('homeMenuGuideOpen');if(!panel)return;
  const nav=panel.parentElement,cards=[...nav.children].filter(el=>el.tagName==='ARTICLE');
- const targets=steps.map(s=>cards.find(card=>card.querySelector('h2')?.textContent.trim()===s[0]));
+ const findTarget=s=>cards.find(card=>card.querySelector('h2')?.textContent.trim()===s[0]);
+ const steps=allSteps.filter(s=>s[0]!=='EXPECT Z ARENA'||findTarget(s));
+ const targets=steps.map(findTarget);
  if(targets.some(t=>!t))return;
  let i=0,focus=null;
  function seen(){for(const k of ['localStorage','sessionStorage'])try{if(window[k].getItem(key)==='1')return true}catch{}return false}
