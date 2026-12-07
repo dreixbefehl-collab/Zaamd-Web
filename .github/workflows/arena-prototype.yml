@@ -5,6 +5,8 @@ on:
     paths:
       - 'arena-*.mjs'
       - '.github/workflows/arena-prototype.yml'
+      - 'friend-worker.js'
+      - 'rear-line-presence.mjs'
 permissions:
   contents: read
 jobs:
@@ -15,4 +17,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test arena-entry.test.mjs arena-watch.test.mjs
+      - run: node --test arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs
