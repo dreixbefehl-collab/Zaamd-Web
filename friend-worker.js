@@ -36,7 +36,7 @@ import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
 import {playerCommunityPage} from './community-page.mjs';
-import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance} from './player-service.mjs';
+import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
@@ -80,7 +80,7 @@ const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
-    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection});}
+    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore});}
     if(request.method==='GET'&&path==='/rear-mission-socket'){
       if(!missionWatchEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
       const session=readSession(request),guest=rearGuestToken(request),now=Date.now();
@@ -563,7 +563,7 @@ export default {
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
       if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:true,connectionTest:true});
-      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,accountApi:ready&&result.accountApi===true,ownerBalanceCorrection:result.ownerBalanceCorrection,matchmaking:true,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
+      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,accountApi:ready&&result.accountApi===true,ownerBalanceCorrection:result.ownerBalanceCorrection,ownerKingRestore:result.ownerKingRestore,matchmaking:true,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
     }
     const action=path.startsWith("/test-api/")?path.slice(10):"";
     if(request.method!=="POST"||!routes.includes(action))return json({error:"not_found"},404);
