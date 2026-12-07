@@ -18,7 +18,7 @@ export function verifyGamerReplaySlice(engine,ticket,events,checkpoint=null,{gam
   const cpu=createCpuSession(engine,()=>{draws++;return raw()},0,ticket.difficulty,true,null,{
    checkpoint:checkpoint?.cpu,gamerPolicy:b=>{searches++;return gamerPolicy(b)}
   });
-  let previous=checkpoint?.previous??0,lastStep=checkpoint?.lastStep??0,last=checkpoint?.last??null;
+  let previous=checkpoint?.previous??0,lastStep=checkpoint?.lastStep??0,last=checkpoint?.last??null,thinking=checkpoint?.thinking??null;
   const first=checkpoint?.next??0;
   if(!Number.isInteger(first)||first<0||first>=events.length||!Number.isInteger(eventsPerSlice)||eventsPerSlice<1||eventsPerSlice>500)throw Error('invalid internal checkpoint');
   for(let i=first;i<events.length;i++){const e=events[i];
@@ -35,14 +35,29 @@ export function verifyGamerReplaySlice(engine,ticket,events,checkpoint=null,{gam
    // A mobile browser can delay its next tick during animations or brief
    // scheduling stalls. Permit a bounded late actual tick, never a player
    // request in its place or an overdue CPU deadline.
-   const tickGrace=kind==='step'?8000:2500;
+   const tickGrace=kind==='step'||kind==='think'?8000:2500;
    const setupGrace=last&&kind==='step'?8000:2500;
    if(!battle&&setupCpuPending&&at-lastStep>2500&&
       (at-lastStep>setupGrace||Number.isFinite(last?.deadline)&&at>=last.deadline))return invalid('missing_cpu_tick');
-   if(cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500&&
+   if(!thinking&&cpuTurn&&at>Math.max(lastStep,battle.startedAt)+2500&&
       (at>Math.max(lastStep,battle.startedAt)+tickGrace||at>=battle.deadline))return invalid('missing_cpu_tick');
+   // A v2 asynchronous search may span multiple seconds. Accept a long
+   // gap only after a verified CPU-ready marker and before its own deadline.
+   // No player request, repeated start, or timeout victory during that gap.
+   if(thinking){
+    if(kind!=='step'||e.length!==3||typeof action!=='boolean'||!cpuTurn||
+       battle.revision!==thinking.revision||at>=thinking.deadline||
+       at-thinking.at>85000)return invalid('missing_cpu_tick');
+    const position=cpu.gamerPending(at);
+    if(!position||position.revision!==thinking.revision)return invalid('missing_cpu_tick');
+    thinking=null;
+   }
    let v;
-   if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
+   if(kind==='think'&&e.length===2){
+    const position=cpu.gamerPending(at);
+    if(!cpuTurn||!position||position.revision!==battle.revision)return invalid('invalid_event');
+    thinking={at,revision:position.revision,deadline:position.deadline};
+   }else if(kind==='step'&&e.length===3&&typeof action==='boolean'){lastStep=at;v=cpu.step(at,action);}
    else if(kind==='request'&&e.length===4&&actions.has(action)&&data&&typeof data==='object'&&!Array.isArray(data)){
     // Never forward client-supplied seat, room code, token or injected result.
     const allowed={status:['dialogue'],hand:['value','round','dialogue'],unit:['value','dialogue'],side:['value','dialogue'],place:['side','index','value','dialogue'],confirm:['side','dialogue'],battle:['command','revision','dialogue']}[action];
@@ -67,7 +82,7 @@ export function verifyGamerReplaySlice(engine,ticket,events,checkpoint=null,{gam
     return {verified:true,won:result.winner===(last.white==='host'?'white':'black'),difficulty:ticket.difficulty,elapsed:at};
    }
    if(i+1<events.length&&(searches>0||i-first+1>=eventsPerSlice)){
-    return {pending:true,checkpoint:{next:i+1,previous,lastStep,last:JSON.parse(JSON.stringify(last)),draws,cpu:cpu.checkpoint()},searches};
+    return {pending:true,checkpoint:{next:i+1,previous,lastStep,last:JSON.parse(JSON.stringify(last)),thinking,draws,cpu:cpu.checkpoint()},searches};
    }
   }
   return invalid('unfinished');
