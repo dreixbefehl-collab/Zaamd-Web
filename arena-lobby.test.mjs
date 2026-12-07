@@ -55,7 +55,7 @@ test('CPU arena sync UI is isolated-gated and generated scripts compile',()=>{
 test('all main navigation and mission continuations retain Worker origin despite static base',()=>{
  const origin='https://arena.example',read=file=>readFileSync(new URL('./'+file,import.meta.url),'utf8');
  const home=arenaHomeLink(rearHomePage(read('index.html'),origin+'/rear-home',read('sound.html')),origin+'/rear-home');
- for(const path of ['/arena','/player?rear=1','/test?rear=1','/test?online=1&rear=1','/community?rear=1','/rear-info/news.html','/rear-info/sound.html',...MISSION_FILES.map(f=>'/rear-mission/'+f)])assert.ok(home.includes('href="'+origin+path),path);
+ for(const path of ['/arena','/player?rear=1','/test?rear=1','/test?online=1&amp;rear=1','/community?rear=1','/rear-info/news.html','/rear-info/sound.html',...MISSION_FILES.map(f=>'/rear-mission/'+f)])assert.ok(home.includes('href="'+origin+path),path);
  assert.ok(home.includes("location.href='"+origin+"/rear-mission/mission.html?v=continue1"));
  for(const file of MISSION_FILES){
   const html=rearMissionPage(read(file),origin+'/rear-mission/'+file);
