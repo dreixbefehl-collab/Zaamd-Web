@@ -78,3 +78,30 @@ test('CPU owners are excluded from prediction, winner only gets five EXPECT, spe
  }
  assert.equal(settleCpuExpect(state,players,{...finish,reason:'unverified'}).ok,false);
 });
+
+test('draw, timeout, vanished room refund and do not change PvP outcome or award participants',async()=>{
+ const {settleExpectTransaction,EXPECT_ACTIVE_KEY,expectLedgerKey}=await import('./arena-expect.mjs');
+ const s=make(),staked=stake(s,player('c'),'CHIP',10,'white'),state={...staked.state,transactional:true},players=[player('white'),player('black'),staked.player];
+ for(const reason of ['平行線','時間切れ','3回タイムアウト','room_expired']){
+  const result=reason==='room_expired'?null:{winner:'black',reason};
+  const finish={result,finishedAt:3000,...(!result?{reason}:{})},m=new Map(),tx={get:async k=>m.get(k),put:async(k,v)=>m.set(k,structuredClone(v))};
+  const r=await settleExpectTransaction(tx,{...state,finish},players);
+  assert.equal(r.state.settled.kind,'NO_CONTEST');assert.deepEqual(r.players.map(p=>[p.chips,p.expect]),[[100,20],[100,20],[100,20]]);
+  assert.equal(m.get(expectLedgerKey(s.id)).settled.kind,'NO_CONTEST');assert.equal(m.get(EXPECT_ACTIVE_KEY).id,s.id);
+  if(result)assert.deepEqual(result,{winner:'black',reason});
+ }
+ assert.equal(captureExpectFinish(state,{}, {},3000).finish.reason,'room_expired');
+ const cpu={...state,kind:'CPU'};assert.equal(captureExpectFinish(cpu,{}, {},3000),cpu);
+});
+test('pending historic settlement retry restores recoverable points without replacing active match',async()=>{
+ const {settleExpectTransaction,retryExpectPending,EXPECT_PENDING_KEY,EXPECT_ACTIVE_KEY,expectLedgerKey}=await import('./arena-expect.mjs');
+ const r=stake(make(),player('c'),'CHIP',10,'white'),state={...r.state,transactional:true,finish:{result:{winner:'white',reason:'王冠3'},finishedAt:3000}};
+ const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v))},owners=[player('white'),player('black')];
+ const failed=await settleExpectTransaction(tx,state,owners);assert.equal(failed.state.pendingReason,'missing_account');assert.deepEqual(m.get(EXPECT_PENDING_KEY),[state.id]);
+ await tx.put(EXPECT_ACTIVE_KEY,{id:'new-match'});
+ const restored=[...owners,r.player],paid=await retryExpectPending(tx,restored,'new-match',60000);
+ assert.deepEqual(paid.map(p=>[p.chips,p.expect]),[[100,25],[100,23],[100,30]]);
+ assert.deepEqual(m.get(EXPECT_PENDING_KEY),[]);assert.equal(m.get(EXPECT_ACTIVE_KEY).id,'new-match');
+ assert.ok(m.get(expectLedgerKey(state.id)).settled);assert.equal(m.get(expectLedgerKey(state.id)).pendingReason,undefined);
+ assert.deepEqual(await retryExpectPending(tx,paid,'new-match',120000),paid);
+});
