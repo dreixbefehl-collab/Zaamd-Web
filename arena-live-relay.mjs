@@ -50,12 +50,13 @@ export async function connectArenaViewer(ctx,rooms,players,actor,id,now,ws){
  const room=currentArenaBroadcast(rooms,now),snapshot=watchSnapshot(room,now);
  const account=players.find(x=>x.id===actor),p=arenaProfile(account);
  // Persist the eligibility lock BEFORE any board is sent. No guest balance.
- if(account)await ctx.storage.transaction(tx=>lockExpectBeforeBoard(tx,room,account.id));
+ const prediction=account?await ctx.storage.transaction(tx=>lockExpectBeforeBoard(tx,room,account.id)):null;
+ const hasPrediction=!!(prediction?.transactional&&Object.hasOwn(prediction.entries,actor)&&prediction.entries[actor]?.stake);
  const niceState=await ctx.storage.get(NICE_KEY),remaining=niceRemaining(niceState,id,actor),cooldownMs=niceCooldown(niceState,id,now);
  ctx.acceptWebSocket(ws,[ARENA_VIEW_TAG]);
  ws.serializeAttachment({role:'arena-view',actor,id,revision:snapshot.revision,niceLeft:remaining,niceUntil:now+cooldownMs,publicViewer:{name:p.name,icon:p.icon,ref:crypto.randomUUID()}});
  const profiles=arenaProfiles(room,players),viewers=audience(ctx,id);
- send(ws,{type:'board',snapshot,profiles,audience:viewers,niceRemaining:remaining,cooldownMs});
+ send(ws,{type:'board',snapshot,profiles,audience:viewers,niceRemaining:remaining,cooldownMs,hasPrediction});
  for(const other of sockets(ctx))if(other!==ws&&att(other)?.id===id)send(other,{type:'audience',audience:viewers});
  return null;
 }
@@ -76,6 +77,7 @@ export function publishArenaBoards(ctx,rooms,now){
 }
 export function endArenaViewer(ctx,ws){
  const a=att(ws);if(!a)return;
+ ws.serializeAttachment({...a,terminal:true});
  const others=sockets(ctx).filter(s=>s!==ws&&att(s)?.id===a.id),viewers=others.map(s=>att(s).publicViewer);
  for(const s of others)send(s,{type:'audience',audience:viewers});
 }
