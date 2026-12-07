@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {makeArenaWatchPage} from './arena-live-page.mjs';
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+const id='12345678-1234-1234-1234-123456789abc',errors=[];
+try{
+ for(const [width,height] of [[320,640],[360,740],[393,780]]){
+  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+  const cells=Array.from({length:35},()=>[]);cells[0]=[{k:'king',side:'black',lv:1,form:1}];cells[34]=[{k:'knight',side:'white',lv:2,form:2}];
+  const snapshot={id,cells,score:{white:1.5,black:1.5},round:1,turn:'white',result:null};
+  const profiles={black:{name:'BLACK PLAYER',icon:'guest',unit:'KING'},white:{name:'WHITE PLAYER',icon:'guest',unit:'KNIGHT'}},audience=Array.from({length:12},(_,i)=>({name:'VIEWER '+i,icon:'guest'}));
+  let reads=0;await context.route('**/*',async route=>{
+   const url=new URL(route.request().url());if(url.origin==='https://arena.test'&&url.pathname==='/arena-watch')return route.fulfill({contentType:'text/html; charset=utf-8',body:makeArenaWatchPage()});
+   if(url.origin==='https://arena.test'&&url.pathname==='/arena-api'){reads++;return route.fulfill({contentType:'application/json',body:JSON.stringify({snapshot,profiles,audience,pollMs:15000})})}
+   return route.abort();
+  });
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/arena-watch#'+id);
+  await page.locator('#watchBoard>div').nth(34).waitFor();
+  const info=await page.evaluate(()=>{const b=document.querySelector('#watchBoard').getBoundingClientRect(),black=document.querySelector('#blackProfile').getBoundingClientRect(),white=document.querySelector('#whiteProfile').getBoundingClientRect(),nice=document.querySelector('#arenaNice').getBoundingClientRect(),back=document.querySelector('#watchBack').getBoundingClientRect(),a=document.querySelector('#arenaAudience');return {blackBottom:black.bottom,boardTop:b.top,boardBottom:b.bottom,whiteTop:white.top,niceBottom:nice.bottom,backBottom:back.bottom,height:innerHeight,scroll:a.scrollWidth>a.clientWidth,bodyOverflow:document.documentElement.scrollWidth>innerWidth}});
+  console.log(width,height,info);
+  assert.ok(info.blackBottom<=info.boardTop&&info.boardBottom<=info.whiteTop);
+  assert.ok(info.niceBottom<=info.height&&info.backBottom<=info.height+1);
+  assert.equal(info.scroll,true);assert.equal(info.bodyOverflow,false);
+  assert.equal(await page.locator('#watchBoard>div').count(),35);
+  assert.match(await page.locator('#watchBoard>div').first().locator('img').getAttribute('src'),/black_king\.png$/);
+  assert.match(await page.locator('#watchBoard>div').last().locator('img').getAttribute('src'),/white_knight_2\.png$/);
+  assert.equal(reads,1);assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
+ }
+ assert.deepEqual(errors,[]);
+ console.log('Arena compact observation browser checks passed.');
+}finally{await browser.close()}
