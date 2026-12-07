@@ -1,7 +1,7 @@
 name: ONLINE bundled CPU setup regression
 on:
   push:
-    branches: [fix/online-cpu-setup-display, fix/gamer-unit-progress]
+    branches: [fix/online-cpu-setup-display, fix/gamer-unit-progress, fix/gamer-level-rewards]
 permissions:
   contents: read
 jobs:
