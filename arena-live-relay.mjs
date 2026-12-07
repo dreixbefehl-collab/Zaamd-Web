@@ -4,6 +4,7 @@ import {REAR_HARD,REAR_BUDGET_KEY} from './rear-line-budget.mjs';
 import {currentArenaBroadcast,arenaProfiles,arenaProfile} from './arena-broadcast.mjs';
 import {watchSnapshot} from './rear-line-spectator.mjs';
 import {NICE_KEY,NICE_COOLDOWN_MS,niceCooldown,niceRemaining,recordNice} from './arena-nice.mjs';
+import {lockExpectBeforeBoard} from './arena-expect.mjs';
 export const ARENA_VIEW_TAG='arena-view',ARENA_CONNECT_KEY='arena-connect-v1',ARENA_DAILY_CONNECT=300;
 const dayAt=now=>Math.floor(now/86400000);
 const used=(b,day,key)=>b?.day===day&&Number.isSafeInteger(b[key])&&b[key]>=0?b[key]:0;
@@ -47,7 +48,9 @@ export async function connectArenaViewer(ctx,rooms,players,actor,id,now,ws){
  if(list.some(s=>att(s)?.actor===actor))return 'watch_duplicate';
  if(!await reserveArenaConnection(ctx.storage,now))return 'arena_protection';
  const room=currentArenaBroadcast(rooms,now),snapshot=watchSnapshot(room,now);
- const p=arenaProfile(players.find(x=>x.id===actor));
+ const account=players.find(x=>x.id===actor),p=arenaProfile(account);
+ // Persist the eligibility lock BEFORE any board is sent. No guest balance.
+ if(account)await ctx.storage.transaction(tx=>lockExpectBeforeBoard(tx,room,account.id));
  const niceState=await ctx.storage.get(NICE_KEY),remaining=niceRemaining(niceState,id,actor),cooldownMs=niceCooldown(niceState,id,now);
  ctx.acceptWebSocket(ws,[ARENA_VIEW_TAG]);
  ws.serializeAttachment({role:'arena-view',actor,id,revision:snapshot.revision,niceLeft:remaining,niceUntil:now+cooldownMs,publicViewer:{name:p.name,icon:p.icon,ref:crypto.randomUUID()}});

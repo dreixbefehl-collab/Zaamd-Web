@@ -5,10 +5,11 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS }
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
-import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice} from './arena-live-relay.mjs';
+import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
-import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo} from './arena-broadcast.mjs';
+import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
@@ -146,7 +147,7 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||input.input.action!=='current'||Object.keys(input.input).length!==1)return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro'].includes(input.input.action)||Object.keys(input.input).some(k=>!['action','id'].includes(k))||(input.input.action==='current'&&Object.keys(input.input).length!==1))return json({error:'invalid_input'},400);
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[];
           const actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
@@ -154,7 +155,14 @@ export class FriendRoom extends DurableObject {
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0)return {status:429,body:{error:'arena_protection'}};
           const rooms=await tx.get('rooms')??{};
-          return {status:200,body:arenaBroadcastInfo(currentArenaBroadcast(rooms,now),now)};
+          const room=currentArenaBroadcast(rooms,now),info=arenaBroadcastInfo(room,now);
+          if(input.input.action==='current')return {status:200,body:info};
+          const error=canArenaView(rooms,actor.id,input.input.id,now);
+          if(error)return {status:error==='participant'?403:error==='invalid_input'?400:404,body:{error}};
+          const stored=await tx.get(EXPECT_ACTIVE_KEY),state=expectStateForRoom(stored,room);
+          const opened=openExpectIntro(state,session?actor:null,now);
+          if(session&&opened.state!==stored)await tx.put(EXPECT_ACTIVE_KEY,opened.state);
+          return {status:200,body:{...info,profiles:arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,enabled:false}}};
         });
         return json(result.body,result.status);
       });
@@ -163,7 +171,7 @@ export class FriendRoom extends DurableObject {
           const actor=session?sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
           const state=await tx.get('rear-watch-leases-v1')??{},rooms=await tx.get('rooms')??{};
           const result=watchRequest(state,rooms,actor?.id,input.input,now);
-          if(result.status===200)await tx.put('rear-watch-leases-v1',state);
+          if(result.status===200){await tx.put('rear-watch-leases-v1',state);if(arenaEnabled(this.env)&&session&&input.input.action==='read'){const room=Object.values(rooms).find(r=>r.spectatorId===input.input.id&&r.arenaBroadcast&&!r.game?.battle?.result);if(room)await lockExpectBeforeBoard(tx,room,actor.id)}}
           return result;
         });
         return json(result.body,result.status);

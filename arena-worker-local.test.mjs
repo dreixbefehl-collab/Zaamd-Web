@@ -68,6 +68,12 @@ try{
  assert.equal((await call(first[0],'status')).body.watch.arena,true);
  assert.equal((await arena(viewer,'read',active.id)).status,400); // retired polling route
  assert.equal(await denied(member,active.id),403);
+ const intro=(await good(arena(viewer,'intro',active.id))).body;assert.equal(intro.prediction.eligible,false);assert.equal(intro.prediction.enabled,false);assert.deepEqual(Object.keys(intro.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(intro.snapshot,undefined);assert.equal((await arena(member,'intro',active.id)).status,403);
+ const watcher=await good(post('/account-api/register',{name:'観戦検証騎士',password:'arena test watcher 123'}));const wc=watcher.cookie.split(';')[0];
+ const beforeIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(beforeIntro.prediction.enabled,false);
+ const ordinary=await good(post('/rear-watch-api',{action:'read',id:active.id},wc));assert.equal(ordinary.body.snapshot.id,active.id);
+ const afterIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(afterIntro.prediction.eligible,false);
+ await good(post('/rear-watch-api',{action:'leave',id:active.id},wc));
  const live=openSocket(viewer,active.id);
  const initial=await until(()=>live.messages.find(m=>m.type==='board'));assert.equal(initial.snapshot.revision,v.game.battle.revision);
  assert.equal(initial.snapshot.cells.length,35);assert.equal(initial.profiles.white.name,'アリーナ検証騎士');assert.deepEqual(Object.keys(initial.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(await denied(viewer,active.id),429);

@@ -97,3 +97,16 @@ export function settleHumanExpect(state,players,result,finishedAt){
  const receipt={...outcome,credits:receipts};
  return {ok:true,alreadySettled:false,state:{...state,settled:receipt},players:next,receipt};
 }
+
+// Only one official broadcast is active. Preview eligibility ledger has no stakes.
+export const EXPECT_ACTIVE_KEY='arena-expect-active-v1';
+export function expectStateForRoom(stored,room){
+ if(stored?.id===room.spectatorId)return stored;
+ const white=room.game.white,black=white==='host'?'guest':'host';
+ return newExpectMatch(room.spectatorId,room.arenaStartedAt,{white:room.playerIds?.[white],black:room.playerIds?.[black]});
+}
+export async function lockExpectBeforeBoard(storage,room,actorId){
+ if(!room?.arenaBroadcast||!actorId)return;
+ const stored=await storage.get(EXPECT_ACTIVE_KEY),state=expectStateForRoom(stored,room),next=markExpectViewed(state,actorId);
+ if(next!==stored)await storage.put(EXPECT_ACTIVE_KEY,next);
+}
