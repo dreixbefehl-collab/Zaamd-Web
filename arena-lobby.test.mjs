@@ -11,6 +11,8 @@ test('bottom home link and exactly two permanent arena options',()=>{
  assert.match(linked,/<a class="db-btn db-open friend-open" href="\/arena"><h2>EXPECT Z ARENA<\/h2>/);
  const page=makeArenaPage();assert.match(page,/勝敗を予想しろ！/);assert.match(page,/ひとりでCPU戦・GAMER育成/);assert.match(page,/開催中バトル観戦/);
  assert.match(page,/開催状況を更新/);
+ assert.match(page,/<details id="arenaGuide"/);assert.match(page,/勝敗予想のキングになろう！/);assert.match(page,/1日合計50 CHIPまで/);assert.match(page,/10 CHIP返還<br>＋10 EXPECT/);assert.match(page,/20 EXPECT受取/);assert.match(page,/ポイントがなくても観戦/);assert.match(page,/NO CONTEST/);
+ assert.ok(page.indexOf('id="arenaLive"')<page.indexOf('id="arenaGuide"'));
  assert.doesNotMatch(page,/<iframe[^>]+src=/);
  assert.doesNotMatch(page,/\/test-api\/|matchApi\(|setInterval\(/);
  assert.match(makeGamerPreviewPage({rewards:true,levels:true}),/zaamd\.gamer\.levels\.v3\./);
@@ -22,11 +24,11 @@ test('menu opens only selected mode, accepts height messages only from own ifram
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)};
  const window={addEventListener:(k,f)=>handlers[k]=f},context={document:{getElementById:node},window,location:{origin:'https://arena.example'},confirm:()=>true,fetch:async()=>({ok:true,json:async()=>({active:true,id:'12345678-1234-1234-1234-123456789abc',kind:'ONLINE'})}),sessionStorage:{getItem:()=>null}};
  vm.runInNewContext(script,context);
- node('arenaLive').onclick();await new Promise(r=>setImmediate(r));assert.equal(node('arenaWatchLink').href,'/arena-watch#12345678-1234-1234-1234-123456789abc');assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('practiceFrame').src,undefined);
- node('arenaBack').onclick();assert.equal(node('arenaMenu').hidden,false);
- node('arenaSolo').onclick();assert.equal(node('practiceFrame').src,'/practice?reward=1');assert.equal(node('arenaHeading').hidden,true);
+ node('arenaLive').onclick();await new Promise(r=>setImmediate(r));assert.equal(node('arenaWatchLink').href,'/arena-watch#12345678-1234-1234-1234-123456789abc');assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('arenaGuide').hidden,true);assert.equal(node('practiceFrame').src,undefined);
+ node('arenaBack').onclick();assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
+ node('arenaSolo').onclick();assert.equal(node('practiceFrame').src,'/practice?reward=1');assert.equal(node('arenaHeading').hidden,true);assert.equal(node('arenaGuide').hidden,true);
  const frame=node('practiceFrame');handlers.message({origin:'https://other.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,undefined);
  handlers.message({origin:'https://arena.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,'500px');
- node('arenaBack').onclick();assert.equal(frame.src,undefined);assert.equal(node('arenaMenu').hidden,false);
+ node('arenaBack').onclick();assert.equal(frame.src,undefined);assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
  assert.equal(typeof window.claimCpuReward,'function');assert.equal(window.hasPendingCpuReward(),false);
 });
