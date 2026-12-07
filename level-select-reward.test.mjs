@@ -14,3 +14,16 @@ assert.equal(missionClearedLevels(legacy,'mission08'),3);assert.equal(missionCle
 at+=5000;let t=issueMissionTicket(legacy,'mission08',at,{level:1}).ticket;assert.equal(t.amount,0);assert.equal(claimMissionClear(legacy,t.id,at+4000).receipt.awarded,0);assert.equal(legacy.chips,456);
 assert.equal(playerLevelProgress(legacy).gamer,0);assert.equal(playerLevelProgress(legacy).missions.mission08,3);
 console.log('One-time first-clear rewards, all five unlocks, replay zero, duplicate receipts, independent modes and legacy balance passed');
+
+const independent={id:'c'.repeat(32),chips:15,gamerClears:3};
+assert.deepEqual(playerLevelProgress(independent).gamerUnits,{KING:0,KNIGHT:0,EMPEROR:0});
+const fight=(unit,level)=>{at+=5000;const r=issueCpuTicket(independent,'GAMER',at,{light:true,level,cpuUnit:unit});assert.ok(r.ticket);assert.equal(r.ticket.cpuUnit,unit);const c=claimCpuClear(independent,r.ticket.id,at+4000);assert.deepEqual(claimCpuClear(independent,r.ticket.id,at+4001),c);assert.equal(c.receipt.cpuUnit,unit);return c.receipt};
+assert.equal(issueCpuTicket(independent,'GAMER',at,{light:true,level:2,cpuUnit:'KING'}).error,'level_locked');
+assert.equal(issueCpuTicket(independent,'GAMER',at,{light:true,level:1,cpuUnit:'INVALID'}).error,'invalid_unit');
+for(let lv=1;lv<=5;lv++){assert.equal(fight('KING',lv).awarded,5);assert.equal(fight('KING',lv).awarded,0)}
+assert.deepEqual(playerLevelProgress(independent).gamerUnits,{KING:5,KNIGHT:0,EMPEROR:0});
+assert.equal(fight('KNIGHT',1).awarded,5);
+assert.equal(fight('EMPEROR',1).awarded,5);
+assert.deepEqual(playerLevelProgress(independent).gamerUnits,{KING:5,KNIGHT:1,EMPEROR:1});
+assert.equal(independent.chips,50);assert.equal(independent.gamerClears,3);
+console.log('Three independent unit progress and first clear rewards, no shared legacy reset or balance deduction passed');
