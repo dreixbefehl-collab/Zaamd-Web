@@ -2,7 +2,7 @@
 // Production makeCpuPage and server routes are deliberately unchanged.
 import {makeCpuPage} from './friend-cpu-page.mjs';
 import {createGamerSearchClient} from './friend-gamer-search-client.mjs';
-import {createLevelProgress} from './level-progress.mjs';
+import {createLevelProgress,levelEvidenceKey} from './level-progress.mjs';
 import {gamerEvidenceKey} from './friend-cpu-safefocus.mjs';
 export function makeGamerPreviewPage({rewards=false,setup=true,levels=setup}={}){
  let html=makeCpuPage();
@@ -75,7 +75,7 @@ export function makeGamerPreviewPage({rewards=false,setup=true,levels=setup}={})
   one('\nstartCpu();','\nconst cpuSetup={difficulty:"HARD",playerUnit:"KING",cpuUnit:"EMPEROR",side:"white"};function openCpuSetup(){gamerClient.cancel();generation++;clearTimeout(resultTimer);game=null;localCpu=null;rewardTicket=null;events=[];$("room").hidden=true;$("game").hidden=true;$("resultOverlay").hidden=true;$("cpuDifficultyBar").hidden=true;$("cpuLabel").hidden=true;$("cpuSetup").hidden=false;sendPractice("zaamd-practice-phase",{battle:false});}for(const b of document.querySelectorAll("[data-cpu-group]"))b.onclick=()=>{const key=b.dataset.cpuGroup;cpuSetup[key]=b.dataset.value;for(const x of document.querySelectorAll("[data-cpu-group]"))if(x.dataset.cpuGroup===key)x.setAttribute("aria-pressed",String(x===b))};$("cpuStart").onclick=()=>{if(starting||busy)return;localDifficulty=cpuSetup.difficulty;$("cpuDifficulty").value=localDifficulty;startCpu()};openCpuSetup();');
  }
  if(levels&&setup){
-  one('const createLocalCpu=', 'const createLevelProgress=('+createLevelProgress.toString()+'),gamerEvidenceKey=('+gamerEvidenceKey.toString()+');let gamerStorage=null;try{gamerStorage=localStorage}catch{}let gamerProgress=createLevelProgress(gamerStorage,"zaamd.gamer.levels.v2.guest"),activeGamerLevel=1,serverGamerCleared=null,gamerTrace=[],gamerWinRecorded=false,gamerProfileReady=!rewardEnabled,gamerProfileLoading=false;const createLocalCpu=');
+  one('const createLocalCpu=', 'const levelEvidenceKey=('+levelEvidenceKey.toString()+'),createLevelProgress=('+createLevelProgress.toString()+'),gamerEvidenceKey=('+gamerEvidenceKey.toString()+');let gamerStorage=null;try{gamerStorage=localStorage}catch{}let gamerProgress=createLevelProgress(gamerStorage,"zaamd.gamer.levels.v2.guest"),activeGamerLevel=1,serverGamerCleared=null,gamerTrace=[],gamerWinRecorded=false,gamerProfileReady=!rewardEnabled,gamerProfileLoading=false;const createLocalCpu=');
   one('gamerProfileReady=!rewardEnabled','gamerProfileReady=false');
   one('gamerClient.search(position,{timeout:Math.max(1,Math.min(85000,remaining))})','gamerClient.search(position,{timeout:Math.max(1,Math.min(85000,remaining)),level:activeGamerLevel,evidence:[...gamerProgress.evidence(activeGamerLevel)],variety:true})');
   one('v=active.step(end,dialogue)}','v=active.step(end,dialogue);if(v?.status===200&&v.body.game?.battle?.revision>position.revision&&gamerTrace.length<200)gamerTrace.push(gamerEvidenceKey(position,result.move))}');
