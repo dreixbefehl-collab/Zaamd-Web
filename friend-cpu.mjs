@@ -132,5 +132,12 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
   v=hostView(at,dialogue);if(v.status!==200)return v;
   const key=sig(v.body.game);if(key===signature)return null;return remember(v);
  }
- return {session:{...host,seat:"host"},request,step,chooseBattle,checkpoint:()=>JSON.parse(JSON.stringify({rooms,signature,cpuSince}))}
+ // A read-only copy for an asynchronous browser search. No random draws,
+ // clocks or room state are advanced here.
+ function gamerPending(at){
+  const g=rooms[code]?.game,b=g?.battle;
+  if(difficulty!=="GAMER"||!options.gamerPolicy||g?.phase!=="battle"||!b||b.result||b.turn!==(g.white==="guest"?"white":"black")||cpuSince===null||at<b.startedAt||at<cpuSince+550||at>=b.deadline)return null;
+  return JSON.parse(JSON.stringify(b));
+ }
+ return {session:{...host,seat:"host"},request,step,chooseBattle,gamerPending,checkpoint:()=>JSON.parse(JSON.stringify({rooms,signature,cpuSince}))}
 }
