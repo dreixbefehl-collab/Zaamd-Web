@@ -122,6 +122,12 @@ test('CPU scheduler reserves shared slot once, honors online eligibility and bud
  const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4}})),visits={a:{at:now},b:{at:now}};
  for(const p of players){if(p.id==='a')await tx.put(arenaEntryConsentKey(p.id),{enabled:false});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
  const input={rooms:{},players,visits,now,id,seed:1,pressureCap:12,random:()=>0};
+ const guest=(id,at=now)=>({id,guest:true,lastActive:at});
+ assert.equal((await tryScheduleArenaCpu(tx,input)).reason,'online_minimum');
+ await tx.put('rear-line-guests-v1',[guest('g1'),guest('g2'),guest('g2'),guest('a'),guest('stale',now-300000),guest('future',now+1)]);
+ assert.equal((await tryScheduleArenaCpu(tx,input)).reason,'online_minimum');
+ assert.equal(m.has(CPU_SCHEDULE_KEY),false);assert.equal(m.has(CPU_MATCH_KEY),false);assert.equal(m.has(ARENA_SLOT_KEY),false);
+ await tx.put('rear-line-guests-v1',[guest('g1'),guest('g2'),guest('g3')]);
  assert.equal((await tryScheduleArenaCpu(tx,{...input,pressureCap:3})).reason,'pressure');
  const started=await tryScheduleArenaCpu(tx,input);assert.equal(started.started,true);assert.equal(m.get(ARENA_SLOT_KEY).kind,'CPU');assert.equal(m.get(CPU_SCHEDULE_KEY).starts,1);
  assert.equal((await tryScheduleArenaCpu(tx,input)).reason,'occupied');
@@ -152,6 +158,7 @@ test('CPU stored settlement commits rewards and refunds before releasing shared 
   const players=['a','b','c'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:id==='c'?0:4},chips:10,expect:0}));
   await tx.put(pk,players);
   for(const p of players.slice(0,2)){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
+  await tx.put('rear-line-guests-v1',['g1','g2','g3'].map(id=>({id,guest:true,lastActive:now})));
   const started=await tryScheduleArenaCpu(tx,{rooms:{},players,visits:{a:{at:now},b:{at:now}},now,id,seed:1,pressureCap:12,random:()=>0});assert.ok(started.started);
   let ledger=await tx.get(EXPECT_ACTIVE_KEY);assert.equal(ledger.kind,'CPU');assert.equal(openExpectIntro(ledger,players[0],now).eligible,false);
   ledger=openExpectIntro(ledger,players[2],now).state;
@@ -198,6 +205,7 @@ test('CPU recoverable settlement releases only after debt is durable; old debt r
   const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
   const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4},chips:10,expect:0}));
   for(const p of players){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
+  await tx.put('rear-line-guests-v1',['g1','g2','g3'].map(id=>({id,guest:true,lastActive:now})));
   const started=await tryScheduleArenaCpu(tx,{rooms:{},players,visits:{a:{at:now},b:{at:now}},now,id,seed:1,pressureCap:12,random:()=>0});assert.ok(started.started);
   await tx.put(CPU_MATCH_KEY,{...started.match,finish:{kind:'DECIDED',winner:'white',reason:'王冠3',finishedAt:now+40000}});
   assert.equal(await releaseSettledArenaCpu(tx,id,now,{deferred:true}),false);
