@@ -57,11 +57,14 @@ try{
  const fg=(await good(post('/test-api/join',{code:f.code},await guest()))).body;
  await start([f,fg]);assert.deepEqual(await current(viewer),{active:false});
  await call(fg,'leave');await call(f,'leave');
+ const noticeSocket=cookie=>{const ws=new WebSocket(base.replace('http:','ws:')+'/arena-notice-socket',{headers:{Cookie:cookie,Origin:base}}),messages=[];ws.on('message',b=>messages.push(JSON.parse(b.toString())));ws.on('error',()=>{});return {ws,messages}};
+ const notice=noticeSocket(viewer),ownNotice=noticeSocket(member);await until(()=>notice.ws.readyState===WebSocket.OPEN&&ownNotice.ws.readyState===WebSocket.OPEN);
  const first=await online(member,opponent);
  assert.deepEqual(await current(viewer),{active:false});
  const v=await start(first);assert.equal(v.watch.arena,true);
  const active=await current(viewer);assert.equal(active.active,true);assert.equal(active.kind,'ONLINE');
  assert.deepEqual(Object.keys(active).sort(),['active','id','kind']);
+ const announced=await until(()=>notice.messages.find(m=>m.type==='arena-start'));assert.deepEqual(announced,{type:'arena-start',id:active.id,kind:'ONLINE'});assert.equal(ownNotice.messages.length,0);
  assert.equal((await call(first[0],'status')).body.watch.arena,true);
  assert.equal((await arena(viewer,'read',active.id)).status,400); // retired polling route
  assert.equal(await denied(member,active.id),403);
@@ -75,7 +78,7 @@ try{
  const beforeCount=live.messages.filter(m=>m.type==='board').length;await call(first[0],'status');await pause(150);assert.equal(live.messages.filter(m=>m.type==='board').length,beforeCount);
  // The second match starts while the first occupies the arena.
  const second=await online(await guest(),await guest()),v2=await start(second);
- assert.equal(v2.watch.arena,undefined);assert.deepEqual(await current(viewer),active);
+ assert.equal(v2.watch.arena,undefined);assert.deepEqual(await current(viewer),active);assert.equal(notice.messages.length,1);
  await call(first[1],'leave');
  const final=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.result));assert.equal(final.snapshot.result.winner,'white');live.ws.close(1000,'viewer_done');
  // Terminal sockets must release their seat even while the local proxy completes the close handshake.
@@ -90,6 +93,7 @@ try{
  // New start can acquire the free slot despite the old second match continuing.
  const third=await online(await guest(),await guest());const v3=await start(third);
  assert.equal(v3.watch.arena,true);const next=await current(viewer);assert.equal(next.active,true);assert.notEqual(next.id,active.id);
+ assert.equal((await until(()=>notice.messages.find(m=>m.id===next.id))).kind,'ONLINE');assert.equal(notice.messages.length,2);notice.ws.close(1000);ownNotice.ws.close(1000);
  const nextLive=openSocket(viewer,next.id);await until(()=>nextLive.messages.find(m=>m.type==='board'));
  assert.equal((await call(second[0],'status')).body.watch.arena,undefined);
  await call(third[1],'leave');await until(()=>nextLive.messages.find(m=>m.type==='board'&&m.snapshot.result));nextLive.ws.close(1000,'viewer_done');assert.deepEqual(await current(viewer),{active:false});

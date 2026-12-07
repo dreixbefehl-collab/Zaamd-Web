@@ -1,0 +1,42 @@
+// Bounded, hibernating, read-only broadcast notices. No server polling.
+import {readArenaPressure} from './arena-live-relay.mjs';
+import {arenaBroadcastInfo,currentArenaBroadcast} from './arena-broadcast.mjs';
+export const ARENA_NOTICE_TAG='arena-notice',ARENA_NOTICE_KEY='arena-notice-connect-v1',ARENA_NOTICE_DAILY=300;
+const att=ws=>ws.deserializeAttachment();
+const open=ctx=>ctx.getWebSockets(ARENA_NOTICE_TAG).filter(ws=>ws.readyState===1&&!att(ws)?.terminal);
+export const isArenaNotice=ws=>att(ws)?.role==='arena-notice';
+export const noticeCap=ratio=>ratio>=.8?0:ratio>=.7?6:ratio>=.5?12:24;
+export function isOwnBroadcast(room,actor){return ['host','guest'].some(s=>room?.playerIds?.[s]===actor||room?.rearActorIds?.[s]===actor)}
+export async function connectArenaNotice(ctx,actor,ws,now){
+ const {ratio}=await readArenaPressure(ctx.storage,now),cap=noticeCap(ratio),list=open(ctx);
+ if(!cap||list.length>=cap)return 'arena_protection';
+ if(list.some(s=>att(s)?.actor===actor))return 'watch_duplicate';
+ const ok=await ctx.storage.transaction(async tx=>{
+  const day=Math.floor(now/86400000),prior=await tx.get(ARENA_NOTICE_KEY),used=prior?.day===day&&Number.isSafeInteger(prior.used)&&prior.used>=0?prior.used:0;
+  if(used>=ARENA_NOTICE_DAILY)return false;
+  await tx.put(ARENA_NOTICE_KEY,{day,used:used+1});return true;
+ });
+ if(!ok)return 'arena_protection';
+ ctx.acceptWebSocket(ws,[ARENA_NOTICE_TAG]);ws.serializeAttachment({role:'arena-notice',actor,last:null});return null;
+}
+export function publishArenaStart(ctx,rooms,now,newSlot){
+ if(newSlot?.kind!=='HUMAN')return;
+ const room=currentArenaBroadcast(rooms,now),info=arenaBroadcastInfo(room,now);
+ if(!info.active||info.id!==newSlot.id)return;
+ const notice={type:'arena-start',id:info.id,kind:info.kind};
+ for(const ws of open(ctx)){
+  const a=att(ws);if(a.last===notice.id||isOwnBroadcast(room,a.actor))continue;
+  try{ws.send(JSON.stringify(notice));ws.serializeAttachment({...a,last:notice.id})}catch{}
+ }
+}
+export function endArenaNotice(ws){const a=att(ws);if(a)try{ws.serializeAttachment({...a,terminal:true})}catch{}}
+const client=String.raw`<style>
+.arena-start-notice{position:fixed;z-index:2147483646;top:50%;left:50%;transform:translate(-50%,-50%);width:min(86vw,380px);box-sizing:border-box;background:#101620ed;border:1px solid #d7bb75;border-radius:12px;box-shadow:0 0 26px #d9ad5977;text-align:center;color:#ffe5a0;padding:16px;font:14px/1.5 system-ui,sans-serif;pointer-events:none}
+.arena-start-notice strong{display:block;font-size:26px;letter-spacing:.09em}.arena-start-notice a{display:inline-block;padding:8px 18px;margin-top:7px;color:#ffe5a0;background:#29291f;border:1px solid #b89a5e;border-radius:6px;text-decoration:none;pointer-events:auto;font-weight:bold}
+.arena-start-spark{position:absolute;pointer-events:none;color:#ffe8a5;animation:arena-start-glow 1s ease-in-out infinite alternate}@keyframes arena-start-glow{from{opacity:.35;transform:scale(.75)}to{opacity:1;transform:scale(1.2)}}@media(prefers-reduced-motion:reduce){.arena-start-spark{animation:none}}
+</style><script>(()=>{if(window.top!==window)return;let socket=null,shown=new Set(),attempted=false;function stop(){if(socket)try{socket.close(1000,'notice_done')}catch{}socket=null}
+function show(m){if(document.hidden||m?.type!=='arena-start'||!(/^[0-9a-f-]{36}$/).test(m.id)||!['ONLINE','REAR LINE'].includes(m.kind)||shown.has(m.id))return;const key='zaamd-arena-start:'+m.id;try{if(sessionStorage.getItem(key)==='1')return;sessionStorage.setItem(key,'1')}catch{}shown.add(m.id);document.querySelector('.arena-start-notice')?.remove();const n=document.createElement('div');n.className='arena-start-notice';n.setAttribute('role','status');const t=document.createElement('strong');t.textContent='放送開始！';const p=document.createElement('div');p.textContent='EXPECT Z ARENA ｜ '+m.kind;n.append(t,p);let busy=location.pathname==='/test'||location.pathname==='/practice'||location.pathname.startsWith('/rear-mission/');if(!busy){const a=document.createElement('a');a.href='/arena?broadcast='+encodeURIComponent(m.id);a.textContent='観戦する';n.append(a)}for(let i=0;i<8;i++){const s=document.createElement('span');s.className='arena-start-spark';s.textContent='✦';s.style.left=(6+(i%4)*28)+'%';s.style.top=(i<4?'-8px':'calc(100% - 6px)');s.style.animationDelay=(i*.13)+'s';n.append(s)}document.body.append(n);setTimeout(()=>n.remove(),8000)}
+function connect(){if(attempted||document.hidden)return;attempted=true;try{const u=new URL('/arena-notice-socket',location.origin);u.protocol=u.protocol==='https:'?'wss:':'ws:';socket=new WebSocket(u.href);socket.onmessage=e=>{try{show(JSON.parse(e.data))}catch{}};socket.onerror=()=>{};socket.onclose=()=>{socket=null}}catch{}}
+window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});connect();
+})()</script>`;
+export function withArenaStartNotice(html){return html.replace('</body>',client+'</body>')}

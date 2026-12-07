@@ -6,6 +6,7 @@ import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount} from './arena-live-relay.mjs';
+import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
@@ -86,6 +87,20 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore});}
+    if(request.method==='GET'&&path==='/arena-notice-socket'){
+      if(!arenaEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
+      const session=readSession(request),guest=rearGuestToken(request),now=Date.now();
+      if(!session&&hasAccountCookie(request))return json({error:'invalid_credential'},401);
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        if((await readArenaPressure(this.ctx.storage,now)).cap===0)return json({error:'arena_protection'},429);
+        const gate=await reserveRearRequest(this.ctx.storage,now);if(!gate.allowed)return rearLimit(gate.resetAt);
+        const players=await this.ctx.storage.get(PLAYER_KEY)??[],actor=session?sessionPlayer(players,session,now,false):await guestActor(await this.ctx.storage.get(GUEST_KEY),guest,now);
+        if(!actor)return json({error:'invalid_credential'},401);
+        const [client,server]=Object.values(new WebSocketPair()),error=await connectArenaNotice(this.ctx,actor.id,server,now);
+        if(error)return json({error},429);
+        return new Response(null,{status:101,webSocket:client});
+      });
+    }
     if(request.method==='GET'&&path==='/arena-socket'){
       if(!arenaEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
       const session=readSession(request),guest=rearGuestToken(request),now=Date.now(),params=new URL(request.url).searchParams;
@@ -301,22 +316,22 @@ export class FriendRoom extends DurableObject {
     });
   }
   webSocketMessage(ws,message){
-    if(isArenaViewer(ws)){try{ws.close(1008,'read_only')}catch{}return}
+    if(isArenaViewer(ws)||isArenaNotice(ws)){try{ws.close(1008,'read_only')}catch{}return}
     if(!missionWatchEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}
     relayMissionBoard(this.ctx,ws,message);
   }
   webSocketClose(ws,code,reason){
-    if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);
+    if(isArenaNotice(ws))endArenaNotice(ws);else if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);
     try{if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close()}catch{}
   }
-  webSocketError(ws){if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
+  webSocketError(ws){if(isArenaNotice(ws))endArenaNotice(ws);else if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
   async schedulePurge(now){
     const old=await this.ctx.storage.getAlarm(),due=nextPurge(now);
     if(old===null||old>due)await this.ctx.storage.setAlarm(due);
   }
   async save(rooms,previous,now,extra={}){
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra);
-    if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now)}catch(e){console.warn('arena push failed',String(e))}
+    if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY])}catch(e){console.warn('arena push failed',String(e))}
     const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity);
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
@@ -351,7 +366,10 @@ export class CpuReplayVerifier extends DurableObject {
 }
 // Social participation must never prevent a game page from loading.
 async function presencePage(request,env,html,headers){
- const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html,response=new Response(withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled),{headers});
+ const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html;
+ let content=withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled);
+ if(arenaEnabled(env)){content=withArenaStartNotice(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace("connect-src 'self';","connect-src 'self' wss: ws:;")}}
+ const response=new Response(content,{headers});
  if(!enabled||hasAccountCookie(request))return response;
  try{
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
@@ -366,6 +384,16 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==='GET'&&path==='/arena-notice-socket'){
+      if(!arenaEnabled(env))return json({error:'not_found'},404);
+      if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
+      if(url.search||(!readSession(request)&&!rearGuestToken(request)))return json({error:'invalid_input'},400);
+      try{
+        if(!(await env.TEST_LIMIT.limit({key:'arena-notice:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch(new Request('https://internal/arena-notice-socket',request));
+      }catch{return json({error:'unavailable'},503)}
+    }
     if(request.method==='GET'&&path==='/arena-socket'){
       if(!arenaEnabled(env))return json({error:'not_found'},404);
       if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
@@ -435,7 +463,8 @@ export default {
           if(!result.ok)return json({error:"unavailable"},503);
           const state=await result.json();
           if(!Array.isArray(state.roster))return json({error:"unavailable"},503);
-          const page=new Response(withPresence(rearLinePreviewPage(state.roster,{guest:data.guest,guide:true,embedded:url.searchParams.get('embedded')==='1'}),true),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+          const rearHtml=withPresence(rearLinePreviewPage(state.roster,{guest:data.guest,guide:true,embedded:url.searchParams.get('embedded')==='1'}),true);
+          const page=new Response(arenaEnabled(env)?withArenaStartNotice(rearHtml):rearHtml,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"+(arenaEnabled(env)?" wss: ws:":"")+"; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-backgrounds/; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
           if(setCookie)page.headers.set('Set-Cookie',setCookie);
           return page;
         }
