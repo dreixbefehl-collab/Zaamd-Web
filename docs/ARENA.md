@@ -20,12 +20,12 @@ User approved starting this project. Keep production ONLINE, MISSION, CHIP, and 
 
 ## EXPECT rules (user revision, 2026-12-07)
 - Use EXPECT terminology for the prediction action and the dedicated point balance.
-- A spectator chooses CHIP or EXPECT and a positive integer amount within their balance. Participation is voluntary; no automatic deduction just for watching.
+- A spectator chooses CHIP or EXPECT and a positive integer amount within their balance. Participation is voluntary; no automatic deduction just for watching. Initial release: free observation and cheering, including spectators with zero CHIP or EXPECT. Do not impose a minimum balance or prediction requirement for viewing. Revisit spectator capacity only if actual usage requires it.
 - Correct CHIP prediction: return the committed CHIP amount in full, plus the same number of EXPECT points. Incorrect: lose the committed CHIP, receive no EXPECT.
 - Correct EXPECT prediction: return the committed EXPECT plus an equal EXPECT reward (2x total). Incorrect: lose the committed EXPECT.
-- CHIP participation has a daily cumulative usage cap; user proposed 50 or 100 CHIP, exact amount not decided. Count successful and unsuccessful predictions against the cap, not merely losses (implementation interpretation). EXPECT participation has no daily amount cap beyond the user's balance.
+- CHIP participation has a daily cumulative usage cap of 50 CHIP, confirmed by user. Count successful and unsuccessful predictions against the cap, not merely losses (implementation interpretation). EXPECT participation has no daily amount cap beyond the user's balance.
 - EXPECT cannot be exchanged for anything, including CHIP, decorations, money, goods or other benefits; no transfer, sale or purchase. Its purpose is repeated prediction participation. No exchange mechanism.
-- Proposed settlement safeguards (not yet approved details): reserve balance on confirmation; one prediction per match; cancellation/draw refunds; atomic idempotent settlement. Date boundary, draw handling, cap amount and late-join fairness remain open. No code or real balances changed by this documentation revision.
+- Proposed settlement safeguards (not yet approved details): reserve balance on confirmation; one prediction per match; cancellation/draw refunds; atomic idempotent settlement. Date boundary, draw handling and late-join fairness remain open. No code or real balances changed by this documentation revision.
 
 ## Implementation sequence
 1. Freeze a read-only per-unit Lv.5 entry snapshot from current level-progress records. Keep private evidence out of public pre-match profile. (Module and tests in this branch.)
