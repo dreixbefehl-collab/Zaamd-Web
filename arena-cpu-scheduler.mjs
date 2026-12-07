@@ -74,14 +74,19 @@ export function arenaCpuDue(match){return !match||match.finish?Infinity:Math.min
 
 // Atomically commit CPU outcome, all balance changes, receipt and shared slot
 // release. A failed settlement retains its ledger and never awards twice.
-export async function settleStoredArenaCpu(tx,playerKey,now){
+export async function settleStoredArenaCpu(tx,playerKey,now,{retry=false}={}){
  const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
  if(!match?.finish||slot?.kind!=='CPU'||slot.id!==match.id)return {settled:false,reason:'not_finished'};
  let state=await tx.get(EXPECT_ACTIVE_KEY);
  if(state?.id!==match.id||state.kind!=='CPU'||!state.transactional)return {settled:false,reason:'ledger_mismatch'};
  if(!state.finish)state={...state,finish:match.finish};
+ if(state.pendingReason&&retry){
+  const key='arena-cpu-settlement-retry-v1',last=await tx.get(key);
+  if(last?.id===match.id&&now-last.at<60000)return {settled:false,reason:state.pendingReason};
+  await tx.put(key,{id:match.id,at:now});
+ }
  const players=await tx.get(playerKey)??[];
- const result=await settleExpectTransaction(tx,state,players);
+ const result=await settleExpectTransaction(tx,state,players,{retry});
  if(!result.state?.settled)return {settled:false,reason:result.state?.pendingReason??'settlement_failed'};
  if(result.players!==players)await tx.put(playerKey,result.players);
  if(!await releaseSettledArenaCpu(tx,match.id,now))throw Error('arena_release_failed');
