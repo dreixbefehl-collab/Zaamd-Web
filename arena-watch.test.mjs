@@ -50,3 +50,30 @@ test('pending search cannot mutate cancelled match or overlap; illegal moves rej
  const bad=createCpuWatch({white:cfg('KING','GAMER',5),black:cfg('KNIGHT'),search:async()=>({kind:'resign'})});
  await assert.rejects(bad.step(),/invalid_watch_move/);assert.equal(bad.view().revision,0);
 });
+
+test('server Lv5 adapter matches exact browser search and measures legal moves without weakening the level',async()=>{
+ const {chooseArenaGamerMove}=await import('./arena-gamer-search.mjs');
+ const {gamerSearchSource}=await import('./friend-gamer-worker-source.mjs');
+ const {readFileSync}=await import('node:fs');
+ const {createCpuWatch}=await import('./arena-watch.mjs');
+ const {legal}=await import('./friend-battle.mjs');
+ const {performance}=await import('node:perf_hooks');
+ const {runInNewContext}=await import('node:vm');
+ const source=readFileSync(new URL('./arena-gamer-search.mjs',import.meta.url),'utf8');
+ assert.ok(source.includes(gamerSearchSource),'server and browser search must remain identical');
+ const messages=[],self={postMessage:m=>messages.push(m)};
+ runInNewContext(gamerWorkerSource,{self});
+ const samples=[];
+ for(const [white,black] of [['KING','KNIGHT'],['KNIGHT','EMPEROR'],['EMPEROR','KING']]){
+  const match=createCpuWatch({white:cfg(white),black:cfg(black),seed:23});
+  const position=match.view(),entry={version:1,unit:white,level:5,evidence:[]},before=JSON.stringify(position);
+  const t=performance.now(),cpu=process.cpuUsage(),result=chooseArenaGamerMove(position,entry),used=process.cpuUsage(cpu);
+  samples.push({white,black,wallMs:Math.round(performance.now()-t),cpuMs:Math.round((used.user+used.system)/1000),nodes:result.nodes,depth:result.completedDepth});
+  assert.ok(legal(position).some(m=>JSON.stringify(m)===JSON.stringify(result.move)));
+  assert.equal(JSON.stringify(position),before);
+  assert.throws(()=>chooseArenaGamerMove(position,{...entry,level:4}),/invalid_arena_search/);
+  assert.throws(()=>chooseArenaGamerMove(position,{...entry,unit:black}),/invalid_arena_search/);
+  if(samples.length===1){self.onmessage({data:{id:1,position,level:5,evidence:entry.evidence,variety:false}});const reply=messages.pop();assert.equal(reply.error,undefined);assert.deepEqual(result,JSON.parse(JSON.stringify(reply.result)));}
+ }
+ console.log('ARENA_LV5_BENCH '+JSON.stringify(samples));
+});
