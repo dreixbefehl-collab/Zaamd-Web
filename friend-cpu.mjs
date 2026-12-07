@@ -134,10 +134,20 @@ export function createCpuSession(E, random=Math.random, start=Date.now(), diffic
  }
  // A read-only copy for an asynchronous browser search. No random draws,
  // clocks or room state are advanced here.
+ // CPU-only setup: use the shared legal setup transitions, without displaying
+ // rock-paper-scissors or randomizing the chosen units/side.
+ function configure({playerUnit,cpuUnit,side},at=start){
+  if(!formations.includes(playerUnit)||!formations.includes(cpuUnit)||!["white","black"].includes(side)||rooms[code]?.game?.phase!=="rps")throw Error("invalid_cpu_setup");
+  const checked=(seat,action,data)=>{const v=call(seat,action,data,at);if(v.status!==200)throw Error("invalid_cpu_setup");return v};
+  const round=rooms[code].game.round;
+  checked("host","hand",{value:"rock",round});checked("guest","hand",{value:"scissors",round});
+  checked("host","unit",{value:playerUnit});checked("guest","unit",{value:cpuUnit});checked("host","side",{value:side});
+  return remember(hostView(at,true));
+ }
  function gamerPending(at){
   const g=rooms[code]?.game,b=g?.battle;
   if(difficulty!=="GAMER"||!options.gamerPolicy||g?.phase!=="battle"||!b||b.result||b.turn!==(g.white==="guest"?"white":"black")||cpuSince===null||at<b.startedAt||at<cpuSince+550||at>=b.deadline)return null;
   return JSON.parse(JSON.stringify(b));
  }
- return {session:{...host,seat:"host"},request,step,chooseBattle,gamerPending,checkpoint:()=>JSON.parse(JSON.stringify({rooms,signature,cpuSince}))}
+ return {session:{...host,seat:"host"},request,step,chooseBattle,gamerPending,configure,checkpoint:()=>JSON.parse(JSON.stringify({rooms,signature,cpuSince}))}
 }
