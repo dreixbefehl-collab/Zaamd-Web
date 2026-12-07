@@ -175,6 +175,7 @@ try{
  assert.equal(lost.outcome,'INCORRECT');assert.deepEqual(lost.credit,{chip:0,expect:0});assert.equal(lost.wallet.expect,2);
  await call(seventh[0],'status');assert.deepEqual((await good(arena(member,'receipt',seventhId))).body,won);
  await call(seventh[0],'leave');await call(seventh[1],'leave');
+ const ranking=(await good(arena(member,'ranking'))).body;assert.deepEqual(ranking.top,[{rank:1,name:'アリーナ検証騎士',expect:11},{rank:2,name:'観戦検証騎士',expect:2}]);assert.deepEqual(ranking.self,{rank:1,expect:11});const publicRank=(await good(arena(viewer,'ranking'))).body;assert.deepEqual(publicRank.top,ranking.top);assert.equal(publicRank.self,null);assert.deepEqual((await good(arena(wc,'ranking'))).body.self,{rank:2,expect:2});
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
