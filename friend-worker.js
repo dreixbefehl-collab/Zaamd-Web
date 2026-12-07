@@ -5,7 +5,8 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS }
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
-import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount} from './arena-live-relay.mjs';
+import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice} from './arena-live-relay.mjs';
+import {NICE_KEY,recentNice} from './arena-nice.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
@@ -306,7 +307,7 @@ export class FriendRoom extends DurableObject {
         const r=rooms[result.body.code];
         if(r.game?.phase==='battle'&&!r.game.battle.result&&r.spectatorId){
           const state=await this.ctx.storage.get('rear-watch-leases-v1');
-          result.body.watch={count:watchCount(state,r,now)+(arenaEnabled(this.env)&&r.arenaBroadcast?arenaViewerCount(this.ctx,r.spectatorId):0),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true}:{})};
+          result.body.watch={count:watchCount(state,r,now)+(arenaEnabled(this.env)&&r.arenaBroadcast?arenaViewerCount(this.ctx,r.spectatorId):0),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true,arenaId:r.spectatorId,nice:recentNice(await this.ctx.storage.get(NICE_KEY),r.spectatorId,now)}:{})};
         }
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
@@ -316,7 +317,8 @@ export class FriendRoom extends DurableObject {
     });
   }
   webSocketMessage(ws,message){
-    if(isArenaViewer(ws)||isArenaNotice(ws)){try{ws.close(1008,'read_only')}catch{}return}
+    if(isArenaViewer(ws)){if(!arenaEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}return this.ctx.blockConcurrencyWhile(async()=>{try{await receiveArenaNice(this.ctx,ws,message,Date.now())}catch(e){console.warn('arena nice failed',String(e))}})}
+    if(isArenaNotice(ws)){try{ws.close(1008,'read_only')}catch{}return}
     if(!missionWatchEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}
     relayMissionBoard(this.ctx,ws,message);
   }

@@ -3,6 +3,7 @@ import {DAILY_REQUESTS} from './friend-room.mjs';
 import {REAR_HARD,REAR_BUDGET_KEY} from './rear-line-budget.mjs';
 import {currentArenaBroadcast,arenaProfiles,arenaProfile} from './arena-broadcast.mjs';
 import {watchSnapshot} from './rear-line-spectator.mjs';
+import {NICE_KEY,niceRemaining,recordNice} from './arena-nice.mjs';
 export const ARENA_VIEW_TAG='arena-view',ARENA_CONNECT_KEY='arena-connect-v1',ARENA_DAILY_CONNECT=300;
 const dayAt=now=>Math.floor(now/86400000);
 const used=(b,day,key)=>b?.day===day&&Number.isSafeInteger(b[key])&&b[key]>=0?b[key]:0;
@@ -47,10 +48,11 @@ export async function connectArenaViewer(ctx,rooms,players,actor,id,now,ws){
  if(!await reserveArenaConnection(ctx.storage,now))return 'arena_protection';
  const room=currentArenaBroadcast(rooms,now),snapshot=watchSnapshot(room,now);
  const p=arenaProfile(players.find(x=>x.id===actor));
+ const remaining=niceRemaining(await ctx.storage.get(NICE_KEY),id,actor);
  ctx.acceptWebSocket(ws,[ARENA_VIEW_TAG]);
- ws.serializeAttachment({role:'arena-view',actor,id,revision:snapshot.revision,publicViewer:{name:p.name,icon:p.icon}});
+ ws.serializeAttachment({role:'arena-view',actor,id,revision:snapshot.revision,niceLeft:remaining,publicViewer:{name:p.name,icon:p.icon,ref:crypto.randomUUID()}});
  const profiles=arenaProfiles(room,players),viewers=audience(ctx,id);
- send(ws,{type:'board',snapshot,profiles,audience:viewers});
+ send(ws,{type:'board',snapshot,profiles,audience:viewers,niceRemaining:remaining});
  for(const other of sockets(ctx))if(other!==ws&&att(other)?.id===id)send(other,{type:'audience',audience:viewers});
  return null;
 }
@@ -73,4 +75,24 @@ export function endArenaViewer(ctx,ws){
  const a=att(ws);if(!a)return;
  const others=sockets(ctx).filter(s=>s!==ws&&att(s)?.id===a.id),viewers=others.map(s=>att(s).publicViewer);
  for(const s of others)send(s,{type:'audience',audience:viewers});
+}
+
+// Only authenticated active spectator sockets can send a fixed reaction.
+export async function receiveArenaNice(ctx,ws,message,now){
+ const a=att(ws);if(a?.terminal||!sockets(ctx).includes(ws))return;
+ if(typeof message!=='string'||message!=='nice'){close(ws,'invalid_message');return}
+ if(a.niceLeft===0){send(ws,{type:'nice-remaining',remaining:0});return}
+ const deny=()=>{ws.serializeAttachment({...a,niceLeft:0});send(ws,{type:'nice-remaining',remaining:0})};
+ const {cap}=await readArenaPressure(ctx.storage,now);
+ if(cap===0){deny();return}
+ const rooms=await ctx.storage.get('rooms')??{};
+ if(canArenaView(rooms,a.actor,a.id,now)){deny();return}
+ const result=await ctx.storage.transaction(async tx=>{
+  const state=await tx.get(NICE_KEY),r=recordNice(state,a.id,a.actor,a.publicViewer,now);
+  if(r)await tx.put(NICE_KEY,r.state);return r;
+ });
+ if(!result){deny();return}
+ ws.serializeAttachment({...a,niceLeft:result.remaining});
+ for(const s of sockets(ctx))if(att(s)?.id===a.id)send(s,result.event);
+ send(ws,{type:'nice-remaining',remaining:result.remaining});
 }

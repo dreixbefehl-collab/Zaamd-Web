@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs
+      - run: node --test arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs
 
   mobile:
     runs-on: ubuntu-latest

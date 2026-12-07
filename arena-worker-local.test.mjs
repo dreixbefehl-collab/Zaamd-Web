@@ -71,7 +71,10 @@ try{
  const live=openSocket(viewer,active.id);
  const initial=await until(()=>live.messages.find(m=>m.type==='board'));assert.equal(initial.snapshot.revision,v.game.battle.revision);
  assert.equal(initial.snapshot.cells.length,35);assert.equal(initial.profiles.white.name,'アリーナ検証騎士');assert.deepEqual(Object.keys(initial.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(await denied(viewer,active.id),429);
- const hostState=(await call(first[0],'status')).body.game.battle;
+ live.ws.send('nice');const cheer=await until(()=>live.messages.find(m=>m.type==='nice'));assert.equal(cheer.name,'名無しの騎士');assert.equal(cheer.seq,1);assert.equal((await until(()=>live.messages.find(m=>m.type==='nice-remaining'))).remaining,1);
+ live.ws.send('nice');await until(()=>live.messages.some(m=>m.type==='nice'&&m.seq===2));live.ws.send('nice');await until(()=>live.messages.some(m=>m.type==='nice-remaining'&&m.remaining===0));
+ const withCheer=(await call(first[0],'status')).body;assert.equal(withCheer.watch.nice.length,2);assert.equal(withCheer.watch.nice[0].seq,1);assert.equal(withCheer.game.battle.revision,v.game.battle.revision);await pause(100);assert.equal(live.messages.filter(m=>m.type==='nice').length,2);
+ const hostState=withCheer.game.battle;
  const command=legal(hostState).find(x=>x.kind==='move');assert.ok(command);
  const moved=(await call(first[0],'battle',{command,revision:hostState.revision})).body.game.battle;
  const pushed=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.revision===moved.revision));assert.deepEqual(pushed.snapshot.cells.map(c=>c.map(p=>p.k)),moved.cells.map(c=>c.map(p=>p.k)));
