@@ -110,7 +110,7 @@ test('CPU lifecycle reaches terminal board only by legal moves, failed and timed
   const t=current.nextAt,job=claimArenaCpuTurn(current,t,token);assert.ok(job.request);
   const actions=legal(current.battle);const result=finishArenaCpuTurn(job.match,token,actions[0],t+1000);assert.ok(result.accepted);current=result.match;
  }
- assert.ok(current.finish);assert.equal(current.job,null);assert.equal(current.nextAt,null);assert.equal(current.finish.winner,current.battle.result.reason==='平行線'?null:current.battle.result.winner);
+ assert.ok(current.finish);assert.equal(current.job,null);assert.equal(current.nextAt,null);assert.equal(current.finish.winner,current.battle.result.winner);
 });
 
 test('CPU scheduler reserves shared slot once, honors online eligibility and budget, and retains terminal liabilities',async()=>{
