@@ -1568,3 +1568,6 @@
 
 
 - 2026-12-07 21:42頃 ユーザーが全体遷移修正の公開を希望。CI47821295636 worker/dry-run成功、mobileは通知hrefの旧相対URL期待値、regressionはONLINE hrefのHTMLエスケープ(&amp;)を未考慮した追加assertで失敗。他51 ARENA unit成功。候補743a3dd3c43c721b96bd9bdd29fc48c54f1ad891でスマホ通知試験に実際のPages baseを加え、解決後のWorker URLをassert、ONLINE hrefの期待値を実HTMLに合わせて修正。最新CI [{"id":47823013431,"status":"in_progress","conclusion":null}]。main f9d8265fa190d6d9958dea9a703bc94230992963のまま。最新CI合格後に非force反映、公開ゲート確認。実際の通知クリック/全MISSIONの実機影響は未確認。
+
+
+- 2026-12-07 全体遷移修正版743a3dd3c43c721b96bd9bdd29fc48c54f1ad891、候補CI47823013431全4ジョブ成功確認。main f9d8265fa190d6d9958dea9a703bc94230992963から期待SHA付き非force fast-forward成功。公開workflow確認時 [{"id":47823586818,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":47823586972,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47823586909,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47823013431,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。公開完了/実機遷移は未確認。次はWorker/Pages完了・公開ゲート結果を確認。修正は画面遷移と試験のみ、報酬・CPU・プレイヤーデータは変更なし。
