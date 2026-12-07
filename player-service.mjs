@@ -1,5 +1,5 @@
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
-import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket} from './player-cpu-reward.mjs';
+import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,claimCpuClear,LIGHT_CPU_VERSION} from './player-cpu-reward.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear} from './player-mission-reward.mjs';
 // Bounded daily reservation ceiling. Unused same-day settlement slots can be
 // reclaimed only when the same account replaces its outstanding ticket.
@@ -14,12 +14,35 @@ export async function purgeInactive(storage,now=Date.now()){
 }
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
-export async function accountRequest(storage,action,input={},now=Date.now(),session=null){
- if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
+export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{lightCpu=false}={}){
+ if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClear','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
   if(before!==JSON.stringify(players))await tx.put(KEY,players);
   const day=Math.floor(now/86400000);
+  // Lightweight CPU tickets use the same reserved settlement approach as missions.
+  // NORMAL/HARD tickets exist only for the existing ONLINE interruption bonus.
+  if((action==='cpuTicket'&&lightCpu)||action==='cpuClear'){
+   const p=sessionPlayer(players,session,now,false);
+   if(!p)return fail(401,'invalid_credential');
+   let outcome;
+   if(action==='cpuTicket'){
+    let budget=await tx.get(CPU_BUDGET);
+    if(!budget||budget.day!==day)budget={day,requests:0};
+    const prev=p.cpuTicket;
+    const reclaim=prev?.version===LIGHT_CPU_VERSION&&prev.reservedDay===day&&!prev.result?1:0;
+    if(budget.requests+2-reclaim>DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
+    outcome=issueCpuTicket(p,input.difficulty,now,{light:true});
+    if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+    p.cpuTicket.reservedDay=day;
+    budget.requests+=2-reclaim;await tx.put(CPU_BUDGET,budget);
+   }else{
+    outcome=claimCpuClear(p,input.id,now);
+    if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
+   }
+   sessionPlayer(players,session,now);await tx.put(KEY,players);
+   return {...ok(outcome),session};
+  }
   // Reward requests never exhaust the existing account/login/profile budget.
   // A reserved proof can settle even if the day's intake limit is reached.
   if(['cpuTicket','cpuProofContext','cpuProofSettle'].includes(action)){
