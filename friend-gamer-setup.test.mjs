@@ -40,7 +40,7 @@ try{
  // Real board DOM with mission-style center overlay, no need to wait for a full match.
  const board=Array(35).fill(null);
  for(const [side,slots] of [['white',[[30,'core_2'],[34,'core_2'],[25,'soldier'],[26,'soldier'],[28,'soldier'],[29,'soldier'],[27,'king'],[31,'servant'],[32,'guard'],[33,'fighter']]],['black',[[0,'core_2'],[4,'core_2'],[5,'soldier'],[6,'soldier'],[8,'soldier'],[9,'soldier'],[7,'knight'],[1,'scholar'],[2,'general'],[3,'officer']]]])for(const [i,k] of slots)board[i]={side,k};
- const battle=newBattle(board,{white:'KING',black:'KNIGHT'},0);
+ const battle={...newBattle(board,{white:'KING',black:'KNIGHT'},0),info:{},actions:[]};
  const result=await frame.evaluate(battle=>{game.phase='battle';game.battle=battle;renderGame();const b=document.getElementById('pboard');const first={thinking:b.dataset.thinking,content:getComputedStyle(b,'::after').content};game.battle.turn='black';renderGame();return {...first,ownTurn:document.getElementById('pboard').dataset.thinking}},battle);
  assert.equal(result.ownTurn,'0');
  assert.equal(result.thinking,'1');assert.match(result.content,/CPU 思考中/);
