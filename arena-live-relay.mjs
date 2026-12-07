@@ -1,0 +1,76 @@
+// Preview-only authoritative human ARENA push. No periodic viewer requests.
+import {DAILY_REQUESTS} from './friend-room.mjs';
+import {REAR_HARD,REAR_BUDGET_KEY} from './rear-line-budget.mjs';
+import {currentArenaBroadcast,arenaProfiles,arenaProfile} from './arena-broadcast.mjs';
+import {watchSnapshot} from './rear-line-spectator.mjs';
+export const ARENA_VIEW_TAG='arena-view',ARENA_CONNECT_KEY='arena-connect-v1',ARENA_DAILY_CONNECT=300;
+const dayAt=now=>Math.floor(now/86400000);
+const used=(b,day,key)=>b?.day===day&&Number.isSafeInteger(b[key])&&b[key]>=0?b[key]:0;
+export function arenaPressure(rear,battle,now){
+ const day=dayAt(now),p=Math.max(used(rear,day,'used')/REAR_HARD,used(battle,day,'total')/DAILY_REQUESTS);
+ return {ratio:p,cap:p>=.8?0:p>=.7?3:p>=.5?6:12};
+}
+export async function readArenaPressure(storage,now){
+ const [rear,battle]=await Promise.all([storage.get(REAR_BUDGET_KEY),storage.get('budget')]);
+ return arenaPressure(rear,battle,now);
+}
+const sockets=ctx=>ctx.getWebSockets(ARENA_VIEW_TAG).filter(ws=>ws.readyState===1);
+const att=ws=>ws.deserializeAttachment();
+const send=(ws,data)=>{if(ws.readyState===1)try{ws.send(JSON.stringify(data))}catch{}};
+const close=(ws,reason)=>{try{ws.close(1000,reason)}catch{}};
+export const isArenaViewer=ws=>att(ws)?.role==='arena-view';
+const idOK=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
+export function arenaViewerCount(ctx,id){return sockets(ctx).filter(ws=>att(ws)?.id===id).length}
+function audience(ctx,id){return sockets(ctx).map(att).filter(a=>a?.id===id).map(a=>a.publicViewer)}
+export function canArenaView(rooms,actor,id,now){
+ if(!idOK(id))return 'invalid_input';
+ const room=currentArenaBroadcast(rooms,now);
+ if(!room||room.spectatorId!==id)return 'unavailable';
+ if(Object.values(rooms).some(r=>r.expiresAt>now&&r.guest&&!r.game?.battle?.result&&['host','guest'].some(s=>(r.rearActorIds?.[s]??r.playerIds?.[s])===actor)))return 'participant';
+ return null;
+}
+export async function reserveArenaConnection(storage,now){
+ const day=dayAt(now);
+ return storage.transaction(async tx=>{
+  const b=await tx.get(ARENA_CONNECT_KEY),n=used(b,day,'used');
+  if(n>=ARENA_DAILY_CONNECT)return false;
+  await tx.put(ARENA_CONNECT_KEY,{day,used:n+1});return true;
+ });
+}
+export async function connectArenaViewer(ctx,rooms,players,actor,id,now,ws){
+ const error=canArenaView(rooms,actor,id,now);if(error)return error;
+ const {cap}=await readArenaPressure(ctx.storage,now);
+ const list=sockets(ctx);
+ if(cap===0)return 'arena_protection';
+ if(list.length>=cap)return 'watch_capacity';
+ if(list.some(s=>att(s)?.actor===actor))return 'watch_duplicate';
+ if(!await reserveArenaConnection(ctx.storage,now))return 'arena_protection';
+ const room=currentArenaBroadcast(rooms,now),snapshot=watchSnapshot(room,now);
+ const p=arenaProfile(players.find(x=>x.id===actor));
+ ctx.acceptWebSocket(ws,[ARENA_VIEW_TAG]);
+ ws.serializeAttachment({role:'arena-view',actor,id,revision:snapshot.revision,publicViewer:{name:p.name,icon:p.icon}});
+ const profiles=arenaProfiles(room,players),viewers=audience(ctx,id);
+ send(ws,{type:'board',snapshot,profiles,audience:viewers});
+ for(const other of sockets(ctx))if(other!==ws&&att(other)?.id===id)send(other,{type:'audience',audience:viewers});
+ return null;
+}
+// Call only AFTER committed authoritative room changes; revisions deduplicate
+// status polls and unrelated room transitions. No database access here.
+export function publishArenaBoards(ctx,rooms,now){
+ const list=sockets(ctx);if(!list.length)return;
+ for(const ws of list){
+  const a=att(ws),room=Object.values(rooms).find(r=>r.arenaBroadcast===true&&r.spectatorId===a.id);
+  const snapshot=room&&watchSnapshot(room,now);
+  if(!snapshot){send(ws,{type:'ended'});close(ws,'ended');continue}
+  if(snapshot.revision!==a.revision||snapshot.result){
+   send(ws,{type:'board',snapshot});
+   ws.serializeAttachment({...a,revision:snapshot.revision});
+  }
+  if(snapshot.result)close(ws,'finished');
+ }
+}
+export function endArenaViewer(ctx,ws){
+ const a=att(ws);if(!a)return;
+ const others=sockets(ctx).filter(s=>s!==ws&&att(s)?.id===a.id),viewers=others.map(s=>att(s).publicViewer);
+ for(const s of others)send(s,{type:'audience',audience:viewers});
+}

@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs
+      - run: node --test arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs arena-live-relay.test.mjs
 
   mobile:
     runs-on: ubuntu-latest
@@ -37,5 +37,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8
       - run: node arena-worker-local.test.mjs

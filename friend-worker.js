@@ -5,6 +5,7 @@ import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS }
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
+import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount} from './arena-live-relay.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaAudience} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
@@ -85,6 +86,23 @@ export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore});}
+    if(request.method==='GET'&&path==='/arena-socket'){
+      if(!arenaEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
+      const session=readSession(request),guest=rearGuestToken(request),now=Date.now(),params=new URL(request.url).searchParams;
+      if(!session&&hasAccountCookie(request))return json({error:'invalid_credential'},401);
+      if([...params.keys()].length!==1||!params.has('id'))return json({error:'invalid_input'},400);
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        if((await readArenaPressure(this.ctx.storage,now)).cap===0)return json({error:'arena_protection'},429);
+        const gate=await reserveRearRequest(this.ctx.storage,now);
+        if(!gate.allowed)return rearLimit(gate.resetAt);
+        const players=await this.ctx.storage.get(PLAYER_KEY)??[],actor=session?sessionPlayer(players,session,now,false):await guestActor(await this.ctx.storage.get(GUEST_KEY),guest,now);
+        if(!actor)return json({error:'invalid_credential'},401);
+        const rooms=await this.ctx.storage.get('rooms')??{},[client,server]=Object.values(new WebSocketPair());
+        const error=await connectArenaViewer(this.ctx,rooms,players,actor.id,params.get('id'),now,server);
+        if(error)return json({error},['watch_capacity','watch_duplicate','arena_protection'].includes(error)?429:error==='participant'?403:error==='invalid_input'?400:404);
+        return new Response(null,{status:101,webSocket:client});
+      });
+    }
     if(request.method==='GET'&&path==='/rear-mission-socket'){
       if(!missionWatchEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
       const session=readSession(request),guest=rearGuestToken(request),now=Date.now();
@@ -124,6 +142,7 @@ export class FriendRoom extends DurableObject {
           }
           const room=Object.values(rooms).find(r=>r.arenaBroadcast===true&&r.spectatorId===input.input.id);
           if(input.input.action==='read'&&!room)return {status:404,body:{error:'unavailable'}};
+          if(input.input.action==='read'&&(await readArenaPressure(tx,now)).cap===0)return {status:429,body:{error:'arena_protection'}};
           const state=await tx.get('rear-watch-leases-v1')??{};
           const result=watchRequest(state,rooms,actor.id,input.input,now);
           if(result.status===200){
@@ -283,7 +302,7 @@ export class FriendRoom extends DurableObject {
         const r=rooms[result.body.code];
         if(r.game?.phase==='battle'&&!r.game.battle.result&&r.spectatorId){
           const state=await this.ctx.storage.get('rear-watch-leases-v1');
-          result.body.watch={count:watchCount(state,r,now),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true}:{})};
+          result.body.watch={count:watchCount(state,r,now)+(arenaEnabled(this.env)&&r.arenaBroadcast?arenaViewerCount(this.ctx,r.spectatorId):0),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true}:{})};
         }
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
@@ -293,27 +312,31 @@ export class FriendRoom extends DurableObject {
     });
   }
   webSocketMessage(ws,message){
+    if(isArenaViewer(ws)){try{ws.close(1008,'read_only')}catch{}return}
     if(!missionWatchEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}
     relayMissionBoard(this.ctx,ws,message);
   }
   webSocketClose(ws,code,reason){
-    endMissionSocket(this.ctx,ws);
+    if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);
     try{if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close()}catch{}
   }
-  webSocketError(ws){endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
+  webSocketError(ws){if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
   async schedulePurge(now){
     const old=await this.ctx.storage.getAlarm(),due=nextPurge(now);
     if(old===null||old>due)await this.ctx.storage.setAlarm(due);
   }
   async save(rooms,previous,now,extra={}){
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra);
+    if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now)}catch(e){console.warn('arena push failed',String(e))}
     const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity);
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
   async updateArenaReservation(rooms,now,before,extra){
     const stored=await this.ctx.storage.get(ARENA_SLOT_KEY)??null;
-    const next=advanceArenaSlot(rooms,now,before,stored);
+    const newStart=Object.entries(rooms).some(([code,r])=>!before.has(code)&&publicMatch(r)&&r.game?.phase==='battle'&&!r.game.battle.result);
+    const allow=!newStart||(await readArenaPressure(this.ctx.storage,now)).cap>0;
+    const next=advanceArenaSlot(rooms,now,allow?before:null,stored);
     if(JSON.stringify(stored)!==JSON.stringify(next))extra[ARENA_SLOT_KEY]=next;
   }
   async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{
@@ -354,6 +377,16 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(request.method==='GET'&&path==='/arena-socket'){
+      if(!arenaEnabled(env))return json({error:'not_found'},404);
+      if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
+      if(url.search.length>128||(!readSession(request)&&!rearGuestToken(request)))return json({error:'invalid_input'},400);
+      try{
+        if(!(await env.TEST_LIMIT.limit({key:'arena-watch:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch(new Request('https://internal/arena-socket'+url.search,request));
+      }catch{return json({error:'unavailable'},503)}
+    }
     if(request.method==='GET'&&path==='/rear-mission-socket'){
       if(!missionWatchEnabled(env))return json({error:'not_found'},404);
       if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
