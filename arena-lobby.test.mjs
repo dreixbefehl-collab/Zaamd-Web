@@ -41,3 +41,9 @@ test('ranking is loaded on demand, refreshes only on request and displays curren
  node('arenaRanking').open=true;node('arenaRanking').ontoggle();await new Promise(r=>setImmediate(r));assert.deepEqual(requests,[{action:'ranking'}]);assert.equal(node('arenaRankRows').children[0].textContent,'<B> ｜ 12 EXPECT');assert.equal(node('arenaRankSelf').textContent,'あなた：12 EXPECT ｜ 1位');
  node('arenaRanking').ontoggle();assert.equal(requests.length,1);node('arenaRankRefresh').onclick();await new Promise(r=>setImmediate(r));assert.equal(requests.length,2);
 });
+
+test('CPU arena sync UI is isolated-gated and generated scripts compile',()=>{
+ const normal=makeGamerPreviewPage({rewards:true,levels:true}),candidate=makeGamerPreviewPage({rewards:true,levels:true,arenaSync:true});
+ assert.doesNotMatch(normal,/id="arenaCpuEntry"/);assert.match(candidate,/id="arenaCpuEntry"/);assert.match(candidate,/自動出場を有効にする/);assert.match(candidate,/if\(gamerServerUnits\[unit\]<4\)continue/);assert.match(candidate,/if\(!evidence.length\)continue/);
+ for(const script of candidate.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+});
