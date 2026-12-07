@@ -34,7 +34,7 @@ test('menu opens only selected mode, accepts height messages only from own ifram
 });
 
 test('ranking is loaded on demand, refreshes only on request and displays current balance safely',async()=>{
- const script=makeArenaPage().match(/<script>([\\s\\S]*?)<\\/script>/)[1],nodes=new Map(),requests=[];
+ const html=makeArenaPage(),script=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')),nodes=new Map(),requests=[];
  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},replaceChildren(...items){this.children=items},removeAttribute(k){delete this[k]}});return nodes.get(id)};
  const context={document:{getElementById:node,createElement:tag=>({tag,textContent:''})},window:{addEventListener(){}},location:{origin:'https://arena.example'},sessionStorage:{getItem:()=>null},fetch:async(_,opts)=>{requests.push(JSON.parse(opts.body));return {ok:true,json:async()=>({top:[{rank:1,name:'<B>',expect:12}],self:{rank:1,expect:12}})}}};
  vm.runInNewContext(script,context);assert.equal(requests.length,0);
