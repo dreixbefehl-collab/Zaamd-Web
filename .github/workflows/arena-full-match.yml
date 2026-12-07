@@ -1,4 +1,5 @@
 name: ARENA full CPU match
+# Dedicated long run; ordinary regression CI uses a bounded cancellation scenario.
 on:
   push:
     branches: [prototype/gamer-arena]
