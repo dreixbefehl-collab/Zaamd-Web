@@ -275,7 +275,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectEnabled(this.env)});
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectEnabled(this.env),guestToken:rearGuestToken(request)});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
@@ -703,6 +703,7 @@ export default {
         const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
         const headers={"Content-Type":"application/json"};
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
+        if(action==="register"){const guest=rearGuestToken(request);if(guest&&!cookie)headers.Cookie=rearGuestCookie+"="+guest;}
         if(action==='missionTicket'){
           if(Object.keys(body).some(k=>!['mission','level'].includes(k))||!missionWinChips(body.mission)||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
         }
