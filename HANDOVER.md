@@ -1577,3 +1577,6 @@
 
 
 - 2026-12-07 22:21以降 ユーザー正式採用：Lv.5解禁で自動出場資格、手動有効無効スイッチ廃止、NEWS冒頭をCPU難易度「GAMER（ゲーマー）」から説明する文章に変更。候補 release/expect-z-arena HEAD 663dfdc8b04ce8f7b902c4022266097e6ad9a3b5、CI47830748558 queued確認。arena-entry/scheduler は旧consent記録を出場判定から除外、古いenable/disable APIは変更しない互換応答（enabled:true,automatic:true）、登録者本人・サーバー確認済Lv4クリア・有効な非空学習記録・オンライン・異なる所有者等を維持。旧停止設定があっても有効な保存済みsnapshotがあれば候補になる。未同期の既存Lv5は育成画面で自動publish、Lv4クリア報酬確定時も同期、空記録で既存snapshotを上書きしない。旧consentキーはアカウント削除時の掃除用に保持。育成画面/NEWS/GUIDEと関連単体・Worker試験更新。日2試合・無料枠保護・報酬・CPU強度は変更なし。main 743a3dd3c43c721b96bd9bdd29fc48c54f1ad891のまま、候補CI合格後差分照合・公開・本番検証。旧画面開いたままの操作表示、既存Lv5の実機自動同期は未確認。
+
+
+- 2026-12-07 ユーザー正式採用：CPU ARENAの新規開催はオンライン5人以上（Lv5所有者2人を含む）。先行自動出場CI47830748558全4成功確認。候補 a446c685d5c69bd8c6837458e053a68fef26ccc7：schedulerでREAR LINEと同じ5分有効な登録者presenceおよび匿名guestの生存記録から重複ID除外して人数判定、5未満なら開催枠/台帳/試合数を書かずonline_minimumを返す。既存の登録者pulseによる開催判定を維持し、匿名5人目の参加直後は次の登録者pulseで判定（追加pollなし）。開催中の人数減少で中断しない。登録済Lv5所有者2名、異なる所有者、非空同期データ、日2試合、間隔5分、通信量保護維持。NEWS/GUIDEに開催条件追記、unit試験で2/4/5人・重複・5分期限切れ・未来時刻、未開催時書込なしを検証、隔離Worker実試験に匿名参加者3人追加。最新CI [{"id":47832262657,"status":"in_progress","conclusion":null}]。main 743a3dd3c43c721b96bd9bdd29fc48c54f1ad891のまま。最新CI合格後、自動出場と人数条件をまとめて公開、Worker/Pages確認。人数はREAR LINEのIDベースで実人数や観戦参加人数を保証しない。
