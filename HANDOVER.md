@@ -1667,3 +1667,5 @@
 - 2026-12-08 BGM候補CI47944832662：worker/dry-run成功、mobile147067500669とregression147067501164は同一原因（makeCpuPageの厳密な </style></head> アンカーがshared-bgmのhead末尾挿入で崩れた）で失敗。候補 7e72f0bf6af6fc74e993aabc5c1e14c98272eaa4 で共通設定scriptをhead内最初のstyleの前へ移し、CPU/GAMER派生の既存アンカーを維持。styleなしはhead末尾。最新全4試験を確認すること。main未変更、公開未実施、追加APIなし。
 
 - 2026-12-08 BGM再試験47945226453：worker/regression/dry-run合格、mobileのみ失敗。rear-line-profile-ui.test.mjs:437でMISSION01の導入・解禁条件を通過していない非表示bgmToggleへのclickがタイムアウト。候補 110bc45de875f42def55f66cb220d3a08e7e3242 はテストのみ修正、実MISSION01から抽出した同一音楽コントローラーをwithMissionBgmで変換し、戦闘場面をセットしたfixtureに接続。実全9MISSIONの変換確認は維持。最新CI [{"id":47945640636,"name":"EXPECT Z ARENA release candidate","status":"queued","conclusion":null}]。本番未変更、全4合格前には公開しない。
+
+- 2026-12-08 BGM共通化候補 110bc45de875f42def55f66cb220d3a08e7e3242 のCI47945640636全4項目成功（worker147070285383、regression147070285748、dry-run147070285811、mobile147070286000）。mainとの差分8ファイル照合、分岐なし、期待SHA付き非force更新でmain反映。公開run [{"id":47945640636,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。Worker/Pagesの両成功確認までは公開完了扱いしない。実機音源再生・操作確認は未実施、モバイル試験は音声再生を模擬し実コントローラーで検証。新規API/DB通信なし、ゲーム仕様・報酬変更なし。
