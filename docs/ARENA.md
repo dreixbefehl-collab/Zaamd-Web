@@ -4,6 +4,10 @@ Official tagline: 勝敗を予想しろ！
 
 User approved starting this project. Keep production ONLINE, MISSION, CHIP, and CPU learning untouched during development. Firebase prohibited; existing Cloudflare free-tier protection is mandatory.
 
+## Permanent lobby (user revision, 2026-12-07)
+- EXPECT Z ARENA is always available from the bottom of the main menu, even when no match is being broadcast. Exactly two primary options: CPU BATTLE (solo practice and shared GAMER training, no human matchmaking) and ARENA LIVE (watch the current official broadcast). When no match is active, show a waiting state rather than disable the lobby. The private CPU WATCH test engine is separate from the two main options; its final entry location is not decided.
+- Candidate lobby reuses the existing same-origin /practice?reward=1 iframe and the ONLINE pending-reward bridge, not a new training or reward implementation. The ARENA preview route and bottom home link are gated by ARENA_PREVIEW_ENABLED and existing GAMER/level flags. The LIVE panel is explicitly a preparation placeholder until the broadcast backend exists. No extra match polling.
+
 ## Confirmed concept
 - ARENA has dedicated GAMER training without human matchmaking, synchronized with ONLINE's three independent CPU unit progress records, Lv.1–5, evidence, and one-time CHIP awards. No duplicate reward. Same engine and keys, not a second copy of training data.
 - CPU WATCH: local CPU-vs-CPU automatic battle; both sides configurable. No CHIP, no statistics, no learning mutation.
