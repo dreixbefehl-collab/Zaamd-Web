@@ -1574,3 +1574,6 @@
 
 
 - 2026-12-07 公開後確認完了：743a3dd3c43c721b96bd9bdd29fc48c54f1ad891。候補CI47823013431、MISSION gate47823586818、Worker47823586972、Pages47823586909すべて成功。Workerの公開済みARENAルート/トップページリンク・通知リンク設定検証、MISSION overlay、2独立セッション、認証/COMMUNITY保護も成功。ユーザー実機での今回の修正後全遷移は未確認。今回発見した誤リンクは修正済み、未知の404全件を保証するものではない。公開処理完了。
+
+
+- 2026-12-07 22:21以降 ユーザー正式採用：Lv.5解禁で自動出場資格、手動有効無効スイッチ廃止、NEWS冒頭をCPU難易度「GAMER（ゲーマー）」から説明する文章に変更。候補 release/expect-z-arena HEAD 663dfdc8b04ce8f7b902c4022266097e6ad9a3b5、CI47830748558 queued確認。arena-entry/scheduler は旧consent記録を出場判定から除外、古いenable/disable APIは変更しない互換応答（enabled:true,automatic:true）、登録者本人・サーバー確認済Lv4クリア・有効な非空学習記録・オンライン・異なる所有者等を維持。旧停止設定があっても有効な保存済みsnapshotがあれば候補になる。未同期の既存Lv5は育成画面で自動publish、Lv4クリア報酬確定時も同期、空記録で既存snapshotを上書きしない。旧consentキーはアカウント削除時の掃除用に保持。育成画面/NEWS/GUIDEと関連単体・Worker試験更新。日2試合・無料枠保護・報酬・CPU強度は変更なし。main 743a3dd3c43c721b96bd9bdd29fc48c54f1ad891のまま、候補CI合格後差分照合・公開・本番検証。旧画面開いたままの操作表示、既存Lv5の実機自動同期は未確認。
