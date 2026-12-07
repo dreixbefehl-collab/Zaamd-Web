@@ -140,3 +140,34 @@ test('CPU scheduler reserves shared slot once, honors online eligibility and bud
  await tx.put(CPU_SCHEDULE_KEY,{day:0,starts:CPU_DAILY_MATCH_LIMIT,nextCheckAt:0,previousPair:[]});
  assert.equal((await tryScheduleArenaCpu(tx,{...input,now:nextDue+3})).reason,'daily_limit');
 });
+
+test('CPU stored settlement commits rewards and refunds before releasing shared slot',async()=>{
+ const {tryScheduleArenaCpu,claimStoredArenaCpuTurn,completeStoredArenaCpuTurn,settleStoredArenaCpu,CPU_MATCH_KEY,arenaCpuDue}=await import('./arena-cpu-scheduler.mjs');
+ const {ARENA_SLOT_KEY}=await import('./arena-broadcast.mjs');
+ const {arenaEntryConsentKey,arenaEntryUnitKey}=await import('./arena-entry.mjs');
+ const {EXPECT_ACTIVE_KEY,expectLedgerKey,openExpectIntro,commitExpectStake}=await import('./arena-expect.mjs');
+ const now=1000000,id='00000000-0000-0000-0000-000000000021',token='00000000-0000-0000-0000-000000000022',pk='players-v2';
+ const make=()=>new Map(),run=async cancel=>{
+  const m=make(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
+  const players=['a','b','c'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:id==='c'?0:4},chips:10,expect:0}));
+  await tx.put(pk,players);
+  for(const p of players.slice(0,2)){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
+  const started=await tryScheduleArenaCpu(tx,{rooms:{},players,visits:{a:{at:now},b:{at:now}},now,id,seed:1,pressureCap:12,random:()=>0});assert.ok(started.started);
+  let ledger=await tx.get(EXPECT_ACTIVE_KEY);assert.equal(ledger.kind,'CPU');assert.equal(openExpectIntro(ledger,players[0],now).eligible,false);
+  ledger=openExpectIntro(ledger,players[2],now).state;
+  const r=await commitExpectStake(tx,pk,players,ledger,players[2],{currency:'CHIP',amount:5,side:'white'},now);assert.ok(r.ok);assert.equal(m.get(pk)[2].chips,5);
+  assert.equal((await settleStoredArenaCpu(tx,pk,now)).settled,false);
+  if(cancel){
+   const due=arenaCpuDue(started.match);await claimStoredArenaCpuTurn(tx,due,token);await completeStoredArenaCpuTurn(tx,id,token,null,due+1);
+  }else{
+   // Isolated terminal fixture verifies accounting, not the search result.
+   await tx.put(CPU_MATCH_KEY,{...started.match,finish:{kind:'DECIDED',winner:'white',reason:'王冠3',finishedAt:now+40000}});
+  }
+  const settled=await settleStoredArenaCpu(tx,pk,now+40001);assert.ok(settled.settled);
+  assert.equal(m.get(ARENA_SLOT_KEY),null);assert.equal(m.has(CPU_MATCH_KEY),false);assert.ok(m.get(expectLedgerKey(id)).settled);
+  assert.deepEqual(m.get(pk).map(p=>[p.chips,p.expect]),cancel?[[10,0],[10,0],[10,0]]:[[10,5],[10,0],[10,5]]);
+  assert.equal((await settleStoredArenaCpu(tx,pk,now+40002)).settled,false);
+  assert.deepEqual(m.get(pk).map(p=>[p.chips,p.expect]),cancel?[[10,0],[10,0],[10,0]]:[[10,5],[10,0],[10,5]]);
+ };
+ await run(true);await run(false);
+});
