@@ -3,10 +3,12 @@
 import {ARENA_SLOT_KEY,reserveArenaCpu,releaseArenaCpu,activeArenaSlot} from './arena-broadcast.mjs';
 import {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,failArenaCpuTurn} from './arena-cpu-match.mjs';
 import {ARENA_UNITS,arenaEntryUnitKey,selectArenaCpuPair} from './arena-entry.mjs';
+import {visitState} from './rear-line-presence.mjs';
+import {GUEST_KEY,activeGuests,GUEST_ACTIVE} from './rear-line-guests.mjs';
 import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,newExpectMatch,expectLedgerKey,settleExpectTransaction} from './arena-expect.mjs';
 export const CPU_MATCH_KEY='arena-cpu-match-v1',CPU_SCHEDULE_KEY='arena-cpu-schedule-v1';
 // Conservative prototype limits; not account-wide Cloudflare consumption metrics.
-export const CPU_DAILY_MATCH_LIMIT=2,CPU_RECHECK_MS=60000,CPU_BETWEEN_MATCHES_MS=300000;
+export const CPU_DAILY_MATCH_LIMIT=2,CPU_MIN_ONLINE=5,CPU_RECHECK_MS=60000,CPU_BETWEEN_MATCHES_MS=300000;
 const dayAt=t=>Math.floor(t/86400000);
 const fresh=(p,v,now)=>{const at=Number.isInteger(v)?v:v?.at;return Number.isSafeInteger(at)&&at<=now&&now-at<300000&&now-p.lastActive<180*86400000&&p.arenaOptOut!==true};
 function schedule(old,now){return {...old,day:dayAt(now),starts:old?.day===dayAt(now)?old.starts:0,nextCheckAt:old?.nextCheckAt??0,previousPair:old?.previousPair??[]}}
@@ -21,6 +23,10 @@ export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,p
  if(now<meta.nextCheckAt)return {started:false,reason:'cooldown'};
  if(meta.starts>=CPU_DAILY_MATCH_LIMIT)return {started:false,reason:'daily_limit'};
  if(pressureCap<6)return {started:false,reason:'pressure'};
+ // Count distinct fresh REAR LINE actors, including anonymous spectators, not tabs.
+ const online=new Set(players.filter(p=>typeof p.id==='string'&&Number.isSafeInteger(p.lastActive)&&p.lastActive<=now&&now-p.lastActive<180*86400000&&visitState(p,visits,now).online).map(p=>p.id));
+ if(online.size<CPU_MIN_ONLINE)for(const g of activeGuests(await tx.get(GUEST_KEY),now))if(typeof g.id==='string'&&now-g.lastActive<GUEST_ACTIVE)online.add(g.id);
+ if(online.size<CPU_MIN_ONLINE)return {started:false,reason:'online_minimum'};
  const candidates=players.filter(p=>fresh(p,visits?.[p.id],now)&&ARENA_UNITS.some(u=>p.gamerUnitClears?.[u]>=4));
  const entries={};
  // Only online, server-eligible owners; per-unit storage avoids a giant value.
