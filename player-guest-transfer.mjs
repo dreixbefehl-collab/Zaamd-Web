@@ -33,8 +33,6 @@ export async function applyGuestTransfer(tx,p,prepared,now){
  }
  for(const [unit,level] of Object.entries(data.gamer)){
   recordGamerUnit(p,unit,level);
-  // Historical client saves must not alone confer public tournament eligibility.
-  if(level>=4)(p.gamerGuestPending??={})[unit]=true;
  }
  // Historical balance transfer is not a new monthly competitive earning.
  p.chips+=awarded;
