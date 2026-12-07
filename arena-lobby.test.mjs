@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {makeArenaPage,arenaHomeLink,arenaRewardBridge} from './arena-lobby.mjs';
+import {rearHomePage} from './rear-line-home.mjs';
+import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
+test('bottom home link and exactly two permanent arena options',()=>{
+ const home=rearHomePage(readFileSync(new URL('./index.html',import.meta.url),'utf8'),'https://arena.example/rear-home',readFileSync(new URL('./sound.html',import.meta.url),'utf8'));
+ const linked=arenaHomeLink(home);
+ assert.match(linked,/<a class="db-btn db-open friend-open" href="\/arena"><h2>EXPECT Z ARENA<\/h2>/);
+ const page=makeArenaPage();assert.match(page,/勝敗を予想しろ！/);assert.match(page,/ひとりでCPU戦・GAMER育成/);assert.match(page,/開催中バトル観戦/);
+ assert.match(page,/開催状況を更新/);
+ assert.match(page,/<details id="arenaGuide"/);assert.match(page,/<details id="arenaRanking"/);assert.match(page,/現在のEXPECT所持数/);assert.match(page,/勝敗予想のキングになろう！/);assert.match(page,/1日合計50 CHIPまで/);assert.match(page,/10 CHIP返還<br>＋10 EXPECT/);assert.match(page,/20 EXPECT受取/);assert.match(page,/ポイントがなくても観戦/);assert.match(page,/NO CONTEST/);
+ assert.ok(page.indexOf('id="arenaLive"')<page.indexOf('id="arenaGuide"'));
+ assert.doesNotMatch(page,/<iframe[^>]+src=/);
+ assert.doesNotMatch(page,/\/test-api\/|matchApi\(|setInterval\(/);
+ assert.match(makeGamerPreviewPage({rewards:true,levels:true}),/zaamd\.gamer\.levels\.v3\./);
+ assert.match(arenaRewardBridge(),/zaamd-pending-cpu-reward-v1/);
+ assert.match(arenaRewardBridge(),/\/account-api\/cpuClear/);
+});
+test('menu opens only selected mode, accepts height messages only from own iframe, can return',async()=>{
+ const page=makeArenaPage(),script=page.match(/<script>([\s\S]*?)<\/script>/)[1],nodes=new Map(),handlers={};
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},removeAttribute(k){delete this[k]}});return nodes.get(id)};
+ const window={addEventListener:(k,f)=>handlers[k]=f},context={document:{getElementById:node},window,location:{origin:'https://arena.example'},confirm:()=>true,fetch:async()=>({ok:true,json:async()=>({active:true,id:'12345678-1234-1234-1234-123456789abc',kind:'ONLINE'})}),sessionStorage:{getItem:()=>null}};
+ vm.runInNewContext(script,context);
+ node('arenaLive').onclick();await new Promise(r=>setImmediate(r));assert.equal(node('arenaWatchLink').href,'/arena-intro#12345678-1234-1234-1234-123456789abc');assert.equal(node('arenaWatchPanel').hidden,false);assert.equal(node('arenaGuide').hidden,true);assert.equal(node('arenaRanking').hidden,true);assert.equal(node('practiceFrame').src,undefined);
+ node('arenaBack').onclick();assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
+ node('arenaSolo').onclick();assert.equal(node('practiceFrame').src,'/practice?reward=1');assert.equal(node('arenaHeading').hidden,true);assert.equal(node('arenaGuide').hidden,true);
+ const frame=node('practiceFrame');handlers.message({origin:'https://other.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,undefined);
+ handlers.message({origin:'https://arena.example',source:frame.contentWindow,data:{type:'zaamd-practice-height',height:500}});assert.equal(frame.style.height,'500px');
+ node('arenaBack').onclick();assert.equal(frame.src,undefined);assert.equal(node('arenaMenu').hidden,false);assert.equal(node('arenaGuide').hidden,false);
+ assert.equal(typeof window.claimCpuReward,'function');assert.equal(window.hasPendingCpuReward(),false);
+});
+
+test('ranking is loaded on demand, refreshes only on request and displays current balance safely',async()=>{
+ const html=makeArenaPage(),script=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')),nodes=new Map(),requests=[];
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,style:{},contentWindow:{},replaceChildren(...items){this.children=items},removeAttribute(k){delete this[k]}});return nodes.get(id)};
+ const context={document:{getElementById:node,createElement:tag=>({tag,textContent:''})},window:{addEventListener(){}},location:{origin:'https://arena.example'},sessionStorage:{getItem:()=>null},fetch:async(_,opts)=>{requests.push(JSON.parse(opts.body));return {ok:true,json:async()=>({top:[{rank:1,name:'<B>',expect:12}],self:{rank:1,expect:12}})}}};
+ vm.runInNewContext(script,context);assert.equal(requests.length,0);
+ node('arenaRanking').open=true;node('arenaRanking').ontoggle();await new Promise(r=>setImmediate(r));assert.deepEqual(requests,[{action:'ranking'}]);assert.equal(node('arenaRankRows').children[0].textContent,'<B> ｜ 12 EXPECT');assert.equal(node('arenaRankSelf').textContent,'あなた：12 EXPECT ｜ 1位');
+ node('arenaRanking').ontoggle();assert.equal(requests.length,1);node('arenaRankRefresh').onclick();await new Promise(r=>setImmediate(r));assert.equal(requests.length,2);
+});
+
+test('CPU arena sync UI is isolated-gated and generated scripts compile',()=>{
+ const normal=makeGamerPreviewPage({rewards:true,levels:true}),candidate=makeGamerPreviewPage({rewards:true,levels:true,arenaSync:true});
+ assert.doesNotMatch(normal,/id="arenaCpuEntry"/);assert.match(candidate,/id="arenaCpuEntry"/);assert.match(candidate,/自動出場を有効にする/);assert.match(candidate,/if\(gamerServerUnits\[unit\]<4\)continue/);assert.match(candidate,/if\(!evidence.length\)continue/);
+ for(const script of candidate.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+});

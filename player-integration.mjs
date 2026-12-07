@@ -1,4 +1,6 @@
+import {deleteArenaEntries} from './arena-entry.mjs';
 import {sessionPlayer,titledPlayer,titleHolders,recordOnlineResult,prunePlayers,DAY,addChips,chipFields,CPU_INTERRUPTION_CHIPS,ONLINE_WIN_CHIPS} from './player-account.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,expectLedgerKey,settleExpectTransaction,retryExpectPending,markDeletedExpectAccount} from './arena-expect.mjs';
 export const PLAYER_KEY='players-v2';
 export const ACCOUNT_ORIGIN='https://dreixbefehl-collab.github.io';
 export const COOKIE='__Host-zaamd-player';
@@ -66,17 +68,29 @@ export function assignOpeningMusic(rooms,players,now){
  }
  return flags;
 }
-export async function saveGameState(storage,rooms,previous,now,extra={}){
+export async function saveGameState(storage,rooms,previous,now,extra={},expectTest=null){
  const result=await storage.transaction(async tx=>{
   const copy=structuredClone({rooms,previous});
-  const stored=await tx.get(PLAYER_KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
+  const stored=await tx.get(PLAYER_KEY)??[],before=JSON.stringify(stored);let players=prunePlayers(stored,now);
   const interrupted=settleInterruptions(copy.rooms,players,now);
   const recorded=settleResults(copy.rooms,copy.previous,players,now);
   const flags=assignOpeningMusic(copy.rooms,players,now);
+  for(const [k,v] of Object.entries(extra))await tx.put(k,v);
+  if(expectTest){
+   if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id)){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}}
+   let state=await tx.get(EXPECT_ACTIVE_KEY);
+   const settled=await settleExpectTransaction(tx,state,players);state=settled.state;players=settled.players;
+   players=await retryExpectPending(tx,players,state?.id,now);
+   const room=expectTest.nextRoom;
+   if(room&&state?.id!==room.spectatorId){
+    // Refuse to overwrite an unexpected unresolved active match. Finished
+    // pending records are already retained under their own durable key.
+    if(!state?.transactional||state.finish){state={...expectStateForRoom(null,room),transactional:true};await tx.put(EXPECT_ACTIVE_KEY,state);await tx.put(expectLedgerKey(state.id),state)}
+   }
+  }
   const playerChanged=before!==JSON.stringify(players)||recorded||interrupted;
   if(playerChanged)await tx.put(PLAYER_KEY,players);
   if(Object.keys(copy.rooms).length)await tx.put('rooms',copy.rooms);else await tx.delete('rooms');
-  for(const [k,v] of Object.entries(extra))await tx.put(k,v);
   return {count:players.length,flags,rewardRooms:Object.fromEntries(Object.entries(copy.rooms).map(([code,r])=>[code,{interruptionsRecorded:r.interruptionsRecorded,interruptionRewards:r.interruptionRewards,winRewardSeat:r.winRewardSeat}]))};
  });
  for(const [code,flag] of Object.entries(result.flags))if(rooms[code]?.game?.battle)rooms[code].game.battle.specialBgm=flag;

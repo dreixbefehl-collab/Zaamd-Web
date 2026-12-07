@@ -1,0 +1,50 @@
+name: EXPECT Z ARENA prototype
+on:
+  push:
+    branches: [prototype/gamer-arena]
+    paths:
+      - 'arena-*.mjs'
+      - '.github/workflows/arena-prototype.yml'
+      - 'friend-worker.js'
+      - 'rear-line-presence.mjs'
+      - 'player-service.mjs'
+      - 'player-integration.mjs'
+      - 'player-service.test.mjs'
+      - 'player-page.mjs'
+      - 'index.html'
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test arena-release.test.mjs arena-entry.test.mjs arena-watch.test.mjs arena-lobby.test.mjs arena-broadcast.test.mjs arena-live-page.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs arena-expect.test.mjs arena-intro-page.test.mjs
+
+      - run: node player-service.test.mjs
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node arena-live-browser.test.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node arena-intro-browser.test.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node friend-pvp-mobile-ui.test.mjs
+
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8
+      - run: node arena-worker-local.test.mjs
