@@ -3,6 +3,7 @@
 // A durable claim ID and the server-issued guest actor are consumed atomically.
 import {MISSION_WIN_CHIPS,GAMER_UNITS,recordMissionLevel,recordGamerUnit} from './mission-reward-config.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
+import {CPU_WIN_CHIPS} from './player-account.mjs';
 export const TRANSFER_MISSIONS=Object.freeze(Object.keys(MISSION_WIN_CHIPS).filter(k=>MISSION_WIN_CHIPS[k]>0));
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 function levels(value,allowed){
@@ -24,19 +25,25 @@ export async function prepareGuestTransfer(tx,input,token,now){
  if(actor.transferUsed||await tx.get(key))return {error:'guest_transfer_used'};
  return {data,key,list,actor};
 }
+// Shared arithmetic for the server and the browser's registration preview.
+export function guestTransferAmounts(data,missionAmounts,gamerBase){
+ const sum=(levels,base)=>Object.entries(levels).reduce((n,[key,lv])=>n+base(key)*lv*(lv+1)/2,0);
+ const missionAwarded=sum(data.missions,key=>missionAmounts[key]);
+ const gamerAwarded=sum(data.gamer,()=>gamerBase);
+ return {missionAwarded,gamerAwarded,awarded:missionAwarded+gamerAwarded};
+}
 export async function applyGuestTransfer(tx,p,prepared,now){
  const {data,key,list,actor}=prepared;
- let awarded=0;
+ const amounts=guestTransferAmounts(data,MISSION_WIN_CHIPS,CPU_WIN_CHIPS.GAMER);
  for(const [mission,level] of Object.entries(data.missions)){
   recordMissionLevel(p,mission,level);
-  awarded+=MISSION_WIN_CHIPS[mission]*level*(level+1)/2;
  }
  for(const [unit,level] of Object.entries(data.gamer)){
   recordGamerUnit(p,unit,level);
  }
  // Historical balance transfer is not a new monthly competitive earning.
- p.chips+=awarded;
- p.guestTransfer={id:data.id,missions:data.missions,gamer:data.gamer,awarded};
+ p.chips+=amounts.awarded;
+ p.guestTransfer={id:data.id,missions:data.missions,gamer:data.gamer,...amounts};
  actor.transferUsed=true;
  await tx.put(GUEST_KEY,list);
  await tx.put(key,{owner:p.id,at:now});
