@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {createCpuSession} from './friend-cpu.mjs';
+import {newBattle} from './friend-battle.mjs';
 import {cpuEngineSource} from './friend-cpu-engine.mjs';
 import {testPage} from './friend-test-page.mjs';
 import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
@@ -37,7 +38,11 @@ try{
  const g=await frame.evaluate(()=>game);assert.equal(g.units.host,'KNIGHT');assert.equal(g.units.guest,'KING');assert.equal(g.white,'guest');
  assert.equal(await frame.getByText('ジャンケン 第1回').count(),0);
  // Real board DOM with mission-style center overlay, no need to wait for a full match.
- const result=await frame.evaluate(()=>{const root=game;root.phase='battle';root.battle=cpuEngine.newBattle(root.board,{white:'KING',black:'KNIGHT'},cpuAt());renderGame();const b=document.getElementById('pboard');return {thinking:b.dataset.thinking,content:getComputedStyle(b,'::after').content}});
+ const board=Array(35).fill(null);
+ for(const [side,slots] of [['white',[[30,'core_2'],[34,'core_2'],[25,'soldier'],[26,'soldier'],[28,'soldier'],[29,'soldier'],[27,'king'],[31,'servant'],[32,'guard'],[33,'fighter']]],['black',[[0,'core_2'],[4,'core_2'],[5,'soldier'],[6,'soldier'],[8,'soldier'],[9,'soldier'],[7,'knight'],[1,'scholar'],[2,'general'],[3,'officer']]]])for(const [i,k] of slots)board[i]={side,k};
+ const battle=newBattle(board,{white:'KING',black:'KNIGHT'},0);
+ const result=await frame.evaluate(battle=>{game.phase='battle';game.battle=battle;renderGame();const b=document.getElementById('pboard');const first={thinking:b.dataset.thinking,content:getComputedStyle(b,'::after').content};game.battle.turn='black';renderGame();return {...first,ownTurn:document.getElementById('pboard').dataset.thinking}},battle);
+ assert.equal(result.ownTurn,'0');
  assert.equal(result.thinking,'1');assert.match(result.content,/CPU 思考中/);
  assert.deepEqual(errors,[]);assert.equal(claims.length,0);
  console.log('54 direct settings combinations; mobile setup selection, only one ticket on START, no RPS, exact player/CPU units and black side; mission-style thinking overlay passed');
