@@ -11,7 +11,7 @@ test('bottom home link and exactly two permanent arena options',()=>{
  assert.match(linked,/<a class="db-btn db-open friend-open" href="\/arena"><h2>EXPECT Z ARENA<\/h2>/);
  const page=makeArenaPage();assert.match(page,/勝敗を予想しろ！/);assert.match(page,/ひとりでCPU戦・GAMER育成/);assert.match(page,/開催中バトル観戦/);
  assert.match(page,/開催状況を更新/);
- assert.match(page,/<details id="arenaGuide"/);assert.match(page,/<details id="arenaRanking"/);assert.match(page,/現在のEXPECT所持数/);assert.match(page,/勝敗予想のキングになろう！/);assert.match(page,/1日合計50 CHIPまで/);assert.match(page,/10 CHIP返還<br>＋10 EXPECT/);assert.match(page,/20 EXPECT受取/);assert.match(page,/ポイントがなくても観戦/);assert.match(page,/NO CONTEST/);
+ assert.match(page,/<details id="arenaGuide"/);assert.match(page,/<details id="arenaRanking"/);assert.match(page,/現在のEXPECT所持数/);assert.match(page,/勝敗予想のキングになろう！/);assert.match(page,/1日合計50 CHIPまで/);assert.match(page,/10 CHIP返還<br>＋10 EXPECT/);assert.match(page,/10 EXPECT返還<br>＋10 EXPECT/);assert.match(page,/ポイントがなくても観戦/);assert.match(page,/NO CONTEST/);
  assert.ok(page.indexOf('id="arenaLive"')<page.indexOf('id="arenaGuide"'));
  assert.doesNotMatch(page,/<iframe[^>]+src=/);
  assert.doesNotMatch(page,/\/test-api\/|matchApi\(|setInterval\(/);
