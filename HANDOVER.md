@@ -1400,3 +1400,5 @@
 
 
 - 2026-12-07 14:34 JST以降：旧制作チャットが開けなくなったため新チャットで引き継ぎ。main最新3d6d66ff141fe84487815a90fc78994bdfe8bc07を確認。公開CI47755355826 deploy成功、Worker CI47755355754 deploy/account-smoke双方成功、候補CI47754934571 bundle/levels/browserすべて成功をGitHub Actionsから再確認。公開工程は完了。次はユーザーが公式サイトで実機確認（個別HTML試験不要）。実機のLv別強度・KINGの弱さ改善・全MISSIONの実戦はまだ未確認。現状GAMER全ユニット共通解放、各Lv初回5 CHIP、NORMAL/HARD勝利0、対人成立補填2、MISSION基準額×Lv初回のみ。旧データのLv5既クリア判定・個別の未保存学習履歴の完全復元不可。新チャットでは公開済み状態を起点とし、実機フィードバック前に無断で仕様やCPUを変えない。Firebase禁止、無料枠優先、過剰な報酬不正対策は再開しない。本番コード・Worker・既存データはこの引き継ぎ作業で変更していない。
+
+- 2026-12-07 実機スクショ27342/27344：ONLINE内の旧CPU難易度プルダウンと新CPU BATTLE選択が同時表示され、iframeの設定下部が切れる。新画面のみを残す。main 3d6d66ffからfix/online-cpu-setup-displayを作成、HEAD d5e9fd4fa42522034e6d9568a3ebf1e5016e23e3。旧プルダウンを初期HTMLから非表示（新setup時のみ）、初回setup後height通知、GAMERブラウザ関数を元ソースと同一の文字列に固定しWorker bundleの関数toStringによる外部ヘルパー依存を予防。実機の根本原因はまだ特定完了していない。CI47758261999でesbuild keepNamesの束ねた関数と実ONLINE iframeのモバイル表示・高さ・選択・開始時のみ発券、既存レベル/対戦/報酬回帰を検証中。合格後のみmain公開判断。CPU評価・学習規則・CHIP・既存データ・本番は変更なし。
