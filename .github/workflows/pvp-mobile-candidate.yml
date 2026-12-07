@@ -13,7 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node friend-bgm-build.mjs
+      - run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node friend-bgm-build.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12
       - run: |
           export CHROME_BIN="$(command -v google-chrome)"
