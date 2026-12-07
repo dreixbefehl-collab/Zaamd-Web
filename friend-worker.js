@@ -8,7 +8,7 @@ import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.m
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
-import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish} from './arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
@@ -58,6 +58,8 @@ const routes=["match","cancelMatch","create","join","status","ready","leave","ha
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
 const arenaEnabled=env=>rearPublic(env)&&env.ARENA_PREVIEW_ENABLED==='1'&&env.REAR_HOME_PREVIEW==='1'&&env.GAMER_SAFEFOCUS_ENABLED==='1'&&env.LEVEL_SELECT_ENABLED==='1';
+// Explicitly isolated Wrangler test config only; never add to deploy configuration.
+const expectTestEnabled=env=>arenaEnabled(env)&&env.ARENA_EXPECT_TEST_ENABLED==='1';
 const missionWatchEnabled=env=>rearPublic(env)&&env.REAR_MISSION_WATCH_ENABLED==='1';
 // Best-effort isolate cache: the authoritative limit remains in the DO.
 let rearPausedUntil=0;
@@ -148,7 +150,10 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro'].includes(input.input.action)||Object.keys(input.input).some(k=>!['action','id'].includes(k))||(input.input.action==='current'&&Object.keys(input.input).length!==1))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake'].includes(input.input.action))return json({error:'invalid_input'},400);
+        const action=input.input.action,keys=action==='stake'?['action','id','currency','side','amount']:action==='intro'?['action','id']:['action'];
+        if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
+        if(action==='stake'&&!expectTestEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[];
           const actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
@@ -161,9 +166,14 @@ export class FriendRoom extends DurableObject {
           const error=canArenaView(rooms,actor.id,input.input.id,now);
           if(error)return {status:error==='participant'?403:error==='invalid_input'?400:404,body:{error}};
           const stored=await tx.get(EXPECT_ACTIVE_KEY),state=expectStateForRoom(stored,room);
+          if(action==='stake'){
+            if(!session)return {status:403,body:{error:'forbidden'}};
+            const placed=await commitExpectStake(tx,PLAYER_KEY,players,state,actor,input.input,Date.now());
+            return placed.ok?{status:200,body:{accepted:true,stake:placed.stake,wallet:placed.wallet}}:{status:409,body:{error:placed.error}};
+          }
           const opened=openExpectIntro(state,session?actor:null,now);
           if(session&&opened.state!==stored)await tx.put(EXPECT_ACTIVE_KEY,opened.state);
-          return {status:200,body:{...info,profiles:arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,enabled:false}}};
+          return {status:200,body:{...info,profiles:arenaProfiles(room,players),prediction:{eligible:opened.eligible,remainingMs:opened.remainingMs,wallet:opened.wallet??null,enabled:expectTestEnabled(this.env)&&state.transactional===true}}};
         });
         return json(result.body,result.status);
       });
@@ -342,7 +352,7 @@ export class FriendRoom extends DurableObject {
   }
   async save(rooms,previous,now,extra={}){
     if(arenaEnabled(this.env)){const stored=await this.ctx.storage.get(EXPECT_ACTIVE_KEY),next=captureExpectFinish(stored,rooms,previous,now);if(next!==stored){extra[EXPECT_ACTIVE_KEY]=next;const journal=await this.ctx.storage.get(EXPECT_FINISH_KEY),archived=archiveExpectFinish(journal,next);if(archived!==journal)extra[EXPECT_FINISH_KEY]=archived}}
-    const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra);
+    const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectTestEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null);
     if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY])}catch(e){console.warn('arena push failed',String(e))}
     const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity);
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}

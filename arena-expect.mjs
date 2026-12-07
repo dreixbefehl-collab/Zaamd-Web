@@ -37,7 +37,7 @@ export function markExpectViewed(state,playerId){
  return {...state,entries:{...state.entries,[playerId]:{...(prior??{openedAt:null,stake:null}),viewed:true}}};
 }
 export function placeExpect(state,player,input,now){
- if(!eligible(state,player))return fail('ineligible');
+ if(!eligible(state,player)||state.finish)return fail('ineligible');
  const prior=entry(state,player.id),key=currencyKey(input?.currency),amount=input?.amount;
  if(!prior||prior.viewed||prior.stake||!integer(prior.openedAt)||now<prior.openedAt||now-prior.openedAt>=EXPECT_WINDOW_MS)return fail('closed');
  if(!key||!validSide(input?.side)||!Number.isSafeInteger(amount)||amount<=0)return fail('invalid_input');
@@ -128,4 +128,24 @@ export function archiveExpectFinish(journal,state){
  const existing=Array.isArray(journal)?journal:[];
  if(existing.some(e=>e.id===state.id))return journal;
  return [...existing,{id:state.id,startedAt:state.startedAt,finish:state.finish}].slice(-EXPECT_FINISH_LIMIT);
+}
+
+// Isolated test-only transaction ledger. Each match has its own durable key;
+// unsettled liabilities are never dropped when the active slot changes.
+export const expectLedgerKey=id=>'arena-expect-ledger-v1:'+id;
+export async function commitExpectStake(tx,playerKey,players,state,actor,input,now){
+ if(!state?.transactional||!actor)return fail('ineligible');
+ const r=placeExpect(state,actor,input,now);if(!r.ok)return r;
+ const next=players.map(p=>p.id===actor.id?r.player:p);
+ await tx.put(playerKey,next);await tx.put(EXPECT_ACTIVE_KEY,r.state);await tx.put(expectLedgerKey(state.id),r.state);
+ return {ok:true,stake:r.stake,wallet:expectWallet(r.player,now)};
+}
+// Called inside the existing room/account transaction. No external effects and
+// no client outcome. Unclassified finishes remain durable pending records.
+export async function settleExpectTransaction(tx,state,players){
+ if(!state?.transactional||!state.finish||state.settled||state.pendingReason)return {state,players};
+ const result=state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):fail('needs_policy');
+ const next=result.ok?result.state:{...state,pendingReason:result.error};
+ await tx.put(expectLedgerKey(state.id),next);await tx.put(EXPECT_ACTIVE_KEY,next);
+ return {state:next,players:result.ok?result.players:players};
 }

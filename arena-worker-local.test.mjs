@@ -9,7 +9,7 @@ import {join} from 'node:path';
 const dir=await mkdtemp(join(tmpdir(),'zaamd-arena-')),base='http://127.0.0.1:8797';
 const cfg='wrangler-arena.local-test.jsonc',community='wrangler-community.arena-test.jsonc';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1'};
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1',ARENA_EXPECT_TEST_ENABLED:'1'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -23,6 +23,7 @@ async function post(path,body,cookie='',origin=base){
 const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r));return r};
 const call=(s,action,extra={})=>good(post('/test-api/'+action,{code:s.code,token:s.token,...extra}));
 const arena=(cookie,action='current',id)=>post('/arena-api',{action,...(id?{id}:{})},cookie);
+const stake=(cookie,id,amount,side='white',currency='CHIP')=>post('/arena-api',{action:'stake',id,currency,amount,side},cookie);
 const current=async cookie=>(await good(arena(cookie))).body;
 const openSocket=(cookie,id)=>{const ws=new WebSocket(base.replace('http:','ws:')+'/arena-socket?id='+id,{headers:{Cookie:cookie,Origin:base}}),messages=[];ws.on('message',b=>messages.push(JSON.parse(b.toString())));ws.on('error',()=>{});return {ws,messages}};
 async function until(fn){for(let i=0;i<100;i++){const v=fn();if(v)return v;await pause(25)}throw Error('socket event timeout')}
@@ -68,9 +69,9 @@ try{
  assert.equal((await call(first[0],'status')).body.watch.arena,true);
  assert.equal((await arena(viewer,'read',active.id)).status,400); // retired polling route
  assert.equal(await denied(member,active.id),403);
- const intro=(await good(arena(viewer,'intro',active.id))).body;assert.equal(intro.prediction.eligible,false);assert.equal(intro.prediction.enabled,false);assert.deepEqual(Object.keys(intro.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(intro.snapshot,undefined);assert.equal((await arena(member,'intro',active.id)).status,403);
+ const intro=(await good(arena(viewer,'intro',active.id))).body;assert.equal(intro.prediction.eligible,false);assert.equal(intro.prediction.enabled,true);assert.deepEqual(Object.keys(intro.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(intro.snapshot,undefined);assert.equal((await arena(member,'intro',active.id)).status,403);
  const watcher=await good(post('/account-api/register',{name:'観戦検証騎士',password:'arena test watcher 123',agreed:true}));const wc=watcher.cookie.split(';')[0];
- const beforeIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(beforeIntro.prediction.enabled,false);
+ const beforeIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(beforeIntro.prediction.enabled,true);
  const ordinary=await good(post('/rear-watch-api',{action:'read',id:active.id},wc));assert.equal(ordinary.body.snapshot.id,active.id);
  const afterIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(afterIntro.prediction.eligible,false);
  await good(post('/rear-watch-api',{action:'leave',id:active.id},wc));
@@ -116,6 +117,20 @@ try{
  await call(third[1],'leave');await until(()=>accountLive.messages.find(m=>m.type==='board'&&m.snapshot.result));accountLive.ws.close(1000,'viewer_done');await until(()=>nextLive.messages.find(m=>m.type==='board'&&m.snapshot.result));nextLive.ws.close(1000,'viewer_done');assert.deepEqual(await current(viewer),{active:false});
  await call(third[0],'leave');
  assert.deepEqual(await current(viewer),{active:false});
+ // Isolated actual point transaction: earn via real PvP above; never seed a live account.
+ const fourth=await online(await guest(),await guest());await start(fourth);const fourthId=(await current(viewer)).id;
+ assert.equal((await stake(viewer,fourthId,1)).status,403);
+ assert.equal((await stake(member,fourthId,1)).status,409); // no intro yet
+ const wallet=(await good(arena(member,'intro',fourthId))).body.prediction.wallet;assert.equal(wallet.chips,10);
+ assert.equal((await stake(member,fourthId,11)).status,409);assert.equal((await stake(member,fourthId,0)).status,409);
+ const a=await good(stake(member,fourthId,7));assert.equal(a.body.wallet.chips,3);assert.equal(a.body.wallet.chipAllowance,43);
+ assert.equal((await stake(member,fourthId,7)).status,409);assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,3);
+ await good(arena(wc,'intro',fourthId));await good(stake(wc,fourthId,5,'black'));
+ const memberLive=openSocket(member,fourthId);await until(()=>memberLive.messages.find(m=>m.type==='board'));assert.equal((await stake(member,fourthId,1)).status,409);
+ await call(fourth[1],'leave');await until(()=>memberLive.messages.find(m=>m.type==='board'&&m.snapshot.result));memberLive.ws.close(1000,'viewer_done');
+ assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);assert.equal((await good(post('/account-api/profile',{},wc))).body.player.chips,10);
+ await call(fourth[0],'status');assert.equal((await good(post('/account-api/profile',{},member))).body.player.chips,10);await call(fourth[0],'leave');
+ const fifth=await online(await guest(),await guest());await start(fifth);const fifthId=(await current(viewer)).id;const after=(await good(arena(member,'intro',fifthId))).body.prediction.wallet;assert.equal(after.chips,10);assert.equal(after.chipAllowance,43);await call(fifth[1],'leave');await call(fifth[0],'leave');
  console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
 }catch(e){console.error(logs);throw e}
 finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}
