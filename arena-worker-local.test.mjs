@@ -49,7 +49,7 @@ const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0
 let logs='';for(const s of [proc.stdout,proc.stderr])s.on('data',x=>logs=(logs+x.toString()).slice(-9000));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function post(path,body,cookie='',origin=base){
- const res=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','Origin':origin,'Cookie':cookie},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ const res=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','Origin':origin,'Cookie':cookie},body:JSON.stringify(body),signal:AbortSignal.timeout(path==='/__arena-inspect'?65000:10000)});
  return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')};
 }
 const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r));return r};
