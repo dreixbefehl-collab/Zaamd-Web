@@ -7,7 +7,7 @@ const live=JSON.parse(read('./wrangler-live.jsonc'));
 const {vars,...bindings}=live;
 assert.deepEqual(bindings,local,'Production and local Worker definitions must match except release flags');
 assert.equal(live.name,'zaamd-friend');
-assert.deepEqual(vars,{REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HOME_LAUNCH:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1',MISSION05_LEARNING_ENABLED:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1'});
+assert.deepEqual(vars,{REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HOME_LAUNCH:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1',MISSION05_LEARNING_ENABLED:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1'});
 assert.ok(read('./index.html').includes(staticLaunchScript(true)));
 assert.ok(read('./.github/workflows/deploy-friend.yml').includes('deploy --config wrangler-live.jsonc'));
 console.log('Release configuration, unchanged database bindings and canonical homepage transition verified');
