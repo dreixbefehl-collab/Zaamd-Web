@@ -1538,3 +1538,6 @@
 
 
 - 2026-12-07 20:41以降 引き継ぎ再開。正式候補 release/expect-z-arena のCI47811732474は regression/worker/mobile/dry-run 全4ジョブ completed success。mainとの比較は main 39cbec3f60892a422f593b3b0aa376b675da33cd、behind0/ahead201。GmailのCloudflare使用量・上限等の直近7日検索は該当なし（実測値の代替ではない）。Cloudflare直接計測用pluginは検索で見つからず。次は恒久overflow・期限切れ経路の最終点検、Cloudflare本番使用量の確認、NEWS日付、正式反映とデプロイ検証。現段階でmain/本番/実残高変更なし。既存の公開候補・正式gate・無料枠保護を維持。
+
+
+- 2026-12-07 アリーナ公開前の精算例外最終点検。release/expect-z-arena HEAD 66cf9857b18d0d3fc4ac569ed972a112073e9f0d。欠損account/Number.MAX_SAFE_INTEGER超過の場合のみ、終戦証拠・全債務ledger・pending indexの永続化を確認した上でCPU共有枠解放可に変更（精算成功を偽らず、ポイント切捨てなし、未分類/台帳不整合は従来どおり保持）。既存saveで1分2件までのretryに終了済active ledgerも含める。過去ledger再試行は別のactive ledgerを上書きしない。purgeInactive内部helperにも明示arenaExpect時の削除証跡/CPU snapshot削除を追加、セッション期限切れwrite維持。回帰テストに欠損/overflowの保留・枠解放・復元後の一度だけ精算、期限切れaccountを追加。全債務の一括精算は維持（原因不明欠損/恒久overflowは復旧まで保留、部分精算は未実装）。今回の変更後CIは未合格確認。実Cloudflare使用量未確認、main/本番/実残高変更なし。NEWS同時公開、test flag禁止、2CPU戦/日制限維持。次は最新CI全4合格確認と本番使用量/公開判定。
