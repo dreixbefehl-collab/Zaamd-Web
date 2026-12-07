@@ -1598,3 +1598,6 @@
 
 
 - 2026-12-07 更新抑制・画面復元版 3c179f1cbc3b35cf619a74ddedf835e44310a448：ユーザー実機で引っ張り更新が発動しなくなったと報告、改善を確認。公開workflow確認時 [{"id":47837721519,"name":"Mission05 adaptive goal release gate","status":"completed","conclusion":"success"},{"id":47837721602,"name":"Deploy FRIEND Worker","status":"completed","conclusion":"success"},{"id":47837721779,"name":"Deploy website","status":"completed","conclusion":"success"},{"id":47837001417,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。他ブラウザ、途中盤面の復元および通常スクロールの全画面実機確認は未確認。
+
+
+- 2026-12-07 ユーザー実機報告：ARENA CPU BATTLE育成設定画面で左右端のみスクロール可能。直前の更新防止CSSが、内容高に拡張する同一origin iframe内にも適用され親への縦スクロール伝播を遮断していると判断。候補 d7f49d2f8ac83db0981be6f3cd296fbd7eb7b62d：refresh-guard.mjsで最上位同一origin文書にガードが存在する場合のみ子frameのガードstyleを解除。外側の引っ張り更新防止を維持、ARENA/ONLINE CPU埋め込みやREAR LINEにも共通対応。追加通信・勝敗・報酬変更なし。unitで最上位/同一origin保護あり/保護なし/別origin、モバイルChromiumで拡張iframe中心から上下のCDP touch dragと親scrollY、computed overscrollを検証する試験追加。候補CI [{"id":47839384001,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。main 3c179f1cbc3b35cf619a74ddedf835e44310a448のまま、テスト・実機修正後未確認。全4合格後公開し、中央スクロールと引っ張り更新防止の両立をユーザー実機確認。
