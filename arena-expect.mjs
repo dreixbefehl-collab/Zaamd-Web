@@ -109,6 +109,7 @@ export async function lockExpectBeforeBoard(storage,room,actorId){
  if(!room?.arenaBroadcast||!actorId)return;
  const stored=await storage.get(EXPECT_ACTIVE_KEY),state=expectStateForRoom(stored,room),next=markExpectViewed(state,actorId);
  if(next!==stored)await storage.put(EXPECT_ACTIVE_KEY,next);
+ return next;
 }
 
 // Capture terminal evidence while the authoritative room still exists, even when
