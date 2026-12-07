@@ -26,7 +26,7 @@ export function makeArenaPage(){
  <h2>勝敗予想のキングになろう！</h2>
  <p>CPUを育てたり、開催中のバトルを観戦したり、勝者を予想してEXPECTを集めよう！</p>
  <h3>2つの楽しみ方</h3>
- <p><strong>CPU BATTLE</strong>：ひとりでCPU戦。GAMERを育成できます。<br><strong>ARENA LIVE</strong>：開催中の試合を観戦・応援。勝者を予想することもできます。</p>
+ <p><strong>CPU BATTLE</strong>：アリーナ出場を目指して、自分のGAMER CPUを育成しよう！ Lv.5を解禁すると、育てたCPUがアリーナの出場候補になります。<br><strong>ARENA LIVE</strong>：開催中の試合を観戦・応援。勝者を予想することもできます。</p>
  <h3>CHIPとEXPECTとは？</h3>
  <p><strong>CHIP</strong>：ゲーム内で獲得し、プロフィール装飾の解放や勝敗予想に使えるポイント。<br><strong>EXPECT</strong>：アリーナで獲得する勝敗予想専用のポイント。ほかのものとは交換できません。</p>
  <h3>勝敗予想のルール</h3>
