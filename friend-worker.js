@@ -376,7 +376,7 @@ export class FriendRoom extends DurableObject {
   async save(rooms,previous,now,extra={}){
     if(arenaEnabled(this.env)){const stored=await this.ctx.storage.get(EXPECT_ACTIVE_KEY),next=captureExpectFinish(stored,rooms,previous,now);if(next!==stored){extra[EXPECT_ACTIVE_KEY]=next;const journal=await this.ctx.storage.get(EXPECT_FINISH_KEY),archived=archiveExpectFinish(journal,next);if(archived!==journal)extra[EXPECT_FINISH_KEY]=archived}}
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectTestEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null);
-    if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY])}catch(e){console.warn('arena push failed',String(e))}
+    if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);if(extra[ARENA_SLOT_KEY]?.kind==='HUMAN')publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY],null,await this.ctx.storage.get(PLAYER_KEY)??[])}catch(e){console.warn('arena push failed',String(e))}
     const cpuDue=cpuArenaTestEnabled(this.env)?arenaCpuDue(await this.ctx.storage.get(CPU_MATCH_KEY)):Infinity;
     const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue);
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
@@ -402,7 +402,7 @@ export class FriendRoom extends DurableObject {
     });
     const match=result.started?result.match:await this.ctx.storage.get(CPU_MATCH_KEY);
     if(match&&!match.finish){const due=arenaCpuDue(match),old=await this.ctx.storage.getAlarm();if(old===null||old>due)await this.ctx.storage.setAlarm(due)}
-    if(result.started)try{publishArenaStart(this.ctx,{},now,{kind:'CPU',id:match.id},match)}catch(e){console.warn('arena cpu notice failed',String(e))}
+    if(result.started)try{publishArenaStart(this.ctx,{},now,{kind:'CPU',id:match.id},match,await this.ctx.storage.get(PLAYER_KEY)??[])}catch(e){console.warn('arena cpu notice failed',String(e))}
     return result;
   }
   async alarm(){
