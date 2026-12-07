@@ -20,10 +20,16 @@ assert.deepEqual(playerLevelProgress(independent).gamerUnits,{KING:0,KNIGHT:0,EM
 const fight=(unit,level)=>{at+=5000;const r=issueCpuTicket(independent,'GAMER',at,{light:true,level,cpuUnit:unit});assert.ok(r.ticket);assert.equal(r.ticket.cpuUnit,unit);const c=claimCpuClear(independent,r.ticket.id,at+4000);assert.deepEqual(claimCpuClear(independent,r.ticket.id,at+4001),c);assert.equal(c.receipt.cpuUnit,unit);return c.receipt};
 assert.equal(issueCpuTicket(independent,'GAMER',at,{light:true,level:2,cpuUnit:'KING'}).error,'level_locked');
 assert.equal(issueCpuTicket(independent,'GAMER',at,{light:true,level:1,cpuUnit:'INVALID'}).error,'invalid_unit');
-for(let lv=1;lv<=5;lv++){assert.equal(fight('KING',lv).awarded,5);assert.equal(fight('KING',lv).awarded,0)}
+for(let lv=1;lv<=5;lv++){assert.equal(fight('KING',lv).awarded,5*lv);assert.equal(fight('KING',lv).awarded,0)}
 assert.deepEqual(playerLevelProgress(independent).gamerUnits,{KING:5,KNIGHT:0,EMPEROR:0});
 assert.equal(fight('KNIGHT',1).awarded,5);
 assert.equal(fight('EMPEROR',1).awarded,5);
 assert.deepEqual(playerLevelProgress(independent).gamerUnits,{KING:5,KNIGHT:1,EMPEROR:1});
-assert.equal(independent.chips,50);assert.equal(independent.gamerClears,3);
+assert.equal(independent.chips,100);assert.equal(independent.gamerClears,3);
 console.log('Three independent unit progress and first clear rewards, no shared legacy reset or balance deduction passed');
+
+const complete={id:'d'.repeat(32),chips:0};
+for(const cpuUnit of ['KING','KNIGHT','EMPEROR'])for(let level=1;level<=5;level++){at+=5000;const t=issueCpuTicket(complete,'GAMER',at,{light:true,level,cpuUnit}).ticket;assert.equal(claimCpuClear(complete,t.id,at+4000).receipt.awarded,level*5);assert.equal(claimCpuClear(complete,t.id,at+4001).receipt.awarded,level*5);at+=5000;const replay=issueCpuTicket(complete,'GAMER',at,{light:true,level,cpuUnit}).ticket;assert.equal(claimCpuClear(complete,replay.id,at+4000).receipt.awarded,0)}
+assert.equal(complete.chips,225);
+const oldClear={id:'e'.repeat(32),chips:15,gamerUnitClears:{KING:3}};at+=5000;const replayOld=issueCpuTicket(oldClear,'GAMER',at,{light:true,level:3,cpuUnit:'KING'}).ticket;assert.equal(claimCpuClear(oldClear,replayOld.id,at+4000).receipt.awarded,0);assert.equal(oldClear.chips,15);at+=5000;const next=issueCpuTicket(oldClear,'GAMER',at,{light:true,level:4,cpuUnit:'KING'}).ticket;assert.equal(claimCpuClear(oldClear,next.id,at+4000).receipt.awarded,20);assert.equal(oldClear.chips,35);
+console.log('All 15 independent first clears award 225 CHIP total; replay zero; old balances unchanged; next Lv4 awards 20');
