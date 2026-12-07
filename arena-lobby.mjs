@@ -4,7 +4,7 @@ import {testPage} from './friend-test-page.mjs';
 export function arenaRewardBridge(){
  const start=testPage.indexOf('const cpuRewardStorageKey='),end=testPage.indexOf('function updatePractice(active){',start);
  if(start<0||end<=start)throw Error('arena_reward_bridge_anchor');
- return '(()=>{const $=id=>document.getElementById(id),practiceMode=true;'+testPage.slice(start,end)+'})();';
+ return '(()=>{const $=id=>document.getElementById(id),practiceMode=true;'+testPage.slice(start,end)+'window.zaamdArenaRewardInFlight=()=>!!pendingCpuFlight;})();';
 }
 export function arenaHomeLink(html,requestUrl){
  const arenaUrl=new URL('/arena',requestUrl).href;
@@ -40,14 +40,14 @@ export function makeArenaPage(){
  <p class="note">一度盤面を見た試合には予想参加できません。対人放送の開始から5分未満に自主退出・投了で終了した場合はNO CONTESTとなり、使用したポイントが返還されます。5分未満でも正常決着は成立します。</p>
  </div></details>
  <details id="arenaRanking" class="arena-guide"><summary>♛ EXPECT RANKING</summary><div class="arena-guide-content"><p>現在のEXPECT所持数で競おう！</p><p id="arenaRankSelf" hidden></p><ol id="arenaRankRows"></ol><p id="arenaRankStatus" role="status"></p><button id="arenaRankRefresh" type="button">ランキングを更新</button></div></details>
- <button id="arenaBack" type="button" hidden>← ARENA MENU</button>
+ <button id="arenaBack" type="button" hidden>← ARENA MENU</button><p id="arenaBackStatus" class="note" role="status" hidden>報酬を確認中です。処理が終わってから戻ってください。</p>
  <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" allow="autoplay" referrerpolicy="no-referrer"></iframe></section>
  <div id="pendingCpuRewardPanel" hidden><p id="pendingCpuRewardText" role="status"></p><button id="pendingCpuRewardRetry" type="button" hidden>CPU戦の報酬を再確認</button></div>
  <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p id="arenaLiveStatus" role="status">開催状況を確認してください。</p><a id="arenaWatchLink" hidden>放送中の対戦を観戦する</a><button id="arenaLiveRefresh" type="button">開催状況を更新</button><p class="note">放送は開催条件や通信保護の状況により制限される場合があります。</p></section>
  <script>
  ${arenaRewardBridge()}
  (()=>{const $=id=>document.getElementById(id),frame=$('practiceFrame');let mode='menu',battle=false,liveGeneration=0,requested=location.search?new URLSearchParams(location.search).get('broadcast'):null;
- function show(next){mode=next;$('arenaHeading').hidden=next==='solo';$('arenaMenu').hidden=next!=='menu';$('arenaGuide').hidden=next!=='menu';$('arenaRanking').hidden=next!=='menu';$('arenaBack').hidden=next==='menu';$('practiceArea').hidden=next!=='solo';$('arenaWatchPanel').hidden=next!=='live'}
+ function show(next){mode=next;$('arenaBackStatus').hidden=true;$('arenaHeading').hidden=next==='solo';$('arenaMenu').hidden=next!=='menu';$('arenaGuide').hidden=next!=='menu';$('arenaRanking').hidden=next!=='menu';$('arenaBack').hidden=next==='menu';$('practiceArea').hidden=next!=='solo';$('arenaWatchPanel').hidden=next!=='live'}
  let rankLoaded=false,rankBusy=false;async function loadRanking(){if(rankBusy||mode!=='menu')return;rankBusy=true;const status=$('arenaRankStatus'),button=$('arenaRankRefresh');button.disabled=true;status.textContent='ランキングを確認中…';try{const r=await fetch('/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'ranking'})}),d=await r.json();if(!r.ok||!Array.isArray(d.top))throw Error('ranking');const rows=d.top.map(p=>{const li=document.createElement('li');li.textContent=p.name+' ｜ '+p.expect+' EXPECT';return li});$('arenaRankRows').replaceChildren(...rows);$('arenaRankSelf').hidden=!d.self;if(d.self)$('arenaRankSelf').textContent='あなた：'+d.self.expect+' EXPECT'+(d.self.rank?' ｜ '+d.self.rank+'位':' ｜ ランク外');status.textContent=rows.length?'':'まだEXPECT獲得者はいません。';rankLoaded=true}catch{status.textContent='ランキングを取得できませんでした。'}finally{rankBusy=false;button.disabled=false}}
  $('arenaRanking').ontoggle=()=>{if($('arenaRanking').open&&!rankLoaded)void loadRanking()};$('arenaRankRefresh').onclick=()=>void loadRanking();
  $('arenaSolo').onclick=()=>{if(mode!=='menu')return;show('solo');frame.src='/practice?reward=1'};
@@ -55,7 +55,7 @@ export function makeArenaPage(){
  $('arenaLive').onclick=()=>{if(mode==='menu'){show('live');void refreshLive()}};
  $('arenaLiveRefresh').onclick=()=>{if(mode==='live')void refreshLive()};
  if(requested&&/^[0-9a-f-]{36}$/.test(requested)){show('live');void refreshLive()}
- $('arenaBack').onclick=()=>{requested=null;if(mode==='solo'){if(!confirm(battle?'CPU戦を終了してアリーナへ戻りますか？':'報酬の確認が済んでいることを確認し、アリーナへ戻りますか？'))return;frame.removeAttribute('src');battle=false}liveGeneration++;show('menu')};
+ $('arenaBack').onclick=()=>{requested=null;if(mode==='solo'){let state=null;try{state=frame.contentWindow?.zaamdArenaExitState?.()}catch{}if(state?.reward||window.zaamdArenaRewardInFlight?.()){$('arenaBackStatus').hidden=false;return}if((state?state.active:battle)&&!confirm('対戦を中断しますか？'))return;frame.removeAttribute('src');battle=false}liveGeneration++;show('menu')};
  window.addEventListener('message',e=>{if(mode!=='solo'||e.origin!==location.origin||e.source!==frame.contentWindow)return;const d=e.data;if(d?.type==='zaamd-practice-height'&&Number.isFinite(d.height)&&d.height>=0)frame.style.height=Math.max(360,Math.min(5000,Math.ceil(d.height)))+'px';if(d?.type==='zaamd-practice-phase')battle=d.battle===true});
  })();
  </script></main></body></html>`;
