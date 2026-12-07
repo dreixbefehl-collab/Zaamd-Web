@@ -1,0 +1,29 @@
+name: PvP mobile layout candidate
+on:
+  push:
+    branches: [fix/pvp-mobile-layout]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node friend-bgm-build.mjs
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          node friend-pvp-mobile-ui.test.mjs
+          node friend-gamer-bundled-setup.test.mjs
+          node friend-ui.test.mjs
+          node friend-match-ui.test.mjs
+          node friend-separation-ui.test.mjs
