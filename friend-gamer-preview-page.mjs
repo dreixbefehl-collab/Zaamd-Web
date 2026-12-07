@@ -2,12 +2,12 @@
 // Production makeCpuPage and server routes are deliberately unchanged.
 import {makeCpuPage} from './friend-cpu-page.mjs';
 import {createGamerSearchClient} from './friend-gamer-search-client.mjs';
-export function makeGamerPreviewPage({rewards=false}={}){
+export function makeGamerPreviewPage({rewards=false,setup=true}={}){
  let html=makeCpuPage();
  const one=(a,b)=>{if(html.split(a).length!==2)throw Error('preview anchor '+a.slice(0,100));html=html.replace(a,()=>b)};
  one('const createLocalCpu=', 'const gamerClient=('+createGamerSearchClient.toString()+')();let gamerChoice=null,previewStopped=false;const createLocalCpu=');
  one('const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";',rewards?'const rewardEnabled=window.parent!==window&&new URLSearchParams(location.search).get("reward")==="1";':'const rewardEnabled=false;');
- if(!rewards){
+ if(!rewards&&!setup){
   one('let localCpu=null,localDifficulty="HARD"','let localCpu=null,localDifficulty="GAMER"');
   one('<option value="HARD" selected>HARD</option><option value="GAMER">GAMER</option>','<option value="HARD">HARD</option><option value="GAMER" selected>GAMER</option>');
  }
@@ -27,7 +27,7 @@ export function makeGamerPreviewPage({rewards=false}={}){
  try{
   const at=cpuAt(),dialogue=localDialogue(),position=active.gamerPending(at);let v;
   if(position){
-   const label=$("cpuLabel");label.textContent="GAMER 思考中…";label.hidden=false;controls();
+   const label=$("cpuLabel");label.textContent="CPU 思考中…";label.hidden=true;const board=$("pboard");if(board)board.dataset.thinking="1";controls();
    const remaining=position.deadline-at;let finishedAt=at;
    try{
     const result=await gamerClient.search(position,{timeout:Math.max(1,Math.min(85000,remaining))});
@@ -46,5 +46,20 @@ export function makeGamerPreviewPage({rewards=false}={}){
  }finally{if(current===generation){busy=false;controls();if(changed){syncMusic();showResult();finishReward()}}}
 }`);
  one('setInterval(cpuTick,700);','setInterval(cpuTick,700);window.addEventListener("pagehide",()=>{previewStopped=true;generation++;gamerClient.cancel()});');
+ one('</style></head>','#pboard{position:relative}#pboard[data-thinking="1"]::after{content:"CPU 思考中…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;padding:12px 20px;white-space:nowrap;background:rgba(15,23,34,.72);color:#fff6d9;border:1px solid rgba(231,209,158,.75);border-radius:7px;font-size:clamp(18px,5vw,26px);font-weight:bold;letter-spacing:.06em;text-shadow:0 1px 3px #000;pointer-events:none}</style></head>');
+ one('\n const board=document.createElement("div");board.id="pboard";','\n const board=document.createElement("div");board.id="pboard";board.dataset.thinking=String(Number(!b.result&&b.turn!==side));');
+ if(setup){
+  const css='#cpuSetup{padding:16px 12px;margin:8px 0}#cpuSetup h2{color:#e6d4a0;text-align:center;margin:0 0 18px;font-size:20px}#cpuSetup .setup-label{display:block;color:#c9b57f;font-size:12px;margin:14px 0 4px}#cpuSetup .setup-options{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}#cpuSetup button{font-size:13px;padding:12px 3px;margin:0;min-height:44px;background:#202936;border-color:#596274;color:#e4e8ed}#cpuSetup button[aria-pressed="true"]{background:#514327;border-color:#f5dc97;color:#fff4c9;box-shadow:inset 0 0 0 1px #f5dc97}#cpuSetup #cpuStart{margin-top:20px;background:#c9a95e;color:#151b23;font-weight:bold;letter-spacing:.1em;font-size:16px}';
+  const group=(key,label,values)=>'<span class="setup-label">'+label+'</span><div class="setup-options" role="group" aria-label="'+label+'">'+values.map(([v,t,selected])=>'<button type="button" data-cpu-group="'+key+'" data-value="'+v+'" aria-pressed="'+Boolean(selected)+'">'+t+'</button>').join('')+'</div>';
+  const panel='<section id="cpuSetup"><h2>CPU BATTLE</h2>'+group('difficulty','難易度',[['NORMAL','NORMAL'],['HARD','HARD',true],['GAMER','GAMER']])+group('playerUnit','自軍ユニット',[['KING','KING',true],['KNIGHT','KNIGHT'],['EMPEROR','EMPEROR']])+group('cpuUnit','CPUユニット',[['KING','KING'],['KNIGHT','KNIGHT'],['EMPEROR','EMPEROR',true]])+group('side','先攻・後攻',[['white','先攻 WHITE',true],['black','後攻 BLACK']])+'<button type="button" id="cpuStart">BATTLE START</button></section>';
+  one('</style></head>',css+'</style></head>');
+  one('<section id="room" hidden>',panel+'<section id="room" hidden>');
+  one('session=localCpu.session;autoStopped=false;', 'localCpu.configure(cpuSetup,0);session=localCpu.session;autoStopped=false;');
+  one('const current=++generation;', 'const current=++generation;$("cpuSetup").hidden=true;');
+  one('if(game?.phase==="battle"&&!game.battle.result&&!confirm("CPU戦をやり直しますか？"))return;startCpu()', 'if(game?.phase==="battle"&&!game.battle.result&&!confirm("CPU戦をやり直しますか？"))return;openCpuSetup()');
+  one('$("cpuDifficultyBar").hidden=!!liveBattle;', '$("cpuDifficultyBar").hidden=true;');
+  one('$("cpuDifficultyBar").hidden=false;', '$("cpuDifficultyBar").hidden=true;');
+  one('\nstartCpu();','\nconst cpuSetup={difficulty:"HARD",playerUnit:"KING",cpuUnit:"EMPEROR",side:"white"};function openCpuSetup(){gamerClient.cancel();generation++;clearTimeout(resultTimer);game=null;localCpu=null;rewardTicket=null;events=[];$("room").hidden=true;$("game").hidden=true;$("resultOverlay").hidden=true;$("cpuDifficultyBar").hidden=true;$("cpuLabel").hidden=true;$("cpuSetup").hidden=false;sendPractice("zaamd-practice-phase",{battle:false});}for(const b of document.querySelectorAll("[data-cpu-group]"))b.onclick=()=>{const key=b.dataset.cpuGroup;cpuSetup[key]=b.dataset.value;for(const x of document.querySelectorAll("[data-cpu-group]"))if(x.dataset.cpuGroup===key)x.setAttribute("aria-pressed",String(x===b))};$("cpuStart").onclick=()=>{if(starting||busy)return;localDifficulty=cpuSetup.difficulty;$("cpuDifficulty").value=localDifficulty;startCpu()};openCpuSetup();');
+ }
  return html;
 }
