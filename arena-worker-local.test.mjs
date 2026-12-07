@@ -1,0 +1,87 @@
+// Actual isolated Worker + Durable Object; never deploy or access production data.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const dir=await mkdtemp(join(tmpdir(),'zaamd-arena-')),base='http://127.0.0.1:8797';
+const cfg='wrangler-arena.local-test.jsonc',community='wrangler-community.arena-test.jsonc';
+const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_PREVIEW_ENABLED:'1'};
+// Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
+config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
+await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
+const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8797','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+let logs='';for(const s of [proc.stdout,proc.stderr])s.on('data',x=>logs=(logs+x.toString()).slice(-9000));
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function post(path,body,cookie='',origin=base){
+ const res=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','Origin':origin,'Cookie':cookie},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')};
+}
+const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r));return r};
+const call=(s,action,extra={})=>good(post('/test-api/'+action,{code:s.code,token:s.token,...extra}));
+const arena=(cookie,action='current',id)=>post('/arena-api',{action,...(id?{id}:{})},cookie);
+const current=async cookie=>(await good(arena(cookie))).body;
+async function guest(){
+ const r=await fetch(base+'/test?online=1');assert.equal(r.status,200);const c=r.headers.get('set-cookie');assert.ok(c);return c.split(';')[0];
+}
+async function online(a,b){
+ const h=(await good(post('/test-api/match',{},a))).body;assert.equal(h.state,'waiting');
+ const g=(await good(post('/test-api/match',{},b))).body;assert.equal(g.state,'matched');
+ const host=(await good(post('/test-api/match',{token:h.token}))).body.session;
+ assert.equal(host.code,g.session.code);return [host,g.session];
+}
+async function start([h,g]){
+ await call(h,'ready');const ready=(await call(g,'ready')).body;assert.equal(ready.game.phase,'rps');
+ await call(h,'hand',{round:ready.game.round,value:'rock'});await call(g,'hand',{round:ready.game.round,value:'scissors'});
+ await call(h,'unit',{value:'KING'});await call(g,'unit',{value:'KNIGHT'});await call(h,'side',{value:'white'});
+ for(const [index,value] of [[27,'king'],[31,'servant'],[32,'guard'],[33,'fighter']])await call(h,'place',{side:'white',index,value});
+ await call(h,'confirm',{side:'white'});
+ for(const [index,value] of [[7,'knight'],[1,'scholar'],[2,'general'],[3,'officer']])await call(g,'place',{side:'black',index,value});
+ const v=(await call(g,'confirm',{side:'black'})).body;assert.equal(v.game.phase,'battle');return v;
+}
+try{
+ let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
+ const reg=await good(post('/account-api/register',{name:'アリーナ検証騎士',password:'arena local test 123',agreed:true}));
+ const member=reg.cookie.split(';')[0],opponent=await guest(),viewer=await guest();
+ assert.equal((await arena('')).status,401);
+ assert.equal((await post('/arena-api',{action:'current'},viewer,'https://example.invalid')).status,403);
+ assert.deepEqual(await current(viewer),{active:false});
+ // Private FRIEND never acquires the slot.
+ const f=(await good(post('/test-api/create',{},await guest()))).body;
+ const fg=(await good(post('/test-api/join',{code:f.code},await guest()))).body;
+ await start([f,fg]);assert.deepEqual(await current(viewer),{active:false});
+ await call(fg,'leave');await call(f,'leave');
+ const first=await online(member,opponent);
+ assert.deepEqual(await current(viewer),{active:false});
+ const v=await start(first);assert.equal(v.watch.arena,true);
+ const active=await current(viewer);assert.equal(active.active,true);assert.equal(active.kind,'ONLINE');
+ assert.deepEqual(Object.keys(active).sort(),['active','id','kind']);
+ assert.equal((await call(first[0],'status')).body.watch.arena,true);
+ const snapshot=(await good(arena(viewer,'read',active.id))).body;
+ assert.equal(snapshot.snapshot.cells.length,35);assert.equal(snapshot.snapshot.revision,v.game.battle.revision);
+ assert.equal(snapshot.profiles.white.name,'アリーナ検証騎士');
+ assert.deepEqual(Object.keys(snapshot.profiles.white).sort(),['background','comment','icon','name','qa','unit']);
+ assert.equal((await arena(member,'read',active.id)).status,403);
+ await good(arena(viewer,'leave',active.id));
+ // The second match starts while the first occupies the arena.
+ const second=await online(await guest(),await guest()),v2=await start(second);
+ assert.equal(v2.watch.arena,undefined);assert.deepEqual(await current(viewer),active);
+ await call(first[1],'leave');
+ const finished=(await call(first[0],'status')).body;assert.equal(finished.game.battle.result.winner,'white');assert.equal(finished.rewards.win,10);
+ assert.deepEqual(await current(viewer),{active:false}); // no retroactive selection
+ const balance=(await good(post('/account-api/profile',{},member))).body.player;
+ assert.equal(balance.chips,reg.body.player.chips+10);assert.equal(balance.wins,reg.body.player.wins+1);
+ await call(first[0],'status');const again=(await good(post('/account-api/profile',{},member))).body.player;
+ assert.equal(again.chips,balance.chips);assert.equal(again.wins,balance.wins);
+ await call(first[0],'leave');
+ // New start can acquire the free slot despite the old second match continuing.
+ const third=await online(await guest(),await guest());const v3=await start(third);
+ assert.equal(v3.watch.arena,true);const next=await current(viewer);assert.equal(next.active,true);assert.notEqual(next.id,active.id);
+ assert.equal((await call(second[0],'status')).body.watch.arena,undefined);
+ await call(third[1],'leave');assert.deepEqual(await current(viewer),{active:false});
+ await call(third[0],'leave');await call(second[1],'leave');await call(second[0],'leave');
+ assert.deepEqual(await current(viewer),{active:false});
+ console.log('ARENA actual local Worker: private exclusion, immediate acquisition, single slot, no late selection, release/reacquire, public projection, participant lock, exactly-once 10 CHIP and PvP stats passed');
+}catch(e){console.error(logs);throw e}
+finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(community,{force:true})}
