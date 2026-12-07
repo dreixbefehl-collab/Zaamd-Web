@@ -1,4 +1,4 @@
-name: GAMER ARENA prototype
+name: EXPECT Z ARENA prototype
 on:
   push:
     branches: [prototype/gamer-arena]
@@ -15,4 +15,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test arena-entry.test.mjs
+      - run: node --test arena-entry.test.mjs arena-watch.test.mjs
