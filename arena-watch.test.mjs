@@ -112,3 +112,31 @@ test('CPU lifecycle reaches terminal board only by legal moves, failed and timed
  }
  assert.ok(current.finish);assert.equal(current.job,null);assert.equal(current.nextAt,null);assert.equal(current.finish.winner,current.battle.result.reason==='平行線'?null:current.battle.result.winner);
 });
+
+test('CPU scheduler reserves shared slot once, honors online eligibility and budget, and retains terminal liabilities',async()=>{
+ const {tryScheduleArenaCpu,claimStoredArenaCpuTurn,completeStoredArenaCpuTurn,releaseSettledArenaCpu,CPU_MATCH_KEY,CPU_SCHEDULE_KEY,arenaCpuDue,CPU_DAILY_MATCH_LIMIT}=await import('./arena-cpu-scheduler.mjs');
+ const {ARENA_SLOT_KEY,advanceArenaSlot}=await import('./arena-broadcast.mjs');
+ const {arenaEntryConsentKey,arenaEntryUnitKey}=await import('./arena-entry.mjs');
+ const now=1000000,id='00000000-0000-0000-0000-000000000011',token='00000000-0000-0000-0000-000000000012',other='00000000-0000-0000-0000-000000000013';
+ const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
+ const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4}})),visits={a:{at:now},b:{at:now}};
+ for(const p of players){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
+ const input={rooms:{},players,visits,now,id,seed:1,pressureCap:12,random:()=>0};
+ assert.equal((await tryScheduleArenaCpu(tx,{...input,pressureCap:3})).reason,'pressure');
+ const started=await tryScheduleArenaCpu(tx,input);assert.equal(started.started,true);assert.equal(m.get(ARENA_SLOT_KEY).kind,'CPU');assert.equal(m.get(CPU_SCHEDULE_KEY).starts,1);
+ assert.equal((await tryScheduleArenaCpu(tx,input)).reason,'occupied');
+ assert.deepEqual(advanceArenaSlot({},now,new Set(),m.get(ARENA_SLOT_KEY)),m.get(ARENA_SLOT_KEY));
+ assert.equal(await releaseSettledArenaCpu(tx,id,now),false);
+ const due=arenaCpuDue(started.match),claimed=await claimStoredArenaCpuTurn(tx,due,token);assert.ok(claimed.request);assert.equal(m.get(CPU_MATCH_KEY).job.token,token);
+ assert.equal((await claimStoredArenaCpuTurn(tx,due,other)).request,undefined);
+ assert.equal((await completeStoredArenaCpuTurn(tx,id,other,{kind:'resign'},due+1)).accepted,false);
+ const completed=await completeStoredArenaCpuTurn(tx,id,token,legal(claimed.request.position)[0],due+1);assert.equal(completed.accepted,true);assert.equal(completed.match.battle.revision,1);
+ assert.equal((await completeStoredArenaCpuTurn(tx,id,token,legal(claimed.request.position)[0],due+1)).accepted,false);
+ const nextDue=arenaCpuDue(completed.match);await claimStoredArenaCpuTurn(tx,nextDue,other);
+ await completeStoredArenaCpuTurn(tx,id,other,null,nextDue+1);assert.equal(m.get(CPU_MATCH_KEY).finish.kind,'NO_CONTEST');assert.equal(m.get(ARENA_SLOT_KEY).id,id);
+ // The caller is responsible for committing settlement before this release.
+ assert.equal(await releaseSettledArenaCpu(tx,id,nextDue+2),true);assert.equal(m.has(CPU_MATCH_KEY),false);assert.equal(m.get(ARENA_SLOT_KEY),null);
+ assert.equal((await tryScheduleArenaCpu(tx,{...input,now:nextDue+3})).reason,'cooldown');
+ await tx.put(CPU_SCHEDULE_KEY,{day:0,starts:CPU_DAILY_MATCH_LIMIT,nextCheckAt:0,previousPair:[]});
+ assert.equal((await tryScheduleArenaCpu(tx,{...input,now:nextDue+3})).reason,'daily_limit');
+});
