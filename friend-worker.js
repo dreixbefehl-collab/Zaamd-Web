@@ -4,6 +4,8 @@ import { DurableObject } from "cloudflare:workers";
 import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
+import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
+import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
 import {accountPageWithBackground} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
@@ -304,7 +306,7 @@ export class CpuReplayVerifier extends DurableObject {
   // Internal route only, reached after account authentication and ticket lookup.
   // Keep the original proof immutable; process at most one search per request.
   this.gamerProofJob??=createGamerProofJob(this.ctx.storage,engine,b=>gamerSafeFocus(engine,b,{budget:120000}).move);
-  const started=await this.gamerProofJob.start(body.ticket,body.events);
+  const started=body.events===undefined?await this.gamerProofJob.inspect(body.ticket):await this.gamerProofJob.start(body.ticket,body.events);
   if(started.error)return json(started,409);
   await this.ctx.storage.setAlarm(body.ticket.expiresAt);
   if(started.done)return json(started);
@@ -542,7 +544,7 @@ export default {
         }
         if(action==='cpuClaim'){
           if(!cookie)return json({error:'invalid_credential'},401);
-          if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);
+          if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||Object.keys(body).some(k=>!['id','events'].includes(k))||(body.events!==undefined&&(!Array.isArray(body.events)||!body.events.length||body.events.length>5000)))return json({error:'invalid_input'},400);
           const internal=(name,data)=>stub.fetch("https://internal/account/"+name,{method:"POST",body:JSON.stringify(data),headers});
           const ctx=await internal('cpuProofContext',{id:body.id});
           if(!ctx.ok)return ctx;
@@ -551,6 +553,7 @@ export default {
           if(!context.ticket||!context.lease)return json({error:'unavailable'},503);
           const verifier=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName(context.ticket.id));
           const v2=context.ticket.version===2;
+          if(!v2&&body.events===undefined)return json({error:'invalid_input'},400);
           const proof=await verifier.fetch(v2?"https://internal/verify-v2":"https://internal/verify",{method:"POST",body:JSON.stringify({ticket:context.ticket,events:body.events})});
           if(!proof.ok){if(v2&&proof.status===409)return json(await proof.json(),409);return json({error:'unavailable'},503)}
           const result=await proof.json();
@@ -562,7 +565,8 @@ export default {
         return await stub.fetch("https://internal/account/"+action,{method:"POST",body:JSON.stringify(body),headers});
       }catch{return json({error:"unavailable"},503)}
     }
-    if(request.method==="GET"&&path==="/practice")return presencePage(request,env,makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
+    if(request.method==="GET"&&path==="/practice")return presencePage(request,env,env.GAMER_SAFEFOCUS_ENABLED==="1"?makeGamerPreviewPage({rewards:true}):makeCpuPage(),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; worker-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-ancestors 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="GET"&&path==="/rear-mission-watch"){
       if(!missionWatchEnabled(env))return json({error:"not_found"},404);
       return new Response(missionWatchPage,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
