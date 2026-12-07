@@ -39,11 +39,15 @@ try{
  await frame.waitForFunction(()=>document.getElementById('cpuLabel').textContent.includes('思考中'));
  await frame.evaluate(()=>{window.fixtureAt+=12000});
  await pending;
- const after=await frame.evaluate(()=>({battle:game.battle,stopped:previewStopped,localDifficulty}));
+ const after=await frame.evaluate(()=>({battle:game.battle,stopped:previewStopped,localDifficulty,at:cpuAt()}));
  assert.equal(after.localDifficulty,'GAMER');assert.equal(after.stopped,false);
  assert.equal(after.battle.revision,pos.revision+1);
  assert.equal(after.battle.turn,'white');
- assert.equal(after.battle.clock.black,pos.clock.black-(after.battle.startedAt-pos.startedAt));
+ // The next player's startedAt includes a presentation delay, not CPU time.
+ assert.equal(after.battle.clock.black,pos.clock.black-(after.at-pos.startedAt));
+ assert.ok(after.battle.startedAt>=after.at);
+ assert.ok(after.at-pos.startedAt>=12000);
+ assert.deepEqual(Object.fromEntries(Object.keys(expected.move).map(k=>[k,after.battle.lastAction[k]])),expected.move);
  assert.ok((await page.evaluate(()=>ticks))-before>=3);
  assert.equal(await frame.evaluate(()=>!!rewardTicket),false);
  assert.ok(!requests.some(x=>x.includes('/account-api/')||x.includes('/test-api/')));
