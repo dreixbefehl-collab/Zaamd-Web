@@ -85,6 +85,7 @@ export function makeGamerPreviewPage({rewards=false,setup=true,levels=setup}={})
    one('rewardApi("cpuTicket",{difficulty:localDifficulty})','rewardApi("cpuTicket",{difficulty:localDifficulty,...(localDifficulty==="GAMER"?{level:activeGamerLevel}:{})})');
    one('rewardTicket=v.ticket;rewardStatus=','rewardTicket=v.ticket;if(localDifficulty==="GAMER"&&Number.isInteger(v.ticket.cleared)){serverGamerCleared=v.ticket.cleared;gamerProgress.syncCleared(serverGamerCleared)}rewardStatus=');
    one('if(v.ok&&Number.isInteger(v.receipt?.awarded)){$("cpuRewardResult").textContent=', 'if(v.ok&&Number.isInteger(v.receipt?.awarded)){if(localDifficulty==="GAMER"&&!gamerWinRecorded&&Number.isInteger(v.receipt.cleared)){gamerWinRecorded=true;gamerProgress.win(activeGamerLevel,gamerTrace);serverGamerCleared=v.receipt.cleared;gamerProgress.syncCleared(serverGamerCleared)}$("cpuRewardResult").textContent=');
+   one('"+"+v.receipt.awarded+" CHIP 獲得！　所持 "+v.receipt.chips+" CHIP"','v.receipt.awarded?("+"+v.receipt.awarded+" CHIP 獲得！　所持 "+v.receipt.chips+" CHIP"):"CLEAR・報酬受取済"');
   }
   one('<span class="setup-label">自軍ユニット</span>','<div id="gamerLevelSelect" hidden><span class="setup-label">CPU LEVEL</span><div class="setup-options" id="gamerLevelButtons"></div></div><span class="setup-label">自軍ユニット</span>');
   one('</style></head>','#gamerLevelButtons button{min-height:48px}#gamerLevelButtons small{display:block;font-size:9px;line-height:1.1}#gamerLevelButtons button:disabled{opacity:.4}</style></head>');
