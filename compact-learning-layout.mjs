@@ -64,5 +64,8 @@ export function withCompactLearning(html,mode){
   html=html.replace(anchor,anchor+'<div class="compact-training-tools">').replace('戦闘SE ON</button><div id="trStatus">','戦闘SE ON</button><button class="db-btn" id="trReset">最初から</button></div><div id="trStatus">');
   html=html.replace('<div id="trBoard"></div><p id="trText" aria-live="polite"></p>','<p id="trText" aria-live="polite"></p><div id="trBoard"></div>').replace('<p id="trHint" aria-live="polite"></p><button class="db-btn" id="trReset">最初から</button>','<p id="trHint" aria-live="polite"></p>');
  }else throw Error('compact_learning_mode');
- return html.replace('</head>',css+'</head>').replace('</body>',script+'</body>');
+ // Mission level selection expects exactly one original </style> marker.
+ if(mode==='mission'&&html.includes('</style>'))html=html.replace('</style>',css.slice(css.indexOf('>')+1,-8)+'</style>');
+ else html=html.replace('</head>',css+'</head>');
+ return html.replace('</body>',script+'</body>');
 }
