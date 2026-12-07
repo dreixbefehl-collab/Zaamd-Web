@@ -94,7 +94,7 @@ try{
   await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.reload();await page.locator('#arenaMenu').waitFor();await context.close();
  }
 
- // REAR LINE uses real nested roster/chat scroll areas inside the home iframe.
+ // REAR LINE uses a real nested roster scroll area inside the home iframe.
  {
   const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
   const roster=Array.from({length:12},(_,i)=>({name:'TEST '+i,icon:'guest',online:true,status:'waiting',comment:'Test player'}));
@@ -109,7 +109,8 @@ try{
   assert.equal(await frame.locator('html').evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
   assert.equal(await list.evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
-  assert.equal(await frame.locator('#rearChatList').evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
+  assert.equal(await frame.locator('#rearChat').count(),1); // Current comment form, not the retired chat list.
+  assert.equal(await frame.locator('#rearChatList').count(),0);
   await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
   const rect=await list.boundingBox();assert.ok(rect&&rect.height>100);
   const cdp=await context.newCDPSession(page),x=Math.round(rect.x+rect.width/2),from=Math.round(rect.y+rect.height-20),to=Math.round(rect.y+20);
