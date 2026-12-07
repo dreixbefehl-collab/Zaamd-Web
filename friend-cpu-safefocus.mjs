@@ -80,7 +80,7 @@ export function gamerSafeFocus(E,root,{budget=120000}={}){
   if(evaluations.size<8000)evaluations.set(k,v);return v;
  }
  const legal=s=>s.result?[]:E.legal(s);
- function child(s,m){const result=E.applyBattle(s,s.turn,m,s.startedAt,s.revision);if(!result.state)throw Error('legal transition mismatch');return {id:JSON.stringify(m),move:m,state:result.state}}
+ function child(s,m){const result=E.applyKnownLegalBattle(s,s.turn,m,s.startedAt);if(!result.state)throw Error('legal transition mismatch');return {id:JSON.stringify(m),move:m,state:result.state}}
  function children(s){return legal(s).map(m=>child(s,m))}
  function* leafChildren(s,preferred){const moves=legal(s);moves.sort((a,b)=>Number(JSON.stringify(b)===preferred)-Number(JSON.stringify(a)===preferred));for(const m of moves)yield child(s,m)}
  const target=root.score.white>=1.5&&root.score.black>=1.5&&legal(root).length<=24?6:5;
