@@ -9,7 +9,7 @@ test('start notice caps, public payload, own match exclusion and dedup',()=>{
  assert.deepEqual(mine.messages,[]);assert.deepEqual(other.messages,[{type:'arena-start',id,kind:'ONLINE',players:{white:{name:'名無しの騎士',icon:'guest'},black:{name:'名無しの騎士',icon:'guest'}}}]);
 });
 test('notification script parses, nonblocking, no poll',()=>{
- const html=withArenaStartNotice('<body></body>');assert.match(html,/放送開始！/);assert.match(html,/観戦する/);assert.match(html,/pointer-events:none/);assert.match(html,/new WebSocket/);assert.doesNotMatch(html,/setInterval|fetch\(/);new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+ const html=withArenaStartNotice('<body></body>');assert.match(html,/放送開始！/);assert.match(html,/観戦する/);assert.ok(html.includes("a.href=location.origin+'/arena-intro#'"));assert.match(html,/pointer-events:none/);assert.match(html,/new WebSocket/);assert.doesNotMatch(html,/setInterval|fetch\(/);new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 });
 
 test('CPU notification projects only names and icons, full names and no private information',()=>{
