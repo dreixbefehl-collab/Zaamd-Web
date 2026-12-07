@@ -1,0 +1,25 @@
+name: Gamer safeFocus full match acceptance
+on:
+  push:
+    branches: [qa/gamer-safefocus]
+    paths:
+      - .github/workflows/gamer-safefocus-match.yml
+      - friend-cpu-safefocus-match.test.mjs
+permissions:
+  contents: read
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [white, black]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node friend-cpu-safefocus-match.test.mjs
+        env:
+          SIDE: ${{ matrix.side }}
