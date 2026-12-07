@@ -69,3 +69,21 @@ assert.deepEqual(backing.get('players-v2'),[legacyKing,{...otherKing,name:'Zar1.
 backing.clear();backing.set('players-v2',[{...legacyKing,gamerClears:0}]);assert.equal(await restoreOwnerKingClear(storage),'not_matched');
 assert.deepEqual(backing.get('players-v2'),[{...legacyKing,gamerClears:0}]);
 console.log('Confirmed legacy KING clear restoration only, unique account, no extra chips, idempotent and no downgrade passed');
+
+{
+ const {newExpectMatch,EXPECT_ACTIVE_KEY,expectLedgerKey,settleExpectTransaction}=await import('./arena-expect.mjs');
+ backing.clear();
+ const time=now+100*day;
+ const r=await accountRequest(storage,'register',{name:'削除試験',password,agreed:true},time);
+ assert.equal(r.status,200);
+ const id=backing.get('players-v2')[0].id;
+ const state={...newExpectMatch('delete-match',time,{white:id,black:'survivor'}),transactional:true,finish:{result:{winner:'black',reason:'王冠3'},finishedAt:time+1000}};
+ backing.set(EXPECT_ACTIVE_KEY,state);backing.set(expectLedgerKey(state.id),state);
+ backing.set('players-v2',[...backing.get('players-v2'),{id:'survivor',name:'残存',chips:10,expect:0,lastActive:time,sessions:[]}]);
+ const removed=await accountRequest(storage,'delete',{confirm:true},time+1000,r.session,{arenaExpect:true});
+ assert.equal(removed.status,200);assert.equal(backing.get('players-v2').length,1);
+ assert.deepEqual(backing.get(EXPECT_ACTIVE_KEY).deletedAccounts,[id]);
+ const settled=await storage.transaction(async tx=>settleExpectTransaction(tx,await tx.get(EXPECT_ACTIVE_KEY),await tx.get('players-v2')));
+ assert.equal(settled.state.settled.kind,'DECIDED');assert.equal(settled.players[0].expect,5);
+ console.log('ARENA confirmed account deletion preserves remaining reward settlement');
+}
