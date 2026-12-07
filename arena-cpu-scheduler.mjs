@@ -2,7 +2,7 @@
 // serialization boundary and a storage transaction. Never wait for search there.
 import {ARENA_SLOT_KEY,reserveArenaCpu,releaseArenaCpu,activeArenaSlot} from './arena-broadcast.mjs';
 import {newArenaCpuMatch,claimArenaCpuTurn,finishArenaCpuTurn,failArenaCpuTurn} from './arena-cpu-match.mjs';
-import {ARENA_UNITS,arenaEntryConsentKey,arenaEntryUnitKey,selectArenaCpuPair} from './arena-entry.mjs';
+import {ARENA_UNITS,arenaEntryUnitKey,selectArenaCpuPair} from './arena-entry.mjs';
 import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,newExpectMatch,expectLedgerKey,settleExpectTransaction} from './arena-expect.mjs';
 export const CPU_MATCH_KEY='arena-cpu-match-v1',CPU_SCHEDULE_KEY='arena-cpu-schedule-v1';
 // Conservative prototype limits; not account-wide Cloudflare consumption metrics.
@@ -25,14 +25,12 @@ export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,p
  const entries={};
  // Only online, server-eligible owners; per-unit storage avoids a giant value.
  for(const p of candidates){
-  const consent=await tx.get(arenaEntryConsentKey(p.id));
-  if(consent?.enabled!==true)continue;
   const units={};
   for(const unit of ARENA_UNITS)if(p.gamerUnitClears?.[unit]>=4){
    const saved=await tx.get(arenaEntryUnitKey(p.id,unit));
    if(saved?.entry?.evidence?.length)units[unit]=saved.entry;
   }
-  entries[p.id]={enabled:true,units};
+  entries[p.id]={units};
  }
  const pair=selectArenaCpuPair(candidates,visits,entries,now,{previousPair:meta.previousPair,random});
  if(!pair){await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_RECHECK_MS});return {started:false,reason:'no_pair'}}
