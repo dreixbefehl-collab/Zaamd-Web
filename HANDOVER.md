@@ -1453,3 +1453,5 @@
 - 2026-12-07 FRIEND新版盤面候補CI47779050337 job146493262531 success。FRIENDの320×640/360×740/393×780、ONLINE・REAR LINE、既存CPU/対人UI回帰合格。mainを39cbec3f60892a422f593b3b0aa376b675da33cdへ非force反映（変更3ファイル、LOCAL/index.html未変更）。ARENA候補にも同一friend-test-page.mjsを取り込み、HEAD32639709c5142424a2421ebfbdb4a7457acef99c。FRIEND新版の本番CIは未確認、実機対人確認も未実施。次工程ARENA専用観戦画面、出場通知、NICEとEXPECT基礎。未完成ARENAをmainへ入れていない。
 
 - 2026-12-07 FRIEND新版本番CI47779297977 deploy/account-smoke、Pages47779298219 deploy成功確認。ARENA制作再開：arena-live-page.mjs専用観戦画面（黒上白下・共有盤面描画・観戦者横スクロール・NICE準備中）、ゲート付き/arena-watch、/arena-api read/leave既存lease/通信保護、選出roomのみread。公開情報投影name/icon/comment/unit/qa/backgroundのみ（既存publicQA/backgroundFields使用、戦績/ID非公開）。競技者watch.arenaによる中央出場通知3.5秒（操作妨害なし、読込中同一room一度）、入口説明追加。CI47779962383 snapshot job146496250830 success、mobile job146496251197 failure。HEAD d4c56d2a5df2889ca96696c2a0acf89da2680309。既存観戦3席/15秒/日次制限の暫定流用、NICE実動/EXPECT受付・閲覧履歴/全員通知/演出BGM/CPU自動開催/報酬未実装。Worker実通信・実機未検証。ARENA本番未公開、main変更なし。次はmobile結果、NICE・通知とEXPECT最小プロフィール受付。
+
+- 2026-12-07 ARENA mobile CI47779962383初回失敗の実測：320×640でNICE下端636px・戻る下端676px、戻るが画面外。盤面幅算定の予約縦幅220→270pxへ修正、HEAD b483f58667e6e87614fac4ae0d81521a1558cf92。再試験の結果確認待ち。本番変更なし。
