@@ -19,8 +19,8 @@ try{
   if(url.origin!=='https://setup.invalid')return r.abort();
   if(url.pathname==='/parent')return r.fulfill({contentType:'text/html',body:'<iframe src="/practice?reward=1"></iframe>'});
   if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeGamerPreviewPage({rewards:true})});
-  if(url.pathname==='/account-api/profile')return r.fulfill({json:{levelProgress:{gamer:2},progressOwner:'a'.repeat(32)}});
-  if(url.pathname==='/account-api/cpuTicket'){const t=r.request().postDataJSON();tickets.push(t);return r.fulfill({json:{ticket:{id:'a'.repeat(32),version:3,seed:123,difficulty:t.difficulty,level:t.level,cleared:2,expiresAt:Date.now()+3600000}}})}
+  if(url.pathname==='/account-api/profile')return r.fulfill({json:{levelProgress:{gamer:2,gamerUnits:{KING:2,KNIGHT:0,EMPEROR:0}},progressOwner:'a'.repeat(32)}});
+  if(url.pathname==='/account-api/cpuTicket'){const t=r.request().postDataJSON();tickets.push(t);return r.fulfill({json:{ticket:{id:'a'.repeat(32),version:3,seed:123,difficulty:t.difficulty,level:t.level,cpuUnit:t.cpuUnit,cleared:2,expiresAt:Date.now()+3600000}}})}
   if(url.pathname==='/account-api/cpuClear'){claims.push(r.request().postDataJSON());return r.fulfill({json:{receipt:{awarded:5,chips:5}}})}
   return r.abort();
  });
@@ -36,7 +36,7 @@ try{
  await frame.locator('#gamerLevelButtons [data-level="1"]').click();assert.equal(await frame.locator('#gamerLevelButtons [data-level="4"]').isDisabled(),true);
  assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await frame.locator('#cpuStart').click();await frame.waitForFunction(()=>!starting&&!busy&&game?.phase==='placement'&&game.placing==='black');
- assert.deepEqual(tickets,[{difficulty:'GAMER',level:1}]);assert.equal(await frame.locator('#cpuSetup').isVisible(),false);
+ assert.deepEqual(tickets,[{difficulty:'GAMER',level:1,cpuUnit:'KING'}]);assert.equal(await frame.locator('#cpuSetup').isVisible(),false);
  const g=await frame.evaluate(()=>game);assert.equal(g.units.host,'KNIGHT');assert.equal(g.units.guest,'KING');assert.equal(g.white,'guest');
  assert.equal(await frame.getByText('ジャンケン 第1回').count(),0);
  // Real board DOM with mission-style center overlay, no need to wait for a full match.
