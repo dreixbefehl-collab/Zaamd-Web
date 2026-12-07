@@ -6,7 +6,7 @@ const css="#lcBoard{position:relative}#lcBoard[data-thinking=\"1\"]::after{conte
 const supported=new Set(['mission02','mission03','mission04','mission06','mission07','mission08','mission08win']);
 function exact(s,a,b){if(s.split(a).length!==2)throw Error('mission_growth_template_changed:'+a);return s.replace(a,()=>b)}
 export function withMissionGrowth(html,id,{legacy=false}={}){if(!supported.has(id))return html;
- html=exact(html,'function cpuChoose(){','const missionGrowthId='+JSON.stringify(id)+';\n'+(['mission07','mission08','mission08win'].includes(id)&&!legacy?mission08Source:source)+'\nfunction cpuChoose(){return growthChoose()}\nfunction growthBaselineChoose(){');
+ html=exact(html,'function cpuChoose(){','const missionGrowthId='+JSON.stringify(id)+';\n'+(['mission06','mission07','mission08','mission08win'].includes(id)&&!legacy?mission08Source:source)+'\nfunction cpuChoose(){return growthChoose()}\nfunction growthBaselineChoose(){');
  html=exact(html,'function setup(){','function setup(){growthBegin();');
  html=exact(html,'function finish(w,why){','function finish(w,why){growthFinish(w,why);');
  html=exact(html,'function cpuAct(){','function cpuAct(){');
