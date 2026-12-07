@@ -1,11 +1,6 @@
 name: Mission 08 isolated device preview
 on:
-  push:
-    branches: [qa/mission08-device]
-    paths:
-      - mission08-device*
-      - wrangler-mission08-device.jsonc
-      - .github/workflows/mission08-device.yml
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
