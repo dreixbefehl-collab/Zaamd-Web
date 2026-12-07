@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,classifyHumanExpect,captureExpectFinish,archiveExpectFinish,expectRanking} from './arena-expect.mjs';
+import {newExpectMatch,expectWallet,openExpectIntro,markExpectViewed,placeExpect,settleHumanExpect,settleCpuExpect,classifyHumanExpect,captureExpectFinish,archiveExpectFinish,expectRanking} from './arena-expect.mjs';
 const start=1000,make=()=>newExpectMatch('match',start,{white:'white',black:'black'}),player=(id,chips=100,expect=20)=>({id,chips,expect,monthlyChip:{month:'test',earned:19}});
 const stake=(state,p,currency,amount,side,now=2000)=>placeExpect(openExpectIntro(state,p,now).state,p,{currency,amount,side},now);
 test('one 30 second intro, viewed lock survives reopen and participants cannot stake',()=>{
@@ -59,4 +59,22 @@ test('EXPECT rank uses current balance only, positive active accounts, bounded t
  players.push({...player('zero',999999,0),name:'Zero',createdAt:0,lastActive:now},{...player('expired',0,999),name:'Old',createdAt:0,lastActive:0});
  const r=expectRanking(players,now,'id11');assert.equal(r.top.length,10);assert.deepEqual(r.top[0],{rank:1,name:'P0',expect:20});assert.deepEqual(r.self,{rank:12,expect:9});assert.equal(expectRanking(players,now,null).self,null);assert.deepEqual(expectRanking(players,now,'zero').self,{rank:null,expect:0});
  players[0].expect=1;assert.equal(expectRanking(players,now).top[0].name,'P1');assert.doesNotMatch(JSON.stringify(r),/monthlyChip|id11|chips/);
+});
+
+test('CPU owners are excluded from prediction, winner only gets five EXPECT, spectators settle identically',()=>{
+ let state={...make(),kind:'CPU'},players=[player('white'),player('black'),player('chip'),player('expect'),player('wrong')];
+ assert.equal(openExpectIntro(state,players[0],2000).eligible,false);
+ assert.equal(openExpectIntro(state,players[1],2000).eligible,false);
+ for(const [i,currency,amount,side] of [[2,'CHIP',10,'white'],[3,'EXPECT',7,'white'],[4,'EXPECT',4,'black']]){
+  const r=stake(state,players[i],currency,amount,side);assert.ok(r.ok);state=r.state;players[i]=r.player;
+ }
+ const finish={kind:'DECIDED',winner:'white',reason:'王冠3',finishedAt:3000};
+ const r=settleCpuExpect(state,players,finish);assert.ok(r.ok);
+ assert.deepEqual(r.players.map(p=>[p.chips,p.expect]),[[100,25],[100,20],[100,30],[100,27],[100,16]]);
+ assert.ok(settleCpuExpect(r.state,r.players,finish).alreadySettled);
+ for(const reason of ['cpu_search_failed','cpu_search_timeout','平行線']){
+  const cancelled=settleCpuExpect(state,players,{kind:'NO_CONTEST',winner:null,reason,finishedAt:3000});
+  assert.ok(cancelled.ok);assert.deepEqual(cancelled.players.map(p=>[p.chips,p.expect]),Array(5).fill([100,20]));
+ }
+ assert.equal(settleCpuExpect(state,players,{...finish,reason:'unverified'}).ok,false);
 });
