@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import * as E from './friend-battle.mjs';
 import {gamerSafeFocus} from './friend-cpu-safefocus.mjs';
 import {createCpuSession} from './friend-cpu.mjs';
@@ -18,10 +19,14 @@ console.log(JSON.stringify({endMove:e.move,result:n.result}));
 
 // Ensure search adapter and validated public transition agree for every
 // candidate across successive legal moves, both sides and terminal rounds.
+const prior=await import('data:text/javascript;base64,'+Buffer.from(execFileSync('git',['show','b70ea147c29fad3582be8344923a35bde4bb8cb7:friend-battle.mjs'])).toString('base64'));
+const expected={white:{12000:[{kind:'move',a:31,b:22},-276,2],120000:[{kind:'move',a:27,b:16},98,3]},black:{12000:[{kind:'merge',a:2,b:7},-131,2],120000:[{kind:'move',a:1,b:12},-129,4]}}[own][budget];
+if(expected)assert.deepEqual([r.move,r.score,r.completedDepth],expected,'preserve measured search decisions');
 let state=structuredClone(b);
 for(let ply=0;ply<12&&!state.result;ply++){
  const actions=E.legal(state);assert.equal(!!E.legal(state,true).length,!!actions.length);
- for(const m of actions)assert.deepEqual(E.applyKnownLegalBattle(state,state.turn,m,state.startedAt),E.applyBattle(state,state.turn,m,state.startedAt,state.revision));
+ assert.deepEqual(actions,prior.legal(state));
+ for(const m of actions){const next=prior.applyBattle(state,state.turn,m,state.startedAt,state.revision);assert.deepEqual(E.applyKnownLegalBattle(state,state.turn,m,state.startedAt),next);assert.deepEqual(E.applyBattle(state,state.turn,m,state.startedAt,state.revision),next)}
  const m=actions[(ply*17+7)%actions.length];if(!m)break;
  state=E.applyBattle(state,state.turn,m,state.startedAt,state.revision).state;
 }
