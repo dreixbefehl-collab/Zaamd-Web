@@ -8,7 +8,7 @@ import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.m
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
-import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake,expectLedgerKey,ownExpectReceipt} from './arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake,expectLedgerKey,ownExpectReceipt,expectRanking} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles} from './arena-broadcast.mjs';
 import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
@@ -150,10 +150,10 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake','receipt','ranking'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action,keys=action==='stake'?['action','id','currency','side','amount']:['intro','receipt'].includes(action)?['action','id']:['action'];
         if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
-        if(['stake','receipt'].includes(action)&&!expectTestEnabled(this.env))return json({error:'not_found'},404);
+        if(['stake','receipt','ranking'].includes(action)&&!expectTestEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[];
           const actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
@@ -166,6 +166,7 @@ export class FriendRoom extends DurableObject {
           }
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0)return {status:429,body:{error:'arena_protection'}};
+          if(action==='ranking')return {status:200,body:expectRanking(players,now,session?actor.id:null)};
           const rooms=await tx.get('rooms')??{};
           const room=currentArenaBroadcast(rooms,now),info=arenaBroadcastInfo(room,now);
           if(input.input.action==='current')return {status:200,body:info};
