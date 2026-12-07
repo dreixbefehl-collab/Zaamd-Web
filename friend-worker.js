@@ -277,7 +277,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1'});
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectTestEnabled(this.env)});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
