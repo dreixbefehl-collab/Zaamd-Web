@@ -11,7 +11,7 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 export const MISSION_FILES=Object.freeze(['mission.html','mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html']);
 function previewNavigation(html,origin){
  // Rewrite only the exact same-site navigation references, not art, BGM or rules.
- return html.replace(/(href=|location\.(?:replace|assign)\(|routeUrl=w==='white'\?|:)(['"])(index\.html|mission(?:0[2-8](?:win)?)?\.html)(?=[?#'"])/g,(all,attr,quote,file)=>attr+quote+esc(origin+(file==='index.html'?'/rear-home':'/rear-mission/'+file)));
+ return html.replace(/(href=|location\.(?:(?:replace|assign)\(|href\s*=\s*)|routeUrl=w==='white'\?|:)(['"])(index\.html|mission(?:0[2-8](?:win)?)?\.html)(?=[?#'"])/g,(all,attr,quote,file)=>attr+quote+esc(origin+(file==='index.html'?'/rear-home':'/rear-mission/'+file)));
 }
 function infoLinks(html,origin){
  return html.replace(/href="(news|sound)\.html(?=[#"])/g,(_,file)=>'href="'+esc(origin+'/rear-info/'+file+'.html'));
