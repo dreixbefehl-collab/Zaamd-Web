@@ -65,6 +65,7 @@ export async function completeStoredArenaCpuTurn(tx,id,token,move,now){
 export async function releaseSettledArenaCpu(tx,id,now){
  const match=await tx.get(CPU_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY);
  if(!match?.finish||match.id!==id||slot?.kind!=='CPU'||slot.id!==id)return false;
+ const ledger=await tx.get(expectLedgerKey(id));if(ledger?.id!==id||!ledger.settled)return false;
  const meta=schedule(await tx.get(CPU_SCHEDULE_KEY),now);
  await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_BETWEEN_MATCHES_MS});
  await tx.put(ARENA_SLOT_KEY,releaseArenaCpu(slot,id));await tx.delete(CPU_MATCH_KEY);return true;
