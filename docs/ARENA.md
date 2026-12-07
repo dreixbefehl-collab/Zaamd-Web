@@ -39,3 +39,5 @@ User approved starting this project. Keep production ONLINE, MISSION, CHIP, and 
 
 ## Current implementation
 The snapshot module is a local foundation, not yet connected to an authenticated endpoint, WATCH UI or live match. `verifiedCleared` must eventually be supplied by authenticated account data; the function alone is not proof of ownership. No new paid service. No deployed feature.
+
+- CPU WATCH core added in `arena-watch.mjs`: both sides use shared placement transitions, existing NORMAL/HARD policy or injected existing GAMER search, immutable separate evidence, legal move validation, official terminal states, cancellation. Tests include nine formations, complete NORMAL/HARD games and two real GAMER Lv1 worker turns. Prototype uses a logical elapsed time (default 1000ms per turn), not yet a live display clock. Browser controller, worker cancellation, animations, sound and actual mobile UI still to be connected. No network or account writes.
