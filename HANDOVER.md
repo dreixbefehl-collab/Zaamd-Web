@@ -1583,3 +1583,6 @@
 
 
 - 2026-12-07 ユーザー公開指示。自動出場・オンライン5人条件統合版 a446c685d5c69bd8c6837458e053a68fef26ccc7 の候補CI47832262657（regression/worker/mobile/dry-run）全4成功。main 743a3dd3c43c721b96bd9bdd29fc48c54f1ad891から期待SHA付き非force fast-forward成功。公開workflow確認時 [{"id":47832773819,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47832773748,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47832262657,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。デプロイ終了および公開後実機確認はまだ未確認。次はWorker/Pages/MISSION gateの完了確認、公開後検証、HANDOVER更新。日2試合、5分間隔、無料枠保護、報酬・既存育成記録の保護を維持。
+
+
+- 2026-12-07 22:45頃 自動出場/5人条件版a446c685d5c69bd8c6837458e053a68fef26ccc7のWorker47832773819、Pages47832773748とも公開成功確認。ユーザー実機でARENA CPU BATTLE設定画面から戻る際に不必要なブラウザconfirm報告。arena-lobby.mjsにbattle falseでも報酬確認confirmを必ず表示する実装を確認。ユーザー了承により候補 5446b69a302f14cec4ee5b8f2dd8b42566c45b0d で設定画面/終了済は確認なしで戻る、対戦開始中/配置中/対戦中のみ『対戦を中断しますか？』、子iframeのrewardSentまたは親のpendingCpuFlight中は戻る操作を止めてインライン案内、未確定報酬は従来の親保留パネルから再確認可能。同期的な子状態getterを追加し既存phase messageをfallbackに利用、追加通信なし。報酬処理・ポイント・ゲームルール変更なし。単体テストで確認なし/中断確認/子親報酬処理中の戻り防止を追加。候補CI [{"id":47834599437,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。本番mainはa446c685d5c69bd8c6837458e053a68fef26ccc7のまま、実機修正後は未確認。次は候補全4合格後に公開とデプロイ確認。
