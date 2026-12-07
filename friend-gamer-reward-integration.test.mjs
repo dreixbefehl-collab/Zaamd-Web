@@ -9,8 +9,8 @@ function memory(){
  const db=new Map();
  return {db,async get(k){return structuredClone(db.get(k))},async put(k,v){db.set(k,structuredClone(v))},async transaction(fn){const copy=new Map(db);const result=await fn({get:async k=>structuredClone(copy.get(k)),put:async(k,v)=>copy.set(k,structuredClone(v))});db.clear();for(const [k,v] of copy)db.set(k,v);return result}};
 }
-const now=100000,players=[],reg=await registerPlayer(players,'Gamer統合試験','test password',now),store=memory();
-await store.put('players-v2',players);
+const now=100000,players=[],reg=await registerPlayer(players,'難易度試験','test password',now),store=memory();
+assert.ok(reg.session,JSON.stringify(reg));await store.put('players-v2',players);
 const call=(action,input,at,opts={gamerOnly:true})=>accountRequest(store,action,input,at,reg.session,opts);
 for(const difficulty of ['NORMAL','HARD'])assert.equal((await call('cpuTicket',{difficulty},now+1000)).body.error,'reward_disabled');
 const issued=await call('cpuTicket',{difficulty:'GAMER'},now+2000);
