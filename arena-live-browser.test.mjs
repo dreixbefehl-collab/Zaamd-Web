@@ -73,14 +73,22 @@ try{
   const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
   await context.route('**/*',async route=>{const u=new URL(route.request().url());
    if(u.origin==='https://arena.test'&&u.pathname==='/arena')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard(makeArenaPage())});
-   if(u.origin==='https://arena.test'&&u.pathname==='/practice')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard('<html><head></head><body>CPU setup</body></html>')});
+   if(u.origin==='https://arena.test'&&u.pathname==='/practice')return route.fulfill({contentType:'text/html; charset=utf-8',body:withRefreshGuard('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0}main{height:1100px}</style></head><body><main>CPU setup</main><script>parent.postMessage({type:"zaamd-practice-height",height:1150},location.origin)</script></body></html>')});
    if(u.origin==='https://arena.test'&&u.pathname==='/arena-api')return route.fulfill({contentType:'application/json',body:JSON.stringify({active:false})});
    return route.abort();
   });
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/arena');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
   await page.locator('#arenaSolo').click();await page.waitForURL('**/arena?view=solo');await page.reload();await page.locator('#practiceArea').waitFor();
-  assert.equal(await page.frameLocator('#practiceFrame').locator('body').textContent(),'CPU setup');
+  assert.equal(await page.frameLocator('#practiceFrame').locator('main').textContent(),'CPU setup');
+  await page.waitForFunction(()=>document.querySelector('#practiceFrame').getBoundingClientRect().height===1150);
+  assert.equal(await page.frameLocator('#practiceFrame').locator('html').evaluate(el=>getComputedStyle(el).overscrollBehaviorY),'auto');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
+  // Touch drag starts in the middle of the expanded iframe, not the page margins.
+  const cdp=await context.newCDPSession(page);
+  async function drag(from,to){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:180,y:from}]});for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:180,y:Math.round(from+(to-from)*i/12)}]});await page.waitForTimeout(20)}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
+  await page.evaluate(()=>scrollTo(0,0));await drag(540,180);await page.waitForFunction(()=>scrollY>100);
+  const scrolled=await page.evaluate(()=>scrollY);await drag(180,540);await page.waitForFunction(previous=>scrollY<previous-80,scrolled);await cdp.detach();
   await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.locator('#arenaLive').click();await page.waitForURL('**/arena?view=live');await page.reload();await page.locator('#arenaWatchPanel').waitFor();
   await page.locator('#arenaBack').click();await page.waitForURL('**/arena');await page.reload();await page.locator('#arenaMenu').waitFor();await context.close();
  }
