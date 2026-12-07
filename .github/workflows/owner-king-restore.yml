@@ -1,0 +1,19 @@
+name: Owner KING clear restoration acceptance
+on:
+  push:
+    branches: [fix/owner-king-clear]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node player-service.test.mjs
+          node level-select-reward.test.mjs
+          node player-cpu-light-reward.test.mjs
+          node --check friend-worker.js
