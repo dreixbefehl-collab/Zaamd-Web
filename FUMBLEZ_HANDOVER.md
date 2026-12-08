@@ -120,6 +120,8 @@
 
 - 2026-12-09 決着SE：ツァームドWeb版battle-effects.jsのSE一覧とLOCAL勝敗画面には専用勝敗SEなし。Android本編未確認。ユーザー了承によりFUMBLEZも決着専用SEを廃止、最後の撃破音と余韻を維持してWIN表示。engine.testに白黒勝利時無音/撃破音維持の試験追加。最新候補8a4229f3b18b02dda54aa4954e2200f2cb094afd、前候補3096d4d... run48088187583 engine/browser/sound合格、Worker試験中。未公開。
 
+- 2026-12-09 直前候補3096d4d7b6168901dc1670bdbedeab027acd39fa run48088187583 全4job合格。最終候補8a4229f3b18b02dda54aa4954e2200f2cb094afdは決着音削除と試験追加のみの差分確認済、engine/sound合格、browser/Worker試験進行中。PR #17をsquash merge成功、main 5f2b24e9a73fb52a1d5ae9f31a388ac702b5b675。公開工程開始、完了未確認。Pages・Worker両方の公開成功を確認後、実機の演出とSEをユーザーに確認してもらう。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
