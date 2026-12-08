@@ -117,7 +117,12 @@ function renderCards(frame){
    c.cell.classList.toggle('active',!finished&&state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
    c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&(frame.kind==='impact'||!frame.impactPlayed)&&frame.duration>0);
    c.cell.classList.toggle('hp-loss',e?.type==='damage'&&e.to===u.id&&frame.kind==='event'&&kind==='machine');
-   c.cell.classList.toggle('pilot-active',pilotEvent&&e.source===u.id&&kind==='pilot');
+   const activating=pilotEvent&&e.source===u.id&&kind==='pilot'&&!u.destroyed;
+   c.cell.classList.toggle('pilot-active',activating);
+   c.cell.classList.remove('pilot-burst');
+   if(activating&&['ability','conversion'].includes(e.type)&&frame.duration>0){
+    void c.cell.offsetWidth;c.cell.classList.add('pilot-burst');
+   }
    if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
