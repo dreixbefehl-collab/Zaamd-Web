@@ -1753,3 +1753,5 @@
 - 2026-12-08 MISSION拡大最終候補023e42db04e3068bc23819066ab06d595efab09c CI47978343912全4成功（mobile147181250167、dry-run147181250451、worker147181250470、regression147181250543）。mainとの差分2ファイル、ahead4/behind0、候補先端一致を確認し旧main48f39725をexpected_shaとして非force更新成功。公開ワークフロー確認時：[{"id":47978913351,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":47978913210,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":47978343912,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。本番公開完了未確認。次はWorker/Pages両成功と実機確認。ユーザー要望により極端な端末向けの追加改修は終了、公開優先。長いエラー出力は表示しない。
 
 - 2026-12-08 MISSION拡大版main023e42db04e3068bc23819066ab06d595efab09c、Worker本番47978913351 deploy147183161884/account-smoke147184526095とも成功。Pages47978913210確認時：[{"name":"deploy","status":"in_progress","conclusion":null,"steps":["Wait for Pages artifact metadata"]}]。MISSION実機確認はユーザー側未実施。追加改修なし。
+
+- 2026-12-08 13:02 JST ユーザー実機画像27412/27414でMISSION02盤面拡大とガイド/戻る/観戦同段・音声/画面設定の整列、勝利条件・CPU Lv.4・投了表示を確認。ユーザー「おおきくなった！」。Pages47978913210：[{"name":"deploy","status":"completed","conclusion":"success"}]。全機種保証ではないが今回の通常スマホ拡大修正は実機で確認済み。追加工事なし。
