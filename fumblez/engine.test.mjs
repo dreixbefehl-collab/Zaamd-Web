@@ -480,3 +480,25 @@ test('public card reference matches engine machine stats, forms and copy limits'
  }
  const rules=JSON.stringify(RULE_SECTIONS);for(const term of ['各3機まで','FORM BREAK','30秒間','1日50','初期HPを超えて','3個＞2個＞1個＞3個'])assert.ok(rules.includes(term),term);
 });
+
+import {EXPECT_PENDING_KEY,expectLedgerKey,retryExpectPending} from '../arena-expect.mjs';
+test('Fumblez settlement failure preserves debt and releases shared slot only with durable index',async()=>{
+ const now=1000000,id='abcdef12-1234-1234-1234-abcdef123456',players=['a','b','c'].map(id=>({id,name:id,chips:100,expect:20}));
+ const store=new Map([['players',players]]),tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
+ const pair={black:{owner:'a',team:[{},{},{},{}]},white:{owner:'b',team:[{},{},{},{}]}};
+ const match=buildFumblezMatch({id,pair,now,seed:19,players});assert.ok(match);
+ assert.equal((await reserveFumblezMatch(tx,{rooms:{},match,now})).started,true);
+ assert.equal((await openFumblezPrediction(tx,players[2],id,match.introAt)).eligible,true);
+ assert.equal((await stakeFumblezPrediction(tx,'players',players[2],id,{currency:'CHIP',amount:5,side:match.winner},match.introAt+1)).ok,true);
+ const stored=await tx.get('players');const c=stored.find(p=>p.id==='c');c.expect=Number.MAX_SAFE_INTEGER;await tx.put('players',stored);
+ const pending=await settleFumblezMatch(tx,'players',match.finishAt);
+ assert.deepEqual(pending,{settled:false,deferred:true,reason:'balance_limit'});
+ assert.equal(await tx.get(ARENA_SLOT_KEY),null);assert.equal(await tx.get(FUMBLEZ_MATCH_KEY),undefined);
+ assert.deepEqual(await tx.get(EXPECT_PENDING_KEY),[id]);assert.equal((await tx.get(expectLedgerKey(id))).finish.winner,match.winner);
+ assert.equal((await tx.get('players')).find(p=>p.id==='c').chips,95);
+ const repaired=await tx.get('players');repaired.find(p=>p.id==='c').expect=20;
+ const after=await retryExpectPending(tx,repaired,id,match.finishAt+60000);
+ assert.equal(after.find(p=>p.id==='c').chips,100);assert.equal(after.find(p=>p.id==='c').expect,25);
+ assert.deepEqual(await tx.get(EXPECT_PENDING_KEY),[]);
+ assert.deepEqual(await retryExpectPending(tx,after,id,match.finishAt+120000),after);
+});
