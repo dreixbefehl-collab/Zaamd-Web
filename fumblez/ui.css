@@ -56,3 +56,5 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @keyframes defeat-face{0%{visibility:visible}40%,100%{visibility:hidden}}
 @keyframes defeat-back{0%{opacity:0}40%,100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp,.card-cell.dead.flip-out::after{animation:none}}
+
+.entry-explained{align-items:start;gap:9px 6px}.entry-explained>div{min-width:0;display:grid;gap:4px}.entry-explained button{width:100%;min-height:36px;padding:5px 3px;line-height:1.35}.entry-explained small{display:block;font-size:11px;line-height:1.45;color:#d3c6ad;padding:0 2px}.entry-explained>div:nth-child(3) button{font-weight:700}
