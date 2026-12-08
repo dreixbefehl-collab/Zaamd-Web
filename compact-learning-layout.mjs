@@ -68,7 +68,8 @@ const script=String.raw`<script id="zaamd-compact-learning-script">document.addE
   const b=board.getBoundingClientRect(),p=page.getBoundingClientRect();if(!b.width||!b.height)return;
   // Use the measured actual header, command and hint heights; never shrink below usable cells.
   const chrome=Math.max(0,p.top+window.scrollY)+Math.max(0,p.height-b.height)+6;
-  const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight);
+  const bottom=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zaamd-extra-bottom'))||0;
+  const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight)-bottom;
   const available=Math.max(training?200:250,Math.floor((viewport-chrome-5)*5/7));
   const width=Math.min(420,Math.floor(page.clientWidth),available);
   if(page.style.getPropertyValue('--learning-board')!==width+'px')page.style.setProperty('--learning-board',width+'px');
@@ -76,7 +77,7 @@ const script=String.raw`<script id="zaamd-compact-learning-script">document.addE
  function schedule(){if(!raf)raf=requestAnimationFrame(fit)}
  const observer=new ResizeObserver(schedule);observer.observe(page);for(const el of page.children)observer.observe(el);
  const mutation=new MutationObserver(schedule);mutation.observe(page,{attributes:true,attributeFilter:['hidden','class'],childList:true,subtree:true,characterData:true});if(training)mutation.observe(training,{attributes:true,attributeFilter:['hidden']});
- window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);schedule();
+ window.addEventListener('zaamd-screen-change',schedule);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);schedule();
 },{once:true});</script>`;
 export function withCompactLearning(html,mode){
  if(mode==='mission'){
