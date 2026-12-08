@@ -407,6 +407,11 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
     }
     if(/追加ダイス|EXTRA ROLL/.test(status))p.wrong.push('obsolete wording');
     if(status==='命中判定！ 6はFumble！')p.hitLabel=true;
+    const bursts=[...board.querySelectorAll('.pilot-burst')];
+    if(bursts.length){
+     if(bursts.length!==1||bursts[0].dataset.kind!=='pilot'||!bursts[0].classList.contains('pilot-active')||bursts[0].classList.contains('dead'))p.wrong.push('invalid pilot burst');
+     else if(getComputedStyle(bursts[0]).animationName==='pilot-lift')p.pilotBurst=true;
+    }
     const hit=board.querySelector('.card-cell.hit');
     if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
     const loss=board.querySelector('.hp-loss');
@@ -416,7 +421,7 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
    }).observe(board,{attributes:true,childList:true,subtree:true,characterData:true});
   });
   await page.locator('#start').click();await page.locator('#speed').selectOption('4');
-  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead&&window.cinematic.hitLabel,{},{timeout:90000});
+  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead&&window.cinematic.hitLabel&&window.cinematic.pilotBurst,{},{timeout:90000});
   assert.deepEqual(await page.evaluate(()=>window.cinematic.wrong),[]);assert.deepEqual(errors,[]);
   await page.locator('#exit').click();
  }finally{await page.close();}
