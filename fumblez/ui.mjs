@@ -232,5 +232,87 @@ $('entrySave').onclick=()=>entryAction('save');
 $('entryEnable').onclick=()=>entryAction('enable');
 $('entryDisable').onclick=()=>entryAction('disable');
 $('entryRefresh').onclick=()=>entryAction('read');
-renderEditor();
-if(entryEnabled)entryAction('read');
+const watchMode=document.body.dataset.arenaWatch==='1';
+if(watchMode)startWatch();else{renderEditor();if(entryEnabled)entryAction('read');}
+function startWatch(){
+ const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let cursor=0,configs=null,profiles=null,watchTimer=null,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
+ const request=async(input)=>{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({...input,id})});const data=await r.json();if(!r.ok)throw Error(data.error||'通信エラー');return data;};
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const schedule=ms=>{clearTimeout(watchTimer);if(!finished&&!stopping&&!document.hidden)watchTimer=setTimeout(()=>void poll(),Math.max(100,ms));};
+ const hidePrediction=()=>{$('watchPrediction').hidden=true;clearInterval(clock);clock=null;};
+ function updateChoice(){
+  for(const side of ['black','white'])$(side==='black'?'watchBlack':'watchWhite').setAttribute('aria-pressed',String(chosen===side));
+  const limit=$('watchCurrency').value==='CHIP'?Math.min(wallet?.chips??0,wallet?.chipAllowance??0):wallet?.expect??0;
+  $('watchAmount').max=String(limit);
+  const n=Number($('watchAmount').value);
+  $('watchConfirm').disabled=stakeBusy||!chosen||!Number.isSafeInteger(n)||n<1||n>limit||performance.now()>=deadline;
+ }
+ function prediction(p,remaining){
+  if(skipped||!p?.eligible||remaining<=0||p.receipt?.accepted)return;
+  wallet=p.wallet;deadline=performance.now()+Math.min(remaining,p.remainingMs);
+  $('watchWallet').textContent='CHIP '+wallet.chips+'（本日残り '+wallet.chipAllowance+'） ｜ EXPECT '+wallet.expect;
+  $('watchBlack').textContent=profiles.black.name;$('watchWhite').textContent=profiles.white.name;
+  $('watchPrediction').hidden=false;
+  const tick=()=>{const left=Math.max(0,deadline-performance.now());$('watchClock').textContent='残り '+Math.ceil(left/1000)+' 秒';updateChoice();if(left<=0)hidePrediction();};
+  clearInterval(clock);clock=setInterval(tick,250);tick();
+ }
+ function init(d){
+  configs=d.cards;profiles=d.profiles;state=initialPlayback(configs);revealed=null;setupBoard();render();
+  const labels=document.querySelectorAll('.teams strong');labels[0].textContent=profiles.black.name+' / BLACK';labels[1].textContent=profiles.white.name+' / WHITE';
+  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');
+  $('exit').textContent='ARENAへ';$('exit').onclick=()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();location.href=location.origin+'/arena';};
+  $('pause').hidden=true;$('again').hidden=true;$('watchRefresh').hidden=true;
+ }
+ async function applyEvents(d){
+  if(!configs)init(d);
+  const items=d.events??[];
+  if(items.length&&!started){started=true;hidePrediction();$('status').textContent='BATTLE START';}
+  const elapsed=d.serverNow-d.startsAt;
+  const quick=reduced||document.hidden||!cursor&&elapsed>8000;
+  const battle={configs,events:items.map(x=>x.event)};
+  for(const frame of frames(battle,{reducedMotion:quick})){
+   if(stopping||frame.kind==='finish')break;
+   state=applyFrame(state,frame);render(frame);
+   if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration));}
+   previousFrame=frame;
+  }
+  cursor=d.nextCursor;
+  if(d.phase==='finished'&&d.winner){
+   finished=true;hidePrediction();bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
+   $('status').textContent=profiles[d.winner].name+' WIN！';$('victoryTeam').textContent=d.winner.toUpperCase()+' TEAM';$('victoryName').textContent=profiles[d.winner].name;
+   $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;se.play('finish');
+   try{const receipt=await request({action:'receipt'});if(receipt.accepted){$('watchReceipt').hidden=false;$('watchReceipt').textContent=receipt.outcome==='CORRECT'?'的中！ ＋'+receipt.stake.amount+' EXPECT':receipt.outcome==='INCORRECT'?'不的中':receipt.outcome==='NO_CONTEST'?'返還': '精算結果を確認中';}}catch{}
+  }
+ }
+ async function poll(){
+  if(busy||finished||stopping||document.hidden)return;busy=true;$('watchRefresh').hidden=true;
+  try{
+   const d=await request({action:configs?'fumblez-view':'intro',...(configs?{cursor}:{})});
+   if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
+   if(!configs)init(d);
+   const remaining=d.startsAt-d.serverNow;
+   if(remaining>0){
+    $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';
+    if(d.phase==='intro'){busy=false;schedule(d.introAt-d.serverNow+50);return;}
+    if(!skipped&&!d.prediction){const p=await request({action:'intro'});prediction(p.prediction,p.startsAt-p.serverNow);}else prediction(d.prediction,remaining);
+    schedule(remaining+100);
+   }else{hidePrediction();await applyEvents(d);if(!finished)schedule(6000);}
+  }catch(e){$('status').textContent='放送確認：'+e.message;$('watchRefresh').hidden=false;}
+  finally{busy=false;}
+ }
+ $('watchBlack').onclick=()=>{chosen='black';updateChoice();};$('watchWhite').onclick=()=>{chosen='white';updateChoice();};
+ $('watchCurrency').onchange=updateChoice;$('watchAmount').oninput=updateChoice;
+ $('watchOnly').onclick=()=>{skipped=true;hidePrediction();se.unlock();bgm.start();};
+ $('watchConfirm').onclick=async()=>{if($('watchConfirm').disabled)return;stakeBusy=true;updateChoice();$('watchFeedback').textContent='受付中…';
+  try{const d=await request({action:'stake',side:chosen,currency:$('watchCurrency').value,amount:Number($('watchAmount').value)});if(!d.accepted)throw Error('未確認');skipped=true;hidePrediction();se.unlock();bgm.start();$('status').textContent='予想受付完了';}
+  catch(e){try{const receipt=await request({action:'receipt'});if(receipt.accepted){skipped=true;hidePrediction();$('status').textContent='予想受付完了';}else $('watchFeedback').textContent='受付できませんでした：'+e.message;}catch{$('watchFeedback').textContent='受付結果を確認できません。再接続してください。';skipped=true;hidePrediction();}}
+  finally{stakeBusy=false;updateChoice();}
+ };
+ $('watchRefresh').onclick=()=>void poll();
+ window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);bgm.stop();se.stop();}else if(!finished&&!stopping)void poll();});
+ $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
+ if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';return;}
+ void poll();
+}
