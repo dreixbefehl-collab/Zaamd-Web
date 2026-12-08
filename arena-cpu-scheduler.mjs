@@ -12,7 +12,7 @@ export const CPU_DAILY_MATCH_LIMIT=2,CPU_MIN_ONLINE=5,CPU_RECHECK_MS=60000,CPU_B
 const dayAt=t=>Math.floor(t/86400000);
 const fresh=(p,v,now)=>{const at=Number.isInteger(v)?v:v?.at;return Number.isSafeInteger(at)&&at<=now&&now-at<300000&&now-p.lastActive<180*86400000&&p.arenaOptOut!==true};
 function schedule(old,now){return {...old,day:dayAt(now),starts:old?.day===dayAt(now)?old.starts:0,nextCheckAt:old?.nextCheckAt??0,previousPair:old?.previousPair??[]}}
-export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,pressureCap,random=Math.random}){
+export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,pressureCap,random=Math.random,probe=false}){
  const stored=await tx.get(ARENA_SLOT_KEY),active=activeArenaSlot(rooms,now,stored);
  if(active)return {started:false,reason:'occupied'};
  const current=await tx.get(CPU_MATCH_KEY),expect=await tx.get(EXPECT_ACTIVE_KEY);
@@ -39,7 +39,8 @@ export async function tryScheduleArenaCpu(tx,{rooms,players,visits,now,id,seed,p
   entries[p.id]={units};
  }
  const pair=selectArenaCpuPair(candidates,visits,entries,now,{previousPair:meta.previousPair,random});
- if(!pair){await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_RECHECK_MS});return {started:false,reason:'no_pair'}}
+ if(!pair){if(!probe)await tx.put(CPU_SCHEDULE_KEY,{...meta,nextCheckAt:now+CPU_RECHECK_MS});return {started:false,reason:'no_pair'}}
+ if(probe)return {started:false,available:true};
  const reserved=reserveArenaCpu(rooms,now,stored,id);
  if(!reserved.acquired)return {started:false,reason:'occupied'};
  const match=newArenaCpuMatch({id,pair,now,seed});

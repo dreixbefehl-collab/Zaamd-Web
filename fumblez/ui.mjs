@@ -1,0 +1,411 @@
+import {normalizeDraft} from './arena-entry.mjs';
+import {createBattleSe,frameSounds} from './se.mjs';
+import {createBattleBgm} from './bgm.mjs';
+import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame} from './playback.mjs';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
+const $=id=>document.getElementById(id);
+const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
+let bgmEnabled=true;
+try{bgmEnabled=localStorage.getItem('fumblez.bgm')!=='off';}catch{}
+function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
+$('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;try{localStorage.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
+syncBgm();
+const se=createBattleSe();
+let seEnabled=true,previousFrame=null;
+try{seEnabled=localStorage.getItem('fumblez.se')!=='off';}catch{}
+function syncSe(){se.setEnabled(seEnabled);$('seToggle').textContent=seEnabled?'SE ON':'SE OFF';$('seToggle').setAttribute('aria-pressed',String(seEnabled));}
+$('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock();};
+syncSe();
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+const blank=()=>Array.from({length:4},()=>({}));
+const key='fumblez.cpu.drafts.v1';
+let drafts={black:blank(),white:blank()},editing='white';
+try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts=saved;}catch{}
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}refreshEntryPanel();};
+const setError=s=>{$('error').textContent=s;};
+function select(items,current,callback){
+ const n=el('select');for(const [value,label,disabled] of items){const o=el('option',null,label);o.value=value;o.disabled=!!disabled;n.append(o);}
+ n.value=current??'';n.addEventListener('change',()=>callback(n.value));return n;
+}
+function field(name,node){const l=el('label',null,name);l.append(node);return l;}
+function allocationEditor(title,value,write,labels=['1個','2個','3個']){
+ const wrap=el('div','alloc'),head=el('div','alloc-head'),toggle=el('input');toggle.type='checkbox';toggle.checked=Array.isArray(value);toggle.setAttribute('aria-label',title+'を固定');
+ head.append(el('span',null,title),el('span',null,'固定'),toggle);wrap.append(head);
+ const box=el('div','alloc-counts'),out=el('output');wrap.append(box);
+ let vals=Array.isArray(value)?value.slice():[3,3,4];
+ const inputs=labels.map((label,i)=>{
+  const n=el('input');n.type='number';n.min='0';n.max='10';n.step='1';n.value=String(vals[i]);n.setAttribute('aria-label',title+' '+label);
+  n.addEventListener('input',()=>{vals[i]=n.value===''?NaN:Number(n.value);update();});box.append(field(label,n));return n;
+ });
+ box.append(out);
+ function update(){const valid=vals.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&vals.reduce((a,b)=>a+b,0)===10;out.textContent='合計 '+vals.reduce((a,b)=>a+b,0)+' / 10';out.classList.toggle('invalid',!valid);box.hidden=!toggle.checked;write(toggle.checked?vals.slice():null);}
+ toggle.addEventListener('change',update);box.hidden=!toggle.checked;out.textContent='合計 '+vals.reduce((a,b)=>a+b,0)+' / 10';
+ return wrap;
+}
+const permutations=[];
+function perm(prefix,rest){if(!rest.length){permutations.push(prefix);return;}for(const n of rest)perm([...prefix,n],rest.filter(x=>x!==n));}
+perm([],[0,1,2,3]);
+function renderEditor(){
+ const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing==='white'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
+ $('slots').replaceChildren();setError('');
+ team.forEach((s,i)=>{
+  const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
+  for(const [prop,names,title] of [['machine',M,'機体'],['pilot',P,'パイロット']]){
+   const other=team.filter((_,j)=>j!==i).map(x=>x[prop]);
+   const choices=[['','RANDOM'],...Object.entries(names).map(([k,v])=>{const limit=cardLimit(prop,k),used=other.filter(x=>x===k).length;return [k,limit>1?v+'（'+(used+(s[prop]===k?1:0))+'/'+limit+'）':v,used>=limit];})];
+   const picker=select(choices,s[prop],value=>{if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
+   block.append(field(title,picker));
+  }
+  if(s.machine&&MACHINES[s.machine]){const m=MACHINES[s.machine];block.append(el('p',null,'HP '+m.hp+' / DF '+m.df+' / SP '+m.sp));}
+  if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
+  const details=el('details');details.append(el('summary',null,'戦闘設定'));
+  const targets=[['','RANDOM'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];
+  details.append(field('攻撃対象の優先順位',select(targets,s.target?.join(','),v=>{s.target=v?v.split(',').map(Number):null;save();})));
+  if(s.machine!=='knight')details.append(allocationEditor('通常ダイス配分',s.dice,v=>{s.dice=v;save();}));
+  if(!s.machine||s.machine==='knight'){
+   details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;save();},['壱式','弐式','参式']));
+   ['壱式','弐式','参式'].forEach((name,j)=>details.append(allocationEditor(name+' ダイス配分',s.formDice?.[j],v=>{s.formDice??=[null,null,null];s.formDice[j]=v;save();})));
+  }
+  block.append(details);$('slots').append(block);
+ });
+}
+$('whiteTab').onclick=()=>{editing='white';renderEditor();};
+$('blackTab').onclick=()=>{editing='black';renderEditor();};
+$('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
+let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
+const formNames=['壱式','弐式','参式'];
+const cardPath=cardImage;
+function cardCell(u,kind){
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp');
+ img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
+ img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,page:null});return cell;
+}
+function setupBoard(){
+ cells=new Map();$('board').replaceChildren();
+ for(let i=0;i<4;i++){
+  const b=state.units['black:'+i],w=state.units['white:'+i];
+  $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
+ }
+}
+function renderCards(frame){
+ const e=frame?.event;
+ for(const u of Object.values(state.units)){
+  for(const kind of ['pilot','machine']){
+   const c=cells.get(u.id+':'+kind);
+   const page=kind==='pilot'?PILOT_PAGES[u.pilot]:MACHINE_PAGES[u.machine][u.machine==='knight'?u.form-1:0];
+   const name=kind==='pilot'?P[u.pilot]:M[u.machine]+(u.machine==='knight'?'・'+formNames[u.form-1]:'');
+   if(c.page!==page){c.page=page;c.img.alt=name;c.img.hidden=false;c.missing.hidden=true;c.img.src=cardPath(page);}
+   const shown=revealed===null||revealed.has(u.id+':'+kind);
+   c.cell.classList.toggle('covered',!shown);
+   c.cell.classList.toggle('waiting-pilot',!shown&&kind==='pilot');
+   c.cell.classList.toggle('victorious',frame?.kind==='finish'&&state.winner===u.id.split(':')[0]&&!u.destroyed);
+   c.name.textContent=shown?name:'　';c.cell.classList.toggle('dead',u.destroyed);
+   const pilotEvent=['conversion','ability','heal'].includes(e?.type);
+   c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
+   c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&kind==='machine');
+   if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+  }
+ }
+}
+function renderDice(){
+ const d=state.dice;
+ for(const side of ['black','white']){
+  const target=$(side+'Dice');target.replaceChildren();
+  const i=d?.units.findIndex(u=>u.startsWith(side+':'))??-1;
+  if(i<0||!d.faces[i])continue;
+  d.faces[i].forEach((n,j)=>{
+   const locked=d.locked[i][j],die=el('span','die'+(locked&&n===1?' critical':locked&&n===6?' fumble':''));
+   const call=locked?(n===1?'Critical！！':n===6?'Fumble！！':''):'';
+   die.setAttribute('aria-label',String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));die.dataset.face=String(n);die.dataset.locked=String(locked);
+   for(const [x,y] of PIPS[n]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}
+   const wrap=el('span','die-wrap'),label=el('span','die-call'+(n===1?' critical-text':n===6?' fumble-text':''),call);
+   wrap.append(die,label);target.append(wrap);
+  });
+ }
+}
+const unitName=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'白':'黒')+'・'+M[u.machine]:'';};
+function statusText(f){
+ if(f.kind==='intro')return f.label;
+ if(f.kind==='silence')return '決着';
+ if(f.kind==='finish')return f.winner?(f.winner==='white'?'YOU':'CPU')+' WIN！':'未決着（試験上限）';
+ if(f.kind==='dice')return f.additional?'追加ダイス / EXTRA ROLL':'DICE ROLL';
+ const e=f.event;
+ switch(e.type){
+ case 'duel':return 'ROUND '+e.round+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
+ case 'form-break':return 'FORM BREAK！！ '+unitName(e.unit)+'・'+formNames[e.lost-1]+' 使用不能';
+ case 'form-clash':return '双方変形解除・攻撃なし';
+ case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
+ case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
+ case 'ability':return P[e.pilot]+'　ABILITY';
+ case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
+ case 'sp-check':return e.extra?'SP差　追加ダイス '+e.extra+'個':'追加ダイス不要';
+ case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
+ case 'attack':return unitName(e.from)+'　攻撃 '+e.amount;
+ case 'damage':return unitName(e.to)+'　−'+e.amount+' HP';
+ case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
+ case 'destroy':return unitName(e.unit)+'　撃破';
+ default:return '';
+ }
+}
+function render(frame){
+ renderCards(frame);
+ if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
+ if(frame)$('status').textContent=statusText(frame);
+}
+function stop(){bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function next(t){
+ if(t!==token||paused||!iterator)return;
+ const step=iterator.next();
+ if(step.done){iterator=null;return;}
+ const frame=step.value;
+ if(frame.kind==='intro'){
+  for(const k of frame.keys){revealed.add(k);const c=cells.get(k);c.cell.classList.add('flip-in');}
+  render(frame);if(frame.cue)se.play(frame.cue);
+ }else if(frame.kind==='silence'){bgm.stop();se.stop();render(frame);}
+ else{state=applyFrame(state,frame);render(frame);for(const cue of frameSounds(frame,previousFrame))se.play(cue);}
+ previousFrame=frame;
+ if(frame.kind==='finish'){bgm.stop();
+ if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
+ $('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
+ const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
+}
+function* fullPlayback(m,reduced){
+ yield* openingFrames({reducedMotion:reduced});
+ revealed=null;
+ for(const f of frames(m,{reducedMotion:reduced})){
+  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:800};
+  yield f;
+ }
+}
+function begin(black,white){
+ let candidate;
+ try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ stop();se.unlock();bgm.start();match=candidate;state=initialPlayback(match.configs);
+ $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
+ $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
+ revealed=new Set();setupBoard();render();iterator=fullPlayback(match,matchMedia('(prefers-reduced-motion: reduce)').matches);
+ timer=setTimeout(()=>next(token),200);
+}
+$('start').onclick=()=>begin(drafts.black,drafts.white);
+$('again').onclick=()=>{if(match)begin(match.configs.black,match.configs.white);};
+$('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
+$('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();};
+let entry=null,entryBusy=false,entryMessage='';
+const entryEnabled=document.body.dataset.arenaEntry==='1';
+const menuEnabled=document.body.dataset.fumblezMenu==='1';
+let menuMode='cpu',referenceReturn='editor';
+function refreshEntryPanel(){
+ if(!entryEnabled)return;
+ $('arenaEntry').hidden=menuEnabled&&menuMode!=='team';
+ $('entryStatus').dataset.ready=String(entry?.ready===true);
+ $('entryStatus').textContent=entryMessage||(entry?(entry.ready?'出撃準備中 / READY':'出撃準備 OFF'):'登録状態を確認してください');
+ let dirty=true;
+ try{dirty=JSON.stringify(normalizeDraft(drafts.white))!==JSON.stringify(entry?.team);}catch{}
+ $('entryDirty').textContent=entry?(dirty?'現在の白チームに未登録の変更があります。':'白チームと登録編成は一致しています。'):'';
+ for(const id of ['entryLoad','entrySave','entryEnable','entryDisable','entryRefresh']){
+  $(id).disabled=entryBusy||(id!=='entryRefresh'&&!entry)||(id==='entryDisable'&&!entry?.ready)||(id==='entryEnable'&&entry?.ready);
+ }
+}
+async function entryAction(mode){
+ if(entryBusy)return;
+ let team;
+ if(['save','enable'].includes(mode)){try{team=normalizeDraft(drafts.white);}catch(e){entryMessage='編成を確認してください：'+e.message;refreshEntryPanel();return;}}
+ entryBusy=true;entryMessage='通信中…';refreshEntryPanel();
+ try{
+  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'fumblez-entry',mode,...(team?{team}:{})})});
+  const data=await r.json();
+  if(!r.ok){if([401,403].includes(r.status)){entry=null;throw Error('PLAYERでログインしてください');}throw Error(data.error||'通信エラー');}
+  if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
+  entry=data;entryMessage='';
+ }catch(e){entryMessage='登録状態の確認：'+e.message;}
+ finally{entryBusy=false;refreshEntryPanel();}
+}
+$('entryLoad').onclick=()=>{if(!entry||entryBusy)return;drafts.white=structuredClone(entry.team);editing='white';save();renderEditor();};
+$('entrySave').onclick=()=>entryAction('save');
+$('entryEnable').onclick=()=>entryAction('enable');
+$('entryDisable').onclick=()=>entryAction('disable');
+$('entryRefresh').onclick=()=>entryAction('read');
+function cardSummary(c){
+ if(c.kind==='pilot')return c.effect;
+ return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で合計1機':c.limit+'枚まで');
+}
+function openReference(kind){
+ referenceReturn=$('fumblezMenu').hidden?'editor':'menu';$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
+ $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
+ $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
+ const area=$('referenceContent');area.replaceChildren();
+ if(kind==='rule'){
+  area.append(el('p',null,'FUMBLEZ — 4対4の自動チームバトル'));
+  RULE_SECTIONS.forEach(([name,paragraphs],i)=>{const section=el('details');section.open=i===0;section.append(el('summary',null,name));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+ }else{
+  area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
+  for(const type of ['pilot','machine']){
+   area.append(el('h2',null,type==='pilot'?'PILOT':'MACHINE'));
+   const grid=el('div','catalog-grid');
+   for(const c of catalog().filter(c=>c.kind===type)){
+    const button=el('button','catalog-card');button.type='button';const img=el('img');img.src=cardImage(c.page);img.alt=c.name;img.loading='lazy';
+    button.append(img,el('strong',null,c.name),el('small',null,cardSummary(c)));
+    button.onclick=()=>{$('cardDetailImage').src=cardImage(c.page);$('cardDetailImage').alt=c.name;$('cardDetailText').textContent=c.name+'\n'+cardSummary(c);$('cardDetail').showModal();};
+    grid.append(button);
+   }
+   area.append(grid);
+  }
+ }
+ window.scrollTo(0,0);
+}
+$('openRule').onclick=()=>openReference('rule');
+$('openCards').onclick=()=>openReference('cards');
+$('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else $('editor').hidden=false;window.scrollTo(0,0);};
+$('cardDetailClose').onclick=()=>$('cardDetail').close();
+const watchMode=document.body.dataset.arenaWatch==='1';
+function showMenu(){$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showEditor(mode){menuMode=mode;editing='white';$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
+$('menuBack').onclick=showMenu;$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)entryAction('read');}
+function startWatch(){
+ const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
+ const request=async(input)=>{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({...input,id})});const data=await r.json();if(!r.ok)throw Error(data.error||'通信エラー');return data;};
+ let niceSeq=0,niceLeft=0,niceUntil=0,niceBusy=false,niceTimer=null,niceOverlayTimer=null,iconsTimer=null;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ function syncNiceButton(){
+  $('watchNice').textContent='NICE '+niceLeft;
+  $('watchNice').disabled=niceBusy||niceLeft<=0||performance.now()<niceUntil||finished;
+  clearTimeout(niceTimer);
+  if(performance.now()<niceUntil)niceTimer=setTimeout(syncNiceButton,Math.max(10,niceUntil-performance.now()));
+ }
+ function updateNice(n,active){
+  if(!n)return;
+  $('watchNice').hidden=!active;
+  niceLeft=n.remaining;niceUntil=performance.now()+Math.max(0,n.cooldownMs??0);syncNiceButton();
+  const events=Array.isArray(n.events)?n.events:[],newest=events.at(-1);
+  if(events.length){
+   const icons=events.slice(-6).reverse().map(e=>{const img=el('img');img.alt=e.name;img.title=e.name;img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^[a-z]+$/.test(e.icon)?e.icon:'guest')+'.webp';return img;});
+   $('watchNiceIcons').replaceChildren(...icons);$('watchNiceIcons').hidden=false;
+   clearTimeout(iconsTimer);iconsTimer=setTimeout(()=>{$('watchNiceIcons').hidden=true;},10000);
+  }else $('watchNiceIcons').hidden=true;
+  if(active&&newest&&newest.seq>niceSeq){
+   niceSeq=newest.seq;$('watchNiceName').textContent='By '+newest.name;$('watchNiceOverlay').hidden=false;
+   clearTimeout(niceOverlayTimer);niceOverlayTimer=setTimeout(()=>{$('watchNiceOverlay').hidden=true;},2200);
+  }
+ }
+ $('watchNice').onclick=async()=>{
+  if($('watchNice').disabled)return;niceBusy=true;syncNiceButton();
+  try{updateNice(await request({action:'fumblez-nice'}),true);}catch{$('watchNice').title='応援を確認できませんでした';}
+  finally{niceBusy=false;syncNiceButton();}
+ };
+ const schedule=ms=>{clearTimeout(watchTimer);if(!finished&&!stopping&&!document.hidden)watchTimer=setTimeout(()=>void poll(),Math.max(100,ms));};
+ const hidePrediction=()=>{$('watchPrediction').hidden=true;clearInterval(clock);clock=null;};
+ function updateChoice(){
+  for(const side of ['black','white'])$(side==='black'?'watchBlack':'watchWhite').setAttribute('aria-pressed',String(chosen===side));
+  const limit=$('watchCurrency').value==='CHIP'?Math.min(wallet?.chips??0,wallet?.chipAllowance??0):wallet?.expect??0;
+  $('watchAmount').max=String(limit);
+  const n=Number($('watchAmount').value);
+  $('watchConfirm').disabled=stakeBusy||!chosen||!Number.isSafeInteger(n)||n<1||n>limit||performance.now()>=deadline;
+ }
+ function prediction(p,remaining){
+  if(skipped||!p?.eligible||remaining<=0||p.receipt?.accepted){hidePrediction();return;}
+  wallet=p.wallet;deadline=performance.now()+Math.min(remaining,p.remainingMs);
+  $('watchWallet').textContent='CHIP '+wallet.chips+'（本日残り '+wallet.chipAllowance+'） ｜ EXPECT '+wallet.expect;
+  $('watchBlack').textContent=profiles.black.name;$('watchWhite').textContent=profiles.white.name;
+  $('watchPrediction').hidden=false;
+  const tick=()=>{const left=Math.max(0,deadline-performance.now());$('watchClock').textContent='残り '+Math.ceil(left/1000)+' 秒';updateChoice();if(left<=0)hidePrediction();};
+  clearInterval(clock);clock=setInterval(tick,250);tick();
+ }
+ function init(d){
+  configs=d.cards;profiles=d.profiles;state=initialPlayback(configs);revealed=d.phase==='intro'?new Set():null;setupBoard();render();
+  const labels=document.querySelectorAll('.teams strong');labels[0].textContent=profiles.black.name+' / BLACK';labels[1].textContent=profiles.white.name+' / WHITE';
+  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');
+  $('exit').textContent='ARENAへ';$('exit').onclick=()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();location.href=location.origin+'/arena';};
+  $('pause').hidden=true;$('again').hidden=true;$('watchRefresh').hidden=true;
+ }
+ async function revealOpening(d){
+  if(openingDone)return;
+  openingDone=true;
+  if(d.phase!=='intro'||reduced){revealed=null;render();return;}
+  const elapsed=Math.max(0,d.serverNow-d.startedAt),at=performance.now()-elapsed;
+  let offset=0;
+  for(const frame of openingFrames()){
+   if(stopping)return;
+   const delay=at+offset-performance.now();
+   if(delay>0&&!document.hidden)await wait(delay);
+   if(stopping)return;
+   for(const k of frame.keys){revealed.add(k);if(delay>0)cells.get(k).cell.classList.add('flip-in');}
+   render(frame);
+   if(delay>0&&!document.hidden&&frame.cue)se.play(frame.cue);
+   offset+=frame.duration;
+  }
+  revealed=null;render();
+ }
+ async function applyEvents(d){
+  if(!configs)init(d);
+  const items=d.events??[];
+  if(items.length&&!started){started=true;hidePrediction();$('status').textContent='BATTLE START';}
+  const elapsed=d.serverNow-d.startsAt;
+  const received=performance.now();
+  for(const item of items){
+   if(stopping)return;
+   const lag=elapsed+performance.now()-received-item.at;
+   const quick=reduced||document.hidden||lag>16000;
+   if(item.event.type==='roll')previousFrame=null;
+   for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick})){
+    if(stopping)return;
+    if(frame.kind==='finish')break;
+    state=applyFrame(state,frame);render(frame);
+    if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration));}
+    previousFrame=frame;
+   }
+  }
+  cursor=d.nextCursor;
+  if(d.phase==='finished'&&d.winner){
+   finished=true;hidePrediction();$('watchNice').hidden=true;$('watchNiceIcons').hidden=true;$('watchNiceOverlay').hidden=true;$('watchSound').hidden=true;bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
+   $('status').textContent=profiles[d.winner].name+' WIN！';$('victoryTeam').textContent=d.winner.toUpperCase()+' TEAM';$('victoryName').textContent=profiles[d.winner].name;
+   $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;se.play('finish');
+   try{const receipt=await request({action:'receipt'});if(receipt.accepted){$('watchReceipt').hidden=false;$('watchReceipt').textContent=receipt.outcome==='CORRECT'?'的中！ ＋'+receipt.stake.amount+' EXPECT':receipt.outcome==='INCORRECT'?'不的中':receipt.outcome==='NO_CONTEST'?'返還': '精算結果を確認中';}}catch{}
+  }
+ }
+ async function poll(){
+  if(busy||finished||stopping||document.hidden)return;busy=true;$('watchRefresh').hidden=true;
+  try{
+   const requestedAt=performance.now();
+   const d=await request({action:'fumblez-view',cursor});
+   if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
+   if(!configs)init(d);
+   updateNice(d.nice,d.phase==='battle');
+   await revealOpening(d);
+   const remaining=d.startsAt-d.serverNow-(performance.now()-requestedAt);
+   if(remaining>0){
+    $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';
+    if(d.phase==='intro'){schedule(d.introAt-d.serverNow-(performance.now()-requestedAt)+50);return;}
+    if(!skipped){const p=await request({action:'intro'});prediction(p.prediction,p.startsAt-p.serverNow);}
+    schedule(remaining+100);
+   }else{hidePrediction();await applyEvents(d);if(!finished)schedule(Math.max(1000,8000-(performance.now()-requestedAt)));}
+  }catch(e){$('status').textContent='放送確認：'+e.message;$('watchRefresh').hidden=false;}
+  finally{busy=false;}
+ }
+ $('watchBlack').onclick=()=>{chosen='black';updateChoice();};$('watchWhite').onclick=()=>{chosen='white';updateChoice();};
+ $('watchCurrency').onchange=updateChoice;$('watchAmount').oninput=updateChoice;
+ $('watchOnly').onclick=async()=>{
+  if(stakeBusy)return;
+  stakeBusy=true;updateChoice();$('watchOnly').disabled=true;
+  se.unlock();bgm.start();$('watchSound').hidden=true;
+  try{const d=await request({action:'fumblez-skip'});if(!d.ok)throw Error('未確認');skipped=true;hidePrediction();}
+  catch(e){$('watchFeedback').textContent='観戦のみの受付を確認できません。再試行してください。';}
+  finally{stakeBusy=false;$('watchOnly').disabled=false;updateChoice();}
+ };
+ $('watchConfirm').onclick=async()=>{if($('watchConfirm').disabled)return;stakeBusy=true;updateChoice();$('watchFeedback').textContent='受付中…';
+  try{const d=await request({action:'stake',side:chosen,currency:$('watchCurrency').value,amount:Number($('watchAmount').value)});if(!d.accepted)throw Error('未確認');skipped=true;hidePrediction();se.unlock();bgm.start();$('watchSound').hidden=true;$('status').textContent='予想受付完了';}
+  catch(e){try{const receipt=await request({action:'receipt'});if(receipt.accepted){skipped=true;hidePrediction();$('status').textContent='予想受付完了';}else $('watchFeedback').textContent='受付できませんでした：'+e.message;}catch{$('watchFeedback').textContent='受付結果を確認できません。再接続してください。';skipped=true;hidePrediction();}}
+  finally{stakeBusy=false;updateChoice();}
+ };
+ $('watchSound').hidden=false;$('watchSound').onclick=()=>{se.unlock();bgm.start();$('watchSound').hidden=true;};
+ $('watchRefresh').onclick=()=>void poll();
+ window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);bgm.stop();se.stop();}else if(!finished&&!stopping)void poll();});
+ $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
+ if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';return;}
+ void poll();
+}

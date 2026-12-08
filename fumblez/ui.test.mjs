@@ -1,0 +1,350 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {resolve,extname,sep} from 'node:path';
+const root=resolve('fumblez');
+const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp'};
+const server=createServer(async(req,res)=>{
+ try{const p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+sep))throw Error('path');res.setHeader('Content-Type',mime[extname(p)]??'application/octet-stream');res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true});
+try{
+test('all 22 original cards decode at exact size and battle loads original images',{skip:!existsSync(resolve(root,'cards/manifest.json'))},async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  const info=await page.evaluate(async()=>{
+   return Promise.all(Array.from({length:22},async(_,i)=>{
+    const img=new Image();img.src='./cards/card-'+String(i+1).padStart(2,'0')+'.webp';await img.decode();
+    return [img.naturalWidth,img.naturalHeight];
+   }));
+  });
+  assert.deepEqual(info,Array.from({length:22},()=>[720,1019]));
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth===720&&!i.hidden));
+  assert.equal(await page.locator('#board .missing:visible').count(),0);
+  const before=await page.locator('#board').boundingBox();
+  await page.locator('#speed').selectOption('4');
+  await page.locator('.die[data-locked="true"]').first().waitFor({timeout:10000});
+  assert.deepEqual(await page.locator('#board').boundingBox(),before);
+  console.log('Verified 22 original card images; all 16 live battle card images loaded.');
+ }finally{await page.close();}
+});
+test('mobile editor preserves explicit selections, rejects duplicates and invalid allocations; battle stays fixed',async()=>{
+ for(const viewport of [{width:320,height:520},{width:360,height:740},{width:393,height:780},{width:853,height:384}]){
+  const page=await browser.newPage({viewport,reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base+'/index.html');
+  const slots=page.locator('#slots .slot');assert.equal(await slots.count(),4);
+  await slots.nth(0).locator('select').nth(0).selectOption('knight');
+  await slots.nth(0).locator('select').nth(1).selectOption('arts');
+  assert.equal(await slots.nth(1).locator('select').nth(0).locator('option[value=knight]').isDisabled(),true);
+  assert.equal(await slots.nth(1).locator('select').nth(1).locator('option[value=arts]').isDisabled(),true);
+  await slots.nth(0).locator('summary').click();
+  await slots.nth(0).getByLabel('騎：形態配分を固定').check();
+  await slots.nth(0).getByLabel('騎：形態配分 壱式',{exact:true}).fill('10');
+  await page.locator('#start').click();
+  assert.match(await page.locator('#error').textContent(),/invalid allocation/);
+  await slots.nth(0).getByLabel('騎：形態配分 弐式',{exact:true}).fill('0');
+  await slots.nth(0).getByLabel('騎：形態配分 参式',{exact:true}).fill('0');
+  await page.locator('#blackTab').click();
+  await slots.nth(0).locator('select').nth(0).selectOption('general');
+  await page.locator('#whiteTab').click();
+  assert.equal(await slots.nth(0).locator('select').nth(0).inputValue(),'knight');
+  await page.locator('#start').click();
+  await page.locator('#battle').waitFor({state:'visible'});
+  assert.equal(await page.locator('#board .card-cell').count(),16);
+  const first=await page.locator('#board .card-cell').evaluateAll(xs=>xs.slice(0,4).map(e=>e.dataset.unit+':'+e.dataset.kind));
+  assert.deepEqual(first,['black:0:pilot','black:0:machine','white:0:machine','white:0:pilot']);
+  await page.waitForFunction(()=>document.querySelector('[data-unit="white:0"][data-kind="machine"] .card-name').textContent.includes('騎'));
+  assert.match(await page.locator('[data-unit="white:0"][data-kind="machine"] .card-name').textContent(),/騎/);
+  const geom=()=>page.evaluate(()=>{const b=document.getElementById('board').getBoundingClientRect();const c=document.querySelector('.controls').getBoundingClientRect();return {board:[b.x,b.y,b.width,b.height],bottom:c.bottom,viewport:innerHeight,scroll:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth};});
+  const g=await geom();assert.ok(g.bottom<=g.viewport+1);assert.ok(g.scroll<=g.viewport+1);assert.ok(g.scrollWidth<=g.width+1);
+  await page.locator('#speed').selectOption('4');
+  await page.locator('.die[data-locked="true"]').first().waitFor({timeout:10000});
+  await page.locator('#pause').click();
+  const still=await page.locator('#status').textContent();
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#status').textContent(),still);
+  assert.deepEqual((await geom()).board,g.board);
+  await page.locator('#pause').click();
+  await page.locator('#exit').click();
+  await page.locator('#editor').waitFor({state:'visible'});
+  assert.equal(await slots.nth(0).locator('select').nth(0).inputValue(),'knight');
+  assert.deepEqual(errors,[]);
+  console.log('mobile layout',viewport,g);
+  await page.close();
+ }
+});
+test('full browser match with reduced motion and rematch',async()=>{
+ const page=await browser.newPage({viewport:{width:393,height:780},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/index.html');await page.locator('#start').click();
+ await page.locator('#again').waitFor({state:'visible'});
+ await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
+ assert.match(await page.locator('#status').textContent(),/WIN/);
+ const dead=await page.locator('.card-cell.dead').count();assert.ok(dead>=8&&dead<=14);
+ assert.equal(await page.locator('#victory').isVisible(),true);
+ const winner=await page.locator('#victoryTeam').textContent();assert.ok(['WHITE TEAM','BLACK TEAM'].includes(winner));
+ const survivors=await page.locator('.card-cell.victorious[data-kind="machine"]').count();
+ assert.ok(survivors>=1&&survivors<=4);assert.equal(await page.locator('#survivors').textContent(),'生存機体 '+survivors+' / 4');
+ await page.locator('#again').click();assert.equal(await page.locator('#again').isDisabled(),true);
+ await page.locator('#exit').click();assert.deepEqual(errors,[]);await page.close();
+});
+test('opening reveals eight machines and both pilot groups in white-first order',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   window.reveals=[];
+   const board=document.getElementById('board');
+   const collect=()=>{
+    const a=[...board.querySelectorAll('.card-cell:not(.covered)')].map(c=>c.dataset.unit+':'+c.dataset.kind);
+    if(board.children.length===16&&JSON.stringify(a)!==JSON.stringify(window.reveals.at(-1)))window.reveals.push(a);
+   };
+   new MutationObserver(collect).observe(board,{subtree:true,attributes:true,childList:true,attributeFilter:['class']});
+  });
+  const back=await page.evaluate(async()=>{const img=new Image();img.src='./card-back.webp';await img.decode();return [img.naturalWidth,img.naturalHeight];});
+  assert.deepEqual(back,[200,283]);
+  await page.locator('#start').click();
+  assert.equal(await page.locator('#board .covered:not(.waiting-pilot)').count(),8);
+  const background=await page.locator('#board .covered:not(.waiting-pilot)').first().evaluate(e=>getComputedStyle(e,'::after').backgroundImage);
+  assert.match(background,/card-back\.webp/);
+  await page.waitForFunction(()=>document.querySelectorAll('#board .card-cell:not(.covered)').length===16,{},{timeout:10000});
+  const actual=await page.evaluate(()=>window.reveals);
+  assert.deepEqual(actual.map(x=>x.length),[0,1,2,3,4,8,9,10,11,12,16]);
+  let prev=[];
+  const delta=actual.slice(1).map((x,i)=>x.filter(k=>!actual[i].includes(k)));
+  assert.deepEqual(delta,[['white:0:machine'],['white:1:machine'],['white:2:machine'],['white:3:machine'],Array.from({length:4},(_,i)=>'white:'+i+':pilot'),['black:0:machine'],['black:1:machine'],['black:2:machine'],['black:3:machine'],Array.from({length:4},(_,i)=>'black:'+i+':pilot')]);
+  await page.locator('#exit').click();assert.equal(await page.locator('#victory').isVisible(),false);
+ }finally{await page.close();}
+});
+test('Critical and Fumble calls appear only on matching settled dice',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:520},reducedMotion:'reduce'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   window.calls={critical:0,fumble:0,wrong:0};
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   new MutationObserver(()=>{
+    for(const wrap of document.querySelectorAll('.die-wrap')){
+     const d=wrap.querySelector('.die'),t=wrap.querySelector('.die-call').textContent;
+     const expect=d.dataset.locked==='true'?(d.dataset.face==='1'?'Critical！！':d.dataset.face==='6'?'Fumble！！':''):'';
+     if(t!==expect)window.calls.wrong++;
+     if(t==='Critical！！')window.calls.critical++;
+     if(t==='Fumble！！')window.calls.fumble++;
+    }
+   }).observe(document.getElementById('dice'),{childList:true,subtree:true});
+  });
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>window.calls.critical>0&&window.calls.fumble>0,{},{timeout:15000});
+  assert.equal(await page.evaluate(()=>window.calls.wrong),0);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
+test('Soldier and Guard selectable three times on either team, fourth blocked',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ try{
+  await page.goto(base+'/index.html');
+  const slots=page.locator('#slots .slot');
+  for(const [side,machine] of [['white','soldier'],['black','guard']]){
+   await page.locator('#'+side+'Tab').click();
+   for(let i=0;i<3;i++)await slots.nth(i).locator('select').first().selectOption(machine);
+   const last=slots.nth(3).locator('select').first().locator('option[value="'+machine+'"]');
+   assert.equal(await last.isDisabled(),true);assert.match(await last.textContent(),/3\/3/);
+   await slots.nth(3).locator('select').first().selectOption('king');
+   await slots.nth(0).locator('select').nth(1).selectOption('arts');
+   assert.equal(await slots.nth(1).locator('select').nth(1).locator('option[value="arts"]').isDisabled(),true);
+  }
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#board .card-cell:not(.covered)').length===16);
+  for(const [side,name] of [['white','士'],['black','衛']]){
+   const names=await page.locator('[data-unit^="'+side+':"][data-kind="machine"] .card-name').allTextContents();
+   assert.equal(names.filter(x=>x===name).length,3);
+  }
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
+test('ARENA editor uses explicit server save and readiness without overwriting draft',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ let entry={version:1,ready:false,team:[{machine:'guard'},{},{},{}],revision:1,updatedAt:0},calls=[];
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1">')});});
+  await page.route('**/arena-api',async route=>{
+   const request=route.request().postDataJSON();calls.push(request);
+   if(request.mode!=='read'){entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};}
+   await route.fulfill({json:entry});
+  });
+  await page.goto(base+'/index.html');
+  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  const slot=page.locator('#slots .slot').first().locator('select').first();
+  assert.equal(await slot.inputValue(),'');
+  await page.locator('#entryLoad').click();assert.equal(await slot.inputValue(),'guard');
+  await slot.selectOption('soldier');assert.equal(calls.length,1);
+  await page.locator('#entryEnable').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  assert.equal(entry.team[0].machine,'soldier');assert.equal(calls.at(-1).mode,'enable');
+  await page.reload();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  await slot.selectOption('king');assert.equal(entry.team[0].machine,'soldier');
+  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent.includes('一致'));
+  assert.equal(entry.team[0].machine,'king');assert.equal(entry.ready,true);
+  await page.locator('#entryDisable').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(entry.ready,false);
+ }finally{await page.close();}
+});
+test('Fumblez spectator uses shared board, server deadline and explicit prediction',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const id='abcdef12-1234-1234-1234-abcdef123456',now=1000000;
+ const cards={black:[{machine:'guard',pilot:'arts'},{machine:'guard',pilot:'gil'},{machine:'king',pilot:'bull'},{machine:'soldier',pilot:'jake'}],white:[{machine:'knight',pilot:'ray'},{machine:'guard',pilot:'fan'},{machine:'soldier',pilot:'oath'},{machine:'emperor',pilot:'sword'}]};
+ const profiles={black:{name:'BLACK OWNER',icon:'king'},white:{name:'WHITE OWNER',icon:'knight'}};
+ const calls=[];
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-watch="1">')});});
+  await page.route('**/arena-api',async route=>{
+   const q=route.request().postDataJSON();calls.push(q);
+   if(q.action==='stake'){await route.fulfill({json:{accepted:true,stake:{side:q.side,currency:q.currency,amount:q.amount}}});return;}
+   await route.fulfill({json:{id,kind:'FUMBLEZ',cards,profiles,serverNow:now,startsAt:now+30000,introAt:now,phase:'prediction',events:[],nextCursor:0,prediction:{eligible:true,remainingMs:30000,wallet:{chips:100,expect:20,chipAllowance:50}}}});
+  });
+  await page.goto(base+'/index.html#'+id);
+  await page.locator('#watchPrediction').waitFor({state:'visible'});
+  assert.equal(await page.locator('#board .card-cell').count(),16);
+  assert.match(await page.locator('#watchWallet').textContent(),/EXPECT 20/);
+  await page.locator('#watchBlack').click();await page.locator('#watchAmount').fill('51');assert.equal(await page.locator('#watchConfirm').isDisabled(),true);
+  await page.locator('#watchAmount').fill('10');await page.locator('#watchConfirm').click();
+  await page.locator('#watchPrediction').waitFor({state:'hidden'});
+  assert.deepEqual(calls.at(-1),{action:'stake',side:'black',currency:'CHIP',amount:10,id});
+ }finally{await page.close();}
+});
+test('late spectator reconstructs completed battle and retrieves receipt without reopening prediction',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const {simulate}=await import('./engine.mjs');
+ const m=simulate([],[],{seed:37}),id='abcdef12-1234-1234-1234-abcdef123456',calls=[];
+ const cards=Object.fromEntries(['black','white'].map(side=>[side,m.configs[side].map(({machine,pilot})=>({machine,pilot}))]));
+ const profiles={black:{name:'BLACK OWNER',icon:'king'},white:{name:'WHITE OWNER',icon:'knight'}};
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-watch="1">')});});
+  await page.route('**/arena-api',async route=>{
+   const q=route.request().postDataJSON();calls.push(q);
+   if(q.action==='receipt'){await route.fulfill({json:{accepted:true,outcome:'CORRECT',stake:{side:m.winner,currency:'CHIP',amount:10}}});return;}
+   await route.fulfill({json:{id,kind:'FUMBLEZ',cards,profiles,serverNow:10000000,startsAt:1000,introAt:0,phase:'finished',events:m.events.map((event,i)=>({at:i*300,event})),nextCursor:m.events.length,winner:m.winner}});
+  });
+  await page.goto(base+'/index.html#'+id);
+  await page.locator('#victory').waitFor({state:'visible'});
+  assert.equal(await page.locator('#victoryName').textContent(),profiles[m.winner].name);
+  await page.locator('#watchReceipt').waitFor({state:'visible'});
+  assert.match(await page.locator('#watchReceipt').textContent(),/的中/);
+  for(const u of [...m.teams.black,...m.teams.white])assert.equal(await page.locator('[data-unit="'+u.id+'"][data-kind="machine"] .hp').textContent(),'HP '+u.hp);
+  assert.deepEqual(calls.map(x=>x.action),['fumblez-view','receipt']);
+ }finally{await page.close();}
+});
+test('spectator NICE updates allowance and latest icon without resizing board',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const id='abcdef12-1234-1234-1234-abcdef123456',cards={black:Array.from({length:4},()=>({machine:'guard',pilot:'arts'})),white:Array.from({length:4},()=>({machine:'soldier',pilot:'jake'}))},profiles={black:{name:'B'},white:{name:'W'}};
+ let requests=0;
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-watch="1">')});});
+  await page.route('https://dreixbefehl-collab.github.io/**',route=>route.abort());
+  await page.route('**/arena-api',async route=>{
+   const q=route.request().postDataJSON();
+   if(q.action==='fumblez-nice'){requests++;await route.fulfill({json:{ok:true,remaining:1,cooldownMs:5000,events:[{seq:1,name:'先の応援',icon:'king',at:1000},{seq:2,name:'新しい応援',icon:'knight',at:6000}]}});return;}
+   await route.fulfill({json:{id,cards,profiles,serverNow:7000,startsAt:5000,introAt:0,phase:'battle',events:[],nextCursor:0,nice:{remaining:2,cooldownMs:0,events:[]}}});
+  });
+  await page.goto(base+'/index.html#'+id);
+  await page.locator('#watchNice').waitFor({state:'visible'});
+  const before=await page.locator('#board').boundingBox();await page.locator('#watchNice').click();
+  await page.locator('#watchNiceOverlay').waitFor({state:'visible'});
+  assert.equal(await page.locator('#watchNiceName').textContent(),'By 新しい応援');
+  assert.equal(await page.locator('#watchNiceIcons img').first().getAttribute('alt'),'新しい応援');
+  assert.equal(await page.locator('#watchNice').textContent(),'NICE 1');assert.equal(await page.locator('#watchNice').isDisabled(),true);
+  assert.deepEqual(await page.locator('#board').boundingBox(),before);assert.equal(requests,1);
+ }finally{await page.close();}
+});
+
+test('mobile RULE and original CARD LIST open, enlarge and preserve edited team',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:580}});
+ try{
+  await page.goto(base+'/index.html');
+  const slot=page.locator('#slots .slot').first().locator('select').first();
+  await slot.selectOption('guard');
+  await page.locator('#openRule').click();
+  assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
+  assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
+  await page.locator('#referenceContent summary').filter({hasText:'騎の変形'}).click();
+  assert.match(await page.locator('#referenceContent details[open]').last().textContent(),/使用不能/);
+  await page.locator('#referenceBack').click();assert.equal(await slot.inputValue(),'guard');
+  await page.locator('#openCards').click();
+  assert.equal(await page.locator('.catalog-card').count(),22);
+  const card=page.locator('.catalog-card').filter({has:page.getByText('衛',{exact:true})});
+  assert.match(await card.textContent(),/HP 600 \/ DF 100 \/ SP 2/);assert.match(await card.textContent(),/3枚まで/);
+  await card.click();
+  assert.equal(await page.locator('#cardDetail').evaluate(n=>n.open),true);
+  assert.equal(await page.locator('#cardDetailImage').getAttribute('alt'),'衛');
+  if(existsSync(resolve(root,'cards/manifest.json')))await page.waitForFunction(()=>document.getElementById('cardDetailImage').naturalWidth===720);
+  await page.locator('#cardDetailClose').click();
+  assert.equal(await page.locator('#cardDetail').evaluate(n=>n.open),false);
+  await page.locator('#referenceBack').click();
+  assert.equal(await slot.inputValue(),'guard');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }finally{await page.close();}
+});
+test('official Fumblez menu separates local CPU, registered team and reference screens',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});let requests=0;
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
+  await page.route('**/arena-api',async route=>{requests++;await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
+  await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  assert.equal(requests,0);await page.locator('#menuCpu').click();
+  assert.equal(await page.locator('#blackTab').isVisible(),true);assert.equal(await page.locator('#arenaEntry').isVisible(),false);
+  await page.locator('#slots .slot').first().locator('select').first().selectOption('guard');
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(await page.locator('#blackTab').isVisible(),false);assert.equal(await page.locator('#start').isVisible(),false);
+  assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'guard');
+  assert.equal(requests,1);
+  await page.locator('#menuBack').click();await page.locator('#menuRule').click();await page.locator('#referenceBack').click();
+  assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
+  await page.locator('#menuCards').click();assert.equal(await page.locator('.catalog-card').count(),22);
+  await page.locator('#referenceBack').click();assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
+  assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
+ }finally{await page.close();}
+});
+test('staged cross-origin Pages assets load under exact Worker CSP with same-origin account API',{skip:!existsSync('/tmp/fumblez-site/fumblez/cards/manifest.json')},async()=>{
+ const {fumblezPage}=await import('../fumblez-page.mjs');
+ const template=await readFile(resolve(root,'index.html'),'utf8');
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[],blocked=[],assets=new Set(),api=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|CORS policy/.test(m.text()))blocked.push(m.text())});
+ try{
+  await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
+  await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
+   const name=new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
+   if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
+   const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
+   try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
+  });
+  await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
+  await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
+  await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.deepEqual(api,[{action:'fumblez-entry',mode:'read'}]);
+  await page.locator('#menuBack').click();await page.locator('#menuCards').click();
+  await page.evaluate(async()=>{for(const img of document.querySelectorAll('.catalog-card img')){img.loading='eager';await img.decode();}});
+  assert.equal([...assets].filter(p=>/^fumblez\/cards\/card-\d\d\.webp$/.test(p)).length,22);
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();
+  await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(x=>x.complete&&x.naturalWidth===720));
+  assert.ok(assets.has('fumblez/ui.css')&&assets.has('fumblez/ui.mjs')&&assets.has('fumblez/reference.mjs'));
+  assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
+  console.log('FUMBLEZ staged assets: Worker CSP, cross-origin modules, 22 cards and same-origin registration verified');
+ }finally{await page.close();}
+});
+}finally{
+ test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
+}

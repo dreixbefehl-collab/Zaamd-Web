@@ -95,5 +95,6 @@ export function publicArenaEntry(entry){
 // already in progress has a separate frozen snapshot until terminal settlement.
 export async function deleteArenaEntries(tx,id){
  await tx.delete(arenaEntryConsentKey(id));
+ await tx.delete('fumblez-entry-v1:'+id);
  for(const unit of ARENA_UNITS)await tx.delete(arenaEntryUnitKey(id,unit));
 }

@@ -35,13 +35,13 @@ export class FriendRoom extends BaseRoom {
     return Response.json({ok:true});
    });
   }
-  if(path==='/__arena-inspect'){const match=await this.ctx.storage.get('arena-cpu-match-v1'),slot=await this.ctx.storage.get('arena-broadcast-slot-v1');return Response.json({match:match?{id:match.id,revision:match.battle.revision,turn:match.battle.turn,job:!!match.job,finish:match.finish,levels:Object.values(match.owners).map(s=>s.entry.level)}:null,slot})}
+  if(path==='/__arena-inspect'){const match=await this.ctx.storage.get('arena-cpu-match-v1'),slot=await this.ctx.storage.get('arena-broadcast-slot-v1');return Response.json({match:match?{id:match.id,revision:match.battle.revision,turn:match.battle.turn,job:!!match.job,finish:match.finish,levels:Object.values(match.owners).map(s=>s.entry.level)}:null,slot,fumblezSchedule:await this.ctx.storage.get('arena-fumblez-schedule-v1')??null})}
   return super.fetch(request);
  }
 }
 export default {async fetch(request,env){const path=new URL(request.url).pathname;if(path==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}if(['/__arena-fixture','/__arena-inspect'].includes(path)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+path,{method:'POST',body:request.body})}return worker.fetch(request,env)}};`);
 const fullMatch=process.env.ARENA_LOCAL_FULL_MATCH==='1';
-config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1'};
+config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -81,7 +81,13 @@ async function start([h,g]){
 try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
  // Test actual composed mission routes before allowing a production release.
- const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);assert.match(await homePage.text(),/id="characterGuideOpen"/);
+ const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);const homeHtml=await homePage.text();assert.match(homeHtml,/id="characterGuideOpen"/);assert.match(homeHtml,/id="fumblezEntrance"/);assert.ok(homeHtml.indexOf('id="fumblezEntrance"')<homeHtml.indexOf('id="latestNews"'));
+ assert.match(homeHtml,/news-fumblez-launch/);
+ const fNews=await fetch(base+'/rear-info/news.html');assert.equal(fNews.status,200);
+ const fNewsHtml=await fNews.text();assert.match(fNewsHtml,/id="news-fumblez-launch"/);assert.ok(fNewsHtml.includes(base+'/fumblez'));
+ const fSound=await fetch(base+'/rear-info/sound.html');assert.equal(fSound.status,200);
+ const fSoundHtml=await fSound.text();assert.match(fSoundHtml,/全22曲。/);assert.ok(fSoundHtml.includes('Fumblez4.mp3'));
+
  for(const id of ['mission02','mission03','mission04','mission05','mission06','mission07','mission08','mission08win']){
   const page=await fetch(base+'/rear-mission/'+id+'.html');assert.equal(page.status,200,id+' composed mission page');const html=await page.text();
   assert.match(html,/id="missionLevelSelect"/,id+' level selector');
@@ -93,6 +99,32 @@ try{
  assert.equal((await arena('')).status,401);
  assert.equal((await post('/arena-api',{action:'current'},viewer,'https://example.invalid')).status,403);
  assert.deepEqual(await current(viewer),{active:false});
+ // Fumblez is still release-gated in production; local flag exercises actual auth and storage.
+ const fentry=(cookie,mode,team)=>post('/arena-api',{action:'fumblez-entry',mode,...(team===undefined?{}:{team})},cookie);
+ assert.equal((await fentry(viewer,'read')).status,403);
+ assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'enable'},member,'https://example.invalid')).status,403);
+ assert.equal((await good(fentry(member,'read'))).body.ready,false);
+ assert.equal((await fentry(member,'save',[{machine:'king'},{machine:'king'},{},{}])).status,400);
+ for(const machine of ['soldier','guard']){
+  const t=[{machine},{machine},{machine},{}];
+  assert.deepEqual((await good(fentry(member,'save',t))).body.team,t);
+  assert.equal((await fentry(member,'save',Array.from({length:4},()=>({machine})))).status,400);
+ }
+ assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'enable',owner:'other'},member)).status,400);
+ const saved=await good(fentry(member,'save',[{machine:'knight',pilot:'arts',forms:[0,10,0]},{},{},{}]));
+ assert.equal(saved.body.ready,false);assert.equal(saved.body.team[0].machine,'knight');
+ const enabled=await good(fentry(member,'enable'));assert.equal(enabled.body.ready,true);
+ assert.deepEqual((await good(fentry(member,'read'))).body,enabled.body);
+ assert.equal((await good(fentry(member,'disable'))).body.ready,false);
+ const atomic=await good(fentry(member,'enable',[{machine:'guard'},{machine:'guard'},{machine:'soldier'},{}]));
+ assert.equal(atomic.body.ready,true);assert.equal(atomic.body.team[0].machine,'guard');
+ assert.equal((await fentry(member,'enable',[{machine:'king'},{machine:'king'},{},{}])).status,400);
+ assert.deepEqual((await good(fentry(member,'read'))).body,atomic.body);
+ assert.equal((await good(fentry(member,'disable'))).body.ready,false);
+ const fpage=await fetch(base+'/fumblez',{headers:{Cookie:member}});assert.equal(fpage.status,200);const fhtml=await fpage.text();assert.match(fhtml,/data-arena-entry="1"/);assert.match(fhtml,/data-fumblez-menu="1"/);
+
+ assert.deepEqual(await current(viewer),{active:false});
+ console.log('Authenticated Fumblez entry API: guest/foreign origin/owner spoof/duplicate rejected, save/enable/read/disable passed.');
  // Private FRIEND never acquires the slot.
  const f=(await good(post('/test-api/create',{},await guest()))).body;
  const fg=(await good(post('/test-api/join',{code:f.code},await guest()))).body;
@@ -315,6 +347,91 @@ try{
  assert.deepEqual((await good(arena(cpuSpectator,'receipt',cpuId))).body,cpuReceipt);
  assert.deepEqual(await current(viewer),{active:false});
  ownerWatch.ws.close(1000);
+ // Real Fumblez lifecycle on the same isolated DO, with no injected result or altered clock.
+ // Use fixed dice allocations to keep the automatic match reasonably bounded.
+ const teamA=[{machine:'general',pilot:'bull',dice:[0,0,10]},{machine:'emperor',pilot:'arts',dice:[0,0,10]},{machine:'officer',pilot:'arkin',dice:[0,0,10]},{machine:'soldier',pilot:'gil',dice:[0,0,10]}];
+ const teamB=[{machine:'guard',pilot:'fan',dice:[0,10,0]},{machine:'guard',pilot:'shield',dice:[0,10,0]},{machine:'soldier',pilot:'ray',dice:[0,10,0]},{machine:'king',pilot:'cannon',dice:[0,10,0]}];
+ const fNotice=noticeSocket(viewer);await until(()=>fNotice.ws.readyState===WebSocket.OPEN);
+ const humanConflict=process.env.FUMBLEZ_LOCAL_HUMAN_CONFLICT==='1';
+ let fb=null,competingHuman=null;
+ for(let i=0;i<3;i++)await good(post('/rear-presence',{status:'waiting'},await guest()));
+ if(humanConflict){
+  // Establish fresh presence before enabling either team, then let the real
+  // no-pair cooldown elapse without another registered pulse.
+  await good(post('/rear-presence',{status:'waiting'},member));
+  await good(post('/rear-presence',{status:'waiting'},wc));
+  const meta=(await inspect()).fumblezSchedule;
+  assert.equal(meta.lastKind,'ZAAMD');
+  await pause(Math.max(0,(meta.nextCheckAt??0)-Date.now())+100);
+  await good(fentry(member,'enable',teamA));await good(fentry(wc,'enable',teamB));
+  assert.deepEqual(await current(viewer),{active:false});
+  competingHuman=await online(await guest(),await guest());
+  const startedHuman=await start(competingHuman);
+  assert.equal(startedHuman.game.phase,'battle');
+  assert.equal(startedHuman.watch.arena,undefined,'human match must play without taking Fumblez alternating slot');
+  fb=await current(viewer);
+  assert.equal(fb.kind,'FUMBLEZ');
+  console.log('FUMBLEZ_HUMAN_ALTERNATION actual human start gives next broadcast to eligible Fumblez');
+ }else{
+  await good(fentry(member,'enable',teamA));await good(fentry(wc,'enable',teamB));
+  const launchBy=Date.now()+75000;
+  while(Date.now()<launchBy){
+   await good(post('/rear-presence',{status:'waiting'},member));await good(post('/rear-presence',{status:'waiting'},wc));
+   const c=await current(viewer);if(c.active){assert.equal(c.kind,'FUMBLEZ');fb=c;break;}
+   await pause(5000);
+  }
+ }
+ assert.ok(fb,'Fumblez automatic scheduling failed');const fid=fb.id;
+ assert.equal((await until(()=>fNotice.messages.find(m=>m.id===fid))).kind,'FUMBLEZ');fNotice.ws.close(1000);
+ const fview=(cookie,cursor=0)=>good(post('/arena-api',{action:'fumblez-view',id:fid,cursor},cookie));
+ const introView=(await fview(viewer)).body;
+ assert.equal(introView.winner,undefined);assert.deepEqual(introView.events,[]);
+ assert.equal(introView.owners,undefined);assert.ok(introView.cards.black.every(c=>Object.keys(c).sort().join(',')==='machine,pilot'));
+ assert.equal((await stake(viewer,fid,1)).status,403);
+ assert.equal((await stake(cpuSpectator,fid,1)).status,409);
+ await pause(Math.max(0,introView.introAt-Date.now())+100);
+ assert.equal((await good(arena(member,'intro',fid))).body.prediction.eligible,false);
+ assert.equal((await good(arena(wc,'intro',fid))).body.prediction.eligible,false);
+ const prediction=(await good(arena(cpuSpectator,'intro',fid))).body;
+ assert.equal(prediction.prediction.eligible,true);assert.equal(prediction.winner,undefined);assert.deepEqual(prediction.events,[]);
+ const stakeBefore=prediction.prediction.wallet;
+ const fStake=await good(stake(cpuSpectator,fid,1,'white'));assert.equal(fStake.body.wallet.chips,stakeBefore.chips-1);
+ assert.equal((await stake(cpuSpectator,fid,1,'white')).status,409);
+ // Saving a new team and turning readiness off cannot mutate the active snapshot.
+ await good(fentry(member,'save',[{machine:'knight'},{},{},{}]));
+ await good(fentry(member,'disable'));await good(fentry(wc,'disable'));
+ assert.deepEqual((await fview(viewer)).body.cards,introView.cards);
+ if(competingHuman){await call(competingHuman[1],'leave');await call(competingHuman[0],'leave');}
+ const fOverlap=await online(await guest(),await guest());const fOverlapStart=await start(fOverlap);
+ assert.equal(fOverlapStart.watch.arena,undefined);assert.equal((await current(viewer)).id,fid);
+ await call(fOverlap[1],'leave');await call(fOverlap[0],'leave');
+ await pause(Math.max(0,introView.startsAt-Date.now())+100);
+ assert.equal((await stake(cpuSpectator,fid,1)).status,409);
+ const activeView=(await fview(viewer)).body;assert.ok(activeView.events.length);assert.equal(activeView.winner,undefined);
+ const reaction=(await good(post('/arena-api',{action:'fumblez-nice',id:fid},viewer))).body;
+ assert.equal(reaction.ok,true);assert.equal(reaction.remaining,1);
+ const deniedReaction=(await good(post('/arena-api',{action:'fumblez-nice',id:fid},viewer))).body;assert.equal(deniedReaction.ok,false);
+ // The predictor leaves; the actual scheduled alarm settles without any spectator.
+ let finalReceipt=null;
+ const fEndBy=Date.now()+300000;
+ while(Date.now()<fEndBy){
+  const receipt=(await good(arena(cpuSpectator,'receipt',fid))).body;
+  if(['CORRECT','INCORRECT'].includes(receipt.outcome)){finalReceipt=receipt;break;}
+  await pause(5000);
+ }
+ assert.ok(finalReceipt,'Fumblez scheduled settlement did not finish');
+ let fCursor=0,terminalView;for(let i=0;i<20;i++){
+  terminalView=(await fview(viewer,fCursor)).body;fCursor=terminalView.nextCursor;
+  if(terminalView.phase==='finished')break;
+ }
+ assert.equal(terminalView.phase,'finished');
+ assert.equal(finalReceipt.outcome,terminalView.winner==='white'?'CORRECT':'INCORRECT');
+ assert.equal(finalReceipt.wallet.chips,stakeBefore.chips-(terminalView.winner==='white'?0:1));
+ assert.equal(finalReceipt.wallet.expect,stakeBefore.expect+(terminalView.winner==='white'?1:0));
+ assert.deepEqual((await good(arena(cpuSpectator,'receipt',fid))).body,finalReceipt);
+ assert.deepEqual(await current(viewer),{active:false});
+ console.log('FUMBLEZ_WORKER_FULL '+JSON.stringify({id:fid,winner:terminalView.winner,events:fCursor,receipt:finalReceipt.outcome}));
+ console.log('Fumblez actual Worker: authenticated automatic selection, shared slot, pre-start privacy, snapshot, NICE, alarm settlement and replay passed');
  console.log('ARENA_CPU_TERMINAL '+JSON.stringify({fullMatch,terminal:terminal.type,result:terminal.snapshot?.result??terminal.reason,cpuReceipt:cpuReceipt.outcome,winner}));
  console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');

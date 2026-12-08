@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FUMBLEZ | CPU BATTLE</title>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<main id="app">
+<header><a href="../index.html" aria-label="交流サイトへ戻る">‹ HOME</a><strong>FUMBLEZ</strong><button id="bgmToggle" type="button" aria-pressed="true" title="BGM ON/OFF">BGM ON</button><button id="seToggle" type="button" aria-pressed="true" title="SE ON/OFF">SE ON</button></header>
+<section id="fumblezMenu" hidden><h1>FUMBLEZ</h1><p>4対4 自動カードバトル</p><div class="fumblez-menu"><button id="menuCpu" type="button"><strong>CPU BATTLE</strong><span>自分とCPUの編成を研究する</span></button><button id="menuTeam" type="button"><strong>TEAM EDIT</strong><span>ARENAの出撃編成を登録する</span></button><a id="menuArena" href="/arena"><strong>ARENA</strong><span>自動放送を観戦・勝敗予想</span></a><button id="menuRule" type="button"><strong>RULE</strong><span>ルールと遊び方</span></button><button id="menuCards" type="button"><strong>CARD LIST</strong><span>全22種類の原本カード画像</span></button></div></section>
+<section id="editor">
+<div class="reference-heading"><h1 id="editorTitle">TEAM EDIT</h1><button id="menuBack" type="button" hidden>MENUへ</button></div>
+<nav class="reference-nav" aria-label="ゲームガイド"><button id="openRule" type="button">RULE</button><button id="openCards" type="button">CARD LIST</button></nav>
+<p>こだわる項目だけ設定。未指定の項目はランダムに決まります。士・衛はそれぞれ最大3機、その他の機体とパイロットは各1枚まで。</p>
+<div class="tabs"><button id="whiteTab" type="button" aria-pressed="true">YOU / WHITE</button><button id="blackTab" type="button" aria-pressed="false">CPU / BLACK</button></div>
+<div id="slots"></div>
+<section id="arenaEntry" hidden><h2>ARENA 出撃準備</h2><p id="entryStatus" role="status">登録状態を確認中…</p><p>YOU / WHITEの編成を登録します。未指定は抽選時に決定。準備は解除するまで有効です。</p><p id="entryDirty"></p><div class="entry-actions"><button id="entryLoad" type="button" disabled>登録編成を読み込む</button><button id="entrySave" type="button" disabled>編成を保存</button><button id="entryEnable" class="gold" type="button" disabled>出撃準備</button><button id="entryDisable" type="button" disabled>準備解除</button><button id="entryRefresh" type="button">状態を確認</button></div><p><a href="/arena">ARENAへ</a> ｜ <a href="/player">PLAYER</a></p></section>
+<p id="error" role="alert"></p>
+<div class="editor-actions"><button id="reset" type="button">このチームをランダムに</button><button id="start" type="button" class="gold">BATTLE START</button></div>
+</section>
+<section id="reference" hidden><div class="reference-heading"><h1 id="referenceTitle"></h1><button id="referenceBack" type="button">編成へ戻る</button></div><div id="referenceContent"></div></section>
+<dialog id="cardDetail"><button id="cardDetailClose" type="button">閉じる ×</button><img id="cardDetailImage" alt=""><p id="cardDetailText"></p></dialog>
+<section id="battle" hidden>
+<div class="teams"><strong>CPU / BLACK</strong><strong>YOU / WHITE</strong></div>
+<div id="board" aria-label="黒白4機ずつのチーム"></div><div id="victory" role="status" hidden><div class="victory-banner"><small>F U M B L E Z</small><strong id="victoryTeam"></strong><b>VICTORY</b><span id="victoryName"></span><small id="watchReceipt" hidden></small><small id="survivors"></small></div></div>
+<section id="watchPrediction" hidden><h2>どっちが勝つ？</h2><p id="watchClock"></p><p id="watchWallet"></p><div class="entry-actions"><button id="watchBlack" type="button" aria-pressed="false">BLACK</button><button id="watchWhite" type="button" aria-pressed="false">WHITE</button></div><label>ポイント <select id="watchCurrency"><option>CHIP</option><option>EXPECT</option></select></label><label>数 <input id="watchAmount" type="number" min="1" step="1" value="1"></label><button id="watchConfirm" type="button" class="gold" disabled>予想確定</button><button id="watchOnly" type="button">観戦だけする</button><p id="watchFeedback" role="status"></p></section>
+<div id="watchNiceOverlay" hidden role="status"><b>NICE</b><span id="watchNiceName"></span></div><div id="watchNiceIcons" hidden aria-label="最近の応援"></div><div id="combat" aria-live="off"><div id="status" role="status">READY</div><div id="dice"><div id="blackDice" aria-label="黒のダイス"></div><div id="whiteDice" aria-label="白のダイス"></div></div></div>
+<div class="controls"><button id="exit" type="button">編成へ</button><button id="pause" type="button">一時停止</button><label>速度<select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label><button id="again" type="button" disabled>再戦</button><button id="watchRefresh" type="button" hidden>再接続</button><button id="watchSound" type="button" hidden>音声開始</button><button id="watchNice" type="button" hidden disabled>NICE 2</button></div>
+</section>
+<audio id="battleBgm" preload="none"></audio>
+</main>
+<script type="module" src="./ui.mjs"></script>
+</body></html>

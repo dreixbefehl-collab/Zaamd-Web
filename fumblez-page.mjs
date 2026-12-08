@@ -1,0 +1,11 @@
+export const FUMBLEZ_ASSET_BASE='https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/';
+export function fumblezPage(template,requestUrl){
+ const url=new URL(requestUrl),origin=url.origin,watch=url.pathname==='/fumblez-watch';
+ if(!template.includes('<head>')||!template.includes('<body>'))throw Error('fumblez_template_changed');
+ const page=template.replace('<head>','<head><base href="'+FUMBLEZ_ASSET_BASE+'">')
+  .replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1">')
+  .replace('href="../index.html"','href="'+origin+'/rear-home"')
+  .replaceAll('href="/arena"','href="'+origin+'/arena"')
+  .replaceAll('href="/player"','href="'+origin+'/player"');
+ return {page,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}};
+}

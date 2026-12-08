@@ -17,6 +17,10 @@ on:
       - community-page.mjs
       - friend-worker.js
       - arena-*.mjs
+      - fumblez-home.mjs
+      - fumblez-page.mjs
+      - fumblez-release-content.mjs
+      - fumblez/**
       - friend-room.mjs
       - friend-match.mjs
       - friend-match.test.mjs
@@ -103,6 +107,7 @@ jobs:
           node mission-growth.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
+          node --test fumblez/engine.test.mjs
           if grep -q '"ARENA_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
             node --test arena-release.test.mjs arena-entry.test.mjs arena-broadcast.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs arena-expect.test.mjs arena-intro-page.test.mjs arena-lobby.test.mjs arena-live-page.test.mjs
           fi
@@ -124,6 +129,14 @@ jobs:
             sleep 10
           done
           exit 1
+      - name: Verify Fumblez assets are already live before opening its entrance
+        run: |
+          if grep -q '"FUMBLEZ_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
+            node fumblez/stage.mjs /tmp/fumblez-release --assets-only
+            mkdir -p /tmp/fumblez-release/community-bgm
+            unzip -j Zaamd_Community_BGM.zip 'community-01.mp3' -d /tmp/fumblez-release/community-bgm
+            node fumblez/verify-release-assets.mjs /tmp/fumblez-release
+          fi
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler-live.jsonc
@@ -145,7 +158,7 @@ jobs:
                grep -Fq 'id="arenaLive"' /tmp/arena-live.html &&
                curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/rear-home -o /tmp/arena-home-live.html &&
                grep -Fq 'href="https://zaamd-friend.zaamd-support.workers.dev/arena"><h2>EXPECT Z ARENA</h2>' /tmp/arena-home-live.html &&
-               grep -Fq "a.href=location.origin+'/arena-intro#'" /tmp/arena-home-live.html &&
+               grep -Fq "'/arena-intro#'" /tmp/arena-home-live.html &&
                curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/arena-intro -o /tmp/arena-intro-live.html &&
                curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/arena-watch -o /tmp/arena-watch-live.html; then
               exit 0
