@@ -1,4 +1,4 @@
-import {mkdirSync,copyFileSync,cpSync,statSync,readdirSync} from 'node:fs';
+import {mkdirSync,copyFileSync,cpSync,statSync,readdirSync,rmSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 const dest=resolve(process.argv[2]??'site');
@@ -7,6 +7,8 @@ execFileSync(process.execPath,['fumblez/prepare-cards.mjs'],{stdio:'inherit'});
 const target=join(dest,'fumblez');
 mkdirSync(target,{recursive:true});
 const publicFiles=['index.html','ui.css','ui.mjs','engine.mjs','playback.mjs','reference.mjs','arena-entry.mjs','bgm.mjs','se.mjs','card-back.webp'];
+const assetsOnly=process.argv.includes('--assets-only');
+if(assetsOnly){publicFiles.shift();rmSync(join(target,'index.html'),{force:true});}
 for(const name of publicFiles)copyFileSync(join('fumblez',name),join(target,name));
 cpSync('fumblez/cards',join(target,'cards'),{recursive:true});
 for(let i=1;i<=4;i++)copyFileSync('Fumblez'+i+'.mp3',join(dest,'Fumblez'+i+'.mp3'));
