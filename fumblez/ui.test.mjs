@@ -243,6 +243,28 @@ test('late spectator reconstructs completed battle and retrieves receipt without
   assert.deepEqual(calls.map(x=>x.action),['fumblez-view','receipt']);
  }finally{await page.close();}
 });
+test('spectator NICE updates allowance and latest icon without resizing board',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const id='abcdef12-1234-1234-1234-abcdef123456',cards={black:Array.from({length:4},()=>({machine:'guard',pilot:'arts'})),white:Array.from({length:4},()=>({machine:'soldier',pilot:'jake'}))},profiles={black:{name:'B'},white:{name:'W'}};
+ let requests=0;
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-watch="1">')});});
+  await page.route('https://dreixbefehl-collab.github.io/**',route=>route.abort());
+  await page.route('**/arena-api',async route=>{
+   const q=route.request().postDataJSON();
+   if(q.action==='fumblez-nice'){requests++;await route.fulfill({json:{ok:true,remaining:1,cooldownMs:5000,events:[{seq:1,name:'先の応援',icon:'king',at:1000},{seq:2,name:'新しい応援',icon:'knight',at:6000}]}});return;}
+   await route.fulfill({json:{id,cards,profiles,serverNow:7000,startsAt:5000,introAt:0,phase:'battle',events:[],nextCursor:0,nice:{remaining:2,cooldownMs:0,events:[]}}});
+  });
+  await page.goto(base+'/index.html#'+id);
+  await page.locator('#watchNice').waitFor({state:'visible'});
+  const before=await page.locator('#board').boundingBox();await page.locator('#watchNice').click();
+  await page.locator('#watchNiceOverlay').waitFor({state:'visible'});
+  assert.equal(await page.locator('#watchNiceName').textContent(),'By 新しい応援');
+  assert.equal(await page.locator('#watchNiceIcons img').first().getAttribute('alt'),'新しい応援');
+  assert.equal(await page.locator('#watchNice').textContent(),'NICE 1');assert.equal(await page.locator('#watchNice').isDisabled(),true);
+  assert.deepEqual(await page.locator('#board').boundingBox(),before);assert.equal(requests,1);
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
