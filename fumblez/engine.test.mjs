@@ -517,3 +517,38 @@ test('Fumblez spectator capacity and lease renewal do not write on every poll',a
  assert.equal((await view('a',now+40002,3,'next')).ok,true);
  assert.equal((await tx.get(FUMBLEZ_VIEW_KEY)).filter(v=>v.actor==='a').length,1);
 });
+
+test('cinematic holds lengthen every frame without changing raw dice or combat outcomes',async()=>{
+ const {PRESENTATION_VERSION,tempoFor,introDuration}=await import('./playback.mjs');
+ assert.equal(PRESENTATION_VERSION,2);assert.equal(tempoFor(1),1);assert.equal(tempoFor(2),2.4);
+ const duration=xs=>xs.reduce((n,x)=>n+x.duration,0);
+ assert.equal(duration([...openingFrames({version:2})]),introDuration(2));
+ assert.equal(introDuration(2),6096);
+ const m=simulate([{}, {}, {}, {}],[{}, {}, {}, {}],{seed:42});
+ const a=[...frames(m,{version:1})],b=[...frames(m,{version:2})];
+ assert.deepEqual(a.map(({duration,...f})=>f),b.map(({duration,...f})=>f));
+ assert.equal(duration(b),Math.round(duration(a)*2.4));
+ assert.ok([...frames(m,{version:2,reducedMotion:true})].every(f=>f.duration===0));
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'attack'}},null),['attack']);
+ const pair={white:{owner:'white',team:m.configs.white},black:{owner:'black',team:m.configs.black}};
+ const stored=buildFumblezMatch({id:'00000000-0000-4000-8000-000000000001',pair,seed:42,now:1000000,players:[]});
+ assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,6096);
+ assert.equal(stored.startsAt-stored.introAt,30000);
+ assert.equal(publicFumblezMatch(stored,stored.startedAt).presentationVersion,2);
+ const old={...stored};delete old.presentationVersion;
+ assert.equal(publicFumblezMatch(old,old.startedAt).presentationVersion,1);
+});
+test('SE unlock resumes context and audible toggle schedules an oscillator',async()=>{
+ let gain=0,starts=0,resumes=0;
+ const param={setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
+ class FakeAudio{
+  constructor(){this.state='suspended';this.currentTime=0;this.destination={};}
+  createGain(){const p={...param};Object.defineProperty(p,'value',{set(v){gain=v;}});return {gain:p,connect(){},disconnect(){}};}
+  createOscillator(){return {frequency:param,connect(){},disconnect(){},start(){starts++;},stop(){}};}
+  async resume(){resumes++;this.state='running';}
+ }
+ const se=createBattleSe({Context:FakeAudio});se.unlock('settle');await Promise.resolve();
+ assert.equal(resumes,1);assert.equal(gain,.95);assert.ok(starts>=2);
+ const before=starts;se.setEnabled(false);se.play('attack');assert.equal(starts,before);
+ se.setEnabled(true);se.unlock('settle');assert.ok(starts>before);
+});
