@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MACHINES,PILOTS,KNIGHT_ATTACK,seededRandom,cycle,completeTeam,priority,sources,effectiveSP,transform,judge,simulate} from './engine.mjs';
+test('machine stats, unique cards, fixed slots and repeatable random',()=>{
+ const rng=seededRandom(9), t=completeTeam([{machine:'knight',pilot:'arts',forms:[0,10,0],formDice:[[10,0,0],[0,10,0],[0,0,10]]},{},{pilot:'gil',machine:'scholar'}],rng);
+ assert.equal(Object.keys(MACHINES).length,8);assert.equal(PILOTS.length,12);
+ assert.equal(new Set(t.map(x=>x.machine)).size,4);assert.equal(new Set(t.map(x=>x.pilot)).size,4);
+ assert.equal(t[0].machine,'knight');assert.equal(t[0].pilot,'arts');assert.equal(t[2].machine,'scholar');assert.equal(t[2].pilot,'gil');
+ assert.deepEqual(t[0].forms,[0,10,0]);assert.deepEqual(t[0].formDice[1],[0,10,0]);
+ assert.throws(()=>completeTeam([{machine:'knight'},{machine:'knight'}],rng));
+ assert.throws(()=>completeTeam([{pilot:'arts'},{pilot:'arts'}],rng));
+ assert.throws(()=>completeTeam([{machine:'king',dice:[5,5,5]}],rng));
+ assert.deepEqual(KNIGHT_ATTACK,[[250,300,350],[350,300,250],[250,350,300]]);
+});
+test('ten choices exactly, including after shuffle renewal',()=>{
+ const draw=cycle([2,3,5],seededRandom(4));
+ for(let k=0;k<20;k++){const xs=Array.from({length:10},draw);assert.deepEqual([1,2,3].map(n=>xs.filter(x=>x===n).length),[2,3,5]);}
+});
+test('three-way judge, fumbles, sword and true ties',()=>{
+ assert.equal(judge([2],[2,3,4]).winner,0);
+ assert.equal(judge([2,3],[2]).winner,0);
+ assert.equal(judge([2,3,4],[2,3]).winner,0);
+ assert.deepEqual(judge([6],[2,3,4]),{winner:1,sword:false,fumble:true});
+ assert.deepEqual(judge([6],[6,6]),{winner:null,sword:true,fumble:false});
+ assert.deepEqual(judge([2],[3]),{winner:0,sword:true,fumble:false});
+ assert.deepEqual(judge([2,3],[1,4]),{winner:null,sword:true,fumble:false});
+});
+test('base SP ordering, white tie, fixed adjacency and DF adjustment',()=>{
+ const a={machine:'king',slot:0,side:'black',hp:500},b={...a,side:'white'},c={machine:'general',slot:2,side:'black',hp:350},d={machine:'scholar',slot:1,side:'black',hp:600};
+ assert.deepEqual([a,b,c,d].sort(priority),[c,b,a,d]);
+ assert.deepEqual(sources([a,d,c],1),[c,a,d]);
+ d.hp=0;assert.deepEqual(sources([a,d,c],0),[a]);
+ assert.deepEqual(effectiveSP(a,c,100,50),[4,9]);
+ assert.deepEqual(effectiveSP(a,c,150,50),[4,10]);
+});
+test('simultaneous non-chaining conversion',()=>{
+ assert.deepEqual(transform([1,1,6],[{pilot:'arkin'}],[{pilot:'fan'}]),[6,6,1]);
+ assert.deepEqual(transform([1,2,6],[{pilot:'arkin'}],[{pilot:'fan'}]),[1,2,6]);
+});
+test('deterministic full battles and event invariants',()=>{
+ let wins={black:0,white:0},forms=0,reversals=0,heals=0,abilities=new Set(),maxEvents=0;
+ for(let seed=1;seed<=250;seed++){
+  const m=simulate([],[],{seed});
+  assert.ok(m.winner,'unresolved seed '+seed+' '+m.unresolved);
+  wins[m.winner]++;maxEvents=Math.max(maxEvents,m.events.length);
+  const loser=m.winner==='black'?'white':'black';
+  assert.ok(m.teams[loser].every(u=>u.hp===0));
+  assert.ok(m.teams[m.winner].some(u=>u.hp>0));
+  const hp=new Map(),dead=new Set(),slots=new Map();
+  for(const side of ['black','white'])m.configs[side].forEach((c,i)=>{const id=side+':'+i;hp.set(id,MACHINES[c.machine].hp);slots.set(id,c);});
+  for(const e of m.events){
+   if(e.type==='damage'){assert.ok(!dead.has(e.from)&&!dead.has(e.to));assert.equal(hp.get(e.to)-e.amount,e.hp);hp.set(e.to,e.hp);}
+   if(e.type==='destroy'){assert.equal(hp.get(e.unit),0);assert.ok(!dead.has(e.unit));dead.add(e.unit);}
+   if(e.type==='heal'){heals++;assert.ok(!dead.has(e.unit));assert.ok(!dead.has(e.source));assert.equal(hp.get(e.unit)+e.amount,e.hp);assert.ok(e.hp<=650);hp.set(e.unit,e.hp);}
+   if(e.type==='ability'){abilities.add(e.pilot);assert.ok(!dead.has(e.source));assert.ok(!dead.has(e.unit));assert.equal(e.source.split(':')[0],e.unit.split(':')[0]);assert.ok(Math.abs(Number(e.source.split(':')[1])-Number(e.unit.split(':')[1]))<=1);}
+   if(e.type==='form'){forms++;assert.equal(slots.get(e.unit).machine,'knight');assert.ok(!dead.has(e.unit));}
+   if(e.type==='reversal')reversals++;
+   if(e.type==='roll'){assert.ok(e.units.every(u=>!dead.has(u)));assert.ok(e.values.every(x=>x===null||x.length>=1&&x.length<=3));}
+  }
+  for(const u of [...m.teams.black,...m.teams.white])assert.equal(u.hp,hp.get(u.id));
+ }
+ assert.ok(forms>0&&reversals>0&&heals>0);
+ console.log({wins,forms,reversals,heals,abilities:[...abilities],maxEvents});
+ assert.deepEqual(simulate([],[],{seed:918}),simulate([],[],{seed:918}));
+});
+test('fixed Knight form, no other forms, additional dice do not use allocation',()=>{
+ const m=simulate([{machine:'knight',pilot:'arts',forms:[0,10,0],formDice:[[10,0,0],[10,0,0],[10,0,0]]}],[],{seed:44});
+ const id='black:0';
+ const formEvents=m.events.filter(e=>e.type==='form'&&e.unit===id);
+ assert.ok(formEvents.length===1);assert.equal(formEvents[0].form,2);
+ for(const e of m.events.filter(e=>e.type==='roll'&&!e.additional&&e.units.includes(id)))assert.equal(e.values[e.units.indexOf(id)].length,1);
+});
