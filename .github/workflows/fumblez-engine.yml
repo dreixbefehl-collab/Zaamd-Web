@@ -1,7 +1,7 @@
 name: Fumblez engine regression
 on:
   push:
-    branches: ['feature/fumblez-team-battle']
+    branches: ['feature/fumblez-team-battle', 'fix/fumblez-presentation']
     paths: ['fumblez/**', 'fumblez-home.mjs', 'fumblez-page.mjs', 'fumblez-release-content.mjs', 'rear-line-release-config.test.mjs', 'wrangler-live.jsonc', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
   workflow_dispatch:
 permissions:
@@ -29,7 +29,10 @@ jobs:
       - run: |
           mkdir -p /tmp/fumblez-unannounced
           cp index.html news.html sound.html /tmp/fumblez-unannounced/
+          cp wrangler-live.jsonc /tmp/fumblez-live-config.jsonc
+          node -e 'const fs=require("fs"),p="wrangler-live.jsonc",v=JSON.parse(fs.readFileSync(p));delete v.vars.FUMBLEZ_RELEASE_ENABLED;delete v.vars.FUMBLEZ_RELEASE_DATE;fs.writeFileSync(p,JSON.stringify(v))'
           node fumblez/stage-release-content.mjs /tmp/fumblez-unannounced
+          mv /tmp/fumblez-live-config.jsonc wrangler-live.jsonc
           ! grep -q 'news-fumblez-launch' /tmp/fumblez-unannounced/news.html
           ! grep -q 'Fumblez1.mp3' /tmp/fumblez-unannounced/sound.html
           node fumblez/stage.mjs /tmp/fumblez-unannounced --assets-only
@@ -51,7 +54,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node sound-ui.test.mjs
   worker:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 23
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

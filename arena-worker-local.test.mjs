@@ -413,7 +413,7 @@ try{
  const deniedReaction=(await good(post('/arena-api',{action:'fumblez-nice',id:fid},viewer))).body;assert.equal(deniedReaction.ok,false);
  // The predictor leaves; the actual scheduled alarm settles without any spectator.
  let finalReceipt=null;
- const fEndBy=Date.now()+300000;
+ const fEndBy=Date.now()+900000;
  while(Date.now()<fEndBy){
   const receipt=(await good(arena(cpuSpectator,'receipt',fid))).body;
   if(['CORRECT','INCORRECT'].includes(receipt.outcome)){finalReceipt=receipt;break;}

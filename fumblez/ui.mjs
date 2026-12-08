@@ -2,7 +2,7 @@ import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
-import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame} from './playback.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,PRESENTATION_VERSION} from './playback.mjs';
 import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
@@ -15,14 +15,14 @@ const se=createBattleSe();
 let seEnabled=true,previousFrame=null;
 try{seEnabled=localStorage.getItem('fumblez.se')!=='off';}catch{}
 function syncSe(){se.setEnabled(seEnabled);$('seToggle').textContent=seEnabled?'SE ON':'SE OFF';$('seToggle').setAttribute('aria-pressed',String(seEnabled));}
-$('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock();};
+$('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock('settle');};
 syncSe();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const blank=()=>Array.from({length:4},()=>({}));
 const key='fumblez.cpu.drafts.v1';
-let drafts={black:blank(),white:blank()},editing='white';
-try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts=saved;}catch{}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}refreshEntryPanel();};
+let drafts={black:blank(),white:blank(),arena:blank()},editing='white';
+try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts={black:saved.black,white:saved.white,arena:blank()};}catch{}
+const save=()=>{if(editing==='arena')entryMessage='';else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
  const n=el('select');for(const [value,label,disabled] of items){const o=el('option',null,label);o.value=value;o.disabled=!!disabled;n.append(o);}
@@ -47,7 +47,7 @@ const permutations=[];
 function perm(prefix,rest){if(!rest.length){permutations.push(prefix);return;}for(const n of rest)perm([...prefix,n],rest.filter(x=>x!==n));}
 perm([],[0,1,2,3]);
 function renderEditor(){
- const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing==='white'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
+ const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
  $('slots').replaceChildren();setError('');
  team.forEach((s,i)=>{
   const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
@@ -70,7 +70,7 @@ function renderEditor(){
   block.append(details);$('slots').append(block);
  });
 }
-$('whiteTab').onclick=()=>{editing='white';renderEditor();};
+$('whiteTab').onclick=()=>{editing=menuMode==='team'?'arena':'white';renderEditor();};
 $('blackTab').onclick=()=>{editing='black';renderEditor();};
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
@@ -90,8 +90,35 @@ function setupBoard(){
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
  }
 }
-function renderCards(frame){
+// Board-space overlay: never modifies the grid dimensions or battle state.
+const ns='http://www.w3.org/2000/svg';
+function renderAttackPath(frame){
+ const board=$('board'),old=board.querySelector('.attack-path');if(old)old.remove();
  const e=frame?.event;
+ if(!e||!['duel','attack','damage'].includes(e.type)||e.type==='damage'&&frame.kind!=='impact')return;
+ const from=e.type==='duel'?e.attacker:e.type==='damage'?(e.source??e.from):e.from;
+ const to=e.type==='duel'?e.defender:e.to;
+ const source=cells.get(from+':'+(e.type==='damage'&&e.source?'pilot':'machine'))?.cell;
+ const target=cells.get(to+':machine')?.cell;
+ if(!source||!target)return;
+ const b=board.getBoundingClientRect(),a=source.getBoundingClientRect(),z=target.getBoundingClientRect();
+ if(!b.width||!b.height)return;
+ const x=a.left+a.width/2-b.left,y=a.top+a.height/2-b.top,u=z.left+z.width/2-b.left,v=z.top+z.height/2-b.top;
+ const dx=u-x,dy=v-y,d=Math.hypot(dx,dy);if(d<1)return;
+ const svg=document.createElementNS(ns,'svg');svg.setAttribute('class','attack-path '+(e.type==='duel'?'aim':e.source?'skill':'strike'));svg.setAttribute('viewBox','0 0 '+b.width+' '+b.height);svg.setAttribute('aria-hidden','true');svg.dataset.from=from;svg.dataset.to=to;
+ const line=document.createElementNS(ns,'path'),head=document.createElementNS(ns,'path');
+ const startX=x+dx*.13,startY=y+dy*.13,endX=u-dx*.16,endY=v-dy*.16,ux=dx/d,uy=dy/d;
+ line.setAttribute('d','M '+startX+' '+startY+' L '+endX+' '+endY);
+ head.setAttribute('d','M '+(endX-ux*11-uy*6)+' '+(endY-uy*11+ux*6)+' L '+endX+' '+endY+' L '+(endX-ux*11+uy*6)+' '+(endY-uy*11-ux*6));
+ line.setAttribute('class','attack-line');head.setAttribute('class','attack-head');svg.append(line,head);board.append(svg);
+}
+function renderCards(frame){
+ const e=frame?.event,finished=frame?.kind==='finish'||frame?.kind==='silence';
+ const pair=new Set(finished?[]:(state.duel??[]));
+ const focus=new Set(pair);
+ if(e){for(const id of [e.source,e.unit,e.target,e.from,e.to])if(typeof id==='string')focus.add(id);}
+ const attacker=e?.type==='duel'?e.attacker:e?.type==='attack'?e.from:e?.type==='damage'?e.from:null;
+ const target=e?.type==='duel'?e.defender:['attack','damage'].includes(e?.type)?e.to:null;
  for(const u of Object.values(state.units)){
   for(const kind of ['pilot','machine']){
    const c=cells.get(u.id+':'+kind);
@@ -103,9 +130,16 @@ function renderCards(frame){
    c.cell.classList.toggle('waiting-pilot',!shown&&kind==='pilot');
    c.cell.classList.toggle('victorious',frame?.kind==='finish'&&state.winner===u.id.split(':')[0]&&!u.destroyed);
    c.name.textContent=shown?name:'　';c.cell.classList.toggle('dead',u.destroyed);
+   c.cell.classList.toggle('dimmed',!u.destroyed&&focus.size>0&&!focus.has(u.id));
+   c.cell.classList.toggle('engaged',!u.destroyed&&pair.has(u.id));
+   c.cell.classList.toggle('attacker',!u.destroyed&&attacker===u.id&&kind==='machine');
+   c.cell.classList.toggle('targeted',!u.destroyed&&target===u.id&&kind==='machine');
+   c.cell.classList.toggle('flip-out',u.destroyed&&e?.type==='destroy'&&e.unit===u.id&&frame.duration>0);
    const pilotEvent=['conversion','ability','heal'].includes(e?.type);
-   c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
-   c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&kind==='machine');
+   c.cell.classList.toggle('active',!finished&&state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
+   c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&(frame.kind==='impact'||!frame.impactPlayed)&&frame.duration>0);
+   c.cell.classList.toggle('hp-loss',e?.type==='damage'&&e.to===u.id&&frame.kind==='event'&&kind==='machine');
+   c.cell.classList.toggle('pilot-active',pilotEvent&&e.source===u.id&&kind==='pilot');
    if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
@@ -131,6 +165,7 @@ function statusText(f){
  if(f.kind==='intro')return f.label;
  if(f.kind==='silence')return '決着';
  if(f.kind==='finish')return f.winner?(f.winner==='white'?'YOU':'CPU')+' WIN！':'未決着（試験上限）';
+ if(f.kind==='impact')return unitName(f.event.to)+'　被弾！';
  if(f.kind==='dice')return f.additional?'追加ダイス / EXTRA ROLL':'DICE ROLL';
  const e=f.event;
  switch(e.type){
@@ -139,11 +174,11 @@ function statusText(f){
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
- case 'ability':return P[e.pilot]+'　ABILITY';
+ case 'ability':return P[e.pilot]+'　ABILITY / '+unitName(e.unit);
  case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
  case 'sp-check':return e.extra?'SP差　追加ダイス '+e.extra+'個':'追加ダイス不要';
  case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
- case 'attack':return unitName(e.from)+'　攻撃 '+e.amount;
+ case 'attack':return unitName(e.from)+' → '+unitName(e.to)+'　攻撃';
  case 'damage':return unitName(e.to)+'　−'+e.amount+' HP';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
@@ -151,7 +186,7 @@ function statusText(f){
  }
 }
 function render(frame){
- renderCards(frame);
+ renderCards(frame);renderAttackPath(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
@@ -173,10 +208,10 @@ function next(t){
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function* fullPlayback(m,reduced){
- yield* openingFrames({reducedMotion:reduced});
+ yield* openingFrames({reducedMotion:reduced,version:PRESENTATION_VERSION});
  revealed=null;
- for(const f of frames(m,{reducedMotion:reduced})){
-  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:800};
+ for(const f of frames(m,{reducedMotion:reduced,version:PRESENTATION_VERSION})){
+  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:1800};
   yield f;
  }
 }
@@ -197,33 +232,52 @@ let entry=null,entryBusy=false,entryMessage='';
 const entryEnabled=document.body.dataset.arenaEntry==='1';
 const menuEnabled=document.body.dataset.fumblezMenu==='1';
 let menuMode='cpu',referenceReturn='editor';
+// Render from the module so the new UI also works with the previous deployed
+// Worker HTML during the assets-first rollout.
+$('arenaEntry').innerHTML='<h2>ARENA 出撃準備</h2><p id="entryStatus" role="status">登録状態を確認中…</p><p>保存したチームは、次回も自動で表示されます。出撃準備 ON のとき、オンライン中に自動出場の候補になります。</p><p id="entryDirty" role="status"></p><div class="entry-actions entry-simple"><button id="entrySave" type="button" disabled>編成を保存</button><button id="entryEnable" class="gold" type="button" disabled>保存して出撃準備 ON</button><button id="entryDisable" type="button" hidden disabled>出撃準備 OFF</button><button id="entryRefresh" type="button" hidden>再試行</button></div><p><a id="entryArenaLink" href="/arena">ARENAへ</a></p>';
+$('entryArenaLink').href=location.origin+'/arena';
+function entryDirty(){
+ if(!entry)return false;
+ try{return JSON.stringify(normalizeDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
+}
 function refreshEntryPanel(){
- if(!entryEnabled)return;
- $('arenaEntry').hidden=menuEnabled&&menuMode!=='team';
+ const teamMode=entryEnabled&&menuMode==='team';
+ $('arenaEntry').hidden=!teamMode;
+ $('slots').inert=teamMode&&(!entry||entryBusy);
+ $('reset').disabled=teamMode&&(!entry||entryBusy);
+ $('menuBack').disabled=teamMode&&entryBusy;
+ if(!teamMode)return;
+ const dirty=entryDirty();
  $('entryStatus').dataset.ready=String(entry?.ready===true);
- $('entryStatus').textContent=entryMessage||(entry?(entry.ready?'出撃準備中 / READY':'出撃準備 OFF'):'登録状態を確認してください');
- let dirty=true;
- try{dirty=JSON.stringify(normalizeDraft(drafts.white))!==JSON.stringify(entry?.team);}catch{}
- $('entryDirty').textContent=entry?(dirty?'現在の白チームに未登録の変更があります。':'白チームと登録編成は一致しています。'):'';
- for(const id of ['entryLoad','entrySave','entryEnable','entryDisable','entryRefresh']){
-  $(id).disabled=entryBusy||(id!=='entryRefresh'&&!entry)||(id==='entryDisable'&&!entry?.ready)||(id==='entryEnable'&&entry?.ready);
- }
+ $('entryStatus').textContent=entry?(entry.ready?'出撃準備 ON':'出撃準備 OFF'):(entryBusy?'登録編成を読み込み中…':'登録編成を確認できません');
+ $('entryDirty').textContent=entryMessage||(entry?(dirty?'編成に未保存の変更があります。':'編成は保存済みです。'):'');
+ $('entrySave').hidden=!entry;
+ $('entrySave').disabled=entryBusy||!entry||!dirty;
+ $('entryEnable').hidden=!entry||entry.ready;
+ $('entryEnable').disabled=entryBusy||!entry;
+ $('entryDisable').hidden=!entry||!entry.ready;
+ $('entryDisable').disabled=entryBusy||!entry;
+ $('entryRefresh').hidden=!!entry||entryBusy;
+ $('entryRefresh').disabled=entryBusy;
 }
 async function entryAction(mode){
- if(entryBusy)return;
+ if(entryBusy||menuMode!=='team')return;
  let team;
- if(['save','enable'].includes(mode)){try{team=normalizeDraft(drafts.white);}catch(e){entryMessage='編成を確認してください：'+e.message;refreshEntryPanel();return;}}
+ if(['save','enable'].includes(mode)){try{team=normalizeDraft(drafts.arena);}catch(e){entryMessage='編成を確認してください：'+e.message;refreshEntryPanel();return;}}
  entryBusy=true;entryMessage='通信中…';refreshEntryPanel();
  try{
   const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'fumblez-entry',mode,...(team?{team}:{})})});
   const data=await r.json();
   if(!r.ok){if([401,403].includes(r.status)){entry=null;throw Error('PLAYERでログインしてください');}throw Error(data.error||'通信エラー');}
   if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
-  entry=data;entryMessage='';
- }catch(e){entryMessage='登録状態の確認：'+e.message;}
+  const normalized=normalizeDraft(data.team);
+  entry={...data,team:normalized};entryMessage='';
+  // OFF keeps any in-progress edits; read loads the stored team, save/ON
+  // reflect the server's accepted contents. Never touch the CPU draft.
+  if(mode!=='disable'){drafts.arena=structuredClone(normalized);if(menuMode==='team'&&editing==='arena')renderEditor();}
+ }catch(e){entryMessage='確認できませんでした：'+e.message;}
  finally{entryBusy=false;refreshEntryPanel();}
 }
-$('entryLoad').onclick=()=>{if(!entry||entryBusy)return;drafts.white=structuredClone(entry.team);editing='white';save();renderEditor();};
 $('entrySave').onclick=()=>entryAction('save');
 $('entryEnable').onclick=()=>entryAction('enable');
 $('entryDisable').onclick=()=>entryAction('disable');
@@ -261,10 +315,10 @@ $('openCards').onclick=()=>openReference('cards');
 $('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else $('editor').hidden=false;window.scrollTo(0,0);};
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
-function showMenu(){$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
-function showEditor(mode){menuMode=mode;editing='white';$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
-$('menuBack').onclick=showMenu;$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
-if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)entryAction('read');}
+function showMenu(){menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
+$('menuBack').onclick=()=>{if(menuMode==='team'&&entryDirty()&&!confirm('保存していない編成の変更を破棄しますか？'))return;showMenu();};$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)showEditor('team');}
 function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
@@ -328,7 +382,7 @@ function startWatch(){
   if(d.phase!=='intro'||reduced){revealed=null;render();return;}
   const elapsed=Math.max(0,d.serverNow-d.startedAt),at=performance.now()-elapsed;
   let offset=0;
-  for(const frame of openingFrames()){
+  for(const frame of openingFrames({version:d.presentationVersion??1})){
    if(stopping)return;
    const delay=at+offset-performance.now();
    if(delay>0&&!document.hidden)await wait(delay);
@@ -351,7 +405,7 @@ function startWatch(){
    const lag=elapsed+performance.now()-received-item.at;
    const quick=reduced||document.hidden||lag>16000;
    if(item.event.type==='roll')previousFrame=null;
-   for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick})){
+   for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick,version:d.presentationVersion??1})){
     if(stopping)return;
     if(frame.kind==='finish')break;
     state=applyFrame(state,frame);render(frame);

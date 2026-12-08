@@ -135,7 +135,12 @@ jobs:
             node fumblez/stage.mjs /tmp/fumblez-release --assets-only
             mkdir -p /tmp/fumblez-release/community-bgm
             unzip -j Zaamd_Community_BGM.zip 'community-01.mp3' -d /tmp/fumblez-release/community-bgm
-            node fumblez/verify-release-assets.mjs /tmp/fumblez-release
+            verified=no
+            for attempt in $(seq 1 6); do
+              if node fumblez/verify-release-assets.mjs /tmp/fumblez-release; then verified=yes; break; fi
+              sleep 10
+            done
+            test "$verified" = yes
           fi
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'

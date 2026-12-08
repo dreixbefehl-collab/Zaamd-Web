@@ -170,32 +170,42 @@ test('Soldier and Guard selectable three times on either team, fourth blocked',a
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
-test('ARENA editor uses explicit server save and readiness without overwriting draft',async()=>{
+test('ARENA editor automatically loads saved team and isolates CPU edits',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}});
  let entry={version:1,ready:false,team:[{machine:'guard'},{},{},{}],revision:1,updatedAt:0},calls=[];
  try{
-  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1">')});});
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
   await page.route('**/arena-api',async route=>{
    const request=route.request().postDataJSON();calls.push(request);
-   if(request.mode!=='read'){entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};}
+   if(request.mode!=='read')entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};
    await route.fulfill({json:entry});
   });
   await page.goto(base+'/index.html');
-  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  await page.locator('#menuCpu').click();
   const slot=page.locator('#slots .slot').first().locator('select').first();
-  assert.equal(await slot.inputValue(),'');
-  await page.locator('#entryLoad').click();assert.equal(await slot.inputValue(),'guard');
+  await slot.selectOption('emperor');assert.equal(calls.length,0);
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(await slot.inputValue(),'guard');
+  assert.equal(await page.locator('#arenaEntry .entry-actions button:visible').count(),2);
+  assert.equal(await page.locator('#entrySave').isDisabled(),true);
+  assert.equal(await page.locator('#entryRefresh').isVisible(),false);
   await slot.selectOption('soldier');assert.equal(calls.length,1);
   await page.locator('#entryEnable').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
   assert.equal(entry.team[0].machine,'soldier');assert.equal(calls.at(-1).mode,'enable');
-  await page.reload();
+  await page.locator('#menuBack').click();await page.locator('#menuCpu').click();assert.equal(await slot.inputValue(),'emperor');
+  await slot.selectOption('knight');assert.equal(entry.team[0].machine,'soldier');
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  assert.equal(await slot.inputValue(),'soldier');
   await slot.selectOption('king');assert.equal(entry.team[0].machine,'soldier');
-  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent.includes('一致'));
+  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='編成は保存済みです。');
   assert.equal(entry.team[0].machine,'king');assert.equal(entry.ready,true);
   await page.locator('#entryDisable').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
-  assert.equal(entry.ready,false);
+  assert.equal(entry.ready,false);assert.equal(entry.team[0].machine,'king');
+  await page.reload();await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(await slot.inputValue(),'king');
  }finally{await page.close();}
 });
 test('Fumblez spectator uses shared board, server deadline and explicit prediction',async()=>{
@@ -305,7 +315,7 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
   assert.equal(await page.locator('#blackTab').isVisible(),false);assert.equal(await page.locator('#start').isVisible(),false);
-  assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'guard');
+  assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'');
   assert.equal(requests,1);
   await page.locator('#menuBack').click();await page.locator('#menuRule').click();await page.locator('#referenceBack').click();
   assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
@@ -343,6 +353,69 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   assert.ok(assets.has('fumblez/ui.css')&&assets.has('fumblez/ui.mjs')&&assets.has('fumblez/reference.mjs'));
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
   console.log('FUMBLEZ staged assets: Worker CSP, cross-origin modules, 22 cards and same-origin registration verified');
+ }finally{await page.close();}
+});
+test('default cinematic playback holds each reveal and real Web Audio SE unlocks on a touch',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.addInitScript(()=>{
+   const C=window.AudioContext||window.webkitAudioContext;
+   window.seProbe={starts:0,contexts:[]};
+   if(C){
+    const original=C.prototype.createOscillator;
+    C.prototype.createOscillator=function(){window.seProbe.contexts.push(this);const o=original.call(this),start=o.start.bind(o);o.start=(...args)=>{window.seProbe.starts++;return start(...args);};return o;};
+   }
+  });
+  await page.goto(base+'/index.html');
+  await page.locator('#seToggle').click();assert.equal(await page.locator('#seToggle').textContent(),'SE OFF');
+  await page.locator('#seToggle').click();assert.equal(await page.locator('#seToggle').textContent(),'SE ON');
+  await page.waitForFunction(()=>window.seProbe.starts>=2&&window.seProbe.contexts.some(c=>c.state==='running'));
+  assert.equal(await page.locator('#battleBgm').evaluate(a=>a.volume),.45);
+  await page.evaluate(()=>{
+   window.revealTimes=[];let count=-1;
+   new MutationObserver(()=>{const n=document.querySelectorAll('#board .card-cell:not(.covered)').length;if(n!==count){count=n;window.revealTimes.push([n,performance.now()]);}}).observe(document.getElementById('board'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  });
+  await page.locator('#start').click();
+  assert.equal(await page.locator('#speed').inputValue(),'1');
+  await page.waitForFunction(()=>window.revealTimes.some(([n])=>n===4),{},{timeout:10000});
+  const times=await page.evaluate(()=>window.revealTimes);const one=times.find(([n])=>n===1),four=times.find(([n])=>n===4);
+  assert.ok(one&&four&&four[1]-one[1]>=950,'opening should breathe at standard speed');
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
+test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated cards turn over without board movement',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   window.cinematic={aim:false,attack:false,hit:false,hp:false,dead:false,wrong:[],board:null};
+   const board=document.getElementById('board'),p=window.cinematic;
+   const rect=()=>{const b=board.getBoundingClientRect();return [b.x,b.y,b.width,b.height].join(',');};
+   const group=id=>[...board.querySelectorAll('.card-cell')].filter(c=>c.dataset.unit===id);
+   new MutationObserver(()=>{
+    if(board.querySelectorAll('.card-cell').length!==16)return;
+    if(!p.board)p.board=rect();else if(p.board!==rect())p.wrong.push('board moved');
+    const arrow=board.querySelector('.attack-path');
+    if(arrow?.classList.contains('aim')){
+     const a=group(arrow.dataset.from),z=group(arrow.dataset.to);
+     if(a.some(c=>c.classList.contains('attacker'))&&z.some(c=>c.classList.contains('targeted'))&&a.every(c=>c.classList.contains('engaged'))&&z.every(c=>c.classList.contains('engaged')))p.aim=true;
+     else p.wrong.push('aim endpoints');
+    }
+    if(arrow?.classList.contains('strike')&&board.querySelector('.attacker')&&board.querySelector('.targeted'))p.attack=true;
+    const hit=board.querySelector('.card-cell.hit');
+    if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
+    const loss=board.querySelector('.hp-loss');
+    if(loss&&p.before?.id===loss.dataset.unit&&loss.querySelector('.hp').textContent!==p.before.hp)p.hp=true;
+    const dead=board.querySelector('.card-cell.dead');
+    if(dead){const cards=group(dead.dataset.unit);if(cards.every(c=>c.classList.contains('dead')&&getComputedStyle(c,'::after').backgroundImage.includes('card-back.webp')))p.dead=true;else p.wrong.push('unpaired defeat');}
+   }).observe(board,{attributes:true,childList:true,subtree:true,characterData:true});
+  });
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead,{},{timeout:90000});
+  assert.deepEqual(await page.evaluate(()=>window.cinematic.wrong),[]);assert.deepEqual(errors,[]);
+  await page.locator('#exit').click();
  }finally{await page.close();}
 });
 }finally{
