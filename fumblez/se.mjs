@@ -32,7 +32,7 @@ const patterns={
  ability:[[175,58,.25,.32,'triangle'],[380,720,.18,.18,'triangle',.025],[720,980,.20,.13,'sine',.10]],
  attack:[[300,90,.20,.22,'sawtooth'],[95,50,.19,.18,'triangle',.06]],
  'form-break':[[780,90,.24,.15,'sawtooth'],[110,45,.21,.12,'triangle',.12]],
- transform:[[140,900,.27,.10,'sawtooth']],
+ transform:[[125,880,.30,.14,'sawtooth'],[240,1750,.35,.11,'triangle',.12],[125,60,.26,.25,'triangle',.34],[680,1020,.24,.10,'sine',.38]],
  damage:[[150,48,.23,.32,'triangle'],[440,90,.09,.12,'square']],
  heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
  destroy:[[110,28,.40,.20,'sawtooth']],
