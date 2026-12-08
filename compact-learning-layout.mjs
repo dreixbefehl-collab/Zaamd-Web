@@ -31,6 +31,12 @@ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([h
  body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])) main{
   width:min(100%,50svh,480px);min-height:min(100svh,200vw,960px);margin:0 auto!important
  }
+ /* LOCAL shares the home template, not the mission template. */
+ body.lc-match:has(#trPage[data-learning-layout="training"]) main{width:min(100%,50svh,480px);min-height:min(100svh,200vw,960px);height:auto;margin:0 auto;box-sizing:border-box}
+ body.lc-match:has(#trPage[data-learning-layout="training"]) #lcBoard{width:min(100%,420px,calc((100svh - 185px)*5/7));max-width:100%}
+ body.lc-match:has(#trPage[data-learning-layout="training"]) #lcActions,
+ body.lc-match:has(#trPage[data-learning-layout="training"]) #lcBlackActions,
+ body.lc-match:has(#trPage[data-learning-layout="training"]) .lc-side{max-width:100%;box-sizing:border-box}
  #trPage[data-learning-layout="training"] .compact-training-tools{display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr}
  #trPage[data-learning-layout="training"] .compact-training-tools button{min-width:0;white-space:normal;overflow-wrap:anywhere}
 }
