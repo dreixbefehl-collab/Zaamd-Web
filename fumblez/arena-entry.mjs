@@ -1,5 +1,5 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,completeTeam,seededRandom} from './engine.mjs';
+import {MACHINES,PILOTS,completeTeam,seededRandom,validCardCounts} from './engine.mjs';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -22,7 +22,7 @@ export function normalizeDraft(input){
   if(s.formDice!=null){if(!Array.isArray(s.formDice)||s.formDice.length!==3)throw Error('invalid_form_dice');out.formDice=s.formDice.map(counts);}
   return out;
  });
- for(const k of ['machine','pilot']){const values=team.map(s=>s[k]).filter(v=>v!=null);if(new Set(values).size!==values.length)throw Error('duplicate_'+k);}
+ for(const k of ['machine','pilot']){const values=team.map(s=>s[k]).filter(v=>v!=null);if(!validCardCounts(values,k))throw Error('duplicate_'+k);}
  return team;
 }
 export async function entryRequest(tx,player,input,now){
