@@ -28,6 +28,7 @@ try{
   assert.equal(await page.locator('main.pvp-compact.in-battle').count(),1);
   assert.equal(await page.locator('#pboard button').count(),35);
   assert.equal(await page.locator('.battle-hud .hud-card').count(),9);
+  const initialBoardWidth=await page.locator('#pboard').evaluate(el=>el.getBoundingClientRect().width);
   await page.locator('#pboard button').nth(27).click();
   const metrics=await page.evaluate(()=>{const b=document.querySelector('#pboard').getBoundingClientRect(),a=document.querySelector('#battle-actions').getBoundingClientRect();const f=document.querySelector('main').getBoundingClientRect();return {frameWidth:f.width,frameHeight:f.height,frameLeft:f.left,top:b.top,bottom:b.bottom,width:b.width,actionTop:a.top,actionBottom:a.bottom,columns:getComputedStyle(document.querySelector('#battle-actions')).gridTemplateColumns.split(' ').length,scroll:scrollY,height:innerHeight}});
   console.log(mode,width,height,metrics);
@@ -48,6 +49,9 @@ try{
   const button=page.getByRole('button',{name:'変形 2式',exact:true});assert.ok(await button.isVisible());await button.click();
   await page.waitForFunction(()=>document.querySelector('.turn-banner')?.textContent==='相手の手番');
   assert.equal(rooms[code].game.battle.cells[27].at(-1).form,2);
+  const afterBoardWidth=await page.locator('#pboard').evaluate(el=>el.getBoundingClientRect().width);
+  assert.ok(Math.abs(initialBoardWidth-metrics.width)<1&&Math.abs(initialBoardWidth-afterBoardWidth)<1,JSON.stringify({mode,width,height,initialBoardWidth,selected:metrics.width,afterBoardWidth}));
+  console.log('PVP board width audit',mode,width,height,initialBoardWidth,metrics.width,afterBoardWidth);
   await context.close();
  }
  assert.doesNotThrow(()=>makeGamerPreviewPage({rewards:true,levels:true}));
