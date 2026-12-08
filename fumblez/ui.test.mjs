@@ -198,6 +198,29 @@ test('ARENA editor uses explicit server save and readiness without overwriting d
   assert.equal(entry.ready,false);
  }finally{await page.close();}
 });
+test('Fumblez spectator uses shared board, server deadline and explicit prediction',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const id='abcdef12-1234-1234-1234-abcdef123456',now=1000000;
+ const cards={black:[{machine:'guard',pilot:'arts'},{machine:'guard',pilot:'gil'},{machine:'king',pilot:'bull'},{machine:'soldier',pilot:'jake'}],white:[{machine:'knight',pilot:'ray'},{machine:'guard',pilot:'fan'},{machine:'soldier',pilot:'oath'},{machine:'emperor',pilot:'sword'}]};
+ const profiles={black:{name:'BLACK OWNER',icon:'king'},white:{name:'WHITE OWNER',icon:'knight'}};
+ const calls=[];
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-watch="1">')});});
+  await page.route('**/arena-api',async route=>{
+   const q=route.request().postDataJSON();calls.push(q);
+   if(q.action==='stake'){await route.fulfill({json:{accepted:true,stake:{side:q.side,currency:q.currency,amount:q.amount}}});return;}
+   await route.fulfill({json:{id,kind:'FUMBLEZ',cards,profiles,serverNow:now,startsAt:now+30000,introAt:now,phase:'prediction',events:[],nextCursor:0,prediction:{eligible:true,remainingMs:30000,wallet:{chips:100,expect:20,chipAllowance:50}}}});
+  });
+  await page.goto(base+'/index.html#'+id);
+  await page.locator('#watchPrediction').waitFor({state:'visible'});
+  assert.equal(await page.locator('#board .card-cell').count(),16);
+  assert.match(await page.locator('#watchWallet').textContent(),/EXPECT 20/);
+  await page.locator('#watchBlack').click();await page.locator('#watchAmount').fill('51');assert.equal(await page.locator('#watchConfirm').isDisabled(),true);
+  await page.locator('#watchAmount').fill('10');await page.locator('#watchConfirm').click();
+  await page.locator('#watchPrediction').waitFor({state:'hidden'});
+  assert.deepEqual(calls.at(-1),{action:'stake',side:'black',currency:'CHIP',amount:10,id});
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
