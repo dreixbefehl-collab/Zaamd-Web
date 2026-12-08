@@ -1,6 +1,7 @@
 import {withScreenSettings} from './screen-settings.mjs';
 import {watchPage} from './rear-line-watch-page.mjs';
 import {withRearMusic,soundCatalog} from './rear-line-music.mjs';
+import {fumblezSound} from './fumblez-release-content.mjs';
 import {withHomeMenuGuide,homeMenuSteps,withPlayerHubGuide,playerHubSteps,PLAYER_HUB_GUIDE_KEY} from './rear-line-menu-guide.mjs';
 import {accountPageWithBackground} from './player-page.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
@@ -383,7 +384,11 @@ try{
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-online-session')),'online-keep');
  assert.deepEqual(inviteCalls.map(x=>x.action),['send','cancel','decline','accept','enter']);
  // Music uses the actual homepage controller and SOUND catalogue, without media traffic.
- const musicOrigin='https://music-test.invalid',homeAudio=await readFile('index.html','utf8'),soundHtml=await readFile('sound.html','utf8'),catalog=soundCatalog(soundHtml);
+ const musicOrigin='https://music-test.invalid',homeAudio=await readFile('index.html','utf8'),rawSound=await readFile('sound.html','utf8'),soundHtml=fumblezSound(rawSound,false),catalog=soundCatalog(soundHtml);
+ const releasedCatalog=soundCatalog(fumblezSound(rawSound,true));
+ assert.equal(releasedCatalog.length,22);
+ assert.deepEqual(releasedCatalog.slice(0,18),catalog);
+ assert.equal(releasedCatalog.filter(t=>JSON.stringify(t).includes('Fumblez')).length,4);
  assert.equal(catalog.length,18);
  const audioStart=homeAudio.indexOf("const audio=document.getElementById('bgm')"),audioEnd=homeAudio.indexOf('const units=',audioStart);
  assert.ok(audioStart>=0&&audioEnd>audioStart);
@@ -568,7 +573,7 @@ try{
  }finally{await layoutContext.close()}
  // Real home -> TRAINING menu -> all 38 lesson steps, not just a static layout fixture.
  const trainingOrigin='https://training-play.invalid';
- const trainingSource=await readFile('index.html','utf8'),trainingSound=await readFile('sound.html','utf8'),trainingEffects=await readFile('battle-effects.js','utf8');
+ const trainingSource=await readFile('index.html','utf8'),trainingSound=fumblezSound(await readFile('sound.html','utf8'),false),trainingEffects=await readFile('battle-effects.js','utf8');
  const trainingPage=withScreenSettings(withPresence(withMenuGuide(arenaHomeLink(rearHomePage(trainingSource,trainingOrigin+'/rear-home',trainingSound),trainingOrigin+'/rear-home'),trainingOrigin+'/rear-home'),true));
  const lessonMoves=[null,null,[33],[22],null,[27],[18,'格闘'],null,null,[18],null,[22],[13,'射撃'],null,null,null,[31],[22],null,[22],null,null,[22],[12,'格闘'],null,null,[12,'制圧破壊'],null,null,null,[18],[12,'格闘'],null,null,[12],[4,'格闘'],null,null];
  for(const viewport of [{width:320,height:520},{width:360,height:600},{width:393,height:740}]){
