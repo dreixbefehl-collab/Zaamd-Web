@@ -8,6 +8,14 @@ export const PIPS = Object.freeze({
 });
 export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
 export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
+export const INTRO_DURATION_MS=2540;
+export function* openingFrames({reducedMotion=false}={}){
+ for(const side of ['white','black']){
+  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:reducedMotion?0:150};
+  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:reducedMotion?0:420};
+ }
+ yield {kind:'intro',keys:[],label:'BATTLE START',duration:reducedMotion?0:500};
+}
 const timings={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
 export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
  const rng=seededRandom(visualSeed);
