@@ -90,8 +90,35 @@ function setupBoard(){
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
  }
 }
-function renderCards(frame){
+// Board-space overlay: never modifies the grid dimensions or battle state.
+const ns='http://www.w3.org/2000/svg';
+function renderAttackPath(frame){
+ const board=$('board'),old=board.querySelector('.attack-path');if(old)old.remove();
  const e=frame?.event;
+ if(!e||!['duel','attack','damage'].includes(e.type)||e.type==='damage'&&frame.kind!=='impact')return;
+ const from=e.type==='duel'?e.attacker:e.type==='damage'?(e.source??e.from):e.from;
+ const to=e.type==='duel'?e.defender:e.to;
+ const source=cells.get(from+':'+(e.type==='damage'&&e.source?'pilot':'machine'))?.cell;
+ const target=cells.get(to+':machine')?.cell;
+ if(!source||!target)return;
+ const b=board.getBoundingClientRect(),a=source.getBoundingClientRect(),z=target.getBoundingClientRect();
+ if(!b.width||!b.height)return;
+ const x=a.left+a.width/2-b.left,y=a.top+a.height/2-b.top,u=z.left+z.width/2-b.left,v=z.top+z.height/2-b.top;
+ const dx=u-x,dy=v-y,d=Math.hypot(dx,dy);if(d<1)return;
+ const svg=document.createElementNS(ns,'svg');svg.setAttribute('class','attack-path '+(e.type==='duel'?'aim':e.source?'skill':'strike'));svg.setAttribute('viewBox','0 0 '+b.width+' '+b.height);svg.setAttribute('aria-hidden','true');svg.dataset.from=from;svg.dataset.to=to;
+ const line=document.createElementNS(ns,'path'),head=document.createElementNS(ns,'path');
+ const startX=x+dx*.13,startY=y+dy*.13,endX=u-dx*.16,endY=v-dy*.16,ux=dx/d,uy=dy/d;
+ line.setAttribute('d','M '+startX+' '+startY+' L '+endX+' '+endY);
+ head.setAttribute('d','M '+(endX-ux*11-uy*6)+' '+(endY-uy*11+ux*6)+' L '+endX+' '+endY+' L '+(endX-ux*11+uy*6)+' '+(endY-uy*11-ux*6));
+ line.setAttribute('class','attack-line');head.setAttribute('class','attack-head');svg.append(line,head);board.append(svg);
+}
+function renderCards(frame){
+ const e=frame?.event,finished=frame?.kind==='finish'||frame?.kind==='silence';
+ const pair=new Set(finished?[]:(state.duel??[]));
+ const focus=new Set(pair);
+ if(e){for(const id of [e.source,e.unit,e.target,e.from,e.to])if(typeof id==='string')focus.add(id);}
+ const attacker=e?.type==='duel'?e.attacker:e?.type==='attack'?e.from:e?.type==='damage'?e.from:null;
+ const target=e?.type==='duel'?e.defender:['attack','damage'].includes(e?.type)?e.to:null;
  for(const u of Object.values(state.units)){
   for(const kind of ['pilot','machine']){
    const c=cells.get(u.id+':'+kind);
@@ -103,9 +130,16 @@ function renderCards(frame){
    c.cell.classList.toggle('waiting-pilot',!shown&&kind==='pilot');
    c.cell.classList.toggle('victorious',frame?.kind==='finish'&&state.winner===u.id.split(':')[0]&&!u.destroyed);
    c.name.textContent=shown?name:'　';c.cell.classList.toggle('dead',u.destroyed);
+   c.cell.classList.toggle('dimmed',!u.destroyed&&focus.size>0&&!focus.has(u.id));
+   c.cell.classList.toggle('engaged',!u.destroyed&&pair.has(u.id));
+   c.cell.classList.toggle('attacker',!u.destroyed&&attacker===u.id&&kind==='machine');
+   c.cell.classList.toggle('targeted',!u.destroyed&&target===u.id&&kind==='machine');
+   c.cell.classList.toggle('flip-out',u.destroyed&&e?.type==='destroy'&&e.unit===u.id&&frame.duration>0);
    const pilotEvent=['conversion','ability','heal'].includes(e?.type);
    c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
-   c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&kind==='machine');
+   c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&(frame.kind==='impact'||!frame.impactPlayed)&&frame.duration>0);
+   c.cell.classList.toggle('hp-loss',e?.type==='damage'&&e.to===u.id&&frame.kind==='event'&&kind==='machine');
+   c.cell.classList.toggle('pilot-active',pilotEvent&&e.source===u.id&&kind==='pilot');
    if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
@@ -131,6 +165,7 @@ function statusText(f){
  if(f.kind==='intro')return f.label;
  if(f.kind==='silence')return '決着';
  if(f.kind==='finish')return f.winner?(f.winner==='white'?'YOU':'CPU')+' WIN！':'未決着（試験上限）';
+ if(f.kind==='impact')return unitName(f.event.to)+'　被弾！';
  if(f.kind==='dice')return f.additional?'追加ダイス / EXTRA ROLL':'DICE ROLL';
  const e=f.event;
  switch(e.type){
@@ -139,11 +174,11 @@ function statusText(f){
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
- case 'ability':return P[e.pilot]+'　ABILITY';
+ case 'ability':return P[e.pilot]+'　ABILITY / '+unitName(e.unit);
  case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
  case 'sp-check':return e.extra?'SP差　追加ダイス '+e.extra+'個':'追加ダイス不要';
  case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
- case 'attack':return unitName(e.from)+'　攻撃 '+e.amount;
+ case 'attack':return unitName(e.from)+' → '+unitName(e.to)+'　攻撃';
  case 'damage':return unitName(e.to)+'　−'+e.amount+' HP';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
@@ -151,7 +186,7 @@ function statusText(f){
  }
 }
 function render(frame){
- renderCards(frame);
+ renderCards(frame);renderAttackPath(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
@@ -176,7 +211,7 @@ function* fullPlayback(m,reduced){
  yield* openingFrames({reducedMotion:reduced,version:PRESENTATION_VERSION});
  revealed=null;
  for(const f of frames(m,{reducedMotion:reduced,version:PRESENTATION_VERSION})){
-  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:1300};
+  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:1800};
   yield f;
  }
 }
