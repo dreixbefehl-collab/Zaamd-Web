@@ -466,3 +466,17 @@ test('Zaamd GAMER availability probe never mutates reservation, cooldown or wall
  assert.equal((await tryScheduleArenaCpu(tx,args)).reason,'cooldown');
  assert.deepEqual(await tx.get(CPU_SCHEDULE_KEY),{nextCheckAt:now+1});
 });
+
+import {catalog,RULE_SECTIONS,PILOT_EFFECTS} from './reference.mjs';
+test('public card reference matches engine machine stats, forms and copy limits',()=>{
+ const cards=catalog();assert.equal(cards.length,22);assert.deepEqual(cards.map(c=>c.page),Array.from({length:22},(_,i)=>i+1));
+ assert.equal(cards.filter(c=>c.kind==='pilot').length,12);
+ assert.equal(cards.filter(c=>c.kind==='machine').length,10);
+ for(const c of cards){
+  if(c.kind==='pilot'){assert.equal(c.effect,PILOT_EFFECTS[c.id]);assert.equal(c.limit,1);continue;}
+  const m=MACHINES[c.id];assert.deepEqual([c.hp,c.df,c.sp],[m.hp,m.df,m.sp]);
+  assert.equal(c.limit,cardLimit('machine',c.id));
+  assert.deepEqual(c.attack,c.id==='knight'?KNIGHT_ATTACK[c.page-13]:m.attack);
+ }
+ const rules=JSON.stringify(RULE_SECTIONS);for(const term of ['各3機まで','FORM BREAK','30秒間','1日50','初期HPを超えて','3個＞2個＞1個＞3個'])assert.ok(rules.includes(term),term);
+});
