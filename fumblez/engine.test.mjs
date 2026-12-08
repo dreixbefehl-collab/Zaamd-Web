@@ -502,3 +502,18 @@ test('Fumblez settlement failure preserves debt and releases shared slot only wi
  assert.deepEqual(await tx.get(EXPECT_PENDING_KEY),[]);
  assert.deepEqual(await retryExpectPending(tx,after,id,match.finishAt+120000),after);
 });
+
+import {admitFumblezViewer,FUMBLEZ_VIEW_KEY} from './arena-view-budget.mjs';
+test('Fumblez spectator capacity and lease renewal do not write on every poll',async()=>{
+ const now=1000000,store=new Map();let writes=0;
+ const tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>{writes++;store.set(k,structuredClone(v));}};
+ const view=(actor,t=now,cap=3,id='match')=>admitFumblezViewer(tx,{id,actor,now:t,cap});
+ for(const a of ['a','b','c'])assert.equal((await view(a)).ok,true);
+ assert.equal(writes,3);assert.equal((await view('d')).error,'watch_capacity');
+ assert.equal((await view('a',now+8000)).ok,true);assert.equal(writes,3);
+ assert.equal((await view('a',now+24000)).ok,true);assert.equal(writes,4);
+ assert.equal((await view('a',now+24001,0)).error,'arena_protection');
+ assert.equal((await view('d',now+40001)).ok,true);
+ assert.equal((await view('a',now+40002,3,'next')).ok,true);
+ assert.equal((await tx.get(FUMBLEZ_VIEW_KEY)).filter(v=>v.actor==='a').length,1);
+});
