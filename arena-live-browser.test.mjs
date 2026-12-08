@@ -285,7 +285,7 @@ try{
   const p=await ctx.newPage();
   const fixtures=[...['index.html','mission.html','mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html'].map(name=>[name,readFileSync(name,'utf8'),'lcBoard']),['TRAINING',readFileSync('index.html','utf8'),'trBoard'],['PVP',testPage,'pboard'],['CPU',makeCpuPage(),'pboard'],['GAMER',makeGamerPreviewPage({rewards:true,levels:true}),'pboard']];
   for(const [name,html,id] of fixtures){
-   const styles=[...html.matchAll(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi)].map(m=>m[0]).join('');
+   const styles=[...html.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)].map(m=>m[0]).join('');
    const remote=id==='pboard',markup=remote?'<button id="merged"><small class="under merged">合流</small></button><button id="suppressed"><small class="under suppressed">制圧</small></button>':'<button id="merged" class="tr-merged">合流</button><button id="suppressed" class="tr-suppressed">制圧</button>';
    await p.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+styles+'<div id="'+id+'">'+markup+'<button id="single">単独</button></div>');
    const state=key=>p.locator('#'+key).evaluate(el=>{const s=getComputedStyle(el,'::after');return {animation:s.animationName,color:s.borderTopColor,events:s.pointerEvents,width:el.getBoundingClientRect().width}});
