@@ -246,7 +246,8 @@ try{
   await page.locator('#lcBlackActions').getByRole('button',{name:'変形 2',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#lcWhite').classList.contains('active'));
   const whiteTurn=await measure();assert.match(await cells.nth(27).locator('img').getAttribute('src'),/white_knight_2\.png$/);assert.match(await cells.nth(7).locator('img').getAttribute('src'),/black_knight_2\.png$/);
   console.log('LOCAL board stability audit',JSON.stringify({width,height,initial,whiteSelected,blackTurn,blackSelected,whiteTurn}));
-  for(const m of [initial,whiteSelected,blackTurn,blackSelected,whiteTurn])assert.ok(m.width>0&&Number.isFinite(m.top));
+  assert.ok(initial.width>0&&Number.isFinite(initial.top));
+  for(const m of [whiteSelected,blackTurn,blackSelected,whiteTurn])assert.deepEqual(m,initial,'LOCAL selection and turn change must not move board');
   await ctx.close();
  }
  // REAR LINE live battle and unlocked mission observation: real render on incoming snapshots.
@@ -266,6 +267,7 @@ try{
   const board=page.locator('#watchBoard');await board.locator('div').nth(34).locator('img').waitFor();
   const measure=()=>board.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
   const before=await measure();
+  if(kind==='arena'){await page.locator('#arenaFlip').click();assert.deepEqual(await measure(),before,'published ARENA flip');await page.locator('#arenaFlip').click();assert.deepEqual(await measure(),before,'published ARENA flip back')}
   if(kind==='mission')wire.send(JSON.stringify({type:'board',board:next}));else if(kind==='arena')wire.send(JSON.stringify({type:'board',snapshot:next,audience:[{name:'VIEWER',icon:'guest',ref:'viewer'}]}));else await page.clock.fastForward(16000);
   await page.getByText('TURN 2 ｜ BLACK',{exact:true}).waitFor();await board.locator('div').nth(33).locator('img').waitFor();
   const after=await measure();console.log('Published watch board stability audit',JSON.stringify({width,height,kind,before,after}));
