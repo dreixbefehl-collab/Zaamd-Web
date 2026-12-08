@@ -94,6 +94,8 @@
 
 - 2026-12-08 22:27以降、第1段階再デプロイ48070235171で旧SOUND試験を含む全モバイル回帰・room lifecycle・COMMUNITY互換確認が成功。Deploy FRIEND only実行中、Pages48070235276はWorker成功待ち。正式公開PR #15は未マージ。実素材配信・スマホ実機・Cloudflare実測未確認。本番フラグOFFを維持。次は両デプロイの完了確認を優先し、不要なコード変更なし。
 
+- 2026-12-08 第1段階再デプロイ48070235171はdeploy/account-smoke両方成功（job147492767879: Live account smoke passed; no matches or forum posts created）。Pages48070235276は公開用ファイル生成・artifact upload成功、deploy-pages実行中の確認。正式公開PR #15は未マージ。次はPages成功確認後、ライブ素材照合を必須とした第2段階へ。スマホ実機とCloudflare実測は未確認。公開フラグOFF。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
