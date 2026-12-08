@@ -48,3 +48,15 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @media(prefers-reduced-motion:reduce){.card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp,.card-cell.dead.flip-out::after{animation:none}}
 
 .entry-simple{grid-template-columns:1fr 1fr}.entry-simple button{min-width:0;min-height:42px;padding:6px 4px;line-height:1.35}.entry-simple #entryRefresh{grid-column:1/-1}
+
+/* Waiting dice are blank; only the side currently rolling moves. */
+.die.waiting{background:#25242a;border-color:#6a625c;box-shadow:none;opacity:.58}
+.die.rolling{opacity:.88}
+.die.critical{background:#d8ffe6;border-color:#57df8b;box-shadow:0 0 9px #55e98b}
+.die.critical i{background:#146b36}
+.critical-text{color:#74f0a0;text-shadow:0 0 5px #2c9b56}
+.die.settle-flash{--flash:#fff1c9;animation:die-impact .42s cubic-bezier(.2,.75,.3,1) both}
+.die.critical.settle-flash{--flash:#65f59b}
+.die.fumble.settle-flash{--flash:#ff535f}
+@keyframes die-impact{0%{transform:scale(1.12);box-shadow:0 0 0 3px var(--flash),0 0 17px 5px var(--flash);filter:brightness(1.32)}38%{transform:scale(.97);box-shadow:0 0 9px 2px var(--flash)}100%{transform:scale(1);filter:none}}
+@media(prefers-reduced-motion:reduce){.die.settle-flash{animation:none}}
