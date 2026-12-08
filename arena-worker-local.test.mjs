@@ -81,7 +81,7 @@ async function start([h,g]){
 try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
  // Test actual composed mission routes before allowing a production release.
- const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);assert.match(await homePage.text(),/id="characterGuideOpen"/);
+ const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);const homeHtml=await homePage.text();assert.match(homeHtml,/id="characterGuideOpen"/);assert.match(homeHtml,/id="fumblezEntrance"/);assert.ok(homeHtml.indexOf('id="fumblezEntrance"')<homeHtml.indexOf('id="latestNews"'));
  for(const id of ['mission02','mission03','mission04','mission05','mission06','mission07','mission08','mission08win']){
   const page=await fetch(base+'/rear-mission/'+id+'.html');assert.equal(page.status,200,id+' composed mission page');const html=await page.text();
   assert.match(html,/id="missionLevelSelect"/,id+' level selector');
@@ -115,7 +115,7 @@ try{
  assert.equal((await fentry(member,'enable',[{machine:'king'},{machine:'king'},{},{}])).status,400);
  assert.deepEqual((await good(fentry(member,'read'))).body,atomic.body);
  assert.equal((await good(fentry(member,'disable'))).body.ready,false);
- const fpage=await fetch(base+'/fumblez',{headers:{Cookie:member}});assert.equal(fpage.status,200);assert.match(await fpage.text(),/data-arena-entry="1"/);
+ const fpage=await fetch(base+'/fumblez',{headers:{Cookie:member}});assert.equal(fpage.status,200);const fhtml=await fpage.text();assert.match(fhtml,/data-arena-entry="1"/);assert.match(fhtml,/data-fumblez-menu="1"/);
 
  assert.deepEqual(await current(viewer),{active:false});
  console.log('Authenticated Fumblez entry API: guest/foreign origin/owner spoof/duplicate rejected, save/enable/read/disable passed.');
