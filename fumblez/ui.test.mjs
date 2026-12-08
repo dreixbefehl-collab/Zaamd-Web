@@ -112,8 +112,9 @@ test('opening reveals eight machines and both pilot groups in white-first order'
   const back=await page.evaluate(async()=>{const img=new Image();img.src='./card-back.webp';await img.decode();return [img.naturalWidth,img.naturalHeight];});
   assert.deepEqual(back,[200,283]);
   await page.locator('#start').click();
-  assert.equal(await page.locator('#board .covered:not(.waiting-pilot)').count(),8);
-  const background=await page.locator('#board .covered:not(.waiting-pilot)').first().evaluate(e=>getComputedStyle(e,'::after').backgroundImage);
+  assert.equal(await page.locator('#board .covered:visible').count(),16);
+  assert.equal(await page.locator('#board .covered[data-kind="pilot"]:visible').count(),8);
+  const background=await page.locator('#board .covered[data-kind="pilot"]').first().evaluate(e=>getComputedStyle(e,'::after').backgroundImage);
   assert.match(background,/card-back\.webp/);
   await page.waitForFunction(()=>document.querySelectorAll('#board .card-cell:not(.covered)').length===16,{},{timeout:10000});
   const actual=await page.evaluate(()=>window.reveals);
@@ -406,7 +407,7 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
      if(/^攻撃 \d+ − 防御 \d+ ＝ \d+$/.test(status))p.attack=true;
     }
     if(/追加ダイス|EXTRA ROLL/.test(status))p.wrong.push('obsolete wording');
-    if(status==='命中判定！ 6はFumble！')p.hitLabel=true;
+    if(status==='命中判定！ 6はFumble！'&&document.getElementById('battleAnnouncement').textContent===status&&!document.getElementById('battleAnnouncement').hidden)p.hitLabel=true;
     const bursts=[...board.querySelectorAll('.pilot-burst')];
     if(bursts.length){
      if(bursts.length!==1||bursts[0].dataset.kind!=='pilot'||!bursts[0].classList.contains('pilot-active')||bursts[0].classList.contains('dead'))p.wrong.push('invalid pilot burst');
