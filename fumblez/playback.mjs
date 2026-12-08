@@ -65,7 +65,7 @@ const baseAttack=(u,n)=>(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:MACHINES[u
 const ones=(faces,locked)=>faces?.filter((n,i)=>n===1&&locked?.[i]).length??0;
 function rollStats(state,frame){
  const prior=state.combatStats;
- const continuing=state.phase==='roll'&&state.dice?.additional===frame.additional;
+ const continuing=state.phase==='roll'&&state.dice?.additional===frame.additional&&!state.dice.locked.every(row=>!row||row.every(Boolean));
  const stats={};
  for(let i=0;i<frame.units.length;i++){
   const id=frame.units[i],row=frame.faces[i],old=prior?.[id];
