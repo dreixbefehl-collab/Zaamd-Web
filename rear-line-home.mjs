@@ -34,7 +34,9 @@ export function rearMissionPage(html,requestUrl,rewards=false,watch=false){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  const url=new URL(requestUrl),id=url.pathname.split('/').at(-1).replace(/\.html$/,'');
  const page=previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
- return withCompactLearning(withMissionBgm(page),'mission');
+ // The story and game must remain playable if the optional Pages sound/effects script fails to load.
+ const playable=page.replace('<script src="battle-effects.js?v=8"></script>',`<script src="battle-effects.js?v=8"></script><script>(()=>{if(!window.ZaamdBattleSound){let enabled=false;window.ZaamdBattleSound={isEnabled:()=>enabled,setEnabled:v=>{enabled=!!v},unlock:async()=>{},play:()=>{},stopPilotType:()=>{}}}if(!window.ZaamdBattleEffects)window.ZaamdBattleEffects={play:async()=>{}}})();</script>`);
+ return withCompactLearning(withMissionBgm(playable),'mission');
 }
 // Only navigation links from the preview opt into its return route.
 // Ordinary production entry retains the existing canonical homepage.
