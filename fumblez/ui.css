@@ -152,3 +152,5 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @keyframes dice-call-pop{0%{opacity:1;transform:scale(1.12);filter:brightness(1.7)}22%{opacity:1;transform:scale(1);filter:none}72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-5px)}}
 @media(max-height:450px) and (orientation:landscape){.dice-callouts{bottom:119px}.dice-callout{font-size:21px;padding:2px 1px}}
 @media(prefers-reduced-motion:reduce){.dice-callout-pop{animation:dice-call-fade var(--call-time,680ms) linear both}@keyframes dice-call-fade{0%,72%{opacity:1}100%{opacity:0}}}
+
+.dice-callout[data-side="black"]{grid-column:1;grid-row:1}.dice-callout[data-side="white"]{grid-column:2;grid-row:1}
