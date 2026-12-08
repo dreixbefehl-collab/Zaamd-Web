@@ -30,6 +30,10 @@ try{
   await page.locator('#novelPage').click();assert.equal(await page.locator('#novelImageWrap').evaluate(e=>getComputedStyle(e).overflow),'auto');
   await page.locator('#novelImageWrap').evaluate(e=>{e.scrollTop=100;e.scrollLeft=100});
   await page.locator('#novelPrev').click();await page.locator('#novelPage').waitFor({state:'visible'});const back=await fixedLayout();assertFixed(back);assert.deepEqual(back,before);
+  const fit=await page.evaluate(()=>{const p=document.getElementById('novelPage'),r=p.getBoundingClientRect(),head=document.querySelector('.novel-reader-head').getBoundingClientRect(),nav=document.querySelector('#novelReader .reader-nav').getBoundingClientRect(),back=document.getElementById('novelBack').getBoundingClientRect(),bgm=document.getElementById('novelBgmToggle').getBoundingClientRect(),ratio=p.naturalWidth/p.naturalHeight;return {header:head.height,footer:nav.height,available:r.height,viewport:innerHeight,imageWidth:Math.min(r.width,r.height*ratio),oldWidth:Math.min(Math.min(innerWidth,760)-12,(innerHeight-156)*ratio),boxWidth:r.width,backTop:back.top,bgmTop:bgm.top,ratio}});
+  assert.ok(fit.header<=40&&fit.footer<=34&&fit.available>=fit.viewport-82&&fit.boxWidth>=Math.min(size.width,760)-1&&Math.abs(fit.backTop-fit.bgmTop)<1,JSON.stringify(fit));
+  assert.ok(fit.imageWidth>fit.oldWidth,JSON.stringify(fit));
+  console.log('NOVEL_COMPACT_CONTROLS '+JSON.stringify({size,fit}));
   console.log('NOVEL_FIXED_VIEWPORT '+JSON.stringify({size,before,next,back}));
  }
  assert.equal(await audio.getAttribute('src'),novelMusic[0].file);assert.equal(await audio.evaluate(a=>a.paused),false);
