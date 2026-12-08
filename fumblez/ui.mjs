@@ -195,9 +195,11 @@ $('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textConten
 $('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();};
 let entry=null,entryBusy=false,entryMessage='';
 const entryEnabled=document.body.dataset.arenaEntry==='1';
+const menuEnabled=document.body.dataset.fumblezMenu==='1';
+let menuMode='cpu',referenceReturn='editor';
 function refreshEntryPanel(){
  if(!entryEnabled)return;
- $('arenaEntry').hidden=false;
+ $('arenaEntry').hidden=menuEnabled&&menuMode!=='team';
  $('entryStatus').dataset.ready=String(entry?.ready===true);
  $('entryStatus').textContent=entryMessage||(entry?(entry.ready?'出撃準備中 / READY':'出撃準備 OFF'):'登録状態を確認してください');
  let dirty=true;
@@ -231,7 +233,8 @@ function cardSummary(c){
  return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で合計1機':c.limit+'枚まで');
 }
 function openReference(kind){
- $('editor').hidden=true;$('reference').hidden=false;
+ referenceReturn=$('fumblezMenu').hidden?'editor':'menu';$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
+ $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
  $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
  if(kind==='rule'){
@@ -255,10 +258,13 @@ function openReference(kind){
 }
 $('openRule').onclick=()=>openReference('rule');
 $('openCards').onclick=()=>openReference('cards');
-$('referenceBack').onclick=()=>{$('reference').hidden=true;$('editor').hidden=false;window.scrollTo(0,0);};
+$('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else $('editor').hidden=false;window.scrollTo(0,0);};
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
-if(watchMode)startWatch();else{renderEditor();if(entryEnabled)entryAction('read');}
+function showMenu(){$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showEditor(mode){menuMode=mode;editing='white';$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
+$('menuBack').onclick=showMenu;$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)entryAction('read');}
 function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
