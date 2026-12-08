@@ -1807,3 +1807,5 @@
 - 2026-12-08 小説581af1fd専用CI48018458508の初回再生診断: Format error, networkState3, readyState0。novelMusic[0]はリポジトリ直下の6Target Lock.mp3だが新専用CIのstaging cpに*.mp3が欠落していた。c02b7b77でテスト用コピーを本番Pagesと同様に追加し、途中319c8d08の再生試験緩和は取り消した。音源/再生ロジック変更なし。CI [{"id":48018877180,"name":"EXPECT Z ARENA release candidate","status":"queued","conclusion":null},{"id":48018877135,"name":"Novel reader regression","status":"in_progress","conclusion":null}]。小説スクロール試験の合格前に公開しない。
 
 - 小説c02b7b77専用CI48018877135/reader147314668987成功。320x520/384x710/393x740/853x384/384x853すべて前後ページ・拡大後の通常復帰で画像枠とナビの座標完全一致、document/wrap scroll X/Y=0、ナビ画面内、全278枚デコード、全既存試験成功。main2d198aa0から差分4ファイルのみ（小説HTML/reader/UI試験/専用CI）。全体CI48018877180 dry-run成功、残り3進行中。全体合格後main非force昇格、Pages完了確認。実機未確認。
+
+- 小説c02b7b77総合CI48018877180全4成功・専用CI48018877135成功・差分4ファイル確認後mainへ非force昇格成功。Pages公開完了と実機確認は未確認。ゲーム本体に変更なし。
