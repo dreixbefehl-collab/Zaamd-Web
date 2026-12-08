@@ -222,7 +222,7 @@ $('battle').append(announcement);
 function renderAnnouncement(frame){
  const e=frame?.event;let message='',kind='';
  if(frame?.kind==='intro'&&frame.label==='BATTLE START'){message='BATTLE START';kind='start';}
- if(frame?.kind==='dice'&&frame.additional){message='命中判定！ 6はFumble！';kind='check';}
+ if(frame?.kind==='dice'&&frame.additional||e?.type==='sp-check'&&e.extra){message='命中判定！ 6はFumble！';kind='check';}
  if(e?.type==='form'){message=formNames[e.form-1]+'へ変形！';kind='transform';}
  if(e?.type==='form-break'){message=formNames[e.lost-1]+'使用不能！';kind='broken';}
  if(e?.type==='form-clash'){message='双方変形解除！';kind='broken';}
@@ -239,7 +239,7 @@ const abilityCaption={arts:'Critical加算',oath:'HP回復',jake:'HP回復',shie
 function render(frame){
  renderCards(frame);renderPower(frame);renderAnnouncement(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
- if(frame)$('status').textContent=statusText(frame);
+ if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
 function stop(){announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
@@ -448,7 +448,7 @@ function startWatch(){
  async function applyEvents(d){
   if(!configs)init(d);
   const items=d.events??[];
-  if(items.length&&!started){started=true;hidePrediction();$('status').textContent='BATTLE START';}
+  if(items.length&&!started){$('status').classList.remove('watch-message');started=true;hidePrediction();$('status').textContent='BATTLE START';}
   const elapsed=d.serverNow-d.startsAt;
   const received=performance.now();
   for(const item of items){
@@ -468,7 +468,7 @@ function startWatch(){
   if(d.phase==='finished'&&d.winner){
    finished=true;hidePrediction();$('watchNice').hidden=true;$('watchNiceIcons').hidden=true;$('watchNiceOverlay').hidden=true;$('watchSound').hidden=true;bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
    $('status').textContent=profiles[d.winner].name+' WIN！';$('victoryTeam').textContent=d.winner.toUpperCase()+' TEAM';$('victoryName').textContent=profiles[d.winner].name;
-   $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;se.play('finish');
+   $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;
    try{const receipt=await request({action:'receipt'});if(receipt.accepted){$('watchReceipt').hidden=false;$('watchReceipt').textContent=receipt.outcome==='CORRECT'?'的中！ ＋'+receipt.stake.amount+' EXPECT':receipt.outcome==='INCORRECT'?'不的中':receipt.outcome==='NO_CONTEST'?'返還': '精算結果を確認中';}}catch{}
   }
  }
@@ -483,12 +483,12 @@ function startWatch(){
    await revealOpening(d);
    const remaining=d.startsAt-d.serverNow-(performance.now()-requestedAt);
    if(remaining>0){
-    $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';
+    $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';$('status').classList.add('watch-message');
     if(d.phase==='intro'){schedule(d.introAt-d.serverNow-(performance.now()-requestedAt)+50);return;}
     if(!skipped){const p=await request({action:'intro'});prediction(p.prediction,p.startsAt-p.serverNow);}
     schedule(remaining+100);
    }else{hidePrediction();await applyEvents(d);if(!finished)schedule(Math.max(1000,8000-(performance.now()-requestedAt)));}
-  }catch(e){$('status').textContent='放送確認：'+e.message;$('watchRefresh').hidden=false;}
+  }catch(e){$('status').textContent='放送確認：'+e.message;$('status').classList.add('watch-message');$('watchRefresh').hidden=false;}
   finally{busy=false;}
  }
  $('watchBlack').onclick=()=>{chosen='black';updateChoice();};$('watchWhite').onclick=()=>{chosen='white';updateChoice();};
@@ -510,7 +510,7 @@ function startWatch(){
  $('watchRefresh').onclick=()=>void poll();
  window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);bgm.stop();se.stop();}else if(!finished&&!stopping)void poll();});
- $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
- if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';return;}
+ $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('status').classList.add('watch-message');$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
+ if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';$('status').classList.add('watch-message');return;}
  void poll();
 }
