@@ -105,7 +105,7 @@ function renderCards(frame){
    if(c.page!==page){c.page=page;c.img.alt=name;c.img.hidden=false;c.missing.hidden=true;c.img.src=cardPath(page);}
    const shown=revealed===null||revealed.has(u.id+':'+kind);
    c.cell.classList.toggle('covered',!shown);
-   c.cell.classList.toggle('waiting-pilot',!shown&&kind==='pilot');
+
    c.cell.classList.toggle('victorious',frame?.kind==='finish'&&state.winner===u.id.split(':')[0]&&!u.destroyed);
    c.name.textContent=shown?name:'　';c.cell.classList.toggle('dead',u.destroyed);
    c.cell.classList.toggle('dimmed',!u.destroyed&&focus.size>0&&!focus.has(u.id));
@@ -128,7 +128,7 @@ function renderCards(frame){
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
     if(damage||healing)c.change.textContent=(damage?'−':'+')+e.amount;
-    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -215,13 +215,33 @@ function renderPower(frame){
   c.bonus.textContent=v?.bonus?'+'+v.bonus:'';
  }
 }
+// Keep only short, large announcements on the board. No tiny running commentary.
+const announcement=el('div','battle-announcement');
+announcement.id='battleAnnouncement';announcement.hidden=true;
+$('battle').append(announcement);
+function renderAnnouncement(frame){
+ const e=frame?.event;let message='',kind='';
+ if(frame?.kind==='intro'&&frame.label==='BATTLE START'){message='BATTLE START';kind='start';}
+ if(frame?.kind==='dice'&&frame.additional){message='命中判定！ 6はFumble！';kind='check';}
+ if(e?.type==='form'){message=formNames[e.form-1]+'へ変形！';kind='transform';}
+ if(e?.type==='form-break'){message=formNames[e.lost-1]+'使用不能！';kind='broken';}
+ if(e?.type==='form-clash'){message='双方変形解除！';kind='broken';}
+ if(e?.type==='reversal'){message='逆転！';kind='reversal';}
+ if(e?.type==='judge'&&e.winner===null){message='振り直し！';kind='retry';}
+ announcement.hidden=!message;
+ if(message&&(announcement.textContent!==message||announcement.dataset.kind!==kind)){
+  announcement.textContent=message;announcement.dataset.kind=kind;
+  announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');
+ }
+ if(!message){announcement.textContent='';announcement.dataset.kind='';}
+}
 const abilityCaption={arts:'Critical加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
 function render(frame){
- renderCards(frame);renderPower(frame);
+ renderCards(frame);renderPower(frame);renderAnnouncement(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
-function stop(){bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
