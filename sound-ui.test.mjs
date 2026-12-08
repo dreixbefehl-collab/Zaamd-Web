@@ -15,7 +15,7 @@ try{
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  const tracks=p.locator('.track');
  for(const i of [0,4,7,12,14,15,16,17,18,19,20,21]){await tracks.nth(i).click();await p.waitForFunction(()=>{const a=document.getElementById('audio');return !a.paused&&a.currentTime>0});assert.equal(await p.locator('#current').innerText(),await tracks.nth(i).getAttribute('data-title'));assert.equal(await p.locator('.track[aria-pressed=true]').count(),1);}
- await tracks.nth(17).click();assert.equal(await p.locator('#audio').evaluate(a=>a.paused),true);
- await tracks.nth(17).click();await p.waitForFunction(()=>!document.getElementById('audio').paused);
+ await tracks.nth(21).click();assert.equal(await p.locator('#audio').evaluate(a=>a.paused),true);
+ await tracks.nth(21).click();await p.waitForFunction(()=>!document.getElementById('audio').paused);
  assert.equal(new Set(requests).size,12);assert.deepEqual(errors,[]);console.log('22 assets present; mobile layout, no autoplay, real MP3 playback, track switching and pause/resume passed.');
 }finally{await browser.close()}
