@@ -12,6 +12,8 @@ export function shuffleTracks(random=Math.random,previous=null){
  return tracks;
 }
 export function createBattleBgm(audio,notify=()=>{},random=Math.random){
+ // Keep effect cues intelligible under the soundtrack; independent BGM/SE toggles remain.
+ try{audio.volume=.45;}catch{}
  let enabled=true,active=false,queue=[],previous=null,failures=0;
  function advance(){
   if(!active||!enabled)return;
