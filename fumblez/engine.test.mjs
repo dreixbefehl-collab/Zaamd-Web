@@ -388,3 +388,24 @@ test('Soldier and Guard have three physical copies each; other machines and pilo
  }
  console.log('Copy limit coverage: 500 random teams, 500 partial teams, 100 duplicate-machine battles',{triples,mixed});
 });
+
+import {tryScheduleFumblez,noteZaamdBroadcast} from './arena-scheduler.mjs';
+test('Fumblez scheduler needs online ready owners, obeys protection and never overlaps a broadcast',async()=>{
+ const now=1000000,players=['a','b','c','d','e'].map(id=>({id,name:id,lastActive:now,chips:100,expect:0})),visits=Object.fromEntries(players.map(p=>[p.id,{at:now,status:'waiting'}]));
+ const store=new Map([['players',players]]),tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
+ for(const p of players.slice(0,2))await entryRequest(tx,p,{mode:'enable'},now);
+ const args={rooms:{},players,visits,now,id:'abcdef12-1234-1234-1234-abcdef123456',seed:123,pressureCap:6};
+ assert.equal((await tryScheduleFumblez(tx,{...args,pressureCap:5})).reason,'pressure');
+ assert.equal((await tryScheduleFumblez(tx,{...args,players:players.slice(0,4)})).reason,'online_minimum');
+ assert.equal((await tryScheduleFumblez(tx,{...args,zaamdAvailable:true})).reason,'zaamd_priority');
+ await noteZaamdBroadcast(tx);
+ const r=await tryScheduleFumblez(tx,{...args,zaamdAvailable:true});assert.ok(r.started);
+ assert.deepEqual(new Set(Object.values(r.match.owners)),new Set(['a','b']));
+ assert.equal((await tryScheduleFumblez(tx,args)).reason,'occupied');
+ assert.equal((await settleFumblezMatch(tx,'players',r.match.finishAt)).settled,true);
+ const t=r.match.finishAt+1000,nextPlayers=players.map(p=>({...p,lastActive:t})),nextVisits=Object.fromEntries(players.map(p=>[p.id,{at:t,status:'waiting'}]));
+ assert.equal((await tryScheduleFumblez(tx,{...args,now:t,players:nextPlayers,visits:nextVisits})).reason,'cooldown');
+ const later=t+300000,lp=players.map(p=>({...p,lastActive:later})),lv=Object.fromEntries(players.map(p=>[p.id,{at:later,status:'waiting'}]));
+ await entryRequest(tx,players[1],{mode:'disable'},later);
+ assert.equal((await tryScheduleFumblez(tx,{...args,now:later,players:lp,visits:lv})).reason,'no_pair');
+});
