@@ -328,7 +328,7 @@ function startWatch(){
   if(d.phase!=='intro'||reduced){revealed=null;render();return;}
   const elapsed=Math.max(0,d.serverNow-d.startedAt),at=performance.now()-elapsed;
   let offset=0;
-  for(const frame of openingFrames()){
+  for(const frame of openingFrames({version:d.presentationVersion??1})){
    if(stopping)return;
    const delay=at+offset-performance.now();
    if(delay>0&&!document.hidden)await wait(delay);
