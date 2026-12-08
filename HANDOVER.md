@@ -1803,3 +1803,5 @@
 - 2026-12-08 ユーザー報告：ONLINE画面・ミッション報酬表示は実機確認済み。小説〈Z〉はページ送りごとの上下スクロールが面倒。ユーザーは通常時スクロール不要・位置固定を要求。候補7c1bdd8aは小説HTML/reader/小説UI試験/専用CIのみ。読書時3段固定viewport（見出し・画像・下部固定前後ボタン）、画像contain、拡大時のみ画像枠内スクロール、一覧へ戻る際に位置復元、原稿/BGM/カタログ/保存キー/ゲーム本体変更なし。320x520/384x710/393x740/853x384/384x853で前後ページと拡大解除の幾何・無スクロール試験、実278画像/BGM/進捗の既存試験。CI [{"id":48018086045,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null},{"id":48018086172,"name":"Novel reader regression","status":"in_progress","conclusion":null}]。全必要試験合格前にmain昇格しない。実機未確認。
 
 - 小説候補7c1bdd8aの専用CI48018086172は278画像/音源4種/基本試験成功、初回BGM実再生待ちでタイムアウト（原因未確定）。581af1fdでaudio要素を従来のhiddenなしに戻して読書ヘッダ内に置き、失敗時の再生状態診断を追加。専用CI再実行。公開はまだ。ゲーム本体変更なし。
+
+- 2026-12-08 小説581af1fd専用CI48018458508の初回再生診断: Format error, networkState3, readyState0。novelMusic[0]はリポジトリ直下の6Target Lock.mp3だが新専用CIのstaging cpに*.mp3が欠落していた。c02b7b77でテスト用コピーを本番Pagesと同様に追加し、途中319c8d08の再生試験緩和は取り消した。音源/再生ロジック変更なし。CI [{"id":48018877180,"name":"EXPECT Z ARENA release candidate","status":"queued","conclusion":null},{"id":48018877135,"name":"Novel reader regression","status":"in_progress","conclusion":null}]。小説スクロール試験の合格前に公開しない。
