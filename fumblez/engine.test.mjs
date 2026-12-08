@@ -136,3 +136,35 @@ test('playback conversion and conditional ordering, immediate emperor interrupt,
  assert.ok(conversions>0&&interrupts>0&&additional>0&&reversals>0&&attacks>0);
  console.log({conversions,interrupts,additional,reversals,attacks,pilots:[...seen]});
 });
+
+import {frames,initialPlayback,applyFrame,PIPS,PILOT_PAGES,MACHINE_PAGES} from './playback.mjs';
+test('animated dice reveal left to right and final playback exactly matches simulation',()=>{
+ assert.deepEqual(Object.keys(PIPS).map(n=>PIPS[n].length),[1,2,3,4,5,6]);
+ assert.deepEqual([...Object.values(PILOT_PAGES),...Object.values(MACHINE_PAGES).flat()].sort((a,b)=>a-b),Array.from({length:22},(_,i)=>i+1));
+ let rollCount=0,conversionCount=0;
+ for(let seed=1;seed<=60;seed++){
+  const m=simulate([],[],{seed});
+  const before=JSON.stringify(m);
+  let state=initialPlayback(m.configs),ri=0,ci=0;
+  const rolls=m.events.filter(e=>e.type==='roll');
+  let previousLocked=null;
+  for(const f of frames(m,{visualSeed:seed+200})){
+   if(f.kind==='dice'){
+    f.locked.forEach((row,i)=>{if(row)row.forEach((v,j)=>{if(v&&j>0)assert.ok(row[j-1]);if(previousLocked?.[i]?.[j])assert.ok(v);});});
+    const final=f.locked.every(row=>!row||row.every(Boolean));
+    if(final){assert.deepEqual(f.faces,rolls[ri++].raw);rollCount++;previousLocked=null;}
+    else previousLocked=f.locked;
+   }
+   if(f.kind==='event'&&f.event.type==='conversion'){ci++;conversionCount++;}
+   state=applyFrame(state,f);
+   if(f.kind==='event'&&f.event.type==='judge')assert.deepEqual(state.dice.faces,rolls[ri-1].values);
+  }
+  assert.equal(ri,rolls.length);assert.equal(ci,m.events.filter(e=>e.type==='conversion').length);
+  assert.equal(state.winner,m.winner);
+  for(const u of [...m.teams.black,...m.teams.white]){assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].form,u.form);assert.equal(state.units[u.id].destroyed,u.hp===0);}
+  let reduced=initialPlayback(m.configs);for(const f of frames(m,{reducedMotion:true,visualSeed:999}))reduced=applyFrame(reduced,f);
+  assert.deepEqual(reduced,state);
+  assert.equal(JSON.stringify(m),before);
+ }
+ console.log({rollCount,conversionCount});
+});
