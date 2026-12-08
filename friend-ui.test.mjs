@@ -82,7 +82,7 @@ try{
  await refresh(black);await black.locator(".zaamd-pilot-dialogue").waitFor({state:"attached"});await black.waitForFunction(()=>document.querySelector(".zaamd-pilot-line")?.textContent==="白兵戦と行こうか……。");assert.equal(await black.locator(".zaamd-pilot-dialogue").evaluate(e=>getComputedStyle(e).transform),"none");await black.locator(".zaamd-transform-piece").waitFor();await black.getByText("自分の手番",{exact:true}).waitFor();
  // Record effects before the opponent acts: automatic polling can finish the animation
  // before a manual refresh returns, so transient DOM elements alone are not reliable.
- await white.evaluate(()=>{window.observedEffects=[];const play=ZaamdBattleEffects.play;ZaamdBattleEffects.play=async function(...args){observedEffects.push({kind:args[3],revision:presentationBattle?.revision});return play.apply(this,args)}});
+ await white.evaluate(()=>{window.observedEffects=[];const play=ZaamdBattleEffects.play;ZaamdBattleEffects.play=async function(...args){observedEffects.push({kind:args[3],skill:args[5]?.skill,revision:presentationBattle?.revision});return play.apply(this,args)}});
  await black.locator("#battleDialogue").click();assert.equal(await black.locator("#battleDialogue").getAttribute("aria-pressed"),"false");const state=rooms[code].game.battle,move=legal(state).find(a=>a.kind==="move");assert.equal(state.deadline-state.startedAt,90000);assert.ok(Date.now()>=state.startedAt);
  assert.ok(move);
  await cell(black,34-move.a).click();
@@ -120,6 +120,8 @@ try{
  await white.getByRole("button",{name:"取消（まだ行動していません）",exact:true}).click();assert.equal(rooms[code].game.battle.revision,20);
  await cell(white,22).click();await white.getByRole("button",{name:"加速",exact:true}).click();await cell(white,acc.b).click();await cell(white,acc.c).click();
  await white.getByText("相手の手番",{exact:true}).waitFor();assert.equal(rooms[code].game.battle.cells[acc.c].at(-1).k,"emperor");
+ assert.deepEqual(await white.evaluate(()=>observedEffects.filter(x=>x.revision===21).map(x=>[x.kind,x.skill])),[["move","accelerate"],["move","accelerate"]]);
+ assert.equal(await white.locator(".zaamd-accelerate-piece").count(),0);
  await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
  // Core revival: select piece before destination; a tap alone never consumes the core.
  const rvBoard=Array(35).fill(null);for(const [i,k,side] of [[30,"core_2","white"],[34,"core_2","white"],[27,"emperor","white"],[7,"king","black"],[0,"core_2","black"]])rvBoard[i]={k,side};
