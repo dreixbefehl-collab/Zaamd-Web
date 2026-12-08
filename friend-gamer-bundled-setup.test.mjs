@@ -84,6 +84,18 @@ try{
  console.log('CPU battle measured layout',fit);
 
 
+ async function assertStableBattleBoard(battleFrame){
+  const sizes=await battleFrame.evaluate(async()=>{
+   const board=()=>document.getElementById('pboard').getBoundingClientRect().width;
+   const game=document.getElementById('game'),measure=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(board()))));
+   const initial=await measure(),panel=document.createElement('div');panel.style.height='85px';panel.textContent='command / dialogue layout fixture';game.append(panel);
+   const expanded=await measure();panel.remove();const restored=await measure();
+   return [initial,expanded,restored];
+  });
+  assert.ok(sizes.every(w=>Math.abs(w-sizes[0])<1),JSON.stringify(sizes));
+ }
+ await assertStableBattleBoard(f);
+
  // The ARENA parent is a separate layout from ONLINE; reproduce the reported path.
  await p.goto('https://setup.invalid/arena');
  await p.locator('#arenaSolo').click();
@@ -107,6 +119,7 @@ try{
  const arenaFit=await af.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),r=document.querySelector('.resign').getBoundingClientRect(),c=document.getElementById('cpuRestart').getBoundingClientRect();return {width:b.width,footerAligned:Math.abs(r.top-c.top)<5}});
  assert.ok(arenaFit.footerAligned,JSON.stringify(arenaFit));
  console.log('ARENA CPU actual battle layout',arenaFit);
+ await assertStableBattleBoard(af);
  p.once('dialog',d=>d.accept());await p.locator('#arenaBack').click();await p.locator('#arenaMenu').waitFor();
  assert.ok(await p.locator('#zaamdScreenOpen').isVisible());
  assert.deepEqual(errors,[]);
