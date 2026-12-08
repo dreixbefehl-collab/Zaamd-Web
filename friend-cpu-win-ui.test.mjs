@@ -64,30 +64,35 @@ try{
   },event);
  }
  await cpu.getByText('VICTORY',{exact:true}).first().waitFor();
- await page.getByText('CPU戦の報酬は未確定です。通信回復後に再確認できます。',{exact:true}).waitFor();
+ await cpu.getByText('報酬は通信回復後に自動確認します。',{exact:true}).waitFor();
  assert.equal(db.get('players-v2')[0].chips,1);
  assert.equal(claims.length,1);assert.deepEqual(claims[0].events,fixture.events);
- // A reload of the same tab must preserve the proof and prevent a new ticket from replacing it.
- await page.reload();
- await page.getByText('未確定のCPU戦報酬があります。',{exact:true}).waitFor();
- await page.frameLocator('#practiceFrame').getByText('前の報酬が未確定：今回の報酬対象外',{exact:false}).waitFor();
- assert.equal(ticketCount,2);
- await page.locator('#pendingCpuRewardRetry').click();
- await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
+ // No manual retry: the parent replays the exact proof and the victory screen updates.
+ await cpu.getByText('+1 CHIP',{exact:true}).waitFor({timeout:15000});
  assert.equal(claims.length,2);assert.deepEqual(claims[1],claims[0]);
+ assert.equal(await page.locator('#pendingCpuRewardPanel').count(),0);
+ assert.equal(await cpu.locator('#cpuRewardRetry').count(),0);
+ const style=await frame.evaluate(()=>{const a=getComputedStyle(document.getElementById('resultTitle')),b=getComputedStyle(document.getElementById('cpuRewardResult'));return {title:[a.fontSize,a.color,a.textShadow],reward:[b.fontSize,b.color,b.textShadow]}});
+ assert.deepEqual(style.reward,style.title);
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);
  assert.equal(db.get('players-v2')[0].chips,1);
  assert.equal(db.get('players-v2')[0].wins,0);
- // Saved legacy rejection is recoverable in the same tab, using the
- // existing receipt (or a freshly replayed proof if not yet settled).
+ // Replaying a saved pending proof after reload must settle automatically before a new ticket.
+ await page.evaluate(proof=>sessionStorage.setItem('zaamd-pending-cpu-reward-v1',JSON.stringify(proof)),claims[0]);
+ await page.reload();
+ await page.frameLocator('#practiceFrame').getByText('ジャンケン 第1回').waitFor();
+ assert.equal(ticketCount,3);
+ assert.equal(claims.length,3);assert.deepEqual(claims[2],claims[0]);
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);
+ assert.equal(db.get('players-v2')[0].chips,1);
+ // Saved legacy rejection is also recovered without tapping a button.
  await page.evaluate(proof=>sessionStorage.setItem('zaamd-rejected-cpu-reward-v1',JSON.stringify({proof,code:'invalid_proof / invalid_input',at:Date.now()})),claims[0]);
  await page.reload();
- await page.getByText('未確定のCPU戦報酬があります。',{exact:true}).waitFor();
- assert.equal(ticketCount,2);
- await page.locator('#pendingCpuRewardRetry').click();
- await page.getByText('CPU戦：+1 CHIP 獲得！',{exact:true}).waitFor();
- assert.equal(claims.length,3);assert.equal(db.get('players-v2')[0].chips,1);
+ await page.frameLocator('#practiceFrame').getByText('ジャンケン 第1回').waitFor();
+ assert.equal(ticketCount,4);
+ assert.equal(claims.length,4);assert.equal(db.get('players-v2')[0].chips,1);
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-rejected-cpu-reward-v1')),null);
+ assert.equal(await page.locator('#pendingCpuRewardPanel').count(),0);
  assert.deepEqual(errors,[]);
  console.log('Mobile browser: legal complete CPU win, actual replay and account settlement, lost response, reload and exactly-once UI receipt passed');
 }finally{await browser.close()}
