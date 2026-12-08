@@ -136,7 +136,7 @@ function renderCards(frame){
    c.cell.classList.toggle('targeted',!u.destroyed&&target===u.id&&kind==='machine');
    c.cell.classList.toggle('flip-out',u.destroyed&&e?.type==='destroy'&&e.unit===u.id&&frame.duration>0);
    const pilotEvent=['conversion','ability','heal'].includes(e?.type);
-   c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
+   c.cell.classList.toggle('active',!finished&&state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
    c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&(frame.kind==='impact'||!frame.impactPlayed)&&frame.duration>0);
    c.cell.classList.toggle('hp-loss',e?.type==='damage'&&e.to===u.id&&frame.kind==='event'&&kind==='machine');
    c.cell.classList.toggle('pilot-active',pilotEvent&&e.source===u.id&&kind==='pilot');
