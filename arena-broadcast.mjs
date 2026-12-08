@@ -54,13 +54,13 @@ export function arenaAudience(state,id,players,now){
 // and human matches. Only the serialized authoritative transition may write it.
 export const ARENA_SLOT_KEY='arena-broadcast-slot-v1';
 export function activeArenaSlot(rooms,now,stored){
- if(stored?.kind==='CPU')return stored;
+ if(stored?.kind==='CPU'||stored?.kind==='FUMBLEZ')return stored;
  const room=currentArenaBroadcast(rooms,now);
  return room?{kind:'HUMAN',id:room.spectatorId,startedAt:room.arenaStartedAt??now}:null;
 }
 export function advanceArenaSlot(rooms,now,previousStarted,stored,{random=Math.random}={}){
  const current=activeArenaSlot(rooms,now,stored);
- if(current?.kind==='CPU')return current;
+ if(current?.kind==='CPU'||current?.kind==='FUMBLEZ')return current;
  selectArenaBroadcast(rooms,now,previousStarted,{random});
  return activeArenaSlot(rooms,now,stored);
 }
