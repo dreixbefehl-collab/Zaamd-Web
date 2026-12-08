@@ -490,6 +490,27 @@ try{
     assert.equal(await sp.locator('.compact-mission-meta #lcBack').count(),1);
     assert.equal(await sp.locator('#zaamdScreenOpen').count(),1);assert.ok(await sp.locator('#zaamdScreenOpen').isVisible());
     console.log('Mission browser start:',path,'effects blocked:',blocked);
+    if(!blocked){
+     for(const size of [{width:320,height:520},{width:600,height:360}]){
+      await sp.setViewportSize(size);
+      await sp.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+      const fit=await sp.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),b=rect('lcBoard'),a=rect('lcActions'),cell=document.getElementById('lcBoard').firstElementChild.getBoundingClientRect();return {width:b.width,left:b.left,right:b.right,boardBottom:b.bottom,actionsTop:a.top,actionsBottom:a.bottom,scrollY,scrollHeight:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth,height:innerHeight,cellW:cell.width,cellH:cell.height}});
+      assert.ok(fit.width>=190&&fit.left>=-1&&fit.right<=fit.viewport+1&&fit.scrollWidth<=fit.viewport+1&&Math.abs(fit.cellW-fit.cellH)<2&&fit.actionsTop>=fit.boardBottom-1&&fit.actionsBottom+fit.scrollY<=fit.scrollHeight+2,JSON.stringify({path,size,...fit}));
+      await sp.locator('#lcActions').scrollIntoViewIfNeeded();
+      assert.ok(await sp.locator('#lcActions').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+2}),path+' commands reachable on '+JSON.stringify(size));
+      console.log('Mission short/landscape layout',path,size,fit.width);
+     }
+     await sp.setViewportSize({width:384,height:711});
+     await sp.locator('#zaamdScreenOpen').click();
+     await sp.locator('#zaamdScreenTop').evaluate(el=>{el.value='40';el.dispatchEvent(new Event('input',{bubbles:true}))});
+     await sp.locator('#zaamdScreenBottom').evaluate(el=>{el.value='80';el.dispatchEvent(new Event('input',{bubbles:true}))});
+     await sp.locator('#zaamdScreenDone').click();
+     await sp.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+     const safe=await sp.evaluate(()=>{const b=document.getElementById('lcBoard').getBoundingClientRect(),a=document.getElementById('lcActions').getBoundingClientRect(),top=document.querySelector('.compact-mission-meta').getBoundingClientRect().top+scrollY;return {width:b.width,left:b.left,right:b.right,top,bottom:a.bottom+scrollY,scrollHeight:document.documentElement.scrollHeight,viewport:innerWidth,settings:JSON.parse(localStorage.getItem('zaamd-web.screen.v1'))}});
+     assert.ok(safe.top>=39&&safe.width>=190&&safe.left>=-1&&safe.right<=safe.viewport+1&&safe.bottom<=safe.scrollHeight-78,JSON.stringify({path,...safe}));
+     assert.deepEqual(safe.settings,{top:40,bottom:80});
+     await sp.locator('#zaamdScreenOpen').click();await sp.locator('#zaamdScreenReset').click();await sp.locator('#zaamdScreenDone').click();
+    }
 
    }
   }
