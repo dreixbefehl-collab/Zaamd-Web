@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {chromium} from 'playwright-core';
 import {testPage} from './friend-test-page.mjs';
+import {makeArenaPage} from './arena-lobby.mjs';
 import {withScreenSettings} from './screen-settings.mjs';
 import {matchTransition} from './friend-match.mjs';
 import {transition} from './friend-room.mjs';
@@ -22,6 +23,7 @@ try{
   const url=new URL(r.request().url());
   if(url.origin!=='https://setup.invalid')return r.abort();
   if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:withScreenSettings(testPage)});
+  if(url.pathname==='/arena')return r.fulfill({contentType:'text/html',body:withScreenSettings(makeArenaPage())});
   if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:withScreenSettings(makeGamerPreviewPage({rewards:true,levels:true})),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
   if(url.pathname==='/account-api/profile')return r.fulfill({json:{levelProgress:{gamer:2,gamerUnits:{KING:1,KNIGHT:0,EMPEROR:2}},progressOwner:'a'.repeat(32)}});
   if(url.pathname==='/account-api/cpuTicket'){const t=r.request().postDataJSON();tickets.push(t);return r.fulfill({json:{ticket:{id:'a'.repeat(32),version:3,seed:123,difficulty:t.difficulty,level:t.level,cpuUnit:t.cpuUnit,cleared:2,expiresAt:Date.now()+3600000}}})}
@@ -80,6 +82,32 @@ try{
  assert.ok(fit.width>=250&&fit.width<=fit.mainWidth&&fit.mainHeight<=fit.frameHeight+1,JSON.stringify(fit));
  console.log('CPU battle measured layout',fit);
 
+
+ // The ARENA parent is a separate layout from ONLINE; reproduce the reported path.
+ await p.goto('https://setup.invalid/arena');
+ await p.locator('#arenaSolo').click();
+ await frame.locator('#cpuSetup').waitFor();
+ await frame.locator('#cpuStart').click();
+ const af=p.frames().find(f=>f.url().includes('/practice?'));assert.ok(af);
+ await af.waitForFunction(()=>!starting&&!busy&&game?.phase==='placement');
+ for(const [i,name] of ['王','仕','護','闘'].entries()){
+  await frame.getByRole('button',{name,exact:true}).click();
+  await frame.locator('#pboard>button').nth(slots[i]).click();
+ }
+ await frame.getByRole('button',{name:'配置確定',exact:true}).click();
+ await frame.locator('#game.battle-active #pboard').waitFor();
+ await p.waitForFunction(()=>document.querySelector('main').classList.contains('arena-solo-battle'));
+ await af.waitForFunction(()=>document.getElementById('pboard').getBoundingClientRect().width>=288);
+ await p.waitForFunction(()=>document.documentElement.scrollHeight<=innerHeight+2);
+ assert.equal(await p.locator('#zaamdScreenOpen').isVisible(),false);
+ assert.ok(await frame.locator('#zaamdScreenOpen').isVisible());
+ assert.ok(await p.locator('#arenaBack').isVisible());
+ assert.equal(await frame.locator('#battle-actions').isVisible(),false);
+ const arenaFit=await af.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),r=document.querySelector('.resign').getBoundingClientRect(),c=document.getElementById('cpuRestart').getBoundingClientRect();return {width:b.width,footerAligned:Math.abs(r.top-c.top)<5}});
+ assert.ok(arenaFit.footerAligned,JSON.stringify(arenaFit));
+ console.log('ARENA CPU actual battle layout',arenaFit);
+ p.once('dialog',d=>d.accept());await p.locator('#arenaBack').click();await p.locator('#arenaMenu').waitFor();
+ assert.ok(await p.locator('#zaamdScreenOpen').isVisible());
  assert.deepEqual(errors,[]);
  console.log('Bundled Worker browser source, actual ONLINE iframe height, single difficulty selection, level selection and one ticket on START passed');
 }finally{await browser.close()}
