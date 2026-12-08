@@ -50,7 +50,7 @@ export function characterGuideLines(mode='home'){
 }
 const style=`<style>
 #characterGuideOpen{display:block;max-width:540px;width:100%;margin:12px auto;padding:12px 8px;border:1px solid #cbb579;border-radius:8px;background:#252d38;color:#f5dea0;font:700 14px/1.5 system-ui,sans-serif;cursor:pointer}
-#characterGuide{box-sizing:border-box;position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));margin:0 auto;width:min(96vw,540px);max-width:96vw;max-height:90dvh;overflow:auto;padding:12px;border:1px solid #d3ba7e;border-radius:14px;background:#151d29;color:#eee;text-align:left;box-shadow:0 10px 40px #0009;z-index:11000;font:14px/1.55 system-ui,sans-serif}
+#characterGuide{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(96vw,540px);max-width:96vw;max-height:min(82dvh,calc(100svh - 100px));height:fit-content;overflow:auto;padding:12px;border:1px solid #d3ba7e;border-radius:14px;background:#151d29;color:#eee;text-align:left;box-shadow:0 10px 40px #0009;z-index:11000;font:14px/1.55 system-ui,sans-serif}
 #characterGuide:not([open]){display:none}#characterGuide::backdrop{background:#050a126b}
 #characterGuideHeader{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#e9d7a3;font-size:12px}
 #characterGuideBgm{min-height:38px;flex-shrink:0;padding:4px 8px;border:1px solid #a38d60;border-radius:6px;background:#26313e;color:#e9d7a3;font:inherit;cursor:pointer}#characterGuideBgmState{font-size:11px;color:#c9d0db;margin:4px 0 0;text-align:right}#characterGuideBgmState:empty{display:none}
@@ -64,6 +64,7 @@ const style=`<style>
 #characterGuideNext{background:#e6d4a0!important;color:#151b25!important;font-weight:bold!important}
 #characterGuideControls button:disabled{opacity:.45}
 .character-guide-highlight{outline:2px solid #f5dea0!important;outline-offset:3px;box-shadow:0 0 16px #e6d4a099}
+@media(max-height:560px){#characterGuide{padding:8px;font-size:13px}#characterGuidePortrait{height:clamp(64px,20dvh,112px)}#characterGuideBody{margin:5px 0}#characterGuideControls button{min-height:34px;padding:4px 8px}}
 @media(max-width:340px){#characterGuide{padding:8px}#characterGuidePortrait{width:26%}#characterGuideBubble{padding:7px 8px}#characterGuideControls button{padding:5px 8px}}
 </style>`;
 const dialog='<dialog id="characterGuide" aria-labelledby="characterGuideChapter"><div id="characterGuideHeader"><strong id="characterGuideChapter"></strong><span id="characterGuideCount"></span><button type="button" id="characterGuideBgm" aria-pressed="false" aria-label="ガイドBGMを切り替える">♫ BGM OFF</button></div><p id="characterGuideBgmState" role="status"></p><audio id="characterGuideAudio" preload="none" loop></audio><div id="characterGuideBody"><img id="characterGuidePortrait" alt=""><div id="characterGuideBubble"><div id="characterGuideSpeaker"></div><p id="characterGuideText" aria-live="polite"></p></div></div><div id="characterGuideControls"><button type="button" id="characterGuideClose">スキップ</button><button type="button" id="characterGuidePrev">戻る</button><button type="button" id="characterGuideNext">次へ</button></div></dialog>';
