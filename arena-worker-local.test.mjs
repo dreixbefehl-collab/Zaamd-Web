@@ -41,7 +41,7 @@ export class FriendRoom extends BaseRoom {
 }
 export default {async fetch(request,env){const path=new URL(request.url).pathname;if(path==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}if(['/__arena-fixture','/__arena-inspect'].includes(path)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+path,{method:'POST',body:request.body})}return worker.fetch(request,env)}};`);
 const fullMatch=process.env.ARENA_LOCAL_FULL_MATCH==='1';
-config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1'};
+config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -93,6 +93,20 @@ try{
  assert.equal((await arena('')).status,401);
  assert.equal((await post('/arena-api',{action:'current'},viewer,'https://example.invalid')).status,403);
  assert.deepEqual(await current(viewer),{active:false});
+ // Fumblez is still release-gated in production; local flag exercises actual auth and storage.
+ const fentry=(cookie,mode,team)=>post('/arena-api',{action:'fumblez-entry',mode,...(team===undefined?{}:{team})},cookie);
+ assert.equal((await fentry(viewer,'read')).status,403);
+ assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'enable'},member,'https://example.invalid')).status,403);
+ assert.equal((await good(fentry(member,'read'))).body.ready,false);
+ assert.equal((await fentry(member,'save',[{machine:'king'},{machine:'king'},{},{}])).status,400);
+ assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'enable',owner:'other'},member)).status,400);
+ const saved=await good(fentry(member,'save',[{machine:'knight',pilot:'arts',forms:[0,10,0]},{},{},{}]));
+ assert.equal(saved.body.ready,false);assert.equal(saved.body.team[0].machine,'knight');
+ const enabled=await good(fentry(member,'enable'));assert.equal(enabled.body.ready,true);
+ assert.deepEqual((await good(fentry(member,'read'))).body,enabled.body);
+ assert.equal((await good(fentry(member,'disable'))).body.ready,false);
+ assert.deepEqual(await current(viewer),{active:false});
+ console.log('Authenticated Fumblez entry API: guest/foreign origin/owner spoof/duplicate rejected, save/enable/read/disable passed.');
  // Private FRIEND never acquires the slot.
  const f=(await good(post('/test-api/create',{},await guest()))).body;
  const fg=(await good(post('/test-api/join',{code:f.code},await guest()))).body;
