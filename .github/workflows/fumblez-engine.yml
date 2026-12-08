@@ -2,7 +2,7 @@ name: Fumblez engine regression
 on:
   push:
     branches: ['feature/fumblez-team-battle']
-    paths: ['fumblez/**', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', '.github/workflows/fumblez-engine.yml']
+    paths: ['fumblez/**', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', '.github/workflows/fumblez-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test fumblez/engine.test.mjs
+      - run: node --test fumblez/engine.test.mjs arena-broadcast.test.mjs arena-expect.test.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
