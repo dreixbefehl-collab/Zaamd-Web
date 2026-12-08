@@ -6,6 +6,16 @@ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([h
 #lcPage[data-learning-layout="mission"]:not([hidden]),#trPage[data-learning-layout="training"] #trLesson:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:3px!important}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;width:min(100%,420px);flex-wrap:wrap}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta:empty{display:none}
+#lcPage[data-learning-layout="mission"] .compact-mission-meta #lcBack{position:static;margin:0;min-height:28px;padding:3px 6px;font-size:11px;line-height:1.2;white-space:nowrap}
+#lcPage[data-learning-layout="mission"] .compact-mission-meta .menu-guide{width:auto;max-width:100%}
+#lcPage[data-learning-layout="mission"] .mission-tools .mission-audio-controls{width:100%;display:flex;justify-content:center;align-items:center;gap:3px}
+#lcPage[data-learning-layout="mission"] .mission-audio-controls button{flex:1 1 auto;min-width:0}
+#lcPage[data-learning-layout="mission"] #lcMusicName:empty{display:none}
+#lcPage[data-learning-layout="mission"] #lcHint:empty{display:none}
+#lcPage[data-learning-layout="mission"] .lc-side{padding:2px}
+@media(min-height:600px) and (max-aspect-ratio:3/5){
+ body:has(#lcPage[data-learning-layout="mission"]:not([hidden])) main{width:min(100%,480px)!important;padding:4px!important}
+}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta .menu-guide{margin:0;padding:0;flex:0 1 auto}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta .menu-guide-toggle{min-height:26px;padding:3px 7px;font-size:11px;line-height:1.2}
 #lcPage[data-learning-layout="mission"] #missionWatchNotice{font-size:11px!important;line-height:1.2;margin:0 0 0 auto!important}
@@ -56,13 +66,14 @@ const script=String.raw`<script id="zaamd-compact-learning-script">document.addE
  const page=mission||lesson,board=mission?$('lcBoard'):$('trBoard');if(!page||!board)return;
  const active=()=>!page.hidden&&(!training||!training.hidden)&&page.getClientRects().length>0;
  const meta=mission?.querySelector('.compact-mission-meta'),guide=mission?document.querySelector('[data-guide="mission"]'):null,notice=$('missionWatchNotice');
- const guideHome=guide?.parentNode,guideNext=guide?.nextSibling;
+ const guideHome=guide?.parentNode,guideNext=guide?.nextSibling,missionBack=mission?$('lcBack'):null;
+ const missionBackHome=missionBack?.parentNode,missionBackNext=missionBack?.nextSibling;
  const toolbar=lesson?.querySelector('.compact-training-tools'),back=training?$('trBack'):null,bgm=training?$('bgmToggle'):null;
  const backHome=back?.parentNode,backNext=back?.nextSibling,bgmHome=bgm?.parentNode,bgmNext=bgm?.nextSibling;
  function putBack(el,parent,next){if(el&&parent&&el.parentNode!==parent)parent.insertBefore(el,next?.parentNode===parent?next:null)}
  let raf=0;
  function fit(){raf=0;const on=active();
-  if(mission&&meta){if(on){if(guide&&guide.parentNode!==meta)meta.prepend(guide);if(notice&&notice.parentNode!==meta)meta.append(notice)}else putBack(guide,guideHome,guideNext)}
+  if(mission&&meta){if(on){if(guide&&guide.parentNode!==meta)meta.prepend(guide);if(missionBack&&missionBack.parentNode!==meta)meta.append(missionBack);if(notice&&notice.parentNode!==meta)meta.append(notice)}else{putBack(guide,guideHome,guideNext);putBack(missionBack,missionBackHome,missionBackNext)}}
   if(training&&toolbar){if(on){if(back&&back.parentNode!==toolbar)toolbar.prepend(back);if(bgm&&bgm.parentNode!==toolbar)toolbar.insertBefore(bgm,$('trSE'))}else{putBack(back,backHome,backNext);putBack(bgm,bgmHome,bgmNext)}}
   if(!on)return;
   const b=board.getBoundingClientRect(),p=page.getBoundingClientRect();if(!b.width||!b.height)return;
