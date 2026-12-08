@@ -22,7 +22,17 @@ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([h
 #lcPage[data-learning-layout="mission"] #lcHint,#trPage[data-learning-layout="training"] #trHint{font-size:12px;line-height:1.3;margin:0!important;text-align:center;min-height:0!important}
 #trPage[data-learning-layout="training"]:has(#trLesson:not([hidden]))>h2,body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])) footer{display:none}
 #trPage[data-learning-layout="training"] #trStatus:before{content:"TRAINING ｜ "}
-#trPage[data-learning-layout="training"] #trText{width:min(100%,420px);box-sizing:border-box;font-size:13px;line-height:1.4;min-height:0;margin:0;padding:3px 5px;text-align:left}
+#trPage[data-learning-layout="training"] #trText{width:min(100%,420px);box-sizing:border-box;font-size:13px;line-height:1.4;min-height:0;margin:0;padding:5px 7px;text-align:left;background:#202938;border:1px solid #716448;border-left:3px solid #e6d4a0;border-radius:5px;color:#f1ecdf;overflow-wrap:anywhere}
+#trPage[data-learning-layout="training"] #trText:before{content:"操作ガイド　";font-size:11px;font-weight:700;color:#e6d4a0;white-space:nowrap}
+#trPage[data-learning-layout="training"] #trHint:empty{display:none}
+#trPage[data-learning-layout="training"] #trActions{min-height:34px}
+#trPage[data-learning-layout="training"] .compact-training-tools{gap:3px}
+#trPage[data-learning-layout="training"] .compact-training-tools button{font-size:11px;padding:4px 5px}
+@media(max-height:600px){
+ #trPage[data-learning-layout="training"] #trText{padding:4px 6px;line-height:1.3}
+ #trPage[data-learning-layout="training"] #trStatus{font-size:12px}
+ #trPage[data-learning-layout="training"] #trMusicName{line-height:11px}
+}
 #trPage[data-learning-layout="training"] #trMusicName,#lcPage[data-learning-layout="mission"] #lcMusicName{width:min(100%,420px);line-height:12px}
 </style>`;
 const script=String.raw`<script id="zaamd-compact-learning-script">document.addEventListener("DOMContentLoaded",()=>{
@@ -43,7 +53,7 @@ const script=String.raw`<script id="zaamd-compact-learning-script">document.addE
   // Use the measured actual header, command and hint heights; never shrink below usable cells.
   const chrome=Math.max(0,p.top+window.scrollY)+Math.max(0,p.height-b.height)+6;
   const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight);
-  const available=Math.max(250,Math.floor((viewport-chrome-3)*5/7));
+  const available=Math.max(training?200:250,Math.floor((viewport-chrome-5)*5/7));
   const width=Math.min(420,Math.floor(page.clientWidth),available);
   if(page.style.getPropertyValue('--learning-board')!==width+'px')page.style.setProperty('--learning-board',width+'px');
  }
@@ -62,7 +72,8 @@ export function withCompactLearning(html,mode){
   if(!html.includes(anchor)||!html.includes(section))throw Error('compact_training_anchor');
   html=html.replace(section,'<section id="trPage" data-learning-layout="training" hidden>');
   html=html.replace(anchor,anchor+'<div class="compact-training-tools">').replace('戦闘SE ON</button><div id="trStatus">','戦闘SE ON</button><button class="db-btn" id="trReset">最初から</button></div><div id="trStatus">');
-  html=html.replace('<div id="trBoard"></div><p id="trText" aria-live="polite"></p>','<p id="trText" aria-live="polite"></p><div id="trBoard"></div>').replace('<p id="trHint" aria-live="polite"></p><button class="db-btn" id="trReset">最初から</button>','<p id="trHint" aria-live="polite"></p>');
+  // Keep the actual instruction immediately below the board and directly above the command buttons.
+  html=html.replace('<p id="trHint" aria-live="polite"></p><button class="db-btn" id="trReset">最初から</button>','<p id="trHint" aria-live="polite"></p>');
  }else throw Error('compact_learning_mode');
  // Mission level selection expects exactly one original </style> marker.
  if(mode==='mission'&&html.includes('</style>'))html=html.replace('</style>',css.slice(css.indexOf('>')+1,-8)+'</style>');
