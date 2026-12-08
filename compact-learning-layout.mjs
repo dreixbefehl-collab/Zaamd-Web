@@ -6,6 +6,7 @@ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([h
 #lcPage[data-learning-layout="mission"]:not([hidden]),#trPage[data-learning-layout="training"] #trLesson:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:3px!important}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;width:min(100%,420px);flex-wrap:wrap}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta:empty{display:none}
+body:has(#lcPage[data-learning-layout="mission"]:not([hidden])) main{min-height:min(100dvh,var(--zaamd-fit-h,100dvh))!important}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta #lcBack{position:static;margin:0;min-height:28px;padding:3px 6px;font-size:11px;line-height:1.2;white-space:nowrap}
 #lcPage[data-learning-layout="mission"] .compact-mission-meta .menu-guide{width:auto;max-width:100%}
 #lcPage[data-learning-layout="mission"] .mission-tools .mission-audio-controls{width:100%;display:flex;justify-content:center;align-items:center;gap:3px}
@@ -81,7 +82,7 @@ const script=String.raw`<script id="zaamd-compact-learning-script">document.addE
   const chrome=Math.max(0,p.top+window.scrollY)+Math.max(0,p.height-b.height)+6;
   const bottom=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zaamd-extra-bottom'))||0;
   const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight)-bottom;
-  const available=Math.max(training?200:250,Math.floor((viewport-chrome-5)*5/7));
+  const available=Math.max(200,Math.floor((viewport-chrome-5)*5/7));
   const width=Math.min(420,Math.floor(page.clientWidth),available);
   if(page.style.getPropertyValue('--learning-board')!==width+'px')page.style.setProperty('--learning-board',width+'px');
  }
