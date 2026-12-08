@@ -217,7 +217,7 @@ export class FriendRoom extends DurableObject {
         }
         return json(result.body,result.status);
       });
-      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[]);
+      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[],this.env.LEVEL_SELECT_ENABLED==='1');
       if(cpuArenaEnabled(this.env)&&session&&input.action==='pulse'&&result.status===200){try{await this.ctx.blockConcurrencyWhile(()=>this.maybeStartArenaCpu(Date.now()))}catch(e){console.warn('arena cpu schedule failed',String(e))}}
       const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));

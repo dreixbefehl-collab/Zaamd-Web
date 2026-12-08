@@ -34,6 +34,14 @@ assert.equal(t.amount,8);assert.equal(claimMissionClear(pa,t.id,now+24000).recei
 map.set('players-v2',players);
 const updated=(await pulse(sa,null,'away',now+25000)).body;
 assert.equal(updated.missionRewards.mission02,12);assert.equal(updated.missionRewards.mission05,20);assert.equal((await pulse(sb,null,'away',now+25000)).body.missionRewards.mission02,4);
+// Current selectable-level mode: compare previews to actual next-level tickets for every mission.
+const selectedPulse=(session,at=now+30000)=>rearSocial(storage,session,null,{action:'pulse',status:'away'},at,true,[],true);
+const current=map.get('players-v2');current[0].missionClears={mission02:3,mission03:3,mission04:1,mission05:5,mission06:0,mission07:2,mission08:4,mission08win:5};map.set('players-v2',current);
+const snapshot=structuredClone(current),selected=(await selectedPulse(sa)).body;
+assert.deepEqual(selected.missionRewards,{mission02:16,mission03:16,mission04:8,mission05:0,mission06:4,mission07:15,mission08:25,mission08win:0});
+for(const id of ids){const p=structuredClone(current[0]),cleared=Math.max(p.missionClears[id]||0,(p.missionGrowth?.losses?.[id]||0)),level=Math.min(5,cleared+1);const ticket=issueMissionTicket(p,id,now+31000,{level}).ticket;assert.equal(ticket.amount,selected.missionRewards[id],id)}
+assert.deepEqual(map.get('players-v2'),snapshot);
+assert.equal((await selectedPulse(sb)).body.missionRewards.mission03,12);
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 assert.equal([...html.matchAll(/data-mission-reward="([^"]+)"/g)].map(m=>m[1]).join(','),ids.join(','));
 assert.ok(!html.includes('登録者獲得チップ：4〜20 CHIP'));assert.ok(!html.includes('登録者獲得チップ：5〜25 CHIP'));
@@ -45,6 +53,7 @@ const amounts=()=>labels.map(l=>l.textContent);
 assert.ok(amounts().every(s=>s.endsWith('確認中…')));
 window.zaamdMissionRewardPreview(ra.body);assert.equal(labels[0].textContent,'登録者獲得チップ：8 CHIP');assert.equal(labels[3].textContent,'登録者獲得チップ：20 CHIP');
 window.zaamdMissionRewardPreview(updated);assert.equal(labels[0].textContent,'登録者獲得チップ：12 CHIP');
+window.zaamdMissionRewardPreview(selected);assert.equal(labels[1].textContent,'登録者獲得チップ：16 CHIP');assert.equal(labels[3].textContent,'登録者獲得チップ：全Lv.初回報酬獲得済み');
 events.pageshow({persisted:true});assert.ok(amounts().every(s=>s.endsWith('確認中…')));
 window.zaamdMissionRewardPreview(rg.body);assert.ok(amounts().every(s=>s.endsWith('ログイン後に表示')));
 window.zaamdMissionRewardPreview({guest:false,missionRewards:{mission02:999}});assert.ok(amounts().every(s=>s.endsWith('確認できません')));

@@ -17,7 +17,7 @@ async function delta(name,value,prior){
  const tag=await dataTag(value);
  return {[name+'Tag']:tag,...(tag===prior?{}:{[name]:value})};
 }
-export async function rearSocial(storage,session,guestToken,input,now=Date.now(),enabled=false,missionTargets=[]){
+export async function rearSocial(storage,session,guestToken,input,now=Date.now(),enabled=false,missionTargets=[],levelSelect=false){
  if(!enabled)return fail(403,'forbidden');
  if(!input||typeof input!=='object'||Array.isArray(input))return fail(400,'invalid_input');
  const access={publicEnabled:true,guestToken,missionTargets};
@@ -32,7 +32,7 @@ export async function rearSocial(storage,session,guestToken,input,now=Date.now()
  }
  if(input.action==='pulse'){
   if(Object.keys(input).some(k=>!['action','status','rosterTag','chatTag'].includes(k))||!validVisitStatus(input.status)||['rosterTag','chatTag'].some(k=>Object.hasOwn(input,k)&&!validTag(input[k])))return fail(400,'invalid_input');
-  const r=session?await recordVisit(storage,session,now,input.status,['away','waiting'].includes(input.status)):await touchGuest(storage,guestToken,input.status,now);
+  const r=session?await recordVisit(storage,session,now,input.status,['away','waiting'].includes(input.status),levelSelect):await touchGuest(storage,guestToken,input.status,now);
   if(r.status!==200)return fail(r.status,'presence_unavailable');
   const likes=input.status==='pvp'?null:await previewLikes(storage,session,{action:'read'},now,access);
   const roster=input.status==='waiting'?await previewRoster(storage,session,now,access):null;

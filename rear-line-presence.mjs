@@ -1,18 +1,18 @@
 import {rearPauseClient} from './rear-line-pause.mjs';
 import {sessionPlayer,DELETE_MS} from './player-account.mjs';
-import {MISSION_WIN_CHIPS,missionGrowthLevel} from './mission-reward-config.mjs';
+import {MISSION_WIN_CHIPS,missionGrowthLevel,missionClearedLevels} from './mission-reward-config.mjs';
 export const VISIT_KEY='rear-line-visits-v1',ACTIVE_MS=5*60_000,MIN_VISIT_MS=90_000,MAX_DAILY_VISITS=3000;
 export const STATUS_LABELS=Object.freeze({waiting:'待機中',pvp:'対人戦中',cpu:'CPU戦中',mission:'MISSION挑戦中',training:'TRAINING中',community:'COMMUNITY滞在中',profile:'PLAYER滞在中',away:'離席中',offline:'OFFLINE'});
 export function validVisitStatus(status){return status!=='offline'&&Object.hasOwn(STATUS_LABELS,status)}
 const readVisit=v=>Number.isSafeInteger(v)?{at:v,status:'away'}:v;
 export function onlineSince(visit,now){const v=readVisit(visit),at=v?.at;if(!Number.isSafeInteger(at)||at>now||now-at>=ACTIVE_MS)return null;return Number.isSafeInteger(v.since)&&v.since<=at?v.since:at}
-export async function recordVisit(storage,session,now=Date.now(),status='away',includeMissionRewards=false){
+export async function recordVisit(storage,session,now=Date.now(),status='away',includeMissionRewards=false,levelSelect=false){
  if(!validVisitStatus(status))return {status:400};
  return storage.transaction(async tx=>{
   const players=await tx.get('players-v2')??[];
   const actor=sessionPlayer(players,session,now,false);
   if(!actor)return {status:401};
-  const result={status:200,...(includeMissionRewards?{missionRewards:Object.fromEntries(Object.entries(MISSION_WIN_CHIPS).filter(([,base])=>base>0).map(([id,base])=>[id,base*missionGrowthLevel(actor,id)]))}:{})};
+  const result={status:200,...(includeMissionRewards?{missionRewards:Object.fromEntries(Object.entries(MISSION_WIN_CHIPS).filter(([,base])=>base>0).map(([id,base])=>[id,levelSelect?(missionClearedLevels(actor,id)>=5?0:base*(missionClearedLevels(actor,id)+1)):base*missionGrowthLevel(actor,id)]))}:{})};
   let state=await tx.get(VISIT_KEY)??{day:-1,writes:0,visits:{}};
   const prev=readVisit(state.visits[actor.id]);
   if(Number.isSafeInteger(prev?.at)&&now-prev.at<(prev.status===status?MIN_VISIT_MS:5000))return result;
