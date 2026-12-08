@@ -404,14 +404,23 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
     if(a.length&&z.length){
      if(a.length!==2||z.length!==2||a[0].dataset.unit!==a[1].dataset.unit||z[0].dataset.unit!==z[1].dataset.unit||a[0].dataset.unit===z[0].dataset.unit)p.wrong.push('invalid paired roles');
      if(status.includes(' VS ')){p.aim=true;}
-     if(/^攻撃 \d+ − 防御 \d+ ＝ \d+$/.test(status))p.attack=true;
+     if(/^攻撃 \d+ − 防御 \d+ ＝ \d+$/.test(status)){
+      const moving=board.querySelectorAll('.attack-lunge');
+      if(moving.length===1&&moving[0].dataset.kind==='machine'&&moving[0].classList.contains('attacker')&&getComputedStyle(moving[0]).animationName==='card-lunge')p.attack=true;
+      else p.wrong.push('incorrect attack lunge');
+     }
     }
     if(/追加ダイス|EXTRA ROLL/.test(status))p.wrong.push('obsolete wording');
     if(status==='命中判定！ 6はFumble！'&&document.getElementById('battleAnnouncement').textContent===status&&!document.getElementById('battleAnnouncement').hidden)p.hitLabel=true;
     const bursts=[...board.querySelectorAll('.pilot-burst')];
     if(bursts.length){
      if(bursts.length!==1||bursts[0].dataset.kind!=='pilot'||!bursts[0].classList.contains('pilot-active')||bursts[0].classList.contains('dead'))p.wrong.push('invalid pilot burst');
-     else if(getComputedStyle(bursts[0]).animationName==='pilot-lift')p.pilotBurst=true;
+     else if(getComputedStyle(bursts[0]).animationName==='pilot-lift'){
+      p.pilotBurst=true;
+      const label=bursts[0].querySelector('.pilot-effect');
+      if(label.hidden||!label.textContent||parseFloat(getComputedStyle(label).fontSize)<12)p.wrong.push('missing readable pilot effect');
+      else p.pilotEffect=true;
+     }
     }
     const hit=board.querySelector('.card-cell.hit');
     if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
@@ -423,12 +432,13 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
      if(overlay.hidden||overlay.textContent!=='−'+amount)p.wrong.push('incorrect damage overlay');else p.damageValue=true;
     }
     if([...document.querySelectorAll('.power-number')].every(n=>/^\d+$/.test(n.textContent)))p.power=true;
+    if([...document.querySelectorAll('.power-label')].some(n=>n.textContent!=='攻撃値'))p.wrong.push('incorrect attack terminology');
     const dead=board.querySelector('.card-cell.dead');
-    if(dead){const cards=group(dead.dataset.unit);if(cards.every(c=>c.classList.contains('dead')&&getComputedStyle(c,'::after').backgroundImage.includes('card-back.webp')))p.dead=true;else p.wrong.push('unpaired defeat');}
+    if(dead){const cards=group(dead.dataset.unit);if(cards.every(c=>c.classList.contains('dead')&&getComputedStyle(c,'::after').backgroundImage.includes('card-back.webp')&&getComputedStyle(c,'::after').filter.includes('brightness')))p.dead=true;else p.wrong.push('unpaired defeat');}
    }).observe(board,{attributes:true,childList:true,subtree:true,characterData:true});
   });
   await page.locator('#start').click();await page.locator('#speed').selectOption('4');
-  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead&&window.cinematic.hitLabel&&window.cinematic.pilotBurst&&window.cinematic.damageValue&&window.cinematic.power,{},{timeout:90000});
+  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead&&window.cinematic.hitLabel&&window.cinematic.pilotBurst&&window.cinematic.damageValue&&window.cinematic.power&&window.cinematic.pilotEffect,{},{timeout:90000});
   assert.deepEqual(await page.evaluate(()=>window.cinematic.wrong),[]);assert.deepEqual(errors,[]);
   await page.locator('#exit').click();
  }finally{await page.close();}
@@ -477,15 +487,18 @@ test('Knight transformation and form loss animate with large on-board captions',
    Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(seed);return a;}});
    const board=document.getElementById('board'),banner=document.getElementById('battleAnnouncement');
    const p=window.formProbe={transform:false,broken:false,wrong:[]};
+   const showcase=document.getElementById('formShowcase');
    new MutationObserver(()=>{
     const card=board.querySelector('[data-unit="white:0"][data-kind="machine"]');
     if(!card)return;
     if(card.classList.contains('form-changing')){
      if(banner.hidden||banner.textContent!=='弐式へ変形！'||getComputedStyle(card).animationName!=='knight-change')p.wrong.push('transform presentation');
+     else if(showcase.hidden||showcase.dataset.unit!=='white:0'||showcase.dataset.kind!=='form'||banner.parentElement!==showcase||showcase.querySelector('.form-prior').src===showcase.querySelector('.form-next').src||getComputedStyle(showcase.querySelector('.form-next')).animationName!=='showcase-next')p.wrong.push('missing enlarged transformation');
      else p.transform=true;
     }
     if(card.classList.contains('form-broken')){
      if(banner.hidden||banner.textContent!=='弐式使用不能！'||getComputedStyle(card).animationName!=='knight-break')p.wrong.push('form loss presentation');
+     else if(showcase.hidden||showcase.dataset.kind!=='form-break'||banner.parentElement!==showcase||showcase.querySelector('.form-prior').src===showcase.querySelector('.form-next').src)p.wrong.push('missing enlarged form loss');
      else p.broken=true;
     }
    }).observe(document.getElementById('battle'),{subtree:true,attributes:true,childList:true,characterData:true});
