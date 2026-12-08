@@ -42,17 +42,20 @@ try{
   const before=reads;
   await page.locator('#arenaFlip').click();
   assert.equal(await page.locator('#arenaFlip').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('#watchBoard').evaluate(b=>b.previousElementSibling.id),'whiteProfile');
+  assert.equal(await page.locator('#watchScore').evaluate(b=>b.previousElementSibling.id),'whiteProfile');
+  assert.deepEqual(await boardMeasure(),stableInitial,'flipping must not move the board');
   assert.equal(await page.locator('#watchBoard').evaluate(b=>b.nextElementSibling.id),'blackProfile');
   assert.equal(await page.locator('#watchBoard').evaluate(b=>getComputedStyle(b).transform),'matrix(-1, 0, 0, -1, 0, 0)');
   await page.locator('#arenaFlip').click();
-  assert.equal(await page.locator('#watchBoard').evaluate(b=>b.previousElementSibling.id),'blackProfile');
+  assert.equal(await page.locator('#watchScore').evaluate(b=>b.previousElementSibling.id),'blackProfile');
+  assert.deepEqual(await boardMeasure(),stableInitial,'flipping back must not move the board');
   assert.equal(await page.locator('#arenaFlip').getAttribute('aria-pressed'),'false');
   assert.equal(reads,before);assert.equal(reads,0);assert.equal(connections,1);
   await page.locator('#arenaNice').click();await page.locator('#arenaNiceOverlay').waitFor();assert.match(await page.locator('#arenaNiceOverlay').textContent(),/By VIEWER 8/);assert.equal(await page.locator('#arenaNiceOverlay').evaluate(e=>getComputedStyle(e).pointerEvents),'none');assert.match(await page.locator('#arenaAudience>div').first().textContent(),/VIEWER 8/);assert.ok(await page.locator('#arenaNice').isDisabled());await page.waitForFunction(()=>document.querySelector('#arenaNice').textContent.includes('残り1回'));assert.equal(cheers,1);await page.locator('#arenaNiceOverlay').waitFor({state:'detached'});assert.ok(await page.locator('#arenaNice').isDisabled());await page.waitForFunction(()=>!document.querySelector('#arenaNice').disabled,{},{timeout:8000});await page.locator('#arenaNice').click();await page.waitForFunction(()=>document.querySelector('#arenaNice').textContent.includes('残り0回'));assert.equal(cheers,2);
   const moved=structuredClone(snapshot);moved.revision=2;moved.round=2;moved.cells[1]=moved.cells[0];moved.cells[0]=[];wire.send(JSON.stringify({type:'board',snapshot:moved}));await page.getByText('TURN 2 ｜ WHITE',{exact:true}).waitFor();assert.equal(await page.locator('#watchBoard>div').first().locator('img').count(),0);assert.match(await page.locator('#watchBoard>div').nth(1).locator('img').getAttribute('src'),/black_king\.png$/);
   assert.match(await page.locator('#blackProfile').textContent(),/BLACK PLAYER/);wire.send(JSON.stringify({type:'audience',audience:audience.slice(0,2)}));await page.waitForFunction(()=>document.querySelector('#arenaCount').textContent==='2');
-  console.log('ARENA watch board stability audit',JSON.stringify({width,height,before:stableInitial,after:await boardMeasure()}));
+  const stableAfter=await boardMeasure();console.log('ARENA watch board stability audit',JSON.stringify({width,height,before:stableInitial,after:stableAfter}));
+  assert.deepEqual(stableAfter,stableInitial,'NICE, audience and board updates must not move the board');
   wire.send(JSON.stringify({type:'board',snapshot:{...moved,revision:3,result:{winner:'white',reason:'投了'}}}));await page.getByText('WHITE VICTORY ｜ 投了',{exact:true}).waitFor();if(hasPrediction){await page.locator('#arenaResultTitle').getByText(outcome==='CORRECT'?'的中！':'NO CONTEST',{exact:true}).waitFor();assert.equal(reads,1);assert.match(await page.locator('#arenaResultDetail').textContent(),/5 CHIP返還/)}else{assert.equal(reads,0);assert.equal(await page.locator('#arenaResult').isVisible(),false)}
   assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
  }
@@ -266,7 +269,7 @@ try{
   if(kind==='mission')wire.send(JSON.stringify({type:'board',board:next}));else if(kind==='arena')wire.send(JSON.stringify({type:'board',snapshot:next,audience:[{name:'VIEWER',icon:'guest',ref:'viewer'}]}));else await page.clock.fastForward(16000);
   await page.getByText('TURN 2 ｜ BLACK',{exact:true}).waitFor();await board.locator('div').nth(33).locator('img').waitFor();
   const after=await measure();console.log('Published watch board stability audit',JSON.stringify({width,height,kind,before,after}));
-  assert.ok(before.width>0&&after.width>0);await ctx.close();
+  assert.ok(before.width>0&&after.width>0);assert.deepEqual(after,before,kind+' live update must not move board');await ctx.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
