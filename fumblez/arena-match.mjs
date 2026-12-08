@@ -3,7 +3,7 @@
 import {simulate} from './engine.mjs';
 import {frames,INTRO_DURATION_MS} from './playback.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,arenaProfile} from '../arena-broadcast.mjs';
-import {EXPECT_ACTIVE_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,markExpectViewed,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,markExpectViewed,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
 export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='arena-fumblez-schedule-v1';
 export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
 export const INTRO_MS=INTRO_DURATION_MS,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
@@ -47,7 +47,7 @@ export async function reserveFumblezMatch(tx,{rooms,match,now}){
  if(activeArenaSlot(rooms,now,await tx.get(ARENA_SLOT_KEY)))return {started:false,reason:'occupied'};
  if(await tx.get(FUMBLEZ_MATCH_KEY))return {started:false,reason:'match_pending'};
  const prior=await tx.get(EXPECT_ACTIVE_KEY);
- if(prior?.transactional&&!prior.settled)return {started:false,reason:'expect_pending'};
+ if(prior?.transactional&&!prior.finish&&!prior.settled)return {started:false,reason:'expect_pending'};
  const ledger={...newExpectMatch(match.id,now,match.owners),kind:'FUMBLEZ',transactional:true,predictionOpensAt:match.introAt,predictionClosesAt:match.startsAt};
  await tx.put(FUMBLEZ_MATCH_KEY,match);await tx.put(ARENA_SLOT_KEY,{kind:'FUMBLEZ',id:match.id,startedAt:now});
  await tx.put(EXPECT_ACTIVE_KEY,ledger);await tx.put(expectLedgerKey(match.id),ledger);
@@ -83,9 +83,11 @@ export async function settleFumblezMatch(tx,playerKey,now){
  if(state?.kind!=='FUMBLEZ'||state.id!==match.id)return {settled:false,reason:'ledger_mismatch'};
  if(!state.finish)state={...state,finish:{kind:'DECIDED',winner:match.winner,reason:'all_units_destroyed',finishedAt:match.finishAt}};
  const players=await tx.get(playerKey)??[],result=await settleExpectTransaction(tx,state,players,{retry:true});
- if(!result.state?.settled)return {settled:false,reason:result.state?.pendingReason??'settlement_failed'};
+ const reason=result.state?.pendingReason??'settlement_failed';
+ const deferred=!result.state?.settled&&['missing_account','balance_limit'].includes(reason)&&result.state?.finish&&(await tx.get(EXPECT_PENDING_KEY)??[]).includes(match.id);
+ if(!result.state?.settled&&!deferred)return {settled:false,reason};
  if(result.players!==players)await tx.put(playerKey,result.players);
  await tx.put(FUMBLEZ_SCHEDULE_KEY,{lastKind:'FUMBLEZ',lastFumblezAt:now});
  await tx.put(FUMBLEZ_LAST_MATCH_KEY,match);await tx.put(ARENA_SLOT_KEY,null);await tx.delete(FUMBLEZ_MATCH_KEY);
- return {settled:true};
+ return deferred?{settled:false,deferred:true,reason}:{settled:true};
 }
