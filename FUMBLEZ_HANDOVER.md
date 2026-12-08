@@ -140,6 +140,8 @@
 
 - 2026-12-09 ユーザー正式承認：残存機体数は裏面から判別できるので追加しない、DF表記はDF（防御値に変更しない）、DF表示は保留。残HPに関係ない本来のダメージ表示とCritical！/Fumble！の大きい文字発光のみ実装。候補40e428f7065bae2ca4b11a7ea7087e36755cf172（fix/fumblez-full-damage-display）。左右別の大型緑/赤コールを新規確定1/6と変換時だけ再発光、連続出目にも対応、固定盤面・時間・既存SE・戦闘ルール不変。左右のグリッド位置固定、ダイス表示や小さい既存ラベル維持。ブラウザで新規確定/変換との1対1照合、大文字サイズとアニメーション検証を追加。ダメージのみの先行候補293c6944 run48168015944 browser/engine/sound合格、Worker進行中。最新は未マージ未公開・試験中。実機の読みやすさ未確認。
 
+- 2026-12-09 ダメージ候補293c6944 run48168015944全4job合格。最終候補40e428f7065bae2ca4b11a7ea7087e36755cf172 run48169016378 browser/engine/sound合格、Worker進行中。候補間の差分はui.mjs/ui.css/ui.test.mjsのみと確認。PR #20をexpected SHA指定でsquash merge、main 2c0f476003c37866cacee4d7f9c130766dc8e65d。公開工程開始。Pages/Worker/account-smoke成功および実機視認性は未確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
