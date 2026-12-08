@@ -1,6 +1,6 @@
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
-import {MACHINES,PILOTS,simulate} from './engine.mjs';
+import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,initialPlayback,applyFrame} from './playback.mjs';
 const M={knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'};
 const P={bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'};
@@ -53,8 +53,8 @@ function renderEditor(){
  team.forEach((s,i)=>{
   const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
   for(const [prop,names,title] of [['machine',M,'機体'],['pilot',P,'パイロット']]){
-   const occupied=new Set(team.filter((_,j)=>j!==i).map(x=>x[prop]).filter(Boolean));
-   const choices=[['','RANDOM'],...Object.entries(names).map(([k,v])=>[k,v,occupied.has(k)])];
+   const other=team.filter((_,j)=>j!==i).map(x=>x[prop]);
+   const choices=[['','RANDOM'],...Object.entries(names).map(([k,v])=>{const limit=cardLimit(prop,k),used=other.filter(x=>x===k).length;return [k,limit>1?v+'（'+(used+(s[prop]===k?1:0))+'/'+limit+'）':v,used>=limit];})];
    const picker=select(choices,s[prop],value=>{if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
    block.append(field(title,picker));
   }
