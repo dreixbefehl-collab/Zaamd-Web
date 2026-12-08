@@ -22,7 +22,7 @@ export function stepPosition(entries,pos,direction){
 }
 export function mountNovel(doc,win,entries){
  const $=id=>doc.getElementById(id),catalog=validateEpisodes(entries),index=$('novelIndex'),reader=$('novelReader'),img=$('novelPage');
- let pos=null;const guide=$('novelGuide');const guideKey='zaamd-web.novel-guide.v1';try{if(win.localStorage.getItem(guideKey)!=='1'){guide.open=true;win.localStorage.setItem(guideKey,'1')}}catch{}$('novelGuideClose').onclick=()=>{guide.open=false};function resetZoom(){img.classList.remove('zoomed');img.setAttribute('aria-pressed','false');$('novelImageWrap').scrollLeft=0}function toggleZoom(){if(img.hidden)return;const zoomed=img.classList.toggle('zoomed');img.setAttribute('aria-pressed',String(zoomed));if(!zoomed)$('novelImageWrap').scrollLeft=0}img.onclick=toggleZoom;img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleZoom()}};
+ let pos=null,listScroll=0;const wrap=$('novelImageWrap');const guide=$('novelGuide');const guideKey='zaamd-web.novel-guide.v1';try{if(win.localStorage.getItem(guideKey)!=='1'){guide.open=true;win.localStorage.setItem(guideKey,'1')}}catch{}$('novelGuideClose').onclick=()=>{guide.open=false};function resetZoom(){img.classList.remove('zoomed');wrap.classList.remove('zoomed');img.setAttribute('aria-pressed','false');wrap.scrollLeft=0;wrap.scrollTop=0}function toggleZoom(){if(img.hidden)return;const zoomed=img.classList.toggle('zoomed');wrap.classList.toggle('zoomed',zoomed);img.setAttribute('aria-pressed',String(zoomed));if(!zoomed){wrap.scrollLeft=0;wrap.scrollTop=0}}img.onclick=toggleZoom;img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleZoom()}};
  const audio=$('novelBgm'),toggle=$('novelBgmToggle'),musicTitle=$('novelBgmTitle'),retryMusic=$('novelBgmRetry'),musicKey='zaamd-web.novel-bgm.v1';let musicOn=true,activeEpisode=null,playEpoch=0;
  try{musicOn=win.localStorage.getItem(musicKey)!=='off'}catch{}
  function musicButton(){toggle.textContent=musicOn?'BGM ON':'BGM OFF';toggle.setAttribute('aria-pressed',String(musicOn))}
@@ -33,9 +33,9 @@ export function mountNovel(doc,win,entries){
  audio.addEventListener('error',()=>{if(activeEpisode&&musicOn&&audio.getAttribute('src')){musicTitle.textContent=novelMusic[activeEpisode-1].title+' — 音源を読み込めませんでした';retryMusic.hidden=false}});win.addEventListener('pagehide',()=>stopMusic());win.addEventListener('pageshow',e=>{if(e.persisted)playMusic()});
  const read=()=>{try{return savedPosition(catalog,JSON.parse(win.localStorage.getItem(NOVEL_KEY)||'null'))}catch{return null}};
  function save(){try{win.localStorage.setItem(NOVEL_KEY,JSON.stringify(pos))}catch{}}
- function list(){stopMusic(true);reader.hidden=true;index.hidden=false;const v=read();$('continueNovel').hidden=!v;if(v)$('continueNovel').textContent='続きを読む — '+catalog.find(e=>e.id===v.id).title+' '+(v.page===0&&catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?'表紙':(catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?v.page:v.page+1)+'ページ');}
+ function list(){const wasReading=!reader.hidden;stopMusic(true);resetZoom();reader.hidden=true;doc.documentElement.classList.remove('novel-reading');index.hidden=false;if(wasReading)win.scrollTo(0,listScroll);const v=read();$('continueNovel').hidden=!v;if(v)$('continueNovel').textContent='続きを読む — '+catalog.find(e=>e.id===v.id).title+' '+(v.page===0&&catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?'表紙':(catalog.find(e=>e.id===v.id).pages[0].endsWith('/000.jpg')?v.page:v.page+1)+'ページ');}
  function render(next,scroll=true){
-  if(!next)return;pos=next;resetZoom();index.hidden=true;reader.hidden=false;
+  if(!next)return;if(reader.hidden){listScroll=win.scrollY;win.scrollTo(0,0)}pos=next;resetZoom();index.hidden=true;reader.hidden=false;doc.documentElement.classList.add('novel-reading');
   const ep=catalog.find(x=>x.id===pos.id),label=pos.page===0&&ep.pages[0].endsWith('/000.jpg')?'表紙':((ep.pages[0].endsWith('/000.jpg')?pos.page:pos.page+1)+' / '+(ep.pages[0].endsWith('/000.jpg')?ep.pages.length-1:ep.pages.length));
   selectMusic(ep.episode);
   $('novelTitle').textContent='第'+ep.chapter+'章 第'+ep.episode+'話　'+ep.title;
@@ -43,7 +43,7 @@ export function mountNovel(doc,win,entries){
   for(const id of ['novelPrev','novelPrevBottom'])$(id).disabled=!stepPosition(catalog,pos,-1);
   for(const id of ['novelNext','novelNextBottom'])$(id).disabled=!stepPosition(catalog,pos,1);
   $('novelError').hidden=true;img.hidden=true;img.alt=ep.title+' '+(label==='表紙'?'表紙':label+'ページ');img.src=ep.pages[pos.page];
-  if(scroll)win.scrollTo(0,0);
+  // The viewport is fixed during reading; only zoom scroll is reset.
  }
  img.onload=()=>{img.hidden=false;save()};img.onerror=()=>{$('novelError').hidden=false;img.hidden=true};
  for(const id of ['novelPrev','novelPrevBottom'])$(id).onclick=()=>render(stepPosition(catalog,pos,-1));

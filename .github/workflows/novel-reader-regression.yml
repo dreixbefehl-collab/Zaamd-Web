@@ -1,0 +1,25 @@
+name: Novel reader regression
+on:
+  push:
+    branches: [release/expect-z-arena]
+    paths: [novel.html, novel-reader.mjs, novel-reader-ui.test.mjs, '.github/workflows/novel-reader-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core
+      - run: |
+          mkdir -p novel-preview
+          cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs novel-preview/
+          python3 tools/import-novel.py novel-preview
+          python3 tools/import-novel-bgm.py novel-preview
+          node novel-reader.test.mjs
+          CHROME_BIN="$(command -v google-chrome)" node novel-reader-ui.test.mjs

@@ -20,6 +20,18 @@ try{
  const audio=page.locator('#novelBgm'),toggle=page.locator('#novelBgmToggle');await page.waitForFunction(()=>{const a=document.getElementById('novelBgm');return !a.paused&&a.currentTime>0});assert.equal(await audio.getAttribute('src'),novelMusic[0].file);assert.equal(await audio.evaluate(a=>a.loop),true);
  await page.locator('#novelPage').click();assert.equal(await page.locator('#novelPage').getAttribute('aria-pressed'),'true');await page.locator('#novelPage').click();
  await page.locator('#novelNext').click();await page.locator('#novelPage').waitFor({state:'visible'});assert.equal(await page.locator('#novelPosition').textContent(),'1 / 8');
+ async function fixedLayout(){
+  return page.evaluate(()=>{const img=document.getElementById('novelPage'),wrap=document.getElementById('novelImageWrap'),nav=document.getElementById('novelNext'),p=img.getBoundingClientRect(),w=wrap.getBoundingClientRect(),n=nav.getBoundingClientRect();return {viewport:innerHeight,width:innerWidth,top:w.top,bottom:w.bottom,navTop:n.top,navBottom:n.bottom,navLeft:n.left,navWidth:n.width,imageTop:p.top,imageBottom:p.bottom,imageWidth:p.width,scrollY,scrollX,wrapY:wrap.scrollTop,wrapX:wrap.scrollLeft,docHeight:document.documentElement.scrollHeight,docWidth:document.documentElement.scrollWidth}});
+ }
+ function assertFixed(v){assert.ok(v.top>=0&&v.bottom<=v.viewport&&v.navTop>=v.bottom&&v.navBottom<=v.viewport&&v.navLeft>=0&&v.navLeft+v.navWidth<=v.width&&v.imageTop>=v.top&&v.imageBottom<=v.bottom&&v.imageWidth>0&&v.scrollY===0&&v.scrollX===0&&v.wrapY===0&&v.wrapX===0&&v.docHeight<=v.viewport+1&&v.docWidth<=v.width+1,JSON.stringify(v))}
+ for(const size of [{width:320,height:520},{width:384,height:710},{width:393,height:740},{width:853,height:384},{width:384,height:853}]){
+  await page.setViewportSize(size);await page.waitForFunction(v=>innerWidth===v.width&&innerHeight===v.height,size);const before=await fixedLayout();assertFixed(before);
+  await page.locator('#novelNext').click();await page.locator('#novelPage').waitFor({state:'visible'});const next=await fixedLayout();assertFixed(next);assert.deepEqual(next,before);
+  await page.locator('#novelPage').click();assert.equal(await page.locator('#novelImageWrap').evaluate(e=>getComputedStyle(e).overflow),'auto');
+  await page.locator('#novelImageWrap').evaluate(e=>{e.scrollTop=100;e.scrollLeft=100});
+  await page.locator('#novelPrev').click();await page.locator('#novelPage').waitFor({state:'visible'});const back=await fixedLayout();assertFixed(back);assert.deepEqual(back,before);
+  console.log('NOVEL_FIXED_VIEWPORT '+JSON.stringify({size,before,next,back}));
+ }
  assert.equal(await audio.getAttribute('src'),novelMusic[0].file);assert.equal(await audio.evaluate(a=>a.paused),false);
  for(let i=1;i<8;i++){await page.locator('#novelNext').click();await page.locator('#novelPage').waitFor({state:'visible'})}
  await page.locator('#novelNext').click();await page.locator('#novelPage').waitFor({state:'visible'});assert.match(await page.locator('#novelTitle').textContent(),/逆転、安堵/);assert.equal(await page.locator('#novelPosition').textContent(),'表紙');
