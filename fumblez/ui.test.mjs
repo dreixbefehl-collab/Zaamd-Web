@@ -221,6 +221,28 @@ test('Fumblez spectator uses shared board, server deadline and explicit predicti
   assert.deepEqual(calls.at(-1),{action:'stake',side:'black',currency:'CHIP',amount:10,id});
  }finally{await page.close();}
 });
+test('late spectator reconstructs completed battle and retrieves receipt without reopening prediction',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const {simulate}=await import('./engine.mjs');
+ const m=simulate([],[],{seed:37}),id='abcdef12-1234-1234-1234-abcdef123456',calls=[];
+ const cards=Object.fromEntries(['black','white'].map(side=>[side,m.configs[side].map(({machine,pilot})=>({machine,pilot}))]));
+ const profiles={black:{name:'BLACK OWNER',icon:'king'},white:{name:'WHITE OWNER',icon:'knight'}};
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-watch="1">')});});
+  await page.route('**/arena-api',async route=>{
+   const q=route.request().postDataJSON();calls.push(q);
+   if(q.action==='receipt'){await route.fulfill({json:{accepted:true,outcome:'CORRECT',stake:{side:m.winner,currency:'CHIP',amount:10}}});return;}
+   await route.fulfill({json:{id,kind:'FUMBLEZ',cards,profiles,serverNow:10000000,startsAt:1000,introAt:0,phase:'finished',events:m.events.map((event,i)=>({at:i*300,event})),nextCursor:m.events.length,winner:m.winner}});
+  });
+  await page.goto(base+'/index.html#'+id);
+  await page.locator('#victory').waitFor({state:'visible'});
+  assert.equal(await page.locator('#victoryName').textContent(),profiles[m.winner].name);
+  await page.locator('#watchReceipt').waitFor({state:'visible'});
+  assert.match(await page.locator('#watchReceipt').textContent(),/的中/);
+  for(const u of [...m.teams.black,...m.teams.white])assert.equal(await page.locator('[data-unit="'+u.id+'"][data-kind="machine"] .hp').textContent(),'HP '+u.hp);
+  assert.deepEqual(calls.map(x=>x.action),['fumblez-view','receipt']);
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
