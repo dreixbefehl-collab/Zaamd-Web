@@ -4,11 +4,14 @@ export function frameSounds(frame,previous){
   const old=previous?.kind==='dice'?previous:null;
   const cues=[];
   if(!old)cues.push('roll');
+  else if(frame.locked.some((row,i)=>row?.some((v,j)=>!v&&old.locked[i]?.[j]===false))&&frame.faces.some((row,i)=>row?.some((v,j)=>v!==old.faces[i]?.[j]&&!frame.locked[i][j])))cues.push('rattle');
   frame.locked.forEach((row,i)=>row?.forEach((locked,j)=>{
    if(locked&&!old?.locked[i]?.[j])cues.push(frame.faces[i][j]===1?'critical':frame.faces[i][j]===6?'fumble':'settle');
   }));
   return cues;
  }
+ if(frame.kind==='impact')return ['damage'];
+ if(frame.impactPlayed)return [];
  if(frame.kind==='finish')return frame.winner?['finish']:[];
  const event=frame.event;
  if(!event)return [];
@@ -20,6 +23,7 @@ const patterns={
  flip:[[900,240,.055,.10,'triangle']],
  'reveal-team':[[100,45,.20,.19,'triangle'],[440,660,.14,.08,'triangle']],
  roll:[[180,340,.075,.12,'triangle',0],[260,170,.075,.13,'square',.12],[150,290,.075,.12,'triangle',.24],[280,120,.085,.13,'square',.36],[160,320,.075,.12,'triangle',.48]],
+ rattle:[[290,180,.035,.045,'triangle']],
  settle:[[730,380,.09,.28,'triangle'],[190,85,.085,.16,'sine']],
  critical:[[660,880,.16,.23,'triangle'],[990,1320,.22,.17,'triangle',.08]],
  fumble:[[190,68,.24,.24,'sawtooth'],[85,45,.20,.14,'triangle',.08]],
