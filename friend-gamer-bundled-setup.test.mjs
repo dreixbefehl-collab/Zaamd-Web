@@ -86,13 +86,14 @@ try{
 
  async function assertStableBattleBoard(battleFrame){
   const sizes=await battleFrame.evaluate(async()=>{
-   const board=()=>document.getElementById('pboard').getBoundingClientRect().width;
-   const game=document.getElementById('game'),measure=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(board()))));
+   const board=()=>{const b=document.getElementById('pboard').getBoundingClientRect(),f=window.frameElement.getBoundingClientRect();return {width:b.width,top:f.top+b.top,frameHeight:f.height,parentScroll:parent.scrollY,childScroll:scrollY}};
+   const game=document.getElementById('game'),measure=()=>new Promise(resolve=>setTimeout(()=>requestAnimationFrame(()=>resolve(board())),100));
    const initial=await measure(),panel=document.createElement('div');panel.style.height='85px';panel.textContent='command / dialogue layout fixture';game.append(panel);
    const expanded=await measure();panel.remove();const restored=await measure();
    return [initial,expanded,restored];
   });
-  assert.ok(sizes.every(w=>Math.abs(w-sizes[0])<1),JSON.stringify(sizes));
+  for(const v of sizes)for(const k of Object.keys(v))assert.ok(Math.abs(v[k]-sizes[0][k])<1,JSON.stringify(sizes));
+  console.log('CPU board position and frame height stable',JSON.stringify(sizes));
  }
  await assertStableBattleBoard(f);
 
