@@ -54,18 +54,6 @@ window.ZaamdBattleEffects=(()=>{
     window.ZaamdBattleSound.play('transform_land');
     const landing=ring(from,'#bdefff');
     await Promise.all([fx(landing,[{opacity:.9,scale:.7},{opacity:0,scale:1.65}],duration*.28),fx(ghost,[{filter:'drop-shadow(0 0 9px #7cddffaa)'},{filter:'drop-shadow(0 0 0 transparent)'}],duration*.28)]);
-   }else if(kind==='move'&&options.skill==='accelerate'&&img){
-    // Emperor acceleration: red departure flash, disappearance and red arrival.
-    const rotation=side==='black'?180:0,r=img.getBoundingClientRect(),ghost=img.cloneNode(true);
-    ghost.className='zaamd-accelerate-piece';ghost.alt='';ghost.setAttribute('aria-hidden','true');
-    Object.assign(ghost.style,{position:'absolute',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',objectFit:'contain',transform:'rotate('+rotation+'deg)'});
-    layer.append(ghost);img.style.visibility='hidden';mark.style.borderColor='#ff553e';mark.style.boxShadow='0 0 20px #ff392b';
-    const dx=to.x-from.x,dy=to.y-from.y;
-    window.ZaamdBattleSound.play('move');
-    await Promise.all([fx(mark,[{opacity:1,scale:.65},{opacity:0,scale:1.65}],duration*.36),fx(ghost,[{opacity:1,filter:'drop-shadow(0 0 2px #ff442b)'},{opacity:.85,filter:'brightness(1.7) drop-shadow(0 0 12px #ff392b)'},{opacity:0}],duration*.36)]);
-    ghost.style.left=(r.left+dx)+'px';ghost.style.top=(r.top+dy)+'px';ghost.style.opacity='0';
-    const landing=ring(to,'#ff553e');
-    await Promise.all([fx(landing,[{opacity:0,scale:.5},{opacity:1,scale:1,offset:.3},{opacity:0,scale:1.65}],duration*.64),fx(ghost,[{opacity:0,filter:'brightness(2) drop-shadow(0 0 15px #ff392b)'},{opacity:1,filter:'brightness(1.4) drop-shadow(0 0 9px #ff392b)',offset:.35},{opacity:1,filter:'none'}],duration*.64)]);
    }else if(kind==='shoot'){
     await fx(mark,[{opacity:.3,scale:.75},{opacity:1,scale:1.1}],duration*.32);
     window.ZaamdBattleSound.play('shoot');
@@ -73,7 +61,8 @@ window.ZaamdBattleEffects=(()=>{
     Object.assign(beam.style,{position:'absolute',left:from.x+'px',top:from.y+'px',width:Math.hypot(dx,dy)+'px',height:'4px',transformOrigin:'0 50%',transform:'rotate('+Math.atan2(dy,dx)+'rad)',background:'linear-gradient(90deg,transparent,'+color+',white)',boxShadow:'0 0 12px '+color});layer.append(beam);
     const impact=ring(to,'#fff0ab');
     const flight=fx(beam,[{opacity:0,scale:'0 1'},{opacity:1,scale:'1 1',offset:.25},{opacity:0}],duration*.68);await wait(duration*.68*.25);window.ZaamdBattleSound.play('impact');await Promise.all([flight,fx(impact,[{opacity:0,scale:.35},{opacity:1,scale:1,offset:.4},{opacity:0,scale:1.5}],duration*.68*.75)]);
-   }else if(kind==='destroy'||!img){
+   }else if(kind==='destroy'||!img||options.ringOnly){
+    if(options.ringOnly&&img)img.style.visibility='hidden';
     window.ZaamdBattleSound.play(kind==='destroy'?'impact':'deploy');
     await fx(mark,[{opacity:0,scale:.7},{opacity:1,scale:1.2},{opacity:0,scale:1.6}],duration);
    }else{
