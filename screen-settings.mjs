@@ -10,7 +10,7 @@ html[data-zaamd-screen-bottom] body{padding-bottom:var(--zaamd-extra-bottom)}
 #trPage .compact-training-tools:has(#zaamdScreenOpen){display:flex;flex-wrap:wrap;justify-content:center}
 #characterGuideHeader:has(#zaamdScreenOpen){flex-wrap:wrap}
 #characterGuide{top:var(--zaamd-extra-top);bottom:var(--zaamd-extra-bottom);max-height:min(82dvh,calc(var(--zaamd-fit-h) - 100px))}
-#zaamdScreenDialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(94vw,340px);max-height:calc(100dvh - 16px);overflow:auto;padding:12px;background:#151d29;color:#eee;border:1px solid #c9b579;border-radius:12px;font:14px/1.4 system-ui,sans-serif;text-align:left;z-index:12000}
+#zaamdScreenDialog{box-sizing:border-box;position:fixed;inset:var(--zaamd-extra-top) 0 var(--zaamd-extra-bottom);margin:auto;width:min(94vw,340px);max-height:max(120px,calc(var(--zaamd-fit-h) - 16px));overflow:auto;padding:12px;background:#151d29;color:#eee;border:1px solid #c9b579;border-radius:12px;font:14px/1.4 system-ui,sans-serif;text-align:left;z-index:12000}
 #zaamdScreenDialog::backdrop{background:#080b10aa}
 #zaamdScreenDialog h2{font-size:16px;color:#f5dea0;margin:0 0 6px;text-align:center}
 #zaamdScreenDialog p{font-size:12px;margin:5px 0;color:#ddd}
