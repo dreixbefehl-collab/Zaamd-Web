@@ -92,7 +92,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp});
     if(!alive(to))emit('destroy',{unit:to.id});
     const e=active(from).find(u=>u.pilot==='emperor');
-    if(e)heal(from,50,e);
+    if(e){emit('ability',{source:e.id,unit:from.id,pilot:'emperor',interrupt:true});heal(from,50,e);}
   };
   const roll=n=>Array.from({length:n},()=>1+Math.floor(rng()*6));
   const form=u=>{if(u.drawForm){const next=u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
@@ -101,7 +101,20 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     const [a,b]=pair, present=raw.map(x=>x!==null);
     const values=raw.map((x,i)=>x===null?null:transform(x,active(pair[i]),active(pair[1-i])));
     emit('roll',{units:pair.map(u=>u.id),raw,values,additional});
+    // Conversion triggers use the original faces, never an already converted face.
+    const conversions=[];
+    for(let i=0;i<2;i++){
+      if(raw[i]===null||!duplicate(raw[i]))continue;
+      for(const [p,owner,from,to] of [['arkin',i,6,1],['fan',1-i,1,6]]){
+        const source=active(pair[owner]).find(u=>u.pilot===p);
+        const indices=raw[i].flatMap((n,j)=>n===from?[j]:[]);
+        if(source&&indices.length)conversions.push({source,owner,i,from,to,indices});
+      }
+    }
+    conversions.sort((x,y)=>priority(x.source,y.source));
+    for(const c of conversions)emit('conversion',{source:c.source.id,pilot:c.source.pilot,unit:pair[c.owner].id,target:pair[c.i].id,indices:c.indices,from:c.from,to:c.to});
     const j=additional?null:judge(...values);
+    if(j)emit('judge',{units:pair.map(u=>u.id),...j});
     for(let i=0;i<2;i++)if(present[i])bonus[i]+=count(values[i],1)*50;
     const pending=pair.flatMap((u,i)=>active(u).map(source=>({source,i}))).sort((x,y)=>priority(x.source,y.source));
     for(const {source,i} of pending){
@@ -136,6 +149,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(!j.fumble){
           const sp=effectiveSP(a,b,df(a),df(b));
           let extra=Math.max(0,sp[1-w]-sp[w]);
+          emit('sp-check',{units:pair.map(u=>u.id),sp,winner:pair[w].id,extra});
           while(extra>0){
             const n=Math.min(3,extra),raw=[null,null];raw[w]=roll(n);
             const {values}=rollEffects(pair,raw,bonus,true);
@@ -147,7 +161,9 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(alive(a)&&alive(b)){
           const u=pair[w],v=pair[1-w];
           const base=(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:MACHINES[u.machine].attack)[sizes[w]-1];
-          damage(u,v,Math.max(0,base+bonus[w]+(has(active(u),'bull')?50:0)-df(v)),null,'normal');
+          const bull=active(u).find(x=>x.pilot==='bull'),gil=active(v).find(x=>x.pilot==='gil');
+          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),amount:Math.max(0,base+bonus[w]+(bull?50:0)-df(v))});
+          damage(u,v,Math.max(0,base+bonus[w]+(bull?50:0)-df(v)),null,'normal');
         }
         resolved=true;break;
       }
