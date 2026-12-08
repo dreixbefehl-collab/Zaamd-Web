@@ -2,7 +2,7 @@ name: Fumblez engine regression
 on:
   push:
     branches: ['feature/fumblez-team-battle']
-    paths: ['fumblez/**', 'fumblez-home.mjs', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
+    paths: ['fumblez/**', 'fumblez-home.mjs', 'fumblez-page.mjs', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,3 +50,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8
       - run: node arena-worker-local.test.mjs
+        env:
+          FUMBLEZ_LOCAL_HUMAN_CONFLICT: '1'
