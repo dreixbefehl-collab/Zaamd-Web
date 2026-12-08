@@ -61,6 +61,7 @@ test('mobile editor preserves explicit selections, rejects duplicates and invali
   assert.equal(await page.locator('#board .card-cell').count(),16);
   const first=await page.locator('#board .card-cell').evaluateAll(xs=>xs.slice(0,4).map(e=>e.dataset.unit+':'+e.dataset.kind));
   assert.deepEqual(first,['black:0:pilot','black:0:machine','white:0:machine','white:0:pilot']);
+  await page.waitForFunction(()=>document.querySelector('[data-unit="white:0"][data-kind="machine"] .card-name').textContent.includes('騎'));
   assert.match(await page.locator('[data-unit="white:0"][data-kind="machine"] .card-name').textContent(),/騎/);
   const geom=()=>page.evaluate(()=>{const b=document.getElementById('board').getBoundingClientRect();const c=document.querySelector('.controls').getBoundingClientRect();return {board:[b.x,b.y,b.width,b.height],bottom:c.bottom,viewport:innerHeight,scroll:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth};});
   const g=await geom();assert.ok(g.bottom<=g.viewport+1);assert.ok(g.scroll<=g.viewport+1);assert.ok(g.scrollWidth<=g.width+1);
@@ -88,8 +89,35 @@ test('full browser match with reduced motion and rematch',async()=>{
  await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
  assert.match(await page.locator('#status').textContent(),/WIN/);
  const dead=await page.locator('.card-cell.dead').count();assert.ok(dead>=8&&dead<=14);
+ assert.equal(await page.locator('#victory').isVisible(),true);
+ const winner=await page.locator('#victoryTeam').textContent();assert.ok(['WHITE TEAM','BLACK TEAM'].includes(winner));
+ const survivors=await page.locator('.card-cell.victorious[data-kind="machine"]').count();
+ assert.ok(survivors>=1&&survivors<=4);assert.equal(await page.locator('#survivors').textContent(),'生存機体 '+survivors+' / 4');
  await page.locator('#again').click();assert.equal(await page.locator('#again').isDisabled(),true);
  await page.locator('#exit').click();assert.deepEqual(errors,[]);await page.close();
+});
+test('opening reveals eight machines and both pilot groups in white-first order',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   window.reveals=[];
+   const board=document.getElementById('board');
+   const collect=()=>{
+    const a=[...board.querySelectorAll('.card-cell:not(.covered)')].map(c=>c.dataset.unit+':'+c.dataset.kind);
+    if(board.children.length===16&&JSON.stringify(a)!==JSON.stringify(window.reveals.at(-1)))window.reveals.push(a);
+   };
+   new MutationObserver(collect).observe(board,{subtree:true,attributes:true,childList:true,attributeFilter:['class']});
+  });
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#board .card-cell:not(.covered)').length===16,{},{timeout:10000});
+  const actual=await page.evaluate(()=>window.reveals);
+  assert.deepEqual(actual.map(x=>x.length),[0,1,2,3,4,8,9,10,11,12,16]);
+  let prev=[];
+  const delta=actual.slice(1).map((x,i)=>x.filter(k=>!actual[i].includes(k)));
+  assert.deepEqual(delta,[['white:0:machine'],['white:1:machine'],['white:2:machine'],['white:3:machine'],Array.from({length:4},(_,i)=>'white:'+i+':pilot'),['black:0:machine'],['black:1:machine'],['black:2:machine'],['black:3:machine'],Array.from({length:4},(_,i)=>'black:'+i+':pilot')]);
+  await page.locator('#exit').click();assert.equal(await page.locator('#victory').isVisible(),false);
+ }finally{await page.close();}
 });
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
