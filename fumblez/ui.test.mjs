@@ -345,6 +345,34 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   console.log('FUMBLEZ staged assets: Worker CSP, cross-origin modules, 22 cards and same-origin registration verified');
  }finally{await page.close();}
 });
+test('default cinematic playback holds each reveal and real Web Audio SE unlocks on a touch',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.addInitScript(()=>{
+   const C=window.AudioContext||window.webkitAudioContext;
+   window.seProbe={starts:0,contexts:[]};
+   if(C){
+    const original=C.prototype.createOscillator;
+    C.prototype.createOscillator=function(){window.seProbe.contexts.push(this);const o=original.call(this),start=o.start.bind(o);o.start=(...args)=>{window.seProbe.starts++;return start(...args);};return o;};
+   }
+  });
+  await page.goto(base+'/index.html');
+  await page.locator('#seToggle').click();assert.equal(await page.locator('#seToggle').textContent(),'SE OFF');
+  await page.locator('#seToggle').click();assert.equal(await page.locator('#seToggle').textContent(),'SE ON');
+  await page.waitForFunction(()=>window.seProbe.starts>=2&&window.seProbe.contexts.some(c=>c.state==='running'));
+  assert.equal(await page.locator('#battleBgm').evaluate(a=>a.volume),.45);
+  await page.evaluate(()=>{
+   window.revealTimes=[];let count=-1;
+   new MutationObserver(()=>{const n=document.querySelectorAll('#board .card-cell:not(.covered)').length;if(n!==count){count=n;window.revealTimes.push([n,performance.now()]);}}).observe(document.getElementById('board'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  });
+  await page.locator('#start').click();
+  assert.equal(await page.locator('#speed').inputValue(),'1');
+  await page.waitForFunction(()=>window.revealTimes.some(([n])=>n===4),{},{timeout:10000});
+  const times=await page.evaluate(()=>window.revealTimes);const one=times.find(([n])=>n===1),four=times.find(([n])=>n===4);
+  assert.ok(one&&four&&four[1]-one[1]>=950,'opening should breathe at standard speed');
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
