@@ -85,7 +85,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const alive=u=>u.hp>0;
   const df=u=>MACHINES[u.machine].df+(has(active(u),'gil')?50:0);
   const result=()=>!teams.black.some(alive)?'white':!teams.white.some(alive)?'black':null;
-  const heal=(u,n,source)=>{if(!alive(u)||n<=0)return;const before=u.hp;u.hp=Math.min(650,u.hp+n);emit('heal',{unit:u.id,source:source.id,amount:u.hp-before,hp:u.hp});};
+  const heal=(u,n,source)=>{if(!alive(u)||n<=0)return;const before=u.hp;u.hp+=n;emit('heal',{unit:u.id,source:source.id,amount:u.hp-before,hp:u.hp});};
   const damage=(from,to,n,source,kind)=>{
     if(!alive(from)||!alive(to)||n<=0)return;
     const before=to.hp;to.hp=Math.max(0,to.hp-n);
