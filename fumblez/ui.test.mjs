@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 const root=resolve('fumblez');
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp'};
@@ -13,6 +14,27 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true});
 try{
+test('all 22 original cards decode at exact size and battle loads original images',{skip:!existsSync(resolve(root,'cards/manifest.json'))},async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  const info=await page.evaluate(async()=>{
+   return Promise.all(Array.from({length:22},async(_,i)=>{
+    const img=new Image();img.src='./cards/card-'+String(i+1).padStart(2,'0')+'.webp';await img.decode();
+    return [img.naturalWidth,img.naturalHeight];
+   }));
+  });
+  assert.deepEqual(info,Array.from({length:22},()=>[720,1019]));
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth===720&&!i.hidden));
+  assert.equal(await page.locator('#board .missing:visible').count(),0);
+  const before=await page.locator('#board').boundingBox();
+  await page.locator('#speed').selectOption('4');
+  await page.locator('.die[data-locked="true"]').first().waitFor({timeout:10000});
+  assert.deepEqual(await page.locator('#board').boundingBox(),before);
+  console.log('Verified 22 original card images; all 16 live battle card images loaded.');
+ }finally{await page.close();}
+});
 test('mobile editor preserves explicit selections, rejects duplicates and invalid allocations; battle stays fixed',async()=>{
  for(const viewport of [{width:320,height:520},{width:360,height:740},{width:393,height:780},{width:853,height:384}]){
   const page=await browser.newPage({viewport,reducedMotion:'no-preference'});
