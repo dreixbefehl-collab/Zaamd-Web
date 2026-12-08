@@ -21,10 +21,10 @@ export function expectWallet(player,now){
 function eligible(state,p){return !!p?.id&&!state.settled&&!own(state,p.id)}
 // A first introduction begins ONE personal 30s window. Reopening cannot reset it.
 export function openExpectIntro(state,player,now){
- if(!eligible(state,player))return {state,eligible:false,remainingMs:0};
+ if(!eligible(state,player)||state.kind==='FUMBLEZ'&&(state.finish||now<state.predictionOpensAt||now>=state.predictionClosesAt))return {state,eligible:false,remainingMs:0};
  const prior=entry(state,player.id),wallet=expectWallet(player,now);
  if(prior?.viewed||prior?.stake||Math.min(wallet.chips,wallet.chipAllowance)===0&&wallet.expect===0)return {state,eligible:false,remainingMs:0,wallet};
- const openedAt=prior?.openedAt??now,remainingMs=Math.max(0,openedAt+EXPECT_WINDOW_MS-now);
+ const openedAt=prior?.openedAt??now,remainingMs=Math.max(0,Math.min(openedAt+EXPECT_WINDOW_MS,state.kind==='FUMBLEZ'?state.predictionClosesAt:Infinity)-now);
  const next=prior?state:{...state,entries:{...state.entries,[player.id]:{openedAt,viewed:false,stake:null}}};
  return {state:next,eligible:remainingMs>0,remainingMs,wallet};
 }
@@ -38,6 +38,7 @@ export function markExpectViewed(state,playerId){
 }
 export function placeExpect(state,player,input,now){
  if(!eligible(state,player)||state.finish)return fail('ineligible');
+ if(state.kind==='FUMBLEZ'&&(now<state.predictionOpensAt||now>=state.predictionClosesAt))return fail('closed');
  const prior=entry(state,player.id),key=currencyKey(input?.currency),amount=input?.amount;
  if(!prior||prior.viewed||prior.stake||!integer(prior.openedAt)||now<prior.openedAt||now-prior.openedAt>=EXPECT_WINDOW_MS)return fail('closed');
  if(!key||!validSide(input?.side)||!Number.isSafeInteger(amount)||amount<=0)return fail('invalid_input');
@@ -80,6 +81,14 @@ export function settleCpuExpect(state,players,finish){
  }
  if(finish.kind!=='DECIDED'||!validSide(finish.winner)||!['王冠3','30往復・王冠差','合法な行動なし','平行線','時間切れ','3回タイムアウト'].includes(finish.reason))return fail('invalid_result');
  return settleExpectOutcome(state,players,{kind:'DECIDED',winner:finish.winner,voluntary:false,finishedAt:finish.finishedAt},true);
+}
+export function settleFumblezExpect(state,players,finish){
+ if(state.kind!=='FUMBLEZ')return fail('invalid_result');
+ if(state.settled)return {ok:true,alreadySettled:true,state,players,receipt:state.settled};
+ if(!integer(finish?.finishedAt)||finish.finishedAt<state.predictionClosesAt)return fail('invalid_result');
+ if(finish.kind==='DECIDED'&&validSide(finish.winner)&&finish.reason==='all_units_destroyed')return settleExpectOutcome(state,players,{kind:'DECIDED',winner:finish.winner,voluntary:false,finishedAt:finish.finishedAt},true);
+ if(finish.kind==='NO_CONTEST'&&finish.winner===null&&finish.reason==='fumblez_technical_failure')return settleExpectOutcome(state,players,{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt:finish.finishedAt},true);
+ return fail('invalid_result');
 }
 function settleExpectOutcome(state,players,outcome,cpu){
  const deleted=new Set(state.deletedAccounts??[]);
@@ -130,7 +139,7 @@ export async function lockExpectBeforeBoard(storage,room,actorId){
 // Capture terminal evidence while the authoritative room still exists, even when
 // leave/prune removed it from the active room map. Never infer a winner on expiry.
 export function captureExpectFinish(state,rooms,previous,now){
- if(!state||state.kind==='CPU'||state.settled||state.finish)return state;
+ if(!state||state.kind==='CPU'||state.kind==='FUMBLEZ'||state.settled||state.finish)return state;
  const candidates=[...Object.values(rooms??{}),...Object.values(previous??{})].filter(r=>r.arenaBroadcast===true&&r.spectatorId===state.id);
  const ended=candidates.find(r=>r.game?.battle?.result);
  if(ended){const result=ended.game.battle.result;return {...state,finish:{result:{winner:result.winner,reason:result.reason},finishedAt:now}}}
@@ -175,7 +184,7 @@ export async function markDeletedExpectAccount(tx,id){
 // An indexed list of unfinished liabilities, not a scan of all historic games.
 export async function settleExpectTransaction(tx,state,players,{active=true,retry=false}={}){
  if(!state?.transactional||!state.finish||state.settled||state.pendingReason&&!retry)return {state,players};
- const result=state.kind==='CPU'?settleCpuExpect(state,players,state.finish):state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):state.finish.reason==='room_expired'&&integer(state.finish.finishedAt)&&state.finish.finishedAt>=state.startedAt?settleExpectOutcome(state,players,{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt:state.finish.finishedAt},false):fail('needs_policy');
+ const result=state.kind==='CPU'?settleCpuExpect(state,players,state.finish):state.kind==='FUMBLEZ'?settleFumblezExpect(state,players,state.finish):state.finish.result?settleHumanExpect(state,players,state.finish.result,state.finish.finishedAt):state.finish.reason==='room_expired'&&integer(state.finish.finishedAt)&&state.finish.finishedAt>=state.startedAt?settleExpectOutcome(state,players,{kind:'NO_CONTEST',winner:null,voluntary:false,finishedAt:state.finish.finishedAt},false):fail('needs_policy');
  let next;
  if(result.ok){next={...result.state};delete next.pendingReason}else next={...state,pendingReason:result.error};
  const pending=await tx.get(EXPECT_PENDING_KEY)??[],updated=result.ok?pending.filter(id=>id!==state.id):pending.includes(state.id)?pending:[...pending,state.id];
