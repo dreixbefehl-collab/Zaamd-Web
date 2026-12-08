@@ -2,7 +2,7 @@ import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
-import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame} from './playback.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,PRESENTATION_VERSION} from './playback.mjs';
 import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
@@ -15,7 +15,7 @@ const se=createBattleSe();
 let seEnabled=true,previousFrame=null;
 try{seEnabled=localStorage.getItem('fumblez.se')!=='off';}catch{}
 function syncSe(){se.setEnabled(seEnabled);$('seToggle').textContent=seEnabled?'SE ON':'SE OFF';$('seToggle').setAttribute('aria-pressed',String(seEnabled));}
-$('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock();};
+$('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock('settle');};
 syncSe();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const blank=()=>Array.from({length:4},()=>({}));
@@ -173,10 +173,10 @@ function next(t){
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function* fullPlayback(m,reduced){
- yield* openingFrames({reducedMotion:reduced});
+ yield* openingFrames({reducedMotion:reduced,version:PRESENTATION_VERSION});
  revealed=null;
- for(const f of frames(m,{reducedMotion:reduced})){
-  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:800};
+ for(const f of frames(m,{reducedMotion:reduced,version:PRESENTATION_VERSION})){
+  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:1300};
   yield f;
  }
 }
@@ -351,7 +351,7 @@ function startWatch(){
    const lag=elapsed+performance.now()-received-item.at;
    const quick=reduced||document.hidden||lag>16000;
    if(item.event.type==='roll')previousFrame=null;
-   for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick})){
+   for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick,version:d.presentationVersion??1})){
     if(stopping)return;
     if(frame.kind==='finish')break;
     state=applyFrame(state,frame);render(frame);
