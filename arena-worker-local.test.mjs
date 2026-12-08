@@ -99,6 +99,11 @@ try{
  assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'enable'},member,'https://example.invalid')).status,403);
  assert.equal((await good(fentry(member,'read'))).body.ready,false);
  assert.equal((await fentry(member,'save',[{machine:'king'},{machine:'king'},{},{}])).status,400);
+ for(const machine of ['soldier','guard']){
+  const t=[{machine},{machine},{machine},{}];
+  assert.deepEqual((await good(fentry(member,'save',t))).body.team,t);
+  assert.equal((await fentry(member,'save',Array.from({length:4},()=>({machine})))).status,400);
+ }
  assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'enable',owner:'other'},member)).status,400);
  const saved=await good(fentry(member,'save',[{machine:'knight',pilot:'arts',forms:[0,10,0]},{},{},{}]));
  assert.equal(saved.body.ready,false);assert.equal(saved.body.team[0].machine,'knight');
