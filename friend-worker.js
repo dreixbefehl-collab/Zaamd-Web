@@ -20,6 +20,7 @@ import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView,canArenaCpuView,publishArenaCpuBoards} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
 import {fumblezNiceInfo,sendFumblezNice} from './fumblez/arena-nice.mjs';
+import {admitFumblezViewer} from './fumblez/arena-view-budget.mjs';
 import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake,expectLedgerKey,ownExpectReceipt,expectRanking} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaCpuInfo,arenaCpuProfiles} from './arena-broadcast.mjs';
@@ -217,6 +218,8 @@ export class FriendRoom extends DurableObject {
               if(typeof input.input.id!=='string'||!/^[0-9a-f-]{36}$/.test(input.input.id)||!Number.isSafeInteger(input.input.cursor)||input.input.cursor<0)return {status:400,body:{error:'invalid_input'}};
               const match=fm?.id===input.input.id?fm:await tx.get(FUMBLEZ_LAST_MATCH_KEY);
               if(!match||match.id!==input.input.id)return {status:404,body:{error:'not_found'}};
+              const admitted=await admitFumblezViewer(tx,{id:match.id,actor:actor.id,now,cap});
+              if(!admitted.ok)return {status:429,body:{error:admitted.error}};
               return {status:200,body:{...publicFumblezMatch(match,now,input.input.cursor),nice:fumblezNiceInfo(await tx.get(NICE_KEY),match,actor,now)}};
             }
             if(fm?.id===input.input.id&&['intro','stake'].includes(action)){
