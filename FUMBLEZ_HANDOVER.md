@@ -88,6 +88,8 @@
 
 - 2026-12-08 第1段階PR #14の最終候補CI48068968446は全4ジョブ成功。mainとの差分behind0/head 8c90443470799e09e077cfff02b67def6c1fec32を再確認後、expected_head_sha指定でsquash merge成功。main統合コミット0c24f546e083593f507756498456c8eb492502ce。FUMBLEZ_RELEASE_ENABLEDは本番wrangler-live未設定のまま。これは正式公開ではなく素材先行配信準備で、入口/NEWS/SOUND告知はOFF。mainのWorker/Pagesデプロイ結果、既存サイト動作、ライブ素材SHA-256/CORS/MIME、スマホ実機を確認してから第2段階の正式公開へ。Cloudflare実使用量未測定。今回main統合済みだが実配信成功は未確認。
 
+- 2026-12-08 第1段階main 0c24f546e083593f507756498456c8eb492502ce の本番デプロイ確認中（Deploy FRIEND 48069680476、Pages 48069680527、MISSION回帰48069680498）。正式公開第2段階を release/fumblez-launch ブランチ 979a58b3a74ec7cf2a242d859faf66031c1ecd7f に用意、draft PR #15 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/15。変更はwrangler-live.jsoncのFUMBLEZ_RELEASE_ENABLED=1と暫定公開日2026-12-08のみ。第1段階成功・実配信素材の確認前にマージしない。公開日が変わる場合は修正。実機未確認、Cloudflare実使用量未取得。本番の正式公開フラグはまだOFF。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
