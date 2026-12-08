@@ -123,17 +123,15 @@ try{
  assert.deepEqual(await white.evaluate(()=>observedEffects.filter(x=>x.revision===21).map(x=>[x.kind,x.skill,x.sourceImage,x.ringOnly])),[["move","accelerate",true,false],["move","accelerate",false,true]]);
  assert.equal(await white.locator(".zaamd-effect-layer").count(),0);
  await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
- // Core revival: select piece before destination; a tap alone never consumes the core.
+ // Core revival: choose the command and piece, then tap a legal destination as in MISSION.
  const rvBoard=Array(35).fill(null);for(const [i,k,side] of [[30,"core_2","white"],[34,"core_2","white"],[27,"emperor","white"],[7,"king","black"],[0,"core_2","black"]])rvBoard[i]={k,side};
  const rv=newBattle(rvBoard,{white:"EMPEROR",black:"KING"},Date.now());rv.revision=40;rv.dead.white=[{k:"cannon",side:"white",original:"white",lv:2},{k:"shield",side:"white",original:"white",lv:3}];rooms[code].game.battle=rv;
  await refresh(white);await white.getByText("自分の手番",{exact:true}).waitFor();
  await cell(white,30).click();await white.getByRole("button",{name:"核：復活",exact:true}).click();
  assert.equal(await white.locator("#pboard .target").count(),0);
  await white.getByRole("button",{name:"砲 Lv2",exact:true}).click();
- await cell(white,30).click();assert.equal(rooms[code].game.battle.revision,40);
- assert.ok(await white.getByText("復活先：使用する核の跡地",{exact:true}).isVisible());
- await cell(white,31).click();assert.equal(rooms[code].game.battle.revision,40);
- await white.getByRole("button",{name:"復活確定",exact:true}).click();
+ assert.equal(rooms[code].game.battle.revision,40);
+ await cell(white,31).click();
  await white.getByText("相手の手番",{exact:true}).waitFor();
  assert.equal(rooms[code].game.battle.cells[30].length,0);assert.equal(rooms[code].game.battle.cells[31].at(-1).k,"cannon");assert.equal(rooms[code].game.battle.cells[31].at(-1).lv,2);
  await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
