@@ -19,6 +19,7 @@ import {chooseArenaGamerMove} from './arena-gamer-search.mjs';
 import {makeArenaIntroPage} from './arena-intro-page.mjs';
 import {connectArenaViewer,isArenaViewer,endArenaViewer,publishArenaBoards,readArenaPressure,arenaViewerCount,receiveArenaNice,canArenaView,canArenaCpuView,publishArenaCpuBoards} from './arena-live-relay.mjs';
 import {NICE_KEY,recentNice} from './arena-nice.mjs';
+import {fumblezNiceInfo,sendFumblezNice} from './fumblez/arena-nice.mjs';
 import {EXPECT_ACTIVE_KEY,expectStateForRoom,openExpectIntro,lockExpectBeforeBoard,captureExpectFinish,EXPECT_FINISH_KEY,archiveExpectFinish,commitExpectStake,expectLedgerKey,ownExpectReceipt,expectRanking} from './arena-expect.mjs';
 import {connectArenaNotice,isArenaNotice,endArenaNotice,publishArenaStart,withArenaStartNotice} from './arena-start-notice.mjs';
 import {advanceArenaSlot,ARENA_SLOT_KEY,currentArenaBroadcast,arenaStartedIds,arenaBroadcastInfo,arenaProfiles,arenaCpuInfo,arenaCpuProfiles} from './arena-broadcast.mjs';
@@ -161,7 +162,7 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action;
         if(action==='fumblez-entry'){
           if(!fumblezEnabled(this.env))return json({error:'not_found'},404);
@@ -181,7 +182,7 @@ export class FriendRoom extends DurableObject {
           const result=await this.ctx.storage.transaction(async tx=>{const player=sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false);if(!player)return {status:403,body:{error:'forbidden'}};const {cap}=await readArenaPressure(tx,now);if(cap===0&&input.input.mode!=='disable')return {status:429,body:{error:'arena_protection'}};return arenaEntryRequest(tx,player,input.input,now)});
           return json(result.body,result.status);
         }
-        const keys=action==='fumblez-view'?['action','id','cursor']:action==='stake'?['action','id','currency','side','amount']:['intro','receipt'].includes(action)?['action','id']:['action'];
+        const keys=action==='fumblez-view'?['action','id','cursor']:action==='stake'?['action','id','currency','side','amount']:['intro','receipt','fumblez-nice'].includes(action)?['action','id']:['action'];
         if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
         if(['stake','receipt','ranking'].includes(action)&&!expectEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
@@ -200,11 +201,16 @@ export class FriendRoom extends DurableObject {
           if(fumblezEnabled(this.env)){
             const fm=await tx.get(FUMBLEZ_MATCH_KEY);
             if(action==='current'&&fm&&now<fm.finishAt)return {status:200,body:{active:true,id:fm.id,kind:'FUMBLEZ'}};
+            if(action==='fumblez-nice'){
+              if(!fm||fm.id!==input.input.id)return {status:404,body:{error:'not_found'}};
+              const result=await sendFumblezNice(tx,fm,actor,now,crypto.randomUUID());
+              return {status:200,body:result};
+            }
             if(action==='fumblez-view'){
               if(typeof input.input.id!=='string'||!/^[0-9a-f-]{36}$/.test(input.input.id)||!Number.isSafeInteger(input.input.cursor)||input.input.cursor<0)return {status:400,body:{error:'invalid_input'}};
               const match=fm?.id===input.input.id?fm:await tx.get(FUMBLEZ_LAST_MATCH_KEY);
               if(!match||match.id!==input.input.id)return {status:404,body:{error:'not_found'}};
-              return {status:200,body:publicFumblezMatch(match,now,input.input.cursor)};
+              return {status:200,body:{...publicFumblezMatch(match,now,input.input.cursor),nice:fumblezNiceInfo(await tx.get(NICE_KEY),match,actor,now)}};
             }
             if(fm?.id===input.input.id&&['intro','stake'].includes(action)){
               if(action==='stake'){
@@ -217,7 +223,7 @@ export class FriendRoom extends DurableObject {
               return {status:200,body:{...publicFumblezMatch(fm,now,0),prediction:{...prediction,enabled:true,receipt:session?ownExpectReceipt(ledger,actor,now):null}}};
             }
           }
-          if(action==='fumblez-view')return {status:404,body:{error:'not_found'}};
+          if(['fumblez-view','fumblez-nice'].includes(action))return {status:404,body:{error:'not_found'}};
           const rooms=await tx.get('rooms')??{};
           const cpu=cpuArenaEnabled(this.env)?await tx.get(CPU_MATCH_KEY):null,activeCpu=cpu&&!cpu.finish?cpu:null;
           const room=currentArenaBroadcast(rooms,now),info=activeCpu?arenaCpuInfo(activeCpu):arenaBroadcastInfo(room,now);
