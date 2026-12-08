@@ -147,6 +147,29 @@ test('Critical and Fumble calls appear only on matching settled dice',async()=>{
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('Soldier and Guard selectable three times on either team, fourth blocked',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ try{
+  await page.goto(base+'/index.html');
+  const slots=page.locator('#slots .slot');
+  for(const [side,machine] of [['white','soldier'],['black','guard']]){
+   await page.locator('#'+side+'Tab').click();
+   for(let i=0;i<3;i++)await slots.nth(i).locator('select').first().selectOption(machine);
+   const last=slots.nth(3).locator('select').first().locator('option[value="'+machine+'"]');
+   assert.equal(await last.isDisabled(),true);assert.match(await last.textContent(),/3\/3/);
+   await slots.nth(3).locator('select').first().selectOption('king');
+   await slots.nth(0).locator('select').nth(1).selectOption('arts');
+   assert.equal(await slots.nth(1).locator('select').nth(1).locator('option[value="arts"]').isDisabled(),true);
+  }
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#board .card-cell:not(.covered)').length===16);
+  for(const [side,name] of [['white','士'],['black','衛']]){
+   const names=await page.locator('[data-unit^="'+side+':"][data-kind="machine"] .card-name').allTextContents();
+   assert.equal(names.filter(x=>x===name).length,3);
+  }
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
