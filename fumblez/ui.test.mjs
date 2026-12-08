@@ -314,6 +314,37 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
  }finally{await page.close();}
 });
+test('staged cross-origin Pages assets load under exact Worker CSP with same-origin account API',{skip:!existsSync('/tmp/fumblez-site/fumblez/cards/manifest.json')},async()=>{
+ const {fumblezPage}=await import('../fumblez-page.mjs');
+ const template=await readFile(resolve(root,'index.html'),'utf8');
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[],blocked=[],assets=new Set(),api=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|CORS policy/.test(m.text()))blocked.push(m.text())});
+ try{
+  await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
+  await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
+   const name=new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
+   if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
+   const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
+   try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
+  });
+  await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
+  await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
+  await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.deepEqual(api,[{action:'fumblez-entry',mode:'read'}]);
+  await page.locator('#menuBack').click();await page.locator('#menuCards').click();
+  await page.evaluate(async()=>{for(const img of document.querySelectorAll('.catalog-card img')){img.loading='eager';await img.decode();}});
+  assert.equal([...assets].filter(p=>/^fumblez\/cards\/card-\d\d\.webp$/.test(p)).length,22);
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();
+  await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(x=>x.complete&&x.naturalWidth===720));
+  assert.ok(assets.has('fumblez/ui.css')&&assets.has('fumblez/ui.mjs')&&assets.has('fumblez/reference.mjs'));
+  assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
+  console.log('FUMBLEZ staged assets: Worker CSP, cross-origin modules, 22 cards and same-origin registration verified');
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
