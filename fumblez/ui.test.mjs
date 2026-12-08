@@ -397,13 +397,16 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
    new MutationObserver(()=>{
     if(board.querySelectorAll('.card-cell').length!==16)return;
     if(!p.board)p.board=rect();else if(p.board!==rect())p.wrong.push('board moved');
-    const arrow=board.querySelector('.attack-path');
-    if(arrow?.classList.contains('aim')){
-     const a=group(arrow.dataset.from),z=group(arrow.dataset.to);
-     if(a.some(c=>c.classList.contains('attacker'))&&z.some(c=>c.classList.contains('targeted'))&&a.every(c=>c.classList.contains('engaged'))&&z.every(c=>c.classList.contains('engaged')))p.aim=true;
-     else p.wrong.push('aim endpoints');
+    if(board.querySelector('.attack-path,svg'))p.wrong.push('arrow overlay');
+    const a=[...board.querySelectorAll('.attacker')],z=[...board.querySelectorAll('.targeted')];
+    const status=document.getElementById('status').textContent;
+    if(a.length&&z.length){
+     if(a.length!==2||z.length!==2||a[0].dataset.unit!==a[1].dataset.unit||z[0].dataset.unit!==z[1].dataset.unit||a[0].dataset.unit===z[0].dataset.unit)p.wrong.push('invalid paired roles');
+     if(status.includes(' VS ')){p.aim=true;}
+     if(status.endsWith('　攻撃'))p.attack=true;
     }
-    if(arrow?.classList.contains('strike')&&board.querySelector('.attacker')&&board.querySelector('.targeted'))p.attack=true;
+    if(/追加ダイス|EXTRA ROLL/.test(status))p.wrong.push('obsolete wording');
+    if(status==='命中判定！ 6はFumble！')p.hitLabel=true;
     const hit=board.querySelector('.card-cell.hit');
     if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
     const loss=board.querySelector('.hp-loss');
@@ -413,7 +416,7 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
    }).observe(board,{attributes:true,childList:true,subtree:true,characterData:true});
   });
   await page.locator('#start').click();await page.locator('#speed').selectOption('4');
-  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead,{},{timeout:90000});
+  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead&&window.cinematic.hitLabel,{},{timeout:90000});
   assert.deepEqual(await page.evaluate(()=>window.cinematic.wrong),[]);assert.deepEqual(errors,[]);
   await page.locator('#exit').click();
  }finally{await page.close();}
