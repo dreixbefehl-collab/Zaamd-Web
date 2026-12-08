@@ -49,8 +49,11 @@ const observer=new MutationObserver(moveButton);observer.observe(document.body,{
 open.addEventListener('click',()=>{if(!dialog.open){$('zaamdScreenStatus').textContent='';try{dialog.showModal()}catch{dialog.setAttribute('open','')}}});
 top.addEventListener('input',()=>{state.top=clamp(top.value,120);apply(true)});bottom.addEventListener('input',()=>{state.bottom=clamp(bottom.value,180);apply(true)});
 $('zaamdScreenReset').onclick=()=>{state={top:0,bottom:0};apply(true)};$('zaamdScreenDone').onclick=()=>dialog.close();
-function syncFull(){full.hidden=embedded||!document.fullscreenEnabled||!root.requestFullscreen;full.textContent=document.fullscreenElement?'全画面解除':'全画面表示'}
-full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}catch{$('zaamdScreenStatus').textContent='このブラウザでは全画面表示できません。'}syncFull()};document.addEventListener('fullscreenchange',syncFull);syncFull();
+// A same-origin CPU frame can request fullscreen on its parent document
+// so the match status and cancellation controls remain available.
+let fullDoc=document;try{if(embedded&&parent.location.origin===location.origin)fullDoc=parent.document}catch{}
+function syncFull(){full.hidden=!fullDoc.fullscreenEnabled||!fullDoc.documentElement.requestFullscreen;full.textContent=fullDoc.fullscreenElement?'全画面解除':'全画面表示'}
+full.onclick=async()=>{try{if(fullDoc.fullscreenElement)await fullDoc.exitFullscreen();else await fullDoc.documentElement.requestFullscreen()}catch{$('zaamdScreenStatus').textContent='このブラウザでは全画面表示できません。'}syncFull()};fullDoc.addEventListener('fullscreenchange',syncFull);syncFull();
 function viewport(){let h=window.visualViewport?.height||innerHeight;try{if(embedded)h=parent.visualViewport?.height||parent.innerHeight}catch{}root.style.setProperty('--zaamd-visual-h',Math.floor(h)+'px')}
 window.addEventListener('resize',viewport);window.visualViewport?.addEventListener('resize',viewport);window.addEventListener('storage',e=>{if(e.key===key||e.key===null){state=read();apply()}});viewport();apply();
 })()</script>`;
