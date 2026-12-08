@@ -102,6 +102,8 @@
 
 - 2026-12-08 正式公開設定4330fc96db3adf53e903dd86b304d9aba71768b9。Pages48071222447成功、Worker48071222355 deploy/account-smoke両方成功。既存回帰試験、ライブ素材SHA-256/CORS/MIME照合、Worker反映、既存本番ルート/認証確認すべて合格。正式公開デプロイ完了。FUMBLEZ入口 https://zaamd-friend.zaamd-support.workers.dev/fumblez 、公式トップ https://dreixbefehl-collab.github.io/Zaamd-Web/ 。ユーザーの実スマホ操作とFumblez本番入口の直接表示確認はこれから。Cloudflare実使用量未取得。問題が発生した場合は公開済み版を基準に最小修正。
 
+- 2026-12-08 初公開後りょうた実機動画27527.mp4（80秒、1×・SE ON、白勝利まで確認）で展開が速すぎる/SE聞こえにくいとの指摘。録音に音声トラックあり、個別SEの実出力有無は断定不可。fix/fumblez-presentation ブランチ（main4330fc96...基点）でpresentation v2を導入。標準演出時間2.4倍（カード開示2.54→6.096秒、能力0.32→0.768秒、ダメージ0.28→0.672秒、ダイス確定間隔0.15→0.36秒、決着前1.3秒）、2×/4×維持、戦闘計算不変。CPU新演出、ARENA新規放送v2の時刻と観戦を同期、旧放送/記録はv1。SEマスター0.38→0.95、ダイス/攻撃/被弾の音追加/強化、BGM音量0.45、SE再ONで音確認、AudioContext resume対応。カード/形態演出時間延長。実機SE可聴性未確認。エンジン/音声解放/実Chromium oscillator/演出タイミング試験追加、Worker全経路期限拡大。互換性を維持したプレゼンテーション更新に限りPages先行・Workerライブ素材SHA一致を必須化しデプロイ相互待ちを防ぐ（他更新は従来Worker先行）。最新候補3d9c2a0b5bc31267d64f63d88523af319fd80078、試験実行中。未マージ・本番未変更。試験合否を確認して修正公開、実機で音とテンポを再確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
