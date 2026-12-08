@@ -9,8 +9,9 @@
 <body>
 <main id="app">
 <header><a href="../index.html" aria-label="交流サイトへ戻る">‹ HOME</a><strong>FUMBLEZ</strong><button id="bgmToggle" type="button" aria-pressed="true" title="BGM ON/OFF">BGM ON</button><button id="seToggle" type="button" aria-pressed="true" title="SE ON/OFF">SE ON</button></header>
+<section id="fumblezMenu" hidden><h1>FUMBLEZ</h1><p>4対4 自動カードバトル</p><div class="fumblez-menu"><button id="menuCpu" type="button"><strong>CPU BATTLE</strong><span>自分とCPUの編成を研究する</span></button><button id="menuTeam" type="button"><strong>TEAM EDIT</strong><span>ARENAの出撃編成を登録する</span></button><a id="menuArena" href="/arena"><strong>ARENA</strong><span>自動放送を観戦・勝敗予想</span></a><button id="menuRule" type="button"><strong>RULE</strong><span>ルールと遊び方</span></button><button id="menuCards" type="button"><strong>CARD LIST</strong><span>全22種類の原本カード画像</span></button></div></section>
 <section id="editor">
-<h1>TEAM EDIT</h1>
+<div class="reference-heading"><h1 id="editorTitle">TEAM EDIT</h1><button id="menuBack" type="button" hidden>MENUへ</button></div>
 <nav class="reference-nav" aria-label="ゲームガイド"><button id="openRule" type="button">RULE</button><button id="openCards" type="button">CARD LIST</button></nav>
 <p>こだわる項目だけ設定。未指定の項目はランダムに決まります。士・衛はそれぞれ最大3機、その他の機体とパイロットは各1枚まで。</p>
 <div class="tabs"><button id="whiteTab" type="button" aria-pressed="true">YOU / WHITE</button><button id="blackTab" type="button" aria-pressed="false">CPU / BLACK</button></div>
