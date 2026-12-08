@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+const root=resolve('fumblez');
+const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp'};
+const server=createServer(async(req,res)=>{
+ try{const p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+sep))throw Error('path');res.setHeader('Content-Type',mime[extname(p)]??'application/octet-stream');res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true});
+try{
+test('mobile editor preserves explicit selections, rejects duplicates and invalid allocations; battle stays fixed',async()=>{
+ for(const viewport of [{width:320,height:520},{width:360,height:740},{width:393,height:780},{width:853,height:384}]){
+  const page=await browser.newPage({viewport,reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base+'/index.html');
+  const slots=page.locator('#slots .slot');assert.equal(await slots.count(),4);
+  await slots.nth(0).locator('select').nth(0).selectOption('knight');
+  await slots.nth(0).locator('select').nth(1).selectOption('arts');
+  assert.equal(await slots.nth(1).locator('select').nth(0).locator('option[value=knight]').isDisabled(),true);
+  assert.equal(await slots.nth(1).locator('select').nth(1).locator('option[value=arts]').isDisabled(),true);
+  await slots.nth(0).locator('summary').click();
+  await slots.nth(0).getByLabel('騎：形態配分を固定').check();
+  await slots.nth(0).getByLabel('騎：形態配分 壱式',{exact:true}).fill('10');
+  await page.locator('#start').click();
+  assert.match(await page.locator('#error').textContent(),/invalid allocation/);
+  await slots.nth(0).getByLabel('騎：形態配分 弐式',{exact:true}).fill('0');
+  await slots.nth(0).getByLabel('騎：形態配分 参式',{exact:true}).fill('0');
+  await page.locator('#blackTab').click();
+  await slots.nth(0).locator('select').nth(0).selectOption('general');
+  await page.locator('#whiteTab').click();
+  assert.equal(await slots.nth(0).locator('select').nth(0).inputValue(),'knight');
+  await page.locator('#start').click();
+  await page.locator('#battle').waitFor({state:'visible'});
+  assert.equal(await page.locator('#board .card-cell').count(),16);
+  const first=await page.locator('#board .card-cell').evaluateAll(xs=>xs.slice(0,4).map(e=>e.dataset.unit+':'+e.dataset.kind));
+  assert.deepEqual(first,['black:0:pilot','black:0:machine','white:0:machine','white:0:pilot']);
+  assert.match(await page.locator('[data-unit="white:0"][data-kind="machine"] .card-name').textContent(),/騎/);
+  const geom=()=>page.evaluate(()=>{const b=document.getElementById('board').getBoundingClientRect();const c=document.querySelector('.controls').getBoundingClientRect();return {board:[b.x,b.y,b.width,b.height],bottom:c.bottom,viewport:innerHeight,scroll:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth};});
+  const g=await geom();assert.ok(g.bottom<=g.viewport+1);assert.ok(g.scroll<=g.viewport+1);assert.ok(g.scrollWidth<=g.width+1);
+  await page.locator('#speed').selectOption('4');
+  await page.locator('.die[data-locked="true"]').first().waitFor({timeout:10000});
+  await page.locator('#pause').click();
+  const still=await page.locator('#status').textContent();
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#status').textContent(),still);
+  assert.deepEqual((await geom()).board,g.board);
+  await page.locator('#pause').click();
+  await page.locator('#exit').click();
+  await page.locator('#editor').waitFor({state:'visible'});
+  assert.equal(await slots.nth(0).locator('select').nth(0).inputValue(),'knight');
+  assert.deepEqual(errors,[]);
+  console.log('mobile layout',viewport,g);
+  await page.close();
+ }
+});
+test('full browser match with reduced motion and rematch',async()=>{
+ const page=await browser.newPage({viewport:{width:393,height:780},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/index.html');await page.locator('#start').click();
+ await page.locator('#again').waitFor({state:'visible'});
+ await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
+ assert.match(await page.locator('#status').textContent(),/WIN/);
+ const dead=await page.locator('.card-cell.dead').count();assert.ok(dead>=8&&dead<=14);
+ await page.locator('#again').click();assert.equal(await page.locator('#again').isDisabled(),true);
+ await page.locator('#exit').click();assert.deepEqual(errors,[]);await page.close();
+});
+}finally{
+ test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
+}
