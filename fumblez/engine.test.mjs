@@ -612,3 +612,32 @@ test('winning result adds no sound after the final destruction',()=>{
  assert.deepEqual(frameSounds({kind:'finish',winner:'black'},null),[]);
  assert.deepEqual(frameSounds({kind:'event',event:{type:'destroy'}},null),['destroy']);
 });
+
+test('displayed attack power tracks settled ones, conversions, Arts and extra rolls exactly before actual attack',()=>{
+ let attacks=0,extra=0,converted=0,arts=0;
+ for(let seed=1;seed<=25;seed++){
+  const m=simulate([],[],{seed});let state=initialPlayback(m.configs);
+  for(const f of frames(m,{version:2})){
+   const e=f.event;
+   if(f.kind==='event'&&e.type==='attack'){
+    const v=state.combatStats[e.from];
+    assert.equal(v.base,e.base,'base seed '+seed);
+    assert.equal(v.bonus,e.critical,'critical seed '+seed);
+    attacks++;
+   }
+   state=applyFrame(state,f);
+   if(f.kind==='event'&&e.type==='attack')assert.equal(state.combatStats[e.from].atk-e.df,e.amount);
+   if(f.kind==='dice'){
+    for(let i=0;i<f.units.length;i++){
+     if(!f.faces[i])continue;
+     const v=state.combatStats[f.units[i]];
+     assert.equal(v.bonus,v.carry+50*f.faces[i].filter((n,j)=>n===1&&f.locked[i][j]).length);
+    }
+    if(f.additional)extra++;
+   }
+   if(f.kind==='event'&&e.type==='conversion')converted++;
+   if(f.kind==='event'&&e.type==='ability'&&e.pilot==='arts')arts++;
+  }
+ }
+ assert.ok(attacks>0&&extra>0&&converted>0&&arts>0);
+});

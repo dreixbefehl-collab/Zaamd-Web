@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {MACHINES,seededRandom,priority} from './engine.mjs';
+import {MACHINES,KNIGHT_ATTACK,seededRandom,priority} from './engine.mjs';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -58,13 +58,30 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 export function initialPlayback(configs) {
  const units={};
  for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,lostForms:[],destroyed:false};});
- return {units,dice:null,duel:null,attackPair:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+ return {units,dice:null,duel:null,attackPair:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+}
+// All presentation values are derived from already revealed events only.
+const baseAttack=(u,n)=>(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:MACHINES[u.machine].attack)[n-1];
+const ones=(faces,locked)=>faces?.filter((n,i)=>n===1&&locked?.[i]).length??0;
+function rollStats(state,frame){
+ const prior=state.combatStats;
+ const continuing=state.phase==='roll'&&state.dice?.additional===frame.additional&&!state.dice.locked.every(row=>!row||row.every(Boolean));
+ const stats={};
+ for(let i=0;i<frame.units.length;i++){
+  const id=frame.units[i],row=frame.faces[i],old=prior?.[id];
+  if(!row){if(frame.additional&&old)stats[id]={...old};continue;}
+  const carry=continuing?old?.carry??0:frame.additional?old?.bonus??0:0;
+  const count=frame.additional?old?.count??row.length:row.length;
+  const base=baseAttack(state.units[id],count),bonus=carry+ones(row,frame.locked[i])*50;
+  stats[id]={count,base,carry,bonus,atk:base+bonus,df:MACHINES[state.units[id].machine].df};
+ }
+ return stats;
 }
 export function applyFrame(state,frame) {
  if(frame.kind==='dice'){
   const from=frame.additional?frame.units.find((_,i)=>frame.faces[i]):null;
   const attackPair=from?[from,frame.units.find(id=>id!==from)]:(state.duel??null);
-  return {...state,attackPair,dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,active:frame.active??null},highlight:null,phase:'roll'};
+  return {...state,attackPair,combatStats:rollStats(state,frame),dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,active:frame.active??null},highlight:null,phase:'roll'};
  }
  if(frame.kind==='finish')return {...state,highlight:null,winner:frame.winner,unresolved:frame.unresolved,phase:'finish'};
  const e=frame.event;
@@ -72,18 +89,34 @@ export function applyFrame(state,frame) {
  const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
-  case 'duel':return {...next,duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],dice:null,highlight:e.attacker};
-  case 'form-break':return {...next,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
+  case 'duel':return {...next,duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],combatStats:null,dice:null,highlight:e.attacker};
+  case 'form-break':{
+   const old=state.combatStats?.[e.unit],base=old?baseAttack({...state.units[e.unit],form:1},old.count):0;
+   return {...next,combatStats:old?{...state.combatStats,[e.unit]:{...old,base,atk:base+old.bonus}}:state.combatStats,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
+  }
   case 'form':return {...next,units:update(e.unit,{form:e.form}),highlight:e.unit};
   case 'conversion':{
    const dice=state.dice,faces=dice.faces.map(x=>x?.slice()??null);
    for(const j of e.indices)faces[dice.units.indexOf(e.target)][j]=e.to;
-   return {...next,dice:{...dice,faces},highlight:e.source};
+   const combatStats={...state.combatStats};
+   const old=combatStats[e.target],i=dice.units.indexOf(e.target);
+   if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
+   return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'ability':return {...next,highlight:e.source};
+  case 'ability':{
+   const old=state.combatStats?.[e.unit],i=state.dice?.units.indexOf(e.unit);
+   if(e.pilot==='arts'&&old&&i>=0){
+    const bonus=old.bonus+ones(state.dice.faces[i],state.dice.locked[i])*50;
+    return {...next,combatStats:{...state.combatStats,[e.unit]:{...old,bonus,atk:old.base+bonus}},highlight:e.source};
+   }
+   return {...next,highlight:e.source};
+  }
   case 'judge':return {...next,attackPair:e.winner===null?state.duel:[e.units[e.winner],e.units[1-e.winner]]};
   case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
-  case 'attack':return {...next,attackPair:[e.from,e.to],highlight:e.from};
+  case 'attack':{
+   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0),atk:e.base+e.critical+(e.bull?50:0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
+   return {...next,combatStats,attackPair:[e.from,e.to],highlight:e.from};
+  }
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
   case 'destroy':return {...next,units:update(e.unit,{hp:0,destroyed:true}),highlight:e.unit};
   case 'heal':return {...next,units:update(e.unit,{hp:e.hp}),highlight:e.source};

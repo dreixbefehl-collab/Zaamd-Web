@@ -77,11 +77,11 @@ let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=ne
 const formNames=['壱式','弐式','参式'];
 const cardPath=cardImage;
 function cardCell(u,kind){
- const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp');
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change');change.hidden=true;
  img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
  img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
- cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp);
- cells.set(u.id+':'+kind,{cell,img,missing,name,hp,page:null});return cell;
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,page:null});return cell;
 }
 function setupBoard(){
  cells=new Map();$('board').replaceChildren();
@@ -105,7 +105,7 @@ function renderCards(frame){
    if(c.page!==page){c.page=page;c.img.alt=name;c.img.hidden=false;c.missing.hidden=true;c.img.src=cardPath(page);}
    const shown=revealed===null||revealed.has(u.id+':'+kind);
    c.cell.classList.toggle('covered',!shown);
-   c.cell.classList.toggle('waiting-pilot',!shown&&kind==='pilot');
+
    c.cell.classList.toggle('victorious',frame?.kind==='finish'&&state.winner===u.id.split(':')[0]&&!u.destroyed);
    c.name.textContent=shown?name:'　';c.cell.classList.toggle('dead',u.destroyed);
    c.cell.classList.toggle('dimmed',!u.destroyed&&focus.size>0&&!focus.has(u.id));
@@ -123,7 +123,12 @@ function renderCards(frame){
    if(activating&&['ability','conversion'].includes(e.type)&&frame.duration>0){
     void c.cell.offsetWidth;c.cell.classList.add('pilot-burst');
    }
-   if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+   if(kind==='machine'){
+    const damage=e?.type==='damage'&&e.to===u.id,healing=e?.type==='heal'&&e.unit===u.id;
+    c.change.hidden=!(damage||healing);
+    c.change.classList.toggle('healing',healing);
+    if(damage||healing)c.change.textContent=(damage?'−':'+')+e.amount;
+    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -172,23 +177,71 @@ function statusText(f){
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
- case 'ability':return P[e.pilot]+'　ABILITY / '+unitName(e.unit);
- case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
+ case 'ability':return P[e.pilot]+'　'+(abilityCaption[e.pilot]??'能力発動');
+ case 'judge':{
+  const rows=state.dice?.faces??[],a=rows[0],b=rows[1];
+  if(e.winner===null)return a?.includes(6)&&b?.includes(6)?'双方Fumble！ 振り直し':'あいこ！ 振り直し';
+  const w=unitName(e.units[e.winner]);
+  if(e.fumble)return w+' 勝利（相手Fumble）';
+  return w+' 勝利（'+(a?.length===b?.length?'合計が小さい':'ダイス個数の相性')+'）';
+ }
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
- case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
- case 'attack':return unitName(e.from)+' → '+unitName(e.to)+'　攻撃';
- case 'damage':return unitName(e.to)+'　−'+e.amount+' HP';
+ case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
+ case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0))+' − 防御 '+e.df+' ＝ '+e.amount;
+ case 'damage':return unitName(e.to)+'　'+e.amount+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
  default:return '';
  }
 }
-function render(frame){
- renderCards(frame);
- if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
- if(frame)$('status').textContent=statusText(frame);
+// Fixed-height two-sided power readout keeps the board from jumping.
+const power=el('div','power-readout');power.id='powerReadout';
+const powerCells={};
+for(const side of ['black','white']){
+ const box=el('div','power-side '+side),label=el('span','power-label','攻撃力'),value=el('strong','power-number','—'),bonus=el('span','power-bonus','');
+ box.append(label,value,bonus);power.append(box);powerCells[side]={box,value,bonus};
 }
-function stop(){bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+$('combat').insertBefore(power,$('dice'));
+function renderPower(frame){
+ const show=frame?.kind!=='intro'&&frame?.kind!=='finish'&&frame?.kind!=='silence';
+ for(const side of ['black','white']){
+  const c=powerCells[side],id=state.duel?.find(x=>x.startsWith(side+':')),v=show&&state.combatStats?.[id];
+  const number=v?.atk==null?'—':String(v.atk);
+  if(c.value.textContent!==number){
+   const increasing=Number(number)>Number(c.value.textContent);
+   c.value.textContent=number;c.box.classList.remove('power-rise');
+   if(increasing){void c.box.offsetWidth;c.box.classList.add('power-rise');}
+  }
+  c.bonus.textContent=v?.bonus?'+'+v.bonus:'';
+ }
+}
+// Keep only short, large announcements on the board. No tiny running commentary.
+const announcement=el('div','battle-announcement');
+announcement.id='battleAnnouncement';announcement.hidden=true;
+$('battle').append(announcement);
+function renderAnnouncement(frame){
+ const e=frame?.event;let message='',kind='';
+ if(frame?.kind==='intro'&&frame.label==='BATTLE START'){message='BATTLE START';kind='start';}
+ if(frame?.kind==='dice'&&frame.additional||e?.type==='sp-check'&&e.extra){message='命中判定！ 6はFumble！';kind='check';}
+ if(e?.type==='form'){message=formNames[e.form-1]+'へ変形！';kind='transform';}
+ if(e?.type==='form-break'){message=formNames[e.lost-1]+'使用不能！';kind='broken';}
+ if(e?.type==='form-clash'){message='双方変形解除！';kind='broken';}
+ if(e?.type==='reversal'){message='逆転！';kind='reversal';}
+ if(e?.type==='judge'&&e.winner===null){message='振り直し！';kind='retry';}
+ announcement.hidden=!message;
+ if(message&&(announcement.textContent!==message||announcement.dataset.kind!==kind)){
+  announcement.textContent=message;announcement.dataset.kind=kind;
+  announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');
+ }
+ if(!message){announcement.textContent='';announcement.dataset.kind='';}
+}
+const abilityCaption={arts:'Critical加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
+function render(frame){
+ renderCards(frame);renderPower(frame);renderAnnouncement(frame);
+ if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
+ if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
+}
+function stop(){announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
@@ -395,7 +448,7 @@ function startWatch(){
  async function applyEvents(d){
   if(!configs)init(d);
   const items=d.events??[];
-  if(items.length&&!started){started=true;hidePrediction();$('status').textContent='BATTLE START';}
+  if(items.length&&!started){$('status').classList.remove('watch-message');started=true;hidePrediction();$('status').textContent='BATTLE START';}
   const elapsed=d.serverNow-d.startsAt;
   const received=performance.now();
   for(const item of items){
@@ -415,7 +468,7 @@ function startWatch(){
   if(d.phase==='finished'&&d.winner){
    finished=true;hidePrediction();$('watchNice').hidden=true;$('watchNiceIcons').hidden=true;$('watchNiceOverlay').hidden=true;$('watchSound').hidden=true;bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
    $('status').textContent=profiles[d.winner].name+' WIN！';$('victoryTeam').textContent=d.winner.toUpperCase()+' TEAM';$('victoryName').textContent=profiles[d.winner].name;
-   $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;se.play('finish');
+   $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;
    try{const receipt=await request({action:'receipt'});if(receipt.accepted){$('watchReceipt').hidden=false;$('watchReceipt').textContent=receipt.outcome==='CORRECT'?'的中！ ＋'+receipt.stake.amount+' EXPECT':receipt.outcome==='INCORRECT'?'不的中':receipt.outcome==='NO_CONTEST'?'返還': '精算結果を確認中';}}catch{}
   }
  }
@@ -430,12 +483,12 @@ function startWatch(){
    await revealOpening(d);
    const remaining=d.startsAt-d.serverNow-(performance.now()-requestedAt);
    if(remaining>0){
-    $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';
+    $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';$('status').classList.add('watch-message');
     if(d.phase==='intro'){schedule(d.introAt-d.serverNow-(performance.now()-requestedAt)+50);return;}
     if(!skipped){const p=await request({action:'intro'});prediction(p.prediction,p.startsAt-p.serverNow);}
     schedule(remaining+100);
    }else{hidePrediction();await applyEvents(d);if(!finished)schedule(Math.max(1000,8000-(performance.now()-requestedAt)));}
-  }catch(e){$('status').textContent='放送確認：'+e.message;$('watchRefresh').hidden=false;}
+  }catch(e){$('status').textContent='放送確認：'+e.message;$('status').classList.add('watch-message');$('watchRefresh').hidden=false;}
   finally{busy=false;}
  }
  $('watchBlack').onclick=()=>{chosen='black';updateChoice();};$('watchWhite').onclick=()=>{chosen='white';updateChoice();};
@@ -457,7 +510,7 @@ function startWatch(){
  $('watchRefresh').onclick=()=>void poll();
  window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);bgm.stop();se.stop();}else if(!finished&&!stopping)void poll();});
- $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
- if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';return;}
+ $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('status').classList.add('watch-message');$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
+ if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';$('status').classList.add('watch-message');return;}
  void poll();
 }
