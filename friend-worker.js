@@ -1,5 +1,7 @@
-import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled} from './arena-release.mjs';
+import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
+import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
+import {FUMBLEZ_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch} from './fumblez/arena-match.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
 import {withScreenSettings} from './screen-settings.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
@@ -233,7 +235,7 @@ export class FriendRoom extends DurableObject {
         return json(result.body,result.status);
       });
       const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[],this.env.LEVEL_SELECT_ENABLED==='1');
-      if(cpuArenaEnabled(this.env)&&session&&input.action==='pulse'&&result.status===200){try{await this.ctx.blockConcurrencyWhile(()=>this.maybeStartArenaCpu(Date.now()))}catch(e){console.warn('arena cpu schedule failed',String(e))}}
+      if((cpuArenaEnabled(this.env)||fumblezEnabled(this.env))&&session&&input.action==='pulse'&&result.status===200){try{await this.ctx.blockConcurrencyWhile(()=>this.maybeStartArenaBroadcast(Date.now()))}catch(e){console.warn('arena cpu schedule failed',String(e))}}
       const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
       return response;
@@ -393,7 +395,9 @@ export class FriendRoom extends DurableObject {
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null);
     if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);if(extra[ARENA_SLOT_KEY]?.kind==='HUMAN')publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY],null,await this.ctx.storage.get(PLAYER_KEY)??[])}catch(e){console.warn('arena push failed',String(e))}
     const cpuDue=cpuArenaEnabled(this.env)?arenaCpuDue(await this.ctx.storage.get(CPU_MATCH_KEY)):Infinity;
-    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue);
+    const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
+    const fumblezDue=fm?Math.max(now+1000,fm.finishAt>now?fm.finishAt:now+60000):Infinity;
+    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue,fumblezDue);
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
@@ -402,7 +406,40 @@ export class FriendRoom extends DurableObject {
     const newStart=Object.entries(rooms).some(([code,r])=>!before.has(code)&&publicMatch(r)&&r.game?.phase==='battle'&&!r.game.battle.result);
     const allow=arenaAcceptsNew(this.env)&&(!newStart||(await readArenaPressure(this.ctx.storage,now)).cap>0);
     const next=advanceArenaSlot(rooms,now,allow?before:null,stored);
-    if(JSON.stringify(stored)!==JSON.stringify(next))extra[ARENA_SLOT_KEY]=next;
+    if(JSON.stringify(stored)!==JSON.stringify(next)){
+      extra[ARENA_SLOT_KEY]=next;
+      if(fumblezEnabled(this.env)&&next?.kind==='HUMAN'){const meta=await this.ctx.storage.get(FUMBLEZ_SCHEDULE_KEY)??{};extra[FUMBLEZ_SCHEDULE_KEY]={...meta,lastKind:'ZAAMD'};}
+    }
+  }
+  async maybeStartArenaBroadcast(now){
+    if(!fumblezEnabled(this.env))return this.maybeStartArenaCpu(now);
+    const meta=await this.ctx.storage.get(FUMBLEZ_SCHEDULE_KEY)??{};
+    const current=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
+    if(current)return {started:false,reason:'occupied'};
+    // On ordinary presence pulses, alternate with eligible GAMER broadcasts.
+    // A newly starting human broadcast already reserves the existing shared slot.
+    const fumblez=async(zaamdAvailable)=>this.ctx.storage.transaction(async tx=>{
+      if(!fumblezAcceptsNew(this.env))return {started:false,reason:'paused'};
+      const rooms=await tx.get('rooms')??{},players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
+      const {cap}=await readArenaPressure(tx,now);
+      return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,zaamdAvailable});
+    });
+    let result;
+    if(meta.lastKind==='ZAAMD'){
+      result=await fumblez(cpuArenaAcceptsNew(this.env));
+      if(result.started){await this.scheduleFumblezFinish(result.match);return result;}
+    }
+    if(cpuArenaEnabled(this.env)){
+      result=await this.maybeStartArenaCpu(now);
+      if(result.started)return result;
+    }
+    result=await fumblez(false);
+    if(result.started)await this.scheduleFumblezFinish(result.match);
+    return result;
+  }
+  async scheduleFumblezFinish(match){
+    const old=await this.ctx.storage.getAlarm();
+    if(old===null||old>match.finishAt)await this.ctx.storage.setAlarm(match.finishAt);
   }
   async maybeStartArenaCpu(now){
     const result=await this.ctx.storage.transaction(async tx=>{
@@ -414,7 +451,9 @@ export class FriendRoom extends DurableObject {
       if(!cpuArenaAcceptsNew(this.env))return {started:false,reason:'paused'};
       const rooms=await tx.get('rooms')??{},players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
       const {cap}=await readArenaPressure(tx,now);
-      return tryScheduleArenaCpu(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap});
+      const result=await tryScheduleArenaCpu(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap});
+      if(result.started&&fumblezEnabled(this.env))await noteZaamdBroadcast(tx);
+      return result;
     });
     const match=result.started?result.match:await this.ctx.storage.get(CPU_MATCH_KEY);
     if(match&&!match.finish){const due=arenaCpuDue(match),old=await this.ctx.storage.getAlarm();if(old===null||old>due)await this.ctx.storage.setAlarm(due)}
@@ -430,6 +469,8 @@ export class FriendRoom extends DurableObject {
         token=crypto.randomUUID();claimed=await this.ctx.storage.transaction(tx=>claimStoredArenaCpuTurn(tx,now,token));
         if(claimed?.match.finish){await this.ctx.storage.transaction(tx=>settleStoredArenaCpu(tx,PLAYER_KEY,now));publishArenaCpuBoards(this.ctx,claimed.match,now)}
       }
+      const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
+      if(fm&&now>=fm.finishAt)await this.ctx.storage.transaction(tx=>settleFumblezMatch(tx,PLAYER_KEY,now));
       await this.save(rooms,previous,now,extra);
       return claimed?.request?{id:claimed.match.id,token,request:claimed.request}:null;
     });
