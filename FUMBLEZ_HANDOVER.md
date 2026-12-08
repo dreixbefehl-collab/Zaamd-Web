@@ -100,6 +100,8 @@
 
 - 2026-12-08 正式公開設定main4330fc96db3adf53e903dd86b304d9aba71768b9のPages48071222447は成功。ログ147494275273でFumblez22カード/裏面/4曲のステージング、Fumblez launch content:2026-12-08、LATEST NEWS:FUMBLEZ 登場！を確認。ただし今回はPagesがWorker48071222355の完了前に公開されており、静的NEWSが入口に先行した可能性あり。Workerはroom lifecycle成功、既存モバイル回帰試験中、ライブ素材照合とWorker反映は未完了。外部URLの直接確認はアクセス不可。新たなコード変更は加えず、Worker実配信・素材照合ログ・入口/NEWS実機確認を優先。正式公開完了はまだ宣言しない。Cloudflare実使用量未取得。
 
+- 2026-12-08 正式公開設定4330fc96db3adf53e903dd86b304d9aba71768b9。Pages48071222447成功、Worker48071222355 deploy/account-smoke両方成功。既存回帰試験、ライブ素材SHA-256/CORS/MIME照合、Worker反映、既存本番ルート/認証確認すべて合格。正式公開デプロイ完了。FUMBLEZ入口 https://zaamd-friend.zaamd-support.workers.dev/fumblez 、公式トップ https://dreixbefehl-collab.github.io/Zaamd-Web/ 。ユーザーの実スマホ操作とFumblez本番入口の直接表示確認はこれから。Cloudflare実使用量未取得。問題が発生した場合は公開済み版を基準に最小修正。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
