@@ -60,3 +60,11 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 .die.fumble.settle-flash{--flash:#ff535f}
 @keyframes die-impact{0%{transform:scale(1.12);box-shadow:0 0 0 3px var(--flash),0 0 17px 5px var(--flash);filter:brightness(1.32)}38%{transform:scale(.97);box-shadow:0 0 9px 2px var(--flash)}100%{transform:scale(1);filter:none}}
 @media(prefers-reduced-motion:reduce){.die.settle-flash{animation:none}}
+
+/* A pilot ability rises slightly toward the viewer, without moving grid cells. */
+.card-cell.pilot-active{border-color:#f1d3ff;box-shadow:inset 0 0 0 2px #f1d3ff,0 0 9px #c18affb0;z-index:4}
+.card-cell.pilot-burst{animation:pilot-lift .58s cubic-bezier(.18,.7,.3,1) both}
+.card-cell.pilot-burst::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 3px #fff3dd,inset 0 0 15px #e9caff;animation:pilot-flash .58s ease-out both}
+@keyframes pilot-lift{0%{transform:translateY(0) scale(1)}17%{transform:translateY(-2px) scale(1.055);box-shadow:0 0 15px 3px #e6bbff,inset 0 0 0 2px #fff3dd}55%{transform:translateY(-2px) scale(1.035)}100%{transform:translateY(0) scale(1)}}
+@keyframes pilot-flash{0%{opacity:1}30%{opacity:.8}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.card-cell.pilot-burst,.card-cell.pilot-burst::before{animation:none}}
