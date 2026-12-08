@@ -439,6 +439,19 @@ export class FriendRoom extends DurableObject {
     const stored=await this.ctx.storage.get(ARENA_SLOT_KEY)??null;
     const newStart=Object.entries(rooms).some(([code,r])=>!before.has(code)&&publicMatch(r)&&r.game?.phase==='battle'&&!r.game.battle.result);
     const allow=arenaAcceptsNew(this.env)&&(!newStart||(await readArenaPressure(this.ctx.storage,now)).cap>0);
+    // Only at a genuinely new human battle, with no existing reservation,
+    // give the alternating Fumblez candidate its turn. The human game still
+    // starts normally; never queue or retroactively acquire an older game.
+    if(!stored&&newStart&&allow&&fumblezAcceptsNew(this.env)){
+      const scheduled=await this.ctx.storage.transaction(async tx=>{
+        const meta=await tx.get(FUMBLEZ_SCHEDULE_KEY)??{};
+        if(meta.lastKind!=='ZAAMD')return {started:false};
+        const players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
+        const {cap}=await readArenaPressure(tx,now);
+        return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,zaamdAvailable:true});
+      });
+      if(scheduled.started){await this.scheduleFumblezFinish(scheduled.match);return;}
+    }
     const next=advanceArenaSlot(rooms,now,allow?before:null,stored);
     if(JSON.stringify(stored)!==JSON.stringify(next)){
       extra[ARENA_SLOT_KEY]=next;
