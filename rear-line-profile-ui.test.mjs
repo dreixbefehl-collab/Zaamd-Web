@@ -550,7 +550,7 @@ try{
    for(let i=0;i<lessonMoves.length;i++){
     await tp.waitForFunction(n=>document.getElementById('trStatus').textContent.trim().endsWith(n+' / 38')&&!document.body.classList.contains('battle-fx-busy'),i+1);
     await fitTraining();
-    const move=lessonMoves[i];if(move){await tp.locator('#trBoard>button').nth(move[0]).tap();if(move[1]){await fitTraining();await tp.locator('#trActions').getByRole('button',{name:move[1],exact:true}).tap()}}else await tp.locator('#trActions').getByRole('button',{name:'つぎへ',exact:true}).tap();
+    const move=lessonMoves[i];if(move){const target=tp.locator('#trBoard>button').nth(move[0]);assert.equal(await target.evaluate(el=>getComputedStyle(el,'::after').backgroundColor),'rgb(124, 255, 122)');assert.equal(await target.evaluate(el=>getComputedStyle(el,'::after').pointerEvents),'none');await target.tap();if(move[1]){await fitTraining();await tp.locator('#trActions').getByRole('button',{name:move[1],exact:true}).tap()}}else await tp.locator('#trActions').getByRole('button',{name:'つぎへ',exact:true}).tap();
    }
    await tp.waitForFunction(()=>document.getElementById('trText').textContent==='TRAINING CLEAR！'&&localStorage.getItem('zaamd-web.progress.v1.training')==='1');
    await fitTraining();await tp.locator('#trReset').tap();await tp.waitForFunction(()=>document.getElementById('trStatus').textContent.trim().endsWith('1 / 38'));await fitTraining();
