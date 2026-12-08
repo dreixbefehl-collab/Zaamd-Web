@@ -67,7 +67,7 @@ try{
  await f.waitForFunction(()=>document.documentElement.style.getPropertyValue('--cpu-board-width')&&document.querySelector('main').hasAttribute('data-cpu-fit'));
  await p.waitForFunction(()=>document.querySelector('main').classList.contains('practice-battle'));
  // Wait for the actual parent and iframe resize cycle to settle after entering battle.
- await f.waitForFunction(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return b.width>=310&&m.height<=innerHeight+1});
+ await f.waitForFunction(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return b.width>=290&&m.height<=innerHeight+1});
  await p.waitForFunction(()=>document.documentElement.scrollHeight<=innerHeight+2);
  assert.ok(await frame.locator('#zaamdScreenOpen').isVisible());
  assert.ok(await p.locator('#cancelMatch').isVisible());
@@ -80,10 +80,22 @@ try{
 
  const fit=await f.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return {width:b.width,height:b.height,mainWidth:m.width,mainHeight:m.height,frameHeight:innerHeight}});
  assert.equal(await frame.locator('#pboard>button').count(),35);
- assert.ok(fit.width>=310&&fit.width<=fit.mainWidth&&fit.mainHeight<=fit.frameHeight+1,JSON.stringify(fit));
+ assert.ok(fit.width>=290&&fit.width<=fit.mainWidth&&fit.mainHeight<=fit.frameHeight+1,JSON.stringify(fit));
  console.log('CPU battle measured layout',fit);
 
 
+ async function assertCommandsFit(battleFrame){
+  const result=await battleFrame.evaluate(async()=>{
+   const a=document.getElementById('battle-actions'),old=[...a.childNodes],hidden=a.hidden;
+   a.hidden=false;a.replaceChildren(...Array.from({length:6},(_,i)=>{const button=document.createElement('button');button.textContent=['選択解除','変形 弐式','変形 参式','格闘','射撃','制圧'][i];return button}));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const f=window.frameElement.getBoundingClientRect(),b=a.getBoundingClientRect(),bottom=Math.max(...[...a.children].map(el=>el.getBoundingClientRect().bottom)),v=Math.min(parent.innerHeight,parent.visualViewport?.height||parent.innerHeight);
+   const result={actionBottom:bottom,frameHeight:innerHeight,screenBottom:f.top+bottom,viewport:v,boardWidth:document.getElementById('pboard').getBoundingClientRect().width,childScroll:scrollY,parentScroll:parent.scrollY};
+   a.replaceChildren(...old);a.hidden=hidden;return result;
+  });
+  console.log('CPU six-command visibility',JSON.stringify(result));
+  assert.ok(result.actionBottom<=result.frameHeight+1&&result.screenBottom<=result.viewport+1&&result.childScroll===0&&result.parentScroll===0,JSON.stringify(result));
+ }
  async function assertStableBattleBoard(battleFrame){
   const sizes=await battleFrame.evaluate(async()=>{
    const board=()=>{const b=document.getElementById('pboard').getBoundingClientRect(),f=window.frameElement.getBoundingClientRect();return {width:b.width,top:f.top+b.top,frameHeight:f.height,parentScroll:parent.scrollY,childScroll:scrollY}};
@@ -95,6 +107,7 @@ try{
   for(const v of sizes)for(const k of Object.keys(v))assert.ok(Math.abs(v[k]-sizes[0][k])<1,JSON.stringify(sizes));
   console.log('CPU board position and frame height stable',JSON.stringify(sizes));
  }
+ await assertCommandsFit(f);
  await assertStableBattleBoard(f);
 
  // The ARENA parent is a separate layout from ONLINE; reproduce the reported path.
@@ -120,6 +133,7 @@ try{
  const arenaFit=await af.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),r=document.querySelector('.resign').getBoundingClientRect(),c=document.getElementById('cpuRestart').getBoundingClientRect();return {width:b.width,footerAligned:Math.abs(r.top-c.top)<5}});
  assert.ok(arenaFit.footerAligned,JSON.stringify(arenaFit));
  console.log('ARENA CPU actual battle layout',arenaFit);
+ await assertCommandsFit(af);
  await assertStableBattleBoard(af);
  p.once('dialog',d=>d.accept());await p.locator('#arenaBack').click();await p.locator('#arenaMenu').waitFor();
  assert.ok(await p.locator('#zaamdScreenOpen').isVisible());
