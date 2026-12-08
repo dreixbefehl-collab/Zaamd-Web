@@ -209,3 +209,17 @@ test('uncapped healing exceeds 650 and stress tests recovery-heavy teams without
  assert.ok(maxHP>650,'healing must actually exceed previous cap');
  console.log('uncapped recovery stress',{maxHP,unresolved,longest,wins});
 });
+
+import {BATTLE_TRACKS,shuffleTracks,createBattleBgm} from './bgm.mjs';
+test('Fumblez battle music uses all five tracks and no adjacent repeat',()=>{
+ const rng=seededRandom(17);
+ assert.equal(BATTLE_TRACKS.length,5);assert.ok(BATTLE_TRACKS.some(t=>t.title==='ベビ・インスト'));
+ let previous=null;
+ for(let i=0;i<40;i++){const list=shuffleTracks(rng,previous);assert.equal(new Set(list.map(t=>t.file)).size,5);assert.notEqual(list[0].file,previous);previous=list.at(-1).file;}
+ const callbacks={}, played=[];
+ const audio={src:'',error:null,addEventListener(k,v){callbacks[k]=v;},play(){played.push(this.src);return Promise.resolve();},pause(){},load(){},removeAttribute(){this.src='';},getAttribute(){return this.src;}};
+ const bgm=createBattleBgm(audio,()=>{},rng);
+ bgm.start();for(let i=0;i<4;i++)callbacks.ended();
+ assert.equal(new Set(played).size,5);callbacks.ended();assert.notEqual(played[4],played[5]);
+ bgm.stop();callbacks.ended();assert.equal(played.length,6);assert.equal(audio.src,'');
+});
