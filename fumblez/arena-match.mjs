@@ -1,7 +1,7 @@
 // Feature candidate. Caller must hold the existing ARENA transaction.
 // Never send the stored match or its private future event list to a client.
 import {simulate} from './engine.mjs';
-import {frames,INTRO_DURATION_MS} from './playback.mjs';
+import {frames,INTRO_DURATION_MS,PRESENTATION_VERSION,introDuration} from './playback.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,arenaProfile} from '../arena-broadcast.mjs';
 import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,markExpectViewed,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
 export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='arena-fumblez-schedule-v1';
@@ -13,15 +13,15 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
  if(!validId(id)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!pair?.white?.owner||!pair?.black?.owner||pair.white.owner===pair.black.owner)throw Error('invalid_match');
  const battle=simulate(pair.black.team,pair.white.team,{seed});
  if(!battle.winner)return null; // no broadcast or points for a preflight failure
- const introAt=now+INTRO_MS,startsAt=introAt+PREDICTION_MS;
+ const introAt=now+introDuration(PRESENTATION_VERSION),startsAt=introAt+PREDICTION_MS;
  // Only compact authoritative events are stored; animation frames are client-derived.
  const timeline=[];let elapsed=0,index=0;
- for(const f of frames(battle)){
+ for(const f of frames(battle,{version:PRESENTATION_VERSION})){
   if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
   if(f.kind==='event'){timeline[index++]={at:elapsed,event:f.event};elapsed+=f.duration;}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
- const match={id,kind:'FUMBLEZ',startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+800,
+ const match={id,kind:'FUMBLEZ',presentationVersion:PRESENTATION_VERSION,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1300,
   owners:Object.fromEntries(sides.map(s=>[s,pair[s].owner])),
   profiles:Object.fromEntries(sides.map(s=>[s,arenaProfile(players.find(p=>p.id===pair[s].owner))])),
   cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot}))])),
@@ -32,7 +32,7 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
 export function publicFumblezMatch(match,now,cursor=0){
  if(!match)return null;
  if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid_cursor');
- const info={id:match.id,kind:'FUMBLEZ',serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
+ const info={id:match.id,kind:'FUMBLEZ',presentationVersion:match.presentationVersion??1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
  // Card preview is available to replay the opening. No outcome, seed, private
  // allocation or future combat data is exposed while predictions remain open.
  if(now<match.startsAt)return {...info,cards:match.cards,phase:now<match.introAt?'intro':'prediction',events:[],nextCursor:0};
