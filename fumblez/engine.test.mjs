@@ -223,3 +223,20 @@ test('Fumblez battle music uses all five tracks and no adjacent repeat',()=>{
  assert.equal(new Set(played).size,5);callbacks.ended();assert.notEqual(played[4],played[5]);
  bgm.stop();callbacks.ended();assert.equal(played.length,6);assert.equal(audio.src,'');
 });
+
+import {frameSounds,createBattleSe} from './se.mjs';
+test('sound cues fire once per settled die and match the actual combat event',()=>{
+ const a={kind:'dice',locked:[[false,false],null],faces:[[4,6],null]};
+ const b={kind:'dice',locked:[[true,false],null],faces:[[1,3],null]};
+ const c={kind:'dice',locked:[[true,true],null],faces:[[1,6],null]};
+ assert.deepEqual(frameSounds(a,null),['roll']);
+ assert.deepEqual(frameSounds(b,a),['critical']);
+ assert.deepEqual(frameSounds(c,b),['fumble']);
+ assert.deepEqual(frameSounds(c,c),[]);
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'conversion',to:1}},c),['conversion-good']);
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'conversion',to:6}},c),['conversion-bad']);
+ for(const type of ['ability','damage','heal','destroy','reversal'])assert.deepEqual(frameSounds({kind:'event',event:{type}},null),[type]);
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'reveal',kind:'pilot'}},null),['reveal-team']);
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'reveal',kind:'machine'}},null),['flip']);
+ const silent=createBattleSe({Context:null});silent.unlock();silent.play('critical');silent.stop();silent.setEnabled(false);
+});
