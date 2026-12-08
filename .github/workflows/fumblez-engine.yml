@@ -54,7 +54,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome)" node sound-ui.test.mjs
   worker:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 23
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
