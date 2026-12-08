@@ -40,6 +40,7 @@ import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
 import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
 import fumblezTemplate from './fumblez/index.html';
+import {fumblezPage} from './fumblez-page.mjs';
 import {fumblezHomeLink} from './fumblez-home.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
@@ -845,8 +846,8 @@ export default {
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&["/fumblez","/fumblez-watch"].includes(path)){
       if(!fumblezEnabled(env))return json({error:'not_found'},404);
-      const page=fumblezTemplate.replace('<head>','<head><base href="https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/">').replace('<body>',path==='/fumblez-watch'?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1">').replace('href="../index.html"','href="'+url.origin+'/rear-home"').replace('href="/arena"','href="'+url.origin+'/arena"').replace('href="/player"','href="'+url.origin+'/player"');
-      return presencePage(request,env,page,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+      const {page,headers}=fumblezPage(fumblezTemplate,url.href);
+      return presencePage(request,env,page,headers);
     }
     if(request.method==="GET"&&path==="/arena"){
       if(!arenaEnabled(env))return json({error:"not_found"},404);
