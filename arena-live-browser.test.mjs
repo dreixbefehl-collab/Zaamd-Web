@@ -7,6 +7,9 @@ import {makeArenaPage} from './arena-lobby.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
 import {watchPage,missionWatchPage} from './rear-line-watch-page.mjs';
 import {rearHomePage} from './rear-line-home.mjs';
+import {testPage} from './friend-test-page.mjs';
+import {makeCpuPage} from './friend-cpu-page.mjs';
+import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
 import {withArenaStartNotice} from './arena-start-notice.mjs';
 import {accountPage} from './player-page.mjs';
 import {withCharacterGuide,characterGuideLines} from './rear-line-character-guide.mjs';
@@ -255,7 +258,8 @@ try{
   const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
   await ctx.addInitScript(()=>localStorage.setItem('zaamd-web.progress.v1.training','1'));
   const cells=Array.from({length:35},()=>[]);cells[0]=[{k:'king',side:'black',lv:1}];cells[34]=[{k:'knight',side:'white',lv:1,form:1}];
-  const first={id,revision:1,cells,score:{white:0,black:0},round:1,turn:'white'},next=structuredClone(first);next.cells[33]=next.cells[34];next.cells[34]=[];next.revision=2;next.round=2;next.turn='black';next.score.white=1.5;
+  cells[12]=[{k:'soldier',side:'black',lv:1},{k:'king',side:'black',lv:1}];cells[22]=[{k:'soldier',side:'black',lv:1},{k:'knight',side:'white',lv:1}];
+  const first={id,revision:1,cells,score:{white:0,black:0},round:1,turn:'white'},next=structuredClone(first);next.cells[12]=[next.cells[12][0]];next.cells[22]=[next.cells[22][1]];next.cells[33]=next.cells[34];next.cells[34]=[];next.revision=2;next.round=2;next.turn='black';next.score.white=1.5;
   let wire,reads=0;
   if(kind==='mission')await ctx.routeWebSocket('wss://watch-audit.test/rear-mission-socket**',ws=>{wire=ws;ws.send(JSON.stringify({type:'board',board:first}))});
   if(kind==='arena')await ctx.routeWebSocket('wss://watch-audit.test/arena-socket**',ws=>{wire=ws;ws.send(JSON.stringify({type:'board',snapshot:first,profiles:{black:{name:'BLACK',unit:'KING'},white:{name:'WHITE',unit:'KNIGHT'}},audience:[],niceRemaining:2}))});
@@ -267,11 +271,32 @@ try{
   const board=page.locator('#watchBoard');await board.locator('div').nth(34).locator('img').waitFor();
   const measure=()=>board.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
   const before=await measure();
+  for(const [i,label,color] of [[12,'合流','rgb(105, 240, 174)'],[22,'制圧','rgb(224, 64, 251)']]){const cell=board.locator(':scope > div').nth(i);assert.equal(await cell.locator('.watch-stack-state').textContent(),label);assert.equal(await cell.locator('img').count(),2);assert.equal(await cell.evaluate(e=>getComputedStyle(e,'::after').borderTopColor),color);assert.equal(await cell.evaluate(e=>getComputedStyle(e,'::after').animationName),'zaamd-stack-glow')}
   if(kind==='arena'){await page.locator('#arenaFlip').click();assert.deepEqual(await measure(),before,'published ARENA flip');await page.locator('#arenaFlip').click();assert.deepEqual(await measure(),before,'published ARENA flip back')}
   if(kind==='mission')wire.send(JSON.stringify({type:'board',board:next}));else if(kind==='arena')wire.send(JSON.stringify({type:'board',snapshot:next,audience:[{name:'VIEWER',icon:'guest',ref:'viewer'}]}));else await page.clock.fastForward(16000);
   await page.getByText('TURN 2 ｜ BLACK',{exact:true}).waitFor();await board.locator('div').nth(33).locator('img').waitFor();
   const after=await measure();console.log('Published watch board stability audit',JSON.stringify({width,height,kind,before,after}));
-  assert.ok(before.width>0&&after.width>0);assert.deepEqual(after,before,kind+' live update must not move board');await ctx.close();
+  assert.ok(before.width>0&&after.width>0);assert.deepEqual(after,before,kind+' live update must not move board');assert.equal(await board.locator('.watch-stack-state').count(),0);await ctx.close();
+ }
+
+ // Check the actual stylesheet of every standalone mission and every shared battle renderer.
+ {
+  const ctx=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+  const p=await ctx.newPage();
+  const fixtures=[...['index.html','mission.html','mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html'].map(name=>[name,readFileSync(name,'utf8'),'lcBoard']),['TRAINING',readFileSync('index.html','utf8'),'trBoard'],['PVP',testPage,'pboard'],['CPU',makeCpuPage(),'pboard'],['GAMER',makeGamerPreviewPage({rewards:true,levels:true}),'pboard']];
+  for(const [name,html,id] of fixtures){
+   const styles=[...html.matchAll(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi)].map(m=>m[0]).join('');
+   const remote=id==='pboard',markup=remote?'<button id="merged"><small class="under merged">合流</small></button><button id="suppressed"><small class="under suppressed">制圧</small></button>':'<button id="merged" class="tr-merged">合流</button><button id="suppressed" class="tr-suppressed">制圧</button>';
+   await p.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+styles+'<div id="'+id+'">'+markup+'<button id="single">単独</button></div>');
+   const state=key=>p.locator('#'+key).evaluate(el=>{const s=getComputedStyle(el,'::after');return {animation:s.animationName,color:s.borderTopColor,events:s.pointerEvents,width:el.getBoundingClientRect().width}});
+   assert.equal((await state('merged')).color,'rgb(105, 240, 174)',name);assert.equal((await state('suppressed')).color,'rgb(224, 64, 251)',name);
+   assert.equal((await state('merged')).animation,'zaamd-stack-glow',name);assert.equal((await state('suppressed')).animation,'zaamd-stack-glow',name);assert.equal((await state('single')).animation,'none',name);assert.equal((await state('merged')).events,'none',name);
+   const width=(await state('merged')).width;await p.locator('#merged').evaluate(el=>el.classList.add('selected'));assert.equal((await state('merged')).animation,'none',name);assert.equal((await state('merged')).width,width,name);
+   await p.locator('#merged').evaluate(el=>{el.classList.remove('selected');el.classList.add('target')});assert.equal((await state('merged')).animation,'none',name);
+   await p.emulateMedia({reducedMotion:'reduce'});assert.equal((await state('suppressed')).animation,'none',name);assert.equal((await state('suppressed')).color,'rgb(224, 64, 251)',name);await p.emulateMedia({reducedMotion:'no-preference'});
+   console.log('stack glow style passed',name);
+  }
+  await ctx.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
