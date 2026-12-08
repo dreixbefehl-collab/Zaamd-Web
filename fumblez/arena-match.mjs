@@ -1,12 +1,12 @@
 // Feature candidate. Caller must hold the existing ARENA transaction.
 // Never send the stored match or its private future event list to a client.
 import {simulate} from './engine.mjs';
-import {frames} from './playback.mjs';
+import {frames,INTRO_DURATION_MS} from './playback.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,arenaProfile} from '../arena-broadcast.mjs';
 import {EXPECT_ACTIVE_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
 export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='arena-fumblez-schedule-v1';
 export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
-export const INTRO_MS=2540,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
+export const INTRO_MS=INTRO_DURATION_MS,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
 const sides=['white','black'];
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 export function buildFumblezMatch({id,pair,now,seed,players}){
