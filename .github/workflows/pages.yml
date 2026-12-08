@@ -35,7 +35,7 @@ jobs:
           # its assets before the Worker; the Worker verifies exact asset hashes.
           if [ "$needs_worker" = yes ] && [ -n "${changes:-}" ] &&
              grep -q '"FUMBLEZ_RELEASE_ENABLED": "1"' wrangler-live.jsonc &&
-             printf '%s\n' "$changes" | grep -qx 'fumblez/playback.mjs' &&
+             printf '%s\n' "$changes" | grep -Eq '^fumblez/(playback|ui)\.mjs$' &&
              ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(playback|arena-match|ui|se|bgm|reference|engine\.test|ui\.test)\.mjs|fumblez/ui\.css|fumblez/index\.html|arena-worker-local\.test\.mjs|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
             node --test fumblez/engine.test.mjs fumblez/release.test.mjs
             needs_worker=no

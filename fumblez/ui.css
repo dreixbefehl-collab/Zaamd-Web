@@ -112,3 +112,32 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 
 /* Connection / countdown messages are not combat commentary. */
 #combat #status.watch-message{position:absolute;z-index:6;left:5%;right:5%;top:35%;width:auto;height:auto;margin:0;padding:9px;clip-path:none;white-space:normal;overflow:visible;text-overflow:clip;background:#151419ef;font-size:16px;line-height:1.4}
+
+/* Focused Knight cut-in: preserve the board's dimensions and the event timeline. */
+.form-showcase{position:absolute;z-index:8;left:0;right:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:12px 8px;background:radial-gradient(ellipse at 50% 45%,#203549f5 0%,#111720f5 45%,#100f16dc 78%);pointer-events:none;overflow:hidden}
+.form-showcase[data-kind="form-break"]{background:radial-gradient(ellipse at 50% 45%,#532026f5 0%,#27151cf5 45%,#100f16e8 80%)}
+.form-showcase-cards{position:relative;min-height:0;min-width:0;display:grid;place-items:center;isolation:isolate}
+.form-showcase-cards img{grid-area:1/1;height:100%;width:100%;min-height:0;min-width:0;object-fit:contain;filter:drop-shadow(0 0 13px #9de7ff9e);transform-origin:center;max-width:66%}
+.form-showcase[data-kind="form-break"] .form-showcase-cards img{filter:drop-shadow(0 0 13px #ff6262b0)}
+.form-showcase .form-prior{visibility:hidden}
+.form-showcase .form-next{visibility:visible}
+.form-showcase.showcase-play{animation:showcase-return var(--form-time) linear both}
+.form-showcase.showcase-play .form-prior{visibility:visible;animation:showcase-prior var(--form-time) ease-in-out both}
+.form-showcase.showcase-play .form-next{animation:showcase-next var(--form-time) ease-in-out both}
+.form-showcase.showcase-play .form-showcase-cards::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,#fff 0%,#aeeaffb0 16%,transparent 62%);mix-blend-mode:screen;animation:showcase-flash var(--form-time) ease-out both}
+.form-showcase[data-kind="form-break"] .form-showcase-cards::after{background:radial-gradient(ellipse,#fff 0%,#ff7161c0 16%,transparent 62%)}
+.form-showcase .battle-announcement{position:relative;inset:auto;width:100%;max-width:100%;padding:9px 2px;font-size:clamp(23px,7.2vw,39px);line-height:1.25;box-sizing:border-box}
+@keyframes showcase-prior{0%{opacity:0;transform:scale(.82)}10%,23%{opacity:1;transform:scale(1)}37%{opacity:1;transform:scaleX(.025) scaleY(1.025);filter:brightness(2.2)}38%,100%{opacity:0;visibility:hidden}}
+@keyframes showcase-next{0%,37%{opacity:0;transform:scaleX(.025)}38%{opacity:1;transform:scaleX(.025);filter:brightness(2.4)}53%{opacity:1;transform:scale(1.025);filter:brightness(1.3)}65%,100%{opacity:1;transform:none}}
+@keyframes showcase-flash{0%,24%{opacity:0}36%{opacity:.95}51%{opacity:.22}66%,100%{opacity:0}}
+@keyframes showcase-return{0%{opacity:0}8%,88%{opacity:1}100%{opacity:0}}
+/* The attack movement points toward the real target, not just the opposite side. */
+.card-cell.attack-lunge{z-index:5;animation:card-lunge var(--lunge-time,.65s) cubic-bezier(.2,.7,.3,1) both}
+@keyframes card-lunge{0%{transform:none}20%{transform:translate(calc(var(--lunge-x) * -.22),calc(var(--lunge-y) * -.22)) scale(1.015)}49%{transform:translate(var(--lunge-x),var(--lunge-y)) scale(1.09);box-shadow:0 0 12px #74f0a0}72%,100%{transform:none}}
+/* Use the actual source card for a short, readable effect label. */
+.card-cell .pilot-effect{position:absolute;z-index:5;inset:auto 1px 28%;background:#161322ed;border-block:1px solid #b99be8;padding:5px 1px;text-align:center;color:#f4e9ff;font-weight:900;font-size:clamp(13px,3.6vw,19px);line-height:1.16;white-space:pre-line;overflow-wrap:anywhere;text-shadow:0 1px 3px #000;pointer-events:none}
+.card-cell .pilot-effect[data-tone="bad"]{border-color:#ff7777;color:#ffd0d0}
+.card-cell.dead:not(.flip-out){opacity:.58}
+.card-cell.dead::after{filter:brightness(.36) saturate(.35)}
+@media(max-height:450px) and (orientation:landscape){.form-showcase{padding:3px 8px;gap:3px}.form-showcase .battle-announcement{font-size:19px;padding:4px}.card-cell .pilot-effect{font-size:11px;padding:2px 1px}}
+@media(prefers-reduced-motion:reduce){.form-showcase.showcase-play,.form-showcase.showcase-play .form-prior,.form-showcase.showcase-play .form-next,.form-showcase.showcase-play .form-showcase-cards::after,.card-cell.attack-lunge{animation:none}.form-showcase.showcase-play .form-prior{visibility:hidden}.form-showcase.showcase-play .form-showcase-cards::after{opacity:0}}
