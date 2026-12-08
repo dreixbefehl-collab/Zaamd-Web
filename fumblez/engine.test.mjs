@@ -546,7 +546,9 @@ test('cinematic opening, duel, impact and result are paced without changing comb
  assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,9100);
  assert.equal(stored.startsAt-stored.introAt,30000);
  assert.equal(publicFumblezMatch(stored,stored.startedAt).presentationVersion,2);
- assert.equal(stored.timeline.length,m.events.length);
+ assert.equal(stored.timeline.length,simulate(pair.black.team,pair.white.team,{seed:42}).events.length);
+ const expected=[...frames(simulate(pair.black.team,pair.white.team,{seed:42}),{version:2})];
+ assert.equal(stored.finishAt-stored.startsAt,duration(expected)+1800);
  const old={...stored};delete old.presentationVersion;
  assert.equal(publicFumblezMatch(old,old.startedAt).presentationVersion,1);
 });
