@@ -54,6 +54,21 @@ try{
  await frame.locator('#cpuStart').click();
  await f.waitForFunction(()=>!starting&&!busy&&game?.phase==='placement');
  assert.deepEqual(tickets,[{difficulty:'GAMER',level:3,cpuUnit:'EMPEROR'}]);
+ // Enter a real battle through the normal placement controls.
+ const slots=[27,31,32,33];
+ for(const [i,name] of ['王','仕','護','闘'].entries()){
+  await frame.getByRole('button',{name,exact:true}).click();
+  await frame.locator('#pboard>button').nth(slots[i]).click();
+ }
+ await frame.getByRole('button',{name:'配置確定',exact:true}).click();
+ await frame.locator('#game.battle-active #pboard').waitFor();
+ await f.waitForFunction(()=>document.documentElement.style.getPropertyValue('--cpu-board-width')&&document.querySelector('main').hasAttribute('data-cpu-fit'));
+ await p.waitForFunction(()=>document.querySelector('main').classList.contains('practice-battle'));
+ const fit=await f.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return {width:b.width,height:b.height,mainWidth:m.width,mainHeight:m.height,frameHeight:innerHeight}});
+ assert.equal(await frame.locator('#pboard>button').count(),35);
+ assert.ok(fit.width>=250&&fit.width<=fit.mainWidth&&fit.mainHeight<=fit.frameHeight+1,JSON.stringify(fit));
+ console.log('CPU battle measured layout',fit);
+
  assert.deepEqual(errors,[]);
  console.log('Bundled Worker browser source, actual ONLINE iframe height, single difficulty selection, level selection and one ticket on START passed');
 }finally{await browser.close()}
