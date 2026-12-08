@@ -70,3 +70,69 @@ test('fixed Knight form, no other forms, additional dice do not use allocation',
  assert.ok(formEvents.length===1);assert.equal(formEvents[0].form,2);
  for(const e of m.events.filter(e=>e.type==='roll'&&!e.additional&&e.units.includes(id)))assert.equal(e.values[e.units.indexOf(id)].length,1);
 });
+
+test('playback conversion and conditional ordering, immediate emperor interrupt, normal damage math',()=>{
+ const seen=new Set();
+ let conversions=0,interrupts=0,additional=0,reversals=0,attacks=0;
+ for(let seed=1;seed<=350;seed++){
+  const m=simulate([],[],{seed});
+  const configs=new Map(),hp=new Map(),forms=new Map(),unitInfo=new Map();
+  for(const side of ['black','white'])m.configs[side].forEach((c,slot)=>{const id=side+':'+slot;configs.set(id,c);hp.set(id,MACHINES[c.machine].hp);forms.set(id,1);unitInfo.set(id,{...c,side,slot});});
+  const neighbors=id=>[...unitInfo.entries()].filter(([k,u])=>hp.get(k)>0&&k.split(':')[0]===id.split(':')[0]&&Math.abs(u.slot-unitInfo.get(id).slot)<=1);
+  let previous=null,roll=null,replayed=null,orderLast=null;
+  for(let i=0;i<m.events.length;i++){
+   const e=m.events[i];
+   if(e.type==='roll'){
+    if(roll)assert.deepEqual(replayed,roll.values);
+    roll=e;replayed=e.raw.map(x=>x?.slice()??null);orderLast=null;
+    if(e.additional)additional++;
+   }
+   if(e.type==='conversion'){
+    conversions++;seen.add(e.pilot);
+    assert.ok(hp.get(e.source)>0);
+    const n=roll.units.indexOf(e.target);
+    assert.ok(n>=0);
+    assert.ok(new Set(roll.raw[n]).size<roll.raw[n].length);
+    for(const j of e.indices){assert.equal(roll.raw[n][j],e.from);replayed[n][j]=e.to;}
+   }
+   if(e.type==='judge')assert.deepEqual(replayed,roll.values);
+   if(e.type==='ability'){
+    seen.add(e.pilot);
+    assert.ok(neighbors(e.unit).some(([k,u])=>k===e.source&&u.pilot===e.pilot));
+    if(e.interrupt){
+     interrupts++;assert.equal(e.pilot,'emperor');
+     const damage=previous.type==='destroy'?m.events[i-2]:previous;
+     assert.equal(damage.type,'damage');assert.equal(damage.from,e.unit);
+     const next=m.events[i+1];assert.equal(next.type,'heal');assert.equal(next.unit,e.unit);assert.equal(next.source,e.source);
+     assert.equal(next.amount,Math.min(50,650-hp.get(e.unit)));
+    }else{
+     if(orderLast)assert.ok(priority(unitInfo.get(orderLast),unitInfo.get(e.source))<=0);
+     orderLast=e.source;
+    }
+   }
+   if(e.type==='form')forms.set(e.unit,e.form);
+   if(e.type==='attack'){
+    attacks++;
+    const c=configs.get(e.from);
+    assert.equal(e.df,MACHINES[configs.get(e.to).machine].df+(neighbors(e.to).some(([,u])=>u.pilot==='gil')?50:0));
+    assert.equal(e.amount,Math.max(0,e.base+e.critical+(e.bull?50:0)-e.df));
+    if(e.bull){seen.add('bull');assert.ok(neighbors(e.from).some(([k,u])=>k===e.bull&&u.pilot==='bull'));}
+    if(e.gil){seen.add('gil');assert.ok(neighbors(e.to).some(([k,u])=>k===e.gil&&u.pilot==='gil'));}
+    assert.ok((c.machine==='knight'?KNIGHT_ATTACK[forms.get(e.from)-1]:MACHINES[c.machine].attack).includes(e.base));
+    if(e.amount>0){const next=m.events[i+1];assert.equal(next.type,'damage');assert.equal(next.amount,Math.min(e.amount,hp.get(e.to)));}
+   }
+   if(e.type==='damage'){
+    const emperor=neighbors(e.from).find(([,u])=>u.pilot==='emperor');
+    hp.set(e.to,e.hp);
+    if(emperor){const next=m.events[i+(e.hp===0?2:1)];assert.equal(next.type,'ability');assert.equal(next.interrupt,true);}
+   }
+   if(e.type==='heal')hp.set(e.unit,e.hp);
+   if(e.type==='reversal')reversals++;
+   previous=e;
+  }
+  if(roll)assert.deepEqual(replayed,roll.values);
+ }
+ assert.deepEqual([...seen].sort(),[...PILOTS].sort());
+ assert.ok(conversions>0&&interrupts>0&&additional>0&&reversals>0&&attacks>0);
+ console.log({conversions,interrupts,additional,reversals,attacks,pilots:[...seen]});
+});
