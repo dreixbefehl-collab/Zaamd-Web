@@ -1,5 +1,6 @@
 // Compact single-player layouts only. Keep board cells square and the existing dialogue overlay over commands.
 const css=String.raw`<style id="zaamd-compact-learning">
+html:has(#lcPage[data-learning-layout="mission"]:not([hidden])),body:has(#lcPage[data-learning-layout="mission"]:not([hidden])),html:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])),body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])){overflow-anchor:none}
 body:has(#lcPage[data-learning-layout="mission"]:not([hidden])) main,
 body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])) main{padding:4px 6px!important;min-height:100dvh;height:auto!important;justify-content:flex-start!important;box-sizing:border-box}
 #lcPage[data-learning-layout="mission"]:not([hidden]),#trPage[data-learning-layout="training"]:has(#trLesson:not([hidden])){width:100%;max-width:460px;margin:0 auto!important;padding:0!important;border:0;box-sizing:border-box}
@@ -72,24 +73,27 @@ const script=String.raw`<script id="zaamd-compact-learning-script">document.addE
  const toolbar=lesson?.querySelector('.compact-training-tools'),back=training?$('trBack'):null,bgm=training?$('bgmToggle'):null;
  const backHome=back?.parentNode,backNext=back?.nextSibling,bgmHome=bgm?.parentNode,bgmNext=bgm?.nextSibling;
  function putBack(el,parent,next){if(el&&parent&&el.parentNode!==parent)parent.insertBefore(el,next?.parentNode===parent?next:null)}
- let raf=0;
+ let raf=0,fitKey="";
  function fit(){raf=0;const on=active();
   if(mission&&meta){if(on){if(guide&&guide.parentNode!==meta)meta.prepend(guide);if(missionBack&&missionBack.parentNode!==meta)meta.append(missionBack);if(notice&&notice.parentNode!==meta)meta.append(notice)}else{putBack(guide,guideHome,guideNext);putBack(missionBack,missionBackHome,missionBackNext)}}
   if(training&&toolbar){if(on){if(back&&back.parentNode!==toolbar)toolbar.prepend(back);if(bgm&&bgm.parentNode!==toolbar)toolbar.insertBefore(bgm,$('trSE'))}else{putBack(back,backHome,backNext);putBack(bgm,bgmHome,bgmNext)}}
-  if(!on)return;
-  const b=board.getBoundingClientRect(),p=page.getBoundingClientRect();if(!b.width||!b.height)return;
-  // Use the measured actual header, command and hint heights; never shrink below usable cells.
-  const chrome=Math.max(0,p.top+window.scrollY)+Math.max(0,p.height-b.height)+6;
-  const bottom=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zaamd-extra-bottom'))||0;
-  const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight)-bottom;
-  const available=Math.max(200,Math.floor((viewport-chrome-5)*5/7));
+  if(!on){fitKey="";return}
+  const b=board.getBoundingClientRect();if(!b.width||!b.height)return;
+  const prefs=getComputedStyle(document.documentElement),top=parseFloat(prefs.getPropertyValue('--zaamd-extra-top'))||0,bottom=parseFloat(prefs.getPropertyValue('--zaamd-extra-bottom'))||0;
+  const key=innerWidth+":"+top+":"+bottom+":"+Boolean(document.fullscreenElement);
+  if(fitKey===key)return;
+  fitKey=key;
+  // Fit once from a stable command/header budget, never from changing hints or commands.
+  const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight)-top-bottom;
+  const reserve=mission?250:225;
+  const available=Math.max(200,Math.floor((viewport-reserve)*5/7));
   const width=Math.min(420,Math.floor(page.clientWidth),available);
-  if(page.style.getPropertyValue('--learning-board')!==width+'px')page.style.setProperty('--learning-board',width+'px');
+  page.style.setProperty('--learning-board',width+'px');
  }
  function schedule(){if(!raf)raf=requestAnimationFrame(fit)}
  const observer=new ResizeObserver(schedule);observer.observe(page);for(const el of page.children)observer.observe(el);
  const mutation=new MutationObserver(schedule);mutation.observe(page,{attributes:true,attributeFilter:['hidden','class'],childList:true,subtree:true,characterData:true});if(training)mutation.observe(training,{attributes:true,attributeFilter:['hidden']});
- window.addEventListener('zaamd-screen-change',schedule);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);schedule();
+ document.addEventListener('fullscreenchange',schedule);window.addEventListener('zaamd-screen-change',schedule);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);schedule();
 },{once:true});</script>`;
 export function withCompactLearning(html,mode){
  if(mode==='mission'){
