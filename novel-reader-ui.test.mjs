@@ -17,7 +17,7 @@ try{
  assert.equal(await page.locator('#novelGuide').evaluate(e=>e.open),true);await page.locator('#novelGuideClose').click();
  await page.locator('.episode').first().click();await page.locator('#novelPage').waitFor({state:'visible'});
  assert.equal(await page.locator('#novelPosition').textContent(),'表紙');
- const audio=page.locator('#novelBgm'),toggle=page.locator('#novelBgmToggle');await page.waitForFunction(()=>{const a=document.getElementById('novelBgm');return !a.paused&&a.currentTime>0});assert.equal(await audio.getAttribute('src'),novelMusic[0].file);assert.equal(await audio.evaluate(a=>a.loop),true);
+ const audio=page.locator('#novelBgm'),toggle=page.locator('#novelBgmToggle');try{await page.waitForFunction(()=>{const a=document.getElementById('novelBgm');return !a.paused&&a.currentTime>0},{},{timeout:10000})}catch(e){console.log('NOVEL_AUDIO_DIAGNOSTIC',await audio.evaluate(a=>({src:a.currentSrc,paused:a.paused,readyState:a.readyState,networkState:a.networkState,error:a.error?.message,media:a.canPlayType('audio/mpeg'),activation:navigator.userActivation.hasBeenActive,notice:document.getElementById('novelBgmTitle').textContent})));throw e}assert.equal(await audio.getAttribute('src'),novelMusic[0].file);assert.equal(await audio.evaluate(a=>a.loop),true);
  await page.locator('#novelPage').click();assert.equal(await page.locator('#novelPage').getAttribute('aria-pressed'),'true');await page.locator('#novelPage').click();
  await page.locator('#novelNext').click();await page.locator('#novelPage').waitFor({state:'visible'});assert.equal(await page.locator('#novelPosition').textContent(),'1 / 8');
  async function fixedLayout(){
