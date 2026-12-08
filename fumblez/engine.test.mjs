@@ -418,3 +418,20 @@ test('shared opening reveals white then black and matches server clock',()=>{
  assert.deepEqual(f.flatMap(x=>x.keys),['white:0:machine','white:1:machine','white:2:machine','white:3:machine',...Array.from({length:4},(_,i)=>'white:'+i+':pilot'),'black:0:machine','black:1:machine','black:2:machine','black:3:machine',...Array.from({length:4},(_,i)=>'black:'+i+':pilot')]);
  assert.ok([...openingFrames({reducedMotion:true})].every(x=>x.duration===0));
 });
+
+import {fumblezNiceInfo,sendFumblezNice} from './arena-nice.mjs';
+import {NICE_KEY} from '../arena-nice.mjs';
+test('Fumblez NICE shares two reactions and global five second cooldown; public event is private-ID free',async()=>{
+ const now=1000000,match={id:'match-f',startsAt:now,finishAt:now+30000},a={id:'private-a',name:'A'},b={id:'private-b',name:'B'};
+ const store=new Map(),tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v))};
+ assert.equal((await sendFumblezNice(tx,match,a,now-1,'r1')).ok,false);
+ const first=await sendFumblezNice(tx,match,a,now,'r1');assert.equal(first.ok,true);assert.equal(first.remaining,1);assert.equal(first.cooldownMs,5000);
+ assert.doesNotMatch(JSON.stringify(first),/private-a|r1/);
+ assert.equal((await sendFumblezNice(tx,match,b,now+4999,'r2')).ok,false);
+ const second=await sendFumblezNice(tx,match,a,now+5000,'r3');assert.equal(second.remaining,0);
+ assert.equal((await sendFumblezNice(tx,match,a,now+10000,'r4')).ok,false);
+ const third=await sendFumblezNice(tx,match,b,now+10000,'r5');assert.equal(third.ok,true);assert.equal(third.remaining,1);assert.deepEqual(third.events.map(e=>e.seq),[1,2,3]);
+ assert.equal(fumblezNiceInfo(await tx.get(NICE_KEY),match,b,now+10000).remaining,1);
+ assert.equal((await sendFumblezNice(tx,match,b,match.finishAt,'r6')).ok,false);
+ assert.equal(fumblezNiceInfo(await tx.get(NICE_KEY),{...match,id:'next'},b,now+10000).remaining,2);
+});
