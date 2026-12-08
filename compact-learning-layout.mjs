@@ -25,6 +25,16 @@ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([h
 #trPage[data-learning-layout="training"] #trText{width:min(100%,420px);box-sizing:border-box;font-size:13px;line-height:1.4;min-height:0;margin:0;padding:5px 7px;text-align:left;background:#202938;border:1px solid #716448;border-left:3px solid #e6d4a0;border-radius:5px;color:#f1ecdf;overflow-wrap:anywhere}
 #trPage[data-learning-layout="training"] #trText:before{content:"操作ガイド　";font-size:11px;font-weight:700;color:#e6d4a0;white-space:nowrap}
 #trPage[data-learning-layout="training"] #trHint:empty{display:none}
+/* Fit the containing frame to the available width or height, never stretch the board. */
+@media(min-height:480px){
+ body:has(#lcPage[data-learning-layout="mission"]:not([hidden])) main,
+ body:has(#trPage[data-learning-layout="training"]:not([hidden]) #trLesson:not([hidden])) main{
+  width:min(100%,50svh,480px);min-height:min(100svh,200vw,960px);margin:0 auto!important
+ }
+ #trPage[data-learning-layout="training"] .compact-training-tools{display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr}
+ #trPage[data-learning-layout="training"] .compact-training-tools button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+}
+
 #trPage[data-learning-layout="training"] #trActions{min-height:34px}
 #trPage[data-learning-layout="training"] .compact-training-tools{gap:3px}
 #trPage[data-learning-layout="training"] .compact-training-tools button{font-size:11px;padding:4px 5px}
