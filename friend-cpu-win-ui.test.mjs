@@ -85,13 +85,15 @@ try{
  assert.equal(claims.length,3);assert.deepEqual(claims[2],claims[0]);
  assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);
  assert.equal(db.get('players-v2')[0].chips,1);
- // Saved legacy rejection is also recovered without tapping a button.
+ // Once a new ticket is issued, an old saved proof cannot be paid again.
+ // A stale legacy rejection is retried once, diagnosed and must not block the next ticket.
  await page.evaluate(proof=>sessionStorage.setItem('zaamd-rejected-cpu-reward-v1',JSON.stringify({proof,code:'invalid_proof / invalid_input',at:Date.now()})),claims[0]);
  await page.reload();
  await page.frameLocator('#practiceFrame').getByText('ジャンケン 第1回').waitFor();
  assert.equal(ticketCount,4);
  assert.equal(claims.length,4);assert.equal(db.get('players-v2')[0].chips,1);
- assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-rejected-cpu-reward-v1')),null);
+ assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-rejected-cpu-reward-v1'))?.code),'invalid_ticket');
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);
  assert.equal(await page.locator('#pendingCpuRewardPanel').count(),0);
  assert.deepEqual(errors,[]);
  console.log('Mobile browser: legal complete CPU win, actual replay and account settlement, lost response, reload and exactly-once UI receipt passed');
