@@ -3,9 +3,7 @@ import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame} from './playback.mjs';
-const M={knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'};
-const P={bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'};
-const A={bull:'攻撃値＋50',fan:'相手の重複出目で1→6',oath:'6の数×50回復',gil:'DF＋50',emperor:'ダメージ直後にHP50回復',shield:'自分が6を出すと50ダメージ',sword:'あいこで50ダメージ',cannon:'相手が6を出すと50ダメージ',arkin:'自分の重複出目で6→1',ray:'相手の重複出目で50ダメージ',arts:'1の数×50攻撃加算',jake:'1の数×50回復'};
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let bgmEnabled=true;
@@ -77,7 +75,7 @@ $('blackTab').onclick=()=>{editing='black';renderEditor();};
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 const formNames=['壱式','弐式','参式'];
-const cardPath=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
+const cardPath=cardImage;
 function cardCell(u,kind){
  const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp');
  img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
@@ -228,6 +226,37 @@ $('entrySave').onclick=()=>entryAction('save');
 $('entryEnable').onclick=()=>entryAction('enable');
 $('entryDisable').onclick=()=>entryAction('disable');
 $('entryRefresh').onclick=()=>entryAction('read');
+function cardSummary(c){
+ if(c.kind==='pilot')return c.effect;
+ return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で合計1機':c.limit+'枚まで');
+}
+function openReference(kind){
+ $('editor').hidden=true;$('reference').hidden=false;
+ $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
+ const area=$('referenceContent');area.replaceChildren();
+ if(kind==='rule'){
+  area.append(el('p',null,'FUMBLEZ — 4対4の自動チームバトル'));
+  RULE_SECTIONS.forEach(([name,paragraphs],i)=>{const section=el('details');section.open=i===0;section.append(el('summary',null,name));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+ }else{
+  area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
+  for(const type of ['pilot','machine']){
+   area.append(el('h2',null,type==='pilot'?'PILOT':'MACHINE'));
+   const grid=el('div','catalog-grid');
+   for(const c of catalog().filter(c=>c.kind===type)){
+    const button=el('button','catalog-card');button.type='button';const img=el('img');img.src=cardImage(c.page);img.alt=c.name;img.loading='lazy';
+    button.append(img,el('strong',null,c.name),el('small',null,cardSummary(c)));
+    button.onclick=()=>{$('cardDetailImage').src=cardImage(c.page);$('cardDetailImage').alt=c.name;$('cardDetailText').textContent=c.name+'\n'+cardSummary(c);$('cardDetail').showModal();};
+    grid.append(button);
+   }
+   area.append(grid);
+  }
+ }
+ window.scrollTo(0,0);
+}
+$('openRule').onclick=()=>openReference('rule');
+$('openCards').onclick=()=>openReference('cards');
+$('referenceBack').onclick=()=>{$('reference').hidden=true;$('editor').hidden=false;window.scrollTo(0,0);};
+$('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
 if(watchMode)startWatch();else{renderEditor();if(entryEnabled)entryAction('read');}
 function startWatch(){
