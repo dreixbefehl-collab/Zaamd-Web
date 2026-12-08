@@ -125,16 +125,31 @@ function renderCards(frame){
 function renderDice(){
  const d=state.dice;
  for(const side of ['black','white']){
-  const target=$(side+'Dice');target.replaceChildren();
+  const target=$(side+'Dice');
   const i=d?.units.findIndex(u=>u.startsWith(side+':'))??-1;
-  if(i<0||!d.faces[i])continue;
-  d.faces[i].forEach((n,j)=>{
-   const locked=d.locked[i][j],die=el('span','die'+(locked&&n===1?' critical':locked&&n===6?' fumble':''));
+  const row=i>=0?d.faces[i]:null;
+  target.classList.toggle('rolling-side',!!row&&d.active===i);
+  if(!row){target.replaceChildren();continue;}
+  // Keep each DOM die through successive frames so the impact animation
+  // runs once on lock instead of restarting every animation tick.
+  while(target.children.length>row.length)target.lastChild.remove();
+  row.forEach((n,j)=>{
+   let wrap=target.children[j];
+   if(!wrap){wrap=el('span','die-wrap');wrap.append(el('span','die'),el('span','die-call'));target.append(wrap);}
+   const die=wrap.firstChild,label=wrap.lastChild,locked=d.locked[i][j];
+   const fresh=locked&&die.dataset.locked!=='true';
+   const converted=locked&&die.dataset.locked==='true'&&die.dataset.face!==String(n);
    const call=locked?(n===1?'Critical！！':n===6?'Fumble！！':''):'';
-   die.setAttribute('aria-label',String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));die.dataset.face=String(n);die.dataset.locked=String(locked);
-   for(const [x,y] of PIPS[n]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}
-   const wrap=el('span','die-wrap'),label=el('span','die-call'+(n===1?' critical-text':n===6?' fumble-text':''),call);
-   wrap.append(die,label);target.append(wrap);
+   die.classList.toggle('critical',locked&&n===1);
+   die.classList.toggle('fumble',locked&&n===6);
+   die.classList.toggle('waiting',n===null);
+   die.classList.toggle('rolling',!locked&&n!==null);
+   if(!locked)die.classList.remove('settle-flash');
+   if(fresh||converted){die.classList.remove('settle-flash');void die.offsetWidth;die.classList.add('settle-flash');}
+   die.setAttribute('aria-label',n===null?'順番待ち':String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));
+   if(die.dataset.face!==String(n)){die.replaceChildren();for(const [x,y] of PIPS[n]??[]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}}
+   die.dataset.face=String(n);die.dataset.locked=String(locked);
+   label.className='die-call'+(n===1?' critical-text':n===6?' fumble-text':'');label.textContent=call;
   });
  }
 }
@@ -144,7 +159,7 @@ function statusText(f){
  if(f.kind==='silence')return '決着';
  if(f.kind==='finish')return f.winner?(f.winner==='white'?'YOU':'CPU')+' WIN！':'未決着（試験上限）';
  if(f.kind==='impact')return unitName(f.event.to)+'　被弾！';
- if(f.kind==='dice')return f.additional?'命中判定！ 6はFumble！':'DICE ROLL';
+ if(f.kind==='dice')return f.additional?'命中判定！ 6はFumble！':f.active!=null?(f.units[f.active].startsWith('white:')?'WHITE':'BLACK')+' DICE ROLL':'DICE ROLL';
  const e=f.event;
  switch(e.type){
  case 'duel':return 'ROUND '+e.round+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
