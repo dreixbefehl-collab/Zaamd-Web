@@ -67,10 +67,11 @@ try{
  await f.waitForFunction(()=>document.documentElement.style.getPropertyValue('--cpu-board-width')&&document.querySelector('main').hasAttribute('data-cpu-fit'));
  await p.waitForFunction(()=>document.querySelector('main').classList.contains('practice-battle'));
  // Wait for the actual parent and iframe resize cycle to settle after entering battle.
- await f.waitForFunction(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return b.width>=250&&m.height<=innerHeight+1});
+ await f.waitForFunction(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return b.width>=310&&m.height<=innerHeight+1});
  await p.waitForFunction(()=>document.documentElement.scrollHeight<=innerHeight+2);
  assert.ok(await frame.locator('#zaamdScreenOpen').isVisible());
  assert.ok(await p.locator('#cancelMatch').isVisible());
+ assert.equal(await p.locator('.footer-note').isVisible(),false);
  await frame.locator('#zaamdScreenOpen').click();
  const fullSupported=await p.evaluate(()=>!!(document.fullscreenEnabled&&document.documentElement.requestFullscreen));
  assert.equal(await frame.locator('#zaamdScreenFull').isVisible(),fullSupported);
@@ -79,7 +80,7 @@ try{
 
  const fit=await f.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return {width:b.width,height:b.height,mainWidth:m.width,mainHeight:m.height,frameHeight:innerHeight}});
  assert.equal(await frame.locator('#pboard>button').count(),35);
- assert.ok(fit.width>=250&&fit.width<=fit.mainWidth&&fit.mainHeight<=fit.frameHeight+1,JSON.stringify(fit));
+ assert.ok(fit.width>=310&&fit.width<=fit.mainWidth&&fit.mainHeight<=fit.frameHeight+1,JSON.stringify(fit));
  console.log('CPU battle measured layout',fit);
 
 
