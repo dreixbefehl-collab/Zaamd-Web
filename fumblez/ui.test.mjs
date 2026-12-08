@@ -373,6 +373,41 @@ test('default cinematic playback holds each reveal and real Web Audio SE unlocks
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated cards turn over without board movement',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   window.cinematic={aim:false,attack:false,hit:false,hp:false,dead:false,wrong:[],board:null};
+   const board=document.getElementById('board'),p=window.cinematic;
+   const rect=()=>{const b=board.getBoundingClientRect();return [b.x,b.y,b.width,b.height].join(',');};
+   const group=id=>[...board.querySelectorAll('.card-cell')].filter(c=>c.dataset.unit===id);
+   new MutationObserver(()=>{
+    if(board.querySelectorAll('.card-cell').length!==16)return;
+    if(!p.board)p.board=rect();else if(p.board!==rect())p.wrong.push('board moved');
+    const arrow=board.querySelector('.attack-path');
+    if(arrow?.classList.contains('aim')){
+     const a=group(arrow.dataset.from),z=group(arrow.dataset.to);
+     if(a.some(c=>c.classList.contains('attacker'))&&z.some(c=>c.classList.contains('targeted'))&&a.every(c=>c.classList.contains('engaged'))&&z.every(c=>c.classList.contains('engaged')))p.aim=true;
+     else p.wrong.push('aim endpoints');
+    }
+    if(arrow?.classList.contains('strike')&&board.querySelector('.attacker')&&board.querySelector('.targeted'))p.attack=true;
+    const hit=board.querySelector('.card-cell.hit');
+    if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
+    const loss=board.querySelector('.hp-loss');
+    if(loss&&p.before?.id===loss.dataset.unit&&loss.querySelector('.hp').textContent!==p.before.hp)p.hp=true;
+    const dead=board.querySelector('.card-cell.dead');
+    if(dead){const cards=group(dead.dataset.unit);if(cards.every(c=>c.classList.contains('dead')&&getComputedStyle(c,'::after').backgroundImage.includes('card-back.webp')))p.dead=true;else p.wrong.push('unpaired defeat');}
+   }).observe(board,{attributes:true,childList:true,subtree:true,characterData:true});
+  });
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead,{},{timeout:90000});
+  assert.deepEqual(await page.evaluate(()=>window.cinematic.wrong),[]);assert.deepEqual(errors,[]);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
