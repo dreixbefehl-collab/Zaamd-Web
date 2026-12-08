@@ -141,3 +141,16 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 .card-cell.dead::after{filter:brightness(.36) saturate(.35)}
 @media(max-height:450px) and (orientation:landscape){.form-showcase{padding:3px 8px;gap:3px}.form-showcase .battle-announcement{font-size:19px;padding:4px}.card-cell .pilot-effect{font-size:11px;padding:2px 1px}}
 @media(prefers-reduced-motion:reduce){.form-showcase.showcase-play,.form-showcase.showcase-play .form-prior,.form-showcase.showcase-play .form-next,.form-showcase.showcase-play .form-showcase-cards::after,.card-cell.attack-lunge{animation:none}.form-showcase.showcase-play .form-prior{visibility:hidden}.form-showcase.showcase-play .form-showcase-cards::after{opacity:0}}
+
+/* Special dice calls float above their team's dice, outside the grid.
+   No extra layout row or running commentary. */
+.dice-callouts{position:absolute;z-index:7;left:3px;right:3px;bottom:180px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;pointer-events:none}
+.dice-callout{min-width:0;text-align:center;align-self:center;white-space:nowrap;font-size:clamp(20px,6.7vw,34px);font-weight:950;font-style:italic;line-height:1.1;letter-spacing:-.045em;padding:5px 1px;opacity:0;transform-origin:center;color:#7dffae;text-shadow:0 2px 2px #061c0d,0 0 10px #34df78,0 0 20px #34df78;background:linear-gradient(90deg,transparent,#092014ed 16%,#092014ed 84%,transparent);border-block:1px solid #7dffae99}
+.dice-callout[data-kind="fumble"]{color:#ff7b82;text-shadow:0 2px 2px #28080a,0 0 10px #ff3448,0 0 20px #ff3448;background:linear-gradient(90deg,transparent,#2d0b12ed 16%,#2d0b12ed 84%,transparent);border-color:#ff7b8299}
+.dice-callout[data-kind="mixed"]{font-size:clamp(13px,3.8vw,19px);color:#fff1b8;text-shadow:0 2px 2px #221c11,0 0 10px #efb65d;background:#201a12ec;border-color:#efb65d99}
+.dice-callout-pop{animation:dice-call-pop var(--call-time,680ms) ease-out both}
+@keyframes dice-call-pop{0%{opacity:1;transform:scale(1.12);filter:brightness(1.7)}22%{opacity:1;transform:scale(1);filter:none}72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-5px)}}
+@media(max-height:450px) and (orientation:landscape){.dice-callouts{bottom:119px}.dice-callout{font-size:21px;padding:2px 1px}}
+@media(prefers-reduced-motion:reduce){.dice-callout-pop{animation:dice-call-fade var(--call-time,680ms) linear both}@keyframes dice-call-fade{0%,72%{opacity:1}100%{opacity:0}}}
+
+.dice-callout[data-side="black"]{grid-column:1;grid-row:1}.dice-callout[data-side="white"]{grid-column:2;grid-row:1}

@@ -148,6 +148,41 @@ test('Critical and Fumble calls appear only on matching settled dice',async()=>{
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('Large special dice callouts flash once per newly settled or converted special face',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   const root=document.getElementById('dice'),overlay=document.getElementById('diceCallouts');
+   const seen=new Map(),previous=new WeakMap(),p=window.specialProbe={critical:0,fumble:0,repeat:0,wrong:[]};
+   new MutationObserver(()=>{
+    for(const side of ['black','white']){
+     const specials=[];
+     for(const d of root.querySelectorAll('#'+side+'Dice .die')){
+      const now=d.dataset.locked==='true'?d.dataset.face:null,old=previous.get(d);
+      if((now==='1'||now==='6')&&old!==now)specials.push(now);
+      previous.set(d,now);
+     }
+     const call=overlay.querySelector('[data-side="'+side+'"]'),seq=call.dataset.sequence;
+     const changed=seq&&seen.get(side)!==seq;
+     if(changed){
+      seen.set(side,seq);
+      if(!specials.length)p.wrong.push('unexpected repeat');
+      if(call.hidden||parseFloat(getComputedStyle(call).fontSize)<20||getComputedStyle(call).animationName!=='dice-call-pop')p.wrong.push('not large or animated');
+      if(call.textContent.includes('Critical！'))p.critical++;
+      if(call.textContent.includes('Fumble！'))p.fumble++;
+     }
+     if(specials.length&&!changed)p.wrong.push('missing fresh flash');
+    }
+   }).observe(root,{subtree:true,childList:true,attributes:true});
+  });
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.specialProbe.critical>=2&&window.specialProbe.fumble>=2,{},{timeout:60000});
+  assert.deepEqual(await page.evaluate(()=>window.specialProbe.wrong),[]);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 test('Soldier and Guard selectable three times on either team, fourth blocked',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
  try{
@@ -403,8 +438,9 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
     const status=document.getElementById('status').textContent;
     if(a.length&&z.length){
      if(a.length!==2||z.length!==2||a[0].dataset.unit!==a[1].dataset.unit||z[0].dataset.unit!==z[1].dataset.unit||a[0].dataset.unit===z[0].dataset.unit)p.wrong.push('invalid paired roles');
-     if(status.includes(' VS ')){p.aim=true;}
+     if(status.includes(' VS ')){p.aim=true;p.pending=null;}
      if(/^攻撃 \d+ − 防御 \d+ ＝ \d+$/.test(status)){
+      p.pending={id:z[0].dataset.unit,amount:Number(status.split('＝ ')[1])};
       const moving=board.querySelectorAll('.attack-lunge');
       if(moving.length===1&&moving[0].dataset.kind==='machine'&&moving[0].classList.contains('attacker')&&getComputedStyle(moving[0]).animationName==='card-lunge')p.attack=true;
       else p.wrong.push('incorrect attack lunge');
@@ -423,11 +459,14 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
      }
     }
     const hit=board.querySelector('.card-cell.hit');
-    if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
+    if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent,full:p.pending?.id===hit.dataset.unit?p.pending.amount:50};}else p.wrong.push('unpaired impact');}
     const loss=board.querySelector('.hp-loss');
     if(loss&&p.before?.id===loss.dataset.unit&&loss.querySelector('.hp').textContent!==p.before.hp){
      p.hp=true;
-     const amount=Number(p.before.hp.replace('HP ',''))-Number(loss.querySelector('.hp').textContent.replace('HP ',''));
+     const amount=p.before.full;
+     const before=Number(p.before.hp.replace('HP ','')),after=Number(loss.querySelector('.hp').textContent.replace('HP ',''));
+     if(after!==Math.max(0,before-amount))p.wrong.push('incorrect clamped HP');
+     p.pending=null;
      const overlay=loss.querySelector('.hp-change');
      if(overlay.hidden||overlay.textContent!=='−'+amount)p.wrong.push('incorrect damage overlay');else p.damageValue=true;
     }

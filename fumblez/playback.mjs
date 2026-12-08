@@ -58,7 +58,7 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 export function initialPlayback(configs) {
  const units={};
  for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,lostForms:[],destroyed:false};});
- return {units,dice:null,duel:null,attackPair:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+ return {units,dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 // All presentation values are derived from already revealed events only.
 const baseAttack=(u,n)=>(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:MACHINES[u.machine].attack)[n-1];
@@ -77,6 +77,13 @@ function rollStats(state,frame){
  }
  return stats;
 }
+// The authoritative damage event records actual HP removed (clamped at zero).
+// Display the full resolved hit without changing stored events, HP, or old broadcasts.
+export function displayedDamage(state,event){
+ if(event.kind==='ability')return 50;
+ const a=state.lastAttack;
+ return event.kind==='normal'&&a?.from===event.from&&a?.to===event.to?Math.max(event.amount,a.amount):event.amount;
+}
 export function applyFrame(state,frame) {
  if(frame.kind==='dice'){
   const from=frame.additional?frame.units.find((_,i)=>frame.faces[i]):null;
@@ -89,7 +96,7 @@ export function applyFrame(state,frame) {
  const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
-  case 'duel':return {...next,duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],combatStats:null,dice:null,highlight:e.attacker};
+  case 'duel':return {...next,duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],lastAttack:null,combatStats:null,dice:null,highlight:e.attacker};
   case 'form-break':{
    const old=state.combatStats?.[e.unit],base=old?baseAttack({...state.units[e.unit],form:1},old.count):0;
    return {...next,combatStats:old?{...state.combatStats,[e.unit]:{...old,base,atk:base+old.bonus}}:state.combatStats,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
@@ -115,7 +122,7 @@ export function applyFrame(state,frame) {
   case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
   case 'attack':{
    const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0),atk:e.base+e.critical+(e.bull?50:0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
-   return {...next,combatStats,attackPair:[e.from,e.to],highlight:e.from};
+   return {...next,combatStats,lastAttack:e,attackPair:[e.from,e.to],highlight:e.from};
   }
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
   case 'destroy':return {...next,units:update(e.unit,{hp:0,destroyed:true}),highlight:e.unit};

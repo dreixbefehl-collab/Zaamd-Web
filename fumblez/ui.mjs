@@ -2,7 +2,7 @@ import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
-import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,PRESENTATION_VERSION} from './playback.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
 import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
@@ -95,7 +95,7 @@ function pilotEffect(frame,id){
  if(!e||e.source!==id||state.units[id]?.destroyed)return '';
  if(e.type==='conversion')return '出目変換\n'+e.from+' → '+e.to;
  if(e.type==='heal')return 'HP回復\n+'+e.amount;
- if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+e.amount;
+ if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+displayedDamage(state,e);
  if(e.type!=='ability')return '';
  if(e.pilot==='arts'){
   const i=state.dice?.units.indexOf(e.unit),n=state.dice?.faces[i]?.filter(v=>v===1).length??0;
@@ -158,10 +158,33 @@ function renderCards(frame){
     const damage=e?.type==='damage'&&e.to===u.id,healing=e?.type==='heal'&&e.unit===u.id;
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
-    if(damage||healing)c.change.textContent=(damage?'−':'+')+e.amount;
+    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):e.amount);
     c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
+}
+// Two fixed-position callouts. Only a newly settled special face (or conversion)
+// may trigger a fresh flash; rolling ticks never restart it.
+const diceCalls=el('div','dice-callouts'),diceCallCells={};
+diceCalls.id='diceCallouts';diceCalls.setAttribute('aria-hidden','true');
+for(const side of ['black','white']){
+ const call=el('div','dice-callout');call.dataset.side=side;call.hidden=true;
+ diceCalls.append(call);diceCallCells[side]=call;
+}
+$('battle').append(diceCalls);
+let diceCallSequence=0;
+function clearDiceCalls(){
+ for(const call of Object.values(diceCallCells)){call.hidden=true;call.classList.remove('dice-callout-pop');}
+}
+function flashDiceCall(side,specials){
+ if(!specials.length)return;
+ const call=diceCallCells[side],kind=specials[0]===1?'critical':'fumble';
+ const same=specials.every(n=>n===specials[0]);
+ call.textContent=same?(kind==='critical'?'Critical！':'Fumble！')+(specials.length>1?' ×'+specials.length:''):'Critical！ / Fumble！';
+ call.dataset.kind=same?kind:'mixed';call.dataset.sequence=String(++diceCallSequence);
+ const speed=document.body.classList.contains('spectating')?1:Math.max(1,Number($('speed').value)||1);
+ call.style.setProperty('--call-time',Math.max(180,680/speed)+'ms');
+ call.hidden=false;call.classList.remove('dice-callout-pop');void call.offsetWidth;call.classList.add('dice-callout-pop');
 }
 function renderDice(){
  const d=state.dice;
@@ -174,6 +197,7 @@ function renderDice(){
   // Keep each DOM die through successive frames so the impact animation
   // runs once on lock instead of restarting every animation tick.
   while(target.children.length>row.length)target.lastChild.remove();
+  const specials=[];
   row.forEach((n,j)=>{
    let wrap=target.children[j];
    if(!wrap){wrap=el('span','die-wrap');wrap.append(el('span','die'),el('span','die-call'));target.append(wrap);}
@@ -186,12 +210,13 @@ function renderDice(){
    die.classList.toggle('waiting',n===null);
    die.classList.toggle('rolling',!locked&&n!==null);
    if(!locked)die.classList.remove('settle-flash');
-   if(fresh||converted){die.classList.remove('settle-flash');void die.offsetWidth;die.classList.add('settle-flash');}
+   if(fresh||converted){die.classList.remove('settle-flash');void die.offsetWidth;die.classList.add('settle-flash');if(n===1||n===6)specials.push(n);}
    die.setAttribute('aria-label',n===null?'順番待ち':String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));
    if(die.dataset.face!==String(n)){die.replaceChildren();for(const [x,y] of PIPS[n]??[]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}}
    die.dataset.face=String(n);die.dataset.locked=String(locked);
    label.className='die-call'+(n===1?' critical-text':n===6?' fumble-text':'');label.textContent=call;
   });
+  flashDiceCall(side,specials);
  }
 }
 const unitName=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'白':'黒')+'・'+M[u.machine]:'';};
@@ -219,7 +244,7 @@ function statusText(f){
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
  case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
  case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0))+' − 防御 '+e.df+' ＝ '+e.amount;
- case 'damage':return unitName(e.to)+'　'+e.amount+' ダメージ';
+ case 'damage':return unitName(e.to)+'　'+displayedDamage(state,e)+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
  default:return '';
@@ -294,11 +319,12 @@ function renderAnnouncement(frame){
 }
 const abilityCaption={arts:'攻撃値加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
 function render(frame){
+ if(frame?.kind!=='dice'&&frame?.event?.type!=='conversion')clearDiceCalls();
  renderShowcase(frame);renderCards(frame);renderPower(frame);renderAnnouncement(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
-function stop(){renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
