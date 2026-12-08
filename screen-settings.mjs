@@ -53,7 +53,7 @@ $('zaamdScreenReset').onclick=()=>{state={top:0,bottom:0};apply(true)};$('zaamdS
 // so the match status and cancellation controls remain available.
 let fullDoc=document;try{if(embedded&&parent.location.origin===location.origin)fullDoc=parent.document}catch{}
 function syncFull(){full.hidden=!fullDoc.fullscreenEnabled||!fullDoc.documentElement.requestFullscreen;full.textContent=fullDoc.fullscreenElement?'全画面解除':'全画面表示'}
-full.onclick=async()=>{try{if(fullDoc.fullscreenElement)await fullDoc.exitFullscreen();else await fullDoc.documentElement.requestFullscreen()}catch{$('zaamdScreenStatus').textContent='このブラウザでは全画面表示できません。'}syncFull()};fullDoc.addEventListener('fullscreenchange',syncFull);syncFull();
+full.onclick=async()=>{try{if(fullDoc.fullscreenElement)await fullDoc.exitFullscreen();else await fullDoc.documentElement.requestFullscreen()}catch{$('zaamdScreenStatus').textContent='このブラウザでは全画面表示できません。'}syncFull()};fullDoc.addEventListener('fullscreenchange',syncFull);window.addEventListener('pagehide',()=>fullDoc.removeEventListener('fullscreenchange',syncFull),{once:true});syncFull();
 function viewport(){let h=window.visualViewport?.height||innerHeight;try{if(embedded)h=parent.visualViewport?.height||parent.innerHeight}catch{}root.style.setProperty('--zaamd-visual-h',Math.floor(h)+'px')}
 window.addEventListener('resize',viewport);window.visualViewport?.addEventListener('resize',viewport);window.addEventListener('storage',e=>{if(e.key===key||e.key===null){state=read();apply()}});viewport();apply();
 })()</script>`;
