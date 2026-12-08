@@ -6,3 +6,7 @@ export const expectEnabled=env=>arenaEnabled(env)&&(env.ARENA_RELEASE_ENABLED===
 export const cpuArenaEnabled=env=>expectEnabled(env)&&(env.ARENA_RELEASE_ENABLED==='1'?env.ARENA_CPU_RELEASE_ENABLED==='1':env.ARENA_CPU_TEST_ENABLED==='1');
 export const arenaAcceptsNew=env=>arenaEnabled(env)&&env.ARENA_PAUSE_NEW!=='1';
 export const cpuArenaAcceptsNew=env=>cpuArenaEnabled(env)&&arenaAcceptsNew(env)&&env.ARENA_CPU_PAUSE_NEW!=='1';
+
+// Fumblez remains disabled until the integrated Worker and site are ready.
+export const fumblezEnabled=env=>expectEnabled(env)&&env.FUMBLEZ_RELEASE_ENABLED==='1';
+export const fumblezAcceptsNew=env=>fumblezEnabled(env)&&arenaAcceptsNew(env)&&env.FUMBLEZ_PAUSE_NEW!=='1';
