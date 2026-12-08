@@ -32,7 +32,7 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
 export function publicFumblezMatch(match,now,cursor=0){
  if(!match)return null;
  if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid_cursor');
- const info={id:match.id,kind:'FUMBLEZ',profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
+ const info={id:match.id,kind:'FUMBLEZ',serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
  // Card preview is available to replay the opening. No outcome, seed, private
  // allocation or future combat data is exposed while predictions remain open.
  if(now<match.startsAt)return {...info,cards:match.cards,phase:now<match.introAt?'intro':'prediction',events:[],nextCursor:0};
