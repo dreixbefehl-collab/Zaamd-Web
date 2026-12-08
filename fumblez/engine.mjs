@@ -41,10 +41,16 @@ export function forcedAttackWinner(pair,broken){
  const a=broken.has(pair[0].id),b=broken.has(pair[1].id);
  return a&&b?null:a?1:b?0:undefined;
 }
+export const cardLimit=(key,id)=>key==='machine'&&['soldier','guard'].includes(id)?3:1;
+export function validCardCounts(values,key){
+  const counts=new Map();
+  for(const id of values){const n=(counts.get(id)??0)+1;if(n>cardLimit(key,id))return false;counts.set(id,n);}
+  return true;
+}
 function completeField(slots,key,choices,rng) {
   const fixed=slots.map(s=>s[key]).filter(v=>v!=null);
-  if(fixed.some(v=>!choices.includes(v))||new Set(fixed).size!==fixed.length)throw Error('invalid or duplicate '+key);
-  const available=shuffle(choices.filter(x=>!fixed.includes(x)),rng);
+  if(fixed.some(v=>!choices.includes(v))||!validCardCounts(fixed,key))throw Error('invalid or duplicate '+key);
+  const available=shuffle(choices.flatMap(x=>Array(cardLimit(key,x)-fixed.filter(v=>v===x).length).fill(x)),rng);
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random) {
