@@ -272,7 +272,7 @@ function startWatch(){
   $('watchConfirm').disabled=stakeBusy||!chosen||!Number.isSafeInteger(n)||n<1||n>limit||performance.now()>=deadline;
  }
  function prediction(p,remaining){
-  if(skipped||!p?.eligible||remaining<=0||p.receipt?.accepted)return;
+  if(skipped||!p?.eligible||remaining<=0||p.receipt?.accepted){hidePrediction();return;}
   wallet=p.wallet;deadline=performance.now()+Math.min(remaining,p.remainingMs);
   $('watchWallet').textContent='CHIP '+wallet.chips+'（本日残り '+wallet.chipAllowance+'） ｜ EXPECT '+wallet.expect;
   $('watchBlack').textContent=profiles.black.name;$('watchWhite').textContent=profiles.white.name;
@@ -353,7 +353,14 @@ function startWatch(){
  }
  $('watchBlack').onclick=()=>{chosen='black';updateChoice();};$('watchWhite').onclick=()=>{chosen='white';updateChoice();};
  $('watchCurrency').onchange=updateChoice;$('watchAmount').oninput=updateChoice;
- $('watchOnly').onclick=()=>{skipped=true;hidePrediction();se.unlock();bgm.start();$('watchSound').hidden=true;};
+ $('watchOnly').onclick=async()=>{
+  if(stakeBusy)return;
+  stakeBusy=true;updateChoice();$('watchOnly').disabled=true;
+  se.unlock();bgm.start();$('watchSound').hidden=true;
+  try{const d=await request({action:'fumblez-skip'});if(!d.ok)throw Error('未確認');skipped=true;hidePrediction();}
+  catch(e){$('watchFeedback').textContent='観戦のみの受付を確認できません。再試行してください。';}
+  finally{stakeBusy=false;$('watchOnly').disabled=false;updateChoice();}
+ };
  $('watchConfirm').onclick=async()=>{if($('watchConfirm').disabled)return;stakeBusy=true;updateChoice();$('watchFeedback').textContent='受付中…';
   try{const d=await request({action:'stake',side:chosen,currency:$('watchCurrency').value,amount:Number($('watchAmount').value)});if(!d.accepted)throw Error('未確認');skipped=true;hidePrediction();se.unlock();bgm.start();$('watchSound').hidden=true;$('status').textContent='予想受付完了';}
   catch(e){try{const receipt=await request({action:'receipt'});if(receipt.accepted){skipped=true;hidePrediction();$('status').textContent='予想受付完了';}else $('watchFeedback').textContent='受付できませんでした：'+e.message;}catch{$('watchFeedback').textContent='受付結果を確認できません。再接続してください。';skipped=true;hidePrediction();}}
