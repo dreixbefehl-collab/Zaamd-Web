@@ -497,6 +497,7 @@ try{
       const initial=await measure(),extra=document.createElement('div');extra.style.cssText='height:70px;flex:0 0 100%';extra.textContent='command height variation fixture';actions.append(extra);
       const expanded=await measure();extra.remove();const restored=await measure();return [initial,expanded,restored];
      });
+     assert.ok(widths.every(v=>Math.abs(v-widths[0])<1),JSON.stringify({path,widths}));
      console.log('MISSION board width audit',path,JSON.stringify(widths));
     }
     if(!blocked){
@@ -596,6 +597,7 @@ try{
    await fitTraining();await tp.locator('#trReset').tap();await tp.waitForFunction(()=>document.getElementById('trStatus').textContent.trim().endsWith('1 / 38'));await fitTraining();
    await tp.locator('#trBack').tap();await tp.locator('#trHub').waitFor();await tp.waitForFunction(()=>document.getElementById('bgmToggle').parentElement.tagName==='MAIN');
    await tp.locator('#trBack').tap();await tp.locator('#trOpen').waitFor();
+   assert.ok(trainingWidths.every(v=>Math.abs(v-trainingWidths[0])<1),JSON.stringify({viewport,trainingWidths}));
    assert.deepEqual(errs,[]);console.log('Full TRAINING lesson and viewport fit:',viewport.width,viewport.height);console.log('TRAINING board width audit',viewport.width,viewport.height,JSON.stringify({min:Math.min(...trainingWidths),max:Math.max(...trainingWidths),distinct:[...new Set(trainingWidths)]}));
   }finally{await tc.close()}
  }
