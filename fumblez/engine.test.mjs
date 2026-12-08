@@ -566,3 +566,17 @@ test('SE unlock resumes context and audible toggle schedules an oscillator',asyn
  const before=starts;se.setEnabled(false);se.play('attack');assert.equal(starts,before);
  se.setEnabled(true);se.unlock('settle');assert.ok(starts>before);
 });
+
+test('visual attack roles follow the duel, judgment and actual reversal without changing HP',()=>{
+ const m=simulate([],[],{seed:42}), initial=initialPlayback(m.configs);
+ const units=['white:0','black:0'];
+ let state=applyFrame(initial,{kind:'event',event:{type:'duel',attacker:units[0],defender:units[1]}});
+ assert.deepEqual(state.attackPair,units);
+ state=applyFrame(state,{kind:'event',event:{type:'judge',units,winner:1}});
+ assert.deepEqual(state.attackPair,[units[1],units[0]]);
+ state=applyFrame(state,{kind:'dice',units,additional:true,faces:[null,[2]],locked:[null,[true]]});
+ assert.deepEqual(state.attackPair,[units[1],units[0]]);
+ state=applyFrame(state,{kind:'event',event:{type:'reversal',winner:units[0]}});
+ assert.deepEqual(state.attackPair,units);
+ assert.deepEqual(state.units,initial.units);
+});
