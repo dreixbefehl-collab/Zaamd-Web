@@ -37,7 +37,7 @@ const patterns={
  heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
  destroy:[[110,28,.40,.20,'sawtooth']],
  reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]],
- finish:[[440,660,.14,.10,'triangle'],[660,880,.18,.10,'triangle',.12], [880,1100,.25,.09,'triangle',.25]]
+ finish:[[125,48,.55,.27,'triangle'],[196,147,.65,.16,'sine'],[294,196,.50,.10,'triangle',.10]]
 };
 export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
  let ctx=null,master=null,enabled=true;
