@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {chromium} from 'playwright-core';
 import {testPage} from './friend-test-page.mjs';
+import {withScreenSettings} from './screen-settings.mjs';
 import {matchTransition} from './friend-match.mjs';
 import {transition} from './friend-room.mjs';
 import {createGamerSearchClient} from './friend-gamer-search-client.mjs';
@@ -20,8 +21,8 @@ try{
  await p.route('**/*',async r=>{
   const url=new URL(r.request().url());
   if(url.origin!=='https://setup.invalid')return r.abort();
-  if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:testPage});
-  if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:makeGamerPreviewPage({rewards:true,levels:true}),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
+  if(url.pathname==='/test')return r.fulfill({contentType:'text/html',body:withScreenSettings(testPage)});
+  if(url.pathname==='/practice')return r.fulfill({contentType:'text/html',body:withScreenSettings(makeGamerPreviewPage({rewards:true,levels:true})),headers:{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io"}});
   if(url.pathname==='/account-api/profile')return r.fulfill({json:{levelProgress:{gamer:2,gamerUnits:{KING:1,KNIGHT:0,EMPEROR:2}},progressOwner:'a'.repeat(32)}});
   if(url.pathname==='/account-api/cpuTicket'){const t=r.request().postDataJSON();tickets.push(t);return r.fulfill({json:{ticket:{id:'a'.repeat(32),version:3,seed:123,difficulty:t.difficulty,level:t.level,cpuUnit:t.cpuUnit,cleared:2,expiresAt:Date.now()+3600000}}})}
   if(url.pathname.startsWith('/test-api/')){
@@ -34,6 +35,8 @@ try{
  await p.goto('https://setup.invalid/test?online=1');
  const frame=p.frameLocator('#practiceFrame');
  await frame.locator('#cpuSetup').waitFor();
+ await p.locator('#zaamdScreenOpen').click();await p.locator('#zaamdScreenTop').focus();await p.keyboard.press('ArrowRight');await p.locator('#zaamdScreenDone').click();await frame.locator('#zaamdScreenTop').evaluate(e=>new Promise((resolve,reject)=>{if(e.value==='5')return resolve();const timer=setInterval(()=>{if(e.value==='5'){clearInterval(timer);resolve()}},20);setTimeout(()=>{clearInterval(timer);reject(Error('iframe preference not synchronized'))},3000)}));
+ await p.locator('#zaamdScreenOpen').click();await p.locator('#zaamdScreenReset').click();await p.locator('#zaamdScreenDone').click();
  assert.equal(await frame.locator('#cpuDifficultyBar').isVisible(),false);
  await frame.locator('[data-cpu-group=difficulty][data-value=GAMER]').click();
  await frame.locator('#gamerLevelButtons [data-level="3"]:not(:disabled)').waitFor();
