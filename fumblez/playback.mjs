@@ -8,7 +8,7 @@ export const PIPS = Object.freeze({
 });
 export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
 export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
-const timings={duel:260,form:420,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
+const timings={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
 export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
  const rng=seededRandom(visualSeed);
  for(const event of match.events){
@@ -37,7 +37,7 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
 }
 export function initialPlayback(configs) {
  const units={};
- for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,destroyed:false};});
+ for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,lostForms:[],destroyed:false};});
  return {units,dice:null,duel:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 export function applyFrame(state,frame) {
@@ -48,6 +48,7 @@ export function applyFrame(state,frame) {
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
   case 'duel':return {...next,duel:[e.attacker,e.defender],dice:null,highlight:e.attacker};
+  case 'form-break':return {...next,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
   case 'form':return {...next,units:update(e.unit,{form:e.form}),highlight:e.unit};
   case 'conversion':{
    const dice=state.dice,faces=dice.faces.map(x=>x?.slice()??null);
