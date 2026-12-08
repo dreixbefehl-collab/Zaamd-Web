@@ -13,7 +13,7 @@ export function frameSounds(frame,previous){
  const event=frame.event;
  if(!event)return [];
  if(event.type==='reveal')return [event.kind==='pilot'?'reveal-team':'flip'];
- const cues={form:'transform',conversion:event.to===1?'conversion-good':'conversion-bad',ability:'ability',damage:'damage',heal:'heal',destroy:'destroy',reversal:'reversal'};
+ const cues={'form-break':'form-break',form:'transform',conversion:event.to===1?'conversion-good':'conversion-bad',ability:'ability',damage:'damage',heal:'heal',destroy:'destroy',reversal:'reversal'};
  return cues[event.type]?[cues[event.type]]:[];
 }
 const patterns={
@@ -26,6 +26,7 @@ const patterns={
  'conversion-good':[[220,650,.14,.10,'triangle'],[740,1300,.19,.12,'sine',.09]],
  'conversion-bad':[[780,140,.23,.12,'triangle']],
  ability:[[480,820,.16,.10,'triangle']],
+ 'form-break':[[780,90,.24,.15,'sawtooth'],[110,45,.21,.12,'triangle',.12]],
  transform:[[140,900,.27,.10,'sawtooth']],
  damage:[[135,48,.12,.18,'triangle']],
  heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
