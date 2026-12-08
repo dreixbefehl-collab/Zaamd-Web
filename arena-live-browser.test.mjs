@@ -1,3 +1,4 @@
+import {withScreenSettings} from './screen-settings.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {rearLinePreviewPage} from './rear-line-preview.mjs';
@@ -172,7 +173,7 @@ try{
  const fixture='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><audio id="bgm" preload="none" src="original.mp3"></audio><header><div id="playerHub"><a class="db-btn">PLAYER</a></div><div id="rearLineHome">REAR LINE</div></header><nav aria-label="公開予定のコンテンツ"><article><button id="trOpen">TRAINING</button></article><article><h2>ONLINE</h2></article><article><h2>EXPECT Z ARENA</h2></article></nav><section id="trPage" hidden><div id="trLesson"></div></section></body></html>';
  let profileCalls=0;
  await context.route('**/*',async route=>{const u=new URL(route.request().url());
- if(u.origin==='https://arena.test'&&u.pathname==='/rear-home')return route.fulfill({contentType:'text/html; charset=utf-8',body:withCharacterGuide(fixture)});
+ if(u.origin==='https://arena.test'&&u.pathname==='/rear-home')return route.fulfill({contentType:'text/html; charset=utf-8',body:withScreenSettings(withCharacterGuide(fixture))});
  if(u.origin==='https://arena.test'&&u.pathname==='/mission03')return route.fulfill({contentType:'text/html; charset=utf-8',body:withCharacterGuide("<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body><script>function finish(w){if(w==='white')progressWrite('mission03');}function progressRead(k){return !!localStorage.getItem(k)}function progressWrite(k){localStorage.setItem(k,'1')}</script></body></html>",'mission03')});
  if(u.origin==='https://arena.test'&&u.pathname==='/account-api/profile'){profileCalls++;return route.fulfill({status:401,contentType:'application/json',body:'{}'})}
  return route.abort()});
@@ -180,6 +181,7 @@ try{
  assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');assert.match(await page.locator('#characterGuideAudio').getAttribute('src'),/community-04\.mp3$/);
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM OFF');
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');
+ await page.locator('#characterGuide #zaamdScreenOpen').click();await page.locator('#zaamdScreenBottom').focus();await page.keyboard.press('ArrowRight');await page.locator('#zaamdScreenDone').click();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.screen.v1')).bottom),5);await page.locator('#characterGuide #zaamdScreenOpen').click();await page.locator('#zaamdScreenReset').click();await page.locator('#zaamdScreenDone').click();
  await page.setViewportSize({width:360,height:520});
  const lines=characterGuideLines();assert.equal(lines.length,31);
  assert.deepEqual([...new Set(lines.map(l=>l.id))],['welcome','training','mission','gamer','player','chip','online','rear','arena','end']);assert.deepEqual([...new Set(characterGuideLines('training').map(l=>l.id))],['player','chip']);assert.deepEqual([...new Set(characterGuideLines('mission03').map(l=>l.id))],['gamer']);assert.ok(lines.some(l=>l.copy.includes('EXPECTかCHIP')));assert.ok(lines.every(l=>!l.copy.includes('エクスペクト')));
