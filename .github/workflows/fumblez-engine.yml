@@ -2,7 +2,7 @@ name: Fumblez engine regression
 on:
   push:
     branches: ['feature/fumblez-team-battle']
-    paths: ['fumblez/**', 'fumblez-home.mjs', 'fumblez-page.mjs', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
+    paths: ['fumblez/**', 'fumblez-home.mjs', 'fumblez-page.mjs', 'fumblez-release-content.mjs', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test fumblez/engine.test.mjs arena-broadcast.test.mjs arena-expect.test.mjs arena-start-notice.test.mjs arena-lobby.test.mjs arena-nice.test.mjs
+      - run: node --test fumblez/release.test.mjs fumblez/engine.test.mjs arena-broadcast.test.mjs arena-expect.test.mjs arena-start-notice.test.mjs arena-lobby.test.mjs arena-nice.test.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
@@ -25,6 +25,14 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: node fumblez/stage.mjs /tmp/fumblez-site
+      - run: |
+          mkdir -p /tmp/fumblez-unannounced
+          cp index.html news.html sound.html /tmp/fumblez-unannounced/
+          node fumblez/stage-release-content.mjs /tmp/fumblez-unannounced
+          ! grep -q 'news-fumblez-launch' /tmp/fumblez-unannounced/news.html
+          ! grep -q 'Fumblez1.mp3' /tmp/fumblez-unannounced/sound.html
+          node fumblez/stage.mjs /tmp/fumblez-unannounced --assets-only
+          test ! -e /tmp/fumblez-unannounced/fumblez/index.html
       - run: test -s /tmp/fumblez-site/fumblez/ui.mjs && test ! -e /tmp/fumblez-site/fumblez/arena-match.mjs
       - run: node --test fumblez/ui.test.mjs
   sound:
