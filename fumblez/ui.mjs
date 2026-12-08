@@ -1,0 +1,157 @@
+import {MACHINES,PILOTS,simulate} from './engine.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,initialPlayback,applyFrame} from './playback.mjs';
+const M={knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'};
+const P={bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'};
+const A={bull:'攻撃値＋50',fan:'相手の重複出目で1→6',oath:'6の数×50回復',gil:'DF＋50',emperor:'ダメージ直後にHP50回復',shield:'自分が6を出すと50ダメージ',sword:'あいこで50ダメージ',cannon:'相手が6を出すと50ダメージ',arkin:'自分の重複出目で6→1',ray:'相手の重複出目で50ダメージ',arts:'1の数×50攻撃加算',jake:'1の数×50回復'};
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+const blank=()=>Array.from({length:4},()=>({}));
+const key='fumblez.cpu.drafts.v1';
+let drafts={black:blank(),white:blank()},editing='white';
+try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts=saved;}catch{}
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}};
+const setError=s=>{$('error').textContent=s;};
+function select(items,current,callback){
+ const n=el('select');for(const [value,label,disabled] of items){const o=el('option',null,label);o.value=value;o.disabled=!!disabled;n.append(o);}
+ n.value=current??'';n.addEventListener('change',()=>callback(n.value));return n;
+}
+function field(name,node){const l=el('label',null,name);l.append(node);return l;}
+function allocationEditor(title,value,write,labels=['1個','2個','3個']){
+ const wrap=el('div','alloc'),head=el('div','alloc-head'),toggle=el('input');toggle.type='checkbox';toggle.checked=Array.isArray(value);toggle.setAttribute('aria-label',title+'を固定');
+ head.append(el('span',null,title),el('span',null,'固定'),toggle);wrap.append(head);
+ const box=el('div','alloc-counts'),out=el('output');wrap.append(box);
+ let vals=Array.isArray(value)?value.slice():[3,3,4];
+ const inputs=labels.map((label,i)=>{
+  const n=el('input');n.type='number';n.min='0';n.max='10';n.step='1';n.value=String(vals[i]);n.setAttribute('aria-label',title+' '+label);
+  n.addEventListener('input',()=>{vals[i]=n.value===''?NaN:Number(n.value);update();});box.append(field(label,n));return n;
+ });
+ box.append(out);
+ function update(){const valid=vals.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&vals.reduce((a,b)=>a+b,0)===10;out.textContent='合計 '+vals.reduce((a,b)=>a+b,0)+' / 10';out.classList.toggle('invalid',!valid);box.hidden=!toggle.checked;write(toggle.checked?vals.slice():null);}
+ toggle.addEventListener('change',update);box.hidden=!toggle.checked;out.textContent='合計 '+vals.reduce((a,b)=>a+b,0)+' / 10';
+ return wrap;
+}
+const permutations=[];
+function perm(prefix,rest){if(!rest.length){permutations.push(prefix);return;}for(const n of rest)perm([...prefix,n],rest.filter(x=>x!==n));}
+perm([],[0,1,2,3]);
+function renderEditor(){
+ const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing==='white'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
+ $('slots').replaceChildren();setError('');
+ team.forEach((s,i)=>{
+  const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
+  for(const [prop,names,title] of [['machine',M,'機体'],['pilot',P,'パイロット']]){
+   const occupied=new Set(team.filter((_,j)=>j!==i).map(x=>x[prop]).filter(Boolean));
+   const choices=[['','RANDOM'],...Object.entries(names).map(([k,v])=>[k,v,occupied.has(k)])];
+   const picker=select(choices,s[prop],value=>{if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
+   block.append(field(title,picker));
+  }
+  if(s.machine&&MACHINES[s.machine]){const m=MACHINES[s.machine];block.append(el('p',null,'HP '+m.hp+' / DF '+m.df+' / SP '+m.sp));}
+  if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
+  const details=el('details');details.append(el('summary',null,'戦闘設定'));
+  const targets=[['','RANDOM'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];
+  details.append(field('攻撃対象の優先順位',select(targets,s.target?.join(','),v=>{s.target=v?v.split(',').map(Number):null;save();})));
+  if(s.machine!=='knight')details.append(allocationEditor('通常ダイス配分',s.dice,v=>{s.dice=v;save();}));
+  if(!s.machine||s.machine==='knight'){
+   details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;save();},['壱式','弐式','参式']));
+   ['壱式','弐式','参式'].forEach((name,j)=>details.append(allocationEditor(name+' ダイス配分',s.formDice?.[j],v=>{s.formDice??=[null,null,null];s.formDice[j]=v;save();})));
+  }
+  block.append(details);$('slots').append(block);
+ });
+}
+$('whiteTab').onclick=()=>{editing='white';renderEditor();};
+$('blackTab').onclick=()=>{editing='black';renderEditor();};
+$('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
+let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map();
+const formNames=['壱式','弐式','参式'];
+const cardPath=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
+function cardCell(u,kind){
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp');
+ img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
+ img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,page:null});return cell;
+}
+function setupBoard(){
+ cells=new Map();$('board').replaceChildren();
+ for(let i=0;i<4;i++){
+  const b=state.units['black:'+i],w=state.units['white:'+i];
+  $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
+ }
+}
+function renderCards(frame){
+ const e=frame?.event;
+ for(const u of Object.values(state.units)){
+  for(const kind of ['pilot','machine']){
+   const c=cells.get(u.id+':'+kind);
+   const page=kind==='pilot'?PILOT_PAGES[u.pilot]:MACHINE_PAGES[u.machine][u.machine==='knight'?u.form-1:0];
+   const name=kind==='pilot'?P[u.pilot]:M[u.machine]+(u.machine==='knight'?'・'+formNames[u.form-1]:'');
+   if(c.page!==page){c.page=page;c.img.alt=name;c.img.hidden=false;c.missing.hidden=true;c.img.src=cardPath(page);}
+   c.name.textContent=name;c.cell.classList.toggle('dead',u.destroyed);
+   const pilotEvent=['conversion','ability','heal'].includes(e?.type);
+   c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
+   c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&kind==='machine');
+   if(kind==='machine')c.hp.textContent='HP '+u.hp;
+  }
+ }
+}
+function renderDice(){
+ const d=state.dice;
+ for(const side of ['black','white']){
+  const target=$(side+'Dice');target.replaceChildren();
+  const i=d?.units.findIndex(u=>u.startsWith(side+':'))??-1;
+  if(i<0||!d.faces[i])continue;
+  d.faces[i].forEach((n,j)=>{
+   const locked=d.locked[i][j],die=el('span','die'+(locked&&n===1?' critical':locked&&n===6?' fumble':''));
+   die.setAttribute('aria-label',String(n)+(locked?' 確定':' 回転中'));die.dataset.face=String(n);die.dataset.locked=String(locked);
+   for(const [x,y] of PIPS[n]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}
+   target.append(die);
+  });
+ }
+}
+const unitName=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'白':'黒')+'・'+M[u.machine]:'';};
+function statusText(f){
+ if(f.kind==='finish')return f.winner?(f.winner==='white'?'YOU':'CPU')+' WIN！':'未決着（試験上限）';
+ if(f.kind==='dice')return f.additional?'追加ダイス / EXTRA ROLL':'DICE ROLL';
+ const e=f.event;
+ switch(e.type){
+ case 'duel':return 'ROUND '+e.round+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
+ case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
+ case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to;
+ case 'ability':return P[e.pilot]+'　ABILITY';
+ case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'FUMBLE！':unitName(e.units[e.winner])+'　通常判定勝利';
+ case 'sp-check':return e.extra?'SP差　追加ダイス '+e.extra+'個':'追加ダイス不要';
+ case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
+ case 'attack':return unitName(e.from)+'　攻撃 '+e.amount;
+ case 'damage':return unitName(e.to)+'　−'+e.amount+' HP';
+ case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
+ case 'destroy':return unitName(e.unit)+'　撃破';
+ default:return '';
+ }
+}
+function render(frame){
+ renderCards(frame);
+ if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
+ if(frame)$('status').textContent=statusText(frame);
+}
+function stop(){token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function next(t){
+ if(t!==token||paused||!iterator)return;
+ const step=iterator.next();
+ if(step.done){iterator=null;return;}
+ const frame=step.value;state=applyFrame(state,frame);render(frame);
+ if(frame.kind==='finish'){$('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
+ const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
+}
+function begin(black,white){
+ let candidate;
+ try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ stop();match=candidate;state=initialPlayback(match.configs);
+ $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
+ $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
+ setupBoard();render();iterator=frames(match,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
+ timer=setTimeout(()=>next(token),200);
+}
+$('start').onclick=()=>begin(drafts.black,drafts.white);
+$('again').onclick=()=>{if(match)begin(match.configs.black,match.configs.white);};
+$('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(!paused)next(token);};
+$('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();};
+renderEditor();
