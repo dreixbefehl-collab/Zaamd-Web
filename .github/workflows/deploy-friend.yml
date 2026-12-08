@@ -18,6 +18,7 @@ on:
       - friend-worker.js
       - arena-*.mjs
       - fumblez-home.mjs
+      - fumblez-page.mjs
       - fumblez/**
       - friend-room.mjs
       - friend-match.mjs
