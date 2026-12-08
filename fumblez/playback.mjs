@@ -9,18 +9,23 @@ export const PIPS = Object.freeze({
 export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
 export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
 export const INTRO_DURATION_MS=2540;
-export function* openingFrames({reducedMotion=false}={}){
+// v1 retained for already running or archived broadcasts. New presentation is slower only; RNG/results unchanged.
+export const PRESENTATION_VERSION=2;
+export const tempoFor=version=>version===2?2.4:1;
+export const introDuration=version=>Math.round(INTRO_DURATION_MS*tempoFor(version));
+const hold=(ms,version,reduced)=>reduced?0:Math.round(ms*tempoFor(version));
+export function* openingFrames({reducedMotion=false,version=1}={}){
  for(const side of ['white','black']){
-  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:reducedMotion?0:150};
-  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:reducedMotion?0:420};
+  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:hold(150,version,reducedMotion)};
+  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:hold(420,version,reducedMotion)};
  }
- yield {kind:'intro',keys:[],label:'BATTLE START',duration:reducedMotion?0:500};
+ yield {kind:'intro',keys:[],label:'BATTLE START',duration:hold(500,version,reducedMotion)};
 }
 const timings={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
-export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
+export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}) {
  const rng=seededRandom(visualSeed);
  for(const event of match.events){
-  if(event.type!=='roll'){yield {kind:'event',event,duration:reducedMotion?0:timings[event.type]??0};continue;}
+  if(event.type!=='roll'){yield {kind:'event',event,duration:hold(timings[event.type]??0,version,reducedMotion)};continue;}
   const raw=event.raw;
   // Both sides begin rolling together. Reveal one complete side first,
   // ordered by base SP, original slot, then white. No combat RNG changes.
@@ -36,10 +41,10 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
   if(!reducedMotion){
    for(let elapsed=0;elapsed<end;elapsed+=50){
     const locked=raw.map((row,i)=>row?.map((_,j)=>elapsed>=settledAt(i,j))??null);
-    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:50};
+    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:hold(50,version,false)};
    }
   }
-  yield {kind:'dice',units:event.units,additional:event.additional,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:reducedMotion?0:250};
+  yield {kind:'dice',units:event.units,additional:event.additional,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(250,version,reducedMotion)};
  }
  yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
 }
