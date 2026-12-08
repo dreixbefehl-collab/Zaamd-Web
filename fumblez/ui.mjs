@@ -178,9 +178,15 @@ function statusText(f){
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
  case 'ability':return P[e.pilot]+'　'+(abilityCaption[e.pilot]??'能力発動');
- case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
+ case 'judge':{
+  const rows=state.dice?.faces??[],a=rows[0],b=rows[1];
+  if(e.winner===null)return a?.includes(6)&&b?.includes(6)?'双方Fumble！ 振り直し':'あいこ！ 振り直し';
+  const w=unitName(e.units[e.winner]);
+  if(e.fumble)return w+' 勝利（相手Fumble）';
+  return w+' 勝利（'+(a?.length===b?.length?'合計が小さい':'ダイス個数の相性')+'）';
+ }
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
- case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
+ case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
  case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0))+' − 防御 '+e.df+' ＝ '+e.amount;
  case 'damage':return unitName(e.to)+'　'+e.amount+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
