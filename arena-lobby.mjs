@@ -42,7 +42,7 @@ export function makeArenaPage(){
  <details id="arenaRanking" class="arena-guide"><summary>♛ EXPECT RANKING</summary><div class="arena-guide-content"><p>現在のEXPECT所持数で競おう！</p><p id="arenaRankSelf" hidden></p><ol id="arenaRankRows"></ol><p id="arenaRankStatus" role="status"></p><button id="arenaRankRefresh" type="button">ランキングを更新</button></div></details>
  <button id="arenaBack" type="button" hidden>← ARENA MENU</button><p id="arenaBackStatus" class="note" role="status" hidden>報酬を確認中です。処理が終わってから戻ってください。</p>
  <section id="practiceArea" hidden><iframe id="practiceFrame" title="CPU BATTLE" allow="autoplay" referrerpolicy="no-referrer"></iframe></section>
- <div id="pendingCpuRewardPanel" hidden><p id="pendingCpuRewardText" role="status"></p><button id="pendingCpuRewardRetry" type="button" hidden>CPU戦の報酬を再確認</button></div>
+
  <section id="arenaWatchPanel" hidden><h2>ARENA LIVE</h2><p id="arenaLiveStatus" role="status">開催状況を確認してください。</p><a id="arenaWatchLink" hidden>放送中の対戦を観戦する</a><button id="arenaLiveRefresh" type="button">開催状況を更新</button><p class="note">放送は開催条件や通信保護の状況により制限される場合があります。</p></section>
  <script>
  ${arenaRewardBridge()}
