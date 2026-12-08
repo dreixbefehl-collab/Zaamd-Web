@@ -1,4 +1,5 @@
-import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew} from './arena-release.mjs';
+import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled} from './arena-release.mjs';
+import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
 import {withScreenSettings} from './screen-settings.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
@@ -157,8 +158,21 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action;
+        if(action==='fumblez-entry'){
+          if(!fumblezEnabled(this.env))return json({error:'not_found'},404);
+          if(!session)return json({error:'forbidden'},403);
+          const {action:ignored,...entry}=input.input;
+          const result=await this.ctx.storage.transaction(async tx=>{
+            const player=sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false);
+            if(!player)return {status:403,body:{error:'forbidden'}};
+            const {cap}=await readArenaPressure(tx,now);
+            if(cap===0&&!['read','disable'].includes(entry.mode))return {status:429,body:{error:'arena_protection'}};
+            return fumblezEntryRequest(tx,player,entry,now);
+          });
+          return json(result.body,result.status);
+        }
         if(action==='cpu-entry'){
           if(!expectEnabled(this.env)||!session)return json({error:'forbidden'},403);
           const result=await this.ctx.storage.transaction(async tx=>{const player=sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false);if(!player)return {status:403,body:{error:'forbidden'}};const {cap}=await readArenaPressure(tx,now);if(cap===0&&input.input.mode!=='disable')return {status:429,body:{error:'arena_protection'}};return arenaEntryRequest(tx,player,input.input,now)});
