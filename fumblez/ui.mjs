@@ -2,7 +2,7 @@ import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
-import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,PRESENTATION_VERSION} from './playback.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
 import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
@@ -95,7 +95,7 @@ function pilotEffect(frame,id){
  if(!e||e.source!==id||state.units[id]?.destroyed)return '';
  if(e.type==='conversion')return '出目変換\n'+e.from+' → '+e.to;
  if(e.type==='heal')return 'HP回復\n+'+e.amount;
- if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+e.amount;
+ if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+displayedDamage(state,e);
  if(e.type!=='ability')return '';
  if(e.pilot==='arts'){
   const i=state.dice?.units.indexOf(e.unit),n=state.dice?.faces[i]?.filter(v=>v===1).length??0;
@@ -158,7 +158,7 @@ function renderCards(frame){
     const damage=e?.type==='damage'&&e.to===u.id,healing=e?.type==='heal'&&e.unit===u.id;
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
-    if(damage||healing)c.change.textContent=(damage?'−':'+')+e.amount;
+    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):e.amount);
     c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
@@ -219,7 +219,7 @@ function statusText(f){
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
  case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
  case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0))+' − 防御 '+e.df+' ＝ '+e.amount;
- case 'damage':return unitName(e.to)+'　'+e.amount+' ダメージ';
+ case 'damage':return unitName(e.to)+'　'+displayedDamage(state,e)+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
  default:return '';
