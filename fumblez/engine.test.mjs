@@ -409,3 +409,12 @@ test('Fumblez scheduler needs online ready owners, obeys protection and never ov
  await entryRequest(tx,players[1],{mode:'disable'},later);
  assert.equal((await tryScheduleFumblez(tx,{...args,now:later,players:lp,visits:lv})).reason,'no_pair');
 });
+
+import {openingFrames,INTRO_DURATION_MS} from './playback.mjs';
+test('shared opening reveals white then black and matches server clock',()=>{
+ const f=[...openingFrames()];
+ assert.equal(f.reduce((n,x)=>n+x.duration,0),INTRO_DURATION_MS);
+ assert.deepEqual(f.map(x=>x.keys.length),[1,1,1,1,4,1,1,1,1,4,0]);
+ assert.deepEqual(f.flatMap(x=>x.keys),['white:0:machine','white:1:machine','white:2:machine','white:3:machine',...Array.from({length:4},(_,i)=>'white:'+i+':pilot'),'black:0:machine','black:1:machine','black:2:machine','black:3:machine',...Array.from({length:4},(_,i)=>'black:'+i+':pilot')]);
+ assert.ok([...openingFrames({reducedMotion:true})].every(x=>x.duration===0));
+});
