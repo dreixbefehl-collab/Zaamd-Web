@@ -170,6 +170,34 @@ test('Soldier and Guard selectable three times on either team, fourth blocked',a
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('ARENA editor uses explicit server save and readiness without overwriting draft',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ let entry={version:1,ready:false,team:[{machine:'guard'},{},{},{}],revision:1,updatedAt:0},calls=[];
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1">')});});
+  await page.route('**/arena-api',async route=>{
+   const request=route.request().postDataJSON();calls.push(request);
+   if(request.mode!=='read'){entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};}
+   await route.fulfill({json:entry});
+  });
+  await page.goto(base+'/index.html');
+  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  const slot=page.locator('#slots .slot').first().locator('select').first();
+  assert.equal(await slot.inputValue(),'');
+  await page.locator('#entryLoad').click();assert.equal(await slot.inputValue(),'guard');
+  await slot.selectOption('soldier');assert.equal(calls.length,1);
+  await page.locator('#entryEnable').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  assert.equal(entry.team[0].machine,'soldier');assert.equal(calls.at(-1).mode,'enable');
+  await page.reload();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  await slot.selectOption('king');assert.equal(entry.team[0].machine,'soldier');
+  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent.includes('一致'));
+  assert.equal(entry.team[0].machine,'king');assert.equal(entry.ready,true);
+  await page.locator('#entryDisable').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(entry.ready,false);
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
