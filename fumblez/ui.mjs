@@ -163,6 +163,29 @@ function renderCards(frame){
   }
  }
 }
+// Two fixed-position callouts. Only a newly settled special face (or conversion)
+// may trigger a fresh flash; rolling ticks never restart it.
+const diceCalls=el('div','dice-callouts'),diceCallCells={};
+diceCalls.id='diceCallouts';diceCalls.setAttribute('aria-hidden','true');
+for(const side of ['black','white']){
+ const call=el('div','dice-callout');call.dataset.side=side;call.hidden=true;
+ diceCalls.append(call);diceCallCells[side]=call;
+}
+$('battle').append(diceCalls);
+let diceCallSequence=0;
+function clearDiceCalls(){
+ for(const call of Object.values(diceCallCells)){call.hidden=true;call.classList.remove('dice-callout-pop');}
+}
+function flashDiceCall(side,specials){
+ if(!specials.length)return;
+ const call=diceCallCells[side],kind=specials[0]===1?'critical':'fumble';
+ const same=specials.every(n=>n===specials[0]);
+ call.textContent=same?(kind==='critical'?'Critical！':'Fumble！')+(specials.length>1?' ×'+specials.length:''):'Critical！ / Fumble！';
+ call.dataset.kind=same?kind:'mixed';call.dataset.sequence=String(++diceCallSequence);
+ const speed=document.body.classList.contains('spectating')?1:Math.max(1,Number($('speed').value)||1);
+ call.style.setProperty('--call-time',Math.max(180,680/speed)+'ms');
+ call.hidden=false;call.classList.remove('dice-callout-pop');void call.offsetWidth;call.classList.add('dice-callout-pop');
+}
 function renderDice(){
  const d=state.dice;
  for(const side of ['black','white']){
@@ -174,6 +197,7 @@ function renderDice(){
   // Keep each DOM die through successive frames so the impact animation
   // runs once on lock instead of restarting every animation tick.
   while(target.children.length>row.length)target.lastChild.remove();
+  const specials=[];
   row.forEach((n,j)=>{
    let wrap=target.children[j];
    if(!wrap){wrap=el('span','die-wrap');wrap.append(el('span','die'),el('span','die-call'));target.append(wrap);}
@@ -186,12 +210,13 @@ function renderDice(){
    die.classList.toggle('waiting',n===null);
    die.classList.toggle('rolling',!locked&&n!==null);
    if(!locked)die.classList.remove('settle-flash');
-   if(fresh||converted){die.classList.remove('settle-flash');void die.offsetWidth;die.classList.add('settle-flash');}
+   if(fresh||converted){die.classList.remove('settle-flash');void die.offsetWidth;die.classList.add('settle-flash');if(n===1||n===6)specials.push(n);}
    die.setAttribute('aria-label',n===null?'順番待ち':String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));
    if(die.dataset.face!==String(n)){die.replaceChildren();for(const [x,y] of PIPS[n]??[]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}}
    die.dataset.face=String(n);die.dataset.locked=String(locked);
    label.className='die-call'+(n===1?' critical-text':n===6?' fumble-text':'');label.textContent=call;
   });
+  flashDiceCall(side,specials);
  }
 }
 const unitName=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'白':'黒')+'・'+M[u.machine]:'';};
@@ -294,11 +319,12 @@ function renderAnnouncement(frame){
 }
 const abilityCaption={arts:'攻撃値加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
 function render(frame){
+ if(frame?.kind!=='dice'&&frame?.event?.type!=='conversion')clearDiceCalls();
  renderShowcase(frame);renderCards(frame);renderPower(frame);renderAnnouncement(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
-function stop(){renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
