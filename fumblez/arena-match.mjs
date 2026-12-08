@@ -22,7 +22,7 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
   if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=f.duration;}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
- const match={id,kind:'FUMBLEZ',presentationVersion:PRESENTATION_VERSION,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1300,
+ const match={id,kind:'FUMBLEZ',presentationVersion:PRESENTATION_VERSION,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800,
   owners:Object.fromEntries(sides.map(s=>[s,pair[s].owner])),
   profiles:Object.fromEntries(sides.map(s=>[s,arenaProfile(players.find(p=>p.id===pair[s].owner))])),
   cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot}))])),
