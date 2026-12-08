@@ -87,7 +87,7 @@ try{
  assert.ok(move);
  await cell(black,34-move.a).click();
  await cell(black,34-move.b).click();
- await black.getByRole("button",{name:"移動",exact:true}).click();
+
  await black.waitForFunction(()=>presentationBattle?.lastAction?.kind==="move");if(rooms[code].game.battle.lastAction.dialogue){assert.equal(await black.locator(".zaamd-effect-layer").count(),0);assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0)}await black.locator(".zaamd-effect-layer").waitFor();assert.equal(await black.locator(".zaamd-pilot-dialogue").count(),0);
  await black.getByText("相手の手番",{exact:true}).waitFor();
  await white.evaluate(()=>{if(!busy&&game?.battle?.revision===1)void run("status")});await white.getByText("自分の手番",{exact:true}).waitFor();
@@ -113,12 +113,12 @@ try{
  for(const [page,offset] of [[white,false],[black,true]]){for(const [i,label] of [[10,"制圧：砲 Lv2"],[29,"合流：剣 Lv3"]]){const mark=cell(page,offset?34-i:i).locator(".under");assert.equal(await mark.textContent(),label);assert.ok(await mark.isVisible());assert.ok(await mark.evaluate(e=>e.scrollWidth<=e.clientWidth+1));}}
  await cell(white,22).click();
  const acc=legal(em).find(a=>a.kind==="accelerate"&&a.c!==null);assert.ok(acc);
- await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();
+ await white.getByRole("button",{name:"加速",exact:true}).click();assert.ok(await white.getByText("加速：1回目の移動先を選択",{exact:true}).isVisible());await cell(white,acc.b).click();
  assert.ok(await white.getByText("加速：2回目の移動先を光っているマスから選択",{exact:true}).isVisible());
  assert.equal(rooms[code].game.battle.revision,20);
  assert.match(await cell(white,acc.c).getAttribute("class"),/target/);
  await white.getByRole("button",{name:"取消（まだ行動していません）",exact:true}).click();assert.equal(rooms[code].game.battle.revision,20);
- await cell(white,22).click();await cell(white,acc.b).click();await white.getByRole("button",{name:"加速",exact:true}).click();await cell(white,acc.c).click();
+ await cell(white,22).click();await white.getByRole("button",{name:"加速",exact:true}).click();await cell(white,acc.b).click();await cell(white,acc.c).click();
  await white.getByText("相手の手番",{exact:true}).waitFor();assert.equal(rooms[code].game.battle.cells[acc.c].at(-1).k,"emperor");
  await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
  // Core revival: select piece before destination; a tap alone never consumes the core.
