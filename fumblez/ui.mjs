@@ -1,3 +1,4 @@
+import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,initialPlayback,applyFrame} from './playback.mjs';
@@ -11,6 +12,12 @@ try{bgmEnabled=localStorage.getItem('fumblez.bgm')!=='off';}catch{}
 function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
 $('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;try{localStorage.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
 syncBgm();
+const se=createBattleSe();
+let seEnabled=true,previousFrame=null;
+try{seEnabled=localStorage.getItem('fumblez.se')!=='off';}catch{}
+function syncSe(){se.setEnabled(seEnabled);$('seToggle').textContent=seEnabled?'SE ON':'SE OFF';$('seToggle').setAttribute('aria-pressed',String(seEnabled));}
+$('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock();};
+syncSe();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const blank=()=>Array.from({length:4},()=>({}));
 const key='fumblez.cpu.drafts.v1';
@@ -139,19 +146,19 @@ function render(frame){
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
-function stop(){bgm.stop();token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){bgm.stop();se.stop();previousFrame=null;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
  if(step.done){iterator=null;return;}
- const frame=step.value;state=applyFrame(state,frame);render(frame);
+ const frame=step.value;state=applyFrame(state,frame);render(frame);for(const cue of frameSounds(frame,previousFrame))se.play(cue);previousFrame=frame;
  if(frame.kind==='finish'){bgm.stop();$('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function begin(black,white){
  let candidate;
  try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
- stop();bgm.start();match=candidate;state=initialPlayback(match.configs);
+ stop();se.unlock();bgm.start();match=candidate;state=initialPlayback(match.configs);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
  setupBoard();render();iterator=frames(match,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
@@ -159,6 +166,6 @@ function begin(black,white){
 }
 $('start').onclick=()=>begin(drafts.black,drafts.white);
 $('again').onclick=()=>{if(match)begin(match.configs.black,match.configs.white);};
-$('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(!paused)next(token);};
+$('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
 $('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();};
 renderEditor();
