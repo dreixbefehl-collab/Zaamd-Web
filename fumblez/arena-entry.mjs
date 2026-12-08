@@ -27,11 +27,11 @@ export function normalizeDraft(input){
 }
 export async function entryRequest(tx,player,input,now){
  if(!player?.id)return {status:403,body:{error:'forbidden'}};
- if(!validKeys(input,['mode','team'])||!['read','save','enable','disable'].includes(input.mode)||('team' in input&&input.mode!=='save'))return {status:400,body:{error:'invalid_input'}};
+ if(!validKeys(input,['mode','team'])||!['read','save','enable','disable'].includes(input.mode)||('team' in input&&!['save','enable'].includes(input.mode)))return {status:400,body:{error:'invalid_input'}};
  const key=entryKey(player.id),old=await tx.get(key),prior=old??{version:ENTRY_VERSION,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0};
  if(input.mode==='read')return {status:200,body:prior};
  let team=prior.team;
- if(input.mode==='save'){try{team=normalizeDraft(input.team);}catch(e){return {status:400,body:{error:e.message}}}}
+ if(input.mode==='save'||input.mode==='enable'&&Object.hasOwn(input,'team')){try{team=normalizeDraft(input.team);}catch(e){return {status:400,body:{error:e.message}}}}
  const ready=input.mode==='enable'?true:input.mode==='disable'?false:prior.ready;
  if(ready===prior.ready&&JSON.stringify(team)===JSON.stringify(prior.team))return {status:200,body:prior};
  const next={version:ENTRY_VERSION,ready,team,revision:prior.revision+1,updatedAt:now};
