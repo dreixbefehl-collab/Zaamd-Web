@@ -485,6 +485,9 @@ try{
     await sp.waitForFunction(()=>document.getElementById('lcBoard').children.length===35);
     assert.equal(await sp.locator('#missionIntro').isVisible(),false,path+' intro dismissed');
     assert.ok(await sp.locator('#lcBoard').isVisible(),path+' playable board visible');
+    await sp.waitForFunction(()=>{const p=document.getElementById('lcPage'),b=document.getElementById('lcBoard');return p.style.getPropertyValue('--learning-board')&&b.getBoundingClientRect().width>=310});
+    const missionFit=await sp.locator('#lcBoard').evaluate(el=>({width:el.getBoundingClientRect().width,viewport:innerWidth}));console.log('Mission actual battle layout',path,missionFit);
+    assert.equal(await sp.locator('.compact-mission-meta #lcBack').count(),1);
     assert.equal(await sp.locator('#zaamdScreenOpen').count(),1);assert.ok(await sp.locator('#zaamdScreenOpen').isVisible());
     console.log('Mission browser start:',path,'effects blocked:',blocked);
 
@@ -517,7 +520,8 @@ try{
    const metrics=await lp.evaluate(({boardId,actionsId})=>{const b=document.getElementById(boardId).getBoundingClientRect(),a=document.getElementById(actionsId).getBoundingClientRect(),cell=document.getElementById(boardId).firstElementChild.getBoundingClientRect();return {width:b.width,top:b.top,bottom:b.bottom,actionsTop:a.top,actionsBottom:a.bottom,height:innerHeight,cellW:cell.width,cellH:cell.height,scrollWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth}}, {boardId,actionsId});
    assert.ok(metrics.width>=minWidth,JSON.stringify(metrics));assert.ok(metrics.top>=0&&metrics.bottom<=metrics.actionsTop+1&&metrics.actionsBottom<=metrics.height+2,JSON.stringify(metrics));assert.ok(Math.abs(metrics.cellW-metrics.cellH)<2,JSON.stringify(metrics));assert.ok(metrics.scrollWidth<=metrics.viewportWidth+1,JSON.stringify(metrics));
   }
-  for(const file of files)await verifyLayout('/rear-mission/'+file,'lcBoard','lcActions',300);
+  for(const file of files){await verifyLayout('/rear-mission/'+file,'lcBoard','lcActions',320);assert.equal(await lp.locator('.compact-mission-meta #lcBack').count(),1);assert.equal(await lp.locator('.compact-mission-meta [data-guide="mission"]').count(),1);assert.equal(await lp.locator('.compact-mission-meta #missionWatchNotice').count(),1);}
+  await lp.setViewportSize({width:360,height:740});await verifyLayout('/rear-mission/mission02.html','lcBoard','lcActions',310);
   await verifyLayout('/rear-home','trBoard','trActions',300);
   assert.equal(await lp.locator('.compact-training-tools #bgmToggle').count(),1);assert.equal(await lp.locator('.compact-training-tools #trBack').count(),1);
   await lp.evaluate(()=>document.getElementById('trLesson').hidden=true);await lp.waitForFunction(()=>document.getElementById('bgmToggle').parentElement.tagName==='MAIN');assert.equal(await lp.locator('#trPage>#trBack').count(),1);
