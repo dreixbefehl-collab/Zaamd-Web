@@ -2,7 +2,7 @@ import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
-import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,initialPlayback,applyFrame} from './playback.mjs';
+import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame} from './playback.mjs';
 const M={knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'};
 const P={bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'};
 const A={bull:'攻撃値＋50',fan:'相手の重複出目で1→6',oath:'6の数×50回復',gil:'DF＋50',emperor:'ダメージ直後にHP50回復',shield:'自分が6を出すと50ダメージ',sword:'あいこで50ダメージ',cannon:'相手が6を出すと50ダメージ',arkin:'自分の重複出目で6→1',ray:'相手の重複出目で50ダメージ',arts:'1の数×50攻撃加算',jake:'1の数×50回復'};
@@ -175,11 +175,7 @@ function next(t){
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function* fullPlayback(m,reduced){
- for(const side of ['white','black']){
-  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:reduced?0:150};
-  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:reduced?0:420};
- }
- yield {kind:'intro',keys:[],label:'BATTLE START',duration:reduced?0:500};
+ yield* openingFrames({reducedMotion:reduced});
  revealed=null;
  for(const f of frames(m,{reducedMotion:reduced})){
   if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:800};
@@ -236,7 +232,7 @@ const watchMode=document.body.dataset.arenaWatch==='1';
 if(watchMode)startWatch();else{renderEditor();if(entryEnabled)entryAction('read');}
 function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let cursor=0,configs=null,profiles=null,watchTimer=null,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
+ let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
  const request=async(input)=>{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({...input,id})});const data=await r.json();if(!r.ok)throw Error(data.error||'通信エラー');return data;};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const schedule=ms=>{clearTimeout(watchTimer);if(!finished&&!stopping&&!document.hidden)watchTimer=setTimeout(()=>void poll(),Math.max(100,ms));};
@@ -258,24 +254,48 @@ function startWatch(){
   clearInterval(clock);clock=setInterval(tick,250);tick();
  }
  function init(d){
-  configs=d.cards;profiles=d.profiles;state=initialPlayback(configs);revealed=null;setupBoard();render();
+  configs=d.cards;profiles=d.profiles;state=initialPlayback(configs);revealed=d.phase==='intro'?new Set():null;setupBoard();render();
   const labels=document.querySelectorAll('.teams strong');labels[0].textContent=profiles.black.name+' / BLACK';labels[1].textContent=profiles.white.name+' / WHITE';
   $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');
   $('exit').textContent='ARENAへ';$('exit').onclick=()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();location.href=location.origin+'/arena';};
   $('pause').hidden=true;$('again').hidden=true;$('watchRefresh').hidden=true;
+ }
+ async function revealOpening(d){
+  if(openingDone)return;
+  openingDone=true;
+  if(d.phase!=='intro'||reduced){revealed=null;render();return;}
+  const elapsed=Math.max(0,d.serverNow-d.startedAt),at=performance.now()-elapsed;
+  let offset=0;
+  for(const frame of openingFrames()){
+   if(stopping)return;
+   const delay=at+offset-performance.now();
+   if(delay>0&&!document.hidden)await wait(delay);
+   if(stopping)return;
+   for(const k of frame.keys){revealed.add(k);if(delay>0)cells.get(k).cell.classList.add('flip-in');}
+   render(frame);
+   if(delay>0&&!document.hidden&&frame.cue)se.play(frame.cue);
+   offset+=frame.duration;
+  }
+  revealed=null;render();
  }
  async function applyEvents(d){
   if(!configs)init(d);
   const items=d.events??[];
   if(items.length&&!started){started=true;hidePrediction();$('status').textContent='BATTLE START';}
   const elapsed=d.serverNow-d.startsAt;
-  const quick=reduced||document.hidden||!cursor&&elapsed>8000;
-  const battle={configs,events:items.map(x=>x.event)};
-  for(const frame of frames(battle,{reducedMotion:quick})){
-   if(stopping||frame.kind==='finish')break;
-   state=applyFrame(state,frame);render(frame);
-   if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration));}
-   previousFrame=frame;
+  const received=performance.now();
+  for(const item of items){
+   if(stopping)return;
+   const lag=elapsed+performance.now()-received-item.at;
+   const quick=reduced||document.hidden||lag>16000;
+   if(item.event.type==='roll')previousFrame=null;
+   for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick})){
+    if(stopping)return;
+    if(frame.kind==='finish')break;
+    state=applyFrame(state,frame);render(frame);
+    if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration));}
+    previousFrame=frame;
+   }
   }
   cursor=d.nextCursor;
   if(d.phase==='finished'&&d.winner){
@@ -288,16 +308,18 @@ function startWatch(){
  async function poll(){
   if(busy||finished||stopping||document.hidden)return;busy=true;$('watchRefresh').hidden=true;
   try{
-   const d=await request({action:configs?'fumblez-view':'intro',...(configs?{cursor}:{})});
+   const requestedAt=performance.now();
+   const d=await request({action:'fumblez-view',cursor});
    if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
    if(!configs)init(d);
-   const remaining=d.startsAt-d.serverNow;
+   await revealOpening(d);
+   const remaining=d.startsAt-d.serverNow-(performance.now()-requestedAt);
    if(remaining>0){
     $('status').textContent='開戦まで '+Math.ceil(remaining/1000)+' 秒';
-    if(d.phase==='intro'){busy=false;schedule(d.introAt-d.serverNow+50);return;}
-    if(!skipped&&!d.prediction){const p=await request({action:'intro'});prediction(p.prediction,p.startsAt-p.serverNow);}else prediction(d.prediction,remaining);
+    if(d.phase==='intro'){schedule(d.introAt-d.serverNow-(performance.now()-requestedAt)+50);return;}
+    if(!skipped){const p=await request({action:'intro'});prediction(p.prediction,p.startsAt-p.serverNow);}
     schedule(remaining+100);
-   }else{hidePrediction();await applyEvents(d);if(!finished)schedule(6000);}
+   }else{hidePrediction();await applyEvents(d);if(!finished)schedule(Math.max(1000,8000-(performance.now()-requestedAt)));}
   }catch(e){$('status').textContent='放送確認：'+e.message;$('watchRefresh').hidden=false;}
   finally{busy=false;}
  }
