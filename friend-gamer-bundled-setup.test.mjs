@@ -69,6 +69,11 @@ try{
  await p.waitForFunction(()=>document.documentElement.scrollHeight<=innerHeight+2);
  assert.ok(await frame.locator('#zaamdScreenOpen').isVisible());
  assert.ok(await p.locator('#cancelMatch').isVisible());
+ await frame.locator('#zaamdScreenOpen').click();
+ const fullSupported=await p.evaluate(()=>!!(document.fullscreenEnabled&&document.documentElement.requestFullscreen));
+ assert.equal(await frame.locator('#zaamdScreenFull').isVisible(),fullSupported);
+ await frame.locator('#zaamdScreenDone').click();
+
 
  const fit=await f.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return {width:b.width,height:b.height,mainWidth:m.width,mainHeight:m.height,frameHeight:innerHeight}});
  assert.equal(await frame.locator('#pboard>button').count(),35);
