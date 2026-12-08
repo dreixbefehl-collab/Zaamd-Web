@@ -11,6 +11,7 @@
 <header><a href="../index.html" aria-label="交流サイトへ戻る">‹ HOME</a><strong>FUMBLEZ</strong><button id="bgmToggle" type="button" aria-pressed="true" title="BGM ON/OFF">BGM ON</button><button id="seToggle" type="button" aria-pressed="true" title="SE ON/OFF">SE ON</button></header>
 <section id="editor">
 <h1>TEAM EDIT</h1>
+<nav class="reference-nav" aria-label="ゲームガイド"><button id="openRule" type="button">RULE</button><button id="openCards" type="button">CARD LIST</button></nav>
 <p>こだわる項目だけ設定。未指定の項目はランダムに決まります。士・衛はそれぞれ最大3機、その他の機体とパイロットは各1枚まで。</p>
 <div class="tabs"><button id="whiteTab" type="button" aria-pressed="true">YOU / WHITE</button><button id="blackTab" type="button" aria-pressed="false">CPU / BLACK</button></div>
 <div id="slots"></div>
@@ -18,6 +19,8 @@
 <p id="error" role="alert"></p>
 <div class="editor-actions"><button id="reset" type="button">このチームをランダムに</button><button id="start" type="button" class="gold">BATTLE START</button></div>
 </section>
+<section id="reference" hidden><div class="reference-heading"><h1 id="referenceTitle"></h1><button id="referenceBack" type="button">編成へ戻る</button></div><div id="referenceContent"></div></section>
+<dialog id="cardDetail"><button id="cardDetailClose" type="button">閉じる ×</button><img id="cardDetailImage" alt=""><p id="cardDetailText"></p></dialog>
 <section id="battle" hidden>
 <div class="teams"><strong>CPU / BLACK</strong><strong>YOU / WHITE</strong></div>
 <div id="board" aria-label="黒白4機ずつのチーム"></div><div id="victory" role="status" hidden><div class="victory-banner"><small>F U M B L E Z</small><strong id="victoryTeam"></strong><b>VICTORY</b><span id="victoryName"></span><small id="watchReceipt" hidden></small><small id="survivors"></small></div></div>
