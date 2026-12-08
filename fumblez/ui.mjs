@@ -77,11 +77,11 @@ let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=ne
 const formNames=['壱式','弐式','参式'];
 const cardPath=cardImage;
 function cardCell(u,kind){
- const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change');change.hidden=true;
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change'),ability=el('span','pilot-effect');change.hidden=true;ability.hidden=true;
  img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
  img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
- cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change);
- cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,page:null});return cell;
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change);else cell.append(ability);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,ability,page:null});return cell;
 }
 function setupBoard(){
  cells=new Map();$('board').replaceChildren();
@@ -89,6 +89,19 @@ function setupBoard(){
   const b=state.units['black:'+i],w=state.units['white:'+i];
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
  }
+}
+function pilotEffect(frame,id){
+ const e=frame?.event;
+ if(!e||e.source!==id||state.units[id]?.destroyed)return '';
+ if(e.type==='conversion')return '出目変換\n'+e.from+' → '+e.to;
+ if(e.type==='heal')return 'HP回復\n+'+e.amount;
+ if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+e.amount;
+ if(e.type!=='ability')return '';
+ if(e.pilot==='arts'){
+  const i=state.dice?.units.indexOf(e.unit),n=state.dice?.faces[i]?.filter(v=>v===1).length??0;
+  return '攻撃値\n+'+n*50;
+ }
+ return abilityCaption[e.pilot]??'能力発動';
 }
 function renderCards(frame){
  const e=frame?.event,finished=frame?.kind==='finish'||frame?.kind==='silence';
@@ -123,7 +136,25 @@ function renderCards(frame){
    if(activating&&['ability','conversion'].includes(e.type)&&frame.duration>0){
     void c.cell.offsetWidth;c.cell.classList.add('pilot-burst');
    }
+   if(kind==='pilot'){
+    // Explain the actual activated pilot, including effects shared with adjacent units.
+    const effect=pilotEffect(frame,u.id);
+    c.ability.hidden=!effect;
+    c.ability.textContent=effect;
+    c.ability.dataset.tone=e?.type==='conversion'&&e.to===6?'bad':'good';
+   }
    if(kind==='machine'){
+    c.cell.classList.remove('attack-lunge');
+    if(e?.type==='attack'&&e.from===u.id&&frame.duration>0){
+     const other=cells.get(e.to+':machine')?.cell;
+     if(other){
+      const dx=other.offsetLeft-c.cell.offsetLeft,dy=other.offsetTop-c.cell.offsetTop,len=Math.hypot(dx,dy)||1;
+      c.cell.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');
+      c.cell.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');
+      c.cell.style.setProperty('--lunge-time',Math.min(780,frame.duration/Math.max(1,Number($('speed').value)||1))+'ms');
+      void c.cell.offsetWidth;c.cell.classList.add('attack-lunge');
+     }
+    }
     const damage=e?.type==='damage'&&e.to===u.id,healing=e?.type==='heal'&&e.unit===u.id;
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
@@ -198,7 +229,7 @@ function statusText(f){
 const power=el('div','power-readout');power.id='powerReadout';
 const powerCells={};
 for(const side of ['black','white']){
- const box=el('div','power-side '+side),label=el('span','power-label','攻撃力'),value=el('strong','power-number','—'),bonus=el('span','power-bonus','');
+ const box=el('div','power-side '+side),label=el('span','power-label','攻撃値'),value=el('strong','power-number','—'),bonus=el('span','power-bonus','');
  box.append(label,value,bonus);power.append(box);powerCells[side]={box,value,bonus};
 }
 $('combat').insertBefore(power,$('dice'));
@@ -219,6 +250,32 @@ function renderPower(frame){
 const announcement=el('div','battle-announcement');
 announcement.id='battleAnnouncement';announcement.hidden=true;
 $('battle').append(announcement);
+// The focus layer is outside the board grid, so all sixteen cells stay fixed.
+const showcase=el('div','form-showcase'),showcaseCards=el('div','form-showcase-cards');
+const priorForm=el('img','form-prior'),nextForm=el('img','form-next');
+showcase.id='formShowcase';showcase.hidden=true;showcase.setAttribute('aria-hidden','true');
+priorForm.alt='';nextForm.alt='';showcaseCards.append(priorForm,nextForm);
+showcase.append(showcaseCards);$('battle').append(showcase);
+const formAssets=[13,14,15].map(p=>{const img=new Image();img.src=cardPath(p);return img;});
+function renderShowcase(frame){
+ const e=frame?.event,active=e?.type==='form'||e?.type==='form-break';
+ if(!active){
+  showcase.hidden=true;showcase.classList.remove('showcase-play');
+  if(announcement.parentElement===showcase)$('battle').append(announcement);
+  return;
+ }
+ const old=cells.get(e.unit+':machine')?.page??MACHINE_PAGES.knight[(e.lost??1)-1];
+ const newPage=MACHINE_PAGES.knight[state.units[e.unit].form-1];
+ priorForm.src=cardPath(old);nextForm.src=cardPath(newPage);
+ showcase.dataset.kind=e.type;showcase.dataset.unit=e.unit;
+ const board=$('board').getBoundingClientRect(),battle=$('battle').getBoundingClientRect();
+ showcase.style.top=(board.top-battle.top)+'px';showcase.style.height=board.height+'px';
+ const speed=document.body.classList.contains('spectating')?1:Math.max(1,Number($('speed').value)||1);
+ showcase.style.setProperty('--form-time',Math.max(1,frame.duration/speed)+'ms');
+ showcase.append(announcement);showcase.hidden=false;
+ showcase.classList.remove('showcase-play');void showcase.offsetWidth;
+ if(frame.duration>0)showcase.classList.add('showcase-play');
+}
 function renderAnnouncement(frame){
  const e=frame?.event;let message='',kind='';
  if(frame?.kind==='intro'&&frame.label==='BATTLE START'){message='BATTLE START';kind='start';}
@@ -235,13 +292,13 @@ function renderAnnouncement(frame){
  }
  if(!message){announcement.textContent='';announcement.dataset.kind='';}
 }
-const abilityCaption={arts:'Critical加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
+const abilityCaption={arts:'攻撃値加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
 function render(frame){
- renderCards(frame);renderPower(frame);renderAnnouncement(frame);
+ renderShowcase(frame);renderCards(frame);renderPower(frame);renderAnnouncement(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
-function stop(){announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
