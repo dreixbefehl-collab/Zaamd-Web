@@ -493,11 +493,11 @@ try{
     if(!blocked){
      const widths=await sp.evaluate(async()=>{
       const board=document.getElementById('lcBoard'),actions=document.getElementById('lcActions');
-      const measure=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(board.getBoundingClientRect().width)))));
+      const measure=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve({width:board.getBoundingClientRect().width,top:board.getBoundingClientRect().top,scroll:scrollY})))));
       const initial=await measure(),extra=document.createElement('div');extra.style.cssText='height:70px;flex:0 0 100%';extra.textContent='command height variation fixture';actions.append(extra);
       const expanded=await measure();extra.remove();const restored=await measure();return [initial,expanded,restored];
      });
-     assert.ok(widths.every(v=>Math.abs(v-widths[0])<1),JSON.stringify({path,widths}));
+     assert.ok(widths.every(v=>Object.keys(v).every(k=>Math.abs(v[k]-widths[0][k])<1)),JSON.stringify({path,widths}));
      console.log('MISSION board width audit',path,JSON.stringify(widths));
     }
     if(!blocked){
@@ -581,11 +581,11 @@ try{
    await tp.waitForFunction(()=>document.getElementById('trLesson').style.getPropertyValue('--learning-board')&&document.getElementById('trBoard').children.length===35);
    assert.equal(await tp.locator('#trLesson #zaamdScreenOpen').count(),1);
    if(viewport.width===393){await tp.locator('#zaamdScreenOpen').click();await tp.locator('#zaamdScreenBottom').focus();await tp.keyboard.press('ArrowRight');await tp.locator('#zaamdScreenDone').click();assert.equal(await tp.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.screen.v1')).bottom),5);await tp.locator('#zaamdScreenOpen').click();await tp.locator('#zaamdScreenReset').click();await tp.locator('#zaamdScreenDone').click();}
-   const trainingWidths=[];
+   const trainingWidths=[],trainingTops=[];
    async function fitTraining(){
     await tp.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
-    const m=await tp.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),b=rect('trBoard'),g=rect('trText'),a=rect('trActions'),h=rect('trHint'),t=rect('trLesson'),c=document.getElementById('trBoard').firstElementChild.getBoundingClientRect();return {board:b.width,top:t.top,bottom:Math.max(a.bottom,g.bottom,b.bottom,h.height?h.bottom:0),boardBottom:b.bottom,guideTop:g.top,guideBottom:g.bottom,actionsTop:a.top,viewport:visualViewport.height,scrollY,cellW:c.width,cellH:c.height}});
-    trainingWidths.push(m.board);
+    const m=await tp.evaluate(()=>{const mScroll=()=>scrollY,rect=id=>document.getElementById(id).getBoundingClientRect(),b=rect('trBoard'),g=rect('trText'),a=rect('trActions'),h=rect('trHint'),t=rect('trLesson'),c=document.getElementById('trBoard').firstElementChild.getBoundingClientRect();return {board:b.width,boardTop:b.top+mScroll(),top:t.top,bottom:Math.max(a.bottom,g.bottom,b.bottom,h.height?h.bottom:0),boardBottom:b.bottom,guideTop:g.top,guideBottom:g.bottom,actionsTop:a.top,viewport:visualViewport.height,scrollY,cellW:c.width,cellH:c.height}});
+    trainingWidths.push(m.board);trainingTops.push(m.boardTop);
     assert.ok(m.board>=199&&m.top>=-1&&m.boardBottom<=m.guideTop+1&&m.guideBottom<=m.actionsTop+1&&m.bottom<=m.viewport+3&&m.scrollY<=1&&Math.abs(m.cellW-m.cellH)<2,JSON.stringify({viewport,...m}));
    }
    for(let i=0;i<lessonMoves.length;i++){
@@ -598,7 +598,7 @@ try{
    await tp.locator('#trBack').tap();await tp.locator('#trHub').waitFor();await tp.waitForFunction(()=>document.getElementById('bgmToggle').parentElement.tagName==='MAIN');
    await tp.locator('#trBack').tap();await tp.locator('#trOpen').waitFor();
    assert.ok(trainingWidths.every(v=>Math.abs(v-trainingWidths[0])<1),JSON.stringify({viewport,trainingWidths}));
-   assert.deepEqual(errs,[]);console.log('Full TRAINING lesson and viewport fit:',viewport.width,viewport.height);console.log('TRAINING board width audit',viewport.width,viewport.height,JSON.stringify({min:Math.min(...trainingWidths),max:Math.max(...trainingWidths),distinct:[...new Set(trainingWidths)]}));
+   assert.deepEqual(errs,[]);console.log('Full TRAINING lesson and viewport fit:',viewport.width,viewport.height);console.log('TRAINING board width audit',viewport.width,viewport.height,JSON.stringify({min:Math.min(...trainingWidths),max:Math.max(...trainingWidths),distinct:[...new Set(trainingWidths)],topMin:Math.min(...trainingTops),topMax:Math.max(...trainingTops)}));
   }finally{await tc.close()}
  }
  // Watch navigation, full read-only board, and match-end handling.
