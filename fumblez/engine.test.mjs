@@ -138,7 +138,7 @@ test('playback conversion and conditional ordering, immediate emperor interrupt,
  console.log({conversions,interrupts,additional,reversals,attacks,pilots:[...seen]});
 });
 
-import {frames,initialPlayback,applyFrame,PIPS,PILOT_PAGES,MACHINE_PAGES} from './playback.mjs';
+import {frames,initialPlayback,applyFrame,displayedDamage,PIPS,PILOT_PAGES,MACHINE_PAGES} from './playback.mjs';
 test('animated dice reveal left to right and final playback exactly matches simulation',()=>{
  assert.deepEqual(Object.keys(PIPS).map(n=>PIPS[n].length),[1,2,3,4,5,6]);
  assert.deepEqual([...Object.values(PILOT_PAGES),...Object.values(MACHINE_PAGES).flat()].sort((a,b)=>a-b),Array.from({length:22},(_,i)=>i+1));
@@ -640,4 +640,26 @@ test('displayed attack power tracks settled ones, conversions, Arts and extra ro
   }
  }
  assert.ok(attacks>0&&extra>0&&converted>0&&arts>0);
+});
+
+test('full hit damage remains visible even when remaining HP is lower',()=>{
+ for(const version of [1,2]){
+  let overkill=0;
+  for(let seed=1;seed<=15;seed++){
+   const m=simulate([],[],{seed});let state=initialPlayback(m.configs),last=null;
+   for(const f of frames(m,{version,reducedMotion:true})){
+    const e=f.event;
+    if(e?.type==='attack')last=e;
+    if(e?.type==='damage'){
+     const hp=state.units[e.to].hp,full=e.kind==='normal'?last.amount:50;
+     assert.equal(displayedDamage(state,e),full);
+     assert.equal(e.amount,Math.min(hp,full));
+     if(full>hp)overkill++;
+    }
+    state=applyFrame(state,f);
+    if(e?.type==='damage')assert.equal(state.units[e.to].hp,e.hp);
+   }
+  }
+  assert.ok(overkill>0);
+ }
 });
