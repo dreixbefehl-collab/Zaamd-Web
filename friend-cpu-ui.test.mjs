@@ -64,7 +64,7 @@ try{
  await a.locator('#room').waitFor({state:'visible'});
  assert.equal(await a.locator('#practiceFrame').count(),0);
  assert.equal(await b.locator('#practiceFrame').count(),0);
- releaseClaim();await a.getByText('CPU戦：+3 CHIP 獲得！',{exact:true}).waitFor();
+ releaseClaim();await a.waitForFunction(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')===null);assert.equal(await a.locator('#pendingCpuRewardPanel').count(),0);
  assert.equal(await a.evaluate(()=>sessionStorage.getItem('zaamd-pending-cpu-reward-v1')),null);assert.equal(claims.length,1);
  assert.equal(await a.locator('#code').innerText(),await b.locator('#code').innerText());
  assert.ok(await a.locator('#matchFound').isVisible());assert.ok(await b.locator('#matchFound').isVisible());
@@ -93,7 +93,8 @@ try{
   assert.ok(await p.locator('#resultWinner').getByText('後悔してもいいんだ。',{exact:true}).isVisible());
  }
  assert.equal((await Promise.all([a,b].map(p=>p.locator('#resultTitle').textContent()))).sort().join(','),'LOSE,VICTORY');
- assert.ok(await a.getByText('+10 CHIP 獲得！',{exact:true}).isVisible());assert.equal(await b.locator('#onlineRewardResult').isVisible(),false);
+ assert.ok(await a.getByText('+10 CHIP',{exact:true}).isVisible());assert.equal(await b.locator('#onlineRewardResult').isVisible(),false);
+ const resultStyle=await a.evaluate(()=>{const t=getComputedStyle(document.getElementById('resultTitle')),r=getComputedStyle(document.getElementById('onlineRewardResult'));return {title:[t.fontSize,t.color,t.textShadow],reward:[r.fontSize,r.color,r.textShadow]}});assert.deepEqual(resultStyle.title,resultStyle.reward);
  for(const p of [a,b])await p.locator('#resultClose').click({timeout:5000});
  await a.locator('#leave').click();await b.locator('#leave').click();
  const c=await open();await c.locator('#practiceFrame').waitFor({state:'visible'});
