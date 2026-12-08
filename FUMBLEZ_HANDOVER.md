@@ -136,6 +136,8 @@
 
 - 2026-12-09 候補70aab36 run48160791082 全4job合格。最終候補c45591ab46435b9227091d80acfefb546ebf537cとの差分はPages公開設定修復のみ、最新版run48160914639 engine/browser/sound合格・Worker進行中。PR #19 expected SHA指定squash merge成功、main 1d384a8485634c0110d5ed1e48accefec33a3d36。公開工程開始。Pages/Worker/account-smokeの成功を確認するまで公開完了としない。
 
+- 2026-12-09 06:38 JST 動画27562.mp4（354秒）確認。前版main 1d384a8... のPages48161920671・Worker48161920677/account-smoke全成功、ユーザーも改善を評価。ユーザー希望：残HP50に対する150ダメージは−150表示（HPは0）。fix/fumblez-full-damage-displayで、既存攻撃イベントの計算済みamountを表示専用lastAttackに保持、通常被弾の表示を本来のダメージに、直接ダメージは50表示。権威イベントの実HP減少量、HP、ルール、時間、報酬、既存放送形式は不変。legacy/v2各15試合の全被弾・オーバーキル検証とブラウザの攻撃式/表示/HP照合を追加。候補293c6944fe695eaf1455ef41c064f8c6a4aba7c3、未マージ未公開。残存機数と防御値は提案のみ、ユーザー承認までは実装しない。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
