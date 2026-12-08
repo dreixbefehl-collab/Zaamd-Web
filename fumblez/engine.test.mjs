@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MACHINES,PILOTS,KNIGHT_ATTACK,seededRandom,cycle,completeTeam,priority,sources,effectiveSP,transform,judge,simulate,remainingFormAllocation,forcedAttackWinner} from './engine.mjs';
+import {MACHINES,PILOTS,KNIGHT_ATTACK,seededRandom,cycle,completeTeam,priority,sources,effectiveSP,transform,judge,simulate,remainingFormAllocation,forcedAttackWinner,cardLimit,validCardCounts} from './engine.mjs';
 test('machine stats, unique cards, fixed slots and repeatable random',()=>{
  const rng=seededRandom(9), t=completeTeam([{machine:'knight',pilot:'arts',forms:[0,10,0],formDice:[[10,0,0],[0,10,0],[0,0,10]]},{},{pilot:'gil',machine:'scholar'}],rng);
  assert.equal(Object.keys(MACHINES).length,8);assert.equal(PILOTS.length,12);
- assert.equal(new Set(t.map(x=>x.machine)).size,4);assert.equal(new Set(t.map(x=>x.pilot)).size,4);
+ assert.ok(validCardCounts(t.map(x=>x.machine),'machine'));assert.equal(new Set(t.map(x=>x.pilot)).size,4);
  assert.equal(t[0].machine,'knight');assert.equal(t[0].pilot,'arts');assert.equal(t[2].machine,'scholar');assert.equal(t[2].pilot,'gil');
  assert.deepEqual(t[0].forms,[0,10,0]);assert.deepEqual(t[0].formDice[1],[0,10,0]);
  assert.throws(()=>completeTeam([{machine:'knight'},{machine:'knight'}],rng));
@@ -354,4 +354,37 @@ test('Fumblez broadcast prevents overlap and early results, uses common wallet a
  assert.equal((await settleFumblezMatch(tx,'players',match.finishAt+1)).settled,false);assert.deepEqual(await tx.get('players'),after);
  let cursor=0,events=[],result;do{result=publicFumblezMatch(match,match.finishAt,cursor);events.push(...result.events);cursor=result.nextCursor;}while(result.phase!=='finished');
  assert.deepEqual(events,match.timeline);assert.equal(result.winner,match.winner);
+});
+
+test('Soldier and Guard have three physical copies each; other machines and pilots remain unique',()=>{
+ for(const machine of ['soldier','guard']){
+  assert.equal(cardLimit('machine',machine),3);
+  const draft=[{machine,pilot:'arts'},{machine,pilot:'jake'},{machine,pilot:'gil'},{machine:'knight',pilot:'bull'}];
+  assert.deepEqual(completeTeam(draft,seededRandom(1)).map(x=>x.machine),[machine,machine,machine,'knight']);
+  assert.deepEqual(normalizeDraft(draft),draft);
+  assert.throws(()=>completeTeam(Array.from({length:4},()=>({machine})),seededRandom(1)));
+  assert.throws(()=>normalizeDraft(Array.from({length:4},()=>({machine}))));
+ }
+ assert.throws(()=>normalizeDraft([{machine:'king'},{machine:'king'},{},{}]));
+ assert.throws(()=>normalizeDraft([{pilot:'shield'},{pilot:'shield'},{},{}]));
+ let triples=0,mixed=0;
+ for(let seed=1;seed<=500;seed++){
+  const team=completeTeam([],seededRandom(seed));
+  assert.ok(validCardCounts(team.map(x=>x.machine),'machine'));
+  assert.equal(new Set(team.map(x=>x.pilot)).size,4);
+  const partial=completeTeam([{machine:'guard'},{machine:'guard'},{machine:'guard'}],seededRandom(seed));
+  assert.notEqual(partial[3].machine,'guard');
+  if(['soldier','guard'].some(m=>team.filter(x=>x.machine===m).length===3))triples++;
+  if(team.filter(x=>x.machine==='soldier').length===2&&team.filter(x=>x.machine==='guard').length===2)mixed++;
+ }
+ assert.ok(triples>0&&mixed>0);
+ const a=[{machine:'soldier',pilot:'arts'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'gil'},{machine:'guard',pilot:'bull'}];
+ const b=[{machine:'guard',pilot:'arts'},{machine:'guard',pilot:'jake'},{machine:'guard',pilot:'gil'},{machine:'soldier',pilot:'bull'}];
+ for(let seed=1;seed<=100;seed++){
+  const m=simulate(a,b,{seed});assert.ok(m.winner);
+  for(const side of ['black','white'])assert.equal(new Set(m.teams[side].map(u=>u.id)).size,4);
+  let state=initialPlayback(m.configs);for(const f of frames(m,{reducedMotion:true}))state=applyFrame(state,f);
+  for(const u of [...m.teams.black,...m.teams.white])assert.equal(state.units[u.id].hp,u.hp);
+ }
+ console.log('Copy limit coverage: 500 random teams, 500 partial teams, 100 duplicate-machine battles',{triples,mixed});
 });
