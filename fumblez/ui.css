@@ -23,32 +23,22 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 #board{position:relative;isolation:isolate}
 .card-cell{transition:filter .24s ease,opacity .24s ease,border-color .18s ease;transform-origin:center}
 .card-cell.dimmed{filter:brightness(.43) saturate(.65);opacity:.72}
-.card-cell.engaged{border-color:#d8b36b}
-.card-cell.attacker{border-color:#ffdc76;box-shadow:inset 0 0 0 2px #ffdc76,0 0 8px #f9c35b80;z-index:1}
-.card-cell.targeted{border-color:#ff8781;box-shadow:inset 0 0 0 2px #ff8781,0 0 8px #f4605580;z-index:1}
+.card-cell.engaged{border-color:#77654c}
+.card-cell.attacker{border-color:#74f0a0;box-shadow:inset 0 0 0 2px #74f0a0,0 0 6px #40d57870;z-index:1}
+.card-cell.targeted{border-color:#ff626a;box-shadow:inset 0 0 0 2px #ff626a,0 0 6px #ff424c70;z-index:1}
 .card-cell.pilot-active{border-color:#d4b0ff;box-shadow:inset 0 0 0 2px #d4b0ff,0 0 10px #ae70ffb0;z-index:2}
 .card-cell.hit{animation:paired-impact .48s ease-out both;z-index:2;border-color:#ff5656;box-shadow:inset 0 0 0 2px #ff5050}
-.card-cell.hit::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:#ff3030;animation:impact-flash .48s ease-out both}
+.card-cell.hit::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 0 3px #ff3030;animation:impact-flash .48s ease-out both}
 .card-cell.hp-loss .hp{color:#ff5555;text-shadow:0 0 5px #e0393966}
 .card-cell.white.hp-loss .hp{color:#9d1616}
 .card-cell.dead{filter:none;opacity:1;border-color:#594f42;background:#1b1920;box-shadow:none}
 .card-cell.dead img,.card-cell.dead .missing,.card-cell.dead .card-name,.card-cell.dead .hp{visibility:hidden}
 .card-cell.dead::after{content:'';position:absolute;inset:2px;pointer-events:none;background:#1b1920 url('./card-back.webp') center/contain no-repeat}
 .card-cell.flip-out{animation:defeat-turn .72s cubic-bezier(.4,0,.2,1) both}
-.attack-path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:3;pointer-events:none;--beam:#ffd47e}
-.attack-path.aim{--beam:#f4cc82}
-.attack-path.skill{--beam:#d8b0ff}
-.attack-path.strike{--beam:#ff9c77}
-.attack-path path{fill:none;stroke:var(--beam);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px var(--beam))}
-.attack-path.aim .attack-line{stroke-dasharray:6 5;animation:aim-in .25s ease-out both}
-.attack-path.strike .attack-line,.attack-path.skill .attack-line{animation:beam-in .32s ease-out both}
-.attack-head{stroke-width:3.5}
 @keyframes paired-impact{0%{transform:translateX(0)}15%{transform:translateX(-4px) rotate(-.7deg)}30%{transform:translateX(4px) rotate(.7deg)}46%{transform:translateX(-3px)}62%{transform:translateX(2px)}80%,100%{transform:translateX(0)}}
 @keyframes impact-flash{0%{opacity:.52}20%{opacity:.24}40%{opacity:.4}100%{opacity:0}}
 @keyframes defeat-turn{0%{transform:scaleX(1);filter:brightness(1.7)}40%{transform:scaleX(.05)}100%{transform:scaleX(1);filter:none}}
-@keyframes aim-in{from{opacity:0}to{opacity:.9}}
-@keyframes beam-in{from{opacity:.15;stroke-width:7}to{opacity:1;stroke-width:3}}
-@media(prefers-reduced-motion:reduce){.card-cell,.card-cell.hit,.card-cell.hit::before,.card-cell.flip-out,.attack-path path{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.card-cell,.card-cell.hit,.card-cell.hit::before,.card-cell.flip-out{animation:none;transition:none}}
 
 /* Show the face until the halfway point of the actual flip. */
 .card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp{animation:defeat-face .72s steps(1,end) both}
@@ -58,3 +48,23 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @media(prefers-reduced-motion:reduce){.card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp,.card-cell.dead.flip-out::after{animation:none}}
 
 .entry-simple{grid-template-columns:1fr 1fr}.entry-simple button{min-width:0;min-height:42px;padding:6px 4px;line-height:1.35}.entry-simple #entryRefresh{grid-column:1/-1}
+
+/* Waiting dice are blank; only the side currently rolling moves. */
+.die.waiting{background:#25242a;border-color:#6a625c;box-shadow:none;opacity:.58}
+.die.rolling{opacity:.88}
+.die.critical{background:#d8ffe6;border-color:#57df8b;box-shadow:0 0 9px #55e98b}
+.die.critical i{background:#146b36}
+.critical-text{color:#74f0a0;text-shadow:0 0 5px #2c9b56}
+.die.settle-flash{--flash:#fff1c9;animation:die-impact .42s cubic-bezier(.2,.75,.3,1) both}
+.die.critical.settle-flash{--flash:#65f59b}
+.die.fumble.settle-flash{--flash:#ff535f}
+@keyframes die-impact{0%{transform:scale(1.12);box-shadow:0 0 0 3px var(--flash),0 0 17px 5px var(--flash);filter:brightness(1.32)}38%{transform:scale(.97);box-shadow:0 0 9px 2px var(--flash)}100%{transform:scale(1);filter:none}}
+@media(prefers-reduced-motion:reduce){.die.settle-flash{animation:none}}
+
+/* A pilot ability rises slightly toward the viewer, without moving grid cells. */
+.card-cell.pilot-active{border-color:#f1d3ff;box-shadow:inset 0 0 0 2px #f1d3ff,0 0 9px #c18affb0;z-index:4}
+.card-cell.pilot-burst{animation:pilot-lift .58s cubic-bezier(.18,.7,.3,1) both}
+.card-cell.pilot-burst::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 3px #fff3dd,inset 0 0 15px #e9caff;animation:pilot-flash .58s ease-out both}
+@keyframes pilot-lift{0%{transform:translateY(0) scale(1)}17%{transform:translateY(-2px) scale(1.055);box-shadow:0 0 15px 3px #e6bbff,inset 0 0 0 2px #fff3dd}55%{transform:translateY(-2px) scale(1.035)}100%{transform:translateY(0) scale(1)}}
+@keyframes pilot-flash{0%{opacity:1}30%{opacity:.8}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.card-cell.pilot-burst,.card-cell.pilot-burst::before{animation:none}}

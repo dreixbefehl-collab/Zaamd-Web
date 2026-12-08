@@ -40,30 +40,39 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
   let end=slow?1100:100;
   for(const i of order){offsets[i]=end+(slow?700:200);end=offsets[i]+(raw[i].length-1)*step;}
   const settledAt=(i,j)=>offsets[i]+j*step;
+  // Same settlement order and exact total duration; only the active side moves.
+  // Pending dice are blank, never expose the real faces until settlement.
+  const activeAt=t=>order.find(i=>t<settledAt(i,raw[i].length-1))??null;
   if(!reducedMotion){
    for(let elapsed=0;elapsed<end;elapsed+=tick){
     const locked=raw.map((row,i)=>row?.map((_,j)=>elapsed>=settledAt(i,j))??null);
-    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:Math.min(tick,end-elapsed)};
+    const active=activeAt(elapsed);
+    const faces=raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:i===active?1+Math.floor(rng()*6):null)??null);
+    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces,active, duration:Math.min(tick,end-elapsed)};
    }
   }
-  yield {kind:'dice',units:event.units,additional:event.additional,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
+  yield {kind:'dice',units:event.units,additional:event.additional,active:null,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
  }
  yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
 }
 export function initialPlayback(configs) {
  const units={};
  for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,lostForms:[],destroyed:false};});
- return {units,dice:null,duel:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+ return {units,dice:null,duel:null,attackPair:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 export function applyFrame(state,frame) {
- if(frame.kind==='dice')return {...state,dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional},highlight:null,phase:'roll'};
+ if(frame.kind==='dice'){
+  const from=frame.additional?frame.units.find((_,i)=>frame.faces[i]):null;
+  const attackPair=from?[from,frame.units.find(id=>id!==from)]:(state.duel??null);
+  return {...state,attackPair,dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,active:frame.active??null},highlight:null,phase:'roll'};
+ }
  if(frame.kind==='finish')return {...state,highlight:null,winner:frame.winner,unresolved:frame.unresolved,phase:'finish'};
  const e=frame.event;
  if(frame.kind==='impact')return {...state,highlight:e.to,phase:'impact'};
  const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
-  case 'duel':return {...next,duel:[e.attacker,e.defender],dice:null,highlight:e.attacker};
+  case 'duel':return {...next,duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],dice:null,highlight:e.attacker};
   case 'form-break':return {...next,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
   case 'form':return {...next,units:update(e.unit,{form:e.form}),highlight:e.unit};
   case 'conversion':{
@@ -72,11 +81,13 @@ export function applyFrame(state,frame) {
    return {...next,dice:{...dice,faces},highlight:e.source};
   }
   case 'ability':return {...next,highlight:e.source};
-  case 'attack':return {...next,highlight:e.from};
+  case 'judge':return {...next,attackPair:e.winner===null?state.duel:[e.units[e.winner],e.units[1-e.winner]]};
+  case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
+  case 'attack':return {...next,attackPair:[e.from,e.to],highlight:e.from};
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
   case 'destroy':return {...next,units:update(e.unit,{hp:0,destroyed:true}),highlight:e.unit};
   case 'heal':return {...next,units:update(e.unit,{hp:e.hp}),highlight:e.source};
-  case 'reversal':return {...next,highlight:e.winner};
+  case 'reversal':return {...next,attackPair:[e.winner,state.duel?.find(id=>id!==e.winner)],highlight:e.winner};
   default:return next;
  }
 }

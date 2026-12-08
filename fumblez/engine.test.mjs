@@ -566,3 +566,49 @@ test('SE unlock resumes context and audible toggle schedules an oscillator',asyn
  const before=starts;se.setEnabled(false);se.play('attack');assert.equal(starts,before);
  se.setEnabled(true);se.unlock('settle');assert.ok(starts>before);
 });
+
+test('visual attack roles follow the duel, judgment and actual reversal without changing HP',()=>{
+ const m=simulate([],[],{seed:42}), initial=initialPlayback(m.configs);
+ const units=['white:0','black:0'];
+ let state=applyFrame(initial,{kind:'event',event:{type:'duel',attacker:units[0],defender:units[1]}});
+ assert.deepEqual(state.attackPair,units);
+ state=applyFrame(state,{kind:'event',event:{type:'judge',units,winner:1}});
+ assert.deepEqual(state.attackPair,[units[1],units[0]]);
+ state=applyFrame(state,{kind:'dice',units,additional:true,faces:[null,[2]],locked:[null,[true]]});
+ assert.deepEqual(state.attackPair,[units[1],units[0]]);
+ state=applyFrame(state,{kind:'event',event:{type:'reversal',winner:units[0]}});
+ assert.deepEqual(state.attackPair,units);
+ assert.deepEqual(state.units,initial.units);
+});
+
+test('only one side rolls, waiting dice reveal no faces, every die settles with one impact cue and original timing',()=>{
+ const m=simulate([],[],{seed:42});
+ for(const version of [1,2]){
+  let prev=null,roll=0,elapsed=0;
+  const events=m.events.filter(e=>e.type==='roll');
+  for(const f of frames(m,{version})){
+   if(f.kind!=='dice'){prev=null;continue;}
+   const e=events[roll];
+   elapsed+=f.duration;
+   const moving=f.faces.map((row,i)=>row?.some((n,j)=>n!==null&&!f.locked[i][j])?i:null).filter(i=>i!==null);
+   assert.ok(moving.length<=1);
+   if(moving.length)assert.equal(f.active,moving[0]);
+   for(let i=0;i<f.faces.length;i++)f.faces[i]?.forEach((n,j)=>{if(f.locked[i][j])assert.equal(n,e.raw[i][j]);else if(i!==f.active)assert.equal(n,null);});
+   const fresh=f.locked.flatMap((row,i)=>row?.map((locked,j)=>locked&&!prev?.locked[i]?.[j]?f.faces[i][j]:null).filter(n=>n!==null)??[]);
+   assert.deepEqual(frameSounds(f,prev).filter(c=>['settle','critical','fumble'].includes(c)),fresh.map(n=>n===1?'critical':n===6?'fumble':'settle'));
+   const done=f.locked.every(row=>!row||row.every(Boolean));
+   if(done){
+    const rows=e.raw.filter(Boolean),count=rows.reduce((n,r)=>n+r.length,0);
+    assert.equal(elapsed,(version===2?1100:100)+rows.length*(version===2?700:200)+(count-rows.length)*(version===2?750:150)+(version===2?1500:250));
+    assert.deepEqual(f.faces,e.raw);roll++;elapsed=0;prev=null;
+   }else prev=f;
+  }
+  assert.equal(roll,events.length);
+ }
+});
+
+test('winning result adds no sound after the final destruction',()=>{
+ assert.deepEqual(frameSounds({kind:'finish',winner:'white'},null),[]);
+ assert.deepEqual(frameSounds({kind:'finish',winner:'black'},null),[]);
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'destroy'}},null),['destroy']);
+});

@@ -397,13 +397,21 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
    new MutationObserver(()=>{
     if(board.querySelectorAll('.card-cell').length!==16)return;
     if(!p.board)p.board=rect();else if(p.board!==rect())p.wrong.push('board moved');
-    const arrow=board.querySelector('.attack-path');
-    if(arrow?.classList.contains('aim')){
-     const a=group(arrow.dataset.from),z=group(arrow.dataset.to);
-     if(a.some(c=>c.classList.contains('attacker'))&&z.some(c=>c.classList.contains('targeted'))&&a.every(c=>c.classList.contains('engaged'))&&z.every(c=>c.classList.contains('engaged')))p.aim=true;
-     else p.wrong.push('aim endpoints');
+    if(board.querySelector('.attack-path,svg'))p.wrong.push('arrow overlay');
+    const a=[...board.querySelectorAll('.attacker')],z=[...board.querySelectorAll('.targeted')];
+    const status=document.getElementById('status').textContent;
+    if(a.length&&z.length){
+     if(a.length!==2||z.length!==2||a[0].dataset.unit!==a[1].dataset.unit||z[0].dataset.unit!==z[1].dataset.unit||a[0].dataset.unit===z[0].dataset.unit)p.wrong.push('invalid paired roles');
+     if(status.includes(' VS ')){p.aim=true;}
+     if(status.endsWith('　攻撃'))p.attack=true;
     }
-    if(arrow?.classList.contains('strike')&&board.querySelector('.attacker')&&board.querySelector('.targeted'))p.attack=true;
+    if(/追加ダイス|EXTRA ROLL/.test(status))p.wrong.push('obsolete wording');
+    if(status==='命中判定！ 6はFumble！')p.hitLabel=true;
+    const bursts=[...board.querySelectorAll('.pilot-burst')];
+    if(bursts.length){
+     if(bursts.length!==1||bursts[0].dataset.kind!=='pilot'||!bursts[0].classList.contains('pilot-active')||bursts[0].classList.contains('dead'))p.wrong.push('invalid pilot burst');
+     else if(getComputedStyle(bursts[0]).animationName==='pilot-lift')p.pilotBurst=true;
+    }
     const hit=board.querySelector('.card-cell.hit');
     if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
     const loss=board.querySelector('.hp-loss');
@@ -413,8 +421,33 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
    }).observe(board,{attributes:true,childList:true,subtree:true,characterData:true});
   });
   await page.locator('#start').click();await page.locator('#speed').selectOption('4');
-  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead,{},{timeout:90000});
+  await page.waitForFunction(()=>window.cinematic.aim&&window.cinematic.attack&&window.cinematic.hit&&window.cinematic.hp&&window.cinematic.dead&&window.cinematic.hitLabel&&window.cinematic.pilotBurst,{},{timeout:90000});
   assert.deepEqual(await page.evaluate(()=>window.cinematic.wrong),[]);assert.deepEqual(errors,[]);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
+test('one rolling team at a time and each settled die flashes without re-creating its node',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   const p=window.diceProbe={black:false,white:false,waiting:false,flash:0,wrong:[]};
+   const root=document.getElementById('dice'),known=new WeakSet();
+   new MutationObserver(()=>{
+    const active=[...root.querySelectorAll('.rolling-side')];
+    if(active.length>1)p.wrong.push('two rolling sides');
+    if(active[0])p[active[0].id==='blackDice'?'black':'white']=true;
+    for(const die of root.querySelectorAll('.die')){
+     if(die.classList.contains('waiting')){p.waiting=true;if(die.children.length||die.dataset.face!=='null')p.wrong.push('waiting face revealed');}
+     if(die.classList.contains('rolling')&&!die.closest('.rolling-side'))p.wrong.push('inactive side rolling');
+     if(die.classList.contains('settle-flash')&&!known.has(die)){known.add(die);p.flash++;if(die.dataset.locked!=='true')p.wrong.push('unsettled flash');}
+    }
+   }).observe(root,{subtree:true,childList:true,attributes:true});
+  });
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.diceProbe.black&&window.diceProbe.white&&window.diceProbe.waiting&&window.diceProbe.flash>=2,{},{timeout:30000});
+  assert.deepEqual(await page.evaluate(()=>window.diceProbe.wrong),[]);
   await page.locator('#exit').click();
  }finally{await page.close();}
 });

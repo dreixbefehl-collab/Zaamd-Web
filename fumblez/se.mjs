@@ -3,7 +3,7 @@ export function frameSounds(frame,previous){
  if(frame.kind==='dice'){
   const old=previous?.kind==='dice'?previous:null;
   const cues=[];
-  if(!old)cues.push('roll');
+  if(!old||frame.active!=null&&frame.active!==old.active)cues.push('roll');
   else if(!frame.locked.some((row,i)=>row?.some((v,j)=>v&&!old.locked[i]?.[j]))&&frame.faces.some((row,i)=>row?.some((v,j)=>v!==old.faces[i]?.[j]&&!frame.locked[i][j])))cues.push('rattle');
   frame.locked.forEach((row,i)=>row?.forEach((locked,j)=>{
    if(locked&&!old?.locked[i]?.[j])cues.push(frame.faces[i][j]===1?'critical':frame.faces[i][j]===6?'fumble':'settle');
@@ -12,7 +12,7 @@ export function frameSounds(frame,previous){
  }
  if(frame.kind==='impact')return ['damage'];
  if(frame.impactPlayed)return [];
- if(frame.kind==='finish')return frame.winner?['finish']:[];
+ if(frame.kind==='finish')return [];
  const event=frame.event;
  if(!event)return [];
  if(event.type==='reveal')return [event.kind==='pilot'?'reveal-team':'flip'];
@@ -24,20 +24,20 @@ const patterns={
  'reveal-team':[[100,45,.20,.19,'triangle'],[440,660,.14,.08,'triangle']],
  roll:[[180,340,.075,.12,'triangle',0],[260,170,.075,.13,'square',.12],[150,290,.075,.12,'triangle',.24],[280,120,.085,.13,'square',.36],[160,320,.075,.12,'triangle',.48]],
  rattle:[[290,180,.035,.045,'triangle']],
- settle:[[730,380,.09,.28,'triangle'],[190,85,.085,.16,'sine']],
- critical:[[660,880,.16,.23,'triangle'],[990,1320,.22,.17,'triangle',.08]],
- fumble:[[190,68,.24,.24,'sawtooth'],[85,45,.20,.14,'triangle',.08]],
- 'conversion-good':[[220,650,.14,.10,'triangle'],[740,1300,.19,.12,'sine',.09]],
- 'conversion-bad':[[780,140,.23,.12,'triangle']],
- ability:[[480,820,.19,.22,'triangle'],[820,1060,.18,.14,'sine',.12]],
+ settle:[[165,56,.24,.34,'triangle'],[480,120,.085,.18,'square'],[95,55,.19,.14,'sine']],
+ critical:[[180,65,.22,.30,'triangle'],[520,780,.13,.18,'triangle'],[780,1040,.20,.13,'triangle',.055]],
+ fumble:[[175,45,.28,.32,'triangle'],[270,73,.18,.16,'sawtooth'],[82,38,.20,.13,'sine',.06]],
+ 'conversion-good':[[160,55,.24,.30,'triangle'],[420,960,.18,.18,'triangle',.025],[740,1300,.22,.12,'sine',.09]],
+ 'conversion-bad':[[165,50,.25,.30,'triangle'],[570,115,.23,.17,'triangle',.025]],
+ ability:[[175,58,.25,.32,'triangle'],[380,720,.18,.18,'triangle',.025],[720,980,.20,.13,'sine',.10]],
  attack:[[300,90,.20,.22,'sawtooth'],[95,50,.19,.18,'triangle',.06]],
  'form-break':[[780,90,.24,.15,'sawtooth'],[110,45,.21,.12,'triangle',.12]],
  transform:[[140,900,.27,.10,'sawtooth']],
  damage:[[150,48,.23,.32,'triangle'],[440,90,.09,.12,'square']],
  heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
  destroy:[[110,28,.40,.20,'sawtooth']],
- reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]],
- finish:[[440,660,.14,.10,'triangle'],[660,880,.18,.10,'triangle',.12], [880,1100,.25,.09,'triangle',.25]]
+ reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]]
+
 };
 export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
  let ctx=null,master=null,enabled=true;
