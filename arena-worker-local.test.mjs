@@ -341,6 +341,70 @@ try{
  assert.deepEqual((await good(arena(cpuSpectator,'receipt',cpuId))).body,cpuReceipt);
  assert.deepEqual(await current(viewer),{active:false});
  ownerWatch.ws.close(1000);
+ // Real Fumblez lifecycle on the same isolated DO, with no injected result or altered clock.
+ // Use fixed dice allocations to keep the automatic match reasonably bounded.
+ const teamA=[{machine:'general',pilot:'bull',dice:[0,0,10]},{machine:'emperor',pilot:'arts',dice:[0,0,10]},{machine:'officer',pilot:'arkin',dice:[0,0,10]},{machine:'soldier',pilot:'gil',dice:[0,0,10]}];
+ const teamB=[{machine:'guard',pilot:'fan',dice:[0,10,0]},{machine:'guard',pilot:'shield',dice:[0,10,0]},{machine:'soldier',pilot:'ray',dice:[0,10,0]},{machine:'king',pilot:'cannon',dice:[0,10,0]}];
+ const fNotice=noticeSocket(viewer);await until(()=>fNotice.ws.readyState===WebSocket.OPEN);
+ await good(fentry(member,'enable',teamA));await good(fentry(wc,'enable',teamB));
+ for(let i=0;i<3;i++)await good(post('/rear-presence',{status:'waiting'},await guest()));
+ let fb=null;
+ const launchBy=Date.now()+75000;
+ while(Date.now()<launchBy){
+  await good(post('/rear-presence',{status:'waiting'},member));await good(post('/rear-presence',{status:'waiting'},wc));
+  const c=await current(viewer);if(c.active){assert.equal(c.kind,'FUMBLEZ');fb=c;break;}
+  await pause(5000);
+ }
+ assert.ok(fb,'Fumblez automatic scheduling failed');const fid=fb.id;
+ assert.equal((await until(()=>fNotice.messages.find(m=>m.id===fid))).kind,'FUMBLEZ');fNotice.ws.close(1000);
+ const fview=(cookie,cursor=0)=>good(post('/arena-api',{action:'fumblez-view',id:fid,cursor},cookie));
+ const introView=(await fview(viewer)).body;
+ assert.equal(introView.winner,undefined);assert.deepEqual(introView.events,[]);
+ assert.equal(introView.owners,undefined);assert.ok(introView.cards.black.every(c=>Object.keys(c).sort().join(',')==='machine,pilot'));
+ assert.equal((await stake(viewer,fid,1)).status,403);
+ assert.equal((await stake(cpuSpectator,fid,1)).status,409);
+ await pause(Math.max(0,introView.introAt-Date.now())+100);
+ assert.equal((await good(arena(member,'intro',fid))).body.prediction.eligible,false);
+ assert.equal((await good(arena(wc,'intro',fid))).body.prediction.eligible,false);
+ const prediction=(await good(arena(cpuSpectator,'intro',fid))).body;
+ assert.equal(prediction.prediction.eligible,true);assert.equal(prediction.winner,undefined);assert.deepEqual(prediction.events,[]);
+ const stakeBefore=prediction.prediction.wallet;
+ const fStake=await good(stake(cpuSpectator,fid,1,'white'));assert.equal(fStake.body.wallet.chips,stakeBefore.chips-1);
+ assert.equal((await stake(cpuSpectator,fid,1,'white')).status,409);
+ // Saving a new team and turning readiness off cannot mutate the active snapshot.
+ await good(fentry(member,'save',[{machine:'knight'},{},{},{}]));
+ await good(fentry(member,'disable'));await good(fentry(wc,'disable'));
+ assert.deepEqual((await fview(viewer)).body.cards,introView.cards);
+ const fOverlap=await online(await guest(),await guest());const fOverlapStart=await start(fOverlap);
+ assert.equal(fOverlapStart.watch.arena,undefined);assert.equal((await current(viewer)).id,fid);
+ await call(fOverlap[1],'leave');await call(fOverlap[0],'leave');
+ await pause(Math.max(0,introView.startsAt-Date.now())+100);
+ assert.equal((await stake(cpuSpectator,fid,1)).status,409);
+ const activeView=(await fview(viewer)).body;assert.ok(activeView.events.length);assert.equal(activeView.winner,undefined);
+ const reaction=(await good(post('/arena-api',{action:'fumblez-nice',id:fid},viewer))).body;
+ assert.equal(reaction.ok,true);assert.equal(reaction.remaining,1);
+ const deniedReaction=(await good(post('/arena-api',{action:'fumblez-nice',id:fid},viewer))).body;assert.equal(deniedReaction.ok,false);
+ // The predictor leaves; the actual scheduled alarm settles without any spectator.
+ let finalReceipt=null;
+ const fEndBy=Date.now()+300000;
+ while(Date.now()<fEndBy){
+  const receipt=(await good(arena(cpuSpectator,'receipt',fid))).body;
+  if(['CORRECT','INCORRECT'].includes(receipt.outcome)){finalReceipt=receipt;break;}
+  await pause(5000);
+ }
+ assert.ok(finalReceipt,'Fumblez scheduled settlement did not finish');
+ let fCursor=0,terminalView;for(let i=0;i<20;i++){
+  terminalView=(await fview(viewer,fCursor)).body;fCursor=terminalView.nextCursor;
+  if(terminalView.phase==='finished')break;
+ }
+ assert.equal(terminalView.phase,'finished');
+ assert.equal(finalReceipt.outcome,terminalView.winner==='white'?'CORRECT':'INCORRECT');
+ assert.equal(finalReceipt.wallet.chips,stakeBefore.chips-(terminalView.winner==='white'?0:1));
+ assert.equal(finalReceipt.wallet.expect,stakeBefore.expect+(terminalView.winner==='white'?1:0));
+ assert.deepEqual((await good(arena(cpuSpectator,'receipt',fid))).body,finalReceipt);
+ assert.deepEqual(await current(viewer),{active:false});
+ console.log('FUMBLEZ_WORKER_FULL '+JSON.stringify({id:fid,winner:terminalView.winner,events:fCursor,receipt:finalReceipt.outcome}));
+ console.log('Fumblez actual Worker: authenticated automatic selection, shared slot, pre-start privacy, snapshot, NICE, alarm settlement and replay passed');
  console.log('ARENA_CPU_TERMINAL '+JSON.stringify({fullMatch,terminal:terminal.type,result:terminal.snapshot?.result??terminal.reason,cpuReceipt:cpuReceipt.outcome,winner}));
  console.log('ARENA_CPU_RUNTIME first real Lv5 turn, actual authenticated snapshot publication, shared-slot exclusion, responsive human status during injected async search latency passed');
  console.log('Normal crown result: absent spectator CHIP return and EXPECT reward, no-view prediction, EXPECT reuse, loss and exactly-once settlement passed');
