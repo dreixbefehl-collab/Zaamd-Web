@@ -1,0 +1,56 @@
+// Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
+import {MACHINES,seededRandom} from './engine.mjs';
+export const PIPS = Object.freeze({
+ 1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
+ 4:[[27,27],[73,27],[27,73],[73,73]],
+ 5:[[27,27],[73,27],[50,50],[27,73],[73,73]],
+ 6:[[27,25],[73,25],[27,50],[73,50],[27,75],[73,75]]
+});
+export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
+export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
+const timings={duel:260,form:420,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
+export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
+ const rng=seededRandom(visualSeed);
+ for(const event of match.events){
+  if(event.type!=='roll'){yield {kind:'event',event,duration:reducedMotion?0:timings[event.type]??0};continue;}
+  const raw=event.raw, max=Math.max(...raw.map(x=>x?.length??0));
+  const settledAt=i=>300+i*150;
+  const last=settledAt(max-1);
+  if(!reducedMotion){
+   for(let elapsed=0;elapsed<last;elapsed+=50){
+    const locked=raw.map(row=>row?.map((_,j)=>elapsed>=settledAt(j))??null);
+    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:50};
+   }
+  }
+  yield {kind:'dice',units:event.units,additional:event.additional,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:reducedMotion?0:250};
+ }
+ yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
+}
+export function initialPlayback(configs) {
+ const units={};
+ for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,destroyed:false};});
+ return {units,dice:null,duel:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+}
+export function applyFrame(state,frame) {
+ if(frame.kind==='dice')return {...state,dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional},highlight:null,phase:'roll'};
+ if(frame.kind==='finish')return {...state,highlight:null,winner:frame.winner,unresolved:frame.unresolved,phase:'finish'};
+ const e=frame.event;
+ const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
+ let next={...state,highlight:null,phase:e.type};
+ switch(e.type){
+  case 'duel':return {...next,duel:[e.attacker,e.defender],dice:null,highlight:e.attacker};
+  case 'form':return {...next,units:update(e.unit,{form:e.form}),highlight:e.unit};
+  case 'conversion':{
+   const dice=state.dice,faces=dice.faces.map(x=>x?.slice()??null);
+   for(const j of e.indices)faces[dice.units.indexOf(e.target)][j]=e.to;
+   return {...next,dice:{...dice,faces},highlight:e.source};
+  }
+  case 'ability':return {...next,highlight:e.source};
+  case 'attack':return {...next,highlight:e.from};
+  case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
+  case 'destroy':return {...next,units:update(e.unit,{hp:0,destroyed:true}),highlight:e.unit};
+  case 'heal':return {...next,units:update(e.unit,{hp:e.hp}),highlight:e.source};
+  case 'reversal':return {...next,highlight:e.winner};
+  default:return next;
+ }
+}
