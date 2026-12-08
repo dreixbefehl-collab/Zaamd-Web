@@ -8,6 +8,10 @@ import {playerCommunityPage} from './community-page.mjs';
 import {testPage} from './friend-test-page.mjs';
 import {withMissionBgm,BGM_KEY} from './shared-bgm.mjs';
 import {withCompactLearning} from './compact-learning-layout.mjs';
+import {rearMissionPage} from './rear-line-home.mjs';
+import {withMissionGrowth} from './mission-growth-client.mjs';
+import {withMission05LearningV2} from './mission05-learning-v2-client.mjs';
+import {withMissionLevelSelect} from './mission-level-select-client.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -448,6 +452,40 @@ try{
   assert.deepEqual(musicErrors,[]);
  }finally{await musicContext.close()}
 
+
+ // Do not stop at rendered markup: exercise the actual composed story controller on every route.
+ const storyOrigin='https://mission-story.invalid',storyContext=await browser.newContext({viewport:{width:384,height:711},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ try{
+  await storyContext.addInitScript(()=>{for(const id of ['training','mission01','mission02','mission03','mission04','mission05','mission06','mission07','mission07win','mission07loss'])localStorage.setItem('zaamd-web.progress.v1.'+id,'1');localStorage.setItem('zaamd-web.menu-guide.v1.mission','1');localStorage.setItem('zaamd-web.bgm.v1','off')});
+  const sp=await storyContext.newPage(),storyErrors=[];sp.on('pageerror',e=>storyErrors.push(e.message));
+  const effects=await readFile('battle-effects.js','utf8'),pages=new Map();let blockEffects=false;
+  for(const file of ['mission.html','mission02.html','mission03.html','mission04.html','mission05.html','mission06.html','mission07.html','mission08.html','mission08win.html']){
+   const raw=await readFile(file,'utf8'),id=file.replace('.html',''),path='/rear-mission/'+file;
+   const template=id==='mission05'?withMission05LearningV2(raw):withMissionGrowth(raw,id);
+   const composed=rearMissionPage(template,storyOrigin+path,true,true);
+   pages.set(path,withMenuGuide(template===raw?composed:withMissionLevelSelect(composed,id,{rewards:true}),storyOrigin+path));
+  }
+  await storyContext.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname.endsWith('/battle-effects.js'))return blockEffects?r.abort():r.fulfill({contentType:'application/javascript',body:effects});if(u.origin===storyOrigin&&pages.has(u.pathname))return r.fulfill({contentType:'text/html; charset=utf-8',body:pages.get(u.pathname)});if(u.origin===storyOrigin&&u.pathname==='/account-api/profile')return r.fulfill({status:401,json:{error:'unauthorized'}});return r.abort()});
+  for(const blocked of [false,true]){
+   blockEffects=blocked;
+   for(const path of pages.keys()){
+    await sp.goto(storyOrigin+path,{waitUntil:'domcontentloaded'});
+    const read=sp.locator('#introRead');
+    if(await read.count()){
+     assert.equal(await read.evaluate(el=>typeof el.onclick),'function',path+' story click handler');
+     await read.tap();await sp.locator('#missionNarration').waitFor();
+     await sp.waitForFunction(()=>document.getElementById('missionNarration').textContent.trim().length>0);
+    }
+    await sp.locator('#missionStart').waitFor();
+    await sp.waitForFunction(()=>!document.getElementById('missionStart').disabled);
+    if(path.endsWith('/mission02.html')){
+     await sp.locator('#missionStart').tap();await sp.locator('#lcPage').waitFor();
+     await sp.waitForFunction(()=>document.getElementById('lcBoard').children.length===35);
+    }
+   }
+  }
+  assert.deepEqual(storyErrors,[]);
+ }finally{await storyContext.close()}
  // Compact learning: real mission markup/CSS and actual pilot overlay controller.
  const layoutOrigin='https://learning-layout.invalid',layoutContext=await browser.newContext({viewport:{width:384,height:711},isMobile:true,hasTouch:true});
  try{
