@@ -8,7 +8,7 @@ import {playerCommunityPage} from './community-page.mjs';
 import {testPage} from './friend-test-page.mjs';
 import {withMissionBgm,BGM_KEY} from './shared-bgm.mjs';
 import {withCompactLearning} from './compact-learning-layout.mjs';
-import {rearMissionPage} from './rear-line-home.mjs';
+import {rearMissionPage,rearHomePage} from './rear-line-home.mjs';
 import {withMissionGrowth} from './mission-growth-client.mjs';
 import {withMission05LearningV2} from './mission05-learning-v2-client.mjs';
 import {withMissionLevelSelect} from './mission-level-select-client.mjs';
@@ -529,6 +529,36 @@ try{
   await lp.setViewportSize({width:412,height:820});await verifyLayout('/rear-mission/mission08win.html','lcBoard','lcActions',360);
   assert.deepEqual(layoutErrors,[]);
  }finally{await layoutContext.close()}
+ // Real home -> TRAINING menu -> all 38 lesson steps, not just a static layout fixture.
+ const trainingOrigin='https://training-play.invalid';
+ const trainingSource=await readFile('index.html','utf8'),trainingSound=await readFile('sound.html','utf8'),trainingEffects=await readFile('battle-effects.js','utf8');
+ const trainingPage=withPresence(withMenuGuide(arenaHomeLink(rearHomePage(trainingSource,trainingOrigin+'/rear-home',trainingSound),trainingOrigin+'/rear-home'),trainingOrigin+'/rear-home'),true);
+ const lessonMoves=[null,null,[33],[22],null,[27],[18,'格闘'],null,null,[18],null,[22],[13,'射撃'],null,null,null,[31],[22],null,[22],null,null,[22],[12,'格闘'],null,null,[12,'制圧破壊'],null,null,null,[18],[12,'格闘'],null,null,[12],[4,'格闘'],null,null];
+ for(const viewport of [{width:320,height:520},{width:360,height:600},{width:393,height:740}]){
+  const tc=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  try{
+   await tc.addInitScript(()=>{for(const id of ['home','training'])localStorage.setItem('zaamd-web.character-guide.v1.'+id,'1');localStorage.setItem('zaamd-web.menu-guide.v1.training','1');localStorage.setItem('zaamd-web.bgm.v1','off')});
+   await tc.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname.endsWith('/battle-effects.js'))return viewport.width===320?r.abort():r.fulfill({contentType:'application/javascript',body:trainingEffects});if(u.origin===trainingOrigin&&u.pathname==='/rear-home')return r.fulfill({contentType:'text/html; charset=utf-8',body:trainingPage});if(u.origin===trainingOrigin&&u.pathname==='/rear-line')return r.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'});if(u.origin===trainingOrigin&&u.pathname.startsWith('/account-api/'))return r.fulfill({status:401,json:{error:'unauthorized'}});return r.abort()});
+   const tp=await tc.newPage(),errs=[];tp.on('pageerror',e=>errs.push(e.message));
+   await tp.goto(trainingOrigin+'/rear-home',{waitUntil:'domcontentloaded'});await tp.locator('#trOpen').tap();await tp.locator('#trStart').tap();
+   await tp.waitForFunction(()=>document.getElementById('trLesson').style.getPropertyValue('--learning-board')&&document.getElementById('trBoard').children.length===35);
+   async function fitTraining(){
+    await tp.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+    const m=await tp.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),b=rect('trBoard'),g=rect('trText'),a=rect('trActions'),h=rect('trHint'),t=rect('trLesson'),c=document.getElementById('trBoard').firstElementChild.getBoundingClientRect();return {board:b.width,top:t.top,bottom:Math.max(a.bottom,g.bottom,b.bottom,h.height?h.bottom:0),boardBottom:b.bottom,guideTop:g.top,guideBottom:g.bottom,actionsTop:a.top,viewport:visualViewport.height,scrollY,cellW:c.width,cellH:c.height}});
+    assert.ok(m.board>=199&&m.top>=-1&&m.boardBottom<=m.guideTop+1&&m.guideBottom<=m.actionsTop+1&&m.bottom<=m.viewport+3&&m.scrollY<=1&&Math.abs(m.cellW-m.cellH)<2,JSON.stringify({viewport,...m}));
+   }
+   for(let i=0;i<lessonMoves.length;i++){
+    await tp.waitForFunction(n=>document.getElementById('trStatus').textContent.trim().endsWith(n+' / 38')&&!document.body.classList.contains('battle-fx-busy'),i+1);
+    await fitTraining();
+    const move=lessonMoves[i];if(move){await tp.locator('#trBoard>button').nth(move[0]).tap();if(move[1]){await fitTraining();await tp.locator('#trActions').getByRole('button',{name:move[1],exact:true}).tap()}}else await tp.locator('#trActions').getByRole('button',{name:'つぎへ',exact:true}).tap();
+   }
+   await tp.waitForFunction(()=>document.getElementById('trText').textContent==='TRAINING CLEAR！'&&localStorage.getItem('zaamd-web.progress.v1.training')==='1');
+   await fitTraining();await tp.locator('#trReset').tap();await tp.waitForFunction(()=>document.getElementById('trStatus').textContent.trim().endsWith('1 / 38'));await fitTraining();
+   await tp.locator('#trBack').tap();await tp.locator('#trHub').waitFor();await tp.waitForFunction(()=>document.getElementById('bgmToggle').parentElement.tagName==='MAIN');
+   await tp.locator('#trBack').tap();await tp.locator('#trOpen').waitFor();
+   assert.deepEqual(errs,[]);console.log('Full TRAINING lesson and viewport fit:',viewport.width,viewport.height);
+  }finally{await tc.close()}
+ }
  // Watch navigation, full read-only board, and match-end handling.
  const watchOrigin='https://watch-ui.invalid',watchId='aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',watchProfile={...q,name:'観戦対象',online:true,status:'pvp',canLike:true,watchId};
  const watchCells=Array.from({length:35},()=>[]);watchCells[0]=[{k:'king',side:'black',lv:1,form:1}];watchCells[34]=[{k:'knight',side:'white',lv:2,form:2},{k:'soldier',side:'white',lv:1,form:1}];
