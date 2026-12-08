@@ -51,7 +51,7 @@ test('deterministic full battles and event invariants',()=>{
   for(const e of m.events){
    if(e.type==='damage'){assert.ok(!dead.has(e.from)&&!dead.has(e.to));assert.equal(hp.get(e.to)-e.amount,e.hp);hp.set(e.to,e.hp);}
    if(e.type==='destroy'){assert.equal(hp.get(e.unit),0);assert.ok(!dead.has(e.unit));dead.add(e.unit);}
-   if(e.type==='heal'){heals++;assert.ok(!dead.has(e.unit));assert.ok(!dead.has(e.source));assert.equal(hp.get(e.unit)+e.amount,e.hp);assert.ok(e.hp<=650);hp.set(e.unit,e.hp);}
+   if(e.type==='heal'){heals++;assert.ok(!dead.has(e.unit));assert.ok(!dead.has(e.source));assert.equal(hp.get(e.unit)+e.amount,e.hp);assert.ok(Number.isSafeInteger(e.hp)&&e.hp>0);hp.set(e.unit,e.hp);}
    if(e.type==='ability'){abilities.add(e.pilot);assert.ok(!dead.has(e.source));assert.ok(!dead.has(e.unit));assert.equal(e.source.split(':')[0],e.unit.split(':')[0]);assert.ok(Math.abs(Number(e.source.split(':')[1])-Number(e.unit.split(':')[1]))<=1);}
    if(e.type==='form'){forms++;assert.equal(slots.get(e.unit).machine,'knight');assert.ok(!dead.has(e.unit));}
    if(e.type==='reversal')reversals++;
@@ -104,7 +104,7 @@ test('playback conversion and conditional ordering, immediate emperor interrupt,
      const damage=previous.type==='destroy'?m.events[i-2]:previous;
      assert.equal(damage.type,'damage');assert.equal(damage.from,e.unit);
      const next=m.events[i+1];assert.equal(next.type,'heal');assert.equal(next.unit,e.unit);assert.equal(next.source,e.source);
-     assert.equal(next.amount,Math.min(50,650-hp.get(e.unit)));
+     assert.equal(next.amount,50);
     }else{
      if(orderLast)assert.ok(priority(unitInfo.get(orderLast),unitInfo.get(e.source))<=0);
      orderLast=e.source;
@@ -193,4 +193,19 @@ test('both sides roll simultaneously but settle by base SP, slot and white tie b
   assert.deepEqual(final.faces,raw);assert.ok(final.locked.every(row=>row.every(Boolean)));
   assert.equal(fs[dice.length].event.type,'conversion');assert.equal(fs[dice.length+1].event.type,'judge');
  }
+});
+
+test('uncapped healing exceeds 650 and stress tests recovery-heavy teams without inventing winners',()=>{
+ const make=(ps,ms)=>ps.map((pilot,i)=>({pilot,machine:ms[i],dice:[0,0,10],...(ms[i]==='knight'?{forms:[10,0,0],formDice:[[0,0,10],[0,0,10],[0,0,10]]}:{})}));
+ const a=make(['emperor','jake','oath','gil'],['guard','scholar','king','knight']);
+ const b=make(['jake','emperor','oath','gil'],['scholar','guard','knight','king']);
+ let maxHP=0,unresolved=0,longest=0,wins={black:0,white:0};
+ for(let seed=1;seed<=100;seed++){
+  const m=simulate(a,b,{seed});
+  longest=Math.max(longest,m.events.length);
+  if(m.winner)wins[m.winner]++;else{unresolved++;assert.ok(m.unresolved);}
+  for(const e of m.events)if(e.type==='heal'){assert.ok(e.amount>0);maxHP=Math.max(maxHP,e.hp);}
+ }
+ assert.ok(maxHP>650,'healing must actually exceed previous cap');
+ console.log('uncapped recovery stress',{maxHP,unresolved,longest,wins});
 });
