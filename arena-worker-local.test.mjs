@@ -110,6 +110,13 @@ try{
  const enabled=await good(fentry(member,'enable'));assert.equal(enabled.body.ready,true);
  assert.deepEqual((await good(fentry(member,'read'))).body,enabled.body);
  assert.equal((await good(fentry(member,'disable'))).body.ready,false);
+ const atomic=await good(fentry(member,'enable',[{machine:'guard'},{machine:'guard'},{machine:'soldier'},{}]));
+ assert.equal(atomic.body.ready,true);assert.equal(atomic.body.team[0].machine,'guard');
+ assert.equal((await fentry(member,'enable',[{machine:'king'},{machine:'king'},{},{}])).status,400);
+ assert.deepEqual((await good(fentry(member,'read'))).body,atomic.body);
+ assert.equal((await good(fentry(member,'disable'))).body.ready,false);
+ const fpage=await fetch(base+'/fumblez',{headers:{Cookie:member}});assert.equal(fpage.status,200);assert.match(await fpage.text(),/data-arena-entry="1"/);
+
  assert.deepEqual(await current(viewer),{active:false});
  console.log('Authenticated Fumblez entry API: guest/foreign origin/owner spoof/duplicate rejected, save/enable/read/disable passed.');
  // Private FRIEND never acquires the slot.
