@@ -449,7 +449,8 @@ export class FriendRoom extends DurableObject {
       if(!fumblezAcceptsNew(this.env))return {started:false,reason:'paused'};
       const rooms=await tx.get('rooms')??{},players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
       const {cap}=await readArenaPressure(tx,now);
-      return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,zaamdAvailable});
+      const zaamdReady=zaamdAvailable&&(await tryScheduleArenaCpu(tx,{rooms,players,visits,now,pressureCap:cap,probe:true})).available===true;
+      return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,zaamdAvailable:zaamdReady});
     });
     let result;
     if(meta.lastKind==='ZAAMD'){
