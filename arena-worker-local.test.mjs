@@ -35,7 +35,7 @@ export class FriendRoom extends BaseRoom {
     return Response.json({ok:true});
    });
   }
-  if(path==='/__arena-inspect'){const match=await this.ctx.storage.get('arena-cpu-match-v1'),slot=await this.ctx.storage.get('arena-broadcast-slot-v1');return Response.json({match:match?{id:match.id,revision:match.battle.revision,turn:match.battle.turn,job:!!match.job,finish:match.finish,levels:Object.values(match.owners).map(s=>s.entry.level)}:null,slot})}
+  if(path==='/__arena-inspect'){const match=await this.ctx.storage.get('arena-cpu-match-v1'),slot=await this.ctx.storage.get('arena-broadcast-slot-v1');return Response.json({match:match?{id:match.id,revision:match.battle.revision,turn:match.battle.turn,job:!!match.job,finish:match.finish,levels:Object.values(match.owners).map(s=>s.entry.level)}:null,slot,fumblezSchedule:await this.ctx.storage.get('arena-fumblez-schedule-v1')??null})}
   return super.fetch(request);
  }
 }
@@ -346,14 +346,34 @@ try{
  const teamA=[{machine:'general',pilot:'bull',dice:[0,0,10]},{machine:'emperor',pilot:'arts',dice:[0,0,10]},{machine:'officer',pilot:'arkin',dice:[0,0,10]},{machine:'soldier',pilot:'gil',dice:[0,0,10]}];
  const teamB=[{machine:'guard',pilot:'fan',dice:[0,10,0]},{machine:'guard',pilot:'shield',dice:[0,10,0]},{machine:'soldier',pilot:'ray',dice:[0,10,0]},{machine:'king',pilot:'cannon',dice:[0,10,0]}];
  const fNotice=noticeSocket(viewer);await until(()=>fNotice.ws.readyState===WebSocket.OPEN);
- await good(fentry(member,'enable',teamA));await good(fentry(wc,'enable',teamB));
+ const humanConflict=process.env.FUMBLEZ_LOCAL_HUMAN_CONFLICT==='1';
+ let fb=null,competingHuman=null;
  for(let i=0;i<3;i++)await good(post('/rear-presence',{status:'waiting'},await guest()));
- let fb=null;
- const launchBy=Date.now()+75000;
- while(Date.now()<launchBy){
-  await good(post('/rear-presence',{status:'waiting'},member));await good(post('/rear-presence',{status:'waiting'},wc));
-  const c=await current(viewer);if(c.active){assert.equal(c.kind,'FUMBLEZ');fb=c;break;}
-  await pause(5000);
+ if(humanConflict){
+  // Establish fresh presence before enabling either team, then let the real
+  // no-pair cooldown elapse without another registered pulse.
+  await good(post('/rear-presence',{status:'waiting'},member));
+  await good(post('/rear-presence',{status:'waiting'},wc));
+  const meta=(await inspect()).fumblezSchedule;
+  assert.equal(meta.lastKind,'ZAAMD');
+  await pause(Math.max(0,(meta.nextCheckAt??0)-Date.now())+100);
+  await good(fentry(member,'enable',teamA));await good(fentry(wc,'enable',teamB));
+  assert.deepEqual(await current(viewer),{active:false});
+  competingHuman=await online(await guest(),await guest());
+  const startedHuman=await start(competingHuman);
+  assert.equal(startedHuman.game.phase,'battle');
+  assert.equal(startedHuman.watch.arena,undefined,'human match must play without taking Fumblez alternating slot');
+  fb=await current(viewer);
+  assert.equal(fb.kind,'FUMBLEZ');
+  console.log('FUMBLEZ_HUMAN_ALTERNATION actual human start gives next broadcast to eligible Fumblez');
+ }else{
+  await good(fentry(member,'enable',teamA));await good(fentry(wc,'enable',teamB));
+  const launchBy=Date.now()+75000;
+  while(Date.now()<launchBy){
+   await good(post('/rear-presence',{status:'waiting'},member));await good(post('/rear-presence',{status:'waiting'},wc));
+   const c=await current(viewer);if(c.active){assert.equal(c.kind,'FUMBLEZ');fb=c;break;}
+   await pause(5000);
+  }
  }
  assert.ok(fb,'Fumblez automatic scheduling failed');const fid=fb.id;
  assert.equal((await until(()=>fNotice.messages.find(m=>m.id===fid))).kind,'FUMBLEZ');fNotice.ws.close(1000);
@@ -375,6 +395,7 @@ try{
  await good(fentry(member,'save',[{machine:'knight'},{},{},{}]));
  await good(fentry(member,'disable'));await good(fentry(wc,'disable'));
  assert.deepEqual((await fview(viewer)).body.cards,introView.cards);
+ if(competingHuman){await call(competingHuman[1],'leave');await call(competingHuman[0],'leave');}
  const fOverlap=await online(await guest(),await guest());const fOverlapStart=await start(fOverlap);
  assert.equal(fOverlapStart.watch.arena,undefined);assert.equal((await current(viewer)).id,fid);
  await call(fOverlap[1],'leave');await call(fOverlap[0],'leave');
