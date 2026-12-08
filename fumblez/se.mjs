@@ -4,7 +4,7 @@ export function frameSounds(frame,previous){
   const old=previous?.kind==='dice'?previous:null;
   const cues=[];
   if(!old)cues.push('roll');
-  else if(frame.locked.some((row,i)=>row?.some((v,j)=>!v&&old.locked[i]?.[j]===false))&&frame.faces.some((row,i)=>row?.some((v,j)=>v!==old.faces[i]?.[j]&&!frame.locked[i][j])))cues.push('rattle');
+  else if(!frame.locked.some((row,i)=>row?.some((v,j)=>v&&!old.locked[i]?.[j]))&&frame.faces.some((row,i)=>row?.some((v,j)=>v!==old.faces[i]?.[j]&&!frame.locked[i][j])))cues.push('rattle');
   frame.locked.forEach((row,i)=>row?.forEach((locked,j)=>{
    if(locked&&!old?.locked[i]?.[j])cues.push(frame.faces[i][j]===1?'critical':frame.faces[i][j]===6?'fumble':'settle');
   }));
