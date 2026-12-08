@@ -466,7 +466,7 @@ try{
    const template=id==='mission05'?withMission05LearningV2(raw):withMissionGrowth(raw,id);
    const composed=rearMissionPage(template,storyOrigin+path,true,true);
    const leveled=template===raw?composed:withMissionLevelSelect(composed,id,{rewards:true});
-   pages.set(path,withPresence(withMenuGuide(id==='mission03'?withCharacterGuide(leveled,'mission03'):leveled,storyOrigin+path),true));
+   pages.set(path,withScreenSettings(withPresence(withMenuGuide(id==='mission03'?withCharacterGuide(leveled,'mission03'):leveled,storyOrigin+path),true)));
   }
   await storyContext.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname.endsWith('/battle-effects.js'))return blockEffects?r.abort():r.fulfill({contentType:'application/javascript',body:effects});if(u.origin===storyOrigin&&pages.has(u.pathname))return r.fulfill({contentType:'text/html; charset=utf-8',body:pages.get(u.pathname)});if(u.origin===storyOrigin&&u.pathname==='/account-api/profile')return r.fulfill({status:401,json:{error:'unauthorized'}});return r.abort()});
   for(const blocked of [false,true]){
@@ -485,6 +485,7 @@ try{
     await sp.waitForFunction(()=>document.getElementById('lcBoard').children.length===35);
     assert.equal(await sp.locator('#missionIntro').isVisible(),false,path+' intro dismissed');
     assert.ok(await sp.locator('#lcBoard').isVisible(),path+' playable board visible');
+    assert.equal(await sp.locator('#zaamdScreenOpen').count(),1);assert.ok(await sp.locator('#zaamdScreenOpen').isVisible());
     console.log('Mission browser start:',path,'effects blocked:',blocked);
 
    }
