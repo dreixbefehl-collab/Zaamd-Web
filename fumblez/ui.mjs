@@ -1,3 +1,4 @@
+import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
 import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
@@ -23,7 +24,7 @@ const blank=()=>Array.from({length:4},()=>({}));
 const key='fumblez.cpu.drafts.v1';
 let drafts={black:blank(),white:blank()},editing='white';
 try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts=saved;}catch{}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}};
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
  const n=el('select');for(const [value,label,disabled] of items){const o=el('option',null,label);o.value=value;o.disabled=!!disabled;n.append(o);}
@@ -198,4 +199,38 @@ $('start').onclick=()=>begin(drafts.black,drafts.white);
 $('again').onclick=()=>{if(match)begin(match.configs.black,match.configs.white);};
 $('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
 $('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();};
+let entry=null,entryBusy=false,entryMessage='';
+const entryEnabled=document.body.dataset.arenaEntry==='1';
+function refreshEntryPanel(){
+ if(!entryEnabled)return;
+ $('arenaEntry').hidden=false;
+ $('entryStatus').dataset.ready=String(entry?.ready===true);
+ $('entryStatus').textContent=entryMessage||(entry?(entry.ready?'出撃準備中 / READY':'出撃準備 OFF'):'登録状態を確認してください');
+ let dirty=true;
+ try{dirty=JSON.stringify(normalizeDraft(drafts.white))!==JSON.stringify(entry?.team);}catch{}
+ $('entryDirty').textContent=entry?(dirty?'現在の白チームに未登録の変更があります。':'白チームと登録編成は一致しています。'):'';
+ for(const id of ['entryLoad','entrySave','entryEnable','entryDisable','entryRefresh']){
+  $(id).disabled=entryBusy||(id!=='entryRefresh'&&!entry)||(id==='entryDisable'&&!entry?.ready)||(id==='entryEnable'&&entry?.ready);
+ }
+}
+async function entryAction(mode){
+ if(entryBusy)return;
+ let team;
+ if(['save','enable'].includes(mode)){try{team=normalizeDraft(drafts.white);}catch(e){entryMessage='編成を確認してください：'+e.message;refreshEntryPanel();return;}}
+ entryBusy=true;entryMessage='通信中…';refreshEntryPanel();
+ try{
+  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'fumblez-entry',mode,...(team?{team}:{})})});
+  const data=await r.json();
+  if(!r.ok){if([401,403].includes(r.status)){entry=null;throw Error('PLAYERでログインしてください');}throw Error(data.error||'通信エラー');}
+  if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
+  entry=data;entryMessage='';
+ }catch(e){entryMessage='登録状態の確認：'+e.message;}
+ finally{entryBusy=false;refreshEntryPanel();}
+}
+$('entryLoad').onclick=()=>{if(!entry||entryBusy)return;drafts.white=structuredClone(entry.team);editing='white';save();renderEditor();};
+$('entrySave').onclick=()=>entryAction('save');
+$('entryEnable').onclick=()=>entryAction('enable');
+$('entryDisable').onclick=()=>entryAction('disable');
+$('entryRefresh').onclick=()=>entryAction('read');
 renderEditor();
+if(entryEnabled)entryAction('read');
