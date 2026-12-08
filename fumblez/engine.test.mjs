@@ -518,23 +518,35 @@ test('Fumblez spectator capacity and lease renewal do not write on every poll',a
  assert.equal((await tx.get(FUMBLEZ_VIEW_KEY)).filter(v=>v.actor==='a').length,1);
 });
 
-test('cinematic holds lengthen every frame without changing raw dice or combat outcomes',async()=>{
- const {PRESENTATION_VERSION,tempoFor,introDuration}=await import('./playback.mjs');
- assert.equal(PRESENTATION_VERSION,2);assert.equal(tempoFor(1),1);assert.equal(tempoFor(2),2.4);
+test('cinematic opening, duel, impact and result are paced without changing combat',async()=>{
+ const {PRESENTATION_VERSION,introDuration}=await import('./playback.mjs');
+ assert.equal(PRESENTATION_VERSION,2);
  const duration=xs=>xs.reduce((n,x)=>n+x.duration,0);
- assert.equal(duration([...openingFrames({version:2})]),introDuration(2));
- assert.equal(introDuration(2),6096);
+ const opening=[...openingFrames({version:2})];
+ assert.equal(duration(opening),introDuration(2));assert.equal(introDuration(2),9100);
+ assert.equal(opening[3].duration-opening[2].duration,500);assert.equal(opening[8].duration-opening[7].duration,500);
  const m=simulate([{}, {}, {}, {}],[{}, {}, {}, {}],{seed:42});
  const a=[...frames(m,{version:1})],b=[...frames(m,{version:2})];
- assert.deepEqual(a.map(({duration,...f})=>f),b.map(({duration,...f})=>f));
- assert.equal(duration(b),Math.round(duration(a)*2.4));
+ assert.deepEqual(b.filter(f=>f.kind==='event').map(f=>f.event),a.filter(f=>f.kind==='event').map(f=>f.event));
+ const settled=xs=>xs.filter(f=>f.kind==='dice'&&f.locked.every(row=>!row||row.every(Boolean))).map(f=>f.faces);
+ assert.deepEqual(settled(a),settled(b));
+ assert.ok(duration(b)>duration(a)*4);
+ let state=initialPlayback(m.configs);
+ for(const [i,f] of b.entries()){
+  if(f.kind==='impact'){const hp=state.units[f.event.to].hp;assert.equal(b[i+1].event,f.event);assert.equal(frameSounds(f,null)[0],'damage');state=applyFrame(state,f);assert.equal(state.units[f.event.to].hp,hp);assert.equal(f.duration,500);continue;}
+  state=applyFrame(state,f);
+  if(f.kind==='event'&&f.event.type==='damage'){assert.equal(state.units[f.event.to].hp,f.event.hp);assert.deepEqual(frameSounds(f,null),[]);}
+ }
+ for(const u of [...m.teams.black,...m.teams.white])assert.equal(state.units[u.id].hp,u.hp);
+ assert.equal(state.winner,m.winner);
  assert.ok([...frames(m,{version:2,reducedMotion:true})].every(f=>f.duration===0));
  assert.deepEqual(frameSounds({kind:'event',event:{type:'attack'}},null),['attack']);
  const pair={white:{owner:'white',team:m.configs.white},black:{owner:'black',team:m.configs.black}};
  const stored=buildFumblezMatch({id:'00000000-0000-4000-8000-000000000001',pair,seed:42,now:1000000,players:[]});
- assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,6096);
+ assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,9100);
  assert.equal(stored.startsAt-stored.introAt,30000);
  assert.equal(publicFumblezMatch(stored,stored.startedAt).presentationVersion,2);
+ assert.equal(stored.timeline.length,m.events.length);
  const old={...stored};delete old.presentationVersion;
  assert.equal(publicFumblezMatch(old,old.startedAt).presentationVersion,1);
 });
