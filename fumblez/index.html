@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FUMBLEZ | CPU BATTLE</title>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<main id="app">
+<header><a href="../index.html" aria-label="交流サイトへ戻る">‹ HOME</a><strong>FUMBLEZ</strong><span>CPU BATTLE</span></header>
+<section id="editor">
+<h1>TEAM EDIT</h1>
+<p>こだわる項目だけ設定。未指定の項目はランダムに決まります。</p>
+<div class="tabs"><button id="whiteTab" type="button" aria-pressed="true">YOU / WHITE</button><button id="blackTab" type="button" aria-pressed="false">CPU / BLACK</button></div>
+<div id="slots"></div>
+<p id="error" role="alert"></p>
+<div class="editor-actions"><button id="reset" type="button">このチームをランダムに</button><button id="start" type="button" class="gold">BATTLE START</button></div>
+</section>
+<section id="battle" hidden>
+<div class="teams"><strong>CPU / BLACK</strong><strong>YOU / WHITE</strong></div>
+<div id="board" aria-label="黒白4機ずつのチーム"></div>
+<div id="combat" aria-live="off"><div id="status" role="status">READY</div><div id="dice"><div id="blackDice" aria-label="黒のダイス"></div><div id="whiteDice" aria-label="白のダイス"></div></div></div>
+<div class="controls"><button id="exit" type="button">編成へ</button><button id="pause" type="button">一時停止</button><label>速度<select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label><button id="again" type="button" disabled>再戦</button></div>
+</section>
+</main>
+<script type="module" src="./ui.mjs"></script>
+</body></html>
