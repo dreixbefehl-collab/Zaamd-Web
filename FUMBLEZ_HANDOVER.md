@@ -92,6 +92,8 @@
 
 - 2026-12-08 第1段階 main 0c24f546... のMISSION回帰48069680498は全3ジョブ成功。しかしDeploy FRIEND 48069680476は実際のデプロイ前の既存rear-line-profile-ui.test.mjs:387で22!==18（素材原本のSOUNDを直接読む旧試験が公開前の18曲を固定期待）で停止し、Pages 48069680527も連動停止。既存対戦/CPU/モバイル盤面試験は同ログで通過。main f59aef447b06140f114291c2a5b26ca97668b65eで旧試験を実際の公開前fumblezSound(raw,false)に合わせ、別途公開後22曲・元18曲の順序内容同一・Fumblez4曲を確認するassert追加。TRAINING fixtureも公開前に合わせる。試験の削除なし、製品コード/DB変更なし。再デプロイの合否未確認。draft PR #15は未マージ、main修正を含めて差分を再確認し、先行配信成功・実素材確認まで開放しない。公開前フラグOFF、本番は旧版のまま。実機・Cloudflare実使用量未確認。
 
+- 2026-12-08 22:27以降、第1段階再デプロイ48070235171で旧SOUND試験を含む全モバイル回帰・room lifecycle・COMMUNITY互換確認が成功。Deploy FRIEND only実行中、Pages48070235276はWorker成功待ち。正式公開PR #15は未マージ。実素材配信・スマホ実機・Cloudflare実測未確認。本番フラグOFFを維持。次は両デプロイの完了確認を優先し、不要なコード変更なし。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
