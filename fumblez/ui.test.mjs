@@ -403,8 +403,9 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
     const status=document.getElementById('status').textContent;
     if(a.length&&z.length){
      if(a.length!==2||z.length!==2||a[0].dataset.unit!==a[1].dataset.unit||z[0].dataset.unit!==z[1].dataset.unit||a[0].dataset.unit===z[0].dataset.unit)p.wrong.push('invalid paired roles');
-     if(status.includes(' VS ')){p.aim=true;}
+     if(status.includes(' VS ')){p.aim=true;p.pending=null;}
      if(/^攻撃 \d+ − 防御 \d+ ＝ \d+$/.test(status)){
+      p.pending={id:z[0].dataset.unit,amount:Number(status.split('＝ ')[1])};
       const moving=board.querySelectorAll('.attack-lunge');
       if(moving.length===1&&moving[0].dataset.kind==='machine'&&moving[0].classList.contains('attacker')&&getComputedStyle(moving[0]).animationName==='card-lunge')p.attack=true;
       else p.wrong.push('incorrect attack lunge');
@@ -423,11 +424,14 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
      }
     }
     const hit=board.querySelector('.card-cell.hit');
-    if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent};}else p.wrong.push('unpaired impact');}
+    if(hit){const cards=group(hit.dataset.unit);if(cards.length===2&&cards.every(c=>c.classList.contains('hit'))){p.hit=true;p.before={id:hit.dataset.unit,hp:cards.find(c=>c.dataset.kind==='machine').querySelector('.hp').textContent,full:p.pending?.id===hit.dataset.unit?p.pending.amount:50};}else p.wrong.push('unpaired impact');}
     const loss=board.querySelector('.hp-loss');
     if(loss&&p.before?.id===loss.dataset.unit&&loss.querySelector('.hp').textContent!==p.before.hp){
      p.hp=true;
-     const amount=Number(p.before.hp.replace('HP ',''))-Number(loss.querySelector('.hp').textContent.replace('HP ',''));
+     const amount=p.before.full;
+     const before=Number(p.before.hp.replace('HP ','')),after=Number(loss.querySelector('.hp').textContent.replace('HP ',''));
+     if(after!==Math.max(0,before-amount))p.wrong.push('incorrect clamped HP');
+     p.pending=null;
      const overlay=loss.querySelector('.hp-change');
      if(overlay.hidden||overlay.textContent!=='−'+amount)p.wrong.push('incorrect damage overlay');else p.damageValue=true;
     }
