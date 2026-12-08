@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {MACHINES,seededRandom} from './engine.mjs';
+import {MACHINES,seededRandom,priority} from './engine.mjs';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -13,12 +13,21 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false}={}) {
  const rng=seededRandom(visualSeed);
  for(const event of match.events){
   if(event.type!=='roll'){yield {kind:'event',event,duration:reducedMotion?0:timings[event.type]??0};continue;}
-  const raw=event.raw, max=Math.max(...raw.map(x=>x?.length??0));
-  const settledAt=i=>300+i*150;
-  const last=settledAt(max-1);
+  const raw=event.raw;
+  // Both sides begin rolling together. Reveal one complete side first,
+  // ordered by base SP, original slot, then white. No combat RNG changes.
+  const participants=event.units.map(id=>{
+   const [side,slot]=id.split(':');
+   return {...match.configs[side][Number(slot)],side,slot:Number(slot)};
+  });
+  const order=raw.map((row,i)=>row?i:null).filter(i=>i!==null).sort((a,b)=>priority(participants[a],participants[b]));
+  const offsets=[];
+  let end=100;
+  for(const i of order){offsets[i]=end+200;end=offsets[i]+(raw[i].length-1)*150;}
+  const settledAt=(i,j)=>offsets[i]+j*150;
   if(!reducedMotion){
-   for(let elapsed=0;elapsed<last;elapsed+=50){
-    const locked=raw.map(row=>row?.map((_,j)=>elapsed>=settledAt(j))??null);
+   for(let elapsed=0;elapsed<end;elapsed+=50){
+    const locked=raw.map((row,i)=>row?.map((_,j)=>elapsed>=settledAt(i,j))??null);
     yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:50};
    }
   }
