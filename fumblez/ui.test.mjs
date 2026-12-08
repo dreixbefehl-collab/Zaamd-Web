@@ -124,6 +124,29 @@ test('opening reveals eight machines and both pilot groups in white-first order'
   await page.locator('#exit').click();assert.equal(await page.locator('#victory').isVisible(),false);
  }finally{await page.close();}
 });
+test('Critical and Fumble calls appear only on matching settled dice',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:520},reducedMotion:'reduce'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   window.calls={critical:0,fumble:0,wrong:0};
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   new MutationObserver(()=>{
+    for(const wrap of document.querySelectorAll('.die-wrap')){
+     const d=wrap.querySelector('.die'),t=wrap.querySelector('.die-call').textContent;
+     const expect=d.dataset.locked==='true'?(d.dataset.face==='1'?'Critical！！':d.dataset.face==='6'?'Fumble！！':''):'';
+     if(t!==expect)window.calls.wrong++;
+     if(t==='Critical！！')window.calls.critical++;
+     if(t==='Fumble！！')window.calls.fumble++;
+    }
+   }).observe(document.getElementById('dice'),{childList:true,subtree:true});
+  });
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>window.calls.critical>0&&window.calls.fumble>0,{},{timeout:15000});
+  assert.equal(await page.evaluate(()=>window.calls.wrong),0);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
