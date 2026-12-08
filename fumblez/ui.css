@@ -109,3 +109,6 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @keyframes knight-flash{0%,30%{opacity:1}100%{opacity:0}}
 @media(max-height:450px) and (orientation:landscape){#battle:not([hidden]){grid-template-rows:17px minmax(0,1fr) 47px 35px}#combat{grid-template-rows:18px minmax(0,1fr)}.battle-announcement{font-size:24px}.battle-announcement[data-kind=check]{bottom:86px;font-size:18px}}
 @media(prefers-reduced-motion:reduce){.announce-in,.card-cell.form-changing,.card-cell.form-broken,.card-cell.form-changing::before,.card-cell.form-broken::before{animation:none}}
+
+/* Connection / countdown messages are not combat commentary. */
+#combat #status.watch-message{position:absolute;z-index:6;left:5%;right:5%;top:35%;width:auto;height:auto;margin:0;padding:9px;clip-path:none;white-space:normal;overflow:visible;text-overflow:clip;background:#151419ef;font-size:16px;line-height:1.4}
