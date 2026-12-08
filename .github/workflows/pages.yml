@@ -31,15 +31,17 @@ jobs:
             changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename')
             if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|arena-.*\.mjs|player-.*\.mjs|rear-line-.*\.mjs|menu-guide\.mjs|index\.html|news\.html|sound\.html|mission[^/]*\.html|community-page\.mjs|fumblez-(home|page|release-content)\.mjs|fumblez/.*|wrangler(-live)?\.jsonc|\.github/workflows/deploy-friend\.yml)$'; then needs_worker=yes; fi
           fi
-          # Versioned Fumblez presentation changes are backward-compatible with the
-          # current Worker. Publish those assets first; Worker verifies their exact
-          # hashes before scheduling new-version matches. All other changes keep
-          # the normal Worker-first gate.
+          # Only this versioned, backward-compatible presentation update may stage
+          # its assets before the Worker; the Worker verifies exact asset hashes.
           if [ "$needs_worker" = yes ] && [ -n "${changes:-}" ] &&
              grep -q '"FUMBLEZ_RELEASE_ENABLED": "1"' wrangler-live.jsonc &&
              printf '%s\n' "$changes" | grep -qx 'fumblez/playback.mjs' &&
              printf '%s\n' "$changes" | grep -qx 'fumblez/arena-match.mjs' &&
-             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(playback|arena-match|ui|se|bgm|engine\.test|ui\.test)\.mjs|fumblez/ui\.css|arena-worker-local\.test\.mjs|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(playback|arena-match|ui|se|bgm|engine\.test|ui\.test)\.mjs|fumblez/ui\.css|arena-worker-local\.test\.mjs|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/release.test.mjs
+            needs_worker=no
+          fi
+          if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
               state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-friend.yml/runs?head_sha=$GITHUB_SHA&per_page=5" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
