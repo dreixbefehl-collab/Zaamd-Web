@@ -98,8 +98,8 @@ try{
   await battleFrame.addScriptTag({content:readFileSync('battle-effects.js','utf8')});
   const dialogue=await battleFrame.evaluate(async()=>{
    window.ZaamdPilotDialogue.setEnabled(true);
-   const board=document.getElementById('pboard'),measure=()=>{const b=board.getBoundingClientRect();return {width:b.width,top:b.top,childScroll:scrollY,parentScroll:parent.scrollY}},before=measure();
-   const task=window.ZaamdPilotDialogue.run(board,{k:'knight'},'transform',{remote:true,form:2},false,()=>true,async()=>{});
+   const board=document.getElementById('pboard'),measure=()=>{const current=document.getElementById('pboard');if(!current?.isConnected)throw Error('live board missing');const b=current.getBoundingClientRect();if(b.width<=0)throw Error('live board not visible');return {width:b.width,top:b.top,childScroll:scrollY,parentScroll:parent.scrollY}},before=measure();
+   const task=window.ZaamdPilotDialogue.run(board,{k:'knight'},'transform',{remote:true,form:2},false,()=>true,async()=>{renderGame()});
    await new Promise(resolve=>setTimeout(resolve,120));
    const panel=document.querySelector('.zaamd-pilot-dialogue'),during=measure(),visible=panel&&getComputedStyle(panel).visibility==='visible';
    await task;return {before,during,after:measure(),visible};
