@@ -29,7 +29,7 @@ jobs:
           needs_worker=no
           if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE_SHA" ]; then
             changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename')
-            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|arena-.*\.mjs|player-.*\.mjs|rear-line-.*\.mjs|menu-guide\.mjs|index\.html|news\.html|sound\.html|mission[^/]*\.html|community-page\.mjs|fumblez-(home|page)\.mjs|fumblez/.*|wrangler(?:-live)?\.jsonc|\.github/workflows/deploy-friend\.yml)$'; then needs_worker=yes; fi
+            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|arena-.*\.mjs|player-.*\.mjs|rear-line-.*\.mjs|menu-guide\.mjs|index\.html|news\.html|sound\.html|mission[^/]*\.html|community-page\.mjs|fumblez-(home|page|release-content)\.mjs|fumblez/.*|wrangler(?:-live)?\.jsonc|\.github/workflows/deploy-friend\.yml)$'; then needs_worker=yes; fi
           fi
           if [ "$needs_worker" = yes ]; then
             ready=no
@@ -50,7 +50,8 @@ jobs:
           python3 tools/import-novel.py site
           python3 tools/import-novel-bgm.py site
           node novel-reader.test.mjs
-          node fumblez/stage.mjs site
+          node fumblez/stage.mjs site --assets-only
+          node fumblez/stage-release-content.mjs site
           python3 scripts/latest-news.py site/news.html site/index.html
           test -s site/sitemap.xml
           cp google288830f57ae40557.html site/
