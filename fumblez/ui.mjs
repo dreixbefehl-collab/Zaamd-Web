@@ -234,7 +234,34 @@ function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
  const request=async(input)=>{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({...input,id})});const data=await r.json();if(!r.ok)throw Error(data.error||'通信エラー');return data;};
+ let niceSeq=0,niceLeft=0,niceUntil=0,niceBusy=false,niceTimer=null,niceOverlayTimer=null,iconsTimer=null;
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ function syncNiceButton(){
+  $('watchNice').textContent='NICE '+niceLeft;
+  $('watchNice').disabled=niceBusy||niceLeft<=0||performance.now()<niceUntil||finished;
+  clearTimeout(niceTimer);
+  if(performance.now()<niceUntil)niceTimer=setTimeout(syncNiceButton,Math.max(10,niceUntil-performance.now()));
+ }
+ function updateNice(n,active){
+  if(!n)return;
+  $('watchNice').hidden=!active;
+  niceLeft=n.remaining;niceUntil=performance.now()+Math.max(0,n.cooldownMs??0);syncNiceButton();
+  const events=Array.isArray(n.events)?n.events:[],newest=events.at(-1);
+  if(events.length){
+   const icons=events.slice(-6).reverse().map(e=>{const img=el('img');img.alt=e.name;img.title=e.name;img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^[a-z]+$/.test(e.icon)?e.icon:'guest')+'.webp';return img;});
+   $('watchNiceIcons').replaceChildren(...icons);$('watchNiceIcons').hidden=false;
+   clearTimeout(iconsTimer);iconsTimer=setTimeout(()=>{$('watchNiceIcons').hidden=true;},10000);
+  }else $('watchNiceIcons').hidden=true;
+  if(active&&newest&&newest.seq>niceSeq){
+   niceSeq=newest.seq;$('watchNiceName').textContent='By '+newest.name;$('watchNiceOverlay').hidden=false;
+   clearTimeout(niceOverlayTimer);niceOverlayTimer=setTimeout(()=>{$('watchNiceOverlay').hidden=true;},2200);
+  }
+ }
+ $('watchNice').onclick=async()=>{
+  if($('watchNice').disabled)return;niceBusy=true;syncNiceButton();
+  try{updateNice(await request({action:'fumblez-nice'}),true);}catch{$('watchNice').title='応援を確認できませんでした';}
+  finally{niceBusy=false;syncNiceButton();}
+ };
  const schedule=ms=>{clearTimeout(watchTimer);if(!finished&&!stopping&&!document.hidden)watchTimer=setTimeout(()=>void poll(),Math.max(100,ms));};
  const hidePrediction=()=>{$('watchPrediction').hidden=true;clearInterval(clock);clock=null;};
  function updateChoice(){
@@ -299,7 +326,7 @@ function startWatch(){
   }
   cursor=d.nextCursor;
   if(d.phase==='finished'&&d.winner){
-   finished=true;hidePrediction();$('watchSound').hidden=true;bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
+   finished=true;hidePrediction();$('watchNice').hidden=true;$('watchNiceIcons').hidden=true;$('watchNiceOverlay').hidden=true;$('watchSound').hidden=true;bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
    $('status').textContent=profiles[d.winner].name+' WIN！';$('victoryTeam').textContent=d.winner.toUpperCase()+' TEAM';$('victoryName').textContent=profiles[d.winner].name;
    $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;se.play('finish');
    try{const receipt=await request({action:'receipt'});if(receipt.accepted){$('watchReceipt').hidden=false;$('watchReceipt').textContent=receipt.outcome==='CORRECT'?'的中！ ＋'+receipt.stake.amount+' EXPECT':receipt.outcome==='INCORRECT'?'不的中':receipt.outcome==='NO_CONTEST'?'返還': '精算結果を確認中';}}catch{}
@@ -312,6 +339,7 @@ function startWatch(){
    const d=await request({action:'fumblez-view',cursor});
    if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
    if(!configs)init(d);
+   updateNice(d.nice,d.phase==='battle');
    await revealOpening(d);
    const remaining=d.startsAt-d.serverNow-(performance.now()-requestedAt);
    if(remaining>0){
