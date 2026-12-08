@@ -299,7 +299,7 @@ function startWatch(){
   }
   cursor=d.nextCursor;
   if(d.phase==='finished'&&d.winner){
-   finished=true;hidePrediction();bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
+   finished=true;hidePrediction();$('watchSound').hidden=true;bgm.stop();state=applyFrame(state,{kind:'finish',winner:d.winner});render({kind:'finish',winner:d.winner});
    $('status').textContent=profiles[d.winner].name+' WIN！';$('victoryTeam').textContent=d.winner.toUpperCase()+' TEAM';$('victoryName').textContent=profiles[d.winner].name;
    $('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(d.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;se.play('finish');
    try{const receipt=await request({action:'receipt'});if(receipt.accepted){$('watchReceipt').hidden=false;$('watchReceipt').textContent=receipt.outcome==='CORRECT'?'的中！ ＋'+receipt.stake.amount+' EXPECT':receipt.outcome==='INCORRECT'?'不的中':receipt.outcome==='NO_CONTEST'?'返還': '精算結果を確認中';}}catch{}
@@ -325,12 +325,13 @@ function startWatch(){
  }
  $('watchBlack').onclick=()=>{chosen='black';updateChoice();};$('watchWhite').onclick=()=>{chosen='white';updateChoice();};
  $('watchCurrency').onchange=updateChoice;$('watchAmount').oninput=updateChoice;
- $('watchOnly').onclick=()=>{skipped=true;hidePrediction();se.unlock();bgm.start();};
+ $('watchOnly').onclick=()=>{skipped=true;hidePrediction();se.unlock();bgm.start();$('watchSound').hidden=true;};
  $('watchConfirm').onclick=async()=>{if($('watchConfirm').disabled)return;stakeBusy=true;updateChoice();$('watchFeedback').textContent='受付中…';
-  try{const d=await request({action:'stake',side:chosen,currency:$('watchCurrency').value,amount:Number($('watchAmount').value)});if(!d.accepted)throw Error('未確認');skipped=true;hidePrediction();se.unlock();bgm.start();$('status').textContent='予想受付完了';}
+  try{const d=await request({action:'stake',side:chosen,currency:$('watchCurrency').value,amount:Number($('watchAmount').value)});if(!d.accepted)throw Error('未確認');skipped=true;hidePrediction();se.unlock();bgm.start();$('watchSound').hidden=true;$('status').textContent='予想受付完了';}
   catch(e){try{const receipt=await request({action:'receipt'});if(receipt.accepted){skipped=true;hidePrediction();$('status').textContent='予想受付完了';}else $('watchFeedback').textContent='受付できませんでした：'+e.message;}catch{$('watchFeedback').textContent='受付結果を確認できません。再接続してください。';skipped=true;hidePrediction();}}
   finally{stakeBusy=false;updateChoice();}
  };
+ $('watchSound').hidden=false;$('watchSound').onclick=()=>{se.unlock();bgm.start();$('watchSound').hidden=true;};
  $('watchRefresh').onclick=()=>void poll();
  window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);bgm.stop();se.stop();}else if(!finished&&!stopping)void poll();});
