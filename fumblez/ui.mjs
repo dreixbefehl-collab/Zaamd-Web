@@ -77,11 +77,11 @@ let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=ne
 const formNames=['壱式','弐式','参式'];
 const cardPath=cardImage;
 function cardCell(u,kind){
- const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp');
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change');change.hidden=true;
  img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
  img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
- cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp);
- cells.set(u.id+':'+kind,{cell,img,missing,name,hp,page:null});return cell;
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,page:null});return cell;
 }
 function setupBoard(){
  cells=new Map();$('board').replaceChildren();
@@ -123,7 +123,12 @@ function renderCards(frame){
    if(activating&&['ability','conversion'].includes(e.type)&&frame.duration>0){
     void c.cell.offsetWidth;c.cell.classList.add('pilot-burst');
    }
-   if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+   if(kind==='machine'){
+    const damage=e?.type==='damage'&&e.to===u.id,healing=e?.type==='heal'&&e.unit===u.id;
+    c.change.hidden=!(damage||healing);
+    c.change.classList.toggle('healing',healing);
+    if(damage||healing)c.change.textContent=(damage?'−':'+')+e.amount;
+    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -172,19 +177,41 @@ function statusText(f){
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
- case 'ability':return P[e.pilot]+'　ABILITY / '+unitName(e.unit);
+ case 'ability':return P[e.pilot]+'　'+(abilityCaption[e.pilot]??'能力発動');
  case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
  case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
- case 'attack':return unitName(e.from)+' → '+unitName(e.to)+'　攻撃';
- case 'damage':return unitName(e.to)+'　−'+e.amount+' HP';
+ case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0))+' − 防御 '+e.df+' ＝ '+e.amount;
+ case 'damage':return unitName(e.to)+'　'+e.amount+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
  default:return '';
  }
 }
+// Fixed-height two-sided power readout keeps the board from jumping.
+const power=el('div','power-readout');power.id='powerReadout';
+const powerCells={};
+for(const side of ['black','white']){
+ const box=el('div','power-side '+side),label=el('span','power-label','攻撃力'),value=el('strong','power-number','—'),bonus=el('span','power-bonus','');
+ box.append(label,value,bonus);power.append(box);powerCells[side]={box,value,bonus};
+}
+$('combat').insertBefore(power,$('dice'));
+function renderPower(frame){
+ const show=frame?.kind!=='intro'&&frame?.kind!=='finish'&&frame?.kind!=='silence';
+ for(const side of ['black','white']){
+  const c=powerCells[side],id=state.duel?.find(x=>x.startsWith(side+':')),v=show&&state.combatStats?.[id];
+  const number=v?.atk==null?'—':String(v.atk);
+  if(c.value.textContent!==number){
+   const increasing=Number(number)>Number(c.value.textContent);
+   c.value.textContent=number;c.box.classList.remove('power-rise');
+   if(increasing){void c.box.offsetWidth;c.box.classList.add('power-rise');}
+  }
+  c.bonus.textContent=v?.bonus?'+'+v.bonus:'';
+ }
+}
+const abilityCaption={arts:'Critical加算',oath:'HP回復',jake:'HP回復',shield:'直接ダメージ',cannon:'直接ダメージ',ray:'直接ダメージ',sword:'直接ダメージ',emperor:'HP回復'};
 function render(frame){
- renderCards(frame);
+ renderCards(frame);renderPower(frame);
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
