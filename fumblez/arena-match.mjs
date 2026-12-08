@@ -3,7 +3,7 @@
 import {simulate} from './engine.mjs';
 import {frames,INTRO_DURATION_MS} from './playback.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,arenaProfile} from '../arena-broadcast.mjs';
-import {EXPECT_ACTIVE_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,markExpectViewed,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
 export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='arena-fumblez-schedule-v1';
 export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
 export const INTRO_MS=INTRO_DURATION_MS,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
@@ -56,9 +56,19 @@ export async function reserveFumblezMatch(tx,{rooms,match,now}){
 export async function openFumblezPrediction(tx,player,id,now){
  const match=await tx.get(FUMBLEZ_MATCH_KEY),state=await tx.get(EXPECT_ACTIVE_KEY);
  if(!match||match.id!==id||state?.id!==id||state.kind!=='FUMBLEZ')return {eligible:false,remainingMs:0};
+ const prior=player?.id&&Object.hasOwn(state.entries,player.id)?state.entries[player.id]:null;
+ if(prior&&Number.isSafeInteger(prior.openedAt)&&!prior.stake&&!prior.viewed){await closeFumblezPrediction(tx,player,id);return {eligible:false,remainingMs:0};}
  const r=openExpectIntro(state,player,now);
  if(r.state!==state){await tx.put(EXPECT_ACTIVE_KEY,r.state);await tx.put(expectLedgerKey(id),r.state);}
  return {eligible:r.eligible,remainingMs:r.remainingMs,wallet:r.wallet??null};
+}
+// Explicitly skipping, or reopening the introduction, closes the account's chance.
+export async function closeFumblezPrediction(tx,player,id){
+ const match=await tx.get(FUMBLEZ_MATCH_KEY),state=await tx.get(EXPECT_ACTIVE_KEY);
+ if(!player?.id||!match||match.id!==id||state?.id!==id||state.kind!=='FUMBLEZ')return false;
+ const next=markExpectViewed(state,player.id);
+ if(next!==state){await tx.put(EXPECT_ACTIVE_KEY,next);await tx.put(expectLedgerKey(id),next);}
+ return true;
 }
 export async function stakeFumblezPrediction(tx,playerKey,player,id,input,now){
  const match=await tx.get(FUMBLEZ_MATCH_KEY),state=await tx.get(EXPECT_ACTIVE_KEY),players=await tx.get(playerKey)??[];
