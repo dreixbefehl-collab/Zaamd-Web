@@ -107,7 +107,7 @@ function renderCards(frame){
    const pilotEvent=['conversion','ability','heal'].includes(e?.type);
    c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
    c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&kind==='machine');
-   if(kind==='machine')c.hp.textContent=shown?'HP '+u.hp:'　';
+   if(kind==='machine'){c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -136,6 +136,8 @@ function statusText(f){
  const e=f.event;
  switch(e.type){
  case 'duel':return 'ROUND '+e.round+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
+ case 'form-break':return 'FORM BREAK！！ '+unitName(e.unit)+'・'+formNames[e.lost-1]+' 使用不能';
+ case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
  case 'ability':return P[e.pilot]+'　ABILITY';
