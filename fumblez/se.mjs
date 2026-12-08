@@ -3,7 +3,7 @@ export function frameSounds(frame,previous){
  if(frame.kind==='dice'){
   const old=previous?.kind==='dice'?previous:null;
   const cues=[];
-  if(!old)cues.push('roll');
+  if(!old||frame.active!=null&&frame.active!==old.active)cues.push('roll');
   else if(!frame.locked.some((row,i)=>row?.some((v,j)=>v&&!old.locked[i]?.[j]))&&frame.faces.some((row,i)=>row?.some((v,j)=>v!==old.faces[i]?.[j]&&!frame.locked[i][j])))cues.push('rattle');
   frame.locked.forEach((row,i)=>row?.forEach((locked,j)=>{
    if(locked&&!old?.locked[i]?.[j])cues.push(frame.faces[i][j]===1?'critical':frame.faces[i][j]===6?'fumble':'settle');
@@ -24,9 +24,9 @@ const patterns={
  'reveal-team':[[100,45,.20,.19,'triangle'],[440,660,.14,.08,'triangle']],
  roll:[[180,340,.075,.12,'triangle',0],[260,170,.075,.13,'square',.12],[150,290,.075,.12,'triangle',.24],[280,120,.085,.13,'square',.36],[160,320,.075,.12,'triangle',.48]],
  rattle:[[290,180,.035,.045,'triangle']],
- settle:[[730,380,.09,.28,'triangle'],[190,85,.085,.16,'sine']],
- critical:[[660,880,.16,.23,'triangle'],[990,1320,.22,.17,'triangle',.08]],
- fumble:[[190,68,.24,.24,'sawtooth'],[85,45,.20,.14,'triangle',.08]],
+ settle:[[165,56,.24,.34,'triangle'],[480,120,.085,.18,'square'],[95,55,.19,.14,'sine']],
+ critical:[[180,65,.22,.30,'triangle'],[520,780,.13,.18,'triangle'],[780,1040,.20,.13,'triangle',.055]],
+ fumble:[[175,45,.28,.32,'triangle'],[270,73,.18,.16,'sawtooth'],[82,38,.20,.13,'sine',.06]],
  'conversion-good':[[220,650,.14,.10,'triangle'],[740,1300,.19,.12,'sine',.09]],
  'conversion-bad':[[780,140,.23,.12,'triangle']],
  ability:[[480,820,.19,.22,'triangle'],[820,1060,.18,.14,'sine',.12]],
