@@ -7,7 +7,7 @@ import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 const errors=[];
 try{
- for(const [mode,width,height] of [['online',360,740],['challenge',393,780],['online',320,640],['challenge',360,740],['friend',320,640],['friend',360,740],['friend',393,780]]){
+ for(const [mode,width,height] of [['online',360,740],['challenge',393,780],['online',320,640],['challenge',360,740],['friend',320,640],['friend',360,740],['friend',393,780],['online',320,520],['challenge',360,560],['friend',320,520]]){
   const now=Date.now(),code='123456',host='a'.repeat(64),guest='b'.repeat(64),board=Array(35).fill(null);
   for(const [i,k,side] of [[27,'knight','white'],[26,'soldier','white'],[30,'core_2','white'],[7,'king','black'],[6,'soldier','black'],[0,'core_2','black']])board[i]={k,side};
   const rooms={[code]:{host,guest,hostReady:true,guestReady:true,expiresAt:now+3600000,game:{phase:'battle',round:1,hands:{},units:{host:'KNIGHT',guest:'KING'},white:'host',board,battle:newBattle(board,{white:'KNIGHT',black:'KING'},now)}}};
@@ -32,7 +32,7 @@ try{
   console.log(mode,width,height,metrics);
   assert.equal(metrics.columns,3);assert.ok(metrics.top>=0&&metrics.bottom<=metrics.height,'board fits viewport');
   assert.ok(metrics.actionTop>=metrics.bottom-1&&metrics.actionBottom<=metrics.height+1,'commands fit below board');
-  assert.ok(metrics.width>=210);
+  assert.ok(metrics.width>=(height<=620?199:210));assert.ok(metrics.scroll<=1,'selection does not require scrolling');
   const button=page.getByRole('button',{name:'変形 2式',exact:true});assert.ok(await button.isVisible());await button.click();
   await page.waitForFunction(()=>document.querySelector('.turn-banner')?.textContent==='相手の手番');
   assert.equal(rooms[code].game.battle.cells[27].at(-1).form,2);
