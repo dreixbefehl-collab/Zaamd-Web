@@ -1811,3 +1811,5 @@
 - 小説c02b7b77総合CI48018877180全4成功・専用CI48018877135成功・差分4ファイル確認後mainへ非force昇格成功。Pages公開完了と実機確認は未確認。ゲーム本体に変更なし。
 
 - 2026-12-08 17:27ユーザー実機画像27444：固定読書画面は動作しているが、上下操作欄の高さのため本文が縮小、左右余白が大きい。ユーザーが上下余白・ボタン高さ削減を最優先と指定。候補f99ce791はnovel.htmlと専用UI試験のみ変更、上部36px一段（話一覧・話名/曲名・BGM）、下部34px、上下2px・横余白原則0、本文contain維持。音源/再生/保存/ゲームコード無変更。5画面サイズで旧版比の実画像表示幅、ヘッダ/フッタ高さ、無スクロール、位置固定を計測する試験追加。CI [{"id":48020753479,"name":"Novel reader regression","status":"in_progress","conclusion":null},{"id":48020753527,"name":"EXPECT Z ARENA release candidate","status":"in_progress","conclusion":null}]。合格前はmain c02b7b77維持、公開未完了。
+
+- 小説圧縮f99ce791専用CI48020753479成功、5サイズ全合格。上36/下34、本文枠高viewport-78。384x710で実画像幅311.625→355.5px（+14.08%）、384x853で372→384。全278画像と既存機能確認済み。総合CI48020753527の現状 [{"name":"dry-run","status":"completed","conclusion":"success"},{"name":"mobile","status":"in_progress","conclusion":null},{"name":"regression","status":"completed","conclusion":"success"},{"name":"worker","status":"completed","conclusion":"success"}]。総合合格後のみmain昇格、Pages公開・実機確認が必要。
