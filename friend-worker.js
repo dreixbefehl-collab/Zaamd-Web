@@ -1,7 +1,7 @@
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
-import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
+import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
 import {withScreenSettings} from './screen-settings.mjs';
 import {withMenuGuide} from './menu-guide.mjs';
@@ -162,7 +162,7 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice','fumblez-skip'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action;
         if(action==='fumblez-entry'){
           if(!fumblezEnabled(this.env))return json({error:'not_found'},404);
@@ -182,7 +182,7 @@ export class FriendRoom extends DurableObject {
           const result=await this.ctx.storage.transaction(async tx=>{const player=sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false);if(!player)return {status:403,body:{error:'forbidden'}};const {cap}=await readArenaPressure(tx,now);if(cap===0&&input.input.mode!=='disable')return {status:429,body:{error:'arena_protection'}};return arenaEntryRequest(tx,player,input.input,now)});
           return json(result.body,result.status);
         }
-        const keys=action==='fumblez-view'?['action','id','cursor']:action==='stake'?['action','id','currency','side','amount']:['intro','receipt','fumblez-nice'].includes(action)?['action','id']:['action'];
+        const keys=action==='fumblez-view'?['action','id','cursor']:action==='stake'?['action','id','currency','side','amount']:['intro','receipt','fumblez-nice','fumblez-skip'].includes(action)?['action','id']:['action'];
         if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
         if(['stake','receipt','ranking'].includes(action)&&!expectEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
@@ -201,6 +201,12 @@ export class FriendRoom extends DurableObject {
           if(fumblezEnabled(this.env)){
             const fm=await tx.get(FUMBLEZ_MATCH_KEY);
             if(action==='current'&&fm&&now<fm.finishAt)return {status:200,body:{active:true,id:fm.id,kind:'FUMBLEZ'}};
+            if(action==='fumblez-skip'){
+              if(!fm||fm.id!==input.input.id)return {status:404,body:{error:'not_found'}};
+              if(!session)return {status:403,body:{error:'forbidden'}};
+              const ok=await closeFumblezPrediction(tx,actor,fm.id);
+              return {status:ok?200:409,body:{ok}};
+            }
             if(action==='fumblez-nice'){
               if(!fm||fm.id!==input.input.id)return {status:404,body:{error:'not_found'}};
               const result=await sendFumblezNice(tx,fm,actor,now,crypto.randomUUID());
@@ -223,7 +229,7 @@ export class FriendRoom extends DurableObject {
               return {status:200,body:{...publicFumblezMatch(fm,now,0),prediction:{...prediction,enabled:true,receipt:session?ownExpectReceipt(ledger,actor,now):null}}};
             }
           }
-          if(['fumblez-view','fumblez-nice'].includes(action))return {status:404,body:{error:'not_found'}};
+          if(['fumblez-view','fumblez-nice','fumblez-skip'].includes(action))return {status:404,body:{error:'not_found'}};
           const rooms=await tx.get('rooms')??{};
           const cpu=cpuArenaEnabled(this.env)?await tx.get(CPU_MATCH_KEY):null,activeCpu=cpu&&!cpu.finish?cpu:null;
           const room=currentArenaBroadcast(rooms,now),info=activeCpu?arenaCpuInfo(activeCpu):arenaBroadcastInfo(room,now);
