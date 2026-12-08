@@ -148,6 +148,41 @@ test('Critical and Fumble calls appear only on matching settled dice',async()=>{
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('Large special dice callouts flash once per newly settled or converted special face',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   const root=document.getElementById('dice'),overlay=document.getElementById('diceCallouts');
+   const seen=new Map(),previous=new WeakMap(),p=window.specialProbe={critical:0,fumble:0,repeat:0,wrong:[]};
+   new MutationObserver(()=>{
+    for(const side of ['black','white']){
+     const specials=[];
+     for(const d of root.querySelectorAll('#'+side+'Dice .die')){
+      const now=d.dataset.locked==='true'?d.dataset.face:null,old=previous.get(d);
+      if((now==='1'||now==='6')&&old!==now)specials.push(now);
+      previous.set(d,now);
+     }
+     const call=overlay.querySelector('[data-side="'+side+'"]'),seq=call.dataset.sequence;
+     const changed=seq&&seen.get(side)!==seq;
+     if(changed){
+      seen.set(side,seq);
+      if(!specials.length)p.wrong.push('unexpected repeat');
+      if(call.hidden||parseFloat(getComputedStyle(call).fontSize)<20||getComputedStyle(call).animationName!=='dice-call-pop')p.wrong.push('not large or animated');
+      if(call.textContent.includes('Critical！'))p.critical++;
+      if(call.textContent.includes('Fumble！'))p.fumble++;
+     }
+     if(specials.length&&!changed)p.wrong.push('missing fresh flash');
+    }
+   }).observe(root,{subtree:true,childList:true,attributes:true});
+  });
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.specialProbe.critical>=2&&window.specialProbe.fumble>=2,{},{timeout:60000});
+  assert.deepEqual(await page.evaluate(()=>window.specialProbe.wrong),[]);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 test('Soldier and Guard selectable three times on either team, fourth blocked',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
  try{
