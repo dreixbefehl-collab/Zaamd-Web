@@ -458,6 +458,44 @@ test('one rolling team at a time and each settled die flashes without re-creatin
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('Knight transformation and form loss animate with large on-board captions',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ const {simulate}=await import('./engine.mjs');
+ const white=[{machine:'knight',forms:[0,10,0]},{},{},{}],black=[{},{},{},{}];
+ let seed=1;
+ for(;seed<500;seed++){
+  const m=simulate(black,white,{seed});
+  const f=m.events.findIndex(e=>e.type==='form-break'&&e.unit==='white:0'&&e.lost===2);
+  if(f>=0&&f<50)break;
+ }
+ assert.ok(seed<500);
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(({white,black})=>localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify({white,black})),{white,black});
+  await page.reload();
+  await page.evaluate(seed=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(seed);return a;}});
+   const board=document.getElementById('board'),banner=document.getElementById('battleAnnouncement');
+   const p=window.formProbe={transform:false,broken:false,wrong:[]};
+   new MutationObserver(()=>{
+    const card=board.querySelector('[data-unit="white:0"][data-kind="machine"]');
+    if(!card)return;
+    if(card.classList.contains('form-changing')){
+     if(banner.hidden||banner.textContent!=='弐式へ変形！'||getComputedStyle(card).animationName!=='knight-change')p.wrong.push('transform presentation');
+     else p.transform=true;
+    }
+    if(card.classList.contains('form-broken')){
+     if(banner.hidden||banner.textContent!=='弐式使用不能！'||getComputedStyle(card).animationName!=='knight-break')p.wrong.push('form loss presentation');
+     else p.broken=true;
+    }
+   }).observe(document.getElementById('battle'),{subtree:true,attributes:true,childList:true,characterData:true});
+  },seed);
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.formProbe.transform&&window.formProbe.broken,{},{timeout:90000});
+  assert.deepEqual(await page.evaluate(()=>window.formProbe.wrong),[]);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
