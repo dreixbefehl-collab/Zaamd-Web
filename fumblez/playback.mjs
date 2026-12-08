@@ -9,42 +9,44 @@ export const PIPS = Object.freeze({
 export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
 export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
 export const INTRO_DURATION_MS=2540;
-// v1 retained for already running or archived broadcasts. New presentation is slower only; RNG/results unchanged.
+// v1 remains available for already running/archived broadcasts.
+// v2 is the new cinematic presentation; combat RNG and decisions are untouched.
 export const PRESENTATION_VERSION=2;
-export const tempoFor=version=>version===2?2.4:1;
-export const introDuration=version=>Math.round(INTRO_DURATION_MS*tempoFor(version));
-const hold=(ms,version,reduced)=>reduced?0:Math.round(ms*tempoFor(version));
+export const introDuration=version=>version===2?9100:INTRO_DURATION_MS;
+const cinematic={duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,damage:1000,destroy:1800,heal:1300,reversal:2300};
+const legacy={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
 export function* openingFrames({reducedMotion=false,version=1}={}){
+ const slow=version===2,hold=n=>reducedMotion?0:n;
  for(const side of ['white','black']){
-  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:hold(150,version,reducedMotion)};
-  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:hold(420,version,reducedMotion)};
+  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:hold(slow?(i===3?1150:650):150)};
+  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:hold(slow?800:420)};
  }
- yield {kind:'intro',keys:[],label:'BATTLE START',duration:hold(500,version,reducedMotion)};
+ yield {kind:'intro',keys:[],label:'BATTLE START',duration:hold(slow?1300:500)};
 }
-const timings={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
 export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}) {
- const rng=seededRandom(visualSeed);
+ const rng=seededRandom(visualSeed),slow=version===2,hold=n=>reducedMotion?0:n;
  for(const event of match.events){
-  if(event.type!=='roll'){yield {kind:'event',event,duration:hold(timings[event.type]??0,version,reducedMotion)};continue;}
+  if(event.type!=='roll'){
+   if(slow&&event.type==='damage'&&!reducedMotion)yield {kind:'impact',event,duration:500};
+   yield {kind:'event',event,impactPlayed:slow&&event.type==='damage'&&!reducedMotion,duration:hold((slow?cinematic:legacy)[event.type]??0)};continue;
+  }
   const raw=event.raw;
-  // Both sides begin rolling together. Reveal one complete side first,
-  // ordered by base SP, original slot, then white. No combat RNG changes.
   const participants=event.units.map(id=>{
    const [side,slot]=id.split(':');
    return {...match.configs[side][Number(slot)],side,slot:Number(slot)};
   });
   const order=raw.map((row,i)=>row?i:null).filter(i=>i!==null).sort((a,b)=>priority(participants[a],participants[b]));
-  const offsets=[];
-  let end=100;
-  for(const i of order){offsets[i]=end+200;end=offsets[i]+(raw[i].length-1)*150;}
-  const settledAt=(i,j)=>offsets[i]+j*150;
+  const offsets=[],step=slow?750:150,tick=slow?100:50;
+  let end=slow?1100:100;
+  for(const i of order){offsets[i]=end+(slow?700:200);end=offsets[i]+(raw[i].length-1)*step;}
+  const settledAt=(i,j)=>offsets[i]+j*step;
   if(!reducedMotion){
-   for(let elapsed=0;elapsed<end;elapsed+=50){
+   for(let elapsed=0;elapsed<end;elapsed+=tick){
     const locked=raw.map((row,i)=>row?.map((_,j)=>elapsed>=settledAt(i,j))??null);
-    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:hold(50,version,false)};
+    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces:raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:1+Math.floor(rng()*6))??null),duration:Math.min(tick,end-elapsed)};
    }
   }
-  yield {kind:'dice',units:event.units,additional:event.additional,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(250,version,reducedMotion)};
+  yield {kind:'dice',units:event.units,additional:event.additional,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
  }
  yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
 }
@@ -57,6 +59,7 @@ export function applyFrame(state,frame) {
  if(frame.kind==='dice')return {...state,dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional},highlight:null,phase:'roll'};
  if(frame.kind==='finish')return {...state,highlight:null,winner:frame.winner,unresolved:frame.unresolved,phase:'finish'};
  const e=frame.event;
+ if(frame.kind==='impact')return {...state,highlight:e.to,phase:'impact'};
  const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
