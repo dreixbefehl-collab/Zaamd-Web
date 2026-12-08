@@ -11,7 +11,7 @@ export async function tryScheduleFumblez(tx,{rooms,players,visits,now,id,seed,pr
  if(activeArenaSlot(rooms,now,await tx.get(ARENA_SLOT_KEY)))return {started:false,reason:'occupied'};
  if(await tx.get(FUMBLEZ_MATCH_KEY))return {started:false,reason:'match_pending'};
  const ledger=await tx.get(EXPECT_ACTIVE_KEY);
- if(ledger?.transactional&&!ledger.settled)return {started:false,reason:'expect_pending'};
+ if(ledger?.transactional&&!ledger.finish&&!ledger.settled)return {started:false,reason:'expect_pending'};
  if(pressureCap<6)return {started:false,reason:'pressure'};
  const meta=await tx.get(FUMBLEZ_SCHEDULE_KEY)??{};
  if(now<(meta.nextCheckAt??0))return {started:false,reason:'cooldown'};
