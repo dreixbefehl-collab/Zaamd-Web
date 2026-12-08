@@ -41,7 +41,7 @@ export class FriendRoom extends BaseRoom {
 }
 export default {async fetch(request,env){const path=new URL(request.url).pathname;if(path==='/__arena-local-search'){const stub=env.CPU_VERIFY.get(env.CPU_VERIFY.idFromName('arena-isolated-search-test'));return stub.fetch('https://internal/arena-search',{method:'POST',body:request.body,headers:{'Content-Type':'application/json'}})}if(['/__arena-fixture','/__arena-inspect'].includes(path)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+path,{method:'POST',body:request.body})}return worker.fetch(request,env)}};`);
 const fullMatch=process.env.ARENA_LOCAL_FULL_MATCH==='1';
-config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1'};
+config.vars={...config.vars,ARENA_LOCAL_FAIL_SEARCH:fullMatch?'0':'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 // Many independent simulated clients share the CI loopback IP; production limits remain unchanged.
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -82,6 +82,12 @@ try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
  // Test actual composed mission routes before allowing a production release.
  const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);const homeHtml=await homePage.text();assert.match(homeHtml,/id="characterGuideOpen"/);assert.match(homeHtml,/id="fumblezEntrance"/);assert.ok(homeHtml.indexOf('id="fumblezEntrance"')<homeHtml.indexOf('id="latestNews"'));
+ assert.match(homeHtml,/news-fumblez-launch/);
+ const fNews=await fetch(base+'/rear-info/news.html');assert.equal(fNews.status,200);
+ const fNewsHtml=await fNews.text();assert.match(fNewsHtml,/id="news-fumblez-launch"/);assert.ok(fNewsHtml.includes(base+'/fumblez'));
+ const fSound=await fetch(base+'/rear-info/sound.html');assert.equal(fSound.status,200);
+ const fSoundHtml=await fSound.text();assert.match(fSoundHtml,/全22曲。/);assert.ok(fSoundHtml.includes('Fumblez4.mp3'));
+
  for(const id of ['mission02','mission03','mission04','mission05','mission06','mission07','mission08','mission08win']){
   const page=await fetch(base+'/rear-mission/'+id+'.html');assert.equal(page.status,200,id+' composed mission page');const html=await page.text();
   assert.match(html,/id="missionLevelSelect"/,id+' level selector');
