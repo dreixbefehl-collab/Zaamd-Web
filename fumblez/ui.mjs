@@ -119,9 +119,11 @@ function renderDice(){
   if(i<0||!d.faces[i])continue;
   d.faces[i].forEach((n,j)=>{
    const locked=d.locked[i][j],die=el('span','die'+(locked&&n===1?' critical':locked&&n===6?' fumble':''));
-   die.setAttribute('aria-label',String(n)+(locked?' 確定':' 回転中'));die.dataset.face=String(n);die.dataset.locked=String(locked);
+   const call=locked?(n===1?'Critical！！':n===6?'Fumble！！':''):'';
+   die.setAttribute('aria-label',String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));die.dataset.face=String(n);die.dataset.locked=String(locked);
    for(const [x,y] of PIPS[n]){const pip=el('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}
-   target.append(die);
+   const wrap=el('span','die-wrap'),label=el('span','die-call'+(n===1?' critical-text':n===6?' fumble-text':''),call);
+   wrap.append(die,label);target.append(wrap);
   });
  }
 }
@@ -135,9 +137,9 @@ function statusText(f){
  switch(e.type){
  case 'duel':return 'ROUND '+e.round+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
- case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to;
+ case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
  case 'ability':return P[e.pilot]+'　ABILITY';
- case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'FUMBLE！':unitName(e.units[e.winner])+'　通常判定勝利';
+ case 'judge':return e.winner===null?'あいこ / REROLL':e.fumble?'Fumble！！':unitName(e.units[e.winner])+'　通常判定勝利';
  case 'sp-check':return e.extra?'SP差　追加ダイス '+e.extra+'個':'追加ダイス不要';
  case 'reversal':return 'REVERSAL！ '+unitName(e.winner);
  case 'attack':return unitName(e.from)+'　攻撃 '+e.amount;
