@@ -265,6 +265,34 @@ test('spectator NICE updates allowance and latest icon without resizing board',a
   assert.deepEqual(await page.locator('#board').boundingBox(),before);assert.equal(requests,1);
  }finally{await page.close();}
 });
+
+test('mobile RULE and original CARD LIST open, enlarge and preserve edited team',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:580}});
+ try{
+  await page.goto(base+'/index.html');
+  const slot=page.locator('#slots .slot').first().locator('select').first();
+  await slot.selectOption('guard');
+  await page.locator('#openRule').click();
+  assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
+  assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
+  await page.locator('#referenceContent summary').filter({hasText:'騎の変形'}).click();
+  assert.match(await page.locator('#referenceContent details[open]').last().textContent(),/使用不能/);
+  await page.locator('#referenceBack').click();assert.equal(await slot.inputValue(),'guard');
+  await page.locator('#openCards').click();
+  assert.equal(await page.locator('.catalog-card').count(),22);
+  const card=page.locator('.catalog-card').filter({has:page.getByText('衛',{exact:true})});
+  assert.match(await card.textContent(),/HP 600 \/ DF 100 \/ SP 2/);assert.match(await card.textContent(),/3枚まで/);
+  await card.click();
+  assert.equal(await page.locator('#cardDetail').evaluate(n=>n.open),true);
+  assert.equal(await page.locator('#cardDetailImage').getAttribute('alt'),'衛');
+  if(existsSync(resolve(root,'cards/manifest.json')))await page.waitForFunction(()=>document.getElementById('cardDetailImage').naturalWidth===720);
+  await page.locator('#cardDetailClose').click();
+  assert.equal(await page.locator('#cardDetail').evaluate(n=>n.open),false);
+  await page.locator('#referenceBack').click();
+  assert.equal(await slot.inputValue(),'guard');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
