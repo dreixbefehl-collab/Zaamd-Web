@@ -284,3 +284,40 @@ test('Knight alternate form loss is permanent, resets allocation and overrides a
  assert.ok(normal>0&&ability>0&&override>0&&doubleLoss>0);
  console.log('Knight form break coverage',{normal,ability,override,both,doubleLoss});
 });
+
+import {normalizeDraft,entryRequest,entryKey,selectFumblezPair,chooseBroadcast} from './arena-entry.mjs';
+test('Fumblez readiness requires explicit consent, saves independently and snapshots only online distinct owners',async()=>{
+ const store=new Map(),tx={get:async k=>store.get(k),put:async(k,v)=>store.set(k,structuredClone(v))};
+ const a={id:'a'},b={id:'b'},c={id:'c'},now=1000000,team=[{machine:'knight',pilot:'arts',forms:[0,10,0]}, {},{},{}];
+ assert.equal((await entryRequest(tx,a,{mode:'read'},now)).body.ready,false);
+ assert.equal((await entryRequest(tx,null,{mode:'enable'},now)).status,403);
+ assert.equal((await entryRequest(tx,a,{mode:'enable',owner:'b'},now)).status,400);
+ assert.equal((await entryRequest(tx,a,{mode:'save',team},now)).body.ready,false);
+ assert.equal((await entryRequest(tx,a,{mode:'enable'},now)).body.ready,true);
+ await entryRequest(tx,b,{mode:'enable'},now);await entryRequest(tx,c,{mode:'enable'},now);
+ assert.equal((await entryRequest(tx,a,{mode:'read'},now+86400000)).body.ready,true);
+ const entries=Object.fromEntries([a,b,c].map(p=>[p.id,store.get(entryKey(p.id))]));
+ const visits={a:now,b:now,c:now-300000};
+ const pair=selectFumblezPair([a,b,c,a],visits,entries,now,{seed:12});
+ assert.deepEqual(new Set([pair.white.owner,pair.black.owner]),new Set(['a','b']));
+ const own=pair.white.owner==='a'?pair.white:pair.black;
+ assert.equal(own.team[0].machine,'knight');assert.equal(own.team[0].pilot,'arts');assert.deepEqual(own.team[0].forms,[0,10,0]);
+ await entryRequest(tx,a,{mode:'save',team:[{machine:'king'},{},{},{}]},now+1);
+ assert.equal(own.team[0].machine,'knight');
+ assert.equal((await entryRequest(tx,a,{mode:'disable'},now+2)).body.ready,false);
+ assert.equal(selectFumblezPair([a,b],visits,{a:store.get(entryKey('a')),b:entries.b},now+2),null);
+ assert.throws(()=>normalizeDraft([{machine:'knight'},{machine:'knight'},{},{}]));
+ assert.throws(()=>normalizeDraft([{pilot:'arts'},{pilot:'arts'},{},{}]));
+ assert.throws(()=>normalizeDraft([{hp:9999},{},{},{}]));
+ assert.throws(()=>normalizeDraft([{dice:[5,5,5]},{},{},{}]));
+});
+test('broadcast choice preserves existing matches and alternates available types',()=>{
+ const base={now:900000,online:5,fumblezAvailable:true};
+ assert.equal(chooseBroadcast({...base,occupied:true,zaamdAvailable:true}),null);
+ assert.equal(chooseBroadcast({...base,zaamdAvailable:true}), 'ZAAMD');
+ assert.equal(chooseBroadcast({...base,zaamdAvailable:true,lastKind:'ZAAMD'}),'FUMBLEZ');
+ assert.equal(chooseBroadcast({...base,zaamdAvailable:true,lastKind:'FUMBLEZ'}),'ZAAMD');
+ assert.equal(chooseBroadcast({...base,lastFumblezAt:600001}),null);
+ assert.equal(chooseBroadcast({...base,lastFumblezAt:600000}),'FUMBLEZ');
+ assert.equal(chooseBroadcast({...base,online:4}),null);
+});
