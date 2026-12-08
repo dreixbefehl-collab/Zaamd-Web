@@ -1,3 +1,4 @@
+import {withScreenSettings} from './screen-settings.mjs';
 import {watchPage} from './rear-line-watch-page.mjs';
 import {withRearMusic,soundCatalog} from './rear-line-music.mjs';
 import {withHomeMenuGuide,homeMenuSteps,withPlayerHubGuide,playerHubSteps,PLAYER_HUB_GUIDE_KEY} from './rear-line-menu-guide.mjs';
@@ -532,7 +533,7 @@ try{
  // Real home -> TRAINING menu -> all 38 lesson steps, not just a static layout fixture.
  const trainingOrigin='https://training-play.invalid';
  const trainingSource=await readFile('index.html','utf8'),trainingSound=await readFile('sound.html','utf8'),trainingEffects=await readFile('battle-effects.js','utf8');
- const trainingPage=withPresence(withMenuGuide(arenaHomeLink(rearHomePage(trainingSource,trainingOrigin+'/rear-home',trainingSound),trainingOrigin+'/rear-home'),trainingOrigin+'/rear-home'),true);
+ const trainingPage=withScreenSettings(withPresence(withMenuGuide(arenaHomeLink(rearHomePage(trainingSource,trainingOrigin+'/rear-home',trainingSound),trainingOrigin+'/rear-home'),trainingOrigin+'/rear-home'),true));
  const lessonMoves=[null,null,[33],[22],null,[27],[18,'格闘'],null,null,[18],null,[22],[13,'射撃'],null,null,null,[31],[22],null,[22],null,null,[22],[12,'格闘'],null,null,[12,'制圧破壊'],null,null,null,[18],[12,'格闘'],null,null,[12],[4,'格闘'],null,null];
  for(const viewport of [{width:320,height:520},{width:360,height:600},{width:393,height:740}]){
   const tc=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -542,6 +543,8 @@ try{
    const tp=await tc.newPage(),errs=[];tp.on('pageerror',e=>errs.push(e.message));
    await tp.goto(trainingOrigin+'/rear-home',{waitUntil:'domcontentloaded'});await tp.locator('#trOpen').tap();await tp.locator('#trStart').tap();
    await tp.waitForFunction(()=>document.getElementById('trLesson').style.getPropertyValue('--learning-board')&&document.getElementById('trBoard').children.length===35);
+   assert.equal(await tp.locator('#trLesson #zaamdScreenOpen').count(),1);
+   if(viewport.width===393){await tp.locator('#zaamdScreenOpen').click();await tp.locator('#zaamdScreenBottom').focus();await tp.keyboard.press('ArrowRight');await tp.locator('#zaamdScreenDone').click();assert.equal(await tp.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.screen.v1')).bottom),5);await tp.locator('#zaamdScreenOpen').click();await tp.locator('#zaamdScreenReset').click();await tp.locator('#zaamdScreenDone').click();}
    async function fitTraining(){
     await tp.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
     const m=await tp.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),b=rect('trBoard'),g=rect('trText'),a=rect('trActions'),h=rect('trHint'),t=rect('trLesson'),c=document.getElementById('trBoard').firstElementChild.getBoundingClientRect();return {board:b.width,top:t.top,bottom:Math.max(a.bottom,g.bottom,b.bottom,h.height?h.bottom:0),boardBottom:b.bottom,guideTop:g.top,guideBottom:g.bottom,actionsTop:a.top,viewport:visualViewport.height,scrollY,cellW:c.width,cellH:c.height}});
