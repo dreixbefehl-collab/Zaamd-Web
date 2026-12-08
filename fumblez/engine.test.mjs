@@ -322,7 +322,7 @@ test('broadcast choice preserves existing matches and alternates available types
  assert.equal(chooseBroadcast({...base,online:4}),null);
 });
 
-import {buildFumblezMatch,publicFumblezMatch,reserveFumblezMatch,openFumblezPrediction,stakeFumblezPrediction,settleFumblezMatch,FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY} from './arena-match.mjs';
+import {buildFumblezMatch,publicFumblezMatch,reserveFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction,settleFumblezMatch,FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY} from './arena-match.mjs';
 import {ARENA_SLOT_KEY,advanceArenaSlot} from '../arena-broadcast.mjs';
 import {EXPECT_ACTIVE_KEY,captureExpectFinish,expectWallet} from '../arena-expect.mjs';
 test('Fumblez broadcast prevents overlap and early results, uses common wallet and settles once',async()=>{
@@ -434,4 +434,35 @@ test('Fumblez NICE shares two reactions and global five second cooldown; public 
  assert.equal(fumblezNiceInfo(await tx.get(NICE_KEY),match,b,now+10000).remaining,1);
  assert.equal((await sendFumblezNice(tx,match,b,match.finishAt,'r6')).ok,false);
  assert.equal(fumblezNiceInfo(await tx.get(NICE_KEY),{...match,id:'next'},b,now+10000).remaining,2);
+});
+
+import {tryScheduleArenaCpu,CPU_SCHEDULE_KEY} from '../arena-cpu-scheduler.mjs';
+test('Fumblez explicit skip and repeated intro irreversibly close prediction without spending points',async()=>{
+ const now=1000000,id='abcdef12-1234-1234-1234-abcdef123456',players=['a','b','c','d'].map(id=>({id,name:id,chips:100,expect:20}));
+ const store=new Map([['players',players]]),tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
+ const pair={black:{owner:'a',team:[{},{},{},{}]},white:{owner:'b',team:[{},{},{},{}]}};
+ const match=buildFumblezMatch({id,pair,now,seed:19,players});assert.ok(match);
+ assert.equal((await reserveFumblezMatch(tx,{rooms:{},match,now})).started,true);
+ const c=players[2],d=players[3],t=match.introAt;
+ assert.equal((await openFumblezPrediction(tx,c,id,t)).eligible,true);
+ assert.equal(await closeFumblezPrediction(tx,c,id),true);
+ assert.equal((await openFumblezPrediction(tx,c,id,t+1)).eligible,false);
+ assert.equal((await stakeFumblezPrediction(tx,'players',c,id,{currency:'CHIP',amount:1,side:'white'},t+2)).error,'closed');
+ assert.equal((await openFumblezPrediction(tx,d,id,t)).eligible,true);
+ assert.equal((await openFumblezPrediction(tx,d,id,t+1)).eligible,false);
+ assert.equal((await stakeFumblezPrediction(tx,'players',d,id,{currency:'EXPECT',amount:1,side:'black'},t+2)).error,'closed');
+ assert.deepEqual(await tx.get('players'),players);
+});
+test('Zaamd GAMER availability probe never mutates reservation, cooldown or wallet',async()=>{
+ const now=1000000,players=['a','b','c','d','e'].map(id=>({id,name:id,lastActive:now,chips:100,expect:20}));
+ const visits=Object.fromEntries(players.map(p=>[p.id,{at:now,status:'waiting'}]));
+ const store=new Map([['players',players]]),tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
+ const args={rooms:{},players,visits,now,pressureCap:6,probe:true};
+ assert.equal((await tryScheduleArenaCpu(tx,args)).reason,'no_pair');
+ assert.equal(await tx.get(CPU_SCHEDULE_KEY),undefined);
+ assert.equal(await tx.get(ARENA_SLOT_KEY),undefined);
+ assert.deepEqual(await tx.get('players'),players);
+ await tx.put(CPU_SCHEDULE_KEY,{nextCheckAt:now+1});
+ assert.equal((await tryScheduleArenaCpu(tx,args)).reason,'cooldown');
+ assert.deepEqual(await tx.get(CPU_SCHEDULE_KEY),{nextCheckAt:now+1});
 });
