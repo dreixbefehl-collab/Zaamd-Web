@@ -321,3 +321,37 @@ test('broadcast choice preserves existing matches and alternates available types
  assert.equal(chooseBroadcast({...base,lastFumblezAt:600000}),'FUMBLEZ');
  assert.equal(chooseBroadcast({...base,online:4}),null);
 });
+
+import {buildFumblezMatch,publicFumblezMatch,reserveFumblezMatch,openFumblezPrediction,stakeFumblezPrediction,settleFumblezMatch,FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY} from './arena-match.mjs';
+import {ARENA_SLOT_KEY,advanceArenaSlot} from '../arena-broadcast.mjs';
+import {EXPECT_ACTIVE_KEY,captureExpectFinish,expectWallet} from '../arena-expect.mjs';
+test('Fumblez broadcast prevents overlap and early results, uses common wallet and settles once',async()=>{
+ const now=1000000,id='abcdef12-1234-1234-1234-abcdef123456',players=['a','b','c','d'].map(id=>({id,name:id,chips:100,expect:20}));
+ const store=new Map([['players',players]]),tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
+ const pair=selectFumblezPair(players.slice(0,2),{a:now,b:now},{a:{version:1,ready:true,revision:1,team:[{},{},{},{}]},b:{version:1,ready:true,revision:1,team:[{},{},{},{}]}},now,{seed:22});
+ const match=buildFumblezMatch({id,pair,now,seed:19,players});assert.ok(match);assert.ok(match.finishAt>match.startsAt);
+ assert.ok(match.timeline.every((e,i)=>i===0||e.at>=match.timeline[i-1].at));
+ for(const t of [now,match.introAt,match.startsAt-1]){const p=publicFumblezMatch(match,t,99999);assert.equal(p.events.length,0);assert.equal(p.winner,undefined);assert.equal(p.owners,undefined);assert.equal(p.cards.white.length,4);assert.ok(p.cards.white.every(c=>Object.keys(c).length===2));}
+ await tx.put(ARENA_SLOT_KEY,{kind:'CPU',id:'existing'});assert.equal((await reserveFumblezMatch(tx,{rooms:{},match,now})).reason,'occupied');await tx.delete(ARENA_SLOT_KEY);
+ assert.equal((await reserveFumblezMatch(tx,{rooms:{},match,now})).started,true);
+ const slot=await tx.get(ARENA_SLOT_KEY);assert.equal(slot.kind,'FUMBLEZ');assert.deepEqual(advanceArenaSlot({},now,new Set(),slot),slot);
+ const ledger=await tx.get(EXPECT_ACTIVE_KEY);assert.equal(captureExpectFinish(ledger,{}, {},now),ledger);
+ const viewer=players[2];assert.equal((await openFumblezPrediction(tx,viewer,id,now)).eligible,false);
+ assert.equal((await openFumblezPrediction(tx,players[0],id,match.introAt)).eligible,false);
+ assert.equal((await openFumblezPrediction(tx,viewer,id,match.introAt+10000)).remainingMs,20000);
+ assert.equal((await stakeFumblezPrediction(tx,'players',viewer,id,{currency:'CHIP',amount:51,side:match.winner},match.introAt+10001)).error,'chip_daily_limit');
+ assert.ok((await stakeFumblezPrediction(tx,'players',viewer,id,{currency:'CHIP',amount:30,side:match.winner},match.introAt+10001)).ok);
+ assert.equal((await stakeFumblezPrediction(tx,'players',viewer,id,{currency:'CHIP',amount:1,side:match.winner},match.introAt+10002)).error,'closed');
+ assert.equal((await openFumblezPrediction(tx,players[3],id,match.startsAt)).eligible,false);
+ const early=publicFumblezMatch(match,match.startsAt);assert.equal(early.winner,undefined);assert.ok(early.events.every(e=>e.at===0));
+ assert.equal((await settleFumblezMatch(tx,'players',match.finishAt-1)).settled,false);
+ assert.equal((await settleFumblezMatch(tx,'players',match.finishAt)).settled,true);
+ const after=await tx.get('players'),c=after.find(p=>p.id==='c');assert.equal(c.chips,100);assert.equal(c.expect,50);assert.equal(expectWallet(c,now).chipAllowance,20);
+ assert.equal(after.find(p=>p.id===match.owners[match.winner]).expect,25);
+ assert.equal(after.find(p=>p.id===match.owners[match.winner==='white'?'black':'white']).expect,20);
+ assert.equal(await tx.get(ARENA_SLOT_KEY),null);assert.equal(await tx.get(FUMBLEZ_MATCH_KEY),undefined);
+ assert.equal((await tx.get(FUMBLEZ_LAST_MATCH_KEY)).id,id);
+ assert.equal((await settleFumblezMatch(tx,'players',match.finishAt+1)).settled,false);assert.deepEqual(await tx.get('players'),after);
+ let cursor=0,events=[],result;do{result=publicFumblezMatch(match,match.finishAt,cursor);events.push(...result.events);cursor=result.nextCursor;}while(result.phase!=='finished');
+ assert.deepEqual(events,match.timeline);assert.equal(result.winner,match.winner);
+});
