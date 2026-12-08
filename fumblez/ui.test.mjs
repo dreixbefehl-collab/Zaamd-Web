@@ -183,6 +183,10 @@ test('ARENA editor uses explicit server save and readiness without overwriting d
   await page.goto(base+'/index.html');
   await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
   const slot=page.locator('#slots .slot').first().locator('select').first();
+  assert.equal(await page.locator('#arenaEntry .entry-explained small').count(),5);
+  assert.match(await page.locator('#entryEnable').textContent(),/保存して出撃準備 ON/);
+  assert.match(await page.locator('#entrySave + small').textContent(),/ON \/ OFF は変えず/);
+  assert.match(await page.locator('#entryLoad + small').textContent(),/置き換え/);
   assert.equal(await slot.inputValue(),'');
   await page.locator('#entryLoad').click();assert.equal(await slot.inputValue(),'guard');
   await slot.selectOption('soldier');assert.equal(calls.length,1);
