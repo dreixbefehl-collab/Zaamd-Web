@@ -109,7 +109,12 @@ test('opening reveals eight machines and both pilot groups in white-first order'
    };
    new MutationObserver(collect).observe(board,{subtree:true,attributes:true,childList:true,attributeFilter:['class']});
   });
+  const back=await page.evaluate(async()=>{const img=new Image();img.src='./card-back.webp';await img.decode();return [img.naturalWidth,img.naturalHeight];});
+  assert.deepEqual(back,[200,283]);
   await page.locator('#start').click();
+  assert.equal(await page.locator('#board .covered:not(.waiting-pilot)').count(),8);
+  const background=await page.locator('#board .covered:not(.waiting-pilot)').first().evaluate(e=>getComputedStyle(e,'::after').backgroundImage);
+  assert.match(background,/card-back\.webp/);
   await page.waitForFunction(()=>document.querySelectorAll('#board .card-cell:not(.covered)').length===16,{},{timeout:10000});
   const actual=await page.evaluate(()=>window.reveals);
   assert.deepEqual(actual.map(x=>x.length),[0,1,2,3,4,8,9,10,11,12,16]);
