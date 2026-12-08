@@ -168,3 +168,29 @@ test('animated dice reveal left to right and final playback exactly matches simu
  }
  console.log({rollCount,conversionCount});
 });
+
+test('both sides roll simultaneously but settle by base SP, slot and white tie before conversions',()=>{
+ const examples=[
+  {black:'general',white:'knight',b:0,w:0,first:'black:0'},
+  {black:'knight',white:'general',b:0,w:0,first:'white:0'},
+  {black:'king',white:'king',b:0,w:2,first:'black:0'},
+  {black:'king',white:'king',b:2,w:0,first:'white:0'},
+  {black:'king',white:'king',b:1,w:1,first:'white:1'}
+ ];
+ for(const x of examples)for(const reverse of [false,true]){
+  const configs={black:Array.from({length:4},()=>({machine:x.black,pilot:'arkin'})),white:Array.from({length:4},()=>({machine:x.white,pilot:'fan'}))};
+  const units=['black:'+x.b,'white:'+x.w];if(reverse)units.reverse();
+  const raw=units.map(id=>id.startsWith('black')?[6,6,2]:[1,1]);
+  const events=[{type:'roll',units,raw,values:raw,additional:false},{type:'conversion',source:units[0],pilot:'arkin',target:units[0],indices:[0],from:raw[0][0],to:3},{type:'judge',units,winner:0}];
+  const match={configs,events,winner:null,unresolved:null};
+  const fs=[...frames(match)],dice=fs.filter(f=>f.kind==='dice');
+  const first=units.indexOf(x.first),other=1-first;
+  assert.ok(dice[0].locked.every(row=>row.every(v=>!v)));
+  const firstDone=dice.findIndex(f=>f.locked[first].every(Boolean));
+  const otherStarts=dice.findIndex(f=>f.locked[other].some(Boolean));
+  assert.ok(firstDone>=0&&otherStarts>firstDone);
+  const final=dice.at(-1);
+  assert.deepEqual(final.faces,raw);assert.ok(final.locked.every(row=>row.every(Boolean)));
+  assert.equal(fs[dice.length].event.type,'conversion');assert.equal(fs[dice.length+1].event.type,'judge');
+ }
+});
