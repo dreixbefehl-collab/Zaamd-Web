@@ -6,6 +6,7 @@ import {withRefreshGuard} from './refresh-guard.mjs';
 import {makeArenaPage} from './arena-lobby.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
 import {watchPage,missionWatchPage} from './rear-line-watch-page.mjs';
+import {rearHomePage} from './rear-line-home.mjs';
 import {withArenaStartNotice} from './arena-start-notice.mjs';
 import {accountPage} from './player-page.mjs';
 import {withCharacterGuide,characterGuideLines} from './rear-line-character-guide.mjs';
@@ -223,8 +224,12 @@ try{
  // Board stability audit: measure actual LOCAL placement, selection and both players' turns.
  for(const [width,height] of [[320,520],[360,740],[393,780]]){
   const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
-  await ctx.route('**/*',route=>{const p=new URL(route.request().url()).pathname;return p==='/'?route.fulfill({contentType:'text/html; charset=utf-8',body:readFileSync('index.html','utf8')}):p==='/battle-effects.js'?route.fulfill({contentType:'application/javascript',body:readFileSync('battle-effects.js','utf8')}):route.abort()});
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://local-audit.test/?classic=1');
+  const home='https://local-audit.test/rear-home';
+  const published=withRefreshGuard(withScreenSettings(rearHomePage(readFileSync('index.html','utf8'),home,readFileSync('sound.html','utf8'))));
+  await ctx.route('**/*',route=>{const p=new URL(route.request().url()).pathname;return p==='/rear-home'?route.fulfill({contentType:'text/html; charset=utf-8',body:published}):p.endsWith('/battle-effects.js')?route.fulfill({contentType:'application/javascript',body:readFileSync('battle-effects.js','utf8')}):route.abort()});
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(home);
+  if(await page.locator('#characterGuide').isVisible()){await page.locator('#characterGuide').evaluate(d=>d.close());}
+
   await page.locator('#lcOpen').click();await page.getByRole('button',{name:'KNIGHT',exact:true}).click();await page.getByRole('button',{name:'KNIGHT',exact:true}).click();await page.getByRole('button',{name:'先攻 WHITE',exact:true}).click();
   const board=page.locator('#lcBoard'),cells=board.locator('button'),measure=()=>board.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
   for(const [side,slots] of [['white',[27,31,32,33]],['black',[7,1,2,3]]]){
@@ -242,23 +247,25 @@ try{
   await ctx.close();
  }
  // REAR LINE live battle and unlocked mission observation: real render on incoming snapshots.
- for(const [width,height] of [[320,520],[360,740],[393,780]])for(const kind of ['battle','mission']){
+ for(const [width,height] of [[320,520],[360,740],[393,780]])for(const kind of ['battle','mission','arena']){
   const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
   await ctx.addInitScript(()=>localStorage.setItem('zaamd-web.progress.v1.training','1'));
   const cells=Array.from({length:35},()=>[]);cells[0]=[{k:'king',side:'black',lv:1}];cells[34]=[{k:'knight',side:'white',lv:1,form:1}];
-  const first={cells,score:{white:0,black:0},round:1,turn:'white'},next=structuredClone(first);next.cells[33]=next.cells[34];next.cells[34]=[];next.round=2;next.turn='black';next.score.white=1.5;
+  const first={id,revision:1,cells,score:{white:0,black:0},round:1,turn:'white'},next=structuredClone(first);next.cells[33]=next.cells[34];next.cells[34]=[];next.revision=2;next.round=2;next.turn='black';next.score.white=1.5;
   let wire,reads=0;
   if(kind==='mission')await ctx.routeWebSocket('wss://watch-audit.test/rear-mission-socket**',ws=>{wire=ws;ws.send(JSON.stringify({type:'board',board:first}))});
-  await ctx.route('**/*',route=>{const p=new URL(route.request().url()).pathname;if(p==='/watch')return route.fulfill({contentType:'text/html; charset=utf-8',body:kind==='mission'?missionWatchPage:watchPage});if(p==='/rear-watch-api'){reads++;return route.fulfill({contentType:'application/json',body:JSON.stringify({snapshot:reads===1?first:next,pollMs:15000})})}return route.abort()});
+  if(kind==='arena')await ctx.routeWebSocket('wss://watch-audit.test/arena-socket**',ws=>{wire=ws;ws.send(JSON.stringify({type:'board',snapshot:first,profiles:{black:{name:'BLACK',unit:'KING'},white:{name:'WHITE',unit:'KNIGHT'}},audience:[],niceRemaining:2}))});
+  const published=withRefreshGuard(withScreenSettings(kind==='mission'?missionWatchPage:kind==='arena'?makeArenaWatchPage():watchPage,'watch'));
+  await ctx.route('**/*',route=>{const p=new URL(route.request().url()).pathname;if(p==='/watch')return route.fulfill({contentType:'text/html; charset=utf-8',body:published});if(p==='/rear-watch-api'){reads++;return route.fulfill({contentType:'application/json',body:JSON.stringify({snapshot:reads===1?first:next,pollMs:15000})})}return route.abort()});
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
   if(kind==='battle')await page.clock.install();
   await page.goto('https://watch-audit.test/watch#'+id+(kind==='mission'?',mission':''));
   const board=page.locator('#watchBoard');await board.locator('div').nth(34).locator('img').waitFor();
   const measure=()=>board.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
   const before=await measure();
-  if(kind==='mission')wire.send(JSON.stringify({type:'board',board:next}));else await page.clock.fastForward(16000);
+  if(kind==='mission')wire.send(JSON.stringify({type:'board',board:next}));else if(kind==='arena')wire.send(JSON.stringify({type:'board',snapshot:next,audience:[{name:'VIEWER',icon:'guest',ref:'viewer'}]}));else await page.clock.fastForward(16000);
   await page.getByText('TURN 2 ｜ BLACK',{exact:true}).waitFor();await board.locator('div').nth(33).locator('img').waitFor();
-  const after=await measure();console.log('REAR watch board stability audit',JSON.stringify({width,height,kind,before,after}));
+  const after=await measure();console.log('Published watch board stability audit',JSON.stringify({width,height,kind,before,after}));
   assert.ok(before.width>0&&after.width>0);await ctx.close();
  }
  assert.deepEqual(errors,[]);
