@@ -421,6 +421,31 @@ test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
+test('one rolling team at a time and each settled die flashes without re-creating its node',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ try{
+  await page.goto(base+'/index.html');
+  await page.evaluate(()=>{
+   Object.defineProperty(crypto,'getRandomValues',{value:a=>{a.fill(42);return a;}});
+   const p=window.diceProbe={black:false,white:false,waiting:false,flash:0,wrong:[]};
+   const root=document.getElementById('dice'),known=new WeakSet();
+   new MutationObserver(()=>{
+    const active=[...root.querySelectorAll('.rolling-side')];
+    if(active.length>1)p.wrong.push('two rolling sides');
+    if(active[0])p[active[0].id==='blackDice'?'black':'white']=true;
+    for(const die of root.querySelectorAll('.die')){
+     if(die.classList.contains('waiting')){p.waiting=true;if(die.children.length||die.dataset.face!=='null')p.wrong.push('waiting face revealed');}
+     if(die.classList.contains('rolling')&&!die.closest('.rolling-side'))p.wrong.push('inactive side rolling');
+     if(die.classList.contains('settle-flash')&&!known.has(die)){known.add(die);p.flash++;if(die.dataset.locked!=='true')p.wrong.push('unsettled flash');}
+    }
+   }).observe(root,{subtree:true,childList:true,attributes:true});
+  });
+  await page.locator('#start').click();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>window.diceProbe.black&&window.diceProbe.white&&window.diceProbe.waiting&&window.diceProbe.flash>=2,{},{timeout:30000});
+  assert.deepEqual(await page.evaluate(()=>window.diceProbe.wrong),[]);
+  await page.locator('#exit').click();
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
