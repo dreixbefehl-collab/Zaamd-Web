@@ -3,8 +3,9 @@
 import {simulate} from './engine.mjs';
 import {frames} from './playback.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,arenaProfile} from '../arena-broadcast.mjs';
-import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
+import {EXPECT_ACTIVE_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
 export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='arena-fumblez-schedule-v1';
+export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
 export const INTRO_MS=2540,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
 const sides=['white','black'];
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
@@ -16,7 +17,7 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
  // Only compact authoritative events are stored; animation frames are client-derived.
  const timeline=[];let elapsed=0,index=0;
  for(const f of frames(battle)){
-  if(f.kind==='dice'){if(index<timeline.length)throw Error('timeline_mismatch');if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
+  if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
   if(f.kind==='event'){timeline[index++]={at:elapsed,event:f.event};elapsed+=f.duration;}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
@@ -75,6 +76,6 @@ export async function settleFumblezMatch(tx,playerKey,now){
  if(!result.state?.settled)return {settled:false,reason:result.state?.pendingReason??'settlement_failed'};
  if(result.players!==players)await tx.put(playerKey,result.players);
  await tx.put(FUMBLEZ_SCHEDULE_KEY,{lastKind:'FUMBLEZ',lastFumblezAt:now});
- await tx.put(ARENA_SLOT_KEY,null);await tx.delete(FUMBLEZ_MATCH_KEY);
+ await tx.put(FUMBLEZ_LAST_MATCH_KEY,match);await tx.put(ARENA_SLOT_KEY,null);await tx.delete(FUMBLEZ_MATCH_KEY);
  return {settled:true};
 }
