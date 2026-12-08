@@ -18,7 +18,7 @@ jobs:
       - run: npm install --no-save playwright-core
       - run: |
           mkdir -p novel-preview
-          cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs novel-preview/
+          cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs *.mp3 novel-preview/
           python3 tools/import-novel.py novel-preview
           python3 tools/import-novel-bgm.py novel-preview
           node novel-reader.test.mjs
