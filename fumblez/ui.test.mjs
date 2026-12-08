@@ -170,36 +170,42 @@ test('Soldier and Guard selectable three times on either team, fourth blocked',a
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
-test('ARENA editor uses explicit server save and readiness without overwriting draft',async()=>{
+test('ARENA editor automatically loads saved team and isolates CPU edits',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}});
  let entry={version:1,ready:false,team:[{machine:'guard'},{},{},{}],revision:1,updatedAt:0},calls=[];
  try{
-  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1">')});});
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
   await page.route('**/arena-api',async route=>{
    const request=route.request().postDataJSON();calls.push(request);
-   if(request.mode!=='read'){entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};}
+   if(request.mode!=='read')entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};
    await route.fulfill({json:entry});
   });
   await page.goto(base+'/index.html');
-  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  await page.locator('#menuCpu').click();
   const slot=page.locator('#slots .slot').first().locator('select').first();
-  assert.equal(await page.locator('#arenaEntry .entry-explained small').count(),5);
-  assert.match(await page.locator('#entryEnable').textContent(),/保存して出撃準備 ON/);
-  assert.match(await page.locator('#entrySave + small').textContent(),/ON \/ OFF は変えず/);
-  assert.match(await page.locator('#entryLoad + small').textContent(),/置き換え/);
-  assert.equal(await slot.inputValue(),'');
-  await page.locator('#entryLoad').click();assert.equal(await slot.inputValue(),'guard');
+  await slot.selectOption('emperor');assert.equal(calls.length,0);
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(await slot.inputValue(),'guard');
+  assert.equal(await page.locator('#arenaEntry .entry-actions button:visible').count(),2);
+  assert.equal(await page.locator('#entrySave').isDisabled(),true);
+  assert.equal(await page.locator('#entryRefresh').isVisible(),false);
   await slot.selectOption('soldier');assert.equal(calls.length,1);
   await page.locator('#entryEnable').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
   assert.equal(entry.team[0].machine,'soldier');assert.equal(calls.at(-1).mode,'enable');
-  await page.reload();
+  await page.locator('#menuBack').click();await page.locator('#menuCpu').click();assert.equal(await slot.inputValue(),'emperor');
+  await slot.selectOption('knight');assert.equal(entry.team[0].machine,'soldier');
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  assert.equal(await slot.inputValue(),'soldier');
   await slot.selectOption('king');assert.equal(entry.team[0].machine,'soldier');
-  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent.includes('一致'));
+  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='編成は保存済みです。');
   assert.equal(entry.team[0].machine,'king');assert.equal(entry.ready,true);
   await page.locator('#entryDisable').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
-  assert.equal(entry.ready,false);
+  assert.equal(entry.ready,false);assert.equal(entry.team[0].machine,'king');
+  await page.reload();await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(await slot.inputValue(),'king');
  }finally{await page.close();}
 });
 test('Fumblez spectator uses shared board, server deadline and explicit prediction',async()=>{
@@ -309,7 +315,7 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
   assert.equal(await page.locator('#blackTab').isVisible(),false);assert.equal(await page.locator('#start').isVisible(),false);
-  assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'guard');
+  assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'');
   assert.equal(requests,1);
   await page.locator('#menuBack').click();await page.locator('#menuRule').click();await page.locator('#referenceBack').click();
   assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
