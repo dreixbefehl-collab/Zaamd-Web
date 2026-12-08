@@ -606,3 +606,9 @@ test('only one side rolls, waiting dice reveal no faces, every die settles with 
   assert.equal(roll,events.length);
  }
 });
+
+test('winning result adds no sound after the final destruction',()=>{
+ assert.deepEqual(frameSounds({kind:'finish',winner:'white'},null),[]);
+ assert.deepEqual(frameSounds({kind:'finish',winner:'black'},null),[]);
+ assert.deepEqual(frameSounds({kind:'event',event:{type:'destroy'}},null),['destroy']);
+});
