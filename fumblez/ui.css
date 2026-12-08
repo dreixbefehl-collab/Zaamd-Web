@@ -49,3 +49,10 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @keyframes aim-in{from{opacity:0}to{opacity:.9}}
 @keyframes beam-in{from{opacity:.15;stroke-width:7}to{opacity:1;stroke-width:3}}
 @media(prefers-reduced-motion:reduce){.card-cell,.card-cell.hit,.card-cell.hit::before,.card-cell.flip-out,.attack-path path{animation:none;transition:none}}
+
+/* Show the face until the halfway point of the actual flip. */
+.card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp{animation:defeat-face .72s steps(1,end) both}
+.card-cell.dead.flip-out::after{animation:defeat-back .72s steps(1,end) both}
+@keyframes defeat-face{0%{visibility:visible}40%,100%{visibility:hidden}}
+@keyframes defeat-back{0%{opacity:0}40%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp,.card-cell.dead.flip-out::after{animation:none}}
