@@ -20,9 +20,9 @@ syncSe();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const blank=()=>Array.from({length:4},()=>({}));
 const key='fumblez.cpu.drafts.v1';
-let drafts={black:blank(),white:blank()},editing='white';
-try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts=saved;}catch{}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(drafts));}catch{}refreshEntryPanel();};
+let drafts={black:blank(),white:blank(),arena:blank()},editing='white';
+try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts={black:saved.black,white:saved.white,arena:blank()};}catch{}
+const save=()=>{if(editing==='arena')entryMessage='';else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
  const n=el('select');for(const [value,label,disabled] of items){const o=el('option',null,label);o.value=value;o.disabled=!!disabled;n.append(o);}
@@ -47,7 +47,7 @@ const permutations=[];
 function perm(prefix,rest){if(!rest.length){permutations.push(prefix);return;}for(const n of rest)perm([...prefix,n],rest.filter(x=>x!==n));}
 perm([],[0,1,2,3]);
 function renderEditor(){
- const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing==='white'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
+ const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
  $('slots').replaceChildren();setError('');
  team.forEach((s,i)=>{
   const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
@@ -70,7 +70,7 @@ function renderEditor(){
   block.append(details);$('slots').append(block);
  });
 }
-$('whiteTab').onclick=()=>{editing='white';renderEditor();};
+$('whiteTab').onclick=()=>{editing=menuMode==='team'?'arena':'white';renderEditor();};
 $('blackTab').onclick=()=>{editing='black';renderEditor();};
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
@@ -232,33 +232,52 @@ let entry=null,entryBusy=false,entryMessage='';
 const entryEnabled=document.body.dataset.arenaEntry==='1';
 const menuEnabled=document.body.dataset.fumblezMenu==='1';
 let menuMode='cpu',referenceReturn='editor';
+// Render from the module so the new UI also works with the previous deployed
+// Worker HTML during the assets-first rollout.
+$('arenaEntry').innerHTML='<h2>ARENA 出撃準備</h2><p id="entryStatus" role="status">登録状態を確認中…</p><p>保存したチームは、次回も自動で表示されます。出撃準備 ON のとき、オンライン中に自動出場の候補になります。</p><p id="entryDirty" role="status"></p><div class="entry-actions entry-simple"><button id="entrySave" type="button" disabled>編成を保存</button><button id="entryEnable" class="gold" type="button" disabled>保存して出撃準備 ON</button><button id="entryDisable" type="button" hidden disabled>出撃準備 OFF</button><button id="entryRefresh" type="button" hidden>再試行</button></div><p><a id="entryArenaLink" href="/arena">ARENAへ</a></p>';
+$('entryArenaLink').href=location.origin+'/arena';
+function entryDirty(){
+ if(!entry)return false;
+ try{return JSON.stringify(normalizeDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
+}
 function refreshEntryPanel(){
- if(!entryEnabled)return;
- $('arenaEntry').hidden=menuEnabled&&menuMode!=='team';
+ const teamMode=entryEnabled&&menuMode==='team';
+ $('arenaEntry').hidden=!teamMode;
+ $('slots').inert=teamMode&&(!entry||entryBusy);
+ $('reset').disabled=teamMode&&(!entry||entryBusy);
+ $('menuBack').disabled=teamMode&&entryBusy;
+ if(!teamMode)return;
+ const dirty=entryDirty();
  $('entryStatus').dataset.ready=String(entry?.ready===true);
- $('entryStatus').textContent=entryMessage||(entry?(entry.ready?'出撃準備中 / READY':'出撃準備 OFF'):'登録状態を確認してください');
- let dirty=true;
- try{dirty=JSON.stringify(normalizeDraft(drafts.white))!==JSON.stringify(entry?.team);}catch{}
- $('entryDirty').textContent=entry?(dirty?'現在の白チームに未登録の変更があります。':'白チームと登録編成は一致しています。'):'';
- for(const id of ['entryLoad','entrySave','entryEnable','entryDisable','entryRefresh']){
-  $(id).disabled=entryBusy||(id!=='entryRefresh'&&!entry)||(id==='entryDisable'&&!entry?.ready)||(id==='entryEnable'&&entry?.ready);
- }
+ $('entryStatus').textContent=entry?(entry.ready?'出撃準備 ON':'出撃準備 OFF'):(entryBusy?'登録編成を読み込み中…':'登録編成を確認できません');
+ $('entryDirty').textContent=entryMessage||(entry?(dirty?'編成に未保存の変更があります。':'編成は保存済みです。'):'');
+ $('entrySave').hidden=!entry;
+ $('entrySave').disabled=entryBusy||!entry||!dirty;
+ $('entryEnable').hidden=!entry||entry.ready;
+ $('entryEnable').disabled=entryBusy||!entry;
+ $('entryDisable').hidden=!entry||!entry.ready;
+ $('entryDisable').disabled=entryBusy||!entry;
+ $('entryRefresh').hidden=!!entry||entryBusy;
+ $('entryRefresh').disabled=entryBusy;
 }
 async function entryAction(mode){
- if(entryBusy)return;
+ if(entryBusy||menuMode!=='team')return;
  let team;
- if(['save','enable'].includes(mode)){try{team=normalizeDraft(drafts.white);}catch(e){entryMessage='編成を確認してください：'+e.message;refreshEntryPanel();return;}}
+ if(['save','enable'].includes(mode)){try{team=normalizeDraft(drafts.arena);}catch(e){entryMessage='編成を確認してください：'+e.message;refreshEntryPanel();return;}}
  entryBusy=true;entryMessage='通信中…';refreshEntryPanel();
  try{
   const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'fumblez-entry',mode,...(team?{team}:{})})});
   const data=await r.json();
   if(!r.ok){if([401,403].includes(r.status)){entry=null;throw Error('PLAYERでログインしてください');}throw Error(data.error||'通信エラー');}
   if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
-  entry=data;entryMessage='';
- }catch(e){entryMessage='登録状態の確認：'+e.message;}
+  const normalized=normalizeDraft(data.team);
+  entry={...data,team:normalized};entryMessage='';
+  // OFF keeps any in-progress edits; read loads the stored team, save/ON
+  // reflect the server's accepted contents. Never touch the CPU draft.
+  if(mode!=='disable'){drafts.arena=structuredClone(normalized);if(menuMode==='team'&&editing==='arena')renderEditor();}
+ }catch(e){entryMessage='確認できませんでした：'+e.message;}
  finally{entryBusy=false;refreshEntryPanel();}
 }
-$('entryLoad').onclick=()=>{if(!entry||entryBusy)return;drafts.white=structuredClone(entry.team);editing='white';save();renderEditor();};
 $('entrySave').onclick=()=>entryAction('save');
 $('entryEnable').onclick=()=>entryAction('enable');
 $('entryDisable').onclick=()=>entryAction('disable');
@@ -296,10 +315,10 @@ $('openCards').onclick=()=>openReference('cards');
 $('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else $('editor').hidden=false;window.scrollTo(0,0);};
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
-function showMenu(){$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
-function showEditor(mode){menuMode=mode;editing='white';$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
-$('menuBack').onclick=showMenu;$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
-if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)entryAction('read');}
+function showMenu(){menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
+$('menuBack').onclick=()=>{if(menuMode==='team'&&entryDirty()&&!confirm('保存していない編成の変更を破棄しますか？'))return;showMenu();};$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)showEditor('team');}
 function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
