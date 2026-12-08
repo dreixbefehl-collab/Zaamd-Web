@@ -5,6 +5,7 @@ import {rearLinePreviewPage} from './rear-line-preview.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
 import {makeArenaPage} from './arena-lobby.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
+import {watchPage,missionWatchPage} from './rear-line-watch-page.mjs';
 import {withArenaStartNotice} from './arena-start-notice.mjs';
 import {accountPage} from './player-page.mjs';
 import {withCharacterGuide,characterGuideLines} from './rear-line-character-guide.mjs';
@@ -35,6 +36,8 @@ try{
   assert.equal(await page.locator('#watchBoard>div').count(),35);
   assert.match(await page.locator('#watchBoard>div').first().locator('img').getAttribute('src'),/black_king\.png$/);
   assert.match(await page.locator('#watchBoard>div').last().locator('img').getAttribute('src'),/white_knight_2\.png$/);
+  const boardMeasure=()=>page.locator('#watchBoard').evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
+  const stableInitial=await boardMeasure();
   const before=reads;
   await page.locator('#arenaFlip').click();
   assert.equal(await page.locator('#arenaFlip').getAttribute('aria-pressed'),'true');
@@ -48,6 +51,7 @@ try{
   await page.locator('#arenaNice').click();await page.locator('#arenaNiceOverlay').waitFor();assert.match(await page.locator('#arenaNiceOverlay').textContent(),/By VIEWER 8/);assert.equal(await page.locator('#arenaNiceOverlay').evaluate(e=>getComputedStyle(e).pointerEvents),'none');assert.match(await page.locator('#arenaAudience>div').first().textContent(),/VIEWER 8/);assert.ok(await page.locator('#arenaNice').isDisabled());await page.waitForFunction(()=>document.querySelector('#arenaNice').textContent.includes('残り1回'));assert.equal(cheers,1);await page.locator('#arenaNiceOverlay').waitFor({state:'detached'});assert.ok(await page.locator('#arenaNice').isDisabled());await page.waitForFunction(()=>!document.querySelector('#arenaNice').disabled,{},{timeout:8000});await page.locator('#arenaNice').click();await page.waitForFunction(()=>document.querySelector('#arenaNice').textContent.includes('残り0回'));assert.equal(cheers,2);
   const moved=structuredClone(snapshot);moved.revision=2;moved.round=2;moved.cells[1]=moved.cells[0];moved.cells[0]=[];wire.send(JSON.stringify({type:'board',snapshot:moved}));await page.getByText('TURN 2 ｜ WHITE',{exact:true}).waitFor();assert.equal(await page.locator('#watchBoard>div').first().locator('img').count(),0);assert.match(await page.locator('#watchBoard>div').nth(1).locator('img').getAttribute('src'),/black_king\.png$/);
   assert.match(await page.locator('#blackProfile').textContent(),/BLACK PLAYER/);wire.send(JSON.stringify({type:'audience',audience:audience.slice(0,2)}));await page.waitForFunction(()=>document.querySelector('#arenaCount').textContent==='2');
+  console.log('ARENA watch board stability audit',JSON.stringify({width,height,before:stableInitial,after:await boardMeasure()}));
   wire.send(JSON.stringify({type:'board',snapshot:{...moved,revision:3,result:{winner:'white',reason:'投了'}}}));await page.getByText('WHITE VICTORY ｜ 投了',{exact:true}).waitFor();if(hasPrediction){await page.locator('#arenaResultTitle').getByText(outcome==='CORRECT'?'的中！':'NO CONTEST',{exact:true}).waitFor();assert.equal(reads,1);assert.match(await page.locator('#arenaResultDetail').textContent(),/5 CHIP返還/)}else{assert.equal(reads,0);assert.equal(await page.locator('#arenaResult').isVisible(),false)}
   assert.ok(await page.locator('#arenaNice').isDisabled());await context.close();
  }
@@ -214,6 +218,48 @@ try{
  await p.locator('#gesture').click();await p.waitForFunction(()=>!document.getElementById('bgm').paused);
  await p.locator('#bgmToggle').click();assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.rear-music.v1')).on),false);
  await p.reload();await p.locator('#gesture').click();assert.equal(await p.locator('#bgm').evaluate(a=>a.paused),true);await ctx.close();
+ }
+
+ // Board stability audit: measure actual LOCAL placement, selection and both players' turns.
+ for(const [width,height] of [[320,520],[360,740],[393,780]]){
+  const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+  await ctx.route('**/*',route=>{const p=new URL(route.request().url()).pathname;return p==='/'?route.fulfill({contentType:'text/html; charset=utf-8',body:readFileSync('index.html','utf8')}):p==='/battle-effects.js'?route.fulfill({contentType:'application/javascript',body:readFileSync('battle-effects.js','utf8')}):route.abort()});
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://local-audit.test/?classic=1');
+  await page.locator('#lcOpen').click();await page.getByRole('button',{name:'KNIGHT',exact:true}).click();await page.getByRole('button',{name:'KNIGHT',exact:true}).click();await page.getByRole('button',{name:'先攻 WHITE',exact:true}).click();
+  const board=page.locator('#lcBoard'),cells=board.locator('button'),measure=()=>board.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
+  for(const [side,slots] of [['white',[27,31,32,33]],['black',[7,1,2,3]]]){
+   const commands=page.locator(side==='white'?'#lcActions':'#lcBlackActions');
+   for(const [i,name] of ['騎','博','将','官'].entries()){await commands.getByRole('button',{name,exact:true}).click();await cells.nth(slots[i]).click()}
+   await commands.getByRole('button',{name:'配置確定',exact:true}).click();
+  }
+  const initial=await measure();await cells.nth(27).click();const whiteSelected=await measure();
+  await page.locator('#lcActions').getByRole('button',{name:'変形 2',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#lcBlack').classList.contains('active'));
+  const blackTurn=await measure();await cells.nth(7).click();const blackSelected=await measure();
+  await page.locator('#lcBlackActions').getByRole('button',{name:'変形 2',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#lcWhite').classList.contains('active'));
+  const whiteTurn=await measure();assert.match(await cells.nth(27).locator('img').getAttribute('src'),/white_knight_2\.png$/);assert.match(await cells.nth(7).locator('img').getAttribute('src'),/black_knight_2\.png$/);
+  console.log('LOCAL board stability audit',JSON.stringify({width,height,initial,whiteSelected,blackTurn,blackSelected,whiteTurn}));
+  for(const m of [initial,whiteSelected,blackTurn,blackSelected,whiteTurn])assert.ok(m.width>0&&Number.isFinite(m.top));
+  await ctx.close();
+ }
+ // REAR LINE live battle and unlocked mission observation: real render on incoming snapshots.
+ for(const [width,height] of [[320,520],[360,740],[393,780]])for(const kind of ['battle','mission']){
+  const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
+  await ctx.addInitScript(()=>localStorage.setItem('zaamd-web.progress.v1.training','1'));
+  const cells=Array.from({length:35},()=>[]);cells[0]=[{k:'king',side:'black',lv:1}];cells[34]=[{k:'knight',side:'white',lv:1,form:1}];
+  const first={cells,score:{white:0,black:0},round:1,turn:'white'},next=structuredClone(first);next.cells[33]=next.cells[34];next.cells[34]=[];next.round=2;next.turn='black';next.score.white=1.5;
+  let wire,reads=0;
+  if(kind==='mission')await ctx.routeWebSocket('wss://watch-audit.test/rear-mission-socket**',ws=>{wire=ws;ws.send(JSON.stringify({type:'board',board:first}))});
+  await ctx.route('**/*',route=>{const p=new URL(route.request().url()).pathname;if(p==='/watch')return route.fulfill({contentType:'text/html; charset=utf-8',body:kind==='mission'?missionWatchPage:watchPage});if(p==='/rear-watch-api'){reads++;return route.fulfill({contentType:'application/json',body:JSON.stringify({snapshot:reads===1?first:next,pollMs:15000})})}return route.abort()});
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+  if(kind==='battle')await page.clock.install();
+  await page.goto('https://watch-audit.test/watch#'+id+(kind==='mission'?',mission':''));
+  const board=page.locator('#watchBoard');await board.locator('div').nth(34).locator('img').waitFor();
+  const measure=()=>board.evaluate(el=>{const b=el.getBoundingClientRect();return {width:b.width,top:b.top,scroll:scrollY}});
+  const before=await measure();
+  if(kind==='mission')wire.send(JSON.stringify({type:'board',board:next}));else await page.clock.fastForward(16000);
+  await page.getByText('TURN 2 ｜ BLACK',{exact:true}).waitFor();await board.locator('div').nth(33).locator('img').waitFor();
+  const after=await measure();console.log('REAR watch board stability audit',JSON.stringify({width,height,kind,before,after}));
+  assert.ok(before.width>0&&after.width>0);await ctx.close();
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
