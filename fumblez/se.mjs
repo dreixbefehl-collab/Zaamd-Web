@@ -12,7 +12,7 @@ export function frameSounds(frame,previous){
  }
  if(frame.kind==='impact')return ['damage'];
  if(frame.impactPlayed)return [];
- if(frame.kind==='finish')return frame.winner?['finish']:[];
+ if(frame.kind==='finish')return [];
  const event=frame.event;
  if(!event)return [];
  if(event.type==='reveal')return [event.kind==='pilot'?'reveal-team':'flip'];
@@ -36,8 +36,8 @@ const patterns={
  damage:[[150,48,.23,.32,'triangle'],[440,90,.09,.12,'square']],
  heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
  destroy:[[110,28,.40,.20,'sawtooth']],
- reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]],
- finish:[[125,48,.55,.27,'triangle'],[196,147,.65,.16,'sine'],[294,196,.50,.10,'triangle',.10]]
+ reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]]
+
 };
 export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
  let ctx=null,master=null,enabled=true;
