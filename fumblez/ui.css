@@ -18,3 +18,34 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 .reference-nav,.reference-heading{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}.reference-nav button{flex:1;color:var(--gold);font-weight:bold}#reference{padding:10px}#referenceContent details{border:1px solid var(--line);border-radius:6px;margin:7px 0;background:#211f25;padding:8px}#referenceContent summary{color:var(--gold);font-weight:bold;cursor:pointer;font-size:14px}#referenceContent details p{margin:8px 0;line-height:1.65}.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.catalog-card{display:flex;flex-direction:column;text-align:left;gap:5px;padding:7px;min-width:0;border:1px solid var(--line);background:#211f25;border-radius:7px}.catalog-card img{width:100%;aspect-ratio:720/1019;object-fit:contain;background:#151419}.catalog-card strong{color:var(--gold);font-size:13px}.catalog-card small{font-size:11px;line-height:1.5;overflow-wrap:anywhere}#cardDetail{width:min(96vw,550px);max-height:96dvh;padding:8px;background:#211f25;color:#f5efdc;border:1px solid var(--gold);border-radius:8px;text-align:center}#cardDetail::backdrop{background:#000c}#cardDetailImage{display:block;width:100%;max-height:73dvh;object-fit:contain;margin:6px auto}#cardDetailClose{width:100%}#cardDetailText{white-space:pre-line} @media(min-width:600px){.catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 #fumblezMenu{padding:20px 12px;text-align:center}#fumblezMenu h1{font:bold clamp(36px,12vw,64px)/1.1 Georgia,serif;letter-spacing:.1em;color:var(--gold)}.fumblez-menu{display:grid;gap:9px;max-width:540px;margin:20px auto}.fumblez-menu button,.fumblez-menu a{display:block;width:100%;padding:14px 10px;background:linear-gradient(120deg,#29242a,#392d20);border:1px solid var(--line);border-radius:8px;color:#f4dfad;text-decoration:none}.fumblez-menu strong{display:block;font-size:20px;letter-spacing:.07em}.fumblez-menu span{display:block;font-size:12px;margin-top:4px;color:#e1d9c8}
+
+/* Cinematic duel focus: transform only the individual cards; no grid reflow. */
+#board{position:relative;isolation:isolate}
+.card-cell{transition:filter .24s ease,opacity .24s ease,border-color .18s ease;transform-origin:center}
+.card-cell.dimmed{filter:brightness(.43) saturate(.65);opacity:.72}
+.card-cell.engaged{border-color:#d8b36b}
+.card-cell.attacker{border-color:#ffdc76;box-shadow:inset 0 0 0 2px #ffdc76,0 0 8px #f9c35b80;z-index:1}
+.card-cell.targeted{border-color:#ff8781;box-shadow:inset 0 0 0 2px #ff8781,0 0 8px #f4605580;z-index:1}
+.card-cell.pilot-active{border-color:#d4b0ff;box-shadow:inset 0 0 0 2px #d4b0ff,0 0 10px #ae70ffb0;z-index:2}
+.card-cell.hit{animation:paired-impact .48s ease-out both;z-index:2;border-color:#ff5656;box-shadow:inset 0 0 0 2px #ff5050}
+.card-cell.hit::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:#ff3030;animation:impact-flash .48s ease-out both}
+.card-cell.hp-loss .hp{color:#ff5555;text-shadow:0 0 5px #e0393966}
+.card-cell.white.hp-loss .hp{color:#9d1616}
+.card-cell.dead{filter:none;opacity:1;border-color:#594f42;background:#1b1920;box-shadow:none}
+.card-cell.dead img,.card-cell.dead .missing,.card-cell.dead .card-name,.card-cell.dead .hp{visibility:hidden}
+.card-cell.dead::after{content:'';position:absolute;inset:2px;pointer-events:none;background:#1b1920 url('./card-back.webp') center/contain no-repeat}
+.card-cell.flip-out{animation:defeat-turn .72s cubic-bezier(.4,0,.2,1) both}
+.attack-path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:3;pointer-events:none;--beam:#ffd47e}
+.attack-path.aim{--beam:#f4cc82}
+.attack-path.skill{--beam:#d8b0ff}
+.attack-path.strike{--beam:#ff9c77}
+.attack-path path{fill:none;stroke:var(--beam);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px var(--beam))}
+.attack-path.aim .attack-line{stroke-dasharray:6 5;animation:aim-in .25s ease-out both}
+.attack-path.strike .attack-line,.attack-path.skill .attack-line{animation:beam-in .32s ease-out both}
+.attack-head{stroke-width:3.5}
+@keyframes paired-impact{0%{transform:translateX(0)}15%{transform:translateX(-4px) rotate(-.7deg)}30%{transform:translateX(4px) rotate(.7deg)}46%{transform:translateX(-3px)}62%{transform:translateX(2px)}80%,100%{transform:translateX(0)}}
+@keyframes impact-flash{0%{opacity:.52}20%{opacity:.24}40%{opacity:.4}100%{opacity:0}}
+@keyframes defeat-turn{0%{transform:scaleX(1);filter:brightness(1.7)}40%{transform:scaleX(.05)}100%{transform:scaleX(1);filter:none}}
+@keyframes aim-in{from{opacity:0}to{opacity:.9}}
+@keyframes beam-in{from{opacity:.15;stroke-width:7}to{opacity:1;stroke-width:3}}
+@media(prefers-reduced-motion:reduce){.card-cell,.card-cell.hit,.card-cell.hit::before,.card-cell.flip-out,.attack-path path{animation:none;transition:none}}
