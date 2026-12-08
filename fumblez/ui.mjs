@@ -1,9 +1,16 @@
+import {createBattleBgm} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,initialPlayback,applyFrame} from './playback.mjs';
 const M={knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'};
 const P={bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'};
 const A={bull:'攻撃値＋50',fan:'相手の重複出目で1→6',oath:'6の数×50回復',gil:'DF＋50',emperor:'ダメージ直後にHP50回復',shield:'自分が6を出すと50ダメージ',sword:'あいこで50ダメージ',cannon:'相手が6を出すと50ダメージ',arkin:'自分の重複出目で6→1',ray:'相手の重複出目で50ダメージ',arts:'1の数×50攻撃加算',jake:'1の数×50回復'};
 const $=id=>document.getElementById(id);
+const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
+let bgmEnabled=true;
+try{bgmEnabled=localStorage.getItem('fumblez.bgm')!=='off';}catch{}
+function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
+$('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;try{localStorage.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
+syncBgm();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const blank=()=>Array.from({length:4},()=>({}));
 const key='fumblez.cpu.drafts.v1';
@@ -132,19 +139,19 @@ function render(frame){
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
-function stop(){token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){bgm.stop();token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
  if(step.done){iterator=null;return;}
  const frame=step.value;state=applyFrame(state,frame);render(frame);
- if(frame.kind==='finish'){$('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
+ if(frame.kind==='finish'){bgm.stop();$('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function begin(black,white){
  let candidate;
  try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
- stop();match=candidate;state=initialPlayback(match.configs);
+ stop();bgm.start();match=candidate;state=initialPlayback(match.configs);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
  setupBoard();render();iterator=frames(match,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
