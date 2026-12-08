@@ -293,6 +293,27 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }finally{await page.close();}
 });
+test('official Fumblez menu separates local CPU, registered team and reference screens',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});let requests=0;
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
+  await page.route('**/arena-api',async route=>{requests++;await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
+  await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  assert.equal(requests,0);await page.locator('#menuCpu').click();
+  assert.equal(await page.locator('#blackTab').isVisible(),true);assert.equal(await page.locator('#arenaEntry').isVisible(),false);
+  await page.locator('#slots .slot').first().locator('select').first().selectOption('guard');
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
+  assert.equal(await page.locator('#blackTab').isVisible(),false);assert.equal(await page.locator('#start').isVisible(),false);
+  assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'guard');
+  assert.equal(requests,1);
+  await page.locator('#menuBack').click();await page.locator('#menuRule').click();await page.locator('#referenceBack').click();
+  assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
+  await page.locator('#menuCards').click();assert.equal(await page.locator('.catalog-card').count(),22);
+  await page.locator('#referenceBack').click();assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
+  assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
+ }finally{await page.close();}
+});
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
