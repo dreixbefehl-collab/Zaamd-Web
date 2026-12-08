@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {testPage} from './friend-test-page.mjs';
+import {withScreenSettings} from './screen-settings.mjs';
 import {newBattle,legal} from './friend-battle.mjs';
 import {transition} from './friend-room.mjs';
 import {makeGamerPreviewPage} from './friend-gamer-preview-page.mjs';
@@ -15,7 +16,7 @@ try{
   await context.addInitScript(({code,host,mode})=>sessionStorage.setItem(mode==='online'?'zaamd-online-session':mode==='challenge'?'zaamd-rear-battle-session':'zaamd-friend-session',JSON.stringify({code,token:host,seat:'host'})),{code,host,mode});
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
-   if(url.origin==='https://pvp-ui.test'&&url.pathname==='/test')return route.fulfill({contentType:'text/html; charset=utf-8',body:testPage});
+   if(url.origin==='https://pvp-ui.test'&&url.pathname==='/test')return route.fulfill({contentType:'text/html; charset=utf-8',body:withScreenSettings(testPage)});
    if(url.origin==='https://pvp-ui.test'&&url.pathname.startsWith('/test-api/')){
     const r=transition(rooms,url.pathname.slice(10),route.request().postDataJSON(),Date.now());
     return route.fulfill({status:r.status,contentType:'application/json',body:JSON.stringify({...r.body,watch:{count:2}})});
@@ -33,6 +34,17 @@ try{
   assert.equal(metrics.columns,3);assert.ok(metrics.top>=0&&metrics.bottom<=metrics.height,'board fits viewport');
   assert.ok(metrics.actionTop>=metrics.bottom-1&&metrics.actionBottom<=metrics.height+1,'commands fit below board');
   const frame=Math.min(width,height/2,480);assert.ok(Math.abs(metrics.frameWidth-frame)<=2,'contain frame fits limiting axis');assert.ok(Math.abs(metrics.frameLeft-(width-frame)/2)<=2,'unused area is centered');assert.ok(metrics.frameHeight<=height+2,'entire frame fits viewport');assert.ok(metrics.width>=frame*286/360-2);assert.ok(metrics.scroll<=1,'selection does not require scrolling');
+  if(mode==='online'&&width===360&&height===740){
+   const url=page.url(),revision=rooms[code].game.battle.revision;
+   await page.locator('#zaamdScreenOpen').click();
+   await page.locator('#zaamdScreenTop').focus();for(let i=0;i<4;i++)await page.keyboard.press('ArrowRight');
+   await page.locator('#zaamdScreenBottom').focus();for(let i=0;i<8;i++)await page.keyboard.press('ArrowRight');
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.screen.v1'))),{top:20,bottom:40});
+   await page.locator('#zaamdScreenDone').click();
+   assert.equal(page.url(),url);assert.equal(rooms[code].game.battle.revision,revision);
+   await page.locator('#zaamdScreenOpen').click();await page.locator('#zaamdScreenReset').click();await page.locator('#zaamdScreenDone').click();
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.screen.v1'))),{top:0,bottom:0});
+  }
   const button=page.getByRole('button',{name:'変形 2式',exact:true});assert.ok(await button.isVisible());await button.click();
   await page.waitForFunction(()=>document.querySelector('.turn-banner')?.textContent==='相手の手番');
   assert.equal(rooms[code].game.battle.cells[27].at(-1).form,2);
