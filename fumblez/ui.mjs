@@ -74,7 +74,7 @@ function renderEditor(){
 $('whiteTab').onclick=()=>{editing='white';renderEditor();};
 $('blackTab').onclick=()=>{editing='black';renderEditor();};
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
-let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map();
+let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 const formNames=['壱式','弐式','参式'];
 const cardPath=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 function cardCell(u,kind){
@@ -99,11 +99,15 @@ function renderCards(frame){
    const page=kind==='pilot'?PILOT_PAGES[u.pilot]:MACHINE_PAGES[u.machine][u.machine==='knight'?u.form-1:0];
    const name=kind==='pilot'?P[u.pilot]:M[u.machine]+(u.machine==='knight'?'・'+formNames[u.form-1]:'');
    if(c.page!==page){c.page=page;c.img.alt=name;c.img.hidden=false;c.missing.hidden=true;c.img.src=cardPath(page);}
-   c.name.textContent=name;c.cell.classList.toggle('dead',u.destroyed);
+   const shown=revealed===null||revealed.has(u.id+':'+kind);
+   c.cell.classList.toggle('covered',!shown);
+   c.cell.classList.toggle('waiting-pilot',!shown&&kind==='pilot');
+   c.cell.classList.toggle('victorious',frame?.kind==='finish'&&state.winner===u.id.split(':')[0]&&!u.destroyed);
+   c.name.textContent=shown?name:'　';c.cell.classList.toggle('dead',u.destroyed);
    const pilotEvent=['conversion','ability','heal'].includes(e?.type);
    c.cell.classList.toggle('active',state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
    c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&kind==='machine');
-   if(kind==='machine')c.hp.textContent='HP '+u.hp;
+   if(kind==='machine')c.hp.textContent=shown?'HP '+u.hp:'　';
   }
  }
 }
@@ -123,6 +127,8 @@ function renderDice(){
 }
 const unitName=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'白':'黒')+'・'+M[u.machine]:'';};
 function statusText(f){
+ if(f.kind==='intro')return f.label;
+ if(f.kind==='silence')return '決着';
  if(f.kind==='finish')return f.winner?(f.winner==='white'?'YOU':'CPU')+' WIN！':'未決着（試験上限）';
  if(f.kind==='dice')return f.additional?'追加ダイス / EXTRA ROLL':'DICE ROLL';
  const e=f.event;
@@ -146,14 +152,34 @@ function render(frame){
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame)$('status').textContent=statusText(frame);
 }
-function stop(){bgm.stop();se.stop();previousFrame=null;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
  if(step.done){iterator=null;return;}
- const frame=step.value;state=applyFrame(state,frame);render(frame);for(const cue of frameSounds(frame,previousFrame))se.play(cue);previousFrame=frame;
- if(frame.kind==='finish'){bgm.stop();$('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
+ const frame=step.value;
+ if(frame.kind==='intro'){
+  for(const k of frame.keys){revealed.add(k);const c=cells.get(k);c.cell.classList.add('flip-in');}
+  render(frame);if(frame.cue)se.play(frame.cue);
+ }else if(frame.kind==='silence'){bgm.stop();se.stop();render(frame);}
+ else{state=applyFrame(state,frame);render(frame);for(const cue of frameSounds(frame,previousFrame))se.play(cue);}
+ previousFrame=frame;
+ if(frame.kind==='finish'){bgm.stop();
+ if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
+ $('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
+}
+function* fullPlayback(m,reduced){
+ for(const side of ['white','black']){
+  for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:reduced?0:150};
+  yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:reduced?0:420};
+ }
+ yield {kind:'intro',keys:[],label:'BATTLE START',duration:reduced?0:500};
+ revealed=null;
+ for(const f of frames(m,{reducedMotion:reduced})){
+  if(f.kind==='finish'&&f.winner)yield {kind:'silence',duration:reduced?0:800};
+  yield f;
+ }
 }
 function begin(black,white){
  let candidate;
@@ -161,7 +187,7 @@ function begin(black,white){
  stop();se.unlock();bgm.start();match=candidate;state=initialPlayback(match.configs);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
- setupBoard();render();iterator=frames(match,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
+ revealed=new Set();setupBoard();render();iterator=fullPlayback(match,matchMedia('(prefers-reduced-motion: reduce)').matches);
  timer=setTimeout(()=>next(token),200);
 }
 $('start').onclick=()=>begin(drafts.black,drafts.white);
