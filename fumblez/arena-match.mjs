@@ -18,7 +18,8 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
  const timeline=[];let elapsed=0,index=0;
  for(const f of frames(battle,{version:PRESENTATION_VERSION})){
   if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
-  if(f.kind==='event'){timeline[index++]={at:elapsed,event:f.event};elapsed+=f.duration;}
+  if(f.kind==='impact'){timeline[index]={at:elapsed,event:f.event};elapsed+=f.duration;continue;}
+  if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=f.duration;}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
  const match={id,kind:'FUMBLEZ',presentationVersion:PRESENTATION_VERSION,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1300,
