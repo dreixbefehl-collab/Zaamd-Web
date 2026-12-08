@@ -23,32 +23,22 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 #board{position:relative;isolation:isolate}
 .card-cell{transition:filter .24s ease,opacity .24s ease,border-color .18s ease;transform-origin:center}
 .card-cell.dimmed{filter:brightness(.43) saturate(.65);opacity:.72}
-.card-cell.engaged{border-color:#d8b36b}
-.card-cell.attacker{border-color:#ffdc76;box-shadow:inset 0 0 0 2px #ffdc76,0 0 8px #f9c35b80;z-index:1}
-.card-cell.targeted{border-color:#ff8781;box-shadow:inset 0 0 0 2px #ff8781,0 0 8px #f4605580;z-index:1}
+.card-cell.engaged{border-color:#77654c}
+.card-cell.attacker{border-color:#74f0a0;box-shadow:inset 0 0 0 2px #74f0a0,0 0 6px #40d57870;z-index:1}
+.card-cell.targeted{border-color:#ff626a;box-shadow:inset 0 0 0 2px #ff626a,0 0 6px #ff424c70;z-index:1}
 .card-cell.pilot-active{border-color:#d4b0ff;box-shadow:inset 0 0 0 2px #d4b0ff,0 0 10px #ae70ffb0;z-index:2}
 .card-cell.hit{animation:paired-impact .48s ease-out both;z-index:2;border-color:#ff5656;box-shadow:inset 0 0 0 2px #ff5050}
-.card-cell.hit::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:#ff3030;animation:impact-flash .48s ease-out both}
+.card-cell.hit::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 0 3px #ff3030;animation:impact-flash .48s ease-out both}
 .card-cell.hp-loss .hp{color:#ff5555;text-shadow:0 0 5px #e0393966}
 .card-cell.white.hp-loss .hp{color:#9d1616}
 .card-cell.dead{filter:none;opacity:1;border-color:#594f42;background:#1b1920;box-shadow:none}
 .card-cell.dead img,.card-cell.dead .missing,.card-cell.dead .card-name,.card-cell.dead .hp{visibility:hidden}
 .card-cell.dead::after{content:'';position:absolute;inset:2px;pointer-events:none;background:#1b1920 url('./card-back.webp') center/contain no-repeat}
 .card-cell.flip-out{animation:defeat-turn .72s cubic-bezier(.4,0,.2,1) both}
-.attack-path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:3;pointer-events:none;--beam:#ffd47e}
-.attack-path.aim{--beam:#f4cc82}
-.attack-path.skill{--beam:#d8b0ff}
-.attack-path.strike{--beam:#ff9c77}
-.attack-path path{fill:none;stroke:var(--beam);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px var(--beam))}
-.attack-path.aim .attack-line{stroke-dasharray:6 5;animation:aim-in .25s ease-out both}
-.attack-path.strike .attack-line,.attack-path.skill .attack-line{animation:beam-in .32s ease-out both}
-.attack-head{stroke-width:3.5}
 @keyframes paired-impact{0%{transform:translateX(0)}15%{transform:translateX(-4px) rotate(-.7deg)}30%{transform:translateX(4px) rotate(.7deg)}46%{transform:translateX(-3px)}62%{transform:translateX(2px)}80%,100%{transform:translateX(0)}}
 @keyframes impact-flash{0%{opacity:.52}20%{opacity:.24}40%{opacity:.4}100%{opacity:0}}
 @keyframes defeat-turn{0%{transform:scaleX(1);filter:brightness(1.7)}40%{transform:scaleX(.05)}100%{transform:scaleX(1);filter:none}}
-@keyframes aim-in{from{opacity:0}to{opacity:.9}}
-@keyframes beam-in{from{opacity:.15;stroke-width:7}to{opacity:1;stroke-width:3}}
-@media(prefers-reduced-motion:reduce){.card-cell,.card-cell.hit,.card-cell.hit::before,.card-cell.flip-out,.attack-path path{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.card-cell,.card-cell.hit,.card-cell.hit::before,.card-cell.flip-out{animation:none;transition:none}}
 
 /* Show the face until the halfway point of the actual flip. */
 .card-cell.dead.flip-out img,.card-cell.dead.flip-out .card-name,.card-cell.dead.flip-out .hp{animation:defeat-face .72s steps(1,end) both}
