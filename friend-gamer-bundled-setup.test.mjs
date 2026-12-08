@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {testPage} from './friend-test-page.mjs';
 import {makeArenaPage} from './arena-lobby.mjs';
@@ -84,6 +85,29 @@ try{
  console.log('CPU battle measured layout',fit);
 
 
+ async function assertActualSelectionAndDialogue(battleFrame){
+  await battleFrame.waitForFunction(()=>!busy&&game?.battle?.turn===(game.white===session.seat?'white':'black'),{},{timeout:30000});
+  const before=await battleFrame.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect();return {width:b.width,top:b.top}});
+  const index=await battleFrame.evaluate(()=>game.battle.actions.find(a=>Number.isInteger(a.a)&&a.a>=0&&a.a<35&&game.battle.cells[a.a]?.at(-1)?.side===game.battle.turn)?.a);
+  assert.ok(Number.isInteger(index),'actual selectable unit');
+  await battleFrame.locator('#pboard>button').nth(index).click();
+  const selected=await battleFrame.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),a=document.getElementById('battle-actions'),f=window.frameElement.getBoundingClientRect();return {width:b.width,top:b.top,commands:a?.children.length||0,bottom:a?.getBoundingClientRect().bottom||0,frameHeight:innerHeight,screenBottom:f.top+(a?.getBoundingClientRect().bottom||0),viewport:Math.min(parent.innerHeight,parent.visualViewport?.height||parent.innerHeight),childScroll:scrollY,parentScroll:parent.scrollY}});
+  console.log('CPU actual selection visibility',JSON.stringify(selected));
+  assert.ok(selected.commands>0&&selected.bottom<=selected.frameHeight+1&&selected.screenBottom<=selected.viewport+1&&selected.childScroll===0&&selected.parentScroll===0,JSON.stringify(selected));
+  assert.ok(Math.abs(before.width-selected.width)<1&&Math.abs(before.top-selected.top)<1,JSON.stringify({before,selected}));
+  await battleFrame.addScriptTag({content:readFileSync('battle-effects.js','utf8')});
+  const dialogue=await battleFrame.evaluate(async()=>{
+   window.ZaamdPilotDialogue.setEnabled(true);
+   const board=document.getElementById('pboard'),measure=()=>{const b=board.getBoundingClientRect();return {width:b.width,top:b.top,childScroll:scrollY,parentScroll:parent.scrollY}},before=measure();
+   const task=window.ZaamdPilotDialogue.run(board,{k:'knight'},'transform',{remote:true,form:2},false,()=>true,async()=>{});
+   await new Promise(resolve=>setTimeout(resolve,120));
+   const panel=document.querySelector('.zaamd-pilot-dialogue'),during=measure(),visible=panel&&getComputedStyle(panel).visibility==='visible';
+   await task;return {before,during,after:measure(),visible};
+  });
+  console.log('CPU actual pilot dialogue stability',JSON.stringify(dialogue));
+  assert.ok(dialogue.visible,JSON.stringify(dialogue));
+  assert.deepEqual(dialogue.during,dialogue.before);assert.deepEqual(dialogue.after,dialogue.before);
+ }
  async function assertCommandsFit(battleFrame){
   const result=await battleFrame.evaluate(async()=>{
    const a=document.getElementById('battle-actions'),old=[...a.childNodes],hidden=a.hidden;
@@ -107,6 +131,7 @@ try{
   for(const v of sizes)for(const k of Object.keys(v))assert.ok(Math.abs(v[k]-sizes[0][k])<1,JSON.stringify(sizes));
   console.log('CPU board position and frame height stable',JSON.stringify(sizes));
  }
+ await assertActualSelectionAndDialogue(f);
  await assertCommandsFit(f);
  await assertStableBattleBoard(f);
 
@@ -133,6 +158,7 @@ try{
  const arenaFit=await af.evaluate(()=>{const b=document.getElementById('pboard').getBoundingClientRect(),r=document.querySelector('.resign').getBoundingClientRect(),c=document.getElementById('cpuRestart').getBoundingClientRect();return {width:b.width,footerAligned:Math.abs(r.top-c.top)<5}});
  assert.ok(arenaFit.footerAligned,JSON.stringify(arenaFit));
  console.log('ARENA CPU actual battle layout',arenaFit);
+ await assertActualSelectionAndDialogue(af);
  await assertCommandsFit(af);
  await assertStableBattleBoard(af);
  p.once('dialog',d=>d.accept());await p.locator('#arenaBack').click();await p.locator('#arenaMenu').waitFor();
