@@ -38,7 +38,7 @@ let state=read();
 function apply(save=false){top.value=state.top;bottom.value=state.bottom;$('zaamdScreenTopValue').textContent=state.top+'px';$('zaamdScreenBottomValue').textContent=state.bottom+'px';$('zaamdScreenPreviewTop').style.height=(state.top/5)+'px';$('zaamdScreenPreviewBottom').style.height=(state.bottom/5)+'px';
  root.style.setProperty('--zaamd-extra-top',state.top+'px');root.style.setProperty('--zaamd-extra-bottom',state.bottom+'px');
  root.toggleAttribute('data-zaamd-screen-top',!embedded&&state.top>0);root.toggleAttribute('data-zaamd-screen-bottom',!embedded&&state.bottom>0);
- root.style.setProperty('--zaamd-fit-h','max(0px, calc(100svh - '+(state.top+state.bottom)+'px))');
+ root.style.setProperty('--zaamd-fit-h','max(0px, calc(min(100svh, var(--zaamd-visual-h, 100svh)) - '+(state.top+state.bottom)+'px))');
  if(save)try{localStorage.setItem(key,JSON.stringify(state))}catch{$('zaamdScreenStatus').textContent='このブラウザでは設定を保存できません。'}
  window.dispatchEvent(new Event('zaamd-screen-change'));
 }
@@ -51,11 +51,12 @@ top.addEventListener('input',()=>{state.top=clamp(top.value,120);apply(true)});b
 $('zaamdScreenReset').onclick=()=>{state={top:0,bottom:0};apply(true)};$('zaamdScreenDone').onclick=()=>dialog.close();
 function syncFull(){full.hidden=embedded||!document.fullscreenEnabled||!root.requestFullscreen;full.textContent=document.fullscreenElement?'全画面解除':'全画面表示'}
 full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}catch{$('zaamdScreenStatus').textContent='このブラウザでは全画面表示できません。'}syncFull()};document.addEventListener('fullscreenchange',syncFull);syncFull();
-window.addEventListener('storage',e=>{if(e.key===key||e.key===null){state=read();apply()}});apply();
+function viewport(){let h=window.visualViewport?.height||innerHeight;try{if(embedded)h=parent.visualViewport?.height||parent.innerHeight}catch{}root.style.setProperty('--zaamd-visual-h',Math.floor(h)+'px')}
+window.addEventListener('resize',viewport);window.visualViewport?.addEventListener('resize',viewport);window.addEventListener('storage',e=>{if(e.key===key||e.key===null){state=read();apply()}});viewport();apply();
 })()</script>`;
 export function withScreenSettings(html,kind='battle'){
  if(html.includes('id="zaamd-screen-settings"'))return html;
  // Only existing viewport-dependent CSS dimensions are adjusted. Do not rewrite JS.
- html=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,block=>block.replace(/50svh/g,'calc(var(--zaamd-fit-h,100svh)/2)').replace(/100svh(?!\))/g,'var(--zaamd-fit-h,100svh)'));
+ html=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,block=>block.replace(/(?:50|100)svh\b/g,v=>v==='50svh'?'calc(var(--zaamd-fit-h,100svh)/2)':'var(--zaamd-fit-h,100svh)'));
  return html.replace('<html','<html data-zaamd-screen-kind="'+kind+'"').replace('</head>',style+'</head>').replace('</body>',markup+script+'</body>');
 }
