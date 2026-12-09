@@ -128,7 +128,22 @@ try{
  assert.equal((await fentry(member,'enable',[{machine:'king'},{machine:'king'},{},{}])).status,400);
  assert.deepEqual((await good(fentry(member,'read'))).body,atomic.body);
  assert.equal((await good(fentry(member,'disable'))).body.ready,false);
- const fpage=await fetch(base+'/fumblez',{headers:{Cookie:member}});assert.equal(fpage.status,200);const fhtml=await fpage.text();assert.match(fhtml,/data-arena-entry="1"/);assert.match(fhtml,/data-fumblez-menu="1"/);
+ // Verify the registered streak challenge via the actual Worker and DO.
+ const streak=(cookie,mode,extra={})=>post('/arena-api',{action:'fumblez-streak',mode,...extra},cookie);
+ assert.equal((await streak(viewer,'start',{team:[{},{},{},{}]})).status,403);
+ assert.deepEqual((await good(streak(viewer,'ranking'))).body.top,[]);
+ const sr=(await good(streak(member,'start',{team:[{machine:'knight',pilot:'arts',forms:[0,10,0]},{},{},{}]}))).body;
+ assert.equal(sr.team.length,4);assert.equal(sr.team[0].machine,'knight');assert.equal(sr.pending.winner,undefined);
+ assert.deepEqual((await good(streak(member,'next'))).body,sr);
+ assert.equal((await streak(member,'start',{team:[{},{},{},{}]})).status,409);
+ assert.equal((await streak(member,'finish',{id:sr.pending.id,winner:'white'})).status,400);
+ const sf=(await good(streak(member,'finish',{id:sr.pending.id}))).body;
+ assert.deepEqual((await good(streak(member,'finish',{id:sr.pending.id}))).body,sf);
+ assert.equal(sf.best,sf.last.winner==='white'?1:0);
+ const rank=(await good(streak(viewer,'ranking'))).body.top;
+ assert.equal(rank.length,sf.best);if(sf.best)assert.deepEqual(rank[0],{rank:1,name:'アリーナ検証騎士',icon:'guest',streak:1});
+ const ended=(await good(streak(member,'end'))).body;assert.equal(ended.team,null);assert.equal(ended.best,sf.best);assert.deepEqual(ended.bestTeam,sf.bestTeam);
+ const fpage=await fetch(base+'/fumblez',{headers:{Cookie:member}});assert.equal(fpage.status,200);const fhtml=await fpage.text();assert.match(fhtml,/data-arena-entry="1"/);assert.match(fhtml,/data-fumblez-menu="1"/);assert.match(fhtml,/data-fumblez-streak="1"/);
 
  assert.deepEqual(await current(viewer),{active:false});
  console.log('Authenticated Fumblez entry API: guest/foreign origin/owner spoof/duplicate rejected, save/enable/read/disable passed.');

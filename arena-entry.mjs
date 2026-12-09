@@ -1,3 +1,4 @@
+import {deleteStreak} from './fumblez/streak-service.mjs';
 // ARENA prototype: immutable, bounded, private GAMER Lv.5 entry snapshot.
 // No account writes, reward claims, remote calls or learning mutations.
 export const ARENA_UNITS=Object.freeze(['KING','KNIGHT','EMPEROR']);
@@ -96,5 +97,6 @@ export function publicArenaEntry(entry){
 export async function deleteArenaEntries(tx,id){
  await tx.delete(arenaEntryConsentKey(id));
  await tx.delete('fumblez-entry-v1:'+id);
+ await deleteStreak(tx,id);
  for(const unit of ARENA_UNITS)await tx.delete(arenaEntryUnitKey(id,unit));
 }
