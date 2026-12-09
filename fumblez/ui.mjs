@@ -51,6 +51,9 @@ perm([],[0,1,2,3]);
 const pickerModeKey='fumblez.picker-mode.v1';
 let pickerMode='cards',pickerContext=null,pickerChoice=null,pickerScroll=0;
 try{if(localStorage.getItem(pickerModeKey)==='simple')pickerMode='simple';}catch{}
+// Maintain compatibility with the previous Worker HTML during asset rollout.
+if(!$('cardPickerMode'))$('slots').insertAdjacentHTML('beforebegin',"<div class=\"picker-mode\" role=\"group\" aria-label=\"編成の表示方式\"><span>選択方式</span><button id=\"cardPickerMode\" type=\"button\" aria-pressed=\"true\">カード表示</button><button id=\"simplePickerMode\" type=\"button\" aria-pressed=\"false\">簡易表示</button></div>\n");
+if(!$('teamPicker'))$('cardDetail').insertAdjacentHTML('beforebegin',"<dialog id=\"teamPicker\" aria-labelledby=\"teamPickerTitle\"><div class=\"picker-head\"><h2 id=\"teamPickerTitle\"></h2><button id=\"teamPickerClose\" type=\"button\">閉じる ×</button></div><div id=\"teamPickerList\" class=\"picker-scroll\"><button id=\"teamPickerRandom\" type=\"button\">RANDOM（おまかせ）</button><div id=\"teamPickerGrid\" class=\"catalog-grid\"></div></div><div id=\"teamPickerDetail\" class=\"picker-scroll\" hidden></div><div id=\"teamPickerActions\" class=\"picker-actions\" hidden><button id=\"teamPickerBack\" type=\"button\">一覧へ戻る</button><button id=\"teamPickerConfirm\" type=\"button\" class=\"gold\">これを選ぶ</button></div></dialog>");
 const pickerDialog=$('teamPicker');
 function setPickerMode(mode){pickerMode=mode;try{localStorage.setItem(pickerModeKey,mode);}catch{}renderEditor();}
 $('cardPickerMode').onclick=()=>setPickerMode('cards');
