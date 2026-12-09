@@ -1858,3 +1858,6 @@
 
 
 - 2026-12-10 WIN STREAK r10候補54be28bf00cb86da80fe4e1df21fd2c7cb7ab672 CI48425454662有効4job全成功（engine/browser/worker/sound、mission-replay-compat/site-volumeは対象外skip）。PR32 head/base照合後squash merge成功、main f90a82893668b634dfc37ed187d5f299492e4fc2。本番workflow [{"id":48427552930,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48427552780,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48427552732,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages資産公開、Worker配信、本番smoke確認まで公開完了未確認。ユーザー実機未確認。
+
+
+- 2026-12-10 r10 WIN STREAK本番main f90a82893668b634dfc37ed187d5f299492e4fc2、Pages48427552732・Worker48427552780・Mission05 gate48427552930全成功確認。ユーザー実機でWIN STREAK画面表示確認、ボタン「CPU編成を読み込む」が紛らわしいため修正指示。r11 PR #33 head 97872270612e6ef409ee525cbd24df77b817cfdd：文言を「CPU BATTLEの自分の編成をコピー」に変更（通常CPU BATTLEの白側ドラフトを複製する既存機能そのまま）。キャッシュ更新r11、既存ブラウザ回帰に文言・横溢れ確認追加、公開smoke版番号更新。戦闘・ランキング・保存ロジック変更なし。CI結果未確認、未merge・未公開。全有効job合格後にhead/base照合してmerge、Pages/Worker公開確認。実機確認は未実施。
