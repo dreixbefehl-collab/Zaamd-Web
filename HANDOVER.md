@@ -1864,3 +1864,6 @@
 
 
 - 2026-12-10 r11 CI起動修正：専用回帰workflowのpush対象に fix/fumblez-streak-copy-label を追加。PR33最新head c6f3cd876d96a5beb9ca1c5094760d640504050a。CI [{"id":48429068700,"name":"Fumblez engine regression","status":"queued","conclusion":null}]。未合格・未公開。合格後のみ統合。
+
+
+- 2026-12-10 r11文言修正 PR33 head c6f3cd876d96a5beb9ca1c5094760d640504050a、CI48429068700有効4job（browser/worker/engine/sound）全成功、対象外2job skip。head/baseおよびmain一致確認後squash merge成功、main 85d64bb03337358a64220c1b9a9bb2f1db5c658e。本番workflow [{"id":48431738879,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48431738917,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48431738802,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages/Worker/本番smoke確認までは公開完了未確認。Android実機未確認。
