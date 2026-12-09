@@ -327,7 +327,13 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/4人戦|4人対戦|4対4/);
   const sections=page.locator('#referenceContent details');
   assert.equal(await sections.count(),8);
-  assert.equal(await sections.first().locator('.rule-board .rule-card').count(),16);
+  assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','1','2','4','6','7']);
+  const intro=sections.first();
+  assert.equal(await intro.evaluate(n=>n.open),true);
+  assert.deepEqual(await intro.locator('figcaption').allTextContents(),['STEP 1　機体とパイロットを組み合わせよう！','STEP 2　パイロットにはそれぞれ能力があるぞ！','STEP 3　勝負はサイコロジャンケンだ！','STEP 4　4組を編成して相手チームに勝とう！','STEP 5　BATTLE START！']);
+  assert.match(await intro.textContent(),/ブルの能力＋50/);
+  assert.equal(await intro.locator('.rule-intro-cycle .rule-count-win').count(),3);
+  assert.equal(await intro.locator('.rule-board .rule-card').count(),16);
   assert.equal(await page.locator('.rule-diagrams').count(),8);
   for(let i=0;i<8;i++){
    const section=sections.nth(i);
@@ -342,9 +348,9 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
     }
    }
   }
-  assert.equal(await sections.nth(1).locator('.rule-neighbor.shared').count(),3);
-  assert.equal(await sections.nth(2).locator('.rule-token').count(),10);
-  assert.equal(await sections.nth(3).locator('.rule-count-win').count(),3);
+  assert.equal(await sections.nth(3).locator('.rule-neighbor.shared').count(),3);
+  assert.equal(await sections.nth(4).locator('.rule-token').count(),10);
+  assert.equal(await sections.nth(1).locator('.rule-count-win').count(),3);
   assert.equal(await sections.nth(6).locator('.rule-cross').count(),1);
   assert.match(await sections.nth(7).textContent(),/自動保存/);
   if(await sections.nth(6).evaluate(n=>n.open))await sections.nth(6).locator('summary').click();
@@ -387,6 +393,38 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   await page.locator('#menuCards').click();assert.equal(await page.locator('.catalog-card').count(),22);
   await page.locator('#referenceBack').click();assert.equal(await page.locator('#fumblezMenu').isVisible(),true);
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
+ }finally{await page.close();}
+});
+test('official menu inherits real top audio position and preference, keeps menu track across screens and restores after battle',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ // Local, valid 12-second PCM audio fixture. Real browser media playback and
+ // seeking, without downloading large soundtrack files in this isolated test.
+ const sampleRate=8000,bytes=sampleRate*12*2,wav=Buffer.alloc(44+bytes);
+ wav.write('RIFF',0);wav.writeUInt32LE(36+bytes,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(sampleRate,24);wav.writeUInt32LE(sampleRate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(bytes,40);
+ try{
+  const {fumblezHomeLink}=await import('../fumblez-home.mjs');
+  const home=fumblezHomeLink('<html><body><audio id="bgm" preload="auto" src="/community-bgm/community-04.mp3"></audio><select id="rearMusicTrack"><option>転がる歯車</option></select><!-- LATEST_NEWS_START --></body></html>',base);
+  const menu=(await readFile(resolve(root,'index.html'),'utf8')).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">');
+  await page.route(base+'/rear-home',route=>route.fulfill({contentType:'text/html',body:home}));
+  await page.route(base+'/fumblez',route=>route.fulfill({contentType:'text/html',body:menu}));
+  await page.route('**/*.mp3',route=>route.fulfill({status:200,contentType:'audio/wav',body:wav}));
+  await page.goto(base+'/rear-home');
+  await page.evaluate(async()=>{
+   localStorage.setItem('zaamd-web.bgm.v1','on');
+   localStorage.setItem('zaamd-web.rear-music.v1',JSON.stringify({file:'community-bgm/community-04.mp3',on:true}));
+   const a=document.getElementById('bgm');if(a.readyState<1)await new Promise(r=>a.addEventListener('loadedmetadata',r,{once:true}));a.currentTime=3;
+  });
+  await page.locator('#fumblezEntrance').click();await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  const audio=page.locator('#battleBgm');
+  assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
+  await page.locator('#menuRule').click();await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return !a.paused&&a.currentTime>=2.9;});
+  await page.locator('#referenceBack').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);
+  await page.locator('#bgmToggle').click();assert.equal(await audio.evaluate(a=>a.paused),true);assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'off');
+  await page.locator('#bgmToggle').click();await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
+  await page.locator('#menuCpu').click();await page.locator('#start').click();
+  assert.equal(await audio.evaluate(a=>a.loop),false);assert.match(await audio.getAttribute('src'),/Fumblez[1-4]\.mp3$|community-01\.mp3$/);
+  await page.locator('#exit').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
+  await page.waitForFunction(()=>!document.getElementById('battleBgm').paused&&document.getElementById('battleBgm').currentTime>=2.9);
  }finally{await page.close();}
 });
 test('TEAM EDIT imports both CPU drafts, autosaves nested settings and isolates source drafts',async()=>{
