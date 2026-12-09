@@ -464,14 +464,15 @@ test('official menu inherits real top audio position and preference, keeps menu 
   });
   await page.locator('#fumblezEntrance').click();await page.locator('#fumblezMenu').waitFor({state:'visible'});
   const audio=page.locator('#battleBgm');
+  assert.equal(await audio.evaluate(a=>a.volume),.45);
   assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
   await page.locator('#menuRule').click();await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return !a.paused&&a.currentTime>=2.9;});
   await page.locator('#referenceBack').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);
   await page.locator('#bgmToggle').click();assert.equal(await audio.evaluate(a=>a.paused),true);assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'off');
   await page.locator('#bgmToggle').click();await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
   await page.locator('#menuCpu').click();await page.locator('#start').click();
-  assert.equal(await audio.evaluate(a=>a.loop),false);const awaitedBattleSource=await audio.getAttribute('src');assert.ok(BATTLE_TRACKS.some(t=>t.file===awaitedBattleSource));
-  await page.locator('#exit').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
+  assert.equal(await audio.evaluate(a=>a.loop),false);assert.equal(await audio.evaluate(a=>a.volume),.45);const awaitedBattleSource=await audio.getAttribute('src');assert.ok(BATTLE_TRACKS.some(t=>t.file===awaitedBattleSource));
+  await page.locator('#exit').click();assert.equal(await audio.evaluate(a=>a.volume),.45);assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
   await page.waitForFunction(()=>!document.getElementById('battleBgm').paused&&document.getElementById('battleBgm').currentTime>=2.9);
  }finally{await page.close();}
 });
@@ -552,7 +553,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261209-r5')versioned.add(name);
+   if(url.searchParams.get('v')==='20261209-r6')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -560,7 +561,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r5');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r6');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();

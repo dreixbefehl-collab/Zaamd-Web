@@ -27,7 +27,7 @@ export function withSharedBgmPreference(html){
   const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('mission_bgm_marker: '+a.slice(0,60));html=html.replace(a,()=>b)};
   const start=html.indexOf(anchor),end=html.indexOf("const menuTrack=",start);
   if(end<0)throw Error('mission_bgm_controller');
-  html=html.slice(0,start)+anchor+"audio.volume=.24;function sync(){btn.textContent=window.ZaamdBgm.get()?'♫ BGM ON':'♫ BGM OFF';btn.setAttribute('aria-pressed',String(window.ZaamdBgm.get()))}audio.addEventListener('play',sync);audio.addEventListener('pause',sync);btn.addEventListener('click',()=>window.ZaamdBgm.set(!window.ZaamdBgm.get()));"+html.slice(end);
+  html=html.slice(0,start)+anchor+"audio.volume=.45;function sync(){btn.textContent=window.ZaamdBgm.get()?'♫ BGM ON':'♫ BGM OFF';btn.setAttribute('aria-pressed',String(window.ZaamdBgm.get()))}audio.addEventListener('play',sync);audio.addEventListener('pause',sync);btn.addEventListener('click',()=>window.ZaamdBgm.set(!window.ZaamdBgm.get()));"+html.slice(end);
   replace("musicScene='menu',musicEnabled=false,","musicScene='menu',musicEnabled=window.ZaamdBgm.get(),");
   html=html.replaceAll("audio.play().catch(()=>{musicEnabled=false;sync()})","void missionBgmStart()");
   html=html.replaceAll("musicEnabled=true;setup()","musicEnabled=window.ZaamdBgm.get();setup()");

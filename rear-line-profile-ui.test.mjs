@@ -415,6 +415,7 @@ try{
    await mp.locator('#rearMusicPlay').click();
    assert.equal(await mp.locator('#rearMusicPlay').getAttribute('aria-pressed'),'false');
   const select=mp.locator('#rearMusicTrack'),mode=mp.locator('#rearMusicMode'),audio=mp.locator('#bgm');
+  assert.equal(await audio.evaluate(el=>el.volume),.45);
   for(const i of [14,15,16,17]){await select.selectOption(String(i));assert.match(await audio.getAttribute('src'),/novel-bgm\//);assert.equal(await audio.evaluate(el=>el.paused),true)}
   await select.selectOption('9');
   assert.match(await audio.getAttribute('src'),/STREET%20FLOWER2.mp3/);
@@ -436,11 +437,11 @@ try{
   assert.equal(await select.inputValue(),'9');
   await mode.selectOption('repeat');
   assert.equal(await audio.evaluate(el=>el.loop),true);
-  await mp.evaluate(()=>window.testScene('battle'));
+  await mp.evaluate(()=>window.testScene('battle'));assert.equal(await audio.evaluate(el=>el.volume),.45);
   assert.equal(await audio.evaluate(el=>el.loop),false);
   assert.ok(!(await audio.getAttribute('src')).includes('STREET'));
   assert.equal(await mp.locator('audio').count(),1);
-  await mp.evaluate(()=>window.testScene('menu'));
+  await mp.evaluate(()=>window.testScene('menu'));assert.equal(await audio.evaluate(el=>el.volume),.45);
   assert.match(await audio.getAttribute('src'),/STREET%20FLOWER2.mp3/);
   assert.equal(await audio.evaluate(el=>el.loop),true);
   await mp.locator('#rearMusicPlay').click();
@@ -451,9 +452,9 @@ try{
   assert.equal(await audio.evaluate(el=>el.paused),true);
   // Cross-page preference, including a cached homepage and a complete community/battle page.
   assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'off');
-  await mp.goto(musicOrigin+'/community');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.locator('#bgmToggle').click();assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'true');
-  await mp.goto(musicOrigin+'/test');assert.equal(await mp.locator('#musicToggle').getAttribute('aria-pressed'),'true');await mp.locator('#musicToggle').click();assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'off');
-  await mp.goto(musicOrigin+'/mission');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.locator('#bgmToggle').click();assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'on');
+  await mp.goto(musicOrigin+'/community');assert.equal(await mp.locator('audio').first().evaluate(el=>el.volume),.45);assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.locator('#bgmToggle').click();assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'true');
+  await mp.goto(musicOrigin+'/test');assert.equal(await mp.locator('#music').evaluate(el=>el.volume),.45);assert.equal(await mp.locator('#musicToggle').getAttribute('aria-pressed'),'true');await mp.locator('#musicToggle').click();assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'off');
+  await mp.goto(musicOrigin+'/mission');assert.equal(await mp.locator('#bgm').evaluate(el=>el.volume),.45);assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.locator('#bgmToggle').click();assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'on');
   await mp.goto(musicOrigin+'/rear-home');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'true');assert.equal(await mp.locator('#rearMusicTrack').inputValue(),'9');
   await mp.locator('#bgmToggle').click();await mp.goto(musicOrigin+'/community');assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');await mp.reload();assert.equal(await mp.locator('#bgmToggle').getAttribute('aria-pressed'),'false');
   assert.deepEqual(musicErrors,[]);

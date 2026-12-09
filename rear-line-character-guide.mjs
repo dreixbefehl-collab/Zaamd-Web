@@ -81,7 +81,7 @@ function guideScript(mode){
  function suppressOriginal(){if(!suspended||!original||original.paused)return;resumeOriginal=true;original.pause()}
  original?.addEventListener('play',suppressOriginal);
  function stopGuideMusic(){wanted=false;pending=false;epoch++;guideAudio.pause();syncGuideMusic();musicState.textContent=''}
- async function playGuideMusic(){const seq=++epoch;wanted=true;pending=false;syncGuideMusic();musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.24;try{await guideAudio.play();if(seq!==epoch){if(!wanted)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;pending=true;syncGuideMusic();musicState.textContent='次の操作でBGMを再生します。'}}
+ async function playGuideMusic(){const seq=++epoch;wanted=true;pending=false;syncGuideMusic();musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.45;try{await guideAudio.play();if(seq!==epoch){if(!wanted)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;pending=true;syncGuideMusic();musicState.textContent='次の操作でBGMを再生します。'}}
  function beginGuideMusic(){suspended=true;resumeOriginal=!!original&&!original.paused;suppressOriginal();if(guidePreference())void playGuideMusic();else stopGuideMusic()}
  function endGuideMusic(restore=true){if(!suspended)return;stopGuideMusic();suspended=false;const resume=resumeOriginal;resumeOriginal=false;if(restore&&resume&&original&&guidePreference())original.play().catch(()=>{})}
  for(const e of ['play','playing','pause','ended'])guideAudio.addEventListener(e,syncGuideMusic);

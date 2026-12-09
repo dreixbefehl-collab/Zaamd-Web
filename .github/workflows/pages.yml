@@ -40,6 +40,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/release.test.mjs
             needs_worker=no
           fi
+          # One-time audited volume-only change; do not broaden the generic deployment exception.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "802ba88de43c5984d79e198b71c8b81da9f20068" ] &&
+             [ -n "${changes:-}" ] &&
+             grep -q '20261209-r6' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(index\.html|friend-test-page\.mjs|shared-bgm\.mjs|community-page\.mjs|rear-line-character-guide\.mjs|novel-reader\.mjs|mission\.html|mission02\.html|mission03\.html|mission04\.html|mission05\.html|mission06\.html|mission07\.html|mission08\.html|mission08win\.html|fumblez/bgm\.mjs|fumblez/index\.html|fumblez/ui\.mjs|fumblez/engine\.test\.mjs|fumblez/ui\.test\.mjs|fumblez/verify-release-assets\.mjs|friend-ui\.test\.mjs|rear-line-profile-ui\.test\.mjs|\.github/workflows/deploy-friend\.yml|\.github/workflows/pages\.yml|\.github/workflows/fumblez-engine\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/release.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

@@ -236,7 +236,7 @@ test('menu music inherits top track and preference, resumes position and switche
  local.set('zaamd-web.rear-music.v1',JSON.stringify({file:'../../escape.mp3'}));assert.equal(readMenuMusic(wrap(local),wrap(session)).file,MENU_DEFAULT);
  const callbacks={},played=[];const audio={src:'',error:null,paused:true,currentTime:0,readyState:1,duration:100,addEventListener(k,v){callbacks[k]=v;},play(){played.push(this.src);this.paused=false;return Promise.resolve();},pause(){this.paused=true;},load(){},removeAttribute(){this.src='';},getAttribute(){return this.src;}};
  const bgm=createBattleBgm(audio,()=>{},seededRandom(2));bgm.setEnabled(false);bgm.startMenu(selected,selected.position);assert.equal(played.length,0);
- bgm.setEnabled(true);assert.equal(audio.src,'../community-bgm/community-04.mp3');assert.equal(audio.currentTime,23);assert.equal(audio.loop,true);assert.equal(audio.volume,1);
+ bgm.setEnabled(true);assert.equal(audio.src,'../community-bgm/community-04.mp3');assert.equal(audio.currentTime,23);assert.equal(audio.loop,true);assert.equal(audio.volume,.45);
  audio.currentTime=35;bgm.startMenu(selected);assert.equal(audio.currentTime,35);assert.equal(played.length,1);assert.equal(bgm.menuPosition(),35);
  bgm.stop();bgm.start();assert.equal(audio.loop,false);assert.equal(audio.volume,.45);assert.ok(BATTLE_TRACKS.some(t=>t.file===audio.src));
  bgm.stop();bgm.startMenu(selected,35);assert.equal(audio.currentTime,35);assert.equal(audio.loop,true);

@@ -35,7 +35,7 @@ export function readMenuMusic(local,session){
  return {file,title:valid&&typeof handoff.title==='string'?handoff.title:file===MENU_DEFAULT?'Dawn After the War':file.split('/').at(-1),position:valid?handoff.time:0,enabled};
 }
 export function createBattleBgm(audio,notify=()=>{},random=Math.random){
- // Keep effect cues intelligible under the battle soundtrack.
+ // Match menu, main-game battle and other site background music.
  try{audio.volume=.45;}catch{}
  let enabled=true,scene='idle',queue=[],previous=null,failures=0,menu=null,pendingSeek=null;
  function play(){if(enabled&&scene!=='idle')audio.play().catch(()=>{});}
@@ -65,7 +65,7 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random){
  return {
   startMenu(track,position=0){
    if(scene==='menu'){resume();return;}
-   scene='menu';menu=track;pendingSeek=Math.max(0,Number(position)||0);audio.loop=true;try{audio.volume=1;}catch{}
+   scene='menu';menu=track;pendingSeek=Math.max(0,Number(position)||0);audio.loop=true;try{audio.volume=.45;}catch{}
    if(enabled)menuSource();
   },
   menuPosition(){return scene==='menu'?(pendingSeek??(Number(audio.currentTime)||0)):null;},
