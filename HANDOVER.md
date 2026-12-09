@@ -1828,3 +1828,6 @@
 
 
 - 2026-12-09 r7カード選択/簡易表示保存＋FUMBLEZリアライン活動表示のCI48278026049、全4有効job（engine/browser/worker/sound）成功、site-volumeは対象外skip。PR #28 head 5b15bfbf6633b6f16f9324f094ac78f70e7068ce、base eb6e5d4c2ab6eab8a020f6dd55c036bd810611f6確認後squash merge成功。main 5f95a51c083a2e8b9f23eefbc548c4a83d254373。本番workflow: [{"id":48279235645,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48279235650,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48279232879,"name":".github/workflows/pages.yml","status":"completed","conclusion":"failure"}]。公開完了未確認。Pages/Workerおよび実公開smoke結果を確認してから完了報告。実スマホ確認未実施。
+
+
+- 2026-12-09 r7公開成功確認。main 5f95a51c083a2e8b9f23eefbc548c4a83d254373（PR #28）、Pages構文不具合のみ48e67c05ab32041c17a3c93095d092d73d966858で修復。Pages48279373938成功、Worker48279235650 deploy/account-smoke成功、Mission05 gate48279235645 全3job成功。カード選択・簡易表示保存、FUMBLEZ活動状態4種類を公開済み。実スマホでの目視はユーザー確認待ち。
