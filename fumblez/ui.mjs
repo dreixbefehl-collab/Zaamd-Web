@@ -6,10 +6,11 @@ import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,appl
 import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
-let menuMusic=readMenuMusic(window.localStorage,window.sessionStorage),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
+let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
+ let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
 function playMenuMusic(){bgm.startMenu(menuMusic,menuPosition);}
 function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
-$('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;try{localStorage.setItem(SHARED_BGM_KEY,bgmEnabled?'on':'off');localStorage.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
+$('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;for(const store of [localBgmStore,sessionBgmStore])try{store.setItem(SHARED_BGM_KEY,bgmEnabled?'on':'off');break;}catch{}try{localBgmStore.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
 syncBgm();
 const se=createBattleSe();
 let seEnabled=true,previousFrame=null;
