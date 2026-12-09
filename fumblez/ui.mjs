@@ -674,7 +674,7 @@ function openDetailedRule(area){
  window.scrollTo(0,0);
 }
 function openReference(kind){
- referenceReturn=$('fumblezMenu').hidden?'editor':'menu';$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
+ referenceReturn=$('fumblezMenu').hidden?'editor':'menu';document.body.dataset.fumblezReferenceReturn=referenceReturn;$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
  $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
  $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
