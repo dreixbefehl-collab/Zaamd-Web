@@ -184,6 +184,8 @@
 
 - 2026-12-09 りょうた追加依頼：FUMBLEZ戦闘BGMにツァームドのSTREET FLOWER以外の曲を追加。候補3db5867c7f20d94e485827101039a6e33e068655（PR #26に統合）。既存5曲保持＋SOUNDの通常戦闘8曲（Overdriven Riffs、Target Lock、Target Lock2、Commander's Gambit、Heavy Metal Strategy、Tactical Velocity、Doubt、Final Tactical Maneuver）＋本編由来NOVEL欄4曲（Unit Deployment、War Room Protocol、Unit Lockdown、Tactical Aftermathematical End）＝17曲。STREET FLOWER・タイトル専用Dawn・その他交流曲は追加しない解釈。既存の音源を再利用、ランダム全曲巡回・直近曲重複なし、メニューBGM/音量設定維持。公開前全17音源のSHA照合に拡張、MP3/M4A対応のブラウザfixture、全17曲shuffle試験。CI [{"id":48267961608,"status":"in_progress","conclusion":null}]。未公開。r5の説明/改行/ダイス図改善も含む。実音源の再生・実スマホは未確認。最新候補の全4合格後のみmerge、Pages/Worker実URL/account-smoke確認。
 
+- 2026-12-09 ユーザー明確化「ツァームドの戦闘曲だけだぞ ほかのは混ぜるなよ」。直前の17曲案は撤回。候補ad14ac5f7cbf9d35cf933a754c0ea00ae9ce92e7（PR #26）は従来FUMBLEZの5曲を維持＋ツァームド通常戦闘8曲のみ＝13曲。STREET FLOWER、小説4曲、タイトル曲、追加の交流曲は対象外。13曲の全曲巡回・重複なし・除外リスト・音源SHA照合を試験。CI [{"id":48268211789,"status":"queued","conclusion":null}]。r5入門改修も維持。未公開、全4試験成功後のみmergeと本番確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
