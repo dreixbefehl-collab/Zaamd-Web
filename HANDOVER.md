@@ -1846,3 +1846,6 @@
 
 
 - 2026-12-10 r9 Pages48397734143成功、Worker48397734119は公開前Test room lifecycle失敗、Mission05 gate48397734209 integrated/all-missions失敗・worker成功。原因は静的ミッション末尾追加の無属性scriptが厳密なreplay抽出（script数1）とVM検証に混入。実ゲームロジックや検証器は変更せず、静的トップ＋9ミッションの追加ブラウザ用scriptにid=zaamdClassicForegroundAudioを付与して分離。修正候補 1583beeabe9a9708e4c104031f414793a483ed81 PR #31、CI [{"id":48399557481,"status":"in_progress","conclusion":null}]。以前失敗したmission回帰suite全体を追加jobで実行、全有効job成功後merge。Pagesはr9配信済、Workerは旧r8のまま。再公開未完了、Android実機未確認。
+
+
+- 2026-12-10 r9ミッション検証互換修正候補1583beeabe9a9708e4c104031f414793a483ed81、CI48399557481有効5job全成功（mission-replay-compat/worker/browser/sound/engine、site-volumeは対象外skip、前r9の同試験成功済）。PR31 head/base照合後squash merge成功、main a74320613263f8ea6b1d07acddc727f8de5a667c。本番workflow [{"id":48402293169,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48402293069,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":48402292920,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null}]。Worker/Pages/mission gateと本番smoke完了まで公開完了未確認。Android実機未確認。
