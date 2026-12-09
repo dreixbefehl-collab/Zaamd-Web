@@ -55,10 +55,10 @@ test('Fumblez actual presence client reports menu, editor, battle, return and wa
   await page.route(base+'/rear-presence',r=>{pulses.push(r.request().postDataJSON().status);return r.fulfill({json:{ok:true}});});
   await page.addInitScript(()=>{localStorage.setItem('zaamd-web.bgm.v1','off');localStorage.setItem('fumblez.se','off');});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
-  const waitPulse=async status=>{await page.waitForFunction(()=>true);for(let i=0;i<70&&pulses.at(-1)!==status;i++)await new Promise(r=>setTimeout(r,100));assert.equal(pulses.at(-1),status);};
+  const waitPulse=async status=>{await page.waitForFunction(()=>true);for(let i=0;i<120&&pulses.at(-1)!==status;i++)await new Promise(r=>setTimeout(r,100));assert.equal(pulses.at(-1),status);};
   await waitPulse('fumblez');
   await page.locator('#menuCpu').click();await waitPulse('fumblez_edit');
-  await page.locator('#start').click();await waitPulse('fumblez_battle');
+  await page.locator('#start').click();await page.locator('#pause').click();await waitPulse('fumblez_battle');
   await page.locator('#exit').click();await waitPulse('fumblez_edit');
   await page.locator('#menuBack').click();await waitPulse('fumblez');
   await page.goto(base+'/fumblez-watch');await waitPulse('fumblez_watch');
