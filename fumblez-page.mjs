@@ -1,9 +1,9 @@
 export const FUMBLEZ_ASSET_BASE='https://dreixbefehl-collab.github.io/Zaamd-Web/fumblez/';
-export function fumblezPage(template,requestUrl){
+export function fumblezPage(template,requestUrl,{streak=false}={}){
  const url=new URL(requestUrl),origin=url.origin,watch=url.pathname==='/fumblez-watch';
  if(!template.includes('<head>')||!template.includes('<body>'))throw Error('fumblez_template_changed');
  const page=template.replace('<head>','<head><base href="'+FUMBLEZ_ASSET_BASE+'">')
-  .replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1">')
+  .replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1"'+(streak?' data-fumblez-streak="1"':'')+'>')
   .replace('href="../index.html"','href="'+origin+'/rear-home"')
   .replaceAll('href="/arena"','href="'+origin+'/arena"')
   .replaceAll('href="/player"','href="'+origin+'/player"');
