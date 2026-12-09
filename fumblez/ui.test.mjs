@@ -383,6 +383,30 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }finally{await page.close();}
 });
+test('all six guide titles keep semantic lines without orphaned suffixes at mobile widths',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:580}});
+ const lines=[["パイロットと機体を","組み合わせよう！"],["それぞれのパイロットには","効果があるぞ！"],["このゲームには","サイコロを使うぞ！"],["やることは","サイコロジャンケンだ！"],["相手の4機を倒せば勝利！"],["さあ、4機部隊を作ろう！"]];
+ try{
+  await page.goto(base+'/index.html');await page.locator('#openRule').click();
+  for(let i=0;i<lines.length;i++){
+   assert.deepEqual(await page.locator('.guide-title-line').allTextContents(),lines[i]);
+   for(const width of [320,360,384,430]){
+    await page.setViewportSize({width,height:580});
+    await page.evaluate(()=>document.fonts.ready);
+    const layout=await page.locator('.guide-title-line').evaluateAll(nodes=>nodes.map(n=>{
+     const range=document.createRange();range.selectNodeContents(n);
+     const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+     const bounds=n.getBoundingClientRect();
+     return {rows:new Set(rects.map(r=>Math.round(r.top))).size,fits:rects.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1)};
+    }));
+    assert.ok(layout.every(x=>x.rows===1&&x.fits),'Unexpected wrap at page '+(i+1)+' width '+width+': '+JSON.stringify(layout));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.ok(await page.evaluate(()=>document.querySelector('.guide-nav').getBoundingClientRect().bottom<=innerHeight+1),'Navigation below viewport');
+   }
+   if(i<lines.length-1)await page.locator('#guideNext').click();
+  }
+ }finally{await page.close();}
+});
 test('official Fumblez menu separates local CPU, registered team and reference screens',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}});let requests=0;
  try{
@@ -521,7 +545,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261209-r4')versioned.add(name);
+   if(url.searchParams.get('v')==='20261209-r5')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -529,7 +553,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r4');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r5');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
