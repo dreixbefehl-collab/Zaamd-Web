@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r7';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r8';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r7';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r8';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261209-r7';
+document.documentElement.dataset.fumblezUi='20261209-r8';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -432,7 +432,14 @@ $('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;d
 let entry=null,entryBusy=false,entryMessage='',entryTask=null,saveTimer=null,leavingTeam=false;
 const entryEnabled=document.body.dataset.arenaEntry==='1';
 const menuEnabled=document.body.dataset.fumblezMenu==='1';
+// Reuse the existing Worker-rewritten HOME destination, without duplicating URL rules.
+const homeSource=document.querySelector('#app > header > a');
+const menuHome=homeSource.cloneNode(true);menuHome.id='menuHomeLink';menuHome.textContent='HOMEへ戻る';menuHome.setAttribute('aria-label','交流サイトのホームへ戻る');
+const menuHomeRow=el('div','menu-home-row');menuHomeRow.append(menuHome);$('fumblezMenu').append(menuHomeRow);
 let menuMode='cpu',referenceReturn='editor';
+const editorSwitch=el('button','gold');editorSwitch.id='editorSwitch';editorSwitch.type='button';
+const editorNav=el('nav','reference-nav');editorNav.setAttribute('aria-label','編成画面の切り替え');editorNav.hidden=!menuEnabled||!entryEnabled;editorNav.append(editorSwitch);$('editor').querySelector('.reference-nav').before(editorNav);
+editorSwitch.onclick=()=>void leaveEditor(menuMode==='team'?'cpu':'team');
 // Render from the module so the new UI also works with the previous deployed
 // Worker HTML during the assets-first rollout.
 $('arenaEntry').innerHTML='<h2>ARENA 出撃準備</h2><p id="entryStatus" role="status">登録状態を確認中…</p><p>編成は自動保存されます。出撃準備 ON のとき、オンライン中に自動出場の候補になります。</p><p id="entryDirty" role="status"></p><div class="entry-actions entry-simple"><button id="entryEnable" class="gold" type="button" disabled>出撃準備 ON</button><button id="entryDisable" type="button" hidden disabled>出撃準備 OFF</button><button id="entryRefresh" type="button" hidden>再試行</button></div><p><a id="entryArenaLink" href="/arena">ARENAへ</a></p>';
@@ -469,6 +476,8 @@ function refreshEntryPanel(){
  $('slots').inert=teamMode&&(!entry||leavingTeam);
  $('reset').disabled=teamMode&&(!entry||leavingTeam);
  $('menuBack').disabled=teamMode&&leavingTeam;
+ editorSwitch.textContent=teamMode?'CPU BATTLEへ':'TEAM EDITへ';
+ editorSwitch.disabled=teamMode&&leavingTeam;
  if(!teamMode)return;
  const dirty=entryDirty();
  $('entryStatus').dataset.ready=String(entry?.ready===true);
@@ -706,14 +715,16 @@ $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
 function showMenu(){guideHint.hidden=guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
 function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
-$('menuBack').onclick=async()=>{
- if(menuMode!=='team'){showMenu();return;}
+async function leaveEditor(destination){
  if(leavingTeam)return;
+ const go=()=>destination==='menu'?showMenu():showEditor(destination);
+ if(menuMode!=='team'){go();return;}
  leavingTeam=true;refreshEntryPanel();
  const ok=await flushAutosave();
  leavingTeam=false;refreshEntryPanel();
- if(ok||!entry)showMenu();else window.scrollTo(0,document.body.scrollHeight);
-};$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+ if(ok||!entry)go();else window.scrollTo(0,document.body.scrollHeight);
+}
+$('menuBack').onclick=()=>void leaveEditor('menu');$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
 if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMenuMusic();}else if(entryEnabled)showEditor('team');}
  // Mobile browsers may block autoplay on a new document. Retry on the first
  // permitted interaction without resetting the track or fighting battle audio.

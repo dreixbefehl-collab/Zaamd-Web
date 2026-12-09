@@ -608,6 +608,58 @@ test('TEAM EDIT imports both CPU drafts, autosaves nested settings and isolates 
   assert.equal(await first.locator('select').first().inputValue(),'knight');assert.equal(await first.locator('select').nth(1).inputValue(),'jake');assert.equal(entry.ready,true);
  }finally{await page.close();}
 });
+test('menu HOME is thumb-friendly, points to the original site and does not cover controls',async()=>{
+ for(const viewport of [{width:320,height:580},{width:384,height:740},{width:853,height:384}]){
+  const page=await browser.newPage({viewport,reducedMotion:'reduce'});
+  try{
+   await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">').replace('href="../index.html"','href="/rear-home"')});});
+   await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+   const home=page.locator('#menuHomeLink'),original=page.locator('#app > header > a');
+   assert.equal(await original.isVisible(),false);
+   assert.equal(await home.getAttribute('href'),'/rear-home');
+   assert.ok(await home.evaluate(el=>{const r=el.getBoundingClientRect(),last=document.getElementById('menuCards').getBoundingClientRect();return r.width>=144&&r.height>=48&&r.left>=innerWidth/2-30&&r.right<=innerWidth&&r.top>=last.bottom;}));
+   await home.scrollIntoViewIfNeeded();
+   assert.ok(await home.evaluate(el=>{const r=el.getBoundingClientRect();return r.bottom<=innerHeight+1&&r.top>=0&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;}));
+   await page.locator('#menuCpu').click();assert.equal(await home.isVisible(),false);assert.equal(await original.isVisible(),true);
+   await page.locator('#menuBack').click();assert.equal(await home.isVisible(),true);
+   await page.route(base+'/rear-home',r=>r.fulfill({contentType:'text/html',body:'HOME OK'}));
+   await home.click();await page.waitForURL(base+'/rear-home');
+  }finally{await page.close();}
+ }
+});
+
+test('direct CPU BATTLE and TEAM EDIT navigation preserves separate drafts and blocks departure on save failure',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:580}});let entry={version:1,ready:true,team:[{machine:'king'},{},{},{}],revision:1,updatedAt:0},fail=false,calls=[];
+ try{
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
+  await page.route('**/arena-api',async route=>{const q=route.request().postDataJSON();calls.push(q);
+   if(q.mode==='save'){if(fail){await route.fulfill({status:503,json:{error:'offline'}});return;}await new Promise(r=>setTimeout(r,400));entry={...entry,team:q.team,revision:entry.revision+1};}
+   await route.fulfill({json:entry});
+  });
+  await page.goto(base+'/index.html');await page.locator('#menuCpu').click();
+  const change=page.locator('#editorSwitch'),first=page.locator('#slots .slot').first().locator('select').first();
+  assert.equal(await change.textContent(),'TEAM EDITへ');
+  assert.ok(await change.evaluate(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}));
+  await page.locator('#simplePickerMode').click();await first.selectOption('guard');
+  await page.locator('#blackTab').click();await first.selectOption('soldier');await page.locator('#whiteTab').click();
+  assert.equal(calls.length,0);
+  await change.click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
+  assert.equal(await change.textContent(),'CPU BATTLEへ');
+  assert.equal(await page.locator('#fumblezMenu').isVisible(),false);
+  assert.equal(await first.inputValue(),'king');assert.equal(entry.team[0].machine,'king');
+  await page.locator('#importCpuWhite').click();fail=true;
+  await change.click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent.includes('変更を保持'));
+  assert.equal(await page.locator('#editorTitle').textContent(),'TEAM EDIT');assert.equal(await first.inputValue(),'guard');assert.equal(entry.team[0].machine,'king');
+  fail=false;await change.click();await page.waitForFunction(()=>document.getElementById('editorTitle').textContent==='CPU BATTLE');
+  assert.equal(entry.team[0].machine,'guard');assert.equal(entry.ready,true);
+  assert.equal(await first.inputValue(),'guard');await page.locator('#blackTab').click();assert.equal(await first.inputValue(),'soldier');
+  await change.click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
+  assert.equal(await first.inputValue(),'guard');
+  await first.selectOption('knight');await change.click();await page.waitForFunction(()=>document.getElementById('editorTitle').textContent==='CPU BATTLE');
+  assert.equal(entry.team[0].machine,'knight');assert.equal(await first.inputValue(),'guard');
+ }finally{await page.close();}
+});
+
 test('TEAM EDIT keeps failed autosaves and flushes latest changes before menu navigation',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}});
  let entry={version:1,ready:true,team:[{machine:'king'},{},{},{}],revision:1,updatedAt:0},fail=true;
@@ -650,7 +702,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261209-r7')versioned.add(name);
+   if(url.searchParams.get('v')==='20261209-r8')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -658,7 +710,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r7');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r8');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
