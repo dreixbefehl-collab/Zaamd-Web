@@ -323,6 +323,8 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   await page.locator('#openRule').click();
   assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
   assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
+  assert.match(await page.locator('#referenceContent > p').textContent(),/黒と白の2人対戦（各陣営4機/);
+  assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/4人戦|4人対戦|4対4/);
   const sections=page.locator('#referenceContent details');
   assert.equal(await sections.count(),8);
   assert.equal(await sections.first().locator('.rule-board .rule-card').count(),16);
@@ -348,7 +350,8 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   if(await sections.nth(6).evaluate(n=>n.open))await sections.nth(6).locator('summary').click();
 
   await page.locator('#referenceContent summary').filter({hasText:'騎の変形'}).click();
-  assert.match(await page.locator('#referenceContent details[open]').last().textContent(),/使用不能/);
+  assert.equal(await sections.nth(6).evaluate(n=>n.open),true);
+  assert.match(await sections.nth(6).textContent(),/使用不能/);
   await page.locator('#referenceBack').click();assert.equal(await slot.inputValue(),'guard');
   await page.locator('#openCards').click();
   assert.equal(await page.locator('.catalog-card').count(),22);
