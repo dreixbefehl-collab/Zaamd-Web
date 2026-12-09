@@ -36,6 +36,47 @@ test('all 22 original cards decode at exact size and battle loads original image
   console.log('Verified 22 original card images; all 16 live battle card images loaded.');
  }finally{await page.close();}
 });
+test('Fumblez actual presence client reports menu, editor, battle, return and watch; roster renders each label',async()=>{
+ const {withPresence,STATUS_LABELS,validVisitStatus,presenceInterval,visitState}=await import('../rear-line-presence.mjs');
+ const {rearLinePreviewPage}=await import('../rear-line-preview.mjs');
+ const expected={fumblez:'FUMBLEZ滞在中',fumblez_edit:'FUMBLEZ編成中',fumblez_battle:'FUMBLEZ対戦中',fumblez_watch:'FUMBLEZ観戦中'};
+ for(const [status,label] of Object.entries(expected)){
+  assert.equal(STATUS_LABELS[status],label);assert.equal(validVisitStatus(status),true);assert.equal(presenceInterval(status,true,0),120000);
+  assert.equal(visitState({id:'p',lastActive:1},{p:{at:1000,status}},2000).status,status);
+  assert.equal(visitState({id:'p',lastActive:1},{p:{at:1000,status}},302000).status,'offline');
+ }
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const pulses=[];const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  const composed=(watch=false)=>withPresence(template.replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1">'),true);
+  await page.route(base+'/fumblez',r=>r.fulfill({contentType:'text/html',body:composed()}));
+  await page.route(base+'/fumblez-watch',r=>r.fulfill({contentType:'text/html',body:composed(true)}));
+  await page.route(base+'/rear-presence',r=>{pulses.push(r.request().postDataJSON().status);return r.fulfill({json:{ok:true}});});
+  await page.addInitScript(()=>{localStorage.setItem('zaamd-web.bgm.v1','off');localStorage.setItem('fumblez.se','off');});
+  await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  const waitPulse=async status=>{await page.waitForFunction(()=>true);for(let i=0;i<70&&pulses.at(-1)!==status;i++)await new Promise(r=>setTimeout(r,100));assert.equal(pulses.at(-1),status);};
+  await waitPulse('fumblez');
+  await page.locator('#menuCpu').click();await waitPulse('fumblez_edit');
+  await page.locator('#start').click();await waitPulse('fumblez_battle');
+  await page.locator('#exit').click();await waitPulse('fumblez_edit');
+  await page.locator('#menuBack').click();await waitPulse('fumblez');
+  await page.goto(base+'/fumblez-watch');await waitPulse('fumblez_watch');
+  const player={name:'Test',icon:'guest',comment:'test',wins:0,losses:0,net:0,online:true,status:'fumblez',title:null};
+  await page.route(base+'/rear-line',r=>r.fulfill({contentType:'text/html',body:rearLinePreviewPage([player])}));
+  await page.goto(base+'/rear-line');
+  assert.equal(await page.locator('#onlineRoster small').textContent(),expected.fumblez);
+  await page.locator('#onlineRoster .profile-open').click();
+  for(const [status,label] of Object.entries(expected)){
+   await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...player,status});
+   assert.equal(await page.locator('#onlineRoster small').textContent(),label);
+   assert.equal(await page.locator('#profileStatus').textContent(),label);
+   assert.ok(await page.locator('#onlineRoster .roster-details').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
 test('card picker defaults to original card art, confirms or cancels, preserves limits and saves simple mode',async()=>{
  for(const viewport of [{width:320,height:520},{width:393,height:780}]){
   const page=await browser.newPage({viewport,reducedMotion:'reduce'});
