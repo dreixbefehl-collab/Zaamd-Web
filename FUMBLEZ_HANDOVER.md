@@ -190,6 +190,8 @@
 
 - 2026-12-09 r5 main 802ba88de43c5984d79e198b71c8b81da9f20068 本番公開成功（Worker48269354342 deploy/実公開FUMBLEZモバイル試験/account-smoke、Pages48269354295成功）。ユーザー「まあまあいいんじゃない」。追加指摘：タイトルと戦闘で同曲の音量が違う。調査：タイトル1、通常戦闘.24、FUMBLEZ戦闘.45、COMMUNITY .35。共通値は従来FUMBLEZ戦闘の.45を採用、タイトル/通常戦闘/CPU/対人/全MISSION（旧静的ページも）/FUMBLEZ/COMMUNITY/キャラガイド/小説BGMを統一。SE/セリフ/SOUND手動試聴、選曲・13曲構成、ON/OFFと保存は不変。r6候補7bf210595f14de36458d3c9942778ed65ea5b764 PR #27、CI [{"id":48273377566,"status":"in_progress","conclusion":null}]。既存4jobとsite-volume追加（実ブラウザの場面遷移時volumeを検証）。Pages先行許可は現行base SHAとr6/変更ファイル限定。未公開。全job成功後にmerge、本番Worker/Pages/account-smokeと実URL確認、実機の聴感確認が必要。曲ごとの録音音量差を補正する処理は追加していない。
 
+- 2026-12-09 音量統一候補CI48273377566のsite-volumeはfriend-ui.test.mjs:101で曲長配列0件（期待9件）のため失敗。追加CIに本番と同じffprobe/ friend-bgm-build.mjsによる曲長生成が抜けていた。音量assertは通過済み。候補a07f31bcf89ccda171cb17ede19ecc003e23a84dで準備工程を追加、試験基準は維持。新CI [{"id":48273831316,"status":"in_progress","conclusion":null}]、全5job合格未確認、未公開。main 802ba88de維持。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
