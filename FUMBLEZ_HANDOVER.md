@@ -160,6 +160,8 @@
 
 - 2026-12-09 りょうたの指示：手動対人戦・個別指名対戦は保留、RULE図解を最優先。FUMBLEZは黒と白の2人対戦（各陣営4機＋パイロットカード4枚）であり、4人戦ではない。PR #22の旧CI48252803466はengine/sound/worker成功、browserは8項目図解・320px横幅・画像読み込み・図の個数検証後、最後の旧assertが開いたARENAを参照して失敗。候補0b3beb31/52423ee9/a19a5ea7fe628611c54db9a185cfa71772377abcでRULE冒頭・図見出し・陣営名・本文を2人対戦に明記、旧assertは騎の項目を直接参照し、4人戦・4対4表記がないことも試験。最新CI48253821704実行中。全合格まではPR #22をマージしない。ゲーム処理・サーバー・報酬・本番mainは未変更。
 
+- 2026-12-09 RULE図解・2人対戦明記の最終候補a19a5ea7fe628611c54db9a185cfa71772377abc、CI48253821704全4job（browser/engine/sound/worker）成功。PR #22をbase/head照合後expected_head_sha指定でsquash merge成功、main 2c90461cc98fb0b3589786b7330cf322f7f52c6a。公開ワークフロー確認時：[{"id":48254705616,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48254705650,"name":"Deploy website","status":"in_progress","conclusion":null}]。本番公開完了は未確認。次はPages/Worker/account-smokeの成功確認。手動対人戦は保留。ゲーム処理・報酬・サーバー変更なし。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
