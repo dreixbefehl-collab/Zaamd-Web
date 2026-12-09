@@ -142,6 +142,8 @@
 
 - 2026-12-09 ダメージ候補293c6944 run48168015944全4job合格。最終候補40e428f7065bae2ca4b11a7ea7087e36755cf172 run48169016378 browser/engine/sound合格、Worker進行中。候補間の差分はui.mjs/ui.css/ui.test.mjsのみと確認。PR #20をexpected SHA指定でsquash merge、main 2c0f476003c37866cacee4d7f9c130766dc8e65d。公開工程開始。Pages/Worker/account-smoke成功および実機視認性は未確認。
 
+- 2026-12-09 main 2c0f476003c37866cacee4d7f9c130766dc8e65d 公開完了確認。Pages48169610726、Worker48169611053 deploy/account-smoke、候補CI48169016378全4job成功。追加カードの相談はまだ未実装：ブル・アーキン・皇帝の色違いはキャラクター単位で重複禁止、色違い3枚とクルはCHIP交換、各100CHIPはユーザー提案（価格未確定）。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
