@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r4';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r5';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r4';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r5';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261209-r4';
+document.documentElement.dataset.fumblezUi='20261209-r5';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -549,12 +549,12 @@ function ruleDiagram(index){
 }
 // Short, paged onboarding; detailed RULE remains available by choice.
 const GUIDE_PAGES=[
- ['パイロットと機体を組み合わせよう！','機体1枚とパイロット1枚で1組だ。'],
- ['それぞれのパイロットには効果があるぞ！','例えばブルは機体の攻撃値を50底上げする！'],
- ['このゲームにはサイコロを使うぞ！','1個、2個、3個のサイコロで勝負する。'],
- ['やることはサイコロジャンケンだ！','振る個数でジャンケンのように勝負するぞ。'],
- ['相手の4機を倒せば勝利！','黒と白の2人対戦。戦闘は自動で進むぞ。'],
- ['さあ、4機部隊を作ろう！','まずはお気に入りのパイロットと機体を組み合わせて4機部隊を作ろう！']
+ [["パイロットと機体を","組み合わせよう！"],'機体1枚とパイロット1枚で1組だ。'],
+ [["それぞれのパイロットには","効果があるぞ！"],'例えばブルは機体の攻撃値を50底上げする！'],
+ [["このゲームには","サイコロを使うぞ！"],'1個、2個、3個のサイコロで勝負する。'],
+ [["やることは","サイコロジャンケンだ！"],'振る個数でジャンケンのように勝負するぞ。'],
+ [["相手の4機を倒せば勝利！"],'黒と白の2人対戦。戦闘は自動で進むぞ。'],
+ [["さあ、4機部隊を作ろう！"],'まずはお気に入りのパイロットと機体を組み合わせて4機部隊を作ろう！']
 ];
 const guideKey='fumblez.guide.completed.v1';
 let guideCompleted=false;try{guideCompleted=localStorage.getItem(guideKey)==='1';}catch{}
@@ -570,7 +570,7 @@ function openRuleGuide(area){
   area.replaceChildren();
   const panel=el('section','guide-panel');panel.id='ruleGuide';panel.dataset.step=String(step+1);
   const top=el('div','guide-top');top.append(el('span',null,'はじめてのFUMBLEZ'),el('span','guide-progress',(step+1)+' / '+GUIDE_PAGES.length));panel.append(top);
-  panel.append(el('h2','guide-title',GUIDE_PAGES[step][0]));
+  const heading=el('h2','guide-title');for(const line of GUIDE_PAGES[step][0])heading.append(el('span','guide-title-line',line));panel.append(heading);
   const visual=el('div','guide-visual');
   if(step===0){
    const row=el('div','rule-pair rule-intro-pair');row.append(ruleCard('machine','king'),el('span','rule-arrow','＋'),ruleCard('pilot','bull'));visual.append(row);
