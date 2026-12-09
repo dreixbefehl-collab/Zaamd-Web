@@ -51,7 +51,7 @@ jobs:
           # r7 card picker plus UI-only presence labels, compatible with the previous HTML.
           if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "eb6e5d4c2ab6eab8a020f6dd55c036bd810611f6" ] &&
              [ -n "${changes:-}" ] && grep -q '20261209-r7' fumblez/ui.mjs &&
-             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(ui|bgm|reference|ui\.test|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|rear-line-(presence|preview)\.mjs|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(ui|bgm|reference|ui\.test|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|rear-line-(presence|preview)\.mjs|arena-worker-local\.test\.mjs|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)
             for i in $(seq 1 60); do
               state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-friend.yml/runs?head_sha=$GITHUB_SHA&per_page=5" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
               if [ "$state" = success ]; then ready=yes; break; fi
