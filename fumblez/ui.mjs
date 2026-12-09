@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r3';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r4';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r3';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r4';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261209-r3';
+document.documentElement.dataset.fumblezUi='20261209-r4';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -501,25 +501,13 @@ function ruleDiagram(index){
  const root=el('div','rule-diagrams');
  const add=t=>{const f=ruleFigure(t);root.append(f);return f;};
  if(index===0){
-  let f=add('STEP 1　機体とパイロットを組み合わせよう！');
-  const pair=el('div','rule-pair rule-intro-pair');pair.append(ruleCard('machine','king'),el('span','rule-arrow','＋'),ruleCard('pilot','bull'));f.append(pair);
-  ruleNote(f,'機体カード1枚とパイロットカード1枚で1組。機体にはHP（耐久力）、DF（防御力）、SP（速さ）、ダイス個数ごとの攻撃値があるぞ！');
-  f=add('STEP 2　パイロットにはそれぞれ能力があるぞ！');
-  const pilot=el('div','rule-hit rule-intro-effect');pilot.append(ruleCard('pilot','bull'),el('div','rule-stat','ブル・キルの能力\n攻撃値 ＋50'));f.append(pilot);
-  ruleFlow(f,'王の攻撃値250（1個）','ブルの能力＋50','攻撃値300');
-  ruleNote(f,'例えばブルは機体の攻撃値を底上げする！ パイロットを変えれば、同じ機体でも戦い方が変わる。');
-  f=add('STEP 3　勝負はサイコロジャンケンだ！');
-  ruleNote(f,'このゲームではサイコロを1～3個使う。何個振るかで、まずジャンケンのように勝負するぞ。');
-  const cycle=el('div','rule-cycle rule-intro-cycle');
-  for(const [a,b] of [[3,2],[2,1],[1,3]]){const row=el('div','rule-count-win');row.append(ruleDice(Array(a).fill(2)),el('strong',null,'勝ち ＞'),ruleDice(Array(b).fill(3)));cycle.append(row);}
-  f.append(cycle);ruleNote(f,'3個は2個に、2個は1個に、1個は3個に勝つ（双方6がない場合）。同じ個数なら合計が小さい方が勝ち。1や6、SPによる特別な判定もあるぞ！');
-  f=add('STEP 4　4組を編成して相手チームに勝とう！');
+  let f=add('黒と白の2人対戦・各陣営4機');
   const grid=el('div','rule-board');grid.append(el('div','rule-side black','BLACK / 黒陣営'),el('div','rule-side white','WHITE / 白陣営'));
   const black=[['bull','general'],['gil','guard'],['emperor','emperor'],['fan','soldier']];
   const white=[['arkin','king'],['arts','knight'],['jake','guard'],['ray','officer']];
   for(let i=0;i<4;i++)grid.append(ruleCard('pilot',black[i][0]),ruleCard('machine',black[i][1]),ruleCard('machine',white[i][1]),ruleCard('pilot',white[i][0]));
   f.append(grid);ruleNote(f,'黒と白の1対1。各陣営が機体4機を持つ。黒は左、白は右。中央が機体、外側がパイロット。');
-  f=add('STEP 5　BATTLE START！');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'サイコロジャンケンで攻撃のチャンスをつかみ、相手のHPを減らそう。相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
+  f=add('自動戦闘の流れ');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'サイコロジャンケンで攻撃のチャンスをつかみ、相手のHPを減らそう。相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
  }else if(index===1){
   let f=add('2段目の騎が使える能力（例）');
   const grid=el('div','rule-neighbors');
@@ -559,15 +547,69 @@ function ruleDiagram(index){
  }
  return root;
 }
+// Short, paged onboarding; detailed RULE remains available by choice.
+const GUIDE_PAGES=[
+ ['パイロットと機体を組み合わせよう！','機体1枚とパイロット1枚で1組だ。'],
+ ['それぞれのパイロットには効果があるぞ！','例えばブルは機体の攻撃値を50底上げする！'],
+ ['このゲームにはサイコロを使うぞ！','1個、2個、3個のサイコロで勝負する。'],
+ ['やることはサイコロジャンケンだ！','振る個数でジャンケンのように勝負するぞ。'],
+ ['相手の4機を倒せば勝利！','黒と白の2人対戦。戦闘は自動で進むぞ。'],
+ ['さあ、4機部隊を作ろう！','まずはお気に入りのパイロットと機体を組み合わせて4機部隊を作ろう！']
+];
+const guideKey='fumblez.guide.completed.v1';
+let guideCompleted=false;try{guideCompleted=localStorage.getItem(guideKey)==='1';}catch{}
+const guideHint=el('button','guide-hint','まずはルールを見てみよう！　RULE ›');
+guideHint.id='ruleGuideHint';guideHint.type='button';guideHint.onclick=()=>openReference('rule');
+$('fumblezMenu').insertBefore(guideHint,$('fumblezMenu').querySelector('.fumblez-menu'));
+function markGuideComplete(){guideCompleted=true;guideHint.hidden=true;try{localStorage.setItem(guideKey,'1');}catch{}}
+function guideButton(id,label,action,cls=''){const b=el('button',cls,label);b.id=id;b.type='button';b.onclick=action;return b;}
+function openRuleGuide(area){
+ let step=0;
+ function render(){
+  $('referenceTitle').textContent='RULE';
+  area.replaceChildren();
+  const panel=el('section','guide-panel');panel.id='ruleGuide';panel.dataset.step=String(step+1);
+  const top=el('div','guide-top');top.append(el('span',null,'はじめてのFUMBLEZ'),el('span','guide-progress',(step+1)+' / '+GUIDE_PAGES.length));panel.append(top);
+  panel.append(el('h2','guide-title',GUIDE_PAGES[step][0]));
+  const visual=el('div','guide-visual');
+  if(step===0){
+   const row=el('div','rule-pair rule-intro-pair');row.append(ruleCard('machine','king'),el('span','rule-arrow','＋'),ruleCard('pilot','bull'));visual.append(row);
+  }else if(step===1){
+   const row=el('div','rule-hit rule-intro-effect');row.append(ruleCard('pilot','bull'),el('strong','guide-bonus','攻撃値 ＋50'));visual.append(row);
+  }else if(step===2){
+   const row=el('div','guide-dice-choices');for(let i=1;i<=3;i++){const col=el('div','guide-dice-choice');col.append(ruleDice(Array(i).fill(2)),el('span',null,i+'個'));row.append(col);}visual.append(row);
+  }else if(step===3){
+   const cycle=el('div','rule-cycle rule-intro-cycle');for(const [a,b] of [[3,2],[2,1],[1,3]]){const row=el('div','rule-count-win');row.append(ruleDice(Array(a).fill(2)),el('strong',null,'勝ち ＞'),ruleDice(Array(b).fill(3)));cycle.append(row);}visual.append(cycle,el('small','guide-footnote','双方に6が出ていない場合'));
+  }else if(step===4||step===5){
+   const row=el('div','guide-four');for(const id of ['king','knight','guard','officer'])row.append(ruleCard('machine',id,0,step===4));visual.append(row);
+  }
+  panel.append(visual,el('p','guide-message',GUIDE_PAGES[step][1]));
+  const nav=el('div','guide-nav');
+  const prev=guideButton('guidePrev','戻る',()=>{step--;render();});prev.disabled=step===0;nav.append(prev);
+  if(step===GUIDE_PAGES.length-1){
+   nav.append(guideButton('guideBuild','4機部隊を作る！',()=>{markGuideComplete();$('reference').hidden=true;if(referenceReturn==='editor'){$('editor').hidden=false;window.scrollTo(0,0);}else showEditor('cpu');},'gold'));
+  }else nav.append(guideButton('guideNext','次へ ›',()=>{step++;render();},'gold'));
+  panel.append(nav,guideButton('guideDetails','詳しいルールを見る',()=>openDetailedRule(area),'guide-secondary'));
+  area.append(panel);window.scrollTo(0,0);
+ }
+ render();
+}
+function openDetailedRule(area){
+ $('referenceTitle').textContent='詳しいルール';
+ area.replaceChildren();
+ area.append(guideButton('guideRestart','‹ 入門ガイドへ',()=>openRuleGuide(area),'guide-secondary'));
+ area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
+ const order=[0,3,5,1,2,4,6,7];
+ order.forEach((i,n)=>{const [name,paragraphs]=RULE_SECTIONS[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+ window.scrollTo(0,0);
+}
 function openReference(kind){
  referenceReturn=$('fumblezMenu').hidden?'editor':'menu';$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
  $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
  $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
  if(kind==='rule'){
-  area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
-  const order=[0,3,5,1,2,4,6,7];
-  order.forEach((i,n)=>{const [name,paragraphs]=RULE_SECTIONS[i];const section=el('details');section.dataset.ruleSection=String(i);section.open=n===0;section.append(el('summary',null,(n+1)+'. '+name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+  openRuleGuide(area);
  }else{
   area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
   for(const type of ['pilot','machine']){
@@ -589,7 +631,7 @@ $('openCards').onclick=()=>openReference('cards');
 $('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else $('editor').hidden=false;window.scrollTo(0,0);};
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
-function showMenu(){menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showMenu(){guideHint.hidden=guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
 function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode==='team';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');window.scrollTo(0,0);}
 $('menuBack').onclick=async()=>{
  if(menuMode!=='team'){showMenu();return;}

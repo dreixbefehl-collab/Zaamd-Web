@@ -197,3 +197,29 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 
 /* Beginner-first RULE: keep the first examples large and the dice comparison legible. */
 .rule-intro-pair .rule-card{flex:0 1 40%;max-width:124px}.rule-intro-effect .rule-card{width:92px;flex:none}.rule-intro-effect .rule-stat{font-size:15px;font-weight:700;flex:1;min-width:0}.rule-intro-cycle .rule-count-win{gap:5px}.rule-intro-cycle .rule-count-win strong{font-size:12px;white-space:nowrap}.rule-intro-cycle .rule-die{width:clamp(21px,7vw,29px)}.rule-intro-cycle .rule-dice{gap:2px}
+
+/* One teaching point per screen. Separate opt-in reference from onboarding. */
+#ruleGuideHint{position:relative;display:block;width:100%;max-width:540px;margin:10px auto 0;padding:10px 8px;background:#4a391e;border:1px solid #e6c476;color:#ffe5a2;font-size:14px;font-weight:700;border-radius:12px}
+#ruleGuideHint[hidden]{display:none}
+#ruleGuideHint::after{content:'';position:absolute;left:50%;bottom:-6px;width:10px;height:10px;transform:rotate(45deg);background:#4a391e;border-right:1px solid #e6c476;border-bottom:1px solid #e6c476}
+.guide-panel{border:1px solid var(--line);border-radius:12px;background:#211f25;padding:12px;max-width:520px;margin:0 auto;text-align:center}
+.guide-top{display:flex;justify-content:space-between;gap:8px;color:#c5b99e;font-size:12px;align-items:center}
+.guide-progress{font-weight:700;color:#f3d38a}
+.guide-title{font-size:clamp(18px,5vw,23px);line-height:1.4;color:#f3d38a;margin:12px 0}
+.guide-visual{display:grid;gap:6px;justify-items:center;min-width:0;margin:6px 0 10px}
+.guide-visual .rule-pair{width:100%;gap:9px;margin:0}
+.guide-visual .rule-card img{max-height:min(28dvh,172px);object-fit:contain}
+.guide-visual .rule-intro-pair .rule-card{flex:0 1 42%;max-width:120px}
+.guide-visual .rule-intro-effect{width:100%;gap:12px}
+.guide-visual .rule-intro-effect .rule-card{width:106px;flex:none}
+.guide-bonus{font-size:clamp(17px,5vw,23px);color:#9de8b0}
+.guide-message{font-size:16px;line-height:1.6;margin:10px 0 14px}
+.guide-dice-choices{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.guide-dice-choice{display:grid;gap:5px;justify-items:center;font-size:13px}
+.guide-dice-choice .rule-die{width:25px}
+.guide-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%}
+.guide-footnote{font-size:11px;color:#c5b99e}
+.guide-nav{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.guide-nav button{min-height:44px;font-weight:700}
+.guide-secondary{display:block;width:100%;margin:10px 0 0;min-height:36px;background:transparent;color:#e8d6aa;font-size:13px}
+@media(max-height:480px){.guide-panel{padding:8px}.guide-title{margin:5px 0}.guide-visual{margin:3px 0}.guide-message{margin:5px 0 8px}.guide-visual .rule-card img{max-height:100px}}
