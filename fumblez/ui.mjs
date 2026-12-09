@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r6';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r7';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r6';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r7';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261209-r6';
+document.documentElement.dataset.fumblezUi='20261209-r7';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -48,7 +48,61 @@ function allocationEditor(title,value,write,labels=['1個','2個','3個']){
 const permutations=[];
 function perm(prefix,rest){if(!rest.length){permutations.push(prefix);return;}for(const n of rest)perm([...prefix,n],rest.filter(x=>x!==n));}
 perm([],[0,1,2,3]);
+const pickerModeKey='fumblez.picker-mode.v1';
+let pickerMode='cards',pickerContext=null,pickerChoice=null,pickerScroll=0;
+try{if(localStorage.getItem(pickerModeKey)==='simple')pickerMode='simple';}catch{}
+const pickerDialog=$('teamPicker');
+function setPickerMode(mode){pickerMode=mode;try{localStorage.setItem(pickerModeKey,mode);}catch{}renderEditor();}
+$('cardPickerMode').onclick=()=>setPickerMode('cards');
+$('simplePickerMode').onclick=()=>setPickerMode('simple');
+function pickerOptions(prop,i){
+ const team=drafts[editing],s=team[i],names=prop==='machine'?M:P;
+ return Object.entries(names).map(([id,name])=>{
+  const limit=cardLimit(prop,id),used=team.filter((x,j)=>j!==i&&x[prop]===id).length;
+  return {id,name,limit,used,selected:s[prop]===id,disabled:used>=limit};
+ });
+}
+function pickerStatus(option){
+ return option.selected?'選択中':option.disabled?'使用上限に達しています':option.limit>1?'使用中 '+option.used+' / '+option.limit:'選択できます';
+}
+function choosePicker(id){
+ const ctx=pickerContext;if(!ctx||editing!==ctx.team)return;
+ if(id&&!pickerOptions(ctx.prop,ctx.index).some(o=>o.id===id&&!o.disabled))return;
+ const s=drafts[ctx.team][ctx.index];
+ if(id)s[ctx.prop]=id;else delete s[ctx.prop];
+ pickerDialog.close();save();renderEditor();
+ document.querySelector('[data-pick-slot="'+ctx.index+'"][data-pick-kind="'+ctx.prop+'"]')?.focus({preventScroll:true});
+}
+function openPicker(prop,index){
+ pickerContext={prop,index,team:editing};pickerChoice=null;pickerScroll=0;
+ $('teamPickerTitle').textContent='POSITION '+(index+1)+'｜'+(prop==='machine'?'機体':'パイロット')+'を選ぶ';
+ $('teamPickerList').hidden=false;$('teamPickerDetail').hidden=true;$('teamPickerActions').hidden=true;
+ const grid=$('teamPickerGrid');grid.replaceChildren();const cards=catalog().filter(c=>c.kind===prop);
+ const opts=pickerOptions(prop,index);
+ for(const c of cards.filter((c,i,a)=>a.findIndex(x=>x.id===c.id)===i)){
+  const opt=opts.find(x=>x.id===c.id),button=el('button','catalog-card picker-card');button.type='button';button.dataset.cardId=c.id;
+  button.setAttribute('aria-label',opt.name+' '+pickerStatus(opt));button.setAttribute('aria-pressed',String(opt.selected));
+  button.disabled=opt.disabled;
+  const img=el('img');img.src=cardImage(c.page);img.alt=opt.name;img.loading='lazy';
+  const summary=c.id==='knight'&&prop==='machine'?'3形態で1機。タップして各形態を確認':cardSummary(c);
+  button.append(img,el('strong',null,opt.name),el('small',null,summary),el('span','picker-status',pickerStatus(opt)));
+  button.onclick=()=>showPickerDetail(opt,cards.filter(x=>x.id===c.id));grid.append(button);
+ }
+ pickerDialog.showModal();$('teamPickerList').scrollTop=0;
+}
+function showPickerDetail(opt,cards){
+ pickerScroll=$('teamPickerList').scrollTop;pickerChoice=opt.id;
+ const area=$('teamPickerDetail');area.replaceChildren();
+ for(const c of cards){const img=el('img','picker-detail-img');img.src=cardImage(c.page);img.alt=c.name;area.append(el('h3',null,c.name),img,el('p','picker-detail-summary',cardSummary(c)));}
+ $('teamPickerList').hidden=true;area.hidden=false;$('teamPickerActions').hidden=false;area.scrollTop=0;$('teamPickerConfirm').disabled=opt.disabled;
+ $('teamPickerBack').focus({preventScroll:true});
+}
+$('teamPickerClose').onclick=()=>pickerDialog.close();
+$('teamPickerRandom').onclick=()=>choosePicker('');
+$('teamPickerConfirm').onclick=()=>{if(pickerChoice)choosePicker(pickerChoice);};
+$('teamPickerBack').onclick=()=>{$('teamPickerDetail').hidden=true;$('teamPickerActions').hidden=true;$('teamPickerList').hidden=false;$('teamPickerList').scrollTop=pickerScroll;};
 function renderEditor(){
+ $('cardPickerMode').setAttribute('aria-pressed',String(pickerMode==='cards'));$('simplePickerMode').setAttribute('aria-pressed',String(pickerMode==='simple'));
  const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
  $('slots').replaceChildren();setError('');
  team.forEach((s,i)=>{
@@ -57,7 +111,14 @@ function renderEditor(){
    const other=team.filter((_,j)=>j!==i).map(x=>x[prop]);
    const choices=[['','RANDOM'],...Object.entries(names).map(([k,v])=>{const limit=cardLimit(prop,k),used=other.filter(x=>x===k).length;return [k,limit>1?v+'（'+(used+(s[prop]===k?1:0))+'/'+limit+'）':v,used>=limit];})];
    const picker=select(choices,s[prop],value=>{if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
-   block.append(field(title,picker));
+   if(pickerMode==='simple')block.append(field(title,picker));
+   else{
+    const pick=el('button','slot-card-picker');pick.type='button';pick.dataset.pickSlot=String(i);pick.dataset.pickKind=prop;
+    const chosen=catalog().find(c=>c.kind===prop&&c.id===s[prop]);
+    if(chosen){const img=el('img');img.src=cardImage(chosen.page);img.alt='';pick.append(img);}
+    const copy=el('span','slot-card-copy');copy.append(el('small',null,title),el('strong',null,names[s[prop]]??'RANDOM'),el('small',null,chosen?'変更する ›':'カードを選ぶ ›'));pick.append(copy);
+    pick.setAttribute('aria-label','POSITION '+(i+1)+' '+title+' '+(names[s[prop]]??'RANDOM')+' 選択');pick.onclick=()=>openPicker(prop,i);block.append(pick);
+   }
   }
   if(s.machine&&MACHINES[s.machine]){const m=MACHINES[s.machine];block.append(el('p',null,'HP '+m.hp+' / DF '+m.df+' / SP '+m.sp));}
   if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
