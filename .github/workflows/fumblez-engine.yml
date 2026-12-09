@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node rear-line-release-config.test.mjs
-      - run: node --test fumblez/release.test.mjs fumblez/engine.test.mjs arena-broadcast.test.mjs arena-expect.test.mjs arena-start-notice.test.mjs arena-lobby.test.mjs arena-nice.test.mjs
+      - run: node --test fumblez/release.test.mjs fumblez/engine.test.mjs fumblez/streak-service.test.mjs arena-broadcast.test.mjs arena-expect.test.mjs arena-start-notice.test.mjs arena-lobby.test.mjs arena-nice.test.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
