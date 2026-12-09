@@ -173,6 +173,46 @@ test('mobile editor preserves explicit selections, rejects duplicates and invali
   await page.close();
  }
 });
+test('WIN STREAK menu ranking, fixed team, random opponent, saved record and explicit edit termination',async()=>{
+ const {streakRequest}=await import('./streak-service.mjs');
+ const {completeTeam,seededRandom,simulate}=await import('./engine.mjs');
+ const fixed=completeTeam([],seededRandom(12345));
+ const wins=[];for(let seed=1;seed<=100&&wins.length<2;seed++)if(simulate([],fixed,{seed}).winner==='white')wins.push(seed);
+ assert.equal(wins.length,2);
+ const p={id:'browser-player',name:'検証騎士',icon:'king',ownedIcons:['king']},store=new Map();
+ const tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
+ let seq=0,seeds=[42,wins[0],wins[1]],now=100;
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[],calls=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ try{
+  await page.addInitScript(team=>{if(!localStorage.getItem('fumblez.streak.draft.v1'))localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(team));},fixed);
+  await page.route(base+'/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')});});
+  await page.route(base+'/arena-api',async route=>{const input=route.request().postDataJSON();calls.push(input);const result=await streakRequest(tx,[p],p,input,++now,{random:()=>seeds.shift(),id:()=>String(++seq)});await route.fulfill({status:result.status,json:result.body});});
+  await page.goto(base+'/index.html');
+  await page.waitForFunction(()=>document.querySelector('#streakRanking').textContent.includes('まだ記録がありません'));
+  assert.equal(await page.locator('#fumblezMenu').evaluate(e=>e.firstElementChild.id),'streakRanking');
+  await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  assert.equal(await page.locator('#editorTitle').textContent(),'WIN STREAK');
+  assert.equal(await page.locator('#blackTab').isVisible(),false);assert.equal(await page.locator('#cpuRecord').isVisible(),false);
+  await page.locator('#start').click();await page.locator('#battle').waitFor();await page.locator('#speed').selectOption('4');
+  await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
+  assert.match(await page.locator('#cpuResultRecord').textContent(),/1連勝/);
+  assert.equal(await page.locator('#again').textContent(),'NEXT');
+  await page.locator('#again').click();await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
+  assert.match(await page.locator('#cpuResultRecord').textContent(),/2連勝/);
+  await page.locator('#exit').click();assert.equal(await page.locator('#slots').evaluate(e=>e.inert),true);
+  assert.equal(await page.locator('#reset').isDisabled(),true);
+  await page.locator('#streakEnd').click();await page.waitForFunction(()=>!document.getElementById('slots').inert);
+  assert.match(await page.locator('#streakStats').textContent(),/連勝 0 ／ 最高 2/);
+  await page.locator('#reset').click();await page.locator('#streakBest').click();
+  await page.locator('#simplePickerMode').click();assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),fixed[0].machine);
+  await page.locator('#menuBack').click();await page.waitForFunction(()=>document.querySelector('#streakRanking').textContent.includes('2連勝'));
+  assert.equal(await page.locator('.streak-rank-name').textContent(),p.name);
+  assert.match(await page.locator('.streak-rank-row img').getAttribute('src'),/king\.webp$/);
+  await page.reload();await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  assert.match(await page.locator('#streakStats').textContent(),/最高 2/);assert.deepEqual(calls.filter(c=>c.mode==='start').length,1);assert.deepEqual(calls.filter(c=>c.mode==='next').length,1);assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 test('full browser match with reduced motion and rematch',async()=>{
  const page=await browser.newPage({viewport:{width:393,height:780},reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
