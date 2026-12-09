@@ -1840,3 +1840,6 @@
 
 
 - 2026-12-10 r8公開成功済み（Pages48285466933、Worker48285466911 deploy/account-smoke、Mission05 gate48285466905）。ユーザー実機でFUMBLEZおよびトップBGMがサイトを離れても流れるため修正承認。r9候補 e4f02f2d8100c68923d12fdba361d102f66041ca PR #30 CI []。実際のWorkerトップrear-line-music.mjsにvisibilitychange/pagehide/pageshow停止・復帰、BGM設定/曲/位置維持、隠れた時の再生防止。FUMBLEZ bgm/se foreground制御、ミッション共通/ガイド/小説、静的トップおよび9ミッションにもガード追加。COMMUNITY/FRIENDは既存visibility処理あり。ゲーム進行や通信には変更なし。r9キャッシュ更新、ブラウザで停止・復帰・OFF維持、FUMBLEZ実音源/トップ試験を追加。候補未公開、最新headの全5有効job成功後merge、公開確認。Android実機は未確認。SOUND試聴は今回のBGM制御対象外。
+
+
+- 2026-12-10 r9バックグラウンドBGM停止/復帰対策、候補head 1d75fa2d0beeb60ea5f7797eb65776356dc3136c CI48393998351 全5job成功（worker/engine/browser/sound/site-volume）。PR30 head/base照合後squash merge成功、main 182081c8fb967545308992eee0a4e4d1b5eba3b1。本番workflow [{"id":48397734209,"name":"Mission05 adaptive goal release gate","status":"queued","conclusion":null},{"id":48397734119,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48397734143,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages/Worker/COMMUNITYの該当公開と本番smoke確認まで公開完了未確認。Android実機でのバックグラウンド停止確認は未実施。
