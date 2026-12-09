@@ -62,6 +62,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/release.test.mjs
             needs_worker=no
           fi
+          # WIN STREAK assets-first: new controls require the new Worker body marker.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "a74320613263f8ea6b1d07acddc727f8de5a667c" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261210-r10' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(ui|bgm|se|reference|ui\.test|engine\.test|streak-service|streak-service\.test|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|fumblez-page\.mjs|friend-worker\.js|arena-entry\.mjs|arena-worker-local\.test\.mjs|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
