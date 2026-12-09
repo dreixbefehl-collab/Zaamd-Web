@@ -1861,3 +1861,6 @@
 
 
 - 2026-12-10 r10 WIN STREAK本番main f90a82893668b634dfc37ed187d5f299492e4fc2、Pages48427552732・Worker48427552780・Mission05 gate48427552930全成功確認。ユーザー実機でWIN STREAK画面表示確認、ボタン「CPU編成を読み込む」が紛らわしいため修正指示。r11 PR #33 head 97872270612e6ef409ee525cbd24df77b817cfdd：文言を「CPU BATTLEの自分の編成をコピー」に変更（通常CPU BATTLEの白側ドラフトを複製する既存機能そのまま）。キャッシュ更新r11、既存ブラウザ回帰に文言・横溢れ確認追加、公開smoke版番号更新。戦闘・ランキング・保存ロジック変更なし。CI結果未確認、未merge・未公開。全有効job合格後にhead/base照合してmerge、Pages/Worker公開確認。実機確認は未実施。
+
+
+- 2026-12-10 r11 CI起動修正：専用回帰workflowのpush対象に fix/fumblez-streak-copy-label を追加。PR33最新head c6f3cd876d96a5beb9ca1c5094760d640504050a。CI [{"id":48429068700,"name":"Fumblez engine regression","status":"queued","conclusion":null}]。未合格・未公開。合格後のみ統合。
