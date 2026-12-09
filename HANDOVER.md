@@ -1825,3 +1825,6 @@
 
 
 - 2026-12-09 音量r6 main eb6e5d4c2ab6eab8a020f6dd55c036bd810611f6 公開成功確認：Worker48275045870 deploy/実公開FUMBLEZモバイル試験/account-smoke成功、Pages48275045908成功、COMMUNITY48275046032/test48275045956成功、mission05 gate48275045928全成功。実スマホ聴感未確認。ユーザーの編成UI改善承認：カード表示初期値、簡易表示切替は端末保存、機体/パイロット共通。候補r7 4ae80117c8c7b91bfb2e45b4434a1f90f0323c96 PR #28 CI [{"id":48277185514,"status":"in_progress","conclusion":null}]。原本画像2列・能力/上限・選択中表示、拡大確認/選択/取消、RANDOM、騎3形態を1機扱い。既存保存/上限/ARENA自動保存不変更。旧select試験は明示簡易設定、新規カード試験320/393px、公開smokeも追加。未公開。リアライン質問について実コード確認：/fumblez, /fumblez-watchはpresencePageだがmode()未対応でaway（離席中）。FUMBLEZ編成中/対戦中/観戦中の区別を提案、まだ未実装・別件。ゲーム/報酬/通信に変更なし。全4有効job合格後公開、実スマホ未確認。
+
+
+- 2026-12-09 r7カード選択/簡易表示保存＋FUMBLEZリアライン活動表示のCI48278026049、全4有効job（engine/browser/worker/sound）成功、site-volumeは対象外skip。PR #28 head 5b15bfbf6633b6f16f9324f094ac78f70e7068ce、base eb6e5d4c2ab6eab8a020f6dd55c036bd810611f6確認後squash merge成功。main 5f95a51c083a2e8b9f23eefbc548c4a83d254373。本番workflow: [{"id":48279235645,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48279235650,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48279232879,"name":".github/workflows/pages.yml","status":"completed","conclusion":"failure"}]。公開完了未確認。Pages/Workerおよび実公開smoke結果を確認してから完了報告。実スマホ確認未実施。
