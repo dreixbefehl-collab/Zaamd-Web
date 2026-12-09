@@ -1,5 +1,6 @@
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
+import {streakRequest} from './fumblez/streak-service.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
 import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
@@ -166,8 +167,21 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice','fumblez-skip'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice','fumblez-skip','fumblez-streak'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action;
+        if(action==='fumblez-streak'){
+          if(!fumblezEnabled(this.env))return json({error:'not_found'},404);
+          const result=await this.ctx.storage.transaction(async tx=>{
+            const players=await tx.get(PLAYER_KEY)??[];
+            const actor=session?sessionPlayer(players,session,now,false):null;
+            if(session&&!actor)return {status:403,body:{error:'forbidden'}};
+            if(!actor&&!await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now))return {status:403,body:{error:'forbidden'}};
+            const {cap}=await readArenaPressure(tx,now);
+            if(cap===0&&!['read','ranking','finish','end'].includes(input.input.mode))return {status:429,body:{error:'arena_protection'}};
+            return streakRequest(tx,players,actor,input.input,now);
+          });
+          return json(result.body,result.status);
+        }
         if(action==='fumblez-entry'){
           if(!fumblezEnabled(this.env))return json({error:'not_found'},404);
           if(!session)return json({error:'forbidden'},403);
