@@ -170,6 +170,8 @@
 
 - 2026-12-09 入門ガイド＋メニューBGM候補aa66ca8d99e60cd96ad5e1e4677d91bdac46ec28、CI48259682953全4job（engine/browser/sound/worker）成功。PR #23をhead/base照合後squash merge成功、main d578859c0631d6956b2b17a02826e6ef634ec470。公開workflow確認時：[{"id":48261004276,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48261004297,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開完了・実スマホ確認は未確認。次はPages/Worker/account-smokeの成功確認。手動対人戦保留。
 
+- 2026-12-09 入門ガイド＋メニューBGM改修 main d578859c0631d6956b2b17a02826e6ef634ec470 本番公開完了。Worker 48261004276 deploy/account-smoke成功、Pages 48261004297 deploy成功。実スマホでの表示・BGMの確認は未実施。手動対人戦保留。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
