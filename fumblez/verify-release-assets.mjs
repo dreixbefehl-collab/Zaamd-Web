@@ -10,7 +10,8 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const files=[...readdirSync(join(root,'fumblez')).filter(n=>/\.(mjs|css|webp)$/.test(n)).map(n=>'fumblez/'+n),...readdirSync(join(root,'fumblez/cards')).filter(n=>n.endsWith('.webp')).map(n=>'fumblez/cards/'+n),...Array.from({length:4},(_,i)=>'Fumblez'+(i+1)+'.mp3'),'community-bgm/community-01.mp3'];
 if(files.filter(n=>n.startsWith('fumblez/cards/')).length!==22||!files.includes('fumblez/ui.mjs'))throw Error('Local assets incomplete');
 for(const name of files){
- const r=await fetch(base+name,{headers:{Origin:origin,'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
+ const versioned=['fumblez/ui.mjs','fumblez/ui.css','fumblez/bgm.mjs','fumblez/reference.mjs'].includes(name);
+ const r=await fetch(base+name+(versioned?'?v=20261209-r3':''),{headers:{Origin:origin,'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error('Live asset not ready: '+name+' HTTP '+r.status);
  if(name.endsWith('.mjs')&&(!/javascript|ecmascript/i.test(r.headers.get('content-type')??'')||!['*',origin].includes(r.headers.get('access-control-allow-origin'))))throw Error('Module CORS/MIME mismatch: '+name);
  if(sha(Buffer.from(await r.arrayBuffer()))!==sha(readFileSync(join(root,name))))throw Error('Live asset version mismatch: '+name);

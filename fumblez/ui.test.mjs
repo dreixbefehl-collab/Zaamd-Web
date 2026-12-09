@@ -497,13 +497,14 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
  const {fumblezPage}=await import('../fumblez-page.mjs');
  const template=await readFile(resolve(root,'index.html'),'utf8');
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
- const errors=[],blocked=[],assets=new Set(),api=[];
+ const errors=[],blocked=[],assets=new Set(),versioned=new Set(),api=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|CORS policy/.test(m.text()))blocked.push(m.text())});
  try{
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
-   const name=new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
+   const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
+   if(url.searchParams.get('v')==='20261209-r3')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -511,6 +512,10 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r3');
+  assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
+  await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/STEP 1　機体とパイロットを組み合わせよう！/);
+  await page.locator('#referenceBack').click();
   await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
   assert.deepEqual(api,[{action:'fumblez-entry',mode:'read'}]);
   await page.locator('#menuBack').click();await page.locator('#menuCards').click();
