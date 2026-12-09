@@ -476,7 +476,7 @@ function ruleCard(kind,id,form=0,dead=false){
  const item=el('div','rule-card'+(dead?' rule-dead':''));
  const name=kind==='pilot'?P[id]:M[id]+(id==='knight'?'・'+formNames[form]:'');
  const img=el('img');img.alt=dead?'撃破済み '+name:name;img.loading='lazy';
- img.src=dead?'./cards/card-back.webp':cardImage(kind==='pilot'?PILOT_PAGES[id]:MACHINE_PAGES[id][form]);
+ img.src=dead?'./card-back.webp':cardImage(kind==='pilot'?PILOT_PAGES[id]:MACHINE_PAGES[id][form]);
  item.append(img,el('span',null,dead?'撃破':name));return item;
 }
 function ruleDice(faces){
@@ -517,7 +517,7 @@ function ruleDiagram(index){
  }else if(index===2){
   const f=add('10回分の配分：1個を3回・2個を3回・3個を4回');
   const bag=el('div','rule-bag');[1,1,1,2,2,2,3,3,3,3].forEach(n=>bag.append(el('span','rule-token','×'+n)));f.append(bag);
-  ruleFlow(f,'シャッフル','1回ずつ使用','10回で再抽選');ruleNote(f,'例：3個 → 1個 → 2個 …。出目ではなく、振る個数を設定する。');
+  ruleFlow(f,'シャッフル','1回ずつ使用','10回で再シャッフル');ruleNote(f,'例：3個 → 1個 → 2個 …。出目ではなく、振る個数を設定する。');
   const k=add('騎は4組の設定');ruleFlow(k,'形態の配分','形態ごとのダイス配分');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));k.append(row);
  }else if(index===3){
   let f=add('ダイス個数の三すくみ（双方6なし）');
@@ -529,7 +529,7 @@ function ruleDiagram(index){
   const f=add('実効SPの計算例');
   const row=el('div','rule-stat-pair');row.append(ruleCard('machine','general'),el('div','rule-stat','将：SP8 / DF50\nDF差100 → SP＋2\n実効SP10'),ruleCard('machine','knight'),el('div','rule-stat','騎：SP3 / DF150\n実効SP3'));f.append(row);
   ruleNote(f,'DF差50ごとに低DF側の実効SP＋1。基本の行動順は変わらない。');
-  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7','命中判定 3＋3＋1個');ruleVersus(g,[2,3,4],[2],'6なし → 攻撃続行');const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
+  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7','命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
  }else if(index===5){
   let f=add('通常攻撃の計算例');ruleFlow(f,'攻撃値300','Critical＋50','相手DF −100');const n=el('strong','rule-big','250 ダメージ');f.append(n);
   f=add('HP50でも本来のダメージを表示');ruleFlow(f,'HP 50','−250','HP 0');ruleNote(f,'直接ダメージはDFを無視。HP0で撃破、回復は初期HPを超えても有効。');
