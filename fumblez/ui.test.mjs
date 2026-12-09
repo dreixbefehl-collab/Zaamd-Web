@@ -608,6 +608,26 @@ test('TEAM EDIT imports both CPU drafts, autosaves nested settings and isolates 
   assert.equal(await first.locator('select').first().inputValue(),'knight');assert.equal(await first.locator('select').nth(1).inputValue(),'jake');assert.equal(entry.ready,true);
  }finally{await page.close();}
 });
+test('menu HOME is thumb-friendly, points to the original site and does not cover controls',async()=>{
+ for(const viewport of [{width:320,height:580},{width:384,height:740},{width:853,height:384}]){
+  const page=await browser.newPage({viewport,reducedMotion:'reduce'});
+  try{
+   await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">').replace('href="../index.html"','href="/rear-home"')});});
+   await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+   const home=page.locator('#menuHomeLink'),original=page.locator('#app > header > a');
+   assert.equal(await original.isVisible(),false);
+   assert.equal(await home.getAttribute('href'),'/rear-home');
+   assert.ok(await home.evaluate(el=>{const r=el.getBoundingClientRect(),last=document.getElementById('menuCards').getBoundingClientRect();return r.width>=144&&r.height>=48&&r.left>=innerWidth/2-30&&r.right<=innerWidth&&r.top>=last.bottom;}));
+   await home.scrollIntoViewIfNeeded();
+   assert.ok(await home.evaluate(el=>{const r=el.getBoundingClientRect();return r.bottom<=innerHeight+1&&r.top>=0&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;}));
+   await page.locator('#menuCpu').click();assert.equal(await home.isVisible(),false);assert.equal(await original.isVisible(),true);
+   await page.locator('#menuBack').click();assert.equal(await home.isVisible(),true);
+   await page.route(base+'/rear-home',r=>r.fulfill({contentType:'text/html',body:'HOME OK'}));
+   await home.click();await page.waitForURL(base+'/rear-home');
+  }finally{await page.close();}
+ }
+});
+
 test('direct CPU BATTLE and TEAM EDIT navigation preserves separate drafts and blocks departure on save failure',async()=>{
  const page=await browser.newPage({viewport:{width:320,height:580}});let entry={version:1,ready:true,team:[{machine:'king'},{},{},{}],revision:1,updatedAt:0},fail=false,calls=[];
  try{
