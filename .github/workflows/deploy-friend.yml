@@ -166,7 +166,7 @@ jobs:
             assert.equal(await page.locator('#app > header > a').isVisible(),false);
             assert.equal(await page.locator('#menuHomeLink').getAttribute('href'),'https://zaamd-friend.zaamd-support.workers.dev/rear-home');
             assert.ok(await page.locator('#menuHomeLink').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=144&&r.height>=48&&r.right<=innerWidth&&r.left>=innerWidth/2-30;}));
-            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r9');
+            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r10');
             const audio=page.locator('#battleBgm');
             assert.equal(await audio.evaluate(a=>a.volume),.45);
             assert.match(await audio.getAttribute('src'),/Dawn.*After.*the.*War/);
@@ -201,7 +201,7 @@ jobs:
             await page.locator('#editorTitle').filter({hasText:'CPU BATTLE'}).waitFor();
             assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'knight');
             await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return a.readyState>=2&&!a.paused},{},{timeout:20000});
-            console.log('Verified live Fumblez revision 20261210-r9, beginner RULE and playing menu BGM on mobile viewport.');
+            console.log('Verified live Fumblez revision 20261210-r10, beginner RULE and playing menu BGM on mobile viewport.');
           }finally{await browser.close();}
           JS
       - name: Verify deployed room backend
