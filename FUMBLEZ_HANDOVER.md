@@ -182,6 +182,8 @@
 
 - 2026-12-09 r4 main 0af29519d20d4471684ef3e1ddc576abbd333fd5 本番公開完了（Pages48266188343成功、Worker48266188119 deploy/実公開モバイル吹き出し→入門→編成/BGM/account-smoke全成功）。りょうた実機確認で見出しの「ぞ！」孤立改行、未定義の攻撃値、サイコロがバラバラで区別しづらい指摘。r5候補c000592d96934dc6fec282ba4b72d4f8d3b4d613 PR #26：全6頁見出しの意味のまとまりを明示、本文改行balance。2頁でブル例より先に「攻撃値＝攻撃の威力」「高いほど大きなダメージを与えられるぞ！」。3頁は1・2・3個の独立枠＋個数ラベル、4頁は勝ち/負けの列＋個数枠と＞、3対2/2対1/1対3、双方6なし注記。全て同じ出目の図に統一し個数が主役。入門6頁構成/編成導線/詳細/ゲーム処理/BGM維持。320/360/384/430px実測改行・表示範囲検証と本番導線試験更新。CI [{"id":48267470684,"status":"in_progress","conclusion":null}]、未公開。実スマホ再確認必要。
 
+- 2026-12-09 りょうた追加依頼：FUMBLEZ戦闘BGMにツァームドのSTREET FLOWER以外の曲を追加。候補3db5867c7f20d94e485827101039a6e33e068655（PR #26に統合）。既存5曲保持＋SOUNDの通常戦闘8曲（Overdriven Riffs、Target Lock、Target Lock2、Commander's Gambit、Heavy Metal Strategy、Tactical Velocity、Doubt、Final Tactical Maneuver）＋本編由来NOVEL欄4曲（Unit Deployment、War Room Protocol、Unit Lockdown、Tactical Aftermathematical End）＝17曲。STREET FLOWER・タイトル専用Dawn・その他交流曲は追加しない解釈。既存の音源を再利用、ランダム全曲巡回・直近曲重複なし、メニューBGM/音量設定維持。公開前全17音源のSHA照合に拡張、MP3/M4A対応のブラウザfixture、全17曲shuffle試験。CI [{"id":48267961608,"status":"in_progress","conclusion":null}]。未公開。r5の説明/改行/ダイス図改善も含む。実音源の再生・実スマホは未確認。最新候補の全4合格後のみmerge、Pages/Worker実URL/account-smoke確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
