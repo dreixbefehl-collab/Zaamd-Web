@@ -1834,3 +1834,6 @@
 
 
 - 2026-12-09 ユーザー実機所感：CPU BATTLEからTEAM EDITへ直接移動できないと不便。r8候補 24cf3e9d03b9b2650a0a253fb80286cffc82ff29 PR #29、CI [{"id":48283113592,"status":"in_progress","conclusion":null}]。両編成上部にTEAM EDITへ/CPU BATTLEへボタン、TEAMからの移動は既存flushAutosaveを共用し未保存が残る通信失敗時は離脱阻止。CPU白黒・登録編成は独立、既存明示コピー維持、勝手に上書きしない。旧HTML対応動的nav追加、キャッシュr8更新、320pxブラウザ試験（双方向、失敗再試行、白黒保存・出撃ON維持）、実公開試験追加。r7は公開済み。r8未公開、全4有効job成功後merge、Pages/Worker公開確認。実スマホ未確認。
+
+
+- 2026-12-09 r8 CPU BATTLE⇄TEAM EDIT直接移動＋右親指HOME改善、最新head 1e367e4ad58802f80a9c9274d92df3d26dae58f3 CI48283558696 全4有効job成功（browser/engine/worker/sound、site-volume対象外skip）。PR29 head/base確認後squash merge成功、main d75994d55fd60df2566d7c9873fb698999522378。本番workflow [{"id":48285466911,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48285466933,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":48285466905,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null}]。Pages/Workerと実公開smokeを確認するまで公開完了未確認。実スマホ確認未実施。
