@@ -172,6 +172,8 @@
 
 - 2026-12-09 入門ガイド＋メニューBGM改修 main d578859c0631d6956b2b17a02826e6ef634ec470 本番公開完了。Worker 48261004276 deploy/account-smoke成功、Pages 48261004297 deploy成功。実スマホでの表示・BGMの確認は未実施。手動対人戦保留。
 
+- 2026-12-09 17:33 りょうた実機報告「なんもかわってないよー」。main d578859cのWorker/Pages/account-smokeはいずれも成功、Workerログでは36公開素材SHA照合成功だが実機は旧表示。原因は断定不可（旧キャッシュを疑う）。この環境から直接本番URLを開くことはできなかった。候補77112beab878ca0d654375f8dc77ccf4f307b03b（PR #24）でHTMLのui.mjs/ui.cssおよびui.mjsのbgm/reference importに?v=20261209-r3を追加し旧キャッシュ回避、実行されたUI自体にdata-fumblez-ui=20261209-r3を設定。素材SHA確認も実際のversioned URLに変更。Worker deploy後、実公開URLをモバイルChromeで開きrevision、STEP1/3、タイトルBGMの実再生を確認する試験を追加。登録/対戦等の書込みなし。旧公開時のPages先行条件維持（verify-release-assetsを互換許可リスト追加）。CI [{"id":48262348328,"status":"in_progress","conclusion":null}]。全合格後のみ公開。アカウント・保存データ削除不要。実スマホ確認は未完了。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
