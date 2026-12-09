@@ -210,6 +210,8 @@
 
 - 2026-12-10 r8公開成功済み（Pages48285466933、Worker48285466911 deploy/account-smoke、Mission05 gate48285466905）。ユーザー実機でFUMBLEZおよびトップBGMがサイトを離れても流れるため修正承認。r9候補 e4f02f2d8100c68923d12fdba361d102f66041ca PR #30 CI []。実際のWorkerトップrear-line-music.mjsにvisibilitychange/pagehide/pageshow停止・復帰、BGM設定/曲/位置維持、隠れた時の再生防止。FUMBLEZ bgm/se foreground制御、ミッション共通/ガイド/小説、静的トップおよび9ミッションにもガード追加。COMMUNITY/FRIENDは既存visibility処理あり。ゲーム進行や通信には変更なし。r9キャッシュ更新、ブラウザで停止・復帰・OFF維持、FUMBLEZ実音源/トップ試験を追加。候補未公開、最新headの全5有効job成功後merge、公開確認。Android実機は未確認。SOUND試聴は今回のBGM制御対象外。
 
+- 2026-12-10 r9最終ミッション変更がCI起動path対象外だったため、トップ/ミッション/共通BGM/ガイド/小説等の変更でも回帰試験を起動するようworkflowを修正。PR30最新head 1d75fa2d0beeb60ea5f7797eb65776356dc3136c、CI [{"id":48393998351,"name":"Fumblez engine regression","status":"queued","conclusion":null}]。最新head全5有効job合格が必要。未公開。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
