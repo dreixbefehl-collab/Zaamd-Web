@@ -19,7 +19,8 @@ const safeFile=file=>typeof file==='string'&&/^(?:(?:community-bgm|novel-bgm)\/)
 export function readMenuMusic(local,session){
  let selected=null,handoff=null,enabled=true;
  try{selected=JSON.parse(local.getItem('zaamd-web.rear-music.v1')||'null');}catch{}
- try{const shared=local.getItem(SHARED_BGM_KEY);enabled=shared==='on'||shared==='off'?shared==='on':typeof selected?.on==='boolean'?selected.on:local.getItem('fumblez.bgm')!=='off';}catch{}
+ let shared=null;for(const store of [local,session])try{const value=store.getItem(SHARED_BGM_KEY);if(value==='on'||value==='off'){shared=value;break;}}catch{}
+ if(shared!==null)enabled=shared==='on';else if(typeof selected?.on==='boolean')enabled=selected.on;else try{enabled=local.getItem('fumblez.bgm')!=='off';}catch{}
  try{handoff=JSON.parse(session.getItem(MENU_HANDOFF_KEY)||'null');session.removeItem(MENU_HANDOFF_KEY);}catch{}
  const file=safeFile(selected?.file)?selected.file:MENU_DEFAULT;
  const valid=handoff?.file===file&&Number.isFinite(handoff.time)&&handoff.time>=0;
