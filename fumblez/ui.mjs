@@ -498,12 +498,12 @@ function ruleDiagram(index){
  const root=el('div','rule-diagrams');
  const add=t=>{const f=ruleFigure(t);root.append(f);return f;};
  if(index===0){
-  let f=add('4機体＋4人で1チーム');
-  const grid=el('div','rule-board');grid.append(el('div','rule-side black','BLACK / CPU'),el('div','rule-side white','WHITE / YOU'));
+  let f=add('2人対戦：各陣営4機＋パイロット4枚');
+  const grid=el('div','rule-board');grid.append(el('div','rule-side black','BLACK / 黒陣営'),el('div','rule-side white','WHITE / 白陣営'));
   const black=[['bull','general'],['gil','guard'],['emperor','emperor'],['fan','soldier']];
   const white=[['arkin','king'],['arts','knight'],['jake','guard'],['ray','officer']];
   for(let i=0;i<4;i++)grid.append(ruleCard('pilot',black[i][0]),ruleCard('machine',black[i][1]),ruleCard('machine',white[i][1]),ruleCard('pilot',white[i][0]));
-  f.append(grid);ruleNote(f,'黒は左、白は右。中央が機体、外側がパイロット。');
+  f.append(grid);ruleNote(f,'黒と白の1対1。各陣営が機体4機を持つ。黒は左、白は右。中央が機体、外側がパイロット。');
   f=add('遊び方');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
  }else if(index===1){
   let f=add('2段目の騎が使える能力（例）');
@@ -550,7 +550,7 @@ function openReference(kind){
  $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
  if(kind==='rule'){
-  area.append(el('p',null,'FUMBLEZ — 4対4の自動チームバトル'));
+  area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
   RULE_SECTIONS.forEach(([name,paragraphs],i)=>{const section=el('details');section.open=i===0;section.append(el('summary',null,name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
  }else{
   area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
