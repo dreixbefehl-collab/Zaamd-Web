@@ -395,6 +395,29 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
  }finally{await page.close();}
 });
+test('official menu inherits top BGM and keeps it across screens, switches to battle and returns',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ try{
+  await page.addInitScript(()=>{
+   localStorage.setItem('zaamd-web.bgm.v1','on');
+   localStorage.setItem('zaamd-web.rear-music.v1',JSON.stringify({file:'community-bgm/community-04.mp3',on:true}));
+   window.musicCalls=[];
+   Object.defineProperty(HTMLMediaElement.prototype,'play',{configurable:true,value:function(){window.musicCalls.push(this.getAttribute('src'));return Promise.resolve();}});
+  });
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
+  await page.route('**/*.mp3',route=>route.fulfill({status:200,contentType:'audio/mpeg',body:Buffer.alloc(0)}));
+  await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  const audio=page.locator('#battleBgm');
+  assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
+  await page.locator('#menuRule').click();await page.locator('#referenceBack').click();
+  assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);
+  await page.locator('#bgmToggle').click();assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'off');
+  await page.locator('#bgmToggle').click();assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'on');
+  await page.locator('#menuCpu').click();await page.locator('#start').click();
+  assert.equal(await audio.evaluate(a=>a.loop),false);assert.match(await audio.getAttribute('src'),/Fumblez[1-4]\.mp3$|community-01\.mp3$/);
+  await page.locator('#exit').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
+ }finally{await page.close();}
+});
 test('TEAM EDIT imports both CPU drafts, autosaves nested settings and isolates source drafts',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}}),calls=[];
  const white=[{machine:'knight',pilot:'arts',forms:[0,10,0],formDice:[[10,0,0],[0,10,0],[0,0,10]],target:[3,2,1,0]},{},{},{}];
