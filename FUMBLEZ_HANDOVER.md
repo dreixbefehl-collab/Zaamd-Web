@@ -180,6 +180,8 @@
 
 - 2026-12-09 短い入門ガイド・メニュー吹き出し・編成直行 r4候補3797f0ba8d9512660d23d24a0dada7aa1b713b30、CI48265175313全4job成功。PR #25をhead/base照合後squash merge成功、main 0af29519d20d4471684ef3e1ddc576abbd333fd5。公開workflow確認時：[{"id":48266188119,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48266188343,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":48266188098,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null}]。公開完了未確認。Pages/Worker/account-smokeおよび実公開URLモバイルブラウザの吹き出し→入門→4機編成・BGM試験成功後に公開完了を報告する。実スマホ確認は別途必要。
 
+- 2026-12-09 r4 main 0af29519d20d4471684ef3e1ddc576abbd333fd5 本番公開完了（Pages48266188343成功、Worker48266188119 deploy/実公開モバイル吹き出し→入門→編成/BGM/account-smoke全成功）。りょうた実機確認で見出しの「ぞ！」孤立改行、未定義の攻撃値、サイコロがバラバラで区別しづらい指摘。r5候補c000592d96934dc6fec282ba4b72d4f8d3b4d613 PR #26：全6頁見出しの意味のまとまりを明示、本文改行balance。2頁でブル例より先に「攻撃値＝攻撃の威力」「高いほど大きなダメージを与えられるぞ！」。3頁は1・2・3個の独立枠＋個数ラベル、4頁は勝ち/負けの列＋個数枠と＞、3対2/2対1/1対3、双方6なし注記。全て同じ出目の図に統一し個数が主役。入門6頁構成/編成導線/詳細/ゲーム処理/BGM維持。320/360/384/430px実測改行・表示範囲検証と本番導線試験更新。CI [{"id":48267470684,"status":"in_progress","conclusion":null}]、未公開。実スマホ再確認必要。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
