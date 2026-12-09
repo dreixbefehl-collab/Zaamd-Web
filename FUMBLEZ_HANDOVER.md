@@ -224,6 +224,9 @@
 
 - 2026-12-10 WIN STREAK r10候補54be28bf00cb86da80fe4e1df21fd2c7cb7ab672 CI48425454662有効4job全成功（engine/browser/worker/sound、mission-replay-compat/site-volumeは対象外skip）。PR32 head/base照合後squash merge成功、main f90a82893668b634dfc37ed187d5f299492e4fc2。本番workflow [{"id":48427552930,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48427552780,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48427552732,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages資産公開、Worker配信、本番smoke確認まで公開完了未確認。ユーザー実機未確認。
 
+
+- 2026-12-10 r10 WIN STREAK本番main f90a82893668b634dfc37ed187d5f299492e4fc2、Pages48427552732・Worker48427552780・Mission05 gate48427552930全成功確認。ユーザー実機でWIN STREAK画面表示確認、ボタン「CPU編成を読み込む」が紛らわしいため修正指示。r11 PR #33 head 97872270612e6ef409ee525cbd24df77b817cfdd：文言を「CPU BATTLEの自分の編成をコピー」に変更（通常CPU BATTLEの白側ドラフトを複製する既存機能そのまま）。キャッシュ更新r11、既存ブラウザ回帰に文言・横溢れ確認追加、公開smoke版番号更新。戦闘・ランキング・保存ロジック変更なし。CI結果未確認、未merge・未公開。全有効job合格後にhead/base照合してmerge、Pages/Worker公開確認。実機確認は未実施。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
