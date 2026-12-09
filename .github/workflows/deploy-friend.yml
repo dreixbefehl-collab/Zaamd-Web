@@ -183,6 +183,9 @@ jobs:
             await page.locator('#guideNext').tap();
             await page.locator('#guideBuild').tap();
             assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
+            assert.equal(await page.locator('#cpuRecord').isVisible(),true);
+            assert.equal(await page.locator('#cpuRecord-streak').textContent(),'0');
+            assert.equal(await page.locator('#cpuRecord-best').textContent(),'0');
             assert.equal(await page.locator('#slots .slot').count(),4);
             assert.equal(await page.locator('#cardPickerMode').getAttribute('aria-pressed'),'true');
             await page.locator('[data-pick-slot="0"][data-pick-kind="machine"]').tap();
@@ -196,6 +199,7 @@ jobs:
             assert.equal(await page.locator('#editorSwitch').textContent(),'TEAM EDITへ');
             await page.locator('#editorSwitch').tap();
             assert.equal(await page.locator('#editorTitle').textContent(),'TEAM EDIT');
+            assert.equal(await page.locator('#cpuRecord').isVisible(),false);
             assert.equal(await page.locator('#editorSwitch').textContent(),'CPU BATTLEへ');
             await page.locator('#editorSwitch').tap();
             await page.locator('#editorTitle').filter({hasText:'CPU BATTLE'}).waitFor();
