@@ -1,15 +1,15 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs';
-import {createBattleBgm} from './bgm.mjs';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
 import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs';
 const $=id=>document.getElementById(id);
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
-let bgmEnabled=true;
-try{bgmEnabled=localStorage.getItem('fumblez.bgm')!=='off';}catch{}
+let menuMusic=readMenuMusic(window.localStorage,window.sessionStorage),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
+function playMenuMusic(){bgm.startMenu(menuMusic,menuPosition);}
 function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
-$('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;try{localStorage.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
+$('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;try{localStorage.setItem(SHARED_BGM_KEY,bgmEnabled?'on':'off');localStorage.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
 syncBgm();
 const se=createBattleSe();
 let seEnabled=true,previousFrame=null;
@@ -352,6 +352,7 @@ function* fullPlayback(m,reduced){
 function begin(black,white){
  let candidate;
  try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();se.unlock();bgm.start();match=candidate;state=initialPlayback(match.configs);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
@@ -361,7 +362,7 @@ function begin(black,white){
 $('start').onclick=()=>begin(drafts.black,drafts.white);
 $('again').onclick=()=>{if(match)begin(match.configs.black,match.configs.white);};
 $('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
-$('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();};
+$('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();if(menuEnabled&&!watchMode)playMenuMusic();};
 let entry=null,entryBusy=false,entryMessage='',entryTask=null,saveTimer=null,leavingTeam=false;
 const entryEnabled=document.body.dataset.arenaEntry==='1';
 const menuEnabled=document.body.dataset.fumblezMenu==='1';
@@ -596,7 +597,12 @@ $('menuBack').onclick=async()=>{
  leavingTeam=false;refreshEntryPanel();
  if(ok||!entry)showMenu();else window.scrollTo(0,document.body.scrollHeight);
 };$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
-if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)showEditor('team');}
+if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMenuMusic();}else if(entryEnabled)showEditor('team');}
+ // Mobile browsers may block autoplay on a new document. Retry on the first
+ // permitted interaction without resetting the track or fighting battle audio.
+ document.addEventListener('click',e=>{if(menuEnabled&&!watchMode&&!document.body.classList.contains('battling')&&!e.target.closest('#bgmToggle,#start'))bgm.resume();});
+ window.addEventListener('storage',e=>{if(e.key===SHARED_BGM_KEY&&(e.newValue==='on'||e.newValue==='off')){bgmEnabled=e.newValue==='on';syncBgm();}});
+ window.addEventListener('pageshow',()=>{if(menuEnabled&&!watchMode&&!document.body.classList.contains('battling'))bgm.resume();});
 function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
