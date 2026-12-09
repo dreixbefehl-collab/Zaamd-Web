@@ -178,6 +178,8 @@
 
 - 2026-12-09 りょうた実機確認でr3の入門も情報過多と指摘。初見ユーザーの導線重視。FUMBLEZ MENU上部に初回向け吹き出し「まずはルールを見てみよう！ RULE ›」（タップで入門へ、編成CTA完了後は端末内フラグで非表示、通常RULEは常設）。入門は一画面一要点・短文＋図、1 機体とパイロットを組み合わせる、2 各パイロットの効果（ブル＋50）、3 サイコロ1/2/3個、4 サイコロジャンケン（双方6なし注記）、5 相手4機撃破で勝利・自動戦闘、6 「まずはお気に入りのパイロットと機体を組み合わせて4機部隊を作ろう！」＋「4機部隊を作る！」でCPU BATTLE編成へ直行。編成から開いた場合は既存編成へ戻る。詳しいルール全8項目は別ボタン、入門に混在させない。ゲーム処理、保存、報酬、BGM不変。r3 main dfa6e1a17e183c26f3be33539a15be52db242c10 Worker48263619963/Pages48263619956/account-smoke全成功。r4候補3797f0ba8d9512660d23d24a0dada7aa1b713b30 PR #25、CI [{"id":48265175313,"status":"in_progress","conclusion":null}]。320px画面の次へボタン可視性、各頁1テーマ、初回導線・編成戻り・詳細維持・本番実URLの誘導を試験。未公開。手動対人戦保留。
 
+- 2026-12-09 短い入門ガイド・メニュー吹き出し・編成直行 r4候補3797f0ba8d9512660d23d24a0dada7aa1b713b30、CI48265175313全4job成功。PR #25をhead/base照合後squash merge成功、main 0af29519d20d4471684ef3e1ddc576abbd333fd5。公開workflow確認時：[{"id":48266188119,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48266188343,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":48266188098,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null}]。公開完了未確認。Pages/Worker/account-smokeおよび実公開URLモバイルブラウザの吹き出し→入門→4機編成・BGM試験成功後に公開完了を報告する。実スマホ確認は別途必要。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
