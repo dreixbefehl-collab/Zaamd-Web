@@ -1815,3 +1815,7 @@
 - 小説圧縮f99ce791専用CI48020753479成功、5サイズ全合格。上36/下34、本文枠高viewport-78。384x710で実画像幅311.625→355.5px（+14.08%）、384x853で372→384。全278画像と既存機能確認済み。総合CI48020753527の現状 [{"name":"dry-run","status":"completed","conclusion":"success"},{"name":"mobile","status":"in_progress","conclusion":null},{"name":"regression","status":"completed","conclusion":"success"},{"name":"worker","status":"completed","conclusion":"success"}]。総合合格後のみmain昇格、Pages公開・実機確認が必要。
 
 - 小説圧縮f99ce791総合CI48020753527全4成功・専用CI48020753479成功、変更2ファイル照合後mainへ非force昇格成功。公開workflow [{"id":48020753479,"name":"Novel reader regression","status":"completed","conclusion":"success"},{"id":48020753527,"name":"EXPECT Z ARENA release candidate","status":"completed","conclusion":"success"}]。Pages公開完了と実機確認は未確認。ゲーム本体の変更なし。
+
+
+## 2026-12-09 BGM音量統一（未公開候補）
+- 2026-12-09 r5 main 802ba88de43c5984d79e198b71c8b81da9f20068 本番公開成功（Worker48269354342 deploy/実公開FUMBLEZモバイル試験/account-smoke、Pages48269354295成功）。ユーザー「まあまあいいんじゃない」。追加指摘：タイトルと戦闘で同曲の音量が違う。調査：タイトル1、通常戦闘.24、FUMBLEZ戦闘.45、COMMUNITY .35。共通値は従来FUMBLEZ戦闘の.45を採用、タイトル/通常戦闘/CPU/対人/全MISSION（旧静的ページも）/FUMBLEZ/COMMUNITY/キャラガイド/小説BGMを統一。SE/セリフ/SOUND手動試聴、選曲・13曲構成、ON/OFFと保存は不変。r6候補7bf210595f14de36458d3c9942778ed65ea5b764 PR #27、CI [{"id":48273377566,"status":"in_progress","conclusion":null}]。既存4jobとsite-volume追加（実ブラウザの場面遷移時volumeを検証）。Pages先行許可は現行base SHAとr6/変更ファイル限定。未公開。全job成功後にmerge、本番Worker/Pages/account-smokeと実URL確認、実機の聴感確認が必要。曲ごとの録音音量差を補正する処理は追加していない。
