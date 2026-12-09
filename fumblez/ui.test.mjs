@@ -322,18 +322,27 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   await slot.selectOption('guard');
   await page.locator('#openRule').click();
   assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
+  const guide=page.locator('#ruleGuide');
+  const titles=['パイロットと機体を組み合わせよう！','それぞれのパイロットには効果があるぞ！','このゲームにはサイコロを使うぞ！','やることはサイコロジャンケンだ！','相手の4機を倒せば勝利！','さあ、4機部隊を作ろう！'];
+  for(let i=0;i<titles.length;i++){
+   assert.equal(await guide.locator('.guide-title').textContent(),titles[i]);
+   assert.equal(await guide.getAttribute('data-step'),String(i+1));
+   assert.equal(await page.locator('#referenceContent details').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.ok(await page.evaluate(()=>{const r=document.querySelector('.guide-nav').getBoundingClientRect();return r.bottom<=innerHeight+1;}),'guide next button below screen '+i);
+   if(i<titles.length-1)await page.locator('#guideNext').click();
+  }
+  assert.match(await guide.textContent(),/お気に入りのパイロットと機体を組み合わせて4機部隊/);
+  await page.locator('#guidePrev').click();assert.equal(await guide.getAttribute('data-step'),'5');
+  await page.locator('#guideNext').click();
+  await page.locator('#guideDetails').click();
   assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
   assert.match(await page.locator('#referenceContent > p').textContent(),/黒と白の2人対戦（各陣営4機/);
   assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/4人戦|4人対戦|4対4/);
   const sections=page.locator('#referenceContent details');
   assert.equal(await sections.count(),8);
   assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','1','2','4','6','7']);
-  const intro=sections.first();
-  assert.equal(await intro.evaluate(n=>n.open),true);
-  assert.deepEqual(await intro.locator('figcaption').allTextContents(),['STEP 1　機体とパイロットを組み合わせよう！','STEP 2　パイロットにはそれぞれ能力があるぞ！','STEP 3　勝負はサイコロジャンケンだ！','STEP 4　4組を編成して相手チームに勝とう！','STEP 5　BATTLE START！']);
-  assert.match(await intro.textContent(),/ブルの能力＋50/);
-  assert.equal(await intro.locator('.rule-intro-cycle .rule-count-win').count(),3);
-  assert.equal(await intro.locator('.rule-board .rule-card').count(),16);
+  assert.equal(await sections.first().locator('.rule-board .rule-card').count(),16);
   assert.equal(await page.locator('.rule-diagrams').count(),8);
   for(let i=0;i<8;i++){
    const section=sections.nth(i);
@@ -380,7 +389,15 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
   await page.route('**/arena-api',async route=>{requests++;await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
-  assert.equal(requests,0);await page.locator('#menuCpu').click();
+  assert.equal(requests,0);
+  assert.match(await page.locator('#ruleGuideHint').textContent(),/まずはルールを見てみよう！/);
+  await page.locator('#ruleGuideHint').click();assert.equal(await page.locator('#ruleGuide').getAttribute('data-step'),'1');
+  for(let i=0;i<5;i++)await page.locator('#guideNext').click();
+  await page.locator('#guideBuild').click();
+  assert.equal(await page.locator('#editor').isVisible(),true);assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
+  assert.equal(await page.locator('#slots .slot').count(),4);assert.equal(requests,0);
+  await page.locator('#menuBack').click();assert.equal(await page.locator('#ruleGuideHint').isVisible(),false);
+  await page.locator('#menuCpu').click();
   assert.equal(await page.locator('#blackTab').isVisible(),true);assert.equal(await page.locator('#arenaEntry').isVisible(),false);
   await page.locator('#slots .slot').first().locator('select').first().selectOption('guard');
   await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
@@ -504,7 +521,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261209-r3')versioned.add(name);
+   if(url.searchParams.get('v')==='20261209-r4')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -512,9 +529,9 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r3');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r4');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
-  await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/STEP 1　機体とパイロットを組み合わせよう！/);
+  await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
   await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
   assert.deepEqual(api,[{action:'fumblez-entry',mode:'read'}]);
