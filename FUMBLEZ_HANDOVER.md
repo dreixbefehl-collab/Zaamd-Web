@@ -202,6 +202,8 @@
 
 - 2026-12-09 r7公開成功確認。main 5f95a51c083a2e8b9f23eefbc548c4a83d254373（PR #28）、Pages構文不具合のみ48e67c05ab32041c17a3c93095d092d73d966858で修復。Pages48279373938成功、Worker48279235650 deploy/account-smoke成功、Mission05 gate48279235645 全3job成功。カード選択・簡易表示保存、FUMBLEZ活動状態4種類を公開済み。実スマホでの目視はユーザー確認待ち。
 
+- 2026-12-09 ユーザー実機所感：CPU BATTLEからTEAM EDITへ直接移動できないと不便。r8候補 24cf3e9d03b9b2650a0a253fb80286cffc82ff29 PR #29、CI [{"id":48283113592,"status":"in_progress","conclusion":null}]。両編成上部にTEAM EDITへ/CPU BATTLEへボタン、TEAMからの移動は既存flushAutosaveを共用し未保存が残る通信失敗時は離脱阻止。CPU白黒・登録編成は独立、既存明示コピー維持、勝手に上書きしない。旧HTML対応動的nav追加、キャッシュr8更新、320pxブラウザ試験（双方向、失敗再試行、白黒保存・出撃ON維持）、実公開試験追加。r7は公開済み。r8未公開、全4有効job成功後merge、Pages/Worker公開確認。実スマホ未確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
