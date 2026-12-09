@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261209-r8';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r9';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r9';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261209-r8';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r9';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261209-r8';
+document.documentElement.dataset.fumblezUi='20261210-r9';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -14,6 +14,12 @@ function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnab
 $('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;for(const store of [localBgmStore,sessionBgmStore])try{store.setItem(SHARED_BGM_KEY,bgmEnabled?'on':'off');break;}catch{}try{localBgmStore.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
 syncBgm();
 const se=createBattleSe();
+let audioPageHidden=false;
+function syncForegroundAudio(){const foreground=!document.hidden&&!audioPageHidden;bgm.setForeground(foreground);se.setForeground(foreground);}
+document.addEventListener('visibilitychange',syncForegroundAudio);
+window.addEventListener('pagehide',()=>{audioPageHidden=true;syncForegroundAudio();});
+window.addEventListener('pageshow',()=>{audioPageHidden=false;syncForegroundAudio();});
+syncForegroundAudio();
 let seEnabled=true,previousFrame=null;
 try{seEnabled=localStorage.getItem('fumblez.se')!=='off';}catch{}
 function syncSe(){se.setEnabled(seEnabled);$('seToggle').textContent=seEnabled?'SE ON':'SE OFF';$('seToggle').setAttribute('aria-pressed',String(seEnabled));}
@@ -870,7 +876,7 @@ function startWatch(){
  $('watchSound').hidden=false;$('watchSound').onclick=()=>{se.unlock();bgm.start();$('watchSound').hidden=true;};
  $('watchRefresh').onclick=()=>void poll();
  window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);bgm.stop();se.stop();}else if(!finished&&!stopping)void poll();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);se.stop();}else if(!finished&&!stopping)void poll();});
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('status').classList.add('watch-message');$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
  if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';$('status').classList.add('watch-message');return;}
  void poll();

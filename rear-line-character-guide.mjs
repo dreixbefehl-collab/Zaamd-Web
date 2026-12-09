@@ -75,21 +75,24 @@ function guideScript(mode){
  const write=k=>{for(const s of ['localStorage','sessionStorage'])try{window[s].setItem(key+k,'1');return}catch{}};
  let items=[],i=0,focus=null,active='',busy=false;
  const guideAudio=$('characterGuideAudio'),musicButton=$('characterGuideBgm'),musicState=$('characterGuideBgmState'),original=$('bgm'),guideTrack='https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/community-04.mp3';
- let suspended=false,resumeOriginal=false,wanted=false,epoch=0,pending=false;
+ let suspended=false,resumeOriginal=false,wanted=false,epoch=0,pending=false,guidePageHidden=false;
  function guidePreference(){return window.ZaamdBgm.get()}
  function syncGuideMusic(){const on=wanted||!guideAudio.paused;musicButton.textContent=on?'♫ BGM ON':'♫ BGM OFF';musicButton.setAttribute('aria-pressed',String(on))}
  function suppressOriginal(){if(!suspended||!original||original.paused)return;resumeOriginal=true;original.pause()}
  original?.addEventListener('play',suppressOriginal);
  function stopGuideMusic(){wanted=false;pending=false;epoch++;guideAudio.pause();syncGuideMusic();musicState.textContent=''}
- async function playGuideMusic(){const seq=++epoch;wanted=true;pending=false;syncGuideMusic();musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.45;try{await guideAudio.play();if(seq!==epoch){if(!wanted)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;pending=true;syncGuideMusic();musicState.textContent='次の操作でBGMを再生します。'}}
+ async function playGuideMusic(){wanted=true;if(document.hidden||guidePageHidden){pending=true;syncGuideMusic();return}const seq=++epoch;pending=false;syncGuideMusic();musicState.textContent='';if(!guideAudio.getAttribute('src'))guideAudio.src=guideTrack;guideAudio.volume=.45;try{await guideAudio.play();if(seq!==epoch||document.hidden||guidePageHidden){if(!wanted||document.hidden||guidePageHidden)guideAudio.pause();return}syncGuideMusic()}catch{if(seq!==epoch)return;pending=true;syncGuideMusic();musicState.textContent='次の操作でBGMを再生します。'}}
  function beginGuideMusic(){suspended=true;resumeOriginal=!!original&&!original.paused;suppressOriginal();if(guidePreference())void playGuideMusic();else stopGuideMusic()}
- function endGuideMusic(restore=true){if(!suspended)return;stopGuideMusic();suspended=false;const resume=resumeOriginal;resumeOriginal=false;if(restore&&resume&&original&&guidePreference())original.play().catch(()=>{})}
+ function endGuideMusic(restore=true){if(!suspended)return;stopGuideMusic();suspended=false;const resume=resumeOriginal;resumeOriginal=false;if(restore&&resume&&original&&guidePreference()&&!document.hidden&&!guidePageHidden)original.play().catch(()=>{})}
  for(const e of ['play','playing','pause','ended'])guideAudio.addEventListener(e,syncGuideMusic);
  guideAudio.addEventListener('error',()=>{if(wanted){pending=true;syncGuideMusic();musicState.textContent='音源を読み込めませんでした。次の操作で再試行します。'}});
  musicButton.onclick=()=>window.ZaamdBgm.set(!guidePreference());window.ZaamdBgm.subscribe(on=>{if(!panel.open)return;if(on)void playGuideMusic();else stopGuideMusic()});
  panel.addEventListener('click',e=>{if(e.target.closest('#characterGuideBgm'))return;if(panel.open&&pending&&wanted)void playGuideMusic()});
- window.addEventListener('pagehide',()=>endGuideMusic(false));
- window.addEventListener('pageshow',e=>{if(e.persisted&&panel.open)beginGuideMusic()});
+ function pauseGuide(){epoch++;guideAudio.pause();if(wanted)pending=true}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGuide();else if(!guidePageHidden&&panel.open&&guidePreference())void playGuideMusic()});
+ window.addEventListener('pagehide',()=>{guidePageHidden=true;pauseGuide()});
+ window.addEventListener('pageshow',()=>{guidePageHidden=false;if(panel.open&&guidePreference()&&!document.hidden)void playGuideMusic()});
+ for(const event of ['play','playing'])guideAudio.addEventListener(event,()=>{if(document.hidden||guidePageHidden)guideAudio.pause()});
  function target(name){if(name==='PLAYER')return $('playerHub')?.querySelector('a.db-btn');if(name==='REAR LINE')return $('rearLineHome');if(name==='TRAINING')return $('trOpen');return [...document.querySelectorAll('nav article h2')].find(h=>h.textContent.trim()===name)?.closest('article')}
  function clearFocus(){focus?.classList.remove('character-guide-highlight');focus=null}
  function render(){const line=items[i];if(!line)return;clearFocus();if(active==='home'){focus=target(line.target);if(focus?.getClientRects().length){focus.classList.add('character-guide-highlight');focus.scrollIntoView({block:'start',behavior:'auto'})}}

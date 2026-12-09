@@ -37,8 +37,8 @@ export function readMenuMusic(local,session){
 export function createBattleBgm(audio,notify=()=>{},random=Math.random){
  // Match menu, main-game battle and other site background music.
  try{audio.volume=.45;}catch{}
- let enabled=true,scene='idle',queue=[],previous=null,failures=0,menu=null,pendingSeek=null;
- function play(){if(enabled&&scene!=='idle')audio.play().catch(()=>{});}
+ let enabled=true,foreground=true,scene='idle',queue=[],previous=null,failures=0,menu=null,pendingSeek=null;
+ function play(){if(enabled&&foreground&&scene!=='idle')audio.play().then(()=>{if(!enabled||!foreground||scene==='idle')audio.pause();}).catch(()=>{});}
  function advance(){
   if(scene!=='battle'||!enabled)return;
   if(!queue.length)queue=shuffleTracks(random,previous);
@@ -55,7 +55,7 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random){
   notify(menu.title);seek();play();
  }
  function resume(){
-  if(scene==='idle'||!enabled)return;
+  if(scene==='idle'||!enabled||!foreground)return;
   if(!audio.getAttribute('src')||audio.error){if(scene==='menu'){if(!audio.error)menuSource();}else advance();}
   else if(audio.paused!==false)play();
  }
@@ -70,6 +70,7 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random){
   },
   menuPosition(){return scene==='menu'?(pendingSeek??(Number(audio.currentTime)||0)):null;},
   resume,
+  setForeground(value){foreground=!!value;if(!foreground)audio.pause();else resume();},
   start(){scene='battle';queue=[];failures=0;pendingSeek=null;audio.loop=false;try{audio.volume=.45;}catch{}advance();},
   stop(){scene='idle';pendingSeek=null;audio.pause();audio.removeAttribute('src');audio.load();notify('');},
   setEnabled(value){enabled=!!value;if(!enabled){audio.pause();notify('');}else if(scene!=='idle'){failures=0;resume();}},

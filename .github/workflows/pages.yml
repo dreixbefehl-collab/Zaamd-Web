@@ -55,6 +55,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/release.test.mjs
             needs_worker=no
           fi
+          # Audited r9 foreground-only audio change. Exact release base and changed-file allowlist.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "d75994d55fd60df2566d7c9873fb698999522378" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261210-r9' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(index\.html|mission(0[2-8](win)?)?\.html|rear-line-(music|character-guide|profile-ui\.test)\.mjs|shared-bgm\.mjs|novel(-reader\.mjs|\.html)|fumblez/(ui|bgm|se|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/release.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

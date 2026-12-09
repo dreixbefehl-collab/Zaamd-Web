@@ -563,10 +563,26 @@ test('official menu inherits real top audio position and preference, keeps menu 
   assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
   await page.locator('#menuRule').click();await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return !a.paused&&a.currentTime>=2.9;});
   await page.locator('#referenceBack').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);
+  // Exercise actual audio playback, while simulating the mobile document lifecycle.
+  await page.evaluate(()=>{let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});window.testVisibility=v=>{hidden=v;document.dispatchEvent(new Event('visibilitychange'))};});
+  const srcBefore=await audio.getAttribute('src');
+  await page.evaluate(()=>window.testVisibility(true));
+  assert.equal(await audio.evaluate(a=>a.paused),true);
+  const position=await audio.evaluate(a=>a.currentTime);
+  await page.waitForTimeout(180);assert.ok(Math.abs(await audio.evaluate(a=>a.currentTime)-position)<.1);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'on');
+  await page.evaluate(()=>window.testVisibility(false));await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
+  assert.equal(await audio.getAttribute('src'),srcBefore);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));assert.equal(await audio.evaluate(a=>a.paused),true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
   await page.locator('#bgmToggle').click();assert.equal(await audio.evaluate(a=>a.paused),true);assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'off');
+  await page.evaluate(()=>{window.testVisibility(true);window.testVisibility(false)});assert.equal(await audio.evaluate(a=>a.paused),true);
   await page.locator('#bgmToggle').click();await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
   await page.locator('#menuCpu').click();await page.locator('#start').click();
   assert.equal(await audio.evaluate(a=>a.loop),false);assert.equal(await audio.evaluate(a=>a.volume),.45);const awaitedBattleSource=await audio.getAttribute('src');assert.ok(BATTLE_TRACKS.some(t=>t.file===awaitedBattleSource));
+  await page.evaluate(()=>window.testVisibility(true));assert.equal(await audio.evaluate(a=>a.paused),true);
+  await page.evaluate(()=>window.testVisibility(false));await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
+  assert.equal(await audio.getAttribute('src'),awaitedBattleSource);
   await page.locator('#exit').click();assert.equal(await audio.evaluate(a=>a.volume),.45);assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
   await page.waitForFunction(()=>!document.getElementById('battleBgm').paused&&document.getElementById('battleBgm').currentTime>=2.9);
  }finally{await page.close();}
@@ -702,7 +718,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261209-r8')versioned.add(name);
+   if(url.searchParams.get('v')==='20261210-r9')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -710,8 +726,8 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r8');
-  assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r9');
+  assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
   await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');

@@ -40,19 +40,19 @@ const patterns={
 
 };
 export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
- let ctx=null,master=null,enabled=true;
+ let ctx=null,master=null,enabled=true,foreground=true;
  const voices=new Set();
  function unlock(cue){
-  if(!enabled||!Context)return;
+  if(!enabled||!foreground||!Context)return;
   try{if(!ctx){ctx=new Context();master=ctx.createGain();master.gain.value=.95;master.connect(ctx.destination);}if(ctx.state!=='running')ctx.resume().then(()=>{if(cue)play(cue);}).catch(()=>{});else if(cue)play(cue);}catch{}
  }
  function stop(){for(const o of voices){try{o.stop();}catch{}}voices.clear();}
  function play(name){
-  if(!enabled||!ctx||ctx.state!=='running')return;
+  if(!enabled||!foreground||!ctx||ctx.state!=='running')return;
   for(const [start,end,length,volume,type,delay=0] of patterns[name]??[]){
    if(voices.size>=16)break;
    try{const now=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(start,now);o.frequency.exponentialRampToValueAtTime(end,now+length);g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+length);o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(now);o.stop(now+length+.01);}catch{}
   }
  }
- return {unlock,play,stop,setEnabled(v){enabled=!!v;if(!enabled)stop();}};
+ return {unlock,play,stop,setForeground(v){foreground=!!v;if(!foreground)stop();},setEnabled(v){enabled=!!v;if(!enabled)stop();}};
 }
