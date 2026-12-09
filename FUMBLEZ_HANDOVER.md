@@ -168,6 +168,8 @@
 
 - 2026-12-09 りょうた追加要望：FUMBLEZメニュー直後から無音なのでトップと同じBGMを継続。PR #23に同梱。トップの選択済み曲（既定Dawn After the War）と再生位置を同一origin sessionStorageで引き継ぎ、共通ON/OFF設定は既存 zaamd-web.bgm.v1 を利用。FUMBLEZ MENU/編成/RULE/CARD LISTでは選択曲をループ、戦闘開始で従来5曲ランダム、編成へ戻るとメニュー曲・位置復帰。ブラウザ自動再生が拒否された場合は最初の許可されたタップで再試行。ページ遷移時の無瞬断までは保証しない。トップとFUMBLEZの表記を2人対戦・各陣営4機に統一。ゲーム・報酬・SE不変。既存Workerの新素材SHA検証を維持し、互換性のあるfumblez-home.mjs変更をPages先行許可に加えた。最新候補aa66ca8d99e60cd96ad5e1e4677d91bdac46ec28、CI [{"id":48259682953,"status":"queued","conclusion":null}]。実音声・位置の合成PCMブラウザ試験とユニット試験追加、全合格後のみ公開。実スマホ音声は未確認。本番main2c90461cのまま。手動対人戦保留。
 
+- 2026-12-09 入門ガイド＋メニューBGM候補aa66ca8d99e60cd96ad5e1e4677d91bdac46ec28、CI48259682953全4job（engine/browser/sound/worker）成功。PR #23をhead/base照合後squash merge成功、main d578859c0631d6956b2b17a02826e6ef634ec470。公開workflow確認時：[{"id":48261004276,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48261004297,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開完了・実スマホ確認は未確認。次はPages/Worker/account-smokeの成功確認。手動対人戦保留。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
