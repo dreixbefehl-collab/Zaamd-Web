@@ -1,0 +1,52 @@
+import {normalizeDraft} from './arena-entry.mjs';
+import {completeTeam,seededRandom,simulate} from './engine.mjs';
+import {profileFields} from '../player-account.mjs';
+export const STREAK_RANK_KEY='fumblez-streak-rank-v1';
+export const streakKey=id=>'fumblez-streak-v1:'+id;
+const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
+const empty=()=>({best:0,bestTeam:null,current:0,team:null,pending:null,last:null});
+const publicState=s=>({best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed}:null,last:s.last});
+const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+// Server commits a single pending opponent and outcome before revealing its seed.
+// A pending battle can only be resumed, settled once, or forfeited by ending the run.
+export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID()}={}){
+ const mode=input?.mode,keys=mode==='start'?['action','mode','team']:mode==='finish'?['action','mode','id']:['action','mode'];
+ if(!input||!['ranking','read','start','next','finish','end'].includes(mode)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))return fail(400,'invalid_input');
+ if(mode==='ranking'){
+  const ranks=await tx.get(STREAK_RANK_KEY)??{};
+  const rows=players.filter(p=>Number.isSafeInteger(ranks[p.id]?.best)&&ranks[p.id].best>0).sort((a,b)=>ranks[b.id].best-ranks[a.id].best||ranks[a.id].at-ranks[b.id].at||a.id.localeCompare(b.id));
+  return ok({top:rows.slice(0,10).map((p,i)=>({rank:i+1,name:p.name,icon:profileFields(p).icon,streak:ranks[p.id].best}))});
+ }
+ if(!actor||!players.some(p=>p.id===actor.id))return fail(403,'forbidden');
+ const key=streakKey(actor.id),s=await tx.get(key)??empty();
+ if(mode==='read')return ok(publicState(s));
+ if(mode==='end'){s.team=null;s.current=0;s.pending=null;s.last=null;await tx.put(key,s);return ok(publicState(s));}
+ if(mode==='finish'){
+  if(s.last?.id===input.id&&typeof input.id==='string')return ok(publicState(s));
+  if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
+  const {winner,id:matchId}=s.pending;
+  s.pending=null;s.last={id:matchId,winner};
+  if(winner==='white'){
+   s.current++;
+   if(s.current>s.best){s.best=s.current;s.bestTeam=structuredClone(s.team);const ranks=await tx.get(STREAK_RANK_KEY)??{};ranks[actor.id]={best:s.best,at:now};await tx.put(STREAK_RANK_KEY,ranks);}
+  }else{s.current=0;s.team=null;}
+  await tx.put(key,s);return ok(publicState(s));
+ }
+ if(mode==='start'){
+  if(s.team||s.pending)return fail(409,'streak_active');
+  try{s.team=completeTeam(normalizeDraft(input.team),seededRandom(random()));}catch(e){return fail(400,e.message);}
+  s.current=0;s.last=null;
+ }else{
+  if(!s.team)return fail(409,'streak_inactive');
+  if(s.pending)return ok(publicState(s));
+ }
+ const seed=random();
+ const match=simulate([],s.team,{seed});
+ s.pending={id:id(),seed,winner:match.winner??null};
+ await tx.put(key,s);return ok(publicState(s));
+}
+export async function deleteStreak(tx,id){
+ await tx.delete(streakKey(id));
+ const ranks=await tx.get(STREAK_RANK_KEY)??{};
+ if(Object.hasOwn(ranks,id)){delete ranks[id];await tx.put(STREAK_RANK_KEY,ranks);}
+}
