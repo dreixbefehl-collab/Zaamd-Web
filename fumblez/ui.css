@@ -194,3 +194,6 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 .rule-hit{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.rule-hit .rule-card{width:65px}.rule-hit .rule-result{flex:1 1 100px}
 .rule-big{display:block;text-align:center;color:#ff8080;font-size:23px;margin:5px}
 @media(min-width:600px){.rule-board{max-width:440px;margin:auto}.rule-neighbors{max-width:440px;margin:auto}}
+
+/* Beginner-first RULE: keep the first examples large and the dice comparison legible. */
+.rule-intro-pair .rule-card{flex:0 1 40%;max-width:124px}.rule-intro-effect .rule-card{width:92px;flex:none}.rule-intro-effect .rule-stat{font-size:15px;font-weight:700;flex:1;min-width:0}.rule-intro-cycle .rule-count-win{gap:5px}.rule-intro-cycle .rule-count-win strong{font-size:12px;white-space:nowrap}.rule-intro-cycle .rule-die{width:clamp(21px,7vw,29px)}.rule-intro-cycle .rule-dice{gap:2px}
