@@ -423,6 +423,16 @@ try{
   await mp.locator('#rearMusicPlay').click();
   assert.equal(await audio.evaluate(el=>el.paused),false);
   assert.match(await mp.locator('#rearMusicState').textContent(),/STREET FLOWER/);
+  await mp.evaluate(()=>{let hidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});window.testVisibility=v=>{hidden=v;document.dispatchEvent(new Event('visibilitychange'))};});
+  const retained=await audio.getAttribute('src');
+  await mp.evaluate(()=>window.testVisibility(true));assert.equal(await audio.evaluate(el=>el.paused),true);
+  assert.equal(await mp.evaluate(k=>localStorage.getItem(k),BGM_KEY),'on');
+  await mp.evaluate(()=>window.testVisibility(false));assert.equal(await audio.evaluate(el=>el.paused),false);
+  assert.equal(await audio.getAttribute('src'),retained);
+  await mp.evaluate(()=>window.dispatchEvent(new Event('pagehide')));assert.equal(await audio.evaluate(el=>el.paused),true);
+  await mp.evaluate(()=>window.dispatchEvent(new Event('pageshow')));assert.equal(await audio.evaluate(el=>el.paused),false);
+  await mp.locator('#rearMusicPlay').click();await mp.evaluate(()=>{window.testVisibility(true);window.testVisibility(false)});assert.equal(await audio.evaluate(el=>el.paused),true);
+  await mp.locator('#rearMusicPlay').click();
   await mode.selectOption('all');
   assert.equal(await audio.evaluate(el=>el.loop),false);
   await audio.dispatchEvent('ended');
