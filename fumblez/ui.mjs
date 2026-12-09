@@ -515,7 +515,7 @@ function syncStreakEditor(){
  $('start').disabled=streakBusy||!streakState;$('start').textContent=streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
  streakEnd.hidden=!active;streakEnd.disabled=streakBusy;
  streakImport.hidden=active;streakBest.hidden=active||!streakState?.bestTeam;streakImport.disabled=streakBusy||!streakState;streakBest.disabled=streakBusy;
- streakRetry.hidden=!!streakState;streakRetry.disabled=streakBusy;$('menuBack').disabled=streakBusy;editorSwitch.disabled=streakBusy;
+ streakRetry.hidden=!!streakState&&!streakMessage;streakRetry.disabled=streakBusy;$('menuBack').disabled=streakBusy;editorSwitch.disabled=streakBusy;
 }
 function applyStreak(data){streakState=data;streakMessage='';if(data.team)drafts.streak=structuredClone(data.team);}
 async function readStreak(){
