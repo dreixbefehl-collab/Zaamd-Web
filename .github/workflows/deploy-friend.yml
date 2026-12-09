@@ -134,7 +134,6 @@ jobs:
           if grep -q '"FUMBLEZ_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
             node fumblez/stage.mjs /tmp/fumblez-release --assets-only
             cp -- *.mp3 /tmp/fumblez-release/
-            python3 tools/import-novel-bgm.py /tmp/fumblez-release
             mkdir -p /tmp/fumblez-release/community-bgm
             unzip -j Zaamd_Community_BGM.zip 'community-01.mp3' -d /tmp/fumblez-release/community-bgm
             verified=no
