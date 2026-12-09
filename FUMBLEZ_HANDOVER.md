@@ -230,6 +230,9 @@
 
 - 2026-12-10 r11 CI起動修正：専用回帰workflowのpush対象に fix/fumblez-streak-copy-label を追加。PR33最新head c6f3cd876d96a5beb9ca1c5094760d640504050a。CI [{"id":48429068700,"name":"Fumblez engine regression","status":"queued","conclusion":null}]。未合格・未公開。合格後のみ統合。
 
+
+- 2026-12-10 r11文言修正 PR33 head c6f3cd876d96a5beb9ca1c5094760d640504050a、CI48429068700有効4job（browser/worker/engine/sound）全成功、対象外2job skip。head/baseおよびmain一致確認後squash merge成功、main 85d64bb03337358a64220c1b9a9bb2f1db5c658e。本番workflow [{"id":48431738879,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48431738917,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48431738802,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages/Worker/本番smoke確認までは公開完了未確認。Android実機未確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
