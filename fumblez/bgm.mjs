@@ -11,11 +11,7 @@ export const BATTLE_TRACKS=Object.freeze([
  {"title":"Heavy Metal Strategy","file":"../9Heavy Metal Strategy.mp3"},
  {"title":"Tactical Velocity","file":"../10Tactical Velocity.mp3"},
  {"title":"Doubt","file":"../11Doubt.mp3 （リミックス） (Remastered).mp3"},
- {"title":"Final Tactical Maneuver","file":"../12Final Tactical Maneuver.mp3"},
- {"title":"Unit Deployment","file":"../novel-bgm/unit-deployment.mp3"},
- {"title":"War Room Protocol","file":"../novel-bgm/war-room-protocol.mp3"},
- {"title":"Unit Lockdown","file":"../novel-bgm/unit-lockdown.m4a"},
- {"title":"Tactical Aftermathematical End","file":"../novel-bgm/tactical-aftermathematical-end.m4a"}
+ {"title":"Final Tactical Maneuver","file":"../12Final Tactical Maneuver.mp3"}
 ]);
 export function shuffleTracks(random=Math.random,previous=null){
  const tracks=BATTLE_TRACKS.slice();
