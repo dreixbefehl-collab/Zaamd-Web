@@ -96,6 +96,13 @@ try{
 
  const reg=await good(post('/account-api/register',{name:'アリーナ検証騎士',password:'arena local test 123',agreed:true}));
  const member=reg.cookie.split(';')[0],opponent=await guest(),viewer=await guest();
+ // Actual public presence API and roster: registered Fumblez user and anonymous spectator.
+ await good(post('/rear-presence',{status:'fumblez_edit'},member));
+ const rosterPulse=(await good(post('/rear-presence',{status:'waiting'},viewer))).body;
+ assert.equal(rosterPulse.roster.find(x=>x.name==='アリーナ検証騎士').status,'fumblez_edit');
+ await good(post('/rear-presence',{status:'fumblez_watch'},opponent));
+ const watchedRoster=(await good(post('/rear-presence',{status:'waiting'},viewer))).body.roster;
+ assert.ok(watchedRoster.some(x=>x.guest&&x.status==='fumblez_watch'));
  assert.equal((await arena('')).status,401);
  assert.equal((await post('/arena-api',{action:'current'},viewer,'https://example.invalid')).status,403);
  assert.deepEqual(await current(viewer),{active:false});

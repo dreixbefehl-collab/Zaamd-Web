@@ -36,10 +36,101 @@ test('all 22 original cards decode at exact size and battle loads original image
   console.log('Verified 22 original card images; all 16 live battle card images loaded.');
  }finally{await page.close();}
 });
+test('Fumblez actual presence client reports menu, editor, battle, return and watch; roster renders each label',async()=>{
+ const {withPresence,STATUS_LABELS,validVisitStatus,presenceInterval,visitState}=await import('../rear-line-presence.mjs');
+ const {rearLinePreviewPage}=await import('../rear-line-preview.mjs');
+ const expected={fumblez:'FUMBLEZ滞在中',fumblez_edit:'FUMBLEZ編成中',fumblez_battle:'FUMBLEZ対戦中',fumblez_watch:'FUMBLEZ観戦中'};
+ for(const [status,label] of Object.entries(expected)){
+  assert.equal(STATUS_LABELS[status],label);assert.equal(validVisitStatus(status),true);assert.equal(presenceInterval(status,true,0),120000);
+  assert.equal(visitState({id:'p',lastActive:1},{p:{at:1000,status}},2000).status,status);
+  assert.equal(visitState({id:'p',lastActive:1},{p:{at:1000,status}},302000).status,'offline');
+ }
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const pulses=[];const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  const composed=(watch=false)=>withPresence(template.replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1">'),true);
+  await page.route(base+'/fumblez',r=>r.fulfill({contentType:'text/html',body:composed()}));
+  await page.route(base+'/fumblez-watch',r=>r.fulfill({contentType:'text/html',body:composed(true)}));
+  await page.route(base+'/rear-presence',r=>{pulses.push(r.request().postDataJSON().status);return r.fulfill({json:{ok:true}});});
+  await page.addInitScript(()=>{localStorage.setItem('zaamd-web.bgm.v1','off');localStorage.setItem('fumblez.se','off');});
+  await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
+  const waitPulse=async status=>{await page.waitForFunction(()=>true);for(let i=0;i<120&&pulses.at(-1)!==status;i++)await new Promise(r=>setTimeout(r,100));assert.equal(pulses.at(-1),status);};
+  await waitPulse('fumblez');
+  await page.locator('#menuCpu').click();await waitPulse('fumblez_edit');
+  await page.locator('#start').click();await page.locator('#pause').click();await waitPulse('fumblez_battle');
+  await page.locator('#exit').click();await waitPulse('fumblez_edit');
+  await page.locator('#menuBack').click();await waitPulse('fumblez');
+  await page.goto(base+'/fumblez-watch');await waitPulse('fumblez_watch');
+  const player={name:'Test',icon:'guest',comment:'test',wins:0,losses:0,net:0,online:true,status:'fumblez',title:null};
+  await page.route(base+'/rear-line',r=>r.fulfill({contentType:'text/html',body:rearLinePreviewPage([player])}));
+  await page.goto(base+'/rear-line');
+  assert.equal(await page.locator('#onlineRoster small').textContent(),expected.fumblez);
+  await page.locator('#onlineRoster .profile-open').click();
+  for(const [status,label] of Object.entries(expected)){
+   await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[p]})),{...player,status});
+   assert.equal(await page.locator('#onlineRoster small').textContent(),label);
+   assert.equal(await page.locator('#profileStatus').textContent(),label);
+   assert.ok(await page.locator('#onlineRoster .roster-details').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+test('card picker defaults to original card art, confirms or cancels, preserves limits and saves simple mode',async()=>{
+ for(const viewport of [{width:320,height:520},{width:393,height:780}]){
+  const page=await browser.newPage({viewport,reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(base+'/index.html');
+   const pick=(slot,kind)=>page.locator('[data-pick-slot="'+slot+'"][data-pick-kind="'+kind+'"]');
+   const dialog=page.locator('#teamPicker'),grid=page.locator('#teamPickerGrid');
+   assert.equal(await page.locator('#cardPickerMode').getAttribute('aria-pressed'),'true');
+   assert.equal(await pick(0,'machine').count(),1);
+   await pick(0,'machine').click();
+   assert.equal(await grid.locator('.picker-card').count(),8);
+   assert.equal(await grid.locator('img').count(),8);
+   assert.equal(await grid.locator('[data-card-id=knight]').count(),1);
+   assert.ok(await dialog.evaluate(d=>{const r=d.getBoundingClientRect();return r.width<=innerWidth&&r.height<=innerHeight&&d.scrollWidth<=d.clientWidth+1;}));
+   await grid.locator('[data-card-id=knight]').click();
+   assert.equal(await page.locator('#teamPickerDetail img').count(),3);
+   assert.ok(await page.locator('#teamPickerConfirm').isVisible());
+   assert.ok(await page.locator('#teamPickerConfirm').evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight));
+   await page.locator('#teamPickerBack').click();
+   await grid.locator('[data-card-id=knight]').click();
+   await page.locator('#teamPickerConfirm').click();
+   assert.equal(await dialog.isVisible(),false);
+   assert.match(await pick(0,'machine').textContent(),/騎/);
+   await pick(1,'machine').click();assert.equal(await grid.locator('[data-card-id=knight]').isDisabled(),true);
+   assert.match(await grid.locator('[data-card-id=knight]').textContent(),/使用上限/);
+   await page.locator('#teamPickerClose').click();
+   await pick(0,'pilot').click();
+   assert.equal(await grid.locator('.picker-card').count(),12);
+   await grid.locator('[data-card-id=bull]').click();
+   await page.locator('#teamPickerConfirm').click();assert.match(await pick(0,'pilot').textContent(),/ブル・キル/);
+   await pick(1,'pilot').click();assert.equal(await grid.locator('[data-card-id=bull]').isDisabled(),true);
+   await page.locator('#teamPickerClose').click();
+   for(const slot of [1,2,3]){await pick(slot,'machine').click();await grid.locator('[data-card-id=guard]').click();await page.locator('#teamPickerConfirm').click();}
+   await pick(0,'machine').click();assert.equal(await grid.locator('[data-card-id=guard]').isDisabled(),true);await page.locator('#teamPickerClose').click();
+   await page.locator('#simplePickerMode').click();
+   assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'knight');
+   await page.reload();
+   assert.equal(await page.locator('#simplePickerMode').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('#slots .slot').first().locator('select').nth(1).inputValue(),'bull');
+   await page.locator('#cardPickerMode').click();await pick(0,'pilot').click();await page.locator('#teamPickerRandom').click();
+   assert.match(await pick(0,'pilot').textContent(),/RANDOM/);
+   await page.reload();assert.equal(await page.locator('#cardPickerMode').getAttribute('aria-pressed'),'true');
+   assert.match(await pick(0,'machine').textContent(),/騎/);
+   assert.deepEqual(errors,[]);
+  }finally{await page.close();}
+ }
+});
+
 test('mobile editor preserves explicit selections, rejects duplicates and invalid allocations; battle stays fixed',async()=>{
  for(const viewport of [{width:320,height:520},{width:360,height:740},{width:393,height:780},{width:853,height:384}]){
   const page=await browser.newPage({viewport,reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');
   const slots=page.locator('#slots .slot');assert.equal(await slots.count(),4);
   await slots.nth(0).locator('select').nth(0).selectOption('knight');
@@ -187,6 +278,7 @@ test('Large special dice callouts flash once per newly settled or converted spec
 test('Soldier and Guard selectable three times on either team, fourth blocked',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
  try{
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');
   const slots=page.locator('#slots .slot');
   for(const [side,machine] of [['white','soldier'],['black','guard']]){
@@ -217,6 +309,7 @@ test('ARENA editor automatically loads saved team and isolates CPU edits',async(
    if(request.mode!=='read')entry={...entry,team:request.team??entry.team,ready:request.mode==='enable'?true:request.mode==='disable'?false:entry.ready,revision:entry.revision+1};
    await route.fulfill({json:entry});
   });
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');
   await page.locator('#menuCpu').click();
   const slot=page.locator('#slots .slot').first().locator('select').first();
@@ -318,6 +411,7 @@ test('spectator NICE updates allowance and latest icon without resizing board',a
 test('mobile RULE and original CARD LIST open, enlarge and preserve edited team',async()=>{
  const page=await browser.newPage({viewport:{width:320,height:580}});
  try{
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');
   const slot=page.locator('#slots .slot').first().locator('select').first();
   await slot.selectOption('guard');
@@ -419,6 +513,7 @@ test('official Fumblez menu separates local CPU, registered team and reference s
  try{
   await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
   await page.route('**/arena-api',async route=>{requests++;await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(requests,0);
   assert.match(await page.locator('#ruleGuideHint').textContent(),/まずはルールを見てみよう！/);
@@ -485,6 +580,7 @@ test('TEAM EDIT imports both CPU drafts, autosaves nested settings and isolates 
   await page.addInitScript(s=>localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify(s)),saved);
   await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
   await page.route('**/arena-api',async route=>{const q=route.request().postDataJSON();calls.push(q);if(q.mode==='save')entry={...entry,team:q.team,revision:entry.revision+1};await route.fulfill({json:entry});});
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');await page.locator('#menuCpu').click();assert.equal(await page.locator('#cpuTeamImport').isVisible(),false);
   await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
@@ -526,6 +622,7 @@ test('TEAM EDIT keeps failed autosaves and flushes latest changes before menu na
    }
    await route.fulfill({json:entry});
   });
+  await page.addInitScript(()=>{if(localStorage.getItem('fumblez.picker-mode.v1')===null)localStorage.setItem('fumblez.picker-mode.v1','simple');});
   await page.goto(base+'/index.html');await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
   const first=page.locator('#slots .slot').first().locator('select').first();
@@ -553,7 +650,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261209-r6')versioned.add(name);
+   if(url.searchParams.get('v')==='20261209-r7')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -561,7 +658,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r6');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r7');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
