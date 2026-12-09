@@ -3,7 +3,15 @@ export const BATTLE_TRACKS=Object.freeze([
  {title:'Fumblez2',file:'../Fumblez2.mp3'},
  {title:'Fumblez3',file:'../Fumblez3.mp3'},
  {title:'Fumblez4',file:'../Fumblez4.mp3'},
- {title:'ベビ・インスト',file:'../community-bgm/community-01.mp3'}
+ {title:'ベビ・インスト',file:'../community-bgm/community-01.mp3'},
+ {"title":"Overdriven Riffs","file":"../5Overdriven Riffs.mp3"},
+ {"title":"Target Lock","file":"../6Target Lock.mp3"},
+ {"title":"Target Lock2","file":"../7Target Lock2.mp3"},
+ {"title":"Commander's Gambit","file":"../8Commander's Gambit.mp3"},
+ {"title":"Heavy Metal Strategy","file":"../9Heavy Metal Strategy.mp3"},
+ {"title":"Tactical Velocity","file":"../10Tactical Velocity.mp3"},
+ {"title":"Doubt","file":"../11Doubt.mp3 （リミックス） (Remastered).mp3"},
+ {"title":"Final Tactical Maneuver","file":"../12Final Tactical Maneuver.mp3"}
 ]);
 export function shuffleTracks(random=Math.random,previous=null){
  const tracks=BATTLE_TRACKS.slice();

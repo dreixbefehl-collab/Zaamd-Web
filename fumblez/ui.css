@@ -223,3 +223,27 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 .guide-nav button{min-height:44px;font-weight:700}
 .guide-secondary{display:block;width:100%;margin:10px 0 0;min-height:36px;background:transparent;color:#e8d6aa;font-size:13px}
 @media(max-height:480px){.guide-panel{padding:8px}.guide-title{margin:5px 0}.guide-visual{margin:3px 0}.guide-message{margin:5px 0 8px}.guide-visual .rule-card img{max-height:100px}}
+
+/* Keep Japanese guide headings in deliberate semantic lines, never a dangling ぞ！. */
+.guide-title-line{display:block;line-break:strict;text-wrap:balance}
+.guide-message{line-break:strict;text-wrap:balance}
+#ruleGuideHint{line-break:strict;text-wrap:balance}
+
+/* Teach the term before its example; make dice COUNT, not pip values, the visual cue. */
+.guide-definition{width:100%;margin:0 0 3px;display:grid;gap:3px;font-size:13px;line-height:1.5;text-wrap:balance}
+.guide-definition strong{font-size:18px;color:#f3d38a}
+.guide-dice-choices{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.guide-dice-group{min-width:0;display:grid;justify-items:center;align-content:center;gap:5px;padding:6px 3px;border:1px solid #756347;border-radius:7px;background:#302b29}
+.guide-dice-label{font-size:16px;line-height:1.1;color:#f4dfad}
+.guide-dice-group .rule-dice{gap:2px}
+.guide-dice-group .rule-die{width:clamp(17px,5.6vw,26px)}
+.guide-matchups{display:grid;gap:5px;width:100%;max-width:390px}
+.guide-match-row{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:4px}
+.guide-match-head{font-size:13px;line-height:1.1}
+.guide-winner{background:#1d3429;border-color:#69b287}
+.guide-loser{background:#2b282e;border-color:#6e6572}
+.guide-win-label,.guide-match-arrow{color:#9de8b0}
+.guide-lose-label{color:#d2c6ce}
+.guide-match-row .guide-dice-group{padding:5px 3px;gap:3px}
+.guide-match-row .guide-dice-group .rule-die{width:clamp(17px,5.2vw,24px)}
+.guide-match-row .guide-dice-label{font-size:14px}
