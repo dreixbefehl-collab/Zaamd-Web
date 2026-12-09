@@ -323,6 +323,30 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   await page.locator('#openRule').click();
   assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
   assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
+  const sections=page.locator('#referenceContent details');
+  assert.equal(await sections.count(),8);
+  assert.equal(await sections.first().locator('.rule-board .rule-card').count(),16);
+  assert.equal(await page.locator('.rule-diagrams').count(),8);
+  for(let i=0;i<8;i++){
+   const section=sections.nth(i);
+   if(!await section.evaluate(n=>n.open))await section.locator('summary').click();
+   assert.ok(await section.locator('.rule-figure').count()>0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'section '+i+' overflows');
+   if(existsSync(resolve(root,'cards/manifest.json'))){
+    const imgs=section.locator('.rule-card img');
+    for(const img of await imgs.all()){
+     await img.scrollIntoViewIfNeeded();
+     await img.evaluate(async n=>{await n.decode();if(!n.naturalWidth)throw Error('missing rule image '+n.src);});
+    }
+   }
+  }
+  assert.equal(await sections.nth(1).locator('.rule-neighbor.shared').count(),3);
+  assert.equal(await sections.nth(2).locator('.rule-token').count(),10);
+  assert.equal(await sections.nth(3).locator('.rule-count-win').count(),3);
+  assert.equal(await sections.nth(6).locator('.rule-cross').count(),1);
+  assert.match(await sections.nth(7).textContent(),/自動保存/);
+  if(await sections.nth(6).evaluate(n=>n.open))await sections.nth(6).locator('summary').click();
+
   await page.locator('#referenceContent summary').filter({hasText:'騎の変形'}).click();
   assert.match(await page.locator('#referenceContent details[open]').last().textContent(),/使用不能/);
   await page.locator('#referenceBack').click();assert.equal(await slot.inputValue(),'guard');
