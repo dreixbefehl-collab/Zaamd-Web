@@ -383,7 +383,7 @@ for(const [side,label] of [['white','自分の編成'],['black','CPUの編成']]
   let next;
   try{next=normalizeDraft(drafts[side]);}catch(e){entryMessage='CPU戦の編成を確認してください：'+e.message;refreshEntryPanel();return;}
   let same=false;try{same=JSON.stringify(next)===JSON.stringify(normalizeDraft(drafts.arena));}catch{}
-  if(same){entryMessage='同じ編成です。';refreshEntryPanel();return;}
+  if(same){if(entryDirty())queueAutosave();return;}
   drafts.arena=structuredClone(next);
   renderEditor();save();
  };
@@ -461,7 +461,7 @@ async function toggleEntry(mode){
 }
 $('entryEnable').onclick=()=>void toggleEntry('enable');
 $('entryDisable').onclick=()=>void toggleEntry('disable');
-$('entryRefresh').onclick=()=>entry?void flushAutosave():void entryAction('read');
+$('entryRefresh').onclick=()=>entry&&entryDirty()?void flushAutosave():void entryAction('read');
 // Do not silently lose unsynchronized or invalid changes on a full page exit.
 window.addEventListener('beforeunload',e=>{
  if(menuMode==='team'&&entryDirty()){e.preventDefault();e.returnValue='';}
@@ -507,7 +507,7 @@ $('menuBack').onclick=async()=>{
  leavingTeam=true;refreshEntryPanel();
  const ok=await flushAutosave();
  leavingTeam=false;refreshEntryPanel();
- if(ok)showMenu();else window.scrollTo(0,document.body.scrollHeight);
+ if(ok||!entry)showMenu();else window.scrollTo(0,document.body.scrollHeight);
 };$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
 if(watchMode)startWatch();else{renderEditor();if(menuEnabled)showMenu();else if(entryEnabled)showEditor('team');}
 function startWatch(){
