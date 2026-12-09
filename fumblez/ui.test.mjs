@@ -360,6 +360,44 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
  }finally{await page.close();}
 });
+test('TEAM EDIT imports both CPU drafts, keeps RANDOM and nested settings, and writes only on explicit save',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}}),calls=[];
+ const white=[{machine:'knight',pilot:'arts',forms:[0,10,0],formDice:[[10,0,0],[0,10,0],[0,0,10]],target:[3,2,1,0]},{},{},{}];
+ const black=[{machine:'guard',pilot:'gil',dice:[2,3,5],target:[1,0,3,2]},{machine:'soldier',pilot:'bull'},{},{}];
+ const saved={black,white};let entry={version:1,ready:true,team:[{machine:'king'},{},{},{}],revision:1,updatedAt:0};
+ try{
+  await page.addInitScript(s=>localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify(s)),saved);
+  await page.route('**/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">')});});
+  await page.route('**/arena-api',async route=>{const q=route.request().postDataJSON();calls.push(q);if(q.mode==='save')entry={...entry,team:q.team,revision:entry.revision+1};await route.fulfill({json:entry});});
+  await page.goto(base+'/index.html');await page.locator('#menuCpu').click();assert.equal(await page.locator('#cpuTeamImport').isVisible(),false);
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  const first=page.locator('#slots .slot').first();
+  await page.locator('#importCpuWhite').click();
+  assert.equal(await first.locator('select').first().inputValue(),'knight');
+  assert.equal(await first.locator('select').nth(1).inputValue(),'arts');
+  assert.equal(await page.locator('#slots .slot').nth(1).locator('select').first().inputValue(),'');
+  assert.equal(calls.length,1);assert.equal(entry.team[0].machine,'king');
+  await first.locator('summary').click();
+  assert.equal(await first.locator('input[aria-label="騎：形態配分 弐式"]').inputValue(),'10');
+  assert.equal(await first.locator('select').nth(2).inputValue(),'3,2,1,0');
+  page.once('dialog',d=>d.dismiss());await page.locator('#importCpuBlack').click();
+  assert.equal(await first.locator('select').first().inputValue(),'knight');
+  page.once('dialog',d=>d.accept());await page.locator('#importCpuBlack').click();
+  assert.equal(await first.locator('select').first().inputValue(),'guard');
+  assert.equal(calls.length,1);
+  await page.locator('#entrySave').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='編成は保存済みです。');
+  assert.equal(calls.length,2);assert.equal(calls[1].mode,'save');assert.deepEqual(calls[1].team,black.map(s=>{const {machine,pilot,target,dice}=s;return Object.fromEntries(Object.entries({machine,pilot,target,dice}).filter(([,v])=>v!==undefined));}));
+  assert.equal(entry.ready,true);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v1'))),saved);
+  await page.locator('#importCpuWhite').click();
+  await first.locator('select').nth(1).selectOption('jake');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v1'))),saved);
+  page.once('dialog',d=>d.accept());await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>document.getElementById('entryStatus').dataset.ready==='true');
+  assert.equal(await first.locator('select').first().inputValue(),'guard');assert.equal(entry.ready,true);
+ }finally{await page.close();}
+});
 test('staged cross-origin Pages assets load under exact Worker CSP with same-origin account API',{skip:!existsSync('/tmp/fumblez-site/fumblez/cards/manifest.json')},async()=>{
  const {fumblezPage}=await import('../fumblez-page.mjs');
  const template=await readFile(resolve(root,'index.html'),'utf8');
