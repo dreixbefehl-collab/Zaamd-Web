@@ -212,12 +212,12 @@ test('uncapped healing exceeds 650 and stress tests recovery-heavy teams without
 });
 
 import {BATTLE_TRACKS,shuffleTracks,createBattleBgm,readMenuMusic,MENU_DEFAULT,SHARED_BGM_KEY,MENU_HANDOFF_KEY} from './bgm.mjs';
-test('Fumblez battle music uses all seventeen tracks and no adjacent repeat',()=>{
+test('Fumblez battle music uses all thirteen tracks and no adjacent repeat',()=>{
  const rng=seededRandom(17);
- assert.equal(BATTLE_TRACKS.length,17);assert.ok(BATTLE_TRACKS.some(t=>t.title==='ベビ・インスト'));
- const zaamdFiles=["../5Overdriven Riffs.mp3","../6Target Lock.mp3","../7Target Lock2.mp3","../8Commander's Gambit.mp3","../9Heavy Metal Strategy.mp3","../10Tactical Velocity.mp3","../11Doubt.mp3 （リミックス） (Remastered).mp3","../12Final Tactical Maneuver.mp3","../novel-bgm/unit-deployment.mp3","../novel-bgm/war-room-protocol.mp3","../novel-bgm/unit-lockdown.m4a","../novel-bgm/tactical-aftermathematical-end.m4a"];
+ assert.equal(BATTLE_TRACKS.length,13);assert.ok(BATTLE_TRACKS.some(t=>t.title==='ベビ・インスト'));
+ const zaamdFiles=["../5Overdriven Riffs.mp3","../6Target Lock.mp3","../7Target Lock2.mp3","../8Commander's Gambit.mp3","../9Heavy Metal Strategy.mp3","../10Tactical Velocity.mp3","../11Doubt.mp3 （リミックス） (Remastered).mp3","../12Final Tactical Maneuver.mp3"];
  assert.deepEqual(BATTLE_TRACKS.slice(5).map(t=>t.file),zaamdFiles);
- assert.ok(!BATTLE_TRACKS.some(t=>/street flower/i.test(t.title+' '+t.file)));
+ assert.ok(!BATTLE_TRACKS.some(t=>/street flower|novel-bgm|Dawn After the War/i.test(t.title+' '+t.file)));
  let previous=null;
  for(let i=0;i<40;i++){const list=shuffleTracks(rng,previous);assert.equal(new Set(list.map(t=>t.file)).size,BATTLE_TRACKS.length);assert.notEqual(list[0].file,previous);previous=list.at(-1).file;}
  const callbacks={}, played=[];
