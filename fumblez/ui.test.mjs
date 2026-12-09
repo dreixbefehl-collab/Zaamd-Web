@@ -4,6 +4,7 @@ import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
+import {BATTLE_TRACKS} from './bgm.mjs';
 import {resolve,extname,sep} from 'node:path';
 const root=resolve('fumblez');
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp'};
@@ -454,7 +455,7 @@ test('official menu inherits real top audio position and preference, keeps menu 
   const menu=(await readFile(resolve(root,'index.html'),'utf8')).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">');
   await page.route(base+'/rear-home',route=>route.fulfill({contentType:'text/html',body:home}));
   await page.route(base+'/fumblez',route=>route.fulfill({contentType:'text/html',body:menu}));
-  await page.route('**/*.mp3',route=>route.fulfill({status:200,contentType:'audio/wav',body:wav}));
+  await page.route(/\.(mp3|m4a)(?:\?.*)?$/i,route=>route.fulfill({status:200,contentType:'audio/wav',body:wav}));
   await page.goto(base+'/rear-home');
   await page.evaluate(async()=>{
    localStorage.setItem('zaamd-web.bgm.v1','on');
@@ -469,7 +470,7 @@ test('official menu inherits real top audio position and preference, keeps menu 
   await page.locator('#bgmToggle').click();assert.equal(await audio.evaluate(a=>a.paused),true);assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'off');
   await page.locator('#bgmToggle').click();await page.waitForFunction(()=>!document.getElementById('battleBgm').paused);
   await page.locator('#menuCpu').click();await page.locator('#start').click();
-  assert.equal(await audio.evaluate(a=>a.loop),false);assert.match(await audio.getAttribute('src'),/Fumblez[1-4]\.mp3$|community-01\.mp3$/);
+  assert.equal(await audio.evaluate(a=>a.loop),false);const awaitedBattleSource=await audio.getAttribute('src');assert.ok(BATTLE_TRACKS.some(t=>t.file===awaitedBattleSource));
   await page.locator('#exit').click();assert.match(await audio.getAttribute('src'),/community-04\.mp3$/);assert.equal(await audio.evaluate(a=>a.loop),true);
   await page.waitForFunction(()=>!document.getElementById('battleBgm').paused&&document.getElementById('battleBgm').currentTime>=2.9);
  }finally{await page.close();}
