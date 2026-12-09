@@ -218,6 +218,8 @@
 
 - 2026-12-10 r9ミッション検証互換修正候補1583beeabe9a9708e4c104031f414793a483ed81、CI48399557481有効5job全成功（mission-replay-compat/worker/browser/sound/engine、site-volumeは対象外skip、前r9の同試験成功済）。PR31 head/base照合後squash merge成功、main a74320613263f8ea6b1d07acddc727f8de5a667c。本番workflow [{"id":48402293169,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48402293069,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":48402292920,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null}]。Worker/Pages/mission gateと本番smoke完了まで公開完了未確認。Android実機未確認。
 
+- 2026-12-10 r9互換修正main a74320613263f8ea6b1d07acddc727f8de5a667c、Pages48402293069・Worker48402293169 deploy/account-smoke・Mission05 gate48402292920全成功、本番公開確認済。Android実機BGM停止確認は未実施。ユーザー要望：FUMBLEZ CPU戦連勝記録。r10候補 eb8a0d159d57e7ab3568aec1aa319ae19d90b78d PR #32 CI [{"id":48404146610,"status":"in_progress","conclusion":null}]。CPU編成上部に現在連勝・最高連勝・通算勝利・勝率・戦数勝敗、勝利/敗北結果に連勝/最高、新記録ならNEW RECORD。localStorage fumblez.cpu.record.v1、個人端末ブラウザ記録、完走CPU戦のみ集計、敗北で連勝0、中断・ARENA観戦は集計しない。過去結果復元なし、サーバー通信増なし、TEAM EDIT非表示、盤面寸法維持。r10未公開。全有効job合格後merge/Pages/Worker本番smoke。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
