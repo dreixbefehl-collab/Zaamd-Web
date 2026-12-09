@@ -432,6 +432,10 @@ $('exit').onclick=()=>{stop();$('battle').hidden=true;$('editor').hidden=false;d
 let entry=null,entryBusy=false,entryMessage='',entryTask=null,saveTimer=null,leavingTeam=false;
 const entryEnabled=document.body.dataset.arenaEntry==='1';
 const menuEnabled=document.body.dataset.fumblezMenu==='1';
+// Reuse the existing Worker-rewritten HOME destination, without duplicating URL rules.
+const homeSource=document.querySelector('#app > header > a');
+const menuHome=homeSource.cloneNode(true);menuHome.id='menuHomeLink';menuHome.textContent='HOMEへ戻る';menuHome.setAttribute('aria-label','交流サイトのホームへ戻る');
+const menuHomeRow=el('div','menu-home-row');menuHomeRow.append(menuHome);$('fumblezMenu').append(menuHomeRow);
 let menuMode='cpu',referenceReturn='editor';
 const editorSwitch=el('button','gold');editorSwitch.id='editorSwitch';editorSwitch.type='button';
 const editorNav=el('nav','reference-nav');editorNav.setAttribute('aria-label','編成画面の切り替え');editorNav.hidden=!menuEnabled||!entryEnabled;editorNav.append(editorSwitch);$('editor').querySelector('.reference-nav').before(editorNav);
