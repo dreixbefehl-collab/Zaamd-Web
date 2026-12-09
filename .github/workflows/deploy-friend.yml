@@ -162,12 +162,15 @@ jobs:
             const response=await page.goto('https://zaamd-friend.zaamd-support.workers.dev/fumblez',{waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(response.status(),200);
             await page.locator('#fumblezMenu').waitFor({state:'visible',timeout:20000});
-            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r4');
+            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261209-r5');
             const audio=page.locator('#battleBgm');
             assert.match(await audio.getAttribute('src'),/Dawn.*After.*the.*War/);
             await page.locator('#ruleGuideHint').tap();
             assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
-            for(let i=0;i<3;i++)await page.locator('#guideNext').tap();
+            await page.locator('#guideNext').tap();
+            assert.deepEqual(await page.locator('.guide-title-line').allTextContents(),['それぞれのパイロットには','効果があるぞ！']);
+            await page.locator('#guideNext').tap();
+            await page.locator('#guideNext').tap();
             assert.match(await page.locator('#referenceContent').textContent(),/サイコロジャンケンだ！/);
             await page.locator('#guideNext').tap();
             await page.locator('#guideNext').tap();
@@ -175,7 +178,7 @@ jobs:
             assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
             assert.equal(await page.locator('#slots .slot').count(),4);
             await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return a.readyState>=2&&!a.paused},{},{timeout:20000});
-            console.log('Verified live Fumblez revision 20261209-r4, beginner RULE and playing menu BGM on mobile viewport.');
+            console.log('Verified live Fumblez revision 20261209-r5, beginner RULE and playing menu BGM on mobile viewport.');
           }finally{await browser.close();}
           JS
       - name: Verify deployed room backend
