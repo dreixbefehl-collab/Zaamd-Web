@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r10';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r10';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r11';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r11';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r10';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r11';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261210-r10';
+document.documentElement.dataset.fumblezUi='20261210-r11';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -491,7 +491,7 @@ const streakStats=el('strong',null,'連勝 0 ／ 最高 0');streakStats.id='stre
 const streakInfo=el('p',null,'CPUは毎戦ランダム。自分のチームは固定。編成変更で連勝終了。');const streakStatus=el('p');streakStatus.id='streakStatus';streakStatus.setAttribute('role','status');
 const streakActions=el('div','entry-actions');
 const makeStreakButton=(id,label)=>{const b=el('button',null,label);b.id=id;b.type='button';streakActions.append(b);return b;};
-const streakImport=makeStreakButton('streakImport','CPU編成を読み込む'),streakBest=makeStreakButton('streakBest','最高記録の編成'),streakEnd=makeStreakButton('streakEnd','連勝終了・編成変更'),streakRetry=makeStreakButton('streakRetry','再読み込み');
+const streakImport=makeStreakButton('streakImport','CPU BATTLEの自分の編成をコピー'),streakBest=makeStreakButton('streakBest','最高記録の編成'),streakEnd=makeStreakButton('streakEnd','連勝終了・編成変更'),streakRetry=makeStreakButton('streakRetry','再読み込み');
 streakPanel.append(streakStats,streakInfo,streakStatus,streakActions);cpuRecordPanel.after(streakPanel);
 try{drafts.streak=normalizeDraft(JSON.parse(localStorage.getItem('fumblez.streak.draft.v1')));}catch{drafts.streak=structuredClone(drafts.white);}
 async function streakRequest(mode,extra={}){
