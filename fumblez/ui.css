@@ -154,3 +154,8 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 @media(prefers-reduced-motion:reduce){.dice-callout-pop{animation:dice-call-fade var(--call-time,680ms) linear both}@keyframes dice-call-fade{0%,72%{opacity:1}100%{opacity:0}}}
 
 .dice-callout[data-side="black"]{grid-column:1;grid-row:1}.dice-callout[data-side="white"]{grid-column:2;grid-row:1}
+
+.cpu-team-import{margin:6px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px}
+.cpu-team-import h2{font-size:13px;margin:0 0 6px}
+.cpu-team-import p{font-size:11px;margin:5px 0 0}
+.cpu-team-import .entry-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
