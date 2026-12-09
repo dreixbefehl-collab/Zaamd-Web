@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r9';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r9';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r10';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r10';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r9';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r10';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261210-r9';
+document.documentElement.dataset.fumblezUi='20261210-r10';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -26,6 +26,41 @@ function syncSe(){se.setEnabled(seEnabled);$('seToggle').textContent=seEnabled?'
 $('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se',seEnabled?'on':'off');}catch{}syncSe();if(seEnabled)se.unlock('settle');};
 syncSe();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+// Personal completed CPU battle records; never record ARENA broadcasts.
+const cpuRecordKey='fumblez.cpu.record.v1';
+const emptyCpuRecord=()=>({wins:0,losses:0,streak:0,best:0});
+function readCpuRecord(){
+ try{const v=JSON.parse(localStorage.getItem(cpuRecordKey));if(v&&['wins','losses','streak','best'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&v.streak<=v.best&&v.best<=v.wins&&v.wins+v.losses<Number.MAX_SAFE_INTEGER)return {wins:v.wins,losses:v.losses,streak:v.streak,best:v.best};}catch{}
+ return emptyCpuRecord();
+}
+let cpuRecord=readCpuRecord(),recordSaved=true,recorded=false;
+const cpuRecordPanel=el('section','cpu-record');cpuRecordPanel.id='cpuRecord';cpuRecordPanel.setAttribute('aria-label','CPU戦の個人記録');
+const recordValues=Object.fromEntries([['streak','連勝中'],['best','最高連勝'],['wins','通算勝利'],['rate','勝率']].map(([key,label])=>{const n=el('div','cpu-record-stat'),value=el('strong');value.id='cpuRecord-'+key;n.append(el('small',null,label),value);cpuRecordPanel.append(n);return [key,value];}));
+const recordHint=el('small','cpu-record-hint');cpuRecordPanel.append(recordHint);
+$('editor').querySelector('.reference-heading').after(cpuRecordPanel);
+const resultRecord=el('small','cpu-result-record');resultRecord.id='cpuResultRecord';resultRecord.hidden=true;$('survivors').after(resultRecord);
+function renderCpuRecord(){
+ const games=cpuRecord.wins+cpuRecord.losses;
+ for(const k of ['streak','best','wins'])recordValues[k].textContent=String(cpuRecord[k]);
+ recordValues.rate.textContent=games?(100*cpuRecord.wins/games).toFixed(1)+'%':'—';
+ recordHint.textContent=games+'戦 '+cpuRecord.wins+'勝 '+cpuRecord.losses+'敗・'+(recordSaved?'このブラウザに保存':'保存できません');
+}
+function recordCpuResult(winner){
+ if(recorded||!['white','black'].includes(winner))return;
+ recorded=true;
+ // Read the latest saved result before adding one, while retaining in-memory
+ // progress when localStorage is blocked.
+ if(recordSaved)cpuRecord=readCpuRecord();
+ const previousBest=cpuRecord.best;
+ if(winner==='white'){cpuRecord.wins++;cpuRecord.streak++;cpuRecord.best=Math.max(cpuRecord.best,cpuRecord.streak);}
+ else{cpuRecord.losses++;cpuRecord.streak=0;}
+ try{localStorage.setItem(cpuRecordKey,JSON.stringify(cpuRecord));recordSaved=true;}catch{recordSaved=false;}
+ renderCpuRecord();
+ resultRecord.textContent=(winner==='white'&&cpuRecord.best>previousBest?'NEW RECORD！ ':'')+'連勝 '+cpuRecord.streak+' ／ 最高 '+cpuRecord.best;
+ resultRecord.hidden=false;
+}
+renderCpuRecord();
+window.addEventListener('storage',e=>{if(e.key===cpuRecordKey||e.key===null){cpuRecord=readCpuRecord();recordSaved=true;renderCpuRecord();}});
 const blank=()=>Array.from({length:4},()=>({}));
 const key='fumblez.cpu.drafts.v1';
 let drafts={black:blank(),white:blank(),arena:blank()},editing='white';
@@ -396,7 +431,7 @@ function render(frame){
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
-function stop(){clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
+function stop(){resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
@@ -408,7 +443,7 @@ function next(t){
  }else if(frame.kind==='silence'){bgm.stop();se.stop();render(frame);}
  else{state=applyFrame(state,frame);render(frame);for(const cue of frameSounds(frame,previousFrame))se.play(cue);}
  previousFrame=frame;
- if(frame.kind==='finish'){bgm.stop();
+ if(frame.kind==='finish'){bgm.stop();recordCpuResult(state.winner);
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
  $('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
@@ -425,7 +460,7 @@ function begin(black,white){
  let candidate;
  try{const seed=crypto.getRandomValues(new Uint32Array(1))[0];candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
- stop();se.unlock();bgm.start();match=candidate;state=initialPlayback(match.configs);
+ stop();recorded=false;se.unlock();bgm.start();match=candidate;state=initialPlayback(match.configs);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
  revealed=new Set();setupBoard();render();iterator=fullPlayback(match,matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -476,6 +511,7 @@ function entryDirty(){
 }
 function refreshEntryPanel(){
  const teamMode=entryEnabled&&menuMode==='team';
+ cpuRecordPanel.hidden=teamMode;
  $('arenaEntry').hidden=!teamMode;
  cpuImport.hidden=!teamMode;
  for(const b of Object.values(importButtons))b.disabled=!entry||leavingTeam;
