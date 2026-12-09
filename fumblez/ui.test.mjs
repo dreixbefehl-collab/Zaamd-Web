@@ -328,6 +328,12 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
    assert.equal(await guide.locator('.guide-title').textContent(),titles[i]);
    assert.equal(await guide.getAttribute('data-step'),String(i+1));
    assert.equal(await page.locator('#referenceContent details').count(),0);
+   if(i===1){
+    assert.match(await guide.locator('.guide-definition').textContent(),/攻撃値＝攻撃の威力/);
+    assert.ok(await guide.evaluate(n=>n.querySelector('.guide-definition').getBoundingClientRect().bottom<=n.querySelector('.rule-intro-effect').getBoundingClientRect().top));
+   }
+   if(i===2)assert.deepEqual(await guide.locator('.guide-dice-choices .guide-dice-group').evaluateAll(nodes=>nodes.map(n=>[Number(n.dataset.diceCount),n.querySelectorAll('.rule-die').length])),[[1,1],[2,2],[3,3]]);
+   if(i===3)assert.deepEqual(await guide.locator('.guide-match-row:not(.guide-match-head)').evaluateAll(nodes=>nodes.map(n=>[Number(n.querySelector('.guide-winner').dataset.diceCount),Number(n.querySelector('.guide-loser').dataset.diceCount)])),[[3,2],[2,1],[1,3]]);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.ok(await page.evaluate(()=>{const r=document.querySelector('.guide-nav').getBoundingClientRect();return r.bottom<=innerHeight+1;}),'guide next button below screen '+i);
    if(i<titles.length-1)await page.locator('#guideNext').click();
