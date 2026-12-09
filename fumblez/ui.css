@@ -223,3 +223,8 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 .guide-nav button{min-height:44px;font-weight:700}
 .guide-secondary{display:block;width:100%;margin:10px 0 0;min-height:36px;background:transparent;color:#e8d6aa;font-size:13px}
 @media(max-height:480px){.guide-panel{padding:8px}.guide-title{margin:5px 0}.guide-visual{margin:3px 0}.guide-message{margin:5px 0 8px}.guide-visual .rule-card img{max-height:100px}}
+
+/* Keep Japanese guide headings in deliberate semantic lines, never a dangling ぞ！. */
+.guide-title-line{display:block;line-break:strict;text-wrap:balance}
+.guide-message{line-break:strict;text-wrap:balance}
+#ruleGuideHint{line-break:strict;text-wrap:balance}
