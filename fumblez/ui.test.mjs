@@ -327,7 +327,13 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/4人戦|4人対戦|4対4/);
   const sections=page.locator('#referenceContent details');
   assert.equal(await sections.count(),8);
-  assert.equal(await sections.first().locator('.rule-board .rule-card').count(),16);
+  assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','1','2','4','6','7']);
+  const intro=sections.first();
+  assert.equal(await intro.evaluate(n=>n.open),true);
+  assert.deepEqual(await intro.locator('figcaption').allTextContents(),['STEP 1　機体とパイロットを組み合わせよう！','STEP 2　パイロットにはそれぞれ能力があるぞ！','STEP 3　勝負はサイコロジャンケンだ！','STEP 4　4組を編成して相手チームに勝とう！','STEP 5　BATTLE START！']);
+  assert.match(await intro.textContent(),/ブルの能力＋50/);
+  assert.equal(await intro.locator('.rule-intro-cycle .rule-count-win').count(),3);
+  assert.equal(await intro.locator('.rule-board .rule-card').count(),16);
   assert.equal(await page.locator('.rule-diagrams').count(),8);
   for(let i=0;i<8;i++){
    const section=sections.nth(i);
@@ -342,9 +348,9 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
     }
    }
   }
-  assert.equal(await sections.nth(1).locator('.rule-neighbor.shared').count(),3);
-  assert.equal(await sections.nth(2).locator('.rule-token').count(),10);
-  assert.equal(await sections.nth(3).locator('.rule-count-win').count(),3);
+  assert.equal(await sections.nth(3).locator('.rule-neighbor.shared').count(),3);
+  assert.equal(await sections.nth(4).locator('.rule-token').count(),10);
+  assert.equal(await sections.nth(1).locator('.rule-count-win').count(),3);
   assert.equal(await sections.nth(6).locator('.rule-cross').count(),1);
   assert.match(await sections.nth(7).textContent(),/自動保存/);
   if(await sections.nth(6).evaluate(n=>n.open))await sections.nth(6).locator('summary').click();
