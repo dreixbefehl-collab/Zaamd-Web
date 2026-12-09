@@ -470,6 +470,80 @@ function cardSummary(c){
  if(c.kind==='pilot')return c.effect;
  return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で合計1機':c.limit+'枚まで');
 }
+// RULE uses real card art and HTML diagrams, not generated posters.
+// Examples illustrate the live auto-battle rules, not future manual PvP.
+function ruleCard(kind,id,form=0,dead=false){
+ const item=el('div','rule-card'+(dead?' rule-dead':''));
+ const name=kind==='pilot'?P[id]:M[id]+(id==='knight'?'・'+formNames[form]:'');
+ const img=el('img');img.alt=dead?'撃破済み '+name:name;img.loading='lazy';
+ img.src=dead?'./cards/card-back.webp':cardImage(kind==='pilot'?PILOT_PAGES[id]:MACHINE_PAGES[id][form]);
+ item.append(img,el('span',null,dead?'撃破':name));return item;
+}
+function ruleDice(faces){
+ const row=el('div','rule-dice');
+ for(const n of faces){
+  const die=el('span','rule-die'+(n===1?' rule-critical':n===6?' rule-fumble':''));die.setAttribute('aria-label',String(n));
+  for(const [x,y] of PIPS[n]){const dot=el('i');dot.style.left=x+'%';dot.style.top=y+'%';die.append(dot);}
+  row.append(die);
+ }
+ return row;
+}
+function ruleFigure(title){const f=el('figure','rule-figure');f.append(el('figcaption',null,title));return f;}
+function ruleNote(f,t){f.append(el('div','rule-note',t));}
+function ruleFlow(f,...steps){const row=el('div','rule-flow');steps.forEach((t,i)=>{if(i)row.append(el('span','rule-arrow','→'));row.append(el('span','rule-step',t));});f.append(row);}
+function ruleVersus(f,a,b,result){
+ const row=el('div','rule-versus');row.append(ruleDice(a),el('span','rule-vs','VS'),ruleDice(b),el('strong','rule-result',result));f.append(row);
+}
+function ruleDiagram(index){
+ const root=el('div','rule-diagrams');
+ const add=t=>{const f=ruleFigure(t);root.append(f);return f;};
+ if(index===0){
+  let f=add('4機体＋4人で1チーム');
+  const grid=el('div','rule-board');grid.append(el('div','rule-side black','BLACK / CPU'),el('div','rule-side white','WHITE / YOU'));
+  const black=[['bull','general'],['gil','guard'],['emperor','emperor'],['fan','soldier']];
+  const white=[['arkin','king'],['arts','knight'],['jake','guard'],['ray','officer']];
+  for(let i=0;i<4;i++)grid.append(ruleCard('pilot',black[i][0]),ruleCard('machine',black[i][1]),ruleCard('machine',white[i][1]),ruleCard('pilot',white[i][0]));
+  f.append(grid);ruleNote(f,'黒は左、白は右。中央が機体、外側がパイロット。');
+  f=add('遊び方');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
+ }else if(index===1){
+  let f=add('2段目の騎が使える能力（例）');
+  const grid=el('div','rule-neighbors');
+  [['bull','king','攻撃値＋50'],['arkin','knight','6 → 1（条件あり）'],['gil','guard','DF＋50'],['jake','soldier','範囲外']].forEach(([p,m,t],i)=>{
+   const row=el('div','rule-neighbor'+(i<3?' shared':'')+(i===1?' active':''));
+   row.append(el('span','rule-position',String(i+1)),ruleCard('machine',m),ruleCard('pilot',p),el('strong',null,t));grid.append(row);
+  });f.append(grid);ruleNote(f,'自分・直上・直下の生存パイロットを共有。4段目の能力は2段目には届かない。');
+  f=add('隣が撃破されたら');const row=el('div','rule-pair');row.append(ruleCard('pilot','bull',0,true),ruleCard('machine','king',0,true),ruleCard('machine','knight'),ruleCard('pilot','arkin'));f.append(row);ruleNote(f,'上の段が撃破されるとブルの＋50を失う。位置は詰めない。');
+  f=add('行動順');ruleFlow(f,'SPが高い','同SPなら上段','同段なら白');
+ }else if(index===2){
+  const f=add('10回分の配分：1個を3回・2個を3回・3個を4回');
+  const bag=el('div','rule-bag');[1,1,1,2,2,2,3,3,3,3].forEach(n=>bag.append(el('span','rule-token','×'+n)));f.append(bag);
+  ruleFlow(f,'シャッフル','1回ずつ使用','10回で再抽選');ruleNote(f,'例：3個 → 1個 → 2個 …。出目ではなく、振る個数を設定する。');
+  const k=add('騎は4組の設定');ruleFlow(k,'形態の配分','形態ごとのダイス配分');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));k.append(row);
+ }else if(index===3){
+  let f=add('ダイス個数の三すくみ（双方6なし）');
+  const cycle=el('div','rule-cycle');for(const [a,b] of [[3,2],[2,1],[1,3]]){const r=el('div','rule-count-win');r.append(el('strong',null,a+'個'),el('span',null,'勝ち ＞'),el('span',null,b+'個'));cycle.append(r);}f.append(cycle);
+  f=add('同じ個数なら合計が小さい方が勝ち');ruleVersus(f,[2,3],[4,5],'左の勝ち（5 ＜ 9）');ruleVersus(f,[2,4],[3,3],'あいこ（6 ＝ 6）');
+  f=add('Critical / Fumble');ruleVersus(f,[1,3],[2,6],'左の勝ち・攻撃値＋50');ruleVersus(f,[6],[6,4],'双方Fumble → 振り直し');
+  f=add('出目変換は元の出目から一度だけ');const row=el('div','rule-versus');row.append(ruleDice([6,6,6]),el('span','rule-vs','→'),ruleDice([1,1,1]),el('strong','rule-result','アーキン：＋150'));f.append(row);ruleNote(f,'変換した1をファンが再変換することはない。');
+ }else if(index===4){
+  const f=add('実効SPの計算例');
+  const row=el('div','rule-stat-pair');row.append(ruleCard('machine','general'),el('div','rule-stat','将：SP8 / DF50\nDF差100 → SP＋2\n実効SP10'),ruleCard('machine','knight'),el('div','rule-stat','騎：SP3 / DF150\n実効SP3'));f.append(row);
+  ruleNote(f,'DF差50ごとに低DF側の実効SP＋1。基本の行動順は変わらない。');
+  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7','命中判定 3＋3＋1個');ruleVersus(g,[2,3,4],[2],'6なし → 攻撃続行');const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
+ }else if(index===5){
+  let f=add('通常攻撃の計算例');ruleFlow(f,'攻撃値300','Critical＋50','相手DF −100');const n=el('strong','rule-big','250 ダメージ');f.append(n);
+  f=add('HP50でも本来のダメージを表示');ruleFlow(f,'HP 50','−250','HP 0');ruleNote(f,'直接ダメージはDFを無視。HP0で撃破、回復は初期HPを超えても有効。');
+  f=add('皇帝の能力は直後に発動');const row=el('div','rule-hit');row.append(ruleCard('pilot','emperor'),el('div','rule-stat','相手にダメージ\n↓\n自分のHP＋50'));f.append(row);
+ }else if(index===6){
+  let f=add('戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
+  f=add('弐式でダメージを受けた例');const g=el('div','rule-pair');g.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight',0));f.append(g);
+  const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');
+ }else if(index===7){
+  let f=add('ARENAに出場するまで');ruleFlow(f,'PLAYER登録','TEAM EDIT','出撃準備 ON');ruleNote(f,'編成は自動保存。オンライン中に抽選対象になる。');
+  f=add('観戦の流れ');ruleFlow(f,'編成公開','30秒で予想','自動戦闘');ruleNote(f,'予想しなくても観戦可能。CPU戦は報酬なし。');
+ }
+ return root;
+}
 function openReference(kind){
  referenceReturn=$('fumblezMenu').hidden?'editor':'menu';$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
  $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
@@ -477,7 +551,7 @@ function openReference(kind){
  const area=$('referenceContent');area.replaceChildren();
  if(kind==='rule'){
   area.append(el('p',null,'FUMBLEZ — 4対4の自動チームバトル'));
-  RULE_SECTIONS.forEach(([name,paragraphs],i)=>{const section=el('details');section.open=i===0;section.append(el('summary',null,name));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+  RULE_SECTIONS.forEach(([name,paragraphs],i)=>{const section=el('details');section.open=i===0;section.append(el('summary',null,name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
  }else{
   area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
   for(const type of ['pilot','machine']){
