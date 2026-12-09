@@ -92,7 +92,7 @@ try{
  await black.getByText("相手の手番",{exact:true}).waitFor();
  await white.evaluate(()=>{if(!busy&&game?.battle?.revision===1)void run("status")});await white.getByText("自分の手番",{exact:true}).waitFor();
  assert.deepEqual(await white.evaluate(()=>observedEffects.filter(x=>x.revision===2).map(x=>x.kind)),["move"],"confirmed opponent move must animate exactly once");assert.equal(rooms[code].game.battle.deadline-rooms[code].game.battle.startedAt,90000);assert.ok(Date.now()>=rooms[code].game.battle.startedAt);
- assert.equal(await white.evaluate(()=>document.getElementById("music").volume),.24);
+ assert.equal(await white.evaluate(()=>document.getElementById("music").volume),.45);
  assert.equal(await white.evaluate(()=>document.getElementById("music").src),await black.evaluate(()=>document.getElementById("music").src),"remote clients select the same room BGM");
  assert.equal(await white.evaluate(()=>document.getElementById("music").loop),false);
  const at=page=>page.evaluate(()=>({start:musicStart,room:musicRoom,afterMute:musicAt(musicRoom,400),atStart:musicAt(musicRoom,0),count:trackDurations.length}));
