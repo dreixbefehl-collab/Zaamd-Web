@@ -1,5 +1,5 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r9';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r9';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
