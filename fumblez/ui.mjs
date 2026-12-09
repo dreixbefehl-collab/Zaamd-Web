@@ -370,6 +370,27 @@ let menuMode='cpu',referenceReturn='editor';
 // Worker HTML during the assets-first rollout.
 $('arenaEntry').innerHTML='<h2>ARENA 出撃準備</h2><p id="entryStatus" role="status">登録状態を確認中…</p><p>保存したチームは、次回も自動で表示されます。出撃準備 ON のとき、オンライン中に自動出場の候補になります。</p><p id="entryDirty" role="status"></p><div class="entry-actions entry-simple"><button id="entrySave" type="button" disabled>編成を保存</button><button id="entryEnable" class="gold" type="button" disabled>保存して出撃準備 ON</button><button id="entryDisable" type="button" hidden disabled>出撃準備 OFF</button><button id="entryRefresh" type="button" hidden>再試行</button></div><p><a id="entryArenaLink" href="/arena">ARENAへ</a></p>';
 $('entryArenaLink').href=location.origin+'/arena';
+// Copy the configured CPU editor draft, not the randomly completed battle.
+// Use a separate clone and never send a write request until explicit save.
+const cpuImport=el('section','cpu-team-import');
+cpuImport.id='cpuTeamImport';cpuImport.hidden=true;
+const importActions=el('div','entry-actions');
+const importButtons={};
+for(const [side,label] of [['white','自分の編成'],['black','CPUの編成']]){
+ const b=el('button',null,label);b.type='button';b.id=side==='white'?'importCpuWhite':'importCpuBlack';importActions.append(b);importButtons[side]=b;
+ b.onclick=()=>{
+  if(menuMode!=='team'||!entry||entryBusy)return;
+  let next;
+  try{next=normalizeDraft(drafts[side]);}catch(e){entryMessage='CPU戦の編成を確認してください：'+e.message;refreshEntryPanel();return;}
+  let same=false;try{same=JSON.stringify(next)===JSON.stringify(normalizeDraft(drafts.arena));}catch{}
+  if(same){entryMessage='同じ編成です。';refreshEntryPanel();return;}
+  if(entryDirty()&&!confirm('編集中の内容をCPU戦の編成に置き換えますか？'))return;
+  drafts.arena=structuredClone(next);
+  renderEditor();entryMessage='CPU戦の'+label+'を読み込みました。保存するまでは登録編成に反映されません。';refreshEntryPanel();
+ };
+}
+cpuImport.append(el('h2',null,'CPU BATTLEから読み込む'),importActions,el('p',null,'未指定の項目はRANDOMのまま読み込みます。'));
+$('editor').insertBefore(cpuImport,$('slots'));
 function entryDirty(){
  if(!entry)return false;
  try{return JSON.stringify(normalizeDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
@@ -377,6 +398,8 @@ function entryDirty(){
 function refreshEntryPanel(){
  const teamMode=entryEnabled&&menuMode==='team';
  $('arenaEntry').hidden=!teamMode;
+ cpuImport.hidden=!teamMode;
+ for(const b of Object.values(importButtons))b.disabled=!entry||entryBusy;
  $('slots').inert=teamMode&&(!entry||entryBusy);
  $('reset').disabled=teamMode&&(!entry||entryBusy);
  $('menuBack').disabled=teamMode&&entryBusy;
