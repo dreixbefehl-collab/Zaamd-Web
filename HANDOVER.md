@@ -1831,3 +1831,6 @@
 
 
 - 2026-12-09 r7公開成功確認。main 5f95a51c083a2e8b9f23eefbc548c4a83d254373（PR #28）、Pages構文不具合のみ48e67c05ab32041c17a3c93095d092d73d966858で修復。Pages48279373938成功、Worker48279235650 deploy/account-smoke成功、Mission05 gate48279235645 全3job成功。カード選択・簡易表示保存、FUMBLEZ活動状態4種類を公開済み。実スマホでの目視はユーザー確認待ち。
+
+
+- 2026-12-09 ユーザー実機所感：CPU BATTLEからTEAM EDITへ直接移動できないと不便。r8候補 24cf3e9d03b9b2650a0a253fb80286cffc82ff29 PR #29、CI [{"id":48283113592,"status":"in_progress","conclusion":null}]。両編成上部にTEAM EDITへ/CPU BATTLEへボタン、TEAMからの移動は既存flushAutosaveを共用し未保存が残る通信失敗時は離脱阻止。CPU白黒・登録編成は独立、既存明示コピー維持、勝手に上書きしない。旧HTML対応動的nav追加、キャッシュr8更新、320pxブラウザ試験（双方向、失敗再試行、白黒保存・出撃ON維持）、実公開試験追加。r7は公開済み。r8未公開、全4有効job成功後merge、Pages/Worker公開確認。実スマホ未確認。
