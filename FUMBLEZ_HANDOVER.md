@@ -192,6 +192,8 @@
 
 - 2026-12-09 音量統一候補CI48273377566のsite-volumeはfriend-ui.test.mjs:101で曲長配列0件（期待9件）のため失敗。追加CIに本番と同じffprobe/ friend-bgm-build.mjsによる曲長生成が抜けていた。音量assertは通過済み。候補a07f31bcf89ccda171cb17ede19ecc003e23a84dで準備工程を追加、試験基準は維持。新CI [{"id":48273831316,"status":"in_progress","conclusion":null}]、全5job合格未確認、未公開。main 802ba88de維持。
 
+- 2026-12-09 BGM45%統一候補a07f31bcf89ccda171cb17ede19ecc003e23a84d、CI48273831316全5job成功（browser、worker、sound、site-volume、engine）。PR #27 head/base確認後squash merge成功、main eb6e5d4c2ab6eab8a020f6dd55c036bd810611f6。本番workflow確認時：[{"id":48275045956,"name":"Test COMMUNITY (not public)","status":"in_progress","conclusion":null},{"id":48275045928,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48275045870,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48275046032,"name":"Deploy COMMUNITY","status":"in_progress","conclusion":null},{"id":48275045908,"name":"Deploy website","status":"in_progress","conclusion":null}]。公開完了未確認。Worker/Pages/COMMUNITY等の対象workflowと実URL試験を確認後に公開完了報告。実スマホ聴感は未確認。SE/セリフ、13曲構成は変更なし。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
