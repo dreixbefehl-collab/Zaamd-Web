@@ -1889,3 +1889,6 @@
 
 - 2026-12-10 ミッション報酬改行修正PR36 head 966e13c9f31fbecbf0af2f842bee3c0143a1d6c8、CI48555639863成功、main bc99480d5ad3d70bb5f8e0a6b1f8c6de46e2a1a4にsquash merge。Pages48558049998・Worker48558049938・Mission05 gate48558049890全成功、本番公開確認。Android実機は未確認。
 - ユーザー実機のLIVE MISSION観戦画面で無音・駒名なしの指摘。PR37 head 3e836bf9563adffbc99cbdf3659e4026fae11143（base bc99480d5ad3d70bb5f8e0a6b1f8c6de46e2a1a4）。rear-line-watch-page.mjs共有renderで本編の14種類の駒名とLv、合流/制圧時の両駒名を追加、狭い盤面に合わせたCSS。ミッション観戦のみに既存戦闘BGM8曲ランダム・音量.45・共通BGM/SE設定・音声開始ボタン・既存battle-effects.jsの効果音追加。盤面差分のみに基づき移動・変形・合流/制圧・駒増減を簡易判定するため、射撃/格闘等の正確な演出同期は未対応。初回/同一盤面にはSEなし。観戦終了・背景移行・ページ離脱時BGM停止。観戦者側再生で本人の音楽やゲーム進行は変更しない。既存WebSocketプロトコル/通信頻度/アカウントデータ/解禁ガード維持。friend-worker.jsは観戦専用CSPに既存SEスクリプトと音源の許可追加。専用ブラウザ回帰rear-line-watch-ui.test.mjsで名前全種・積層・4画面・実SEライブラリ読込・テスト音源再生・重複SE抑止・ON/OFF・終了停止・解禁ガードを検査予定。CI48558919822確認時queued。未合格・未merge・未公開、実Android未確認。全有効job合格後head/base照合、merge、Pages/Worker/本番smoke確認。
+
+
+- 2026-12-10 PR37 観戦改善CI48558919822：FUMBLEZブラウザ27件、報酬表示8面×4画面、sound/engine成功。専用観戦試験は駒名・積層・4画面・音声再生・SE重複抑止・切替・終了停止まで通過、最後の未解禁チェックで同一文書内hash遷移のため直前のMISSION CLEARが残り失敗（job149195891300ログ確認）。テストのみ修正、about:blank経由の完全遷移で解禁条件を再試験、PR37最新head 9e9f5ba5ddd6a5fe85b81afc196428c36fa345c1。新CI [{"id":48559769741,"status":"in_progress","conclusion":null,"name":"Fumblez engine regression"}]。未合格・未merge・未公開。全有効job成功後に統合。
