@@ -52,6 +52,6 @@ try{
  await page.locator('#watchBgmToggle').click();await page.waitForFunction(()=>!document.getElementById('watchBgm').paused);
  await send({...removed,result:'white'});assert.equal(await page.locator('#watchState').textContent(),'MISSION CLEAR');assert.equal(await page.locator('#watchBgm').evaluate(a=>a.paused),true);
  assert.deepEqual(errors,[]);
- await page.goto(origin+'/rear-mission-watch#'+id+',mission08');assert.match(await page.locator('#watchState').textContent(),/未解禁/);assert.equal(await page.locator('#watchBoard').isVisible(),false);assert.equal(await page.locator('#watchBgm').evaluate(a=>a.paused),true);
+ await page.goto('about:blank');await page.goto(origin+'/rear-mission-watch#'+id+',mission08');await page.waitForFunction(()=>document.getElementById('watchState').textContent.includes('未解禁'));assert.match(await page.locator('#watchState').textContent(),/未解禁/);assert.equal(await page.locator('#watchBoard').isVisible(),false);assert.equal(await page.locator('#watchBgm').evaluate(a=>a.paused),true);
  assert.ok(!watchPage.includes('id="watchBgm"'));console.log('Mission spectator: Japanese names, stack labels, 4 viewports, actual SE library, local BGM playback, no duplicate SE, mute, result stop and unlock guard passed');
 }finally{await browser.close();}
