@@ -181,7 +181,7 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
  assert.equal(wins.length,2);
  const p={id:'browser-player',name:'検証騎士',icon:'king',ownedIcons:['king']},store=new Map();
  const tx={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v)),delete:async k=>store.delete(k)};
- let seq=0,seeds=[42,wins[0],wins[1]],now=100;
+ let seq=0,seeds=[42,wins[0],wins[1],42,wins[0]],now=100;
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
  const errors=[],calls=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  let entry={version:1,ready:true,team:[{},{},{},{}],revision:1,updatedAt:0};
@@ -198,13 +198,15 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   assert.ok(await page.locator('#streakImport').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   assert.equal(await page.locator('#blackTab').isVisible(),false);assert.equal(await page.locator('#cpuRecord').isVisible(),false);
   await page.locator('#start').click();await page.locator('#battle').waitFor();
-  assert.equal(await page.locator('#exit').textContent(),'中断');await page.locator('#pause').click();await page.locator('#exit').click();
+  assert.equal(await page.locator('#exit').textContent(),'中断');assert.equal(await page.locator('#battleStreakEnd').isVisible(),true);assert.equal(await page.locator('#battleStreakEnd').textContent(),'編成へ');
+  for(const viewport of [{width:320,height:580},{width:360,height:740},{width:853,height:384}]){await page.setViewportSize(viewport);assert.ok(await page.locator('.controls').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().bottom<=innerHeight+1));}
+  await page.setViewportSize({width:360,height:740});await page.locator('#pause').click();await page.locator('#exit').click();
   assert.equal(await page.locator('#start').textContent(),'対戦を再開');assert.match(await page.locator('#streakStatus').textContent(),/中断/);
   assert.equal(calls.filter(c=>c.mode==='start').length,1);assert.equal(calls.filter(c=>c.mode==='finish').length,0);
   await page.locator('#start').click();await page.locator('#battle').waitFor();await page.locator('#speed').selectOption('4');
   await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
   assert.match(await page.locator('#cpuResultRecord').textContent(),/1連勝/);
-  assert.equal(await page.locator('#again').textContent(),'NEXT');assert.equal(await page.locator('#exit').textContent(),'編成へ');
+  assert.equal(await page.locator('#again').textContent(),'NEXT');assert.equal(await page.locator('#exit').textContent(),'中断');assert.equal(await page.locator('#battleStreakEnd').isVisible(),true);
   await page.locator('#again').click();await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
   assert.match(await page.locator('#cpuResultRecord').textContent(),/2連勝/);
   await page.locator('#exit').click();assert.equal(await page.locator('#slots').evaluate(e=>e.inert),true);
@@ -220,7 +222,10 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   await page.locator('#importStreakBest').click();await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み'&&document.getElementById('streakTeamImport').textContent.includes('最高2連勝の編成を読み込みました'));
   const {normalizeDraft}=await import('./arena-entry.mjs');assert.deepEqual(entry.team,normalizeDraft(fixed));assert.equal(entry.ready,true);
   await page.reload();await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
-  assert.match(await page.locator('#streakStats').textContent(),/最高 2/);assert.deepEqual(calls.filter(c=>c.mode==='start').length,1);assert.deepEqual(calls.filter(c=>c.mode==='next').length,1);assert.deepEqual(errors,[]);
+  assert.match(await page.locator('#streakStats').textContent(),/最高 2/);assert.equal(calls.filter(c=>c.mode==='start').length,1);assert.equal(calls.filter(c=>c.mode==='next').length,1);
+  await page.locator('#start').click();await page.locator('#battle').waitFor();await page.locator('#pause').click();await page.locator('#battleStreakEnd').click();
+  await page.waitForFunction(()=>!document.getElementById('slots').inert&&!document.getElementById('editor').hidden);
+  assert.match(await page.locator('#streakStats').textContent(),/連勝 0 ／ 最高 2/);assert.equal(await page.locator('#start').textContent(),'CHALLENGE START');assert.equal(calls.filter(c=>c.mode==='end').length,2);assert.equal(calls.filter(c=>c.mode==='finish').length,2);assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
 test('full browser match with reduced motion and rematch',async()=>{
@@ -778,7 +783,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261210-r12')versioned.add(name);
+   if(url.searchParams.get('v')==='20261210-r13')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -786,7 +791,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r12');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r13');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
