@@ -257,6 +257,9 @@
 
 - 2026-12-10 ユーザー追加要望：FUMBLEZ NEWSにあるTEAM EDIT等の説明はニュースでなくメニュー内のガイドへ移す、初心者にわかりやすく。PR40 head a7a149198a0901ffd5ce07e073d9e415d31f9bb7、PR39 branchをbaseにした積み上げ（r15）。メニューに常設GUIDE追加、CPU BATTLE・WIN STREAK・TEAM EDIT・ARENA・RULE・CARD LISTの目的/手順/各画面へのボタン。TEAM EDITは自動保存、CPU/最高連勝編成コピー、編成→出撃準備ON→オンライン抽選、ARENA開催条件/自動対戦/観戦だけ可、通常練習非放送、連勝固定/中断再開を説明。既存RULE入門図解は維持。fumblez-release-content.mjsの告知を短縮しGUIDEへ誘導、release.testとブラウザ検査追加。CI48568795453 in_progress、未合格/未merge/未公開。PR39中断修正優先：CI48567739312 browser/engine/sound成功、workerのみ確認中。PR39先にsquash mergeしWorker/Pages公開確認後、PR40は新mainへ正しく再base/retargetしてCI確認後merge。PR40をPR39 branchへ先にmergeしないこと。Android実機未確認。
 
+
+- 2026-12-10 PR39 WIN STREAK中断位置修正r14、CI48567739312全4有効job成功、main fed152e8cce548187df7515ff93524498f8ec18eにsquash merge完了。配信Worker48570573553・Pages48570573492 in_progress、Mission05 gate48570573487成功。公開完了未確認。PR40 GUIDE r15旧head a7a149198a0901ffd5ce07e073d9e415d31f9bb7 のbrowser/worker/sound成功確認。PR39のmainを親とし、ガイド変更9ファイルの既存blobを適用して新head 673d5c9201f692660fa068d10e33c7eaeb13cb58 を作成、PR40のheadをlease付き更新しbase mainへ変更。差分9ファイル・ahead1・mergeable確認。新CI48571002806 in_progress。r14配信完了確認後、r15の新head全有効job成功を確認してmerge/公開。Android実機未確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
