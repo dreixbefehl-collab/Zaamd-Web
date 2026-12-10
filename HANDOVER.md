@@ -1885,3 +1885,7 @@
 
 
 - 2026-12-10 r13 main d1a9a29f33ece4a6de22c65239ea32d0a3b82141、Pages48473413532・Worker48473413557・Mission05 gate48473413484全成功、本番公開完了。ユーザーがMISSION02結果画面で「CLEAR・報酬受取済」の末尾「済」だけ改行される不具合を画像で指摘。原因は報酬成功時にsmallからstrongを生成し、共通の巨大なCLEAR見出しCSSを継承すること。修正候補PR36 head 966e13c9f31fbecbf0af2f842bee3c0143a1d6c8：共通mission-reward-client.mjsで報酬欄smallを維持し、CLEAR重複を除去、「報酬受取済み」は小さめ、CHIP獲得時は独立したやや大きめの一行表示。通信エラー文は折返し可。報酬処理・ゲーム・保存データ変更なし。対象は報酬あり8ミッションすべて。ブラウザ回帰は各面の実CSSを使用し、320/360/393px幅と横長の4画面、0/最大報酬の2ケース、CLEAR重複なし、報酬1行、見出しより小さい、画面内、ボタン再有効化を確認する試験。CI48555639863確認時in_progress。合格・統合・公開未確認。実機未確認。
+
+
+- 2026-12-10 ミッション報酬改行修正PR36 head 966e13c9f31fbecbf0af2f842bee3c0143a1d6c8、CI48555639863成功、main bc99480d5ad3d70bb5f8e0a6b1f8c6de46e2a1a4にsquash merge。Pages48558049998・Worker48558049938・Mission05 gate48558049890全成功、本番公開確認。Android実機は未確認。
+- ユーザー実機のLIVE MISSION観戦画面で無音・駒名なしの指摘。PR37 head 3e836bf9563adffbc99cbdf3659e4026fae11143（base bc99480d5ad3d70bb5f8e0a6b1f8c6de46e2a1a4）。rear-line-watch-page.mjs共有renderで本編の14種類の駒名とLv、合流/制圧時の両駒名を追加、狭い盤面に合わせたCSS。ミッション観戦のみに既存戦闘BGM8曲ランダム・音量.45・共通BGM/SE設定・音声開始ボタン・既存battle-effects.jsの効果音追加。盤面差分のみに基づき移動・変形・合流/制圧・駒増減を簡易判定するため、射撃/格闘等の正確な演出同期は未対応。初回/同一盤面にはSEなし。観戦終了・背景移行・ページ離脱時BGM停止。観戦者側再生で本人の音楽やゲーム進行は変更しない。既存WebSocketプロトコル/通信頻度/アカウントデータ/解禁ガード維持。friend-worker.jsは観戦専用CSPに既存SEスクリプトと音源の許可追加。専用ブラウザ回帰rear-line-watch-ui.test.mjsで名前全種・積層・4画面・実SEライブラリ読込・テスト音源再生・重複SE抑止・ON/OFF・終了停止・解禁ガードを検査予定。CI48558919822確認時queued。未合格・未merge・未公開、実Android未確認。全有効job合格後head/base照合、merge、Pages/Worker/本番smoke確認。
