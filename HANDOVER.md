@@ -1905,3 +1905,6 @@
 
 
 - 2026-12-10 全盤面観戦改善PR38 main 7360a25a6bb739ce002480a5d2ccdbd3af780cec、Pages48563361765・FRIEND Worker48563361788・Mission05 gate48563361773全成功、本番公開完了確認。観戦者側で駒選択/範囲表示・BGM/SEを利用可能。ユーザー実機観戦は相手がいる時に確認予定、未確認。FUMBLEZ通常CPU/WIN STREAK非公開維持。
+
+
+- 2026-12-10 WIN STREAK中断再開で試合冒頭に戻る不具合（ユーザー報告）。旧UIは同じサーバー固定seedを再生するだけでcursor破棄、勝敗再抽選はされないが途中状態未復元。PR39 head 4a4d8ac60e14ecde98151f28f1c8e698fefffc15 base 7360a25a6bb739ce002480a5d2ccdbd3af780cec、r14。端末内にmatch ID付きcursor/reduced/versionを各frame保存（通信なし）、明示中断はサーバーcheckpoint APIへ単調増加cursorを保存して成功後編集画面へ。再開は同seedの既存frame列を無音でcursorまで再構築しHP/出目/撃破/変形/登場状態を復元、次frameから続行。seed/勝敗/ランキング計算不変。終了/確定時checkpoint削除、通信失敗時中断未完了表示。過去r13中断済みでcursor未記録の試合は過去位置復元不可、同seedのまま冒頭から。端末キャッシュ消去時は明示中断のサーバー位置から再開、強制終了後キャッシュも消去したケースは未保存位置復元不可。既存サーバーAPIに途中checkpoint追加、フレーム毎通信なし。CI48567739312 in_progress、未合格・未merge・未公開。中盤のHP/出目/撃破状態を明示中断・reload・local checkpoint削除後比較、サーバー巻戻し/別試合/別アカウント拒否、既存連勝/編成/観戦回帰を検査。全項目合格後統合・公開確認。
