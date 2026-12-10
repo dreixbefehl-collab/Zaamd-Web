@@ -13,11 +13,7 @@ export function fumblezNews(html,date,origin){
  const href=new URL('/fumblez',origin).href;
  return html.replace(marker,marker+`\n<details class="news" id="${NEWS_ID}"><summary><div class="meta"><time class="date" datetime="${date}">${dateLabel(date)}</time><span class="category">NEW GAME</span></div><h2>${title}</h2></summary><div class="detail">
  <p>鋼王騎帝 -ツァームド- の公式交流サイトに、新たなゲーム『FUMBLEZ（ファンブルズ）』が登場！ 4機体・4人のパイロットでチームを組み、ダイスで決まる自動カードバトルに挑もう。</p>
- <h3>CPU BATTLE</h3><p>自分とCPUの両チームを自由に編成。機体、パイロット、ダイス配分を組み合わせ、さまざまな戦術を研究できます。未指定の項目はランダムでもOK！</p>
- <h3>TEAM EDIT &amp; ARENA</h3><p>登録プレイヤーは出撃チームを保存して出撃準備をONにすると、オンライン時に自動放送の抽選対象になります。放送ではチームの編成を見て勝敗を予想したり、NICEで応援したりできます。</p>
- <p>CHIP・EXPECTとランキングは既存のEXPECT Z ARENAと共通。予想は任意で、観戦だけでも楽しめます。開催はオンライン人数や通信保護の状況によって制限されます。</p>
- <h3>RULE &amp; CARD LIST</h3><p>全22種類のカード画像とルールを閲覧できます。新たな戦闘BGMもSOUNDに追加！</p>
- <p>チームを編成し、あなたの戦術を見つけよう！</p><a class="link" href="${href}">FUMBLEZへ</a></div></details>`);
+ <p>練習・連勝挑戦・アリーナ出撃準備など、遊び方はFUMBLEZ内のGUIDEから確認できます。新たな戦闘BGMもSOUNDに追加！</p><a class="link" href="${href}">FUMBLEZへ</a></div></details>`);
 }
 export function fumblezLatest(html,date){
  if(!releaseDate(date))return html;
