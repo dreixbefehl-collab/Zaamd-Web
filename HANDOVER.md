@@ -1920,3 +1920,6 @@
 
 
 - PR40 r15最新head cc119ab5fd9b7561f263a4581425d65209be56ee、CI48575425879全4有効job（browser/engine/sound/worker）成功、head/base/main照合後squash merge成功、main b8e4582d084f4af67adc550b7625fdbdb014ad43。r14中断修正・GUIDE・NEWS簡略化・限定assets-first復旧を一括統合。本番workflow [{"id":48578027467,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48578027146,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48578027344,"name":"Deploy website","status":"queued","conclusion":null}]。Pages/Worker/gateおよび配信後smokeの成功確認までは公開未確定、Android実機未確認。
+
+
+- 2026-12-11 PR40 r15 main b8e4582d084f4af67adc550b7625fdbdb014ad43、Pages48578027344・Worker48578027146・Mission05 gate48578027467全成功、本番公開完了確認。WIN STREAK中断位置復元・常設GUIDE・ニュース簡略化を公開済み。修正前の中断位置は復元不能、Android実機はユーザー確認待ち。
