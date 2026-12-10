@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r14';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r14';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r15';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r15';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r14';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r15';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261210-r14';
+document.documentElement.dataset.fumblezUi='20261210-r15';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -872,12 +872,31 @@ function openDetailedRule(area){
  order.forEach((i,n)=>{const [name,paragraphs]=RULE_SECTIONS[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
  window.scrollTo(0,0);
 }
+function openMenuGuide(area){
+ $('referenceTitle').textContent='メニューガイド';
+ const intro=el('p','menu-guide-intro','何から遊べばいい？ 目的に合わせてメニューを選ぼう！');area.append(intro);
+ const cards=[
+ ['CPU BATTLE','練習・戦術研究','自分とCPUの編成を自由に決めて対戦。機体・パイロット・ダイス配分を試して、強い組み合わせを探そう。','まずはここで練習しよう！',()=>showEditor('cpu')],
+ ...(streakEnabled?[['WIN STREAK','連勝記録に挑戦','自分の編成を固定し、毎回ランダムなCPUと連戦。最高連勝はランキングに載り、その時の編成も保存されます。編成を変えると現在の連勝は終了します。','中断した対戦は途中から再開できます。',()=>showEditor('streak')]]:[]),
+ ['TEAM EDIT','アリーナに出場する準備','自分の出撃チームを作る場所。編成は自動保存されます。CPU BATTLEの自分の編成や、最高連勝時の編成もコピーできます。','① 編成を作る → ② 出撃準備をON → ③ オンライン中に抽選で出場',()=>showEditor('team')],
+ ['ARENA','試合を観戦・勝敗予想','出撃準備ONの登録者が2人以上、サイトに5人以上がオンラインなどの開催条件が揃うと、登録チーム同士が自動対戦します。出場者も操作不要。観戦だけでも楽しめます。','勝敗予想・NICEでの応援も可能。開催状況はARENAで確認。',()=>location.assign($('menuArena').href)],
+ ['RULE','ゲームのルールを学ぶ','カードの組み合わせやダイスの相性を図で確認。初めて遊ぶ人にもおすすめ。','入門ガイドと詳しいルールがあります。',()=>openReference('rule')],
+ ['CARD LIST','カードの能力を調べる','全22種類のカード画像を拡大して確認。機体やパイロットの能力を比較できます。','編成に迷ったらチェック！',()=>openReference('cards')]
+ ];
+ for(const [title,tag,body,note,go] of cards){
+  const card=el('section','menu-guide-card');card.append(el('h2',null,title),el('strong','menu-guide-tag',tag),el('p',null,body),el('p','menu-guide-note',note));
+  const button=el('button','gold',title+'へ ›');button.type='button';button.onclick=()=>{$('reference').hidden=true;if(title==='RULE'||title==='CARD LIST'){$('fumblezMenu').hidden=false;}go();};card.append(button);area.append(card);
+ }
+ area.append(el('p','menu-guide-foot','CPU BATTLEとWIN STREAKの練習中の試合は放送されません。ARENAは登録チームによる自動放送です。'));
+}
 function openReference(kind){
  referenceReturn=$('fumblezMenu').hidden?'editor':'menu';document.body.dataset.fumblezReferenceReturn=referenceReturn;$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
  $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
- $('referenceTitle').textContent=kind==='rule'?'RULE':'CARD LIST';
+ $('referenceTitle').textContent=kind==='menu-guide'?'メニューガイド':kind==='rule'?'RULE':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
- if(kind==='rule'){
+ if(kind==='menu-guide'){
+  openMenuGuide(area);
+ }else if(kind==='rule'){
   openRuleGuide(area);
  }else{
   area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
@@ -911,7 +930,7 @@ async function leaveEditor(destination){
  leavingTeam=false;refreshEntryPanel();
  if(ok||!entry)go();else window.scrollTo(0,document.body.scrollHeight);
 }
-$('menuBack').onclick=()=>void leaveEditor('menu');$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+$('menuBack').onclick=()=>void leaveEditor('menu');$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuGuide').onclick=()=>openReference('menu-guide');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
 if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMenuMusic();}else if(entryEnabled)showEditor('team');}
  // Mobile browsers may block autoplay on a new document. Retry on the first
  // permitted interaction without resetting the track or fighting battle audio.

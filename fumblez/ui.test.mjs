@@ -192,6 +192,7 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   await page.goto(base+'/index.html');
   await page.waitForFunction(()=>document.querySelector('#streakRanking').textContent.includes('まだ記録がありません'));
   assert.equal(await page.locator('#fumblezMenu').evaluate(e=>e.firstElementChild.id),'streakRanking');
+  await page.locator('#menuGuide').click();assert.equal(await page.locator('#referenceTitle').textContent(),'メニューガイド');assert.equal(await page.locator('.menu-guide-card').count(),6);assert.match(await page.locator('#referenceContent').textContent(),/自動保存/);assert.match(await page.locator('#referenceContent').textContent(),/出撃準備をON/);assert.match(await page.locator('#referenceContent').textContent(),/最高連勝時の編成/);assert.match(await page.locator('#referenceContent').textContent(),/練習中の試合は放送されません/);assert.ok(await page.locator('#referenceContent').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await page.getByRole('button',{name:'RULEへ ›',exact:true}).click();assert.equal(await page.locator('#ruleGuide').isVisible(),true);await page.locator('#referenceBack').click();assert.equal(await page.locator('#fumblezMenu').isVisible(),true);await page.locator('#menuGuide').click();await page.locator('#referenceBack').click();
   await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('#editorTitle').textContent(),'WIN STREAK');
   assert.equal(await page.locator('#streakImport').textContent(),'CPU BATTLEの自分の編成をコピー');
@@ -796,7 +797,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261210-r14')versioned.add(name);
+   if(url.searchParams.get('v')==='20261210-r15')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -804,7 +805,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r14');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r15');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();

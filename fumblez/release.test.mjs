@@ -16,7 +16,7 @@ test('launch composes a single news article and homepage link in correct order',
  const n=fumblezNews(news,date,origin),h=fumblezHomeLink(fumblezLatest(home,date),origin);
  assert.equal((n.match(/id="news-fumblez-launch"/g)||[]).length,1);
  assert.equal(fumblezNews(n,date,origin),n);
- assert.ok(n.includes('https://example.test/fumblez'));assert.ok(n.includes('datetime="'+date+'"'));
+ assert.ok(n.includes('https://example.test/fumblez'));assert.ok(n.includes('FUMBLEZ内のGUIDE'));assert.ok(!n.includes('<h3>TEAM EDIT'));assert.ok(n.includes('datetime="'+date+'"'));
  assert.ok(n.indexOf('news-fumblez-launch')<n.indexOf('news-expect-arena'));
  assert.ok(h.indexOf('class="title-art"')<h.indexOf('id="fumblezEntrance"'));
  assert.ok(h.indexOf('id="fumblezEntrance"')<h.indexOf('id="latestNews"'));
