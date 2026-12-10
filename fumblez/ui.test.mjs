@@ -187,7 +187,7 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
  let entry={version:1,ready:true,team:[{},{},{},{}],revision:1,updatedAt:0};
  try{
   await page.addInitScript(team=>{if(!localStorage.getItem('fumblez.streak.draft.v1'))localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(team));},fixed);
-  await page.route(base+'/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')});});
+  await page.route(base+'/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace(/<button id="menuGuide"[^>]*>[\s\S]*?<\/button>/,'').replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')});});
   await page.route(base+'/arena-api',async route=>{const input=route.request().postDataJSON();calls.push(input);if(input.action==='fumblez-entry'){if(input.mode==='save')entry={...entry,team:input.team,revision:entry.revision+1};await route.fulfill({json:entry});return;}const result=await streakRequest(tx,[p],p,input,++now,{random:()=>seeds.shift(),id:()=>String(++seq)});await route.fulfill({status:result.status,json:result.body});});
   await page.goto(base+'/index.html');
   await page.waitForFunction(()=>document.querySelector('#streakRanking').textContent.includes('まだ記録がありません'));
