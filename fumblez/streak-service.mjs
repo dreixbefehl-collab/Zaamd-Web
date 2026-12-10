@@ -5,13 +5,13 @@ export const STREAK_RANK_KEY='fumblez-streak-rank-v1';
 export const streakKey=id=>'fumblez-streak-v1:'+id;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const empty=()=>({best:0,bestTeam:null,current:0,team:null,pending:null,last:null});
-const publicState=s=>({best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed}:null,last:s.last});
+const publicState=s=>({best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed,...(s.pending.checkpoint?{checkpoint:s.pending.checkpoint}:{})}:null,last:s.last});
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 // Server commits a single pending opponent and outcome before revealing its seed.
 // A pending battle can only be resumed, settled once, or forfeited by ending the run.
 export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID()}={}){
- const mode=input?.mode,keys=mode==='start'?['action','mode','team']:mode==='finish'?['action','mode','id']:['action','mode'];
- if(!input||!['ranking','read','start','next','finish','end'].includes(mode)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))return fail(400,'invalid_input');
+ const mode=input?.mode,keys=mode==='start'?['action','mode','team']:mode==='finish'?['action','mode','id']:mode==='checkpoint'?['action','mode','id','cursor','reduced','version']:['action','mode'];
+ if(!input||!['ranking','read','start','next','finish','end','checkpoint'].includes(mode)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))return fail(400,'invalid_input');
  if(mode==='ranking'){
   const ranks=await tx.get(STREAK_RANK_KEY)??{};
   const rows=players.filter(p=>Number.isSafeInteger(ranks[p.id]?.best)&&ranks[p.id].best>0).sort((a,b)=>ranks[b.id].best-ranks[a.id].best||ranks[a.id].at-ranks[b.id].at||a.id.localeCompare(b.id));
@@ -21,6 +21,14 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  const key=streakKey(actor.id),s=await tx.get(key)??empty();
  if(mode==='read')return ok(publicState(s));
  if(mode==='end'){s.team=null;s.current=0;s.pending=null;s.last=null;await tx.put(key,s);return ok(publicState(s));}
+ if(mode==='checkpoint'){
+  if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
+  if(!Number.isSafeInteger(input.cursor)||input.cursor<0||input.cursor>1000000||typeof input.reduced!=='boolean'||input.version!==2)return fail(400,'invalid_checkpoint');
+  const old=s.pending.checkpoint;
+  if(old&&(old.reduced!==input.reduced||old.version!==input.version))return fail(409,'checkpoint_version_mismatch');
+  if(!old||input.cursor>old.cursor){s.pending.checkpoint={cursor:input.cursor,reduced:input.reduced,version:input.version};await tx.put(key,s);}
+  return ok(publicState(s));
+ }
  if(mode==='finish'){
   if(s.last?.id===input.id&&typeof input.id==='string')return ok(publicState(s));
   if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
