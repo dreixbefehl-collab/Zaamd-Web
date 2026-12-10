@@ -930,7 +930,9 @@ async function leaveEditor(destination){
  leavingTeam=false;refreshEntryPanel();
  if(ok||!entry)go();else window.scrollTo(0,document.body.scrollHeight);
 }
-$('menuBack').onclick=()=>void leaveEditor('menu');$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');$('menuGuide').onclick=()=>openReference('menu-guide');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
+$('menuBack').onclick=()=>void leaveEditor('menu');$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');// Assets may arrive before the new Worker HTML. The previous template has no GUIDE button.
+if(!$('menuGuide')){const b=el('button');b.id='menuGuide';b.type='button';b.append(el('strong',null,'GUIDE'),el('span',null,'各メニューの使い方・出撃準備'));$('menuRule').before(b);}
+$('menuGuide').onclick=()=>openReference('menu-guide');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
 if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMenuMusic();}else if(entryEnabled)showEditor('team');}
  // Mobile browsers may block autoplay on a new document. Retry on the first
  // permitted interaction without resetting the track or fighting battle audio.
