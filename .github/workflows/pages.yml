@@ -69,6 +69,19 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # Audited r15 recovery: r14 never deployed (mutual asset/backend wait).
+          # Publish compatible assets first, then require the exact asset hashes before Worker deployment.
+          # Compare against the last fully deployed commit, not only the failed r14 parent.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "fed152e8cce548187df7515ff93524498f8ec18e" ] &&
+             grep -q '20261210-r15' fumblez/ui.mjs &&
+             grep -q '"FUMBLEZ_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
+            recovery_changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/7360a25a6bb739ce002480a5d2ccdbd3af780cec...$GITHUB_SHA" --jq '.files[].filename')
+            if [ -n "$recovery_changes" ] &&
+               ! printf '%s\n' "$recovery_changes" | grep -Evq '^(fumblez/(ui|ui\.test|streak-service|streak-service\.test|verify-release-assets|release\.test)\.mjs|fumblez/(index\.html|ui\.css)|fumblez-release-content\.mjs|friend-worker\.js|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+              node --test fumblez/engine.test.mjs fumblez/streak-service.test.mjs fumblez/release.test.mjs
+              needs_worker=no
+            fi
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
