@@ -1902,3 +1902,6 @@
 
 
 - 2026-12-10 全盤面観戦の行動範囲・音声改善PR38 head b403e8dd194ab4036f390c1e752a6b68198e330a、CI48562200715全4有効job成功。head/base/main照合後squash merge成功、main 7360a25a6bb739ce002480a5d2ccdbd3af780cec。本番workflow [{"id":48563361773,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48563361765,"name":"Deploy website","status":"in_progress","conclusion":null}]。配信・smoke成功確認まで公開完了未確認、Android実機未確認。FUMBLEZの通常CPU戦およびWIN STREAKは観戦機能を追加しない方針（ユーザー指定：編成・戦術研究を守る）。既存ARENA自動対戦放送のみ維持。
+
+
+- 2026-12-10 全盤面観戦改善PR38 main 7360a25a6bb739ce002480a5d2ccdbd3af780cec、Pages48563361765・FRIEND Worker48563361788・Mission05 gate48563361773全成功、本番公開完了確認。観戦者側で駒選択/範囲表示・BGM/SEを利用可能。ユーザー実機観戦は相手がいる時に確認予定、未確認。FUMBLEZ通常CPU/WIN STREAK非公開維持。
