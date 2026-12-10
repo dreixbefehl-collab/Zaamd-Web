@@ -266,6 +266,9 @@
 
 - PR40 r15最新head cc119ab5fd9b7561f263a4581425d65209be56ee、CI48575425879全4有効job（browser/engine/sound/worker）成功、head/base/main照合後squash merge成功、main b8e4582d084f4af67adc550b7625fdbdb014ad43。r14中断修正・GUIDE・NEWS簡略化・限定assets-first復旧を一括統合。本番workflow [{"id":48578027467,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48578027146,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48578027344,"name":"Deploy website","status":"queued","conclusion":null}]。Pages/Worker/gateおよび配信後smokeの成功確認までは公開未確定、Android実機未確認。
 
+
+- 2026-12-11 PR40 r15 main b8e4582d084f4af67adc550b7625fdbdb014ad43、Pages48578027344・Worker48578027146・Mission05 gate48578027467全成功、本番公開完了確認。WIN STREAK中断位置復元・常設GUIDE・ニュース簡略化を公開済み。修正前の中断位置は復元不能、Android実機はユーザー確認待ち。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
