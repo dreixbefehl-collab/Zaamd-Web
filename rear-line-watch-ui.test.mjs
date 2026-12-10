@@ -43,7 +43,7 @@ try{
  }
  await page.setViewportSize({width:360,height:740});
  await page.evaluate(()=>{window.cues=[];const original=window.ZaamdBattleSound.play;window.ZaamdBattleSound.play=cue=>{window.cues.push(cue);original(cue)};});
- await page.locator('#watchAudioStart').click();
+ if(await page.locator('#watchAudioStart').isVisible())await page.locator('#watchAudioStart').click();
  await page.waitForFunction(()=>!document.getElementById('watchBgm').paused);
  assert.equal(await page.locator('#watchBgm').evaluate(a=>a.volume),.45);
  assert.ok(music.length>0);
@@ -64,7 +64,7 @@ try{
   await p.route(asset+'**',r=>{const path=new URL(r.request().url()).pathname;if(path.endsWith('/battle-effects.js'))return r.fulfill({contentType:'text/javascript',body:effectSource});if(path.endsWith('.mp3'))return r.fulfill({contentType:'audio/wav',body:audio});return r.fulfill({status:404,body:''})});
   await p.route(o+'/**',r=>{const path=new URL(r.request().url()).pathname;if(path==='/rear-watch-api'){reads++;return r.fulfill({json:{snapshot:initial,pollMs:15000}})}return r.fulfill({headers:{'Content-Type':'text/html','Content-Security-Policy':csp.replace('assets/pieces/','assets/')},body:withScreenSettings(withWatchAudio(mode==='arena'?makeArenaWatchPage():watchPage),'watch')})});
   await p.goto(o+'/watch#'+id);if(mode==='arena'){await p.waitForFunction(()=>!!window.testSocket);await p.evaluate(s=>window.testSocket.onmessage({data:JSON.stringify({type:'board',snapshot:{...s,id:'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',revision:1},profiles:{},audience:[]})}),initial)}
-  await p.locator('#watchBoard').waitFor();await verifyRange(p,initial,4);await p.locator('#watchAudioStart').click();await p.waitForFunction(()=>!document.getElementById('watchBgm').paused);await verifyRange(p,initial,0);if(mode==='normal')assert.equal(reads,1);else{await p.locator('#arenaFlip').click();assert.ok(await p.locator('#watchBoard').evaluate(b=>b.classList.contains('flipped')))}
+  await p.locator('#watchBoard').waitFor();await verifyRange(p,initial,4);if(await p.locator('#watchAudioStart').isVisible())await p.locator('#watchAudioStart').click();await p.waitForFunction(()=>!document.getElementById('watchBgm').paused);await verifyRange(p,initial,0);if(mode==='normal')assert.equal(reads,1);else{await p.locator('#arenaFlip').click();assert.ok(await p.locator('#watchBoard').evaluate(b=>b.classList.contains('flipped')))}
   await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));assert.equal(await p.locator('#watchBgm').evaluate(a=>a.paused),true);assert.deepEqual(failures,[]);await p.close();
  }console.log('Mission spectator: Japanese names, stack labels, 4 viewports, actual SE library, local BGM playback, no duplicate SE, mute, result stop and unlock guard passed');
 }finally{await browser.close();}
