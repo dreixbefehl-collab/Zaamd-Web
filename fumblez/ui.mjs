@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r11';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r11';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r12';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r12';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r11';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r12';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261210-r11';
+document.documentElement.dataset.fumblezUi='20261210-r12';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -445,7 +445,7 @@ function next(t){
  previousFrame=frame;
  if(frame.kind==='finish'){bgm.stop();if(menuMode==='streak')void settleStreak();else recordCpuResult(state.winner);
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
- if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;return;}
+ if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;$('exit').textContent='編成へ';iterator=null;return;}
  const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function* fullPlayback(m,reduced){
@@ -463,14 +463,14 @@ function begin(black,white,rankedSeed=null){
  stop();recorded=false;se.unlock();bgm.start();match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
- $('status').textContent='READY';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
+ $('status').textContent='READY';$('exit').textContent='中断';$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
  revealed=new Set();setupBoard();render();iterator=fullPlayback(match,matchMedia('(prefers-reduced-motion: reduce)').matches);
  timer=setTimeout(()=>next(token),200);
 }
 $('start').onclick=()=>menuMode==='streak'?void launchStreak():begin(drafts.black,drafts.white);
 $('again').onclick=()=>{if(menuMode==='streak'){void (streakState?.pending?settleStreak():launchStreak());return;}if(match)begin(match.configs.black,match.configs.white);};
 $('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
-$('exit').onclick=()=>{if(menuMode==='streak'&&streakBusy)return;stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();if(menuMode==='streak')refreshEntryPanel();if(menuEnabled&&!watchMode)playMenuMusic();};
+$('exit').onclick=()=>{if(menuMode==='streak'&&streakBusy)return;if(iterator&&menuMode==='streak'&&!confirm('対戦を中断しますか？ 連勝は保持され、再開すると同じ対戦を最初から再生します。'))return;stop();$('battle').hidden=true;$('editor').hidden=false;document.body.classList.remove('battling');renderEditor();if(menuMode==='streak')refreshEntryPanel();if(menuEnabled&&!watchMode)playMenuMusic();};
 let entry=null,entryBusy=false,entryMessage='',entryTask=null,saveTimer=null,leavingTeam=false;
 const entryEnabled=document.body.dataset.arenaEntry==='1';
 const menuEnabled=document.body.dataset.fumblezMenu==='1';
@@ -510,7 +510,7 @@ function syncStreakEditor(){
  if(menuMode!=='streak')return;
  const active=!!streakState?.team;
  streakStats.textContent='連勝 '+(streakState?.current??0)+' ／ 最高 '+(streakState?.best??0);
- streakStatus.textContent=streakBusy?'通信中…':streakMessage||(active?'挑戦中の編成を固定しています':'新しい挑戦の編成を設定してください');
+ streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?'挑戦中の編成を固定しています':'新しい挑戦の編成を設定してください');
  $('slots').inert=streakBusy||!streakState||active;$('reset').disabled=streakBusy||!streakState||active;
  $('start').disabled=streakBusy||!streakState;$('start').textContent=streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
  streakEnd.hidden=!active;streakEnd.disabled=streakBusy;
@@ -573,6 +573,26 @@ for(const [side,label] of [['white','自分の編成'],['black','CPUの編成']]
 }
 cpuImport.append(el('h2',null,'CPU BATTLEから読み込む'),importActions,el('p',null,'未指定の項目はRANDOMのまま読み込みます。'));
 $('editor').insertBefore(cpuImport,$('slots'));
+ const bestImport=el('section','cpu-team-import');bestImport.id='streakTeamImport';bestImport.hidden=true;
+ const bestImportButton=el('button',null,'最高連勝時の自分の編成をコピー');bestImportButton.id='importStreakBest';bestImportButton.type='button';
+ const bestImportActions=el('div','entry-actions');bestImportActions.append(bestImportButton);
+ const bestImportNote=el('p',null,'機体・パイロット・戦闘設定を出撃チームにコピーします。');bestImportNote.setAttribute('role','status');
+ bestImport.append(el('h2',null,'WIN STREAKから読み込む'),bestImportActions,bestImportNote);
+ $('editor').insertBefore(bestImport,$('slots'));
+ bestImportButton.onclick=async()=>{
+  if(menuMode!=='team'||!entry||leavingTeam||!streakEnabled)return;
+  leavingTeam=true;refreshEntryPanel();bestImportNote.textContent='連勝記録を読み込み中…';
+  let imported=false;
+  try{
+   const data=await streakRequest('read');
+   if(!data.bestTeam||!(data.best>0)){bestImportNote.textContent='まだ連勝記録がありません。';return;}
+   const team=normalizeDraft(data.bestTeam);
+   if(!confirm('最高'+data.best+'連勝の編成で出撃チームを上書きしますか？')){bestImportNote.textContent='読み込みをキャンセルしました。';return;}
+   drafts.arena=structuredClone(team);renderEditor();save();imported=true;
+   bestImportNote.textContent='最高'+data.best+'連勝の編成を読み込みました。';
+  }catch(e){bestImportNote.textContent='連勝記録を読み込めません。再試行してください。';}
+  finally{leavingTeam=false;refreshEntryPanel();if(imported)void flushAutosave();}
+ };
 function entryDirty(){
  if(!entry)return false;
  try{return JSON.stringify(normalizeDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
@@ -583,6 +603,7 @@ function refreshEntryPanel(){
  streakPanel.hidden=menuMode!=='streak';
  $('arenaEntry').hidden=!teamMode;
  cpuImport.hidden=!teamMode;
+ bestImport.hidden=!teamMode||!streakEnabled;bestImportButton.disabled=!entry||leavingTeam;
  for(const b of Object.values(importButtons))b.disabled=!entry||leavingTeam;
  $('slots').inert=teamMode&&(!entry||leavingTeam);
  $('reset').disabled=teamMode&&(!entry||leavingTeam);
@@ -827,7 +848,7 @@ $('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn===
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
 function showMenu(){void loadStreakRanking();guideHint.hidden=guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
-function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
+function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
 async function leaveEditor(destination){
  if(leavingTeam||streakBusy)return;
  const go=()=>destination==='menu'?showMenu():showEditor(destination);
