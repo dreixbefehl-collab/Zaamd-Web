@@ -1882,3 +1882,6 @@
 
 
 - 2026-12-10 r13 PR35 head 70490c1d7ded6bb89e8674dd27f1a5a6348f60cb、CI48470821212有効4job（engine/browser/worker/sound）全成功、他2job対象外skip。head/base/main照合後squash merge成功、main d1a9a29f33ece4a6de22c65239ea32d0a3b82141。本番workflow [{"id":48473413557,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48473413484,"name":"Mission05 adaptive goal release gate","status":"queued","conclusion":null},{"id":48473413532,"name":"Deploy website","status":"in_progress","conclusion":null}]。Pages/Worker/本番smoke確認までは公開完了未確認。Android実機未確認。
+
+
+- 2026-12-10 r13 main d1a9a29f33ece4a6de22c65239ea32d0a3b82141、Pages48473413532・Worker48473413557・Mission05 gate48473413484全成功、本番公開完了。ユーザーがMISSION02結果画面で「CLEAR・報酬受取済」の末尾「済」だけ改行される不具合を画像で指摘。原因は報酬成功時にsmallからstrongを生成し、共通の巨大なCLEAR見出しCSSを継承すること。修正候補PR36 head 966e13c9f31fbecbf0af2f842bee3c0143a1d6c8：共通mission-reward-client.mjsで報酬欄smallを維持し、CLEAR重複を除去、「報酬受取済み」は小さめ、CHIP獲得時は独立したやや大きめの一行表示。通信エラー文は折返し可。報酬処理・ゲーム・保存データ変更なし。対象は報酬あり8ミッションすべて。ブラウザ回帰は各面の実CSSを使用し、320/360/393px幅と横長の4画面、0/最大報酬の2ケース、CLEAR重複なし、報酬1行、見出しより小さい、画面内、ボタン再有効化を確認する試験。CI48555639863確認時in_progress。合格・統合・公開未確認。実機未確認。
