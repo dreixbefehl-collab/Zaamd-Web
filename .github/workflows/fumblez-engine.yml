@@ -1,8 +1,8 @@
 name: Fumblez engine regression
 on:
   push:
-    branches: ['feature/fumblez-team-battle', 'fix/fumblez-presentation', 'fix/fumblez-clear-hit', 'fix/fumblez-combat-readability', 'fix/fumblez-card-cinematics', 'fix/fumblez-full-damage-display', 'fix/fumblez-import-cpu-team', 'fix/fumblez-visual-rules', 'fix/fumblez-rule-basics', 'fix/fumblez-fresh-assets', 'fix/fumblez-short-guide', 'fix/fumblez-guide-linebreaks', 'fix/shared-bgm-volume', 'fix/fumblez-card-picker', 'fix/fumblez-editor-navigation', 'fix/foreground-game-audio', 'fix/foreground-mission-compat', 'fix/fumblez-cpu-record', 'fix/fumblez-streak-copy-label', 'fix/fumblez-streak-resume-import', 'fix/fumblez-separate-streak-exit', 'fix/mission-reward-linebreak']
-    paths: ['index.html', 'mission*.html', 'mission-reward-*.mjs', 'shared-bgm.mjs', 'rear-line-music.mjs', 'rear-line-character-guide.mjs', 'rear-line-profile-ui.test.mjs', 'novel.html', 'novel-reader.mjs', 'fumblez/**', 'fumblez-home.mjs', 'fumblez-page.mjs', 'fumblez-release-content.mjs', 'rear-line-release-config.test.mjs', 'wrangler-live.jsonc', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
+    branches: ['feature/fumblez-team-battle', 'fix/fumblez-presentation', 'fix/fumblez-clear-hit', 'fix/fumblez-combat-readability', 'fix/fumblez-card-cinematics', 'fix/fumblez-full-damage-display', 'fix/fumblez-import-cpu-team', 'fix/fumblez-visual-rules', 'fix/fumblez-rule-basics', 'fix/fumblez-fresh-assets', 'fix/fumblez-short-guide', 'fix/fumblez-guide-linebreaks', 'fix/shared-bgm-volume', 'fix/fumblez-card-picker', 'fix/fumblez-editor-navigation', 'fix/foreground-game-audio', 'fix/foreground-mission-compat', 'fix/fumblez-cpu-record', 'fix/fumblez-streak-copy-label', 'fix/fumblez-streak-resume-import', 'fix/fumblez-separate-streak-exit', 'fix/mission-reward-linebreak', 'fix/mission-watch-readability-audio']
+    paths: ['index.html', 'mission*.html', 'mission-reward-*.mjs', 'shared-bgm.mjs', 'rear-line-music.mjs', 'rear-line-character-guide.mjs', 'rear-line-profile-ui.test.mjs', 'rear-line-watch*.mjs', 'novel.html', 'novel-reader.mjs', 'fumblez/**', 'fumblez-home.mjs', 'fumblez-page.mjs', 'fumblez-release-content.mjs', 'rear-line-release-config.test.mjs', 'wrangler-live.jsonc', '.github/workflows/pages.yml', '.github/workflows/deploy-friend.yml', 'Fumblez_Web_Cards.zip', 'Fumblez*.mp3', 'sound.html', 'sound-ui.test.mjs', 'arena-broadcast.mjs', 'arena-expect.mjs', 'arena-broadcast.test.mjs', 'arena-expect.test.mjs', 'arena-entry.mjs', 'arena-release.mjs', 'arena-start-notice.mjs', 'arena-start-notice.test.mjs', 'arena-lobby.mjs', 'arena-lobby.test.mjs', 'arena-nice.mjs', 'arena-nice.test.mjs', 'friend-worker.js', 'arena-worker-local.test.mjs', '.github/workflows/fumblez-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,6 +40,7 @@ jobs:
       - run: test -s /tmp/fumblez-site/fumblez/ui.mjs && test ! -e /tmp/fumblez-site/fumblez/arena-match.mjs
       - run: node --test fumblez/ui.test.mjs
       - run: MISSION_REWARD_BROWSER=1 node mission-reward-client.test.mjs
+      - run: node rear-line-watch-ui.test.mjs
   sound:
     runs-on: ubuntu-latest
     steps:
