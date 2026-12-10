@@ -1899,3 +1899,6 @@
 
 - 2026-12-10 LIVE MISSION観戦改善PR37 main 3cff13dcf4bd7d1f860f1f62801d9131fcf2fe11、Pages48561102035・Worker48561101983・Mission05 gate48561101966全成功、本番公開確認。ユーザーの観戦相手が離脱して実機再確認は未実施。
 - ユーザー追加要望：他の観戦モードも見やすさ/音を揃え、観戦中の駒タップで行動範囲を確認可能にする。PR38 head b403e8dd194ab4036f390c1e752a6b68198e330a base 3cff13dcf4bd7d1f860f1f62801d9131fcf2fe11。共通watchPageレンダラで両陣営の最上段駒をタップ/キーボード選択、現行friend-battle PATTERNSと範囲計算に基づくLv・合流・前線強化・騎変形の実線現範囲/点線他Lv、再タップまたは空マス解除、盤面更新時再計算/対象消失解除。ミッション01〜08/08winの範囲・レベル関数も同式確認。ローカル閲覧のみ、操作コマンド/通信増加なし。通常対人観戦・ARENA/GAMER観戦にミッションと同じローカルBGM8曲/SE差分・音量.45・共通ON/OFF・終了/離脱停止を追加。CSPは観戦限定で既存音源/SEスクリプト許可。ARENA上下反転・NICE・予想処理維持。FUMBLEZは移動範囲なし・既存観戦用BGM/SE/カード表示ありのため変更なし。専用試験で実エンジンrangesとの照合、ミッション/通常/ARENAの範囲・音声、通常観戦追加readなし、上下切替、離脱停止確認予定。CI48562200715確認時in_progress、未合格・未merge・未公開。実機未確認。全有効job合格後のみ統合し公開確認。SEは盤面差分に基づく近似、本人のBGM同期/戦闘アニメ完全再現は未対応。
+
+
+- 2026-12-10 全盤面観戦の行動範囲・音声改善PR38 head b403e8dd194ab4036f390c1e752a6b68198e330a、CI48562200715全4有効job成功。head/base/main照合後squash merge成功、main 7360a25a6bb739ce002480a5d2ccdbd3af780cec。本番workflow [{"id":48563361773,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48563361765,"name":"Deploy website","status":"in_progress","conclusion":null}]。配信・smoke成功確認まで公開完了未確認、Android実機未確認。FUMBLEZの通常CPU戦およびWIN STREAKは観戦機能を追加しない方針（ユーザー指定：編成・戦術研究を守る）。既存ARENA自動対戦放送のみ維持。
