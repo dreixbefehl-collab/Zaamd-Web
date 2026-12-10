@@ -251,6 +251,9 @@
 
 - 2026-12-10 r13 main d1a9a29f33ece4a6de22c65239ea32d0a3b82141、Pages48473413532・Worker48473413557・Mission05 gate48473413484全成功。中断と編成へを分離した版の公開完了確認。Android実機で両ボタンの確認は未実施。
 
+
+- 2026-12-10 WIN STREAK中断再開で試合冒頭に戻る不具合（ユーザー報告）。旧UIは同じサーバー固定seedを再生するだけでcursor破棄、勝敗再抽選はされないが途中状態未復元。PR39 head 4a4d8ac60e14ecde98151f28f1c8e698fefffc15 base 7360a25a6bb739ce002480a5d2ccdbd3af780cec、r14。端末内にmatch ID付きcursor/reduced/versionを各frame保存（通信なし）、明示中断はサーバーcheckpoint APIへ単調増加cursorを保存して成功後編集画面へ。再開は同seedの既存frame列を無音でcursorまで再構築しHP/出目/撃破/変形/登場状態を復元、次frameから続行。seed/勝敗/ランキング計算不変。終了/確定時checkpoint削除、通信失敗時中断未完了表示。過去r13中断済みでcursor未記録の試合は過去位置復元不可、同seedのまま冒頭から。端末キャッシュ消去時は明示中断のサーバー位置から再開、強制終了後キャッシュも消去したケースは未保存位置復元不可。既存サーバーAPIに途中checkpoint追加、フレーム毎通信なし。CI48567739312 in_progress、未合格・未merge・未公開。中盤のHP/出目/撃破状態を明示中断・reload・local checkpoint削除後比較、サーバー巻戻し/別試合/別アカウント拒否、既存連勝/編成/観戦回帰を検査。全項目合格後統合・公開確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
