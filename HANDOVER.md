@@ -1908,3 +1908,6 @@
 
 
 - 2026-12-10 WIN STREAK中断再開で試合冒頭に戻る不具合（ユーザー報告）。旧UIは同じサーバー固定seedを再生するだけでcursor破棄、勝敗再抽選はされないが途中状態未復元。PR39 head 4a4d8ac60e14ecde98151f28f1c8e698fefffc15 base 7360a25a6bb739ce002480a5d2ccdbd3af780cec、r14。端末内にmatch ID付きcursor/reduced/versionを各frame保存（通信なし）、明示中断はサーバーcheckpoint APIへ単調増加cursorを保存して成功後編集画面へ。再開は同seedの既存frame列を無音でcursorまで再構築しHP/出目/撃破/変形/登場状態を復元、次frameから続行。seed/勝敗/ランキング計算不変。終了/確定時checkpoint削除、通信失敗時中断未完了表示。過去r13中断済みでcursor未記録の試合は過去位置復元不可、同seedのまま冒頭から。端末キャッシュ消去時は明示中断のサーバー位置から再開、強制終了後キャッシュも消去したケースは未保存位置復元不可。既存サーバーAPIに途中checkpoint追加、フレーム毎通信なし。CI48567739312 in_progress、未合格・未merge・未公開。中盤のHP/出目/撃破状態を明示中断・reload・local checkpoint削除後比較、サーバー巻戻し/別試合/別アカウント拒否、既存連勝/編成/観戦回帰を検査。全項目合格後統合・公開確認。
+
+
+- 2026-12-10 ユーザー追加要望：FUMBLEZ NEWSにあるTEAM EDIT等の説明はニュースでなくメニュー内のガイドへ移す、初心者にわかりやすく。PR40 head a7a149198a0901ffd5ce07e073d9e415d31f9bb7、PR39 branchをbaseにした積み上げ（r15）。メニューに常設GUIDE追加、CPU BATTLE・WIN STREAK・TEAM EDIT・ARENA・RULE・CARD LISTの目的/手順/各画面へのボタン。TEAM EDITは自動保存、CPU/最高連勝編成コピー、編成→出撃準備ON→オンライン抽選、ARENA開催条件/自動対戦/観戦だけ可、通常練習非放送、連勝固定/中断再開を説明。既存RULE入門図解は維持。fumblez-release-content.mjsの告知を短縮しGUIDEへ誘導、release.testとブラウザ検査追加。CI48568795453 in_progress、未合格/未merge/未公開。PR39中断修正優先：CI48567739312 browser/engine/sound成功、workerのみ確認中。PR39先にsquash mergeしWorker/Pages公開確認後、PR40は新mainへ正しく再base/retargetしてCI確認後merge。PR40をPR39 branchへ先にmergeしないこと。Android実機未確認。
