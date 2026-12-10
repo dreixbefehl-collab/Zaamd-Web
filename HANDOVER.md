@@ -1873,3 +1873,6 @@
 
 
 - 2026-12-10 r12 PR34 head c38631d2213c88f2373bf0e4d23fae6fdc74ad29、CI48453448128 有効4job（sound/engine/browser/worker）全成功、他2job対象外skip。head/base/main照合後squash merge成功、main 0b9d8891c4f74be7144859ac657601419a7c961e。本番workflow [{"id":48461008490,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":48461008529,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48461008665,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null}]。Pages/Worker/本番smoke確認までは公開完了未確認。ユーザー実機にてr11連勝ランキングZar1. 9連勝を確認（記録変更なし）。r12実機未確認。
+
+
+- 2026-12-10 r12 main 0b9d8891c4f74be7144859ac657601419a7c961e、Pages48461008490・Worker48461008529・Mission05 gate48461008665全completed/success確認。本番公開完了。対戦中断・最高連勝編成からTEAM EDITへのコピー公開済み。Android実機で新機能の動作確認は未実施。
