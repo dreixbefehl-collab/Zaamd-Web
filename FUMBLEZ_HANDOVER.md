@@ -263,6 +263,9 @@
 
 - PR39 r14配信失敗を確認：Worker48570573553 job149237168239は旧本番ui.mjsとのSHA不一致で配信前に停止、Pages48570573492 job149237169029はWorker成功待ちで停止。Mission05 gateは成功。旧本番維持、r14未公開。PR40 r15に中断修正を含め一括復旧する。旧Worker HTMLでもGUIDEボタンを動的補完する互換処理を追加、ブラウザ試験はGUIDEなし旧テンプレート相当で検証。Pagesの待ち合わせにはr14親SHA fed152e8cce548187df7515ff93524498f8ec18e・r15版・FUMBLEZ有効・最後の公開済み7360a25a6bb739ce002480a5d2ccdbd3af780cecからの13ファイル限定変更を全て確認する一回限りのassets-first条件を追加、エンジン・中断サービス・ニュース試験を実行後Pages配信、Workerの厳密SHA/MIME/CORS検証は維持。旧Workerの間はcheckpoint API未対応なので中断保存が失敗する場合は対戦画面に留まる（再抽選なし）、配信完了までは利用者へ中断再開確認を依頼しない。PR40最新head cc119ab5fd9b7561f263a4581425d65209be56ee、base fed152e8cce548187df7515ff93524498f8ec18e、mergeable true、CI48575425879実行中。全有効job合格後、head/base/main照合してmerge、Pages/Worker/gateすべて成功確認後公開報告。旧headのCI48571002806は全有効job成功済みだが最新headの再検証が必要。
 
+
+- PR40 r15最新head cc119ab5fd9b7561f263a4581425d65209be56ee、CI48575425879全4有効job（browser/engine/sound/worker）成功、head/base/main照合後squash merge成功、main b8e4582d084f4af67adc550b7625fdbdb014ad43。r14中断修正・GUIDE・NEWS簡略化・限定assets-first復旧を一括統合。本番workflow [{"id":48578027467,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":48578027146,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":48578027344,"name":"Deploy website","status":"queued","conclusion":null}]。Pages/Worker/gateおよび配信後smokeの成功確認までは公開未確定、Android実機未確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
