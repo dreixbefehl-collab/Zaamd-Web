@@ -1911,3 +1911,6 @@
 
 
 - 2026-12-10 ユーザー追加要望：FUMBLEZ NEWSにあるTEAM EDIT等の説明はニュースでなくメニュー内のガイドへ移す、初心者にわかりやすく。PR40 head a7a149198a0901ffd5ce07e073d9e415d31f9bb7、PR39 branchをbaseにした積み上げ（r15）。メニューに常設GUIDE追加、CPU BATTLE・WIN STREAK・TEAM EDIT・ARENA・RULE・CARD LISTの目的/手順/各画面へのボタン。TEAM EDITは自動保存、CPU/最高連勝編成コピー、編成→出撃準備ON→オンライン抽選、ARENA開催条件/自動対戦/観戦だけ可、通常練習非放送、連勝固定/中断再開を説明。既存RULE入門図解は維持。fumblez-release-content.mjsの告知を短縮しGUIDEへ誘導、release.testとブラウザ検査追加。CI48568795453 in_progress、未合格/未merge/未公開。PR39中断修正優先：CI48567739312 browser/engine/sound成功、workerのみ確認中。PR39先にsquash mergeしWorker/Pages公開確認後、PR40は新mainへ正しく再base/retargetしてCI確認後merge。PR40をPR39 branchへ先にmergeしないこと。Android実機未確認。
+
+
+- 2026-12-10 PR39 WIN STREAK中断位置修正r14、CI48567739312全4有効job成功、main fed152e8cce548187df7515ff93524498f8ec18eにsquash merge完了。配信Worker48570573553・Pages48570573492 in_progress、Mission05 gate48570573487成功。公開完了未確認。PR40 GUIDE r15旧head a7a149198a0901ffd5ce07e073d9e415d31f9bb7 のbrowser/worker/sound成功確認。PR39のmainを親とし、ガイド変更9ファイルの既存blobを適用して新head 673d5c9201f692660fa068d10e33c7eaeb13cb58 を作成、PR40のheadをlease付き更新しbase mainへ変更。差分9ファイル・ahead1・mergeable確認。新CI48571002806 in_progress。r14配信完了確認後、r15の新head全有効job成功を確認してmerge/公開。Android実機未確認。
