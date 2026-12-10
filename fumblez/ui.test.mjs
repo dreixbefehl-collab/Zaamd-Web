@@ -201,8 +201,7 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   assert.equal(await page.locator('#exit').textContent(),'中断');assert.equal(await page.locator('#battleStreakEnd').isVisible(),true);assert.equal(await page.locator('#battleStreakEnd').textContent(),'編成へ');
   for(const viewport of [{width:320,height:580},{width:360,height:740},{width:853,height:384}]){await page.setViewportSize(viewport);assert.ok(await page.locator('.controls').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().bottom<=innerHeight+1));}
   await page.setViewportSize({width:360,height:740});
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('#board .hp')).some(e=>/^HP \d+$/.test(e.textContent))&&/ダメージ|撃破|HP/.test(document.getElementById('status').textContent));
-  await page.locator('#pause').click();
+  await page.waitForFunction(()=>{if(!/ダメージ|撃破/.test(document.getElementById('status').textContent))return false;document.getElementById('pause').click();return true;},null,{polling:4});
   const snapshot=await page.evaluate(()=>({status:document.getElementById('status').textContent,hp:Array.from(document.querySelectorAll('#board .hp'),e=>e.textContent),dead:Array.from(document.querySelectorAll('#board .card-cell.dead'),e=>e.dataset.unit),dice:Array.from(document.querySelectorAll('#dice .die'),e=>[e.dataset.face,e.dataset.locked])}));
   const cursor=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.streak.checkpoint.v1')).cursor);
   assert.ok(cursor>11);
@@ -214,7 +213,7 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   await page.reload();await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   // Also verify server checkpoint restoration with the device cache removed.
   await page.evaluate(()=>localStorage.removeItem('fumblez.streak.checkpoint.v1'));
-  await page.locator('#start').click();await page.locator('#battle').waitFor();await page.locator('#pause').click();
+  await page.locator('#start').click();await page.waitForFunction(()=>{if(document.getElementById('battle').hidden||document.getElementById('status').textContent==='READY')return false;document.getElementById('pause').click();return true;},null,{polling:4});
   const resumed=await page.evaluate(()=>({status:document.getElementById('status').textContent,hp:Array.from(document.querySelectorAll('#board .hp'),e=>e.textContent),dead:Array.from(document.querySelectorAll('#board .card-cell.dead'),e=>e.dataset.unit),dice:Array.from(document.querySelectorAll('#dice .die'),e=>[e.dataset.face,e.dataset.locked])}));
   assert.deepEqual(resumed,snapshot);
   await page.locator('#speed').selectOption('4');await page.locator('#pause').click();
