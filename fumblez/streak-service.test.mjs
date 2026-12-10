@@ -44,3 +44,23 @@ test('editing requires ending active run, preserves the best team and never sett
  assert.equal((await call('finish',{id:next.pending.id})).status,409);
  await deleteStreak(tx,player.id);assert.equal(map.has(streakKey(player.id)),false);assert.deepEqual((await call('ranking',{},null)).body,{top:[]});
 });
+
+test('checkpoint preserves pending seed and outcome, cannot rewind, cannot cross account or match',async()=>{
+ const {call,fixed,map}=fixture();const first=(await call('start',{team:fixed})).body,id=first.pending.id,seed=first.pending.seed;
+ const cp={id,cursor:17,reduced:true,version:2};
+ assert.equal((await call('checkpoint',cp,other)).status,409);
+ assert.equal((await call('checkpoint',{...cp,id:'wrong'})).status,409);
+ assert.equal((await call('checkpoint',{...cp,cursor:-1})).status,400);
+ assert.equal((await call('checkpoint',{...cp,cursor:1000001})).status,400);
+ const saved=(await call('checkpoint',cp)).body;
+ assert.deepEqual(saved.pending,{id,seed,checkpoint:{cursor:17,reduced:true,version:2}});
+ assert.equal(saved.current,0);assert.equal(saved.best,0);
+ assert.deepEqual((await call('checkpoint',{...cp,cursor:4})).body,saved);
+ assert.equal((await call('checkpoint',{...cp,reduced:false})).status,409);
+ assert.deepEqual((await call('read')).body,saved);
+ assert.deepEqual((await call('next')).body,saved);
+ const one=(await call('finish',{id})).body;assert.equal(one.current,1);assert.equal(one.pending,null);assert.deepEqual((await call('finish',{id})).body,one);
+ const next=(await call('next')).body;assert.equal(next.pending.checkpoint,undefined);
+ assert.equal((await call('checkpoint',cp)).status,409);
+ assert.equal(map.get(streakKey(player.id)).pending.id,next.pending.id);
+});

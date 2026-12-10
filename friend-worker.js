@@ -177,7 +177,7 @@ export class FriendRoom extends DurableObject {
             if(session&&!actor)return {status:403,body:{error:'forbidden'}};
             if(!actor&&!await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now))return {status:403,body:{error:'forbidden'}};
             const {cap}=await readArenaPressure(tx,now);
-            if(cap===0&&!['read','ranking','finish','end'].includes(input.input.mode))return {status:429,body:{error:'arena_protection'}};
+            if(cap===0&&!['read','ranking','finish','end','checkpoint'].includes(input.input.mode))return {status:429,body:{error:'arena_protection'}};
             return streakRequest(tx,players,actor,input.input,now);
           });
           return json(result.body,result.status);
