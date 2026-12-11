@@ -50,10 +50,9 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
   if(s.pending)return ok(publicState(s));
  }
  const seed=random();
- // Pending battles have already returned above. Adopt v2 at the next battle
- // boundary, retaining the fixed team, current streak and historical best.
- const version=s.rulesVersion===2||rulesVersion===2?2:1;
- if(version===2)s.rulesVersion=2;
+ // Freeze the card pool for the entire active streak. Only start chooses
+ // the current release rules; next preserves the run's original version.
+ const version=s.rulesVersion??1;
  const match=simulate([],s.team,{seed,rulesVersion:version});
  s.pending={id:id(),seed,winner:match.winner??null,...(version===2?{rulesVersion:2}:{})};
  await tx.put(key,s);return ok(publicState(s));
