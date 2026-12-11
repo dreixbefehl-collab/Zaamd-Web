@@ -299,6 +299,25 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   assert.match(await page.locator('#streakStats').textContent(),/連勝 0 ／ 最高 2/);assert.equal(await page.locator('#start').textContent(),'CHALLENGE START');assert.equal(calls.filter(c=>c.mode==='end').length,2);assert.equal(calls.filter(c=>c.mode==='finish').length,2);assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+test('WIN STREAK shows accrued reward and confirmed payout after voluntary end',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ try{
+  const {completeTeam,seededRandom}=await import('./engine.mjs');
+  const team=completeTeam([],seededRandom(42));
+  let state={best:9,bestTeam:team,current:9,team,pending:null,last:null,rewardEnabled:true};
+  await page.route(base+'/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')});});
+  await page.route(base+'/arena-api',async route=>{const input=route.request().postDataJSON();if(input.mode==='ranking')return route.fulfill({json:{top:[]}});if(input.mode==='end')state={...state,team:null,current:0,reward:{streak:9,chips:5,reason:'end'}};return route.fulfill({json:state});});
+  await page.goto(base+'/index.html');await page.locator('#menuStreak').click();
+  await page.locator('#streakRewardNotice').waitFor({state:'visible'});
+  assert.equal(await page.locator('#streakRewardNotice').textContent(),'終了時の報酬：5 CHIP');
+  page.once('dialog',d=>d.accept());await page.locator('#streakEnd').click();
+  await page.waitForFunction(()=>document.querySelector('#streakRewardNotice').textContent.includes('獲得'));
+  assert.equal(await page.locator('#streakRewardNotice').textContent(),'9連勝！ ＋5 CHIP獲得！');
+  await page.reload();await page.locator('#menuStreak').click();await page.locator('#streakRewardNotice').waitFor({state:'visible'});
+  assert.equal(await page.locator('#streakRewardNotice').textContent(),'9連勝！ ＋5 CHIP獲得！');
+ }finally{await page.close();}
+});
 test('WIN STREAK starts despite inactive allocations and explains rejected starts next to the button',async()=>{
  const {streakRequest}=await import('./streak-service.mjs');
  const {completeTeam,seededRandom}=await import('./engine.mjs');
