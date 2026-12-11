@@ -155,7 +155,7 @@ test('v2 ARENA validates ownership and royal counts, retains version and hides f
  const end=publicFumblezMatch(match,match.finishAt,Math.max(0,match.timeline.length-128));assert.equal(end.phase,'finished');assert.equal(end.winner,match.winner);
 });
 
-test('existing winning streak resumes pending v1 battle then upgrades next opponent to v2 without losing streak',async()=>{
+test('existing winning streak keeps v1 card pool until run ends, then starts v2',async()=>{
  const {streakRequest,streakKey}=await import('./streak-service.mjs');
  const p={id:'p',chips:0},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
  const team=completeTeam([],seededRandom(12345));
@@ -171,7 +171,15 @@ test('existing winning streak resumes pending v1 battle then upgrades next oppon
  assert.equal(settled.current,6);assert.equal(settled.best,6);assert.deepEqual(settled.team,team);
  const next=(await call('next')).body;
  assert.equal(next.current,6);assert.equal(next.best,6);assert.deepEqual(next.team,team);assert.deepEqual(next.bestTeam,team);
- assert.equal(next.pending.rulesVersion,2);assert.equal(next.pending.seed,42);
- assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],team,{seed:42,rulesVersion:2}).winner);
+ assert.equal(next.pending.rulesVersion,undefined);assert.equal(next.pending.seed,42);
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],team,{seed:42,rulesVersion:1}).winner);
  assert.deepEqual((await call('next')).body,next);
+ // Finish an actual loss, preserving the best record, then begin a new run.
+ let loss=1;while(loss<1000&&simulate([],team,{seed:loss}).winner!=='black')loss++;
+ assert.ok(loss<1000);
+ const losing=map.get(streakKey(p.id));losing.pending={id:'loss',seed:loss,winner:'black'};map.set(streakKey(p.id),losing);
+ const ended=(await call('finish',{id:'loss'})).body;
+ assert.equal(ended.current,0);assert.equal(ended.best,6);assert.equal(ended.team,null);
+ const fresh=(await call('start',{team})).body;
+ assert.equal(fresh.rulesVersion,2);assert.equal(fresh.pending.rulesVersion,2);assert.equal(fresh.best,6);
 });
