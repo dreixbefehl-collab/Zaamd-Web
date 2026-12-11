@@ -222,3 +222,34 @@ test('CPU pilot access never includes variants, Kur requires ownership, and acti
  assert.ok(fresh.pending.cpuAllowedPilots.includes('kur'));for(const id of variants)assert.ok(!fresh.pending.cpuAllowedPilots.includes(id));
  for(let seed=1;seed<=40;seed++){const m=simulate([],team,{seed,rulesVersion:2,blackAllowedPilots:pool});assert.ok(m.configs.black.every(c=>!LOCKED_PILOTS.includes(c.pilot)));}
 });
+
+test('v3 independently allows each royal pair, preserves v2, and limits each to two',async()=>{
+ const {normalizeDraft}=await import('./arena-entry.mjs');
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const {allowedCpuPilots}=await import('./card-access.mjs');
+ const royal=['king','knight','emperor'];
+ for(const a of royal)for(const b of royal.filter(x=>x!==a)){
+  const draft=[a,a,b,b].map(machine=>({machine}));
+  assert.equal(validCardCounts(draft.map(x=>x.machine),'machine',2),false);
+  assert.equal(validCardCounts(draft.map(x=>x.machine),'machine',3),true);
+  assert.deepEqual(normalizeDraft(draft,{rulesVersion:3}),draft);
+  assert.throws(()=>normalizeDraft(draft,{rulesVersion:2}),/duplicate_machine/);
+  const m=simulate(draft,draft,{seed:42,rulesVersion:3});
+  assert.deepEqual(m.configs.white.map(x=>x.machine),[a,a,b,b]);
+  assert.equal(validCardCounts([a,a,a,b],'machine',3),false);
+ }
+ assert.equal(validCardCounts(['soldier','soldier','soldier','king'],'machine',3),true);
+ assert.equal(validCardCounts(['bull','bull_alt'],'pilot',3),false);
+ for(let seed=1;seed<=500;seed++){const team=completeTeam([],seededRandom(seed),{rulesVersion:3});assert.ok(validCardCounts(team.map(x=>x.machine),'machine',3));}
+ const p={id:'p'},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let v=2,seq=0;const call=(mode,extra={},client=false)=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra,...(client?{clientRulesVersion:3}:{})},1000,{rulesVersion:v,random:()=>42,id:()=>String(++seq),requireClientVersion:true});
+ const old=(await call('start',{team:[]})).body;v=3;
+ assert.deepEqual((await call('next')).body,old);
+ assert.equal((await call('end')).status,200);
+ const draft=['king','king','emperor','emperor'].map(machine=>({machine}));
+ assert.equal((await call('start',{team:draft})).body.error,'upgrade_required');
+ const fresh=(await call('start',{team:draft},true)).body;assert.equal(fresh.rulesVersion,3);assert.equal(fresh.pending.rulesVersion,3);
+ assert.equal((await call('next')).body.error,'upgrade_required');
+ assert.deepEqual((await call('next',{},true)).body,fresh);
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],fresh.team,{seed:fresh.pending.seed,rulesVersion:3,blackAllowedPilots:allowedCpuPilots(p)}).winner);
+});
