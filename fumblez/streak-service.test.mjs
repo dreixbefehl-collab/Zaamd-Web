@@ -64,3 +64,23 @@ test('checkpoint preserves pending seed and outcome, cannot rewind, cannot cross
  assert.equal((await call('checkpoint',cp)).status,409);
  assert.equal(map.get(streakKey(player.id)).pending.id,next.pending.id);
 });
+
+test('streak CHIP reward is paid only at end, once, with monthly ranking credit',async()=>{
+ const {streakReward}=await import('./streak-service.mjs');
+ for(const [n,amount] of [[0,0],[4,0],[5,5],[9,5],[10,10],[25,25],[100,100]])assert.equal(streakReward(n),amount);
+ const p={id:'p',name:'報酬検証',chips:12},q={id:'q',chips:0},players=[p,q],map=new Map();
+ const tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=completeTeam([],seededRandom(987)),now=Date.UTC(2026,11,11);
+ let n=0;const call=(mode,extra={},actor=p)=>streakRequest(tx,players,actor,{action:'fumblez-streak',mode,...extra},now,{playerKey:'players',rulesVersion:2,random:()=>42,id:()=>String(++n)});
+ const fixture=(current,winner='black')=>map.set(streakKey(p.id),{best:current,bestTeam:team,current,team,pending:{id:'pending-'+(++n),seed:42,winner},last:null});
+ fixture(4,'white');const pending=map.get(streakKey(p.id)).pending.id;
+ const five=(await call('finish',{id:pending})).body;assert.equal(five.current,5);assert.equal(p.chips,12);assert.equal(five.reward,undefined);
+ fixture(9);const id=map.get(streakKey(p.id)).pending.id;
+ const loss=(await call('finish',{id})).body;assert.deepEqual(loss.reward,{streak:9,chips:5,reason:'loss'});assert.equal(p.chips,17);assert.equal(p.monthlyChip.earned,5);
+ assert.deepEqual((await call('finish',{id})).body,loss);assert.deepEqual((await call('end')).body,loss);assert.equal(p.chips,17);
+ fixture(25,'white');const pending2=map.get(streakKey(p.id)).pending.id;
+ const end=(await call('end')).body;assert.deepEqual(end.reward,{streak:25,chips:25,reason:'end'});assert.equal(end.best,25);assert.equal(p.chips,42);assert.equal(p.monthlyChip.earned,30);
+ assert.deepEqual((await call('end')).body,end);assert.equal((await call('finish',{id:pending2})).status,409);assert.equal(p.chips,42);
+ assert.equal((await call('start',{team})).body.reward,undefined);assert.equal(p.chips,42);assert.equal(q.chips,0);
+ fixture(4);assert.deepEqual((await call('end')).body.reward,{streak:4,chips:0,reason:'end'});assert.equal(p.chips,42);
+});
