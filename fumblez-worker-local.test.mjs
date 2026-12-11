@@ -18,10 +18,17 @@ export class FriendRoom extends BaseRoom {
     return Response.json({ok:true});
    });
   }
+  if(new URL(request.url).pathname==='/__reward-fixture'){
+   const {count,winner}=await request.json();
+   return this.ctx.blockConcurrencyWhile(async()=>{
+    await this.ctx.storage.transaction(async tx=>{const players=await tx.get('players-v2');const p=players.find(p=>p.name==='交換検証');const key='fumblez-streak-v1:'+p.id;const run=await tx.get(key);if(!run?.team)throw Error('missing active run');run.current=count;run.best=count;run.bestTeam=run.team;run.pending.winner=winner;await tx.put(key,run);});
+    return Response.json({ok:true});
+   });
+  }
   return super.fetch(request);
  }
 }
-export default {async fetch(request,env){if(new URL(request.url).pathname==='/__shop-fixture'){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal/__shop-fixture',{method:'POST'});}return worker.fetch(request,env)}};`);
+export default {async fetch(request,env){if(['/__shop-fixture','/__reward-fixture'].includes(new URL(request.url).pathname)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+new URL(request.url).pathname,{method:'POST',body:request.body});}return worker.fetch(request,env)}};`);
 config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1'};
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
@@ -54,6 +61,22 @@ try{
  const run=(await good(streak(owner,'start',{team:draft}))).body;assert.equal(run.rulesVersion,2);assert.equal(run.pending.rulesVersion,2);assert.equal(run.team[0].pilot,'kur');
  assert.deepEqual((await good(streak(owner,'next'))).body,run);
  assert.equal((await streak(other,'start',{team:draft})).body.error,'unowned_pilot');
+ // Inject only a test run count in isolated storage; settle through real public API.
+ await good(post('/__reward-fixture',{count:9,winner:'black'}));
+ const finish=()=>streak(owner,'finish',{id:run.pending.id});
+ const results=await Promise.all([finish(),finish()]);
+ for(const r of results){assert.equal(r.status,200);assert.deepEqual(r.body.reward,{streak:9,chips:5,reason:'loss'});}
+ assert.equal((await good(shop(owner,'read'))).body.chips,105);
+ assert.equal((await good(streak(owner,'end'))).body.reward.chips,5);
+ assert.equal((await good(shop(owner,'read'))).body.chips,105);
+ const second=(await good(streak(owner,'start',{team:draft}))).body;assert.equal(second.reward,undefined);
+ await good(post('/__reward-fixture',{count:25,winner:'white'}));
+ const ends=await Promise.all([streak(owner,'end'),streak(owner,'end')]);
+ for(const r of ends){assert.equal(r.status,200);assert.deepEqual(r.body.reward,{streak:25,chips:25,reason:'end'});}
+ assert.equal((await good(post('/account-api/profile',{},owner))).body.player.chips,130);
+ assert.equal((await streak(owner,'finish',{id:second.pending.id})).status,409);
+ assert.equal((await good(shop(other,'read'))).body.chips,0);
+ console.log('Real Worker streak payout: simultaneous loss/end retries credited exactly once; actual profile and shop balances agree.');
  const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);assert.match(await page.text(),/data-fumblez-expansion="1"/);
  console.log('Expansion real local Worker: authenticated exchange, concurrent retry, entitlement, CHIP balance, expanded draft and v2 streak passed.');
 }catch(e){console.error(logs);throw e}
