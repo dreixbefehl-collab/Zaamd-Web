@@ -3,7 +3,7 @@ import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r18';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r18';
 import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs';
 import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r18';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r18';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -571,7 +571,8 @@ function readShop(){
  if(!expansionEnabled||!entryEnabled)return Promise.resolve();
  if(shopReadTask)return shopReadTask;
  if(shopBusy)return Promise.resolve();
- shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(!$('editor').hidden)renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
+ const priorOwned=JSON.stringify(cardWallet?.owned??[]);
+ shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(!$('editor').hidden&&priorOwned!==JSON.stringify(cardWallet?.owned??[]))renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
  return shopReadTask;
 }
 function renderShop(){
@@ -647,7 +648,7 @@ function syncStreakEditor(){
  if(menuMode!=='streak')return;
  const active=!!streakState?.team;
  streakStats.textContent='連勝 '+(streakState?.current??0)+' ／ 最高 '+(streakState?.best??0);
- streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?'挑戦中の編成を固定しています':'新しい挑戦の編成を設定してください');
+ streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?(expansionEnabled&&streakState.rulesVersion!==2?'旧カードプールで連勝中（挑戦終了まで固定）':'挑戦中の編成を固定しています'):'新しい挑戦の編成を設定してください');
  $('slots').inert=streakBusy||!streakState||active;$('reset').disabled=streakBusy||!streakState||active;
  $('start').disabled=streakBusy||!streakState;$('start').textContent=streakBusy?'通信中…':streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
  streakEnd.hidden=!active;streakEnd.disabled=streakBusy;
@@ -972,7 +973,7 @@ function openDetailedRule(area){
  area.append(guideButton('guideRestart','‹ 入門ガイドへ',()=>openRuleGuide(area),'guide-secondary'));
  area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
  const order=[0,3,5,1,2,4,6,7];
- order.forEach((i,n)=>{const [name,paragraphs]=RULE_SECTIONS[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+ order.forEach((i,n)=>{const [name,paragraphs]=ruleSections(previewRules)[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
  window.scrollTo(0,0);
 }
 function openMenuGuide(area){
@@ -984,11 +985,12 @@ function openMenuGuide(area){
  ['TEAM EDIT','アリーナに出場する準備','自分の出撃チームを作る場所。編成は自動保存されます。CPU BATTLEの自分の編成や、最高連勝時の編成もコピーできます。','① 編成を作る → ② 出撃準備をON → ③ オンライン中に抽選で出場',()=>showEditor('team')],
  ['ARENA','試合を観戦・勝敗予想','出撃準備ONの登録者が2人以上、サイトに5人以上がオンラインなどの開催条件が揃うと、登録チーム同士が自動対戦します。出場者も操作不要。観戦だけでも楽しめます。','勝敗予想・NICEでの応援も可能。開催状況はARENAで確認。',()=>location.assign($('menuArena').href)],
  ['RULE','ゲームのルールを学ぶ','カードの組み合わせやダイスの相性を図で確認。初めて遊ぶ人にもおすすめ。','入門ガイドと詳しいルールがあります。',()=>openReference('rule')],
- ['CARD LIST','カードの能力を調べる','全22種類のカード画像を拡大して確認。機体やパイロットの能力を比較できます。','編成に迷ったらチェック！',()=>openReference('cards')]
+ ['CARD LIST','カードの能力を調べる',(expansionEnabled?'全47枚':'全22枚')+'のカード画像を拡大して確認。機体やパイロットの能力を比較できます。','編成に迷ったらチェック！',()=>openReference('cards')],
+ ...(expansionEnabled&&entryEnabled?[['CARD SHOP','限定カードを交換','所持CHIPで限定パイロットを交換できます。','交換済みカードは自分の編成で使えます。',()=>openReference('shop')]]:[])
  ];
  for(const [title,tag,body,note,go] of cards){
   const card=el('section','menu-guide-card');card.append(el('h2',null,title),el('strong','menu-guide-tag',tag),el('p',null,body),el('p','menu-guide-note',note));
-  const button=el('button','gold',title+'へ ›');button.type='button';button.onclick=()=>{$('reference').hidden=true;if(title==='RULE'||title==='CARD LIST'){$('fumblezMenu').hidden=false;}go();};card.append(button);area.append(card);
+  const button=el('button','gold',title+'へ ›');button.type='button';button.onclick=()=>{$('reference').hidden=true;if(title==='RULE'||title==='CARD LIST'||title==='CARD SHOP'){$('fumblezMenu').hidden=false;}go();};card.append(button);area.append(card);
  }
  area.append(el('p','menu-guide-foot','CPU BATTLEとWIN STREAKの練習中の試合は放送されません。ARENAは登録チームによる自動放送です。'));
 }
