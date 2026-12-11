@@ -775,7 +775,7 @@ window.addEventListener('beforeunload',e=>{
 });
 function cardSummary(c){
  if(c.kind==='pilot')return c.effect+(c.locked?'\n交換限定カード':'');
- return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で1機・'+c.limit+'機まで':c.limit+'枚まで');
+ return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?(c.limit===1?'3形態で合計1機':'3形態で1機・2機まで'):c.limit+'枚まで');
 }
 // RULE uses real card art and HTML diagrams, not generated posters.
 // Examples illustrate the live auto-battle rules, not future manual PvP.
