@@ -1979,3 +1979,6 @@
 
 
 - 2026-12-11 r22 PR50 main a02248ab1d1a2a4f0680f61e4f38ac6354bf4c5e、CI48774835226有効5job全成功。Pages48775569475・Mission05 gate48775569466全success、FRIEND48775569490 deploy149950437159 success。本番新編成配信済み。account-smoke149952191685 success、公開後検査完了。 Android実機の新編成確認は未報告。王・騎・帝各2機まで、v1/v2既存連勝維持、機体性能・限定カード・報酬変更なし。
+
+
+- 2026-12-12 BGM同曲反復：通常CPUは固定room code 000001により初曲Overdriven Riffs固定。FUMBLEZは毎試合queue破棄、メニューは再生モード非継承。r23 PR51 head c7b36c3301d72cba7179da538b3eb10861c8c3fa base a02248ab1d1a2a4f0680f61e4f38ac6354bf4c5e。CPU専用8曲とFUMBLEZ13曲の端末保存shuffle bag、一巡まで重複なし、境界も即時重複回避。FUMBLEZメニューは22曲・repeat/all/shuffle・曲位置継承。対人同期・特別BGM・ゲーム/CHIP/ランキング/API変更なし。新規3試験初回CI合格、旧menu testのmode期待値のみ修正。最新CI48819521744進行中、未merge・未公開。全有効job成功後head/base/main照合してsquash merge、Pages/Worker/smoke確認。Android実機未確認。
