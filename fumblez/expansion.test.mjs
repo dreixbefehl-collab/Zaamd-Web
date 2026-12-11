@@ -243,7 +243,7 @@ test('v3 independently allows each royal pair, preserves v2, and limits each to 
  for(let seed=1;seed<=500;seed++){const team=completeTeam([],seededRandom(seed),{rulesVersion:3});assert.ok(validCardCounts(team.map(x=>x.machine),'machine',3));}
  const p={id:'p'},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
  let v=2,seq=0;const call=(mode,extra={},client=false)=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra,...(client?{clientRulesVersion:3}:{})},1000,{rulesVersion:v,random:()=>42,id:()=>String(++seq),requireClientVersion:true});
- const old=(await call('start',{team:[]})).body;v=3;
+ const start=await call('start',{team:[{},{},{},{}]});assert.equal(start.status,200);const old=start.body;v=3;
  assert.deepEqual((await call('next')).body,old);
  assert.equal((await call('end')).status,200);
  const draft=['king','king','emperor','emperor'].map(machine=>({machine}));
