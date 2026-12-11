@@ -187,3 +187,20 @@ test('existing winning streak keeps v1 card pool until run ends, then starts v2'
  const fresh=(await call('start',{team})).body;
  assert.equal(fresh.rulesVersion,2);assert.equal(fresh.pending.rulesVersion,2);assert.equal(fresh.best,6);
 });
+
+test('v2 Knight keeps alternate form after pilot damage, breaks only on normal damage',()=>{
+ let ability=0,normal=0,self=0;
+ for(let seed=1;seed<=500;seed++){
+  const m=simulate([{machine:'knight',pilot:'anna_leen',forms:[0,10,0]}],[{machine:'knight',pilot:'carly',forms:[0,0,10]}],{...rules,seed});
+  const forms=new Map(Object.entries(m.configs).flatMap(([side,team])=>team.map((u,i)=>[side+':'+i,1])));
+  for(let i=0;i<m.events.length;i++){
+   const e=m.events[i];
+   if(e.type==='form'||e.type==='form-break')forms.set(e.unit,e.form);
+   if(e.type==='form-break'){assert.equal(e.kind,'normal');assert.equal(m.events[i-1].type,'damage');assert.equal(m.events[i-1].to,e.unit);}
+   if(e.type!=='damage'||forms.get(e.to)===1)continue;
+   if(e.kind==='ability'){ability++;if(e.from===e.to)self++;assert.notEqual(m.events[i+1]?.type,'form-break');}
+   else{normal++;assert.equal(m.events[i+1]?.type,'form-break');assert.equal(m.events[i+1]?.unit,e.to);}
+  }
+ }
+ assert.ok(ability>0&&normal>0&&self>0,'must exercise all three cases');
+});
