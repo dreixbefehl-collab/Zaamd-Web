@@ -242,6 +242,36 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   assert.match(await page.locator('#streakStats').textContent(),/連勝 0 ／ 最高 2/);assert.equal(await page.locator('#start').textContent(),'CHALLENGE START');assert.equal(calls.filter(c=>c.mode==='end').length,2);assert.equal(calls.filter(c=>c.mode==='finish').length,2);assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+test('WIN STREAK starts despite inactive allocations and explains rejected starts next to the button',async()=>{
+ const {streakRequest}=await import('./streak-service.mjs');
+ const {completeTeam,seededRandom}=await import('./engine.mjs');
+ const team=completeTeam([{machine:'king'},{machine:'knight'},{machine:'guard'},{machine:'emperor'}],seededRandom(23456));
+ // Simulate switching machines after editing an unfinished allocation.
+ team[0].forms=[2,2,2];team[0].formDice=[[1,1,1],null,null];team[1].dice=[1,2,3];
+ const player={id:'diagnostic-player',name:'test',icon:'guest'},map=new Map();
+ const tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v)),delete:async k=>map.delete(k)};
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const calls=[],errors=[];let reject=true;
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.addInitScript(team=>localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(team)),team);
+  await page.route(base+'/index.html',async r=>{const response=await r.fetch();await r.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')});});
+  await page.route(base+'/arena-api',async r=>{const input=r.request().postDataJSON();calls.push(input);if(input.mode==='start'&&reject)return r.fulfill({status:429,json:{error:'arena_protection'}});const result=await streakRequest(tx,[player],player,input,Date.now(),{random:()=>1234,id:()=>'diagnostic-match'});return r.fulfill({status:result.status,json:result.body});});
+  await page.goto(base+'/index.html');await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.locator('#start').click();await page.waitForFunction(()=>document.getElementById('error').textContent.includes('通信量保護'));
+  assert.equal(await page.locator('#battle').isVisible(),false);
+  const payload=calls.find(c=>c.mode==='start').team;assert.equal(payload[0].forms,undefined);assert.equal(payload[0].formDice,undefined);assert.equal(payload[1].dice,undefined);assert.deepEqual(payload[1].formDice,team[1].formDice);
+  assert.equal(await page.locator('#error').isVisible(),true);
+  assert.equal(await page.locator('#start').isEnabled(),true);
+  // A visible invalid allocation is reported by position before any API write.
+  const slot=page.locator('#slots .slot').first();await slot.locator('summary').click();
+  const n=slot.getByRole('spinbutton',{name:'通常ダイス配分 1個',exact:true});const old=await n.inputValue();await n.fill(old==='10'?'9':'10');
+  await page.locator('#start').click();await page.waitForFunction(()=>document.getElementById('error').textContent.includes('POSITION 1'));
+  assert.equal(calls.filter(c=>c.mode==='start').length,1);
+  await n.fill(old);reject=false;await page.locator('#start').click();await page.locator('#battle').waitFor();await page.locator('#pause').click();
+  assert.equal(calls.filter(c=>c.mode==='start').length,2);assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 test('full browser match with reduced motion and rematch',async()=>{
  const page=await browser.newPage({viewport:{width:393,height:780},reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -797,7 +827,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261210-r15')versioned.add(name);
+   if(url.searchParams.get('v')==='20261211-r16')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -805,7 +835,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261210-r15');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r16');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
