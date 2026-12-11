@@ -6,10 +6,14 @@ import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,f
 import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r18';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
-const expansionPreview=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaEntry!=='1'&&document.body.dataset.arenaWatch!=='1';
-const previewRules=expansionPreview?2:1;
-const availablePilots=ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id));
+const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
+const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
+const previewRules=expansionEnabled?2:1;
+let cardWallet=null,shopBusy=false,shopMessage='';
+const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
+const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
+const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null});
 document.documentElement.dataset.fumblezUi='20261211-r18';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
@@ -113,12 +117,12 @@ function setPickerMode(mode){pickerMode=mode;try{localStorage.setItem(pickerMode
 $('cardPickerMode').onclick=()=>setPickerMode('cards');
 $('simplePickerMode').onclick=()=>setPickerMode('simple');
 function pickerOptions(prop,i){
- const team=drafts[editing],s=team[i],version=expansionPreview&&['black','white'].includes(editing)?2:1,names=prop==='machine'?(version===2?M:MACHINE_NAMES):(version===2?P:PILOT_NAMES);
+ const team=drafts[editing],s=team[i],version=editorRules(),names=prop==='machine'?(version===2?M:MACHINE_NAMES):(version===2?P:PILOT_NAMES);
  const other=team.filter((_,j)=>j!==i).map(x=>x[prop]).filter(x=>x!=null);
  return Object.entries(names).map(([id,name])=>{
   const identity=x=>version===2&&prop==='pilot'?pilotIdentity(x):x;
   const limit=cardLimit(prop,id,version),used=other.filter(x=>identity(x)===identity(id)).length;
-  const locked=version===2&&prop==='pilot'&&editing==='white'&&LOCKED_PILOTS.includes(id);
+  const locked=version===2&&prop==='pilot'&&editing!=='black'&&!availablePilots().includes(id);
   return {id,name,limit,used,selected:s[prop]===id,locked,disabled:locked||!validCardCounts([...other,id],prop,version)};
  });
 }
@@ -137,7 +141,7 @@ function openPicker(prop,index){
  pickerContext={prop,index,team:editing};pickerChoice=null;pickerScroll=0;
  $('teamPickerTitle').textContent='POSITION '+(index+1)+'｜'+(prop==='machine'?'機体':'パイロット')+'を選ぶ';
  $('teamPickerList').hidden=false;$('teamPickerDetail').hidden=true;$('teamPickerActions').hidden=true;
- const grid=$('teamPickerGrid');grid.replaceChildren();const cards=currentCatalog().filter(c=>c.kind===prop&&pickerOptions(prop,index).some(o=>o.id===c.id));
+ const grid=$('teamPickerGrid');grid.replaceChildren();const cards=catalog({rulesVersion:editorRules()}).filter(c=>c.kind===prop&&pickerOptions(prop,index).some(o=>o.id===c.id));
  const opts=pickerOptions(prop,index);
  for(const c of cards.filter((c,i,a)=>a.findIndex(x=>x.id===c.id)===i)){
   const opt=opts.find(x=>x.id===c.id),button=el('button','catalog-card picker-card');button.type='button';button.dataset.cardId=c.id;
@@ -173,7 +177,7 @@ function renderEditor(){
    if(pickerMode==='simple')block.append(field(title,picker));
    else{
     const pick=el('button','slot-card-picker');pick.type='button';pick.dataset.pickSlot=String(i);pick.dataset.pickKind=prop;
-    const chosen=currentCatalog().find(c=>c.kind===prop&&c.id===s[prop]);
+    const chosen=catalog({rulesVersion:editorRules()}).find(c=>c.kind===prop&&c.id===s[prop]);
     if(chosen){const img=el('img');img.src=cardImage(chosen.page);img.alt='';pick.append(img);}
     const copy=el('span','slot-card-copy');copy.append(el('small',null,title),el('strong',null,names[s[prop]]??'RANDOM'),el('small',null,chosen?'変更する ›':'カードを選ぶ ›'));pick.append(copy);
     pick.setAttribute('aria-label','POSITION '+(i+1)+' '+title+' '+(names[s[prop]]??'RANDOM')+' 選択');pick.onclick=()=>openPicker(prop,i);block.append(pick);
@@ -478,7 +482,7 @@ function* fullPlayback(m,reduced){
 }
 function begin(black,white,rankedSeed=null,pending=null){
  let candidate;
- try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion===2?{rulesVersion:2}:expansionPreview&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion===2?{rulesVersion:2}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start();match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -548,6 +552,42 @@ const menuHome=homeSource.cloneNode(true);menuHome.id='menuHomeLink';menuHome.te
 const menuHomeRow=el('div','menu-home-row');menuHomeRow.append(menuHome);$('fumblezMenu').append(menuHomeRow);
 let menuMode='cpu',referenceReturn='editor';
 const streakEnabled=menuEnabled&&document.body.dataset.fumblezStreak==='1';
+const shopButton=el('button');shopButton.id='menuShop';shopButton.type='button';shopButton.hidden=!expansionEnabled||!entryEnabled;
+shopButton.append(el('strong',null,'CARD SHOP'),el('span',null,'CHIPで限定カードを交換'));$('menuCards').after(shopButton);
+shopButton.onclick=()=>openReference('shop');
+async function shopRequest(mode,card){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-shop',mode,...(card?{card}:{})})});
+  const data=await r.json();
+  if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYERでログインしてください':data.error==='insufficient_chips'?'CHIPが足りません':data.error==='arena_protection'?'通信量保護中です。再試行してください':data.error||'通信エラー');
+  if(!Number.isSafeInteger(data.chips)||data.chips<0||!Number.isSafeInteger(data.price)||data.price<=0||!Array.isArray(data.owned)||data.owned.some(id=>!LOCKED_PILOTS.includes(id)))throw Error('交換情報を確認できません');
+  cardWallet={chips:data.chips,price:data.price,owned:[...new Set(data.owned)]};
+  return cardWallet;
+ }finally{clearTimeout(timer);}
+}
+let shopReadTask=null;
+function readShop(){
+ if(!expansionEnabled||!entryEnabled)return Promise.resolve();
+ if(shopReadTask)return shopReadTask;
+ if(shopBusy)return Promise.resolve();
+ shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(!$('editor').hidden)renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
+ return shopReadTask;
+}
+function renderShop(){
+ const area=$('referenceContent');area.replaceChildren();
+ area.append(el('p',null,'交換したカードは自分のPLAYERアカウントで使用できます。CPU側は交換不要です。'));
+ const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'残高確認中…':'所持CHIP '+cardWallet.chips));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
+ const reload=el('button',null,'残高・交換状況を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
+ const grid=el('div','catalog-grid');
+ for(const c of currentCatalog().filter(c=>c.kind==='pilot'&&c.locked)){
+  const item=el('section','catalog-card'),img=el('img');img.src=cardImage(c.page);img.alt=c.name;img.loading='lazy';
+  const owned=cardWallet?.owned.includes(c.id),buy=el('button','gold',owned?'交換済み':cardWallet?cardWallet.price+' CHIPで交換':'交換状況確認中');buy.type='button';buy.dataset.shopCard=c.id;buy.disabled=shopBusy||!cardWallet||owned||cardWallet.chips<cardWallet.price;
+  buy.onclick=async()=>{if(shopBusy||!cardWallet||cardWallet.owned.includes(c.id)||!confirm(c.name+'を'+cardWallet.price+' CHIPで交換しますか？'))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('exchange',c.id);shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}};
+  item.append(img,el('strong',null,c.name),el('small',null,c.effect),buy);grid.append(item);
+ }
+ area.append(grid);
+}
 let streakState=null,streakBusy=false,streakMessage='',streakRankAt=0,streakRankBusy=false;
 const ranking=el('section','streak-ranking');ranking.id='streakRanking';ranking.hidden=!streakEnabled;
 const rankTitle=el('h2',null,'連勝ランキング'),rankRows=el('div','streak-rank-rows'),rankNote=el('small',null,'読み込み中…');
@@ -576,7 +616,7 @@ function streakDraftForStart(team){
    if(!valid(a))throw Error('POSITION '+(i+1)+' の'+name+'を合計10にしてください。');
   }
  }
- return normalizeDraft(cleaned);
+ return playerDraft(cleaned);
 }
 try{
  const saved=JSON.parse(localStorage.getItem('fumblez.streak.draft.v1'));
@@ -661,8 +701,8 @@ for(const [side,label] of [['white','自分の編成'],['black','CPUの編成']]
  b.onclick=()=>{
   if(menuMode!=='team'||!entry||leavingTeam)return;
   let next;
-  try{next=normalizeDraft(drafts[side]);}catch(e){entryMessage='CPU戦の編成を確認してください：'+e.message;refreshEntryPanel();return;}
-  let same=false;try{same=JSON.stringify(next)===JSON.stringify(normalizeDraft(drafts.arena));}catch{}
+  try{next=playerDraft(drafts[side]);}catch(e){entryMessage='CPU戦の編成を確認してください：'+e.message;refreshEntryPanel();return;}
+  let same=false;try{same=JSON.stringify(next)===JSON.stringify(playerDraft(drafts.arena));}catch{}
   if(same){if(entryDirty())queueAutosave();return;}
   drafts.arena=structuredClone(next);
   renderEditor();save();
@@ -683,7 +723,7 @@ $('editor').insertBefore(cpuImport,$('slots'));
   try{
    const data=await streakRequest('read');
    if(!data.bestTeam||!(data.best>0)){bestImportNote.textContent='まだ連勝記録がありません。';return;}
-   const team=normalizeDraft(data.bestTeam);
+   const team=playerDraft(data.bestTeam);
    if(!confirm('最高'+data.best+'連勝の編成で出撃チームを上書きしますか？')){bestImportNote.textContent='読み込みをキャンセルしました。';return;}
    drafts.arena=structuredClone(team);renderEditor();save();imported=true;
    bestImportNote.textContent='最高'+data.best+'連勝の編成を読み込みました。';
@@ -692,7 +732,7 @@ $('editor').insertBefore(cpuImport,$('slots'));
  };
 function entryDirty(){
  if(!entry)return false;
- try{return JSON.stringify(normalizeDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
+ try{return JSON.stringify(playerDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
 }
 function refreshEntryPanel(){
  const teamMode=entryEnabled&&menuMode==='team';
@@ -733,7 +773,7 @@ function entryAction(mode){
  if(menuMode!=='team')return Promise.resolve(false);
  let team;
  if(['save','enable'].includes(mode)){
-  try{team=normalizeDraft(drafts.arena);}catch(e){entryMessage='配分などの設定を確認してください。変更はまだ送信されていません。';refreshEntryPanel();return Promise.resolve(false);}
+  try{team=playerDraft(drafts.arena);}catch(e){entryMessage='配分などの設定を確認してください。変更はまだ送信されていません。';refreshEntryPanel();return Promise.resolve(false);}
  }
  entryBusy=true;entryMessage='';refreshEntryPanel();
  entryTask=(async()=>{
@@ -743,7 +783,7 @@ function entryAction(mode){
    const data=await r.json();
    if(!r.ok)throw Error([401,403].includes(r.status)?'PLAYERでログインしてください':data.error||'通信エラー');
    if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
-   const normalized=normalizeDraft(data.team);
+   const normalized=normalizeDraft(data.team,{rulesVersion:previewRules});
    entry={...data,team:normalized};
    if(mode==='read'){drafts.arena=structuredClone(normalized);if(menuMode==='team'&&editing==='arena')renderEditor();}
    return true;
@@ -955,14 +995,16 @@ function openMenuGuide(area){
 function openReference(kind){
  referenceReturn=$('fumblezMenu').hidden?'editor':'menu';document.body.dataset.fumblezReferenceReturn=referenceReturn;$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
  $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
- $('referenceTitle').textContent=kind==='menu-guide'?'メニューガイド':kind==='rule'?'RULE':'CARD LIST';
+ $('referenceTitle').textContent=kind==='menu-guide'?'メニューガイド':kind==='rule'?'RULE':kind==='shop'?'CARD SHOP':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
  if(kind==='menu-guide'){
   openMenuGuide(area);
  }else if(kind==='rule'){
   openRuleGuide(area);
+ }else if(kind==='shop'){
+  renderShop();void readShop();
  }else{
-  area.append(el('p',null,expansionPreview?'パイロット26枚（色違い3枚含む）・機体19種類（全47画像）。カードをタップすると拡大できます。':'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
+  area.append(el('p',null,expansionEnabled?'パイロット26枚（色違い3枚含む）・機体19種類（全47画像）。カードをタップすると拡大できます。':'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
   for(const type of ['pilot','machine']){
    area.append(el('h2',null,type==='pilot'?'PILOT':'MACHINE'));
    const grid=el('div','catalog-grid');
@@ -979,11 +1021,11 @@ function openReference(kind){
 }
 $('openRule').onclick=()=>openReference('rule');
 $('openCards').onclick=()=>openReference('cards');
-$('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else $('editor').hidden=false;window.scrollTo(0,0);};
+$('referenceBack').onclick=()=>{$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else{$('editor').hidden=false;renderEditor();}window.scrollTo(0,0);};
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
-function showMenu(){void loadStreakRanking();guideHint.hidden=guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
-function showEditor(mode){menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
+function showMenu(){void loadStreakRanking();void readShop();guideHint.hidden=guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showEditor(mode){void readShop();menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
 async function leaveEditor(destination){
  if(leavingTeam||streakBusy)return;
  const go=()=>destination==='menu'?showMenu():showEditor(destination);
