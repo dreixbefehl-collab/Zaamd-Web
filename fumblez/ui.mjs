@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261211-r19';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r19';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r19';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs?v=20261211-r19';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261211-r19';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r19';
+import {normalizeDraft} from './arena-entry.mjs?v=20261211-r20';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r20';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r20';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs?v=20261211-r20';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261211-r20';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r20';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||car
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null});
-document.documentElement.dataset.fumblezUi='20261211-r19';
+document.documentElement.dataset.fumblezUi='20261211-r20';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -598,11 +598,13 @@ const streakButton=el('button');streakButton.id='menuStreak';streakButton.type='
 streakButton.onclick=()=>showEditor('streak');
 const streakPanel=el('section','streak-panel');streakPanel.id='streakPanel';streakPanel.hidden=true;
 const streakStats=el('strong',null,'連勝 0 ／ 最高 0');streakStats.id='streakStats';
-const streakInfo=el('p',null,'CPUは毎戦ランダム。自分のチームは固定。編成変更で連勝終了。');const streakStatus=el('p');streakStatus.id='streakStatus';streakStatus.setAttribute('role','status');
+const streakInfo=el('p',null,'CPUは毎戦ランダム。自分のチームは固定。編成変更で連勝終了。');
+const streakRewardInfo=el('p',null,'5連勝ごとに5 CHIP！ 連勝終了時にまとめて獲得。');streakRewardInfo.hidden=true;
+const streakRewardNotice=el('strong',null,'');streakRewardNotice.id='streakRewardNotice';streakRewardNotice.hidden=true;streakRewardNotice.setAttribute('role','status');const streakStatus=el('p');streakStatus.id='streakStatus';streakStatus.setAttribute('role','status');
 const streakActions=el('div','entry-actions');
 const makeStreakButton=(id,label)=>{const b=el('button',null,label);b.id=id;b.type='button';streakActions.append(b);return b;};
 const streakImport=makeStreakButton('streakImport','CPU BATTLEの自分の編成をコピー'),streakBest=makeStreakButton('streakBest','最高記録の編成'),streakEnd=makeStreakButton('streakEnd','連勝終了・編成変更'),streakRetry=makeStreakButton('streakRetry','再読み込み');
-streakPanel.append(streakStats,streakInfo,streakStatus,streakActions);cpuRecordPanel.after(streakPanel);
+streakPanel.append(streakStats,streakInfo,streakRewardInfo,streakRewardNotice,streakStatus,streakActions);cpuRecordPanel.after(streakPanel);
 // Validate only settings used by the currently selected machine.
 // A prior machine's hidden allocations must never block a new challenge.
 function streakDraftForStart(team){
@@ -649,6 +651,8 @@ function syncStreakEditor(){
  if(menuMode!=='streak')return;
  const active=!!streakState?.team;
  streakStats.textContent='連勝 '+(streakState?.current??0)+' ／ 最高 '+(streakState?.best??0);
+ const reward=streakState?.reward,amount=5*Math.floor((streakState?.current??0)/5);
+ streakRewardInfo.hidden=streakState?.rewardEnabled!==true;streakRewardNotice.hidden=streakState?.rewardEnabled!==true||!(active||reward?.chips>0);streakRewardNotice.textContent=active?'終了時の報酬：'+amount+' CHIP':reward?reward.streak+'連勝！ ＋'+reward.chips+' CHIP獲得！':'';
  streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?(expansionEnabled&&streakState.rulesVersion!==2?'旧カードプールで連勝中（挑戦終了まで固定）':'挑戦中の編成を固定しています'):'新しい挑戦の編成を設定してください');
  $('slots').inert=streakBusy||!streakState||active;$('reset').disabled=streakBusy||!streakState||active;
  $('start').disabled=streakBusy||!streakState;$('start').textContent=streakBusy?'通信中…':streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
@@ -656,7 +660,7 @@ function syncStreakEditor(){
  streakImport.hidden=active;streakBest.hidden=active||!streakState?.bestTeam;streakImport.disabled=streakBusy||!streakState;streakBest.disabled=streakBusy;
  streakRetry.hidden=!!streakState&&!streakMessage;streakRetry.disabled=streakBusy;$('menuBack').disabled=streakBusy;editorSwitch.disabled=streakBusy;
 }
-function applyStreak(data){streakState=data;streakMessage='';if(data.team)drafts.streak=structuredClone(data.team);}
+function applyStreak(data){if(data.reward?.chips>0&&!streakState?.reward)void readShop();streakState=data;streakMessage='';if(data.team)drafts.streak=structuredClone(data.team);}
 async function readStreak(){
  if(streakBusy)return;streakBusy=true;syncStreakEditor();
  try{applyStreak(await streakRequest('read'));}catch(e){streakState=null;streakMessage=e.message;}
@@ -677,7 +681,7 @@ async function settleStreak(){
  if(streakBusy||!streakState?.pending||menuMode!=='streak')return;
  streakBusy=true;$('again').disabled=true;$('exit').disabled=true;syncBattleExit();resultRecord.hidden=false;resultRecord.textContent='記録を保存中…';
  const old=streakState.best;
- try{const id=streakState.pending.id;applyStreak(await streakRequest('finish',{id}));forgetCheckpoint(id);const won=streakState.last?.winner==='white';resultRecord.textContent=(streakState.best>old?'NEW RECORD！ ':'')+(won?streakState.current+'連勝！':'連勝終了')+' ／ 最高 '+streakState.best;$('again').textContent=won?'NEXT':'再挑戦';streakRankAt=0;}
+ try{const id=streakState.pending.id;applyStreak(await streakRequest('finish',{id}));forgetCheckpoint(id);const won=streakState.last?.winner==='white';resultRecord.textContent=(streakState.best>old?'NEW RECORD！ ':'')+(won?streakState.current+'連勝！':streakState.reward?streakState.reward.streak+'連勝で終了':'連勝終了')+' ／ 最高 '+streakState.best+(streakState.reward?.chips>0?' ／ ＋'+streakState.reward.chips+' CHIP獲得！':'');$('again').textContent=won?'NEXT':'再挑戦';streakRankAt=0;}
  catch(e){resultRecord.textContent='保存できません。再試行してください';$('again').textContent='再試行';}
  finally{streakBusy=false;$('again').disabled=false;$('exit').disabled=false;syncBattleExit();syncStreakEditor();}
 }

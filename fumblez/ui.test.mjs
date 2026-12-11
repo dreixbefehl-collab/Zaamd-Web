@@ -299,6 +299,25 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
   assert.match(await page.locator('#streakStats').textContent(),/連勝 0 ／ 最高 2/);assert.equal(await page.locator('#start').textContent(),'CHALLENGE START');assert.equal(calls.filter(c=>c.mode==='end').length,2);assert.equal(calls.filter(c=>c.mode==='finish').length,2);assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+test('WIN STREAK shows accrued reward and confirmed payout after voluntary end',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ try{
+  const {completeTeam,seededRandom}=await import('./engine.mjs');
+  const team=completeTeam([],seededRandom(42));
+  let state={best:9,bestTeam:team,current:9,team,pending:null,last:null,rewardEnabled:true};
+  await page.route(base+'/index.html',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')});});
+  await page.route(base+'/arena-api',async route=>{const input=route.request().postDataJSON();if(input.mode==='ranking')return route.fulfill({json:{top:[]}});if(input.mode==='end')state={...state,team:null,current:0,reward:{streak:9,chips:5,reason:'end'}};return route.fulfill({json:state});});
+  await page.goto(base+'/index.html');await page.locator('#menuStreak').click();
+  await page.locator('#streakRewardNotice').waitFor({state:'visible'});
+  assert.equal(await page.locator('#streakRewardNotice').textContent(),'終了時の報酬：5 CHIP');
+  page.once('dialog',d=>d.accept());await page.locator('#streakEnd').click();
+  await page.waitForFunction(()=>document.querySelector('#streakRewardNotice').textContent.includes('獲得'));
+  assert.equal(await page.locator('#streakRewardNotice').textContent(),'9連勝！ ＋5 CHIP獲得！');
+  await page.reload();await page.locator('#menuStreak').click();await page.locator('#streakRewardNotice').waitFor({state:'visible'});
+  assert.equal(await page.locator('#streakRewardNotice').textContent(),'9連勝！ ＋5 CHIP獲得！');
+ }finally{await page.close();}
+});
 test('WIN STREAK starts despite inactive allocations and explains rejected starts next to the button',async()=>{
  const {streakRequest}=await import('./streak-service.mjs');
  const {completeTeam,seededRandom}=await import('./engine.mjs');
@@ -896,7 +915,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261211-r19')versioned.add(name);
+   if(url.searchParams.get('v')==='20261211-r20')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -904,7 +923,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r19');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r20');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
