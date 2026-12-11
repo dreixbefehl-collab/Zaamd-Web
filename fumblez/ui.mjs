@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r16';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r16';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r17';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r17';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r16';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r17';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261211-r16';
+document.documentElement.dataset.fumblezUi='20261211-r17';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -840,8 +840,8 @@ function ruleDiagram(index){
 const GUIDE_PAGES=[
  [["パイロットと機体を","組み合わせよう！"],'機体1枚とパイロット1枚で1組だ。'],
  [["それぞれのパイロットには","効果があるぞ！"],'例えばブルは機体の攻撃値を50増やす！'],
- [["このゲームには","サイコロを使うぞ！"],'1回の勝負で振るサイコロは1〜3個だ。'],
- [["やることは","サイコロジャンケンだ！"],'振る個数でジャンケンのように勝負するぞ。'],
+ [["攻撃する側を決める","ダイスロール！"],'振る個数で基本攻撃値も変わるぞ！ 次は勝ち方を覚えよう。'],
+ [["やることは","サイコロジャンケンだ！"],'個数の相性で勝負！ 勝った側が攻撃のチャンスを得るぞ。'],
  [["相手の4機を倒せば勝利！"],'黒と白の2人対戦。戦闘は自動で進むぞ。'],
  [["さあ、4機部隊を作ろう！"],'まずはお気に入りのパイロットと機体を組み合わせて4機部隊を作ろう！']
 ];
@@ -872,7 +872,16 @@ function openRuleGuide(area){
    const meaning=el('p','guide-definition');meaning.append(el('strong',null,'攻撃値＝攻撃の威力'),el('span',null,'高いほど大きなダメージを与えられるぞ！'));visual.append(meaning);
    const row=el('div','rule-hit rule-intro-effect');row.append(ruleCard('pilot','bull'),el('strong','guide-bonus','攻撃値 ＋50'));visual.append(row);
   }else if(step===2){
-   const row=el('div','guide-dice-choices');for(let i=1;i<=3;i++)row.append(guideDiceGroup(i));visual.append(row);
+   const purpose=el('p','guide-roll-purpose','お互いに1〜3個振って、どちらが攻撃するか勝負するぞ！');
+   const layout=el('div','guide-attack-example');
+   const card=ruleCard('machine','king');card.classList.add('guide-attack-card');layout.append(card);
+   const row=el('div','guide-dice-choices guide-attack-values');
+   for(let i=1;i<=3;i++){
+    const group=guideDiceGroup(i);
+    const value=el('strong','guide-attack-value','攻撃値 '+MACHINES.king.attack[i-1]);
+    group.append(value);row.append(group);
+   }
+   layout.append(row);visual.append(purpose,layout);
   }else if(step===3){
    const cycle=el('div','guide-matchups');
    const headings=el('div','guide-match-row guide-match-head');headings.append(el('strong','guide-win-label','勝ち'),el('span',null,''),el('strong','guide-lose-label','負け'));cycle.append(headings);
