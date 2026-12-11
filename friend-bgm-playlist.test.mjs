@@ -62,3 +62,22 @@ test('Fumblez menu mirrors catalog and repeat/all/shuffle, preserves track acros
   audio.currentTime=4;const pos=ctl.menuPosition();ctl.stop();ctl.start();ctl.stop();ctl.startMenu(menu,pos);assert.equal(menu.file,current);assert.equal(audio.currentTime,4);assert.equal(audio.loop,false);
  }
 });
+
+test('Fumblez first battle song never restarts the currently playing menu song',()=>{
+ const track=BATTLE_TRACKS.find(t=>t.title==='Tactical Velocity'),other=BATTLE_TRACKS.find(t=>t.file!==track.file);
+ for(const remaining of [[track.file,other.file],[track.file]]){
+  const store=storage(),audio=fakeAudio();
+  store.setItem('fumblez.battle-bgm-bag.v1',JSON.stringify({queue:remaining,previous:BATTLE_TRACKS.find(t=>!remaining.includes(t.file)).file}));
+  const ctl=createBattleBgm(audio,()=>{},()=>.2,store),menu={file:track.file.slice(3),title:track.title,mode:'repeat'};
+  ctl.startMenu(menu,35);assert.equal(audio.currentTime,35);
+  ctl.stop();ctl.start(menu.file);assert.notEqual(audio.src,track.file);
+  if(remaining.length===2){assert.equal(audio.src,other.file);audio.end();assert.equal(audio.src,track.file)}
+  else {const saved=JSON.parse(store.getItem('fumblez.battle-bgm-bag.v1'));assert.equal(saved.queue.length,BATTLE_TRACKS.length-1);}
+ }
+});
+test('Fumblez preserves the avoided menu song when battle BGM is enabled later',()=>{
+ const track=BATTLE_TRACKS.find(t=>t.title==='Tactical Velocity'),other=BATTLE_TRACKS[0],store=storage(),audio=fakeAudio();
+ store.setItem('fumblez.battle-bgm-bag.v1',JSON.stringify({queue:[track.file,other.file],previous:BATTLE_TRACKS[1].file}));
+ const ctl=createBattleBgm(audio,()=>{},()=>.2,store);ctl.setEnabled(false);ctl.startMenu({file:track.file.slice(3),title:track.title,mode:'repeat'},0);
+ ctl.stop();ctl.start(track.file.slice(3));assert.equal(audio.src,'');ctl.setEnabled(true);assert.equal(audio.src,other.file);
+});
