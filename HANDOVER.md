@@ -1955,3 +1955,6 @@
 
 
 - 2026-12-11 PR44 最終head 79ef9892ba3098cb03382668d3a79215c292d9fb、CI48693803920 mission01-retry成功（mission-ui/mission-progress/mission02-retry-ui/crown検査）、旧push専用job対象外skip、CI48693803887 mission-regression成功。head/base/main照合後squash merge成功、main 9bf4fee3a9ad15eef165aecd8c9d31a84745f395。公開workflow確認状況 [{"id":48694079198,"name":"Deploy FRIEND Worker","sha":"9bf4fee3a9ad15eef165aecd8c9d31a84745f395","status":"in_progress","conclusion":null},{"id":48694079174,"name":"Deploy website","sha":"9bf4fee3a9ad15eef165aecd8c9d31a84745f395","status":"in_progress","conclusion":null}]。公開完了は該当workflowの全成功を確認後報告、Android実機未確認。
+
+
+- 2026-12-11 PR44 main 9bf4fee3a9ad15eef165aecd8c9d31a84745f395 の本番公開確認完了。Worker48694079198 deploy/account-smoke全success、Pages48694079174 deploy success。ユーザーよりMISSION01ヒントの実機表示確認報告あり。今回のMISSION01再挑戦ヒント修正完了。FUMBLEZ r18速度変更・初心者ガイドも既に公開検証済み。FUMBLEZの速度に関するAndroid実機確認は未報告。
