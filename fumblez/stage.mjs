@@ -6,7 +6,7 @@ if(dest===resolve('.')||dest===resolve('fumblez'))throw Error('unsafe staging de
 execFileSync(process.execPath,['fumblez/prepare-cards.mjs'],{stdio:'inherit'});
 const target=join(dest,'fumblez');
 mkdirSync(target,{recursive:true});
-const publicFiles=['index.html','ui.css','ui.mjs','engine.mjs','playback.mjs','reference.mjs','arena-entry.mjs','bgm.mjs','se.mjs','card-back.webp'];
+const publicFiles=['index.html','ui.css','ui.mjs','engine.mjs','playback.mjs','reference.mjs','arena-entry.mjs','card-access.mjs','bgm.mjs','se.mjs','card-back.webp'];
 const assetsOnly=process.argv.includes('--assets-only');
 if(assetsOnly){publicFiles.shift();rmSync(join(target,'index.html'),{force:true});}
 for(const name of publicFiles)copyFileSync(join('fumblez',name),join(target,name));
