@@ -355,6 +355,9 @@
 
 - 2026-12-11 PR45最終head0400e1e313b8f90ff1b38003e09fe287082773d0、CI48718385682全有効5job成功。squash merge main e9eefd12eacd3c615edcebd0de1b9ca2f34ba98e。Pages48719056597成功、Mission05 gate48719056602成功、Worker48719056549待機中（本番r19完了未確認）。ユーザー追加承認：WIN STREAK登録者のみ、5連勝ごとに5CHIP、敗北または自分で終了時一括、未確定対戦は数えない。既存進行中連勝も対象、過去終了記録へ遡及なし。別branch feature/fumblez-streak-rewards、base e9eefd12。4daf719/088eb6fで同一DO transaction内でaddChips・月間CHIP加算・終了状態/receiptを保存、二重終了/finish retryで再配布なし。UI r20で予定報酬と終了時獲得を表示、旧サーバーがrewardEnabledを返さない間は非表示。47320c2で報酬境界、途中無配布、敗北/自主終了、再送、旧連勝、月間加算テスト追加。r20 cache/公開ゲート更新、CI設定追加。最新CI/実Worker報酬統合試験未確認、未merge/未公開。COMMUNITY検索branchはCI48718591629成功済み、r19/r20公開順を調整（r20のPages限定ゲートはbase e9eefd12固定なのでCOMMUNITY先行時は必ずbase更新・差分再監査）。
 
+
+- 2026-12-11 PR45 r19 main e9eefd12eacd3c615edcebd0de1b9ca2f34ba98e の公開完了確認。Pages48719056597、Mission05 gate48719056602、Worker48719056549 deploy/account-smoke全成功。Android実機未確認。r20連勝報酬の初期CI48719533612 engine/sound/expansion-worker成功、browser/worker未確認。00a27bcacb243cbc97be2b124d253efee17985ebで実Worker/DO隔離環境の同時finish・同時end・残高105→130・他アカウント無影響テスト追加、8485439e988ba5e020850d79b069931ba22ab6aaでallowlist対応、3fde85f0b23c844919f7f14582cfba3c31fbeb49で予定報酬/9連勝5CHIP終了表示と再読込テスト追加。最新CI確認・PR・merge前。COMMUNITY別branchは合格済み、r20先行後に統合。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
