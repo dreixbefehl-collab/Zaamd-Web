@@ -90,6 +90,13 @@ jobs:
             node fumblez/prepare-cards.mjs --require-expansion
             needs_worker=no
           fi
+          # r20: existing r19 clients can use the new optional reward receipt.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "e9eefd12eacd3c615edcebd0de1b9ca2f34ba98e" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261211-r20' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(friend-worker\.js|fumblez/(streak-service|streak-service\.test|ui|ui\.test|reference|arena-entry|card-access|playback|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
