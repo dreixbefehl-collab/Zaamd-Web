@@ -1,6 +1,6 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts} from './engine.mjs?v=20261211-r22';
-import {allowedPlayerPilots} from './card-access.mjs?v=20261211-r22';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts} from './engine.mjs?v=20261212-r23';
+import {allowedPlayerPilots} from './card-access.mjs?v=20261212-r23';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;

@@ -13,7 +13,7 @@ const cardCount=existsSync('Fumblez_Expansion_Cards.zip')?47:22;
 if(files.filter(n=>n.startsWith('fumblez/cards/')).length!==cardCount||!files.includes('fumblez/ui.mjs'))throw Error('Local assets incomplete');
 for(const name of files){
  const versioned=['fumblez/ui.mjs','fumblez/ui.css','fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/arena-entry.mjs','fumblez/card-access.mjs'].includes(name);
- const r=await fetch(base+name.split('/').map(encodeURIComponent).join('/')+(versioned?'?v=20261211-r22':''),{headers:{Origin:origin,'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
+ const r=await fetch(base+name.split('/').map(encodeURIComponent).join('/')+(versioned?'?v=20261212-r23':''),{headers:{Origin:origin,'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
  if(!r.ok)throw Error('Live asset not ready: '+name+' HTTP '+r.status);
  if(name.endsWith('.mjs')&&(!/javascript|ecmascript/i.test(r.headers.get('content-type')??'')||!['*',origin].includes(r.headers.get('access-control-allow-origin'))))throw Error('Module CORS/MIME mismatch: '+name);
  if(sha(Buffer.from(await r.arrayBuffer()))!==sha(readFileSync(join(root,name))))throw Error('Live asset version mismatch: '+name);
