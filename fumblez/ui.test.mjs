@@ -527,7 +527,7 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   await page.locator('#openRule').click();
   assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
   const guide=page.locator('#ruleGuide');
-  const titles=['パイロットと機体を組み合わせよう！','それぞれのパイロットには効果があるぞ！','このゲームにはサイコロを使うぞ！','やることはサイコロジャンケンだ！','相手の4機を倒せば勝利！','さあ、4機部隊を作ろう！'];
+  const titles=['パイロットと機体を組み合わせよう！','それぞれのパイロットには効果があるぞ！','攻撃する側を決めるダイスロール！','やることはサイコロジャンケンだ！','相手の4機を倒せば勝利！','さあ、4機部隊を作ろう！'];
   for(let i=0;i<titles.length;i++){
    assert.equal(await guide.locator('.guide-title').textContent(),titles[i]);
    assert.equal(await guide.getAttribute('data-step'),String(i+1));
@@ -536,7 +536,12 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
     assert.match(await guide.locator('.guide-definition').textContent(),/攻撃値＝攻撃の威力/);
     assert.ok(await guide.evaluate(n=>n.querySelector('.guide-definition').getBoundingClientRect().bottom<=n.querySelector('.rule-intro-effect').getBoundingClientRect().top));
    }
-   if(i===2)assert.deepEqual(await guide.locator('.guide-dice-choices .guide-dice-group').evaluateAll(nodes=>nodes.map(n=>[Number(n.dataset.diceCount),n.querySelectorAll('.rule-die').length])),[[1,1],[2,2],[3,3]]);
+   if(i===2){
+    assert.match(await guide.locator('.guide-roll-purpose').textContent(),/どちらが攻撃するか/);
+    assert.equal(await guide.locator('.guide-attack-card img').getAttribute('alt'),'王');
+    assert.deepEqual(await guide.locator('.guide-dice-choices .guide-dice-group').evaluateAll(nodes=>nodes.map(n=>[Number(n.dataset.diceCount),n.querySelectorAll('.rule-die').length,n.querySelector('.guide-attack-value').textContent])),[[1,1,'攻撃値 250'],[2,2,'攻撃値 300'],[3,3,'攻撃値 350']]);
+    assert.ok(await guide.locator('.guide-attack-example').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   }
    if(i===3)assert.deepEqual(await guide.locator('.guide-match-row:not(.guide-match-head)').evaluateAll(nodes=>nodes.map(n=>[Number(n.querySelector('.guide-winner').dataset.diceCount),Number(n.querySelector('.guide-loser').dataset.diceCount)])),[[3,2],[2,1],[1,3]]);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.ok(await page.evaluate(()=>{const r=document.querySelector('.guide-nav').getBoundingClientRect();return r.bottom<=innerHeight+1;}),'guide next button below screen '+i);
@@ -595,7 +600,7 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
 });
 test('all six guide titles keep semantic lines without orphaned suffixes at mobile widths',async()=>{
  const page=await browser.newPage({viewport:{width:320,height:580}});
- const lines=[["パイロットと機体を","組み合わせよう！"],["それぞれのパイロットには","効果があるぞ！"],["このゲームには","サイコロを使うぞ！"],["やることは","サイコロジャンケンだ！"],["相手の4機を倒せば勝利！"],["さあ、4機部隊を作ろう！"]];
+ const lines=[["パイロットと機体を","組み合わせよう！"],["それぞれのパイロットには","効果があるぞ！"],["攻撃する側を決める","ダイスロール！"],["やることは","サイコロジャンケンだ！"],["相手の4機を倒せば勝利！"],["さあ、4機部隊を作ろう！"]];
  try{
   await page.goto(base+'/index.html');await page.locator('#openRule').click();
   for(let i=0;i<lines.length;i++){
@@ -827,7 +832,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261211-r16')versioned.add(name);
+   if(url.searchParams.get('v')==='20261211-r17')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -835,7 +840,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r16');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r17');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
