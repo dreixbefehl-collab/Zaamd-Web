@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs';
-import {PILOT_PAGES,MACHINE_PAGES} from './playback.mjs';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -16,8 +16,21 @@ export const PILOT_EFFECTS=Object.freeze({
  arts:'自分の1の数×50を通常のCritical加算に追加',
  jake:'自分の1の数×50 HP回復'
 });
+export const ALL_MACHINE_NAMES=Object.freeze({...MACHINE_NAMES,army:'軍',spear:'槍',swift:'迅',advance:'進',sub:'亜',fly:'飛',sky:'空',first:'壱',second:'弐',castle:'城',phantom:'幻'});
+export const ALL_PILOT_NAMES=Object.freeze({...PILOT_NAMES,bull_alt:'ブル・キル（色違い）',emperor_alt:'皇帝（色違い）',arkin_alt:'アーキン・バーン（色違い）',kur:'クル',leader:'リーダ',mite:'ミテ',traam:'トラーム',mike:'マイク',carly:'カーリー',lala:'ララ',mirai:'ミライ',aude:'アウデ',anna_leen:'アンナとリーン',codename1:'コードネーム1'});
+const self='／自分が6を出した時、自分に50ダメージ（1ロール1回）';
+export const ALL_PILOT_EFFECTS=Object.freeze({...PILOT_EFFECTS,bull_alt:PILOT_EFFECTS.bull,emperor_alt:PILOT_EFFECTS.emperor,arkin_alt:PILOT_EFFECTS.arkin,
+ kur:'どちらかが1を出した時、相手に50ダメージ（1ロール1回）／攻撃値＋50'+self,
+ leader:'SP＋2'+self,mite:'攻撃値＋50、SP＋1'+self,traam:'攻撃値＋50、HP＋50'+self,mike:'基礎攻撃値300を400に変更'+self,
+ carly:'相手が6を出した時、相手に100ダメージ（1ロール1回）'+self,lala:'自分とあいこになった相手に100ダメージ'+self,
+ mirai:'通常攻撃を受けた時、相手に50ダメージ'+self,aude:'攻撃値＋100'+self,anna_leen:'自分が6を出した時、相手に100ダメージ（1ロール1回）'+self,codename1:'相手にダメージを与えた時、HP100回復'+self});
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
-export function catalog(){
+export function catalog({rulesVersion=1}={}){
+ if(rulesVersion===2){
+  const pilots=ALL_PILOTS.map(id=>({page:ALL_PILOT_PAGES[id],kind:'pilot',id,name:ALL_PILOT_NAMES[id],effect:ALL_PILOT_EFFECTS[id],limit:1,locked:LOCKED_PILOTS.includes(id)}));
+  const machines=Object.entries(ALL_MACHINES).flatMap(([id,m])=>ALL_MACHINE_PAGES[id].map((page,i)=>({page,kind:'machine',id,name:ALL_MACHINE_NAMES[id]+(id==='knight'?'・'+['壱式','弐式','参式'][i]:''),hp:m.hp,df:m.df,sp:m.sp,attack:(id==='knight'?KNIGHT_ATTACK[i]:m.attack).slice(),limit:cardLimit('machine',id,2)})));
+  return [...pilots,...machines].sort((a,b)=>a.page-b.page);
+ }
  const pilots=PILOTS.map(id=>({page:PILOT_PAGES[id],kind:'pilot',id,name:PILOT_NAMES[id],effect:PILOT_EFFECTS[id],limit:cardLimit('pilot',id)}));
  const machines=Object.entries(MACHINES).flatMap(([id,m])=>MACHINE_PAGES[id].map((page,i)=>({page,kind:'machine',id,name:MACHINE_NAMES[id]+(id==='knight'?'・'+['壱式','弐式','参式'][i]:''),hp:m.hp,df:m.df,sp:m.sp,attack:(id==='knight'?KNIGHT_ATTACK[i]:m.attack).slice(),limit:cardLimit('machine',id)})));
  return [...pilots,...machines].sort((a,b)=>a.page-b.page);
