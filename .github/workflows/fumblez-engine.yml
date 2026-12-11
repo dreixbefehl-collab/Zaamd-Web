@@ -69,7 +69,7 @@ jobs:
           FUMBLEZ_LOCAL_HUMAN_CONFLICT: '1'
 
   site-volume:
-    if: github.ref == 'refs/heads/fix/shared-bgm-volume' || github.ref == 'refs/heads/fix/foreground-game-audio'
+    if: github.ref == 'refs/heads/fix/shared-bgm-volume' || github.ref == 'refs/heads/fix/foreground-game-audio' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -100,7 +100,7 @@ jobs:
       - run: node --test mission-growth.test.mjs mission-reward-config.test.mjs mission-reward-client.test.mjs player-mission-reward.test.mjs player-mission-service.test.mjs player-service.test.mjs
 
   expansion-worker:
-    if: github.ref == 'refs/heads/feature/fumblez-expansion' || github.ref == 'refs/heads/feature/fumblez-streak-rewards' || github.ref == 'refs/heads/fix/fumblez-cpu-card-access' || github.ref == 'refs/heads/fix/fumblez-royal-pairs'
+    if: github.ref == 'refs/heads/feature/fumblez-expansion' || github.ref == 'refs/heads/feature/fumblez-streak-rewards' || github.ref == 'refs/heads/fix/fumblez-cpu-card-access' || github.ref == 'refs/heads/fix/fumblez-royal-pairs' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
