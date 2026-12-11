@@ -1982,3 +1982,5 @@
 
 
 - 2026-12-12 BGM同曲反復：通常CPUは固定room code 000001により初曲Overdriven Riffs固定。FUMBLEZは毎試合queue破棄、メニューは再生モード非継承。r23 PR51 head c7b36c3301d72cba7179da538b3eb10861c8c3fa base a02248ab1d1a2a4f0680f61e4f38ac6354bf4c5e。CPU専用8曲とFUMBLEZ13曲の端末保存shuffle bag、一巡まで重複なし、境界も即時重複回避。FUMBLEZメニューは22曲・repeat/all/shuffle・曲位置継承。対人同期・特別BGM・ゲーム/CHIP/ランキング/API変更なし。新規3試験初回CI合格、旧menu testのmode期待値のみ修正。最新CI48819521744進行中、未merge・未公開。全有効job成功後head/base/main照合してsquash merge、Pages/Worker/smoke確認。Android実機未確認。
+
+- 2026-12-12 r23 PR51 head c7b36c3301d72cba7179da538b3eb10861c8c3fa、CI48819521744の全6有効job（engine/browser/sound/worker/site-volume/expansion-worker）成功、対象外1skip。head/base/main照合後squash merge成功、main 3c77b281e68432e76b09824908f102461f01973a。BGM修正の本番配信・smoke結果は未確認。Android実機未確認。
