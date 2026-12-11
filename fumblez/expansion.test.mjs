@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,EXPANSION_MACHINES,EXPANSION_PILOTS,LOCKED_PILOTS,pilotIdentity,validCardCounts,completeTeam,seededRandom,simulate} from './engine.mjs';
+import {initialPlayback,applyFrame,frames,displayedDamage} from './playback.mjs';
 const rules={rulesVersion:2};
 test('all additional machine stats and roster counts',()=>{
  assert.equal(Object.keys(ALL_MACHINES).length,19);assert.equal(ALL_PILOTS.length,26);
@@ -78,4 +79,18 @@ test('deterministic legacy and opt-in expansion simulations',()=>{
  assert.deepEqual(simulate([],[],{seed:918}),simulate([],[],{seed:918,rulesVersion:1}));
  assert.deepEqual(simulate([],[],{seed:918,rulesVersion:2}),simulate([],[],{seed:918,rulesVersion:2}));
  assert.equal(Object.keys(MACHINES).length,8);assert.equal(PILOTS.length,12);
+});
+
+test('expansion playback follows authoritative HP and victory including ordered self-damage',()=>{
+ for(let seed=1;seed<=250;seed++){
+  const m=simulate([],[],{...rules,seed});let state=initialPlayback(m.configs);
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   if(frame.event?.type==='damage'&&frame.event.kind==='ability')assert.equal(displayedDamage(state,frame.event),frame.event.resolvedAmount);
+   state=applyFrame(state,frame);
+  }
+  for(const side of ['black','white'])for(const u of m.teams[side]){
+   assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].destroyed,u.hp===0);
+  }
+  assert.equal(state.winner,m.winner);
+ }
 });
