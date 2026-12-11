@@ -316,6 +316,9 @@
 
 - 2026-12-11 feature/fumblez-expansion にengine v2 opt-in候補75934f51291939b4bc682a428ca52592ae26399cを実装。旧simulate/completeTeamの既定rulesVersion=1と旧MACHINES/PILOTS/乱数袋を維持し、既存連勝記録・観戦・公開への影響を避ける。v2専用19機体/26パイロットID、騎王帝の1種のみ重複、色違いidentity、CPU全カード利用・プレイヤー用allowedPilots引数、初期HP支援、命中判定SP支援、攻撃加算、マイク基礎攻撃300→400、カーリー/ララ/アンナとリーン/クルの直接効果と1ロール自傷、皇帝/コードネーム1の割込回復、ミライ通常ダメージ反応、最初の最終機撃破で勝者ラッチし後続自傷を処理。暫定判断：SP補正は既存の基本SP行動順・能力順を変えず命中判定のみ、トラームHP+50は初期HP加算、ララのあいこは既存剣の条件、ミライは通常ダメージ後に生存している場合だけ反応、マイクは基礎攻撃値300を400に変更。これらの詳細はユーザー確認/既存資料照合の余地あり。b10d71538d4beedfcdb07e48138be80b13b5bbd4でv2編成1200seed×複数パターン、戦闘1500seedで撃破順・自己ダメージ・回復・勝者を検査する試験追加。最新head 779cd1b05808db93f64f3e0f6cc162c6dfb2f56e CI [{"id":48707583484,"name":"Fumblez engine regression","status":"in_progress","conclusion":null}]。まだ合否未確認、未マージ、未公開。残り：確実な両最終機撃破専用fixture・カード別能力テスト、UI/カード表示/参照説明/素材配信、購入権利とサーバー側検証、旧streak pendingのルール版維持・新連勝/ARENAの権利とバージョン保存、再生の初期HP/SP/攻撃表示、全体試験。ZIP登録未実施。
 
+
+- 2026-12-11 拡張候補の初回CI48707583484：browser/sound/worker成功、engine失敗（expansion.testのHP不変条件がhealイベントを追跡していない）。f7e7381e097facd4c5e0c2e72421a31a69fea4daでhealの検査を追加、0a3f0d81b9573a676f5f7eb6d6c17bf4a3f5ffc9でv2限定のdamage.resolvedAmount（HP切り捨て前）追加、9298d03d1e1d40377de1eedbee5b7ccc782f0ba1で共有再生の追加機体HP・トラーム初期HP・能力100ダメージ表示・攻撃加算対応。a8e5c3d002a65c1eb3c631e62f998fcd040ddb22で250seedのv2再生最終HP・撃破・勝者・直接ダメージ表示一致試験。最新CI未合格、未merge/未公開。旧v1イベント形式維持。次は再検査、最後の両機撃破専用fixture、画像登録・編成UI・ショップ権利・連勝/ARENAの版管理を進める。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
