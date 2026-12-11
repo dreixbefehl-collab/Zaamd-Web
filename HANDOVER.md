@@ -1986,3 +1986,5 @@
 - 2026-12-12 r23 PR51 head c7b36c3301d72cba7179da538b3eb10861c8c3fa、CI48819521744の全6有効job（engine/browser/sound/worker/site-volume/expansion-worker）成功、対象外1skip。head/base/main照合後squash merge成功、main 3c77b281e68432e76b09824908f102461f01973a。BGM修正の本番配信・smoke結果は未確認。Android実機未確認。
 
 - 2026-12-12 r23 main 3c77b281e68432e76b09824908f102461f01973a の公開完了。Pages 48820901925、Worker 48820901914、Mission05 gate 48820901772 全成功。Android実機での選曲体感は未確認。次の作業は本番r23を基準とする。
+
+- 2026-12-12 r24 ユーザー報告：FUMBLEZ編成中のTactical Velocityが戦闘開始時に先頭から再生される。原因はメニュー曲と戦闘bagが独立していること。開始時のメニュー曲を初曲から除外し、残り2曲以上ならbag末尾へ延期、最後の1曲が一致する場合は既にメニューで聞いた曲として一巡終了し再shuffle。BGM OFFからの再有効化にも適用。戦闘ルール・アカウント・通信変更なし。PR52 head dcffecf45b550df151589748afccf3e7e7ecfa44 base 3c77b281e68432e76b09824908f102461f01973a。選曲関数でTactical Velocity一致の2ケース再現試験成功。CI48824355069実行中、未merge・未公開、Android未確認。全有効job合格後head/base/main照合してsquash merge、Pages/Worker/gate・smoke確認。
