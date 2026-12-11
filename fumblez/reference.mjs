@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261211-r20';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261211-r20';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261211-r21';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261211-r21';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -50,7 +50,7 @@ export function ruleSections(rulesVersion=1){
  if(rulesVersion!==2)return RULE_SECTIONS;
  const sections=RULE_SECTIONS.map(([title,paragraphs])=>[title,paragraphs.slice()]);
  sections[0][1][0]='黒と白の2人対戦。各陣営は4機の機体と4枚のパイロットカードを組み合わせる。士と衛は各3機まで。騎・王・帝のうち1種類だけ2機まで選べる（例：騎2・王1・帝1はOK、騎2・王2はNG）。その他の機体と各パイロットは1枚まで。色違いも同じ名前なら1枚まで。騎の形態は1機として扱う。';
- sections[0][1].push('交換限定カードはCARD SHOPで入手すると自分の編成で使用可能。CPU BATTLEの黒陣営とWIN STREAKのCPUは交換不要。');
+ sections[0][1].push('交換限定カードはCARD SHOPで入手すると自分の編成で使用可能。CPUは色違いカードを使わない。クルは自分が交換済みの場合に限りCPUも使用可能。');
  sections[5][1].push('新パイロットの自傷は、6が複数出ても1回のロールにつき50ダメージ。カードに複数の効果がある場合は上から順に処理する。先に相手の最後の機体を撃破した側が勝利し、同じカードの残りの効果も最後まで演出する。','ミライは通常攻撃のダメージに反応する。コードネーム1は通常攻撃と能力による相手へのダメージに反応し、HP100を回復する。');
  sections[6][1][1]='弐式・参式で通常攻撃のダメージを受けると、その形態は試合終了まで使用不能。即座に壱式へ戻り、残り2形態は5回ずつ、壱式のみなら10回に抽選を組み直す。回復しても復元しない。';
  sections[6][1][2]='パイロット能力による直接ダメージや自傷では変形は解除されない。HPが0になれば撃破される。';
