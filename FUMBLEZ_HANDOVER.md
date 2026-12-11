@@ -319,6 +319,9 @@
 
 - 2026-12-11 拡張候補の初回CI48707583484：browser/sound/worker成功、engine失敗（expansion.testのHP不変条件がhealイベントを追跡していない）。f7e7381e097facd4c5e0c2e72421a31a69fea4daでhealの検査を追加、0a3f0d81b9573a676f5f7eb6d6c17bf4a3f5ffc9でv2限定のdamage.resolvedAmount（HP切り捨て前）追加、9298d03d1e1d40377de1eedbee5b7ccc782f0ba1で共有再生の追加機体HP・トラーム初期HP・能力100ダメージ表示・攻撃加算対応。a8e5c3d002a65c1eb3c631e62f998fcd040ddb22で250seedのv2再生最終HP・撃破・勝者・直接ダメージ表示一致試験。最新CI未合格、未merge/未公開。旧v1イベント形式維持。次は再検査、最後の両機撃破専用fixture、画像登録・編成UI・ショップ権利・連勝/ARENAの版管理を進める。
 
+
+- 2026-12-11 CI48712352121 engine/browser/sound成功、worker確認中。素材25枚を実ファイルとしてPILデコード・5枚ずつ目視しカード記載と照合。原本1086×1536のまま旧22枚と衝突しないcard-23〜47.webpに割当。新たに作成・CRC検証したFumblez_Expansion_Cards.zipは2,807,154 bytes、SHA256 bbce054c2770a6a44273e7ac3a64f7b1e367748369e17bb950fd9167c178e305（以前の記載hashを置換する正式候補、旧ZIPは変更しない）。5a7a45d1b9868009311f78f97662ea0c955b0e32で画像ID追加、31068c6a3fda0daa320c7410c165f8370ba711e6で追加ZIP検証展開（任意、--require-expansion指定時必須）、fa11bcbb05dc6d32567133a134adaec93b7ddd5dでv2のみ47枚カードカタログを追加、f5b5849f3fd7d70e1260cb61b78563c3564d47cdで旧22枚互換・全47番号・交換対象4ID試験追加。ZIPのGitHub登録は未実施。接続ツールからローカルバイナリを直接転送できないためユーザーにfeature/fumblez-expansionブランチのルートへZIPをそのままアップロード依頼。旧本番は一切変更なし。残りは新カード編成UI、交換権利の価格確認/実装、サーバー・連勝・ARENA版管理、画像47枚のリリースゲート、全試験。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
