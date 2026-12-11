@@ -107,7 +107,7 @@ jobs:
           node mission-growth.test.mjs
           node player-integration.test.mjs
           node player-title.test.mjs
-          node --test fumblez/engine.test.mjs
+          node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
           if grep -q '"ARENA_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
             node --test arena-release.test.mjs arena-entry.test.mjs arena-broadcast.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs arena-expect.test.mjs arena-intro-page.test.mjs arena-lobby.test.mjs arena-live-page.test.mjs
           fi
@@ -132,7 +132,7 @@ jobs:
       - name: Verify Fumblez assets are already live before opening its entrance
         run: |
           if grep -q '"FUMBLEZ_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
-            node fumblez/stage.mjs /tmp/fumblez-release --assets-only
+            node fumblez/stage.mjs /tmp/fumblez-release --assets-only --require-expansion
             cp -- *.mp3 /tmp/fumblez-release/
             mkdir -p /tmp/fumblez-release/community-bgm
             unzip -j Zaamd_Community_BGM.zip 'community-01.mp3' -d /tmp/fumblez-release/community-bgm
@@ -169,7 +169,7 @@ jobs:
             assert.equal(await page.locator('#app > header > a').isVisible(),false);
             assert.equal(await page.locator('#menuHomeLink').getAttribute('href'),'https://zaamd-friend.zaamd-support.workers.dev/rear-home');
             assert.ok(await page.locator('#menuHomeLink').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=144&&r.height>=48&&r.right<=innerWidth&&r.left>=innerWidth/2-30;}));
-            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r18');
+            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r19');
             const audio=page.locator('#battleBgm');
             assert.equal(await audio.evaluate(a=>a.volume),.45);
             assert.match(await audio.getAttribute('src'),/Dawn.*After.*the.*War/);
@@ -197,7 +197,9 @@ jobs:
             assert.equal(await page.locator('#slots .slot').count(),4);
             assert.equal(await page.locator('#cardPickerMode').getAttribute('aria-pressed'),'true');
             await page.locator('[data-pick-slot="0"][data-pick-kind="machine"]').tap();
-            assert.equal(await page.locator('#teamPickerGrid .picker-card').count(),8);
+            const expanded=await page.locator('body').getAttribute('data-fumblez-expansion')==='1';
+            assert.equal(await page.locator('#teamPickerGrid .picker-card').count(),expanded?19:8);
+            assert.equal(await page.locator('#menuShop').isVisible(),false);
             await page.locator('#teamPickerGrid [data-card-id="knight"]').tap();
             assert.equal(await page.locator('#teamPickerDetail img').count(),3);
             await page.locator('#teamPickerConfirm').tap();
@@ -213,7 +215,7 @@ jobs:
             await page.locator('#editorTitle').filter({hasText:'CPU BATTLE'}).waitFor();
             assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'knight');
             await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return a.readyState>=2&&!a.paused},{},{timeout:20000});
-            console.log('Verified live Fumblez revision 20261211-r18, beginner RULE and playing menu BGM on mobile viewport.');
+            console.log('Verified live Fumblez revision 20261211-r19, beginner RULE and playing menu BGM on mobile viewport.');
           }finally{await browser.close();}
           JS
       - name: Verify deployed room backend
