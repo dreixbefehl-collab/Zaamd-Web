@@ -111,6 +111,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r23: client-only BGM playlist fix and CPU-only template; old Worker accepts these assets.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "a02248ab1d1a2a4f0680f61e4f38ac6354bf4c5e" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261212-r23' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(friend-cpu-page\.mjs|friend-bgm-playlist\.test\.mjs|fumblez/(bgm|ui|ui\.test|arena-entry|card-access|playback|reference|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test friend-bgm-playlist.test.mjs fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
