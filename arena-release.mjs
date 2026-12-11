@@ -10,3 +10,5 @@ export const cpuArenaAcceptsNew=env=>cpuArenaEnabled(env)&&arenaAcceptsNew(env)&
 // Fumblez remains disabled until the integrated Worker and site are ready.
 export const fumblezEnabled=env=>expectEnabled(env)&&env.FUMBLEZ_RELEASE_ENABLED==='1';
 export const fumblezAcceptsNew=env=>fumblezEnabled(env)&&arenaAcceptsNew(env)&&env.FUMBLEZ_PAUSE_NEW!=='1';
+
+export const fumblezExpansionEnabled=env=>fumblezEnabled(env)&&env.FUMBLEZ_EXPANSION_ENABLED==='1';
