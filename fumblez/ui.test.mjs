@@ -916,7 +916,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261212-r23')versioned.add(name);
+   if(url.searchParams.get('v')==='20261212-r24')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -924,7 +924,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261212-r23');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261212-r24');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1119,3 +1119,25 @@ test('Knight transformation and form loss animate with large on-board captions',
 }finally{
  test.after(async()=>{await browser.close();await new Promise(r=>server.close(r));});
 }
+
+test('team editor to battle skips Tactical Velocity even when it is next in the saved bag',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ try{
+  await page.addInitScript(()=>{
+   localStorage.setItem('zaamd-web.bgm.v1','on');
+   localStorage.setItem('zaamd-web.rear-music.v1',JSON.stringify({file:'10Tactical Velocity.mp3',mode:'repeat',on:true}));
+   localStorage.setItem('fumblez.battle-bgm-bag.v1',JSON.stringify({queue:['../10Tactical Velocity.mp3','../Fumblez1.mp3'],previous:'../Fumblez2.mp3'}));
+  });
+  const menu=(await readFile(resolve(root,'index.html'),'utf8')).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1">');
+  await page.route(base+'/fumblez',route=>route.fulfill({contentType:'text/html',body:menu}));
+  const sampleRate=8000,bytes=sampleRate*12*2,wav=Buffer.alloc(44+bytes);
+  wav.write('RIFF',0);wav.writeUInt32LE(36+bytes,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(sampleRate,24);wav.writeUInt32LE(sampleRate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(bytes,40);
+  await page.route(/\.(mp3|m4a)(?:\?.*)?$/i,route=>route.fulfill({status:200,contentType:'audio/wav',body:wav}));
+  await page.goto(base+'/fumblez');
+  await page.locator('#menuCpu').click();
+  const audio=page.locator('#battleBgm');
+  assert.match(await audio.getAttribute('src'),/10Tactical%20Velocity\.mp3$/);
+  await page.locator('#start').click();
+  assert.equal(await audio.getAttribute('src'),'../Fumblez1.mp3');
+ }finally{await page.close();}
+});

@@ -118,6 +118,13 @@ jobs:
             node --test friend-bgm-playlist.test.mjs fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r24: client-only audio transition change, compatible with the previous Worker HTML.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "3c77b281e68432e76b09824908f102461f01973a" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261212-r24' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(friend-bgm-playlist\.test\.mjs|fumblez/(bgm|ui|ui\.test|arena-entry|card-access|playback|reference|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test friend-bgm-playlist.test.mjs fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

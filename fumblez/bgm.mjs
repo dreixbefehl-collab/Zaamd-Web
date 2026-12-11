@@ -135,11 +135,21 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
  // Match menu, main-game battle and other site background music.
  try{audio.volume=.45;}catch{}
  let {queue,previous}=restoreBattleBag(storage);
- let enabled=true,foreground=true,scene='idle',failures=0,menu=null,pendingSeek=null,menuQueue=[];
+ let enabled=true,foreground=true,scene='idle',failures=0,menu=null,pendingSeek=null,menuQueue=[],avoidBattleFile=null;
  function play(){if(enabled&&foreground&&scene!=='idle')audio.play().then(()=>{if(!enabled||!foreground||scene==='idle')audio.pause();}).catch(()=>{});}
  function advance(){
   if(scene!=='battle'||!enabled)return;
   if(!queue.length)queue=shuffleTracks(random,previous);
+  // Never restart the song that was just playing in the team editor.
+  if(avoidBattleFile&&queue[0].file===avoidBattleFile){
+   if(queue.length>1){queue.push(queue.shift());}
+   else{
+    // The last unplayed battle track was already heard in the menu.
+    // Count that exposure as the end of this bag, then begin a fresh one.
+    previous=queue.shift().file;queue=shuffleTracks(random,previous);
+   }
+  }
+  avoidBattleFile=null;
   const track=queue.shift();previous=track.file;
   try{storage.setItem(BATTLE_BAG_KEY,JSON.stringify({queue:queue.map(t=>t.file),previous}));}catch{}
   audio.src=track.file;notify(track.title);play();
@@ -184,8 +194,8 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
   menuPosition(){return scene==='menu'?(pendingSeek??(Number(audio.currentTime)||0)):null;},
   resume,
   setForeground(value){foreground=!!value;if(!foreground)audio.pause();else resume();},
-  start(){scene='battle';failures=0;pendingSeek=null;audio.loop=false;try{audio.volume=.45;}catch{}advance();},
-  stop(){scene='idle';pendingSeek=null;audio.pause();audio.removeAttribute('src');audio.load();notify('');},
+  start(menuFile=null){scene='battle';avoidBattleFile=typeof menuFile==='string'?'../'+menuFile:null;failures=0;pendingSeek=null;audio.loop=false;try{audio.volume=.45;}catch{}advance();},
+  stop(){scene='idle';avoidBattleFile=null;pendingSeek=null;audio.pause();audio.removeAttribute('src');audio.load();notify('');},
   setEnabled(value){enabled=!!value;if(!enabled){audio.pause();notify('');}else if(scene!=='idle'){failures=0;resume();}},
  };
 }
