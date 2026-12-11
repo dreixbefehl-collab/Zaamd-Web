@@ -8,6 +8,10 @@ export const PIPS = Object.freeze({
 });
 export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
 export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
+export const EXPANSION_MACHINE_PAGES=Object.freeze({army:[23],spear:[38],swift:[39],advance:[40],sub:[41],fly:[42],sky:[43],first:[44],second:[45],castle:[46],phantom:[47]});
+export const EXPANSION_PILOT_PAGES=Object.freeze({bull_alt:24,emperor_alt:25,arkin_alt:26,kur:27,leader:28,mite:29,traam:30,mike:31,carly:32,lala:33,mirai:34,aude:35,anna_leen:36,codename1:37});
+export const ALL_MACHINE_PAGES=Object.freeze({...MACHINE_PAGES,...EXPANSION_MACHINE_PAGES});
+export const ALL_PILOT_PAGES=Object.freeze({...PILOT_PAGES,...EXPANSION_PILOT_PAGES});
 export const INTRO_DURATION_MS=2540;
 // v1 remains available for already running/archived broadcasts.
 // v2 is the new cinematic presentation; combat RNG and decisions are untouched.
