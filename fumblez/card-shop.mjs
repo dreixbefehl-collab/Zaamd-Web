@@ -1,14 +1,8 @@
 // Account-owned pilot unlocks. Kept separate from profile icon ownership.
-import {ALL_PILOTS,LOCKED_PILOTS} from './engine.mjs';
+import {LOCKED_PILOTS} from './engine.mjs';
+import {ownedCards} from './card-access.mjs';
 import {chipFields} from '../player-account.mjs';
 export const CARD_PRICE=100;
-export function ownedCards(player){
- return LOCKED_PILOTS.filter(id=>Array.isArray(player?.ownedFumblezCards)&&player.ownedFumblezCards.includes(id));
-}
-export function allowedPlayerPilots(player){
- const owned=ownedCards(player);
- return ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||owned.includes(id));
-}
 export function cardWallet(player){return {chips:chipFields(player??{}).chips,owned:ownedCards(player),price:CARD_PRICE};}
 // Call only inside the account storage transaction, never using client balance.
 export async function cardShopRequest(tx,playerKey,players,actor,input){
