@@ -1973,3 +1973,6 @@
 
 
 - 2026-12-11 FUMBLEZ r21 main d4831992fb7503e1c62e928a060fdc1959e38dbd、Pages48737000449・Mission05 gate48737000493・Worker48737000461（deploy/account-smoke）全success、本番公開確認。COMMUNITY PR49 head59835eea10c9e48dd707dee225bde294a2eb994e CI48737191033 success、main/base確認後squash merge c4186e6bb51c7f056cb22699b53417c2467d8ca6。旧PR47閉鎖。検索の本番配信完了は未確認、次にCOMMUNITY/FRIEND/Pagesの全成功と検索実ページ確認。
+
+
+- 2026-12-11 PR49 COMMUNITY検索 main c4186e6bb51c7f056cb22699b53417c2467d8ca6、Test COMMUNITY48737645046・Deploy COMMUNITY48737645013・FRIEND48737645098（deploy/account-smoke）・Pages48737645065全completed/success確認。本番配信完了。スレッド一覧題名検索・スレッド内本文/名前検索、虫眼鏡で開閉、追加通信なし。Android実機確認は未報告。FUMBLEZ r19〜r21の配信もすべて完了。
