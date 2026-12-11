@@ -1,10 +1,15 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r18';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r18';
-import {MACHINES,KNIGHT_ATTACK,PILOTS,simulate,cardLimit} from './engine.mjs';
-import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r18';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r18';
 const $=id=>document.getElementById(id);
+// Isolated development preview; production and server-ranked modes remain v1 until migration.
+const expansionPreview=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaEntry!=='1'&&document.body.dataset.arenaWatch!=='1';
+const previewRules=expansionPreview?2:1;
+const availablePilots=ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id));
+const currentCatalog=()=>catalog({rulesVersion:previewRules});
 document.documentElement.dataset.fumblezUi='20261211-r18';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
@@ -35,7 +40,7 @@ $('seToggle').onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumble
 syncSe();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 // Personal completed CPU battle records; never record ARENA broadcasts.
-const cpuRecordKey='fumblez.cpu.record.v1';
+const cpuRecordKey=expansionPreview?'fumblez.cpu.record.preview.v2':'fumblez.cpu.record.v1';
 const emptyCpuRecord=()=>({wins:0,losses:0,streak:0,best:0});
 function readCpuRecord(){
  try{const v=JSON.parse(localStorage.getItem(cpuRecordKey));if(v&&['wins','losses','streak','best'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&v.streak<=v.best&&v.best<=v.wins&&v.wins+v.losses<Number.MAX_SAFE_INTEGER)return {wins:v.wins,losses:v.losses,streak:v.streak,best:v.best};}catch{}
@@ -70,7 +75,7 @@ function recordCpuResult(winner){
 renderCpuRecord();
 window.addEventListener('storage',e=>{if(e.key===cpuRecordKey||e.key===null){cpuRecord=readCpuRecord();recordSaved=true;renderCpuRecord();}});
 const blank=()=>Array.from({length:4},()=>({}));
-const key='fumblez.cpu.drafts.v1';
+const key=expansionPreview?'fumblez.cpu.drafts.preview.v2':'fumblez.cpu.drafts.v1';
 let drafts={black:blank(),white:blank(),arena:blank(),streak:blank()},editing='white';
 try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts={black:saved.black,white:saved.white,arena:blank(),streak:blank()};}catch{}
 const save=()=>{if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
@@ -108,14 +113,17 @@ function setPickerMode(mode){pickerMode=mode;try{localStorage.setItem(pickerMode
 $('cardPickerMode').onclick=()=>setPickerMode('cards');
 $('simplePickerMode').onclick=()=>setPickerMode('simple');
 function pickerOptions(prop,i){
- const team=drafts[editing],s=team[i],names=prop==='machine'?M:P;
+ const team=drafts[editing],s=team[i],version=expansionPreview&&['black','white'].includes(editing)?2:1,names=prop==='machine'?(version===2?M:MACHINE_NAMES):(version===2?P:PILOT_NAMES);
+ const other=team.filter((_,j)=>j!==i).map(x=>x[prop]).filter(x=>x!=null);
  return Object.entries(names).map(([id,name])=>{
-  const limit=cardLimit(prop,id),used=team.filter((x,j)=>j!==i&&x[prop]===id).length;
-  return {id,name,limit,used,selected:s[prop]===id,disabled:used>=limit};
+  const identity=x=>version===2&&prop==='pilot'?pilotIdentity(x):x;
+  const limit=cardLimit(prop,id,version),used=other.filter(x=>identity(x)===identity(id)).length;
+  const locked=version===2&&prop==='pilot'&&editing==='white'&&LOCKED_PILOTS.includes(id);
+  return {id,name,limit,used,selected:s[prop]===id,locked,disabled:locked||!validCardCounts([...other,id],prop,version)};
  });
 }
 function pickerStatus(option){
- return option.selected?'選択中':option.disabled?'使用上限に達しています':option.limit>1?'使用中 '+option.used+' / '+option.limit:'選択できます';
+ return option.selected?'選択中':option.locked?'未交換':option.disabled?'使用上限に達しています':option.limit>1?'使用中 '+option.used+' / '+option.limit:'選択できます';
 }
 function choosePicker(id){
  const ctx=pickerContext;if(!ctx||editing!==ctx.team)return;
@@ -129,7 +137,7 @@ function openPicker(prop,index){
  pickerContext={prop,index,team:editing};pickerChoice=null;pickerScroll=0;
  $('teamPickerTitle').textContent='POSITION '+(index+1)+'｜'+(prop==='machine'?'機体':'パイロット')+'を選ぶ';
  $('teamPickerList').hidden=false;$('teamPickerDetail').hidden=true;$('teamPickerActions').hidden=true;
- const grid=$('teamPickerGrid');grid.replaceChildren();const cards=catalog().filter(c=>c.kind===prop);
+ const grid=$('teamPickerGrid');grid.replaceChildren();const cards=currentCatalog().filter(c=>c.kind===prop&&pickerOptions(prop,index).some(o=>o.id===c.id));
  const opts=pickerOptions(prop,index);
  for(const c of cards.filter((c,i,a)=>a.findIndex(x=>x.id===c.id)===i)){
   const opt=opts.find(x=>x.id===c.id),button=el('button','catalog-card picker-card');button.type='button';button.dataset.cardId=c.id;
@@ -160,13 +168,12 @@ function renderEditor(){
  team.forEach((s,i)=>{
   const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
   for(const [prop,names,title] of [['machine',M,'機体'],['pilot',P,'パイロット']]){
-   const other=team.filter((_,j)=>j!==i).map(x=>x[prop]);
-   const choices=[['','RANDOM'],...Object.entries(names).map(([k,v])=>{const limit=cardLimit(prop,k),used=other.filter(x=>x===k).length;return [k,limit>1?v+'（'+(used+(s[prop]===k?1:0))+'/'+limit+'）':v,used>=limit];})];
-   const picker=select(choices,s[prop],value=>{if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
+   const choices=[['','RANDOM'],...pickerOptions(prop,i).map(o=>[o.id,o.locked?o.name+'（未交換）':o.limit>1?o.name+'（'+(o.used+(o.selected?1:0))+'/'+o.limit+'）':o.name,o.disabled])];
+   const picker=select(choices,s[prop],value=>{if(value&&!pickerOptions(prop,i).some(o=>o.id===value&&!o.disabled)){renderEditor();return;}if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
    if(pickerMode==='simple')block.append(field(title,picker));
    else{
     const pick=el('button','slot-card-picker');pick.type='button';pick.dataset.pickSlot=String(i);pick.dataset.pickKind=prop;
-    const chosen=catalog().find(c=>c.kind===prop&&c.id===s[prop]);
+    const chosen=currentCatalog().find(c=>c.kind===prop&&c.id===s[prop]);
     if(chosen){const img=el('img');img.src=cardImage(chosen.page);img.alt='';pick.append(img);}
     const copy=el('span','slot-card-copy');copy.append(el('small',null,title),el('strong',null,names[s[prop]]??'RANDOM'),el('small',null,chosen?'変更する ›':'カードを選ぶ ›'));pick.append(copy);
     pick.setAttribute('aria-label','POSITION '+(i+1)+' '+title+' '+(names[s[prop]]??'RANDOM')+' 選択');pick.onclick=()=>openPicker(prop,i);block.append(pick);
@@ -471,7 +478,7 @@ function* fullPlayback(m,reduced){
 }
 function begin(black,white,rankedSeed=null,pending=null){
  let candidate;
- try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(expansionPreview&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start();match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -767,8 +774,8 @@ window.addEventListener('beforeunload',e=>{
  if(menuMode==='team'&&entryDirty()){e.preventDefault();e.returnValue='';}
 });
 function cardSummary(c){
- if(c.kind==='pilot')return c.effect;
- return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で合計1機':c.limit+'枚まで');
+ if(c.kind==='pilot')return c.effect+(c.locked?'\n交換限定カード':'');
+ return 'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃（1・2・3個）：'+c.attack.join(' / ')+'\n'+(c.id==='knight'?'3形態で1機・'+c.limit+'機まで':c.limit+'枚まで');
 }
 // RULE uses real card art and HTML diagrams, not generated posters.
 // Examples illustrate the live auto-battle rules, not future manual PvP.
@@ -955,11 +962,11 @@ function openReference(kind){
  }else if(kind==='rule'){
   openRuleGuide(area);
  }else{
-  area.append(el('p',null,'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
+  area.append(el('p',null,expansionPreview?'パイロット26枚（色違い3枚含む）・機体19種類（全47画像）。カードをタップすると拡大できます。':'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
   for(const type of ['pilot','machine']){
    area.append(el('h2',null,type==='pilot'?'PILOT':'MACHINE'));
    const grid=el('div','catalog-grid');
-   for(const c of catalog().filter(c=>c.kind===type)){
+   for(const c of currentCatalog().filter(c=>c.kind===type)){
     const button=el('button','catalog-card');button.type='button';const img=el('img');img.src=cardImage(c.page);img.alt=c.name;img.loading='lazy';
     button.append(img,el('strong',null,c.name),el('small',null,cardSummary(c)));
     button.onclick=()=>{$('cardDetailImage').src=cardImage(c.page);$('cardDetailImage').alt=c.name;$('cardDetailText').textContent=c.name+'\n'+cardSummary(c);$('cardDetail').showModal();};
