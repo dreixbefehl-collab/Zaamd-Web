@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,EXPANSION_MACHINES,EXPANSION_PILOTS,LOCKED_PILOTS,pilotIdentity,validCardCounts,completeTeam,seededRandom,simulate} from './engine.mjs';
+import {initialPlayback,applyFrame,frames,displayedDamage} from './playback.mjs';
+const rules={rulesVersion:2};
+test('all additional machine stats and roster counts',()=>{
+ assert.equal(Object.keys(ALL_MACHINES).length,19);assert.equal(ALL_PILOTS.length,26);
+ assert.equal(EXPANSION_PILOTS.length,11);assert.equal(LOCKED_PILOTS.length,4);
+ assert.deepEqual(EXPANSION_MACHINES.phantom,{hp:950,df:150,sp:1,attack:[50,100,400]});
+ for(const id of ['fly','sky','castle'])assert.deepEqual(EXPANSION_MACHINES[id].attack,[250,250,250]);
+ assert.deepEqual(EXPANSION_MACHINES.first.attack,[300,350,400]);
+ assert.deepEqual(EXPANSION_MACHINES.second.attack,[300,350,400]);
+});
+test('only one royal duplicate, legacy unchanged, pilot variants cannot coexist',()=>{
+ for(const id of ['knight','king','emperor']){
+  assert.equal(validCardCounts([id,id],'machine',1),false);
+  assert.equal(validCardCounts([id,id,...['knight','king','emperor'].filter(x=>x!==id)],'machine',2),true);
+  assert.equal(validCardCounts([id,id,id],'machine',2),false);
+  for(const other of ['knight','king','emperor'].filter(x=>x!==id))assert.equal(validCardCounts([id,id,other,other],'machine',2),false);
+ }
+ for(const id of ['bull','emperor','arkin'])assert.equal(validCardCounts([id,id+'_alt'],'pilot',2),false);
+ assert.equal(pilotIdentity('arkin_alt'),'arkin');assert.equal(validCardCounts(['kur','bull_alt'],'pilot',2),true);
+ assert.equal(validCardCounts(['soldier','soldier','soldier','king'],'machine',2),true);
+ for(let seed=0;seed<1200;seed++){
+  for(const input of [[],[{machine:'knight'},{machine:'knight'},{pilot:'arkin_alt'}],[{pilot:'bull'},{machine:'king'}]]){
+   const team=completeTeam(input,seededRandom(seed),rules);
+   assert.ok(validCardCounts(team.map(x=>x.machine),'machine',2));assert.ok(validCardCounts(team.map(x=>x.pilot),'pilot',2));
+  }
+  const allowed=ALL_PILOTS.filter(x=>!LOCKED_PILOTS.includes(x));
+  const team=completeTeam([],seededRandom(seed),{...rules,allowedPilots:allowed});
+  assert.ok(team.every(x=>allowed.includes(x.pilot)));
+ }
+ assert.throws(()=>completeTeam([{pilot:'kur'}],seededRandom(1),{...rules,allowedPilots:PILOTS}));
+ assert.throws(()=>completeTeam([{machine:'knight'},{machine:'knight'},{machine:'king'},{machine:'king'}],seededRandom(1),rules));
+});
+test('expanded matches: ordered destroy events, fixed first elimination, self damage and interrupts',()=>{
+ let bothDestroyed=0,finalBoth=0,ordered=0,mirai=0,heals=0,converted=0;
+ const seen=new Set();
+ for(let seed=1;seed<=1500;seed++){
+  const m=simulate([],[],{...rules,seed,maxRounds:200});
+  const hp=new Map(),units=new Map(),dead=new Set();
+  for(const side of ['black','white'])m.configs[side].forEach((c,i)=>{
+   const id=side+':'+i;
+   const traam=m.configs[side].some((p,j)=>Math.abs(i-j)<=1&&p.pilot==='traam');
+   hp.set(id,ALL_MACHINES[c.machine].hp+(traam?50:0));units.set(id,c);
+  });
+  let firstWinner=null,roll=null;
+  const perRoll=new Set();
+  for(let i=0;i<m.events.length;i++){
+   const e=m.events[i];
+   if(e.type==='roll'){roll=e;perRoll.clear();}
+   if(e.type==='ability'){seen.add(e.pilot);if(e.pilot==='mirai')mirai++;if(e.pilot==='codename1')heals++;}
+   if(e.type==='conversion'&&units.get(e.source).pilot==='arkin_alt')converted++;
+   if(e.type==='damage'){
+    if(e.kind==='ability'){
+     if(e.from===e.to)assert.equal(e.resolvedAmount,50);
+     else if(['carly','anna_leen','lala'].includes(units.get(e.source)?.pilot))assert.equal(e.resolvedAmount,100);
+    }
+    assert.ok(!dead.has(e.to));assert.equal(hp.get(e.to)-e.amount,e.hp);hp.set(e.to,e.hp);
+    if(e.from===e.to){
+     assert.equal(e.kind,'ability');assert.ok(e.amount<=50);assert.ok(roll);
+     const key=e.source+':'+e.to;assert.ok(!perRoll.has(key));perRoll.add(key);
+     const prior=m.events.slice(Math.max(0,i-12),i);
+     if(prior.some(x=>x.type==='destroy'&&x.unit.split(':')[0]!==e.to.split(':')[0]))ordered++;
+    }
+   }
+   if(e.type==='heal'){assert.ok(!dead.has(e.unit));assert.equal(hp.get(e.unit)+e.amount,e.hp);hp.set(e.unit,e.hp);}
+   if(e.type==='destroy'){
+    assert.equal(hp.get(e.unit),0);assert.ok(!dead.has(e.unit));dead.add(e.unit);
+    const side=e.unit.split(':')[0];
+    if(!firstWinner&&[0,1,2,3].every(n=>dead.has(side+':'+n)))firstWinner=side==='black'?'white':'black';
+   }
+  }
+  if(dead.size===8)finalBoth++;
+  if(m.events.some((e,i)=>e.type==='destroy'&&m.events.slice(i+1,i+6).some(x=>x.type==='destroy'&&x.unit.split(':')[0]!==e.unit.split(':')[0])))bothDestroyed++;
+  assert.equal(m.winner,firstWinner);
+  for(const side of ['black','white'])for(const u of m.teams[side])assert.equal(u.hp,hp.get(u.id));
+ }
+ assert.ok(ordered>0);assert.ok(bothDestroyed>0);assert.ok(finalBoth>0,'seeded regression must include elimination of both final units');assert.ok(mirai>0&&heals>0&&converted>0);
+ console.log({ordered,bothDestroyed,finalBoth,mirai,heals,converted,seen:[...seen]});
+});
+test('deterministic legacy and opt-in expansion simulations',()=>{
+ assert.deepEqual(simulate([],[],{seed:918}),simulate([],[],{seed:918,rulesVersion:1}));
+ assert.deepEqual(simulate([],[],{seed:918,rulesVersion:2}),simulate([],[],{seed:918,rulesVersion:2}));
+ assert.equal(Object.keys(MACHINES).length,8);assert.equal(PILOTS.length,12);
+});
+
+test('expansion playback follows authoritative HP and victory including ordered self-damage',()=>{
+ for(let seed=1;seed<=250;seed++){
+  const m=simulate([],[],{...rules,seed});let state=initialPlayback(m.configs);
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   if(frame.event?.type==='damage'&&frame.event.kind==='ability')assert.equal(displayedDamage(state,frame.event),frame.event.resolvedAmount);
+   state=applyFrame(state,frame);
+  }
+  for(const side of ['black','white'])for(const u of m.teams[side]){
+   assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].destroyed,u.hp===0);
+  }
+  assert.equal(state.winner,m.winner);
+ }
+});
+
+test('catalog preserves original 22 pages and maps all 25 expansion cards',async()=>{
+ const {catalog,cardImage}=await import('./reference.mjs');
+ const legacy=catalog(),all=catalog(rules);
+ assert.equal(legacy.length,22);assert.equal(all.length,47);
+ assert.deepEqual(all.map(c=>c.page),Array.from({length:47},(_,i)=>i+1));
+ assert.deepEqual(all.filter(c=>c.kind==='pilot'&&c.locked).map(c=>c.id).sort(),[...LOCKED_PILOTS].sort());
+ for(const c of all){assert.ok(c.name);assert.ok(cardImage(c.page).endsWith(String(c.page).padStart(2,'0')+'.webp'));if(c.kind==='pilot')assert.ok(c.effect);else assert.equal(c.hp,ALL_MACHINES[c.id].hp);}
+ for(const c of legacy){const next=all.find(x=>x.page===c.page);assert.equal(next.id,c.id);assert.equal(next.name,c.name);}
+});
+
+test('CHIP exchange is account-owned, idempotent, and rejects forged prices',async()=>{
+ const {cardShopRequest,cardWallet}=await import('./card-shop.mjs');
+ const {allowedPlayerPilots}=await import('./card-access.mjs');
+ const p={id:'p',chips:200,ownedIcons:['king'],monthlyChip:{month:'2026-12',earned:300}},q={id:'q',chips:99},players=[p,q];
+ let writes=0;const tx={put:async(k,v)=>{assert.equal(k,'players');assert.equal(v,players);writes++;}};
+ const buy=(actor,card,extra={})=>cardShopRequest(tx,'players',players,actor,{action:'fumblez-shop',mode:'exchange',card,...extra});
+ assert.equal((await buy(q,'kur')).status,409);assert.equal(q.chips,99);
+ assert.equal((await buy(null,'kur')).status,403);assert.equal((await buy(p,'carly')).status,400);assert.equal((await buy(p,'kur',{price:0})).status,400);
+ assert.equal((await buy(p,'kur')).status,200);assert.equal(p.chips,100);assert.ok(allowedPlayerPilots(p).includes('kur'));assert.ok(!allowedPlayerPilots(q).includes('kur'));
+ assert.equal((await buy(p,'kur')).status,200);assert.equal(p.chips,100);assert.equal(writes,1);
+ assert.equal((await buy(p,'arkin_alt')).status,200);assert.deepEqual(cardWallet(p),{chips:0,owned:['arkin_alt','kur'],price:100});
+ assert.equal((await buy(p,'bull_alt')).status,409);assert.equal(writes,2);assert.deepEqual(p.ownedIcons,['king']);assert.equal(p.monthlyChip.earned,300);
+});
+test('v2 streak entitlement and old pending replay are version-stable',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const p={id:'p',chips:0},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let version=1,seed=0,n=0;
+ const call=(mode,extra={})=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra},1000,{rulesVersion:version,random:()=>++seed,id:()=>String(++n)});
+ const fixed=completeTeam([],seededRandom(123));const old=(await call('start',{team:fixed})).body;
+ assert.equal(old.pending.rulesVersion,undefined);
+ version=2;assert.deepEqual((await call('next')).body,old);
+ const stored=map.get(streakKey(p.id));assert.equal(stored.pending.winner,simulate([],old.team,{seed:old.pending.seed}).winner);
+ await call('end');
+ const draft=[{machine:'knight',pilot:'kur'},{machine:'knight'},{machine:'king'},{machine:'phantom'}];
+ assert.equal((await call('start',{team:draft})).body.error,'unowned_pilot');
+ p.ownedFumblezCards=['kur'];const next=(await call('start',{team:draft})).body;assert.equal(next.rulesVersion,2);assert.equal(next.pending.rulesVersion,2);assert.equal(next.team[0].pilot,'kur');
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],next.team,{seed:next.pending.seed,rulesVersion:2}).winner);
+ version=1;assert.deepEqual((await call('next')).body,next);
+});
+
+test('v2 ARENA validates ownership and royal counts, retains version and hides future events',async()=>{
+ const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
+ const {buildFumblezMatch,publicFumblezMatch}=await import('./arena-match.mjs');
+ const now=1000000,players=[{id:'p',name:'P',ownedFumblezCards:['kur']},{id:'q',name:'Q'}],map=new Map();
+ const tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=[{machine:'knight',pilot:'kur'},{machine:'knight'},{machine:'king'},{machine:'phantom'}];
+ assert.equal((await entryRequest(tx,players[1],{mode:'enable',team},now,rules)).body.error,'unowned_pilot');
+ assert.equal((await entryRequest(tx,players[0],{mode:'enable',team},now,rules)).status,200);
+ assert.equal((await entryRequest(tx,players[1],{mode:'enable',team:[{machine:'king'},{machine:'king'},{machine:'emperor'},{machine:'emperor'}]},now,rules)).body.error,'duplicate_machine');
+ assert.equal((await entryRequest(tx,players[1],{mode:'enable',team:[{},{},{},{}]},now,rules)).status,200);
+ const entries=Object.fromEntries(players.map(p=>[p.id,map.get(entryKey(p.id))]));
+ const pair=selectFumblezPair(players,{p:now,q:now},entries,now,{seed:42,...rules});
+ assert.ok(pair);const sides=[pair.white,pair.black];assert.equal(sides.find(s=>s.owner==='p').team[0].pilot,'kur');
+ assert.ok(sides.find(s=>s.owner==='q').team.every(u=>!LOCKED_PILOTS.includes(u.pilot)));
+ let match=null;for(let seed=1;seed<=30&&!match;seed++)match=buildFumblezMatch({id:'12345678-1234-1234-1234-123456789abc',pair,now,seed,players,...rules});
+ assert.ok(match);assert.equal(match.rulesVersion,2);
+ const before=publicFumblezMatch(match,now);assert.equal(before.rulesVersion,2);assert.deepEqual(before.events,[]);assert.equal(before.winner,undefined);assert.equal(before.seed,undefined);
+ const end=publicFumblezMatch(match,match.finishAt,Math.max(0,match.timeline.length-128));assert.equal(end.phase,'finished');assert.equal(end.winner,match.winner);
+});
+
+test('existing winning streak keeps v1 card pool until run ends, then starts v2',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const p={id:'p',chips:0},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=completeTeam([],seededRandom(12345));
+ let win=1;while(win<1000&&simulate([],team,{seed:win}).winner!=='white')win++;
+ assert.ok(win<1000);
+ const old={best:5,bestTeam:structuredClone(team),current:5,team:structuredClone(team),pending:{id:'old',seed:win,winner:'white',checkpoint:{cursor:17,reduced:true,version:2}},last:null};
+ map.set(streakKey(p.id),structuredClone(old));
+ const call=(mode,extra={})=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra},1000,{rulesVersion:2,random:()=>42,id:()=> 'new'});
+ const resume=(await call('next')).body;
+ assert.deepEqual(resume.pending,{id:'old',seed:win,checkpoint:old.pending.checkpoint});
+ assert.deepEqual(map.get(streakKey(p.id)),old);
+ const settled=(await call('finish',{id:'old'})).body;
+ assert.equal(settled.current,6);assert.equal(settled.best,6);assert.deepEqual(settled.team,team);
+ const next=(await call('next')).body;
+ assert.equal(next.current,6);assert.equal(next.best,6);assert.deepEqual(next.team,team);assert.deepEqual(next.bestTeam,team);
+ assert.equal(next.pending.rulesVersion,undefined);assert.equal(next.pending.seed,42);
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],team,{seed:42,rulesVersion:1}).winner);
+ assert.deepEqual((await call('next')).body,next);
+ // Finish an actual loss, preserving the best record, then begin a new run.
+ let loss=1;while(loss<1000&&simulate([],team,{seed:loss}).winner!=='black')loss++;
+ assert.ok(loss<1000);
+ const losing=map.get(streakKey(p.id));losing.pending={id:'loss',seed:loss,winner:'black'};map.set(streakKey(p.id),losing);
+ const ended=(await call('finish',{id:'loss'})).body;
+ assert.equal(ended.current,0);assert.equal(ended.best,6);assert.equal(ended.team,null);
+ const fresh=(await call('start',{team})).body;
+ assert.equal(fresh.rulesVersion,2);assert.equal(fresh.pending.rulesVersion,2);assert.equal(fresh.best,6);
+});
+
+test('v2 Knight keeps alternate form after pilot damage, breaks only on normal damage',()=>{
+ let ability=0,normal=0,self=0;
+ for(let seed=1;seed<=500;seed++){
+  const m=simulate([{machine:'knight',pilot:'anna_leen',forms:[0,10,0]}],[{machine:'knight',pilot:'carly',forms:[0,0,10]}],{...rules,seed});
+  const forms=new Map(Object.entries(m.configs).flatMap(([side,team])=>team.map((u,i)=>[side+':'+i,1])));
+  for(let i=0;i<m.events.length;i++){
+   const e=m.events[i];
+   if(e.type==='form'||e.type==='form-break')forms.set(e.unit,e.form);
+   if(e.type==='form-break'){assert.equal(e.kind,'normal');assert.equal(m.events[i-1].type,'damage');assert.equal(m.events[i-1].to,e.unit);}
+   if(e.type!=='damage'||forms.get(e.to)===1)continue;
+   if(e.kind==='ability'){ability++;if(e.from===e.to)self++;assert.notEqual(m.events[i+1]?.type,'form-break');}
+   else{normal++;assert.equal(m.events[i+1]?.type,'form-break');assert.equal(m.events[i+1]?.unit,e.to);}
+  }
+ }
+ assert.ok(ability>0&&normal>0&&self>0,'must exercise all three cases');
+});

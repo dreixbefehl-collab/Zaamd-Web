@@ -36,6 +36,63 @@ test('all 22 original cards decode at exact size and battle loads original image
   console.log('Verified 22 original card images; all 16 live battle card images loaded.');
  }finally{await page.close();}
 });
+test('expansion preview decodes 25 new images and enforces team constraints in both picker modes',{skip:!existsSync(resolve(root,'cards/expansion-manifest.json'))},async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/expansion-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1">')}));
+  await page.goto(base+'/expansion-preview');
+  const info=await page.evaluate(()=>Promise.all(Array.from({length:25},async(_,i)=>{const img=new Image();img.src='./cards/card-'+(i+23)+'.webp';await img.decode();return [img.naturalWidth,img.naturalHeight];})));
+  assert.deepEqual(info,Array.from({length:25},()=>[1086,1536]));
+  const pick=(slot,kind)=>page.locator('[data-pick-slot="'+slot+'"][data-pick-kind="'+kind+'"]');
+  const grid=page.locator('#teamPickerGrid');
+  const card=id=>grid.locator('[data-card-id="'+id+'"]');
+  const choose=async(slot,kind,id)=>{await pick(slot,kind).click();await card(id).click();await page.locator('#teamPickerConfirm').click();};
+  await choose(0,'machine','knight');await choose(1,'machine','knight');await choose(2,'machine','king');
+  await pick(3,'machine').click();assert.equal(await grid.locator('.picker-card').count(),19);assert.ok(await card('knight').isDisabled());assert.ok(await card('king').isDisabled());assert.ok(!await card('emperor').isDisabled());await card('phantom').click();await page.locator('#teamPickerConfirm').click();
+  await pick(0,'pilot').click();assert.equal(await grid.locator('.picker-card').count(),26);assert.ok(await card('kur').isDisabled());assert.ok(await card('bull_alt').isDisabled());await page.locator('#teamPickerClose').click();
+  await choose(0,'pilot','anna_leen');
+  await page.locator('#blackTab').click();await choose(0,'pilot','bull_alt');await pick(1,'pilot').click();assert.ok(await card('bull').isDisabled());assert.ok(!await card('kur').isDisabled());await page.locator('#teamPickerClose').click();
+  await page.locator('#whiteTab').click();await page.locator('#simplePickerMode').click();
+  const sel=page.locator('#slots .slot').nth(3).locator('select').first();assert.ok(await sel.locator('option[value=king]').isDisabled());assert.ok(!await sel.locator('option[value=emperor]').isDisabled());
+  await page.locator('#openCards').click();assert.equal(await page.locator('#referenceContent .catalog-card').count(),47);await page.locator('#referenceBack').click();
+  await page.locator('#start').click();await page.locator('#pause').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth>0));
+  assert.equal(await page.locator('#board .missing:visible').count(),0);
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+test('expanded registered UI exchanges once, unlocks owned cards, and keeps old active streak picker',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[],calls=[];page.on('pageerror',e=>errors.push(e.message));
+ const {completeTeam,seededRandom}=await import('./engine.mjs');
+ const team=completeTeam([],seededRandom(123)),old={best:5,current:5,bestTeam:team,team,pending:null,last:null};
+ let wallet={chips:200,price:100,owned:[]};
+ try{
+  await page.route(base+'/index.html',async r=>{const response=await r.fetch();await r.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1">')});});
+  await page.route(base+'/arena-api',async r=>{const input=r.request().postDataJSON();calls.push(input);
+   if(input.action==='fumblez-shop'){if(input.mode==='exchange'&&!wallet.owned.includes(input.card))wallet={...wallet,chips:wallet.chips-100,owned:[...wallet.owned,input.card]};return r.fulfill({json:wallet});}
+   if(input.action==='fumblez-streak')return r.fulfill({json:input.mode==='ranking'?{top:[]}:old});
+   return r.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});
+  });
+  await page.goto(base+'/index.html');await page.locator('#menuShop').click();
+  const buy=page.locator('[data-shop-card="kur"]');
+  await buy.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-shop-card="kur"]').disabled);
+  page.once('dialog',d=>d.accept());await buy.click();await page.waitForFunction(()=>document.querySelector('[data-shop-card="kur"]').textContent==='交換済み');
+  assert.equal(wallet.chips,100);assert.equal(calls.filter(x=>x.mode==='exchange').length,1);
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();
+  await page.locator('[data-pick-slot="0"][data-pick-kind="pilot"]').click();
+  assert.ok(!await page.locator('[data-card-id="kur"]').isDisabled());assert.ok(await page.locator('[data-card-id="bull_alt"]').isDisabled());
+  await page.locator('[data-card-id="kur"]').click();await page.locator('#teamPickerConfirm').click();
+  assert.match(await page.locator('[data-pick-slot="0"][data-pick-kind="pilot"]').textContent(),/クル/);
+  await page.locator('#menuBack').click();await page.locator('#menuStreak').click();
+  await page.waitForFunction(()=>document.querySelector('#streakStats').textContent.includes('連勝 5'));
+  assert.ok(await page.locator('#slots').evaluate(e=>e.inert));assert.equal(await page.locator('#start').textContent(),'NEXT BATTLE');
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 test('Fumblez actual presence client reports menu, editor, battle, return and watch; roster renders each label',async()=>{
  const {withPresence,STATUS_LABELS,validVisitStatus,presenceInterval,visitState}=await import('../rear-line-presence.mjs');
  const {rearLinePreviewPage}=await import('../rear-line-preview.mjs');
@@ -839,7 +896,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261211-r18')versioned.add(name);
+   if(url.searchParams.get('v')==='20261211-r19')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -847,8 +904,8 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r18');
-  assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r19');
+  assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
   await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');

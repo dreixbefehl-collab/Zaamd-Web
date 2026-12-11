@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs';
-import {PILOT_PAGES,MACHINE_PAGES} from './playback.mjs';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261211-r19';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261211-r19';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -16,8 +16,21 @@ export const PILOT_EFFECTS=Object.freeze({
  arts:'自分の1の数×50を通常のCritical加算に追加',
  jake:'自分の1の数×50 HP回復'
 });
+export const ALL_MACHINE_NAMES=Object.freeze({...MACHINE_NAMES,army:'軍',spear:'槍',swift:'迅',advance:'進',sub:'亜',fly:'飛',sky:'空',first:'壱',second:'弐',castle:'城',phantom:'幻'});
+export const ALL_PILOT_NAMES=Object.freeze({...PILOT_NAMES,bull_alt:'ブル・キル（色違い）',emperor_alt:'皇帝（色違い）',arkin_alt:'アーキン・バーン（色違い）',kur:'クル',leader:'リーダ',mite:'ミテ',traam:'トラーム',mike:'マイク',carly:'カーリー',lala:'ララ',mirai:'ミライ',aude:'アウデ',anna_leen:'アンナとリーン',codename1:'コードネーム1'});
+const self='／自分が6を出した時、自分に50ダメージ（1ロール1回）';
+export const ALL_PILOT_EFFECTS=Object.freeze({...PILOT_EFFECTS,bull_alt:PILOT_EFFECTS.bull,emperor_alt:PILOT_EFFECTS.emperor,arkin_alt:PILOT_EFFECTS.arkin,
+ kur:'どちらかが1を出した時、相手に50ダメージ（1ロール1回）／攻撃値＋50'+self,
+ leader:'SP＋2'+self,mite:'攻撃値＋50、SP＋1'+self,traam:'攻撃値＋50、HP＋50'+self,mike:'基礎攻撃値300を400に変更'+self,
+ carly:'相手が6を出した時、相手に100ダメージ（1ロール1回）'+self,lala:'自分とあいこになった相手に100ダメージ'+self,
+ mirai:'通常攻撃を受けた時、相手に50ダメージ'+self,aude:'攻撃値＋100'+self,anna_leen:'自分が6を出した時、相手に100ダメージ（1ロール1回）'+self,codename1:'相手にダメージを与えた時、HP100回復'+self});
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
-export function catalog(){
+export function catalog({rulesVersion=1}={}){
+ if(rulesVersion===2){
+  const pilots=ALL_PILOTS.map(id=>({page:ALL_PILOT_PAGES[id],kind:'pilot',id,name:ALL_PILOT_NAMES[id],effect:ALL_PILOT_EFFECTS[id],limit:1,locked:LOCKED_PILOTS.includes(id)}));
+  const machines=Object.entries(ALL_MACHINES).flatMap(([id,m])=>ALL_MACHINE_PAGES[id].map((page,i)=>({page,kind:'machine',id,name:ALL_MACHINE_NAMES[id]+(id==='knight'?'・'+['壱式','弐式','参式'][i]:''),hp:m.hp,df:m.df,sp:m.sp,attack:(id==='knight'?KNIGHT_ATTACK[i]:m.attack).slice(),limit:cardLimit('machine',id,2)})));
+  return [...pilots,...machines].sort((a,b)=>a.page-b.page);
+ }
  const pilots=PILOTS.map(id=>({page:PILOT_PAGES[id],kind:'pilot',id,name:PILOT_NAMES[id],effect:PILOT_EFFECTS[id],limit:cardLimit('pilot',id)}));
  const machines=Object.entries(MACHINES).flatMap(([id,m])=>MACHINE_PAGES[id].map((page,i)=>({page,kind:'machine',id,name:MACHINE_NAMES[id]+(id==='knight'?'・'+['壱式','弐式','参式'][i]:''),hp:m.hp,df:m.df,sp:m.sp,attack:(id==='knight'?KNIGHT_ATTACK[i]:m.attack).slice(),limit:cardLimit('machine',id)})));
  return [...pilots,...machines].sort((a,b)=>a.page-b.page);
@@ -32,3 +45,14 @@ export const RULE_SECTIONS=[
  ['騎の変形とFORM BREAK',['騎は攻撃側・防御側とも戦闘参加時に形態を抽選し、あいこの振り直しでは維持する。変形してもHPは変わらない。','弐式・参式でダメージを受けると、その形態は試合終了まで使用不能。即座に壱式へ戻り、残り2形態は5回ずつ、壱式のみなら10回に抽選を組み直す。回復しても復元しない。','能力ダメージによるFORM BREAKでは騎はその戦闘の通常攻撃を失い、相手が攻撃する。両者が同時にこの条件を満たせば通常攻撃なし。能力で撃破された場合も通常攻撃は行わない。']],
  ['ARENA',['PLAYER登録者はTEAM EDITで編成する（自動保存）。出撃準備をONにするとオンライン時に抽選対象になる。放送決定後に編成を編集したり離席したりしても、その試合は続く。','編成公開後の30秒間に勝敗予想が可能。CHIP・EXPECTはツァームドと共通。CHIPは1日50まで。的中すると使用分が戻り、使用数と同数のEXPECTを獲得。不的中なら使用分を失う。自分の出場試合には予想できない。','観戦だけすることも可能。予想の再受付はできない。NICEは1人2回、全員共通5秒間隔。CPU BATTLEには報酬がない。']]
 ];
+
+export function ruleSections(rulesVersion=1){
+ if(rulesVersion!==2)return RULE_SECTIONS;
+ const sections=RULE_SECTIONS.map(([title,paragraphs])=>[title,paragraphs.slice()]);
+ sections[0][1][0]='黒と白の2人対戦。各陣営は4機の機体と4枚のパイロットカードを組み合わせる。士と衛は各3機まで。騎・王・帝のうち1種類だけ2機まで選べる（例：騎2・王1・帝1はOK、騎2・王2はNG）。その他の機体と各パイロットは1枚まで。色違いも同じ名前なら1枚まで。騎の形態は1機として扱う。';
+ sections[0][1].push('交換限定カードはCARD SHOPで入手すると自分の編成で使用可能。CPU BATTLEの黒陣営とWIN STREAKのCPUは交換不要。');
+ sections[5][1].push('新パイロットの自傷は、6が複数出ても1回のロールにつき50ダメージ。カードに複数の効果がある場合は上から順に処理する。先に相手の最後の機体を撃破した側が勝利し、同じカードの残りの効果も最後まで演出する。','ミライは通常攻撃のダメージに反応する。コードネーム1は通常攻撃と能力による相手へのダメージに反応し、HP100を回復する。');
+ sections[6][1][1]='弐式・参式で通常攻撃のダメージを受けると、その形態は試合終了まで使用不能。即座に壱式へ戻り、残り2形態は5回ずつ、壱式のみなら10回に抽選を組み直す。回復しても復元しない。';
+ sections[6][1][2]='パイロット能力による直接ダメージや自傷では変形は解除されない。HPが0になれば撃破される。';
+ return sections;
+}

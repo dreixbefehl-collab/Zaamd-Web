@@ -1,15 +1,16 @@
 import {normalizeDraft} from './arena-entry.mjs';
 import {completeTeam,seededRandom,simulate} from './engine.mjs';
+import {allowedPlayerPilots} from './card-access.mjs';
 import {profileFields} from '../player-account.mjs';
 export const STREAK_RANK_KEY='fumblez-streak-rank-v1';
 export const streakKey=id=>'fumblez-streak-v1:'+id;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const empty=()=>({best:0,bestTeam:null,current:0,team:null,pending:null,last:null});
-const publicState=s=>({best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed,...(s.pending.checkpoint?{checkpoint:s.pending.checkpoint}:{})}:null,last:s.last});
+const publicState=s=>({best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed,...(s.pending.rulesVersion===2?{rulesVersion:2}:{}),...(s.pending.checkpoint?{checkpoint:s.pending.checkpoint}:{})}:null,last:s.last,...(s.team&&s.rulesVersion===2?{rulesVersion:2}:{}),...(s.bestRulesVersion===2?{bestRulesVersion:2}:{})});
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 // Server commits a single pending opponent and outcome before revealing its seed.
 // A pending battle can only be resumed, settled once, or forfeited by ending the run.
-export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID()}={}){
+export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID(),rulesVersion=1}={}){
  const mode=input?.mode,keys=mode==='start'?['action','mode','team']:mode==='finish'?['action','mode','id']:mode==='checkpoint'?['action','mode','id','cursor','reduced','version']:['action','mode'];
  if(!input||!['ranking','read','start','next','finish','end','checkpoint'].includes(mode)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))return fail(400,'invalid_input');
  if(mode==='ranking'){
@@ -20,7 +21,7 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  if(!actor||!players.some(p=>p.id===actor.id))return fail(403,'forbidden');
  const key=streakKey(actor.id),s=await tx.get(key)??empty();
  if(mode==='read')return ok(publicState(s));
- if(mode==='end'){s.team=null;s.current=0;s.pending=null;s.last=null;await tx.put(key,s);return ok(publicState(s));}
+ if(mode==='end'){s.team=null;s.current=0;s.pending=null;s.last=null;delete s.rulesVersion;await tx.put(key,s);return ok(publicState(s));}
  if(mode==='checkpoint'){
   if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
   if(!Number.isSafeInteger(input.cursor)||input.cursor<0||input.cursor>1000000||typeof input.reduced!=='boolean'||input.version!==2)return fail(400,'invalid_checkpoint');
@@ -36,21 +37,24 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
   s.pending=null;s.last={id:matchId,winner};
   if(winner==='white'){
    s.current++;
-   if(s.current>s.best){s.best=s.current;s.bestTeam=structuredClone(s.team);const ranks=await tx.get(STREAK_RANK_KEY)??{};ranks[actor.id]={best:s.best,at:now};await tx.put(STREAK_RANK_KEY,ranks);}
-  }else{s.current=0;s.team=null;}
+   if(s.current>s.best){s.best=s.current;s.bestTeam=structuredClone(s.team);if(s.rulesVersion===2)s.bestRulesVersion=2;else delete s.bestRulesVersion;const ranks=await tx.get(STREAK_RANK_KEY)??{};ranks[actor.id]={best:s.best,at:now};await tx.put(STREAK_RANK_KEY,ranks);}
+  }else{s.current=0;s.team=null;delete s.rulesVersion;}
   await tx.put(key,s);return ok(publicState(s));
  }
  if(mode==='start'){
   if(s.team||s.pending)return fail(409,'streak_active');
-  try{s.team=completeTeam(normalizeDraft(input.team),seededRandom(random()));}catch(e){return fail(400,e.message);}
+  try{const allowedPilots=rulesVersion===2?allowedPlayerPilots(actor):null;s.team=completeTeam(normalizeDraft(input.team,{rulesVersion,allowedPilots}),seededRandom(random()),{rulesVersion,allowedPilots});if(rulesVersion===2)s.rulesVersion=2;else delete s.rulesVersion;}catch(e){return fail(400,e.message);}
   s.current=0;s.last=null;
  }else{
   if(!s.team)return fail(409,'streak_inactive');
   if(s.pending)return ok(publicState(s));
  }
  const seed=random();
- const match=simulate([],s.team,{seed});
- s.pending={id:id(),seed,winner:match.winner??null};
+ // Freeze the card pool for the entire active streak. Only start chooses
+ // the current release rules; next preserves the run's original version.
+ const version=s.rulesVersion??1;
+ const match=simulate([],s.team,{seed,rulesVersion:version});
+ s.pending={id:id(),seed,winner:match.winner??null,...(version===2?{rulesVersion:2}:{})};
  await tx.put(key,s);return ok(publicState(s));
 }
 export async function deleteStreak(tx,id){

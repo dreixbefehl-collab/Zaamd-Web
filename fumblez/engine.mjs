@@ -10,6 +10,30 @@ export const MACHINES = Object.freeze({
   soldier:{hp:450,df:100,sp:5,attack:[250,300,350]}
 });
 export const PILOTS = Object.freeze(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake']);
+// Version 1 remains byte-for-byte deterministic for saved streaks and legacy broadcasts.
+// Version 2 is opt-in until clients, entitlement checks and replay persistence are migrated.
+export const EXPANSION_MACHINES=Object.freeze({
+ army:{hp:550,df:150,sp:2,attack:[250,300,350]},
+ spear:{hp:450,df:150,sp:4,attack:[250,300,350]},
+ swift:{hp:350,df:150,sp:6,attack:[250,300,350]},
+ advance:{hp:300,df:150,sp:7,attack:[250,300,350]},
+ sub:{hp:400,df:150,sp:5,attack:[250,300,350]},
+ fly:{hp:500,df:150,sp:6,attack:[250,250,250]},
+ sky:{hp:550,df:150,sp:5,attack:[250,250,250]},
+ first:{hp:400,df:150,sp:2,attack:[300,350,400]},
+ second:{hp:350,df:100,sp:4,attack:[300,350,400]},
+ castle:{hp:600,df:150,sp:4,attack:[250,250,250]},
+ phantom:{hp:950,df:150,sp:1,attack:[50,100,400]}
+});
+export const EXPANSION_PILOTS=Object.freeze(['leader','mite','traam','mike','carly','lala','mirai','aude','anna_leen','codename1','kur']);
+export const PILOT_VARIANTS=Object.freeze({bull_alt:'bull',emperor_alt:'emperor',arkin_alt:'arkin'});
+export const pilotIdentity=id=>Object.hasOwn(PILOT_VARIANTS,id)?PILOT_VARIANTS[id]:id;
+export const LOCKED_PILOTS=Object.freeze([...Object.keys(PILOT_VARIANTS),'kur']);
+export const ALL_MACHINES=Object.freeze({...MACHINES,...EXPANSION_MACHINES});
+export const ALL_PILOTS=Object.freeze([...PILOTS,...EXPANSION_PILOTS,...Object.keys(PILOT_VARIANTS)]);
+export const EXPANSION_RULES_VERSION=2;
+const royalMachines=['knight','king','emperor'];
+const selfDamagePilots=new Set(EXPANSION_PILOTS);
 export const KNIGHT_ATTACK = [[250,300,350],[350,300,250],[250,350,300]];
 export function seededRandom(seed) {
   let n=seed>>>0;
@@ -41,23 +65,31 @@ export function forcedAttackWinner(pair,broken){
  const a=broken.has(pair[0].id),b=broken.has(pair[1].id);
  return a&&b?null:a?1:b?0:undefined;
 }
-export const cardLimit=(key,id)=>key==='machine'&&['soldier','guard'].includes(id)?3:1;
-export function validCardCounts(values,key){
+export const cardLimit=(key,id,rulesVersion=1)=>key==='machine'?(['soldier','guard'].includes(id)?3:rulesVersion===2&&royalMachines.includes(id)?2:1):1;
+export function validCardCounts(values,key,rulesVersion=1){
   const counts=new Map();
-  for(const id of values){const n=(counts.get(id)??0)+1;if(n>cardLimit(key,id))return false;counts.set(id,n);}
-  return true;
+  for(const id of values){const identity=rulesVersion===2&&key==='pilot'?pilotIdentity(id):id;const n=(counts.get(identity)??0)+1;if(n>cardLimit(key,id,rulesVersion))return false;counts.set(identity,n);}
+  return rulesVersion!==2||key!=='machine'||royalMachines.filter(id=>(counts.get(id)??0)>1).length<=1;
 }
-function completeField(slots,key,choices,rng) {
+function completeField(slots,key,choices,rng,rulesVersion=1) {
+  if(rulesVersion===2){
+    const fixed=slots.map(s=>s[key]).filter(v=>v!=null);
+    if(fixed.some(v=>!choices.includes(v))||!validCardCounts(fixed,key,2))throw Error('invalid or duplicate '+key);
+    const bag=shuffle(choices.flatMap(x=>Array(cardLimit(key,x,2)).fill(x)),rng),selected=fixed.slice();
+    return slots.map(s=>{if(s[key]!=null)return s[key];while(bag.length){const id=bag.pop();if(validCardCounts([...selected,id],key,2)){selected.push(id);return id;}}throw Error('insufficient '+key+' choices');});
+  }
   const fixed=slots.map(s=>s[key]).filter(v=>v!=null);
   if(fixed.some(v=>!choices.includes(v))||!validCardCounts(fixed,key))throw Error('invalid or duplicate '+key);
   const available=shuffle(choices.flatMap(x=>Array(cardLimit(key,x)-fixed.filter(v=>v===x).length).fill(x)),rng);
   return slots.map(s=>s[key]??available.pop());
 }
-export function completeTeam(input=[],rng=Math.random) {
+export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null}={}) {
+  if(![1,2].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
-  const machines=completeField(slots,'machine',Object.keys(MACHINES),rng);
-  const pilots=completeField(slots,'pilot',PILOTS,rng);
+  const machines=completeField(slots,'machine',Object.keys(rulesVersion===2?ALL_MACHINES:MACHINES),rng,rulesVersion);
+  const choices=rulesVersion===2?ALL_PILOTS:PILOTS;
+  const pilots=completeField(slots,'pilot',allowedPilots===null?choices:choices.filter(id=>allowedPilots.includes(id)),rng,rulesVersion);
   return slots.map((s,i)=>{
     const machine=machines[i],pilot=pilots[i],target=s.target??null;
     if(target!==null&&(!Array.isArray(target)||target.length!==4||new Set(target).size!==4||target.some(n=>!Number.isInteger(n)||n<0||n>3)))throw Error('invalid target priority');
@@ -65,11 +97,11 @@ export function completeTeam(input=[],rng=Math.random) {
       ...(machine==='knight'?{forms:allocation(s.forms,rng),formDice:Array.from({length:3},(_,j)=>allocation(s.formDice?.[j],rng))}:{dice:allocation(s.dice,rng)})};
   });
 }
-export const priority=(a,b)=>MACHINES[b.machine].sp-MACHINES[a.machine].sp||a.slot-b.slot||(a.side==='white'?0:1)-(b.side==='white'?0:1);
+export const priority=(a,b)=>ALL_MACHINES[b.machine].sp-ALL_MACHINES[a.machine].sp||a.slot-b.slot||(a.side==='white'?0:1)-(b.side==='white'?0:1);
 export function sources(team,slot) {return team.filter(u=>u.hp>0&&Math.abs(u.slot-slot)<=1).sort(priority);}
-const has=(xs,p)=>xs.some(u=>u.pilot===p);
+const has=(xs,p)=>xs.some(u=>pilotIdentity(u.pilot)===p);
 export function effectiveSP(a,b,aDF,bDF) {
-  return [MACHINES[a.machine].sp+Math.max(0,Math.floor((bDF-aDF)/50)),MACHINES[b.machine].sp+Math.max(0,Math.floor((aDF-bDF)/50))];
+  return [ALL_MACHINES[a.machine].sp+Math.max(0,Math.floor((bDF-aDF)/50)),ALL_MACHINES[b.machine].sp+Math.max(0,Math.floor((aDF-bDF)/50))];
 }
 const duplicate=xs=>new Set(xs).size!==xs.length;
 const count=(xs,n)=>xs.filter(x=>x===n).length;
@@ -86,35 +118,53 @@ export function judge(a,b) {
   if(a.length===b.length)return {winner:sum(a)===sum(b)?null:sum(a)<sum(b)?0:1,sword:true,fumble:false};
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
 }
-export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200}={}) {
+export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null}={}) {
+  const expanded=rulesVersion===2;
   const rng=seededRandom(seed),events=[];
-  const configs={black:completeTeam(blackInput,rng),white:completeTeam(whiteInput,rng)};
+  const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots})};
   const teams={};
-  for(const side of ['black','white'])teams[side]=configs[side].map((c,slot)=>({...c,side,slot,id:side+':'+slot,hp:MACHINES[c.machine].hp,form:1,lostForms:[],
+  for(const side of ['black','white'])teams[side]=configs[side].map((c,slot)=>({...c,side,slot,id:side+':'+slot,hp:ALL_MACHINES[c.machine].hp,form:1,lostForms:[],
     draw:c.machine==='knight'?c.formDice.map(x=>cycle(x,rng)):[cycle(c.dice,rng)],
     drawForm:c.machine==='knight'?cycle(c.forms,rng):null}));
   const all=[...teams.black,...teams.white],order=all.slice().sort(priority);
   const emit=(type,data={})=>events.push({type,...data});
   const active=u=>sources(teams[u.side],u.slot);
   const alive=u=>u.hp>0;
-  const df=u=>MACHINES[u.machine].df+(has(active(u),'gil')?50:0);
-  const result=()=>!teams.black.some(alive)?'white':!teams.white.some(alive)?'black':null;
+  const df=u=>ALL_MACHINES[u.machine].df+(has(active(u),'gil')?50:0);
+  if(expanded)for(const u of all)if(has(active(u),'traam'))u.hp+=50;
+  let decidedWinner=null;
+  const result=()=>decidedWinner??(!teams.black.some(alive)?'white':!teams.white.some(alive)?'black':null);
+  const bonusSP=u=>expanded?active(u).reduce((n,x)=>n+(x.pilot==='leader'?2:x.pilot==='mite'?1:0),0):0;
   const heal=(u,n,source)=>{if(!alive(u)||n<=0)return;const before=u.hp;u.hp+=n;emit('heal',{unit:u.id,source:source.id,amount:u.hp-before,hp:u.hp});};
   const brokenInDuel=new Set();
   const damage=(from,to,n,source,kind)=>{
     if(!alive(from)||!alive(to)||n<=0)return;
     const before=to.hp;to.hp=Math.max(0,to.hp-n);
-    emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp});
-    if(to.machine==='knight'&&to.form!==1){
+    emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp,...(expanded?{resolvedAmount:n}:{})});
+    if(to.machine==='knight'&&to.form!==1&&(!expanded||kind==='normal')){
       const lost=to.form;to.lostForms.push(lost);to.form=1;
       const allocation=remainingFormAllocation(to.lostForms);
       to.drawForm=cycle(allocation,rng);
       if(kind==='ability')brokenInDuel.add(to.id);
       emit('form-break',{unit:to.id,lost,form:1,lostForms:to.lostForms.slice(),allocation,kind,source:source?.id??null});
     }
-    if(!alive(to))emit('destroy',{unit:to.id});
-    const e=active(from).find(u=>u.pilot==='emperor');
-    if(e){emit('ability',{source:e.id,unit:from.id,pilot:'emperor',interrupt:true});heal(from,50,e);}
+    if(!alive(to)){
+      emit('destroy',{unit:to.id});
+      if(expanded&&!decidedWinner&&!teams[to.side].some(alive))decidedWinner=to.side==='black'?'white':'black';
+    }
+    if(expanded){
+      if(from.id===to.id)return; // Self damage never triggers healing for damage to an opponent.
+      for(const e of active(from).filter(u=>['emperor','codename1'].includes(pilotIdentity(u.pilot)))){
+        emit('ability',{source:e.id,unit:from.id,pilot:e.pilot,interrupt:true});heal(from,pilotIdentity(e.pilot)==='emperor'?50:100,e);
+      }
+      if(kind==='normal'&&alive(to)&&alive(from)){
+        const mirai=active(to).find(u=>u.pilot==='mirai');
+        if(mirai){emit('ability',{source:mirai.id,unit:to.id,pilot:mirai.pilot,interrupt:true});damage(to,from,50,mirai,'ability');}
+      }
+    }else{
+      const e=active(from).find(u=>u.pilot==='emperor');
+      if(e){emit('ability',{source:e.id,unit:from.id,pilot:'emperor',interrupt:true});heal(from,50,e);}
+    }
   };
   const roll=n=>Array.from({length:n},()=>1+Math.floor(rng()*6));
   const form=u=>{if(u.drawForm){const next=u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
@@ -128,7 +178,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     for(let i=0;i<2;i++){
       if(raw[i]===null||!duplicate(raw[i]))continue;
       for(const [p,owner,from,to] of [['arkin',i,6,1],['fan',1-i,1,6]]){
-        const source=active(pair[owner]).find(u=>u.pilot===p);
+        const source=active(pair[owner]).find(u=>pilotIdentity(u.pilot)===p);
         const indices=raw[i].flatMap((n,j)=>n===from?[j]:[]);
         if(source&&indices.length)conversions.push({source,owner,i,from,to,indices});
       }
@@ -142,7 +192,15 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     for(const {source,i} of pending){
       const u=pair[i],v=pair[1-i],own=values[i],other=values[1-i];
       if(!alive(u)||!alive(v)||!alive(source)||!active(u).includes(source))continue;
-      const p=source.pilot;
+      const p=pilotIdentity(source.pilot);
+      if(expanded&&selfDamagePilots.has(p)){
+        const hit=p==='carly'&&other?.includes(6)||p==='anna_leen'&&own?.includes(6)||p==='lala'&&j?.sword;
+        const kurHit=p==='kur'&&(own?.includes(1)||other?.includes(1));
+        if(hit||kurHit){emit('ability',{source:source.id,unit:u.id,pilot:source.pilot});damage(u,v,hit?100:50,source,'ability');}
+        // Finish this card's remaining printed effects even if the opponent just died.
+        if(own?.includes(6)&&alive(u)){emit('ability',{source:source.id,unit:u.id,pilot:source.pilot});damage(u,u,50,source,'ability');}
+        continue;
+      }
       let action=null;
       if(p==='arts'&&own&&count(own,1))action=()=>{bonus[i]+=50*count(own,1);};
       if(p==='oath'&&own&&count(own,6))action=()=>heal(u,50*count(own,6),source);
@@ -172,7 +230,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         let w=forced??j.winner;
         if(forced!==undefined)emit('reversal',{winner:pair[w].id,reason:'form-break'});
         if(forced===undefined&&!j.fumble){
-          const sp=effectiveSP(a,b,df(a),df(b));
+          const sp=effectiveSP(a,b,df(a),df(b));sp[0]+=bonusSP(a);sp[1]+=bonusSP(b);
           let extra=Math.max(0,sp[1-w]-sp[w]);
           emit('sp-check',{units:pair.map(u=>u.id),sp,winner:pair[w].id,extra});
           while(extra>0){
@@ -188,10 +246,14 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         }
         if(w!==null&&alive(a)&&alive(b)){
           const u=pair[w],v=pair[1-w];
-          const base=(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:MACHINES[u.machine].attack)[sizes[w]-1];
-          const bull=active(u).find(x=>x.pilot==='bull'),gil=active(v).find(x=>x.pilot==='gil');
-          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),amount:Math.max(0,base+bonus[w]+(bull?50:0)-df(v))});
-          damage(u,v,Math.max(0,base+bonus[w]+(bull?50:0)-df(v)),null,'normal');
+          const ownSources=active(u);
+          let base=(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:ALL_MACHINES[u.machine].attack)[sizes[w]-1];
+          const bull=ownSources.find(x=>pilotIdentity(x.pilot)==='bull'),gil=active(v).find(x=>x.pilot==='gil');
+          const added=expanded?ownSources.reduce((n,x)=>n+(['mite','traam','kur'].includes(x.pilot)?50:x.pilot==='aude'?100:0),0):0;
+          if(expanded&&base===300&&has(ownSources,'mike'))base=400;
+          const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added-df(v));
+          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),amount});
+          damage(u,v,amount,null,'normal');
         }
         resolved=true;break;
       }

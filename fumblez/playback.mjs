@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {MACHINES,KNIGHT_ATTACK,seededRandom,priority} from './engine.mjs';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority} from './engine.mjs?v=20261211-r19';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -8,6 +8,10 @@ export const PIPS = Object.freeze({
 });
 export const PILOT_PAGES=Object.freeze(Object.fromEntries(['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake'].map((id,i)=>[id,i+1])));
 export const MACHINE_PAGES=Object.freeze({knight:[13,14,15],general:[16],scholar:[17],officer:[18],emperor:[19],guard:[20],king:[21],soldier:[22]});
+export const EXPANSION_MACHINE_PAGES=Object.freeze({army:[23],spear:[38],swift:[39],advance:[40],sub:[41],fly:[42],sky:[43],first:[44],second:[45],castle:[46],phantom:[47]});
+export const EXPANSION_PILOT_PAGES=Object.freeze({bull_alt:24,emperor_alt:25,arkin_alt:26,kur:27,leader:28,mite:29,traam:30,mike:31,carly:32,lala:33,mirai:34,aude:35,anna_leen:36,codename1:37});
+export const ALL_MACHINE_PAGES=Object.freeze({...MACHINE_PAGES,...EXPANSION_MACHINE_PAGES});
+export const ALL_PILOT_PAGES=Object.freeze({...PILOT_PAGES,...EXPANSION_PILOT_PAGES});
 export const INTRO_DURATION_MS=2540;
 // v1 remains available for already running/archived broadcasts.
 // v2 is the new cinematic presentation; combat RNG and decisions are untouched.
@@ -57,7 +61,7 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 }
 export function initialPlayback(configs) {
  const units={};
- for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp,form:1,lostForms:[],destroyed:false};});
+ for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
  return {units,dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 // All presentation values are derived from already revealed events only.
@@ -80,7 +84,7 @@ function rollStats(state,frame){
 // The authoritative damage event records actual HP removed (clamped at zero).
 // Display the full resolved hit without changing stored events, HP, or old broadcasts.
 export function displayedDamage(state,event){
- if(event.kind==='ability')return 50;
+ if(event.kind==='ability')return event.resolvedAmount??50;
  const a=state.lastAttack;
  return event.kind==='normal'&&a?.from===event.from&&a?.to===event.to?Math.max(event.amount,a.amount):event.amount;
 }
@@ -121,7 +125,7 @@ export function applyFrame(state,frame) {
   case 'judge':return {...next,attackPair:e.winner===null?state.duel:[e.units[e.winner],e.units[1-e.winner]]};
   case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
   case 'attack':{
-   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0),atk:e.base+e.critical+(e.bull?50:0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
+   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0)+(e.added??0),atk:e.base+e.critical+(e.bull?50:0)+(e.added??0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
    return {...next,combatStats,lastAttack:e,attackPair:[e.from,e.to],highlight:e.from};
   }
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
