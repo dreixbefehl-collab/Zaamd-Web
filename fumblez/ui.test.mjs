@@ -87,6 +87,7 @@ test('expanded registered UI exchanges once, unlocks owned cards, and keeps old 
   assert.ok(!await page.locator('[data-card-id="kur"]').isDisabled());assert.ok(await page.locator('[data-card-id="bull_alt"]').isDisabled());
   await page.locator('[data-card-id="kur"]').click();await page.locator('#teamPickerConfirm').click();
   assert.match(await page.locator('[data-pick-slot="0"][data-pick-kind="pilot"]').textContent(),/クル/);
+  await page.locator('#blackTab').click();await page.locator('[data-pick-slot="0"][data-pick-kind="pilot"]').click();assert.equal(await page.locator('#teamPickerGrid .picker-card').count(),23);assert.ok(!await page.locator('[data-card-id="kur"]').isDisabled());for(const id of ['bull_alt','emperor_alt','arkin_alt'])assert.equal(await page.locator('[data-card-id="'+id+'"]').count(),0);await page.locator('#teamPickerClose').click();
   await page.locator('#menuBack').click();await page.locator('#menuStreak').click();
   await page.waitForFunction(()=>document.querySelector('#streakStats').textContent.includes('連勝 5'));
   assert.ok(await page.locator('#slots').evaluate(e=>e.inert));assert.equal(await page.locator('#start').textContent(),'NEXT BATTLE');
