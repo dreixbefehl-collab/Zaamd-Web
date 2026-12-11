@@ -52,6 +52,10 @@ test('expanded matches: ordered destroy events, fixed first elimination, self da
    if(e.type==='ability'){seen.add(e.pilot);if(e.pilot==='mirai')mirai++;if(e.pilot==='codename1')heals++;}
    if(e.type==='conversion'&&units.get(e.source).pilot==='arkin_alt')converted++;
    if(e.type==='damage'){
+    if(e.kind==='ability'){
+     if(e.from===e.to)assert.equal(e.resolvedAmount,50);
+     else if(['carly','anna_leen','lala'].includes(units.get(e.source)?.pilot))assert.equal(e.resolvedAmount,100);
+    }
     assert.ok(!dead.has(e.to));assert.equal(hp.get(e.to)-e.amount,e.hp);hp.set(e.to,e.hp);
     if(e.from===e.to){
      assert.equal(e.kind,'ability');assert.ok(e.amount<=50);assert.ok(roll);
@@ -72,7 +76,7 @@ test('expanded matches: ordered destroy events, fixed first elimination, self da
   assert.equal(m.winner,firstWinner);
   for(const side of ['black','white'])for(const u of m.teams[side])assert.equal(u.hp,hp.get(u.id));
  }
- assert.ok(ordered>0);assert.ok(mirai>0&&heals>0&&converted>0);
+ assert.ok(ordered>0);assert.ok(bothDestroyed>0);assert.ok(finalBoth>0,'seeded regression must include elimination of both final units');assert.ok(mirai>0&&heals>0&&converted>0);
  console.log({ordered,bothDestroyed,finalBoth,mirai,heals,converted,seen:[...seen]});
 });
 test('deterministic legacy and opt-in expansion simulations',()=>{
