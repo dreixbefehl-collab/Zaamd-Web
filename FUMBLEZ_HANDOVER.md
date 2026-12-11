@@ -373,6 +373,9 @@
 
 - 2026-12-11 ユーザー新指示：帝・騎・王をそれぞれ独立して2枚まで採用できるように（騎2王2、騎2帝2、王2帝2可、各3不可、全4機は維持）。r22候補 fix/fumblez-royal-pairs、base c4186e6bb51c7f056cb22699b53417c2467d8ca6、head 2075b74deea0db5f9cad5a6c64d42026a2514c6f。rulesVersion3を追加、v1/v2抽選と既存連勝全体のルール・CPU pool/pending checkpointを維持。CPU BATTLE、TEAM EDIT、WIN STREAK、ARENAでv3適用、Workerページのdata-fumblez-royal-pairsでUI有効、古いUIはv3開始/再生をupgrade_requiredで拒否。RULE更新、各組み合わせ・ランダム500seed・旧連勝保持・モバイルピッカーと実Worker検証追加。v2の1種類のみ重複制限は旧連勝のため保持。限定CPUカード条件・CHIP報酬・他カード能力は変更なし。r22キャッシュ/限定Pages先行ゲート/CI設定更新済み、最新CI結果未確認、未merge/未公開。全有効job合格、base/head照合後PR/merge/本番配信確認。
 
+
+- 2026-12-11 r22 CI48774493902 engine85/86、expansion-worker/sound成功。失敗は新規v2→v3試験のstartに空配列（サーバーは4slot要求）を渡しinvalid_teamになったテスト入力ミス。製品コード変更なし、68b942aaf251e04c822bf6a27da74eb8cb50b042で4空slotと開始成功assertに修正。最新CI48774835226再実行、全5job合格前は未merge/未公開。騎SP3など機体性能変更なし。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
