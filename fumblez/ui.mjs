@@ -841,10 +841,9 @@ const GUIDE_PAGES=[
  [["パイロットと機体を","組み合わせよう！"],'機体1枚とパイロット1枚で1組だ。'],
  [["それぞれのパイロットには","効果があるぞ！"],'例えばブルは機体の攻撃値を50増やす！'],
  [["攻撃する側を決める","ダイスロール！"],'騎・壱式は、多く振るほど攻撃値が高くなるぞ！'],
- [["でも、振りすぎには","リスクがあるぞ！"],'多く振るほど6が出やすい。威力とリスクのバランスが大切だ！'],
- [["やることは","サイコロジャンケンだ！"],'個数の相性で勝負！ 勝った側が攻撃のチャンスを得るぞ。'],
- [["相手の4機を倒せば勝利！"],'黒と白の2人対戦。戦闘は自動で進むぞ。'],
- [["さあ、4機部隊を作ろう！"],'まずはお気に入りのパイロットと機体を組み合わせて4機部隊を作ろう！']
+ [["でも、6には","気をつけよう！"],'多く振るほど6が出やすくなるぞ！'],
+ [["やることは","サイコロジャンケンだ！"],'勝った側が攻撃のチャンスを得るぞ！ 同じ個数なら合計が小さい側が勝ち。'],
+ [["相手の4機を倒せば勝利！"],'お気に入りの機体とパイロットで4機部隊を作ろう！ 戦闘は自動で進むぞ。']
 ];
 const guideKey='fumblez.guide.completed.v1';
 let guideCompleted=false;try{guideCompleted=localStorage.getItem(guideKey)==='1';}catch{}
@@ -887,21 +886,19 @@ function openRuleGuide(area){
    const example=el('div','guide-fumble-example');
    example.append(ruleDice([6]),el('strong','guide-fumble-label','6はFumble（失敗）！'));
    visual.append(example,el('p','guide-fumble-rule','片方だけ6が出たら負け。両方に出たら振り直しだ。'));
-   const risks=el('div','guide-risk-list');
-   for(let count=1;count<=3;count++){
-    const row=el('div','guide-risk-row'),percent=Math.round((1-Math.pow(5/6,count))*100);
-    row.append(el('strong','guide-risk-count',count+'個'),ruleDice(Array(count-1).fill(2).concat(6)));
-    const track=el('div','guide-risk-track'),fill=el('span','guide-risk-fill');fill.style.width=percent+'%';track.append(fill);
-    row.append(track,el('strong','guide-risk-percent','約'+percent+'%'));risks.append(row);
+   const risks=el('div','guide-risk-compare');
+   for(const [count,label] of [[1,'6が出にくい'],[3,'6が出やすい']]){
+    const group=guideDiceGroup(count);
+    group.append(el('strong','guide-risk-label',label));risks.append(group);
    }
-   visual.append(risks,el('small','guide-footnote','6が1個以上出る確率（能力による変換前）'));
+   visual.append(risks);
   }else if(step===4){
    const cycle=el('div','guide-matchups');
    const headings=el('div','guide-match-row guide-match-head');headings.append(el('strong','guide-win-label','勝ち'),el('span',null,''),el('strong','guide-lose-label','負け'));cycle.append(headings);
    for(const [a,b] of [[3,2],[2,1],[1,3]]){const row=el('div','guide-match-row');row.append(guideDiceGroup(a,'guide-winner'),el('strong','guide-match-arrow','＞'),guideDiceGroup(b,'guide-loser'));cycle.append(row);}
    visual.append(cycle,el('small','guide-footnote','双方に6が出ていない場合'));
-  }else if(step===5||step===6){
-   const row=el('div','guide-four');for(const id of ['king','knight','guard','officer'])row.append(ruleCard('machine',id,0,step===5));visual.append(row);
+  }else if(step===5){
+   const row=el('div','guide-four');for(const id of ['king','knight','guard','officer'])row.append(ruleCard('machine',id,0,true));visual.append(row);
   }
   panel.append(visual,el('p','guide-message',GUIDE_PAGES[step][1]));
   const nav=el('div','guide-nav');
