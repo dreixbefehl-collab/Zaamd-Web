@@ -8,21 +8,22 @@ export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='ar
 export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
 export const INTRO_MS=INTRO_DURATION_MS,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
 const sides=['white','black'];
+const BROADCAST_SPEED=2;
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 export function buildFumblezMatch({id,pair,now,seed,players}){
  if(!validId(id)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!pair?.white?.owner||!pair?.black?.owner||pair.white.owner===pair.black.owner)throw Error('invalid_match');
  const battle=simulate(pair.black.team,pair.white.team,{seed});
  if(!battle.winner)return null; // no broadcast or points for a preflight failure
- const introAt=now+introDuration(PRESENTATION_VERSION),startsAt=introAt+PREDICTION_MS;
+ const introAt=now+introDuration(PRESENTATION_VERSION)/BROADCAST_SPEED,startsAt=introAt+PREDICTION_MS;
  // Only compact authoritative events are stored; animation frames are client-derived.
  const timeline=[];let elapsed=0,index=0;
  for(const f of frames(battle,{version:PRESENTATION_VERSION})){
-  if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
-  if(f.kind==='impact'){timeline[index]={at:elapsed,event:f.event};elapsed+=f.duration;continue;}
-  if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=f.duration;}
+  if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration/BROADCAST_SPEED;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
+  if(f.kind==='impact'){timeline[index]={at:elapsed,event:f.event};elapsed+=f.duration/BROADCAST_SPEED;continue;}
+  if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=f.duration/BROADCAST_SPEED;}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
- const match={id,kind:'FUMBLEZ',presentationVersion:PRESENTATION_VERSION,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800,
+ const match={id,kind:'FUMBLEZ',presentationVersion:PRESENTATION_VERSION,playbackSpeed:BROADCAST_SPEED,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800/BROADCAST_SPEED,
   owners:Object.fromEntries(sides.map(s=>[s,pair[s].owner])),
   profiles:Object.fromEntries(sides.map(s=>[s,arenaProfile(players.find(p=>p.id===pair[s].owner))])),
   cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot}))])),
@@ -33,7 +34,7 @@ export function buildFumblezMatch({id,pair,now,seed,players}){
 export function publicFumblezMatch(match,now,cursor=0){
  if(!match)return null;
  if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid_cursor');
- const info={id:match.id,kind:'FUMBLEZ',presentationVersion:match.presentationVersion??1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
+ const info={id:match.id,kind:'FUMBLEZ',presentationVersion:match.presentationVersion??1,playbackSpeed:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
  // Card preview is available to replay the opening. No outcome, seed, private
  // allocation or future combat data is exposed while predictions remain open.
  if(now<match.startsAt)return {...info,cards:match.cards,phase:now<match.introAt?'intro':'prediction',events:[],nextCursor:0};
