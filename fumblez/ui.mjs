@@ -634,14 +634,14 @@ try{
 }catch{drafts.streak=structuredClone(drafts.white);}
 function streakErrorMessage(e){
  const message=e?.message||'';
- const messages={arena_protection:'現在、通信量保護のため新しい連勝挑戦を開始できません。時間をおいて再試行してください。',streak_active:'すでに挑戦中の記録があります。再読み込みして続きから再開してください。',streak_inactive:'挑戦の状態が変わりました。再読み込みしてください。',invalid_allocation:'ダイス配分・形態配分は各合計10にしてください。',duplicate_machine:'機体の使用枚数を確認してください。',duplicate_pilot:'同じパイロットは1枚までです。',invalid_team:'4つのPOSITIONの編成を確認してください。',invalid_target:'攻撃対象の優先順位を確認してください。',invalid_slot:'編成を確認してください。',streak_match_missing:'対戦記録が変わりました。再読み込みしてください。'};
+ const messages={upgrade_required:'新しいバージョンが公開されました。ページを再読み込みしてください。',arena_protection:'現在、通信量保護のため新しい連勝挑戦を開始できません。時間をおいて再試行してください。',streak_active:'すでに挑戦中の記録があります。再読み込みして続きから再開してください。',streak_inactive:'挑戦の状態が変わりました。再読み込みしてください。',invalid_allocation:'ダイス配分・形態配分は各合計10にしてください。',duplicate_machine:'機体の使用枚数を確認してください。',duplicate_pilot:'同じパイロットは1枚までです。',invalid_team:'4つのPOSITIONの編成を確認してください。',invalid_target:'攻撃対象の優先順位を確認してください。',invalid_slot:'編成を確認してください。',streak_match_missing:'対戦記録が変わりました。再読み込みしてください。'};
  if(messages[message])return messages[message];
  if(e?.name==='AbortError'||e?.name==='TypeError'||e?.name==='SyntaxError')return '通信に失敗しました。編成を保持しています。再試行してください。';
  return message||'開始できませんでした。再試行してください。';
 }
 async function streakRequest(mode,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
- try{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-streak',mode,...extra})});const data=await r.json();if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYER登録・ログインが必要です':data.error||'通信エラー');return data;}finally{clearTimeout(timer);}
+ try{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-streak',mode,...extra,...(previewRules===3?{clientRulesVersion:3}:{})})});const data=await r.json();if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYER登録・ログインが必要です':data.error||'通信エラー');return data;}finally{clearTimeout(timer);}
 }
 async function loadStreakRanking(force=false){
  if(!streakEnabled||streakRankBusy||(!force&&Date.now()-streakRankAt<60000))return;
@@ -667,7 +667,7 @@ function syncStreakEditor(){
 function applyStreak(data){if(data.reward?.chips>0&&!streakState?.reward)void readShop();streakState=data;streakMessage='';if(data.team)drafts.streak=structuredClone(data.team);}
 async function readStreak(){
  if(streakBusy)return;streakBusy=true;syncStreakEditor();
- try{applyStreak(await streakRequest('read'));}catch(e){streakState=null;streakMessage=e.message;}
+ try{applyStreak(await streakRequest('read'));}catch(e){streakState=null;streakMessage=streakErrorMessage(e);}
  finally{streakBusy=false;if(menuMode==='streak'){renderEditor();refreshEntryPanel();}}
 }
 async function launchStreak(){
