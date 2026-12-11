@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261210-r15';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261210-r15';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r16';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r16';
 import {MACHINES,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261210-r15';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r16';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261210-r15';
+document.documentElement.dataset.fumblezUi='20261211-r16';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -546,7 +546,36 @@ const streakActions=el('div','entry-actions');
 const makeStreakButton=(id,label)=>{const b=el('button',null,label);b.id=id;b.type='button';streakActions.append(b);return b;};
 const streakImport=makeStreakButton('streakImport','CPU BATTLEの自分の編成をコピー'),streakBest=makeStreakButton('streakBest','最高記録の編成'),streakEnd=makeStreakButton('streakEnd','連勝終了・編成変更'),streakRetry=makeStreakButton('streakRetry','再読み込み');
 streakPanel.append(streakStats,streakInfo,streakStatus,streakActions);cpuRecordPanel.after(streakPanel);
-try{drafts.streak=normalizeDraft(JSON.parse(localStorage.getItem('fumblez.streak.draft.v1')));}catch{drafts.streak=structuredClone(drafts.white);}
+// Validate only settings used by the currently selected machine.
+// A prior machine's hidden allocations must never block a new challenge.
+function streakDraftForStart(team){
+ const cleaned=team.map(s=>{
+  const out=structuredClone(s);
+  if(out.machine==='knight')delete out.dice;
+  else if(out.machine){delete out.forms;delete out.formDice;}
+  return out;
+ });
+ for(const [i,s] of cleaned.entries()){
+  const valid=a=>a==null||Array.isArray(a)&&a.length===3&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&a.reduce((n,v)=>n+v,0)===10;
+  for(const [name,a] of [['通常ダイス配分',s.dice],['騎：形態配分',s.forms],...(Array.isArray(s.formDice)?s.formDice.map((a,j)=>[['壱式','弐式','参式'][j]+' ダイス配分',a]):[])]){
+   if(!valid(a))throw Error('POSITION '+(i+1)+' の'+name+'を合計10にしてください。');
+  }
+ }
+ return normalizeDraft(cleaned);
+}
+try{
+ const saved=JSON.parse(localStorage.getItem('fumblez.streak.draft.v1'));
+ // Retain visible incomplete allocations so they can be corrected, not silently replaced.
+ if(!Array.isArray(saved)||saved.length!==4||!saved.every(s=>s&&typeof s==='object'&&!Array.isArray(s)))throw Error('invalid draft');
+ drafts.streak=saved;
+}catch{drafts.streak=structuredClone(drafts.white);}
+function streakErrorMessage(e){
+ const message=e?.message||'';
+ const messages={arena_protection:'現在、通信量保護のため新しい連勝挑戦を開始できません。時間をおいて再試行してください。',streak_active:'すでに挑戦中の記録があります。再読み込みして続きから再開してください。',streak_inactive:'挑戦の状態が変わりました。再読み込みしてください。',invalid_allocation:'ダイス配分・形態配分は各合計10にしてください。',duplicate_machine:'機体の使用枚数を確認してください。',duplicate_pilot:'同じパイロットは1枚までです。',invalid_team:'4つのPOSITIONの編成を確認してください。',invalid_target:'攻撃対象の優先順位を確認してください。',invalid_slot:'編成を確認してください。',streak_match_missing:'対戦記録が変わりました。再読み込みしてください。'};
+ if(messages[message])return messages[message];
+ if(e?.name==='AbortError'||e?.name==='TypeError'||e?.name==='SyntaxError')return '通信に失敗しました。編成を保持しています。再試行してください。';
+ return message||'開始できませんでした。再試行してください。';
+}
 async function streakRequest(mode,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-streak',mode,...extra})});const data=await r.json();if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYER登録・ログインが必要です':data.error||'通信エラー');return data;}finally{clearTimeout(timer);}
@@ -565,7 +594,7 @@ function syncStreakEditor(){
  streakStats.textContent='連勝 '+(streakState?.current??0)+' ／ 最高 '+(streakState?.best??0);
  streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?'挑戦中の編成を固定しています':'新しい挑戦の編成を設定してください');
  $('slots').inert=streakBusy||!streakState||active;$('reset').disabled=streakBusy||!streakState||active;
- $('start').disabled=streakBusy||!streakState;$('start').textContent=streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
+ $('start').disabled=streakBusy||!streakState;$('start').textContent=streakBusy?'通信中…':streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
  streakEnd.hidden=!active;streakEnd.disabled=streakBusy;
  streakImport.hidden=active;streakBest.hidden=active||!streakState?.bestTeam;streakImport.disabled=streakBusy||!streakState;streakBest.disabled=streakBusy;
  streakRetry.hidden=!!streakState&&!streakMessage;streakRetry.disabled=streakBusy;$('menuBack').disabled=streakBusy;editorSwitch.disabled=streakBusy;
@@ -578,13 +607,13 @@ async function readStreak(){
 }
 async function launchStreak(){
  if(streakBusy||!streakState||menuMode!=='streak')return;
- streakBusy=true;syncStreakEditor();$('again').disabled=true;$('exit').disabled=true;syncBattleExit();
+ streakBusy=true;setError('対戦を準備中…');syncStreakEditor();$('again').disabled=true;$('exit').disabled=true;syncBattleExit();
  try{
- const data=streakState.pending?streakState:streakState.team?await streakRequest('next'):await streakRequest('start',{team:normalizeDraft(drafts.streak)});
+ const data=streakState.pending?streakState:streakState.team?await streakRequest('next'):await streakRequest('start',{team:streakDraftForStart(drafts.streak)});
  applyStreak(data);
  if(!data.pending||!data.team)throw Error('対戦を開始できません');
- begin([],data.team,data.pending.seed,data.pending);
- }catch(e){streakMessage=e.message;resultRecord.textContent='通信エラー：再試行してください';resultRecord.hidden=false;$('again').disabled=false;}
+ setError('');begin([],data.team,data.pending.seed,data.pending);
+ }catch(e){streakMessage=streakErrorMessage(e);setError(streakMessage);resultRecord.textContent=streakMessage;resultRecord.hidden=false;$('again').disabled=false;}
  finally{streakBusy=false;$('exit').disabled=false;syncBattleExit();syncStreakEditor();}
 }
 async function settleStreak(){
