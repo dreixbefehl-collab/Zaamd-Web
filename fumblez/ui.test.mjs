@@ -50,12 +50,12 @@ test('expansion preview decodes 25 new images and enforces team constraints in b
   const card=id=>grid.locator('[data-card-id="'+id+'"]');
   const choose=async(slot,kind,id)=>{await pick(slot,kind).click();await card(id).click();await page.locator('#teamPickerConfirm').click();};
   await choose(0,'machine','knight');await choose(1,'machine','knight');await choose(2,'machine','king');
-  await pick(3,'machine').click();assert.equal(await grid.locator('.picker-card').count(),19);assert.ok(await card('knight').isDisabled());assert.ok(await card('king').isDisabled());assert.ok(!await card('emperor').isDisabled());await card('phantom').click();await page.locator('#teamPickerConfirm').click();
+  await pick(3,'machine').click();assert.equal(await grid.locator('.picker-card').count(),19);assert.ok(await card('knight').isDisabled());assert.ok(!await card('king').isDisabled());assert.ok(!await card('emperor').isDisabled());await card('king').click();await page.locator('#teamPickerConfirm').click();
   await pick(0,'pilot').click();assert.equal(await grid.locator('.picker-card').count(),26);assert.ok(await card('kur').isDisabled());assert.ok(await card('bull_alt').isDisabled());await page.locator('#teamPickerClose').click();
   await choose(0,'pilot','anna_leen');
   await page.locator('#blackTab').click();await pick(0,'pilot').click();assert.equal(await grid.locator('.picker-card').count(),22);for(const id of ['bull_alt','emperor_alt','arkin_alt','kur'])assert.equal(await card(id).count(),0);await page.locator('#teamPickerClose').click();
   await page.locator('#whiteTab').click();await page.locator('#simplePickerMode').click();
-  const sel=page.locator('#slots .slot').nth(3).locator('select').first();assert.ok(await sel.locator('option[value=king]').isDisabled());assert.ok(!await sel.locator('option[value=emperor]').isDisabled());
+  const sel=page.locator('#slots .slot').nth(3).locator('select').first();assert.ok(!await sel.locator('option[value=king]').isDisabled());assert.equal(await sel.inputValue(),'king');assert.ok(!await sel.locator('option[value=emperor]').isDisabled());
   await page.locator('#openCards').click();assert.equal(await page.locator('#referenceContent .catalog-card').count(),47);await page.locator('#referenceBack').click();
   await page.locator('#start').click();await page.locator('#pause').click();
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth>0));
