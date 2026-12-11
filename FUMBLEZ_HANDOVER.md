@@ -343,6 +343,9 @@
 
 - 2026-12-11 ユーザー追加仕様：騎の変形はパイロット効果のダメージでは解除しない。v2のFORM BREAKは通常攻撃による正のダメージのみ。直接ダメージ・自傷はHPのみ減少、HP0なら撃破。旧連勝v1の戦闘処理は変更しない。7cd55d18a6baf54bb0310c3bbed7f48b6238bf35でengine条件変更、74b5f163ac11bbfce59b998124a4b237e1f89aa6でRULE修正、500seedの追加検証。直前のCI48716271159全5job成功。r19版cache更新・Pages/Worker相互待機回避の限定ゲート準備済みだが、今回ルール変更後のCIは未確認。未merge/未公開。100CHIP価格確定、最新CI、公開フラグなど残る。
 
+
+- 2026-12-11 4039ddeのCI48717288097 engine/sound成功（500seed騎の能力ダメージ・自傷時形態維持/通常攻撃時FORM BREAK含む）、他job確認中。Pages限定r19 assets-firstゲートに文字列置換由来のshell欠損を発見、eae8374bc3798badfda9a9416e260c713fe167fcで修復。f8fb05d5d300931695ae8244afab293bc835de76で拡張フラグのconfig検査追加、84130ddda7e4bcdad176a6180afb82557a61ca72で限定allowlist対応、46aa51c95bdc38cc630fd9dde02c966c648a8448でWorker資産配信待機を最大60試行へ調整、d08b282704d054a5dbd810deb087e4722e9dcbc8で開発ブランチの本番候補configにFUMBLEZ_EXPANSION_ENABLED=1を設定（未merge、実際の本番フラグは未変更）。100CHIPは12/09ユーザー発言『それぞれ100チップくらいにしてもいいかもな』に基づく採用候補、4枚各100で準備。次は最新headの全CI、Pagesゲートの構文/差分allowlist確認、PR作成・合格後merge、Pages/Worker/smoke確認。旧連勝のカードプール・v1戦闘処理固定、RULEに内部移行説明なし。現在本番は旧版のまま。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
