@@ -559,14 +559,15 @@ test('cinematic opening, duel, impact and result are paced without changing comb
  assert.deepEqual(frameSounds({kind:'event',event:{type:'attack'}},null),['attack']);
  const pair={white:{owner:'white',team:m.configs.white},black:{owner:'black',team:m.configs.black}};
  const stored=buildFumblezMatch({id:'00000000-0000-4000-8000-000000000001',pair,seed:42,now:1000000,players:[]});
- assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,9100);
+ assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,4550);assert.equal(stored.playbackSpeed,2);
  assert.equal(stored.startsAt-stored.introAt,30000);
  assert.equal(publicFumblezMatch(stored,stored.startedAt).presentationVersion,2);
  assert.equal(stored.timeline.length,simulate(pair.black.team,pair.white.team,{seed:42}).events.length);
  const expected=[...frames(simulate(pair.black.team,pair.white.team,{seed:42}),{version:2})];
- assert.equal(stored.finishAt-stored.startsAt,duration(expected)+1800);
- const old={...stored};delete old.presentationVersion;
- assert.equal(publicFumblezMatch(old,old.startedAt).presentationVersion,1);
+ assert.equal(stored.finishAt-stored.startsAt,(duration(expected)+1800)/2);
+ assert.equal(publicFumblezMatch(stored,stored.startedAt).playbackSpeed,2);
+ const old={...stored};delete old.presentationVersion;delete old.playbackSpeed;
+ assert.equal(publicFumblezMatch(old,old.startedAt).presentationVersion,1);assert.equal(publicFumblezMatch(old,old.startedAt).playbackSpeed,1);
 });
 test('SE unlock resumes context and audible toggle schedules an oscillator',async()=>{
  let gain=0,starts=0,resumes=0;
