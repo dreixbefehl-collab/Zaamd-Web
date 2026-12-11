@@ -361,6 +361,9 @@
 
 - 2026-12-11 PR46 r20連勝報酬作成（head 3fde85f0b23c844919f7f14582cfba3c31fbeb49, base e9eefd12eacd3c615edcebd0de1b9ca2f34ba98e, mergeable確認）。CI48719772915 engine/sound/expansion-worker成功、実DO同時finish/end・残高一致・他アカウント無影響の追加試験合格。browser/workerは未完了。全有効5job成功確認後にPR46をexpected_head_sha指定でsquash mergeしPages/Worker公開確認。COMMUNITY検索PR47作成（head d9a71dbf37ca0dc74818a2bd778eb3048d4cc172, CI48718591629成功）、r20の厳密な公開base維持のためr20公開後にmain差分確認して統合。両PR未merge/未公開。
 
+
+- 2026-12-11 ユーザーは追加カードの複雑さについて実機で懸念したが、慣れるまで試す方針。削除・効果変更は指示なし。CPUの色違い3種を使用禁止、クルは当該プレイヤーが交換済みの場合のみ使用可能に変更指示。PR46 r20はCI48719772915全5job成功後、main f7d8d68020331e5f3bbba3f49e44134c3b8cd818へsquash merge。Pages48729362229・Mission05 gate48729362071成功、Worker48729362074確認中。新branch fix/fumblez-cpu-card-access（base f7d8d680）でallowedCpuPilots共通化、CPU BATTLE黒編成の候補/抽選制限、保存済み非適格CPUカードのランダム化、新WIN STREAKの開始時CPUプール保存・pending replay反映。既存進行中連勝は元のプールを終了まで維持、ARENAは登録者自身の編成なので所有済み色違いも使用可。購入済みカード/編成/報酬/新カード能力は変更しない。r21のRULE/SHOP文言と資産バージョン、UI/engine試験、公開ゲート追加。head 6fc43a623930cb935673cbd302ab25f4f4d910bc、CI開始状況要確認、未公開。旧r20ページのまま新r21連勝を開始する互換性（pending.cpuAllowedPilotsを旧UIが解釈しない）に注意、公開前にクライアント版チェックまたは安全な更新誘導を検討。COMMUNITY PR47合格済みだがr21ゲートbase固定のため、先行公開するならr21ゲートを再監査して更新。現在のユーザー希望は実装継続。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
