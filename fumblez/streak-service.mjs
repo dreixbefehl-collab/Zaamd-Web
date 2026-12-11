@@ -21,7 +21,8 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  }
  if(!actor||!players.some(p=>p.id===actor.id))return fail(403,'forbidden');
  const key=streakKey(actor.id),s=await tx.get(key)??empty();
- if(mode==='read')return ok(publicState(s));
+ const state=()=>({...publicState(s),...(playerKey!==null?{rewardEnabled:true}:{})});
+ if(mode==='read')return ok(state());
  // Credit earned wins and close the run in the SAME storage transaction.
  // Unsettled battles are forfeited, never counted as wins.
  const closeRun=async reason=>{
@@ -35,17 +36,17 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
   }
   s.team=null;s.current=0;s.pending=null;delete s.rulesVersion;
  };
- if(mode==='end'){if(s.team){await closeRun('end');s.last=null;await tx.put(key,s);}return ok(publicState(s));}
+ if(mode==='end'){if(s.team){await closeRun('end');s.last=null;await tx.put(key,s);}return ok(state());}
  if(mode==='checkpoint'){
   if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
   if(!Number.isSafeInteger(input.cursor)||input.cursor<0||input.cursor>1000000||typeof input.reduced!=='boolean'||input.version!==2)return fail(400,'invalid_checkpoint');
   const old=s.pending.checkpoint;
   if(old&&(old.reduced!==input.reduced||old.version!==input.version))return fail(409,'checkpoint_version_mismatch');
   if(!old||input.cursor>old.cursor){s.pending.checkpoint={cursor:input.cursor,reduced:input.reduced,version:input.version};await tx.put(key,s);}
-  return ok(publicState(s));
+  return ok(state());
  }
  if(mode==='finish'){
-  if(s.last?.id===input.id&&typeof input.id==='string')return ok(publicState(s));
+  if(s.last?.id===input.id&&typeof input.id==='string')return ok(state());
   if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
   const {winner,id:matchId}=s.pending;
   s.pending=null;s.last={id:matchId,winner};
@@ -53,7 +54,7 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
    s.current++;
    if(s.current>s.best){s.best=s.current;s.bestTeam=structuredClone(s.team);if(s.rulesVersion===2)s.bestRulesVersion=2;else delete s.bestRulesVersion;const ranks=await tx.get(STREAK_RANK_KEY)??{};ranks[actor.id]={best:s.best,at:now};await tx.put(STREAK_RANK_KEY,ranks);}
   }else{await closeRun('loss');}
-  await tx.put(key,s);return ok(publicState(s));
+  await tx.put(key,s);return ok(state());
  }
  if(mode==='start'){
   if(s.team||s.pending)return fail(409,'streak_active');
@@ -61,7 +62,7 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
   s.current=0;s.last=null;delete s.reward;
  }else{
   if(!s.team)return fail(409,'streak_inactive');
-  if(s.pending)return ok(publicState(s));
+  if(s.pending)return ok(state());
  }
  const seed=random();
  // Freeze the card pool for the entire active streak. Only start chooses
@@ -69,7 +70,7 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  const version=s.rulesVersion??1;
  const match=simulate([],s.team,{seed,rulesVersion:version});
  s.pending={id:id(),seed,winner:match.winner??null,...(version===2?{rulesVersion:2}:{})};
- await tx.put(key,s);return ok(publicState(s));
+ await tx.put(key,s);return ok(state());
 }
 export async function deleteStreak(tx,id){
  await tx.delete(streakKey(id));
