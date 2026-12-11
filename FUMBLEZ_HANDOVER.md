@@ -370,6 +370,9 @@
 
 - 2026-12-11 r21 PR48 main d4831992fb7503e1c62e928a060fdc1959e38dbd、Pages48737000449・Mission05 gate48737000493・Worker48737000461（deploy/account-smoke）全成功、本番公開済み。続くCOMMUNITY PR49 main c4186e6bb51c7f056cb22699b53417c2467d8ca6、Test COMMUNITY48737645046・COMMUNITY48737645013・FRIEND48737645098・Pages48737645065全成功。今回の公開作業完了、コミュニティ検索のAndroid実機未確認。ユーザーは新カード環境で11連勝報告、王アーキン3骰・騎ブル弐式1骰（壱式3/参式2）・帝皇帝1骰・帝コードネーム1 1骰、全ターゲットRANDOM。隣接攻撃+50/回復150、端配置と1骰で自傷リスク軽減との説明。新カードは当面維持。
 
+
+- 2026-12-11 ユーザー新指示：帝・騎・王をそれぞれ独立して2枚まで採用できるように（騎2王2、騎2帝2、王2帝2可、各3不可、全4機は維持）。r22候補 fix/fumblez-royal-pairs、base c4186e6bb51c7f056cb22699b53417c2467d8ca6、head 2075b74deea0db5f9cad5a6c64d42026a2514c6f。rulesVersion3を追加、v1/v2抽選と既存連勝全体のルール・CPU pool/pending checkpointを維持。CPU BATTLE、TEAM EDIT、WIN STREAK、ARENAでv3適用、Workerページのdata-fumblez-royal-pairsでUI有効、古いUIはv3開始/再生をupgrade_requiredで拒否。RULE更新、各組み合わせ・ランダム500seed・旧連勝保持・モバイルピッカーと実Worker検証追加。v2の1種類のみ重複制限は旧連勝のため保持。限定CPUカード条件・CHIP報酬・他カード能力は変更なし。r22キャッシュ/限定Pages先行ゲート/CI設定更新済み、最新CI結果未確認、未merge/未公開。全有効job合格、base/head照合後PR/merge/本番配信確認。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
