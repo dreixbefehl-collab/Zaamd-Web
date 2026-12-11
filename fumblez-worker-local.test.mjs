@@ -44,7 +44,7 @@ try{
  await good(post('/__shop-fixture',{}));
  const shop=(cookie,mode,card,extra={})=>post('/arena-api',{action:'fumblez-shop',mode,...(card?{card}:{}),...extra},cookie);
  const entry=(cookie,team)=>post('/arena-api',{action:'fumblez-entry',mode:'save',team},cookie);
- const streak=(cookie,mode,extra={})=>post('/arena-api',{action:'fumblez-streak',mode,...extra},cookie);
+ const streak=(cookie,mode,extra={})=>post('/arena-api',{action:'fumblez-streak',mode,clientRulesVersion:3,...extra},cookie);
  assert.deepEqual((await good(shop(owner,'read'))).body,{chips:200,owned:[],price:100});
  assert.equal((await shop(other,'exchange','kur')).status,409);
  assert.equal((await shop(owner,'exchange','carly')).status,400);
@@ -57,8 +57,8 @@ try{
  assert.equal((await good(post('/account-api/profile',{},owner))).body.player.chips,100);
  assert.equal((await entry(other,draft)).body.error,'unowned_pilot');
  assert.deepEqual((await good(entry(owner,draft))).body.team,draft);
- assert.equal((await entry(owner,[{machine:'king'},{machine:'king'},{machine:'emperor'},{machine:'emperor'}])).body.error,'duplicate_machine');
- const run=(await good(streak(owner,'start',{team:draft}))).body;assert.equal(run.rulesVersion,2);assert.equal(run.pending.rulesVersion,2);assert.equal(run.team[0].pilot,'kur');
+ assert.equal((await entry(owner,[{machine:'king'},{machine:'king'},{machine:'emperor'},{machine:'emperor'}])).status,200);assert.equal((await entry(owner,[{machine:'king'},{machine:'king'},{machine:'king'},{machine:'emperor'}])).body.error,'duplicate_machine');
+ const run=(await good(streak(owner,'start',{team:draft}))).body;assert.equal(run.rulesVersion,3);assert.equal(run.pending.rulesVersion,3);assert.equal(run.team[0].pilot,'kur');
  assert.deepEqual((await good(streak(owner,'next'))).body,run);
  assert.equal((await streak(other,'start',{team:draft})).body.error,'unowned_pilot');
  // Inject only a test run count in isolated storage; settle through real public API.
@@ -77,7 +77,7 @@ try{
  assert.equal((await streak(owner,'finish',{id:second.pending.id})).status,409);
  assert.equal((await good(shop(other,'read'))).body.chips,0);
  console.log('Real Worker streak payout: simultaneous loss/end retries credited exactly once; actual profile and shop balances agree.');
- const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);assert.match(await page.text(),/data-fumblez-expansion="1"/);
+ const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);const html=await page.text();assert.match(html,/data-fumblez-expansion="1"/);assert.match(html,/data-fumblez-royal-pairs="1"/);
  console.log('Expansion real local Worker: authenticated exchange, concurrent retry, entitlement, CHIP balance, expanded draft and v2 streak passed.');
 }catch(e){console.error(logs);throw e}
 finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});for(const p of [cfg,community,harness])await rm(p,{force:true});}

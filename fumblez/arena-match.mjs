@@ -23,7 +23,7 @@ export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
   if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=f.duration/BROADCAST_SPEED;}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
- const match={id,kind:'FUMBLEZ',...(rulesVersion===2?{rulesVersion:2}:{}),presentationVersion:PRESENTATION_VERSION,playbackSpeed:BROADCAST_SPEED,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800/BROADCAST_SPEED,
+ const match={id,kind:'FUMBLEZ',...(rulesVersion>=2?{rulesVersion}:{}),presentationVersion:PRESENTATION_VERSION,playbackSpeed:BROADCAST_SPEED,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800/BROADCAST_SPEED,
   owners:Object.fromEntries(sides.map(s=>[s,pair[s].owner])),
   profiles:Object.fromEntries(sides.map(s=>[s,arenaProfile(players.find(p=>p.id===pair[s].owner))])),
   cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot}))])),
@@ -34,7 +34,7 @@ export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
 export function publicFumblezMatch(match,now,cursor=0){
  if(!match)return null;
  if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid_cursor');
- const info={id:match.id,kind:'FUMBLEZ',...(match.rulesVersion===2?{rulesVersion:2}:{}),presentationVersion:match.presentationVersion??1,playbackSpeed:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
+ const info={id:match.id,kind:'FUMBLEZ',...(match.rulesVersion>=2?{rulesVersion:match.rulesVersion}:{}),presentationVersion:match.presentationVersion??1,playbackSpeed:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
  // Card preview is available to replay the opening. No outcome, seed, private
  // allocation or future combat data is exposed while predictions remain open.
  if(now<match.startsAt)return {...info,cards:match.cards,phase:now<match.introAt?'intro':'prediction',events:[],nextCursor:0};

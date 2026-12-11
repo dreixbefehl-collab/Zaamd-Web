@@ -1,6 +1,6 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts} from './engine.mjs?v=20261211-r21';
-import {allowedPlayerPilots} from './card-access.mjs?v=20261211-r21';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts} from './engine.mjs?v=20261211-r22';
+import {allowedPlayerPilots} from './card-access.mjs?v=20261211-r22';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -12,8 +12,8 @@ function counts(v){
  return v.slice();
 }
 export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null}={}){
- if(![1,2].includes(rulesVersion))throw Error('invalid_rules_version');
- const machines=rulesVersion===2?ALL_MACHINES:MACHINES,pilots=rulesVersion===2?ALL_PILOTS:PILOTS;
+ if(![1,2,3].includes(rulesVersion))throw Error('invalid_rules_version');
+ const machines=rulesVersion>=2?ALL_MACHINES:MACHINES,pilots=rulesVersion>=2?ALL_PILOTS:PILOTS;
  if(!Array.isArray(input)||input.length!==4)throw Error('invalid_team');
  const team=input.map(s=>{
   if(!validKeys(s,['machine','pilot','target','dice','forms','formDice']))throw Error('invalid_slot');
@@ -34,7 +34,7 @@ export async function entryRequest(tx,player,input,now,{rulesVersion=1}={}){
  const key=entryKey(player.id),old=await tx.get(key),prior=old??{version:ENTRY_VERSION,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0};
  if(input.mode==='read')return {status:200,body:prior};
  let team=prior.team;
- if(input.mode==='save'||input.mode==='enable'&&Object.hasOwn(input,'team')){try{team=normalizeDraft(input.team,{rulesVersion,allowedPilots:rulesVersion===2?allowedPlayerPilots(player):null});}catch(e){return {status:400,body:{error:e.message}}}}
+ if(input.mode==='save'||input.mode==='enable'&&Object.hasOwn(input,'team')){try{team=normalizeDraft(input.team,{rulesVersion,allowedPilots:rulesVersion>=2?allowedPlayerPilots(player):null});}catch(e){return {status:400,body:{error:e.message}}}}
  const ready=input.mode==='enable'?true:input.mode==='disable'?false:prior.ready;
  if(ready===prior.ready&&JSON.stringify(team)===JSON.stringify(prior.team))return {status:200,body:prior};
  const next={version:ENTRY_VERSION,ready,team,revision:prior.revision+1,updatedAt:now};
@@ -46,7 +46,7 @@ export function selectFumblezPair(players,visits,entries,now,{seed=1,rulesVersio
   const at=Number.isSafeInteger(visits?.[p.id])?visits[p.id]:visits?.[p.id]?.at;
   const entry=entries?.[p.id];
   if(typeof p.id!=='string'||!p.id||seen.has(p.id)||!integer(at,0,now)||now-at>=300000||entry?.version!==ENTRY_VERSION||entry.ready!==true||!integer(entry.revision,0,Number.MAX_SAFE_INTEGER))continue;
-  try{const allowedPilots=rulesVersion===2?allowedPlayerPilots(p):null;candidates.push({owner:p.id,revision:entry.revision,allowedPilots,draft:normalizeDraft(entry.team,{rulesVersion,allowedPilots})});seen.add(p.id);}catch{}
+  try{const allowedPilots=rulesVersion>=2?allowedPlayerPilots(p):null;candidates.push({owner:p.id,revision:entry.revision,allowedPilots,draft:normalizeDraft(entry.team,{rulesVersion,allowedPilots})});seen.add(p.id);}catch{}
  }
  if(candidates.length<2)return null;
  const take=()=>candidates.splice(Math.floor(rng()*candidates.length),1)[0];

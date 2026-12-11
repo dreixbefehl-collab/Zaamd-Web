@@ -190,7 +190,7 @@ export class FriendRoom extends DurableObject {
             if(!actor&&!await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now))return {status:403,body:{error:'forbidden'}};
             const {cap}=await readArenaPressure(tx,now);
             if(cap===0&&!['read','ranking','finish','end','checkpoint'].includes(input.input.mode))return {status:429,body:{error:'arena_protection'}};
-            return streakRequest(tx,players,actor,input.input,now,{rulesVersion:fumblezExpansionEnabled(this.env)?2:1,playerKey:PLAYER_KEY});
+            return streakRequest(tx,players,actor,input.input,now,{rulesVersion:fumblezExpansionEnabled(this.env)?3:1,playerKey:PLAYER_KEY,requireClientVersion:true});
           });
           return json(result.body,result.status);
         }
@@ -203,7 +203,7 @@ export class FriendRoom extends DurableObject {
             if(!player)return {status:403,body:{error:'forbidden'}};
             const {cap}=await readArenaPressure(tx,now);
             if(cap===0&&!['read','disable'].includes(entry.mode))return {status:429,body:{error:'arena_protection'}};
-            return fumblezEntryRequest(tx,player,entry,now,{rulesVersion:fumblezExpansionEnabled(this.env)?2:1});
+            return fumblezEntryRequest(tx,player,entry,now,{rulesVersion:fumblezExpansionEnabled(this.env)?3:1});
           });
           return json(result.body,result.status);
         }
@@ -479,7 +479,7 @@ export class FriendRoom extends DurableObject {
         if(meta.lastKind!=='ZAAMD')return {started:false};
         const players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
         const {cap}=await readArenaPressure(tx,now);
-        return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,rulesVersion:fumblezExpansionEnabled(this.env)?2:1,zaamdAvailable:true});
+        return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,rulesVersion:fumblezExpansionEnabled(this.env)?3:1,zaamdAvailable:true});
       });
       if(scheduled.started){await this.scheduleFumblezFinish(scheduled.match);return;}
     }
@@ -501,7 +501,7 @@ export class FriendRoom extends DurableObject {
       const rooms=await tx.get('rooms')??{},players=await tx.get(PLAYER_KEY)??[],visits=(await tx.get(VISIT_KEY))?.visits??{};
       const {cap}=await readArenaPressure(tx,now);
       const zaamdReady=zaamdAvailable&&(await tryScheduleArenaCpu(tx,{rooms,players,visits,now,pressureCap:cap,probe:true})).available===true;
-      return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,rulesVersion:fumblezExpansionEnabled(this.env)?2:1,zaamdAvailable:zaamdReady});
+      return tryScheduleFumblez(tx,{rooms,players,visits,now,id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],pressureCap:cap,rulesVersion:fumblezExpansionEnabled(this.env)?3:1,zaamdAvailable:zaamdReady});
     });
     let result;
     if(meta.lastKind==='ZAAMD'){
@@ -873,7 +873,7 @@ export default {
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&["/fumblez","/fumblez-watch"].includes(path)){
       if(!fumblezEnabled(env))return json({error:'not_found'},404);
-      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env)});
+      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env)});
       return presencePage(request,env,page,headers);
     }
     if(request.method==="GET"&&path==="/arena"){

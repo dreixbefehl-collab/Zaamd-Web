@@ -1,23 +1,23 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261211-r21';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r21';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r21';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs?v=20261211-r21';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261211-r21';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r21';
+import {normalizeDraft} from './arena-entry.mjs?v=20261211-r22';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r22';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r22';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs?v=20261211-r22';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261211-r22';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r22';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
-const previewRules=expansionEnabled?2:1;
+const previewRules=expansionEnabled?(document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261211-r21';
+import {allowedCpuPilots} from './card-access.mjs?v=20261211-r22';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null});
-document.documentElement.dataset.fumblezUi='20261211-r21';
+document.documentElement.dataset.fumblezUi='20261211-r22';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -121,12 +121,12 @@ function setPickerMode(mode){pickerMode=mode;try{localStorage.setItem(pickerMode
 $('cardPickerMode').onclick=()=>setPickerMode('cards');
 $('simplePickerMode').onclick=()=>setPickerMode('simple');
 function pickerOptions(prop,i){
- const team=drafts[editing],s=team[i],version=editorRules(),names=prop==='machine'?(version===2?M:MACHINE_NAMES):(version===2?P:PILOT_NAMES);
+ const team=drafts[editing],s=team[i],version=editorRules(),names=prop==='machine'?(version>=2?M:MACHINE_NAMES):(version>=2?P:PILOT_NAMES);
  const other=team.filter((_,j)=>j!==i).map(x=>x[prop]).filter(x=>x!=null);
- return Object.entries(names).filter(([id])=>version!==2||prop!=='pilot'||editing!=='black'||availableCpuPilots().includes(id)).map(([id,name])=>{
-  const identity=x=>version===2&&prop==='pilot'?pilotIdentity(x):x;
+ return Object.entries(names).filter(([id])=>version<2||prop!=='pilot'||editing!=='black'||availableCpuPilots().includes(id)).map(([id,name])=>{
+  const identity=x=>version>=2&&prop==='pilot'?pilotIdentity(x):x;
   const limit=cardLimit(prop,id,version),used=other.filter(x=>identity(x)===identity(id)).length;
-  const locked=version===2&&prop==='pilot'&&editing!=='black'&&!availablePilots().includes(id);
+  const locked=version>=2&&prop==='pilot'&&editing!=='black'&&!availablePilots().includes(id);
   return {id,name,limit,used,selected:s[prop]===id,locked,disabled:locked||!validCardCounts([...other,id],prop,version)};
  });
 }
@@ -487,7 +487,7 @@ function* fullPlayback(m,reduced){
 function begin(black,white,rankedSeed=null,pending=null){
  if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
  let candidate;
- try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion===2?{rulesVersion:2,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start();match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -634,14 +634,14 @@ try{
 }catch{drafts.streak=structuredClone(drafts.white);}
 function streakErrorMessage(e){
  const message=e?.message||'';
- const messages={arena_protection:'現在、通信量保護のため新しい連勝挑戦を開始できません。時間をおいて再試行してください。',streak_active:'すでに挑戦中の記録があります。再読み込みして続きから再開してください。',streak_inactive:'挑戦の状態が変わりました。再読み込みしてください。',invalid_allocation:'ダイス配分・形態配分は各合計10にしてください。',duplicate_machine:'機体の使用枚数を確認してください。',duplicate_pilot:'同じパイロットは1枚までです。',invalid_team:'4つのPOSITIONの編成を確認してください。',invalid_target:'攻撃対象の優先順位を確認してください。',invalid_slot:'編成を確認してください。',streak_match_missing:'対戦記録が変わりました。再読み込みしてください。'};
+ const messages={upgrade_required:'新しいバージョンが公開されました。ページを再読み込みしてください。',arena_protection:'現在、通信量保護のため新しい連勝挑戦を開始できません。時間をおいて再試行してください。',streak_active:'すでに挑戦中の記録があります。再読み込みして続きから再開してください。',streak_inactive:'挑戦の状態が変わりました。再読み込みしてください。',invalid_allocation:'ダイス配分・形態配分は各合計10にしてください。',duplicate_machine:'機体の使用枚数を確認してください。',duplicate_pilot:'同じパイロットは1枚までです。',invalid_team:'4つのPOSITIONの編成を確認してください。',invalid_target:'攻撃対象の優先順位を確認してください。',invalid_slot:'編成を確認してください。',streak_match_missing:'対戦記録が変わりました。再読み込みしてください。'};
  if(messages[message])return messages[message];
  if(e?.name==='AbortError'||e?.name==='TypeError'||e?.name==='SyntaxError')return '通信に失敗しました。編成を保持しています。再試行してください。';
  return message||'開始できませんでした。再試行してください。';
 }
 async function streakRequest(mode,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
- try{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-streak',mode,...extra})});const data=await r.json();if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYER登録・ログインが必要です':data.error||'通信エラー');return data;}finally{clearTimeout(timer);}
+ try{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-streak',mode,...extra,...(previewRules===3?{clientRulesVersion:3}:{})})});const data=await r.json();if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYER登録・ログインが必要です':data.error||'通信エラー');return data;}finally{clearTimeout(timer);}
 }
 async function loadStreakRanking(force=false){
  if(!streakEnabled||streakRankBusy||(!force&&Date.now()-streakRankAt<60000))return;
@@ -657,7 +657,7 @@ function syncStreakEditor(){
  streakStats.textContent='連勝 '+(streakState?.current??0)+' ／ 最高 '+(streakState?.best??0);
  const reward=streakState?.reward,amount=5*Math.floor((streakState?.current??0)/5);
  streakRewardInfo.hidden=streakState?.rewardEnabled!==true;streakRewardNotice.hidden=streakState?.rewardEnabled!==true||!(active||reward?.chips>0);streakRewardNotice.textContent=active?'終了時の報酬：'+amount+' CHIP':reward?reward.streak+'連勝！ ＋'+reward.chips+' CHIP獲得！':'';
- streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?(expansionEnabled&&streakState.rulesVersion!==2?'旧カードプールで連勝中（挑戦終了まで固定）':'挑戦中の編成を固定しています'):'新しい挑戦の編成を設定してください');
+ streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?(expansionEnabled&&(streakState.rulesVersion??1)<2?'旧カードプールで連勝中（挑戦終了まで固定）':'挑戦中の編成を固定しています'):'新しい挑戦の編成を設定してください');
  $('slots').inert=streakBusy||!streakState||active;$('reset').disabled=streakBusy||!streakState||active;
  $('start').disabled=streakBusy||!streakState;$('start').textContent=streakBusy?'通信中…':streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
  streakEnd.hidden=!active;streakEnd.disabled=streakBusy;
@@ -667,7 +667,7 @@ function syncStreakEditor(){
 function applyStreak(data){if(data.reward?.chips>0&&!streakState?.reward)void readShop();streakState=data;streakMessage='';if(data.team)drafts.streak=structuredClone(data.team);}
 async function readStreak(){
  if(streakBusy)return;streakBusy=true;syncStreakEditor();
- try{applyStreak(await streakRequest('read'));}catch(e){streakState=null;streakMessage=e.message;}
+ try{applyStreak(await streakRequest('read'));}catch(e){streakState=null;streakMessage=streakErrorMessage(e);}
  finally{streakBusy=false;if(menuMode==='streak'){renderEditor();refreshEntryPanel();}}
 }
 async function launchStreak(){

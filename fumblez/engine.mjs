@@ -65,18 +65,18 @@ export function forcedAttackWinner(pair,broken){
  const a=broken.has(pair[0].id),b=broken.has(pair[1].id);
  return a&&b?null:a?1:b?0:undefined;
 }
-export const cardLimit=(key,id,rulesVersion=1)=>key==='machine'?(['soldier','guard'].includes(id)?3:rulesVersion===2&&royalMachines.includes(id)?2:1):1;
+export const cardLimit=(key,id,rulesVersion=1)=>key==='machine'?(['soldier','guard'].includes(id)?3:rulesVersion>=2&&royalMachines.includes(id)?2:1):1;
 export function validCardCounts(values,key,rulesVersion=1){
   const counts=new Map();
-  for(const id of values){const identity=rulesVersion===2&&key==='pilot'?pilotIdentity(id):id;const n=(counts.get(identity)??0)+1;if(n>cardLimit(key,id,rulesVersion))return false;counts.set(identity,n);}
+  for(const id of values){const identity=rulesVersion>=2&&key==='pilot'?pilotIdentity(id):id;const n=(counts.get(identity)??0)+1;if(n>cardLimit(key,id,rulesVersion))return false;counts.set(identity,n);}
   return rulesVersion!==2||key!=='machine'||royalMachines.filter(id=>(counts.get(id)??0)>1).length<=1;
 }
 function completeField(slots,key,choices,rng,rulesVersion=1) {
-  if(rulesVersion===2){
+  if(rulesVersion>=2){
     const fixed=slots.map(s=>s[key]).filter(v=>v!=null);
-    if(fixed.some(v=>!choices.includes(v))||!validCardCounts(fixed,key,2))throw Error('invalid or duplicate '+key);
-    const bag=shuffle(choices.flatMap(x=>Array(cardLimit(key,x,2)).fill(x)),rng),selected=fixed.slice();
-    return slots.map(s=>{if(s[key]!=null)return s[key];while(bag.length){const id=bag.pop();if(validCardCounts([...selected,id],key,2)){selected.push(id);return id;}}throw Error('insufficient '+key+' choices');});
+    if(fixed.some(v=>!choices.includes(v))||!validCardCounts(fixed,key,rulesVersion))throw Error('invalid or duplicate '+key);
+    const bag=shuffle(choices.flatMap(x=>Array(cardLimit(key,x,rulesVersion)).fill(x)),rng),selected=fixed.slice();
+    return slots.map(s=>{if(s[key]!=null)return s[key];while(bag.length){const id=bag.pop();if(validCardCounts([...selected,id],key,rulesVersion)){selected.push(id);return id;}}throw Error('insufficient '+key+' choices');});
   }
   const fixed=slots.map(s=>s[key]).filter(v=>v!=null);
   if(fixed.some(v=>!choices.includes(v))||!validCardCounts(fixed,key))throw Error('invalid or duplicate '+key);
@@ -84,11 +84,11 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null}={}) {
-  if(![1,2].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
-  const machines=completeField(slots,'machine',Object.keys(rulesVersion===2?ALL_MACHINES:MACHINES),rng,rulesVersion);
-  const choices=rulesVersion===2?ALL_PILOTS:PILOTS;
+  const machines=completeField(slots,'machine',Object.keys(rulesVersion>=2?ALL_MACHINES:MACHINES),rng,rulesVersion);
+  const choices=rulesVersion>=2?ALL_PILOTS:PILOTS;
   const pilots=completeField(slots,'pilot',allowedPilots===null?choices:choices.filter(id=>allowedPilots.includes(id)),rng,rulesVersion);
   return slots.map((s,i)=>{
     const machine=machines[i],pilot=pilots[i],target=s.target??null;
@@ -119,7 +119,7 @@ export function judge(a,b) {
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
 }
 export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null}={}) {
-  const expanded=rulesVersion===2;
+  const expanded=rulesVersion>=2;
   const rng=seededRandom(seed),events=[];
   const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots})};
   const teams={};
