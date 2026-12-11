@@ -154,3 +154,24 @@ test('v2 ARENA validates ownership and royal counts, retains version and hides f
  const before=publicFumblezMatch(match,now);assert.equal(before.rulesVersion,2);assert.deepEqual(before.events,[]);assert.equal(before.winner,undefined);assert.equal(before.seed,undefined);
  const end=publicFumblezMatch(match,match.finishAt,Math.max(0,match.timeline.length-128));assert.equal(end.phase,'finished');assert.equal(end.winner,match.winner);
 });
+
+test('existing winning streak resumes pending v1 battle then upgrades next opponent to v2 without losing streak',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const p={id:'p',chips:0},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=completeTeam([],seededRandom(12345));
+ let win=1;while(win<1000&&simulate([],team,{seed:win}).winner!=='white')win++;
+ assert.ok(win<1000);
+ const old={best:5,bestTeam:structuredClone(team),current:5,team:structuredClone(team),pending:{id:'old',seed:win,winner:'white',checkpoint:{cursor:17,reduced:true,version:2}},last:null};
+ map.set(streakKey(p.id),structuredClone(old));
+ const call=(mode,extra={})=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra},1000,{rulesVersion:2,random:()=>42,id:()=> 'new'});
+ const resume=(await call('next')).body;
+ assert.deepEqual(resume.pending,{id:'old',seed:win,checkpoint:old.pending.checkpoint});
+ assert.deepEqual(map.get(streakKey(p.id)),old);
+ const settled=(await call('finish',{id:'old'})).body;
+ assert.equal(settled.current,6);assert.equal(settled.best,6);assert.deepEqual(settled.team,team);
+ const next=(await call('next')).body;
+ assert.equal(next.current,6);assert.equal(next.best,6);assert.deepEqual(next.team,team);assert.deepEqual(next.bestTeam,team);
+ assert.equal(next.pending.rulesVersion,2);assert.equal(next.pending.seed,42);
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],team,{seed:42,rulesVersion:2}).winner);
+ assert.deepEqual((await call('next')).body,next);
+});
