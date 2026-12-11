@@ -134,3 +134,23 @@ test('v2 streak entitlement and old pending replay are version-stable',async()=>
  assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],next.team,{seed:next.pending.seed,rulesVersion:2}).winner);
  version=1;assert.deepEqual((await call('next')).body,next);
 });
+
+test('v2 ARENA validates ownership and royal counts, retains version and hides future events',async()=>{
+ const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
+ const {buildFumblezMatch,publicFumblezMatch}=await import('./arena-match.mjs');
+ const now=1000000,players=[{id:'p',name:'P',ownedFumblezCards:['kur']},{id:'q',name:'Q'}],map=new Map();
+ const tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=[{machine:'knight',pilot:'kur'},{machine:'knight'},{machine:'king'},{machine:'phantom'}];
+ assert.equal((await entryRequest(tx,players[1],{mode:'enable',team},now,rules)).body.error,'unowned_pilot');
+ assert.equal((await entryRequest(tx,players[0],{mode:'enable',team},now,rules)).status,200);
+ assert.equal((await entryRequest(tx,players[1],{mode:'enable',team:[{machine:'king'},{machine:'king'},{machine:'emperor'},{machine:'emperor'}]},now,rules)).body.error,'duplicate_machine');
+ assert.equal((await entryRequest(tx,players[1],{mode:'enable',team:[{},{},{},{}]},now,rules)).status,200);
+ const entries=Object.fromEntries(players.map(p=>[p.id,map.get(entryKey(p.id))]));
+ const pair=selectFumblezPair(players,{p:now,q:now},entries,now,{seed:42,...rules});
+ assert.ok(pair);const sides=[pair.white,pair.black];assert.equal(sides.find(s=>s.owner==='p').team[0].pilot,'kur');
+ assert.ok(sides.find(s=>s.owner==='q').team.every(u=>!LOCKED_PILOTS.includes(u.pilot)));
+ let match=null;for(let seed=1;seed<=30&&!match;seed++)match=buildFumblezMatch({id:'12345678-1234-1234-1234-123456789abc',pair,now,seed,players,...rules});
+ assert.ok(match);assert.equal(match.rulesVersion,2);
+ const before=publicFumblezMatch(match,now);assert.equal(before.rulesVersion,2);assert.deepEqual(before.events,[]);assert.equal(before.winner,undefined);assert.equal(before.seed,undefined);
+ const end=publicFumblezMatch(match,match.finishAt,Math.max(0,match.timeline.length-128));assert.equal(end.phase,'finished');assert.equal(end.winner,match.winner);
+});
