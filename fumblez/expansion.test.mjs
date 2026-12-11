@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,EXPANSION_MACHINES,EXPANSION_PILOTS,LOCKED_PILOTS,pilotIdentity,validCardCounts,completeTeam,seededRandom,simulate} from './engine.mjs';
+const rules={rulesVersion:2};
+test('all additional machine stats and roster counts',()=>{
+ assert.equal(Object.keys(ALL_MACHINES).length,19);assert.equal(ALL_PILOTS.length,26);
+ assert.equal(EXPANSION_PILOTS.length,11);assert.equal(LOCKED_PILOTS.length,4);
+ assert.deepEqual(EXPANSION_MACHINES.phantom,{hp:950,df:150,sp:1,attack:[50,100,400]});
+ for(const id of ['fly','sky','castle'])assert.deepEqual(EXPANSION_MACHINES[id].attack,[250,250,250]);
+ assert.deepEqual(EXPANSION_MACHINES.first.attack,[300,350,400]);
+ assert.deepEqual(EXPANSION_MACHINES.second.attack,[300,350,400]);
+});
+test('only one royal duplicate, legacy unchanged, pilot variants cannot coexist',()=>{
+ for(const id of ['knight','king','emperor']){
+  assert.equal(validCardCounts([id,id],'machine',1),false);
+  assert.equal(validCardCounts([id,id,...['knight','king','emperor'].filter(x=>x!==id)],'machine',2),true);
+  assert.equal(validCardCounts([id,id,id],'machine',2),false);
+  for(const other of ['knight','king','emperor'].filter(x=>x!==id))assert.equal(validCardCounts([id,id,other,other],'machine',2),false);
+ }
+ for(const id of ['bull','emperor','arkin'])assert.equal(validCardCounts([id,id+'_alt'],'pilot',2),false);
+ assert.equal(pilotIdentity('arkin_alt'),'arkin');assert.equal(validCardCounts(['kur','bull_alt'],'pilot',2),true);
+ assert.equal(validCardCounts(['soldier','soldier','soldier','king'],'machine',2),true);
+ for(let seed=0;seed<1200;seed++){
+  for(const input of [[],[{machine:'knight'},{machine:'knight'},{pilot:'arkin_alt'}],[{pilot:'bull'},{machine:'king'}]]){
+   const team=completeTeam(input,seededRandom(seed),rules);
+   assert.ok(validCardCounts(team.map(x=>x.machine),'machine',2));assert.ok(validCardCounts(team.map(x=>x.pilot),'pilot',2));
+  }
+  const allowed=ALL_PILOTS.filter(x=>!LOCKED_PILOTS.includes(x));
+  const team=completeTeam([],seededRandom(seed),{...rules,allowedPilots:allowed});
+  assert.ok(team.every(x=>allowed.includes(x.pilot)));
+ }
+ assert.throws(()=>completeTeam([{pilot:'kur'}],seededRandom(1),{...rules,allowedPilots:PILOTS}));
+ assert.throws(()=>completeTeam([{machine:'knight'},{machine:'knight'},{machine:'king'},{machine:'king'}],seededRandom(1),rules));
+});
+test('expanded matches: ordered destroy events, fixed first elimination, self damage and interrupts',()=>{
+ let bothDestroyed=0,finalBoth=0,ordered=0,mirai=0,heals=0,converted=0;
+ const seen=new Set();
+ for(let seed=1;seed<=1500;seed++){
+  const m=simulate([],[],{...rules,seed,maxRounds:200});
+  const hp=new Map(),units=new Map(),dead=new Set();
+  for(const side of ['black','white'])m.configs[side].forEach((c,i)=>{
+   const id=side+':'+i;
+   const traam=m.configs[side].some((p,j)=>Math.abs(i-j)<=1&&p.pilot==='traam');
+   hp.set(id,ALL_MACHINES[c.machine].hp+(traam?50:0));units.set(id,c);
+  });
+  let firstWinner=null,roll=null;
+  const perRoll=new Set();
+  for(let i=0;i<m.events.length;i++){
+   const e=m.events[i];
+   if(e.type==='roll'){roll=e;perRoll.clear();}
+   if(e.type==='ability'){seen.add(e.pilot);if(e.pilot==='mirai')mirai++;if(e.pilot==='codename1')heals++;}
+   if(e.type==='conversion'&&units.get(e.source).pilot==='arkin_alt')converted++;
+   if(e.type==='damage'){
+    assert.ok(!dead.has(e.to));assert.equal(hp.get(e.to)-e.amount,e.hp);hp.set(e.to,e.hp);
+    if(e.from===e.to){
+     assert.equal(e.kind,'ability');assert.ok(e.amount<=50);assert.ok(roll);
+     const key=e.source+':'+e.to;assert.ok(!perRoll.has(key));perRoll.add(key);
+     const prior=m.events.slice(Math.max(0,i-12),i);
+     if(prior.some(x=>x.type==='destroy'&&x.unit.split(':')[0]!==e.to.split(':')[0]))ordered++;
+    }
+   }
+   if(e.type==='destroy'){
+    assert.equal(hp.get(e.unit),0);assert.ok(!dead.has(e.unit));dead.add(e.unit);
+    const side=e.unit.split(':')[0];
+    if(!firstWinner&&[0,1,2,3].every(n=>dead.has(side+':'+n)))firstWinner=side==='black'?'white':'black';
+   }
+  }
+  if(dead.size===8)finalBoth++;
+  if(m.events.some((e,i)=>e.type==='destroy'&&m.events.slice(i+1,i+6).some(x=>x.type==='destroy'&&x.unit.split(':')[0]!==e.unit.split(':')[0])))bothDestroyed++;
+  assert.equal(m.winner,firstWinner);
+  for(const side of ['black','white'])for(const u of m.teams[side])assert.equal(u.hp,hp.get(u.id));
+ }
+ assert.ok(ordered>0);assert.ok(mirai>0&&heals>0&&converted>0);
+ console.log({ordered,bothDestroyed,finalBoth,mirai,heals,converted,seen:[...seen]});
+});
+test('deterministic legacy and opt-in expansion simulations',()=>{
+ assert.deepEqual(simulate([],[],{seed:918}),simulate([],[],{seed:918,rulesVersion:1}));
+ assert.deepEqual(simulate([],[],{seed:918,rulesVersion:2}),simulate([],[],{seed:918,rulesVersion:2}));
+ assert.equal(Object.keys(MACHINES).length,8);assert.equal(PILOTS.length,12);
+});
