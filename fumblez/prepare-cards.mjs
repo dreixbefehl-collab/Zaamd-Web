@@ -24,3 +24,22 @@ mkdirSync('fumblez/cards',{recursive:true});
 for(const [path,bytes] of assets)writeFileSync(path,bytes);
 writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
 console.log('Verified and extracted all 22 original WebP cards.');
+
+const expansionArchive=resolve('Fumblez_Expansion_Cards.zip');
+if(existsSync(expansionArchive)){
+ const expansionExpected='bbce054c2770a6a44273e7ac3a64f7b1e367748369e17bb950fd9167c178e305';
+ if(sha(readFileSync(expansionArchive))!==expansionExpected)throw Error('Unexpected expansion archive SHA-256');
+ const readExpansion=path=>execFileSync('unzip',['-p',expansionArchive,path],{maxBuffer:4*1024*1024});
+ const expansionManifestPath='fumblez/cards/expansion-manifest.json';
+ const expansionManifest=JSON.parse(readExpansion(expansionManifestPath));
+ const expansionPaths=Array.from({length:25},(_,i)=>'fumblez/cards/card-'+String(i+23).padStart(2,'0')+'.webp');
+ if(expansionManifest.length!==25||expansionManifest.some((m,i)=>m.path!==expansionPaths[i]||m.source!==String(27586+i)+'.webp'))throw Error('Unexpected expansion card manifest');
+ const expansionAssets=expansionManifest.map(m=>{
+  const bytes=readExpansion(m.path);
+  if(bytes.length!==m.bytes||sha(bytes)!==m.sha256||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP'||m.width!==1086||m.height!==1536)throw Error('Invalid expansion card: '+m.path);
+  return [m.path,bytes];
+ });
+ for(const [path,bytes] of expansionAssets)writeFileSync(path,bytes);
+ writeFileSync(expansionManifestPath,JSON.stringify(expansionManifest,null,2)+'\n');
+ console.log('Verified and extracted all 25 expansion WebP cards.');
+}else if(process.argv.includes('--require-expansion'))throw Error('Fumblez_Expansion_Cards.zip is required for expansion release');
