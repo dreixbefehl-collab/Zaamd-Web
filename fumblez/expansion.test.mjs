@@ -59,6 +59,7 @@ test('expanded matches: ordered destroy events, fixed first elimination, self da
      if(prior.some(x=>x.type==='destroy'&&x.unit.split(':')[0]!==e.to.split(':')[0]))ordered++;
     }
    }
+   if(e.type==='heal'){assert.ok(!dead.has(e.unit));assert.equal(hp.get(e.unit)+e.amount,e.hp);hp.set(e.unit,e.hp);}
    if(e.type==='destroy'){
     assert.equal(hp.get(e.unit),0);assert.ok(!dead.has(e.unit));dead.add(e.unit);
     const side=e.unit.split(':')[0];
