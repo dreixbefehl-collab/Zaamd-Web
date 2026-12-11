@@ -599,7 +599,7 @@ streakButton.onclick=()=>showEditor('streak');
 const streakPanel=el('section','streak-panel');streakPanel.id='streakPanel';streakPanel.hidden=true;
 const streakStats=el('strong',null,'連勝 0 ／ 最高 0');streakStats.id='streakStats';
 const streakInfo=el('p',null,'CPUは毎戦ランダム。自分のチームは固定。編成変更で連勝終了。');
-const streakRewardInfo=el('p',null,'5連勝ごとに5 CHIP！ 連勝終了時にまとめて獲得。');streakRewardInfo.hidden=!expansionEnabled;
+const streakRewardInfo=el('p',null,'5連勝ごとに5 CHIP！ 連勝終了時にまとめて獲得。');streakRewardInfo.hidden=true;
 const streakRewardNotice=el('strong',null,'');streakRewardNotice.id='streakRewardNotice';streakRewardNotice.hidden=true;streakRewardNotice.setAttribute('role','status');const streakStatus=el('p');streakStatus.id='streakStatus';streakStatus.setAttribute('role','status');
 const streakActions=el('div','entry-actions');
 const makeStreakButton=(id,label)=>{const b=el('button',null,label);b.id=id;b.type='button';streakActions.append(b);return b;};
@@ -652,7 +652,7 @@ function syncStreakEditor(){
  const active=!!streakState?.team;
  streakStats.textContent='連勝 '+(streakState?.current??0)+' ／ 最高 '+(streakState?.best??0);
  const reward=streakState?.reward,amount=5*Math.floor((streakState?.current??0)/5);
- streakRewardNotice.hidden=!(active||reward?.chips>0);streakRewardNotice.textContent=active?'終了時の報酬：'+amount+' CHIP':reward?reward.streak+'連勝！ ＋'+reward.chips+' CHIP獲得！':'';
+ streakRewardInfo.hidden=streakState?.rewardEnabled!==true;streakRewardNotice.hidden=streakState?.rewardEnabled!==true||!(active||reward?.chips>0);streakRewardNotice.textContent=active?'終了時の報酬：'+amount+' CHIP':reward?reward.streak+'連勝！ ＋'+reward.chips+' CHIP獲得！':'';
  streakStatus.textContent=streakBusy?'通信中…':streakMessage||(streakState?.pending?'対戦を中断しています。同じ対戦を再開できます。':active?(expansionEnabled&&streakState.rulesVersion!==2?'旧カードプールで連勝中（挑戦終了まで固定）':'挑戦中の編成を固定しています'):'新しい挑戦の編成を設定してください');
  $('slots').inert=streakBusy||!streakState||active;$('reset').disabled=streakBusy||!streakState||active;
  $('start').disabled=streakBusy||!streakState;$('start').textContent=streakBusy?'通信中…':streakState?.pending?'対戦を再開':active?'NEXT BATTLE':'CHALLENGE START';
