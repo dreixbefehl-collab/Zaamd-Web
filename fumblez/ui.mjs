@@ -478,7 +478,7 @@ function* fullPlayback(m,reduced){
 }
 function begin(black,white,rankedSeed=null,pending=null){
  let candidate;
- try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(expansionPreview&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion===2?{rulesVersion:2}:expansionPreview&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start();match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
