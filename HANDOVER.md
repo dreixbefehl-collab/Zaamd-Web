@@ -1952,3 +1952,6 @@
 
 
 - 2026-12-11 PR44 head 00b883fbf367e7f00934ae84ccbeeba193428ae1 のMission regression48693581516成功、Test MISSION prototype48693573946失敗。job149674899536ログで実MISSION01冒頭から4手クリアまで通過、旧BGM .24期待値と現行.45仕様の不一致で敗北ヒント試験直前停止。製品コード無変更、mission-uiの音量期待値を.45へ修正。旧prototype workflowの既存push/dispatchは維持し、MISSION01関連PR専用jobを追加（crown構文、mission-ui、mission-progress、mission02-retry-ui）。対象外の旧LOCAL音量等の試験は既存workflowに残す。最新head 79ef9892ba3098cb03382668d3a79215c292d9fb、CI [{"id":48693803920,"name":"Test MISSION prototype","status":"in_progress","conclusion":null},{"id":48693803887,"name":"Mission regression tests","status":"in_progress","conclusion":null}]。ヒント試験未合格・未merge・未公開。最新headの適用job合格後統合。
+
+
+- 2026-12-11 PR44 最終head 79ef9892ba3098cb03382668d3a79215c292d9fb、CI48693803920 mission01-retry成功（mission-ui/mission-progress/mission02-retry-ui/crown検査）、旧push専用job対象外skip、CI48693803887 mission-regression成功。head/base/main照合後squash merge成功、main 9bf4fee3a9ad15eef165aecd8c9d31a84745f395。公開workflow確認状況 [{"id":48694079198,"name":"Deploy FRIEND Worker","sha":"9bf4fee3a9ad15eef165aecd8c9d31a84745f395","status":"in_progress","conclusion":null},{"id":48694079174,"name":"Deploy website","sha":"9bf4fee3a9ad15eef165aecd8c9d31a84745f395","status":"in_progress","conclusion":null}]。公開完了は該当workflowの全成功を確認後報告、Android実機未確認。
