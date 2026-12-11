@@ -839,7 +839,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261211-r17')versioned.add(name);
+   if(url.searchParams.get('v')==='20261211-r18')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -847,7 +847,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r17');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r18');
   assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -885,11 +885,29 @@ test('default cinematic playback holds each reveal and real Web Audio SE unlocks
    new MutationObserver(()=>{const n=document.querySelectorAll('#board .card-cell:not(.covered)').length;if(n!==count){count=n;window.revealTimes.push([n,performance.now()]);}}).observe(document.getElementById('board'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   });
   await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'1');
+  assert.equal(await page.locator('#speed').inputValue(),'2');
+   assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.5×','1×','2×']);
   await page.waitForFunction(()=>window.revealTimes.some(([n])=>n===4),{},{timeout:10000});
   const times=await page.evaluate(()=>window.revealTimes);const one=times.find(([n])=>n===1),four=times.find(([n])=>n===4);
-  assert.ok(one&&four&&four[1]-one[1]>=950,'opening should breathe at standard speed');
+  assert.ok(one&&four&&four[1]-one[1]>=850&&four[1]-one[1]<1900,'opening should breathe at standard speed');
   await page.locator('#exit').click();
+ }finally{await page.close();}
+});
+test('battle speed preference persists across reload and invalid stored speed defaults to standard',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ try{
+  await page.goto(base+'/index.html');
+  await page.locator('#start').click();
+  assert.equal(await page.locator('#speed').inputValue(),'2');
+  for(const v of ['1','4']){
+   await page.locator('#speed').selectOption(v);
+   await page.reload();
+   await page.locator('#start').click();
+   assert.equal(await page.locator('#speed').inputValue(),v);
+  }
+  await page.evaluate(()=>localStorage.setItem('fumblez.playback.speed.v1','invalid'));
+  await page.reload();await page.locator('#start').click();
+  assert.equal(await page.locator('#speed').inputValue(),'2');
  }finally{await page.close();}
 });
 test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated cards turn over without board movement',async()=>{
