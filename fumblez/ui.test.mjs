@@ -905,7 +905,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
   assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261211-r19');
-  assert.deepEqual([...versioned].sort(),['fumblez/bgm.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
+  assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
   await page.locator('#menuTeam').click();await page.waitForFunction(()=>document.getElementById('entryStatus').textContent==='出撃準備 OFF');
