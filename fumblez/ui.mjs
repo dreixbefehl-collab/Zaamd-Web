@@ -1,11 +1,11 @@
 import {normalizeDraft} from './arena-entry.mjs';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r17';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r17';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r18';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r18';
 import {MACHINES,KNIGHT_ATTACK,PILOTS,simulate,cardLimit} from './engine.mjs';
 import {PIPS,PILOT_PAGES,MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs';
-import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r17';
+import {MACHINE_NAMES as M,PILOT_NAMES as P,PILOT_EFFECTS as A,catalog,cardImage,RULE_SECTIONS} from './reference.mjs?v=20261211-r18';
 const $=id=>document.getElementById(id);
-document.documentElement.dataset.fumblezUi='20261211-r17';
+document.documentElement.dataset.fumblezUi='20261211-r18';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -13,6 +13,14 @@ function playMenuMusic(){bgm.startMenu(menuMusic,menuPosition);}
 function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
 $('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;for(const store of [localBgmStore,sessionBgmStore])try{store.setItem(SHARED_BGM_KEY,bgmEnabled?'on':'off');break;}catch{}try{localBgmStore.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
 syncBgm();
+const speedSelect=$('speed'),speedKey='fumblez.playback.speed.v1';
+const speedOptions=[['1','0.5×'],['2','1×'],['4','2×']];
+for(const [value,label] of speedOptions){const option=[...speedSelect.options].find(o=>o.value===value);if(option)option.textContent=label;}
+let preferredSpeed='2';try{const stored=localStorage.getItem(speedKey);if(speedOptions.some(([value])=>value===stored))preferredSpeed=stored;}catch{}
+speedSelect.value=preferredSpeed;
+speedSelect.addEventListener('change',()=>{if(speedOptions.some(([value])=>value===speedSelect.value))try{localStorage.setItem(speedKey,speedSelect.value);}catch{}});
+let watchPlaybackSpeed=1;
+const battleSpeed=()=>document.body.classList.contains('spectating')?watchPlaybackSpeed:Number(speedSelect.value)||2;
 const se=createBattleSe();
 let audioPageHidden=false;
 function syncForegroundAudio(){const foreground=!document.hidden&&!audioPageHidden;bgm.setForeground(foreground);se.setForeground(foreground);}
@@ -263,7 +271,7 @@ function renderCards(frame){
       const dx=other.offsetLeft-c.cell.offsetLeft,dy=other.offsetTop-c.cell.offsetTop,len=Math.hypot(dx,dy)||1;
       c.cell.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');
       c.cell.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');
-      c.cell.style.setProperty('--lunge-time',Math.min(780,frame.duration/Math.max(1,Number($('speed').value)||1))+'ms');
+      c.cell.style.setProperty('--lunge-time',Math.min(780,frame.duration/battleSpeed())+'ms');
       void c.cell.offsetWidth;c.cell.classList.add('attack-lunge');
      }
     }
@@ -294,7 +302,7 @@ function flashDiceCall(side,specials){
  const same=specials.every(n=>n===specials[0]);
  call.textContent=same?(kind==='critical'?'Critical！':'Fumble！')+(specials.length>1?' ×'+specials.length:''):'Critical！ / Fumble！';
  call.dataset.kind=same?kind:'mixed';call.dataset.sequence=String(++diceCallSequence);
- const speed=document.body.classList.contains('spectating')?1:Math.max(1,Number($('speed').value)||1);
+ const speed=battleSpeed();
  call.style.setProperty('--call-time',Math.max(180,680/speed)+'ms');
  call.hidden=false;call.classList.remove('dice-callout-pop');void call.offsetWidth;call.classList.add('dice-callout-pop');
 }
@@ -407,7 +415,7 @@ function renderShowcase(frame){
  showcase.dataset.kind=e.type;showcase.dataset.unit=e.unit;
  const board=$('board').getBoundingClientRect(),battle=$('battle').getBoundingClientRect();
  showcase.style.top=(board.top-battle.top)+'px';showcase.style.height=board.height+'px';
- const speed=document.body.classList.contains('spectating')?1:Math.max(1,Number($('speed').value)||1);
+ const speed=battleSpeed();
  showcase.style.setProperty('--form-time',Math.max(1,frame.duration/speed)+'ms');
  showcase.append(announcement);showcase.hidden=false;
  showcase.classList.remove('showcase-play');void showcase.offsetWidth;
@@ -452,7 +460,7 @@ function next(t){
  if(frame.kind==='finish'){bgm.stop();if(menuMode==='streak')void settleStreak();else recordCpuResult(state.winner);
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
  if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;syncBattleExit();return;}
- const speed=Number($('speed').value)||1;timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
+ const speed=battleSpeed();timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
 }
 function* fullPlayback(m,reduced){
  yield* openingFrames({reducedMotion:reduced,version:PRESENTATION_VERSION});
@@ -482,7 +490,7 @@ function begin(black,white,rankedSeed=null,pending=null){
  if(previousFrame){render({...previousFrame,duration:0});renderDice();clearDiceCalls();for(const die of document.querySelectorAll('.die.settle-flash'))die.classList.remove('settle-flash');if(previousFrame.kind==='silence')bgm.stop();}
  else render();
  saveCheckpoint();
- const speed=Number($('speed').value)||1;
+ const speed=battleSpeed();
  timer=setTimeout(()=>next(token),previousFrame?Math.max(200,previousFrame.duration/speed):200);
 }
 $('start').onclick=()=>menuMode==='streak'?void launchStreak():begin(drafts.black,drafts.white);
@@ -1058,7 +1066,7 @@ function startWatch(){
    for(const k of frame.keys){revealed.add(k);if(delay>0)cells.get(k).cell.classList.add('flip-in');}
    render(frame);
    if(delay>0&&!document.hidden&&frame.cue)se.play(frame.cue);
-   offset+=frame.duration;
+   offset+=frame.duration/watchPlaybackSpeed;
   }
   revealed=null;render();
  }
@@ -1077,7 +1085,7 @@ function startWatch(){
     if(stopping)return;
     if(frame.kind==='finish')break;
     state=applyFrame(state,frame);render(frame);
-    if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration));}
+    if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration/watchPlaybackSpeed));}
     previousFrame=frame;
    }
   }
@@ -1095,6 +1103,7 @@ function startWatch(){
    const requestedAt=performance.now();
    const d=await request({action:'fumblez-view',cursor});
    if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
+   watchPlaybackSpeed=d.playbackSpeed===2?2:1;
    if(!configs)init(d);
    updateNice(d.nice,d.phase==='battle');
    await revealOpening(d);
