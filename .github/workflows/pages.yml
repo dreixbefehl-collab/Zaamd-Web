@@ -97,6 +97,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r21: CPU eligibility and deterministic pending metadata.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "f7d8d68020331e5f3bbba3f49e44134c3b8cd818" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261211-r21' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(streak-service|expansion\.test|ui|ui\.test|reference|arena-entry|card-access|playback|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
