@@ -1967,3 +1967,6 @@
 
 
 - 2026-12-11 COMMUNITY検索独立branch feature/community-search（base 9bf4fee3）。ef405f4c8af89673fab53e4458f549931d0fcdc9で通常/PLAYER両ページの虫眼鏡、一覧タイトル検索、本文・投稿者名検索、NFKC/大小文字正規化、件数表示、クリア、新スレッド時リセット、返信アンカー先が非表示なら絞り込み解除を実装。既取得DOMの絞り込みのみ、検索追加通信なし。削除本文は検索対象外。bae52b4a40bf48d94e1b80cacf3f9b2e504998b4でモバイル両ページの検証、d9a71dbf37ca0dc74818a2bd778eb3048d4cc172でCI起動対象を追加。未公開、FUMBLEZ PR45の公開を先行し、main更新後に差分/互換性を照合して別PRを統合する。
+
+
+- 2026-12-11 COMMUNITY検索は最新main d4831992fb7503e1c62e928a060fdc1959e38dbd をbaseにfix/community-search-releaseへ移植。新PR49 head59835eea10c9e48dd707dee225bde294a2eb994e、CI48737191033。旧PR47の変更3ファイルのみ移植、検索機能同一。r21 Pages48737000449/Mission05 gate48737000493成功、Worker48737000461進行中。r21全公開確認後、PR49最新CI合格・main照合を確認して統合、公開後COMMUNITYとFRIEND双方確認。旧PR47は統合しない。
