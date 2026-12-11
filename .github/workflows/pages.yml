@@ -82,11 +82,16 @@ jobs:
               needs_worker=no
             fi
           fi
-          # r19 expansion: publish only the audited backward-compatible assets first.
-          # The Worker still requires all staged asset hashes before enabling v2.
+          # r19 expansion: publish audited compatible assets before enabling v2.
           if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "9bf4fee3a9ad15eef165aecd8c9d31a84745f395" ] &&
              [ -n "${changes:-}" ] && grep -q '20261211-r19' fumblez/ui.mjs &&
-             ! printf '%s\n' "$changes" | grep -Evq '^(Fumblez_Expansion_Cards\.zip|arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|fumblez/(arena-entry|arena-match|arena-scheduler|card-access|card-shop|engine|expansion\.test|playback|prepare-cards|reference|stage|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|wrangler-live\.jsonc|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)
+             ! printf '%s\n' "$changes" | grep -Evq '^(Fumblez_Expansion_Cards\.zip|arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|fumblez/(arena-entry|arena-match|arena-scheduler|card-access|card-shop|engine|expansion\.test|playback|prepare-cards|reference|stage|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|wrangler-live\.jsonc|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/release.test.mjs
+            node fumblez/prepare-cards.mjs --require-expansion
+            needs_worker=no
+          fi
+          if [ "$needs_worker" = yes ]; then
+            ready=no
             for i in $(seq 1 60); do
               state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-friend.yml/runs?head_sha=$GITHUB_SHA&per_page=5" --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')
               if [ "$state" = success ]; then ready=yes; break; fi
