@@ -36,6 +36,33 @@ test('all 22 original cards decode at exact size and battle loads original image
   console.log('Verified 22 original card images; all 16 live battle card images loaded.');
  }finally{await page.close();}
 });
+test('expansion preview decodes 25 new images and enforces team constraints in both picker modes',{skip:!existsSync(resolve(root,'cards/expansion-manifest.json'))},async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/expansion-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1">')}));
+  await page.goto(base+'/expansion-preview');
+  const info=await page.evaluate(()=>Promise.all(Array.from({length:25},async(_,i)=>{const img=new Image();img.src='./cards/card-'+(i+23)+'.webp';await img.decode();return [img.naturalWidth,img.naturalHeight];})));
+  assert.deepEqual(info,Array.from({length:25},()=>[1086,1536]));
+  const pick=(slot,kind)=>page.locator('[data-pick-slot="'+slot+'"][data-pick-kind="'+kind+'"]');
+  const grid=page.locator('#teamPickerGrid');
+  const card=id=>grid.locator('[data-card-id="'+id+'"]');
+  const choose=async(slot,kind,id)=>{await pick(slot,kind).click();await card(id).click();await page.locator('#teamPickerConfirm').click();};
+  await choose(0,'machine','knight');await choose(1,'machine','knight');await choose(2,'machine','king');
+  await pick(3,'machine').click();assert.equal(await grid.locator('.picker-card').count(),19);assert.ok(await card('knight').isDisabled());assert.ok(await card('king').isDisabled());assert.ok(!await card('emperor').isDisabled());await card('phantom').click();await page.locator('#teamPickerConfirm').click();
+  await pick(0,'pilot').click();assert.equal(await grid.locator('.picker-card').count(),26);assert.ok(await card('kur').isDisabled());assert.ok(await card('bull_alt').isDisabled());await page.locator('#teamPickerClose').click();
+  await choose(0,'pilot','anna_leen');
+  await page.locator('#blackTab').click();await choose(0,'pilot','bull_alt');await pick(1,'pilot').click();assert.ok(await card('bull').isDisabled());assert.ok(!await card('kur').isDisabled());await page.locator('#teamPickerClose').click();
+  await page.locator('#whiteTab').click();await page.locator('#simplePickerMode').click();
+  const sel=page.locator('#slots .slot').nth(3).locator('select').first();assert.ok(await sel.locator('option[value=king]').isDisabled());assert.ok(!await sel.locator('option[value=emperor]').isDisabled());
+  await page.locator('#openCards').click();assert.equal(await page.locator('.catalog-card').count(),47);await page.locator('#referenceBack').click();
+  await page.locator('#start').click();await page.locator('#pause').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth>0));
+  assert.equal(await page.locator('#board .missing:visible').count(),0);
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 test('Fumblez actual presence client reports menu, editor, battle, return and watch; roster renders each label',async()=>{
  const {withPresence,STATUS_LABELS,validVisitStatus,presenceInterval,visitState}=await import('../rear-line-presence.mjs');
  const {rearLinePreviewPage}=await import('../rear-line-preview.mjs');
