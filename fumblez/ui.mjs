@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261211-r20';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r20';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r20';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs?v=20261211-r20';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261211-r20';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r20';
+import {normalizeDraft} from './arena-entry.mjs?v=20261211-r21';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261211-r21';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261211-r21';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts} from './engine.mjs?v=20261211-r21';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261211-r21';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261211-r21';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -11,11 +11,13 @@ const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const previewRules=expansionEnabled?2:1;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
+import {allowedCpuPilots} from './card-access.mjs?v=20261211-r21';
+const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null});
-document.documentElement.dataset.fumblezUi='20261211-r20';
+document.documentElement.dataset.fumblezUi='20261211-r21';
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';});
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -83,6 +85,7 @@ const blank=()=>Array.from({length:4},()=>({}));
 const key=expansionPreview?'fumblez.cpu.drafts.preview.v2':'fumblez.cpu.drafts.v1';
 let drafts={black:blank(),white:blank(),arena:blank(),streak:blank()},editing='white';
 try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts={black:saved.black,white:saved.white,arena:blank(),streak:blank()};}catch{}
+const cleanCpuDraft=()=>{if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
 const save=()=>{if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
@@ -120,7 +123,7 @@ $('simplePickerMode').onclick=()=>setPickerMode('simple');
 function pickerOptions(prop,i){
  const team=drafts[editing],s=team[i],version=editorRules(),names=prop==='machine'?(version===2?M:MACHINE_NAMES):(version===2?P:PILOT_NAMES);
  const other=team.filter((_,j)=>j!==i).map(x=>x[prop]).filter(x=>x!=null);
- return Object.entries(names).map(([id,name])=>{
+ return Object.entries(names).filter(([id])=>version!==2||prop!=='pilot'||editing!=='black'||availableCpuPilots().includes(id)).map(([id,name])=>{
   const identity=x=>version===2&&prop==='pilot'?pilotIdentity(x):x;
   const limit=cardLimit(prop,id,version),used=other.filter(x=>identity(x)===identity(id)).length;
   const locked=version===2&&prop==='pilot'&&editing!=='black'&&!availablePilots().includes(id);
@@ -482,8 +485,9 @@ function* fullPlayback(m,reduced){
  }
 }
 function begin(black,white,rankedSeed=null,pending=null){
+ if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
  let candidate;
- try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion===2?{rulesVersion:2}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion===2?{rulesVersion:2,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:2,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start();match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -573,7 +577,7 @@ function readShop(){
  if(shopReadTask)return shopReadTask;
  if(shopBusy)return Promise.resolve();
  const priorOwned=JSON.stringify(cardWallet?.owned??[]);
- shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(!$('editor').hidden&&priorOwned!==JSON.stringify(cardWallet?.owned??[]))renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
+ shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(cardWallet){cleanCpuDraft();}if(!$('editor').hidden&&priorOwned!==JSON.stringify(cardWallet?.owned??[]))renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
  return shopReadTask;
 }
 function renderShop(){
