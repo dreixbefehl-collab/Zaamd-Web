@@ -63,6 +63,36 @@ test('expansion preview decodes 25 new images and enforces team constraints in b
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+test('expanded registered UI exchanges once, unlocks owned cards, and keeps old active streak picker',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[],calls=[];page.on('pageerror',e=>errors.push(e.message));
+ const {completeTeam,seededRandom}=await import('./engine.mjs');
+ const team=completeTeam([],seededRandom(123)),old={best:5,current:5,bestTeam:team,team,pending:null,last:null};
+ let wallet={chips:200,price:100,owned:[]};
+ try{
+  await page.route(base+'/index.html',async r=>{const response=await r.fetch();await r.fulfill({response,body:(await response.text()).replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1">')});});
+  await page.route(base+'/arena-api',async r=>{const input=r.request().postDataJSON();calls.push(input);
+   if(input.action==='fumblez-shop'){if(input.mode==='exchange'&&!wallet.owned.includes(input.card))wallet={...wallet,chips:wallet.chips-100,owned:[...wallet.owned,input.card]};return r.fulfill({json:wallet});}
+   if(input.action==='fumblez-streak')return r.fulfill({json:input.mode==='ranking'?{top:[]}:old});
+   return r.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});
+  });
+  await page.goto(base+'/index.html');await page.locator('#menuShop').click();
+  const buy=page.locator('[data-shop-card="kur"]');
+  await buy.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-shop-card="kur"]').disabled);
+  page.once('dialog',d=>d.accept());await buy.click();await page.waitForFunction(()=>document.querySelector('[data-shop-card="kur"]').textContent==='交換済み');
+  assert.equal(wallet.chips,100);assert.equal(calls.filter(x=>x.mode==='exchange').length,1);
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();
+  await page.locator('[data-pick-slot="0"][data-pick-kind="pilot"]').click();
+  assert.ok(!await page.locator('[data-card-id="kur"]').isDisabled());assert.ok(await page.locator('[data-card-id="bull_alt"]').isDisabled());
+  await page.locator('[data-card-id="kur"]').click();await page.locator('#teamPickerConfirm').click();
+  assert.match(await page.locator('[data-pick-slot="0"][data-pick-kind="pilot"]').textContent(),/クル/);
+  await page.locator('#menuBack').click();await page.locator('#menuStreak').click();
+  await page.waitForFunction(()=>document.querySelector('#streakStats').textContent.includes('連勝 5'));
+  assert.ok(await page.locator('#slots').evaluate(e=>e.inert));assert.equal(await page.locator('#start').textContent(),'NEXT BATTLE');
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 test('Fumblez actual presence client reports menu, editor, battle, return and watch; roster renders each label',async()=>{
  const {withPresence,STATUS_LABELS,validVisitStatus,presenceInterval,visitState}=await import('../rear-line-presence.mjs');
  const {rearLinePreviewPage}=await import('../rear-line-preview.mjs');
