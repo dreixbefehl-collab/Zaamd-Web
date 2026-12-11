@@ -527,28 +527,34 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   await page.locator('#openRule').click();
   assert.equal(await page.locator('#referenceTitle').textContent(),'RULE');
   const guide=page.locator('#ruleGuide');
-  const titles=['パイロットと機体を組み合わせよう！','それぞれのパイロットには効果があるぞ！','攻撃する側を決めるダイスロール！','やることはサイコロジャンケンだ！','相手の4機を倒せば勝利！','さあ、4機部隊を作ろう！'];
+  const titles=['パイロットと機体を組み合わせよう！','それぞれのパイロットには効果があるぞ！','攻撃する側を決めるダイスロール！','でも、振りすぎにはリスクがあるぞ！','やることはサイコロジャンケンだ！','相手の4機を倒せば勝利！','さあ、4機部隊を作ろう！'];
   for(let i=0;i<titles.length;i++){
    assert.equal(await guide.locator('.guide-title').textContent(),titles[i]);
    assert.equal(await guide.getAttribute('data-step'),String(i+1));
    assert.equal(await page.locator('#referenceContent details').count(),0);
+   if(i===0)assert.equal(await guide.locator('.rule-intro-pair img').first().getAttribute('alt'),'騎・壱式');
    if(i===1){
     assert.match(await guide.locator('.guide-definition').textContent(),/攻撃値＝攻撃の威力/);
     assert.ok(await guide.evaluate(n=>n.querySelector('.guide-definition').getBoundingClientRect().bottom<=n.querySelector('.rule-intro-effect').getBoundingClientRect().top));
    }
    if(i===2){
     assert.match(await guide.locator('.guide-roll-purpose').textContent(),/どちらが攻撃するか/);
-    assert.equal(await guide.locator('.guide-attack-card img').getAttribute('alt'),'王');
+    assert.equal(await guide.locator('.guide-attack-card img').getAttribute('alt'),'騎・壱式');
     assert.deepEqual(await guide.locator('.guide-dice-choices .guide-dice-group').evaluateAll(nodes=>nodes.map(n=>[Number(n.dataset.diceCount),n.querySelectorAll('.rule-die').length,n.querySelector('.guide-attack-value').textContent])),[[1,1,'攻撃値 250'],[2,2,'攻撃値 300'],[3,3,'攻撃値 350']]);
     assert.ok(await guide.locator('.guide-attack-example').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    }
-   if(i===3)assert.deepEqual(await guide.locator('.guide-match-row:not(.guide-match-head)').evaluateAll(nodes=>nodes.map(n=>[Number(n.querySelector('.guide-winner').dataset.diceCount),Number(n.querySelector('.guide-loser').dataset.diceCount)])),[[3,2],[2,1],[1,3]]);
+   if(i===3){
+    assert.match(await guide.locator('.guide-fumble-rule').textContent(),/片方だけ6が出たら負け。両方に出たら振り直し/);
+    assert.deepEqual(await guide.locator('.guide-risk-percent').allTextContents(),['約17%','約31%','約42%']);
+    assert.equal(await guide.locator('.guide-risk-row .rule-fumble').count(),3);
+   }
+   if(i===4)assert.deepEqual(await guide.locator('.guide-match-row:not(.guide-match-head)').evaluateAll(nodes=>nodes.map(n=>[Number(n.querySelector('.guide-winner').dataset.diceCount),Number(n.querySelector('.guide-loser').dataset.diceCount)])),[[3,2],[2,1],[1,3]]);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.ok(await page.evaluate(()=>{const r=document.querySelector('.guide-nav').getBoundingClientRect();return r.bottom<=innerHeight+1;}),'guide next button below screen '+i);
    if(i<titles.length-1)await page.locator('#guideNext').click();
   }
   assert.match(await guide.textContent(),/お気に入りのパイロットと機体を組み合わせて4機部隊/);
-  await page.locator('#guidePrev').click();assert.equal(await guide.getAttribute('data-step'),'5');
+  await page.locator('#guidePrev').click();assert.equal(await guide.getAttribute('data-step'),'6');
   await page.locator('#guideNext').click();
   await page.locator('#guideDetails').click();
   assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
@@ -598,9 +604,9 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }finally{await page.close();}
 });
-test('all six guide titles keep semantic lines without orphaned suffixes at mobile widths',async()=>{
+test('all seven guide titles keep semantic lines without orphaned suffixes at mobile widths',async()=>{
  const page=await browser.newPage({viewport:{width:320,height:580}});
- const lines=[["パイロットと機体を","組み合わせよう！"],["それぞれのパイロットには","効果があるぞ！"],["攻撃する側を決める","ダイスロール！"],["やることは","サイコロジャンケンだ！"],["相手の4機を倒せば勝利！"],["さあ、4機部隊を作ろう！"]];
+ const lines=[["パイロットと機体を","組み合わせよう！"],["それぞれのパイロットには","効果があるぞ！"],["攻撃する側を決める","ダイスロール！"],["でも、振りすぎには","リスクがあるぞ！"],["やることは","サイコロジャンケンだ！"],["相手の4機を倒せば勝利！"],["さあ、4機部隊を作ろう！"]];
  try{
   await page.goto(base+'/index.html');await page.locator('#openRule').click();
   for(let i=0;i<lines.length;i++){
@@ -632,7 +638,7 @@ test('official Fumblez menu separates local CPU, registered team and reference s
   assert.equal(requests,0);
   assert.match(await page.locator('#ruleGuideHint').textContent(),/まずはルールを見てみよう！/);
   await page.locator('#ruleGuideHint').click();assert.equal(await page.locator('#ruleGuide').getAttribute('data-step'),'1');
-  for(let i=0;i<5;i++)await page.locator('#guideNext').click();
+  for(let i=0;i<6;i++)await page.locator('#guideNext').click();
   await page.locator('#guideBuild').click();
   assert.equal(await page.locator('#editor').isVisible(),true);assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
   assert.equal(await page.locator('#slots .slot').count(),4);assert.equal(requests,0);
