@@ -358,6 +358,9 @@
 
 - 2026-12-11 PR45 r19 main e9eefd12eacd3c615edcebd0de1b9ca2f34ba98e の公開完了確認。Pages48719056597、Mission05 gate48719056602、Worker48719056549 deploy/account-smoke全成功。Android実機未確認。r20連勝報酬の初期CI48719533612 engine/sound/expansion-worker成功、browser/worker未確認。00a27bcacb243cbc97be2b124d253efee17985ebで実Worker/DO隔離環境の同時finish・同時end・残高105→130・他アカウント無影響テスト追加、8485439e988ba5e020850d79b069931ba22ab6aaでallowlist対応、3fde85f0b23c844919f7f14582cfba3c31fbeb49で予定報酬/9連勝5CHIP終了表示と再読込テスト追加。最新CI確認・PR・merge前。COMMUNITY別branchは合格済み、r20先行後に統合。
 
+
+- 2026-12-11 PR46 r20連勝報酬作成（head 3fde85f0b23c844919f7f14582cfba3c31fbeb49, base e9eefd12eacd3c615edcebd0de1b9ca2f34ba98e, mergeable確認）。CI48719772915 engine/sound/expansion-worker成功、実DO同時finish/end・残高一致・他アカウント無影響の追加試験合格。browser/workerは未完了。全有効5job成功確認後にPR46をexpected_head_sha指定でsquash mergeしPages/Worker公開確認。COMMUNITY検索PR47作成（head d9a71dbf37ca0dc74818a2bd778eb3048d4cc172, CI48718591629成功）、r20の厳密な公開base維持のためr20公開後にmain差分確認して統合。両PR未merge/未公開。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
