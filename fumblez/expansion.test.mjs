@@ -135,7 +135,7 @@ test('v2 streak entitlement and old pending replay are version-stable',async()=>
  const draft=[{machine:'knight',pilot:'kur'},{machine:'knight'},{machine:'king'},{machine:'phantom'}];
  assert.equal((await call('start',{team:draft})).body.error,'unowned_pilot');
  p.ownedFumblezCards=['kur'];const next=(await call('start',{team:draft})).body;assert.equal(next.rulesVersion,2);assert.equal(next.pending.rulesVersion,2);assert.equal(next.team[0].pilot,'kur');
- assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],next.team,{seed:next.pending.seed,rulesVersion:2}).winner);
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],next.team,{seed:next.pending.seed,rulesVersion:2,blackAllowedPilots:next.pending.cpuAllowedPilots}).winner);
  version=1;assert.deepEqual((await call('next')).body,next);
 });
 
@@ -203,4 +203,22 @@ test('v2 Knight keeps alternate form after pilot damage, breaks only on normal d
   }
  }
  assert.ok(ability>0&&normal>0&&self>0,'must exercise all three cases');
+});
+
+test('CPU pilot access never includes variants, Kur requires ownership, and active streak pool stays fixed',async()=>{
+ const {allowedCpuPilots}=await import('./card-access.mjs');
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const {ALL_PILOTS,LOCKED_PILOTS,completeTeam,seededRandom,simulate}=await import('./engine.mjs');
+ const variants=['bull_alt','emperor_alt','arkin_alt'];
+ const p={id:'cpu-test',ownedFumblezCards:variants.slice()},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const pool=allowedCpuPilots(p);assert.ok(!pool.includes('kur'));for(const id of variants)assert.ok(!pool.includes(id));
+ let n=0;const call=(mode,extra={})=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra},1000,{rulesVersion:2,random:()=>42,id:()=>String(++n)});
+ const team=completeTeam([],seededRandom(123));
+ const first=(await call('start',{team})).body;assert.deepEqual(first.pending.cpuAllowedPilots,pool);
+ p.ownedFumblezCards.push('kur');assert.deepEqual((await call('next')).body,first);
+ const stored=map.get(streakKey(p.id));stored.pending=null;map.set(streakKey(p.id),stored);
+ const next=(await call('next')).body;assert.deepEqual(next.pending.cpuAllowedPilots,pool);
+ await call('end');const fresh=(await call('start',{team})).body;
+ assert.ok(fresh.pending.cpuAllowedPilots.includes('kur'));for(const id of variants)assert.ok(!fresh.pending.cpuAllowedPilots.includes(id));
+ for(let seed=1;seed<=40;seed++){const m=simulate([],team,{seed,rulesVersion:2,blackAllowedPilots:pool});assert.ok(m.configs.black.every(c=>!LOCKED_PILOTS.includes(c.pilot)));}
 });
