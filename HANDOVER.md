@@ -1970,3 +1970,6 @@
 
 
 - 2026-12-11 COMMUNITY検索は最新main d4831992fb7503e1c62e928a060fdc1959e38dbd をbaseにfix/community-search-releaseへ移植。新PR49 head59835eea10c9e48dd707dee225bde294a2eb994e、CI48737191033。旧PR47の変更3ファイルのみ移植、検索機能同一。r21 Pages48737000449/Mission05 gate48737000493成功、Worker48737000461進行中。r21全公開確認後、PR49最新CI合格・main照合を確認して統合、公開後COMMUNITYとFRIEND双方確認。旧PR47は統合しない。
+
+
+- 2026-12-11 FUMBLEZ r21 main d4831992fb7503e1c62e928a060fdc1959e38dbd、Pages48737000449・Mission05 gate48737000493・Worker48737000461（deploy/account-smoke）全success、本番公開確認。COMMUNITY PR49 head59835eea10c9e48dd707dee225bde294a2eb994e CI48737191033 success、main/base確認後squash merge c4186e6bb51c7f056cb22699b53417c2467d8ca6。旧PR47閉鎖。検索の本番配信完了は未確認、次にCOMMUNITY/FRIEND/Pagesの全成功と検索実ページ確認。
