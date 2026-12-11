@@ -582,7 +582,7 @@ function readShop(){
 }
 function renderShop(){
  const area=$('referenceContent');area.replaceChildren();
- area.append(el('p',null,'交換したカードは自分のPLAYERアカウントで使用できます。CPU側は交換不要です。'));
+ area.append(el('p',null,'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
  const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'残高確認中…':'所持CHIP '+cardWallet.chips));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
  const reload=el('button',null,'残高・交換状況を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
  const grid=el('div','catalog-grid');
