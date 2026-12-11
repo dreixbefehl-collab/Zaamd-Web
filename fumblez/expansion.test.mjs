@@ -104,3 +104,33 @@ test('catalog preserves original 22 pages and maps all 25 expansion cards',async
  for(const c of all){assert.ok(c.name);assert.ok(cardImage(c.page).endsWith(String(c.page).padStart(2,'0')+'.webp'));if(c.kind==='pilot')assert.ok(c.effect);else assert.equal(c.hp,ALL_MACHINES[c.id].hp);}
  for(const c of legacy){const next=all.find(x=>x.page===c.page);assert.equal(next.id,c.id);assert.equal(next.name,c.name);}
 });
+
+test('CHIP exchange is account-owned, idempotent, and rejects forged prices',async()=>{
+ const {cardShopRequest,cardWallet}=await import('./card-shop.mjs');
+ const {allowedPlayerPilots}=await import('./card-access.mjs');
+ const p={id:'p',chips:200,ownedIcons:['king'],monthlyChip:{month:'2026-12',earned:300}},q={id:'q',chips:99},players=[p,q];
+ let writes=0;const tx={put:async(k,v)=>{assert.equal(k,'players');assert.equal(v,players);writes++;}};
+ const buy=(actor,card,extra={})=>cardShopRequest(tx,'players',players,actor,{action:'fumblez-shop',mode:'exchange',card,...extra});
+ assert.equal((await buy(q,'kur')).status,409);assert.equal(q.chips,99);
+ assert.equal((await buy(null,'kur')).status,403);assert.equal((await buy(p,'carly')).status,400);assert.equal((await buy(p,'kur',{price:0})).status,400);
+ assert.equal((await buy(p,'kur')).status,200);assert.equal(p.chips,100);assert.ok(allowedPlayerPilots(p).includes('kur'));assert.ok(!allowedPlayerPilots(q).includes('kur'));
+ assert.equal((await buy(p,'kur')).status,200);assert.equal(p.chips,100);assert.equal(writes,1);
+ assert.equal((await buy(p,'arkin_alt')).status,200);assert.deepEqual(cardWallet(p),{chips:0,owned:['arkin_alt','kur'],price:100});
+ assert.equal((await buy(p,'bull_alt')).status,409);assert.equal(writes,2);assert.deepEqual(p.ownedIcons,['king']);assert.equal(p.monthlyChip.earned,300);
+});
+test('v2 streak entitlement and old pending replay are version-stable',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const p={id:'p',chips:0},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let version=1,seed=0,n=0;
+ const call=(mode,extra={})=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,...extra},1000,{rulesVersion:version,random:()=>++seed,id:()=>String(++n)});
+ const fixed=completeTeam([],seededRandom(123));const old=(await call('start',{team:fixed})).body;
+ assert.equal(old.pending.rulesVersion,undefined);
+ version=2;assert.deepEqual((await call('next')).body,old);
+ const stored=map.get(streakKey(p.id));assert.equal(stored.pending.winner,simulate([],old.team,{seed:old.pending.seed}).winner);
+ await call('end');
+ const draft=[{machine:'knight',pilot:'kur'},{machine:'knight'},{machine:'king'},{machine:'phantom'}];
+ assert.equal((await call('start',{team:draft})).body.error,'unowned_pilot');
+ p.ownedFumblezCards=['kur'];const next=(await call('start',{team:draft})).body;assert.equal(next.rulesVersion,2);assert.equal(next.pending.rulesVersion,2);assert.equal(next.team[0].pilot,'kur');
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],next.team,{seed:next.pending.seed,rulesVersion:2}).winner);
+ version=1;assert.deepEqual((await call('next')).body,next);
+});
