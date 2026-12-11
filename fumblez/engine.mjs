@@ -140,7 +140,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const damage=(from,to,n,source,kind)=>{
     if(!alive(from)||!alive(to)||n<=0)return;
     const before=to.hp;to.hp=Math.max(0,to.hp-n);
-    emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp});
+    emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp,...(expanded?{resolvedAmount:n}:{})});
     if(to.machine==='knight'&&to.form!==1){
       const lost=to.form;to.lostForms.push(lost);to.form=1;
       const allocation=remainingFormAllocation(to.lostForms);
