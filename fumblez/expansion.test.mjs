@@ -94,3 +94,13 @@ test('expansion playback follows authoritative HP and victory including ordered 
   assert.equal(state.winner,m.winner);
  }
 });
+
+test('catalog preserves original 22 pages and maps all 25 expansion cards',async()=>{
+ const {catalog,cardImage}=await import('./reference.mjs');
+ const legacy=catalog(),all=catalog(rules);
+ assert.equal(legacy.length,22);assert.equal(all.length,47);
+ assert.deepEqual(all.map(c=>c.page),Array.from({length:47},(_,i)=>i+1));
+ assert.deepEqual(all.filter(c=>c.kind==='pilot'&&c.locked).map(c=>c.id).sort(),[...LOCKED_PILOTS].sort());
+ for(const c of all){assert.ok(c.name);assert.ok(cardImage(c.page).endsWith(String(c.page).padStart(2,'0')+'.webp'));if(c.kind==='pilot')assert.ok(c.effect);else assert.equal(c.hp,ALL_MACHINES[c.id].hp);}
+ for(const c of legacy){const next=all.find(x=>x.page===c.page);assert.equal(next.id,c.id);assert.equal(next.name,c.name);}
+});
