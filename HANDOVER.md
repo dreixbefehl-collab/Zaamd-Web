@@ -1976,3 +1976,6 @@
 
 
 - 2026-12-11 PR49 COMMUNITY検索 main c4186e6bb51c7f056cb22699b53417c2467d8ca6、Test COMMUNITY48737645046・Deploy COMMUNITY48737645013・FRIEND48737645098（deploy/account-smoke）・Pages48737645065全completed/success確認。本番配信完了。スレッド一覧題名検索・スレッド内本文/名前検索、虫眼鏡で開閉、追加通信なし。Android実機確認は未報告。FUMBLEZ r19〜r21の配信もすべて完了。
+
+
+- 2026-12-11 r22 PR50 main a02248ab1d1a2a4f0680f61e4f38ac6354bf4c5e、CI48774835226有効5job全成功。Pages48775569475・Mission05 gate48775569466全success、FRIEND48775569490 deploy149950437159 success。本番新編成配信済み。account-smoke149952191685 success、公開後検査完了。 Android実機の新編成確認は未報告。王・騎・帝各2機まで、v1/v2既存連勝維持、機体性能・限定カード・報酬変更なし。
