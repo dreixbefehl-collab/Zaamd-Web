@@ -232,7 +232,7 @@ test('menu music inherits top track and preference, resumes position and switche
  const local=new Map([['zaamd-web.rear-music.v1',JSON.stringify({file:'community-bgm/community-04.mp3',on:true})],[SHARED_BGM_KEY,'off']]);
  const session=new Map([[MENU_HANDOFF_KEY,JSON.stringify({file:'community-bgm/community-04.mp3',title:'転がる歯車',time:23})]]);
  const wrap=m=>({getItem:k=>m.get(k),removeItem:k=>m.delete(k)});
- const selected=readMenuMusic(wrap(local),wrap(session));assert.deepEqual(selected,{file:'community-bgm/community-04.mp3',title:'転がる歯車',position:23,enabled:false});assert.equal(session.size,0);
+ const selected=readMenuMusic(wrap(local),wrap(session));assert.deepEqual(selected,{file:'community-bgm/community-04.mp3',title:'転がる歯車',position:23,enabled:false,mode:'repeat'});assert.equal(session.size,0);
  local.set('zaamd-web.rear-music.v1',JSON.stringify({file:'../../escape.mp3'}));assert.equal(readMenuMusic(wrap(local),wrap(session)).file,MENU_DEFAULT);
  const callbacks={},played=[];const audio={src:'',error:null,paused:true,currentTime:0,readyState:1,duration:100,addEventListener(k,v){callbacks[k]=v;},play(){played.push(this.src);this.paused=false;return Promise.resolve();},pause(){this.paused=true;},load(){},removeAttribute(){this.src='';},getAttribute(){return this.src;}};
  const bgm=createBattleBgm(audio,()=>{},seededRandom(2));bgm.setEnabled(false);bgm.startMenu(selected,selected.position);assert.equal(played.length,0);
