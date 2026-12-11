@@ -1958,3 +1958,6 @@
 
 
 - 2026-12-11 PR44 main 9bf4fee3a9ad15eef165aecd8c9d31a84745f395 の本番公開確認完了。Worker48694079198 deploy/account-smoke全success、Pages48694079174 deploy success。ユーザーよりMISSION01ヒントの実機表示確認報告あり。今回のMISSION01再挑戦ヒント修正完了。FUMBLEZ r18速度変更・初心者ガイドも既に公開検証済み。FUMBLEZの速度に関するAndroid実機確認は未報告。
+
+
+- 2026-12-11 ユーザーよりFUMBLEZ r18速度修正のスマホ実機確認OKの報告あり。旧2倍速を標準1×とする速度変更は公開検証・ユーザー実機確認とも完了。MISSION01ヒントも確認済み。今回の作業完了。
