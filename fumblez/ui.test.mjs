@@ -56,7 +56,7 @@ test('expansion preview decodes 25 new images and enforces team constraints in b
   await page.locator('#blackTab').click();await choose(0,'pilot','bull_alt');await pick(1,'pilot').click();assert.ok(await card('bull').isDisabled());assert.ok(!await card('kur').isDisabled());await page.locator('#teamPickerClose').click();
   await page.locator('#whiteTab').click();await page.locator('#simplePickerMode').click();
   const sel=page.locator('#slots .slot').nth(3).locator('select').first();assert.ok(await sel.locator('option[value=king]').isDisabled());assert.ok(!await sel.locator('option[value=emperor]').isDisabled());
-  await page.locator('#openCards').click();assert.equal(await page.locator('.catalog-card').count(),47);await page.locator('#referenceBack').click();
+  await page.locator('#openCards').click();assert.equal(await page.locator('#referenceContent .catalog-card').count(),47);await page.locator('#referenceBack').click();
   await page.locator('#start').click();await page.locator('#pause').click();
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].length===16&&[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth>0));
   assert.equal(await page.locator('#board .missing:visible').count(),0);
