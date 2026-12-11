@@ -292,6 +292,9 @@
 
 - 2026-12-11 PR43 r18 head bb37e556b597e07ae8f28280d4e04472d1aefbe6、CI48691902744有効4job全成功（engine/browser/worker/sound）、head/base/main照合後squash merge成功、main 0e4b12364ee1be0d8eb99ec67d68975a0b4b6906。公開状況 [{"id":48693035114,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null,"sha":"0e4b12364ee1be0d8eb99ec67d68975a0b4b6906"},{"id":48693035153,"name":"Mission05 adaptive goal release gate","status":"completed","conclusion":"success","sha":"0e4b12364ee1be0d8eb99ec67d68975a0b4b6906"},{"id":48693035250,"name":"Deploy website","status":"completed","conclusion":"success","sha":"0e4b12364ee1be0d8eb99ec67d68975a0b4b6906"}]。Android実機未確認。ユーザーから友人のMISSION01初回プレイ体験を受け、初回敗北後の再挑戦にヒントを出す指示。PR44 head 5473e41bf47236074ff231a755a89e1db699fc55 base 0e4b12364ee1be0d8eb99ec67d68975a0b4b6906。mission.htmlに敗北時ローカル/session保存、次回開始時に『敵の駒をタップして、行動範囲を確認しよう！』『騎の行動範囲に入らないように進もう！』の2行＋OK。表示中操作不可、クリアで保存解除、初回・盤面・10手・CPU・報酬は変更なし。mission-ui.testに実敗北/再挑戦/再読込/敵範囲/クリア解除確認を追加、test-mission workflow起動。最新CI [{"id":48693264098,"name":"Test MISSION prototype","status":"in_progress","conclusion":null}]。PR44未合格・未merge・未公開。r18本番の全確認後かつPR44全有効CI成功後に統合。個人名・会話画像はリポジトリに記録しない。
 
+
+- 2026-12-11 ユーザーよりFUMBLEZ r18速度修正のスマホ実機確認OKの報告あり。旧2倍速を標準1×とする速度変更は公開検証・ユーザー実機確認とも完了。MISSION01ヒントも確認済み。今回の作業完了。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
