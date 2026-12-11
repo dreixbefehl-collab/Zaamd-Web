@@ -1,7 +1,7 @@
 name: Test MISSION prototype
 on:
   push:
-    branches: [feature/mission-prototype, fix/mission-action-effects, fix/mission-intro, fix/mission-intro-start, fix/mission-battle-sound, fix/mission-reinforcements, fix/mission-final-formation, feature/shared-local-effects, feature/shared-online-effects, feature/knight-transform-effects, feature/pilot-dialogue, fix/pilot-type-audio, fix/local-bgm-toggle, feature/remote-pilot-dialogue]
+    branches: [feature/mission-prototype, fix/mission-action-effects, fix/mission-intro, fix/mission-intro-start, fix/mission-battle-sound, fix/mission-reinforcements, fix/mission-final-formation, feature/shared-local-effects, feature/shared-online-effects, feature/knight-transform-effects, feature/pilot-dialogue, fix/pilot-type-audio, fix/local-bgm-toggle, feature/remote-pilot-dialogue, fix/mission01-retry-hint]
   workflow_dispatch:
 permissions:
   contents: read
