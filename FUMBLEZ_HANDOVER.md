@@ -349,6 +349,9 @@
 
 - 2026-12-11 公開候補d08b282のCI48717646181はengine/sound/expansion-worker成功、browser/worker実行中。同commitにPages workflow構文エラー（jobなし失敗48717644018）が残っていたため、mainの正常なpages.yml原文に限定r19ゲートのみを挿入する形で再構築し、重複した末尾を除去。aced3f417e1761b2aa9f6762793d38cf9848573c。新CI48717889296開始、同headで[PR #45](https://github.com/dreixbefehl-collab/Zaamd-Web/pull/45)作成、mergeable=true確認済み。本番mainは9bf4fee3a9ad15eef165aecd8c9d31a84745f395のまま、未merge/未公開。次は48717889296の有効5job全合格を確認してPR45をexpected_head_sha指定でsquash mergeし、Pages/Workerの公開結果と実ページのr19・47枚・SHOP表示を確認。旧カードプール固定・通常攻撃のみ変形解除（v2）・購入二重消費防止の仕様は変更なし。
 
+
+- 2026-12-11 PR45 head aced3f4のCI48717889296 engine/worker/expansion-worker/sound成功、browser31中30成功・1失敗。job149756821942ログでcross-origin smokeの期待版r18が実際のr19と不一致と確認。製品コード変更なし、1b99bfe6a18a97a4fb2e362ca2e5e5c71be48899で期待r19へ、0400e1e313b8f90ff1b38003e09fe287082773d0でversioned module9件の期待を更新。最新CI48718385682を確認してからmerge。未公開。COMMUNITY検索は別branchに隔離。
+
 ## 0. 最優先・方針変更
 ユーザーが2026-12-08に、独立姉妹サイトではなく既存「鋼王騎帝 -ツァームド-」公式交流サイト内のミニゲームとして制作する方針を提示。12/03の独立サイト案より優先。リポジトリ dreixbefehl-collab/Zaamd-Web。公開URL https://dreixbefehl-collab.github.io/Zaamd-Web/ 。通常の制作引き継ぎは docs/handover の HANDOVER.md を参照。この文書はFumblez担当との12/03〜04の設計協議と12/08の統合方針を整理したもの。既存のツァームドのルール・コード・戦績・ユーザーデータには不用意に影響させない。
 Fumblez専用Supabaseは候補として議論しただけで、この会話で新規登録・プロジェクト構築・通信実装・リポジトリ新設・ゲーム実装は行っていない。他の会話や外部サービスでの登録有無は未確認。統合版のサーバーはWeb担当が既存Cloudflare Workers/SQLite Durable Objectsとの整合、無料枠、分離を検討。Firebaseを使用しない従来方針。独断で新サービスを契約しない。
