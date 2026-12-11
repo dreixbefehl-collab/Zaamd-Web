@@ -104,6 +104,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r22: publish compatible assets first; v3 requires the new Worker page marker.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "c4186e6bb51c7f056cb22699b53417c2467d8ca6" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261211-r22' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|fumblez/(engine|arena-entry|arena-match|streak-service|reference|ui|ui\.test|expansion\.test|card-access|playback|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
