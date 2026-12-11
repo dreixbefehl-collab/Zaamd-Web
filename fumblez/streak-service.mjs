@@ -11,7 +11,9 @@ const publicState=s=>({...(s.reward?{reward:s.reward}:{}),best:s.best,bestTeam:s
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 // Server commits a single pending opponent and outcome before revealing its seed.
 // A pending battle can only be resumed, settled once, or forfeited by ending the run.
-export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID(),rulesVersion=1,playerKey=null}={}){
+export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID(),rulesVersion=1,playerKey=null,requireClientVersion=false}={}){
+ const clientVersion=input?.clientRulesVersion;
+ if(clientVersion!==undefined){if(clientVersion!==3)return fail(400,'invalid_input');const {clientRulesVersion:ignored,...rest}=input;input=rest;}
  const mode=input?.mode,keys=mode==='start'?['action','mode','team']:mode==='finish'?['action','mode','id']:mode==='checkpoint'?['action','mode','id','cursor','reduced','version']:['action','mode'];
  if(!input||!['ranking','read','start','next','finish','end','checkpoint'].includes(mode)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))return fail(400,'invalid_input');
  if(mode==='ranking'){
@@ -21,6 +23,7 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  }
  if(!actor||!players.some(p=>p.id===actor.id))return fail(403,'forbidden');
  const key=streakKey(actor.id),s=await tx.get(key)??empty();
+ if(requireClientVersion&&clientVersion!==3&&(s.rulesVersion===3||mode==='start'&&rulesVersion===3))return fail(409,'upgrade_required');
  const state=()=>({...publicState(s),...(playerKey!==null?{rewardEnabled:true}:{})});
  if(mode==='read')return ok(state());
  // Credit earned wins and close the run in the SAME storage transaction.
