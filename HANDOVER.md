@@ -1940,3 +1940,6 @@
 
 
 - 2026-12-11 引き継ぎ後、PR42 r17最新head c1e7c8e588597cdbf5f0b6ecb56b0fa74fa87916、CI48683644809の有効4job（worker/browser/engine/sound）全success、対象外2job skipを確認。base/main 9f84afd1722b88890bb0923ed164ada2374860b8（既存Pages/Worker/gate全成功）一致・mergeable確認後squash merge成功、main 954a10c00ba8577724c976682cfb0b74ebaed30f。騎壱式カード・ダイス目的・250/300/350・簡略ファンブル図・6ページ構成。公開workflow Pages48690396143、Worker48690396201、Mission05 gate48690396196起動確認。現時点公開完了未確認。次は3runの成功と公開後smoke確認。Android実機未確認。新規の戦闘/アカウント仕様変更なし。
+
+
+- 2026-12-11 PR42 r17配信結果：Pages48690396143・Mission05 gate48690396196成功。Worker48690396201は実際のデプロイ後の公開RULE smokeで失敗（job149664005960、旧ガイド順の検査が4/6ファンブル画面でジャンケンを期待）。公開r17の実画面到達はログで確認、account-smoke未実施。ユーザーの追加指示：FUMBLEZ旧2倍速を標準1×、旧等倍を0.5×、旧4倍を2×にして速度保存、ARENAも新標準へ。PR43 r18 head bb37e556b597e07ae8f28280d4e04472d1aefbe6、base 954a10c00ba8577724c976682cfb0b74ebaed30f。CPU/WIN STREAK共通再生速度を初期2・端末保存、内部倍率1/2/4維持。新ARENAのintro・timeline・finishを2倍速、保存済み旧試合は従来倍率、予想30秒維持。クライアントもサーバー倍率で表示、個人速度設定から独立。戦闘エンジン、保存済み連勝checkpointのフレーム構造、報酬、編成データ変更なし。公開smokeを6ページ版に修正、速度・保存・タイムライン試験追加。CI48691902744起動、全有効job合格とhead/base/main確認前はmergeしない。公開・実機未確認。
