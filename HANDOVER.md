@@ -1990,3 +1990,5 @@
 - 2026-12-12 r24 ユーザー報告：FUMBLEZ編成中のTactical Velocityが戦闘開始時に先頭から再生される。原因はメニュー曲と戦闘bagが独立していること。開始時のメニュー曲を初曲から除外し、残り2曲以上ならbag末尾へ延期、最後の1曲が一致する場合は既にメニューで聞いた曲として一巡終了し再shuffle。BGM OFFからの再有効化にも適用。戦闘ルール・アカウント・通信変更なし。PR52 head dcffecf45b550df151589748afccf3e7e7ecfa44 base 3c77b281e68432e76b09824908f102461f01973a。選曲関数でTactical Velocity一致の2ケース再現試験成功。CI48824355069実行中、未merge・未公開、Android未確認。全有効job合格後head/base/main照合してsquash merge、Pages/Worker/gate・smoke確認。
 
 - 2026-12-12 r24 PR52 CI48824355069 全4対象job（engine/sound/browser/worker）合格、対象外3skip。head/base/main照合後squash merge成功、main 1bf9834edc5c515418e92d2222f4727f1a38ffd4。本番配信結果未確認。Android実機未確認。
+
+- 2026-12-12 r24 main 1bf9834edc5c515418e92d2222f4727f1a38ffd4 本番公開完了。Pages 48901817841、Worker 48901817961、Mission05 gate 48901817885 全成功。編成→戦闘の同曲再開防止。Android実機でのBGM切替は未確認。次作業はr24基準。
