@@ -793,3 +793,34 @@ test('v11 ZAR sacrifice, revival and AVENGER four stages',async()=>{
  }
  assert.ok(awaken>0);assert.ok(stage4>0);
 });
+
+
+test('v12 auto CPU has viable 1/2/3-dice builds and actual roll diversity',async()=>{
+ const {simulate,machineStats,normalizeCustomization}=await import('./engine.mjs');
+ const counts=[0,0,0],primary=[0,0,0];let allThreeOnly=0;
+ for(let seed=1;seed<=300;seed++){
+  const opts={seed,rulesVersion:12,blackAutoCustomize:true};const m=simulate([],[],opts);
+  if(seed<=5)assert.deepEqual(m,simulate([],[],opts));
+  for(const u of m.configs.black){if(u.customization)normalizeCustomization(u.machine,u.customization);const ds=u.machine==='knight'?u.formDice:[u.dice];for(let j=0;j<ds.length;j++){const a=machineStats(u,j+1).attack;const d=ds[j];for(let i=0;i<3;i++){if(d[i])assert.ok(a[i]>=250,JSON.stringify({u,a,d}));}primary[d.indexOf(Math.max(...d))]++;}}
+  const used=new Set();for(const e of m.events)if(e.type==='roll'&&!e.additional&&!e.discarded)for(let i=0;i<e.units.length;i++)if(e.units[i].startsWith('black:')&&e.raw[i]){const n=e.raw[i].length;counts[n-1]++;used.add(n);}
+  if(used.size===1&&used.has(3))allThreeOnly++;
+ }
+ const total=counts.reduce((a,b)=>a+b,0);assert.ok(counts.every(n=>n/total>.18),JSON.stringify(counts));assert.ok(primary.every(n=>n>150),JSON.stringify(primary));assert.ok(allThreeOnly<18,String(allThreeOnly));
+ const explicit=simulate([{machine:'general',dice:[10,0,0]}],[],{seed:42,rulesVersion:12,blackAutoCustomize:true});assert.deepEqual(explicit.configs.black[0].dice,[10,0,0]);
+});
+
+
+test('v12 streak uses new CPU setup for new runs and preserves pending v11 battle and score',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const {simulate,completeTeam,seededRandom}=await import('./engine.mjs');
+ const {allowedCpuPilots}=await import('./card-access.mjs');
+ const p={id:'p',name:'P'},map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=completeTeam([],seededRandom(42),{rulesVersion:11});const old={team,rulesVersion:11,best:17,bestTeam:team,bestRulesVersion:11,current:5,last:null,cpuAllowedPilots:allowedCpuPilots(p),pending:{id:'old',seed:123,winner:'white',rulesVersion:11,cpuAllowedPilots:allowedCpuPilots(p),checkpoint:{cursor:8,reduced:true,version:2}}};map.set(streakKey(p.id),structuredClone(old));
+ const call=(mode,extra={},clientRulesVersion=12)=>streakRequest(tx,[p],p,{action:'fumblez-streak',mode,clientRulesVersion,...extra},1000,{rulesVersion:12,requireClientVersion:true,random:()=>42,id:()=> 'new'});
+ const resumed=await call('next');assert.equal(resumed.status,200);assert.equal(resumed.body.pending.rulesVersion,11);assert.deepEqual(resumed.body.pending.checkpoint,old.pending.checkpoint);assert.deepEqual(map.get(streakKey(p.id)),old);
+ assert.equal((await call('finish',{id:'old'})).body.current,6);assert.equal((await call('next')).body.pending.rulesVersion,11);
+ await call('end');assert.equal((await call('start',{team},11)).body.error,'upgrade_required');
+ const fresh=await call('start',{team});assert.equal(fresh.status,200);assert.equal(fresh.body.rulesVersion,12);assert.equal(fresh.body.pending.rulesVersion,12);assert.equal(fresh.body.best,17);assert.equal(fresh.body.bestRulesVersion,11);
+ const saved=map.get(streakKey(p.id));assert.equal(saved.pending.winner,simulate([],saved.team,{seed:saved.pending.seed,rulesVersion:12,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true,blackAllowedPilots:saved.pending.cpuAllowedPilots}).winner);
+ assert.deepEqual((await call('next')).body,fresh.body);
+});
