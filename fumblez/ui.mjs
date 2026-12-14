@@ -327,6 +327,8 @@ $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 let cpuInput=null;
 const patchNotices=new Map();
+const fixedEffectMs=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900});
+function localFrameDelay(frame,speed=battleSpeed()){const fixed=fixedEffectMs[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
 function patchDetail(e){return e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction:e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
@@ -407,7 +409,7 @@ function renderCards(frame){
     if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
     else if(e?.type==='patch'&&e.unit===u.id){
      clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
-     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},1500));
+     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},800));
     }
     c.cell.classList.remove('attack-lunge');
     if(e?.type==='attack'&&e.from===u.id&&frame.duration>0){
@@ -562,7 +564,7 @@ function renderShowcase(frame){
  const board=$('board').getBoundingClientRect(),battle=$('battle').getBoundingClientRect();
  showcase.style.top=(board.top-battle.top)+'px';showcase.style.height=board.height+'px';
  const speed=battleSpeed();
- showcase.style.setProperty('--form-time',Math.max(1,frame.duration/speed)+'ms');
+ showcase.style.setProperty('--form-time',Math.max(1,document.body.classList.contains('spectating')?frame.duration/speed:localFrameDelay(frame,speed))+'ms');
  showcase.append(announcement);showcase.hidden=false;
  showcase.classList.remove('showcase-play');void showcase.offsetWidth;
  if(frame.duration>0)showcase.classList.add('showcase-play');
@@ -607,7 +609,7 @@ function next(t){
  if(frame.kind==='finish'){bgm.stop();if(menuMode==='streak')void settleStreak();else recordCpuResult(state.winner);
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
  if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;syncBattleExit();return;}
- const speed=battleSpeed();timer=setTimeout(()=>next(t),Math.max(!playbackReduced&&frame.event?.type==='patch'?900:4,frame.duration/speed));
+ const speed=battleSpeed();timer=setTimeout(()=>next(t),localFrameDelay(frame,speed));
 }
 function* fullPlayback(m,reduced){
  yield* openingFrames({reducedMotion:reduced,version:PRESENTATION_VERSION});
@@ -641,10 +643,10 @@ function begin(black,white,rankedSeed=null,pending=null){
  else render();
  saveCheckpoint();
  const speed=battleSpeed();
- timer=setTimeout(()=>next(token),previousFrame?Math.max(200,previousFrame.duration/speed):200);
+ timer=setTimeout(()=>next(token),previousFrame?Math.max(200,localFrameDelay(previousFrame,speed)):200);
 }
 $('start').onclick=()=>menuMode==='streak'?void launchStreak():begin(drafts.black,drafts.white);
-$('again').onclick=()=>{if(menuMode==='streak'){void (streakState?.pending?settleStreak():launchStreak());return;}if(match){const opponent=previewRules>=7?match.configs.black.map((u,i)=>({...cpuInput?.[i],machine:u.machine,pilot:u.pilot,target:u.target})):match.configs.black;begin(opponent,match.configs.white);}};
+$('again').onclick=()=>{if(menuMode==='streak'){void (streakState?.pending?settleStreak():launchStreak());return;}if(match){const opponent=previewRules>=7?match.configs.black.map((u,i)=>({...cpuInput?.[i],machine:u.machine,pilot:u.pilot,target:cpuInput?.[i]?.target??null})):match.configs.black;begin(opponent,match.configs.white);}};
 $('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
 const battleEnd=el('button',null,'編成へ');battleEnd.id='battleStreakEnd';battleEnd.type='button';battleEnd.hidden=true;
  battleEnd.setAttribute('aria-label','連勝を終了して編成へ戻る');$('exit').after(battleEnd);

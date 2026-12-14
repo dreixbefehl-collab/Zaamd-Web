@@ -622,3 +622,21 @@ test('v7 vs v6 upgraded CPU: compare 300 identical opponents and zero-damage att
  console.log('CPU v6/v7 comparison: '+JSON.stringify(totals));
  assert.ok(totals[7].zero/totals[7].hits<totals[6].zero/totals[6].hits,JSON.stringify(totals));
 });
+
+test('v7 CPU target strategies are fixed before battle: random, coordinated focus and two distinct pairs',async()=>{
+ const {cpuTargetPlan}=await import('./engine.mjs');
+ const seen=new Set();
+ for(let seed=0;seed<100;seed++){
+  const p=cpuTargetPlan(seededRandom(seed));assert.equal(p.length,4);
+  if(p.every(x=>x===null)){seen.add('random');continue;}
+  assert.ok(p.every(x=>x.length===4&&new Set(x).size===4&&x.every(i=>i>=0&&i<4)));
+  const groups=new Map();for(const x of p)groups.set(x.join(','),(groups.get(x.join(','))??0)+1);
+  const sizes=[...groups.values()].sort();assert.ok(JSON.stringify(sizes)==='[4]'||JSON.stringify(sizes)==='[2,2]');seen.add(sizes.length===1?'focus':'pairs');
+  if(sizes.length===2)assert.equal(new Set(p.map(x=>x[0])).size,2);
+ }
+ assert.equal(seen.size,3);
+ const manual=[{machine:'general',target:[3,1,2,0]}];
+ const m=simulate(manual,[],{seed:55,rulesVersion:7,blackAutoCustomize:true});
+ assert.deepEqual(m.configs.black[0].target,manual[0].target);
+ assert.deepEqual(m.configs.black,simulate(manual,[{machine:'king'}],{seed:55,rulesVersion:7,blackAutoCustomize:true}).configs.black);
+});

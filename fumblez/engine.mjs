@@ -135,9 +135,20 @@ export function strongCpuDiceAllocation(attacks,rng){
  const weights=choices.length===1?[10]:choices.length===2?pick(gap>=100?[[7,3],[8,2],[9,1],[10,0]]:[[6,4],[7,3],[8,2],[9,1],[10,0]],rng):pick(gap>=100?[[7,2,1],[8,1,1],[8,2,0],[9,1,0],[10,0,0]]:[[4,3,3],[5,3,2],[6,2,2],[6,3,1],[7,2,1],[8,2,0],[9,1,0],[10,0,0]],rng);
  const out=[0,0,0];choices.forEach((i,j)=>out[i]=weights[j]);return out;
 }
+// Team strategy is drawn once before combat. A shared order focuses fire;
+// paired orders attack from two directions. Explicit practice orders win.
+export function cpuTargetPlan(rng){
+ const mode=Math.floor(rng()*3);
+ if(mode===0)return Array(4).fill(null);
+ const first=shuffle([0,1,2,3],rng);
+ if(mode===1)return Array.from({length:4},()=>first.slice());
+ const second=[first[1],first[0],first[3],first[2]];
+ const group=shuffle([0,1,2,3],rng);
+ return Array.from({length:4},(_,i)=>(group.indexOf(i)<2?first:second).slice());
+}
 export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6}={}){
  const allocate=rulesVersion>=7?strongCpuDiceAllocation:cpuDiceAllocation;
- return configs.map((unit,i)=>{
+ const enhanced=configs.map((unit,i)=>{
   const customization=cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7}),out={...unit,patch:pick(Object.keys(PATCHES),rng)};
   if(customization)out.customization=customization;else delete out.customization;
   // Explicit CPU training settings are kept; RANDOM uses the auto allocation.
@@ -146,6 +157,8 @@ export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6}={}){
   }else if(slots[i]?.dice==null)out.dice=allocate(machineStats(out).attack,rng);
   return out;
  });
+ if(rulesVersion>=7){const plan=cpuTargetPlan(rng);for(let i=0;i<enhanced.length;i++)if(slots[i]?.target==null)enhanced[i].target=plan[i];}
+ return enhanced;
 }
 export function seededRandom(seed) {
   let n=seed>>>0;
