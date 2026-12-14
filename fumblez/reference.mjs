@@ -57,6 +57,7 @@ export function ruleSections(rulesVersion=1){
  sections[6][1][2]='パイロット能力による直接ダメージや自傷では変形は解除されない。HPが0になれば撃破される。';
  if(rulesVersion>=5)sections[1][1].push('PATCHは機体装備。1機1枚、所持数の範囲で使用。CARD SHOPで好きな4枚を無料交換、その後は各50 CHIP・各種類4枚まで。装備は消費されず、1戦ごとに効果がリセットされる。');
  if(rulesVersion>=9)sections[1][1].push('CPU BATTLEの黒側は改造とパッチを無料で指定できる。AUTOは自動設定、初期性能・装着なしも固定可能。連勝モードのCPUは自動編成。');
+ if(rulesVersion>=11)sections[1][1].push('ZAR（ツァー）― 神はただ一人。自軍最初の撃破時に、同じZAR装備の生存味方を全機犠牲にして復活。改造済み初期HP＋200、攻撃＋150・SP＋5、機体DF250、騎の全形態復活。単独装備でも発動。AVENGERはZARの覚醒前撃破・犠牲・再撃破も各1段階として加算し、最大攻撃＋200・SP＋4。LAST STANDは撃破扱いなし。');
  if(rulesVersion>=10)sections[1][1].push('BERSERKERは生存HP200以下になった瞬間に暴走。攻撃＋150・SP＋3、自分から攻撃する対象がランダムになり、回復しても解除されない。効果はその戦闘だけ。');
  if(rulesVersion>=9)sections[1][1].push('BARRIERは敵からのダメージを累計150まで吸収する。複数回の被弾に使え、自傷には発動しない。残量は対戦ごとに150に戻る。');
  if(rulesVersion>=8)sections[1][1].push('BOOSTERは実効SP＋3で必要な命中判定のダイス数が有利に変わる時だけ発動（1戦1回）。');

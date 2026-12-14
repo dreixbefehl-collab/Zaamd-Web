@@ -120,7 +120,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[]}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'ability':{
    const old=state.combatStats?.[e.unit],i=state.dice?.units.indexOf(e.unit);
    if(e.pilot==='arts'&&old&&i>=0){
