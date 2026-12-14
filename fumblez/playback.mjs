@@ -39,11 +39,11 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
    const [side,slot]=id.split(':');
    return {...match.configs[side][Number(slot)],side,slot:Number(slot)};
   });
-  const order=raw.map((row,i)=>row?i:null).filter(i=>i!==null).sort((a,b)=>priority(participants[a],participants[b]));
+  const order=raw.map((row,i)=>row&&(!event.rerolled||event.rerolled.includes(i))?i:null).filter(i=>i!==null).sort((a,b)=>priority(participants[a],participants[b]));
   const offsets=[],step=slow?750:150,tick=slow?100:50;
   let end=slow?1100:100;
   for(const i of order){offsets[i]=end+(slow?700:200);end=offsets[i]+(raw[i].length-1)*step;}
-  const settledAt=(i,j)=>offsets[i]+j*step;
+  const settledAt=(i,j)=>offsets[i]===undefined?0:offsets[i]+j*step;
   // Same settlement order and exact total duration; only the active side moves.
   // Pending dice are blank, never expose the real faces until settlement.
   const activeAt=t=>order.find(i=>t<settledAt(i,raw[i].length-1))??null;
@@ -52,10 +52,10 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
     const locked=raw.map((row,i)=>row?.map((_,j)=>elapsed>=settledAt(i,j))??null);
     const active=activeAt(elapsed);
     const faces=raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:i===active?1+Math.floor(rng()*6):null)??null);
-    yield {kind:'dice',units:event.units,additional:event.additional,discarded:event.discarded===true,locked,faces,active, duration:Math.min(tick,end-elapsed)};
+    yield {kind:'dice',units:event.units,additional:event.additional,...(event.discarded?{discarded:true}:{}),locked,faces,active, duration:Math.min(tick,end-elapsed)};
    }
   }
-  yield {kind:'dice',units:event.units,additional:event.additional,discarded:event.discarded===true,active:null,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
+  yield {kind:'dice',units:event.units,additional:event.additional,...(event.discarded?{discarded:true}:{}),active:null,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
  }
  yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
 }
@@ -93,7 +93,7 @@ export function applyFrame(state,frame) {
  if(frame.kind==='dice'){
   const from=frame.additional?frame.units.find((_,i)=>frame.faces[i]):null;
   const attackPair=from?[from,frame.units.find(id=>id!==from)]:(state.duel??null);
-  return {...state,attackPair,combatStats:rollStats(state,frame),dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,discarded:frame.discarded===true,active:frame.active??null},highlight:null,phase:'roll'};
+  return {...state,attackPair,combatStats:rollStats(state,frame),dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,...(frame.discarded?{discarded:true}:{}),active:frame.active??null},highlight:null,phase:'roll'};
  }
  if(frame.kind==='finish')return {...state,highlight:null,winner:frame.winner,unresolved:frame.unresolved,phase:'finish'};
  const e=frame.event;
