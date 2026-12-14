@@ -119,7 +119,7 @@ try{
  }
  // All payments use the real authenticated endpoints with independent balances.
  const balance=async()=>{const p=(await good(post('/account-api/profile',{},owner))).body.player;return [p.chips,p.expect];};
- const startChips=rulesVersion===5?80:130;
+ const startChips=rulesVersion>=5?80:130;
  assert.deepEqual(await balance(),[startChips,100]);
  const icons=await Promise.all([post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},owner),post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},owner)]);
  for(const r of icons)assert.equal(r.status,200);
@@ -133,7 +133,7 @@ try{
  assert.deepEqual(await balance(),[startChips,58]);
  await good(shop(owner,'exchange','bull_alt',{currency:'EXPECT'}));
  assert.deepEqual(await balance(),[startChips,38]);
- if(rulesVersion===5){
+ if(rulesVersion>=5){
   const req=()=>shop(owner,'patch-exchange','booster',{expectedCount:2,free:false,currency:'EXPECT'});
   const both=await Promise.all([req(),req()]);for(const r of both){assert.equal(r.status,200);assert.equal(r.body.expect,28);assert.equal(r.body.patches.booster,3);}
   assert.deepEqual(await balance(),[startChips,28]);
