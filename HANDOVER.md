@@ -2082,3 +2082,5 @@
 - r30 PR58 CI49211248557 全6有効job completed success、対象外mission-replay-compat skip。main/base/head一致確認後squash merge成功、main fdab30d2b9e848b82a7fe1da08f0e8ebcad6eb6a。公開ワークフロー結果：[{"id":49211759990,"name":"Mission05 adaptive goal release gate","status":"queued","conclusion":null},{"id":49211760046,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":49211760055,"name":"Deploy website","status":"in_progress","conclusion":null}]。本番配信完了未確認。次はこのmainのPages/Worker/Mission gate/account smokeの全成功、公開r30 marker3・70 assets照合を確認。Android実機未確認。
 
 - r30公開途中確認：Pages49211760055 completed success、Mission49211759990 all-missions/integrated success・worker進行中。FRIEND49211760046 deploy151392849478 room lifecycle成功、mobile browser without production traffic進行中、Worker本番配信/公開smokeは未完了。次回残りの完了・r30 marker3・70素材照合・account smoke確認。
+
+- r30追加確認：Mission49211759990全3job success、Pages49211760055 success。Worker49211760046状態：[{"name":"deploy","status":"in_progress","conclusion":null}]。全10パッチのengine.mjs発動条件をレビュー、明確な追加不具合は未発見。BARRIERは敵能力50ダメージでも消費、COMBOは自分の通常攻撃が命中しない交戦（防御時含む）でリセット、REVENGEは敵被弾のみで次の通常攻撃で消費、仕様上の注意点としてユーザーに説明。コード変更なし。Worker本番・公開smoke・実機確認は残る。
