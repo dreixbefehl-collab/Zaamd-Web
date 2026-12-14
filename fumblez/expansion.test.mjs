@@ -253,3 +253,71 @@ test('v3 independently allows each royal pair, preserves v2, and limits each to 
  assert.deepEqual((await call('next',{},true)).body,fresh);
  assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],fresh.team,{seed:fresh.pending.seed,rulesVersion:3,blackAllowedPilots:allowedCpuPilots(p)}).winner);
 });
+
+
+test('v4 customization conserves attack, rejects forged budgets, and leaves legacy / CPU rules unchanged',async()=>{
+ const {normalizeCustomization,attackFloors,machineStats,priority,effectiveSP,completeTeam,seededRandom,simulate}=await import('./engine.mjs');
+ const {normalizeDraft}=await import('./arena-entry.mjs');
+ const {initialPlayback}=await import('./playback.mjs');
+ const customization={attack:[100,-100,-200],hp:50,sp:1};
+ const draft=[{machine:'emperor',pilot:'arts',dice:[10,0,0],customization},{},{},{}];
+ assert.deepEqual(normalizeCustomization('emperor',customization),customization);
+ assert.deepEqual(machineStats(draft[0]),{hp:450,df:50,sp:8,attack:[350,200,150]});
+ assert.deepEqual(attackFloors('knight'),[250,300,250]);
+ for(const form of [1,2,3])assert.ok(machineStats({machine:'knight',customization:{attack:[-250,250,0],hp:0,sp:0}},form).attack.every(n=>n>=0));
+ for(const c of [{attack:[50,0,0],hp:0,sp:0},{attack:[-250,-300,-400],hp:0,sp:0},{attack:[-100,0,0],hp:100,sp:0},{attack:[-100,0,0],hp:0,sp:2},{attack:[-50,0,0],hp:-25,sp:1},{attack:[-25,25,0],hp:0,sp:0},{attack:[0,0,0],hp:0,sp:0,df:999}])assert.throws(()=>normalizeCustomization('emperor',c));
+ assert.throws(()=>normalizeDraft(draft,{rulesVersion:3}));
+ assert.throws(()=>normalizeDraft([{customization},...draft.slice(1)],{rulesVersion:4}));
+ assert.deepEqual(normalizeDraft(draft,{rulesVersion:4})[0].customization,customization);
+ assert.throws(()=>completeTeam(draft,seededRandom(1),{rulesVersion:4}));
+ assert.throws(()=>simulate(draft,[],{seed:1,rulesVersion:4,whiteAllowCustomization:true}));
+ let attacks=0;
+ for(let seed=1;seed<=15;seed++){
+  const result=simulate([],draft,{seed,rulesVersion:4,whiteAllowCustomization:true});
+  assert.ok(result.configs.black.every(c=>!c.customization));
+  const initial=initialPlayback(result.configs);
+  assert.equal(initial.units['white:0'].hp,450+(result.configs.white.slice(0,2).some(c=>c.pilot==='traam')?50:0));
+  for(const e of result.events.filter(e=>e.type==='attack'&&e.from==='white:0')){assert.equal(e.base,350);attacks++;}
+  assert.deepEqual(simulate([],[],{seed,rulesVersion:4}),simulate([],[],{seed,rulesVersion:3}));
+ }
+ assert.ok(attacks>0);
+ const a={...draft[0],side:'white',slot:0},b={machine:'general',side:'black',slot:0};
+ assert.equal(priority(a,b)<0,true);assert.deepEqual(effectiveSP(a,b,50,50),[8,8]);
+ assert.deepEqual(normalizeCustomization('emperor',{attack:[-250,-300,-350],hp:450,sp:0}),{attack:[-250,-300,-350],hp:450,sp:0});
+});
+test('v4 server protects old streak replay and validates player entry, ranked result, and broadcast customization',async()=>{
+ const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
+ const {buildFumblezMatch,publicFumblezMatch}=await import('./arena-match.mjs');
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const {simulate,completeTeam,seededRandom}=await import('./engine.mjs');
+ const {allowedCpuPilots}=await import('./card-access.mjs');
+ const p={id:'p',name:'P'},q={id:'q',name:'Q'},players=[p,q],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const customization={attack:[100,-100,-200],hp:50,sp:1};
+ const team=[{machine:'emperor',customization},{},{},{}],now=1000;
+ const call=(mode,extra={},clientRulesVersion=4)=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,clientRulesVersion,...extra},now,{rulesVersion:4,requireClientVersion:true,random:()=>42,id:()=> 'new'});
+ const oldTeam=completeTeam([],seededRandom(42),{rulesVersion:3});
+ map.set(streakKey(p.id),{team:oldTeam,rulesVersion:3,best:0,bestTeam:null,current:0,last:null,pending:{id:'old',seed:123,winner:'white',rulesVersion:3}});
+ assert.equal((await call('next')).body.pending.rulesVersion,3);
+ assert.equal((await call('next',{},3)).body.pending.id,'old');
+ await call('end');
+ assert.equal((await call('start',{team},3)).body.error,'upgrade_required');
+ assert.equal((await call('start',{team:[{machine:'emperor',customization:{...customization,hp:999}},...team.slice(1)]})).status,400);
+ const run=(await call('start',{team})).body;
+ assert.equal(run.rulesVersion,4);assert.deepEqual(run.team[0].customization,customization);
+ assert.equal((await call('next',{},3)).body.error,'upgrade_required');
+ assert.deepEqual((await call('next')).body,run);
+ assert.equal(map.get(streakKey(p.id)).pending.winner,simulate([],run.team,{seed:run.pending.seed,rulesVersion:4,whiteAllowCustomization:true,blackAllowedPilots:allowedCpuPilots(p)}).winner);
+ const opts={rulesVersion:4};
+ assert.equal((await entryRequest(tx,p,{mode:'save',team},now,opts)).body.error,'upgrade_required');
+ assert.equal((await entryRequest(tx,p,{mode:'enable',team,clientRulesVersion:4},now,opts)).status,200);
+ assert.equal((await entryRequest(tx,q,{mode:'enable',team:[{},{},{},{}],clientRulesVersion:4},now,opts)).status,200);
+ const pair=selectFumblezPair(players,{p:now,q:now},Object.fromEntries(players.map(x=>[x.id,map.get(entryKey(x.id))])),now,{seed:42,rulesVersion:4});
+ assert.ok(pair);
+ const side=pair.white.owner==='p'?'white':'black';
+ assert.deepEqual(pair[side].team[0].customization,customization);
+ let match=null;for(let seed=1;seed<=30&&!match;seed++)match=buildFumblezMatch({id:'12345678-1234-1234-1234-123456789abc',pair,now,seed,players,rulesVersion:4});
+ assert.ok(match);
+ const pub=publicFumblezMatch(match,now);
+ assert.deepEqual(pub.cards[side][0].customization,customization);
+ assert.equal(pub.cards[side][0].dice,undefined);assert.equal(pub.winner,undefined);
+});
