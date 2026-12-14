@@ -115,10 +115,10 @@ try{
  await close.click();
  shop={...shop,chips:180};
  await page.getByRole('button',{name:'プロフィール背景',exact:true}).click();
- await page.getByText('所持チップ：180 CHIP').waitFor();
+ await page.getByText('所持：180 CHIP').waitFor();
  page.once('dialog',d=>d.accept());
  await vault.click();
- await page.getByText('所持チップ：30 CHIP').waitFor();
+ await page.getByText('所持：30 CHIP').waitFor();
  await vault.click();
  await vault.getByText('装備中').waitFor();
  await page.locator('#backgroundShopClose').click();
