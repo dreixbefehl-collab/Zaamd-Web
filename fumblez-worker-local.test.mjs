@@ -118,6 +118,22 @@ try{
   }
   await good(streak(owner,'end'));
  }
+ if(rulesVersion>=5){
+  const before=(await good(shop(other,'read'))).body;
+  if(rulesVersion>=11){
+   assert.equal(before.patches.zar,0);
+   const zarTeam=[{machine:'emperor',patch:'zar'},{},{},{}];
+   assert.equal((await entry(other,zarTeam)).body.error,'unowned_patch');
+   const claims=await Promise.all([shop(other,'patch-exchange','zar',{expectedCount:0,free:true}),shop(other,'patch-exchange','zar',{expectedCount:0,free:true})]);
+   for(const claim of claims){assert.equal(claim.status,200);assert.equal(claim.body.patches.zar,1);assert.equal(claim.body.freePatches,before.freePatches-1);}
+   assert.equal((await good(shop(other,'read'))).body.patches.zar,1);
+   assert.deepEqual((await good(entry(other,zarTeam))).body.team,zarTeam);
+   assert.equal((await entry(other,[zarTeam[0],{machine:'knight',patch:'zar'},{},{}])).body.error,'unowned_patch');
+  }else{
+   assert.ok(!Object.hasOwn(before.patches,'zar'));
+   assert.equal((await shop(other,'patch-exchange','zar',{expectedCount:0,free:true})).body.error,'invalid_patch');
+  }
+ }
  // All payments use the real authenticated endpoints with independent balances.
  const balance=async()=>{const p=(await good(post('/account-api/profile',{},owner))).body.player;return [p.chips,p.expect];};
  const startChips=rulesVersion>=5?80:130;

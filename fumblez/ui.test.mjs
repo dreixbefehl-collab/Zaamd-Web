@@ -1447,3 +1447,28 @@ test('v9 local black CPU manual equipment is free, persists, and never unlocks w
   assert.ok(!requests.some(q=>q.mode==='patch-exchange'));assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+test('v11 ZAR shop visibility, ownership and manual CPU selection respect the release version',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'}),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const {patchIds}=await import('./engine.mjs');
+ const wallet={chips:100,expect:0,owned:[],price:100,patches:Object.fromEntries(patchIds(11).map(id=>[id,0])),freePatches:4,patchPrice:50};
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  for(const flag of [5,6])await page.route(base+'/zar-preview-'+flag,r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="'+flag+'">')}));
+  await page.route('**/arena-api',r=>r.fulfill({json:r.request().postDataJSON().action==='fumblez-shop'?wallet:{top:[]}}));
+  await page.goto(base+'/zar-preview-5');await page.locator('#menuPatchShop').click();
+  await page.locator('[data-shop-patch="booster"]').waitFor({state:'visible'});
+  assert.equal(await page.locator('[data-shop-patch="zar"]').count(),0);
+  await page.goto(base+'/zar-preview-6');await page.locator('#menuPatchShop').click();
+  await page.locator('[data-shop-patch="zar"]').waitFor({state:'visible'});
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
+  const slot=page.locator('#slots .slot').first();
+  await slot.locator('select').first().selectOption('emperor');
+  assert.ok(await slot.locator('[data-patch-slot] option[value=zar]').isDisabled());
+  await page.locator('#blackTab').click();await slot.locator('select').first().selectOption('emperor');
+  await slot.locator('[data-patch-slot]').selectOption('zar');
+  assert.equal(await slot.locator('[data-patch-slot]').inputValue(),'zar');
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
