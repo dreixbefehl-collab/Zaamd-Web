@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r33';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r33';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r33';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r33';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r33';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r33';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r34';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r34';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r34';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r34';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r34';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r34';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,13 +15,13 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r33';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r34';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r33';
+document.documentElement.dataset.fumblezUi='20261214-r34';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -35,7 +35,7 @@ for(const [value,label] of speedOptions){const option=[...speedSelect.options].f
 let preferredSpeed='2';try{const stored=localStorage.getItem(speedKey);if(speedOptions.some(([value])=>value===stored))preferredSpeed=stored;}catch{}
 speedSelect.value=preferredSpeed;
 speedSelect.addEventListener('change',()=>{if(speedOptions.some(([value])=>value===speedSelect.value))try{localStorage.setItem(speedKey,speedSelect.value);}catch{}});
-let watchPlaybackSpeed=1;
+let watchPlaybackSpeed=1,watchPresentationVersion=1;
 const battleSpeed=()=>document.body.classList.contains('spectating')?watchPlaybackSpeed:Number(speedSelect.value)||2;
 const se=createBattleSe();
 let audioPageHidden=false;
@@ -336,8 +336,7 @@ $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 let cpuInput=null;
 const patchNotices=new Map();
-const fixedEffectMs=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900});
-function localFrameDelay(frame,speed=battleSpeed()){const fixed=fixedEffectMs[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
+function localFrameDelay(frame,speed=battleSpeed()){const fixed=FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
 function patchDetail(e){return e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
@@ -573,7 +572,7 @@ function renderShowcase(frame){
  const board=$('board').getBoundingClientRect(),battle=$('battle').getBoundingClientRect();
  showcase.style.top=(board.top-battle.top)+'px';showcase.style.height=board.height+'px';
  const speed=battleSpeed();
- showcase.style.setProperty('--form-time',Math.max(1,document.body.classList.contains('spectating')?frame.duration/speed:localFrameDelay(frame,speed))+'ms');
+ showcase.style.setProperty('--form-time',Math.max(1,document.body.classList.contains('spectating')?arenaFrameDelay(frame,speed,watchPresentationVersion):localFrameDelay(frame,speed))+'ms');
  showcase.append(announcement);showcase.hidden=false;
  showcase.classList.remove('showcase-play');void showcase.offsetWidth;
  if(frame.duration>0)showcase.classList.add('showcase-play');
@@ -1317,7 +1316,7 @@ function startWatch(){
     if(stopping)return;
     if(frame.kind==='finish')break;
     state=applyFrame(state,frame);render(frame);
-    if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,frame.duration/watchPlaybackSpeed));}
+    if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,arenaFrameDelay(frame,watchPlaybackSpeed,watchPresentationVersion)));}
     previousFrame=frame;
    }
   }
@@ -1335,7 +1334,7 @@ function startWatch(){
    const requestedAt=performance.now();
    const d=await request({action:'fumblez-view',cursor});
    if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
-   watchPlaybackSpeed=d.playbackSpeed===2?2:1;
+   watchPlaybackSpeed=d.playbackSpeed===2?2:1;watchPresentationVersion=d.presentationVersion??1;
    if(!configs)init(d);
    updateNice(d.nice,d.phase==='battle');
    await revealOpening(d);
