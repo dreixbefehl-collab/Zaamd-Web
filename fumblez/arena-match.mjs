@@ -1,7 +1,7 @@
 // Feature candidate. Caller must hold the existing ARENA transaction.
 // Never send the stored match or its private future event list to a client.
 import {simulate} from './engine.mjs';
-import {frames,INTRO_DURATION_MS,PRESENTATION_VERSION,introDuration} from './playback.mjs';
+import {frames,INTRO_DURATION_MS,ARENA_PRESENTATION_VERSION,introDuration,arenaFrameDelay} from './playback.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,arenaProfile} from '../arena-broadcast.mjs';
 import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey,newExpectMatch,openExpectIntro,markExpectViewed,commitExpectStake,settleExpectTransaction} from '../arena-expect.mjs';
 export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='arena-fumblez-schedule-v1';
@@ -14,16 +14,16 @@ export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
  if(!validId(id)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!pair?.white?.owner||!pair?.black?.owner||pair.white.owner===pair.black.owner)throw Error('invalid_match');
  const battle=simulate(pair.black.team,pair.white.team,{seed,rulesVersion,blackAllowCustomization:rulesVersion>=4,whiteAllowCustomization:rulesVersion>=4,blackAllowPatches:rulesVersion>=5,whiteAllowPatches:rulesVersion>=5});
  if(!battle.winner)return null; // no broadcast or points for a preflight failure
- const introAt=now+introDuration(PRESENTATION_VERSION)/BROADCAST_SPEED,startsAt=introAt+PREDICTION_MS;
+ const introAt=now+introDuration(ARENA_PRESENTATION_VERSION)/BROADCAST_SPEED,startsAt=introAt+PREDICTION_MS;
  // Only compact authoritative events are stored; animation frames are client-derived.
  const timeline=[];let elapsed=0,index=0;
- for(const f of frames(battle,{version:PRESENTATION_VERSION})){
-  if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=f.duration/BROADCAST_SPEED;if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
-  if(f.kind==='impact'){timeline[index]={at:elapsed,event:f.event};elapsed+=f.duration/BROADCAST_SPEED;continue;}
-  if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=f.duration/BROADCAST_SPEED;}
+ for(const f of frames(battle,{version:ARENA_PRESENTATION_VERSION})){
+  if(f.kind==='dice'){if(!timeline[index])timeline[index]={at:elapsed,event:battle.events[index]};elapsed+=arenaFrameDelay(f,BROADCAST_SPEED,ARENA_PRESENTATION_VERSION);if(f.locked.every(row=>!row||row.every(Boolean)))index++;continue;}
+  if(f.kind==='impact'){timeline[index]={at:elapsed,event:f.event};elapsed+=arenaFrameDelay(f,BROADCAST_SPEED,ARENA_PRESENTATION_VERSION);continue;}
+  if(f.kind==='event'){if(!timeline[index])timeline[index]={at:elapsed,event:f.event};index++;elapsed+=arenaFrameDelay(f,BROADCAST_SPEED,ARENA_PRESENTATION_VERSION);}
  }
  if(index!==battle.events.length)throw Error('timeline_mismatch');
- const match={id,kind:'FUMBLEZ',...(rulesVersion>=2?{rulesVersion}:{}),presentationVersion:PRESENTATION_VERSION,playbackSpeed:BROADCAST_SPEED,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800/BROADCAST_SPEED,
+ const match={id,kind:'FUMBLEZ',...(rulesVersion>=2?{rulesVersion}:{}),presentationVersion:ARENA_PRESENTATION_VERSION,playbackSpeed:BROADCAST_SPEED,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800/BROADCAST_SPEED,
   owners:Object.fromEntries(sides.map(s=>[s,pair[s].owner])),
   profiles:Object.fromEntries(sides.map(s=>[s,arenaProfile(players.find(p=>p.id===pair[s].owner))])),
   cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot,...(c.customization?{customization:c.customization}:{}),...(c.patch?{patch:c.patch}:{})}))])),

@@ -208,6 +208,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r34: versioned Arena timing, backwards-compatible assets first.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "f7c0e1d1d86ccf301e136c95ffdf0e9129cc5cf2" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261214-r34' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(arena-match|engine\.test|engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

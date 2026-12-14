@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261214-r33';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261214-r34';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -15,12 +15,17 @@ export const ALL_PILOT_PAGES=Object.freeze({...PILOT_PAGES,...EXPANSION_PILOT_PA
 export const INTRO_DURATION_MS=2540;
 // v1 remains available for already running/archived broadcasts.
 // v2 is the new cinematic presentation; combat RNG and decisions are untouched.
-export const PRESENTATION_VERSION=2;
-export const introDuration=version=>version===2?9100:INTRO_DURATION_MS;
+export const PRESENTATION_VERSION=2; // local playback/checkpoints remain unchanged
+export const ARENA_PRESENTATION_VERSION=3;
+const cinematicVersion=version=>version===2||version===3;
+export const introDuration=version=>cinematicVersion(version)?9100:INTRO_DURATION_MS;
+export const FIXED_EFFECT_MS=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900});
+// Archived broadcasts retain their original timing. New ones use normal local effect holds.
+export const arenaFrameDelay=(frame,speed,version)=>version===3&&frame.duration>0&&FIXED_EFFECT_MS[frame.event?.type]!==undefined?FIXED_EFFECT_MS[frame.event.type]:frame.duration/speed;
 const cinematic={duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,patch:1200,damage:1000,destroy:1800,heal:1300,reversal:2300};
 const legacy={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,patch:320,damage:280,destroy:420,heal:240,reversal:500};
 export function* openingFrames({reducedMotion=false,version=1}={}){
- const slow=version===2,hold=n=>reducedMotion?0:n;
+ const slow=cinematicVersion(version),hold=n=>reducedMotion?0:n;
  for(const side of ['white','black']){
   for(let i=0;i<4;i++)yield {kind:'intro',keys:[side+':'+i+':machine'],label:side.toUpperCase()+' TEAM',cue:'flip',duration:hold(slow?(i===3?1150:650):150)};
   yield {kind:'intro',keys:Array.from({length:4},(_,i)=>side+':'+i+':pilot'),label:side.toUpperCase()+' / PILOTS',cue:'reveal-team',duration:hold(slow?800:420)};
@@ -28,7 +33,7 @@ export function* openingFrames({reducedMotion=false,version=1}={}){
  yield {kind:'intro',keys:[],label:'BATTLE START',duration:hold(slow?1300:500)};
 }
 export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}) {
- const rng=seededRandom(visualSeed),slow=version===2,hold=n=>reducedMotion?0:n;
+ const rng=seededRandom(visualSeed),slow=cinematicVersion(version),hold=n=>reducedMotion?0:n;
  for(const event of match.events){
   if(event.type!=='roll'){
    if(slow&&event.type==='damage'&&!reducedMotion)yield {kind:'impact',event,duration:500};
