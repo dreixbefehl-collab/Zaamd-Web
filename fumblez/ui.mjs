@@ -1,7 +1,7 @@
 import {normalizeDraft} from './arena-entry.mjs?v=20261214-r25';
 import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r25';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r25';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization} from './engine.mjs?v=20261214-r25';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP} from './engine.mjs?v=20261214-r25';
 import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r25';
 import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r25';
 const $=id=>document.getElementById(id);
@@ -177,14 +177,14 @@ function openCustomize(index){
  if(editorRules()<4||editing==='black'||$('slots').inert)return;
  const side=editing,slot=drafts[side][index],machine=slot.machine;
  if(!machine)return;
- let work=structuredClone(slot.customization??{attack:[0,0,0],hp:0,sp:0});
- try{normalizeCustomization(machine,work);}catch{work={attack:[0,0,0],hp:0,sp:0};}
- const floors=attackFloors(machine),budget=()=>-work.attack.reduce((n,v)=>n+v,0)-work.hp*2-work.sp*100;
+ let work=structuredClone(slot.customization??{attack:[0,0,0],hp:0,sp:0,df:0});
+ try{normalizeCustomization(machine,work);}catch{work={attack:[0,0,0],hp:0,sp:0,df:0};}
+ const floors=attackFloors(machine),budget=()=>customizationBudget(work);
  customDialog.replaceChildren();
  const head=el('div','picker-head'),close=el('button',null,'閉じる ×');close.type='button';close.onclick=()=>customDialog.close();
  head.append(el('h2',null,'CUSTOMIZE｜'+M[machine]+' '+(index+1)),close);
  const body=el('div','custom-body'),pool=el('strong','custom-pool'),rows=el('div','custom-rows'),formInfo=el('small','custom-forms');
- body.append(el('p',null,'攻撃値を下げて、HP・SP・別の攻撃値へ振り分ける。'),pool,rows,formInfo);
+ body.append(el('p',null,'攻撃値を下げて、HP・SP・DF・別の攻撃値へ振り分ける。'),pool,rows,formInfo);
  const controls=[];
  function row(label,read,delta,lower,upper,dec,inc){
   const line=el('div','custom-row'),name=el('span',null,label),val=el('strong'),change=el('small'),minus=el('button',null,'−'),plus=el('button',null,'＋');
@@ -192,16 +192,17 @@ function openCustomize(index){
   minus.onclick=()=>{if(lower()){dec();refresh();}};plus.onclick=()=>{if(upper()){inc();refresh();}};
   line.append(name,val,change,minus,plus);rows.append(line);controls.push(()=>{val.textContent=String(read());const d=delta();change.textContent=d?(d>0?'+':'')+d:'—';change.dataset.tone=d>0?'up':d<0?'down':'';minus.disabled=!lower();plus.disabled=!upper();});
  }
- for(let i=0;i<3;i++)row(machine==='knight'?'攻撃 '+floors[i]:'攻撃 '+(i+1)+'個',()=>machineStats({machine,customization:work}).attack[i],()=>work.attack[i],()=>work.attack[i]>-floors[i],()=>budget()>=50,()=>work.attack[i]-=50,()=>work.attack[i]+=50);
+ for(let i=0;i<3;i++)row(machine==='knight'?'攻撃 '+floors[i]:'攻撃 '+(i+1)+'個',()=>machineStats({machine,customization:work}).attack[i],()=>work.attack[i],()=>work.attack[i]>-floors[i],()=>floors[i]+work.attack[i]<CUSTOM_ATTACK_CAP&&budget()>=(work.attack[i]<0?50:100),()=>work.attack[i]-=50,()=>work.attack[i]+=50);
  row('HP',()=>MACHINES[machine].hp+work.hp,()=>work.hp,()=>work.hp>=50,()=>budget()>=100,()=>work.hp-=50,()=>work.hp+=50);
  row('SP',()=>MACHINES[machine].sp+work.sp,()=>work.sp,()=>work.sp>=1,()=>budget()>=100,()=>work.sp--,()=>work.sp++);
+ row('DF',()=>MACHINES[machine].df+work.df,()=>work.df,()=>work.df>=50,()=>budget()>=50&&MACHINES[machine].df+work.df<CUSTOM_DF_CAP,()=>work.df-=50,()=>work.df+=50);
  const actions=el('div','picker-actions'),reset=el('button',null,'初期性能に戻す'),apply=el('button','gold','確定');reset.type=apply.type='button';
- reset.onclick=()=>{work={attack:[0,0,0],hp:0,sp:0};refresh();};
+ reset.onclick=()=>{work={attack:[0,0,0],hp:0,sp:0,df:0};refresh();};
  apply.onclick=()=>{if(editing!==side||drafts[side][index]!==slot||slot.machine!==machine||$('slots').inert||budget()!==0)return;try{const c=normalizeCustomization(machine,work);if(c)slot.customization=c;else delete slot.customization;customDialog.close();save();renderEditor();}catch{}};
  actions.append(reset,apply);customDialog.append(head,body,actions);
  function refresh(){
   pool.textContent='振り分け可能な攻撃値：'+budget();controls.forEach(f=>f());apply.disabled=budget()!==0;
-  formInfo.textContent=machine==='knight'?'騎は元の攻撃値250・300・350ごとに全形態で連動。'+[1,2,3].map(f=>['壱式','弐式','参式'][f-1]+' '+machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ '):'HP +50 / SP +1 は各100消費。攻撃 +50 は50消費。';
+  formInfo.textContent='攻撃 +50・HP +50・SP +1 は各100消費。DF +50 は50消費。機体上限：攻撃400 / DF250。'+(machine==='knight'?'騎は元の攻撃値250・300・350ごとに全形態で連動。'+[1,2,3].map(f=>['壱式','弐式','参式'][f-1]+' '+machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ '):'');
  }
  refresh();customDialog.showModal();
 }
