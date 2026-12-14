@@ -584,14 +584,14 @@ test('v7 CPU never wastes random rolls on sacrificed attacks; every machine reta
  const {strongCpuDiceAllocation,cpuCustomization,machineStats,normalizeCustomization,customizationBudget}=await import('./engine.mjs');
  for(const machine of Object.keys(ALL_MACHINES))for(let seed=0;seed<150;seed++){
   const c=cpuCustomization(machine,seededRandom(seed),{strong:true});
-  assert.deepEqual(normalizeCustomization(machine,c),c);assert.equal(customizationBudget(c),0);
+  assert.deepEqual(normalizeCustomization(machine,c),c);assert.ok(customizationBudget(c)===0);
   for(let form=1;form<=(machine==='knight'?3:1);form++){
    const a=machineStats({machine,customization:c},form).attack,d=strongCpuDiceAllocation(a,seededRandom(seed));
    assert.ok(Math.max(...a)>=300);assert.equal(d.reduce((x,y)=>x+y,0),10);
-   for(let i=0;i<3;i++){if(d[i])assert.ok(a[i]>=300&&a[i]>=Math.max(...a)-100);for(let j=0;j<3;j++)if(a[i]>a[j])assert.ok(d[i]>=d[j]);}
+   for(let i=0;i<3;i++){if(d[i])assert.ok(a[i]>=250);for(let j=0;j<3;j++)if(a[i]>a[j])assert.ok(d[i]>=d[j]);}
   }
  }
- assert.deepEqual(strongCpuDiceAllocation([100,250,350],seededRandom(1)),[0,0,10]);
+ const viable=Array.from({length:100},(_,i)=>strongCpuDiceAllocation([100,250,350],seededRandom(i)));assert.ok(viable.every(d=>d[0]===0&&d[2]>=d[1]));assert.ok(viable.some(d=>d[1]>0));assert.ok(viable.some(d=>d[2]===10));
  assert.deepEqual(strongCpuDiceAllocation([50,100,400],seededRandom(1)),[0,0,10]);
  const manual=simulate([{machine:'general',dice:[10,0,0]}],[],{seed:42,rulesVersion:7,blackAutoCustomize:true});
  assert.deepEqual(manual.configs.black[0].dice,[10,0,0]);
@@ -609,7 +609,7 @@ test('v7 vs v6 upgraded CPU: compare 300 identical opponents and zero-damage att
    if(v===7){
     for(const u of m.configs.black)for(let f=1;f<=(u.machine==='knight'?3:1);f++){
      const a=machineStats(u,f).attack,d=u.machine==='knight'?u.formDice[f-1]:u.dice;
-     assert.ok(d.every((n,i)=>!n||a[i]>=300));
+     assert.ok(d.every((n,i)=>!n||a[i]>=250));
     }
     if(seed<=30){
      const changed=white.map(u=>u.machine==='knight'?{...u,formDice:[[10,0,0],[10,0,0],[10,0,0]]}:{...u,dice:[10,0,0]});

@@ -126,12 +126,13 @@ export function cpuDiceAllocation(attacks,rng){
  ranked.forEach((index,i)=>out[index]=weights[i]);return out;
 }
 // v7: never schedule a sacrificed attack just to fill a three-way allocation.
-// A 300+ attack can penetrate the legal DF cap of 250 even without Critical.
+// The original 250 attack baseline is intentional: low donor attacks are not viable.
 export function strongCpuDiceAllocation(attacks,rng){
  const ranked=shuffle([0,1,2],rng).sort((a,b)=>attacks[b]-attacks[a]);
- const floor=Math.max(Math.min(300,attacks[ranked[0]]),attacks[ranked[0]]-100);
+ const floor=Math.min(250,attacks[ranked[0]]);
  const choices=ranked.filter(i=>attacks[i]>=floor);
- const weights=choices.length===1?[10]:choices.length===2?pick([[6,4],[7,3],[8,2],[9,1],[10,0]],rng):pick([[4,3,3],[5,3,2],[6,2,2],[6,3,1],[7,2,1],[8,2,0],[9,1,0],[10,0,0]],rng);
+ const gap=attacks[ranked[0]]-attacks[ranked[1]];
+ const weights=choices.length===1?[10]:choices.length===2?pick(gap>=100?[[7,3],[8,2],[9,1],[10,0]]:[[6,4],[7,3],[8,2],[9,1],[10,0]],rng):pick(gap>=100?[[7,2,1],[8,1,1],[8,2,0],[9,1,0],[10,0,0]]:[[4,3,3],[5,3,2],[6,2,2],[6,3,1],[7,2,1],[8,2,0],[9,1,0],[10,0,0]],rng);
  const out=[0,0,0];choices.forEach((i,j)=>out[i]=weights[j]);return out;
 }
 export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6}={}){
