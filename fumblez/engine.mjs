@@ -32,9 +32,30 @@ export const LOCKED_PILOTS=Object.freeze([...Object.keys(PILOT_VARIANTS),'kur'])
 export const ALL_MACHINES=Object.freeze({...MACHINES,...EXPANSION_MACHINES});
 export const ALL_PILOTS=Object.freeze([...PILOTS,...EXPANSION_PILOTS,...Object.keys(PILOT_VARIANTS)]);
 export const EXPANSION_RULES_VERSION=2;
+export const CUSTOM_RULES_VERSION=4;
 const royalMachines=['knight','king','emperor'];
 const selfDamagePilots=new Set(EXPANSION_PILOTS);
 export const KNIGHT_ATTACK = [[250,300,350],[350,300,250],[250,350,300]];
+// Signed attack changes are measured in 50-point steps. HP/SP are increases
+// only. Each point transferred must be paid for from the original attacks.
+export function attackFloors(machine){
+ const m=Object.hasOwn(ALL_MACHINES,machine)?ALL_MACHINES[machine]:null;
+ if(!m)throw Error('invalid_machine');
+ return machine==='knight'?[0,1,2].map(i=>Math.min(...KNIGHT_ATTACK.map(a=>a[i]))):m.attack.slice();
+}
+export function normalizeCustomization(machine,value){
+ if(value==null)return null;
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||!['attack','hp','sp'].every(k=>Object.hasOwn(value,k)))throw Error('invalid_customization');
+ const floors=attackFloors(machine),{attack,hp,sp}=value;
+ if(!Array.isArray(attack)||attack.length!==3||!attack.every((n,i)=>Number.isSafeInteger(n)&&n%50===0&&n>=-floors[i]&&n<=1500)||!Number.isSafeInteger(hp)||hp<0||hp>750||hp%50!==0||!Number.isSafeInteger(sp)||sp<0||sp>15)throw Error('invalid_customization');
+ if(attack.reduce((n,v)=>n+v,0)+hp*2+sp*100!==0)throw Error('invalid_customization_budget');
+ return hp||sp||attack.some(Boolean)?{attack:attack.slice(),hp,sp}:null;
+}
+export function machineStats(unit,form=unit.form??1){
+ const m=ALL_MACHINES[unit.machine],c=unit.customization;
+ const attack=unit.machine==='knight'?KNIGHT_ATTACK[form-1]:m.attack;
+ return {hp:m.hp+(c?.hp??0),df:m.df,sp:m.sp+(c?.sp??0),attack:c?attack.map((n,i)=>n+c.attack[i]):attack};
+}
 export function seededRandom(seed) {
   let n=seed>>>0;
   return ()=>{n=(n+0x6D2B79F5)>>>0;let t=n;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
@@ -83,8 +104,8 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   const available=shuffle(choices.flatMap(x=>Array(cardLimit(key,x)-fixed.filter(v=>v===x).length).fill(x)),rng);
   return slots.map(s=>s[key]??available.pop());
 }
-export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null}={}) {
-  if(![1,2,3].includes(rulesVersion))throw Error('invalid rules version');
+export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false}={}) {
+  if(![1,2,3,4].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   const machines=completeField(slots,'machine',Object.keys(rulesVersion>=2?ALL_MACHINES:MACHINES),rng,rulesVersion);
@@ -93,15 +114,17 @@ export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPil
   return slots.map((s,i)=>{
     const machine=machines[i],pilot=pilots[i],target=s.target??null;
     if(target!==null&&(!Array.isArray(target)||target.length!==4||new Set(target).size!==4||target.some(n=>!Number.isInteger(n)||n<0||n>3)))throw Error('invalid target priority');
-    return {machine,pilot,target:target?.slice()??null,
+    if(s.customization!=null&&(rulesVersion<CUSTOM_RULES_VERSION||!allowCustomization||s.machine==null))throw Error('invalid_customization');
+    const customization=normalizeCustomization(machine,s.customization);
+    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),
       ...(machine==='knight'?{forms:allocation(s.forms,rng),formDice:Array.from({length:3},(_,j)=>allocation(s.formDice?.[j],rng))}:{dice:allocation(s.dice,rng)})};
   });
 }
-export const priority=(a,b)=>ALL_MACHINES[b.machine].sp-ALL_MACHINES[a.machine].sp||a.slot-b.slot||(a.side==='white'?0:1)-(b.side==='white'?0:1);
+export const priority=(a,b)=>machineStats(b).sp-machineStats(a).sp||a.slot-b.slot||(a.side==='white'?0:1)-(b.side==='white'?0:1);
 export function sources(team,slot) {return team.filter(u=>u.hp>0&&Math.abs(u.slot-slot)<=1).sort(priority);}
 const has=(xs,p)=>xs.some(u=>pilotIdentity(u.pilot)===p);
 export function effectiveSP(a,b,aDF,bDF) {
-  return [ALL_MACHINES[a.machine].sp+Math.max(0,Math.floor((bDF-aDF)/50)),ALL_MACHINES[b.machine].sp+Math.max(0,Math.floor((aDF-bDF)/50))];
+  return [machineStats(a).sp+Math.max(0,Math.floor((bDF-aDF)/50)),machineStats(b).sp+Math.max(0,Math.floor((aDF-bDF)/50))];
 }
 const duplicate=xs=>new Set(xs).size!==xs.length;
 const count=(xs,n)=>xs.filter(x=>x===n).length;
@@ -118,12 +141,12 @@ export function judge(a,b) {
   if(a.length===b.length)return {winner:sum(a)===sum(b)?null:sum(a)<sum(b)?0:1,sword:true,fumble:false};
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
 }
-export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null}={}) {
+export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false}={}) {
   const expanded=rulesVersion>=2;
   const rng=seededRandom(seed),events=[];
-  const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots})};
+  const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization})};
   const teams={};
-  for(const side of ['black','white'])teams[side]=configs[side].map((c,slot)=>({...c,side,slot,id:side+':'+slot,hp:ALL_MACHINES[c.machine].hp,form:1,lostForms:[],
+  for(const side of ['black','white'])teams[side]=configs[side].map((c,slot)=>({...c,side,slot,id:side+':'+slot,hp:machineStats(c).hp,form:1,lostForms:[],
     draw:c.machine==='knight'?c.formDice.map(x=>cycle(x,rng)):[cycle(c.dice,rng)],
     drawForm:c.machine==='knight'?cycle(c.forms,rng):null}));
   const all=[...teams.black,...teams.white],order=all.slice().sort(priority);
@@ -247,7 +270,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(w!==null&&alive(a)&&alive(b)){
           const u=pair[w],v=pair[1-w];
           const ownSources=active(u);
-          let base=(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:ALL_MACHINES[u.machine].attack)[sizes[w]-1];
+          let base=machineStats(u).attack[sizes[w]-1];
           const bull=ownSources.find(x=>pilotIdentity(x.pilot)==='bull'),gil=active(v).find(x=>x.pilot==='gil');
           const added=expanded?ownSources.reduce((n,x)=>n+(['mite','traam','kur'].includes(x.pilot)?50:x.pilot==='aude'?100:0),0):0;
           if(expanded&&base===300&&has(ownSources,'mike'))base=400;
