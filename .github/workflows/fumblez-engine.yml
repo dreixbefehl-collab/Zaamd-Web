@@ -91,6 +91,7 @@ jobs:
           node friend-bgm-build.mjs
       - run: CHROME_BIN="$(command -v google-chrome)" node friend-ui.test.mjs
       - run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node rear-line-watch-ui.test.mjs
 
   mission-replay-compat:
     if: github.ref == 'refs/heads/fix/foreground-mission-compat' || github.ref == 'refs/heads/fix/mission-reward-linebreak'

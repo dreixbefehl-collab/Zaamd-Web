@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {chromium} from 'playwright';
+const {chromium}=process.env.CHROME_BIN?await import('playwright-core'):await import('playwright');
 import {missionWatchPage,watchPage,withWatchAudio} from './rear-line-watch-page.mjs';
 import {makeArenaWatchPage} from './arena-live-page.mjs';
 import {ranges} from './friend-battle.mjs';
@@ -11,7 +11,7 @@ const worker=readFileSync('friend-worker.js','utf8');assert.ok(worker.includes(c
 const audio=Buffer.alloc(44+8000*2*30);
 audio.write('RIFF',0);audio.writeUInt32LE(audio.length-8,4);audio.write('WAVEfmt ',8);audio.writeUInt32LE(16,16);audio.writeUInt16LE(1,20);audio.writeUInt16LE(1,22);audio.writeUInt32LE(8000,24);audio.writeUInt32LE(16000,28);audio.writeUInt16LE(2,32);audio.writeUInt16LE(16,34);audio.write('data',36);audio.writeUInt32LE(audio.length-44,40);
 const effectSource=readFileSync('battle-effects.js','utf8');
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN,args:['--no-sandbox']}:{})});
 try{
  const page=await browser.newPage({viewport:{width:360,height:740}});
  const errors=[],music=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/violates the following Content Security Policy/.test(m.text()))errors.push(m.text())});
