@@ -77,7 +77,7 @@ function rollStats(state,frame){
   const carry=continuing?old?.carry??0:frame.additional?old?.bonus??0:0;
   const count=frame.additional?old?.count??row.length:row.length;
   const base=baseAttack(state.units[id],count),bonus=carry+ones(row,frame.locked[i])*50;
-  stats[id]={count,base,carry,bonus,atk:base+bonus,df:MACHINES[state.units[id].machine].df};
+  stats[id]={count,base,carry,bonus,atk:base+bonus,df:machineStats(state.units[id]).df};
  }
  return stats;
 }
