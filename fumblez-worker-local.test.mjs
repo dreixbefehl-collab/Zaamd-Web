@@ -58,8 +58,8 @@ try{
  assert.equal((await entry(other,draft)).body.error,'unowned_pilot');
  assert.deepEqual((await good(entry(owner,draft))).body.team,draft);
  assert.equal((await entry(owner,[{machine:'king'},{machine:'king'},{machine:'emperor'},{machine:'emperor'}])).status,200);assert.equal((await entry(owner,[{machine:'king'},{machine:'king'},{machine:'king'},{machine:'emperor'}])).body.error,'duplicate_machine');
- const custom=[{machine:'emperor',customization:{attack:[100,-100,-200],hp:50,sp:1}},{},{},{}];
- assert.equal((await entry(owner,[{machine:'emperor',customization:{attack:[0,0,0],hp:50,sp:0}},{},{},{}])).status,400);
+ const custom=[{machine:'emperor',customization:{attack:[100,-200,-250],hp:50,sp:1,df:50}},{},{},{}];
+ assert.equal((await entry(owner,[{machine:'emperor',customization:{attack:[0,0,0],hp:50,sp:0,df:0}},{},{},{}])).status,400);
  assert.deepEqual((await good(entry(owner,custom))).body.team,custom);
  assert.equal((await post('/arena-api',{action:'fumblez-entry',mode:'save',team:draft},owner)).body.error,'upgrade_required');
  const customRun=(await good(streak(owner,'start',{team:custom}))).body;
