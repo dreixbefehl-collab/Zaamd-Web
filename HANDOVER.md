@@ -2008,3 +2008,5 @@
 - 2026-12-14 PR53 head 05ea3130 CI49189958139：engine/sound/worker/expansion-worker合格、browser36件中35合格（改造記憶/初期化の新規テスト含む）。不合格1件はダイス記憶テストの旧v1編成制限に反した操作：WIN STREAKが白編成を継承しslot1に騎が存在するのにslot0で騎を選択、選択不可でtimeout。実装の不具合ではなくテスト準備の問題と特定。既存slot1の騎をRANDOMにしてからslot0へ再選択するテストに修正（製品コード変更なし）。新head 3a0f6d0c622dc20e6284caa0c4017182c0dfe556、最新CI確認・全有効job合格後merge/公開。main r24、まだ未公開。
 
 - 2026-12-14 r25 最新head 3a0f6d0c622dc20e6284caa0c4017182c0dfe556 CI49190522938：browser/worker/sound/expansion-worker/engine全5有効job成功（browser36件全合格）。旧main 1bf9834edc5c515418e92d2222f4727f1a38ffd4、PR53 head/base/main照合後squash merge成功。新main c9d11061bd3ec2b167f35748c1470ea328c23d47。Pages/Worker/gateの公開ワークフローと本番smoke確認が残る。統合済みだが公開完了は未確認。次回はこのmainのworkflow runsを確認し全公開job成功後に公開完了記録。旧連勝・登録・無料枠維持。
+
+- 2026-12-14 r25公開完了：main c9d11061bd3ec2b167f35748c1470ea328c23d47。Pages49191024614成功、Mission05 gate49191024536全3job成功、FRIEND Worker49191024631 deploy/account-smoke成功。攻撃・DF上限付き改造/機体別ダイス・改造記憶公開済み。CI全5有効job・ブラウザ36件合格。ユーザー実機確認は未実施。今後の企画案（未実装、仕様未確定）：チップ交換で機体装着型特殊効果パッチ。ユーザー好感触 BOOSTER/BARRIER/リミッター解除、Fumble時1回だけ自動振り直し、BERSERKER HP100以下で攻撃+100/SP+2。名称・交換価格・装着上限・効果重複/発動条件は今後相談。今回の公開に含めない。
