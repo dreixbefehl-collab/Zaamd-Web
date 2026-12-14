@@ -1,7 +1,7 @@
 import {normalizeDraft} from './arena-entry.mjs?v=20261214-r25';
 import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r25';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r25';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP} from './engine.mjs?v=20261214-r25';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches} from './engine.mjs?v=20261214-r25';
 import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r25';
 import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r25';
 const $=id=>document.getElementById(id);
@@ -9,7 +9,8 @@ const $=id=>document.getElementById(id);
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
-const previewRules=expansionEnabled?(customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
+const previewRules=expansionEnabled?(patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
 import {allowedCpuPilots} from './card-access.mjs?v=20261214-r25';
@@ -17,7 +18,7 @@ const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.own
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
-const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null});
+const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
 document.documentElement.dataset.fumblezUi='20261214-r25';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
@@ -146,7 +147,7 @@ seedCustomMemory('white',drafts.white);
 function changeMachine(side,slot,id){
  if((slot.machine??'')===id)return;
  // Remembered settings are machine-specific, not position-specific.
- delete slot.customization;delete slot.dice;delete slot.forms;delete slot.formDice;
+ delete slot.customization;delete slot.patch;delete slot.dice;delete slot.forms;delete slot.formDice;
  if(!id){delete slot.machine;return;}
  slot.machine=id;
  if(customizationEnabled&&side!=='black'&&customMemory[id])slot.customization=structuredClone(customMemory[id]);
@@ -157,7 +158,7 @@ function changeMachine(side,slot,id){
   if([0,1,2].some(j=>Object.hasOwn(preset,'form'+j)))slot.formDice=[0,1,2].map(j=>structuredClone(preset['form'+j]??null));
  }else if(Object.hasOwn(preset,'dice'))slot.dice=structuredClone(preset.dice);
 }
-const cleanCpuDraft=()=>{for(const slot of drafts.black)delete slot.customization;if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
+const cleanCpuDraft=()=>{for(const slot of drafts.black){delete slot.customization;delete slot.patch;}if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
 const save=()=>{if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
@@ -300,6 +301,12 @@ function renderEditor(){
    const summary=el('div','custom-summary');summary.append(el('span',null,'HP '+m.hp+' / DF '+m.df+' / SP '+m.sp));
    if(canCustomize){const b=el('button','custom-open',s.customization?'CUSTOM ✓':'CUSTOMIZE');b.type='button';b.dataset.customSlot=String(i);b.onclick=()=>openCustomize(i);summary.append(b);}
    block.append(summary);if(canCustomize&&s.customization)block.append(el('small','custom-attack','攻撃 '+m.attack.join(' / ')));
+   if(editorRules()>=5&&editing!=='black'){
+    const options=[['','装着なし'],...Object.entries(PATCHES).map(([id,p])=>{const owned=cardWallet?.patches?.[id]??0,used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
+    const picker=select(options,s.patch,v=>{if(v){const owned=cardWallet?.patches?.[v]??0;if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);block.append(field('PATCH',picker));
+    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',PATCHES[s.patch].description));
+   }
   }
   if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
   const details=el('details');details.append(el('summary',null,'戦闘設定'));
@@ -481,6 +488,7 @@ function statusText(f){
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
+ case 'patch':return unitName(e.unit)+'　'+(PATCHES[e.patch]?.name??'PATCH')+' 発動！';
  case 'ability':return P[e.pilot]+'　'+(abilityCaption[e.pilot]??'能力発動');
  case 'judge':{
   const rows=state.dice?.faces??[],a=rows[0],b=rows[1];
@@ -491,7 +499,7 @@ function statusText(f){
  }
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
  case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
- case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0))+' − 防御 '+e.df+' ＝ '+e.amount;
+ case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0))+' − 防御 '+e.df+' ＝ '+e.amount;
  case 'damage':return unitName(e.to)+'　'+displayedDamage(state,e)+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
@@ -557,6 +565,7 @@ function renderAnnouncement(frame){
  if(e?.type==='form-break'){message=formNames[e.lost-1]+'使用不能！';kind='broken';}
  if(e?.type==='form-clash'){message='双方変形解除！';kind='broken';}
  if(e?.type==='reversal'){message='逆転！';kind='reversal';}
+ if(e?.type==='patch'){message=(PATCHES[e.patch]?.name??'PATCH')+'！';kind='transform';}
  if(e?.type==='judge'&&e.winner===null){message='振り直し！';kind='retry';}
  announcement.hidden=!message;
  if(message&&(announcement.textContent!==message||announcement.dataset.kind!==kind)){
@@ -598,10 +607,10 @@ function* fullPlayback(m,reduced){
  }
 }
 function begin(black,white,rankedSeed=null,pending=null){
- black=black.map(({customization,...slot})=>slot);
+ black=black.map(({customization,patch,...slot})=>slot);
  if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
  let candidate;
- try{const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,whiteAllowCustomization:pending.rulesVersion>=4,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,whiteAllowCustomization:previewRules>=4,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -674,14 +683,15 @@ const streakEnabled=menuEnabled&&document.body.dataset.fumblezStreak==='1';
 const shopButton=el('button');shopButton.id='menuShop';shopButton.type='button';shopButton.hidden=!expansionEnabled||!entryEnabled;
 shopButton.append(el('strong',null,'CARD SHOP'),el('span',null,'CHIPで限定カードを交換'));$('menuCards').after(shopButton);
 shopButton.onclick=()=>openReference('shop');
-async function shopRequest(mode,card){
+async function shopRequest(mode,card,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
-  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-shop',mode,...(card?{card}:{})})});
+  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-shop',mode,...(card?{card}:{}),...extra})});
   const data=await r.json();
   if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYERでログインしてください':data.error==='insufficient_chips'?'CHIPが足りません':data.error==='arena_protection'?'通信量保護中です。再試行してください':data.error||'通信エラー');
   if(!Number.isSafeInteger(data.chips)||data.chips<0||!Number.isSafeInteger(data.price)||data.price<=0||!Array.isArray(data.owned)||data.owned.some(id=>!LOCKED_PILOTS.includes(id)))throw Error('交換情報を確認できません');
-  cardWallet={chips:data.chips,price:data.price,owned:[...new Set(data.owned)]};
+  if(patchesEnabled&&(!data.patches||Object.keys(PATCHES).some(id=>!Number.isSafeInteger(data.patches[id])||data.patches[id]<0||data.patches[id]>PATCH_LIMIT)||!Number.isSafeInteger(data.freePatches)||data.freePatches<0||data.freePatches>PATCH_FREE||data.patchPrice!==PATCH_PRICE))throw Error('PATCH交換情報を確認できません');
+  cardWallet={chips:data.chips,price:data.price,owned:[...new Set(data.owned)],...(patchesEnabled?{patches:data.patches,freePatches:data.freePatches,patchPrice:data.patchPrice}:{})};
   return cardWallet;
  }finally{clearTimeout(timer);}
 }
@@ -690,8 +700,8 @@ function readShop(){
  if(!expansionEnabled||!entryEnabled)return Promise.resolve();
  if(shopReadTask)return shopReadTask;
  if(shopBusy)return Promise.resolve();
- const priorOwned=JSON.stringify(cardWallet?.owned??[]);
- shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(cardWallet){cleanCpuDraft();}if(!$('editor').hidden&&priorOwned!==JSON.stringify(cardWallet?.owned??[]))renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
+ const priorOwned=JSON.stringify([cardWallet?.owned??[],cardWallet?.patches??{}]);
+ shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(cardWallet){cleanCpuDraft();}if(!$('editor').hidden&&priorOwned!==JSON.stringify([cardWallet?.owned??[],cardWallet?.patches??{}]))renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
  return shopReadTask;
 }
 function renderShop(){
@@ -707,6 +717,16 @@ function renderShop(){
   item.append(img,el('strong',null,c.name),el('small',null,c.effect),buy);grid.append(item);
  }
  area.append(grid);
+ if(patchesEnabled){
+  area.append(el('h2',null,'PATCH SHOP'),el('p',null,'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIP。'));
+  const gifts=el('p',null,'無料交換 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
+  for(const [id,p] of Object.entries(PATCHES)){
+   const row=el('section','catalog-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
+   const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'無料で受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
+   buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}};
+   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,p.description),buy);area.append(row);
+  }
+ }
 }
 let streakState=null,streakBusy=false,streakMessage='',streakRankAt=0,streakRankBusy=false;
 const ranking=el('section','streak-ranking');ranking.id='streakRanking';ranking.hidden=!streakEnabled;
@@ -903,7 +923,7 @@ function entryAction(mode){
  entryTask=(async()=>{
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
   try{
-   const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-entry',mode,...(previewRules>=4?{clientRulesVersion:4}:{}),...(team?{team}:{})})});
+   const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-entry',mode,...(previewRules>=4?{clientRulesVersion:previewRules}:{}),...(team?{team}:{})})});
    const data=await r.json();
    if(!r.ok)throw Error([401,403].includes(r.status)?'PLAYERでログインしてください':data.error||'通信エラー');
    if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
