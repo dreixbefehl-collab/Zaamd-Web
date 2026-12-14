@@ -1,27 +1,27 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r35';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r35';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r35';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r35';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r35';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r35';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r36';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r36';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r36';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261214-r36';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r36';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r36';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5'].includes(document.body.dataset.fumblezCpuCustomization);
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r35';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r36';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r35';
+document.documentElement.dataset.fumblezUi='20261214-r36';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -307,12 +307,12 @@ function renderEditor(){
    if(canCustomize){const b=el('button','custom-open',s.customization?'CUSTOM ✓':cpuManual?(Object.hasOwn(s,'customization')?'初期性能 ✓':'AUTO 改造'):'CUSTOMIZE');b.type='button';b.dataset.customSlot=String(i);b.onclick=()=>openCustomize(i);summary.append(b);}
    block.append(summary);if(canCustomize&&s.customization)block.append(el('small','custom-attack','攻撃 '+m.attack.join(' / ')));
    if(editorRules()>=5&&cpuManual){
-    const options=[['','AUTO（自動装着）'],['none','装着なし'],...Object.entries(PATCHES).map(([id,p])=>[id,p.name])];
+    const options=[['','AUTO（自動装着）'],['none','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];return [id,p.name]})];
     const picker=select(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
     picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH（CPU無料）',picker);patchField.classList.add('patch-field');block.append(patchField);
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
    }else if(editorRules()>=5&&editing!=='black'){
-    const options=[['','装着なし'],...Object.entries(PATCHES).map(([id,p])=>{const owned=cardWallet?.patches?.[id]??0,used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
+    const options=[['','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];const owned=cardWallet?.patches?.[id]??0,used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=cardWallet?.patches?.[v]??0;if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
     picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField);
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
@@ -338,7 +338,7 @@ let cpuInput=null;
 const patchNotices=new Map();
 function localFrameDelay(frame,speed=battleSpeed()){const fixed=FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
-function patchDetail(e){return e.berserkStarted?'暴走！ 攻撃＋150 / SP＋3':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
+function patchDetail(e){return e.zar?'神はただ一人。 HP '+e.hp+' 完全復活':e.berserkStarted?'暴走！ 攻撃＋150 / SP＋3':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
 const checkpointKey='fumblez.streak.checkpoint.v1';
 function saveCheckpoint(){if(!playbackMatchId)return;try{localStorage.setItem(checkpointKey,JSON.stringify({id:playbackMatchId,cursor:playbackCursor,reduced:playbackReduced,version:PRESENTATION_VERSION}));}catch{}}
@@ -435,7 +435,7 @@ function renderCards(frame){
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
     if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?e.hp:e.amount);
-    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -715,7 +715,7 @@ async function shopRequest(mode,card,extra={}){
   const data=await r.json();
   if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYERでログインしてください':data.error==='insufficient_chips'?'CHIPが足りません':data.error==='insufficient_expect'?'EXPECTが足りません':data.error==='arena_protection'?'通信量保護中です。再試行してください':data.error||'通信エラー');
   if(!Number.isSafeInteger(data.chips)||data.chips<0||!Number.isSafeInteger(data.price)||data.price<=0||!Array.isArray(data.owned)||data.owned.some(id=>!LOCKED_PILOTS.includes(id)))throw Error('交換情報を確認できません');
-  if(patchesEnabled&&(!data.patches||Object.keys(PATCHES).some(id=>!Number.isSafeInteger(data.patches[id])||data.patches[id]<0||data.patches[id]>PATCH_LIMIT)||!Number.isSafeInteger(data.freePatches)||data.freePatches<0||data.freePatches>PATCH_FREE||data.patchPrice!==PATCH_PRICE))throw Error('PATCH交換情報を確認できません');
+  if(patchesEnabled&&(!data.patches||patchIds(previewRules).some(id=>!Number.isSafeInteger(data.patches[id])||data.patches[id]<0||data.patches[id]>PATCH_LIMIT)||!Number.isSafeInteger(data.freePatches)||data.freePatches<0||data.freePatches>PATCH_FREE||data.patchPrice!==PATCH_PRICE))throw Error('PATCH交換情報を確認できません');
   cardWallet={chips:data.chips,price:data.price,...(Number.isSafeInteger(data.expect)&&data.expect>=0?{expect:data.expect}:{}),owned:[...new Set(data.owned)],...(patchesEnabled?{patches:data.patches,freePatches:data.freePatches,patchPrice:data.patchPrice}:{})};
   return cardWallet;
  }finally{clearTimeout(timer);}
@@ -749,7 +749,7 @@ function renderShop(){
   area.append(el('h2',null,'PATCH SHOP'),el('p',null,'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIP。'));
   const gifts=el('p',null,'無料交換 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
   const list=el('div','patch-shop-list');
-  for(const [id,p] of Object.entries(PATCHES)){
+  for(const id of patchIds(previewRules)){const p=PATCHES[id];
    const row=el('section','catalog-card patch-shop-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
    const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'無料で受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
    buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};

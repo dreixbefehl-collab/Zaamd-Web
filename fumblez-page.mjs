@@ -3,7 +3,7 @@ export function fumblezPage(template,requestUrl,{streak=false,expansion=false,ro
  const url=new URL(requestUrl),origin=url.origin,watch=url.pathname==='/fumblez-watch';
  if(!template.includes('<head>')||!template.includes('<body>'))throw Error('fumblez_template_changed');
  const page=template.replace('<head>','<head><base href="'+FUMBLEZ_ASSET_BASE+'">')
-  .replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1"'+(streak?' data-fumblez-streak="1"':'')+(expansion?' data-fumblez-expansion="1"':'')+(royalPairs?' data-fumblez-royal-pairs="1"':'')+(customization?' data-fumblez-customization="1"':'')+(patches?' data-fumblez-patches="1"':'')+(cpuCustomization?' data-fumblez-cpu-customization="'+(cpuCustomization===5?5:cpuCustomization===4?4:cpuCustomization===3?3:cpuCustomization===2?2:1)+'"':'')+'>')
+  .replace('<body>',watch?'<body data-arena-watch="1">':'<body data-arena-entry="1" data-fumblez-menu="1"'+(streak?' data-fumblez-streak="1"':'')+(expansion?' data-fumblez-expansion="1"':'')+(royalPairs?' data-fumblez-royal-pairs="1"':'')+(customization?' data-fumblez-customization="1"':'')+(patches?' data-fumblez-patches="1"':'')+(cpuCustomization?' data-fumblez-cpu-customization="'+(cpuCustomization===6?6:cpuCustomization===5?5:cpuCustomization===4?4:cpuCustomization===3?3:cpuCustomization===2?2:1)+'"':'')+'>')
   .replace('href="../index.html"','href="'+origin+'/rear-home"')
   .replaceAll('href="/arena"','href="'+origin+'/arena"')
   .replaceAll('href="/player"','href="'+origin+'/player"');

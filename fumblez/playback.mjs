@@ -82,7 +82,7 @@ function rollStats(state,frame){
   const carry=continuing?old?.carry??0:frame.additional?(state.dice?.discarded?old?.carry??0:old?.bonus??0):0;
   const count=frame.additional?old?.count??row.length:row.length;
   const base=baseAttack(state.units[id],count),bonus=carry+ones(row,frame.locked[i])*50;
-  stats[id]={count,base,carry,bonus,atk:base+bonus,df:machineStats(state.units[id]).df};
+  stats[id]={count,base,carry,bonus,atk:base+bonus,df:state.units[id].zar?250:machineStats(state.units[id]).df};
  }
  return stats;
 }
@@ -120,7 +120,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[]}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'ability':{
    const old=state.combatStats?.[e.unit],i=state.dice?.units.indexOf(e.unit);
    if(e.pilot==='arts'&&old&&i>=0){
