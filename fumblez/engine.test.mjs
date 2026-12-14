@@ -535,8 +535,9 @@ test('Fumblez spectator capacity and lease renewal do not write on every poll',a
 });
 
 test('cinematic opening, duel, impact and result are paced without changing combat',async()=>{
- const {PRESENTATION_VERSION,introDuration}=await import('./playback.mjs');
- assert.equal(PRESENTATION_VERSION,2);
+ const {PRESENTATION_VERSION,ARENA_PRESENTATION_VERSION,introDuration,arenaFrameDelay}=await import('./playback.mjs');
+ assert.equal(PRESENTATION_VERSION,2);assert.equal(ARENA_PRESENTATION_VERSION,3);
+ for(const [type,ms] of Object.entries({patch:800,form:1000,'form-break':1100,'form-clash':900})){const f={event:{type},duration:1200};assert.equal(arenaFrameDelay(f,2,3),ms);assert.equal(arenaFrameDelay(f,1,3),ms);assert.equal(arenaFrameDelay(f,2,2),600);assert.equal(arenaFrameDelay({...f,duration:0},2,3),0);}
  const duration=xs=>xs.reduce((n,x)=>n+x.duration,0);
  const opening=[...openingFrames({version:2})];
  assert.equal(duration(opening),introDuration(2));assert.equal(introDuration(2),9100);
@@ -559,12 +560,12 @@ test('cinematic opening, duel, impact and result are paced without changing comb
  assert.deepEqual(frameSounds({kind:'event',event:{type:'attack'}},null),['attack']);
  const pair={white:{owner:'white',team:m.configs.white},black:{owner:'black',team:m.configs.black}};
  const stored=buildFumblezMatch({id:'00000000-0000-4000-8000-000000000001',pair,seed:42,now:1000000,players:[]});
- assert.equal(stored.presentationVersion,2);assert.equal(stored.introAt-stored.startedAt,4550);assert.equal(stored.playbackSpeed,2);
+ assert.equal(stored.presentationVersion,3);assert.equal(stored.introAt-stored.startedAt,4550);assert.equal(stored.playbackSpeed,2);
  assert.equal(stored.startsAt-stored.introAt,30000);
- assert.equal(publicFumblezMatch(stored,stored.startedAt).presentationVersion,2);
+ assert.equal(publicFumblezMatch(stored,stored.startedAt).presentationVersion,3);
  assert.equal(stored.timeline.length,simulate(pair.black.team,pair.white.team,{seed:42}).events.length);
- const expected=[...frames(simulate(pair.black.team,pair.white.team,{seed:42}),{version:2})];
- assert.equal(stored.finishAt-stored.startsAt,(duration(expected)+1800)/2);
+ const expected=[...frames(simulate(pair.black.team,pair.white.team,{seed:42}),{version:3})];
+ assert.equal(stored.finishAt-stored.startsAt,expected.reduce((n,f)=>n+arenaFrameDelay(f,2,3),0)+900);
  assert.equal(publicFumblezMatch(stored,stored.startedAt).playbackSpeed,2);
  const old={...stored};delete old.presentationVersion;delete old.playbackSpeed;
  assert.equal(publicFumblezMatch(old,old.startedAt).presentationVersion,1);assert.equal(publicFumblezMatch(old,old.startedAt).playbackSpeed,1);

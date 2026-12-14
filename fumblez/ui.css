@@ -288,3 +288,5 @@ body:has(#fumblezMenu:not([hidden])) #app>header>a{display:none}
 .card-cell .patch-notice{position:absolute;z-index:5;left:1px;right:1px;top:19%;white-space:pre-line;text-align:center;font-size:clamp(10px,3vw,15px);font-weight:950;line-height:1.2;overflow-wrap:anywhere;color:#d2f6ff;background:#10263aee;border:1px solid #8de9ff;border-radius:3px;padding:3px 1px;pointer-events:none;text-shadow:0 1px 2px #000}
 .card-cell .patch-notice[hidden]{display:none}
 .battle-announcement[data-kind=patch]{color:#b9eaff;border-block:1px solid #99dcff88;font-size:clamp(17px,5.6vw,30px)}
+
+.spectating .teams strong{min-width:0;display:flex;align-items:center;justify-content:center;gap:4px}.watch-profile-icon{width:22px;height:22px;flex:0 0 22px;object-fit:contain;border-radius:4px}.watch-profile-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

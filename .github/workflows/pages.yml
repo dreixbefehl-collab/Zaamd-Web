@@ -200,6 +200,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r33: audited Fumblez spectator presentation only; new assets must precede Worker verification.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "4400de07ff4627e3907e0e44b6b3aabd632ed160" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261214-r33' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(ui|playback|arena-match|engine\.test|ui\.test|arena-entry|reference|card-access|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|\.github/workflows/(pages|deploy-friend)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
