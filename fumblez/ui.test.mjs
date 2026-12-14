@@ -15,6 +15,24 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true});
 try{
+test('ZAR HP stays readable on both card backgrounds and preserves damage red',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640}});
+ try{
+  await page.goto(base+'/index.html');
+  const result=await page.evaluate(()=>{
+   const luminance=rgb=>rgb.match(/[0-9.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+   return ['white','black'].map(side=>{
+    const card=document.createElement('div');card.className='card-cell '+side+' zar-awakened';const hp=document.createElement('span');hp.className='hp';hp.textContent='HP 600';card.append(hp);document.body.append(card);
+    const a=getComputedStyle(hp).color,b=getComputedStyle(card).backgroundColor,ls=[luminance(a),luminance(b)].sort((x,y)=>y-x);
+    card.classList.add('hp-loss');const loss=getComputedStyle(hp).color;card.remove();
+    return {side,color:a,contrast:(ls[0]+.05)/(ls[1]+.05),loss};
+   });
+  });
+  assert.equal(result[0].color,'rgb(98, 66, 0)');assert.equal(result[1].color,'rgb(255, 227, 151)');
+  assert.ok(result.every(r=>r.contrast>=4.5),JSON.stringify(result));
+  assert.equal(result[0].loss,'rgb(157, 22, 22)');assert.equal(result[1].loss,'rgb(255, 85, 85)');
+ }finally{await page.close();}
+});
 test('all 22 original cards decode at exact size and battle loads original images',{skip:!existsSync(resolve(root,'cards/manifest.json'))},async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'no-preference'});
  try{
@@ -947,7 +965,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261214-r36')versioned.add(name);
+   if(url.searchParams.get('v')==='20261214-r37')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -955,7 +973,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r36');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r37');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
