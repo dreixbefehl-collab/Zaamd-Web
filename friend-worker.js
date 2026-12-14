@@ -177,7 +177,7 @@ export class FriendRoom extends DurableObject {
             const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false);
             if(!actor)return {status:403,body:{error:'forbidden'}};
             if(['exchange','patch-exchange'].includes(input.input.mode)){const {cap}=await readArenaPressure(tx,now);if(cap===0)return {status:429,body:{error:'arena_protection'}};}
-            return cardShopRequest(tx,PLAYER_KEY,players,actor,input.input,{patches:fumblezPatchesEnabled(this.env)});
+            return cardShopRequest(tx,PLAYER_KEY,players,actor,input.input,{patches:fumblezPatchesEnabled(this.env),rulesVersion:fumblezRulesVersion(this.env)});
           });
           return json(result.body,result.status);
         }
@@ -873,7 +873,7 @@ export default {
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&["/fumblez","/fumblez-watch"].includes(path)){
       if(!fumblezEnabled(env))return json({error:'not_found'},404);
-      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env),customization:fumblezCustomizationEnabled(env),patches:fumblezPatchesEnabled(env),cpuCustomization:fumblezCpuCustomizationEnabled(env)?(fumblezRulesVersion(env)>=10?5:fumblezRulesVersion(env)>=9?4:fumblezRulesVersion(env)>=8?3:fumblezRulesVersion(env)>=7?2:1):false});
+      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env),customization:fumblezCustomizationEnabled(env),patches:fumblezPatchesEnabled(env),cpuCustomization:fumblezCpuCustomizationEnabled(env)?(fumblezRulesVersion(env)>=11?6:fumblezRulesVersion(env)>=10?5:fumblezRulesVersion(env)>=9?4:fumblezRulesVersion(env)>=8?3:fumblezRulesVersion(env)>=7?2:1):false});
       return presencePage(request,env,page,headers);
     }
     if(request.method==="GET"&&path==="/arena"){

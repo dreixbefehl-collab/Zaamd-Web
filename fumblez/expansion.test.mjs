@@ -346,13 +346,13 @@ test('v4 server protects old streak replay and validates player entry, ranked re
 
 test('v5 patch engine fires all ten effects, preserves unpatched combat and consumes once-per-battle effects only once',async()=>{
  const {PATCHES,validatePatches}=await import('./engine.mjs');
- assert.equal(Object.keys(PATCHES).length,10);
+ assert.equal(Object.keys(PATCHES).filter(id=>id!=='zar').length,10);
  const slots=['emperor','knight','guard','king'].map(machine=>({machine,patch:'booster'}));
  assert.throws(()=>validatePatches(slots,{rulesVersion:5,allowPatches:true,ownedPatches:{booster:3}}),/unowned_patch/);
  assert.throws(()=>completeTeam(slots,seededRandom(1),{rulesVersion:4,allowPatches:true}),/invalid_patch/);
  assert.throws(()=>completeTeam(slots,seededRandom(1),{rulesVersion:5}),/invalid_patch/);
  for(let seed=1;seed<=40;seed++)assert.deepEqual(simulate([],[],{seed,rulesVersion:5}),simulate([],[],{seed,rulesVersion:4}));
- for(const patch of Object.keys(PATCHES)){
+ for(const patch of Object.keys(PATCHES).filter(id=>id!=='zar')){
   let fired=0;
   for(let seed=1;seed<=50;seed++){
    const m=simulate([],slots.map(s=>({...s,patch})),{seed,rulesVersion:5,whiteAllowPatches:true});
@@ -465,7 +465,7 @@ test('CPU customization: legal budget, caps, seeded variety and strong dice choi
   assert.ok(result.configs.white.every(x=>!x.patch&&!x.customization));
   for(const x of result.configs.black)seen.add(x.patch);
  }
- assert.equal(seen.size,Object.keys(PATCHES).length);
+ assert.equal(seen.size,Object.keys(PATCHES).filter(id=>id!=='zar').length);
  const fixed=simulate([{machine:'king',dice:[0,10,0]}],[],{seed:1,rulesVersion:6,blackAutoCustomize:true});
  assert.deepEqual(fixed.configs.black[0].dice,[0,10,0]);
  assert.throws(()=>simulate([],[],{seed:1,rulesVersion:4,blackAutoCustomize:true}));
@@ -774,4 +774,22 @@ test('v10 Berserker activates once at surviving HP <=200, persists through heali
  }
  assert.ok(activations>0&&healed>0&&boostAfterHeal>0&&randomized>0);
  assert.match(patchDescription('berserker',9),/HP100/);assert.match(patchDescription('berserker',10),/HP200.*解除されない/);
+});
+
+
+test('v11 ZAR sacrifice, revival and AVENGER four stages',async()=>{
+ const {simulate,patchIds,validatePatches}=await import('./engine.mjs');
+ assert.equal(patchIds(10).includes('zar'),false);assert.equal(patchIds(11).includes('zar'),true);
+ assert.throws(()=>validatePatches([{machine:'knight',patch:'zar'}],{rulesVersion:10,allowPatches:true}),/invalid_patch/);
+ const k={machine:'knight',forms:[0,0,10],formDice:[[0,0,10],[10,0,0],[0,10,0]],target:[1,0,2,3],patch:'zar',customization:{attack:[-250,-300,-50],hp:0,sp:6,df:0}};
+ const w=[{...k,pilot:'bull_alt'},{...k,pilot:'kur'},{machine:'emperor',pilot:'codename1',patch:'avenger',dice:[10,0,0],customization:{attack:[-50,-300,-350],hp:0,sp:5,df:200}},{machine:'emperor',pilot:'emperor_alt',patch:'zar',dice:[5,5,0],customization:{attack:[100,-50,-350],hp:0,sp:2,df:0}}];
+ let awaken=0,stage4=0;
+ for(let seed=1;seed<=200;seed++){
+  const m=simulate([],w,{seed,rulesVersion:11,whiteAllowPatches:true,whiteAllowCustomization:true,blackAutoCustomize:true});
+  const a=m.events.filter(e=>e.type==='patch'&&e.zar&&e.unit.startsWith('white:'));
+  assert.ok(a.length<=1);
+  if(a.length){awaken++;const z=a[0];assert.equal(z.sacrificed.length,2);assert.equal(z.attack,150);assert.equal(z.sp,5);assert.equal(z.df,250);assert.equal(z.hp,z.unit==='white:3'?600:700);assert.deepEqual(z.lostForms,[]);for(const id of z.sacrificed)assert.ok(m.events.some(e=>e.type==='destroy'&&e.unit===id&&e.sacrifice));}
+  if(m.events.some(e=>e.type==='attack'&&e.from==='white:2'&&e.patchAttack===200))stage4++;
+ }
+ assert.ok(awaken>0);assert.ok(stage4>0);
 });
