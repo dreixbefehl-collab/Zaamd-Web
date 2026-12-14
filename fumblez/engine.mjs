@@ -36,12 +36,13 @@ export const CUSTOM_RULES_VERSION=4;
 const royalMachines=['knight','king','emperor'];
 const selfDamagePilots=new Set(EXPANSION_PILOTS);
 export const KNIGHT_ATTACK = [[250,300,350],[350,300,250],[250,350,300]];
+// For Knight, deltas follow the printed base attack (250/300/350), not dice count.
 // Signed attack changes are measured in 50-point steps. HP/SP are increases
 // only. Each point transferred must be paid for from the original attacks.
 export function attackFloors(machine){
  const m=Object.hasOwn(ALL_MACHINES,machine)?ALL_MACHINES[machine]:null;
  if(!m)throw Error('invalid_machine');
- return machine==='knight'?[0,1,2].map(i=>Math.min(...KNIGHT_ATTACK.map(a=>a[i]))):m.attack.slice();
+ return machine==='knight'?KNIGHT_ATTACK[0].slice():m.attack.slice();
 }
 export function normalizeCustomization(machine,value){
  if(value==null)return null;
@@ -54,7 +55,7 @@ export function normalizeCustomization(machine,value){
 export function machineStats(unit,form=unit.form??1){
  const m=ALL_MACHINES[unit.machine],c=unit.customization;
  const attack=unit.machine==='knight'?KNIGHT_ATTACK[form-1]:m.attack;
- return {hp:m.hp+(c?.hp??0),df:m.df,sp:m.sp+(c?.sp??0),attack:c?attack.map((n,i)=>n+c.attack[i]):attack};
+ return {hp:m.hp+(c?.hp??0),df:m.df,sp:m.sp+(c?.sp??0),attack:c?attack.map((n,i)=>n+c.attack[unit.machine==='knight'?KNIGHT_ATTACK[0].indexOf(n):i]):attack};
 }
 export function seededRandom(seed) {
   let n=seed>>>0;
