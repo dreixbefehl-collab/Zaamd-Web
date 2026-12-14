@@ -44,18 +44,23 @@ export function attackFloors(machine){
  if(!m)throw Error('invalid_machine');
  return machine==='knight'?KNIGHT_ATTACK[0].slice():m.attack.slice();
 }
+export const CUSTOM_ATTACK_CAP=400,CUSTOM_DF_CAP=250;
+// Negative attack deltas refund face value; positive deltas cost twice their value.
+export function customizationBudget(c){
+ return -c.attack.reduce((n,v)=>n+(v>0?2*v:v),0)-c.hp*2-c.sp*100-c.df;
+}
 export function normalizeCustomization(machine,value){
  if(value==null)return null;
- if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||!['attack','hp','sp'].every(k=>Object.hasOwn(value,k)))throw Error('invalid_customization');
- const floors=attackFloors(machine),{attack,hp,sp}=value;
- if(!Array.isArray(attack)||attack.length!==3||!attack.every((n,i)=>Number.isSafeInteger(n)&&n%50===0&&n>=-floors[i]&&n<=1500)||!Number.isSafeInteger(hp)||hp<0||hp>750||hp%50!==0||!Number.isSafeInteger(sp)||sp<0||sp>15)throw Error('invalid_customization');
- if(attack.reduce((n,v)=>n+v,0)+hp*2+sp*100!==0)throw Error('invalid_customization_budget');
- return hp||sp||attack.some(Boolean)?{attack:attack.slice(),hp,sp}:null;
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==4||!['attack','hp','sp','df'].every(k=>Object.hasOwn(value,k)))throw Error('invalid_customization');
+ const floors=attackFloors(machine),{attack,hp,sp,df}=value;
+ if(!Array.isArray(attack)||attack.length!==3||!attack.every((n,i)=>Number.isSafeInteger(n)&&n%50===0&&n>=-floors[i]&&n<=CUSTOM_ATTACK_CAP-floors[i])||!Number.isSafeInteger(hp)||hp<0||hp>750||hp%50!==0||!Number.isSafeInteger(sp)||sp<0||sp>15||!Number.isSafeInteger(df)||df<0||df%50!==0||df>CUSTOM_DF_CAP-ALL_MACHINES[machine].df)throw Error('invalid_customization');
+ if(customizationBudget(value)!==0)throw Error('invalid_customization_budget');
+ return hp||sp||df||attack.some(Boolean)?{attack:attack.slice(),hp,sp,df}:null;
 }
 export function machineStats(unit,form=unit.form??1){
  const m=ALL_MACHINES[unit.machine],c=unit.customization;
  const attack=unit.machine==='knight'?KNIGHT_ATTACK[form-1]:m.attack;
- return {hp:m.hp+(c?.hp??0),df:m.df,sp:m.sp+(c?.sp??0),attack:c?attack.map((n,i)=>n+c.attack[unit.machine==='knight'?KNIGHT_ATTACK[0].indexOf(n):i]):attack};
+ return {hp:m.hp+(c?.hp??0),df:m.df+(c?.df??0),sp:m.sp+(c?.sp??0),attack:c?attack.map((n,i)=>n+c.attack[unit.machine==='knight'?KNIGHT_ATTACK[0].indexOf(n):i]):attack};
 }
 export function seededRandom(seed) {
   let n=seed>>>0;
@@ -154,7 +159,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const emit=(type,data={})=>events.push({type,...data});
   const active=u=>sources(teams[u.side],u.slot);
   const alive=u=>u.hp>0;
-  const df=u=>ALL_MACHINES[u.machine].df+(has(active(u),'gil')?50:0);
+  const df=u=>machineStats(u).df+(has(active(u),'gil')?50:0);
   if(expanded)for(const u of all)if(has(active(u),'traam'))u.hp+=50;
   let decidedWinner=null;
   const result=()=>decidedWinner??(!teams.black.some(alive)?'white':!teams.white.some(alive)?'black':null);
