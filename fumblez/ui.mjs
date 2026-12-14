@@ -86,6 +86,53 @@ const blank=()=>Array.from({length:4},()=>({}));
 const key=expansionPreview?'fumblez.cpu.drafts.preview.v2':'fumblez.cpu.drafts.v1';
 let drafts={black:blank(),white:blank(),arena:blank(),streak:blank()},editing='white';
 try{const saved=JSON.parse(localStorage.getItem(key));if(['black','white'].every(s=>Array.isArray(saved?.[s])&&saved[s].length===4&&saved[s].every(x=>x&&typeof x==='object'&&!Array.isArray(x))))drafts={black:saved.black,white:saved.white,arena:blank(),streak:blank()};}catch{}
+// Last explicitly configured valid allocation per machine. Share player
+// presets across CPU/ARENA/streak editors, but keep the CPU opponent separate.
+const diceMemoryKey='fumblez.machine-dice-memory.v1';
+const diceMemory={player:Object.create(null),cpu:Object.create(null)};
+const validRemembered=v=>v===null||Array.isArray(v)&&v.length===3&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&v.reduce((a,b)=>a+b,0)===10;
+const memorySide=side=>side==='black'?'cpu':'player';
+try{
+ const saved=JSON.parse(localStorage.getItem(diceMemoryKey));
+ for(const side of ['player','cpu'])for(const [machine,entry] of Object.entries(saved?.[side]??{})){
+  if(!Object.hasOwn(MACHINES,machine)||!entry||typeof entry!=='object')continue;
+  const record={};
+  for(const name of machine==='knight'?['forms','form0','form1','form2']:['dice'])if(Object.hasOwn(entry,name)&&validRemembered(entry[name]))record[name]=structuredClone(entry[name]);
+  if(Object.keys(record).length)diceMemory[side][machine]=record;
+ }
+}catch{}
+function writeDiceMemory(){try{localStorage.setItem(diceMemoryKey,JSON.stringify(diceMemory));}catch{}}
+function rememberDice(side,slot,field,value,{onlyMissing=false}={}){
+ if(!Object.hasOwn(MACHINES,slot.machine)||!validRemembered(value))return;
+ if(!(slot.machine==='knight'?['forms','form0','form1','form2']:['dice']).includes(field))return;
+ const table=diceMemory[memorySide(side)],record=table[slot.machine]??(table[slot.machine]={});
+ if(onlyMissing&&Object.hasOwn(record,field))return;
+ record[field]=structuredClone(value);writeDiceMemory();
+}
+function seedDiceMemory(side,team){
+ // Migration only: never overwrite a more recently edited preset with a
+ // previously saved, imported or in-progress challenge lineup.
+ for(const slot of team){
+  if(slot.machine==='knight'){
+   if(slot.forms!=null)rememberDice(side,slot,'forms',slot.forms,{onlyMissing:true});
+   for(let j=0;j<3;j++)if(slot.formDice?.[j]!=null)rememberDice(side,slot,'form'+j,slot.formDice[j],{onlyMissing:true});
+  }else if(slot.dice!=null)rememberDice(side,slot,'dice',slot.dice,{onlyMissing:true});
+ }
+}
+seedDiceMemory('white',drafts.white);seedDiceMemory('black',drafts.black);
+function changeMachine(side,slot,id){
+ if((slot.machine??'')===id)return;
+ // Remembered settings are machine-specific, not position-specific.
+ delete slot.customization;delete slot.dice;delete slot.forms;delete slot.formDice;
+ if(!id){delete slot.machine;return;}
+ slot.machine=id;
+ const preset=diceMemory[memorySide(side)][id];
+ if(!preset)return;
+ if(id==='knight'){
+  if(Object.hasOwn(preset,'forms'))slot.forms=structuredClone(preset.forms);
+  if([0,1,2].some(j=>Object.hasOwn(preset,'form'+j)))slot.formDice=[0,1,2].map(j=>structuredClone(preset['form'+j]??null));
+ }else if(Object.hasOwn(preset,'dice'))slot.dice=structuredClone(preset.dice);
+}
 const cleanCpuDraft=()=>{for(const slot of drafts.black)delete slot.customization;if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
 const save=()=>{if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
@@ -138,8 +185,8 @@ function choosePicker(id){
  const ctx=pickerContext;if(!ctx||editing!==ctx.team)return;
  if(id&&!pickerOptions(ctx.prop,ctx.index).some(o=>o.id===id&&!o.disabled))return;
  const s=drafts[ctx.team][ctx.index];
- if(ctx.prop==='machine'&&s.machine!==id)delete s.customization;
- if(id)s[ctx.prop]=id;else delete s[ctx.prop];
+ if(ctx.prop==='machine')changeMachine(ctx.team,s,id);
+ else if(id)s[ctx.prop]=id;else delete s[ctx.prop];
  pickerDialog.close();save();renderEditor();
  document.querySelector('[data-pick-slot="'+ctx.index+'"][data-pick-kind="'+ctx.prop+'"]')?.focus({preventScroll:true});
 }
@@ -208,13 +255,13 @@ function openCustomize(index){
 }
 function renderEditor(){
  $('cardPickerMode').setAttribute('aria-pressed',String(pickerMode==='cards'));$('simplePickerMode').setAttribute('aria-pressed',String(pickerMode==='simple'));
- const team=drafts[editing];$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
+ const team=drafts[editing];if(!(editing==='streak'&&streakState?.team))seedDiceMemory(editing,team);$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
  $('slots').replaceChildren();setError('');
  team.forEach((s,i)=>{
   const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
   for(const [prop,names,title] of [['machine',M,'機体'],['pilot',P,'パイロット']]){
    const choices=[['','RANDOM'],...pickerOptions(prop,i).map(o=>[o.id,o.locked?o.name+'（未交換）':o.limit>1?o.name+'（'+(o.used+(o.selected?1:0))+'/'+o.limit+'）':o.name,o.disabled])];
-   const picker=select(choices,s[prop],value=>{if(value&&!pickerOptions(prop,i).some(o=>o.id===value&&!o.disabled)){renderEditor();return;}if(prop==='machine'&&s.machine!==value)delete s.customization;if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
+   const picker=select(choices,s[prop],value=>{if(value&&!pickerOptions(prop,i).some(o=>o.id===value&&!o.disabled)){renderEditor();return;}if(prop==='machine')changeMachine(editing,s,value);else if(value)s[prop]=value;else delete s[prop];save();renderEditor();});
    if(pickerMode==='simple')block.append(field(title,picker));
    else{
     const pick=el('button','slot-card-picker');pick.type='button';pick.dataset.pickSlot=String(i);pick.dataset.pickKind=prop;
@@ -234,10 +281,10 @@ function renderEditor(){
   const details=el('details');details.append(el('summary',null,'戦闘設定'));
   const targets=[['','RANDOM'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];
   details.append(field('攻撃対象の優先順位',select(targets,s.target?.join(','),v=>{s.target=v?v.split(',').map(Number):null;save();})));
-  if(s.machine!=='knight')details.append(allocationEditor('通常ダイス配分',s.dice,v=>{s.dice=v;save();}));
+  if(s.machine!=='knight')details.append(allocationEditor('通常ダイス配分',s.dice,v=>{s.dice=v;rememberDice(editing,s,'dice',v);save();}));
   if(!s.machine||s.machine==='knight'){
-   details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;save();},['壱式','弐式','参式']));
-   ['壱式','弐式','参式'].forEach((name,j)=>details.append(allocationEditor(name+' ダイス配分',s.formDice?.[j],v=>{s.formDice??=[null,null,null];s.formDice[j]=v;save();})));
+   details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;rememberDice(editing,s,'forms',v);save();},['壱式','弐式','参式']));
+   ['壱式','弐式','参式'].forEach((name,j)=>details.append(allocationEditor(name+' ダイス配分',s.formDice?.[j],v=>{s.formDice??=[null,null,null];s.formDice[j]=v;rememberDice(editing,s,'form'+j,v);save();})));
   }
   block.append(details);$('slots').append(block);
  });
