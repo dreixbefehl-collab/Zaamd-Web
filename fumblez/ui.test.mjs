@@ -916,7 +916,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261214-r25')versioned.add(name);
+   if(url.searchParams.get('v')==='20261214-r26')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -924,7 +924,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r25');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r26');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1294,7 +1294,7 @@ test('v5 patch shop shows four gifts and equips only owned copies, without touch
   const template=await readFile(resolve(root,'index.html'),'utf8');
   await page.route(base+'/patch-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1">')}));
   await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();if(q.action==='fumblez-shop'){if(q.mode==='patch-exchange'){assert.equal(q.expectedCount,wallet.patches[q.card]);wallet.patches[q.card]++;if(q.free)wallet.freePatches--;else wallet.chips-=50;}return r.fulfill({json:wallet});}return r.fulfill({json:{top:[]}});});
-  await page.goto(base+'/patch-preview');await page.locator('#menuShop').click();
+  await page.goto(base+'/patch-preview');await page.locator('#menuPatchShop').click();
   await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('4 / 4'));
   await page.locator('[data-shop-patch="booster"]').click();
   await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('3 / 4'));
