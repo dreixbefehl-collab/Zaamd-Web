@@ -50,7 +50,7 @@ export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
-  if(rulesVersion<PATCH_RULES_VERSION||!allowPatches||!s.machine||!Object.hasOwn(PATCHES,s.patch))throw Error('invalid_patch');
+  if(rulesVersion<PATCH_RULES_VERSION||!allowPatches||!s.machine||typeof s.patch!=='string'||!Object.hasOwn(PATCHES,s.patch))throw Error('invalid_patch');
   counts[s.patch]=(counts[s.patch]??0)+1;
   if(counts[s.patch]>PATCH_LIMIT||ownedPatches!==null&&counts[s.patch]>(ownedPatches[s.patch]??0))throw Error('unowned_patch');
  }
@@ -188,7 +188,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const berserk=u=>isPatch(u,'berserker')&&u.hp>0&&u.hp<=100;
   const avenger=u=>isPatch(u,'avenger')?lostAllies(u):0;
   const speedDelta=u=>(berserk(u)?3:0)+avenger(u);
-  const patchPriority=(a,b)=>machineStats(b).sp+speedDelta(b)-machineStats(a).sp-speedDelta(a)||priority(a,b);
+  const patchPriority=(a,b)=>machineStats(b).sp+speedDelta(b)-machineStats(a).sp-speedDelta(a)||a.slot-b.slot||(a.side==='white'?0:1)-(b.side==='white'?0:1);
   const booster=new Set();
   const emit=(type,data={})=>events.push({type,...data});
   const active=u=>sources(teams[u.side],u.slot);
@@ -240,7 +240,11 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const rollEffects=(pair,raw,bonus,additional=false)=>{
     const [a,b]=pair, present=raw.map(x=>x!==null);
     let values=raw.map((x,i)=>x===null?null:transform(x,active(pair[i]),active(pair[1-i])));
-    if(patched)for(let i=0;i<2;i++)if(values[i]?.includes(6)&&isPatch(pair[i],'reboot')&&!ps(pair[i]).used){ps(pair[i]).used=true;firePatch(pair[i],{discarded:raw[i].slice(),additional});raw[i]=roll(raw[i].length);values[i]=transform(raw[i],active(pair[i]),active(pair[1-i]));}
+    const rebootIndices=patched?[0,1].filter(i=>values[i]?.includes(6)&&isPatch(pair[i],'reboot')&&!ps(pair[i]).used):[];
+    if(rebootIndices.length){
+     emit('roll',{units:pair.map(u=>u.id),raw:raw.map(row=>row?.slice()??null),values:values.map(row=>row?.slice()??null),additional,discarded:true});
+     for(const i of rebootIndices){ps(pair[i]).used=true;firePatch(pair[i],{discarded:raw[i].slice(),additional});raw[i]=roll(raw[i].length);values[i]=transform(raw[i],active(pair[i]),active(pair[1-i]));}
+    }
     emit('roll',{units:pair.map(u=>u.id),raw,values,additional});
     // Conversion triggers use the original faces, never an already converted face.
     const conversions=[];
