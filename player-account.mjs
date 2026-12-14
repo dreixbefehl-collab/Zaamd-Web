@@ -67,12 +67,27 @@ export function chipFields(p){
  return {chips:Number.isSafeInteger(p.chips)&&p.chips>=0?p.chips:0,ownedIcons:PROFILE_ICONS.filter(icon=>Array.isArray(p.ownedIcons)&&p.ownedIcons.includes(icon))};
 }
 export function canEquipIcon(p,icon){return icon==='guest'||chipFields(p).ownedIcons.includes(icon)}
-export function exchangeIcon(p,icon){
+// Shop prices are always derived server-side from the canonical CHIP price.
+// EXPECT is an alternative purchase currency, never convertible to CHIP.
+export const EXPECT_SHOP_RATIO=5;
+export const expectPrice=chipPrice=>Math.ceil(chipPrice/EXPECT_SHOP_RATIO);
+export const expectBalance=p=>Number.isSafeInteger(p?.expect)&&p.expect>=0?p.expect:0;
+export const validShopCurrency=currency=>currency==='CHIP'||currency==='EXPECT';
+export function spendShopPrice(p,chipPrice,currency='CHIP'){
+ if(!validShopCurrency(currency)||!Number.isSafeInteger(chipPrice)||chipPrice<0)return 'invalid_currency';
+ if(chipPrice===0)return null;
+ const key=currency==='EXPECT'?'expect':'chips',cost=currency==='EXPECT'?expectPrice(chipPrice):chipPrice;
+ const balance=key==='expect'?expectBalance(p):chipFields(p).chips;
+ if(balance<cost)return key==='expect'?'insufficient_expect':'insufficient_chips';
+ p[key]=balance-cost;return null;
+}
+export function exchangeIcon(p,icon,currency='CHIP'){
+ if(!validShopCurrency(currency))return 'invalid_currency';
  if(!PROFILE_ICONS.includes(icon))return 'invalid_profile';
- const {chips,ownedIcons}=chipFields(p);
+ const {ownedIcons}=chipFields(p);
  if(ownedIcons.includes(icon))return null;
- if(chips<ICON_PRICE)return 'insufficient_chips';
- p.chips=chips-ICON_PRICE;p.ownedIcons=[...ownedIcons,icon];return null;
+ const error=spendShopPrice(p,ICON_PRICE,currency);if(error)return error;
+ p.ownedIcons=[...ownedIcons,icon];return null;
 }
 export const chipMonth=now=>new Date(now+9*3600000).toISOString().slice(0,7);
 export function monthlyChipCount(p,now){return p.monthlyChip?.month===chipMonth(now)&&Number.isSafeInteger(p.monthlyChip.earned)&&p.monthlyChip.earned>=0?p.monthlyChip.earned:0}

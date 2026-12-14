@@ -14,7 +14,7 @@ export class FriendRoom extends BaseRoom {
  async fetch(request){
   if(new URL(request.url).pathname==='/__shop-fixture'){
    return this.ctx.blockConcurrencyWhile(async()=>{
-    await this.ctx.storage.transaction(async tx=>{const players=await tx.get('players-v2');const p=players.find(p=>p.name==='交換検証');if(!p)throw Error('missing fixture');p.chips=200;await tx.put('players-v2',players);});
+    await this.ctx.storage.transaction(async tx=>{const players=await tx.get('players-v2');const p=players.find(p=>p.name==='交換検証');if(!p)throw Error('missing fixture');p.chips=200;p.expect=100;await tx.put('players-v2',players);});
     return Response.json({ok:true});
    });
   }
@@ -104,6 +104,29 @@ try{
   assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:4},owner)).body.error,'upgrade_required');
   await good(streak(owner,'end'));
  }
+ // All payments use the real authenticated endpoints with independent balances.
+ const balance=async()=>{const p=(await good(post('/account-api/profile',{},owner))).body.player;return [p.chips,p.expect];};
+ const startChips=rulesVersion===5?80:130;
+ assert.deepEqual(await balance(),[startChips,100]);
+ const icons=await Promise.all([post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},owner),post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},owner)]);
+ for(const r of icons)assert.equal(r.status,200);
+ assert.deepEqual(await balance(),[startChips,97]);
+ await good(post('/rear-background',{action:'exchange',id:'vault',currency:'EXPECT'},owner));
+ await good(post('/rear-background',{action:'exchange',id:'hangar',currency:'EXPECT'},owner));
+ assert.deepEqual(await balance(),[startChips,61]);
+ const selected=[{question:'dream',answer:5},{question:'reason',answer:7}];
+ await good(post('/rear-qa',{action:'save',selected,maxCost:15,currency:'EXPECT'},owner));
+ await good(post('/rear-qa',{action:'save',selected,maxCost:15,currency:'EXPECT'},owner));
+ assert.deepEqual(await balance(),[startChips,58]);
+ await good(shop(owner,'exchange','bull_alt',{currency:'EXPECT'}));
+ assert.deepEqual(await balance(),[startChips,38]);
+ if(rulesVersion===5){
+  const req=()=>shop(owner,'patch-exchange','booster',{expectedCount:2,free:false,currency:'EXPECT'});
+  const both=await Promise.all([req(),req()]);for(const r of both){assert.equal(r.status,200);assert.equal(r.body.expect,28);assert.equal(r.body.patches.booster,3);}
+  assert.deepEqual(await balance(),[startChips,28]);
+ }
+ assert.equal((await post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},other)).body.error,'insufficient_expect');
+ console.log('Real Worker EXPECT: all shop categories, balances and duplicate requests passed.');
  console.log('Expansion real local Worker: authenticated exchange, concurrent retry, entitlement, CHIP balance, expanded draft and v2 streak passed.');
 }catch(e){console.error(logs);throw e}
 finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});for(const p of [cfg,community,harness])await rm(p,{force:true});}

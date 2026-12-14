@@ -119,7 +119,7 @@ test('CHIP exchange is account-owned, idempotent, and rejects forged prices',asy
  assert.equal((await buy(null,'kur')).status,403);assert.equal((await buy(p,'carly')).status,400);assert.equal((await buy(p,'kur',{price:0})).status,400);
  assert.equal((await buy(p,'kur')).status,200);assert.equal(p.chips,100);assert.ok(allowedPlayerPilots(p).includes('kur'));assert.ok(!allowedPlayerPilots(q).includes('kur'));
  assert.equal((await buy(p,'kur')).status,200);assert.equal(p.chips,100);assert.equal(writes,1);
- assert.equal((await buy(p,'arkin_alt')).status,200);assert.deepEqual(cardWallet(p),{chips:0,owned:['arkin_alt','kur'],price:100});
+ assert.equal((await buy(p,'arkin_alt')).status,200);assert.deepEqual(cardWallet(p),{chips:0,expect:0,owned:['arkin_alt','kur'],price:100});
  assert.equal((await buy(p,'bull_alt')).status,409);assert.equal(writes,2);assert.deepEqual(p.ownedIcons,['king']);assert.equal(p.monthlyChip.earned,300);
 });
 test('v2 streak entitlement and old pending replay are version-stable',async()=>{
@@ -414,4 +414,30 @@ test('v5 patch shop grants exactly four gifts, then charges 50 once per purchase
  assert.equal((await call(other,5,team)).body.error,'unowned_patch');
  assert.equal((await call(actor,4,team)).body.error,'upgrade_required');
  const run=(await call(actor,5,team)).body;assert.equal(run.rulesVersion,5);assert.equal(run.team[0].patch,'booster');
+});
+
+test('EXPECT exchange: all item prices at 5 CHIP per EXPECT, no CHIP or reward ledger mutation',async()=>{
+ const {expectPrice,exchangeIcon,spendShopPrice}=await import('../player-account.mjs');
+ const {changeBackground}=await import('../rear-line-background.mjs');
+ const {saveQA}=await import('../rear-line-qa.mjs');
+ const {cardShopRequest}=await import('./card-shop.mjs');
+ assert.deepEqual([5,10,15,30,50,100,150].map(expectPrice),[1,2,3,6,10,20,30]);
+ const p={id:'p',chips:200,expect:100,ownedIcons:[],monthlyChip:{month:'2026-12',earned:500},expectChipDay:{day:'2026-12-14',used:50}},players=[p];
+ const tx={put:async()=>{}},buy=(mode,card,extra)=>cardShopRequest(tx,'players',players,p,{action:'fumblez-shop',mode,card,...extra},{patches:true});
+ assert.equal(exchangeIcon(p,'king','EXPECT'),null);assert.equal(p.expect,97);
+ assert.equal(exchangeIcon(p,'king','EXPECT'),null);assert.equal(p.expect,97);
+ assert.equal(changeBackground(p,'exchange','vault',true,'EXPECT'),null);assert.equal(p.expect,67);
+ assert.equal(changeBackground(p,'exchange','hangar',true,'EXPECT'),null);assert.equal(p.expect,61);
+ assert.equal(saveQA(p,[{question:'dream',answer:5},{question:'reason',answer:7}],15,'EXPECT'),null);assert.equal(p.expect,58);
+ assert.equal((await buy('exchange','kur',{currency:'EXPECT'})).status,200);assert.equal(p.expect,38);
+ for(const id of ['booster','barrier','reboot','last_stand'])assert.equal((await buy('patch-exchange',id,{expectedCount:0,free:true})).status,200);
+ assert.equal(p.expect,38);
+ assert.equal((await buy('patch-exchange','booster',{expectedCount:1,free:false,currency:'EXPECT'})).status,200);
+ assert.equal(p.expect,28);
+ assert.equal((await buy('patch-exchange','booster',{expectedCount:1,free:false,currency:'CHIP'})).status,200);assert.equal(p.expect,28);
+ assert.equal(p.chips,200);assert.equal(p.monthlyChip.earned,500);assert.equal(p.expectChipDay.used,50);
+ assert.equal(spendShopPrice(p,50,'BOTH'),'invalid_currency');assert.equal(p.chips,200);assert.equal(p.expect,28);
+ const poor={chips:100,expect:2};
+ assert.equal(exchangeIcon(poor,'king','EXPECT'),'insufficient_expect');assert.deepEqual(poor,{chips:100,expect:2});
+ assert.equal(exchangeIcon(poor,'king'),null);assert.equal(poor.chips,85);assert.equal(poor.expect,2);
 });

@@ -1,5 +1,5 @@
 // Original REAR LINE v1.4 question catalog; website prices approved 2026-12-05.
-import {chipFields} from './player-account.mjs';
+import {chipFields,expectBalance,spendShopPrice,validShopCurrency} from './player-account.mjs';
 const premium=Object.freeze({dream:[7,8],reason:[7,9],like:[8,9],dislike:[7,9],role:[7,8,9],self:[8,9],want:[8,9],value:[8,9],motto:[8,9],peace:[7,9]});
 export const QUESTIONS=Object.freeze([
  ['dream','将来の夢','英雄/皇帝/金持ち/平和に暮らす/旅人/隠居/有名人/無職/赤ちゃん/特にない'],
@@ -32,13 +32,13 @@ export function ownedAnswers(p){
 }
 export function qaFields(p){const owned=ownedAnswers(p);return validAnswers(p?.profileQA)?p.profileQA.filter(a=>price(a)===0||owned.includes(key(a))).map(({question,answer})=>({question,answer})):[]}
 export function publicQA(p){return qaFields(p).map(({question,answer})=>{const q=QUESTIONS.find(q=>q.id===question);return {question:q.label,answer:q.answers[answer]}})}
-export function qaEditor(p){return {catalog:QUESTIONS,selected:qaFields(p),max:MAX_QA,chips:chipFields(p).chips,owned:ownedAnswers(p)}}
-export function saveQA(p,selected,maxCost){
+export function qaEditor(p){return {catalog:QUESTIONS,selected:qaFields(p),max:MAX_QA,chips:chipFields(p).chips,expect:expectBalance(p),owned:ownedAnswers(p)}}
+export function saveQA(p,selected,maxCost,currency='CHIP'){
+ if(!validShopCurrency(currency))return 'invalid_currency';
  if(!validAnswers(selected)||!Number.isSafeInteger(maxCost)||maxCost<0||maxCost>MAX_QA*10)return 'invalid_answers';
  const owned=ownedAnswers(p),pending=selected.filter(a=>price(a)>0&&!owned.includes(key(a))),total=pending.reduce((sum,a)=>sum+price(a),0);
  if(total>maxCost)return 'price_changed';
- const {chips}=chipFields(p);
- if(total>chips)return 'insufficient_chips';
- p.chips=chips-total;p.ownedQA=[...owned,...pending.map(key)];p.profileQA=selected.map(({question,answer})=>({question,answer}));
+ const error=spendShopPrice(p,total,currency);if(error)return error;
+ p.ownedQA=[...owned,...pending.map(key)];p.profileQA=selected.map(({question,answer})=>({question,answer}));
  return null;
 }
