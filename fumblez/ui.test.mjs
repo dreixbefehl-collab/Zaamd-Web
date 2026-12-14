@@ -1237,6 +1237,10 @@ test('machine dice memory recalls latest valid presets across slots, picker mode
   await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
   assert.deepEqual(entry.team[0].dice,[0,10,0]);
   await page.locator('#menuBack').click();await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('slots').inert);
+  // WIN STREAK inherits the CPU white draft, which already contains Knight at slot 1.
+  // Release that copy before selecting Knight at slot 0 under the v1 card limit.
+  assert.equal(await slot(1).locator('select').first().inputValue(),'knight');
+  await choose(1,'');
   await choose(0,'knight');await check(0,forms,formLabels,[0,10,0]);await check(0,'参式 ダイス配分',labels,[0,0,10]);
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
