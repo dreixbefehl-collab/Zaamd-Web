@@ -579,3 +579,46 @@ test('v6 LAST STAND revives to exactly 150 HP once, including self damage; AVENG
  assert.ok(revivals>0&&self>0&&external>0&&low>0&&avenger>0&&laterDestroy>0,JSON.stringify({revivals,self,external,low,avenger,laterDestroy}));
  assert.match(patchDescription('last_stand',5),/HP50/);assert.match(patchDescription('last_stand',6),/HP150/);
 });
+
+test('v7 CPU never wastes random rolls on sacrificed attacks; every machine retains a 300+ threat',async()=>{
+ const {strongCpuDiceAllocation,cpuCustomization,machineStats,normalizeCustomization,customizationBudget}=await import('./engine.mjs');
+ for(const machine of Object.keys(ALL_MACHINES))for(let seed=0;seed<150;seed++){
+  const c=cpuCustomization(machine,seededRandom(seed),{strong:true});
+  assert.deepEqual(normalizeCustomization(machine,c),c);assert.equal(customizationBudget(c),0);
+  for(let form=1;form<=(machine==='knight'?3:1);form++){
+   const a=machineStats({machine,customization:c},form).attack,d=strongCpuDiceAllocation(a,seededRandom(seed));
+   assert.ok(Math.max(...a)>=300);assert.equal(d.reduce((x,y)=>x+y,0),10);
+   for(let i=0;i<3;i++){if(d[i])assert.ok(a[i]>=300&&a[i]>=Math.max(...a)-100);for(let j=0;j<3;j++)if(a[i]>a[j])assert.ok(d[i]>=d[j]);}
+  }
+ }
+ assert.deepEqual(strongCpuDiceAllocation([100,250,350],seededRandom(1)),[0,0,10]);
+ assert.deepEqual(strongCpuDiceAllocation([50,100,400],seededRandom(1)),[0,0,10]);
+ const manual=simulate([{machine:'general',dice:[10,0,0]}],[],{seed:42,rulesVersion:7,blackAutoCustomize:true});
+ assert.deepEqual(manual.configs.black[0].dice,[10,0,0]);
+});
+test('v7 vs v6 upgraded CPU: compare 300 identical opponents and zero-damage attacks; fixed independent dice bags',async()=>{
+ const {machineStats}=await import('./engine.mjs');
+ const totals={6:{win:0,zero:0,hits:0},7:{win:0,zero:0,hits:0}};
+ for(let seed=1;seed<=300;seed++){
+  const white=completeTeam([],seededRandom(seed*31),{rulesVersion:6});
+  const black=completeTeam([],seededRandom(seed*13),{rulesVersion:6}).map(({dice,formDice,...u})=>u);
+  for(const v of [6,7]){
+   const m=simulate(black,white,{seed,rulesVersion:v,blackAutoCustomize:true});
+   totals[v].win+=m.winner==='black'?1:0;
+   for(const e of m.events)if(e.type==='attack'&&e.from.startsWith('black:')){totals[v].hits++;if(e.amount===0)totals[v].zero++;}
+   if(v===7){
+    for(const u of m.configs.black)for(let f=1;f<=(u.machine==='knight'?3:1);f++){
+     const a=machineStats(u,f).attack,d=u.machine==='knight'?u.formDice[f-1]:u.dice;
+     assert.ok(d.every((n,i)=>!n||a[i]>=300));
+    }
+    if(seed<=30){
+     const changed=white.map(u=>u.machine==='knight'?{...u,formDice:[[10,0,0],[10,0,0],[10,0,0]]}:{...u,dice:[10,0,0]});
+     const other=simulate(black,changed,{seed,rulesVersion:v,blackAutoCustomize:true});
+     assert.deepEqual(other.configs.black,m.configs.black);
+    }
+   }
+  }
+ }
+ console.log('CPU v6/v7 comparison: '+JSON.stringify(totals));
+ assert.ok(totals[7].zero/totals[7].hits<totals[6].zero/totals[6].hits,JSON.stringify(totals));
+});

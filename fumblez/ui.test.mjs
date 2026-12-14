@@ -916,7 +916,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261214-r28')versioned.add(name);
+   if(url.searchParams.get('v')==='20261214-r29')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -924,7 +924,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r28');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r29');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1354,12 +1354,12 @@ test('EXPECT payment buttons purchase pilots and patches at 5:1, preserve CHIP, 
  }finally{await page.close();}
 });
 
-test('v6 CPU BATTLE generates four upgraded opponents without player purchases',async()=>{
+test('v7 CPU BATTLE generates four upgraded opponents without player purchases',async()=>{
  const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  try{
   const template=await readFile(resolve(root,'index.html'),'utf8');
-  await page.route(base+'/cpu-upgrade-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="1">')}));
+  await page.route(base+'/cpu-upgrade-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="2">')}));
   await page.goto(base+'/cpu-upgrade-preview');
   await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
   await page.waitForFunction(()=>[...document.querySelectorAll('#board .black .card-name')].filter(x=>x.textContent.includes('CUSTOM')).length===4);

@@ -16,5 +16,5 @@ export const fumblezExpansionEnabled=env=>fumblezEnabled(env)&&env.FUMBLEZ_EXPAN
 // Enable v4 only after the client, replay and server have passed integration tests.
 export const fumblezCustomizationEnabled=env=>fumblezExpansionEnabled(env)&&env.FUMBLEZ_CUSTOMIZATION_ENABLED==='1';
 export const fumblezPatchesEnabled=env=>fumblezCustomizationEnabled(env)&&env.FUMBLEZ_PATCHES_ENABLED==='1';
-export const fumblezCpuCustomizationEnabled=env=>fumblezPatchesEnabled(env)&&env.FUMBLEZ_CPU_CUSTOMIZATION_ENABLED==='1';
-export const fumblezRulesVersion=env=>fumblezCpuCustomizationEnabled(env)?6:fumblezPatchesEnabled(env)?5:fumblezCustomizationEnabled(env)?4:fumblezExpansionEnabled(env)?3:1;
+export const fumblezCpuCustomizationEnabled=env=>fumblezPatchesEnabled(env)&&['1','2'].includes(env.FUMBLEZ_CPU_CUSTOMIZATION_ENABLED);
+export const fumblezRulesVersion=env=>fumblezCpuCustomizationEnabled(env)?(env.FUMBLEZ_CPU_CUSTOMIZATION_ENABLED==='2'?7:6):fumblezPatchesEnabled(env)?5:fumblezCustomizationEnabled(env)?4:fumblezExpansionEnabled(env)?3:1;

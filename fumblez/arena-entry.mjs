@@ -12,7 +12,7 @@ function counts(v){
  return v.slice();
 }
 export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInventory=null}={}){
- if(![1,2,3,4,5,6].includes(rulesVersion))throw Error('invalid_rules_version');
+ if(![1,2,3,4,5,6,7].includes(rulesVersion))throw Error('invalid_rules_version');
  const machines=rulesVersion>=2?ALL_MACHINES:MACHINES,pilots=rulesVersion>=2?ALL_PILOTS:PILOTS;
  if(!Array.isArray(input)||input.length!==4)throw Error('invalid_team');
  const team=input.map(s=>{
