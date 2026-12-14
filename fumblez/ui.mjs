@@ -120,12 +120,36 @@ function seedDiceMemory(side,team){
  }
 }
 seedDiceMemory('white',drafts.white);seedDiceMemory('black',drafts.black);
+// Store confirmed player-only customizations independently from the active
+// lineup. A null preset is an intentional reset, not a missing preset.
+const customMemoryKey='fumblez.machine-custom-memory.v1';
+const customMemory=Object.create(null);
+try{
+ const saved=JSON.parse(localStorage.getItem(customMemoryKey));
+ if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [machine,value] of Object.entries(saved)){
+  if(!Object.hasOwn(MACHINES,machine))continue;
+  try{customMemory[machine]=normalizeCustomization(machine,value);}catch{}
+ }
+}catch{}
+function rememberCustomization(side,machine,value,{onlyMissing=false}={}){
+ if(side==='black'||!Object.hasOwn(MACHINES,machine)||onlyMissing&&Object.hasOwn(customMemory,machine))return;
+ try{
+  customMemory[machine]=normalizeCustomization(machine,value);
+  localStorage.setItem(customMemoryKey,JSON.stringify(customMemory));
+ }catch{}
+}
+function seedCustomMemory(side,team){
+ if(!customizationEnabled||side==='black')return;
+ for(const slot of team)if(slot.customization!=null)rememberCustomization(side,slot.machine,slot.customization,{onlyMissing:true});
+}
+seedCustomMemory('white',drafts.white);
 function changeMachine(side,slot,id){
  if((slot.machine??'')===id)return;
  // Remembered settings are machine-specific, not position-specific.
  delete slot.customization;delete slot.dice;delete slot.forms;delete slot.formDice;
  if(!id){delete slot.machine;return;}
  slot.machine=id;
+ if(customizationEnabled&&side!=='black'&&customMemory[id])slot.customization=structuredClone(customMemory[id]);
  const preset=diceMemory[memorySide(side)][id];
  if(!preset)return;
  if(id==='knight'){
@@ -245,7 +269,7 @@ function openCustomize(index){
  row('DF',()=>MACHINES[machine].df+work.df,()=>work.df,()=>work.df>=50,()=>budget()>=50&&MACHINES[machine].df+work.df<CUSTOM_DF_CAP,()=>work.df-=50,()=>work.df+=50);
  const actions=el('div','picker-actions'),reset=el('button',null,'初期性能に戻す'),apply=el('button','gold','確定');reset.type=apply.type='button';
  reset.onclick=()=>{work={attack:[0,0,0],hp:0,sp:0,df:0};refresh();};
- apply.onclick=()=>{if(editing!==side||drafts[side][index]!==slot||slot.machine!==machine||$('slots').inert||budget()!==0)return;try{const c=normalizeCustomization(machine,work);if(c)slot.customization=c;else delete slot.customization;customDialog.close();save();renderEditor();}catch{}};
+ apply.onclick=()=>{if(editing!==side||drafts[side][index]!==slot||slot.machine!==machine||$('slots').inert||budget()!==0)return;try{const c=normalizeCustomization(machine,work);if(c)slot.customization=c;else delete slot.customization;rememberCustomization(side,machine,c);customDialog.close();save();renderEditor();}catch{}};
  actions.append(reset,apply);customDialog.append(head,body,actions);
  function refresh(){
   pool.textContent='振り分け可能な攻撃値：'+budget();controls.forEach(f=>f());apply.disabled=budget()!==0;
@@ -255,7 +279,7 @@ function openCustomize(index){
 }
 function renderEditor(){
  $('cardPickerMode').setAttribute('aria-pressed',String(pickerMode==='cards'));$('simplePickerMode').setAttribute('aria-pressed',String(pickerMode==='simple'));
- const team=drafts[editing];if(!(editing==='streak'&&streakState?.team))seedDiceMemory(editing,team);$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
+ const team=drafts[editing];if(!(editing==='streak'&&streakState?.team)){seedDiceMemory(editing,team);seedCustomMemory(editing,team);}$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
  $('slots').replaceChildren();setError('');
  team.forEach((s,i)=>{
   const block=el('article','slot');block.append(el('h2',null,'POSITION '+(i+1)));
