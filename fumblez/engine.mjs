@@ -90,11 +90,13 @@ export function machineStats(unit,form=unit.form??1){
 }
 // Opt-in CPU setup: no changes to any existing rules-version replay.
 // Use the exact same budget/caps as a player. Keep a viable primary attack.
-export function cpuCustomization(machine,rng,{strong=false}={}){
+export function cpuCustomization(machine,rng,{strong=false,diverse=false}={}){
  const m=ALL_MACHINES[machine],base=attackFloors(machine);
  const roll=rng(),strengths=[['hp',m.hp/650],['df',m.df/150],['sp',m.sp/8]].sort((a,b)=>b[1]-a[1]);
  const type=roll<.5?strengths[0][0]:roll<.7?'attack':roll<.85?(rng()<.6?'df':'hp'):'sp';
- const primary=shuffle([0,1,2],rng).sort((a,b)=>base[b]-base[a])[0];
+ // v12: choose a viable primary before spending points, not always the printed maximum.
+ const ranked=shuffle([0,1,2],rng);
+ const primary=diverse?(ranked.find(i=>base[i]>=250)??ranked.sort((a,b)=>base[b]-base[a])[0]):ranked.sort((a,b)=>base[b]-base[a])[0];
  const c={attack:[0,0,0],hp:0,sp:0,df:0};
  const order=shuffle(['attack','hp','df','sp'].filter(k=>k!==type),rng);
  const steps=2+Math.floor(rng()*4);
@@ -151,7 +153,7 @@ export function cpuTargetPlan(rng){
 export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6,manualSetup=false}={}){
  const allocate=rulesVersion>=7?strongCpuDiceAllocation:cpuDiceAllocation;
  const enhanced=configs.map((unit,i)=>{
-  const customization=cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7}),out={...unit,patch:pick(patchIds(rulesVersion),rng)};
+  const customization=cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7,diverse:rulesVersion>=12}),out={...unit,patch:pick(patchIds(rulesVersion),rng)};
   if(customization)out.customization=customization;else delete out.customization;
   // Only local CPU training opts into explicit per-slot equipment. Null means fixed stock/no patch.
   if(manualSetup&&slots[i]?.machine){
@@ -216,7 +218,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});

@@ -793,3 +793,18 @@ test('v11 ZAR sacrifice, revival and AVENGER four stages',async()=>{
  }
  assert.ok(awaken>0);assert.ok(stage4>0);
 });
+
+
+test('v12 auto CPU has viable 1/2/3-dice builds and actual roll diversity',async()=>{
+ const {simulate,machineStats,normalizeCustomization}=await import('./engine.mjs');
+ const counts=[0,0,0],primary=[0,0,0];let allThreeOnly=0;
+ for(let seed=1;seed<=300;seed++){
+  const opts={seed,rulesVersion:12,blackAutoCustomize:true};const m=simulate([],[],opts);
+  if(seed<=5)assert.deepEqual(m,simulate([],[],opts));
+  for(const u of m.configs.black){if(u.customization)normalizeCustomization(u.machine,u.customization);const ds=u.machine==='knight'?u.formDice:[u.dice];for(let j=0;j<ds.length;j++){const a=machineStats(u,j+1).attack;const d=ds[j];for(let i=0;i<3;i++){if(d[i])assert.ok(a[i]>=250,JSON.stringify({u,a,d}));}primary[d.indexOf(Math.max(...d))]++;}}
+  const used=new Set();for(const e of m.events)if(e.type==='roll'&&!e.additional&&!e.discarded)for(let i=0;i<e.units.length;i++)if(e.units[i].startsWith('black:')&&e.raw[i]){const n=e.raw[i].length;counts[n-1]++;used.add(n);}
+  if(used.size===1&&used.has(3))allThreeOnly++;
+ }
+ const total=counts.reduce((a,b)=>a+b,0);assert.ok(counts.every(n=>n/total>.18),JSON.stringify(counts));assert.ok(primary.every(n=>n>150),JSON.stringify(primary));assert.ok(allThreeOnly<18,String(allThreeOnly));
+ const explicit=simulate([{machine:'general',dice:[10,0,0]}],[],{seed:42,rulesVersion:12,blackAutoCustomize:true});assert.deepEqual(explicit.configs.black[0].dice,[10,0,0]);
+});
