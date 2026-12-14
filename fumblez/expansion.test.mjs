@@ -748,3 +748,30 @@ test('local CPU manual setup honors free explicit customization, patches and sto
  assert.throws(()=>simulate([{machine:'king',patch:'bad'}],[],{...opts,blackManualSetup:true}),/invalid_patch/);
  assert.throws(()=>simulate([{machine:'king',customization:{...customization,sp:3}}],[],{...opts,blackManualSetup:true}),/invalid_customization_budget/);
 });
+
+test('v10 Berserker activates once at surviving HP <=200, persists through healing, and randomizes targets',async()=>{
+ const {patchDescription,machineStats}=await import('./engine.mjs');
+ const {initialPlayback,applyFrame,frames}=await import('./playback.mjs');
+ const target=[1,0,2,3],white=[{machine:'knight',pilot:'bull_alt',forms:[0,0,10],formDice:[[0,0,10],[10,0,0],[0,10,0]],target,patch:'berserker',customization:{attack:[-250,-300,-50],hp:0,sp:5,df:100}},{machine:'knight',pilot:'kur',forms:[0,0,10],formDice:[[0,0,10],[10,0,0],[0,10,0]],target,patch:'berserker',customization:{attack:[-250,-300,-50],hp:0,sp:5,df:100}},{machine:'emperor',pilot:'codename1',dice:[10,0,0],target,patch:'reboot'},{machine:'emperor',pilot:'emperor_alt',dice:[10,0,0],target,patch:'reboot'}];
+ const opts={whiteAllowPatches:true,whiteAllowCustomization:true,blackAutoCustomize:true};
+ let activations=0,healed=0,boostAfterHeal=0,randomized=0;
+ for(let seed=1;seed<=150;seed++){
+  const m=simulate([],white,{...opts,seed,rulesVersion:10}),old=simulate([],white,{...opts,seed,rulesVersion:9});
+  assert.deepEqual(m,simulate([],white,{...opts,seed,rulesVersion:10}));
+  assert.ok(old.events.every(e=>!e.berserkStarted));
+  const active=new Set(),hp=Object.fromEntries([...m.configs.white.map((u,i)=>['white:'+i,machineStats(u).hp]),...m.configs.black.map((u,i)=>['black:'+i,machineStats(u).hp])]);
+  for(const e of m.events){
+   if(e.type==='damage')hp[e.to]=e.hp;
+   if(e.type==='heal'){hp[e.unit]=e.hp;if(active.has(e.unit)&&e.hp>200)healed++;}
+   if(e.type==='patch'&&e.berserkStarted){assert.ok(hp[e.unit]>0&&hp[e.unit]<=200);assert.ok(!active.has(e.unit));assert.equal(e.attack,150);assert.equal(e.sp,3);active.add(e.unit);activations++;}
+   if(e.type==='patch'&&e.revived)hp[e.unit]=e.hp;
+   if(e.type==='destroy')hp[e.unit]=0;
+   if(e.type==='attack'&&active.has(e.from)&&hp[e.from]>200){assert.equal(e.patchAttack,150);boostAfterHeal++;}
+   if(e.type==='duel'&&active.has(e.attacker)&&e.attacker.startsWith('white:')){const preferred=target.map(i=>'black:'+i).find(id=>hp[id]>0);if(preferred&&e.defender!==preferred)randomized++;}
+  }
+  let state=initialPlayback(m.configs);for(const f of frames(m,{reducedMotion:true}))state=applyFrame(state,f);
+  for(const id of active)assert.equal(state.units[id].berserk,true);
+ }
+ assert.ok(activations>0&&healed>0&&boostAfterHeal>0&&randomized>0);
+ assert.match(patchDescription('berserker',9),/HP100/);assert.match(patchDescription('berserker',10),/HP200.*解除されない/);
+});
