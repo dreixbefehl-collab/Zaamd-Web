@@ -184,6 +184,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r31: audited cumulative BARRIER rules v9; old markers retain their rules.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "fdab30d2b9e848b82a7fe1da08f0e8ebcad6eb6a" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261214-r31' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

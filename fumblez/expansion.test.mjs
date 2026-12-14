@@ -693,3 +693,40 @@ test('v8 BOOSTER is conserved through useless duels, triggers once on a real che
  console.log('BOOSTER v8 checks: '+JSON.stringify({attack,defense,saved,unused,both}));
  assert.ok(attack>0&&defense>0&&saved>0&&unused>0&&both>0);
 });
+
+test('v9 BARRIER absorbs up to 150 cumulatively, preserves v8 and never absorbs self damage',async()=>{
+ const {patchDescription}=await import('./engine.mjs');
+ const white=['officer','king','guard','phantom'].map((machine,i)=>({machine,pilot:['carly','anna_leen','lala','arts'][i],patch:'barrier',dice:[0,0,10]}));
+ const black=['general','emperor','soldier','army'].map((machine,i)=>({machine,pilot:['sword','cannon','ray','shield'][i],dice:[0,0,10]}));
+ let repeated=0,exhausted=0,self=0,partial=0;
+ for(let seed=1;seed<=150;seed++){
+  const options={seed,whiteAllowPatches:true};
+  const m=simulate(black,white,{...options,rulesVersion:9});
+  const remaining=new Map(),counts=new Map();
+  for(let i=0;i<m.events.length;i++){
+   const e=m.events[i];
+   if(e.type==='damage'&&e.from===e.to&&e.to.startsWith('white:')){self++;assert.ok(!(m.events[i-1]?.type==='patch'&&m.events[i-1]?.patch==='barrier'&&m.events[i-1]?.unit===e.to));}
+   if(e.type!=='patch'||e.patch!=='barrier')continue;
+   const before=remaining.get(e.unit)??150;assert.ok(before>0&&e.reduction>0&&e.reduction<=before);
+   assert.equal(e.remaining,before-e.reduction);remaining.set(e.unit,e.remaining);
+   counts.set(e.unit,(counts.get(e.unit)??0)+1);
+   if(e.remaining===0)exhausted++;else partial++;
+   if(counts.get(e.unit)>1)repeated++;
+  }
+  for(const left of remaining.values())assert.ok(left>=0&&left<=150);
+  let state=initialPlayback(m.configs);
+  for(const frame of frames(m,{reducedMotion:true,version:2}))state=applyFrame(state,frame);
+  for(const side of ['white','black'])for(const u of m.teams[side])assert.equal(state.units[u.id].hp,u.hp);
+  if(seed<=20){
+   const old=simulate(black,white,{...options,rulesVersion:8});
+   const fired=new Set();
+   for(const e of old.events.filter(e=>e.type==='patch'&&e.patch==='barrier')){assert.ok(!fired.has(e.unit));fired.add(e.unit);assert.equal(e.remaining,undefined);}
+   assert.deepEqual(simulate(black,white,{...options,rulesVersion:9}),m);
+   const noPatch=white.map(({patch,...u})=>u);
+   assert.deepEqual(simulate(black,noPatch,{seed,rulesVersion:9}),simulate(black,noPatch,{seed,rulesVersion:8}));
+  }
+ }
+ console.log('BARRIER v9 checks: '+JSON.stringify({repeated,exhausted,self,partial}));
+ assert.ok(repeated>0&&exhausted>0&&self>0&&partial>0);
+ assert.match(patchDescription('barrier',9),/累計150/);assert.match(patchDescription('barrier',8),/最初/);
+});

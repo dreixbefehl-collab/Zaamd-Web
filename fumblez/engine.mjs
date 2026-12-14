@@ -47,7 +47,7 @@ export const PATCHES=Object.freeze({
  avenger:{name:'AVENGER',description:'撃破された味方1機ごとにSP＋1・攻撃＋50'}
 });
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
-export const patchDescription=(id,rulesVersion=5)=>id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -209,7 +209,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -274,7 +274,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     drawForm:c.machine==='knight'?cycle(c.forms,choiceRng(side,slot,3)):null}));
   const all=[...teams.black,...teams.white],order=all.slice().sort(priority);
   const patched=rulesVersion>=5&&all.some(u=>u.patch);
-  const patchState=new Map(all.map(u=>[u.id,{used:false,revenge:false,combo:0}]));
+  const patchState=new Map(all.map(u=>[u.id,{used:false,revenge:false,combo:0,barrierRemaining:150}]));
   const ps=u=>patchState.get(u.id);
   const isPatch=(u,p)=>patched&&u.patch===p;
   const lostAllies=u=>teams[u.side].filter(x=>x.hp<=0).length;
@@ -297,7 +297,12 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const damage=(from,to,n,source,kind)=>{
     if(!alive(from)||!alive(to)||n<=0)return;
     const before=to.hp;
-    if(from!==to&&isPatch(to,'barrier')&&!ps(to).used){ps(to).used=true;const reduction=Math.min(150,n);n-=reduction;firePatch(to,{reduction});if(n<=0)return;}
+    if(from!==to&&isPatch(to,'barrier')&&!ps(to).used){
+      const state=ps(to),reduction=Math.min(rulesVersion>=9?state.barrierRemaining:150,n);n-=reduction;
+      if(rulesVersion>=9){state.barrierRemaining-=reduction;state.used=state.barrierRemaining===0;firePatch(to,{reduction,remaining:state.barrierRemaining});}
+      else{state.used=true;firePatch(to,{reduction});}
+      if(n<=0)return;
+    }
     const revive=rulesVersion>=6&&isPatch(to,'last_stand')&&!ps(to).used&&n>=before;
     if(!revive&&isPatch(to,'last_stand')&&!ps(to).used&&n>=before){ps(to).used=true;n=Math.max(0,before-50);firePatch(to,{hp:50});if(n<=0)return;}
     to.hp=Math.max(0,to.hp-n);
