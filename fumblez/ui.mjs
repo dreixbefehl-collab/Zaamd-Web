@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r32';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r32';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r32';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r32';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r32';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r32';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r33';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r33';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r33';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r33';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r33';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r33';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,13 +15,13 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r32';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r33';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r32';
+document.documentElement.dataset.fumblezUi='20261214-r33';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -1266,7 +1266,13 @@ function startWatch(){
   if(skipped||!p?.eligible||remaining<=0||p.receipt?.accepted){hidePrediction();return;}
   wallet=p.wallet;deadline=performance.now()+Math.min(remaining,p.remainingMs);
   $('watchWallet').textContent='CHIP '+wallet.chips+'（本日残り '+wallet.chipAllowance+'） ｜ EXPECT '+wallet.expect;
-  $('watchBlack').textContent=profiles.black.name;$('watchWhite').textContent=profiles.white.name;
+  for(const side of ['black','white']){
+   const button=$(side==='black'?'watchBlack':'watchWhite'),profile=profiles[side];
+   const icon=el('img','watch-profile-icon');icon.alt='';icon.width=32;icon.height=32;
+   icon.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^[a-z]+$/.test(profile.icon??'')?profile.icon:'guest')+'.webp';
+   icon.addEventListener('error',()=>{icon.hidden=true;},{once:true});
+   button.replaceChildren(icon,el('span','watch-profile-name',profile.name));
+  }
   $('watchPrediction').hidden=false;
   const tick=()=>{const left=Math.max(0,deadline-performance.now());$('watchClock').textContent='残り '+Math.ceil(left/1000)+' 秒';updateChoice();if(left<=0)hidePrediction();};
   clearInterval(clock);clock=setInterval(tick,250);tick();

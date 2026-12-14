@@ -543,6 +543,11 @@ test('Fumblez spectator uses shared board, server deadline and explicit predicti
   await page.locator('#watchPrediction').waitFor({state:'visible'});
   assert.equal(await page.locator('#board .card-cell').count(),16);
   assert.match(await page.locator('#watchWallet').textContent(),/EXPECT 20/);
+  for(const [side,icon,name] of [['Black','king','BLACK OWNER'],['White','knight','WHITE OWNER']]){
+   const button=page.locator('#watch'+side);assert.equal(await button.locator('.watch-profile-name').textContent(),name);
+   assert.ok((await button.locator('img').getAttribute('src')).endsWith('/'+icon+'.webp'));
+  }
+  assert.equal(await page.locator('#watchPrediction').evaluate(e=>e.getBoundingClientRect().left>=0&&e.getBoundingClientRect().right<=innerWidth),true);
   await page.locator('#watchBlack').click();await page.locator('#watchAmount').fill('51');assert.equal(await page.locator('#watchConfirm').isDisabled(),true);
   await page.locator('#watchAmount').fill('10');await page.locator('#watchConfirm').click();
   await page.locator('#watchPrediction').waitFor({state:'hidden'});
@@ -916,7 +921,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261214-r32')versioned.add(name);
+   if(url.searchParams.get('v')==='20261214-r33')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -924,7 +929,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r32');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r33');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
