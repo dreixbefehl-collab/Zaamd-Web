@@ -1283,3 +1283,35 @@ test('confirmed customization remembers per-machine presets, reset, and independ
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+
+test('v5 patch shop shows four gifts and equips only owned copies, without touching CPU',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const {PATCHES}=await import('./engine.mjs');
+ const wallet={chips:100,owned:[],price:100,patches:Object.fromEntries(Object.keys(PATCHES).map(id=>[id,0])),freePatches:4,patchPrice:50};
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/patch-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1">')}));
+  await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();if(q.action==='fumblez-shop'){if(q.mode==='patch-exchange'){assert.equal(q.expectedCount,wallet.patches[q.card]);wallet.patches[q.card]++;if(q.free)wallet.freePatches--;else wallet.chips-=50;}return r.fulfill({json:wallet});}return r.fulfill({json:{top:[]}});});
+  await page.goto(base+'/patch-preview');await page.locator('#menuShop').click();
+  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('4 / 4'));
+  await page.locator('[data-shop-patch="booster"]').click();
+  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('3 / 4'));
+  assert.equal(wallet.chips,100);assert.equal(wallet.patches.booster,1);
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
+  const slots=page.locator('#slots .slot');
+  await slots.nth(0).locator('select').first().selectOption('emperor');
+  await slots.nth(1).locator('select').first().selectOption('king');
+  await slots.nth(0).locator('[data-patch-slot]').selectOption('booster');
+  assert.ok(await slots.nth(1).locator('[data-patch-slot] option[value=booster]').isDisabled());
+  await slots.nth(0).locator('[data-patch-slot]').selectOption('');
+  await slots.nth(1).locator('[data-patch-slot]').selectOption('booster');
+  await page.locator('#blackTab').click();await slots.nth(0).locator('select').first().selectOption('king');
+  assert.equal(await page.locator('[data-patch-slot]').count(),0);
+  await page.locator('#whiteTab').click();assert.equal(await slots.nth(1).locator('[data-patch-slot]').inputValue(),'booster');
+  await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('BOOSTER'),{},{timeout:20000});
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
