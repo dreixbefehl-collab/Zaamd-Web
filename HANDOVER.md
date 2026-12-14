@@ -2084,3 +2084,5 @@
 - r30公開途中確認：Pages49211760055 completed success、Mission49211759990 all-missions/integrated success・worker進行中。FRIEND49211760046 deploy151392849478 room lifecycle成功、mobile browser without production traffic進行中、Worker本番配信/公開smokeは未完了。次回残りの完了・r30 marker3・70素材照合・account smoke確認。
 
 - r30追加確認：Mission49211759990全3job success、Pages49211760055 success。Worker49211760046状態：[{"name":"deploy","status":"in_progress","conclusion":null}]。全10パッチのengine.mjs発動条件をレビュー、明確な追加不具合は未発見。BARRIERは敵能力50ダメージでも消費、COMBOは自分の通常攻撃が命中しない交戦（防御時含む）でリセット、REVENGEは敵被弾のみで次の通常攻撃で消費、仕様上の注意点としてユーザーに説明。コード変更なし。Worker本番・公開smoke・実機確認は残る。
+
+- 2026-12-14 r30本番公開完了：main fdab30d2b9e848b82a7fe1da08f0e8ebcad6eb6a、Pages49211760055 success、Mission49211759990全3job success、Worker49211760046 deploy151392849478/account-smoke151394073990全success。素材照合・公開mobile FUMBLEZ・Arena・homepage・mission・2独立session・認証全step success。BOOSTER有効時発動v8公開、旧v1–7維持。他9パッチはユーザー承認により現状維持（BARRIER/COMBO含む）。Android実機未確認。公開工程完了。
