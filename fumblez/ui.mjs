@@ -1266,7 +1266,13 @@ function startWatch(){
   if(skipped||!p?.eligible||remaining<=0||p.receipt?.accepted){hidePrediction();return;}
   wallet=p.wallet;deadline=performance.now()+Math.min(remaining,p.remainingMs);
   $('watchWallet').textContent='CHIP '+wallet.chips+'（本日残り '+wallet.chipAllowance+'） ｜ EXPECT '+wallet.expect;
-  $('watchBlack').textContent=profiles.black.name;$('watchWhite').textContent=profiles.white.name;
+  for(const side of ['black','white']){
+   const button=$(side==='black'?'watchBlack':'watchWhite'),profile=profiles[side];
+   const icon=el('img','watch-profile-icon');icon.alt='';icon.width=32;icon.height=32;
+   icon.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^[a-z]+$/.test(profile.icon??'')?profile.icon:'guest')+'.webp';
+   icon.addEventListener('error',()=>{icon.hidden=true;},{once:true});
+   button.replaceChildren(icon,el('span','watch-profile-name',profile.name));
+  }
   $('watchPrediction').hidden=false;
   const tick=()=>{const left=Math.max(0,deadline-performance.now());$('watchClock').textContent='残り '+Math.ceil(left/1000)+' 秒';updateChoice();if(left<=0)hidePrediction();};
   clearInterval(clock);clock=setInterval(tick,250);tick();
