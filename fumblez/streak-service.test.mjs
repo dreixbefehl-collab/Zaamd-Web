@@ -84,3 +84,21 @@ test('streak CHIP reward is paid only at end, once, with monthly ranking credit'
  assert.equal((await call('start',{team})).body.reward,undefined);assert.equal(p.chips,42);assert.equal(q.chips,0);
  fixture(4);assert.deepEqual((await call('end')).body.reward,{streak:4,chips:0,reason:'end'});assert.equal(p.chips,42);
 });
+
+test('version 6 CPU upgrades reproduce on resume and version 5 streaks remain frozen',async()=>{
+ const map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let n=0;const call=(mode,extra={},version=6,client=6)=>streakRequest(tx,players,player,{action:'fumblez-streak',mode,clientRulesVersion:client,...extra},1000,{rulesVersion:version,requireClientVersion:true,random:()=>42,id:()=>String(++n)});
+ const team=Array.from({length:4},()=>({}));
+ assert.equal((await call('start',{team},6,5)).body.error,'upgrade_required');
+ const first=(await call('start',{team})).body;assert.equal(first.rulesVersion,6);assert.equal(first.pending.rulesVersion,6);
+ const replay=p=>simulate([],first.team,{seed:p.seed,rulesVersion:p.rulesVersion,whiteAllowCustomization:true,whiteAllowPatches:true,blackAutoCustomize:p.rulesVersion>=6,blackAllowedPilots:p.cpuAllowedPilots});
+ const result=replay(first.pending);assert.ok(result.configs.black.every(x=>x.customization&&x.patch));
+ assert.equal(map.get(streakKey(player.id)).pending.winner,result.winner);
+ const next=(await call('next')).body;assert.deepEqual(next.pending,first.pending);assert.deepEqual(replay(next.pending),result);
+ await call('end');
+ const old=(await call('start',{team},5,5)).body;assert.equal(old.rulesVersion,5);
+ const resumed=(await call('next',{},6,6)).body;assert.equal(resumed.pending.rulesVersion,5);assert.deepEqual(resumed.pending,old.pending);
+ const legacy=simulate([],resumed.team,{seed:resumed.pending.seed,rulesVersion:5,whiteAllowCustomization:true,whiteAllowPatches:true,blackAllowedPilots:resumed.pending.cpuAllowedPilots});
+ assert.ok(legacy.configs.black.every(x=>!x.patch&&!x.customization));
+ assert.equal(map.get(streakKey(player.id)).pending.winner,legacy.winner);
+});

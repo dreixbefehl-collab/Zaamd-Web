@@ -47,6 +47,7 @@ export const PATCHES=Object.freeze({
  avenger:{name:'AVENGER',description:'撃破された味方1機ごとにSP＋1・攻撃＋50'}
 });
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
+export const patchDescription=(id,rulesVersion=5)=>id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -84,6 +85,54 @@ export function machineStats(unit,form=unit.form??1){
  const m=ALL_MACHINES[unit.machine],c=unit.customization;
  const attack=unit.machine==='knight'?KNIGHT_ATTACK[form-1]:m.attack;
  return {hp:m.hp+(c?.hp??0),df:m.df+(c?.df??0),sp:m.sp+(c?.sp??0),attack:c?attack.map((n,i)=>n+c.attack[unit.machine==='knight'?KNIGHT_ATTACK[0].indexOf(n):i]):attack};
+}
+// Opt-in CPU setup: no changes to any existing rules-version replay.
+// Use the exact same budget/caps as a player. Keep a viable primary attack.
+export function cpuCustomization(machine,rng){
+ const m=ALL_MACHINES[machine],base=attackFloors(machine);
+ const roll=rng(),strengths=[['hp',m.hp/650],['df',m.df/150],['sp',m.sp/8]].sort((a,b)=>b[1]-a[1]);
+ const type=roll<.5?strengths[0][0]:roll<.7?'attack':roll<.85?(rng()<.6?'df':'hp'):'sp';
+ const primary=shuffle([0,1,2],rng).sort((a,b)=>base[b]-base[a])[0];
+ const c={attack:[0,0,0],hp:0,sp:0,df:0};
+ const order=shuffle(['attack','hp','df','sp'].filter(k=>k!==type),rng);
+ const steps=2+Math.floor(rng()*4);
+ // A minority of builds may sacrifice all secondary attack power for specialization.
+ const extreme=rng()<.25;
+ function purchase(kind){
+  const cost=kind==='df'?50:100;
+  if(kind==='attack'&&base[primary]+c.attack[primary]+50>CUSTOM_ATTACK_CAP||kind==='df'&&m.df+c.df+50>CUSTOM_DF_CAP||kind==='hp'&&c.hp>=750||kind==='sp'&&c.sp>=15)return false;
+  const donors=[0,1,2].filter(i=>i!==primary).sort((a,b)=>(base[a]+c.attack[a])-(base[b]+c.attack[b]));
+  const available=i=>Math.max(0,base[i]+c.attack[i]-(extreme||machine==='phantom'?0:Math.min(100,base[i])));
+  if(donors.reduce((n,i)=>n+available(i),0)<cost)return false;
+  let left=cost;
+  for(const i of donors){const take=Math.min(left,available(i));c.attack[i]-=take;left-=take;if(!left)break;}
+  if(kind==='attack')c.attack[primary]+=50;else c[kind]+=kind==='sp'?1:50;
+  return true;
+ }
+ for(let i=0;i<steps;i++){
+  const priorities=i===0||rng()<.75?[type,...order]:[...shuffle(order,rng),type];
+  if(!priorities.some(purchase))break;
+ }
+ return normalizeCustomization(machine,c);
+}
+// Choose strongest attack most often; equal attack values retain diversity.
+export function cpuDiceAllocation(attacks,rng){
+ const ranked=shuffle([0,1,2],rng).sort((a,b)=>attacks[b]-attacks[a]);
+ // Choose once at setup, never in response to the opposing roll or team.
+ // Some opponents are deliberately all-in on a single dice count.
+ const weights=pick([[4,3,3],[5,3,2],[6,2,2],[6,3,1],[7,2,1],[8,2,0],[9,1,0],[10,0,0]],rng),out=[0,0,0];
+ ranked.forEach((index,i)=>out[index]=weights[i]);return out;
+}
+export function enhanceCpuTeam(configs,slots,rng){
+ return configs.map((unit,i)=>{
+  const customization=cpuCustomization(unit.machine,rng),out={...unit,patch:pick(Object.keys(PATCHES),rng)};
+  if(customization)out.customization=customization;else delete out.customization;
+  // Explicit CPU training settings are kept; RANDOM uses the auto allocation.
+  if(unit.machine==='knight'){
+   out.formDice=Array.from({length:3},(_,j)=>slots[i]?.formDice?.[j]!=null?unit.formDice[j]:cpuDiceAllocation(machineStats(out,j+1).attack,rng));
+  }else if(slots[i]?.dice==null)out.dice=cpuDiceAllocation(machineStats(out).attack,rng);
+  return out;
+ });
 }
 export function seededRandom(seed) {
   let n=seed>>>0;
@@ -134,7 +183,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -171,14 +220,21 @@ export function judge(a,b) {
   if(a.length===b.length)return {winner:sum(a)===sum(b)?null:sum(a)<sum(b)?0:1,sword:true,fumble:false};
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
 }
-export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false,blackAllowPatches=false,whiteAllowPatches=false}={}) {
+export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false,blackAllowPatches=false,whiteAllowPatches=false,blackAutoCustomize=false}={}) {
   const expanded=rulesVersion>=2;
   const rng=seededRandom(seed),events=[];
-  const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization,allowPatches:blackAllowPatches}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization,allowPatches:whiteAllowPatches})};
+  // v6: both sides use the same algorithm and independent setup streams.
+  // Preserve the original shared sequence for all saved v1–v5 battles.
+  const setupRng=side=>rulesVersion>=6?seededRandom(seed^(side==='black'?0x7f4a7c15:0x3c6ef372)):rng;
+  const configs={black:completeTeam(blackInput,setupRng('black'),{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization,allowPatches:blackAllowPatches}),white:completeTeam(whiteInput,setupRng('white'),{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization,allowPatches:whiteAllowPatches})};
+  if(blackAutoCustomize){if(rulesVersion<6)throw Error('invalid_cpu_upgrade_version');configs.black=enhanceCpuTeam(configs.black,blackInput,seededRandom(seed^0x6a09e667));}
+  // Identical independent dice-choice streams on both sides, with distinct seeds.
+  // Neither side adapts its counts to the other's rolls; face rolls use the same combat RNG.
+  const choiceRng=(side,slot,channel)=>rulesVersion>=6?seededRandom((seed^0x9e3779b9^(side==='black'?0x243f6a88:0x13198a2e)^Math.imul(slot+1,0x85ebca6b)^Math.imul(channel+1,0xc2b2ae35))>>>0):rng;
   const teams={};
   for(const side of ['black','white'])teams[side]=configs[side].map((c,slot)=>({...c,side,slot,id:side+':'+slot,hp:machineStats(c).hp,form:1,lostForms:[],
-    draw:c.machine==='knight'?c.formDice.map(x=>cycle(x,rng)):[cycle(c.dice,rng)],
-    drawForm:c.machine==='knight'?cycle(c.forms,rng):null}));
+    draw:c.machine==='knight'?c.formDice.map((x,j)=>cycle(x,choiceRng(side,slot,j))):[cycle(c.dice,choiceRng(side,slot,0))],
+    drawForm:c.machine==='knight'?cycle(c.forms,choiceRng(side,slot,3)):null}));
   const all=[...teams.black,...teams.white],order=all.slice().sort(priority);
   const patched=rulesVersion>=5&&all.some(u=>u.patch);
   const patchState=new Map(all.map(u=>[u.id,{used:false,revenge:false,combo:0}]));
@@ -205,14 +261,17 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     if(!alive(from)||!alive(to)||n<=0)return;
     const before=to.hp;
     if(from!==to&&isPatch(to,'barrier')&&!ps(to).used){ps(to).used=true;const reduction=Math.min(150,n);n-=reduction;firePatch(to,{reduction});if(n<=0)return;}
-    if(isPatch(to,'last_stand')&&!ps(to).used&&n>=before){ps(to).used=true;n=Math.max(0,before-50);firePatch(to,{hp:50});if(n<=0)return;}
+    const revive=rulesVersion>=6&&isPatch(to,'last_stand')&&!ps(to).used&&n>=before;
+    if(!revive&&isPatch(to,'last_stand')&&!ps(to).used&&n>=before){ps(to).used=true;n=Math.max(0,before-50);firePatch(to,{hp:50});if(n<=0)return;}
     to.hp=Math.max(0,to.hp-n);
     if(from!==to&&isPatch(to,'revenge'))ps(to).revenge=true;
     emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp,...(expanded?{resolvedAmount:n}:{})});
+    // Resolve the lethal hit and revival atomically before any destruction or ally count.
+    if(revive){ps(to).used=true;to.hp=150;firePatch(to,{hp:150,revived:true});}
     if(to.machine==='knight'&&to.form!==1&&(!expanded||kind==='normal')){
       const lost=to.form;to.lostForms.push(lost);to.form=1;
       const allocation=remainingFormAllocation(to.lostForms);
-      to.drawForm=cycle(allocation,rng);
+      to.drawForm=cycle(allocation,choiceRng(to.side,to.slot,3+to.lostForms.length));
       if(kind==='ability')brokenInDuel.add(to.id);
       emit('form-break',{unit:to.id,lost,form:1,lostForms:to.lostForms.slice(),allocation,kind,source:source?.id??null});
     }
@@ -221,7 +280,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       if(expanded&&!decidedWinner&&!teams[to.side].some(alive))decidedWinner=to.side==='black'?'white':'black';
     }
     if(expanded){
-      if(from.id===to.id)return; // Self damage never triggers healing for damage to an opponent.
+      if(from.id===to.id)return true; // Self damage never triggers healing for damage to an opponent.
       for(const e of active(from).filter(u=>['emperor','codename1'].includes(pilotIdentity(u.pilot)))){
         emit('ability',{source:e.id,unit:from.id,pilot:e.pilot,interrupt:true});heal(from,pilotIdentity(e.pilot)==='emperor'?50:100,e);
       }
@@ -233,6 +292,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       const e=active(from).find(u=>u.pilot==='emperor');
       if(e){emit('ability',{source:e.id,unit:from.id,pilot:'emperor',interrupt:true});heal(from,50,e);}
     }
+    return true;
   };
   const roll=n=>Array.from({length:n},()=>1+Math.floor(rng()*6));
   const form=u=>{if(u.drawForm){const next=u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
@@ -334,8 +394,8 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           }
           const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added+patchAttack-df(v));
           emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),...(patchAttack?{patchAttack}:{}),amount});
-          const before=v.hp;damage(u,v,amount,null,'normal');
-          if(v.hp<before){hitBy=u.id;if(isPatch(u,'combo'))ps(u).combo=Math.min(2,ps(u).combo+1);}
+          const before=v.hp;const landed=damage(u,v,amount,null,'normal');
+          if(v.hp<before||rulesVersion>=6&&landed){hitBy=u.id;if(isPatch(u,'combo'))ps(u).combo=Math.min(2,ps(u).combo+1);}
         }
         resolved=true;break;
       }
