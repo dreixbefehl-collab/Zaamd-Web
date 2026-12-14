@@ -1,7 +1,7 @@
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {prepareGuestTransfer,applyGuestTransfer,transferReceipt} from './player-guest-transfer.mjs';
 import {markDeletedExpectAccount} from './arena-expect.mjs';
-import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon} from './player-account.mjs';
+import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon,expectBalance} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,claimCpuClear,LIGHT_CPU_VERSION} from './player-cpu-reward.mjs';
 import {playerLevelProgress,missionClearedLevels,gamerClearedLevels,gamerUnitCleared,recordGamerUnit} from './mission-reward-config.mjs';
 import {issueMissionTicket,lookupMissionTicket,claimMissionClear} from './player-mission-reward.mjs';
@@ -133,13 +133,13 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    const p=sessionPlayer(players,result.session,now,false);
    const guestTransfer=transfer?await applyGuestTransfer(tx,p,transfer,now):null;
    budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
-   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p)}:result.player,...(guestTransfer?{guestTransfer}:{})}),session:result.session};
+   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,expect:expectBalance(p)},...(guestTransfer?{guestTransfer}:{})}),session:result.session};
   }
   if(action==='login'){
    const p=await authenticate(players,input.name,input.password,now);
    if(!p)return fail(401,'invalid_credential');
    const token=issueSession(p,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)},...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session:token};
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session:token};
   }
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
@@ -148,13 +148,13 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(!canEquipIcon(p,input.icon)||!validQuote(input.quoteId))return fail(400,'invalid_profile');
    p.icon=input.icon;p.quoteId=input.quoteId;delete p.comment;
    sessionPlayer(players,session,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)}}),session};
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}}),session};
   }
   if(action==='exchangeIcon'){
-   const error=exchangeIcon(p,input.icon);
-   if(error)return fail(error==='insufficient_chips'?409:400,error);
+   const error=exchangeIcon(p,input.icon,input.currency===undefined?'CHIP':input.currency);
+   if(error)return fail(['insufficient_chips','insufficient_expect'].includes(error)?409:400,error);
    sessionPlayer(players,session,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)}}),session};
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}}),session};
   }
   if(action==='delete'){
    if(input.confirm!==true)return fail(400,'confirmation_required');
@@ -162,7 +162,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
   sessionPlayer(players,session,now);await tx.put(KEY,players);
-  return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p)},levelProgress:playerLevelProgress(p),progressOwner:p.id,...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session};
+  return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},levelProgress:playerLevelProgress(p),progressOwner:p.id,...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session};
  });
 }
 

@@ -916,7 +916,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261214-r26')versioned.add(name);
+   if(url.searchParams.get('v')==='20261214-r27')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -924,7 +924,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r26');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r27');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1314,6 +1314,42 @@ test('v5 patch shop shows four gifts and equips only owned copies, without touch
   await page.evaluate(()=>{window.__patchSeen=false;const status=document.getElementById('status');new MutationObserver(()=>{if(status.textContent.includes('BOOSTER'))window.__patchSeen=true;}).observe(status,{childList:true,characterData:true,subtree:true});});
   await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
   await page.waitForFunction(()=>window.__patchSeen===true,{},{timeout:20000});
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+
+test('EXPECT payment buttons purchase pilots and patches at 5:1, preserve CHIP, and respect free gifts',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const {PATCHES}=await import('./engine.mjs');
+ const wallet={chips:100,expect:30,owned:[],price:100,patches:Object.fromEntries(Object.keys(PATCHES).map(id=>[id,0])),freePatches:1,patchPrice:50};
+ const purchases=[];
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/expect-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1">')}));
+  await page.route('**/arena-api',r=>{
+   const q=r.request().postDataJSON();
+   if(q.action!=='fumblez-shop')return r.fulfill({json:{top:[]}});
+   if(q.mode==='exchange'){assert.equal(q.currency,'EXPECT');assert.equal(q.card,'kur');wallet.expect-=20;wallet.owned.push(q.card);purchases.push(q);}
+   if(q.mode==='patch-exchange'){assert.equal(q.expectedCount,wallet.patches[q.card]);wallet.patches[q.card]++;if(q.free){assert.equal(q.currency,undefined);wallet.freePatches--;}else{assert.equal(q.currency,'EXPECT');wallet.expect-=10;}purchases.push(q);}
+   return r.fulfill({json:wallet});
+  });
+  await page.goto(base+'/expect-preview');await page.locator('#menuShop').click();
+  const pilot=page.locator('[data-shop-card-expect="kur"]');
+  await pilot.waitFor({state:'visible'});assert.match(await pilot.textContent(),/20 EXPECT/);await pilot.click();
+  await page.waitForFunction(()=>document.getElementById('shopStatus').textContent.includes('交換しました'));
+  assert.equal(wallet.expect,10);assert.equal(wallet.chips,100);
+  await page.locator('#referenceBack').click();await page.locator('#menuPatchShop').click();
+  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('1 / 4'));
+  assert.equal(await page.locator('[data-shop-patch-expect]').count(),0);
+  await page.locator('[data-shop-patch="booster"]').click();
+  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('0 / 4'));
+  assert.equal(wallet.expect,10);assert.equal(wallet.chips,100);
+  const patch=page.locator('[data-shop-patch-expect="barrier"]');
+  assert.match(await patch.textContent(),/10 EXPECT/);await patch.click();
+  await page.waitForFunction(()=>document.querySelector('[data-shop-patch-expect="reboot"]')?.disabled===true);
+  assert.equal(wallet.expect,0);assert.equal(wallet.chips,100);assert.equal(wallet.patches.barrier,1);assert.equal(purchases.length,3);
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
