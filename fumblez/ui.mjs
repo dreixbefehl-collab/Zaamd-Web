@@ -192,7 +192,7 @@ function openCustomize(index){
   minus.onclick=()=>{if(lower()){dec();refresh();}};plus.onclick=()=>{if(upper()){inc();refresh();}};
   line.append(name,val,change,minus,plus);rows.append(line);controls.push(()=>{val.textContent=String(read());const d=delta();change.textContent=d?(d>0?'+':'')+d:'—';change.dataset.tone=d>0?'up':d<0?'down':'';minus.disabled=!lower();plus.disabled=!upper();});
  }
- for(let i=0;i<3;i++)row('攻撃 '+(i+1)+'個',()=>machineStats({machine,customization:work}).attack[i],()=>work.attack[i],()=>work.attack[i]>-floors[i],()=>budget()>=50,()=>work.attack[i]-=50,()=>work.attack[i]+=50);
+ for(let i=0;i<3;i++)row(machine==='knight'?'攻撃 '+floors[i]:'攻撃 '+(i+1)+'個',()=>machineStats({machine,customization:work}).attack[i],()=>work.attack[i],()=>work.attack[i]>-floors[i],()=>budget()>=50,()=>work.attack[i]-=50,()=>work.attack[i]+=50);
  row('HP',()=>MACHINES[machine].hp+work.hp,()=>work.hp,()=>work.hp>=50,()=>budget()>=100,()=>work.hp-=50,()=>work.hp+=50);
  row('SP',()=>MACHINES[machine].sp+work.sp,()=>work.sp,()=>work.sp>=1,()=>budget()>=100,()=>work.sp--,()=>work.sp++);
  const actions=el('div','picker-actions'),reset=el('button',null,'初期性能に戻す'),apply=el('button','gold','確定');reset.type=apply.type='button';
@@ -201,7 +201,7 @@ function openCustomize(index){
  actions.append(reset,apply);customDialog.append(head,body,actions);
  function refresh(){
   pool.textContent='振り分け可能な攻撃値：'+budget();controls.forEach(f=>f());apply.disabled=budget()!==0;
-  formInfo.textContent=machine==='knight'?'騎は全形態共通の増減。'+[1,2,3].map(f=>['壱式','弐式','参式'][f-1]+' '+machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ '):'HP +50 / SP +1 は各100消費。攻撃 +50 は50消費。';
+  formInfo.textContent=machine==='knight'?'騎は元の攻撃値250・300・350ごとに全形態で連動。'+[1,2,3].map(f=>['壱式','弐式','参式'][f-1]+' '+machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ '):'HP +50 / SP +1 は各100消費。攻撃 +50 は50消費。';
  }
  refresh();customDialog.showModal();
 }
