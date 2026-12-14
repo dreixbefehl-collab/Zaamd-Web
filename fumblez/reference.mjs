@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261214-r31';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261214-r31';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261214-r32';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261214-r32';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -56,6 +56,7 @@ export function ruleSections(rulesVersion=1){
  sections[6][1][1]='弐式・参式で通常攻撃のダメージを受けると、その形態は試合終了まで使用不能。即座に壱式へ戻り、残り2形態は5回ずつ、壱式のみなら10回に抽選を組み直す。回復しても復元しない。';
  sections[6][1][2]='パイロット能力による直接ダメージや自傷では変形は解除されない。HPが0になれば撃破される。';
  if(rulesVersion>=5)sections[1][1].push('PATCHは機体装備。1機1枚、所持数の範囲で使用。CARD SHOPで好きな4枚を無料交換、その後は各50 CHIP・各種類4枚まで。装備は消費されず、1戦ごとに効果がリセットされる。');
+ if(rulesVersion>=9)sections[1][1].push('CPU BATTLEの黒側は改造とパッチを無料で指定できる。AUTOは自動設定、初期性能・装着なしも固定可能。連勝モードのCPUは自動編成。');
  if(rulesVersion>=9)sections[1][1].push('BARRIERは敵からのダメージを累計150まで吸収する。複数回の被弾に使え、自傷には発動しない。残量は対戦ごとに150に戻る。');
  if(rulesVersion>=8)sections[1][1].push('BOOSTERは実効SP＋3で必要な命中判定のダイス数が有利に変わる時だけ発動（1戦1回）。');
  if(rulesVersion>=7)sections[1][1].push('新CPUは改造で攻撃値250未満になったダイスをRANDOMの配分から除外し、対戦前に固定する。攻撃対象もランダム・全機共通・2機ずつの優先順位を使い分ける。');

@@ -730,3 +730,21 @@ test('v9 BARRIER absorbs up to 150 cumulatively, preserves v8 and never absorbs 
  assert.ok(repeated>0&&exhausted>0&&self>0&&partial>0);
  assert.match(patchDescription('barrier',9),/累計150/);assert.match(patchDescription('barrier',8),/最初/);
 });
+
+test('local CPU manual setup honors free explicit customization, patches and stock/no patch; ranked auto is unchanged',()=>{
+ const customization={attack:[0,0,-100],hp:0,sp:1,df:0};
+ const black=[{machine:'king',pilot:'bull',customization,patch:'barrier',dice:[10,0,0],target:[0,1,2,3]},{machine:'emperor',pilot:'gil',customization:null,patch:null},{machine:'general',pilot:'fan'},{machine:'guard',pilot:'oath',patch:'barrier'}];
+ const opts={seed:42,rulesVersion:9,blackAutoCustomize:true,blackAllowCustomization:true,blackAllowPatches:true};
+ const m=simulate(black,[],{...opts,blackManualSetup:true});
+ assert.deepEqual(m.configs.black[0].customization,customization);
+ assert.equal(m.configs.black[0].patch,'barrier');assert.deepEqual(m.configs.black[0].dice,[10,0,0]);assert.deepEqual(m.configs.black[0].target,[0,1,2,3]);
+ assert.equal(m.configs.black[1].customization,undefined);assert.equal(m.configs.black[1].patch,undefined);
+ assert.ok(m.configs.black[2].patch);assert.equal(m.configs.black[3].patch,'barrier');
+ const stripped=black.map(({customization,patch,...s})=>s);
+ const auto=simulate(stripped,[],opts);
+ assert.deepEqual(simulate(black,[],opts),auto);
+ assert.deepEqual(simulate(stripped,[],{...opts,blackManualSetup:true}),auto);
+ assert.deepEqual(simulate(black,[],{...opts,blackManualSetup:true}),m);
+ assert.throws(()=>simulate([{machine:'king',patch:'bad'}],[],{...opts,blackManualSetup:true}),/invalid_patch/);
+ assert.throws(()=>simulate([{machine:'king',customization:{...customization,sp:3}}],[],{...opts,blackManualSetup:true}),/invalid_customization_budget/);
+});

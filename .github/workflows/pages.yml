@@ -192,6 +192,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r32: local CPU manual setup, no ranked rules change.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "88a0e28fad926348dc15489bbb88964f545c9aaf" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261214-r32' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

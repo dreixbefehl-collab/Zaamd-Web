@@ -146,11 +146,16 @@ export function cpuTargetPlan(rng){
  const group=shuffle([0,1,2,3],rng);
  return Array.from({length:4},(_,i)=>(group.indexOf(i)<2?first:second).slice());
 }
-export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6}={}){
+export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6,manualSetup=false}={}){
  const allocate=rulesVersion>=7?strongCpuDiceAllocation:cpuDiceAllocation;
  const enhanced=configs.map((unit,i)=>{
   const customization=cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7}),out={...unit,patch:pick(Object.keys(PATCHES),rng)};
   if(customization)out.customization=customization;else delete out.customization;
+  // Only local CPU training opts into explicit per-slot equipment. Null means fixed stock/no patch.
+  if(manualSetup&&slots[i]?.machine){
+   if(Object.hasOwn(slots[i],'customization')){if(unit.customization)out.customization=unit.customization;else delete out.customization;}
+   if(Object.hasOwn(slots[i],'patch')){if(unit.patch)out.patch=unit.patch;else delete out.patch;}
+  }
   // Explicit CPU training settings are kept; RANDOM uses the auto allocation.
   if(unit.machine==='knight'){
    out.formDice=Array.from({length:3},(_,j)=>slots[i]?.formDice?.[j]!=null?unit.formDice[j]:allocate(machineStats(out,j+1).attack,rng));
@@ -257,14 +262,14 @@ export function beneficialBoosters(sp,winner,available){
  if(available[winner]&&extra()>0){adjusted[winner]+=3;activated.push(winner);}
  return {sp:adjusted,activated};
 }
-export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false,blackAllowPatches=false,whiteAllowPatches=false,blackAutoCustomize=false}={}) {
+export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false,blackAllowPatches=false,whiteAllowPatches=false,blackAutoCustomize=false,blackManualSetup=false}={}) {
   const expanded=rulesVersion>=2;
   const rng=seededRandom(seed),events=[];
   // v6: both sides use the same algorithm and independent setup streams.
   // Preserve the original shared sequence for all saved v1–v5 battles.
   const setupRng=side=>rulesVersion>=6?seededRandom(seed^(side==='black'?0x7f4a7c15:0x3c6ef372)):rng;
   const configs={black:completeTeam(blackInput,setupRng('black'),{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization,allowPatches:blackAllowPatches}),white:completeTeam(whiteInput,setupRng('white'),{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization,allowPatches:whiteAllowPatches})};
-  if(blackAutoCustomize){if(rulesVersion<6)throw Error('invalid_cpu_upgrade_version');configs.black=enhanceCpuTeam(configs.black,blackInput,seededRandom(seed^0x6a09e667),{rulesVersion});}
+  if(blackAutoCustomize){if(rulesVersion<6)throw Error('invalid_cpu_upgrade_version');configs.black=enhanceCpuTeam(configs.black,blackInput,seededRandom(seed^0x6a09e667),{rulesVersion,manualSetup:blackManualSetup&&rulesVersion>=9});}
   // Identical independent dice-choice streams on both sides, with distinct seeds.
   // Neither side adapts its counts to the other's rolls; face rolls use the same combat RNG.
   const choiceRng=(side,slot,channel)=>rulesVersion>=6?seededRandom((seed^0x9e3779b9^(side==='black'?0x243f6a88:0x13198a2e)^Math.imul(slot+1,0x85ebca6b)^Math.imul(channel+1,0xc2b2ae35))>>>0):rng;

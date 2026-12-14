@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r31';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r31';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r31';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r31';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r31';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r31';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r32';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r32';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r32';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r32';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r32';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r32';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -12,15 +12,16 @@ const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustom
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
 const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4'].includes(document.body.dataset.fumblezCpuCustomization);
 const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r31';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r32';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r31';
+document.documentElement.dataset.fumblezUi='20261214-r32';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -125,7 +126,8 @@ seedDiceMemory('white',drafts.white);seedDiceMemory('black',drafts.black);
 // Store confirmed player-only customizations independently from the active
 // lineup. A null preset is an intentional reset, not a missing preset.
 const customMemoryKey='fumblez.machine-custom-memory.v1';
-const customMemory=Object.create(null);
+const customMemory=Object.create(null),cpuCustomMemory=Object.create(null);
+try{for(const [machine,value] of Object.entries(JSON.parse(localStorage.getItem('fumblez.cpu-custom-memory.v1'))??{})){if(Object.hasOwn(MACHINES,machine))try{cpuCustomMemory[machine]=normalizeCustomization(machine,value);}catch{}}}catch{}
 try{
  const saved=JSON.parse(localStorage.getItem(customMemoryKey));
  if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const [machine,value] of Object.entries(saved)){
@@ -134,17 +136,18 @@ try{
  }
 }catch{}
 function rememberCustomization(side,machine,value,{onlyMissing=false}={}){
- if(side==='black'||!Object.hasOwn(MACHINES,machine)||onlyMissing&&Object.hasOwn(customMemory,machine))return;
+ const table=side==='black'?cpuCustomMemory:customMemory;
+ if(side==='black'&&!manualCpuSetup||!Object.hasOwn(MACHINES,machine)||onlyMissing&&Object.hasOwn(table,machine))return;
  try{
-  customMemory[machine]=normalizeCustomization(machine,value);
-  localStorage.setItem(customMemoryKey,JSON.stringify(customMemory));
+  table[machine]=normalizeCustomization(machine,value);
+  localStorage.setItem(side==='black'?'fumblez.cpu-custom-memory.v1':customMemoryKey,JSON.stringify(table));
  }catch{}
 }
 function seedCustomMemory(side,team){
- if(!customizationEnabled||side==='black')return;
- for(const slot of team)if(slot.customization!=null)rememberCustomization(side,slot.machine,slot.customization,{onlyMissing:true});
+ if(!customizationEnabled||side==='black'&&!manualCpuSetup)return;
+ for(const slot of team)if(slot.customization!=null||side==='black'&&Object.hasOwn(slot,'customization'))rememberCustomization(side,slot.machine,slot.customization,{onlyMissing:true});
 }
-seedCustomMemory('white',drafts.white);
+seedCustomMemory('white',drafts.white);seedCustomMemory('black',drafts.black);
 function changeMachine(side,slot,id){
  if((slot.machine??'')===id)return;
  // Remembered settings are machine-specific, not position-specific.
@@ -152,6 +155,7 @@ function changeMachine(side,slot,id){
  if(!id){delete slot.machine;return;}
  slot.machine=id;
  if(customizationEnabled&&side!=='black'&&customMemory[id])slot.customization=structuredClone(customMemory[id]);
+ if(side==='black'&&manualCpuSetup&&Object.hasOwn(cpuCustomMemory,id))slot.customization=structuredClone(cpuCustomMemory[id]);
  const preset=diceMemory[memorySide(side)][id];
  if(!preset)return;
  if(id==='knight'){
@@ -159,7 +163,7 @@ function changeMachine(side,slot,id){
   if([0,1,2].some(j=>Object.hasOwn(preset,'form'+j)))slot.formDice=[0,1,2].map(j=>structuredClone(preset['form'+j]??null));
  }else if(Object.hasOwn(preset,'dice'))slot.dice=structuredClone(preset.dice);
 }
-const cleanCpuDraft=()=>{for(const slot of drafts.black){delete slot.customization;delete slot.patch;}if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
+const cleanCpuDraft=()=>{for(const slot of drafts.black){if(!manualCpuSetup||!slot.machine){delete slot.customization;delete slot.patch;}else{if(slot.customization!=null)try{normalizeCustomization(slot.machine,slot.customization);}catch{delete slot.customization;}if(slot.patch!=null&&!Object.hasOwn(PATCHES,slot.patch))delete slot.patch;}}if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
 const save=()=>{if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
@@ -247,7 +251,7 @@ $('teamPickerBack').onclick=()=>{$('teamPickerDetail').hidden=true;$('teamPicker
 // One small button per player machine; the actual editor is a modal.
 const customDialog=el('dialog','custom-dialog');customDialog.id='machineCustomize';customDialog.setAttribute('aria-label','機体カスタマイズ');document.body.append(customDialog);
 function openCustomize(index){
- if(editorRules()<4||editing==='black'||$('slots').inert)return;
+ if(editorRules()<4||editing==='black'&&!manualCpuSetup||$('slots').inert)return;
  const side=editing,slot=drafts[side][index],machine=slot.machine;
  if(!machine)return;
  let work=structuredClone(slot.customization??{attack:[0,0,0],hp:0,sp:0,df:0});
@@ -271,8 +275,8 @@ function openCustomize(index){
  row('DF',()=>MACHINES[machine].df+work.df,()=>work.df,()=>work.df>=50,()=>budget()>=50&&MACHINES[machine].df+work.df<CUSTOM_DF_CAP,()=>work.df-=50,()=>work.df+=50);
  const actions=el('div','picker-actions'),reset=el('button',null,'初期性能に戻す'),apply=el('button','gold','確定');reset.type=apply.type='button';
  reset.onclick=()=>{work={attack:[0,0,0],hp:0,sp:0,df:0};refresh();};
- apply.onclick=()=>{if(editing!==side||drafts[side][index]!==slot||slot.machine!==machine||$('slots').inert||budget()!==0)return;try{const c=normalizeCustomization(machine,work);if(c)slot.customization=c;else delete slot.customization;rememberCustomization(side,machine,c);customDialog.close();save();renderEditor();}catch{}};
- actions.append(reset,apply);customDialog.append(head,body,actions);
+ apply.onclick=()=>{if(editing!==side||drafts[side][index]!==slot||slot.machine!==machine||$('slots').inert||budget()!==0)return;try{const c=normalizeCustomization(machine,work);if(c||side==='black')slot.customization=c;else delete slot.customization;rememberCustomization(side,machine,c);customDialog.close();save();renderEditor();}catch{}};
+ actions.append(reset,apply);if(side==='black'){const auto=el('button',null,'AUTO（自動改造）');auto.type='button';auto.onclick=()=>{if(editing!==side||drafts[side][index]!==slot||slot.machine!==machine||$('slots').inert)return;delete slot.customization;delete cpuCustomMemory[machine];try{localStorage.setItem('fumblez.cpu-custom-memory.v1',JSON.stringify(cpuCustomMemory));}catch{}customDialog.close();save();renderEditor();};actions.prepend(auto);}customDialog.append(head,body,actions);
  function refresh(){
   pool.textContent='振り分け可能な攻撃値：'+budget();controls.forEach(f=>f());apply.disabled=budget()!==0;
   formInfo.textContent='攻撃 +50・HP +50・SP +1 は各100消費。DF +50 は50消費。機体上限：攻撃400 / DF250。'+(machine==='knight'?'騎は元の攻撃値250・300・350ごとに全形態で連動。'+[1,2,3].map(f=>['壱式','弐式','参式'][f-1]+' '+machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ '):'');
@@ -298,11 +302,16 @@ function renderEditor(){
    }
   }
   if(s.machine&&MACHINES[s.machine]){
-   const canCustomize=editorRules()>=4&&editing!=='black',m=machineStats(canCustomize?s:{machine:s.machine});
+   const cpuManual=editing==='black'&&manualCpuSetup,canCustomize=editorRules()>=4&&(editing!=='black'||cpuManual),m=machineStats(canCustomize?s:{machine:s.machine});
    const summary=el('div','custom-summary');summary.append(el('span',null,'HP '+m.hp+' / DF '+m.df+' / SP '+m.sp));
-   if(canCustomize){const b=el('button','custom-open',s.customization?'CUSTOM ✓':'CUSTOMIZE');b.type='button';b.dataset.customSlot=String(i);b.onclick=()=>openCustomize(i);summary.append(b);}
+   if(canCustomize){const b=el('button','custom-open',s.customization?'CUSTOM ✓':cpuManual?(Object.hasOwn(s,'customization')?'初期性能 ✓':'AUTO 改造'):'CUSTOMIZE');b.type='button';b.dataset.customSlot=String(i);b.onclick=()=>openCustomize(i);summary.append(b);}
    block.append(summary);if(canCustomize&&s.customization)block.append(el('small','custom-attack','攻撃 '+m.attack.join(' / ')));
-   if(editorRules()>=5&&editing!=='black'){
+   if(editorRules()>=5&&cpuManual){
+    const options=[['','AUTO（自動装着）'],['none','装着なし'],...Object.entries(PATCHES).map(([id,p])=>[id,p.name])];
+    const picker=select(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH（CPU無料）',picker);patchField.classList.add('patch-field');block.append(patchField);
+    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
+   }else if(editorRules()>=5&&editing!=='black'){
     const options=[['','装着なし'],...Object.entries(PATCHES).map(([id,p])=>{const owned=cardWallet?.patches?.[id]??0,used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=cardWallet?.patches?.[v]??0;if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
     picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField);
@@ -619,10 +628,11 @@ function* fullPlayback(m,reduced){
  }
 }
 function begin(black,white,rankedSeed=null,pending=null){
- black=black.map(({customization,patch,...slot})=>slot);
+ const manual=manualCpuSetup&&menuMode==='cpu'&&rankedSeed===null;
+ if(!manual)black=black.map(({customization,patch,...slot})=>slot);
  if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
  let candidate;
- try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,blackAutoCustomize:pending.rulesVersion>=6,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,blackAutoCustomize:previewRules>=6,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,blackAutoCustomize:pending.rulesVersion>=6,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,blackAutoCustomize:previewRules>=6,blackManualSetup:manual,blackAllowCustomization:manual,blackAllowPatches:manual,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  cpuInput=structuredClone(black);
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;
