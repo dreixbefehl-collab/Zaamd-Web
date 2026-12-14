@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261212-r24';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261212-r24';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261214-r25';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261214-r25';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -55,5 +55,6 @@ export function ruleSections(rulesVersion=1){
  sections[5][1].push('新パイロットの自傷は、6が複数出ても1回のロールにつき50ダメージ。カードに複数の効果がある場合は上から順に処理する。先に相手の最後の機体を撃破した側が勝利し、同じカードの残りの効果も最後まで演出する。','ミライは通常攻撃のダメージに反応する。コードネーム1は通常攻撃と能力による相手へのダメージに反応し、HP100を回復する。');
  sections[6][1][1]='弐式・参式で通常攻撃のダメージを受けると、その形態は試合終了まで使用不能。即座に壱式へ戻り、残り2形態は5回ずつ、壱式のみなら10回に抽選を組み直す。回復しても復元しない。';
  sections[6][1][2]='パイロット能力による直接ダメージや自傷では変形は解除されない。HPが0になれば撃破される。';
+ if(rulesVersion>=4)sections[1][1].push('CUSTOMIZEはプレイヤー専用。攻撃値を50ずつ減らして振り分ける。攻撃値100で別の攻撃値+50・HP+50・SP+1のいずれか、50でDF+50。改造後の機体攻撃値は0～400、機体DFは250まで（パイロット能力やCriticalの加算は別）。騎は元の攻撃値250・300・350ごとに全形態で連動（ダイス個数ではなく元の攻撃値を基準にする）。連勝中は編成を固定する。');
  return sections;
 }

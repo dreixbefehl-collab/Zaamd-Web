@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority} from './engine.mjs?v=20261212-r24';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261214-r25';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -61,11 +61,11 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 }
 export function initialPlayback(configs) {
  const units={};
- for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:MACHINES[c.machine].hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
+ for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:machineStats(c).hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
  return {units,dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 // All presentation values are derived from already revealed events only.
-const baseAttack=(u,n)=>(u.machine==='knight'?KNIGHT_ATTACK[u.form-1]:MACHINES[u.machine].attack)[n-1];
+const baseAttack=(u,n)=>machineStats(u).attack[n-1];
 const ones=(faces,locked)=>faces?.filter((n,i)=>n===1&&locked?.[i]).length??0;
 function rollStats(state,frame){
  const prior=state.combatStats;
@@ -77,7 +77,7 @@ function rollStats(state,frame){
   const carry=continuing?old?.carry??0:frame.additional?old?.bonus??0:0;
   const count=frame.additional?old?.count??row.length:row.length;
   const base=baseAttack(state.units[id],count),bonus=carry+ones(row,frame.locked[i])*50;
-  stats[id]={count,base,carry,bonus,atk:base+bonus,df:MACHINES[state.units[id].machine].df};
+  stats[id]={count,base,carry,bonus,atk:base+bonus,df:machineStats(state.units[id]).df};
  }
  return stats;
 }

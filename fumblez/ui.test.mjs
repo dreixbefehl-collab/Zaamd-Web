@@ -916,7 +916,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261212-r24')versioned.add(name);
+   if(url.searchParams.get('v')==='20261214-r25')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -924,7 +924,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261212-r24');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r25');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1139,5 +1139,147 @@ test('team editor to battle skips Tactical Velocity even when it is next in the 
   assert.match(await audio.getAttribute('src'),/10Tactical%20Velocity\.mp3$/);
   await page.locator('#start').click();
   assert.equal(await audio.getAttribute('src'),'../Fumblez1.mp3');
+ }finally{await page.close();}
+});
+
+test('player customization modal validates budget, survives reload, and is unavailable for CPU',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/custom-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1" data-fumblez-customization="1">')}));
+  await page.goto(base+'/custom-preview');await page.locator('#simplePickerMode').click();
+  const slot=page.locator('#slots .slot').first(),choose=slot.locator('select').first();
+  await choose.selectOption('emperor');await slot.locator('[data-custom-slot="0"]').click();
+  const dialog=page.locator('#machineCustomize');
+  assert.ok(await dialog.isVisible());
+  const save=dialog.getByRole('button',{name:'確定',exact:true});
+  assert.ok(await dialog.getByRole('button',{name:'SPを上げる',exact:true}).isDisabled());
+  for(let i=0;i<5;i++)await dialog.getByRole('button',{name:'攻撃 3個を下げる',exact:true}).click();
+  assert.ok(await save.isDisabled());assert.match(await dialog.locator('.custom-pool').textContent(),/250/);
+  await dialog.getByRole('button',{name:'SPを上げる',exact:true}).click();await dialog.getByRole('button',{name:'HPを上げる',exact:true}).click();
+  assert.ok(await dialog.getByRole('button',{name:'攻撃 1個を上げる',exact:true}).isDisabled());
+  await dialog.getByRole('button',{name:'DFを上げる',exact:true}).click();
+  assert.ok(!await save.isDisabled());await save.click();
+  assert.match(await slot.locator('.custom-summary').textContent(),/HP 450.*DF 100.*SP 8/);
+  assert.match(await slot.locator('.custom-attack').textContent(),/250 \/ 300 \/ 100/);
+  await page.reload();assert.match(await slot.locator('.custom-summary').textContent(),/HP 450.*DF 100.*SP 8/);
+  await slot.locator('[data-custom-slot="0"]').click();
+  await dialog.getByRole('button',{name:'初期性能に戻す'}).click();await dialog.getByRole('button',{name:'閉じる ×'}).click();
+  assert.match(await slot.locator('.custom-summary').textContent(),/HP 450.*DF 100.*SP 8/);
+  await page.locator('#blackTab').click();await choose.selectOption('emperor');assert.equal(await page.locator('[data-custom-slot]').count(),0);
+  await page.locator('#whiteTab').click();
+  await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board .card-name')].some(x=>x.textContent.includes('CUSTOM')));
+  await page.locator('#exit').click();
+  await choose.selectOption('king');assert.ok(!await slot.locator('.custom-attack').count());
+  await choose.selectOption('knight');await slot.locator('[data-custom-slot="0"]').click();
+  await dialog.getByRole('button',{name:'攻撃 250を下げる',exact:true}).click();
+  assert.ok(await dialog.getByRole('button',{name:'攻撃 350を上げる',exact:true}).isDisabled());
+  await dialog.getByRole('button',{name:'攻撃 250を下げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'攻撃 350を上げる',exact:true}).click();
+  assert.match(await dialog.locator('.custom-forms').textContent(),/壱式 150\/300\/400.*弐式 400\/300\/150.*参式 150\/400\/300/);
+  await dialog.getByRole('button',{name:'攻撃 250を下げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'攻撃 250を下げる',exact:true}).click();
+  assert.ok(await dialog.getByRole('button',{name:'攻撃 350を上げる',exact:true}).isDisabled());
+  await dialog.getByRole('button',{name:'DFを上げる',exact:true}).click();await dialog.getByRole('button',{name:'DFを上げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'攻撃 250を下げる',exact:true}).click();
+  assert.ok(await dialog.getByRole('button',{name:'DFを上げる',exact:true}).isDisabled());
+  await dialog.getByRole('button',{name:'攻撃 250を上げる',exact:true}).click();
+  await save.click();
+  assert.match(await slot.locator('.custom-attack').textContent(),/50 \/ 300 \/ 400/);
+  assert.match(await slot.locator('.custom-summary').textContent(),/DF 250/);
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+
+test('machine dice memory recalls latest valid presets across slots, picker modes, reload and player editors',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const key='fumblez.machine-dice-memory.v1';
+ try{
+  await page.goto(base+'/index.html');await page.locator('#simplePickerMode').click();
+  const slot=i=>page.locator('#slots .slot').nth(i);
+  const choose=(i,m)=>slot(i).locator('select').first().selectOption(m);
+  const open=async i=>{if(!await slot(i).locator('details').evaluate(e=>e.open))await slot(i).locator('summary').click();};
+  const set=async(i,title,labels,values)=>{await open(i);await slot(i).getByLabel(title+'を固定',{exact:true}).check();for(let j=0;j<3;j++)await slot(i).getByLabel(title+' '+labels[j],{exact:true}).fill(String(values[j]));};
+  const check=async(i,title,labels,values)=>{await open(i);assert.ok(await slot(i).getByLabel(title+'を固定',{exact:true}).isChecked());for(let j=0;j<3;j++)assert.equal(await slot(i).getByLabel(title+' '+labels[j],{exact:true}).inputValue(),String(values[j]));};
+  const normal='通常ダイス配分',labels=['1個','2個','3個'],forms='騎：形態配分',formLabels=['壱式','弐式','参式'];
+  await choose(0,'king');await set(0,normal,labels,[10,0,0]);
+  await choose(0,'emperor');await open(0);assert.equal(await slot(0).getByLabel(normal+'を固定',{exact:true}).isChecked(),false);
+  await set(0,normal,labels,[0,10,0]);
+  await choose(0,'king');await check(0,normal,labels,[10,0,0]);
+  await slot(0).getByLabel(normal+' 1個',{exact:true}).fill('9');
+  await choose(0,'emperor');await check(0,normal,labels,[0,10,0]);
+  await choose(0,'king');await check(0,normal,labels,[10,0,0]);
+  await choose(0,'knight');await set(0,forms,formLabels,[0,10,0]);
+  await set(0,'壱式 ダイス配分',labels,[10,0,0]);await set(0,'弐式 ダイス配分',labels,[0,10,0]);await set(0,'参式 ダイス配分',labels,[0,0,10]);
+  await choose(0,'king');await page.locator('#cardPickerMode').click();
+  await page.locator('[data-pick-slot="1"][data-pick-kind="machine"]').click();
+  await page.locator('#teamPickerGrid [data-card-id="knight"]').click();await page.locator('#teamPickerConfirm').click();
+  await check(1,forms,formLabels,[0,10,0]);await check(1,'壱式 ダイス配分',labels,[10,0,0]);await check(1,'弐式 ダイス配分',labels,[0,10,0]);await check(1,'参式 ダイス配分',labels,[0,0,10]);
+  await page.locator('#simplePickerMode').click();await page.locator('#blackTab').click();
+  await choose(0,'king');await open(0);assert.equal(await slot(0).getByLabel(normal+'を固定',{exact:true}).isChecked(),false);
+  await set(0,normal,labels,[0,0,10]);
+  await page.locator('#whiteTab').click();await check(0,normal,labels,[10,0,0]);
+  await slot(0).getByLabel(normal+'を固定',{exact:true}).uncheck();await choose(0,'emperor');await choose(0,'king');await open(0);assert.equal(await slot(0).getByLabel(normal+'を固定',{exact:true}).isChecked(),false);
+  await page.reload();await choose(0,'emperor');await check(0,normal,labels,[0,10,0]);
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  assert.equal(saved.player.king.dice,null);assert.deepEqual(saved.cpu.king.dice,[0,0,10]);
+  assert.deepEqual(saved.player.knight,{forms:[0,10,0],form0:[10,0,0],form1:[0,10,0],form2:[0,0,10]});
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/memory-team',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')}));
+  let entry={version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0};
+  await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();if(q.action==='fumblez-entry'){if(q.mode==='save')entry={...entry,team:q.team,revision:entry.revision+1};return r.fulfill({json:entry});}return r.fulfill({json:q.mode==='ranking'?{top:[]}:{best:0,bestTeam:null,current:0,team:null,pending:null,last:null}});});
+  await page.goto(base+'/memory-team');await page.locator('#menuTeam').click();await page.waitForFunction(()=>!document.getElementById('slots').inert);
+  await choose(0,'emperor');await check(0,normal,labels,[0,10,0]);
+  await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
+  assert.deepEqual(entry.team[0].dice,[0,10,0]);
+  await page.locator('#menuBack').click();await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('slots').inert);
+  // WIN STREAK inherits the CPU white draft, which already contains Knight at slot 1.
+  // Release that copy before selecting Knight at slot 0 under the v1 card limit.
+  assert.equal(await slot(1).locator('select').first().inputValue(),'knight');
+  await choose(1,'');
+  await choose(0,'knight');await check(0,forms,formLabels,[0,10,0]);await check(0,'参式 ダイス配分',labels,[0,0,10]);
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+
+test('confirmed customization remembers per-machine presets, reset, and independent copies',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const key='fumblez.machine-custom-memory.v1';
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/custom-memory',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1" data-fumblez-customization="1">')}));
+  await page.goto(base+'/custom-memory');await page.locator('#simplePickerMode').click();
+  const slot=i=>page.locator('#slots .slot').nth(i);
+  const choose=(i,m)=>slot(i).locator('select').first().selectOption(m);
+  const open=i=>slot(i).locator('[data-custom-slot]').click();
+  const dialog=page.locator('#machineCustomize');
+  const button=name=>dialog.getByRole('button',{name,exact:true});
+  const stats=async(i,re)=>assert.match(await slot(i).locator('.custom-summary').textContent(),re);
+  await choose(0,'emperor');await open(0);
+  await button('攻撃 3個を下げる').click();await button('DFを上げる').click();await button('確定').click();
+  await stats(0,/DF 100/);
+  await choose(0,'king');assert.equal(await slot(0).locator('.custom-attack').count(),0);
+  await choose(0,'emperor');await stats(0,/DF 100/);
+  await choose(1,'emperor');await stats(1,/DF 100/);
+  await open(1);await button('攻撃 3個を下げる').click();await button('DFを上げる').click();await button('確定').click();
+  await stats(0,/DF 100/);await stats(1,/DF 150/);
+  await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 150/);
+  await open(0);await button('初期性能に戻す').click();await button('閉じる ×').click();
+  await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 150/);
+  await page.reload();await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 150/);
+  await page.locator('#blackTab').click();await choose(0,'emperor');await stats(0,/DF 50/);assert.equal(await page.locator('[data-custom-slot]').count(),0);
+  await page.locator('#whiteTab').click();await open(0);await button('初期性能に戻す').click();await button('確定').click();
+  await stats(0,/DF 50/);await stats(1,/DF 150/);
+  await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 50/);
+  assert.equal(await slot(0).locator('.custom-attack').count(),0);
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  assert.equal(saved.emperor,null);
+  assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
