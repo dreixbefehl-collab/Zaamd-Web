@@ -291,3 +291,7 @@ body:has(#fumblezMenu:not([hidden])) #app>header>a{display:none}
 
 /* Arena prediction: show both owners without changing board geometry. */
 #watchPrediction .entry-actions #watchBlack,#watchPrediction .entry-actions #watchWhite{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;flex:1;min-height:42px;padding:3px 5px}#watchPrediction .watch-profile-icon{flex:none;width:32px;height:32px;object-fit:cover;border:1px solid var(--gold);border-radius:50%}#watchPrediction .watch-profile-icon[hidden]{display:none}#watchPrediction .watch-profile-name{min-width:0;overflow-wrap:anywhere;line-height:1.15;text-align:center}
+
+/* Permanent BERSERKER state. Outline preserves attack/target highlights. */
+.card-cell.berserk-mode{outline:2px solid #ff5555;outline-offset:-2px}
+.card-cell.berserk-mode .hp{color:#ff8c8c;text-shadow:0 0 4px #6f0000}

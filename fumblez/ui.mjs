@@ -1,27 +1,27 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r34';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r34';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r34';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r34';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r34';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r34';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r35';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r35';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r35';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r35';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r35';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r35';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4'].includes(document.body.dataset.fumblezCpuCustomization);
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r34';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r35';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r34';
+document.documentElement.dataset.fumblezUi='20261214-r35';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -338,7 +338,7 @@ let cpuInput=null;
 const patchNotices=new Map();
 function localFrameDelay(frame,speed=battleSpeed()){const fixed=FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
-function patchDetail(e){return e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
+function patchDetail(e){return e.berserkStarted?'暴走！ 攻撃＋150 / SP＋3':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
 const checkpointKey='fumblez.streak.checkpoint.v1';
 function saveCheckpoint(){if(!playbackMatchId)return;try{localStorage.setItem(checkpointKey,JSON.stringify({id:playbackMatchId,cursor:playbackCursor,reduced:playbackReduced,version:PRESENTATION_VERSION}));}catch{}}
@@ -414,6 +414,7 @@ function renderCards(frame){
     c.ability.dataset.tone=e?.type==='conversion'&&e.to===6?'bad':'good';
    }
    if(kind==='machine'){
+    c.cell.classList.toggle('berserk-mode',!!u.berserk&&!u.destroyed&&!finished);
     if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
     else if(e?.type==='patch'&&e.unit===u.id){
      clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
