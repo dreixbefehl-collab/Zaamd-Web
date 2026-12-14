@@ -12,7 +12,7 @@ const BROADCAST_SPEED=2;
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
  if(!validId(id)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!pair?.white?.owner||!pair?.black?.owner||pair.white.owner===pair.black.owner)throw Error('invalid_match');
- const battle=simulate(pair.black.team,pair.white.team,{seed,rulesVersion,blackAllowCustomization:rulesVersion>=4,whiteAllowCustomization:rulesVersion>=4});
+ const battle=simulate(pair.black.team,pair.white.team,{seed,rulesVersion,blackAllowCustomization:rulesVersion>=4,whiteAllowCustomization:rulesVersion>=4,blackAllowPatches:rulesVersion>=5,whiteAllowPatches:rulesVersion>=5});
  if(!battle.winner)return null; // no broadcast or points for a preflight failure
  const introAt=now+introDuration(PRESENTATION_VERSION)/BROADCAST_SPEED,startsAt=introAt+PREDICTION_MS;
  // Only compact authoritative events are stored; animation frames are client-derived.
@@ -26,7 +26,7 @@ export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
  const match={id,kind:'FUMBLEZ',...(rulesVersion>=2?{rulesVersion}:{}),presentationVersion:PRESENTATION_VERSION,playbackSpeed:BROADCAST_SPEED,startedAt:now,introAt,startsAt,finishAt:startsAt+elapsed+1800/BROADCAST_SPEED,
   owners:Object.fromEntries(sides.map(s=>[s,pair[s].owner])),
   profiles:Object.fromEntries(sides.map(s=>[s,arenaProfile(players.find(p=>p.id===pair[s].owner))])),
-  cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot,...(c.customization?{customization:c.customization}:{})}))])),
+  cards:Object.fromEntries(sides.map(s=>[s,battle.configs[s].map(c=>({machine:c.machine,pilot:c.pilot,...(c.customization?{customization:c.customization}:{}),...(c.patch?{patch:c.patch}:{})}))])),
   timeline,winner:battle.winner};
  if(new TextEncoder().encode(JSON.stringify(match)).length>MAX_MATCH_BYTES)return null;
  return match;

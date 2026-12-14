@@ -1,4 +1,4 @@
-import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezRulesVersion} from './arena-release.mjs';
+import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezPatchesEnabled,fumblezRulesVersion} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
@@ -176,8 +176,8 @@ export class FriendRoom extends DurableObject {
           const result=await this.ctx.storage.transaction(async tx=>{
             const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false);
             if(!actor)return {status:403,body:{error:'forbidden'}};
-            if(input.input.mode==='exchange'){const {cap}=await readArenaPressure(tx,now);if(cap===0)return {status:429,body:{error:'arena_protection'}};}
-            return cardShopRequest(tx,PLAYER_KEY,players,actor,input.input);
+            if(['exchange','patch-exchange'].includes(input.input.mode)){const {cap}=await readArenaPressure(tx,now);if(cap===0)return {status:429,body:{error:'arena_protection'}};}
+            return cardShopRequest(tx,PLAYER_KEY,players,actor,input.input,{patches:fumblezPatchesEnabled(this.env)});
           });
           return json(result.body,result.status);
         }
@@ -873,7 +873,7 @@ export default {
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&["/fumblez","/fumblez-watch"].includes(path)){
       if(!fumblezEnabled(env))return json({error:'not_found'},404);
-      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env),customization:fumblezCustomizationEnabled(env)});
+      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env),customization:fumblezCustomizationEnabled(env),patches:fumblezPatchesEnabled(env)});
       return presencePage(request,env,page,headers);
     }
     if(request.method==="GET"&&path==="/arena"){

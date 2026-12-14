@@ -29,7 +29,8 @@ export class FriendRoom extends BaseRoom {
  }
 }
 export default {async fetch(request,env){if(['/__shop-fixture','/__reward-fixture'].includes(new URL(request.url).pathname)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+new URL(request.url).pathname,{method:'POST',body:request.body});}return worker.fetch(request,env)}};`);
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1'};
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'?{FUMBLEZ_PATCHES_ENABLED:'1'}:{})};
+const rulesVersion=process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8798','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -43,9 +44,10 @@ try{
  const owner=await register('交換検証'),other=await register('未交換検証');
  await good(post('/__shop-fixture',{}));
  const shop=(cookie,mode,card,extra={})=>post('/arena-api',{action:'fumblez-shop',mode,...(card?{card}:{}),...extra},cookie);
- const entry=(cookie,team)=>post('/arena-api',{action:'fumblez-entry',mode:'save',clientRulesVersion:4,team},cookie);
- const streak=(cookie,mode,extra={})=>post('/arena-api',{action:'fumblez-streak',mode,clientRulesVersion:4,...extra},cookie);
- assert.deepEqual((await good(shop(owner,'read'))).body,{chips:200,owned:[],price:100});
+ const entry=(cookie,team)=>post('/arena-api',{action:'fumblez-entry',mode:'save',clientRulesVersion:rulesVersion,team},cookie);
+ const streak=(cookie,mode,extra={})=>post('/arena-api',{action:'fumblez-streak',mode,clientRulesVersion:rulesVersion,...extra},cookie);
+ const basicWallet=({chips,owned,price})=>({chips,owned,price});
+ assert.deepEqual(basicWallet((await good(shop(owner,'read'))).body),{chips:200,owned:[],price:100});
  assert.equal((await shop(other,'exchange','kur')).status,409);
  assert.equal((await shop(owner,'exchange','carly')).status,400);
  assert.equal((await shop(owner,'exchange','kur',{price:0})).status,400);
@@ -53,7 +55,7 @@ try{
  const draft=[{machine:'knight',pilot:'kur'},{machine:'knight'},{machine:'king'},{machine:'phantom'}];
  assert.equal((await entry(owner,draft)).body.error,'unowned_pilot');
  const concurrent=await Promise.all([shop(owner,'exchange','kur'),shop(owner,'exchange','kur')]);for(const r of concurrent){assert.equal(r.status,200);assert.equal(r.body.chips,100);}
- assert.deepEqual((await good(shop(owner,'read'))).body,{chips:100,owned:['kur'],price:100});
+ assert.deepEqual(basicWallet((await good(shop(owner,'read'))).body),{chips:100,owned:['kur'],price:100});
  assert.equal((await good(post('/account-api/profile',{},owner))).body.player.chips,100);
  assert.equal((await entry(other,draft)).body.error,'unowned_pilot');
  assert.deepEqual((await good(entry(owner,draft))).body.team,draft);
@@ -66,7 +68,7 @@ try{
  assert.deepEqual(customRun.team[0].customization,custom[0].customization);
  assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:3},owner)).body.error,'upgrade_required');
  await good(streak(owner,'end'));
- const run=(await good(streak(owner,'start',{team:draft}))).body;assert.equal(run.rulesVersion,4);assert.equal(run.pending.rulesVersion,4);assert.equal(run.team[0].pilot,'kur');
+ const run=(await good(streak(owner,'start',{team:draft}))).body;assert.equal(run.rulesVersion,rulesVersion);assert.equal(run.pending.rulesVersion,rulesVersion);assert.equal(run.team[0].pilot,'kur');
  assert.deepEqual((await good(streak(owner,'next'))).body,run);
  assert.equal((await streak(other,'start',{team:draft})).body.error,'unowned_pilot');
  // Inject only a test run count in isolated storage; settle through real public API.
@@ -86,6 +88,22 @@ try{
  assert.equal((await good(shop(other,'read'))).body.chips,0);
  console.log('Real Worker streak payout: simultaneous loss/end retries credited exactly once; actual profile and shop balances agree.');
  const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);const html=await page.text();assert.match(html,/data-fumblez-expansion="1"/);assert.match(html,/data-fumblez-royal-pairs="1"/);assert.match(html,/data-fumblez-customization="1"/);
+ if(rulesVersion===5){
+  assert.match(html,/data-fumblez-patches="1"/);
+  const gift=await Promise.all([shop(owner,'patch-exchange','booster',{expectedCount:0,free:true}),shop(owner,'patch-exchange','booster',{expectedCount:0,free:true})]);
+  for(const r of gift){assert.equal(r.status,200);assert.equal(r.body.freePatches,3);assert.equal(r.body.patches.booster,1);assert.equal(r.body.chips,130);}
+  const patched=[{machine:'emperor',patch:'booster'},{},{},{}];
+  assert.equal((await entry(other,patched)).body.error,'unowned_patch');
+  assert.equal((await entry(owner,[...patched.slice(0,1),{machine:'king',patch:'booster'},{},{}])).body.error,'unowned_patch');
+  assert.deepEqual((await good(entry(owner,patched))).body.team,patched);
+  for(const id of ['barrier','reboot','last_stand'])await good(shop(owner,'patch-exchange',id,{expectedCount:0,free:true}));
+  const paid=await Promise.all([shop(owner,'patch-exchange','booster',{expectedCount:1,free:false}),shop(owner,'patch-exchange','booster',{expectedCount:1,free:false})]);
+  for(const r of paid){assert.equal(r.status,200);assert.equal(r.body.chips,80);assert.equal(r.body.patches.booster,2);assert.equal(r.body.freePatches,0);}
+  const run5=(await good(streak(owner,'start',{team:patched}))).body;
+  assert.equal(run5.rulesVersion,5);assert.equal(run5.team[0].patch,'booster');
+  assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:4},owner)).body.error,'upgrade_required');
+  await good(streak(owner,'end'));
+ }
  console.log('Expansion real local Worker: authenticated exchange, concurrent retry, entitlement, CHIP balance, expanded draft and v2 streak passed.');
 }catch(e){console.error(logs);throw e}
 finally{proc.kill();await pause(600);await rm(dir,{recursive:true,force:true});for(const p of [cfg,community,harness])await rm(p,{force:true});}

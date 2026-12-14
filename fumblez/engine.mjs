@@ -33,6 +33,29 @@ export const ALL_MACHINES=Object.freeze({...MACHINES,...EXPANSION_MACHINES});
 export const ALL_PILOTS=Object.freeze([...PILOTS,...EXPANSION_PILOTS,...Object.keys(PILOT_VARIANTS)]);
 export const EXPANSION_RULES_VERSION=2;
 export const CUSTOM_RULES_VERSION=4;
+export const PATCH_RULES_VERSION=5;
+export const PATCHES=Object.freeze({
+ booster:{name:'BOOSTER',description:'最初の交戦で実効SP＋3（攻撃・回避共通）'},
+ barrier:{name:'BARRIER',description:'最初の敵からのダメージを150軽減'},
+ limit_break:{name:'LIMIT BREAK',description:'Criticalが出た攻撃の追加ダメージ＋100'},
+ reboot:{name:'REBOOT',description:'Fumble時に1戦1回だけ振り直す'},
+ berserker:{name:'BERSERKER',description:'HP100以下で攻撃＋150・SP＋3'},
+ last_stand:{name:'LAST STAND',description:'1戦1回、致死ダメージをHP50で耐える'},
+ revenge:{name:'REVENGE',description:'被弾後の次の攻撃＋50'},
+ hunter:{name:'HUNTER',description:'HP100以下の敵に対し攻撃＋50・実効SP＋3'},
+ combo:{name:'COMBO',description:'連続命中ごとに次の攻撃＋50（最大＋100）'},
+ avenger:{name:'AVENGER',description:'撃破された味方1機ごとにSP＋1・攻撃＋50'}
+});
+export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
+export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
+ const counts=Object.create(null);
+ for(const s of slots){if(s.patch==null)continue;
+  if(rulesVersion<PATCH_RULES_VERSION||!allowPatches||!s.machine||typeof s.patch!=='string'||!Object.hasOwn(PATCHES,s.patch))throw Error('invalid_patch');
+  counts[s.patch]=(counts[s.patch]??0)+1;
+  if(counts[s.patch]>PATCH_LIMIT||ownedPatches!==null&&counts[s.patch]>(ownedPatches[s.patch]??0))throw Error('unowned_patch');
+ }
+ return counts;
+}
 const royalMachines=['knight','king','emperor'];
 const selfDamagePilots=new Set(EXPANSION_PILOTS);
 export const KNIGHT_ATTACK = [[250,300,350],[350,300,250],[250,350,300]];
@@ -110,10 +133,11 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   const available=shuffle(choices.flatMap(x=>Array(cardLimit(key,x)-fixed.filter(v=>v===x).length).fill(x)),rng);
   return slots.map(s=>s[key]??available.pop());
 }
-export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false}={}) {
-  if(![1,2,3,4].includes(rulesVersion))throw Error('invalid rules version');
+export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
+  if(![1,2,3,4,5].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
+  validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
   const machines=completeField(slots,'machine',Object.keys(rulesVersion>=2?ALL_MACHINES:MACHINES),rng,rulesVersion);
   const choices=rulesVersion>=2?ALL_PILOTS:PILOTS;
   const pilots=completeField(slots,'pilot',allowedPilots===null?choices:choices.filter(id=>allowedPilots.includes(id)),rng,rulesVersion);
@@ -122,7 +146,7 @@ export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPil
     if(target!==null&&(!Array.isArray(target)||target.length!==4||new Set(target).size!==4||target.some(n=>!Number.isInteger(n)||n<0||n>3)))throw Error('invalid target priority');
     if(s.customization!=null&&(rulesVersion<CUSTOM_RULES_VERSION||!allowCustomization||s.machine==null))throw Error('invalid_customization');
     const customization=normalizeCustomization(machine,s.customization);
-    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),
+    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),...(s.patch?{patch:s.patch}:{}),
       ...(machine==='knight'?{forms:allocation(s.forms,rng),formDice:Array.from({length:3},(_,j)=>allocation(s.formDice?.[j],rng))}:{dice:allocation(s.dice,rng)})};
   });
 }
@@ -147,15 +171,25 @@ export function judge(a,b) {
   if(a.length===b.length)return {winner:sum(a)===sum(b)?null:sum(a)<sum(b)?0:1,sword:true,fumble:false};
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
 }
-export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false}={}) {
+export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false,blackAllowPatches=false,whiteAllowPatches=false}={}) {
   const expanded=rulesVersion>=2;
   const rng=seededRandom(seed),events=[];
-  const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization})};
+  const configs={black:completeTeam(blackInput,rng,{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization,allowPatches:blackAllowPatches}),white:completeTeam(whiteInput,rng,{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization,allowPatches:whiteAllowPatches})};
   const teams={};
   for(const side of ['black','white'])teams[side]=configs[side].map((c,slot)=>({...c,side,slot,id:side+':'+slot,hp:machineStats(c).hp,form:1,lostForms:[],
     draw:c.machine==='knight'?c.formDice.map(x=>cycle(x,rng)):[cycle(c.dice,rng)],
     drawForm:c.machine==='knight'?cycle(c.forms,rng):null}));
   const all=[...teams.black,...teams.white],order=all.slice().sort(priority);
+  const patched=rulesVersion>=5&&all.some(u=>u.patch);
+  const patchState=new Map(all.map(u=>[u.id,{used:false,revenge:false,combo:0}]));
+  const ps=u=>patchState.get(u.id);
+  const isPatch=(u,p)=>patched&&u.patch===p;
+  const lostAllies=u=>teams[u.side].filter(x=>x.hp<=0).length;
+  const berserk=u=>isPatch(u,'berserker')&&u.hp>0&&u.hp<=100;
+  const avenger=u=>isPatch(u,'avenger')?lostAllies(u):0;
+  const speedDelta=u=>(berserk(u)?3:0)+avenger(u);
+  const patchPriority=(a,b)=>machineStats(b).sp+speedDelta(b)-machineStats(a).sp-speedDelta(a)||a.slot-b.slot||(a.side==='white'?0:1)-(b.side==='white'?0:1);
+  const booster=new Set();
   const emit=(type,data={})=>events.push({type,...data});
   const active=u=>sources(teams[u.side],u.slot);
   const alive=u=>u.hp>0;
@@ -165,10 +199,15 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const result=()=>decidedWinner??(!teams.black.some(alive)?'white':!teams.white.some(alive)?'black':null);
   const bonusSP=u=>expanded?active(u).reduce((n,x)=>n+(x.pilot==='leader'?2:x.pilot==='mite'?1:0),0):0;
   const heal=(u,n,source)=>{if(!alive(u)||n<=0)return;const before=u.hp;u.hp+=n;emit('heal',{unit:u.id,source:source.id,amount:u.hp-before,hp:u.hp});};
+  const firePatch=(u,extra={})=>emit('patch',{unit:u.id,patch:u.patch,...extra});
   const brokenInDuel=new Set();
   const damage=(from,to,n,source,kind)=>{
     if(!alive(from)||!alive(to)||n<=0)return;
-    const before=to.hp;to.hp=Math.max(0,to.hp-n);
+    const before=to.hp;
+    if(from!==to&&isPatch(to,'barrier')&&!ps(to).used){ps(to).used=true;const reduction=Math.min(150,n);n-=reduction;firePatch(to,{reduction});if(n<=0)return;}
+    if(isPatch(to,'last_stand')&&!ps(to).used&&n>=before){ps(to).used=true;n=Math.max(0,before-50);firePatch(to,{hp:50});if(n<=0)return;}
+    to.hp=Math.max(0,to.hp-n);
+    if(from!==to&&isPatch(to,'revenge'))ps(to).revenge=true;
     emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp,...(expanded?{resolvedAmount:n}:{})});
     if(to.machine==='knight'&&to.form!==1&&(!expanded||kind==='normal')){
       const lost=to.form;to.lostForms.push(lost);to.form=1;
@@ -200,8 +239,13 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const draw=u=>u.draw[u.machine==='knight'?u.form-1:0]();
   const rollEffects=(pair,raw,bonus,additional=false)=>{
     const [a,b]=pair, present=raw.map(x=>x!==null);
-    const values=raw.map((x,i)=>x===null?null:transform(x,active(pair[i]),active(pair[1-i])));
-    emit('roll',{units:pair.map(u=>u.id),raw,values,additional});
+    let values=raw.map((x,i)=>x===null?null:transform(x,active(pair[i]),active(pair[1-i])));
+    const rebootIndices=patched?[0,1].filter(i=>values[i]?.includes(6)&&isPatch(pair[i],'reboot')&&!ps(pair[i]).used):[];
+    if(rebootIndices.length){
+     emit('roll',{units:pair.map(u=>u.id),raw:raw.map(row=>row?.slice()??null),values:values.map(row=>row?.slice()??null),additional,discarded:true});
+     for(const i of rebootIndices){ps(pair[i]).used=true;firePatch(pair[i],{discarded:raw[i].slice(),additional});raw[i]=roll(raw[i].length);values[i]=transform(raw[i],active(pair[i]),active(pair[1-i]));}
+    }
+    emit('roll',{units:pair.map(u=>u.id),raw,values,additional,...(rebootIndices.length?{rerolled:rebootIndices}:{})});
     // Conversion triggers use the original faces, never an already converted face.
     const conversions=[];
     for(let i=0;i<2;i++){
@@ -241,14 +285,15 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   };
   let unresolved=null,round=0;
   outer:for(round=1;round<=maxRounds&&!result();round++){
-    for(const a of order){
+    for(const a of patched?all.slice().sort(patchPriority):order){
       if(!alive(a))continue;
       const enemies=teams[a.side==='black'?'white':'black'].filter(alive);
       if(!enemies.length)break outer;
       const b=a.target? a.target.map(s=>enemies.find(u=>u.slot===s)).find(Boolean):pick(enemies,rng);
       emit('duel',{attacker:a.id,defender:b.id,round});
       brokenInDuel.clear();form(a);form(b);
-      let resolved=false;
+      booster.clear();for(const u of [a,b])if(isPatch(u,'booster')&&!ps(u).used){ps(u).used=true;booster.add(u.id);firePatch(u,{sp:3});}
+      let resolved=false,hitBy=null;
       for(let retry=0;retry<maxRerolls;retry++){
         const pair=[a,b],sizes=pair.map(draw),bonus=[0,0];
         const {j}=rollEffects(pair,sizes.map(roll),bonus);
@@ -260,6 +305,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(forced!==undefined)emit('reversal',{winner:pair[w].id,reason:'form-break'});
         if(forced===undefined&&!j.fumble){
           const sp=effectiveSP(a,b,df(a),df(b));sp[0]+=bonusSP(a);sp[1]+=bonusSP(b);
+          if(patched)for(let i=0;i<2;i++){const u=pair[i],v=pair[1-i],extraSpeed=speedDelta(u)+(isPatch(u,'hunter')&&v.hp<=100?3:0);sp[i]+=extraSpeed+(booster.has(u.id)?3:0);if(extraSpeed)firePatch(u,{sp:extraSpeed});}
           let extra=Math.max(0,sp[1-w]-sp[w]);
           emit('sp-check',{units:pair.map(u=>u.id),sp,winner:pair[w].id,extra});
           while(extra>0){
@@ -280,12 +326,20 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           const bull=ownSources.find(x=>pilotIdentity(x.pilot)==='bull'),gil=active(v).find(x=>x.pilot==='gil');
           const added=expanded?ownSources.reduce((n,x)=>n+(['mite','traam','kur'].includes(x.pilot)?50:x.pilot==='aude'?100:0),0):0;
           if(expanded&&base===300&&has(ownSources,'mike'))base=400;
-          const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added-df(v));
-          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),amount});
-          damage(u,v,amount,null,'normal');
+          let patchAttack=0;
+          if(patched){
+           patchAttack=(berserk(u)?150:0)+avenger(u)*50+(isPatch(u,'hunter')&&v.hp<=100?50:0)+(isPatch(u,'combo')?ps(u).combo*50:0)+(isPatch(u,'revenge')&&ps(u).revenge?50:0)+(isPatch(u,'limit_break')&&bonus[w]>0?100:0);
+           if(patchAttack)firePatch(u,{attack:patchAttack});
+           if(isPatch(u,'revenge'))ps(u).revenge=false;
+          }
+          const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added+patchAttack-df(v));
+          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),...(patchAttack?{patchAttack}:{}),amount});
+          const before=v.hp;damage(u,v,amount,null,'normal');
+          if(v.hp<before){hitBy=u.id;if(isPatch(u,'combo'))ps(u).combo=Math.min(2,ps(u).combo+1);}
         }
         resolved=true;break;
       }
+      if(patched)for(const u of [a,b])if(isPatch(u,'combo')&&u.id!==hitBy)ps(u).combo=0;
       if(!resolved){unresolved='reroll-limit';break outer;}
       if(result())break outer;
     }
