@@ -9,7 +9,11 @@ test('arena spectator page uses shared read-only board and black-above-white lay
  assert.ok(p.indexOf('id="blackProfile"')<p.indexOf('id="watchBoard"'));
  assert.ok(p.indexOf('id="watchBoard"')<p.indexOf('id="whiteProfile"'));
  assert.match(p,/overflow-x:auto/);assert.match(p,/new WebSocket\(/);assert.doesNotMatch(p,/setTimeout\(poll|function poll\(/);assert.equal((p.match(/fetch\(/g)||[]).length,1);assert.match(p,/action:'receipt'/);assert.match(p,/途中退出しても予想は有効/);
- assert.match(p,/id="arenaNice" disabled/);assert.doesNotMatch(p,/test-api\/|battle-actions|格闘|射撃/);
+ assert.match(p,/id="arenaNice" disabled/);assert.doesNotMatch(p,/test-api\/|battle-actions/);
+ // Public action descriptions are permitted; no battle input controls or action requests.
+ assert.match(p,/id="watchAction"/);assert.match(p,/格闘/);assert.match(p,/射撃/);
+ assert.doesNotMatch(p,/<(?:button|input|select)\b[^>]*(?:格闘|射撃|battle-action)|<button\b[^>]*>\s*(?:格闘|射撃)\s*<\/button>/i);
+ assert.doesNotMatch(p,/action:\s*['"](?:move|attack|melee|shoot|deploy|transform|pass)['"]/);
  const scripts=[...p.matchAll(/<script>([\s\S]*?)<\/script>/g)];assert.equal(scripts.length,1);new vm.Script(scripts[0][1]);
 });
 test('selection notice only added to gated participant page',()=>{
