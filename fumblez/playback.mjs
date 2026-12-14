@@ -17,8 +17,8 @@ export const INTRO_DURATION_MS=2540;
 // v2 is the new cinematic presentation; combat RNG and decisions are untouched.
 export const PRESENTATION_VERSION=2;
 export const introDuration=version=>version===2?9100:INTRO_DURATION_MS;
-const cinematic={duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,damage:1000,destroy:1800,heal:1300,reversal:2300};
-const legacy={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,damage:280,destroy:420,heal:240,reversal:500};
+const cinematic={duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,patch:1200,damage:1000,destroy:1800,heal:1300,reversal:2300};
+const legacy={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,patch:320,damage:280,destroy:420,heal:240,reversal:500};
 export function* openingFrames({reducedMotion=false,version=1}={}){
  const slow=version===2,hold=n=>reducedMotion?0:n;
  for(const side of ['white','black']){
@@ -52,10 +52,10 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
     const locked=raw.map((row,i)=>row?.map((_,j)=>elapsed>=settledAt(i,j))??null);
     const active=activeAt(elapsed);
     const faces=raw.map((row,i)=>row?.map((v,j)=>locked[i][j]?v:i===active?1+Math.floor(rng()*6):null)??null);
-    yield {kind:'dice',units:event.units,additional:event.additional,locked,faces,active, duration:Math.min(tick,end-elapsed)};
+    yield {kind:'dice',units:event.units,additional:event.additional,discarded:event.discarded===true,locked,faces,active, duration:Math.min(tick,end-elapsed)};
    }
   }
-  yield {kind:'dice',units:event.units,additional:event.additional,active:null,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
+  yield {kind:'dice',units:event.units,additional:event.additional,discarded:event.discarded===true,active:null,locked:raw.map(x=>x?.map(()=>true)??null),faces:raw.map(x=>x?.slice()??null),duration:hold(slow?1500:250)};
  }
  yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
 }
@@ -74,7 +74,7 @@ function rollStats(state,frame){
  for(let i=0;i<frame.units.length;i++){
   const id=frame.units[i],row=frame.faces[i],old=prior?.[id];
   if(!row){if(frame.additional&&old)stats[id]={...old};continue;}
-  const carry=continuing?old?.carry??0:frame.additional?old?.bonus??0:0;
+  const carry=continuing?old?.carry??0:frame.additional?(state.dice?.discarded?old?.carry??0:old?.bonus??0):0;
   const count=frame.additional?old?.count??row.length:row.length;
   const base=baseAttack(state.units[id],count),bonus=carry+ones(row,frame.locked[i])*50;
   stats[id]={count,base,carry,bonus,atk:base+bonus,df:machineStats(state.units[id]).df};
@@ -85,6 +85,7 @@ function rollStats(state,frame){
 // Display the full resolved hit without changing stored events, HP, or old broadcasts.
 export function displayedDamage(state,event){
  if(event.kind==='ability')return event.resolvedAmount??50;
+ if(event.kind==='normal'&&state.units[event.to]?.patch&&event.resolvedAmount!==undefined&&state.lastAttack?.amount!==event.resolvedAmount)return event.resolvedAmount;
  const a=state.lastAttack;
  return event.kind==='normal'&&a?.from===event.from&&a?.to===event.to?Math.max(event.amount,a.amount):event.amount;
 }
@@ -92,7 +93,7 @@ export function applyFrame(state,frame) {
  if(frame.kind==='dice'){
   const from=frame.additional?frame.units.find((_,i)=>frame.faces[i]):null;
   const attackPair=from?[from,frame.units.find(id=>id!==from)]:(state.duel??null);
-  return {...state,attackPair,combatStats:rollStats(state,frame),dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,active:frame.active??null},highlight:null,phase:'roll'};
+  return {...state,attackPair,combatStats:rollStats(state,frame),dice:{units:frame.units,faces:frame.faces.map(x=>x?.slice()??null),locked:frame.locked,additional:frame.additional,discarded:frame.discarded===true,active:frame.active??null},highlight:null,phase:'roll'};
  }
  if(frame.kind==='finish')return {...state,highlight:null,winner:frame.winner,unresolved:frame.unresolved,phase:'finish'};
  const e=frame.event;
@@ -114,7 +115,8 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'ability':{
+  case 'patch':return {...next,highlight:e.unit};
+ case 'ability':{
    const old=state.combatStats?.[e.unit],i=state.dice?.units.indexOf(e.unit);
    if(e.pilot==='arts'&&old&&i>=0){
     const bonus=old.bonus+ones(state.dice.faces[i],state.dice.locked[i])*50;
@@ -125,7 +127,7 @@ export function applyFrame(state,frame) {
   case 'judge':return {...next,attackPair:e.winner===null?state.duel:[e.units[e.winner],e.units[1-e.winner]]};
   case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
   case 'attack':{
-   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0)+(e.added??0),atk:e.base+e.critical+(e.bull?50:0)+(e.added??0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
+   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0),atk:e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
    return {...next,combatStats,lastAttack:e,attackPair:[e.from,e.to],highlight:e.from};
   }
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
