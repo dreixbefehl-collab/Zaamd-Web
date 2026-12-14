@@ -51,7 +51,7 @@ export function sanitizeMissionBoard(s){
   const row=[];
   for(const p of cell){
    if(!p||!pieces.has(p.k)||!sides.has(p.side)||!Number.isInteger(p.lv)||!bounded(p.lv,0,3)||![1,2,3].includes(p.form))return null;
-   row.push({k:p.k,side:p.side,lv:p.lv,form:p.form});
+   row.push({k:p.k,side:p.side,lv:p.lv,form:p.form,...(sides.has(p.original)?{original:p.original}:{})});
   }
   cells.push(row);
  }

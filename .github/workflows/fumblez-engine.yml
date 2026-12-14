@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node rear-line-release-config.test.mjs
+      - run: node rear-line-spectator.test.mjs && node rear-line-mission-relay.test.mjs
       - run: node --test player-service.test.mjs player-account.test.mjs rear-line-background.test.mjs rear-line-qa.test.mjs
         if: github.ref == 'refs/heads/feature/expect-shop-payments'
       - run: node --test friend-bgm-playlist.test.mjs
