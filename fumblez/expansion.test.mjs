@@ -259,19 +259,33 @@ test('v4 customization conserves attack, rejects forged budgets, and leaves lega
  const {normalizeCustomization,attackFloors,machineStats,priority,effectiveSP,completeTeam,seededRandom,simulate}=await import('./engine.mjs');
  const {normalizeDraft}=await import('./arena-entry.mjs');
  const {initialPlayback}=await import('./playback.mjs');
- const customization={attack:[100,-100,-200],hp:50,sp:1};
+ const customization={attack:[100,-200,-250],hp:50,sp:1,df:50};
  const draft=[{machine:'emperor',pilot:'arts',dice:[10,0,0],customization},{},{},{}];
  assert.deepEqual(normalizeCustomization('emperor',customization),customization);
- assert.deepEqual(machineStats(draft[0]),{hp:450,df:50,sp:8,attack:[350,200,150]});
+ assert.deepEqual(machineStats(draft[0]),{hp:450,df:100,sp:8,attack:[350,100,100]});
  assert.deepEqual(attackFloors('knight'),[250,300,350]);
- const knight={machine:'knight',customization:{attack:[-50,0,50],hp:0,sp:0}};
- assert.deepEqual([1,2,3].map(f=>machineStats(knight,f).attack),[[200,300,400],[400,300,200],[200,400,300]]);
- const hpKnight={machine:'knight',customization:{attack:[-100,0,0],hp:50,sp:0}};
+ const knight={machine:'knight',customization:{attack:[-100,0,50],hp:0,sp:0,df:0}};
+ assert.deepEqual([1,2,3].map(f=>machineStats(knight,f).attack),[[150,300,400],[400,300,150],[150,400,300]]);
+ const hpKnight={machine:'knight',customization:{attack:[-100,0,0],hp:50,sp:0,df:0}};
  assert.deepEqual([1,2,3].map(f=>machineStats(hpKnight,f).attack),[[150,300,350],[350,300,150],[150,350,300]]);
  assert.deepEqual(normalizeCustomization('knight',hpKnight.customization),hpKnight.customization);
- assert.throws(()=>normalizeCustomization('knight',{attack:[-300,300,0],hp:0,sp:0}));
- for(const form of [1,2,3])assert.deepEqual(machineStats({machine:'knight',customization:{attack:[-250,-300,-350],hp:450,sp:0}},form).attack,[0,0,0]);
- for(const c of [{attack:[50,0,0],hp:0,sp:0},{attack:[-250,-300,-400],hp:0,sp:0},{attack:[-100,0,0],hp:100,sp:0},{attack:[-100,0,0],hp:0,sp:2},{attack:[-50,0,0],hp:-25,sp:1},{attack:[-25,25,0],hp:0,sp:0},{attack:[0,0,0],hp:0,sp:0,df:999}])assert.throws(()=>normalizeCustomization('emperor',c));
+ assert.throws(()=>normalizeCustomization('knight',{attack:[-300,150,0],hp:0,sp:0,df:0}));
+ for(const form of [1,2,3])assert.deepEqual(machineStats({machine:'knight',customization:{attack:[-250,-300,-350],hp:450,sp:0,df:0}},form).attack,[0,0,0]);
+ for(const c of [
+  {attack:[-50,0,50],hp:0,sp:0,df:0}, // obsolete 1:1 rate
+  {attack:[200,-300,-100],hp:0,sp:0,df:0}, // 450 attack, balanced budget
+  {attack:[0,0,-250],hp:0,sp:0,df:250}, // 300 DF, balanced budget
+  {attack:[-250,-300,-400],hp:0,sp:0,df:0},
+  {attack:[-100,0,0],hp:100,sp:0,df:0},
+  {attack:[-100,0,0],hp:0,sp:2,df:0},
+  {attack:[-50,0,0],hp:-25,sp:1,df:0},
+  {attack:[-25,25,0],hp:0,sp:0,df:0},
+  {attack:[0,0,0],hp:0,sp:0,df:999}
+ ])assert.throws(()=>normalizeCustomization('emperor',c));
+ const tank={attack:[0,0,-200],hp:0,sp:0,df:200};
+ assert.deepEqual(normalizeCustomization('emperor',tank),tank);
+ assert.equal(machineStats({machine:'emperor',customization:tank}).df,250);
+ assert.deepEqual(normalizeCustomization('knight',{attack:[0,-100,50],hp:0,sp:0,df:0}),{attack:[0,-100,50],hp:0,sp:0,df:0});
  assert.throws(()=>normalizeDraft(draft,{rulesVersion:3}));
  assert.throws(()=>normalizeDraft([{customization},...draft.slice(1)],{rulesVersion:4}));
  assert.deepEqual(normalizeDraft(draft,{rulesVersion:4})[0].customization,customization);
@@ -284,12 +298,13 @@ test('v4 customization conserves attack, rejects forged budgets, and leaves lega
   const initial=initialPlayback(result.configs);
   assert.equal(initial.units['white:0'].hp,450+(result.configs.white.slice(0,2).some(c=>c.pilot==='traam')?50:0));
   for(const e of result.events.filter(e=>e.type==='attack'&&e.from==='white:0')){assert.equal(e.base,350);attacks++;}
+  for(const e of result.events.filter(e=>e.type==='attack'&&e.to==='white:0'))assert.ok([100,150].includes(e.df),'custom DF + pilot bonus');
   assert.deepEqual(simulate([],[],{seed,rulesVersion:4}),simulate([],[],{seed,rulesVersion:3}));
  }
  assert.ok(attacks>0);
  const a={...draft[0],side:'white',slot:0},b={machine:'general',side:'black',slot:0};
  assert.equal(priority(a,b)<0,true);assert.deepEqual(effectiveSP(a,b,50,50),[8,8]);
- assert.deepEqual(normalizeCustomization('emperor',{attack:[-250,-300,-350],hp:450,sp:0}),{attack:[-250,-300,-350],hp:450,sp:0});
+ assert.deepEqual(normalizeCustomization('emperor',{attack:[-250,-300,-350],hp:450,sp:0,df:0}),{attack:[-250,-300,-350],hp:450,sp:0,df:0});
 });
 test('v4 server protects old streak replay and validates player entry, ranked result, and broadcast customization',async()=>{
  const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
@@ -298,7 +313,7 @@ test('v4 server protects old streak replay and validates player entry, ranked re
  const {simulate,completeTeam,seededRandom}=await import('./engine.mjs');
  const {allowedCpuPilots}=await import('./card-access.mjs');
  const p={id:'p',name:'P'},q={id:'q',name:'Q'},players=[p,q],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
- const customization={attack:[100,-100,-200],hp:50,sp:1};
+ const customization={attack:[100,-200,-250],hp:50,sp:1,df:50};
  const team=[{machine:'emperor',customization},{},{},{}],now=1000;
  const call=(mode,extra={},clientRulesVersion=4)=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,clientRulesVersion,...extra},now,{rulesVersion:4,requireClientVersion:true,random:()=>42,id:()=> 'new'});
  const oldTeam=completeTeam([],seededRandom(42),{rulesVersion:3});
