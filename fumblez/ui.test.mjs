@@ -1171,6 +1171,12 @@ test('player customization modal validates budget, survives reload, and is unava
   await page.waitForFunction(()=>[...document.querySelectorAll('#board .card-name')].some(x=>x.textContent.includes('CUSTOM')));
   await page.locator('#exit').click();
   await choose.selectOption('king');assert.ok(!await slot.locator('.custom-attack').count());
+  await choose.selectOption('knight');await slot.locator('[data-custom-slot="0"]').click();
+  await dialog.getByRole('button',{name:'攻撃 250を下げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'攻撃 350を上げる',exact:true}).click();
+  assert.match(await dialog.locator('.custom-forms').textContent(),/壱式 200\/300\/400.*弐式 400\/300\/200.*参式 200\/400\/300/);
+  await save.click();
+  assert.match(await slot.locator('.custom-attack').textContent(),/200 \/ 300 \/ 400/);
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
