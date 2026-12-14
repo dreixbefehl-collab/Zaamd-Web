@@ -201,7 +201,7 @@ function openCustomize(index){
  actions.append(reset,apply);customDialog.append(head,body,actions);
  function refresh(){
   pool.textContent='振り分け可能な攻撃値：'+budget();controls.forEach(f=>f());apply.disabled=budget()!==0;
-  formInfo.textContent=machine==='knight'?'騎は全形態共通の増減。壱式 '+[1,2,3].map(f=>machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ ' ).replace(' ｜ ',' ｜ 弐式 ').replace(/(弐式 .*?) ｜ /,'$1 ｜ 参式 '):'HP +50 / SP +1 は各100消費。攻撃 +50 は50消費。';
+  formInfo.textContent=machine==='knight'?'騎は全形態共通の増減。'+[1,2,3].map(f=>['壱式','弐式','参式'][f-1]+' '+machineStats({machine,customization:work},f).attack.join('/')).join(' ｜ '):'HP +50 / SP +1 は各100消費。攻撃 +50 は50消費。';
  }
  refresh();customDialog.showModal();
 }
