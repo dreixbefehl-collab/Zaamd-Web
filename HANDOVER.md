@@ -2006,3 +2006,5 @@
 - 2026-12-14 ユーザー指定：将来のFUMBLEZ手動PvP実装では、CUSTOMIZE導入後も戦闘画面の情報量を従来と同じに維持する。相手の改造済み攻撃値・DF・SP・ダイス配分など、従来から戦闘画面で直接見えない情報を追加公開しない。HPなど既存の表示および実際に起きた攻撃・ダメージ・判定の演出は維持し、プレイヤーは限られた情報と対戦中の観察から相手を読み、ダイス個数を選択する。対人の隠し情報は表示非表示だけでなく、相手クライアントへの未公開ステータス・編成設定の送信を避ける設計とする。自分の編成時のCUSTOMIZE画面は維持。これは将来の手動PvP仕様であり、今回r25のCPU/WIN STREAK/ARENA公開に新規PvPを追加する指示ではない。現行ARENA自動放送の仕様変更もこの指示では行わない。
 
 - 2026-12-14 PR53 head 05ea3130 CI49189958139：engine/sound/worker/expansion-worker合格、browser36件中35合格（改造記憶/初期化の新規テスト含む）。不合格1件はダイス記憶テストの旧v1編成制限に反した操作：WIN STREAKが白編成を継承しslot1に騎が存在するのにslot0で騎を選択、選択不可でtimeout。実装の不具合ではなくテスト準備の問題と特定。既存slot1の騎をRANDOMにしてからslot0へ再選択するテストに修正（製品コード変更なし）。新head 3a0f6d0c622dc20e6284caa0c4017182c0dfe556、最新CI確認・全有効job合格後merge/公開。main r24、まだ未公開。
+
+- 2026-12-14 r25 最新head 3a0f6d0c622dc20e6284caa0c4017182c0dfe556 CI49190522938：browser/worker/sound/expansion-worker/engine全5有効job成功（browser36件全合格）。旧main 1bf9834edc5c515418e92d2222f4727f1a38ffd4、PR53 head/base/main照合後squash merge成功。新main c9d11061bd3ec2b167f35748c1470ea328c23d47。Pages/Worker/gateの公開ワークフローと本番smoke確認が残る。統合済みだが公開完了は未確認。次回はこのmainのworkflow runsを確認し全公開job成功後に公開完了記録。旧連勝・登録・無料枠維持。
