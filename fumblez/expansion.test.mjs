@@ -342,3 +342,76 @@ test('v4 server protects old streak replay and validates player entry, ranked re
  assert.deepEqual(pub.cards[side][0].customization,customization);
  assert.equal(pub.cards[side][0].dice,undefined);assert.equal(pub.winner,undefined);
 });
+
+
+test('v5 patch engine fires all ten effects, preserves unpatched combat and consumes once-per-battle effects only once',async()=>{
+ const {PATCHES,validatePatches}=await import('./engine.mjs');
+ assert.equal(Object.keys(PATCHES).length,10);
+ const slots=['emperor','knight','guard','king'].map(machine=>({machine,patch:'booster'}));
+ assert.throws(()=>validatePatches(slots,{rulesVersion:5,allowPatches:true,ownedPatches:{booster:3}}),/unowned_patch/);
+ assert.throws(()=>completeTeam(slots,seededRandom(1),{rulesVersion:4,allowPatches:true}),/invalid_patch/);
+ assert.throws(()=>completeTeam(slots,seededRandom(1),{rulesVersion:5}),/invalid_patch/);
+ for(let seed=1;seed<=40;seed++)assert.deepEqual(simulate([],[],{seed,rulesVersion:5}),simulate([],[],{seed,rulesVersion:4}));
+ for(const patch of Object.keys(PATCHES)){
+  let fired=0;
+  for(let seed=1;seed<=50;seed++){
+   const m=simulate([],slots.map(s=>({...s,patch})),{seed,rulesVersion:5,whiteAllowPatches:true});
+   assert.ok(m.configs.black.every(u=>!u.patch));
+   const events=m.events.filter(e=>e.type==='patch');
+   fired+=events.length;
+   if(['booster','barrier','reboot','last_stand'].includes(patch))for(let i=0;i<4;i++)assert.ok(events.filter(e=>e.unit==='white:'+i).length<=1);
+   for(const e of events){
+    assert.equal(e.patch,patch);
+    if(patch==='booster')assert.equal(e.sp,3);
+    if(patch==='barrier')assert.ok(e.reduction>0&&e.reduction<=150);
+    if(patch==='last_stand')assert.equal(e.hp,50);
+    if(patch==='limit_break'&&e.attack)assert.equal(e.attack,100);
+    if(patch==='berserker'){if(e.sp)assert.equal(e.sp,3);if(e.attack)assert.equal(e.attack,150);}
+    if(patch==='revenge'&&e.attack)assert.equal(e.attack,50);
+    if(patch==='hunter'){if(e.sp)assert.equal(e.sp,3);if(e.attack)assert.equal(e.attack,50);}
+    if(patch==='combo'&&e.attack)assert.ok([50,100].includes(e.attack));
+    if(patch==='avenger'){if(e.sp)assert.ok([1,2,3].includes(e.sp));if(e.attack)assert.ok([50,100,150].includes(e.attack));}
+   }
+   let state=initialPlayback(m.configs);
+   for(const frame of frames(m,{reducedMotion:true,version:2}))state=applyFrame(state,frame);
+   assert.equal(state.winner,m.winner);
+   for(const side of ['white','black'])for(const u of m.teams[side])assert.equal(state.units[u.id].hp,u.hp);
+  }
+  assert.ok(fired>0,patch+' must activate');
+ }
+});
+
+test('v5 patch shop grants exactly four gifts, then charges 50 once per purchase; inventory is authoritative',async()=>{
+ const {cardShopRequest}=await import('./card-shop.mjs');
+ const {normalizeDraft,entryRequest,selectFumblezPair}=await import('./arena-entry.mjs');
+ const {streakRequest}=await import('./streak-service.mjs');
+ const {ownedPatches}=await import('./card-access.mjs');
+ const actor={id:'p',chips:150,name:'P'},other={id:'q',chips:0,name:'Q'},players=[actor,other],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const buy=(card,expectedCount,free,who=actor)=>cardShopRequest(tx,'players',players,who,{action:'fumblez-shop',mode:'patch-exchange',card,expectedCount,free},{patches:true});
+ const read=()=>cardShopRequest(tx,'players',players,actor,{action:'fumblez-shop',mode:'read'},{patches:true});
+ assert.equal((await read()).body.freePatches,4);
+ assert.equal((await buy('booster',0,false)).status,409);
+ assert.equal((await buy('booster',0,true)).body.freePatches,3);
+ assert.equal((await buy('booster',0,true)).body.freePatches,3);
+ for(const id of ['barrier','reboot','last_stand'])assert.equal((await buy(id,0,true)).status,200);
+ assert.equal((await read()).body.freePatches,0);assert.equal(actor.chips,150);
+ assert.equal((await buy('berserker',0,true)).status,409);
+ for(let i=1;i<4;i++)assert.equal((await buy('booster',i,false)).status,200);
+ assert.equal(actor.chips,0);
+ assert.equal((await buy('booster',3,false)).status,200);assert.equal(actor.chips,0);
+ assert.equal((await buy('booster',4,false)).status,400);
+ assert.equal((await buy('hunter',0,false)).status,409);
+ assert.equal((await read()).body.patches.booster,4);
+ assert.equal(ownedPatches(other).booster,0);
+ const team=[{machine:'king',patch:'booster'},{machine:'emperor',patch:'booster'},{machine:'knight',patch:'reboot'},{}];
+ assert.throws(()=>normalizeDraft(team,{rulesVersion:4}));
+ assert.throws(()=>normalizeDraft(team,{rulesVersion:5,patchInventory:{booster:1,reboot:1}}),/unowned_patch/);
+ const input={mode:'save',team,clientRulesVersion:5};
+ assert.equal((await entryRequest(tx,other,input,0,{rulesVersion:5})).body.error,'unowned_patch');
+ assert.equal((await entryRequest(tx,actor,{...input,clientRulesVersion:4},0,{rulesVersion:5})).body.error,'upgrade_required');
+ assert.deepEqual((await entryRequest(tx,actor,input,0,{rulesVersion:5})).body.team,team);
+ const call=(who,version,team)=>streakRequest(tx,players,who,{action:'fumblez-streak',mode:'start',clientRulesVersion:version,team},0,{rulesVersion:5,requireClientVersion:true,random:()=>42,id:()=> 'patch-run'});
+ assert.equal((await call(other,5,team)).body.error,'unowned_patch');
+ assert.equal((await call(actor,4,team)).body.error,'upgrade_required');
+ const run=(await call(actor,5,team)).body;assert.equal(run.rulesVersion,5);assert.equal(run.team[0].patch,'booster');
+});
