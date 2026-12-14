@@ -304,7 +304,7 @@ function renderEditor(){
    if(editorRules()>=5&&editing!=='black'){
     const options=[['','装着なし'],...Object.entries(PATCHES).map(([id,p])=>{const owned=cardWallet?.patches?.[id]??0,used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=cardWallet?.patches?.[v]??0;if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);block.append(field('PATCH',picker));
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField);
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',PATCHES[s.patch].description));
    }
   }
@@ -683,6 +683,8 @@ const streakEnabled=menuEnabled&&document.body.dataset.fumblezStreak==='1';
 const shopButton=el('button');shopButton.id='menuShop';shopButton.type='button';shopButton.hidden=!expansionEnabled||!entryEnabled;
 shopButton.append(el('strong',null,'CARD SHOP'),el('span',null,'CHIPで限定カードを交換'));$('menuCards').after(shopButton);
 shopButton.onclick=()=>openReference('shop');
+const patchShopButton=el('button');patchShopButton.id='menuPatchShop';patchShopButton.type='button';patchShopButton.hidden=!patchesEnabled||!entryEnabled;patchShopButton.append(el('strong',null,'PATCH SHOP'),el('span',null,'好きな4枚を無料交換・機体に装着'));shopButton.after(patchShopButton);patchShopButton.onclick=()=>openReference('patch-shop');
+const inShop=()=>!$('reference').hidden&&['CARD SHOP','PATCH SHOP'].includes($('referenceTitle').textContent);
 async function shopRequest(mode,card,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
@@ -701,31 +703,34 @@ function readShop(){
  if(shopReadTask)return shopReadTask;
  if(shopBusy)return Promise.resolve();
  const priorOwned=JSON.stringify([cardWallet?.owned??[],cardWallet?.patches??{}]);
- shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(cardWallet){cleanCpuDraft();}if(!$('editor').hidden&&priorOwned!==JSON.stringify([cardWallet?.owned??[],cardWallet?.patches??{}]))renderEditor();if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}})();
+ shopReadTask=(async()=>{try{await shopRequest('read');shopMessage='';}catch(e){shopMessage=e.message;}finally{shopReadTask=null;if(cardWallet){cleanCpuDraft();}if(!$('editor').hidden&&priorOwned!==JSON.stringify([cardWallet?.owned??[],cardWallet?.patches??{}]))renderEditor();if(inShop())renderShop();}})();
  return shopReadTask;
 }
 function renderShop(){
  const area=$('referenceContent');area.replaceChildren();
- area.append(el('p',null,'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
+ const patchShop=$('referenceTitle').textContent==='PATCH SHOP';
+ if(!patchShop)area.append(el('p',null,'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
  const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'残高確認中…':'所持CHIP '+cardWallet.chips));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
  const reload=el('button',null,'残高・交換状況を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
  const grid=el('div','catalog-grid');
- for(const c of currentCatalog().filter(c=>c.kind==='pilot'&&c.locked)){
+ if(!patchShop)for(const c of currentCatalog().filter(c=>c.kind==='pilot'&&c.locked)){
   const item=el('section','catalog-card'),img=el('img');img.src=cardImage(c.page);img.alt=c.name;img.loading='lazy';
   const owned=cardWallet?.owned.includes(c.id),buy=el('button','gold',owned?'交換済み':cardWallet?cardWallet.price+' CHIPで交換':'交換状況確認中');buy.type='button';buy.dataset.shopCard=c.id;buy.disabled=shopBusy||!cardWallet||owned||cardWallet.chips<cardWallet.price;
-  buy.onclick=async()=>{if(shopBusy||!cardWallet||cardWallet.owned.includes(c.id)||!confirm(c.name+'を'+cardWallet.price+' CHIPで交換しますか？'))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('exchange',c.id);shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}};
+  buy.onclick=async()=>{if(shopBusy||!cardWallet||cardWallet.owned.includes(c.id)||!confirm(c.name+'を'+cardWallet.price+' CHIPで交換しますか？'))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('exchange',c.id);shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};
   item.append(img,el('strong',null,c.name),el('small',null,c.effect),buy);grid.append(item);
  }
- area.append(grid);
- if(patchesEnabled){
+ if(!patchShop)area.append(grid);
+ if(patchesEnabled&&patchShop){
   area.append(el('h2',null,'PATCH SHOP'),el('p',null,'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIP。'));
   const gifts=el('p',null,'無料交換 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
+  const list=el('div','patch-shop-list');
   for(const [id,p] of Object.entries(PATCHES)){
-   const row=el('section','catalog-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
+   const row=el('section','catalog-card patch-shop-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
    const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'無料で受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
-   buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(!$('reference').hidden&&$('referenceTitle').textContent==='CARD SHOP')renderShop();}};
-   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,p.description),buy);area.append(row);
+   buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};
+   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,p.description),buy);list.append(row);
   }
+  area.append(list);
  }
 }
 let streakState=null,streakBusy=false,streakMessage='',streakRankAt=0,streakRankBusy=false;
@@ -1140,13 +1145,13 @@ function openMenuGuide(area){
 function openReference(kind){
  referenceReturn=$('fumblezMenu').hidden?'editor':'menu';document.body.dataset.fumblezReferenceReturn=referenceReturn;$('fumblezMenu').hidden=true;$('editor').hidden=true;$('reference').hidden=false;
  $('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';
- $('referenceTitle').textContent=kind==='menu-guide'?'メニューガイド':kind==='rule'?'RULE':kind==='shop'?'CARD SHOP':'CARD LIST';
+ $('referenceTitle').textContent=kind==='menu-guide'?'メニューガイド':kind==='rule'?'RULE':kind==='shop'?'CARD SHOP':kind==='patch-shop'?'PATCH SHOP':'CARD LIST';
  const area=$('referenceContent');area.replaceChildren();
  if(kind==='menu-guide'){
   openMenuGuide(area);
  }else if(kind==='rule'){
   openRuleGuide(area);
- }else if(kind==='shop'){
+ }else if(kind==='shop'||kind==='patch-shop'){
   renderShop();void readShop();
  }else{
   area.append(el('p',null,expansionEnabled?'パイロット26枚（色違い3枚含む）・機体19種類（全47画像）。カードをタップすると拡大できます。':'パイロット12種類・機体8種類（騎の3形態を含めて全22画像）。カードをタップすると拡大できます。'));
