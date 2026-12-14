@@ -1310,8 +1310,10 @@ test('v5 patch shop shows four gifts and equips only owned copies, without touch
   await page.locator('#blackTab').click();await slots.nth(0).locator('select').first().selectOption('king');
   assert.equal(await page.locator('[data-patch-slot]').count(),0);
   await page.locator('#whiteTab').click();assert.equal(await slots.nth(1).locator('[data-patch-slot]').inputValue(),'booster');
+  // Reduced-motion events can be visible for only 4ms. Capture the actual DOM update, not a polling snapshot.
+  await page.evaluate(()=>{window.__patchSeen=false;const status=document.getElementById('status');new MutationObserver(()=>{if(status.textContent.includes('BOOSTER'))window.__patchSeen=true;}).observe(status,{childList:true,characterData:true,subtree:true});});
   await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
-  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('BOOSTER'),{},{timeout:20000});
+  await page.waitForFunction(()=>window.__patchSeen===true,{},{timeout:20000});
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
