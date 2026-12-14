@@ -118,3 +118,5 @@ jobs:
         if: github.ref == 'refs/heads/feature/fumblez-cpu-customization'
       - run: FUMBLEZ_CPU_TEST=2 node fumblez-worker-local.test.mjs
         if: github.ref == 'refs/heads/feature/fumblez-cpu-customization'
+      - run: FUMBLEZ_CPU_TEST=3 node fumblez-worker-local.test.mjs
+        if: github.ref == 'refs/heads/feature/fumblez-cpu-customization'

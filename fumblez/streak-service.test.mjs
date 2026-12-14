@@ -116,3 +116,15 @@ test('v7 upgrade preserves v6 pending fights and authoritatively computes new v7
  const p=fresh.pending,m=simulate([],fresh.team,{seed:p.seed,rulesVersion:7,whiteAllowCustomization:true,whiteAllowPatches:true,blackAutoCustomize:true,blackAllowedPilots:p.cpuAllowedPilots});
  assert.equal(map.get(streakKey(player.id)).pending.winner,m.winner);assert.deepEqual((await call('next')).body.pending,p);
 });
+
+test('v8 new streaks use beneficial BOOSTER while existing v7 runs preserve their exact pending fight',async()=>{
+ const map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let n=0;const call=(mode,extra={},version=8,client=8)=>streakRequest(tx,players,player,{action:'fumblez-streak',mode,clientRulesVersion:client,...extra},1000,{rulesVersion:version,requireClientVersion:true,random:()=>42,id:()=>String(++n)});
+ const team=Array.from({length:4},()=>({}));
+ const old=(await call('start',{team},7,7)).body;const result=structuredClone(map.get(streakKey(player.id)).pending);
+ assert.equal(old.rulesVersion,7);assert.deepEqual((await call('next')).body.pending,old.pending);assert.deepEqual(map.get(streakKey(player.id)).pending,result);
+ await call('end');assert.equal((await call('start',{team},8,7)).body.error,'upgrade_required');
+ const fresh=(await call('start',{team})).body;assert.equal(fresh.rulesVersion,8);const p=fresh.pending;
+ const m=simulate([],fresh.team,{seed:p.seed,rulesVersion:8,whiteAllowCustomization:true,whiteAllowPatches:true,blackAutoCustomize:true,blackAllowedPilots:p.cpuAllowedPilots});
+ assert.equal(map.get(streakKey(player.id)).pending.winner,m.winner);assert.deepEqual((await call('next')).body.pending,p);
+});

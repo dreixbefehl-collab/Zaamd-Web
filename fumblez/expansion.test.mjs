@@ -640,3 +640,56 @@ test('v7 CPU target strategies are fixed before battle: random, coordinated focu
  assert.deepEqual(m.configs.black[0].target,manual[0].target);
  assert.deepEqual(m.configs.black,simulate(manual,[{machine:'king'}],{seed:55,rulesVersion:7,blackAutoCustomize:true}).configs.black);
 });
+
+test('v8 BOOSTER only changes useful effective SP checks, including both sides and exact thresholds',async()=>{
+ const {beneficialBoosters,patchDescription}=await import('./engine.mjs');
+ for(const w of [0,1])for(let a=0;a<=20;a++)for(let b=0;b<=20;b++)for(const flags of [[false,false],[true,false],[false,true],[true,true]]){
+  const before=[a,b],r=beneficialBoosters(before,w,flags),l=1-w;
+  let sp=before.slice(),extra=()=>Math.max(0,sp[l]-sp[w]);
+  assert.equal(new Set(r.activated).size,r.activated.length);
+  for(const i of r.activated){
+   assert.ok(flags[i]);const old=extra();sp[i]+=3;
+   assert.ok(i===w?extra()<old:extra()>old);
+  }
+  assert.deepEqual(r.sp,sp);assert.deepEqual(before,[a,b]);
+  if(flags.filter(Boolean).length===1){
+   const i=flags.indexOf(true),diff=before[l]-before[w];
+   assert.equal(r.activated.includes(i),i===w?diff>0:diff+3>0);
+  }
+ }
+ assert.deepEqual(beneficialBoosters([8,3],0,[true,false]),{sp:[8,3],activated:[]});
+ assert.deepEqual(beneficialBoosters([5,7],0,[true,false]),{sp:[8,7],activated:[0]});
+ assert.deepEqual(beneficialBoosters([8,6],0,[false,true]),{sp:[8,9],activated:[1]});
+ assert.deepEqual(beneficialBoosters([8,5],0,[false,true]),{sp:[8,5],activated:[]});
+ assert.match(patchDescription('booster',8),/有利になる時だけ/);assert.match(patchDescription('booster',7),/最初の交戦/);
+});
+test('v8 BOOSTER is conserved through useless duels, triggers once on a real check, and preserves v7 replay',()=>{
+ const team=(machines,pilots)=>machines.map((machine,i)=>({machine,pilot:pilots[i],patch:'booster',dice:[10,0,0],target:[0,1,2,3]}));
+ const black=team(['general','emperor','officer','soldier'],['bull','arts','oath','jake']);
+ const white=team(['guard','king','army','scholar'],['gil','fan','ray','cannon']);
+ let attack=0,defense=0,saved=0,unused=0,both=0;
+ for(let seed=1;seed<=150;seed++){
+  const opts={seed,blackAllowPatches:true,whiteAllowPatches:true};
+  const m=simulate(black,white,{...opts,rulesVersion:8});
+  const fired=new Set(),duels=new Map(),first=new Set();let pending=[];
+  for(const e of m.events){
+   if(e.type==='duel'){assert.equal(pending.length,0);for(const id of [e.attacker,e.defender]){duels.set(id,(duels.get(id)??0)+1);first.add(id);}}
+   if(e.type==='patch'&&e.patch==='booster'){assert.ok(!fired.has(e.unit));fired.add(e.unit);assert.equal(e.sp,3);pending.push(e);}
+   if(e.type==='sp-check'){
+    const w=e.units.indexOf(e.winner),l=1-w,sp=e.sp.slice();
+    for(const p of pending)sp[e.units.indexOf(p.unit)]-=3;
+    if(pending.length===2)both++;
+    for(const p of pending){const i=e.units.indexOf(p.unit),before=Math.max(0,sp[l]-sp[w]);sp[i]+=3;const after=Math.max(0,sp[l]-sp[w]);assert.ok(i===w?after<before:after>before);if(i===w)attack++;else defense++;if((duels.get(p.unit)??0)>1)saved++;}
+    assert.deepEqual(sp,e.sp);assert.equal(e.extra,Math.max(0,sp[l]-sp[w]));pending=[];
+   }
+  }
+  assert.equal(pending.length,0);
+  unused+=first.size-fired.size;
+  const old=simulate(black,white,{...opts,rulesVersion:7});
+  const firstDuel=old.events.findIndex(e=>e.type==='duel');
+  assert.ok(old.events.slice(firstDuel+1,firstDuel+4).some(e=>e.type==='patch'&&e.patch==='booster'));
+  if(seed<=10)assert.deepEqual(simulate(black,white,{...opts,rulesVersion:8}),m);
+ }
+ console.log('BOOSTER v8 checks: '+JSON.stringify({attack,defense,saved,unused,both}));
+ assert.ok(attack>0&&defense>0&&saved>0&&unused>0&&both>0);
+});
