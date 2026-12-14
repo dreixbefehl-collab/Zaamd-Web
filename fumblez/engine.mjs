@@ -245,7 +245,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
      emit('roll',{units:pair.map(u=>u.id),raw:raw.map(row=>row?.slice()??null),values:values.map(row=>row?.slice()??null),additional,discarded:true});
      for(const i of rebootIndices){ps(pair[i]).used=true;firePatch(pair[i],{discarded:raw[i].slice(),additional});raw[i]=roll(raw[i].length);values[i]=transform(raw[i],active(pair[i]),active(pair[1-i]));}
     }
-    emit('roll',{units:pair.map(u=>u.id),raw,values,additional});
+    emit('roll',{units:pair.map(u=>u.id),raw,values,additional,...(rebootIndices.length?{rerolled:rebootIndices}:{})});
     // Conversion triggers use the original faces, never an already converted face.
     const conversions=[];
     for(let i=0;i<2;i++){
@@ -293,7 +293,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       emit('duel',{attacker:a.id,defender:b.id,round});
       brokenInDuel.clear();form(a);form(b);
       booster.clear();for(const u of [a,b])if(isPatch(u,'booster')&&!ps(u).used){ps(u).used=true;booster.add(u.id);firePatch(u,{sp:3});}
-      let resolved=false;
+      let resolved=false,hitBy=null;
       for(let retry=0;retry<maxRerolls;retry++){
         const pair=[a,b],sizes=pair.map(draw),bonus=[0,0];
         const {j}=rollEffects(pair,sizes.map(roll),bonus);
@@ -305,7 +305,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(forced!==undefined)emit('reversal',{winner:pair[w].id,reason:'form-break'});
         if(forced===undefined&&!j.fumble){
           const sp=effectiveSP(a,b,df(a),df(b));sp[0]+=bonusSP(a);sp[1]+=bonusSP(b);
-          if(patched)for(let i=0;i<2;i++){const u=pair[i],v=pair[1-i];sp[i]+=speedDelta(u)+(booster.has(u.id)?3:0)+(isPatch(u,'hunter')&&v.hp<=100?3:0);}
+          if(patched)for(let i=0;i<2;i++){const u=pair[i],v=pair[1-i],extraSpeed=speedDelta(u)+(isPatch(u,'hunter')&&v.hp<=100?3:0);sp[i]+=extraSpeed+(booster.has(u.id)?3:0);if(extraSpeed)firePatch(u,{sp:extraSpeed});}
           let extra=Math.max(0,sp[1-w]-sp[w]);
           emit('sp-check',{units:pair.map(u=>u.id),sp,winner:pair[w].id,extra});
           while(extra>0){
@@ -335,11 +335,11 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added+patchAttack-df(v));
           emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),...(patchAttack?{patchAttack}:{}),amount});
           const before=v.hp;damage(u,v,amount,null,'normal');
-          if(isPatch(u,'combo'))ps(u).combo=v.hp<before?Math.min(2,ps(u).combo+1):0;
-          if(isPatch(v,'combo'))ps(v).combo=0;
+          if(v.hp<before){hitBy=u.id;if(isPatch(u,'combo'))ps(u).combo=Math.min(2,ps(u).combo+1);}
         }
         resolved=true;break;
       }
+      if(patched)for(const u of [a,b])if(isPatch(u,'combo')&&u.id!==hitBy)ps(u).combo=0;
       if(!resolved){unresolved='reroll-limit';break outer;}
       if(result())break outer;
     }
