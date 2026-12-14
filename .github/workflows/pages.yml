@@ -160,7 +160,18 @@ jobs:
           # r29: same versioned asset-first rollout; old Worker continues to select v6.
           if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "7d41493e0c4015c9f1c51840669ec57eeef096ce" ] &&
              [ -n "${changes:-}" ] && grep -q '20261214-r29' fumblez/ui.mjs &&
-             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
+          # r29 recovery: the first deployment was blocked by the omitted UI CSS.
+          # Re-audit the entire r28-to-r29 delta even on a workflow-only retry.
+          if [ "${BEFORE_SHA:-}" = "0581f3716fb16ed686bd74ef135e8e0d2e198483" ]; then
+            recovery_changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/7d41493e0c4015c9f1c51840669ec57eeef096ce...$GITHUB_SHA" --jq '.files[].filename')
+            [ -n "$recovery_changes" ]
+            grep -q '20261214-r29' fumblez/ui.mjs
+            if printf '%s\n' "$recovery_changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then exit 1; fi
             node rear-line-release-config.test.mjs
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
