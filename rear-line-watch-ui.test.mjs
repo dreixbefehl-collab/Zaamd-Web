@@ -25,7 +25,7 @@ try{
  await page.waitForFunction(()=>!!window.testSocket);
  const cells=Array.from({length:35},()=>[]);
  const entries=[['king','王'],['servant','仕'],['guard','護'],['fighter','闘'],['knight','騎'],['scholar','博'],['general','将'],['officer','官'],['emperor','帝'],['cannon','砲'],['sword','剣'],['shield','盾'],['core_2','核'],['soldier','兵']];
- entries.forEach(([k],i)=>cells[i]=[{k,side:i%2?'white':'black',lv:1,form:k==='knight'?2:1}]);
+ entries.forEach(([k],i)=>cells[i]=[{k,side:i%2?'white':'black',original:i%2?'white':'black',lv:1,form:k==='knight'?2:1}]);
  cells[15]=[{k:'soldier',side:'white',lv:1,form:1},{k:'knight',side:'white',lv:2,form:2}];
  const initial={cells,round:3,turn:'white',score:{white:0,black:0},result:null};
  const send=board=>page.evaluate(board=>window.testSocket.onmessage({data:JSON.stringify({type:'board',board})}),board);
@@ -33,6 +33,7 @@ try{
  assert.equal(await page.locator('#watchBoard>div').count(),35);
  assert.deepEqual(await page.locator('.watch-piece-name').allTextContents(),[...entries.map(e=>e[1]),'兵/騎']);
  assert.equal(await page.locator('#watchBoard .stack img').count(),2);
+ assert.equal(await page.locator('#watchBoard .watch-crown').count(),4);assert.match(await page.locator('#whiteScore').textContent(),/0 \/ 3/);
  const verifyRange=async (p,s,i)=>{await p.locator('#watchBoard>div').nth(i).click();const actual=await p.locator('#watchBoard>div').evaluateAll(nodes=>nodes.flatMap((n,j)=>n.classList.contains('watch-range-active')?[j]:[]));assert.deepEqual(actual,[...ranges(s,i)].filter(([,e])=>e.active).map(([j])=>j).sort((a,b)=>a-b));};
  await verifyRange(page,initial,4);await verifyRange(page,initial,15);await verifyRange(page,initial,0);await page.locator('#watchBoard>div').nth(0).click();assert.equal(await page.locator('.watch-range-active').count(),0);
  assert.match(await page.locator('#watchBoard .stack small').getAttribute('title'),/騎 弐式 Lv 2/);
@@ -64,7 +65,7 @@ try{
   await p.route(asset+'**',r=>{const path=new URL(r.request().url()).pathname;if(path.endsWith('/battle-effects.js'))return r.fulfill({contentType:'text/javascript',body:effectSource});if(path.endsWith('.mp3'))return r.fulfill({contentType:'audio/wav',body:audio});return r.fulfill({status:404,body:''})});
   await p.route(o+'/**',r=>{const path=new URL(r.request().url()).pathname;if(path==='/rear-watch-api'){reads++;return r.fulfill({json:{snapshot:initial,pollMs:15000}})}return r.fulfill({headers:{'Content-Type':'text/html','Content-Security-Policy':csp.replace('assets/pieces/','assets/')},body:withScreenSettings(withWatchAudio(mode==='arena'?makeArenaWatchPage():watchPage),'watch')})});
   await p.goto(o+'/watch#'+id);if(mode==='arena'){await p.waitForFunction(()=>!!window.testSocket);await p.evaluate(s=>window.testSocket.onmessage({data:JSON.stringify({type:'board',snapshot:{...s,id:'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',revision:1},profiles:{},audience:[]})}),initial)}
-  await p.locator('#watchBoard').waitFor();await verifyRange(p,initial,4);if(await p.locator('#watchAudioStart').isVisible())await p.locator('#watchAudioStart').click();await p.waitForFunction(()=>!document.getElementById('watchBgm').paused);await verifyRange(p,initial,0);if(mode==='normal')assert.equal(reads,1);else{await p.locator('#arenaFlip').click();assert.ok(await p.locator('#watchBoard').evaluate(b=>b.classList.contains('flipped')))}
+  await p.locator('#watchBoard').waitFor();await verifyRange(p,initial,4);if(await p.locator('#watchAudioStart').isVisible())await p.locator('#watchAudioStart').click();await p.waitForFunction(()=>!document.getElementById('watchBgm').paused);await verifyRange(p,initial,0);if(mode==='normal')assert.equal(reads,1);else{await p.evaluate(()=>{window.watchEffects=[];window.ZaamdBattleEffects.play=async(...args)=>{window.watchEffects.push(args.slice(1,5))}});await p.evaluate(s=>window.testSocket.onmessage({data:JSON.stringify({type:'board',snapshot:{...s,id:'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb',revision:2,turn:'black',lastAction:{kind:'move',a:1,b:16,side:'white',revision:2}}})}),initial);assert.match(await p.locator('#watchAction').textContent(),/WHITE.*仕.*移動/);assert.deepEqual(await p.evaluate(()=>window.watchEffects),[[1,16,'move','white']]);await p.locator('#arenaFlip').click();assert.ok(await p.locator('#watchBoard').evaluate(b=>b.classList.contains('flipped')))}
   await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));assert.equal(await p.locator('#watchBgm').evaluate(a=>a.paused),true);assert.deepEqual(failures,[]);await p.close();
  }console.log('Mission spectator: Japanese names, stack labels, 4 viewports, actual SE library, local BGM playback, no duplicate SE, mute, result stop and unlock guard passed');
 }finally{await browser.close();}

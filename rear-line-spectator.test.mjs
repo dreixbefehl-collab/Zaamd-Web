@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {prepareWatch,publicMatch,watchCount,watchSnapshot,watchTarget,watchRequest,WATCH_POLL_MS,WATCH_LEASE_MS,WATCH_DAILY_MAX} from './rear-line-spectator.mjs';
+import {prepareWatch,publicMatch,watchCount,watchSnapshot,publicWatchAction,watchTarget,watchRequest,WATCH_POLL_MS,WATCH_LEASE_MS,WATCH_DAILY_MAX} from './rear-line-spectator.mjs';
 import {newBattle} from './friend-battle.mjs';
 const now=Date.now(),room={host:'secret-host',guest:'secret-guest',expiresAt:now+3600000,rearActorIds:{host:'a',guest:'b'},playerIds:{host:'a',guest:null},rearChallenge:true,game:{phase:'placement',hands:{host:'rock',guest:'paper'}}},rooms={'123456':room},state={};
 assert.equal(watchTarget(rooms,'a',now),null);
@@ -42,3 +42,5 @@ assert.equal(watchTarget(rooms,'a',now),null);
 assert.equal(watchCount(state,room,now),0);
 assert.equal(watchSnapshot(room,room.expiresAt),null);
 console.log('Spectator public ONLINE/REAR LINE, private FRIEND, live count, board allowlist, capacity, expiry, read-only and budget passed');
+
+assert.deepEqual(publicWatchAction({kind:'accelerate',a:5,b:6,c:7,side:'white',revision:3,index:42,secret:'x'},3),{kind:'accelerate',side:'white',revision:3,a:5,b:6,c:7});assert.equal(publicWatchAction({kind:'move',a:0,b:35,side:'white',revision:3},3),null);assert.equal(publicWatchAction({kind:'move',a:0,b:1,side:'white',revision:2},3),null);
