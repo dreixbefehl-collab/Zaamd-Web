@@ -1141,3 +1141,36 @@ test('team editor to battle skips Tactical Velocity even when it is next in the 
   assert.equal(await audio.getAttribute('src'),'../Fumblez1.mp3');
  }finally{await page.close();}
 });
+
+test('player customization modal validates budget, survives reload, and is unavailable for CPU',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/custom-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1" data-fumblez-customization="1">')}));
+  await page.goto(base+'/custom-preview');await page.locator('#simplePickerMode').click();
+  const slot=page.locator('#slots .slot').first(),choose=slot.locator('select').first();
+  await choose.selectOption('emperor');await slot.locator('[data-custom-slot="0"]').click();
+  const dialog=page.locator('#machineCustomize');
+  assert.ok(await dialog.isVisible());
+  const save=dialog.getByRole('button',{name:'確定',exact:true});
+  assert.ok(await dialog.getByRole('button',{name:'SPを上げる',exact:true}).isDisabled());
+  for(let i=0;i<4;i++)await dialog.getByRole('button',{name:'攻撃 3個を下げる',exact:true}).click();
+  assert.ok(await save.isDisabled());assert.match(await dialog.locator('.custom-pool').textContent(),/200/);
+  await dialog.getByRole('button',{name:'SPを上げる',exact:true}).click();await dialog.getByRole('button',{name:'HPを上げる',exact:true}).click();
+  assert.ok(!await save.isDisabled());await save.click();
+  assert.match(await slot.locator('.custom-summary').textContent(),/HP 450.*SP 8/);
+  assert.match(await slot.locator('.custom-attack').textContent(),/250 \/ 300 \/ 150/);
+  await page.reload();assert.match(await slot.locator('.custom-summary').textContent(),/HP 450.*SP 8/);
+  await slot.locator('[data-custom-slot="0"]').click();
+  await dialog.getByRole('button',{name:'初期性能に戻す'}).click();await dialog.getByRole('button',{name:'閉じる ×'}).click();
+  assert.match(await slot.locator('.custom-summary').textContent(),/HP 450.*SP 8/);
+  await page.locator('#blackTab').click();await choose.selectOption('emperor');assert.equal(await page.locator('[data-custom-slot]').count(),0);
+  await page.locator('#whiteTab').click();
+  await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board .card-name')].some(x=>x.textContent.includes('CUSTOM')));
+  await page.locator('#exit').click();
+  await choose.selectOption('king');assert.ok(!await slot.locator('.custom-attack').count());
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
