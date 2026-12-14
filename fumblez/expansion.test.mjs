@@ -263,8 +263,14 @@ test('v4 customization conserves attack, rejects forged budgets, and leaves lega
  const draft=[{machine:'emperor',pilot:'arts',dice:[10,0,0],customization},{},{},{}];
  assert.deepEqual(normalizeCustomization('emperor',customization),customization);
  assert.deepEqual(machineStats(draft[0]),{hp:450,df:50,sp:8,attack:[350,200,150]});
- assert.deepEqual(attackFloors('knight'),[250,300,250]);
- for(const form of [1,2,3])assert.ok(machineStats({machine:'knight',customization:{attack:[-250,250,0],hp:0,sp:0}},form).attack.every(n=>n>=0));
+ assert.deepEqual(attackFloors('knight'),[250,300,350]);
+ const knight={machine:'knight',customization:{attack:[-50,0,50],hp:0,sp:0}};
+ assert.deepEqual([1,2,3].map(f=>machineStats(knight,f).attack),[[200,300,400],[400,300,200],[200,400,300]]);
+ const hpKnight={machine:'knight',customization:{attack:[-100,0,0],hp:50,sp:0}};
+ assert.deepEqual([1,2,3].map(f=>machineStats(hpKnight,f).attack),[[150,300,350],[350,300,150],[150,350,300]]);
+ assert.deepEqual(normalizeCustomization('knight',hpKnight.customization),hpKnight.customization);
+ assert.throws(()=>normalizeCustomization('knight',{attack:[-300,300,0],hp:0,sp:0}));
+ for(const form of [1,2,3])assert.deepEqual(machineStats({machine:'knight',customization:{attack:[-250,-300,-350],hp:450,sp:0}},form).attack,[0,0,0]);
  for(const c of [{attack:[50,0,0],hp:0,sp:0},{attack:[-250,-300,-400],hp:0,sp:0},{attack:[-100,0,0],hp:100,sp:0},{attack:[-100,0,0],hp:0,sp:2},{attack:[-50,0,0],hp:-25,sp:1},{attack:[-25,25,0],hp:0,sp:0},{attack:[0,0,0],hp:0,sp:0,df:999}])assert.throws(()=>normalizeCustomization('emperor',c));
  assert.throws(()=>normalizeDraft(draft,{rulesVersion:3}));
  assert.throws(()=>normalizeDraft([{customization},...draft.slice(1)],{rulesVersion:4}));
