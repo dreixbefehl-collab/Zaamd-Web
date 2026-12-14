@@ -441,3 +441,141 @@ test('EXPECT exchange: all item prices at 5 CHIP per EXPECT, no CHIP or reward l
  assert.equal(exchangeIcon(poor,'king','EXPECT'),'insufficient_expect');assert.deepEqual(poor,{chips:100,expect:2});
  assert.equal(exchangeIcon(poor,'king'),null);assert.equal(poor.chips,85);assert.equal(poor.expect,2);
 });
+
+test('CPU customization: legal budget, caps, seeded variety and strong dice choices',async()=>{
+ const {cpuCustomization,cpuDiceAllocation,machineStats,normalizeCustomization,customizationBudget,PATCHES}=await import('./engine.mjs');
+ for(const machine of Object.keys(ALL_MACHINES))for(let seed=0;seed<100;seed++){
+  const c=cpuCustomization(machine,seededRandom(seed));
+  assert.ok(c);assert.deepEqual(normalizeCustomization(machine,c),c);assert.ok(customizationBudget(c)===0);
+  const unit={machine,customization:c};
+  for(let form=1;form<=(machine==='knight'?3:1);form++){
+   const stats=machineStats(unit,form);
+   assert.ok(Math.max(...stats.attack)>=250);assert.ok(stats.df<=250);
+   assert.ok(stats.attack.every(n=>n>=0&&n<=400));
+   const d=cpuDiceAllocation(stats.attack,seededRandom(seed));assert.equal(d.reduce((a,b)=>a+b),10);assert.ok(d.every(n=>Number.isInteger(n)&&n>=0&&n<=10));
+   for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(stats.attack[i]>stats.attack[j])assert.ok(d[i]>=d[j]);
+  }
+ }
+ const seen=new Set();
+ for(let seed=0;seed<100;seed++){
+  const options={seed,rulesVersion:6,blackAutoCustomize:true,blackAllowedPilots:PILOTS};
+  const result=simulate([],[],options);
+  assert.deepEqual(result,simulate([],[],options));
+  assert.ok(result.configs.black.every(x=>x.customization&&PATCHES[x.patch]&&PILOTS.includes(x.pilot)));
+  assert.ok(result.configs.white.every(x=>!x.patch&&!x.customization));
+  for(const x of result.configs.black)seen.add(x.patch);
+ }
+ assert.equal(seen.size,Object.keys(PATCHES).length);
+ const fixed=simulate([{machine:'king',dice:[0,10,0]}],[],{seed:1,rulesVersion:6,blackAutoCustomize:true});
+ assert.deepEqual(fixed.configs.black[0].dice,[0,10,0]);
+ assert.throws(()=>simulate([],[],{seed:1,rulesVersion:4,blackAutoCustomize:true}));
+ for(let version=1;version<=5;version++){
+  const base={seed:42,rulesVersion:version};assert.deepEqual(simulate([],[],base),simulate([],[],{...base,blackAutoCustomize:false}));
+ }
+});
+
+test('CPU upgrade comparison against identical seeded player configurations',()=>{
+ const totals={old:{black:0,white:0,draw:0},upgraded:{black:0,white:0,draw:0}};
+ for(let seed=1;seed<=300;seed++){
+  const white=completeTeam([],seededRandom(seed*31),{rulesVersion:5});
+  const black=completeTeam([],seededRandom(seed*13),{rulesVersion:5}).map(({dice,formDice,...u})=>u);
+  for(const [name,auto] of [['old',false],['upgraded',true]]){
+   const match=simulate(black,white,{seed,rulesVersion:6,blackAutoCustomize:auto});
+   totals[name][match.winner??'draw']++;
+  }
+ }
+ console.log('CPU strength comparison (300 matches each): '+JSON.stringify(totals));
+ assert.equal(Object.values(totals.old).reduce((a,b)=>a+b,0),300);
+ assert.equal(Object.values(totals.upgraded).reduce((a,b)=>a+b,0),300);
+});
+
+test('CPU dice strategy is chosen before combat, includes extreme builds and is opponent-independent',async()=>{
+ const {cpuDiceAllocation,cpuCustomization,cycle,machineStats}=await import('./engine.mjs');
+ const picks=new Set(),extreme=new Set();
+ for(let seed=0;seed<400;seed++){
+  picks.add(cpuDiceAllocation([200,400,250],seededRandom(seed)).join(','));
+  const c=cpuCustomization('king',seededRandom(seed));
+  if(machineStats({machine:'king',customization:c}).attack.some(n=>n<100))extreme.add(seed);
+ }
+ assert.ok(picks.has('0,10,0'));assert.ok(picks.has('3,4,3'));assert.ok(picks.has('0,8,2'));assert.ok(extreme.size>0);
+ const black=[{machine:'king',pilot:'bull'},{machine:'officer',pilot:'gil'},{machine:'guard',pilot:'oath'},{machine:'emperor',pilot:'arts'}];
+ const whiteA=completeTeam([],seededRandom(3),{rulesVersion:6}).map(s=>({...s,...(s.machine==='knight'?{formDice:[[10,0,0],[10,0,0],[10,0,0]]}:{dice:[10,0,0]})}));
+ const whiteB=whiteA.map(s=>({...s,...(s.machine==='knight'?{formDice:[[0,0,10],[0,0,10],[0,0,10]]}:{dice:[0,0,10]})}));
+ for(let seed=1;seed<=50;seed++){
+  const opts={seed,rulesVersion:6,blackAutoCustomize:true};
+  const a=simulate(black,whiteA,opts),b=simulate(black,whiteB,opts);
+  assert.deepEqual(a.configs.black,b.configs.black);
+  for(let slot=0;slot<4;slot++){
+   const unit=a.configs.black[slot],id='black:'+slot;
+   const sequence=m=>m.events.filter(e=>e.type==='roll'&&!e.additional&&!e.rerolled&&e.units.includes(id)).map(e=>e.raw[e.units.indexOf(id)].length);
+   const aa=sequence(a),bb=sequence(b),len=Math.min(aa.length,bb.length);
+   assert.deepEqual(aa.slice(0,len),bb.slice(0,len));
+   for(const seq of [aa,bb]){
+    for(let i=0;i+10<=seq.length;i+=10){const counts=[0,0,0];for(const n of seq.slice(i,i+10))counts[n-1]++;assert.deepEqual(counts,unit.dice);}
+   }
+  }
+ }
+});
+
+test('v6 both sides use fixed independently shuffled dice bags and preserve player settings',()=>{
+ const make=seed=>completeTeam([{machine:'king'},{machine:'officer'},{machine:'guard'},{machine:'emperor'}],seededRandom(seed),{rulesVersion:6});
+ const withDice=(team,dice)=>team.map(u=>({...u,dice}));
+ const a=make(123),b=make(456);
+ const sequence=(match,id)=>match.events.filter(e=>e.type==='roll'&&!e.additional&&!e.rerolled&&e.units.includes(id)).map(e=>e.raw[e.units.indexOf(id)].length);
+ for(let seed=1;seed<=40;seed++){
+  for(const side of ['black','white']){
+   const options={seed,rulesVersion:6,blackAutoCustomize:false};
+   const m1=side==='white'?simulate(withDice(a,[10,0,0]),b,options):simulate(a,withDice(b,[10,0,0]),options);
+   const m2=side==='white'?simulate(withDice(a,[0,0,10]),b,options):simulate(a,withDice(b,[0,0,10]),options);
+   assert.deepEqual(m1.configs[side],m2.configs[side]);
+   for(let slot=0;slot<4;slot++){
+    const id=side+':'+slot,aa=sequence(m1,id),bb=sequence(m2,id),n=Math.min(aa.length,bb.length);
+    assert.deepEqual(aa.slice(0,n),bb.slice(0,n));
+    for(const seq of [aa,bb])for(let i=0;i+10<=seq.length;i+=10){
+     const counts=[0,0,0];for(const v of seq.slice(i,i+10))counts[v-1]++;
+     assert.deepEqual(counts,m1.configs[side][slot].dice);
+    }
+   }
+  }
+ }
+ const settings=[{machine:'king',dice:[1,2,7],customization:{attack:[-100,0,50],hp:0,sp:0,df:0},patch:'booster'}];
+ const m=simulate([],settings,{seed:99,rulesVersion:6,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true});
+ for(const key of ['dice','customization','patch'])assert.deepEqual(m.configs.white[0][key],settings[0][key]);
+ assert.ok(m.configs.black.every(u=>u.customization&&u.patch));
+ assert.throws(()=>simulate([],[],{seed:1,rulesVersion:5,blackAutoCustomize:true}));
+});
+
+test('v6 LAST STAND revives to exactly 150 HP once, including self damage; AVENGER counts actual destruction only',async()=>{
+ const {patchDescription}=await import('./engine.mjs');
+ const white=[{machine:'officer',pilot:'carly',patch:'last_stand',dice:[0,0,10]},{machine:'emperor',pilot:'anna_leen',patch:'last_stand',dice:[0,0,10]},{machine:'king',pilot:'lala',patch:'last_stand',dice:[0,0,10]},{machine:'guard',pilot:'arts',patch:'avenger',dice:[0,0,10]}];
+ let revivals=0,self=0,external=0,low=0,avenger=0,laterDestroy=0;
+ for(let seed=1;seed<=250;seed++){
+  const m=simulate([],white,{seed,rulesVersion:6,blackAutoCustomize:true,whiteAllowPatches:true});
+  let state=initialPlayback(m.configs);
+  const destroyed=new Set(),revived=new Set(),lastDamage=new Map();
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   if(frame.kind!=='event'){state=applyFrame(state,frame);continue;}
+   const e=frame.event;
+   if(e.type==='damage')lastDamage.set(e.to,{event:e,before:state.units[e.to].hp});
+   if(e.type==='destroy'){assert.ok(!destroyed.has(e.unit));destroyed.add(e.unit);if(revived.has(e.unit))laterDestroy++;}
+   if(e.type==='patch'&&e.patch==='last_stand'){
+    assert.ok(e.revived);assert.equal(e.hp,150);assert.ok(!destroyed.has(e.unit));assert.ok(!revived.has(e.unit));
+    const d=lastDamage.get(e.unit);assert.equal(d.event.hp,0);assert.ok(d.event.resolvedAmount>=d.before);
+    assert.equal(state.units[e.unit].hp,0);assert.equal(state.units[e.unit].destroyed,false);
+    revived.add(e.unit);revivals++;if(d.before<150)low++;
+    if(d.event.from===d.event.to)self++;else external++;
+   }
+   if(e.type==='patch'&&e.patch==='avenger'){
+    const lost=[...destroyed].filter(id=>id.split(':')[0]===e.unit.split(':')[0]).length;
+    if(e.attack!==undefined)assert.equal(e.attack,lost*50);
+    if(e.sp!==undefined)assert.equal(e.sp,lost);
+    avenger++;
+   }
+   state=applyFrame(state,frame);
+   if(e.type==='patch'&&e.revived){assert.equal(state.units[e.unit].hp,150);assert.equal(state.units[e.unit].destroyed,false);}
+  }
+  for(const side of ['black','white'])for(const u of m.teams[side]){assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].destroyed,u.hp===0);}
+ }
+ assert.ok(revivals>0&&self>0&&external>0&&low>0&&avenger>0&&laterDestroy>0,JSON.stringify({revivals,self,external,low,avenger,laterDestroy}));
+ assert.match(patchDescription('last_stand',5),/HP50/);assert.match(patchDescription('last_stand',6),/HP150/);
+});

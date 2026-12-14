@@ -1,25 +1,26 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r27';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r27';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r27';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches} from './engine.mjs?v=20261214-r27';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r27';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r27';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r28';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r28';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r28';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r28';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r28';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r28';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const previewRules=expansionEnabled?(patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&document.body.dataset.fumblezCpuCustomization==='1';
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?6:patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r27';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r28';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r27';
+document.documentElement.dataset.fumblezUi='20261214-r28';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -305,7 +306,7 @@ function renderEditor(){
     const options=[['','装着なし'],...Object.entries(PATCHES).map(([id,p])=>{const owned=cardWallet?.patches?.[id]??0,used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=cardWallet?.patches?.[v]??0;if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
     picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField);
-    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',PATCHES[s.patch].description));
+    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
    }
   }
   if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
@@ -410,10 +411,10 @@ function renderCards(frame){
       void c.cell.offsetWidth;c.cell.classList.add('attack-lunge');
      }
     }
-    const damage=e?.type==='damage'&&e.to===u.id,healing=e?.type==='heal'&&e.unit===u.id;
+    const damage=e?.type==='damage'&&e.to===u.id,revived=e?.type==='patch'&&e.revived&&e.unit===u.id,healing=(e?.type==='heal'&&e.unit===u.id)||revived;
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
-    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):e.amount);
+    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?e.hp:e.amount);
     c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
@@ -488,7 +489,7 @@ function statusText(f){
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
- case 'patch':return unitName(e.unit)+'　'+(PATCHES[e.patch]?.name??'PATCH')+' 発動！';
+ case 'patch':return unitName(e.unit)+'　'+(PATCHES[e.patch]?.name??'PATCH')+(e.revived?'！ HP '+e.hp+'で復活':' 発動！');
  case 'ability':return P[e.pilot]+'　'+(abilityCaption[e.pilot]??'能力発動');
  case 'judge':{
   const rows=state.dice?.faces??[],a=rows[0],b=rows[1];
@@ -565,7 +566,7 @@ function renderAnnouncement(frame){
  if(e?.type==='form-break'){message=formNames[e.lost-1]+'使用不能！';kind='broken';}
  if(e?.type==='form-clash'){message='双方変形解除！';kind='broken';}
  if(e?.type==='reversal'){message='逆転！';kind='reversal';}
- if(e?.type==='patch'){message=(PATCHES[e.patch]?.name??'PATCH')+'！';kind='transform';}
+ if(e?.type==='patch'){message=(PATCHES[e.patch]?.name??'PATCH')+'！'+(e.revived?' HP '+e.hp:'');kind='transform';}
  if(e?.type==='judge'&&e.winner===null){message='振り直し！';kind='retry';}
  announcement.hidden=!message;
  if(message&&(announcement.textContent!==message||announcement.dataset.kind!==kind)){
@@ -610,7 +611,7 @@ function begin(black,white,rankedSeed=null,pending=null){
  black=black.map(({customization,patch,...slot})=>slot);
  if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
  let candidate;
- try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,blackAutoCustomize:pending.rulesVersion>=6,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,blackAutoCustomize:previewRules>=6,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -730,7 +731,7 @@ function renderShop(){
    const row=el('section','catalog-card patch-shop-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
    const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'無料で受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
    buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};
-   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,p.description),buy);
+   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,patchDescription(id,previewRules)),buy);
    if(!free&&count<PATCH_LIMIT&&Number.isSafeInteger(cardWallet?.expect)){const price=PATCH_PRICE/5,exp=el('button',null,price+' EXPECTで交換');exp.type='button';exp.dataset.shopPatchExpect=id;exp.disabled=shopBusy||cardWallet.expect<price;exp.onclick=async()=>{if(shopBusy||!confirm(p.name+'を'+price+' EXPECTで交換しますか？'))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free:false,currency:'EXPECT'});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};row.append(exp);}
    list.append(row);
   }

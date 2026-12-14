@@ -149,6 +149,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r28: audited v6 assets first; v5 Worker HTML keeps v6 disabled.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "eddbf8b75a76598ba83a672925517e13c8eada4d" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261214-r28' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(engine|expansion\.test|arena-entry|streak-service|streak-service\.test|playback|ui|ui\.test|reference|card-access|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

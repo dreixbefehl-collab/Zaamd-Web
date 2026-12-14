@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {simulate} from './fumblez/engine.mjs';
 const dir=await mkdtemp(join(tmpdir(),'fumblez-expansion-')),base='http://127.0.0.1:8798';
 const cfg='wrangler-fumblez.local-test.jsonc',community='wrangler-community.fumblez-test.jsonc',harness='fumblez-worker.local-test-harness.mjs';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
@@ -29,8 +30,8 @@ export class FriendRoom extends BaseRoom {
  }
 }
 export default {async fetch(request,env){if(['/__shop-fixture','/__reward-fixture'].includes(new URL(request.url).pathname)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+new URL(request.url).pathname,{method:'POST',body:request.body});}return worker.fetch(request,env)}};`);
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'?{FUMBLEZ_PATCHES_ENABLED:'1'}:{})};
-const rulesVersion=process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'||process.env.FUMBLEZ_CPU_TEST==='1'?{FUMBLEZ_PATCHES_ENABLED:'1'}:{}),...(process.env.FUMBLEZ_CPU_TEST==='1'?{FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'1'}:{})};
+const rulesVersion=process.env.FUMBLEZ_CPU_TEST==='1'?6:process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8798','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -88,7 +89,7 @@ try{
  assert.equal((await good(shop(other,'read'))).body.chips,0);
  console.log('Real Worker streak payout: simultaneous loss/end retries credited exactly once; actual profile and shop balances agree.');
  const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);const html=await page.text();assert.match(html,/data-fumblez-expansion="1"/);assert.match(html,/data-fumblez-royal-pairs="1"/);assert.match(html,/data-fumblez-customization="1"/);
- if(rulesVersion===5){
+ if(rulesVersion>=5){
   assert.match(html,/data-fumblez-patches="1"/);
   const gift=await Promise.all([shop(owner,'patch-exchange','booster',{expectedCount:0,free:true}),shop(owner,'patch-exchange','booster',{expectedCount:0,free:true})]);
   for(const r of gift){assert.equal(r.status,200);assert.equal(r.body.freePatches,3);assert.equal(r.body.patches.booster,1);assert.equal(r.body.chips,130);}
@@ -100,13 +101,25 @@ try{
   const paid=await Promise.all([shop(owner,'patch-exchange','booster',{expectedCount:1,free:false}),shop(owner,'patch-exchange','booster',{expectedCount:1,free:false})]);
   for(const r of paid){assert.equal(r.status,200);assert.equal(r.body.chips,80);assert.equal(r.body.patches.booster,2);assert.equal(r.body.freePatches,0);}
   const run5=(await good(streak(owner,'start',{team:patched}))).body;
-  assert.equal(run5.rulesVersion,5);assert.equal(run5.team[0].patch,'booster');
+  assert.equal(run5.rulesVersion,rulesVersion);assert.equal(run5.team[0].patch,'booster');
   assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:4},owner)).body.error,'upgrade_required');
+  if(rulesVersion===6){
+   assert.match(html,/data-fumblez-cpu-customization="1"/);
+   assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:5},owner)).body.error,'upgrade_required');
+   const pending=run5.pending;
+   const replay=simulate([],run5.team,{seed:pending.seed,rulesVersion:6,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true,blackAllowedPilots:pending.cpuAllowedPilots});
+   assert.ok(replay.configs.black.every(u=>u.customization&&u.patch));
+   const saved=(await good(streak(owner,'checkpoint',{id:pending.id,cursor:17,reduced:true,version:2}))).body;
+   assert.deepEqual((await good(streak(owner,'next'))).body,saved);
+   const result=(await good(streak(owner,'finish',{id:pending.id}))).body;
+   assert.equal(result.last.winner,replay.winner);
+   console.log('v6 CPU Worker: fixed opponent, checkpoint and authoritative winner agree.');
+  }
   await good(streak(owner,'end'));
  }
  // All payments use the real authenticated endpoints with independent balances.
  const balance=async()=>{const p=(await good(post('/account-api/profile',{},owner))).body.player;return [p.chips,p.expect];};
- const startChips=rulesVersion===5?80:130;
+ const startChips=rulesVersion>=5?80:130;
  assert.deepEqual(await balance(),[startChips,100]);
  const icons=await Promise.all([post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},owner),post('/account-api/exchangeIcon',{icon:'king',currency:'EXPECT'},owner)]);
  for(const r of icons)assert.equal(r.status,200);
@@ -120,7 +133,7 @@ try{
  assert.deepEqual(await balance(),[startChips,58]);
  await good(shop(owner,'exchange','bull_alt',{currency:'EXPECT'}));
  assert.deepEqual(await balance(),[startChips,38]);
- if(rulesVersion===5){
+ if(rulesVersion>=5){
   const req=()=>shop(owner,'patch-exchange','booster',{expectedCount:2,free:false,currency:'EXPECT'});
   const both=await Promise.all([req(),req()]);for(const r of both){assert.equal(r.status,200);assert.equal(r.body.expect,28);assert.equal(r.body.patches.booster,3);}
   assert.deepEqual(await balance(),[startChips,28]);
