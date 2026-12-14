@@ -1241,3 +1241,41 @@ test('machine dice memory recalls latest valid presets across slots, picker mode
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+
+test('confirmed customization remembers per-machine presets, reset, and independent copies',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const key='fumblez.machine-custom-memory.v1';
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/custom-memory',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-fumblez-expansion="1" data-fumblez-customization="1">')}));
+  await page.goto(base+'/custom-memory');await page.locator('#simplePickerMode').click();
+  const slot=i=>page.locator('#slots .slot').nth(i);
+  const choose=(i,m)=>slot(i).locator('select').first().selectOption(m);
+  const open=i=>slot(i).locator('[data-custom-slot]').click();
+  const dialog=page.locator('#machineCustomize');
+  const button=name=>dialog.getByRole('button',{name,exact:true});
+  const stats=async(i,re)=>assert.match(await slot(i).locator('.custom-summary').textContent(),re);
+  await choose(0,'emperor');await open(0);
+  await button('攻撃 3個を下げる').click();await button('DFを上げる').click();await button('確定').click();
+  await stats(0,/DF 100/);
+  await choose(0,'king');assert.equal(await slot(0).locator('.custom-attack').count(),0);
+  await choose(0,'emperor');await stats(0,/DF 100/);
+  await choose(1,'emperor');await stats(1,/DF 100/);
+  await open(1);await button('攻撃 3個を下げる').click();await button('DFを上げる').click();await button('確定').click();
+  await stats(0,/DF 100/);await stats(1,/DF 150/);
+  await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 150/);
+  await open(0);await button('初期性能に戻す').click();await button('閉じる ×').click();
+  await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 150/);
+  await page.reload();await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 150/);
+  await page.locator('#blackTab').click();await choose(0,'emperor');await stats(0,/DF 50/);assert.equal(await page.locator('[data-custom-slot]').count(),0);
+  await page.locator('#whiteTab').click();await open(0);await button('初期性能に戻す').click();await button('確定').click();
+  await stats(0,/DF 50/);await stats(1,/DF 150/);
+  await choose(0,'king');await choose(0,'emperor');await stats(0,/DF 50/);
+  assert.equal(await slot(0).locator('.custom-attack').count(),0);
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  assert.equal(saved.emperor,null);
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
