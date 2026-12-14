@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {missionWatchClientSource,withMissionWatchClient} from './rear-line-mission-client.mjs';
 import {connectMissionHost,connectMissionViewer,missionWatchTargets,relayMissionBoard,endMissionSocket,MISSION_VIEW_MAX,sanitizeMissionBoard} from './rear-line-mission-relay.mjs';
 const sockets=[];
 const ctx={acceptWebSocket(ws,tags){ws.tags=tags;sockets.push(ws)},getWebSockets(tag){return sockets.filter(ws=>ws.tags.includes(tag))}};
@@ -29,3 +32,26 @@ assert.equal(relayMissionBoard(ctx,h,JSON.stringify(board)),false);
 const last=socket();assert.equal(connectMissionViewer(ctx,'viewer',id,progress,last),null);
 endMissionSocket(ctx,h);h.close();assert.equal(last.readyState,3);assert.deepEqual(last.messages.at(-1),{type:'ended'});assert.deepEqual(missionWatchTargets(ctx),[]);
 console.log('Mission relay: zero viewers, locked viewer, read-only, bounded fanout, disconnect and sanitized board passed');
+
+for(const name of ['mission','mission02','mission03','mission04','mission05','mission06','mission07','mission08','mission08win']){
+ const html=readFileSync(name+'.html','utf8');const patched=withMissionWatchClient(html,name);
+ assert.equal(patched.split('missionWatchClient.committed(').length,2);
+ assert.equal(patched.split('missionWatchClient.afterCommit()').length,2);
+}
+const raw={...board,revision:2,lastAction:{kind:'move',a:32,b:27,side:'white',revision:2,private:'never forward'}};
+assert.deepEqual(sanitizeMissionBoard(raw).lastAction,{kind:'move',side:'white',revision:2,a:32,b:27});
+assert.equal(sanitizeMissionBoard({...raw,lastAction:{...raw.lastAction,a:99}}).lastAction,null);
+assert.equal(sanitizeMissionBoard({...raw,lastAction:{...raw.lastAction,revision:1}}).lastAction,null);
+let hostSocket;const sent=[],state={...structuredClone(board),phase:'play'};
+const ctx2={URL,location:{origin:'https://test.invalid'},window:{addEventListener(){}},document:{getElementById(){return null}},WebSocket:class{constructor(){hostSocket=this;this.readyState=1;}send(s){sent.push(JSON.parse(s))}close(){}}};
+const client=vm.runInNewContext(missionWatchClientSource+';createMissionWatchClient("mission02",()=>state)',{...ctx2,state});
+client.changed();assert.equal(sent.length,0);
+hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:1,refresh:true})});
+assert.equal(sent.length,1);assert.equal(sent[0].revision,1);assert.equal(sent[0].lastAction,null);
+client.committed(32,27,'move','white',undefined,true);state.cells[27]=state.cells[32];state.cells[32]=[];state.turn='black';client.changed();client.afterCommit();
+assert.equal(sent.length,2);assert.equal(sent[1].revision,2);assert.equal(sent[1].lastAction.kind,'move');
+client.changed();assert.equal(sent.length,2);
+hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:2,refresh:true})});
+assert.equal(sent.length,3);assert.equal(sent[2].revision,2);assert.equal(sent[2].lastAction,null);
+hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:0})});client.committed(27,22,'move','white',undefined,true);state.cells[22]=state.cells[27];state.cells[27]=[];client.afterCommit();assert.equal(sent.length,3);
+console.log('Mission committed action metadata, template hooks, no-viewer suppression, dedup, refresh and sanitization passed');

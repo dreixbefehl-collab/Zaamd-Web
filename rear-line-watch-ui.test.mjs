@@ -51,6 +51,11 @@ try{
  const changed=structuredClone(initial);changed.cells[14]=changed.cells[0];changed.cells[0]=[];changed.round=4;
  await send(changed);assert.deepEqual(await page.evaluate(()=>window.cues),['move']);
  await send(changed);assert.deepEqual(await page.evaluate(()=>window.cues),['move']);
+ await page.evaluate(()=>{window.watchEffects=[];window.ZaamdBattleEffects.play=async(...args)=>{window.watchEffects.push(args.slice(1,5))}});
+ const beforeAction={...changed,revision:1};await send(beforeAction);
+ const afterAction=structuredClone(beforeAction);afterAction.revision=2;afterAction.turn='black';afterAction.cells[16]=afterAction.cells[1];afterAction.cells[1]=[];afterAction.lastAction={kind:'move',a:1,b:16,side:'white',revision:2};
+ await send(afterAction);assert.match(await page.locator('#watchAction').textContent(),/WHITE.*仕.*移動/);assert.deepEqual(await page.evaluate(()=>window.watchEffects),[[1,16,'move','white']]);assert.deepEqual(await page.evaluate(()=>window.cues),['move']);
+ await send(afterAction);assert.equal(await page.evaluate(()=>window.watchEffects.length),1);
  await page.locator('#watchSeToggle').click();assert.equal(await page.locator('#watchSeToggle').textContent(),'SE OFF');
  const removed=structuredClone(changed);removed.cells[14]=[];await send(removed);assert.deepEqual(await page.evaluate(()=>window.cues),['move']);
  await page.locator('#watchBgmToggle').click();assert.equal(await page.locator('#watchBgm').evaluate(a=>a.paused),true);

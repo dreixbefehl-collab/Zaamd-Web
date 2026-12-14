@@ -1,5 +1,6 @@
 // Mission-only live board relay. No database snapshots, no CPU simulation,
 // no timers or polling. Use the Durable Object Hibernation WebSocket API.
+import {publicWatchAction} from './rear-line-spectator.mjs';
 import {MISSION_WATCH_REQUIREMENTS,missionWatchUnlocked} from './rear-line-mission-unlock.mjs';
 export const MISSION_HOST_MAX=10,MISSION_VIEW_MAX=3,MISSION_VIEW_TOTAL=6;
 const hosts='mission-host',views='mission-view';
@@ -58,7 +59,8 @@ export function sanitizeMissionBoard(s){
  const score={white:s.score?.white,black:s.score?.black};
  if(!bounded(score.white,0,100)||!bounded(score.black,0,100))return null;
  if(s.result!==null&&s.result!==undefined&&!sides.has(s.result))return null;
- return {cells,round:s.round,turn:s.turn,score,result:s.result??null};
+ const revision=Number.isSafeInteger(s.revision)&&s.revision>=0?s.revision:null;
+ return {cells,round:s.round,turn:s.turn,score,result:s.result??null,...(revision===null?{}:{revision,lastAction:publicWatchAction(s.lastAction,revision)})};
 }
 export function relayMissionBoard(ctx,ws,message){
  const a=attachment(ws);
