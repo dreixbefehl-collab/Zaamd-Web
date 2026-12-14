@@ -1,4 +1,4 @@
-import {ALL_PILOTS,LOCKED_PILOTS,PATCHES,PATCH_LIMIT,PATCH_FREE} from './engine.mjs?v=20261214-r29';
+import {ALL_PILOTS,LOCKED_PILOTS,PATCHES,PATCH_LIMIT,PATCH_FREE} from './engine.mjs?v=20261214-r30';
 export function ownedCards(player){return LOCKED_PILOTS.filter(id=>Array.isArray(player?.ownedFumblezCards)&&player.ownedFumblezCards.includes(id));}
 export function allowedPlayerPilots(player){const owned=ownedCards(player);return ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||owned.includes(id));}
 

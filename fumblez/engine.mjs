@@ -47,7 +47,7 @@ export const PATCHES=Object.freeze({
  avenger:{name:'AVENGER',description:'撃破された味方1機ごとにSP＋1・攻撃＋50'}
 });
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
-export const patchDescription=(id,rulesVersion=5)=>id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -209,7 +209,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -245,6 +245,17 @@ export function judge(a,b) {
   if(af&&bf)return {winner:null,sword:true,fumble:false};
   if(a.length===b.length)return {winner:sum(a)===sum(b)?null:sum(a)<sum(b)?0:1,sword:true,fumble:false};
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
+}
+// v8: use the once-per-battle boost only when it changes the required hit-check dice.
+export function beneficialBoosters(sp,winner,available){
+ const adjusted=sp.slice(),loser=1-winner,activated=[];
+ const extra=()=>Math.max(0,adjusted[loser]-adjusted[winner]);
+ if(available[loser]&&adjusted[loser]+3>adjusted[winner]){
+  adjusted[loser]+=3;activated.push(loser);
+ }
+ // The roll winner can counter an opposing boost, but never boosts an already safe hit.
+ if(available[winner]&&extra()>0){adjusted[winner]+=3;activated.push(winner);}
+ return {sp:adjusted,activated};
 }
 export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRerolls=200,rulesVersion=1,blackAllowedPilots=null,whiteAllowedPilots=null,blackAllowCustomization=false,whiteAllowCustomization=false,blackAllowPatches=false,whiteAllowPatches=false,blackAutoCustomize=false}={}) {
   const expanded=rulesVersion>=2;
@@ -378,7 +389,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       const b=a.target? a.target.map(s=>enemies.find(u=>u.slot===s)).find(Boolean):pick(enemies,rng);
       emit('duel',{attacker:a.id,defender:b.id,round});
       brokenInDuel.clear();form(a);form(b);
-      booster.clear();for(const u of [a,b])if(isPatch(u,'booster')&&!ps(u).used){ps(u).used=true;booster.add(u.id);firePatch(u,{sp:3});}
+      booster.clear();for(const u of [a,b])if(rulesVersion<8&&isPatch(u,'booster')&&!ps(u).used){ps(u).used=true;booster.add(u.id);firePatch(u,{sp:3});}
       let resolved=false,hitBy=null;
       for(let retry=0;retry<maxRerolls;retry++){
         const pair=[a,b],sizes=pair.map(draw),bonus=[0,0];
@@ -392,6 +403,11 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(forced===undefined&&!j.fumble){
           const sp=effectiveSP(a,b,df(a),df(b));sp[0]+=bonusSP(a);sp[1]+=bonusSP(b);
           if(patched)for(let i=0;i<2;i++){const u=pair[i],v=pair[1-i],extraSpeed=speedDelta(u)+(isPatch(u,'hunter')&&v.hp<=100?3:0);sp[i]+=extraSpeed+(booster.has(u.id)?3:0);if(extraSpeed)firePatch(u,{sp:extraSpeed});}
+          if(rulesVersion>=8&&patched){
+           const boosted=beneficialBoosters(sp,w,pair.map(u=>isPatch(u,'booster')&&!ps(u).used));
+           for(const i of boosted.activated){const u=pair[i];ps(u).used=true;firePatch(u,{sp:3});}
+           sp[0]=boosted.sp[0];sp[1]=boosted.sp[1];
+          }
           let extra=Math.max(0,sp[1-w]-sp[w]);
           emit('sp-check',{units:pair.map(u=>u.id),sp,winner:pair[w].id,extra});
           while(extra>0){
