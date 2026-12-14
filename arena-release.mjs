@@ -15,4 +15,5 @@ export const fumblezExpansionEnabled=env=>fumblezEnabled(env)&&env.FUMBLEZ_EXPAN
 
 // Enable v4 only after the client, replay and server have passed integration tests.
 export const fumblezCustomizationEnabled=env=>fumblezExpansionEnabled(env)&&env.FUMBLEZ_CUSTOMIZATION_ENABLED==='1';
-export const fumblezRulesVersion=env=>fumblezCustomizationEnabled(env)?4:fumblezExpansionEnabled(env)?3:1;
+export const fumblezPatchesEnabled=env=>fumblezCustomizationEnabled(env)&&env.FUMBLEZ_PATCHES_ENABLED==='1';
+export const fumblezRulesVersion=env=>fumblezPatchesEnabled(env)?5:fumblezCustomizationEnabled(env)?4:fumblezExpansionEnabled(env)?3:1;
