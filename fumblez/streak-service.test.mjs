@@ -102,3 +102,17 @@ test('version 6 CPU upgrades reproduce on resume and version 5 streaks remain fr
  assert.ok(legacy.configs.black.every(x=>!x.patch&&!x.customization));
  assert.equal(map.get(streakKey(player.id)).pending.winner,legacy.winner);
 });
+
+test('v7 upgrade preserves v6 pending fights and authoritatively computes new v7 fights',async()=>{
+ const map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let n=0;const call=(mode,extra={},version=7,client=7)=>streakRequest(tx,players,player,{action:'fumblez-streak',mode,clientRulesVersion:client,...extra},1000,{rulesVersion:version,requireClientVersion:true,random:()=>42,id:()=>String(++n)});
+ const team=Array.from({length:4},()=>({}));
+ const old=(await call('start',{team},6,6)).body;
+ assert.deepEqual((await call('next',{},7,6)).body.pending,old.pending); // a v6 client can still resume its frozen v6 run
+ const resumed=(await call('next')).body;assert.equal(resumed.pending.rulesVersion,6);assert.deepEqual(resumed.pending,old.pending);
+ await call('end');
+ assert.equal((await call('start',{team},7,6)).body.error,'upgrade_required');
+ const fresh=(await call('start',{team})).body;assert.equal(fresh.rulesVersion,7);assert.equal(fresh.pending.rulesVersion,7);
+ const p=fresh.pending,m=simulate([],fresh.team,{seed:p.seed,rulesVersion:7,whiteAllowCustomization:true,whiteAllowPatches:true,blackAutoCustomize:true,blackAllowedPilots:p.cpuAllowedPilots});
+ assert.equal(map.get(streakKey(player.id)).pending.winner,m.winner);assert.deepEqual((await call('next')).body.pending,p);
+});

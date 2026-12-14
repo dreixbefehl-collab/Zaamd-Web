@@ -88,7 +88,7 @@ export function machineStats(unit,form=unit.form??1){
 }
 // Opt-in CPU setup: no changes to any existing rules-version replay.
 // Use the exact same budget/caps as a player. Keep a viable primary attack.
-export function cpuCustomization(machine,rng){
+export function cpuCustomization(machine,rng,{strong=false}={}){
  const m=ALL_MACHINES[machine],base=attackFloors(machine);
  const roll=rng(),strengths=[['hp',m.hp/650],['df',m.df/150],['sp',m.sp/8]].sort((a,b)=>b[1]-a[1]);
  const type=roll<.5?strengths[0][0]:roll<.7?'attack':roll<.85?(rng()<.6?'df':'hp'):'sp';
@@ -109,6 +109,8 @@ export function cpuCustomization(machine,rng){
   if(kind==='attack')c.attack[primary]+=50;else c[kind]+=kind==='sp'?1:50;
   return true;
  }
+ // v7 flat attack machines always retain a real threat against high DF.
+ if(strong&&base[primary]<300)purchase('attack');
  for(let i=0;i<steps;i++){
   const priorities=i===0||rng()<.75?[type,...order]:[...shuffle(order,rng),type];
   if(!priorities.some(purchase))break;
@@ -123,16 +125,40 @@ export function cpuDiceAllocation(attacks,rng){
  const weights=pick([[4,3,3],[5,3,2],[6,2,2],[6,3,1],[7,2,1],[8,2,0],[9,1,0],[10,0,0]],rng),out=[0,0,0];
  ranked.forEach((index,i)=>out[index]=weights[i]);return out;
 }
-export function enhanceCpuTeam(configs,slots,rng){
- return configs.map((unit,i)=>{
-  const customization=cpuCustomization(unit.machine,rng),out={...unit,patch:pick(Object.keys(PATCHES),rng)};
+// v7: never schedule a sacrificed attack just to fill a three-way allocation.
+// The original 250 attack baseline is intentional: low donor attacks are not viable.
+export function strongCpuDiceAllocation(attacks,rng){
+ const ranked=shuffle([0,1,2],rng).sort((a,b)=>attacks[b]-attacks[a]);
+ const floor=Math.min(250,attacks[ranked[0]]);
+ const choices=ranked.filter(i=>attacks[i]>=floor);
+ const gap=attacks[ranked[0]]-attacks[ranked[1]];
+ const weights=choices.length===1?[10]:choices.length===2?pick(gap>=100?[[7,3],[8,2],[9,1],[10,0]]:[[6,4],[7,3],[8,2],[9,1],[10,0]],rng):pick(gap>=100?[[7,2,1],[8,1,1],[8,2,0],[9,1,0],[10,0,0]]:[[4,3,3],[5,3,2],[6,2,2],[6,3,1],[7,2,1],[8,2,0],[9,1,0],[10,0,0]],rng);
+ const out=[0,0,0];choices.forEach((i,j)=>out[i]=weights[j]);return out;
+}
+// Team strategy is drawn once before combat. A shared order focuses fire;
+// paired orders attack from two directions. Explicit practice orders win.
+export function cpuTargetPlan(rng){
+ const mode=Math.floor(rng()*3);
+ if(mode===0)return Array(4).fill(null);
+ const first=shuffle([0,1,2,3],rng);
+ if(mode===1)return Array.from({length:4},()=>first.slice());
+ const second=[first[1],first[0],first[3],first[2]];
+ const group=shuffle([0,1,2,3],rng);
+ return Array.from({length:4},(_,i)=>(group.indexOf(i)<2?first:second).slice());
+}
+export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6}={}){
+ const allocate=rulesVersion>=7?strongCpuDiceAllocation:cpuDiceAllocation;
+ const enhanced=configs.map((unit,i)=>{
+  const customization=cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7}),out={...unit,patch:pick(Object.keys(PATCHES),rng)};
   if(customization)out.customization=customization;else delete out.customization;
   // Explicit CPU training settings are kept; RANDOM uses the auto allocation.
   if(unit.machine==='knight'){
-   out.formDice=Array.from({length:3},(_,j)=>slots[i]?.formDice?.[j]!=null?unit.formDice[j]:cpuDiceAllocation(machineStats(out,j+1).attack,rng));
-  }else if(slots[i]?.dice==null)out.dice=cpuDiceAllocation(machineStats(out).attack,rng);
+   out.formDice=Array.from({length:3},(_,j)=>slots[i]?.formDice?.[j]!=null?unit.formDice[j]:allocate(machineStats(out,j+1).attack,rng));
+  }else if(slots[i]?.dice==null)out.dice=allocate(machineStats(out).attack,rng);
   return out;
  });
+ if(rulesVersion>=7){const plan=cpuTargetPlan(rng);for(let i=0;i<enhanced.length;i++)if(slots[i]?.target==null)enhanced[i].target=plan[i];}
+ return enhanced;
 }
 export function seededRandom(seed) {
   let n=seed>>>0;
@@ -183,7 +209,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -227,7 +253,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   // Preserve the original shared sequence for all saved v1–v5 battles.
   const setupRng=side=>rulesVersion>=6?seededRandom(seed^(side==='black'?0x7f4a7c15:0x3c6ef372)):rng;
   const configs={black:completeTeam(blackInput,setupRng('black'),{rulesVersion,allowedPilots:blackAllowedPilots,allowCustomization:blackAllowCustomization,allowPatches:blackAllowPatches}),white:completeTeam(whiteInput,setupRng('white'),{rulesVersion,allowedPilots:whiteAllowedPilots,allowCustomization:whiteAllowCustomization,allowPatches:whiteAllowPatches})};
-  if(blackAutoCustomize){if(rulesVersion<6)throw Error('invalid_cpu_upgrade_version');configs.black=enhanceCpuTeam(configs.black,blackInput,seededRandom(seed^0x6a09e667));}
+  if(blackAutoCustomize){if(rulesVersion<6)throw Error('invalid_cpu_upgrade_version');configs.black=enhanceCpuTeam(configs.black,blackInput,seededRandom(seed^0x6a09e667),{rulesVersion});}
   // Identical independent dice-choice streams on both sides, with distinct seeds.
   // Neither side adapts its counts to the other's rolls; face rolls use the same combat RNG.
   const choiceRng=(side,slot,channel)=>rulesVersion>=6?seededRandom((seed^0x9e3779b9^(side==='black'?0x243f6a88:0x13198a2e)^Math.imul(slot+1,0x85ebca6b)^Math.imul(channel+1,0xc2b2ae35))>>>0):rng;

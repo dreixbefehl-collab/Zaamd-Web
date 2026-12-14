@@ -1,26 +1,26 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261214-r28';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r28';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r28';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r28';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r28';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r28';
+import {normalizeDraft} from './arena-entry.mjs?v=20261214-r29';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r29';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r29';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription} from './engine.mjs?v=20261214-r29';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION} from './playback.mjs?v=20261214-r29';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r29';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&document.body.dataset.fumblezCpuCustomization==='1';
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?6:patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261214-r28';
+import {allowedCpuPilots} from './card-access.mjs?v=20261214-r29';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]});
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261214-r28';
+document.documentElement.dataset.fumblezUi='20261214-r29';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -325,6 +325,12 @@ $('whiteTab').onclick=()=>{editing=menuMode==='team'?'arena':menuMode==='streak'
 $('blackTab').onclick=()=>{editing='black';renderEditor();};
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
+let cpuInput=null;
+const patchNotices=new Map();
+const fixedEffectMs=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900});
+function localFrameDelay(frame,speed=battleSpeed()){const fixed=fixedEffectMs[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
+function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
+function patchDetail(e){return e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction:e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
 const checkpointKey='fumblez.streak.checkpoint.v1';
 function saveCheckpoint(){if(!playbackMatchId)return;try{localStorage.setItem(checkpointKey,JSON.stringify({id:playbackMatchId,cursor:playbackCursor,reduced:playbackReduced,version:PRESENTATION_VERSION}));}catch{}}
@@ -333,14 +339,14 @@ function resumeCheckpoint(pending){const valid=c=>c&&c.id===pending.id&&c.versio
 const formNames=['壱式','弐式','参式'];
 const cardPath=cardImage;
 function cardCell(u,kind){
- const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change'),ability=el('span','pilot-effect');change.hidden=true;ability.hidden=true;
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change'),ability=el('span','pilot-effect');change.hidden=true;ability.hidden=true;const patchNotice=el('span','patch-notice');patchNotice.hidden=true;
  img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
  img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
- cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change);else cell.append(ability);
- cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,ability,page:null});return cell;
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change,patchNotice);else cell.append(ability);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,ability,patchNotice,page:null});return cell;
 }
 function setupBoard(){
- cells=new Map();$('board').replaceChildren();
+ clearPatchNotices();cells=new Map();$('board').replaceChildren();
  for(let i=0;i<4;i++){
   const b=state.units['black:'+i],w=state.units['white:'+i];
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
@@ -400,6 +406,11 @@ function renderCards(frame){
     c.ability.dataset.tone=e?.type==='conversion'&&e.to===6?'bad':'good';
    }
    if(kind==='machine'){
+    if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
+    else if(e?.type==='patch'&&e.unit===u.id){
+     clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
+     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},800));
+    }
     c.cell.classList.remove('attack-lunge');
     if(e?.type==='attack'&&e.from===u.id&&frame.duration>0){
      const other=cells.get(e.to+':machine')?.cell;
@@ -553,7 +564,7 @@ function renderShowcase(frame){
  const board=$('board').getBoundingClientRect(),battle=$('battle').getBoundingClientRect();
  showcase.style.top=(board.top-battle.top)+'px';showcase.style.height=board.height+'px';
  const speed=battleSpeed();
- showcase.style.setProperty('--form-time',Math.max(1,frame.duration/speed)+'ms');
+ showcase.style.setProperty('--form-time',Math.max(1,document.body.classList.contains('spectating')?frame.duration/speed:localFrameDelay(frame,speed))+'ms');
  showcase.append(announcement);showcase.hidden=false;
  showcase.classList.remove('showcase-play');void showcase.offsetWidth;
  if(frame.duration>0)showcase.classList.add('showcase-play');
@@ -566,7 +577,7 @@ function renderAnnouncement(frame){
  if(e?.type==='form-break'){message=formNames[e.lost-1]+'使用不能！';kind='broken';}
  if(e?.type==='form-clash'){message='双方変形解除！';kind='broken';}
  if(e?.type==='reversal'){message='逆転！';kind='reversal';}
- if(e?.type==='patch'){message=(PATCHES[e.patch]?.name??'PATCH')+'！'+(e.revived?' HP '+e.hp:'');kind='transform';}
+ if(e?.type==='patch'){message=(PATCHES[e.patch]?.name??'PATCH')+'！ '+patchDetail(e);kind='patch';}
  if(e?.type==='judge'&&e.winner===null){message='振り直し！';kind='retry';}
  announcement.hidden=!message;
  if(message&&(announcement.textContent!==message||announcement.dataset.kind!==kind)){
@@ -582,7 +593,7 @@ function render(frame){
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
-function stop(){resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
+function stop(){clearPatchNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
@@ -598,7 +609,7 @@ function next(t){
  if(frame.kind==='finish'){bgm.stop();if(menuMode==='streak')void settleStreak();else recordCpuResult(state.winner);
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
  if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;syncBattleExit();return;}
- const speed=battleSpeed();timer=setTimeout(()=>next(t),Math.max(4,frame.duration/speed));
+ const speed=battleSpeed();timer=setTimeout(()=>next(t),localFrameDelay(frame,speed));
 }
 function* fullPlayback(m,reduced){
  yield* openingFrames({reducedMotion:reduced,version:PRESENTATION_VERSION});
@@ -612,6 +623,7 @@ function begin(black,white,rankedSeed=null,pending=null){
  if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
  let candidate;
  try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,blackAutoCustomize:pending.rulesVersion>=6,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,blackAutoCustomize:previewRules>=6,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
+ cpuInput=structuredClone(black);
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
@@ -631,10 +643,10 @@ function begin(black,white,rankedSeed=null,pending=null){
  else render();
  saveCheckpoint();
  const speed=battleSpeed();
- timer=setTimeout(()=>next(token),previousFrame?Math.max(200,previousFrame.duration/speed):200);
+ timer=setTimeout(()=>next(token),previousFrame?Math.max(200,localFrameDelay(previousFrame,speed)):200);
 }
 $('start').onclick=()=>menuMode==='streak'?void launchStreak():begin(drafts.black,drafts.white);
-$('again').onclick=()=>{if(menuMode==='streak'){void (streakState?.pending?settleStreak():launchStreak());return;}if(match)begin(match.configs.black,match.configs.white);};
+$('again').onclick=()=>{if(menuMode==='streak'){void (streakState?.pending?settleStreak():launchStreak());return;}if(match){const opponent=previewRules>=7?match.configs.black.map((u,i)=>({...cpuInput?.[i],machine:u.machine,pilot:u.pilot,target:cpuInput?.[i]?.target??null})):match.configs.black;begin(opponent,match.configs.white);}};
 $('pause').onclick=()=>{if(!iterator)return;paused=!paused;$('pause').textContent=paused?'再開':'一時停止';clearTimeout(timer);if(paused)se.stop();else{se.unlock();next(token);}};
 const battleEnd=el('button',null,'編成へ');battleEnd.id='battleStreakEnd';battleEnd.type='button';battleEnd.hidden=true;
  battleEnd.setAttribute('aria-label','連勝を終了して編成へ戻る');$('exit').after(battleEnd);

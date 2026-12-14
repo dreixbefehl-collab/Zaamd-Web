@@ -873,7 +873,7 @@ export default {
     if(request.method==="GET"&&path==="/gamer-search-worker.js"&&env.GAMER_SAFEFOCUS_ENABLED==="1")return new Response(gamerWorkerSource,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; connect-src 'none'","X-Content-Type-Options":"nosniff"}});
     if(request.method==="GET"&&["/fumblez","/fumblez-watch"].includes(path)){
       if(!fumblezEnabled(env))return json({error:'not_found'},404);
-      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env),customization:fumblezCustomizationEnabled(env),patches:fumblezPatchesEnabled(env),cpuCustomization:fumblezCpuCustomizationEnabled(env)});
+      const {page,headers}=fumblezPage(fumblezTemplate,url.href,{streak:true,expansion:fumblezExpansionEnabled(env),royalPairs:fumblezExpansionEnabled(env),customization:fumblezCustomizationEnabled(env),patches:fumblezPatchesEnabled(env),cpuCustomization:fumblezCpuCustomizationEnabled(env)?(fumblezRulesVersion(env)>=7?2:1):false});
       return presencePage(request,env,page,headers);
     }
     if(request.method==="GET"&&path==="/arena"){

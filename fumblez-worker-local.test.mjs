@@ -30,8 +30,8 @@ export class FriendRoom extends BaseRoom {
  }
 }
 export default {async fetch(request,env){if(['/__shop-fixture','/__reward-fixture'].includes(new URL(request.url).pathname)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+new URL(request.url).pathname,{method:'POST',body:request.body});}return worker.fetch(request,env)}};`);
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'||process.env.FUMBLEZ_CPU_TEST==='1'?{FUMBLEZ_PATCHES_ENABLED:'1'}:{}),...(process.env.FUMBLEZ_CPU_TEST==='1'?{FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'1'}:{})};
-const rulesVersion=process.env.FUMBLEZ_CPU_TEST==='1'?6:process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'||['1','2'].includes(process.env.FUMBLEZ_CPU_TEST)?{FUMBLEZ_PATCHES_ENABLED:'1'}:{}),...(['1','2'].includes(process.env.FUMBLEZ_CPU_TEST)?{FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:process.env.FUMBLEZ_CPU_TEST}:{})};
+const rulesVersion=process.env.FUMBLEZ_CPU_TEST==='2'?7:process.env.FUMBLEZ_CPU_TEST==='1'?6:process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8798','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -103,11 +103,12 @@ try{
   const run5=(await good(streak(owner,'start',{team:patched}))).body;
   assert.equal(run5.rulesVersion,rulesVersion);assert.equal(run5.team[0].patch,'booster');
   assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:4},owner)).body.error,'upgrade_required');
-  if(rulesVersion===6){
-   assert.match(html,/data-fumblez-cpu-customization="1"/);
+  if(rulesVersion>=6){
+   assert.ok(html.includes('data-fumblez-cpu-customization="'+(rulesVersion===7?2:1)+'"'));
    assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:5},owner)).body.error,'upgrade_required');
+   if(rulesVersion===7)assert.equal((await post('/arena-api',{action:'fumblez-streak',mode:'next',clientRulesVersion:6},owner)).body.error,'upgrade_required');
    const pending=run5.pending;
-   const replay=simulate([],run5.team,{seed:pending.seed,rulesVersion:6,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true,blackAllowedPilots:pending.cpuAllowedPilots});
+   const replay=simulate([],run5.team,{seed:pending.seed,rulesVersion,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true,blackAllowedPilots:pending.cpuAllowedPilots});
    assert.ok(replay.configs.black.every(u=>u.customization&&u.patch));
    const saved=(await good(streak(owner,'checkpoint',{id:pending.id,cursor:17,reduced:true,version:2}))).body;
    assert.deepEqual((await good(streak(owner,'next'))).body,saved);

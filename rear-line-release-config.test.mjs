@@ -13,7 +13,7 @@ assert.ok(expansion===undefined||expansion==='0'||expansion==='1');
 if(expansion==='1')assert.equal(fumblez,'1');
 assert.ok(customization===undefined||customization==='0'||customization==='1');if(customization==='1')assert.equal(expansion,'1');
 assert.ok(patches===undefined||patches==='0'||patches==='1');if(patches==='1')assert.equal(customization,'1');
-assert.ok(cpuCustomization===undefined||cpuCustomization==='0'||cpuCustomization==='1');if(cpuCustomization==='1')assert.equal(patches,'1');
+assert.ok(cpuCustomization===undefined||cpuCustomization==='0'||cpuCustomization==='1'||cpuCustomization==='2');if(cpuCustomization==='1'||cpuCustomization==='2')assert.equal(patches,'1');
 if(fumblez==='1'){const {releaseDate}=await import('./fumblez-release-content.mjs');assert.equal(releaseDate(date),date);assert.ok(date);}
 assert.deepEqual(baseVars,{REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HOME_LAUNCH:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1',MISSION05_LEARNING_ENABLED:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1'});
 assert.ok(read('./index.html').includes(staticLaunchScript(true)));
