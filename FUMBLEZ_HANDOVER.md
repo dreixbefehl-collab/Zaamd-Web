@@ -44,6 +44,8 @@
 
 - r48ショップ文言再修正：ユーザーがPATCH SHOPの『残高』『無料』を明確に廃止指示。『所持ポイントを確認中』『所持ポイント・装備を更新』『最初の4枚はプレゼント』『プレゼント 残り』へ。重複するPATCH SHOP見出しも撤去。通常の画面では金銭をわざわざ持ち出さず、対戦等で集めたCHIP/EXPECTで交換と説明。交換条件や所持数は変更なし。ショップの誤解防止・見出し重複検査を追加。トップのゲーム全体無料告知、ARENAの換金・有料購入不可注意書きは維持。PR81最新head fbfa6cfbfcc797468ccc746a3c59863f66d91096。最新CI未確認、未公開。
 
+- r48最終CI49539275228：対象6job全success、mission-replay-compat対象外skip。browser152523789092全55件合格（ガイド付き戦闘の停止再開・スキップ・盤面固定、編成保持、通知、パッチ選択、ショップ文言含む）。engine拡張127件全pass。PR81 head fbfa6cfbfcc797468ccc746a3c59863f66d91096、base bbf9d27ee7ff02eb4317b3b778ece07e726b9cddを照合、squash merge成功。main 6fed081aa4a029c6c0e85ea31002dc2e668a1a7a。Pages/FRIEND Worker/本番検査は未確認。公開完了と案内する前にmain commitの配信workflowと実サイト検査の全成功を確認すること。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
