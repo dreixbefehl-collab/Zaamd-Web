@@ -182,12 +182,14 @@ jobs:
             assert.equal(await page.locator('#app > header > a').isVisible(),false);
             assert.equal(await page.locator('#menuHomeLink').getAttribute('href'),'https://zaamd-friend.zaamd-support.workers.dev/rear-home');
             assert.ok(await page.locator('#menuHomeLink').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=144&&r.height>=48&&r.right<=innerWidth&&r.left>=innerWidth/2-30;}));
-            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r45');
-            assert.equal(await page.locator('body').getAttribute('data-fumblez-cpu-customization'),'10');
+            assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r46');
+            assert.equal(await page.locator('body').getAttribute('data-fumblez-cpu-customization'),'11');
             const audio=page.locator('#battleBgm');
             assert.equal(await audio.evaluate(a=>a.volume),.45);
             assert.match(await audio.getAttribute('src'),/Dawn.*After.*the.*War/);
             await page.locator('#ruleGuideHint').tap();
+            assert.equal(await page.locator('#partyGuide').getAttribute('data-step'),'1');
+            await page.locator('#partyCancel').tap();
             assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
             await page.locator('#guideNext').tap();
             assert.deepEqual(await page.locator('.guide-title-line').allTextContents(),['それぞれのパイロットには','効果があるぞ！']);
@@ -204,6 +206,10 @@ jobs:
             assert.match(await page.locator('#ruleGuide').textContent(),/出目の合計が小さい方が勝ち/);
             await page.locator('#guideNext').tap();
             await page.locator('#guideBuild').tap();
+            assert.equal(await page.locator('#partyGuide').getAttribute('data-step'),'1');
+            await page.locator('#partyCancel').tap();
+            await page.locator('#referenceBack').tap();
+            await page.locator('#menuCpu').tap();
             assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
             assert.equal(await page.locator('#cpuRecord').count(),0);
             assert.match(await page.locator('#editorRuleHint').textContent(),/騎・王・帝は各2機/);
@@ -230,7 +236,7 @@ jobs:
             await page.locator('#editorTitle').filter({hasText:'CPU BATTLE'}).waitFor();
             assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'knight');
             await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return a.readyState>=2&&!a.paused},{},{timeout:20000});
-            console.log('Verified live Fumblez revision 20261215-r45, beginner RULE and playing menu BGM on mobile viewport.');
+            console.log('Verified live Fumblez revision 20261215-r46, beginner RULE and playing menu BGM on mobile viewport.');
           }finally{await browser.close();}
           JS
       - name: Verify deployed room backend
