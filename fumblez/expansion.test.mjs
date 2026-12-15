@@ -1094,5 +1094,33 @@ test('v15 BOOSTER forces checks on dice loss regardless of SP or Fumble, never o
   }
   if(lower&&higher&&equal&&fumble&&second&&legacy)break;
  }
- assert.ok(lower&&higher&&equal&&second&&legacy,JSON.stringify({lower,higher,equal,fumble,second,legacy}));
+ assert.ok(lower&&higher&&equal&&fumble&&second&&legacy,JSON.stringify({lower,higher,equal,fumble,second,legacy}));
+});
+
+test('v15 BOOSTER duel with both equipped honors effective SP, upper slot and white priority without spending the winner charge',()=>{
+ const white=['king','knight','emperor','guard'].map(machine=>({machine,patch:'booster',dice:[10,0,0]}));
+ const black=white.map(u=>({...u}));
+ let checks=0,blocked=0,activated=0,ties=0;
+ for(let seed=1;seed<=100;seed++){
+  const m=simulate(black,white,{seed,rulesVersion:15,blackAllowPatches:true,whiteAllowPatches:true,blackManualSetup:true});
+  const used=new Map();let judge=null,pending=null;
+  for(const e of m.events){
+   if(e.type==='duel'){judge=null;pending=null;}
+   if(e.type==='judge')judge=e;
+   if(e.type==='patch'&&e.patch==='booster'&&e.forcedExtra!==undefined)pending=e;
+   if(e.type!=='sp-check')continue;
+   const w=e.units.indexOf(e.winner),loser=1-w;
+   if(!judge||judge.winner!==w)continue;
+   const available=[0,1].filter(i=>(used.get(e.units[i])??0)<2);
+   const slot=i=>Number(e.units[i].split(':')[1]);
+   const side=i=>e.units[i].startsWith('white:')?0:1;
+   const winner=available.sort((i,j)=>e.sp[j]-e.sp[i]||slot(i)-slot(j)||side(i)-side(j))[0];
+   if(available.length===2){checks++;if(e.sp[0]===e.sp[1])ties++;if(winner===w)blocked++;}
+   if(winner===loser){assert.ok(pending);assert.equal(pending.unit,e.units[loser]);const n=used.get(pending.unit)??0;assert.equal(pending.forcedExtra,n?6:9);used.set(pending.unit,n+1);activated++;}
+   else assert.equal(pending,null);
+   pending=null;
+  }
+  if(checks&&blocked&&activated&&ties)break;
+ }
+ assert.ok(checks&&blocked&&activated&&ties,JSON.stringify({checks,blocked,activated,ties}));
 });
