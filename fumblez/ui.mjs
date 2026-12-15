@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r46';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r46';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r46';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r46';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r46';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r46';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r47';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r47';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r47';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r47';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r47';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r47';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r46';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r47';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r46';
+document.documentElement.dataset.fumblezUi='20261215-r47';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -1176,7 +1176,7 @@ function beginPartyGuide(area,returnToRule){
 function cancelPartyGuide(){
  if(!partyGuide||partyGuide.busy)return;const g=partyGuide;partyGuide=null;delete drafts.guide;editing=g.previousEditing;$('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';g.returnToRule();
 }
-async function finishPartyGuide(){
+async function finishPartyGuide(startBattle=false){
  const g=partyGuide;if(!g||g.busy)return;let team;
  try{team=normalizeDraft(drafts.guide,{rulesVersion:previewRules});if(team.some(s=>!s.machine||!s.pilot))throw Error('incomplete');}catch{g.error='カードとダイス配分を確認してね。';renderPartyGuide();return;}
  g.busy=true;renderPartyGuide();
@@ -1185,6 +1185,7 @@ async function finishPartyGuide(){
  partyGuide=null;delete drafts.guide;drafts.white=team;editing='white';
  for(const slot of team){rememberCustomization('white',slot.machine,slot.customization??null);if(slot.machine==='knight'){if(slot.forms)rememberDice('white',slot,'forms',slot.forms);for(let i=0;i<3;i++)if(slot.formDice?.[i])rememberDice('white',slot,'form'+i,slot.formDice[i]);}else if(slot.dice)rememberDice('white',slot,'dice',slot.dice);}
  markGuideComplete();$('reference').hidden=true;showEditor('cpu');save();
+ if(startBattle)begin(drafts.black,drafts.white);
 }
 function renderPartyGuide(){
  const g=partyGuide;if(!g)return;const {area,step}=g,team=drafts.guide;
@@ -1203,11 +1204,12 @@ function renderPartyGuide(){
   if(editorRules()>=5){panel.append(el('p','guide-message','パッチを装備すると特殊な力が使えるよ。練習では無料！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=select(options,slot.patch,v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker,patchEffectPicker(options,picker,slot.patch??'',editorRules()));if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
   const more=el('details','party-combat');more.append(el('summary',null,'ダイスや攻撃対象も設定する（任意）'),el('p',null,'わからなければおまかせで大丈夫。'));const targets=[['','RANDOM（おまかせ）'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];more.append(field('攻撃対象',select(targets,slot.target?.join(','),v=>{slot.target=v?v.split(',').map(Number):null;})));if(slot.machine==='knight'){more.append(allocationEditor('変形配分',slot.forms,v=>{slot.forms=v;},['壱式','弐式','参式']));['壱式','弐式','参式'].forEach((name,j)=>more.append(allocationEditor(name+' ダイス配分',slot.formDice?.[j],v=>{slot.formDice??=[null,null,null];slot.formDice[j]=v;})));}else more.append(allocationEditor('ダイス配分',slot.dice,v=>{slot.dice=v;}));panel.append(more);
  }else{
-  panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','CPU BATTLEの編成画面に登録しよう。戦闘はまだ始まらないよ！'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
+  panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','さあ、自分で作った部隊で戦ってみよう！'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
  }
  if(g.error)panel.append(el('p','party-error',g.error));
  const nav=el('div','guide-nav');const prev=guideButton('partyPrev','戻る',()=>{g.error='';g.step--;renderPartyGuide();window.scrollTo(0,0);});prev.disabled=step===0||g.busy;nav.append(prev);
- const next=guideButton('partyNext',step===8?'編成画面に登録する':step<4?'次へ ›':'この設定で次へ ›',()=>{if(step===8){void finishPartyGuide();return;}if(step<4&&(!slot.machine||!slot.pilot))return;try{normalizeDraft(team,{rulesVersion:previewRules});}catch{g.error='ダイス・変形配分は合計10にしてね。';return renderPartyGuide();}g.error='';g.step++;renderPartyGuide();window.scrollTo(0,0);},'gold');next.disabled=g.busy||step<4&&(!slot.machine||!slot.pilot);nav.append(next);panel.append(nav);
+ const next=guideButton('partyNext',step===8?'戦ってみよう！':step<4?'次へ ›':'この設定で次へ ›',()=>{if(step===8){void finishPartyGuide(true);return;}if(step<4&&(!slot.machine||!slot.pilot))return;try{normalizeDraft(team,{rulesVersion:previewRules});}catch{g.error='ダイス・変形配分は合計10にしてね。';return renderPartyGuide();}g.error='';g.step++;renderPartyGuide();window.scrollTo(0,0);},'gold');next.disabled=g.busy||step<4&&(!slot.machine||!slot.pilot);nav.append(next);panel.append(nav);
+ if(step===8){const review=guideButton('partyReview','編成画面で確認する',()=>void finishPartyGuide(false),'guide-secondary');review.disabled=g.busy;panel.append(review);}
  const cancel=guideButton('partyCancel','編成せずに入門ガイドへ',cancelPartyGuide,'guide-secondary');cancel.disabled=g.busy;panel.append(cancel);area.append(panel);
 }
 function openDetailedRule(area){
