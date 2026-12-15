@@ -64,11 +64,13 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
  }
  yield {kind:'finish',winner:match.winner,unresolved:match.unresolved,duration:0};
 }
-export function initialPlayback(configs) {
+export function initialPlayback(configs,rulesVersion=1) {
  const units={};
  for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:machineStats(c).hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
- return {units,dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+ return {units,...(rulesVersion>=13?{modern:true}:{}),dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
+// Current action-order speed; pair-specific DF/pilot/temporary boosts are shown separately.
+export function displayedSpeed(state,id){const u=state.units[id];return machineStats(u).sp+(u.accel??0)+(u.zarSp??0)+(u.berserk?3:0)+(u.patch==='avenger'?Math.min(4,Object.values(state.units).filter(x=>x.id!==id&&x.id.split(':')[0]===id.split(':')[0]).reduce((n,x)=>n+(x.defeats??0),0)):0);}
 // All presentation values are derived from already revealed events only.
 const baseAttack=(u,n)=>machineStats(u).attack[n-1];
 const ones=(faces,locked)=>faces?.filter((n,i)=>n===1&&locked?.[i]).length??0;
@@ -106,7 +108,7 @@ export function applyFrame(state,frame) {
  const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
-  case 'duel':return {...next,...(e.actions!==undefined?{duelActions:e.actions}:{}),duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],lastAttack:null,combatStats:null,dice:null,highlight:e.attacker};
+  case 'duel':return {...next,...(e.actions!==undefined?{modern:true,duelActions:e.actions}:{}),duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],lastAttack:null,combatStats:null,dice:null,...(e.actions!==undefined?{effectiveSP:null}:{}),highlight:e.attacker};
   case 'form-break':{
    const old=state.combatStats?.[e.unit],base=old?baseAttack({...state.units[e.unit],form:1},old.count):0;
    return {...next,combatStats:old?{...state.combatStats,[e.unit]:{...old,base,atk:base+old.bonus}}:state.combatStats,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
@@ -120,7 +122,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,zarSp:e.sp,zarAttack:e.attack}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'rage-gain':
  case 'rage-spend':return {...next,units:update(e.unit,{rage:e.rage}),highlight:e.unit};
  case 'accel':return {...next,units:update(e.unit,{accel:e.accel}),highlight:e.unit};
@@ -133,13 +135,13 @@ export function applyFrame(state,frame) {
    return {...next,highlight:e.source};
   }
   case 'judge':return {...next,attackPair:e.winner===null?state.duel:[e.units[e.winner],e.units[1-e.winner]]};
-  case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
+  case 'sp-check':return {...next,...(state.modern?{effectiveSP:Object.fromEntries(e.units.map((id,i)=>[id,e.sp[i]]))}:{}),attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
   case 'attack':{
    const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0),atk:e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
    return {...next,combatStats,lastAttack:e,attackPair:[e.from,e.to],highlight:e.from};
   }
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
-  case 'destroy':return {...next,units:update(e.unit,{hp:0,destroyed:true}),highlight:e.unit};
+  case 'destroy':return {...next,units:update(e.unit,{hp:0,destroyed:true,...(state.modern?{defeats:(state.units[e.unit].defeats??0)+1}:{})}),highlight:e.unit};
   case 'heal':return {...next,units:update(e.unit,{hp:e.hp}),highlight:e.source};
   case 'reversal':return {...next,attackPair:[e.winner,state.duel?.find(id=>id!==e.winner)],highlight:e.winner};
   default:return next;
