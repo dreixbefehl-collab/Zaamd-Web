@@ -32,6 +32,8 @@
 
 - r47公開完了：main bbf9d27ee7ff02eb4317b3b778ece07e726b9cdd、Pages49534492565、Mission gate49534492435、FRIEND49534492764（deploy152507105799/account-smoke152509347642）全success。編成ガイド完成後「戦わせてみよう！」でCPU戦開始、編成確認のみも可能。r48候補647a8b0ba2a373e948347cb34ed451693c9a81deのCI49534819066はengine/sound/site-volume/expansion-worker success、browser/worker進行中。r48未公開。
 
+- r48追記：通知候補647a8b0ba2a373e948347cb34ed451693c9a81deはCI49534819066の対象6job全success。ユーザーがガイド5/9の「練習では無料！」は現金課金を想起させると指摘したため統合前に修正。「パッチを装備すると特殊な力が使えるよ。好きな効果を選ぼう！」へ。現行CPU/連勝の装備・メニュー・RULEで無料表現を自由に使える等へ変更。ショップはゲーム内CHIP/EXPECT交換・現金不要を明記、初回4枚は受け取る表現。交換条件・性能は変更なし。ガイド画面の誤解防止テスト追加。PR81最新head 31e353d13cbb9f901c49818efc57874eb51decd7。最終CI合格後に統合・公開確認。未公開。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
