@@ -754,7 +754,7 @@ function renderShop(){
  }
  if(!patchShop)area.append(grid);
  if(patchesEnabled&&patchShop){
-  area.append(el('h2',null,'PATCH SHOP'),el('p',null,'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIP。'));
+  area.append(el('h2',null,'PATCH SHOP'),el('p',null,previewRules>=13?'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIPまたは10 EXPECT。':'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIP。'));
   const gifts=el('p',null,'無料交換 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
   const list=el('div','patch-shop-list');
   for(const id of patchIds(previewRules)){const p=PATCHES[id];

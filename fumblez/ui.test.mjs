@@ -1510,6 +1510,8 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
   await page.locator('[data-shop-card-expect="kur"]').waitFor({state:'visible'});
   assert.match(await page.locator('[data-shop-card-expect="kur"]').textContent(),/10 EXPECT/);
   assert.ok(await page.locator('[data-shop-card-expect="kur"]').isEnabled());
+  await page.locator('#referenceBack').click();await page.locator('#menuPatchShop').click();
+  await page.locator('[data-shop-patch-expect="zar"]').waitFor({state:'visible'});
   assert.match(await page.locator('[data-shop-patch-expect="zar"]').textContent(),/10 EXPECT/);
   assert.ok(await page.locator('[data-shop-patch-expect="zar"]').isEnabled());
   await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
