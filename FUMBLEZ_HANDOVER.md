@@ -22,6 +22,9 @@
 
 - r46続行：CI49526454993対象6job全success、mission-replay-compat対象外skip。browser job152479139375の全53試験pass（新規ガイドの4組選択・改造・ZAR装備・白CPU編成保存・戦闘非開始を含む）。r45 Worker49525955187は本体配信成功後、実サイト検査で新マーカー11に旧期待値10を照合したためfailure。r46でこの検査を修正済み。PR79のhead/baseと差分を照合しsquash merge成功、main 72de6be1a5ee34232c52193e3fdc2d8f807a4d33。r46本番配信・公開後の検査は未確認。次はmainのPages/FRIEND Worker・実サイト検査の全successを確認。
 
+- r46公開完了：main 72de6be1a5ee34232c52193e3fdc2d8f807a4d33、Pages49532633802・Mission gate49532633727・FRIEND49532633845（deploy/account-smoke）すべてsuccess。r45の旧期待値問題は解消。r46でZAR形態復活v16とパーティー編成ガイドを本番公開確認。
+- r47追加要望：ガイドで部隊を作ったら「戦ってみよう！」と促して初戦へ。完成画面の主ボタンを「戦ってみよう！」にし、押すと白側CPU編成を保存して通常CPU戦を開始。副ボタン「編成画面で確認する」は保存のみ。勝手に戦闘は始めず、既存黒編成・対戦処理を使用。PR80 head f8fdc23a0e28d85682d904aec010341518b15e70、CI49533144623実行中。両導線と戦闘から編成への復帰をブラウザ試験に追加。未merge・未公開。全CI合格後main照合・統合・配信確認。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
