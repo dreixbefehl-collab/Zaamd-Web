@@ -84,6 +84,23 @@ export function normalizeCustomization(machine,value,rulesVersion=12){
  if(customizationBudget(value,rulesVersion)!==0)throw Error('invalid_customization_budget');
  return hp||sp||df||attack.some(Boolean)?{attack:attack.slice(),hp,sp,df}:null;
 }
+// Upgrade stored v4–v12 builds without reducing any configured stat.
+ // Restore formerly sacrificed attack points with the new budget surplus.
+ // Never use this helper to validate a newly submitted v13 build.
+export function migrateCustomization(machine,value){
+ if(value==null)return null;
+ try{return normalizeCustomization(machine,value,13);}catch{}
+ const old=normalizeCustomization(machine,value,12);
+ if(!old)return null;
+ const next={...old,attack:old.attack.slice()};
+ let surplus=customizationBudget(next,13);
+ const donors=[0,1,2].sort((a,b)=>next.attack[a]-next.attack[b]||a-b);
+ for(const i of donors){const restore=Math.min(surplus,Math.max(0,-next.attack[i]));next.attack[i]+=restore;surplus-=restore;}
+ return normalizeCustomization(machine,next,13);
+}
+export function migrateStoredTeam(team){
+ return team.map(slot=>slot.customization!=null?{...slot,customization:migrateCustomization(slot.machine,slot.customization)}:{...slot});
+}
 export function machineStats(unit,form=unit.form??1){
  const m=ALL_MACHINES[unit.machine],c=unit.customization;
  const attack=unit.machine==='knight'?KNIGHT_ATTACK[form-1]:m.attack;
