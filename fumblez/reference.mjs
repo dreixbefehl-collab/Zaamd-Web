@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機の力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){

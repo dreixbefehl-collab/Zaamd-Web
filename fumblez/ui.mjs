@@ -1047,10 +1047,10 @@ function ruleDiagram(index){
   ruleFlow(f,'シャッフル','1回ずつ使用','10回で再シャッフル');ruleNote(f,'例：3個 → 1個 → 2個 …。出目ではなく、振る個数を設定する。');
   const k=add('騎は4組の設定');ruleFlow(k,'形態の配分','形態ごとのダイス配分');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));k.append(row);
  }else if(index===3&&previewRules>=15){
-  let f=add('① 6が出たら失敗！');ruleVersus(f,[2,3],[2,6],'左の勝ち');ruleVersus(f,[6],[6,4],'両方6 → 振り直し');
+  let f=add('① 6が出たら失敗（Fumble）！');ruleVersus(f,[2,3],[2,6],'左の勝ち');ruleVersus(f,[6],[6,4],'両方6 → 振り直し');
   f=add('② 6がなければ、多く振った方が勝ち！');ruleVersus(f,[2,4,5],[2,3],'左の勝ち（3個 ＞ 2個）');
   f=add('③ 同じ個数なら、出目の合計が小さい方が勝ち！');ruleVersus(f,[2,3],[4,5],'左の勝ち（5 ＜ 9）');ruleVersus(f,[2,4],[3,3],'合計も同じ → 振り直し');
-  f=add('④ 1が出たら攻撃＋50！');ruleVersus(f,[1,3],[4,5],'左の勝ち・攻撃＋50');ruleNote(f,'1が2個なら＋100。');
+  f=add('④ 1が出たら攻撃＋50（Critical）！');ruleVersus(f,[1,3],[4,5],'左の勝ち・攻撃＋50');ruleNote(f,'1が2個なら＋100。');
  }else if(index===3){
   let f=add(previewRules>=13?'多く振った方が勝ち（双方6なし）':'ダイス個数の三すくみ（双方6なし）');
   const cycle=el('div','rule-cycle');for(const [a,b] of (previewRules>=13?[[3,2],[2,1],[3,1]]:[[3,2],[2,1],[1,3]])){const r=el('div','rule-count-win');r.append(el('strong',null,a+'個'),el('span',null,'勝ち ＞'),el('span',null,b+'個'));cycle.append(r);}f.append(cycle);
@@ -1180,10 +1180,10 @@ function openDetailedRule(area){
     3:['お互いにダイスを1〜3個振って、どちらが攻撃するかを決める。'],
     4:['SPが高いと先に動ける。速い相手には攻撃が当たりにくい。'],
     5:['攻撃値から相手のDFを引いた分だけ、HPを減らす。'],
-    6:['騎は3つの形態を使い分ける。弐式・参式で攻撃を受けると壊れる。'],
+    6:['騎は3つの形態を使い分ける。弐式・参式で通常攻撃のダメージを受けると壊れる。'],
     7:['CPU BATTLE＝練習','WIN STREAK＝連勝に挑戦','TEAM EDIT＝ARENAへの出撃準備'],
     8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
-    9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力によるダメージを次の攻撃に上乗せ！'],
+    9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！'],
     10:['攻撃値を減らして、HP・DF・SPなどに振り分けよう。'],
     11:['練習・連勝ではカードもパッチも無料！','ARENA出場用の装備はショップで入手しよう。']
    };

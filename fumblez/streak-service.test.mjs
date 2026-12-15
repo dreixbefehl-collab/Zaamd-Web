@@ -140,3 +140,11 @@ test('v9 new streaks use cumulative BARRIER while existing v8 runs preserve thei
  const m=simulate([],fresh.team,{seed:p.seed,rulesVersion:9,whiteAllowCustomization:true,whiteAllowPatches:true,blackAutoCustomize:true,blackAllowedPilots:p.cpuAllowedPilots});
  assert.equal(map.get(streakKey(player.id)).pending.winner,m.winner);assert.deepEqual((await call('next')).body.pending,p);
 });
+
+
+test('v16 client resumes v15 streak without changing seed, outcome, or original rules',async()=>{
+ const map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};let n=0;
+ const call=(mode,extra={},version=16,client=16)=>streakRequest(tx,players,player,{action:'fumblez-streak',mode,clientRulesVersion:client,...extra},1000,{rulesVersion:version,requireClientVersion:true,random:()=>42,id:()=>String(++n)});
+ const team=Array.from({length:4},()=>({}));const old=(await call('start',{team},15,15)).body;assert.equal(old.rulesVersion,15);const stored=structuredClone(map.get(streakKey(player.id)));const resumed=(await call('next')).body;assert.deepEqual(resumed,old);assert.deepEqual(map.get(streakKey(player.id)),stored);
+ await call('end');assert.equal((await call('start',{team},16,15)).body.error,'upgrade_required');const fresh=(await call('start',{team})).body;assert.equal(fresh.rulesVersion,16);assert.equal(fresh.pending.rulesVersion,16);assert.deepEqual((await call('next')).body,fresh);
+});
