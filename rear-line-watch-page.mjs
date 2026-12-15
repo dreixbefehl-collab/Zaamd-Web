@@ -67,3 +67,13 @@ export function withWatchAudio(html){
  const controller="<script>(()=>{const $=x=>document.getElementById(x),board=$('watchBoard');let done=false;"+missionWatchAudioSource+"board.addEventListener('zaamd-watch-board',e=>watchAudioUpdate(e.detail));board.addEventListener('zaamd-watch-stop',()=>{done=true;stopWatchAudio()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!done)void watchBgmStart()});})()</script>";
  return withSharedBgmPreference(html.replace('</style>',css+'</style>').replace('<div id=\"watchScore\">',markup+'<div id=\"watchScore\">').replace('<script>','<script src=\"https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js?v=8\"></script>'+controller+'<script>'));
 }
+
+// Ordinary live viewing shares the board renderer but does not replay missed moves.
+export function liveWatchPage(){
+ const start=watchPage.indexOf('let timer=null'),render=watchPage.indexOf('function render(s){',start),tail=watchPage.indexOf('function schedule(ms)',render);
+ if(start<0||render<0||tail<0)throw Error('live watch template anchors');
+ return (watchPage.slice(0,start)+
+ "let socket=null,closed=false;function stop(message){closed=true;status.textContent=message;board.dispatchEvent(new Event('zaamd-watch-stop'));if(socket)try{socket.close()}catch{}}"+
+ watchPage.slice(render,tail)+
+ "if(!/^[0-9a-f-]{36}$/.test(id)){stop('観戦する対戦をリアラインで選んでください。');return}try{const url=new URL('/rear-watch-socket',location.origin);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.searchParams.set('id',id);socket=new WebSocket(url.href);socket.onmessage=e=>{if(closed)return;try{const m=JSON.parse(e.data);if(m.type==='board'&&m.snapshot?.id===id&&Number.isSafeInteger(m.snapshot.revision)&&(!board.__watchSnapshot||m.snapshot.revision>board.__watchSnapshot.revision||m.snapshot.result))render(m.snapshot);else if(m.type==='ended')stop('観戦が終了しました。')}catch{}};socket.onclose=()=>{if(!closed)stop('観戦できませんでした。満員・通信保護・終了の場合があります。')};socket.onerror=()=>{if(!closed)stop('観戦できませんでした。通信状況をご確認ください。')};window.addEventListener('pagehide',()=>{if(socket)socket.close()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&!closed)stop('観戦を終了しました。リアラインから再度お入りください。')});$('watchBack').onclick=()=>stop('観戦を終了しました。')}catch{stop('通信できませんでした。')}"+"})();</script></body></html>").replace('観戦モード・15秒ごとに更新','観戦モード・リアルタイム更新');
+}
