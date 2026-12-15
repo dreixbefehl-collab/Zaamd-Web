@@ -887,6 +887,32 @@ test('v13 ZAR inherits TRAAM HP for newly covered living neighbors and replays i
  assert.ok(covered>0,'TRAAM inheritance must be observed');
 });
 
+test('v13 TRAAM own ZAR awakening preserves adjacent HP until final defeat',()=>{
+ const white=[{machine:'general',pilot:'traam',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'barrier',dice:[10,0,0]},{machine:'emperor',pilot:'bull',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];
+ let awaken=0,finalLoss=0;
+ for(let seed=1;seed<=500;seed++){
+  const m=simulate([],white,{seed,rulesVersion:13,whiteAllowPatches:true,blackAutoCustomize:true});
+  const i=m.events.findIndex(e=>e.type==='patch'&&e.zar&&e.unit==='white:0');
+  if(i<0)continue;
+  awaken++;assert.deepEqual(m.events[i].sacrificed,['white:3']);
+  const j=m.events.findIndex((e,k)=>k>i&&e.type==='destroy'&&e.unit==='white:0');
+  const isLoss=e=>e.type==='damage'&&e.kind==='traam-loss'&&e.to==='white:1';
+  const isGrant=e=>e.type==='heal'&&e.unit==='white:1'&&e.source==='white:0';
+  assert.ok(!m.events.slice(0,j<0?undefined:j).some(e=>isLoss(e)||isGrant(e)),'TRAAM awakening must not cycle adjacent HP');
+  let s=initialPlayback(m.configs,13);
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   const e=frame.event;
+   if(e===m.events[i]){const hp=s.units['white:1'].hp;s=applyFrame(s,frame);assert.equal(s.units['white:1'].hp,hp);continue;}
+   if(j>=0&&e===m.events[j]&&s.units['white:1'].hp>0){
+    assert.ok(m.events.slice(j+1).some(isLoss));finalLoss++;
+   }
+   s=applyFrame(s,frame);
+  }
+  for(const u of Object.values(m.teams).flat())assert.equal(s.units[u.id].hp,u.hp);
+ }
+ assert.ok(awaken>0);assert.ok(finalLoss>0);
+});
+
 test('v13 TRAAM loss is a non-attack HP reduction, lethal effects resolve and replay agrees',()=>{
  let losses=0,lethal=0,revived=0;
  const white=[{machine:'general',pilot:'traam',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'last_stand',dice:[10,0,0]},{machine:'emperor',pilot:'bull',patch:'avenger',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];

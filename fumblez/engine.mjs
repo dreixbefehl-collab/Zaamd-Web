@@ -334,6 +334,8 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     if(!modern||syncingTraam)return;
     syncingTraam=true;
     try{
+      // ZAR/LAST STAND revivals are atomic: a surviving TRAAM source never
+      // removes or grants the same neighbor's HP bonus during awakening.
       // Resolve changes after a complete defeat/awakening, then repeat for chains.
       for(;;){
         let changed=false;
