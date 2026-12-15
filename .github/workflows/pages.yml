@@ -279,9 +279,9 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
-          # r48: first-play notifications; publish compatible client assets before Worker.
-          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "bbf9d27ee7ff02eb4317b3b778ece07e726b9cdd" ] &&
-             [ -n "${changes:-}" ] && grep -q '20261215-r48' fumblez/ui.mjs &&
+          # r49: battle guide learning order; publish compatible client assets before Worker.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "6fed081aa4a029c6c0e85ea31002dc2e668a1a7a" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261215-r49' fumblez/ui.mjs &&
              ! printf '%s\n' "$changes" | grep -Evq '^(player-page\.mjs|rear-line-preview\.mjs|fumblez-home\.mjs|rear-line-home\.mjs|arena-worker-local\.test\.mjs|arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|wrangler-live\.jsonc|rear-line-release-config\.test\.mjs|fumblez-worker-local\.test\.mjs|fumblez/(engine|expansion\.test|streak-service|streak-service\.test|arena-entry|card-access|playback|reference|ui|ui\.test|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
