@@ -261,7 +261,7 @@ body.battling{overflow:hidden}body.battling #app{height:100dvh;display:grid;grid
 body:has(#fumblezMenu:not([hidden])) #app>header>a{display:none}
 
 /* Compact personal CPU record; does not take board space during a battle. */
-.cpu-record:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:7px 0;padding:7px 4px;border:1px solid var(--line);border-radius:8px;background:#211f25;text-align:center}.cpu-record-stat{min-width:0;display:grid;gap:2px}.cpu-record-stat small{font-size:10px;color:#e1d9c8;white-space:nowrap}.cpu-record-stat strong{font-size:clamp(14px,4.8vw,20px);color:var(--gold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.cpu-record-hint{grid-column:1/-1;color:#d3c8b2;font-size:10px}.cpu-result-record{color:#ffe29a;font-size:13px;font-weight:bold}
+.cpu-result-record{color:#ffe29a;font-size:13px;font-weight:bold}
 
 /* WIN STREAK: top-of-menu ranking, narrow mobile rows and fixed-team editor. */
 .streak-ranking:not([hidden]){width:100%;max-width:540px;align-self:center;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#211f25;text-align:left}
