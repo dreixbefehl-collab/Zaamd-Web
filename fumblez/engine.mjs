@@ -49,7 +49,7 @@ export const PATCHES=Object.freeze({
 });
 export const patchIds=(rulesVersion=5)=>Object.keys(PATCHES).filter(id=>id!=='zar'||rulesVersion>=11);
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
-export const patchDescription=(id,rulesVersion=5)=>id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>id==='zar'&&rulesVersion>=14?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、失った騎の形態は復活しない':id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -236,7 +236,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -383,13 +383,13 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       if(!firstDefeat.has(to.side)){
         firstDefeat.add(to.side);
         if(isPatch(to,'zar')){
-          ps(to).zar=true;to.hp=machineStats(to).hp+(modern?100:200);to.form=1;to.lostForms=[];
-          if(to.machine==='knight')to.drawForm=cycle(configs[to.side][to.slot].forms,choiceRng(to.side,to.slot,99));
+          ps(to).zar=true;to.hp=machineStats(to).hp+(modern?100:200);to.form=1;if(rulesVersion<14)to.lostForms=[];
+          if(to.machine==='knight'&&rulesVersion<14)to.drawForm=cycle(configs[to.side][to.slot].forms,choiceRng(to.side,to.slot,99));
           brokenInDuel.delete(to.id);
           const sacrificed=modern?teams[to.side].filter(x=>x!==to&&alive(x)).sort((a,b)=>Math.abs(b.slot-to.slot)-Math.abs(a.slot-to.slot)).slice(0,1):teams[to.side].filter(x=>x!==to&&alive(x)&&isPatch(x,'zar'));
           for(const ally of sacrificed){if(modern){const virtual={...to,id:ally.id,pilot:ally.pilot,get hp(){return to.hp;}};inherited.set(to.id,virtual);}ally.hp=0;defeats.set(ally.id,defeats.get(ally.id)+1);}
           if(modern){const source=traamSource(to);if(source){to.hp+=50;traamBonus.set(to.id,source);}else traamBonus.delete(to.id);}
-          firePatch(to,{zar:true,revived:true,hp:to.hp,attack:modern?100:150,sp:modern?3:5,df:250,form:1,lostForms:[],sacrificed:sacrificed.map(x=>x.id),...(modern?{inherited:sacrificed[0]?.pilot??null}:{})});
+          firePatch(to,{zar:true,revived:true,hp:to.hp,attack:modern?100:150,sp:modern?3:5,df:250,form:1,lostForms:to.lostForms.slice(),sacrificed:sacrificed.map(x=>x.id),...(modern?{inherited:sacrificed[0]?.pilot??null}:{})});
           for(const ally of sacrificed)emit('destroy',{unit:ally.id,sacrifice:true});
         }
       }

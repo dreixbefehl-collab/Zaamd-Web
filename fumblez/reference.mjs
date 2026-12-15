@@ -75,5 +75,6 @@ export function ruleSections(rulesVersion=1){
   sections[5][1].push('RAGE（レイジ）：敵の能力による直接ダメージ（バーン）や自傷で実際に減ったHPを、次の通常攻撃に加算する。通常攻撃の被弾では増えない。命中してダメージを与えると全消費。回避・ダメージ0・完全吸収では維持。回復してもRAGEは減らない。');
   sections[7][1].push('WIN STREAKは全カード・パッチを無料で試せる。連勝中は編成とルールを固定する。最高記録の編成の保存・呼び出しは無料だが、TEAM EDITに登録する時は所持制限が適用される。');
  }
+ if(rulesVersion>=14)sections[1][1]=sections[1][1].map(p=>p.startsWith('ZAR（')?p.replace('騎の全形態復活','騎の失った弐式・参式は復活しない'):p);
  return sections;
 }

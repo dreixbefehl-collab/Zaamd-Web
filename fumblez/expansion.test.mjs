@@ -887,6 +887,36 @@ test('v13 ZAR inherits TRAAM HP for newly covered living neighbors and replays i
  assert.ok(covered>0,'TRAAM inheritance must be observed');
 });
 
+test('v14 ZAR preserves broken Knight forms while v13 restores them',async()=>{
+ const {patchDescription}=await import('./engine.mjs');
+ assert.match(patchDescription('zar',14),/復活しない/);
+ assert.match(patchDescription('zar',13),/全形態復活/);
+ let witnessed=0,legacy=0;
+ for(const form of [2,3])for(let seed=1;seed<=500;seed++){
+  const white=[{machine:'knight',pilot:'bull',patch:'zar',forms:form===2?[0,10,0]:[0,0,10],formDice:[[0,0,10],[0,0,10],[0,0,10]]},{machine:'king',pilot:'jake'},{machine:'emperor',pilot:'oath'},{machine:'castle',pilot:'gil'}];
+  const opts={seed,whiteAllowPatches:true,blackAutoCustomize:true};
+  for(const rulesVersion of [13,14]){
+   const m=simulate([],white,{...opts,rulesVersion});
+   const i=m.events.findIndex(e=>e.type==='patch'&&e.zar&&e.unit==='white:0');
+   if(i<0)continue;
+   const lost=m.events.slice(0,i).filter(e=>e.type==='form-break'&&e.unit==='white:0').map(e=>e.lost);
+   if(!lost.length)continue;
+   const z=m.events[i];assert.deepEqual(z.lostForms,rulesVersion===14?lost:[]);
+   if(rulesVersion===13){legacy++;continue;}
+   witnessed++;
+   assert.ok(!m.events.slice(i+1).some(e=>e.type==='form'&&e.unit==='white:0'&&lost.includes(e.form)));
+   let s=initialPlayback(m.configs,rulesVersion);
+   for(const frame of frames(m,{reducedMotion:true,version:2})){
+    s=applyFrame(s,frame);
+    if(frame.event===z)assert.deepEqual(s.units['white:0'].lostForms,lost);
+   }
+   for(const u of Object.values(m.teams).flat())assert.deepEqual(s.units[u.id].lostForms,u.lostForms);
+  }
+  if(witnessed>=20&&legacy>=20)break;
+ }
+ assert.ok(witnessed>0);assert.ok(legacy>0);
+});
+
 test('v13 TRAAM own ZAR awakening preserves adjacent HP until final defeat',()=>{
  const white=[{machine:'general',pilot:'traam',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'barrier',dice:[10,0,0]},{machine:'emperor',pilot:'bull',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];
  let awaken=0,finalLoss=0;

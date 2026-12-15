@@ -122,7 +122,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:e.lostForms?.slice()??[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'rage-gain':
  case 'rage-spend':return {...next,units:update(e.unit,{rage:e.rage}),highlight:e.unit};
  case 'accel':return {...next,units:update(e.unit,{accel:e.accel}),highlight:e.unit};
