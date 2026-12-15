@@ -1,4 +1,6 @@
 
+- 2026-12-15 r52候補：実機画像でユーザー指摘（REBOOT表示がない時に説明が出る）、ガイド戦をもう少し遅く希望。fix/battle-guide-synchronous head c10abf2bb8171f363ce3fb7de849e85213f2f8f4、PR85、CI49551838104 queued。原因は以前の効果をpendingから別フレームで説明する処理とガイド停止中のannouncement非表示・カード通知の1050msタイマー。回想廃止、初回基本攻撃説明後の実発動フレームだけ説明、パッチ名の全体表示とカード通知を読む間保持。ガイド戦初期0.5倍（通常設定は保存したまま、終了/スキップ時復帰）、通常/連勝/ARENA戦闘ルール・固定演出時間不変。早期一回限りの特殊効果はその戦闘で説明されない可能性あり。回帰試験更新、13ファイル差分、未merge/未公開。次は最新CI全有効job成功・PR head/base/mergeable照合、r52本番検査。実機未確認。
+
 - 2026-12-15 22:24 JST r51本番公開完了確認：main c6bf454ac829a80d0d304d1fea902dc7bb50b808。Pages49549733922、Mission05 gate49549733740、FRIEND Worker49549733861全success。deploy152560414857/account-smoke152562742893ともsuccess。Cloudflare version bd4dbf77-8889-4b56-bb36-802242409049、22:24:10 JST deploy、22:24:12 JST実配信r51・RULE・BGM確認。独立2セッションと認証・COMMUNITY保護も成功。ガイドの終了案内・編成復帰はCIで確認済み、Android実機での理解しやすさは未確認。引き継ぎ後の機能変更なし。
 
 - r51最終CI 49548218375 engine/browser/sound/worker全success、対象外3job skip。129件エンジン・56件ブラウザ全合格、最後までガイドを進めて終了案内・編成復帰を確認。PR84 head aec453deacd220ad026ef876bcdd8880559b8ec3/base 63c495077924245f5673e441e6c8c9421547e2feを照合後merge成功。main c6bf454ac829a80d0d304d1fea902dc7bb50b808。本番配信・公開後検査未確認。
