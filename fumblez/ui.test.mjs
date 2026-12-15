@@ -1565,3 +1565,9 @@ test('v14 browser: inspect patch effects before equipping on a narrow phone',asy
   assert.match(await slot.locator('.custom-attack').last().textContent(),/上限なし/);
  }finally{await page.close();}
 });
+
+
+test('v15 detailed RULE and editor hint agree on current rules',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v15-rules',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="10">')}));await page.goto(base+'/v15-rules');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();const content=await page.locator('#referenceContent').textContent();assert.match(content,/Fumble負けも対象/);assert.match(content,/敗者のBOOSTERが残っていれば追加ロール/);assert.match(content,/トラームのHP＋50/);await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();assert.match(await page.locator('#editorRuleHint').textContent(),/騎・王・帝は各2機/);assert.equal(await page.locator('#cpuRecord').count(),0);assert.deepEqual(errors,[]);}finally{await page.close();}
+});
