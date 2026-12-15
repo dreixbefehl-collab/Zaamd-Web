@@ -24,6 +24,8 @@ const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
 document.documentElement.dataset.fumblezUi='20261215-r42';
+if(previewRules>=3)document.getElementById('editorRuleHint').textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
+else if(previewRules>=2)document.getElementById('editorRuleHint').textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 let localBgmStore=null,sessionBgmStore=null;try{localBgmStore=window.localStorage;}catch{}try{sessionBgmStore=window.sessionStorage;}catch{}
 const bgm=createBattleBgm($('battleBgm'),title=>{$('bgmToggle').title=title||'BGM ON/OFF';},Math.random,localBgmStore);
  let menuMusic=readMenuMusic(localBgmStore,sessionBgmStore),menuPosition=menuMusic.position,bgmEnabled=menuMusic.enabled;
@@ -1052,7 +1054,7 @@ function ruleDiagram(index){
   const f=add('実効SPの計算例');
   const row=el('div','rule-stat-pair');row.append(ruleCard('machine','general'),el('div','rule-stat','将：SP8 / DF50\nDF差100 → SP＋2\n実効SP10'),ruleCard('machine','knight'),el('div','rule-stat','騎：SP3 / DF150\n実効SP3'));f.append(row);
   ruleNote(f,previewRules>=13?'DF差50ごとに低DF側の実効SP＋1。命中判定と連続行動に使用。':'DF差50ごとに低DF側の実効SP＋1。基本の行動順は変わらない。');
-  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7',previewRules>=13?'命中判定 3＋3個':'命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
+  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7',previewRules>=13?'命中判定 3＋3個':'命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,previewRules>=15?'途中で6が出たら逆転（変換後の出目で判定）。Fumble負けでは通常の命中判定なし。ただし敗者のBOOSTERが残っていれば追加ロールが発生する。':'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
    if(previewRules>=13){const h=add('SP差で連続行動');ruleNote(h,'SP差0以下：1回 ／ 1～3：2回 ／ 4以上：3回（同じ敵と交戦）');ruleFlow(h,'実効SP差4','1回目','2回目','3回目');const a=add('ACCEL：攻撃を当てると加速！');ruleFlow(a,'SP3','命中 → SP5','反撃命中 → SP7');ruleNote(a,'実際にダメージを与えた時だけSP＋2。');}
  }else if(index===5){
   let f=add('通常攻撃の計算例');ruleFlow(f,'攻撃値300','Critical＋50','相手DF −100');const n=el('strong','rule-big','250 ダメージ');f.append(n);
@@ -1065,7 +1067,7 @@ function ruleDiagram(index){
   const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');
  }else if(index===7){
   let f=add('ARENAに出場するまで');ruleFlow(f,'PLAYER登録','TEAM EDIT','出撃準備 ON');ruleNote(f,'編成は自動保存。オンライン中に抽選対象になる。');
-  f=add('観戦の流れ');ruleFlow(f,'編成公開','30秒で予想','自動戦闘');ruleNote(f,'予想しなくても観戦可能。CPU戦は報酬なし。');
+  f=add('観戦の流れ');ruleFlow(f,'編成公開','30秒で予想','自動戦闘');ruleNote(f,previewRules>=13?'予想しなくても観戦可能。通常CPU BATTLEは報酬なし。WIN STREAKは5連勝ごとに5 CHIP。':'予想しなくても観戦可能。CPU戦は報酬なし。');
  }
  return root;
 }
