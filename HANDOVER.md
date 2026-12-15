@@ -1,4 +1,7 @@
 
+- r51最終CI 49548218375 engine/browser/sound/worker全success、対象外3job skip。129件エンジン・56件ブラウザ全合格、最後までガイドを進めて終了案内・編成復帰を確認。PR84 head aec453deacd220ad026ef876bcdd8880559b8ec3/base 63c495077924245f5673e441e6c8c9421547e2feを照合後merge成功。main c6bf454ac829a80d0d304d1fea902dc7bb50b808。本番配信・公開後検査未確認。
+
+
 - r50公開完了確認：main 63c495077924245f5673e441e6c8c9421547e2fe。Pages 49545108332、Mission gate 49545108721、FRIEND Worker 49545108326全success。deploy 152544202693、account-smoke 152546528428もsuccess。公開ファイル・本番セッション・認証の自動検査合格。初心者の実機プレイでの理解しやすさは未確認。
 
 
