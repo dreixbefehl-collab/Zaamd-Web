@@ -615,12 +615,12 @@ let battleGuide=null;
 const battleGuidePanel=el('section','battle-guide-panel');battleGuidePanel.id='battleGuidePanel';battleGuidePanel.hidden=true;battleGuidePanel.setAttribute('aria-label','戦闘ガイド');
 $('battle').querySelector('.controls').before(battleGuidePanel);
 function clearBattleGuide(){
- battleGuide=null;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guided-battle');
+ battleGuide=null;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guided-battle','guide-paused');
 }
 function guideBattleMoment(f){
  const e=f.event;
  const seen=battleGuide.seen;
- if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','右の白4機がきみの部隊、左の黒4機がCPU。相手の4機を全部倒した部隊が勝ち！'];
+ if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','画面右の白い枠のカードがきみの部隊（WHITE）、左の黒い枠のカードが相手（BLACK）。中央寄りのカードが機体、外側がパイロット。相手の機体4機を倒せば勝ち！'];
  if(f.kind==='dice'&&!f.additional&&f.active===null&&f.faces?.every(row=>row?.length)&&f.locked?.every(row=>row?.every(Boolean)))return !seen.has('dice-basics')?['dice-basics','出た目を見てみよう！','6を出した機体は原則負け。両機とも6がなければサイコロの個数が多い機体が勝つ。同じ個数なら出目の合計が小さい機体が勝つよ。']:null;
  if(f.kind!=='event')return null;
  if(e.type==='duel'&&!seen.has('duel-basics'))return ['duel-basics','この2機でダイス勝負！',unitName(e.attacker)+'と'+unitName(e.defender)+'が1〜3個ずつサイコロを振って、どちらの機体が攻撃するか決めるよ。サイコロが多いほど6が出やすくなるぞ！'];
@@ -650,12 +650,12 @@ function maybeBattleGuide(frame,t){
  if(!battleGuide||battleGuide.count>=10)return false;
  const note=guideBattleMoment(frame);if(!note||battleGuide.seen.has(note[0]))return false;
  battleGuide.seen.add(note[0]);battleGuide.count++;
- paused=true;clearTimeout(timer);se.stop();$('pause').disabled=true;$('pause').textContent='ガイド中';
+ paused=true;clearTimeout(timer);se.stop();$('battle').classList.add('guide-paused');$('pause').disabled=true;$('pause').textContent='ガイド中';
  const actions=el('div','battle-guide-actions'),resume=el('button','gold','つづける ›'),skip=el('button',null,'説明を終了');
  resume.id='battleGuideContinue';skip.id='battleGuideSkip';resume.type=skip.type='button';
- const proceed=end=>{if(t!==token||!iterator||!battleGuide)return;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();if(end){clearBattleGuide();}paused=false;$('pause').disabled=false;$('pause').textContent='一時停止';se.unlock();next(t);};
+ const proceed=end=>{if(t!==token||!iterator||!battleGuide)return;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guide-paused');if(end){clearBattleGuide();}paused=false;$('pause').disabled=false;$('pause').textContent='一時停止';se.unlock();next(t);};
  resume.onclick=()=>proceed(false);skip.onclick=()=>proceed(true);actions.append(skip,resume);
- battleGuidePanel.dataset.moment=note[0];battleGuidePanel.replaceChildren(el('strong',null,'GUIDE　'+note[1]),el('p',null,note[2]),actions);battleGuidePanel.hidden=false;return true;
+ battleGuidePanel.dataset.moment=note[0];const copy=el('div','battle-guide-copy');copy.append(el('strong',null,'GUIDE　'+note[1]),el('p',null,note[2]));battleGuidePanel.replaceChildren(copy,actions);battleGuidePanel.hidden=false;copy.scrollTop=0;return true;
 }
 function stop(){clearBattleGuide();clearPatchNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
 function next(t){
