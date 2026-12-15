@@ -13,6 +13,8 @@
 
 - r44配信確認：main 5893291713e6e3b928e85251381e16677022ca16 のDeploy website 49507612050 success、Mission05 adaptive goal release gate 49507612092 全3job success。Deploy FRIEND Worker 49507611956 job152413727051 はルームライフサイクル試験success、隔離モバイルブラウザ試験実行中を確認。Worker配信・公開後の実サイト検査は未完了。
 
+- r44公開完了：main 5893291713e6e3b928e85251381e16677022ca16、Pages 49507612050・Mission05 gate 49507612092・FRIEND Worker 49507611956 全success。deploy job152413727051で本番Fumblezアセット一致、Worker配信、実サイトのモバイルブラウザRULE検査、既存ARENA/ミッション/独立セッション検査が全成功。account-smoke job152416014760もsuccess。ルールブック再構成、パッチ短文表示3箇所のr44本番配信完了。ユーザーのAndroid実機での読みやすさ確認は未報告。ゲーム性能・保存データ変更なし。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
