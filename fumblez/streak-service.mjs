@@ -13,7 +13,7 @@ const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 // A pending battle can only be resumed, settled once, or forfeited by ending the run.
 export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID(),rulesVersion=1,playerKey=null,requireClientVersion=false}={}){
  const clientVersion=input?.clientRulesVersion;
- if(clientVersion!==undefined){if(![3,4,5,6,7,8,9,10,11,12].includes(clientVersion))return fail(400,'invalid_input');const {clientRulesVersion:ignored,...rest}=input;input=rest;}
+ if(clientVersion!==undefined){if(![3,4,5,6,7,8,9,10,11,12,13].includes(clientVersion))return fail(400,'invalid_input');const {clientRulesVersion:ignored,...rest}=input;input=rest;}
  const mode=input?.mode,keys=mode==='start'?['action','mode','team']:mode==='finish'?['action','mode','id']:mode==='checkpoint'?['action','mode','id','cursor','reduced','version']:['action','mode'];
  if(!input||!['ranking','read','start','next','finish','end','checkpoint'].includes(mode)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))return fail(400,'invalid_input');
  if(mode==='ranking'){
@@ -24,7 +24,7 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  if(!actor||!players.some(p=>p.id===actor.id))return fail(403,'forbidden');
  const key=streakKey(actor.id),s=await tx.get(key)??empty();
  const requiredVersion=mode==='start'?rulesVersion:s.rulesVersion??1;
- if(requireClientVersion&&requiredVersion>=3&&!(clientVersion>=requiredVersion&&clientVersion<=12))return fail(409,'upgrade_required');
+ if(requireClientVersion&&requiredVersion>=3&&!(clientVersion>=requiredVersion&&clientVersion<=13))return fail(409,'upgrade_required');
  const state=()=>({...publicState(s),...(playerKey!==null?{rewardEnabled:true}:{})});
  if(mode==='read')return ok(state());
  // Credit earned wins and close the run in the SAME storage transaction.
@@ -62,9 +62,9 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  }
  if(mode==='start'){
   if(s.team||s.pending)return fail(409,'streak_active');
-  try{const allowedPilots=rulesVersion>=2?allowedPlayerPilots(actor):null;s.team=completeTeam(normalizeDraft(input.team,{rulesVersion,allowedPilots,patchInventory:rulesVersion>=5?ownedPatches(actor):null}),seededRandom(random()),{rulesVersion,allowedPilots,allowCustomization:rulesVersion>=4,allowPatches:rulesVersion>=5});if(rulesVersion>=2)s.rulesVersion=rulesVersion;else delete s.rulesVersion;}catch(e){return fail(400,e.message);}
+  try{const allowedPilots=rulesVersion>=2?rulesVersion>=13?null:allowedPlayerPilots(actor):null;s.team=completeTeam(normalizeDraft(input.team,{rulesVersion,allowedPilots,patchInventory:rulesVersion>=5&&rulesVersion<13?ownedPatches(actor):null}),seededRandom(random()),{rulesVersion,allowedPilots,allowCustomization:rulesVersion>=4,allowPatches:rulesVersion>=5});if(rulesVersion>=2)s.rulesVersion=rulesVersion;else delete s.rulesVersion;}catch(e){return fail(400,e.message);}
   s.current=0;s.last=null;delete s.reward;
-  if(rulesVersion>=2)s.cpuAllowedPilots=allowedCpuPilots(actor);else delete s.cpuAllowedPilots;
+  if(rulesVersion>=2)s.cpuAllowedPilots=allowedCpuPilots(actor,rulesVersion);else delete s.cpuAllowedPilots;
  }else{
   if(!s.team)return fail(409,'streak_inactive');
   if(s.pending)return ok(state());

@@ -824,3 +824,153 @@ test('v12 streak uses new CPU setup for new runs and preserves pending v11 battl
  const saved=map.get(streakKey(p.id));assert.equal(saved.pending.winner,simulate([],saved.team,{seed:saved.pending.seed,rulesVersion:12,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true,blackAllowedPilots:saved.pending.cpuAllowedPilots}).winner);
  assert.deepEqual((await call('next')).body,fresh.body);
 });
+
+test('v13 dice tiers, equal customization, and legacy customization migration',async()=>{
+ const {judge,normalizeCustomization,migrateCustomization,machineStats,cpuCustomization,beneficialBoosters}=await import('./engine.mjs');
+ assert.equal(judge([2],[2,3,4],12).winner,0);
+ assert.equal(judge([2],[2,3,4],13).winner,1);
+ assert.equal(judge([2],[2,3,6],13).winner,0);
+ assert.deepEqual(beneficialBoosters([1,10],0,[true,true],13).activated,[]);
+ assert.deepEqual(beneficialBoosters([4,5],0,[false,true],13).activated,[1]);
+ assert.doesNotThrow(()=>normalizeCustomization('king',{attack:[-50,0,0],hp:0,sp:1,df:0},13));
+ assert.throws(()=>normalizeCustomization('king',{attack:[-50,0,0],hp:0,sp:1,df:0},12));
+ for(const machine of Object.keys(ALL_MACHINES))for(let seed=1;seed<=30;seed++){
+  const old=cpuCustomization(machine,seededRandom(seed),{strong:true,diverse:true,rulesVersion:12});
+  const upgraded=migrateCustomization(machine,old);
+  const a=machineStats({machine,customization:old}),b=machineStats({machine,customization:upgraded});
+  assert.equal(a.hp,b.hp);assert.equal(a.sp,b.sp);assert.equal(a.df,b.df);
+  assert.ok(b.attack.every((v,i)=>v>=a.attack[i]));
+  normalizeCustomization(machine,upgraded,13);
+ }
+});
+
+test('v13 battle events preserve caps and replay HP, RAGE and ACCEL',async()=>{
+ const {displayedSpeed}=await import('./playback.mjs');let accel=0,rage=0,self=0,zar=0;
+ for(let seed=1;seed<=200;seed++){
+  const opts={seed,rulesVersion:13,blackAutoCustomize:true},m=simulate([],[],opts);
+  assert.ok(m.winner);
+  if(seed<=5)assert.deepEqual(m,simulate([],[],opts));
+  let state=initialPlayback(m.configs,13);
+  for(const f of frames(m,{reducedMotion:true,version:2})){
+   const ev=f.event;
+   if(ev?.type==='sp-check')assert.ok([0,3,6].includes(ev.extra));
+   if(ev?.type==='duel')assert.ok(ev.actions>=1&&ev.actions<=3&&ev.step<ev.actions);
+   if(ev?.type==='accel'){assert.equal(ev.gain,2);accel++;}
+   if(ev?.type==='rage-gain'){assert.ok(ev.gain>0);rage++;if(ev.self)self++;}
+   if(ev?.zar){assert.equal(ev.attack,100);assert.equal(ev.sp,3);assert.equal(ev.df,250);assert.ok(ev.sacrificed.length<=1);zar++;}
+   state=applyFrame(state,f);
+   for(const u of Object.values(state.units))assert.ok(Number.isFinite(displayedSpeed(state,u.id)));
+  }
+  for(const u of Object.values(m.teams).flat()){
+   assert.equal(state.units[u.id].hp,u.hp);
+   assert.equal(state.units[u.id].accel??0,u.accel);
+   assert.equal(state.units[u.id].rage??0,u.rage);
+  }
+ }
+ assert.ok(accel>0&&rage>0&&self>0&&zar>0);
+});
+
+test('v13 ZAR inherits TRAAM HP for newly covered living neighbors and replays it',async()=>{
+ const {machineStats}=await import('./engine.mjs');
+ const white=[{machine:'general',pilot:'leader',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',dice:[10,0,0]},{machine:'emperor',pilot:'bull',dice:[10,0,0]},{machine:'castle',pilot:'traam',dice:[10,0,0]}];
+ let covered=0;
+ for(let seed=1;seed<=400&&covered<5;seed++){
+  const m=simulate([],white,{seed,rulesVersion:13,whiteAllowPatches:true,blackAutoCustomize:true});
+  const index=m.events.findIndex(e=>e.type==='patch'&&e.zar&&e.unit==='white:0'&&e.inherited==='traam');
+  if(index<0)continue;
+  const z=m.events[index];assert.deepEqual(z.sacrificed,['white:3']);assert.equal(z.hp,machineStats(m.configs.white[0]).hp+150);
+  assert.deepEqual(m.events[index+1],{type:'destroy',unit:'white:3',sacrifice:true});
+  const h=m.events.slice(index+2).find(e=>e.type==='heal'&&e.unit==='white:1'&&e.source==='white:3');assert.ok(h);assert.equal(h.amount,50);covered++;
+  let s=initialPlayback(m.configs,13);for(const frame of frames(m,{reducedMotion:true,version:2}))s=applyFrame(s,frame);
+  for(const u of Object.values(m.teams).flat())assert.equal(s.units[u.id].hp,u.hp);
+ }
+ assert.ok(covered>0,'TRAAM inheritance must be observed');
+});
+
+test('v13 TRAAM own ZAR awakening preserves adjacent HP until final defeat',()=>{
+ const white=[{machine:'general',pilot:'traam',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'barrier',dice:[10,0,0]},{machine:'emperor',pilot:'bull',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];
+ let awaken=0,finalLoss=0;
+ for(let seed=1;seed<=500;seed++){
+  const m=simulate([],white,{seed,rulesVersion:13,whiteAllowPatches:true,blackAutoCustomize:true});
+  const i=m.events.findIndex(e=>e.type==='patch'&&e.zar&&e.unit==='white:0');
+  if(i<0)continue;
+  awaken++;assert.deepEqual(m.events[i].sacrificed,['white:3']);
+  const j=m.events.findIndex((e,k)=>k>i&&e.type==='destroy'&&e.unit==='white:0');
+  const isLoss=e=>e.type==='damage'&&e.kind==='traam-loss'&&e.to==='white:1';
+  const isGrant=e=>e.type==='heal'&&e.unit==='white:1'&&e.source==='white:0';
+  assert.ok(!m.events.slice(0,j<0?undefined:j).some(e=>isLoss(e)||isGrant(e)),'TRAAM awakening must not cycle adjacent HP');
+  let s=initialPlayback(m.configs,13);
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   const e=frame.event;
+   if(e===m.events[i]){const hp=s.units['white:1'].hp;s=applyFrame(s,frame);assert.equal(s.units['white:1'].hp,hp);continue;}
+   if(j>=0&&e===m.events[j]&&s.units['white:1'].hp>0){
+    assert.ok(m.events.slice(j+1).some(isLoss));finalLoss++;
+   }
+   s=applyFrame(s,frame);
+  }
+  for(const u of Object.values(m.teams).flat())assert.equal(s.units[u.id].hp,u.hp);
+ }
+ assert.ok(awaken>0);assert.ok(finalLoss>0);
+});
+
+test('v13 TRAAM loss is a non-attack HP reduction, lethal effects resolve and replay agrees',()=>{
+ let losses=0,lethal=0,revived=0;
+ const white=[{machine:'general',pilot:'traam',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'last_stand',dice:[10,0,0]},{machine:'emperor',pilot:'bull',patch:'avenger',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];
+ for(let seed=1;seed<=500;seed++){
+  const m=simulate([],white,{seed,rulesVersion:13,whiteAllowPatches:true,blackAutoCustomize:true});
+  let s=initialPlayback(m.configs,13);
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   const e=frame.event;
+   if(e?.type==='damage'&&e.kind==='traam-loss'){
+    assert.equal(e.from,e.to);assert.equal(e.resolvedAmount,50);assert.equal(e.amount,Math.min(50,s.units[e.to].hp));assert.equal(e.hp,Math.max(0,s.units[e.to].hp-50));losses++;
+    const i=m.events.indexOf(e),next=m.events[i+1];
+    assert.notEqual(next?.type,'rage-gain');
+    if(e.hp===0){lethal++;assert.ok(next?.type==='destroy'||next?.type==='patch');if(next?.revived&&!next?.zar)revived++;}
+   }
+   s=applyFrame(s,frame);
+  }
+  for(const u of Object.values(m.teams).flat()){assert.equal(s.units[u.id].hp,u.hp);assert.equal(s.units[u.id].rage??0,u.rage);}
+ }
+ assert.ok(losses>0);assert.ok(lethal>0);
+});
+
+test('v13 invalid saved customization permits recovery without touching the original on read',async()=>{
+ const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
+ const p={id:'p',name:'P'},q={id:'q',name:'Q'},key=entryKey(p.id);
+ const invalid={version:1,ready:true,team:[{machine:'king',pilot:'leader',customization:{attack:[-50,0,0],hp:999,sp:0,df:0}},{machine:'general'},{},{}],revision:4,updatedAt:1};
+ const map=new Map([[key,structuredClone(invalid)]]),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const call=(mode,extra={})=>entryRequest(tx,p,{mode,clientRulesVersion:13,...extra},10,{rulesVersion:13});
+ const read=await call('read');assert.equal(read.status,200);assert.equal(read.body.recoveryRequired,true);assert.equal(read.body.ready,false);
+ assert.deepEqual(read.body.team,[{machine:'king',pilot:'leader'},{machine:'general'},{},{}]);assert.deepEqual(map.get(key),invalid);
+ assert.equal(selectFumblezPair([p,q],{p:10,q:10},{p:invalid,q:{version:1,ready:true,revision:1,team:[{},{},{},{}]}},10,{rulesVersion:13}),null);
+ assert.equal((await call('enable')).status,409);assert.deepEqual(map.get(key),invalid);
+ const disabled=await call('disable');assert.equal(disabled.status,200);assert.deepEqual(map.get(key).team,invalid.team);assert.equal(map.get(key).ready,false);
+ const restored=await call('save',{team:read.body.team});assert.equal(restored.status,200);assert.equal(restored.body.recoveryRequired,undefined);assert.equal(restored.body.ready,false);assert.deepEqual(map.get(key).team,read.body.team);
+ assert.equal((await call('enable')).body.ready,true);
+ map.set(key,{...invalid,team:null});const malformed=await call('read');assert.equal(malformed.status,200);assert.equal(malformed.body.recoveryRequired,true);assert.deepEqual(malformed.body.team,[{},{},{},{}]);assert.equal(map.get(key).team,null);
+ assert.equal((await call('save',{team:[{machine:'king',customization:invalid.team[0].customization},{},{},{}]})).status,400);assert.equal(map.get(key).team,null);
+});
+
+test('v13 free practice and owned arena entry, shop prices and old pending protection',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const {entryRequest}=await import('./arena-entry.mjs');
+ const {cardShopRequest,cardWallet}=await import('./card-shop.mjs');
+ const {allowedCpuPilots}=await import('./card-access.mjs');
+ const p={id:'p',name:'P',chips:200,expect:100,fumblezFreePatchesUsed:4},players=[p],map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const team=[{machine:'king',pilot:'kur',patch:'zar',customization:{attack:[-50,0,0],hp:0,sp:1,df:0}},{},{},{}];
+ const call=(mode,extra={})=>streakRequest(tx,players,p,{action:'fumblez-streak',mode,clientRulesVersion:13,...extra},100,{rulesVersion:13,requireClientVersion:true,random:()=>42,id:()=> 'new'});
+ const fresh=await call('start',{team});assert.equal(fresh.status,200);assert.equal(fresh.body.team[0].pilot,'kur');assert.equal(fresh.body.team[0].patch,'zar');assert.deepEqual(fresh.body.pending.cpuAllowedPilots,ALL_PILOTS);
+ const entry=()=>entryRequest(tx,p,{mode:'save',team,clientRulesVersion:13},100,{rulesVersion:13});
+ assert.equal((await entry()).status,400);
+ const oldTeam=completeTeam([],seededRandom(1),{rulesVersion:12}),pool=allowedCpuPilots(p,12);
+ const old={team:oldTeam,rulesVersion:12,best:7,bestTeam:oldTeam,bestRulesVersion:12,current:4,last:null,cpuAllowedPilots:pool,pending:{id:'old',seed:12,winner:'white',rulesVersion:12,cpuAllowedPilots:pool,checkpoint:{cursor:5,reduced:true,version:2}}};
+ map.set(streakKey(p.id),structuredClone(old));const next=await call('next');assert.equal(next.body.pending.id,'old');assert.deepEqual(map.get(streakKey(p.id)),old);
+ const buy=(mode,card,extra={},versioned=true)=>cardShopRequest(tx,'players',players,p,{action:'fumblez-shop',mode,card,...extra,...(versioned?{clientRulesVersion:13}:{})},{patches:true,rulesVersion:13});
+ assert.equal(cardWallet(p,{rulesVersion:13}).price,50);assert.equal(cardWallet(p,{rulesVersion:13}).expectPrice,10);assert.equal(cardWallet(p,{rulesVersion:13}).patchExpectPrice,10);
+ p.expect=9;assert.equal((await buy('exchange','kur',{currency:'EXPECT'})).status,409);assert.equal(p.expect,9);assert.equal((await buy('patch-exchange','zar',{expectedCount:0,free:false,currency:'EXPECT'})).status,409);assert.equal(p.expect,9);p.expect=100;
+ assert.equal((await buy('exchange','kur',{currency:'EXPECT'},false)).status,409);assert.equal(p.expect,100);
+ assert.equal((await buy('exchange','kur',{currency:'EXPECT'})).status,200);assert.equal(p.expect,90);
+ assert.equal((await buy('patch-exchange','zar',{expectedCount:0,free:false,currency:'EXPECT'})).status,200);assert.equal(p.expect,80);
+ assert.equal((await buy('patch-exchange','zar',{expectedCount:1,free:false,currency:'CHIP'})).status,200);assert.equal(p.chips,150);
+ assert.equal((await entry()).status,200);
+});

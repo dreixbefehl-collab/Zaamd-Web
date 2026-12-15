@@ -965,7 +965,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261214-r38')versioned.add(name);
+   if(url.searchParams.get('v')==='20261215-r39')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -973,7 +973,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261214-r38');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r39');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1487,6 +1487,65 @@ test('v11 ZAR shop visibility, ownership and manual CPU selection respect the re
   await page.locator('#blackTab').click();await slot.locator('select').first().selectOption('emperor');
   await slot.locator('[data-patch-slot]').selectOption('zar');
   assert.equal(await slot.locator('[data-patch-slot]').inputValue(),'zar');
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fixed battle readouts',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'}),errors=[],requests=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const {patchIds}=await import('./engine.mjs');
+ const wallet={chips:0,expect:10,owned:[],price:50,expectPrice:10,patchExpectPrice:10,patches:Object.fromEntries(patchIds(13).map(id=>[id,0])),freePatches:0,patchPrice:50};
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/v13-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="8">')}));
+  let entry={version:1,ready:false,revision:0,team:[{},{},{},{}]};
+  await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();requests.push(q);if(q.action==='fumblez-entry'&&q.team)entry={...entry,team:q.team,revision:entry.revision+1};return r.fulfill({json:q.action==='fumblez-shop'?wallet:q.action==='fumblez-entry'?entry:q.mode==='ranking'?{top:[]}:{best:0,current:0,team:null,pending:null}});});
+  await page.goto(base+'/v13-preview');
+  await page.locator('#menuRule').click();await page.locator('#guideDetails').click();
+  assert.match(await page.locator('#referenceContent').textContent(),/3個＞2個＞1個/);
+  assert.match(await page.locator('#referenceContent').textContent(),/ACCEL/);
+  assert.match(await page.locator('#referenceContent').textContent(),/RAGE/);
+  await page.locator('#referenceBack').click();await page.locator('#menuShop').click();
+  await page.locator('[data-shop-card-expect="kur"]').waitFor({state:'visible'});
+  assert.match(await page.locator('[data-shop-card-expect="kur"]').textContent(),/10 EXPECT/);
+  assert.ok(await page.locator('[data-shop-card-expect="kur"]').isEnabled());
+  await page.locator('#referenceBack').click();await page.locator('#menuPatchShop').click();
+  await page.locator('[data-shop-patch-expect="zar"]').waitFor({state:'visible'});
+  assert.match(await page.locator('[data-shop-patch-expect="zar"]').textContent(),/10 EXPECT/);
+  assert.ok(await page.locator('[data-shop-patch-expect="zar"]').isEnabled());
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
+  const slot=()=>page.locator('#slots .slot').first();
+  await slot().locator('select').first().selectOption('king');
+  await slot().locator('select').nth(1).selectOption('kur');
+  await slot().locator('[data-patch-slot]').selectOption('zar');
+  await slot().locator('[data-custom-slot]').click();
+  const dialog=page.locator('#machineCustomize');
+  await dialog.getByRole('button',{name:'攻撃 1個を下げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'SPを上げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  assert.match(await slot().locator('.custom-summary').textContent(),/SP 5/);
+  await page.locator('#blackTab').click();
+  await slot().locator('select').first().selectOption('general');
+  await slot().locator('select').nth(1).selectOption('bull_alt');
+  await slot().locator('[data-patch-slot]').selectOption('zar');
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>!document.getElementById('slots').inert);
+  await slot().locator('select').first().selectOption('king');
+  assert.ok(await slot().locator('select').nth(1).locator('option[value=kur]').isDisabled());
+  assert.ok(await slot().locator('[data-patch-slot] option[value=zar]').isDisabled());
+  await page.locator('#menuBack').click();await page.locator('#menuCpu').click();
+  await page.locator('#start').click();
+  await page.locator('#battle').waitFor({state:'visible'});
+  await page.locator('#board .combat-info:visible').first().waitFor({timeout:15000});
+  assert.match(await page.locator('#board .combat-info:visible').first().textContent(),/SP \d+.*RAGE \d+/);
+  for(const viewport of [{width:320,height:640},{width:853,height:384}]){
+   await page.setViewportSize(viewport);
+   const bounds=await page.locator('#board').boundingBox();
+   assert.ok(bounds&&bounds.width<=viewport.width&&bounds.y+bounds.height<=viewport.height);
+   assert.ok(await page.locator('#board .combat-info:visible').first().evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.card-cell').getBoundingClientRect();return a.width<=b.width&&a.top>=b.top&&a.bottom<=b.bottom;}));
+  }
+  assert.ok(!requests.some(q=>q.mode==='exchange'||q.mode==='patch-exchange'));
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
