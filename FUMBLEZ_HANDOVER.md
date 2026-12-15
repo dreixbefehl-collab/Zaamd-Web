@@ -9,6 +9,8 @@
 
 - r44続行：旧候補c5fe603のCI49506413307でengine/expansion-worker/sound成功を確認。他3jobは実行中。公開手順のPages先行許可条件がr43の親commitを参照したままだったため、現行main b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9に修正。候補最新 a52c92a92b75ee9dc5c54b41a4f2fefdb06fc161（Pages workflowのみ差分、ゲームコード同一）。CI49506689969実行中。PR77未merge・本番未公開。最新候補の全テスト成功後にmainとPR head照合、mergeと配信を確認する。
 
+- r44公開工程：候補a52c92a92b75ee9dc5c54b41a4f2fefdb06fc161のCI49506689969、対象6job（engine/browser/worker/expansion-worker/sound/site-volume）全success、mission-replay-compatは対象外skip。main旧b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9とPR77 headを照合、squash merge成功。main新5893291713e6e3b928e85251381e16677022ca16。本番配信結果は未確認。Pages/FRIENDと公開後の検査を確認してから公開済みと案内する。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
