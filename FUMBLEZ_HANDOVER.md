@@ -11,6 +11,8 @@
 
 - r44公開工程：候補a52c92a92b75ee9dc5c54b41a4f2fefdb06fc161のCI49506689969、対象6job（engine/browser/worker/expansion-worker/sound/site-volume）全success、mission-replay-compatは対象外skip。main旧b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9とPR77 headを照合、squash merge成功。main新5893291713e6e3b928e85251381e16677022ca16。本番配信結果は未確認。Pages/FRIENDと公開後の検査を確認してから公開済みと案内する。
 
+- r44配信確認：main 5893291713e6e3b928e85251381e16677022ca16 のDeploy website 49507612050 success、Mission05 adaptive goal release gate 49507612092 全3job success。Deploy FRIEND Worker 49507611956 job152413727051 はルームライフサイクル試験success、隔離モバイルブラウザ試験実行中を確認。Worker配信・公開後の実サイト検査は未完了。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
