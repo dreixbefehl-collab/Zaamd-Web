@@ -1066,6 +1066,9 @@ function ruleDiagram(index){
   let f=add('戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
   f=add('弐式でダメージを受けた例');const g=el('div','rule-pair');g.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight',0));f.append(g);
   const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');
+ }else if(index===9){
+  let f=add('ACCEL：攻撃を当てると加速');ruleFlow(f,'SP3','命中 → SP5','反撃命中 → SP7');
+  f=add('RAGE：受けた能力ダメージや自傷を攻撃に変える');ruleFlow(f,'直接ダメージ50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');
  }else if(index===7){
   let f=add('ARENAに出場するまで');ruleFlow(f,'PLAYER登録','TEAM EDIT','出撃準備 ON');ruleNote(f,'編成は自動保存。オンライン中に抽選対象になる。');
   f=add('観戦の流れ');ruleFlow(f,'編成公開','30秒で予想','自動戦闘');ruleNote(f,previewRules>=13?'予想しなくても観戦可能。通常CPU BATTLEは報酬なし。WIN STREAKは5連勝ごとに5 CHIP。':'予想しなくても観戦可能。CPU戦は報酬なし。');
@@ -1159,13 +1162,13 @@ function openDetailedRule(area){
  area.replaceChildren();
  area.append(guideButton('guideRestart','‹ 入門ガイドへ',()=>openRuleGuide(area),'guide-secondary'));
  if(previewRules<15)area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
- const order=previewRules>=15?[0,3,5,4,1,6,2,9,8,10,7,11]:[0,3,5,1,2,4,6,7];
+ const order=previewRules>=15?[0,3,5,4,1,6,2,9,10,8,7,11]:[0,3,5,1,2,4,6,7];
  const sections=ruleSections(previewRules);
  order.forEach((i,n)=>{const [name,paragraphs]=sections[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name));
   if(previewRules>=15){
    // Explain terms before diagrams and place each exception in its own topic.
    for(const p of paragraphs)section.append(el('p',null,p));
-   if(i<=7)section.append(ruleDiagram(i));
+   if(i<=7||i===9)section.append(ruleDiagram(i));
   }else{section.append(ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));}
   area.append(section);
  });
