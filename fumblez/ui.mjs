@@ -632,17 +632,14 @@ function guideBattleMoment(f){
   const rows=state.dice?.faces??[],a=rows[0],b=rows[1];if(!a||!b)return null;
   const key=e.winner===null?'draw':seen.has('result-basics')?(e.fumble?'fumble':a.length!==b.length?'count':'sum'):'result-basics';
   if(seen.has('result-basics')&&(e.winner===null||!seen.has('attack-basics')))return null;
-  return [key,...diceGuideResult(rows,e.units,e.winner,e.fumble,unitName)];
+  const [title,body]=diceGuideResult(rows,e.units,e.winner,e.fumble,unitName);
+  return [key,title,body+(key==='result-basics'?' 相手のSP（速さ）が高いと追加のサイコロが必要なこともある。そこで6を出すと逆転されるよ。':'')];
  }
  if(!seen.has('result-basics'))return null;
- // SP is a basic lesson: teach at the first actual SP check, before damage.
- if(e.type==='sp-check'){
-  const w=e.units.indexOf(e.winner),other=e.units[1-w];
-  const intro='SPは機体の速さ。速い相手に攻撃するには、追加のサイコロが必要なことがあるよ。';
-  const values=unitName(e.winner)+'のSPは'+e.sp[w]+'、'+unitName(other)+'は'+e.sp[1-w]+'。';
-  if(!seen.has('speed-basics'))return ['speed-basics','SP（速さ）を見よう！',intro+values+(e.extra>0?'今回は'+e.extra+'個振る。6が出ると逆転されるよ。':'今回は追加なし。追加のサイコロで6が出ると逆転されるよ。')];
-  if(e.extra>0&&!seen.has('speed')&& !battleGuide.firstSpeedHadExtra)return ['speed','追加のサイコロ！',unitName(e.winner)+'は追加で'+e.extra+'個振るよ。6が出ると攻撃する側が逆転する。'];
-  return null;
+ // The first result introduces SP even if Fumble skips the hit check.
+ // Teach the actual extra roll on its first occurrence, including before the first attack.
+ if(e.type==='sp-check'&&e.extra>0){
+  return ['speed','追加のサイコロ！',unitName(e.winner)+'は追加で'+e.extra+'個振るよ。6を出すと攻撃する側が逆転する。'];
  }
  if(e.type==='reversal')return ['reversal','逆転！',e.reason==='form-break'?'形態が壊れたので、攻撃する側が変わったよ。':'追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
  if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);if(seen.has('attack-basics')&&e.critical<=0)return null;const key=seen.has('attack-basics')?'critical':'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
@@ -659,7 +656,6 @@ function maybeBattleGuide(frame,t){
  if(!battleGuide)return false;
  const note=guideBattleMoment(frame);if(!note||battleGuide.seen.has(note[0]))return false;
  battleGuide.seen.add(note[0]);
- if(note[0]==='speed-basics')battleGuide.firstSpeedHadExtra=frame.event.extra>0;
  const patchUnit=note[0].startsWith('patch-')?frame.event?.unit:null;
  // Keep the on-card notice alive while the player reads this actual patch event.
  if(patchUnit){clearTimeout(patchNotices.get(patchUnit));patchNotices.delete(patchUnit);}
