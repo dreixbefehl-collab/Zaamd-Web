@@ -1,4 +1,7 @@
 
+- r50公開完了確認：main 63c495077924245f5673e441e6c8c9421547e2fe。Pages 49545108332、Mission gate 49545108721、FRIEND Worker 49545108326全success。deploy 152544202693、account-smoke 152546528428もsuccess。公開ファイル・本番セッション・認証の自動検査合格。初心者の実機プレイでの理解しやすさは未確認。
+
+
 - r50最終CI49544263186 engine/browser/sound/worker全success、対象外3job skip。PR83 head 2cff38712e65e2f3eab50b45797f9eb85b6e81c2/base ea0cf51e85e30016418837000e7eb1473574abf7 を照合後merge成功。main 63c495077924245f5673e441e6c8c9421547e2fe。ユーザー指示：説明はくどくせず、初見でも理解できる短く具体的な表現。現行ガイド文を再確認し追加説明は増やさず公開方針。実機での理解しやすさは未確認。配信・本番検査未確認。
 
 
