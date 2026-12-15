@@ -287,6 +287,28 @@ function openCustomize(index){
  }
  refresh();customDialog.showModal();
 }
+// Keep the compact select for quick changes, and offer a full-width effect picker
+// before equipping. Native mobile option labels cannot reliably wrap long rules.
+function patchEffectPicker(options,picker,current,rulesVersion){
+ const open=el('button','patch-effect-open','効果を見て選ぶ');open.type='button';
+ open.onclick=()=>{
+  const dialog=el('dialog','custom-dialog patch-effect-dialog');
+  dialog.setAttribute('aria-label','パッチの効果と装備');
+  const close=el('button','patch-effect-close','閉じる');close.type='button';close.onclick=()=>dialog.close();
+  const header=el('div','patch-effect-header');header.append(el('strong',null,'PATCH 効果・装備'),close);dialog.append(header);
+  const list=el('div','patch-effect-list');
+  for(const [id,name,disabled] of options){
+   const b=el('button','patch-effect-option');b.type='button';b.disabled=!!disabled;
+   const selected=(current??'')===id;
+   b.setAttribute('aria-pressed',String(selected));
+   b.append(el('strong',null,name+(selected?' ✓':'')),el('small',null,PATCHES[id]?patchDescription(id,rulesVersion):id===''&&name.startsWith('AUTO')?'CPUが自動でパッチを選択する。':'パッチを装備しない。'));
+   b.onclick=()=>{dialog.close();picker.value=id;picker.dispatchEvent(new Event('change',{bubbles:true}));};
+   list.append(b);
+  }
+  dialog.append(list);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ };
+ return open;
+}
 function renderEditor(){
  $('cardPickerMode').setAttribute('aria-pressed',String(pickerMode==='cards'));$('simplePickerMode').setAttribute('aria-pressed',String(pickerMode==='simple'));
  const team=drafts[editing];if(!(editing==='streak'&&streakState?.team)){seedDiceMemory(editing,team);seedCustomMemory(editing,team);}$('whiteTab').setAttribute('aria-pressed',String(editing!=='black'));$('blackTab').setAttribute('aria-pressed',String(editing==='black'));
@@ -313,12 +335,12 @@ function renderEditor(){
    if(editorRules()>=5&&cpuManual){
     const options=[['','AUTO（自動装着）'],['none','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];return [id,p.name]})];
     const picker=select(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH（CPU無料）',picker);patchField.classList.add('patch-field');block.append(patchField);
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH（CPU無料）',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,Object.hasOwn(s,'patch')?(s.patch??'none'):'',editorRules()));
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
    }else if(editorRules()>=5&&editing!=='black'){
     const options=[['','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];const owned=patchCount(id),used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=patchCount(v);if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field(freePractice()?'PATCH（無料）':'PATCH',picker);patchField.classList.add('patch-field');block.append(patchField);
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field(freePractice()?'PATCH（無料）':'PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,s.patch,editorRules()));
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
    }
   }
