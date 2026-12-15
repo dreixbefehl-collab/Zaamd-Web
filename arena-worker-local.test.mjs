@@ -81,7 +81,7 @@ async function start([h,g]){
 try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break}}catch{}await pause(1000)}assert.ok(ready,'local worker not ready');
  // Test actual composed mission routes before allowing a production release.
- const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);const homeHtml=await homePage.text();assert.match(homeHtml,/id="characterGuideOpen"/);assert.match(homeHtml,/id="fumblezEntrance"/);assert.ok(homeHtml.indexOf('id="fumblezEntrance"')<homeHtml.indexOf('id="latestNews"'));
+ const homePage=await fetch(base+'/rear-home');assert.equal(homePage.status,200);const homeHtml=await homePage.text();assert.match(homeHtml,/id="characterGuideOpen"/);assert.match(homeHtml,/id="fumblezEntrance"/);assert.match(homeHtml,/id="homePartyGuideNotice"/);assert.match(homeHtml,/id="homeTrainingNotice"/);assert.match(homeHtml,/\/fumblez\?guide=party/);assert.ok(homeHtml.indexOf('id="fumblezEntrance"')<homeHtml.indexOf('id="latestNews"'));
  assert.match(homeHtml,/news-fumblez-launch/);
  const fNews=await fetch(base+'/rear-info/news.html');assert.equal(fNews.status,200);
  const fNewsHtml=await fNews.text();assert.match(fNewsHtml,/id="news-fumblez-launch"/);assert.ok(fNewsHtml.includes(base+'/fumblez'));

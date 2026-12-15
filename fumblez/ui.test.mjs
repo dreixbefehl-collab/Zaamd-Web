@@ -964,7 +964,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261215-r47')versioned.add(name);
+   if(url.searchParams.get('v')==='20261215-r48')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -972,7 +972,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r47');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r48');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1343,7 +1343,7 @@ test('v5 patch shop shows four gifts and equips only owned copies, without touch
   await page.route(base+'/patch-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1">')}));
   await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();if(q.action==='fumblez-shop'){if(q.mode==='patch-exchange'){assert.equal(q.expectedCount,wallet.patches[q.card]);wallet.patches[q.card]++;if(q.free)wallet.freePatches--;else wallet.chips-=50;}return r.fulfill({json:wallet});}return r.fulfill({json:{top:[]}});});
   await page.goto(base+'/patch-preview');await page.locator('#menuPatchShop').click();
-  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('4 / 4'));
+  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('4 / 4'));assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/残高|無料|有料|購入|課金/);assert.equal(await page.locator('#referenceContent h2').filter({hasText:'PATCH SHOP'}).count(),0);assert.match(await page.locator('#patchGifts').textContent(),/プレゼント/);
   await page.locator('[data-shop-patch="booster"]').click();
   await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('3 / 4'));
   assert.equal(wallet.chips,100);assert.equal(wallet.patches.booster,1);
@@ -1351,13 +1351,13 @@ test('v5 patch shop shows four gifts and equips only owned copies, without touch
   const slots=page.locator('#slots .slot');
   await slots.nth(0).locator('select').first().selectOption('emperor');
   await slots.nth(1).locator('select').first().selectOption('king');
-  await slots.nth(0).locator('[data-patch-slot]').selectOption('booster');
-  assert.ok(await slots.nth(1).locator('[data-patch-slot] option[value=booster]').isDisabled());
-  await slots.nth(0).locator('[data-patch-slot]').selectOption('');
-  await slots.nth(1).locator('[data-patch-slot]').selectOption('booster');
+  await choosePatch(page,slots.nth(0).locator('[data-patch-slot]'),'booster');
+  assert.ok(await patchDisabled(page,slots.nth(1).locator('[data-patch-slot]'),'booster'));
+  await choosePatch(page,slots.nth(0).locator('[data-patch-slot]'),'');
+  await choosePatch(page,slots.nth(1).locator('[data-patch-slot]'),'booster');
   await page.locator('#blackTab').click();await slots.nth(0).locator('select').first().selectOption('king');
   assert.equal(await page.locator('[data-patch-slot]').count(),0);
-  await page.locator('#whiteTab').click();assert.equal(await slots.nth(1).locator('[data-patch-slot]').inputValue(),'booster');
+  await page.locator('#whiteTab').click();assert.equal(await slots.nth(1).locator('[data-patch-slot]').getAttribute('data-patch-value'),'booster');
   // Reduced-motion events can be visible for only 4ms. Capture the actual DOM update, not a polling snapshot.
   await page.evaluate(()=>{window.__patchSeen=false;const status=document.getElementById('status');new MutationObserver(()=>{if(status.textContent.includes('BOOSTER'))window.__patchSeen=true;}).observe(status,{childList:true,characterData:true,subtree:true});});
   await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
@@ -1448,18 +1448,18 @@ test('v9 local black CPU manual equipment is free, persists, and never unlocks w
   await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();requests.push(q);return r.fulfill({json:q.action==='fumblez-shop'?wallet:{top:[]}});});
   await page.goto(base+'/manual-cpu');await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
   const slot=i=>page.locator('#slots .slot').nth(i),pick=i=>slot(i).locator('[data-patch-slot]'),choose=(i,m)=>slot(i).locator('select').first().selectOption(m);
-  await choose(0,'king');assert.ok(await pick(0).locator('option[value=barrier]').isDisabled());
+  await choose(0,'king');assert.ok(await patchDisabled(page,pick(0),'barrier'));
   await page.locator('#blackTab').click();await choose(0,'king');await choose(1,'emperor');
-  await pick(0).selectOption('barrier');await pick(1).selectOption('none');
+  await choosePatch(page,pick(0),'barrier');await choosePatch(page,pick(1),'none');
   const dialog=page.locator('#machineCustomize'),button=n=>dialog.getByRole('button',{name:n,exact:true});
   await slot(0).locator('[data-custom-slot]').click();await button('攻撃 3個を下げる').click();await button('DFを上げる').click();await button('確定').click();
   await slot(1).locator('[data-custom-slot]').click();await button('確定').click();
   assert.match(await slot(0).locator('.custom-summary').textContent(),/DF 150/);
   await page.reload();await page.locator('#menuCpu').click();await page.locator('#blackTab').click();
-  assert.equal(await pick(0).inputValue(),'barrier');assert.equal(await pick(1).inputValue(),'none');assert.match(await slot(0).locator('.custom-summary').textContent(),/DF 150/);
+  assert.equal(await pick(0).getAttribute('data-patch-value'),'barrier');assert.equal(await pick(1).getAttribute('data-patch-value'),'none');assert.match(await slot(0).locator('.custom-summary').textContent(),/DF 150/);
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v1')));
   assert.equal(saved.black[0].patch,'barrier');assert.equal(saved.black[1].patch,null);assert.equal(saved.black[1].customization,null);assert.equal(saved.white[0].customization,undefined);
-  await page.locator('#whiteTab').click();assert.ok(await pick(0).locator('option[value=barrier]').isDisabled());
+  await page.locator('#whiteTab').click();assert.ok(await patchDisabled(page,pick(0),'barrier'));
   await page.locator('#start').click();await page.locator('#battle').waitFor({state:'visible'});
   assert.ok(!requests.some(q=>q.mode==='patch-exchange'));assert.deepEqual(errors,[]);
  }finally{await page.close();}
@@ -1482,10 +1482,10 @@ test('v11 ZAR shop visibility, ownership and manual CPU selection respect the re
   await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
   const slot=page.locator('#slots .slot').first();
   await slot.locator('select').first().selectOption('emperor');
-  assert.ok(await slot.locator('[data-patch-slot] option[value=zar]').isDisabled());
+  assert.ok(await patchDisabled(page,slot.locator('[data-patch-slot]'),'zar'));
   await page.locator('#blackTab').click();await slot.locator('select').first().selectOption('emperor');
-  await slot.locator('[data-patch-slot]').selectOption('zar');
-  assert.equal(await slot.locator('[data-patch-slot]').inputValue(),'zar');
+  await choosePatch(page,slot.locator('[data-patch-slot]'),'zar');
+  assert.equal(await slot.locator('[data-patch-slot]').getAttribute('data-patch-value'),'zar');
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
@@ -1517,7 +1517,7 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
   const slot=()=>page.locator('#slots .slot').first();
   await slot().locator('select').first().selectOption('king');
   await slot().locator('select').nth(1).selectOption('kur');
-  await slot().locator('[data-patch-slot]').selectOption('zar');
+  await choosePatch(page,slot().locator('[data-patch-slot]'),'zar');
   await slot().locator('[data-custom-slot]').click();
   const dialog=page.locator('#machineCustomize');
   await dialog.getByRole('button',{name:'攻撃 1個を下げる',exact:true}).click();
@@ -1527,12 +1527,12 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
   await page.locator('#blackTab').click();
   await slot().locator('select').first().selectOption('general');
   await slot().locator('select').nth(1).selectOption('bull_alt');
-  await slot().locator('[data-patch-slot]').selectOption('zar');
+  await choosePatch(page,slot().locator('[data-patch-slot]'),'zar');
   await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
   await page.waitForFunction(()=>!document.getElementById('slots').inert);
   await slot().locator('select').first().selectOption('king');
   assert.ok(await slot().locator('select').nth(1).locator('option[value=kur]').isDisabled());
-  assert.ok(await slot().locator('[data-patch-slot] option[value=zar]').isDisabled());
+  assert.ok(await patchDisabled(page,slot().locator('[data-patch-slot]'),'zar'));
   await page.locator('#menuBack').click();await page.locator('#menuCpu').click();
   await page.locator('#start').click();
   await page.locator('#battle').waitFor({state:'visible'});
@@ -1559,9 +1559,10 @@ test('v14 browser: inspect patch effects before equipping on a narrow phone',asy
   const slot=page.locator('#slots .slot').first();await slot.locator('select').first().selectOption('king');
   await slot.locator('.patch-effect-open').click();
   const dialog=page.locator('.patch-effect-dialog');await dialog.waitFor({state:'visible'});
+  assert.equal(await slot.locator('select[data-patch-slot]').count(),0);assert.equal(await slot.locator('.patch-effect-open').count(),1);assert.ok(await dialog.locator('.patch-effect-option small').count()>=11);
   assert.match(await dialog.textContent(),/上限なし/);assert.match(await dialog.textContent(),/初期HP＋500/);assert.match(await dialog.textContent(),/味方が倒されるたびに/);assert.doesNotMatch(await dialog.textContent(),/実効|自傷|有効打|交戦|致死/);
   await dialog.locator('.patch-effect-option').filter({hasText:'COMBO'}).click();
-  assert.equal(await slot.locator('[data-patch-slot]').inputValue(),'combo');
+  assert.equal(await slot.locator('[data-patch-slot]').getAttribute('data-patch-value'),'combo');
   assert.match(await slot.locator('.custom-attack').last().textContent(),/上限なし/);
  }finally{await page.close();}
 });
@@ -1596,14 +1597,22 @@ test('v15 patch summaries are short player-facing copy, with precise rules prese
 });
 
 
-test('v16 rulebook shows a short dice introduction, interleaved examples and collapsed exceptions',async()=>{
- const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v16-rules',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="11">')}));await page.goto(base+'/v16-rules');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();const section=page.locator('[data-rule-section="3"]');await section.locator(':scope > summary').click();assert.equal(await section.locator(':scope > p').count(),1);assert.ok((await section.locator(':scope > p').textContent()).length<60);assert.equal(await section.locator('.rule-extra').evaluate(e=>e.open),false);assert.match(await section.locator('.rule-diagrams figcaption').first().textContent(),/6が出たら失敗/);assert.equal(await section.locator('.rule-diagrams figcaption').count(),4);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await section.locator('.rule-extra > summary').click();assert.equal(await section.locator('.rule-extra').evaluate(e=>e.open),true);assert.match(await page.locator('[data-rule-section="8"]').textContent(),/騎の壊れた形態も復活/);assert.deepEqual(errors,[]);}finally{await page.close();}
+test('v16 learning entry leads directly to guided party creation rather than rulebook or quiz',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v16-rules',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="11">')}));await page.goto(base+'/v16-rules');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();assert.equal(await page.locator('#referenceContent > details').count(),0);await page.locator('#ruleParty').click();assert.equal(await page.locator('#partyGuide').getAttribute('data-step'),'1');}finally{await page.close();}
 });
 
 
 for(const fight of [false,true])test('v16 guided party builds four chosen pairs, customizes and '+(fight?'starts a practice battle':'saves to CPU editor'),async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/party-guide',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="11">')}));await page.route('**/arena-api',r=>r.fulfill({json:{}}));await page.goto(base+'/party-guide');await page.locator('#ruleGuideHint').click();assert.equal(await page.locator('#partyGuide').getAttribute('data-step'),'1');await page.locator('#partyCancel').click();assert.ok(await page.locator('#guideParty').isVisible());await page.locator('#guideNext').click();await page.locator('#guideParty').click();await page.locator('#partyCancel').click();assert.equal(await page.locator('#ruleGuide').getAttribute('data-step'),'2');await page.locator('#guideParty').click();
  const machines=['king','knight','guard','officer'],pilots=['bull','arkin','jake','gil'];for(let i=0;i<4;i++){assert.ok(await page.locator('#partyNext').isDisabled());for(const [kind,id] of [['machine',machines[i]],['pilot',pilots[i]]]){await page.locator('#partyGuide [data-pick-kind="'+kind+'"]').click();await page.locator('#teamPickerGrid [data-card-id="'+id+'"]').click();await page.locator('#teamPickerConfirm').click();}await page.locator('#partyNext').click();}
- await page.locator('#partyCustomize').click();await page.getByRole('button',{name:'攻撃 1個を下げる',exact:true}).click();await page.getByRole('button',{name:'HPを上げる',exact:true}).click();await page.locator('#machineCustomize').getByRole('button',{name:'確定',exact:true}).click();await page.locator('#partyPatch').selectOption('zar');for(let i=0;i<4;i++)await page.locator('#partyNext').click();assert.match(await page.locator('#partyGuide').textContent(),/戦わせてみよう/);assert.equal(await page.locator('#partyNext').textContent(),'戦わせてみよう！');assert.ok(await page.locator('#battle').isHidden());await page.locator(fight?'#partyNext':'#partyReview').click();assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');if(fight){await page.locator('#battle').waitFor({state:'visible'});assert.ok(await page.locator('#editor').isHidden());await page.locator('#exit').click();}assert.ok(await page.locator('#editor').isVisible());assert.ok(await page.locator('#battle').isHidden());assert.ok(await page.locator('#start').isVisible());const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v13')));assert.deepEqual(saved.white.map(s=>s.machine),machines);assert.deepEqual(saved.white.map(s=>s.pilot),pilots);assert.equal(saved.white[0].customization.hp,50);assert.equal(saved.white[0].patch,'zar');assert.ok(saved.black.every(s=>!s.machine));assert.deepEqual(errors,[]);
+ assert.match(await page.locator('#partyGuide').textContent(),/パッチを装備すると特殊な力が使えるよ。好きな効果を選ぼう！/);assert.doesNotMatch(await page.locator('#partyGuide').textContent(),/無料|有料|課金/);await page.locator('#partyCustomize').click();await page.getByRole('button',{name:'攻撃 1個を下げる',exact:true}).click();await page.getByRole('button',{name:'HPを上げる',exact:true}).click();await page.locator('#machineCustomize').getByRole('button',{name:'確定',exact:true}).click();assert.equal(await page.locator('select#partyPatch').count(),0);await choosePatch(page,page.locator('#partyPatch'),'zar');for(let i=0;i<4;i++)await page.locator('#partyNext').click();assert.match(await page.locator('#partyGuide').textContent(),/戦わせてみよう/);assert.equal(await page.locator('#partyNext').textContent(),'戦わせてみよう！');assert.ok(await page.locator('#battle').isHidden());await page.locator(fight?'#partyNext':'#partyReview').click();assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');if(fight){await page.locator('#battle').waitFor({state:'visible'});assert.ok(await page.locator('#editor').isHidden());await page.locator('#battleGuideContinue').waitFor({state:'visible',timeout:20000});assert.equal(await page.locator('#battleGuidePanel').getAttribute('data-moment'),'start');assert.ok(await page.locator('#pause').isDisabled());const status=await page.locator('#status').textContent();await page.waitForTimeout(150);assert.equal(await page.locator('#status').textContent(),status);const before=await page.locator('#board').boundingBox();await page.locator('#battleGuideContinue').click();const after=await page.locator('#board').boundingBox();assert.equal(after.height,before.height);await page.locator('#battleGuideContinue').waitFor({state:'visible',timeout:20000});assert.notEqual(await page.locator('#battleGuidePanel').getAttribute('data-moment'),'start');await page.locator('#battleGuideSkip').click();assert.ok(await page.locator('#battleGuidePanel').isHidden());assert.ok(await page.locator('#pause').isEnabled());await page.locator('#exit').click();}assert.ok(await page.locator('#editor').isVisible());assert.ok(await page.locator('#battle').isHidden());assert.ok(await page.locator('#start').isVisible());const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v13')));assert.deepEqual(saved.white.map(s=>s.machine),machines);assert.deepEqual(saved.white.map(s=>s.pilot),pilots);assert.equal(saved.white[0].customization.hp,50);assert.equal(saved.white[0].patch,'zar');assert.ok(saved.black.every(s=>!s.machine));assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+
+test('first-play notices deep-link to party guide independently of older RULE history and training',async()=>{
+ const {fumblezHomeLink}=await import('../fumblez-home.mjs');const {withTrainingNotice}=await import('../rear-line-home.mjs');const page=await browser.newPage({viewport:{width:360,height:740}});const errors=[];page.on('pageerror',e=>errors.push(e.message));try{const template=await readFile(resolve(root,'index.html'),'utf8');const home=withTrainingNotice(fumblezHomeLink('<html><head></head><body><nav aria-label="公開予定のコンテンツ"><button id="trOpen">TRAINING</button></nav><button id="trStart">START</button><!-- LATEST_NEWS_START --></body></html>',base));await page.route(base+'/notice-home',r=>r.fulfill({contentType:'text/html',body:home}));await page.route(base+'/fumblez?guide=party',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="11">')}));await page.route('**/arena-api',r=>r.fulfill({json:{}}));await page.goto(base+'/notice-home');await page.evaluate(()=>localStorage.setItem('fumblez.guide.completed.v13','1'));assert.ok(await page.locator('#homePartyGuideNotice').isVisible());assert.ok(await page.locator('#homeTrainingNotice').isVisible());await page.locator('#homePartyGuideNotice').click();await page.locator('#partyGuide').waitFor();await page.locator('#partyCancel').click();await page.locator('#referenceBack').click();assert.ok(await page.locator('#ruleGuideHint').isHidden());await page.locator('#menuRule').click();assert.ok(await page.locator('#guideParty').isVisible());await page.goto(base+'/notice-home');assert.ok(await page.locator('#homePartyGuideNotice').isHidden());assert.ok(await page.locator('#homeTrainingNotice').isVisible());await page.evaluate(()=>{document.getElementById('trStart').addEventListener('click',()=>document.body.dataset.trainingStarted='1');});await page.locator('#homeTrainingNotice').click();assert.equal(await page.locator('body').getAttribute('data-training-started'),'1');assert.ok(await page.locator('#homeTrainingNotice').isHidden());await page.reload();assert.ok(await page.locator('#homeTrainingNotice').isHidden());assert.deepEqual(errors,[]);}finally{await page.close();}
+});
+
+async function choosePatch(page,picker,id){await picker.click();await page.locator('.patch-effect-dialog [data-patch-option="'+id+'"]').click();}
+async function patchDisabled(page,picker,id){await picker.click();const dialog=page.locator('.patch-effect-dialog');const disabled=await dialog.locator('[data-patch-option="'+id+'"]').isDisabled();await dialog.locator('.patch-effect-close').click();return disabled;}
