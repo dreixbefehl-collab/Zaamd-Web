@@ -1033,3 +1033,35 @@ test('v14 patch upgrades have consistent replay, bounded charges and visible rul
   assert.ok(observed>0,patch+' must activate');
  }
 });
+
+test('v14 ZAR inherits donor action-order SP including ACCEL and AVENGER, legacy fixed SP retained',async()=>{
+ const {machineStats,patchDescription}=await import('./engine.mjs');
+ const {displayedSpeed}=await import('./playback.mjs');
+ const white=[{machine:'knight',pilot:'bull',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',dice:[10,0,0]},{machine:'emperor',pilot:'oath',dice:[10,0,0]},{machine:'general',pilot:'gil',patch:'avenger',dice:[0,0,10],customization:{attack:[-250,-300,50],hp:0,sp:10,df:0}}];
+ let seen=0,accelerated=0,legacy=0;
+ assert.match(patchDescription('zar',14),/生贄の現在SP/);
+ for(let seed=1;seed<=250;seed++){
+  for(const rulesVersion of [13,14]){
+   const m=simulate([],white,{seed,rulesVersion,whiteAllowPatches:true,whiteAllowCustomization:true,blackAutoCustomize:true});
+   let state=initialPlayback(m.configs,rulesVersion),awakened=false;
+   for(const frame of frames(m,{reducedMotion:true,version:2})){
+    const e=frame.event;
+    if(e?.type==='patch'&&e.zar&&e.unit==='white:0'){
+     const donor=state.units[e.sacrificed[0]];assert.equal(donor.id,'white:3');
+     const old=displayedSpeed(state,e.unit);
+     if(rulesVersion===14){
+      const expected=displayedSpeed(state,donor.id)+3;
+      assert.equal(e.sp,expected);assert.equal(e.sacrificeSP,expected);seen++;
+      if(donor.accel>0)accelerated++;
+     }else{assert.equal(e.sp,3);assert.equal(e.sacrificeSP,undefined);legacy++;}
+     state=applyFrame(state,frame);
+     assert.equal(displayedSpeed(state,e.unit),old+e.sp);
+     awakened=true;
+    }else state=applyFrame(state,frame);
+   }
+   if(awakened)for(const u of Object.values(m.teams).flat())assert.equal(state.units[u.id].hp,u.hp);
+  }
+  if(seen>=10&&accelerated>=3&&legacy>=10)break;
+ }
+ assert.ok(seen>0&&accelerated>0&&legacy>0,'must witness accelerated donor and legacy awakening');
+});
