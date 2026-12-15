@@ -2348,3 +2348,5 @@
 - 2026-12-15 観戦リアルタイム修正PR74 main eea69587f9eeb0b218fde905c3a7110c23a21ce9 本番公開完了確認：Pages49493486897 deploy152365605397 success、Mission05 gate49493486879 success、FRIEND49493487008 deploy152365604120/account-smoke152367480984 success。公開ログで観戦4 viewport試験、70 Fumblez素材SHA256/MIME/CORS、実配信r41/RULE/BGM検証成功。通常観戦WS化とミッション特殊行動・終局演出の修正公開済み。過去演出再生なし。Android実機での対戦同時観戦および全特殊演出の目視確認は未実施。Fumblez ARENA既存リアルタイム追いつき維持。
 
 - 2026-12-15 BOOSTER最終承認：公開済みv15を維持。通常ダイス勝負で敗北した時のみ（Fumble負け含む）、SP差に関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ・追加ロール中は発動しない。REBOOTは通常/追加ロールのFumble振り直しに対応。Fumble負けを対象外にする修正候補 fix/fumblez-booster-v16（1fa0fb0606e64f48f7ab6954101750a8900e05bf）はユーザーの最終決定により不採用、マージ・公開禁止。今後ゲームバランスに関わる仕様変更は実装前にユーザー承認必須。
+
+- 2026-12-15 ユーザー承認：通常CPU BATTLEの端末個人戦績欄を廃止、試合結果の連勝表示と新規記録保存も停止。既存localStorageは削除せず、専用WIN STREAKの戦績・ランキング・報酬・編成保存維持。BOOSTER v15その他戦闘仕様変更なし。PR75 fix/fumblez-remove-cpu-record head 18d59460048ed203a258303123a5c4e5aa89258f r42、CI確認前・未merge/未公開。次は最新head全有効CI成功確認、PR merge、Pages/Worker/account-smoke確認。
