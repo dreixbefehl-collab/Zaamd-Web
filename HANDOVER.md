@@ -2350,3 +2350,5 @@
 - 2026-12-15 BOOSTER最終承認：公開済みv15を維持。通常ダイス勝負で敗北した時のみ（Fumble負け含む）、SP差に関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ・追加ロール中は発動しない。REBOOTは通常/追加ロールのFumble振り直しに対応。Fumble負けを対象外にする修正候補 fix/fumblez-booster-v16（1fa0fb0606e64f48f7ab6954101750a8900e05bf）はユーザーの最終決定により不採用、マージ・公開禁止。今後ゲームバランスに関わる仕様変更は実装前にユーザー承認必須。
 
 - 2026-12-15 ユーザー承認：通常CPU BATTLEの端末個人戦績欄を廃止、試合結果の連勝表示と新規記録保存も停止。既存localStorageは削除せず、専用WIN STREAKの戦績・ランキング・報酬・編成保存維持。BOOSTER v15その他戦闘仕様変更なし。PR75 fix/fumblez-remove-cpu-record head 18d59460048ed203a258303123a5c4e5aa89258f r42、CI確認前・未merge/未公開。次は最新head全有効CI成功確認、PR merge、Pages/Worker/account-smoke確認。
+
+- 2026-12-15 ユーザー承認：現行v15の説明のみ整合。PR75 r42にCPU戦績廃止と併せてRULE詳細・編成冒頭・図解の旧表記を修正。BOOSTERのFumble例外と通常ダイス限定、REBOOTの追加ロール振り直し、騎/王/帝各2、CPUの全カード・固定配分、トラーム共有HP増減、ZAR/AVENGER撃破数、WIN STREAK報酬、限定カード交換価格を現行コードに照合。入門ガイド・エンジン・サーバー仕様は不変。head ea403eadbf226518fea2b7d4d43fb8f9b13fb336、回帰試験追加、公開gateを限定差分用に設定。CI [{"id":49498497838,"status":"queued","conclusion":null},{"id":49498495363,"status":"completed","conclusion":"failure"}]。未merge・未公開。最新headの全有効CI合格後にPR75 squash merge、Pages/Worker/実配信確認を行う。
