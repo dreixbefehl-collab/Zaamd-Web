@@ -1,4 +1,6 @@
 
+- 2026-12-15 23:46 JST: r52本番Worker49558516863 deploy/account-smoke成功、Pages/Mission gateも成功、r52公開完了確認。r53 PR86 CI49558981155 worker/browser/engine/sound全成功（他3対象外）、mainへsquash merge 6b370ebf28bc78b1e85932f07586946ecf8cf811。本番反映ワークフロー []。r53はPages/Worker/account-smoke成功確認までは公開完了としない。
+
 - 2026-12-15 r52 PR85最新CI49553542472全有効job成功、squash merge main 19a1be24079625eb21e612f6bc55dff54c6c2af2。Pages49558516852成功、Mission gate49558516835全成功、Worker49558516863 deploy実行中、account smoke未確認。公開完了とは扱わない。
 - ユーザー新要望：CPU BATTLEから他モードへ参照だけでなく他モード→CPU戦に編成を持ち込みたい。r53 PR86 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/86 head 1db218506669d003101d8a2057badb5fc4a4d097 branch fix/fumblez-cpu-import-other-modes。CPU白/黒タブ選択先にTEAM EDIT出撃編成、WIN STREAK現在（サーバー連勝中優先、非挑戦中はローカル下書き）、最高記録を読み込み、上書き確認、元編成・記録へ書き込みなし。機体・パイロット・配分・攻撃対象・改造・パッチをコピー、黒は指定機体の無改造/パッチなしも明示し自動改造防止。CPUランダム未指定は既存仕様。ブラウザ回帰追加、CI49558981155 queued、未merge/未公開。r52本番反映とr53最新全CIを確認してからr53 merge。ユーザー対戦勝利、ZAR未発動の報告は原因未調査。
 
