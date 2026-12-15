@@ -54,6 +54,8 @@
 
 - r49最終CI 49542573365：engine、browser、sound、worker全success。site-volume、expansion-worker、mission-replay-compatはworkflowの対象外skip。PR82 head 1e4cd14edadb9aba347653f3fd10c6f3fe579482/base 6fed081aa4a029c6c0e85ea31002dc2e668a1a7a照合後squash merge成功。main ea0cf51e85e30016418837000e7eb1473574abf7。Pages/Worker配信・公開後検査未確認。
 
+- r50実機指摘：『出目の合計は11と9。小さい方の白・騎が勝った』では比較対象と主語が不明。黒・白それぞれの機体名と実際の出目の足し算を明示、勝因も『出目の合計が小さい』と明記。個数、Fumble、攻撃/防御/HP、SP、RAGE、撃破も主体を示す。黒白のイベント順が逆でも盤面順に説明する純粋関数と再現テストを追加。PR83 head dd37645af3b11f7c2c134fdf8aa50038b886a42d、base r49 ea0cf51e85e30016418837000e7eb1473574abf7。r50未公開、CI確認待ち。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
