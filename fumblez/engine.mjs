@@ -49,7 +49,7 @@ export const PATCHES=Object.freeze({
 });
 export const patchIds=(rulesVersion=5)=>Object.keys(PATCHES).filter(id=>id!=='zar'||rulesVersion>=11);
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
-export const patchDescription=(id,rulesVersion=5)=>id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -275,7 +275,8 @@ export function judge(a,b,rulesVersion=12) {
   return {winner:(a.length===3&&b.length===2)||(a.length===2&&b.length===1)||(a.length===1&&b.length===3)?0:1,sword:false,fumble:false};
 }
 // v8: use the once-per-battle boost only when it changes the required hit-check dice.
-export function beneficialBoosters(sp,winner,available){
+export function beneficialBoosters(sp,winner,available,rulesVersion=12){
+ if(rulesVersion>=13){const adjusted=sp.slice(),loser=1-winner,activated=[];const tier=gap=>gap<=0?0:gap<=3?3:6;let gap=adjusted[loser]-adjusted[winner];if(available[loser]&&tier(gap+3)>tier(gap)){adjusted[loser]+=3;gap+=3;activated.push(loser);}if(available[winner]&&tier(gap-3)<tier(gap)){adjusted[winner]+=3;activated.push(winner);}return {sp:adjusted,activated};}
  const adjusted=sp.slice(),loser=1-winner,activated=[];
  const extra=()=>Math.max(0,adjusted[loser]-adjusted[winner]);
  if(available[loser]&&adjusted[loser]+3>adjusted[winner]){
@@ -338,9 +339,9 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     const revive=rulesVersion>=6&&isPatch(to,'last_stand')&&!ps(to).used&&n>=before;
     if(!revive&&isPatch(to,'last_stand')&&!ps(to).used&&n>=before){ps(to).used=true;n=Math.max(0,before-50);firePatch(to,{hp:50});if(n<=0)return;}
     to.hp=Math.max(0,to.hp-n);
-    if(modern&&kind==='ability'&&before>to.hp){const gain=before-to.hp;to.rage+=gain;emit('rage-gain',{unit:to.id,gain,rage:to.rage,self:from===to});}
     if(from!==to&&isPatch(to,'revenge'))ps(to).revenge=true;
     emit('damage',{from:from.id,to:to.id,source:source?.id??null,kind,amount:before-to.hp,hp:to.hp,...(expanded?{resolvedAmount:n}:{})});
+    if(modern&&kind==='ability'&&before>to.hp){const gain=before-to.hp;to.rage+=gain;emit('rage-gain',{unit:to.id,gain,rage:to.rage,self:from===to});}
     if(rulesVersion>=10&&isPatch(to,'berserker')&&to.hp>0&&to.hp<=200&&!ps(to).berserk){ps(to).berserk=true;firePatch(to,{berserkStarted:true,hp:to.hp,attack:150,sp:3});}
     // Resolve the lethal hit and revival atomically before any destruction or ally count.
     if(revive){ps(to).used=true;to.hp=150;firePatch(to,{hp:150,revived:true});}
@@ -465,7 +466,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           const sp=effectiveSP(a,b,df(a),df(b));sp[0]+=bonusSP(a)+accel(a);sp[1]+=bonusSP(b)+accel(b);
           if(patched)for(let i=0;i<2;i++){const u=pair[i],v=pair[1-i],extraSpeed=speedDelta(u)+(isPatch(u,'hunter')&&v.hp<=100?3:0);sp[i]+=extraSpeed+(booster.has(u.id)?3:0);if(extraSpeed&&!ps(u).zar&&!(rulesVersion>=10&&berserk(u)))firePatch(u,{sp:extraSpeed});}
           if(rulesVersion>=8&&patched){
-           const boosted=beneficialBoosters(sp,w,pair.map(u=>isPatch(u,'booster')&&!ps(u).used));
+           const boosted=beneficialBoosters(sp,w,pair.map(u=>isPatch(u,'booster')&&!ps(u).used),rulesVersion);
            for(const i of boosted.activated){const u=pair[i];ps(u).used=true;firePatch(u,{sp:3});}
            sp[0]=boosted.sp[0];sp[1]=boosted.sp[1];
           }
