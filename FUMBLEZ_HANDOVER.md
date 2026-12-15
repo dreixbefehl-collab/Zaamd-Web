@@ -7,6 +7,8 @@
 
 - 2026-12-15 18:16以降追記：ユーザーはPATCH効果・装備画面も直感的な短い説明に変更するよう指示（実効・自傷等の専門語は詳細RULEへ）。PR77候補を c5fe6037e6b4f305a0b995d6a4f816fa1dec36b9 へ更新。v14以降の全11パッチの短い表示文をreference.mjsのpatchSummaryに分離し、装備選択・装備済み・PATCH SHOPの3箇所に適用。詳細RULEのpatchDescription・性能・戦闘エンジンは維持。前候補CI49504712346はengineの説明文assertのみ失敗、他5job成功。詳細説明の欠落と表現を修正し、短文・専門語排除・詳細説明保持のテストを追加。最新CI49506413307は確認時queued、未合格・未merge・未公開。次は全job合格・main照合後にPR77の公開作業。
 
+- r44続行：旧候補c5fe603のCI49506413307でengine/expansion-worker/sound成功を確認。他3jobは実行中。公開手順のPages先行許可条件がr43の親commitを参照したままだったため、現行main b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9に修正。候補最新 a52c92a92b75ee9dc5c54b41a4f2fefdb06fc161（Pages workflowのみ差分、ゲームコード同一）。CI49506689969実行中。PR77未merge・本番未公開。最新候補の全テスト成功後にmainとPR head照合、mergeと配信を確認する。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
