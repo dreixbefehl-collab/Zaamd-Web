@@ -261,10 +261,10 @@ function openCustomize(index){
  }
  refresh();customDialog.showModal();
 }
-// Keep the compact select for quick changes, and offer a full-width effect picker
-// before equipping. Native mobile option labels cannot reliably wrap long rules.
-function patchEffectPicker(options,picker,current,rulesVersion){
- const open=el('button','patch-effect-open','効果を見て選ぶ');open.type='button';
+// The effect list is the only patch selector, including on mobile.
+function patchEffectPicker(options,current,rulesVersion,onChoose){
+ const chosen=options.find(([id])=>id===(current??''));const open=el('button','patch-effect-open');open.type='button';open.dataset.patchValue=current??'';
+ open.append(el('strong',null,chosen?.[1]??'パッチを選ぶ'),el('small',null,'効果を見て選ぶ ›'));
  open.onclick=()=>{
   const dialog=el('dialog','custom-dialog patch-effect-dialog');
   dialog.setAttribute('aria-label','パッチの効果と装備');
@@ -272,11 +272,11 @@ function patchEffectPicker(options,picker,current,rulesVersion){
   const header=el('div','patch-effect-header');header.append(el('strong',null,'パッチを選ぶ'),close);dialog.append(header);
   const list=el('div','patch-effect-list');
   for(const [id,name,disabled] of options){
-   const b=el('button','patch-effect-option');b.type='button';b.disabled=!!disabled;
+   const b=el('button','patch-effect-option');b.type='button';b.disabled=!!disabled;b.dataset.patchOption=id;
    const selected=(current??'')===id;
    b.setAttribute('aria-pressed',String(selected));
    b.append(el('strong',null,name+(selected?' ✓':'')),el('small',null,PATCHES[id]?patchSummary(id,rulesVersion):id===''&&name.startsWith('AUTO')?'CPUが自動でパッチを選択する。':'パッチを装備しない。'));
-   b.onclick=()=>{dialog.close();picker.value=id;picker.dispatchEvent(new Event('change',{bubbles:true}));};
+   b.onclick=()=>{if(b.disabled||!open.isConnected||open.closest('[inert]'))return;dialog.close();onChoose(id);};
    list.append(b);
   }
   if(rulesVersion>=14)dialog.append(el('p','custom-attack','詳しい発動条件はRULEのパッチ説明へ。'));
@@ -310,13 +310,13 @@ function renderEditor(){
    block.append(summary);if(canCustomize&&s.customization)block.append(el('small','custom-attack','攻撃 '+m.attack.join(' / ')));
    if(editorRules()>=5&&cpuManual){
     const options=[['','AUTO（自動装着）'],['none','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];return [id,p.name]})];
-    const picker=select(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,Object.hasOwn(s,'patch')?(s.patch??'none'):'',editorRules()));
+    const picker=patchEffectPicker(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',editorRules(),v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);block.append(field('PATCH',picker));
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }else if(editorRules()>=5&&editing!=='black'){
     const options=[['','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];const owned=patchCount(id),used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
-    const picker=select(options,s.patch,v=>{if(v){const owned=patchCount(v);if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,s.patch,editorRules()));
+    const picker=patchEffectPicker(options,s.patch,editorRules(),v=>{if(v){const owned=patchCount(v);if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);block.append(field('PATCH',picker));
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }
   }
@@ -1203,7 +1203,7 @@ function renderPartyGuide(){
   panel.append(el('h2','guide-title',(idx+1)+'機目をカスタム！'),el('p','guide-message','攻撃力や耐久力を自分好みに変えてみよう。初期性能のままでもOK！'));
   const pair=el('div','party-pair party-preview');pair.append(ruleCard('machine',slot.machine),ruleCard('pilot',slot.pilot));panel.append(pair);
   const m=machineStats(slot);panel.append(el('p','party-stats','HP '+m.hp+' / DF '+m.df+' / SP '+m.sp+'　攻撃 '+m.attack.join(' / ')),guideButton('partyCustomize','機体を改造する',()=>openCustomize(idx),'gold'));
-  if(editorRules()>=5){panel.append(el('p','guide-message','パッチを装備すると特殊な力が使えるよ。好きな効果を選ぼう！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=select(options,slot.patch,v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker,patchEffectPicker(options,picker,slot.patch??'',editorRules()));if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
+  if(editorRules()>=5){panel.append(el('p','guide-message','パッチを装備すると特殊な力が使えるよ。好きな効果を選ぼう！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=patchEffectPicker(options,slot.patch,editorRules(),v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker);if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
   const more=el('details','party-combat');more.append(el('summary',null,'ダイスや攻撃対象も設定する（任意）'),el('p',null,'わからなければおまかせで大丈夫。'));const targets=[['','RANDOM（おまかせ）'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];more.append(field('攻撃対象',select(targets,slot.target?.join(','),v=>{slot.target=v?v.split(',').map(Number):null;})));if(slot.machine==='knight'){more.append(allocationEditor('変形配分',slot.forms,v=>{slot.forms=v;},['壱式','弐式','参式']));['壱式','弐式','参式'].forEach((name,j)=>more.append(allocationEditor(name+' ダイス配分',slot.formDice?.[j],v=>{slot.formDice??=[null,null,null];slot.formDice[j]=v;})));}else more.append(allocationEditor('ダイス配分',slot.dice,v=>{slot.dice=v;}));panel.append(more);
  }else{
   panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','さあ、自分で作った部隊で戦わせてみよう！'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
