@@ -2340,3 +2340,5 @@
 - 2026-12-15 観戦候補854b3276のCI49492847354：engine実ログで通常WSのprivacy/capacity/duplicate/no polling/revision/finish/構文、mission全9テンプレートhook・終局pending・relay合格、Fumblez123/123成功。sound/expansion-worker成功。browser/worker/site-volume進行中、失敗step未確認。PR74 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/74 作成、mergeable=true/head854b3276/base f56bba3b照合。未統合・未公開。次は最新全6有効job成功確認後squash、Worker/Pages/Mission/account-smoke検証。Fumblezの過去演出再生は採用しない。Android実機未確認。
 
 - 観戦PR74の最新CI49492847354 site-volume成功、実ログ152363509069でCHROME_BIN版rear-line-watch-ui.test.mjs（通常live socketの現行演出・欠落revisionの非再生・pollゼロ・既存ARENA/mission音声と4 viewport）成功。engine/sound/expansion-worker含む4/6有効job合格。worker152363508981 arena-worker-local、browser152363509034 Fumblez UI進行中。PR74 mergeable=true、head854b3276/base f56bba3b、未merge・未公開。次は残り2job成功確認後統合・公開検証。
+
+- 観戦PR74 CI49492847354 browser152363509034成功、Fumblez UI46/46、rear-line-watch-ui再確認合格。5/6有効job成功、worker152363508981のみ実行中。PagesはWorker先行（Fumblez静的素材変更なし・既存r41照合）、循環依存なしの見込み。PR74 head854b3276/base f56bba3b mergeable=true。未統合・未公開。
