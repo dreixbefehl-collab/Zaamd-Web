@@ -1499,7 +1499,8 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
  try{
   const template=await readFile(resolve(root,'index.html'),'utf8');
   await page.route(base+'/v13-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="8">')}));
-  await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();requests.push(q);return r.fulfill({json:q.action==='fumblez-shop'?wallet:q.action==='fumblez-entry'?{version:1,ready:false,revision:0,team:[{},{},{},{}]}:q.mode==='ranking'?{top:[]}:{best:0,current:0,team:null,pending:null}});});
+  let entry={version:1,ready:false,revision:0,team:[{},{},{},{}]};
+  await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();requests.push(q);if(q.action==='fumblez-entry'&&q.team)entry={...entry,team:q.team,revision:entry.revision+1};return r.fulfill({json:q.action==='fumblez-shop'?wallet:q.action==='fumblez-entry'?entry:q.mode==='ranking'?{top:[]}:{best:0,current:0,team:null,pending:null}});});
   await page.goto(base+'/v13-preview');
   await page.locator('#menuRule').click();await page.locator('#guideDetails').click();
   assert.match(await page.locator('#referenceContent').textContent(),/3個＞2個＞1個/);
