@@ -620,7 +620,7 @@ function clearBattleGuide(){
 function guideBattleMoment(f){
  const e=f.event;
  const seen=battleGuide.seen;
- if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','画面右の白い枠のカードがきみの部隊（WHITE）、左の黒い枠のカードが相手（BLACK）。中央寄りのカードが機体、外側がパイロット。相手の機体4機を倒せば勝ち！'];
+ if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','画面右のYOU / WHITE（白）がきみの部隊。左のCPU / BLACK（黒）が相手。中央2列は機体、外側2列はパイロット。相手の機体4機を倒せば勝ち！'];
  if(f.kind==='dice'&&!f.additional&&f.active===null&&f.faces?.every(row=>row?.length)&&f.locked?.every(row=>row?.every(Boolean)))return !seen.has('dice-basics')?['dice-basics','出た目を見てみよう！','6を出した機体は原則負け。両機とも6がなければサイコロの個数が多い機体が勝つ。同じ個数なら出目の合計が小さい機体が勝つよ。']:null;
  if(f.kind!=='event')return null;
  if(e.type==='duel'&&!seen.has('duel-basics'))return ['duel-basics','この2機でダイス勝負！',unitName(e.attacker)+'と'+unitName(e.defender)+'が1〜3個ずつサイコロを振って、どちらの機体が攻撃するか決めるよ。サイコロが多いほど6が出やすくなるぞ！'];
