@@ -447,7 +447,7 @@ function renderCards(frame){
     if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
     else if(['patch','accel','rage-gain'].includes(e?.type)&&e.unit===u.id){
      clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=e.type==='accel'?'ACCEL！\nSP ＋2':e.type==='rage-gain'?'RAGE！\n攻撃 ＋'+e.gain:(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
-     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},e.type==='patch'&&!document.body.classList.contains('spectating')?LOCAL_PATCH_HOLD_MS:800));
+     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},e.type==='patch'&&(!document.body.classList.contains('spectating')||watchPresentationVersion>=4)?LOCAL_PATCH_HOLD_MS:800));
     }
     c.cell.classList.remove('attack-lunge');
     if(e?.type==='attack'&&e.from===u.id&&frame.duration>0){

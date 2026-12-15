@@ -1549,3 +1549,20 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+test('v14 browser: inspect patch effects before equipping on a narrow phone',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/v14-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="9">')}));
+  await page.route('**/arena-api',r=>r.fulfill({json:{top:[],best:0,current:0,team:null,pending:null}}));
+  await page.goto(base+'/v14-preview');await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
+  const slot=page.locator('#slots .slot').first();await slot.locator('select').first().selectOption('king');
+  await slot.locator('.patch-effect-open').click();
+  const dialog=page.locator('.patch-effect-dialog');await dialog.waitFor({state:'visible'});
+  assert.match(await dialog.textContent(),/上限なし/);assert.match(await dialog.textContent(),/初期HP＋500/);
+  await dialog.locator('.patch-effect-option').filter({hasText:'COMBO'}).click();
+  assert.equal(await slot.locator('[data-patch-slot]').inputValue(),'combo');
+  assert.match(await slot.locator('.custom-attack').last().textContent(),/上限なし/);
+ }finally{await page.close();}
+});

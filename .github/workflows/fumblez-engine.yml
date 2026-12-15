@@ -73,7 +73,7 @@ jobs:
           FUMBLEZ_LOCAL_HUMAN_CONFLICT: '1'
 
   site-volume:
-    if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization' || github.ref == 'refs/heads/fix/shared-bgm-volume' || github.ref == 'refs/heads/fix/foreground-game-audio' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
+    if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization' || github.ref == 'refs/heads/fix/shared-bgm-volume' || github.ref == 'refs/heads/fix/foreground-game-audio' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -105,7 +105,7 @@ jobs:
       - run: node --test mission-growth.test.mjs mission-reward-config.test.mjs mission-reward-client.test.mjs player-mission-reward.test.mjs player-mission-service.test.mjs player-service.test.mjs
 
   expansion-worker:
-    if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization' || github.ref == 'refs/heads/feature/expect-shop-payments' || github.ref == 'refs/heads/feature/fumblez-equipment-patches' || github.ref == 'refs/heads/feature/fumblez-customize' || github.ref == 'refs/heads/feature/fumblez-expansion' || github.ref == 'refs/heads/feature/fumblez-streak-rewards' || github.ref == 'refs/heads/fix/fumblez-cpu-card-access' || github.ref == 'refs/heads/fix/fumblez-royal-pairs' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
+    if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization' || github.ref == 'refs/heads/feature/expect-shop-payments' || github.ref == 'refs/heads/feature/fumblez-equipment-patches' || github.ref == 'refs/heads/feature/fumblez-customize' || github.ref == 'refs/heads/feature/fumblez-expansion' || github.ref == 'refs/heads/feature/fumblez-streak-rewards' || github.ref == 'refs/heads/fix/fumblez-cpu-card-access' || github.ref == 'refs/heads/fix/fumblez-royal-pairs' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -118,20 +118,23 @@ jobs:
       - run: FUMBLEZ_PATCH_TEST=1 node fumblez-worker-local.test.mjs
         if: github.ref == 'refs/heads/feature/fumblez-equipment-patches' || github.ref == 'refs/heads/feature/expect-shop-payments'
       - run: FUMBLEZ_CPU_TEST=1 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
       - run: FUMBLEZ_CPU_TEST=2 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
       - run: FUMBLEZ_CPU_TEST=3 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
 
       - run: FUMBLEZ_CPU_TEST=4 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization'
       - run: FUMBLEZ_CPU_TEST=5 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10'
       - run: FUMBLEZ_CPU_TEST=6 node fumblez-worker-local.test.mjs
         if: github.ref == 'refs/heads/feature/fumblez-zar-v11'
       - run: FUMBLEZ_CPU_TEST=7 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity'
 
       - run: FUMBLEZ_CPU_TEST=8 node fumblez-worker-local.test.mjs
-        if: github.ref == 'refs/heads/feature/fumblez-combat-v13'
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13'
+
+      - run: FUMBLEZ_CPU_TEST=9 node fumblez-worker-local.test.mjs
+        if: github.ref == 'refs/heads/feature/fumblez-patches-v14'
