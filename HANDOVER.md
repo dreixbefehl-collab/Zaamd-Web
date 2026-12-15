@@ -1,4 +1,6 @@
 
+- r53 main 6b370ebf28bc78b1e85932f07586946ecf8cf811 公開ワークフロー確定: Pages49567116793、FRIEND Worker49567116747、Mission gate49567116663。全成功とaccount-smokeまで確認する。ユーザーは眠いため、公開完了まで進めることを希望。手動の追加変更は不要、公開確認未完了。
+
 - 2026-12-15 23:46 JST: r52本番Worker49558516863 deploy/account-smoke成功、Pages/Mission gateも成功、r52公開完了確認。r53 PR86 CI49558981155 worker/browser/engine/sound全成功（他3対象外）、mainへsquash merge 6b370ebf28bc78b1e85932f07586946ecf8cf811。本番反映ワークフロー []。r53はPages/Worker/account-smoke成功確認までは公開完了としない。
 
 - 2026-12-15 r52 PR85最新CI49553542472全有効job成功、squash merge main 19a1be24079625eb21e612f6bc55dff54c6c2af2。Pages49558516852成功、Mission gate49558516835全成功、Worker49558516863 deploy実行中、account smoke未確認。公開完了とは扱わない。
