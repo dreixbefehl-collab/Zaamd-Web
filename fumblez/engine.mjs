@@ -50,7 +50,7 @@ export const PATCHES=Object.freeze({
 export const patchIds=(rulesVersion=5)=>Object.keys(PATCHES).filter(id=>id!=='zar'||rulesVersion>=11);
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
 const PATCH_V14=Object.freeze({"combo":"連続有効打ごとに次の攻撃＋100（上限なし）。交戦で有効打を出せなければリセット","hunter":"HP200以下の敵の最低HP・上段優先。対象との交戦で攻撃＋150・実効SP＋10、交戦ごとにFumbleを1回振り直す","berserker":"HP300以下で暴走：攻撃＋250・SP＋5、攻撃対象ランダム。回復しても解除されない","revenge":"敵の通常攻撃で実際に減ったHPを蓄積し、次の有効打に全加算して消費","limit_break":"Criticalの出目1個につき追加攻撃＋150","barrier":"敵の通常攻撃・バーンを累計500まで吸収（自傷除外）","booster":"敵の通常追加ロールを初回9個、2回目6個に強制。双方装備時は実効SP・上段・白優先","last_stand":"1戦1回、致死ダメージで改造済み初期HPの半分（50単位切り上げ）で復活。撃破扱いなし","reboot":"Fumble時に1戦2回まで振り直す","avenger":"味方の撃破ごとに攻撃＋100・SP＋3・機体DF＋50（最大4段階、機体DF250まで）","zar":"自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋500・攻撃＋100・生贄の現在SPを加算（ACCEL・パッチ補正含む。実効SP補正を除く）・機体DF250、失った騎の形態は復活しない"});
-export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -237,7 +237,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -306,7 +306,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const patched=rulesVersion>=5&&all.some(u=>u.patch);
   const patchState=new Map(all.map(u=>[u.id,{used:false,revenge:false,combo:0,barrierRemaining:rulesVersion>=14?500:150,uses:0,hunterUsed:false}]));
   const ps=u=>patchState.get(u.id);
-  const v14=rulesVersion>=14,modern=rulesVersion>=13,rageOf=u=>u.rage??0,accel=u=>u.accel??0;
+  const v15=rulesVersion>=15,v14=rulesVersion>=14,modern=rulesVersion>=13,rageOf=u=>u.rage??0,accel=u=>u.accel??0;
   if(modern)for(const u of all){u.rage=0;u.accel=0;}
   const isPatch=(u,p)=>patched&&u.patch===p;
   const defeats=new Map(all.map(u=>[u.id,0])),firstDefeat=new Set();
@@ -498,7 +498,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         if(forced===undefined&&j.winner===null)continue;
         let w=forced??j.winner;
         if(forced!==undefined)emit('reversal',{winner:pair[w].id,reason:'form-break'});
-        if(forced===undefined&&!j.fumble){
+        if(forced===undefined&&(!j.fumble||v15&&isPatch(pair[1-w],'booster')&&ps(pair[1-w]).uses<2)){
           const sp=effectiveSP(a,b,df(a),df(b));sp[0]+=bonusSP(a)+accel(a);sp[1]+=bonusSP(b)+accel(b);
           if(patched)for(let i=0;i<2;i++){const u=pair[i],v=pair[1-i],extraSpeed=speedDelta(u)+hunterSP(u,v);sp[i]+=extraSpeed+(booster.has(u.id)?3:0);if(extraSpeed&&!ps(u).zar&&!(rulesVersion>=10&&berserk(u)))firePatch(u,{sp:extraSpeed});}
           if(rulesVersion>=8&&patched&&!v14){
@@ -506,8 +506,9 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
            for(const i of boosted.activated){const u=pair[i];ps(u).used=true;firePatch(u,{sp:3});}
            sp[0]=boosted.sp[0];sp[1]=boosted.sp[1];
           }
-          const gap=Math.max(0,sp[1-w]-sp[w]);let extra=modern?(gap===0?0:gap<=3?3:6):gap;
-          if(v14){const candidates=[0,1].filter(i=>isPatch(pair[i],'booster')&&ps(pair[i]).uses<2).sort((i,j)=>sp[j]-sp[i]||pair[i].slot-pair[j].slot||(pair[i].side==='white'?0:1)-(pair[j].side==='white'?0:1));const i=candidates[0];if(i===1-w&&extra>0){extra=ps(pair[i]).uses++===0?9:6;firePatch(pair[i],{forcedExtra:extra});}}
+          const gap=Math.max(0,sp[1-w]-sp[w]);let extra=v15&&j.fumble?0:modern?(gap===0?0:gap<=3?3:6):gap;
+          if(v15){const i=1-w;if(isPatch(pair[i],'booster')&&ps(pair[i]).uses<2){extra=ps(pair[i]).uses++===0?9:6;firePatch(pair[i],{forcedExtra:extra});}}
+          else if(v14){const candidates=[0,1].filter(i=>isPatch(pair[i],'booster')&&ps(pair[i]).uses<2).sort((i,j)=>sp[j]-sp[i]||pair[i].slot-pair[j].slot||(pair[i].side==='white'?0:1)-(pair[j].side==='white'?0:1));const i=candidates[0];if(i===1-w&&extra>0){extra=ps(pair[i]).uses++===0?9:6;firePatch(pair[i],{forcedExtra:extra});}}
           emit('sp-check',{units:pair.map(u=>u.id),sp,winner:pair[w].id,extra});
           while(extra>0){
             const n=Math.min(3,extra),raw=[null,null];raw[w]=roll(n);

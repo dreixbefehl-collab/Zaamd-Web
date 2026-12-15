@@ -1065,3 +1065,68 @@ test('v14 ZAR inherits donor action-order SP including ACCEL and AVENGER, legacy
  }
  assert.ok(seen>0&&accelerated>0&&legacy>0,'must witness accelerated donor and legacy awakening');
 });
+
+test('v15 BOOSTER forces checks on dice loss regardless of SP or Fumble, never on a win; v14 unchanged',async()=>{
+ const {patchDescription}=await import('./engine.mjs');
+ assert.match(patchDescription('booster',15),/SP差やFumbleに関係なく/);
+ assert.match(patchDescription('booster',14),/通常追加ロール/);
+ const white=['king','knight','emperor','guard'].map(machine=>({machine,patch:'booster',dice:[10,0,0]}));
+ const black=['general','king','emperor','guard'].map(machine=>({machine,dice:[0,0,10]}));
+ let lower=0,higher=0,equal=0,fumble=0,second=0,legacy=0;
+ for(let seed=1;seed<=200;seed++){
+  for(const rulesVersion of [14,15]){
+   const m=simulate(black,white,{seed,rulesVersion,whiteAllowPatches:true});
+   const used=new Map();let lastRoll=null;
+   for(let i=0;i<m.events.length;i++){
+    const e=m.events[i];
+    if(e.type==='duel')lastRoll=null;
+    if(e.type==='roll'&&!e.additional)lastRoll=e;
+    if(e.type!=='patch'||e.patch!=='booster'||e.forcedExtra===undefined)continue;
+    const n=used.get(e.unit)??0;assert.ok(n<2);assert.equal(e.forcedExtra,n?6:9);used.set(e.unit,n+1);
+    const check=m.events[i+1];assert.equal(check.type,'sp-check');assert.notEqual(check.winner,e.unit);assert.equal(check.extra,e.forcedExtra);
+    const k=check.units.indexOf(e.unit),gap=check.sp[k]-check.sp[1-k];
+    if(rulesVersion===14){assert.ok(gap>0);legacy++;continue;}
+    if(gap<0)lower++;else if(gap===0)equal++;else higher++;
+    if(n===1)second++;
+    if(lastRoll?.values?.[k]?.includes(6))fumble++;
+   }
+   if(rulesVersion===15){let state=initialPlayback(m.configs,15);for(const frame of frames(m,{reducedMotion:true,version:2}))state=applyFrame(state,frame);for(const u of Object.values(m.teams).flat())assert.equal(state.units[u.id].hp,u.hp);}
+  }
+  if(lower&&higher&&equal&&fumble&&second&&legacy)break;
+ }
+ assert.ok(lower&&higher&&equal&&fumble&&second&&legacy,JSON.stringify({lower,higher,equal,fumble,second,legacy}));
+});
+
+test('v15 BOOSTER duel with both equipped activates only the dice loser regardless of SP, slot or side',()=>{
+ const white=['king','knight','emperor','guard'].map(machine=>({machine,patch:'booster',dice:[10,0,0]}));
+ const black=white.map(u=>({...u}));
+ let both=0,lower=0,higher=0,equal=0,second=0,exhausted=0,whiteUsed=0,blackUsed=0;
+ for(let seed=1;seed<=100;seed++){
+  const m=simulate(black,white,{seed,rulesVersion:15,blackAllowPatches:true,whiteAllowPatches:true,blackManualSetup:true});
+  const used=new Map();let judge=null,pending=null;
+  for(const e of m.events){
+   if(e.type==='duel'){assert.equal(pending,null);judge=null;}
+   if(e.type==='judge')judge=e;
+   if(e.type==='patch'&&e.patch==='booster'&&e.forcedExtra!==undefined){assert.equal(pending,null);assert.ok(judge&&judge.winner!==null);pending=e;}
+   if(e.type!=='sp-check')continue;
+   const w=e.units.indexOf(e.winner),loser=1-w;
+   assert.ok(w===0||w===1);
+   assert.equal(judge?.winner,w);
+   const id=e.units[loser],n=used.get(id)??0;
+   if(n<2){
+    assert.ok(pending,'dice loser with charges must activate');
+    assert.equal(pending.unit,id);
+    assert.equal(pending.forcedExtra,n?6:9);
+    assert.equal(e.extra,pending.forcedExtra);
+    if((used.get(e.units[w])??0)<2){both++;const gap=e.sp[loser]-e.sp[w];if(gap<0)lower++;else if(gap>0)higher++;else equal++;}
+    if(n===1)second++;
+    if(id.startsWith('white:'))whiteUsed++;else blackUsed++;
+    used.set(id,n+1);
+   }else{assert.equal(pending,null);exhausted++;}
+   pending=null;
+  }
+  assert.equal(pending,null);
+  if(both&&lower&&higher&&equal&&second&&exhausted&&whiteUsed&&blackUsed)break;
+ }
+ assert.ok(both&&lower&&higher&&equal&&second&&exhausted&&whiteUsed&&blackUsed,JSON.stringify({both,lower,higher,equal,second,exhausted,whiteUsed,blackUsed}));
+});

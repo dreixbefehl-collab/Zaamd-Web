@@ -30,8 +30,8 @@ export class FriendRoom extends BaseRoom {
  }
 }
 export default {async fetch(request,env){if(['/__shop-fixture','/__reward-fixture'].includes(new URL(request.url).pathname)){const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));return stub.fetch('https://internal'+new URL(request.url).pathname,{method:'POST',body:request.body});}return worker.fetch(request,env)}};`);
-config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'||['1','2','3','4','5','6','7','8','9'].includes(process.env.FUMBLEZ_CPU_TEST)?{FUMBLEZ_PATCHES_ENABLED:'1'}:{}),...(['1','2','3','4','5','6','7','8','9'].includes(process.env.FUMBLEZ_CPU_TEST)?{FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:process.env.FUMBLEZ_CPU_TEST}:{})};
-const rulesVersion=process.env.FUMBLEZ_CPU_TEST==='9'?14:process.env.FUMBLEZ_CPU_TEST==='8'?13:process.env.FUMBLEZ_CPU_TEST==='7'?12:process.env.FUMBLEZ_CPU_TEST==='6'?11:process.env.FUMBLEZ_CPU_TEST==='5'?10:process.env.FUMBLEZ_CPU_TEST==='4'?9:process.env.FUMBLEZ_CPU_TEST==='3'?8:process.env.FUMBLEZ_CPU_TEST==='2'?7:process.env.FUMBLEZ_CPU_TEST==='1'?6:process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
+config.vars={...config.vars,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_DATE:'2026-12-08',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',...(process.env.FUMBLEZ_PATCH_TEST==='1'||['1','2','3','4','5','6','7','8','9','10'].includes(process.env.FUMBLEZ_CPU_TEST)?{FUMBLEZ_PATCHES_ENABLED:'1'}:{}),...(['1','2','3','4','5','6','7','8','9','10'].includes(process.env.FUMBLEZ_CPU_TEST)?{FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:process.env.FUMBLEZ_CPU_TEST}:{})};
+const rulesVersion=process.env.FUMBLEZ_CPU_TEST==='10'?15:process.env.FUMBLEZ_CPU_TEST==='9'?14:process.env.FUMBLEZ_CPU_TEST==='8'?13:process.env.FUMBLEZ_CPU_TEST==='7'?12:process.env.FUMBLEZ_CPU_TEST==='6'?11:process.env.FUMBLEZ_CPU_TEST==='5'?10:process.env.FUMBLEZ_CPU_TEST==='4'?9:process.env.FUMBLEZ_CPU_TEST==='3'?8:process.env.FUMBLEZ_CPU_TEST==='2'?7:process.env.FUMBLEZ_CPU_TEST==='1'?6:process.env.FUMBLEZ_PATCH_TEST==='1'?5:4;
 config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8798','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
@@ -67,7 +67,7 @@ try{
   for(const r of await Promise.all([req(),req()])){assert.equal(r.status,200);assert.equal(r.body.expect,80);assert.equal(r.body.patches.zar,2);}
   const bought=await good(vshop(owner,'exchange','bull_alt'));assert.equal(bought.body.chips,150);
   assert.deepEqual((await good(entry(owner,team))).body.team,team);
-  const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);assert.ok((await page.text()).includes(`data-fumblez-cpu-customization="${rulesVersion===14?9:8}"`));
+  const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);assert.ok((await page.text()).includes(`data-fumblez-cpu-customization="${rulesVersion===15?10:rulesVersion===14?9:8}"`));
   console.log('v'+rulesVersion+' real Worker: free unowned practice, locked arena, 50 CHIP/10 EXPECT, idempotent payment, checkpoint/replay and HTML marker passed.');
  }else{
  const basicWallet=({chips,owned,price})=>({chips,owned,price});
