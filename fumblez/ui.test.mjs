@@ -1011,11 +1011,11 @@ test('default cinematic playback holds each reveal and real Web Audio SE unlocks
    new MutationObserver(()=>{const n=document.querySelectorAll('#board .card-cell:not(.covered)').length;if(n!==count){count=n;window.revealTimes.push([n,performance.now()]);}}).observe(document.getElementById('board'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   });
   await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'2');
-   assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.5×','1×','2×']);
+  assert.equal(await page.locator('#speed').inputValue(),'4');
+   assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.25×','0.5×','1×','2×']);
   await page.waitForFunction(()=>window.revealTimes.some(([n])=>n===4),{},{timeout:10000});
   const times=await page.evaluate(()=>window.revealTimes);const one=times.find(([n])=>n===1),four=times.find(([n])=>n===4);
-  assert.ok(one&&four&&four[1]-one[1]>=850&&four[1]-one[1]<1900,'opening should breathe at standard speed');
+  assert.ok(one&&four&&four[1]-one[1]>=400&&four[1]-one[1]<1200,'opening should breathe at standard speed');
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
@@ -1024,16 +1024,16 @@ test('battle speed preference persists across reload and invalid stored speed de
  try{
   await page.goto(base+'/index.html');
   await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'2');
-  for(const v of ['1','4']){
+  assert.equal(await page.locator('#speed').inputValue(),'4');
+  for(const v of ['1','2','8']){
    await page.locator('#speed').selectOption(v);
    await page.reload();
    await page.locator('#start').click();
    assert.equal(await page.locator('#speed').inputValue(),v);
   }
-  await page.evaluate(()=>localStorage.setItem('fumblez.playback.speed.v1','invalid'));
+  await page.evaluate(()=>localStorage.setItem('fumblez.playback.speed.v2','invalid'));
   await page.reload();await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'2');
+  assert.equal(await page.locator('#speed').inputValue(),'4');
  }finally{await page.close();}
 });
 test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated cards turn over without board movement',async()=>{
@@ -1428,7 +1428,7 @@ test('v9 BARRIER announces reduction and remaining capacity on the activating ca
  assert.ok(seed);
  try{
   const template=await readFile(resolve(root,'index.html'),'utf8');
-  await page.addInitScript(({white,black,seed})=>{localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify({white,black}));localStorage.setItem('fumblez.playback.speed.v1','2');const orig=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?(a[0]=seed,a):orig(a);},{white,black,seed});
+  await page.addInitScript(({white,black,seed})=>{localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify({white,black}));localStorage.setItem('fumblez.playback.speed.v2','2');const orig=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?(a[0]=seed,a):orig(a);},{white,black,seed});
   await page.route(base+'/barrier-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="4">')}));
   await page.route('**/arena-api',r=>r.fulfill({json:r.request().postDataJSON().action==='fumblez-shop'?wallet:{top:[]}}));
   await page.goto(base+'/barrier-preview');await page.locator('#menuPatchShop').click();await page.locator('[data-shop-patch="barrier"]').waitFor({state:'visible'});await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();

@@ -31,14 +31,14 @@ function playMenuMusic(){bgm.startMenu(menuMusic,menuPosition);}
 function syncBgm(){bgm.setEnabled(bgmEnabled);$('bgmToggle').textContent=bgmEnabled?'BGM ON':'BGM OFF';$('bgmToggle').setAttribute('aria-pressed',String(bgmEnabled));}
 $('bgmToggle').onclick=()=>{bgmEnabled=!bgmEnabled;for(const store of [localBgmStore,sessionBgmStore])try{store.setItem(SHARED_BGM_KEY,bgmEnabled?'on':'off');break;}catch{}try{localBgmStore.setItem('fumblez.bgm',bgmEnabled?'on':'off');}catch{}syncBgm();};
 syncBgm();
-const speedSelect=$('speed'),speedKey='fumblez.playback.speed.v1';
-const speedOptions=[['1','0.5×'],['2','1×'],['4','2×']];
+const speedSelect=$('speed'),speedKey='fumblez.playback.speed.v2';
+const speedOptions=[['1','0.25×'],['2','0.5×'],['4','1×'],['8','2×']];
 for(const [value,label] of speedOptions){const option=[...speedSelect.options].find(o=>o.value===value);if(option)option.textContent=label;}
-let preferredSpeed='2';try{const stored=localStorage.getItem(speedKey);if(speedOptions.some(([value])=>value===stored))preferredSpeed=stored;}catch{}
+let preferredSpeed='4';try{const stored=localStorage.getItem(speedKey);if(speedOptions.some(([value])=>value===stored))preferredSpeed=stored;}catch{}
 speedSelect.value=preferredSpeed;
 speedSelect.addEventListener('change',()=>{if(speedOptions.some(([value])=>value===speedSelect.value))try{localStorage.setItem(speedKey,speedSelect.value);}catch{}});
 let watchPlaybackSpeed=1,watchPresentationVersion=1;
-const battleSpeed=()=>document.body.classList.contains('spectating')?watchPlaybackSpeed:Number(speedSelect.value)||2;
+const battleSpeed=()=>document.body.classList.contains('spectating')?watchPlaybackSpeed:Number(speedSelect.value)||4;
 const se=createBattleSe();
 let audioPageHidden=false;
 function syncForegroundAudio(){const foreground=!document.hidden&&!audioPageHidden;bgm.setForeground(foreground);se.setForeground(foreground);}
@@ -362,7 +362,8 @@ $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 let cpuInput=null;
 const patchNotices=new Map();
-function localFrameDelay(frame,speed=battleSpeed()){const fixed=FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
+const LOCAL_PATCH_HOLD_MS=1050;
+function localFrameDelay(frame,speed=battleSpeed()){const fixed=frame.event?.type==='patch'?LOCAL_PATCH_HOLD_MS:FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
 function patchDetail(e){return e.zar?'神はただ一人。 HP '+e.hp+' 完全復活':e.berserkStarted?'暴走！ 攻撃＋'+e.attack+' / SP＋'+e.sp:e.forcedExtra!==undefined?'追加ロール '+e.forcedExtra+'個強制':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
@@ -446,7 +447,7 @@ function renderCards(frame){
     if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
     else if(['patch','accel','rage-gain'].includes(e?.type)&&e.unit===u.id){
      clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=e.type==='accel'?'ACCEL！\nSP ＋2':e.type==='rage-gain'?'RAGE！\n攻撃 ＋'+e.gain:(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
-     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},800));
+     patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},e.type==='patch'&&!document.body.classList.contains('spectating')?LOCAL_PATCH_HOLD_MS:800));
     }
     c.cell.classList.remove('attack-lunge');
     if(e?.type==='attack'&&e.from===u.id&&frame.duration>0){
