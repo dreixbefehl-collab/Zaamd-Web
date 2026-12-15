@@ -2,7 +2,7 @@ import {normalizeDraft} from './arena-entry.mjs?v=20261214-r38';
 import {createBattleSe,frameSounds} from './se.mjs?v=20261214-r38';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261214-r38';
 import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261214-r38';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r38';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261214-r38';
 import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261214-r38';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
@@ -351,11 +351,11 @@ function resumeCheckpoint(pending){const valid=c=>c&&c.id===pending.id&&c.versio
 const formNames=['壱式','弐式','参式'];
 const cardPath=cardImage;
 function cardCell(u,kind){
- const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change'),ability=el('span','pilot-effect');change.hidden=true;ability.hidden=true;const patchNotice=el('span','patch-notice');patchNotice.hidden=true;
+ const cell=el('div','card-cell '+u.id.split(':')[0]),img=el('img'),missing=el('span','missing','原本カード未登録'),name=el('span','card-name'),hp=el('span','hp'),change=el('span','hp-change'),ability=el('span','pilot-effect');change.hidden=true;ability.hidden=true;const patchNotice=el('span','patch-notice');patchNotice.hidden=true;const combatInfo=el('span','combat-info');combatInfo.hidden=true;
  img.alt='';img.decoding='async';missing.hidden=true;img.addEventListener('error',()=>{img.hidden=true;missing.hidden=false;});
  img.addEventListener('load',()=>{img.hidden=false;missing.hidden=true;});
- cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change,patchNotice);else cell.append(ability);
- cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,ability,patchNotice,page:null});return cell;
+ cell.dataset.unit=u.id;cell.dataset.kind=kind;cell.append(img,missing,name);if(kind==='machine')cell.append(hp,change,patchNotice,combatInfo);else cell.append(ability);
+ cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,ability,patchNotice,combatInfo,page:null});return cell;
 }
 function setupBoard(){
  clearPatchNotices();cells=new Map();$('board').replaceChildren();
@@ -364,9 +364,10 @@ function setupBoard(){
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
  }
 }
+function visiblePilotSource(id){return Object.values(state.units).find(u=>!u.destroyed&&u.inheritedSource===id)?.id??id;}
 function pilotEffect(frame,id){
  const e=frame?.event;
- if(!e||e.source!==id||state.units[id]?.destroyed)return '';
+ if(!e||visiblePilotSource(e.source)!==id||state.units[id]?.destroyed)return '';
  if(e.type==='conversion')return '出目変換\n'+e.from+' → '+e.to;
  if(e.type==='heal')return 'HP回復\n+'+e.amount;
  if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+displayedDamage(state,e);
@@ -381,7 +382,7 @@ function renderCards(frame){
  const e=frame?.event,finished=frame?.kind==='finish'||frame?.kind==='silence';
  const pair=new Set(finished?[]:(state.duel??[]));
  const focus=new Set(pair);
- if(e){for(const id of [e.source,e.unit,e.target,e.from,e.to])if(typeof id==='string')focus.add(id);}
+ if(e){for(const id of [visiblePilotSource(e.source),e.unit,e.target,e.from,e.to])if(typeof id==='string')focus.add(id);}
  const roles=finished?[]:(e?.type==='damage'?[e.from,e.to]:(state.attackPair??state.duel??[]));
  const [attacker,target]=roles;
  for(const u of Object.values(state.units)){
@@ -401,10 +402,10 @@ function renderCards(frame){
    c.cell.classList.toggle('targeted',!u.destroyed&&target===u.id);
    c.cell.classList.toggle('flip-out',u.destroyed&&e?.type==='destroy'&&e.unit===u.id&&frame.duration>0);
    const pilotEvent=['conversion','ability','heal'].includes(e?.type);
-   c.cell.classList.toggle('active',!finished&&state.highlight===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
+   c.cell.classList.toggle('active',!finished&&(pilotEvent?visiblePilotSource(state.highlight):state.highlight)===u.id&&(pilotEvent?kind==='pilot':kind==='machine'));
    c.cell.classList.toggle('hit',e?.type==='damage'&&e.to===u.id&&(frame.kind==='impact'||!frame.impactPlayed)&&frame.duration>0);
    c.cell.classList.toggle('hp-loss',e?.type==='damage'&&e.to===u.id&&frame.kind==='event'&&kind==='machine');
-   const activating=pilotEvent&&e.source===u.id&&kind==='pilot'&&!u.destroyed;
+   const activating=pilotEvent&&visiblePilotSource(e.source)===u.id&&kind==='pilot'&&!u.destroyed;
    c.cell.classList.toggle('pilot-active',activating);
    c.cell.classList.remove('pilot-burst');
    if(activating&&['ability','conversion'].includes(e.type)&&frame.duration>0){
@@ -414,7 +415,7 @@ function renderCards(frame){
     // Explain the actual activated pilot, including effects shared with adjacent units.
     const effect=pilotEffect(frame,u.id);
     c.ability.hidden=!effect;
-    c.ability.textContent=effect;
+    c.ability.textContent=effect&&u.inheritedSource===e?.source?P[u.inherited]+'\n'+effect:effect;
     c.ability.dataset.tone=e?.type==='conversion'&&e.to===6?'bad':'good';
    }
    if(kind==='machine'){
@@ -439,7 +440,7 @@ function renderCards(frame){
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
     if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?e.hp:e.amount);
-    c.hp.textContent=shown?'HP '+u.hp:'　';c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+    c.hp.textContent=shown?'HP '+u.hp:'　';c.combatInfo.hidden=!state.modern||!shown||u.destroyed;c.combatInfo.textContent='SP '+displayedSpeed(state,u.id)+'　RAGE '+(u.rage??0);c.combatInfo.dataset.charged=String((u.rage??0)>0);c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -522,7 +523,7 @@ function statusText(f){
   if(e.fumble)return w+' 勝利（相手Fumble）';
   return w+' 勝利（'+(a?.length===b?.length?'合計が小さい':state.duelActions!==undefined?'ダイス個数が多い':'ダイス個数の相性')+'）';
  }
- case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
+ case 'sp-check':return (state.modern?'実効SP '+e.sp.join(' vs ')+' ｜ ':'')+(e.extra?'命中判定 '+e.extra+'個！ 6はFumble！':'命中判定不要');
  case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
  case 'accel':return unitName(e.unit)+'　ACCEL！ SP＋2（累計＋'+e.accel+'）';
  case 'rage-gain':return unitName(e.unit)+'　RAGE！ ＋'+e.gain+'（蓄積 '+e.rage+'）';
@@ -643,7 +644,7 @@ function begin(black,white,rankedSeed=null,pending=null){
  cpuInput=structuredClone(black);
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
  stop();recorded=false;se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;
- $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs);
+ $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs,pending?.rulesVersion??previewRules);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';syncBattleExit();$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
  revealed=new Set();setupBoard();
@@ -1287,7 +1288,7 @@ function startWatch(){
   clearInterval(clock);clock=setInterval(tick,250);tick();
  }
  function init(d){
-  configs=d.cards;profiles=d.profiles;state=initialPlayback(configs);revealed=d.phase==='intro'?new Set():null;setupBoard();render();
+  configs=d.cards;profiles=d.profiles;state=initialPlayback(configs,d.rulesVersion??1);revealed=d.phase==='intro'?new Set():null;setupBoard();render();
   const labels=document.querySelectorAll('.teams strong');labels[0].textContent=profiles.black.name+' / BLACK';labels[1].textContent=profiles.white.name+' / WHITE';
   $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');
   $('exit').textContent='ARENAへ';$('exit').onclick=()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();location.href=location.origin+'/arena';};
