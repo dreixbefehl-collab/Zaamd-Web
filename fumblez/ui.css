@@ -299,3 +299,6 @@ body:has(#fumblezMenu:not([hidden])) #app>header>a{display:none}
 .card-cell.zar-awakened{outline:2px solid #f8d26a;box-shadow:inset 0 0 12px #f8d26a80}.card-cell.zar-awakened:not(.hp-loss) .hp{color:#ffe397}
 /* Dark bronze on the light team card; retain gold on the dark team. */
 .card-cell.white.zar-awakened:not(.hp-loss) .hp{color:#624200;text-shadow:none}
+
+/* v13 battle statistics overlay: preserve the existing card and board dimensions. */
+.card-cell .combat-info{position:absolute;z-index:2;top:2px;left:2px;right:2px;background:#191720eb;color:#e8e7f4;border-radius:2px;font-size:clamp(9px,2.5vw,12px);line-height:1.2;padding:2px 1px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}.card-cell .combat-info[data-charged="true"]{color:#ffda8c}.card-cell.dead .combat-info,.card-cell.covered .combat-info{visibility:hidden}@media(max-height:450px) and (orientation:landscape){.card-cell .combat-info{font-size:9px;padding:1px}}
