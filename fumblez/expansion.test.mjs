@@ -1065,3 +1065,34 @@ test('v14 ZAR inherits donor action-order SP including ACCEL and AVENGER, legacy
  }
  assert.ok(seen>0&&accelerated>0&&legacy>0,'must witness accelerated donor and legacy awakening');
 });
+
+test('v15 BOOSTER forces checks on dice loss regardless of SP or Fumble, never on a win; v14 unchanged',async()=>{
+ const {patchDescription}=await import('./engine.mjs');
+ assert.match(patchDescription('booster',15),/SP差やFumbleに関係なく/);
+ assert.match(patchDescription('booster',14),/通常追加ロール/);
+ const white=['king','knight','emperor','guard'].map(machine=>({machine,patch:'booster',dice:[10,0,0]}));
+ const black=['general','king','emperor','guard'].map(machine=>({machine,dice:[0,0,10]}));
+ let lower=0,higher=0,equal=0,fumble=0,second=0,legacy=0;
+ for(let seed=1;seed<=200;seed++){
+  for(const rulesVersion of [14,15]){
+   const m=simulate(black,white,{seed,rulesVersion,whiteAllowPatches:true});
+   const used=new Map();let lastRoll=null;
+   for(let i=0;i<m.events.length;i++){
+    const e=m.events[i];
+    if(e.type==='duel')lastRoll=null;
+    if(e.type==='roll'&&!e.additional)lastRoll=e;
+    if(e.type!=='patch'||e.patch!=='booster'||e.forcedExtra===undefined)continue;
+    const n=used.get(e.unit)??0;assert.ok(n<2);assert.equal(e.forcedExtra,n?6:9);used.set(e.unit,n+1);
+    const check=m.events[i+1];assert.equal(check.type,'sp-check');assert.notEqual(check.winner,e.unit);assert.equal(check.extra,e.forcedExtra);
+    const k=check.units.indexOf(e.unit),gap=check.sp[k]-check.sp[1-k];
+    if(rulesVersion===14){assert.ok(gap>0);legacy++;continue;}
+    if(gap<0)lower++;else if(gap===0)equal++;else higher++;
+    if(n===1)second++;
+    if(lastRoll?.values?.[k]?.includes(6))fumble++;
+   }
+   if(rulesVersion===15){let state=initialPlayback(m.configs,15);for(const frame of frames(m,{reducedMotion:true,version:2}))state=applyFrame(state,frame);for(const u of Object.values(m.teams).flat())assert.equal(state.units[u.id].hp,u.hp);}
+  }
+  if(lower&&higher&&equal&&fumble&&second&&legacy)break;
+ }
+ assert.ok(lower&&higher&&equal&&second&&legacy,JSON.stringify({lower,higher,equal,fumble,second,legacy}));
+});
