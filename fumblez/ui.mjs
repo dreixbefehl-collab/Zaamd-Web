@@ -279,7 +279,7 @@ function patchEffectPicker(options,current,rulesVersion,onChoose){
    b.onclick=()=>{if(b.disabled||!open.isConnected||open.closest('[inert]'))return;dialog.close();onChoose(id);};
    list.append(b);
   }
-  if(rulesVersion>=14)dialog.append(el('p','custom-attack','詳しい発動条件はRULEのパッチ説明へ。'));
+  if(rulesVersion>=16)dialog.append(el('p','custom-attack','効果を選んで、実際の戦闘で試してみよう。'));else if(rulesVersion>=14)dialog.append(el('p','custom-attack','詳しい発動条件はRULEのパッチ説明へ。'));
   dialog.append(list);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
  };
  return open;
@@ -610,7 +610,49 @@ function render(frame){
  if(frame?.kind==='dice'||frame?.kind==='event'&&['conversion','duel'].includes(frame.event.type)||!frame)renderDice();
  if(frame){$('status').textContent=statusText(frame);$('status').classList.remove('watch-message');}
 }
-function stop(){clearPatchNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
+// Pause presentation only, never simulation or ranked playback.
+let battleGuide=null;
+const battleGuidePanel=el('section','battle-guide-panel');battleGuidePanel.id='battleGuidePanel';battleGuidePanel.hidden=true;battleGuidePanel.setAttribute('aria-label','戦闘ガイド');
+$('battle').querySelector('.controls').before(battleGuidePanel);
+function clearBattleGuide(){
+ battleGuide=null;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guided-battle');
+}
+function guideBattleMoment(f){
+ const e=f.event;
+ if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','白がきみの部隊、黒がCPU。戦闘は自動で進むよ。まずはダイスに注目！'];
+ if(f.kind!=='event')return null;
+ if(e.type==='judge'){
+  const rows=state.dice?.faces??[],a=rows[0],b=rows[1];if(!a||!b)return null;
+  const name=e.winner===null?'':unitName(e.units[e.winner]);const sum=x=>x.reduce((n,v)=>n+v,0);
+  if(e.winner===null)return ['draw','振り直し！',a.includes(6)&&b.includes(6)?'両方に6が出たので、もう一度振るよ。':'個数も合計も同じなので、もう一度振るよ。'];
+  if(e.fumble)return ['fumble','6が出た！',name+'の勝ち。6が出た側はダイス勝負に負けるよ。'];
+  if(a.length!==b.length)return ['count','ダイス勝負！','両方に6がなければ、多く振った方が勝つ。今回は'+name+'が攻撃のチャンスを得たよ。'];
+  return ['sum','同じ個数で勝負！','出目の合計は'+sum(a)+'と'+sum(b)+'。小さい方の'+name+'が勝ったよ。'];
+ }
+ if(e.type==='sp-check'&&e.extra>0)return ['speed','速い相手を狙う！','遅い側がダイス勝負に勝った時などは、追加でダイスを振る。6が出ると逆転することがあるよ。'];
+ if(e.type==='reversal')return ['reversal','逆転！',unitName(e.winner)+'が攻撃する側に変わったよ。'];
+ if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);return [e.critical>0?'critical':'attack',e.critical>0?'Critical！':'攻撃が当たった！',(e.critical>0?'1が出た分だけ攻撃が強くなったよ。':'')+'攻撃 '+power+' − 相手の防御 '+e.df+' ＝ '+e.amount+' ダメージ。'];}
+ if(e.type==='ability'||e.type==='conversion'){const source=e.source,unit=e.unit??e.target,neighbor=source&&unit&&source!==unit;return ['ability','パイロットの力！',String(P[e.pilot]??'パイロット')+'の能力が発動。'+(neighbor?'隣の仲間の能力も使えるんだ。':'機体は自分や上下の仲間の能力を使えるよ。')];}
+ if(e.type==='patch')return ['patch','パッチ発動！',(PATCHES[e.patch]?.name??'パッチ')+'：'+patchSummary(e.patch,previewRules)];
+ if(e.type==='form')return ['form','騎が変形した！','騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
+ if(e.type==='form-break')return ['break','形態が壊れた！','弐式・参式で通常攻撃のダメージを受けると壱式へ。壊れた形態は使えなくなる。ZARで覚醒すると復活するよ。'];
+ if(e.type==='accel')return ['accel','ACCEL！','通常攻撃でダメージを与えるとSP＋2。戦いながら速くなるよ。'];
+ if(e.type==='rage-gain')return ['rage','RAGE！','敵の能力などで減ったHPを、次の通常攻撃に上乗せできるよ。'];
+ if(e.type==='destroy')return ['destroy','機体が倒された！','HPが0になると撃破。相手の4機を倒せば勝利だよ。'];
+ return null;
+}
+function maybeBattleGuide(frame,t){
+ if(!battleGuide||battleGuide.count>=10)return false;
+ const note=guideBattleMoment(frame);if(!note||battleGuide.seen.has(note[0]))return false;
+ battleGuide.seen.add(note[0]);battleGuide.count++;
+ paused=true;clearTimeout(timer);se.stop();$('pause').disabled=true;$('pause').textContent='ガイド中';
+ const actions=el('div','battle-guide-actions'),resume=el('button','gold','つづける ›'),skip=el('button',null,'説明を終了');
+ resume.id='battleGuideContinue';skip.id='battleGuideSkip';resume.type=skip.type='button';
+ const proceed=end=>{if(t!==token||!iterator||!battleGuide)return;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();if(end){clearBattleGuide();}paused=false;$('pause').disabled=false;$('pause').textContent='一時停止';se.unlock();next(t);};
+ resume.onclick=()=>proceed(false);skip.onclick=()=>proceed(true);actions.append(skip,resume);
+ battleGuidePanel.dataset.moment=note[0];battleGuidePanel.replaceChildren(el('strong',null,'GUIDE　'+note[1]),el('p',null,note[2]),actions);battleGuidePanel.hidden=false;return true;
+}
+function stop(){clearBattleGuide();clearPatchNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
@@ -626,6 +668,7 @@ function next(t){
  if(frame.kind==='finish'){bgm.stop();if(menuMode==='streak')void settleStreak();
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
  if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;syncBattleExit();return;}
+ if(maybeBattleGuide(frame,t))return;
  const speed=battleSpeed();timer=setTimeout(()=>next(t),localFrameDelay(frame,speed));
 }
 function* fullPlayback(m,reduced){
@@ -635,7 +678,7 @@ function* fullPlayback(m,reduced){
   yield f;
  }
 }
-function begin(black,white,rankedSeed=null,pending=null){
+function begin(black,white,rankedSeed=null,pending=null,withGuide=false){
  const manual=manualCpuSetup&&menuMode==='cpu'&&rankedSeed===null;
  if(!manual)black=black.map(({customization,patch,...slot})=>slot);
  if(expansionEnabled&&menuMode==='cpu'){const allowed=availableCpuPilots();black=black.map(slot=>{if(!slot.pilot||allowed.includes(slot.pilot))return slot;const copy={...slot};delete copy.pilot;return copy;});}
@@ -643,7 +686,7 @@ function begin(black,white,rankedSeed=null,pending=null){
  try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:previewRules>=13?null:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,blackAutoCustomize:pending.rulesVersion>=6,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,blackAutoCustomize:previewRules>=6,blackManualSetup:manual,blackAllowCustomization:manual,blackAllowPatches:manual,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:previewRules>=13?ALL_PILOTS:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  cpuInput=structuredClone(black);
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
- stop();se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;
+ stop();se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;if(withGuide&&menuMode==='cpu'&&rankedSeed===null){battleGuide={seen:new Set(),count:0};$('battle').classList.add('guided-battle');}
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs,pending?(pending.rulesVersion??1):previewRules);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';syncBattleExit();$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
@@ -1166,7 +1209,7 @@ function openRuleGuide(area){
    nav.append(guideButton('guideBuild',previewRules>=16?'ガイドと一緒にパーティー編成をしてみる':'4機部隊を作る！',()=>{if(previewRules>=16){beginPartyGuide(area,render);return;}markGuideComplete();$('reference').hidden=true;if(referenceReturn==='editor'){$('editor').hidden=false;window.scrollTo(0,0);}else showEditor('cpu');},'gold'));
   }else nav.append(guideButton('guideNext','次へ ›',()=>{step++;render();},'gold'));
   panel.append(nav);if(previewRules>=16&&step<GUIDE_PAGES.length-1)panel.append(guideButton('guideParty','ガイドと一緒にパーティー編成をしてみる',()=>beginPartyGuide(area,render),'guide-secondary'));
-  panel.append(guideButton('guideDetails',previewRules>=16?'遊びながら覚える！':'詳しいルールを見る',()=>openDetailedRule(area),'guide-secondary'));
+  panel.append(guideButton('guideDetails',previewRules>=16?'ガイド付きで戦わせてみる！':'詳しいルールを見る',()=>openDetailedRule(area),'guide-secondary'));
   area.append(panel);window.scrollTo(0,0);
  }
  render();
@@ -1187,7 +1230,7 @@ async function finishPartyGuide(startBattle=false){
  partyGuide=null;delete drafts.guide;drafts.white=team;editing='white';
  for(const slot of team){rememberCustomization('white',slot.machine,slot.customization??null);if(slot.machine==='knight'){if(slot.forms)rememberDice('white',slot,'forms',slot.forms);for(let i=0;i<3;i++)if(slot.formDice?.[i])rememberDice('white',slot,'form'+i,slot.formDice[i]);}else if(slot.dice)rememberDice('white',slot,'dice',slot.dice);}
  markGuideComplete();$('reference').hidden=true;showEditor('cpu');save();
- if(startBattle)begin(drafts.black,drafts.white);
+ if(startBattle)begin(drafts.black,drafts.white,null,null,true);
 }
 function renderPartyGuide(){
  const g=partyGuide;if(!g)return;const {area,step}=g,team=drafts.guide;
@@ -1206,7 +1249,7 @@ function renderPartyGuide(){
   if(editorRules()>=5){panel.append(el('p','guide-message','パッチを装備すると特殊な力が使えるよ。好きな効果を選ぼう！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=patchEffectPicker(options,slot.patch,editorRules(),v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker);if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
   const more=el('details','party-combat');more.append(el('summary',null,'ダイスや攻撃対象も設定する（任意）'),el('p',null,'わからなければおまかせで大丈夫。'));const targets=[['','RANDOM（おまかせ）'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];more.append(field('攻撃対象',select(targets,slot.target?.join(','),v=>{slot.target=v?v.split(',').map(Number):null;})));if(slot.machine==='knight'){more.append(allocationEditor('変形配分',slot.forms,v=>{slot.forms=v;},['壱式','弐式','参式']));['壱式','弐式','参式'].forEach((name,j)=>more.append(allocationEditor(name+' ダイス配分',slot.formDice?.[j],v=>{slot.formDice??=[null,null,null];slot.formDice[j]=v;})));}else more.append(allocationEditor('ダイス配分',slot.dice,v=>{slot.dice=v;}));panel.append(more);
  }else{
-  panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','さあ、自分で作った部隊で戦わせてみよう！'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
+  panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','さあ、自分で作った部隊を戦わせてみよう！ 戦闘中にガイドが説明するよ。'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
  }
  if(g.error)panel.append(el('p','party-error',g.error));
  const nav=el('div','guide-nav');const prev=guideButton('partyPrev','戻る',()=>{g.error='';g.step--;renderPartyGuide();window.scrollTo(0,0);});prev.disabled=step===0||g.busy;nav.append(prev);
@@ -1214,75 +1257,12 @@ function renderPartyGuide(){
  if(step===8){const review=guideButton('partyReview','編成画面で確認する',()=>void finishPartyGuide(false),'guide-secondary');review.disabled=g.busy;panel.append(review);}
  const cancel=guideButton('partyCancel','編成せずに入門ガイドへ',cancelPartyGuide,'guide-secondary');cancel.disabled=g.busy;panel.append(cancel);area.append(panel);
 }
-// Current players learn one mechanic at a time. No long rulebook on the live rules version.
+// Learn by observing a real CPU battle, not a quiz.
 function openLearningHub(area){
- $('referenceTitle').textContent='遊んで覚えるFUMBLEZ';area.replaceChildren();
- const panel=el('section','guide-panel learn-hub');
- panel.append(el('h2','guide-title','何を覚えたい？'),el('p','guide-message','気になることから試してみよう！'));
- const topics=[
-  [3,'ダイス勝負','どっちが勝つ？'],[0,'カードの見方','HP・DF・SPを覚えよう'],[1,'パイロットの力','隣の仲間と連携しよう'],[5,'攻撃と防御','何ダメージになる？'],
-  [4,'速さと回避','速い機体の強み'],[6,'騎の変形','壊れた形態はどうなる？'],[2,'ダイスの配分','何個振るか決めよう'],[9,'ACCEL・RAGE','戦いながら強くなる！'],
-  [8,'パッチ','好きな効果を調べよう'],[10,'機体改造','自分好みに強化'],[7,'遊び方','どのモードで遊ぶ？'],[11,'カードの入手','CHIP・EXPECTの使い方']
- ];
- const grid=el('div','learn-topics');for(const [id,title,desc] of topics){const b=guideButton('learnTopic'+id,title,()=>openLearningTopic(area,id,title));b.append(el('small',null,desc));grid.append(b);}panel.append(grid,guideButton('ruleParty','ガイドと一緒にパーティー編成をしてみる',()=>beginPartyGuide(area,()=>openLearningHub(area)),'gold'),guideButton('guideRestart','‹ 入門ガイドへ',()=>openRuleGuide(area),'guide-secondary'));area.append(panel);window.scrollTo(0,0);
-}
-function openLearningTopic(area,id,title){
- const questions={
-  3:[
-   {q:'どちらが攻撃のチャンスを得る？',a:[2,3],b:[2,6],choices:['左','右','振り直し'],correct:0,why:'6はFumble（失敗）！ 6が出た右の負け。'},
-   {q:'今度はどっちが勝つ？',a:[6],b:[6,4],choices:['左','右','振り直し'],correct:2,why:'両方に6が出たら振り直し！'},
-   {q:'どちらも6が出なかった！',a:[2,4,5],b:[2,3],choices:['左','右','振り直し'],correct:0,why:'6がなければ、多く振った方が勝つ！'},
-   {q:'同じ個数ならどちらが勝つ？',a:[4,5],b:[2,3],choices:['左','右','振り直し'],correct:1,why:'同じ個数なら合計が小さい方が勝つ。右は5、左は9。'},
-   {q:'合計が同じになった！',a:[2,4],b:[3,3],choices:['左','右','振り直し'],correct:2,why:'個数も合計も同じなら振り直し！'},
-   {q:'1が2個！ 攻撃値はいくつ増える？',a:[1,1],choices:['＋50','＋100','＋200'],correct:1,why:'1はCritical！ 1個につき攻撃＋50。'}
-  ],
-  0:[{q:'HP・DF・SPのうち、0になると撃破されるのは？',choices:['HP','DF','SP'],correct:0,why:'HPは耐久力。DFは防御力、SPは速さ。'},{q:'相手の何機を倒せば勝利？',choices:['1機','2機','4機'],correct:2,why:'相手の4機をすべて倒せば勝利！ 戦闘は自動で進む。'}],
-  1:[{q:'中央の2機目は、最大何人のパイロットの能力を使える？',choices:['1人','2人','3人'],correct:2,why:'自分と上下の隣にいる仲間の3人分！ 端は通常2人分。'}],
-  2:[{q:'1個を5回、2個を3回、3個を2回。合計何回？',choices:['5回','10回','20回'],correct:1,why:'10回分の配分を決める。順番はシャッフルされるよ。'}],
-  4:[{q:'攻撃を仕掛ける時、SPが高いと何が有利？',choices:['先に行動しやすい','HPが増える'],correct:0,why:'SPが高いと先に動ける。速い相手には追加ダイスが必要な場合もある。'}],
-  5:[{q:'攻撃300、相手のDF100。通常攻撃が当たったら？',choices:['100ダメージ','200ダメージ','300ダメージ'],correct:1,why:'300−100＝200ダメージ！ HPを200減らす。'}],
-  6:[{q:'騎が弐式で通常攻撃のダメージを受けたら？',choices:['そのまま弐式','壱式に戻る'],correct:1,why:'壱式に戻り、弐式は使用不能。ZARの覚醒なら壊れた形態も復活する！'}],
-  9:[{q:'通常攻撃で相手にダメージを与えた！ ACCELで何が増える？',choices:['SP＋2','HP＋50'],correct:0,why:'ACCELはSP＋2！ 攻撃を当てるほど速くなる。'},{q:'敵の能力によるダメージでHPが減った。RAGEは？',choices:['次の攻撃を強化','その場でHP回復'],correct:0,why:'受けた能力ダメージなどを次の通常攻撃に上乗せする。'}],
-  10:[{q:'改造で攻撃値を50減らしたら、SPはいくつ増やせる？',choices:['＋1','＋5'],correct:0,why:'攻撃値50をSP＋1、HP＋50、DF＋50などに振り分けられる。'}],
-  7:[{q:'自分の部隊で連勝記録に挑むなら？',choices:['CPU BATTLE','WIN STREAK','TEAM EDIT'],correct:1,why:'WIN STREAK！ CPU BATTLEは練習、TEAM EDITはARENA出場用。'}],
-  11:[{q:'ARENA用の限定カードやパッチは何で交換する？',choices:['ゲーム内のCHIP・EXPECT','現金'],correct:0,why:'ゲーム内で獲得したCHIP・EXPECTで交換。現金は必要ないよ。'}]
- };
- const set=questions[id]??[];let step=0,answer=null,done=false,mode='quiz',fact=0,patch=null;
- const facts=ruleSections(previewRules)[id][1];
- const go=()=>openLearningHub(area);
- function render(){
-  $('referenceTitle').textContent=title;area.replaceChildren();
-  const p=el('section','guide-panel learn-panel');p.id='learnPanel';p.dataset.topic=String(id);
-  if(mode==='facts'){
-   const entries=(id===8&&patch?facts.filter(t=>t.startsWith(patch.replaceAll('_',' ').toUpperCase()+'：')||patch==='zar'&&t.startsWith('ZARの覚醒前')||patch==='booster'&&t.startsWith('BOOSTER：')||patch==='reboot'&&t.startsWith('REBOOTは通常')):facts).flatMap(t=>t.match(/[^。]+。?/g)||[t]);
-   p.append(el('h2','guide-title','もう少し詳しく'),el('p','learn-counter',(fact+1)+' / '+entries.length),el('p','guide-message learn-fact',entries[fact]??'カードの説明を確認しよう。'));
-   const nav=el('div','guide-nav'),prev=guideButton('learnFactPrev','戻る',()=>{fact--;render();});prev.disabled=fact===0;nav.append(prev,guideButton('learnFactNext',fact+1>=entries.length?'確認おわり':'次へ ›',()=>{if(fact+1>=entries.length){mode='quiz';}else fact++;render();},'gold'));p.append(nav);
-  }else if(id===8){
-   p.append(el('h2','guide-title','パッチを試そう！'),el('p','guide-message','機体に1枚装備できる特殊アイテム。気になるパッチを選んでね。'));
-   if(!patch){const grid=el('div','learn-topics');for(const key of patchIds(previewRules)){const b=guideButton('learnPatch-'+key,PATCHES[key].name,()=>{patch=key;render();});b.append(el('small',null,patchSummary(key,previewRules)));grid.append(b);}p.append(grid);}
-   else{p.append(el('h3','guide-title',PATCHES[patch].name),el('p','guide-message',patchSummary(patch,previewRules)),guideButton('learnMore','発動条件を確認する',()=>{mode='facts';fact=0;render();},'gold'),guideButton('learnOtherPatch','別のパッチを見る',()=>{patch=null;render();},'guide-secondary'));}
-  }else if(mode==='roll'){
-   p.append(el('h2','guide-title','ダイスを振ってみよう！'),el('p','guide-message','パイロットやパッチの効果なしで、ダイス勝負だけを体験。'));
-   const result=el('div','learn-roll-result'),counts=el('div','learn-choices');
-   for(const n of [1,2,3])counts.append(guideButton('learnRoll'+n,n+'個振る！',()=>{
-    const roll=k=>Array.from({length:k},()=>1+Math.floor(Math.random()*6)),a=roll(n),b=roll(2),af=a.includes(6),bf=b.includes(6),sum=x=>x.reduce((v,w)=>v+w,0),winner=af&&bf?0:af?-1:bf?1:a.length!==b.length?Math.sign(a.length-b.length):Math.sign(sum(b)-sum(a));result.replaceChildren();const row=el('div','rule-versus');row.append(ruleDice(a),el('span','rule-vs','VS'),ruleDice(b));result.append(row,el('strong','learn-feedback',winner===0?'振り直し！':winner===1?'きみの勝ち！':'CPUの勝ち！'),el('p','guide-message',winner===0?'もう一度振ってみよう。':winner===1?'攻撃のチャンス！ Critical＋'+(a.filter(x=>x===1).length*50):'次は何個振る？'));
-   },'gold'));p.append(el('p','learn-counter','左：きみ　右：CPU（2個）'),counts,result);
-  }else if(done){
-   p.append(el('h2','guide-title','クリア！'),el('p','guide-message','覚えたことを実戦で試してみよう！'));
-   if(id===3)p.append(guideButton('learnFreeRoll','自由にダイスを振る！',()=>{mode='roll';render();},'gold'));
-   p.append(guideButton('learnRetry','もう一度チャレンジ',()=>{step=0;answer=null;done=false;render();},'guide-secondary'));
-  }else{
-   const q=set[step];p.append(el('p','learn-counter',(step+1)+' / '+set.length),el('h2','guide-title',q.q));
-   if(q.a){const row=el('div','rule-versus learn-dice');row.append(ruleDice(q.a));if(q.b)row.append(el('span','rule-vs','VS'),ruleDice(q.b));p.append(row);}
-   if(id===1){const row=el('div','rule-pair');for(const m of ['king','knight','guard','officer'])row.append(ruleCard('machine',m));p.append(row);}
-   if(id===6){const row=el('div','rule-pair');row.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight'));p.append(row);}
-   const choices=el('div','learn-choices');q.choices.forEach((c,i)=>{const b=guideButton('learnAnswer'+i,c,()=>{answer=i;render();});b.disabled=answer===q.correct;b.dataset.answer=answer===i?(i===q.correct?'correct':'wrong'):'';choices.append(b);});p.append(choices);
-   if(answer!==null){p.append(el('p','learn-feedback',answer===q.correct?'正解！ '+q.why:'もう一度考えてみよう！'));if(answer===q.correct)p.append(guideButton('learnNext',step+1===set.length?'クリア！':'次の問題 ›',()=>{answer=null;step++;done=step===set.length;render();},'gold'));}
-  }
-  if(mode!=='facts'&&id!==8)p.append(guideButton('learnMore','気になる条件を確認する',()=>{mode='facts';fact=0;render();},'guide-secondary'));
-  p.append(guideButton('learnHome','‹ 学びたいことを選ぶ',go,'guide-secondary'),guideButton('learnParty','ガイドと一緒にパーティー編成をしてみる',()=>beginPartyGuide(area,()=>openLearningTopic(area,id,title)),'guide-secondary'));area.append(p);window.scrollTo(0,0);
- }
- render();
+ $('referenceTitle').textContent='ガイド付き戦闘';area.replaceChildren();
+ const panel=el('section','guide-panel');
+ panel.append(el('h2','guide-title','好きな部隊を戦わせてみよう！'),el('p','guide-message','カードを選んで戦闘開始！ 戦闘中、ガイドが大事な場面で説明するよ。'),guideButton('ruleParty','ガイドと一緒に部隊をつくる！',()=>beginPartyGuide(area,()=>openLearningHub(area)),'gold'),guideButton('guideRestart','‹ 入門ガイドへ',()=>openRuleGuide(area),'guide-secondary'));
+ area.append(panel);window.scrollTo(0,0);
 }
 function openDetailedRule(area){
  if(previewRules>=16){openLearningHub(area);return;}
@@ -1329,7 +1309,7 @@ function openMenuGuide(area){
  ...(streakEnabled?[['WIN STREAK','連勝記録に挑戦',previewRules>=13?'全カード・パッチを自由に使い、固定編成でランダムCPUと連戦。最高連勝と編成は保存されます。編成変更で連勝終了。':'自分の編成を固定し、毎回ランダムなCPUと連戦。最高連勝はランキングに載り、その時の編成も保存されます。編成を変えると現在の連勝は終了します。','中断した対戦は途中から再開できます。',()=>showEditor('streak')]]:[]),
  ['TEAM EDIT','アリーナに出場する準備',previewRules>=13?'ARENA出撃用チームを作る場所。練習や最高連勝の編成をコピーできるが、限定カード・パッチは所持数の範囲で登録できます。':'自分の出撃チームを作る場所。編成は自動保存されます。CPU BATTLEの自分の編成や、最高連勝時の編成もコピーできます。','① 編成を作る → ② 出撃準備をON → ③ オンライン中に抽選で出場',()=>showEditor('team')],
  ['ARENA','試合を観戦・勝敗予想','出撃準備ONの登録者が2人以上、サイトに5人以上がオンラインなどの開催条件が揃うと、登録チーム同士が自動対戦します。出場者も操作不要。観戦だけでも楽しめます。','勝敗予想・NICEでの応援も可能。開催状況はARENAで確認。',()=>location.assign($('menuArena').href)],
- ['RULE','ゲームのルールを学ぶ',previewRules>=16?'ダイス勝負や機体の能力をクイズで楽しく覚えよう！':'カードの組み合わせやダイスの相性を図で確認。初めて遊ぶ人にもおすすめ。',previewRules>=16?'入門ガイドと体験型の練習があります。':'入門ガイドと詳しいルールがあります。',()=>openReference('rule')],
+ ['RULE','ゲームのルールを学ぶ',previewRules>=16?'実際の戦闘を見ながら、ダイス勝負や機体の能力を覚えよう！':'カードの組み合わせやダイスの相性を図で確認。初めて遊ぶ人にもおすすめ。',previewRules>=16?'部隊を作って、戦闘中のガイドで学べます。':'入門ガイドと詳しいルールがあります。',()=>openReference('rule')],
  ['CARD LIST','カードの能力を調べる',(expansionEnabled?'全47枚':'全22枚')+'のカード画像を拡大して確認。機体やパイロットの能力を比較できます。','編成に迷ったらチェック！',()=>openReference('cards')],
  ...(expansionEnabled&&entryEnabled?[['CARD SHOP','限定カードを交換','所持CHIPで限定パイロットを交換できます。',previewRules>=13?'交換は50 CHIPまたは10 EXPECT。TEAM EDITの登録に必要です。':'交換済みカードは自分の編成で使えます。',()=>openReference('shop')]]:[])
  ];
