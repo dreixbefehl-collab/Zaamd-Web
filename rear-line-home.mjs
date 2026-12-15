@@ -48,6 +48,14 @@ export function rearHomeBack(html,requestUrl){
 // Render the authenticated viewer's next-clear reward from the existing presence response.
 // Never mint tickets, use another player's data, or guess a level when offline.
 export const missionRewardPreviewScript=String.raw`<script>(()=>{const labels=[...document.querySelectorAll('[data-mission-reward]')],prefix='登録者獲得チップ：';const reset=()=>{for(const label of labels)label.textContent=prefix+'確認中…'};reset();window.zaamdMissionRewardPreview=data=>{if(data?.guest===true){for(const label of labels)label.textContent=prefix+'ログイン後に表示';return}if(data?.guest!==false||!data.missionRewards)return;for(const label of labels){const id=label.dataset.missionReward,base=['mission07','mission08','mission08win'].includes(id)?5:4,amount=data.missionRewards[id];label.textContent=prefix+(Number.isInteger(amount)&&amount>=0&&amount<=base*5&&amount%base===0?(amount===0?'全Lv.初回報酬獲得済み':amount+' CHIP'):'確認できません')}};window.addEventListener('pageshow',e=>{if(e.persisted)reset()});})();</script>`;
+export function withTrainingNotice(html){
+ const nav='<nav aria-label="公開予定のコンテンツ">';
+ if(!html.includes(nav)||html.includes('id="homeTrainingNotice"'))return html;
+ const notice='<button id="homeTrainingNotice" class="first-play-notice" type="button" hidden><strong>ツァームド TRAINING</strong><span>ガイドに沿って基本操作を覚えよう！ ›</span></button>';
+ const style='<style>.first-play-notice{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;min-width:0;box-sizing:border-box;margin:2px 0;padding:9px 12px;border:1px solid #bca16b;border-radius:7px;background:#272532;color:#f4dba4;text-align:left;text-decoration:none;font:inherit;cursor:pointer}.first-play-notice strong{font-size:12px;letter-spacing:.05em}.first-play-notice span{font-size:13px;font-weight:bold}.first-play-notice[hidden]{display:none!important}</style>';
+ const script='<script>(()=>{const notice=document.getElementById("homeTrainingNotice"),start=document.getElementById("trStart"),open=document.getElementById("trOpen"),key="zaamd-web.training-guide.seen.v1";if(!notice||!start||!open)return;let opened=false;const sync=()=>{let seen=opened;for(const name of ["localStorage","sessionStorage"])try{const store=window[name];if(store.getItem(key)==="1"||store.getItem("zaamd-web.progress.v1.training")==="1")seen=true;}catch{}notice.hidden=seen;};const remember=()=>{opened=true;for(const name of ["localStorage","sessionStorage"])try{window[name].setItem(key,"1");}catch{}sync();};start.addEventListener("click",remember);notice.addEventListener("click",()=>{open.click();start.click();});window.addEventListener("pageshow",sync);window.addEventListener("storage",sync);sync();})();</script>';
+ return html.replace(nav,nav+notice).replace('</head>',style+'</head>').replace('</body>',script+'</body>');
+}
 export function rearHomePage(html,requestUrl,soundHtml){
  const url=new URL(requestUrl),origin=url.origin;
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';
@@ -62,5 +70,5 @@ export function rearHomePage(html,requestUrl,soundHtml){
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
- return previewNavigation(withCompactLearning(withCharacterGuide(withHomeMenuGuide(withRearMusic(page,soundHtml))),'training'),origin).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ return withTrainingNotice(previewNavigation(withCompactLearning(withCharacterGuide(withHomeMenuGuide(withRearMusic(page,soundHtml))),'training'),origin)).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
 }

@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r47';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r47';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r47';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r47';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r47';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r47';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r48';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r48';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r48';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r48';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r48';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r48';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r47';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r48';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r47';
+document.documentElement.dataset.fumblezUi='20261215-r48';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -1097,7 +1097,9 @@ const GUIDE_PAGES=[
 ];
 const guideKey=previewRules>=13?'fumblez.guide.completed.v13':'fumblez.guide.completed.v1';
 let guideCompleted=false;try{guideCompleted=localStorage.getItem(guideKey)==='1';}catch{}
-const guideHint=el('button','guide-hint',previewRules>=16?'まずはお気に入りの機体とパイロットを選ぼう！ ›':'まずはルールを見てみよう！　RULE ›');
+const partySeenKey='fumblez.party-guide.seen.v1';let partySeen=false;for(const name of ['localStorage','sessionStorage'])try{if(window[name].getItem(partySeenKey)==='1')partySeen=true;}catch{}
+function markPartySeen(){partySeen=true;guideHint.hidden=true;for(const name of ['localStorage','sessionStorage'])try{window[name].setItem(partySeenKey,'1');}catch{}}
+const guideHint=el('button','guide-hint',previewRules>=16?'ガイドと一緒に部隊をつくる！ ›':'まずはルールを見てみよう！　RULE ›');
 guideHint.id='ruleGuideHint';guideHint.type='button';guideHint.onclick=()=>{openReference('rule');if(previewRules>=16)beginPartyGuide($('referenceContent'),()=>openRuleGuide($('referenceContent')));};
 $('fumblezMenu').insertBefore(guideHint,$('fumblezMenu').querySelector('.fumblez-menu'));
 function markGuideComplete(){guideCompleted=true;guideHint.hidden=true;try{localStorage.setItem(guideKey,'1');}catch{}}
@@ -1171,7 +1173,7 @@ function openRuleGuide(area){
 }
 function beginPartyGuide(area,returnToRule){
  if(partyGuide||previewRules<16)return;
- partyGuide={area,returnToRule,previousEditing:editing,step:0,busy:false,error:''};drafts.guide=blank();editing='guide';renderPartyGuide();window.scrollTo(0,0);
+ markPartySeen();partyGuide={area,returnToRule,previousEditing:editing,step:0,busy:false,error:''};drafts.guide=blank();editing='guide';renderPartyGuide();window.scrollTo(0,0);
 }
 function cancelPartyGuide(){
  if(!partyGuide||partyGuide.busy)return;const g=partyGuide;partyGuide=null;delete drafts.guide;editing=g.previousEditing;$('referenceBack').textContent=referenceReturn==='menu'?'MENUへ':'編成へ戻る';g.returnToRule();
@@ -1298,7 +1300,7 @@ $('openCards').onclick=()=>openReference('cards');
 $('referenceBack').onclick=()=>{if(partyGuide){cancelPartyGuide();return;}$('reference').hidden=true;if(referenceReturn==='menu')showMenu();else{$('editor').hidden=false;renderEditor();}window.scrollTo(0,0);};
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
-function showMenu(){void loadStreakRanking();void readShop();guideHint.hidden=guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
+function showMenu(){void loadStreakRanking();void readShop();guideHint.hidden=previewRules>=16?partySeen:guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
 function showEditor(mode){void readShop();menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
 async function leaveEditor(destination){
  if(leavingTeam||streakBusy)return;
@@ -1312,7 +1314,7 @@ async function leaveEditor(destination){
 $('menuBack').onclick=()=>void leaveEditor('menu');$('menuCpu').onclick=()=>showEditor('cpu');$('menuTeam').onclick=()=>showEditor('team');// Assets may arrive before the new Worker HTML. The previous template has no GUIDE button.
 if(!$('menuGuide')){const b=el('button');b.id='menuGuide';b.type='button';b.append(el('strong',null,'GUIDE'),el('span',null,'各メニューの使い方・出撃準備'));$('menuRule').before(b);}
 $('menuGuide').onclick=()=>openReference('menu-guide');$('menuRule').onclick=()=>openReference('rule');$('menuCards').onclick=()=>openReference('cards');$('menuArena').href=location.origin+'/arena';
-if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMenuMusic();}else if(entryEnabled)showEditor('team');}
+if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMenuMusic();if(previewRules>=16&&new URLSearchParams(location.search).get('guide')==='party'){const url=new URL(location.href);url.searchParams.delete('guide');try{history.replaceState(null,'',url.pathname+url.search+url.hash);}catch{}guideHint.click();}}else if(entryEnabled)showEditor('team');}
  // Mobile browsers may block autoplay on a new document. Retry on the first
  // permitted interaction without resetting the track or fighting battle audio.
  document.addEventListener('click',e=>{if(menuEnabled&&!watchMode&&!document.body.classList.contains('battling')&&!e.target.closest('#bgmToggle,#start'))bgm.resume();});
