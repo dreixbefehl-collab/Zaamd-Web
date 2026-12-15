@@ -885,10 +885,11 @@ test('v13 free practice and owned arena entry, shop prices and old pending prote
  const old={team:oldTeam,rulesVersion:12,best:7,bestTeam:oldTeam,bestRulesVersion:12,current:4,last:null,cpuAllowedPilots:pool,pending:{id:'old',seed:12,winner:'white',rulesVersion:12,cpuAllowedPilots:pool,checkpoint:{cursor:5,reduced:true,version:2}}};
  map.set(streakKey(p.id),structuredClone(old));const next=await call('next');assert.equal(next.body.pending.id,'old');assert.deepEqual(map.get(streakKey(p.id)),old);
  const buy=(mode,card,extra={},versioned=true)=>cardShopRequest(tx,'players',players,p,{action:'fumblez-shop',mode,card,...extra,...(versioned?{clientRulesVersion:13}:{})},{patches:true,rulesVersion:13});
- assert.equal(cardWallet(p,{rulesVersion:13}).price,50);
+ assert.equal(cardWallet(p,{rulesVersion:13}).price,50);assert.equal(cardWallet(p,{rulesVersion:13}).expectPrice,10);assert.equal(cardWallet(p,{rulesVersion:13}).patchExpectPrice,10);
+ p.expect=9;assert.equal((await buy('exchange','kur',{currency:'EXPECT'})).status,409);assert.equal(p.expect,9);assert.equal((await buy('patch-exchange','zar',{expectedCount:0,free:false,currency:'EXPECT'})).status,409);assert.equal(p.expect,9);p.expect=100;
  assert.equal((await buy('exchange','kur',{currency:'EXPECT'},false)).status,409);assert.equal(p.expect,100);
- assert.equal((await buy('exchange','kur',{currency:'EXPECT'})).status,200);assert.equal(p.expect,75);
- assert.equal((await buy('patch-exchange','zar',{expectedCount:0,free:false,currency:'EXPECT'})).status,200);assert.equal(p.expect,50);
+ assert.equal((await buy('exchange','kur',{currency:'EXPECT'})).status,200);assert.equal(p.expect,90);
+ assert.equal((await buy('patch-exchange','zar',{expectedCount:0,free:false,currency:'EXPECT'})).status,200);assert.equal(p.expect,80);
  assert.equal((await buy('patch-exchange','zar',{expectedCount:1,free:false,currency:'CHIP'})).status,200);assert.equal(p.chips,150);
  assert.equal((await entry()).status,200);
 });

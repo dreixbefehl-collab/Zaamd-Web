@@ -1495,7 +1495,7 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
  const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'}),errors=[],requests=[];
  page.on('pageerror',e=>errors.push(e.message));
  const {patchIds}=await import('./engine.mjs');
- const wallet={chips:0,expect:25,owned:[],price:50,expectPrice:25,patchExpectPrice:25,patches:Object.fromEntries(patchIds(13).map(id=>[id,0])),freePatches:0,patchPrice:50};
+ const wallet={chips:0,expect:10,owned:[],price:50,expectPrice:10,patchExpectPrice:10,patches:Object.fromEntries(patchIds(13).map(id=>[id,0])),freePatches:0,patchPrice:50};
  try{
   const template=await readFile(resolve(root,'index.html'),'utf8');
   await page.route(base+'/v13-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="8">')}));
@@ -1508,7 +1508,10 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
   assert.match(await page.locator('#referenceContent').textContent(),/RAGE/);
   await page.locator('#referenceBack').click();await page.locator('#menuShop').click();
   await page.locator('[data-shop-card-expect="kur"]').waitFor({state:'visible'});
-  assert.match(await page.locator('[data-shop-card-expect="kur"]').textContent(),/25 EXPECT/);
+  assert.match(await page.locator('[data-shop-card-expect="kur"]').textContent(),/10 EXPECT/);
+  assert.ok(await page.locator('[data-shop-card-expect="kur"]').isEnabled());
+  assert.match(await page.locator('[data-shop-patch-expect="zar"]').textContent(),/10 EXPECT/);
+  assert.ok(await page.locator('[data-shop-patch-expect="zar"]').isEnabled());
   await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
   const slot=()=>page.locator('#slots .slot').first();
   await slot().locator('select').first().selectOption('king');

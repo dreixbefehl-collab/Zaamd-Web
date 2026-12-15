@@ -50,7 +50,7 @@ try{
  if(rulesVersion===13){
   const vshop=(cookie,mode,card,extra={})=>shop(cookie,mode,card,{...extra,...(mode==='read'?{}:{clientRulesVersion:13})});
   const wallet=(await good(vshop(owner,'read'))).body;
-  assert.equal(wallet.price,50);assert.equal(wallet.expectPrice,25);assert.equal(wallet.patchExpectPrice,25);
+  assert.equal(wallet.price,50);assert.equal(wallet.expectPrice,10);assert.equal(wallet.patchExpectPrice,10);
   assert.equal((await shop(owner,'exchange','kur',{currency:'EXPECT'})).body.error,'upgrade_required');
   const team=[{machine:'king',pilot:'kur',patch:'zar',customization:{attack:[-50,0,0],hp:0,sp:1,df:0}},{},{},{}];
   assert.equal((await entry(other,team)).body.error,'unowned_pilot');
@@ -61,14 +61,14 @@ try{
   assert.deepEqual((await good(streak(other,'next'))).body,checkpoint);
   const settled=(await good(streak(other,'finish',{id:free.pending.id}))).body;assert.equal(settled.last.winner,replay.winner);
   await good(streak(other,'end'));assert.equal((await good(vshop(other,'read'))).body.chips,0);
-  const cards=await Promise.all([vshop(owner,'exchange','kur',{currency:'EXPECT'}),vshop(owner,'exchange','kur',{currency:'EXPECT'})]);for(const r of cards){assert.equal(r.status,200);assert.equal(r.body.expect,75);}
+  const cards=await Promise.all([vshop(owner,'exchange','kur',{currency:'EXPECT'}),vshop(owner,'exchange','kur',{currency:'EXPECT'})]);for(const r of cards){assert.equal(r.status,200);assert.equal(r.body.expect,90);}
   for(const card of ['zar','booster','barrier','reboot'])await good(vshop(owner,'patch-exchange',card,{expectedCount:0,free:true}));
   const req=()=>vshop(owner,'patch-exchange','zar',{expectedCount:1,free:false,currency:'EXPECT'});
-  for(const r of await Promise.all([req(),req()])){assert.equal(r.status,200);assert.equal(r.body.expect,50);assert.equal(r.body.patches.zar,2);}
+  for(const r of await Promise.all([req(),req()])){assert.equal(r.status,200);assert.equal(r.body.expect,80);assert.equal(r.body.patches.zar,2);}
   const bought=await good(vshop(owner,'exchange','bull_alt'));assert.equal(bought.body.chips,150);
   assert.deepEqual((await good(entry(owner,team))).body.team,team);
   const page=await fetch(base+'/fumblez',{headers:{Cookie:owner}});assert.equal(page.status,200);assert.match(await page.text(),/data-fumblez-cpu-customization="8"/);
-  console.log('v13 real Worker: free unowned practice, locked arena, 50 CHIP/25 EXPECT, idempotent payment, checkpoint/replay and HTML marker passed.');
+  console.log('v13 real Worker: free unowned practice, locked arena, 50 CHIP/10 EXPECT, idempotent payment, checkpoint/replay and HTML marker passed.');
  }else{
  const basicWallet=({chips,owned,price})=>({chips,owned,price});
  assert.deepEqual(basicWallet((await good(shop(owner,'read'))).body),{chips:200,owned:[],price:100});

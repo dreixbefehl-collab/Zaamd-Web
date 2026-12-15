@@ -1,11 +1,10 @@
 // Account-owned pilot unlocks. Kept separate from profile icon ownership.
 import {LOCKED_PILOTS,patchIds,PATCH_PRICE,PATCH_LIMIT,PATCH_FREE} from './engine.mjs';
 import {ownedCards,ownedPatches,freePatchesRemaining} from './card-access.mjs';
-import {chipFields,expectBalance,spendShopPrice,validShopCurrency} from '../player-account.mjs';
+import {chipFields,expectBalance,expectPrice,spendShopPrice,validShopCurrency} from '../player-account.mjs';
 export const CARD_PRICE=100;
 export const cardPrice=rulesVersion=>rulesVersion>=13?50:CARD_PRICE;
-const pay=(player,price,currency,rulesVersion)=>{if(rulesVersion<13||currency!=='EXPECT')return spendShopPrice(player,price,currency);const balance=expectBalance(player),cost=25;if(balance<cost)return 'insufficient_expect';player.expect=balance-cost;return null;};
-export function cardWallet(player,{patches=false,rulesVersion=5}={}){return {chips:chipFields(player??{}).chips,expect:expectBalance(player),owned:ownedCards(player),price:cardPrice(rulesVersion),...(rulesVersion>=13?{expectPrice:25,patchExpectPrice:25}:{}),...(patches?{patches:Object.fromEntries(patchIds(rulesVersion).map(id=>[id,ownedPatches(player)[id]])),patchPrice:PATCH_PRICE,freePatches:freePatchesRemaining(player)}:{})};}
+export function cardWallet(player,{patches=false,rulesVersion=5}={}){return {chips:chipFields(player??{}).chips,expect:expectBalance(player),owned:ownedCards(player),price:cardPrice(rulesVersion),...(rulesVersion>=13?{expectPrice:expectPrice(cardPrice(rulesVersion)),patchExpectPrice:expectPrice(PATCH_PRICE)}:{}),...(patches?{patches:Object.fromEntries(patchIds(rulesVersion).map(id=>[id,ownedPatches(player)[id]])),patchPrice:PATCH_PRICE,freePatches:freePatchesRemaining(player)}:{})};}
 // Call only inside the account storage transaction, never using client balance.
 export async function cardShopRequest(tx,playerKey,players,actor,input,{patches=false,rulesVersion=5}={}){
  const fail=(status,error)=>({status,body:{error}}),ok=p=>({status:200,body:cardWallet(p,{patches,rulesVersion})});
@@ -25,14 +24,14 @@ export async function cardShopRequest(tx,playerKey,players,actor,input,{patches=
   if(count!==input.expectedCount)return count>input.expectedCount?ok(player):fail(409,'wallet_changed');
   if(count>=PATCH_LIMIT)return fail(409,'patch_limit');
   if(input.free){if(wallet.freePatches<=0)return fail(409,'free_patches_used');player.fumblezFreePatchesUsed=PATCH_FREE-wallet.freePatches+1;}
-  else{if(wallet.freePatches>0)return fail(409,'use_free_patches_first');const error=pay(player,PATCH_PRICE,currency,rulesVersion);if(error)return fail(409,error);}
+  else{if(wallet.freePatches>0)return fail(409,'use_free_patches_first');const error=spendShopPrice(player,PATCH_PRICE,currency);if(error)return fail(409,error);}
   player.ownedFumblezPatches={...ownedPatches(player),[input.card]:count+1};
   await tx.put(playerKey,players);return ok(player);
  }
  if(!LOCKED_PILOTS.includes(input.card))return fail(400,'invalid_card');
  const wallet=cardWallet(player);
  if(wallet.owned.includes(input.card))return ok(player);
- const error=pay(player,cardPrice(rulesVersion),currency,rulesVersion);if(error)return fail(409,error);
+ const error=spendShopPrice(player,cardPrice(rulesVersion),currency);if(error)return fail(409,error);
  player.ownedFumblezCards=[...wallet.owned,input.card];
  await tx.put(playerKey,players);
  return ok(player);
