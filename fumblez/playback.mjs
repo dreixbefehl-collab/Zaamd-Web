@@ -19,11 +19,11 @@ export const PRESENTATION_VERSION=2; // local playback/checkpoints remain unchan
 export const ARENA_PRESENTATION_VERSION=3;
 const cinematicVersion=version=>version===2||version===3;
 export const introDuration=version=>cinematicVersion(version)?9100:INTRO_DURATION_MS;
-export const FIXED_EFFECT_MS=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900});
+export const FIXED_EFFECT_MS=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900,accel:650,'rage-gain':650});
 // Archived broadcasts retain their original timing. New ones use normal local effect holds.
 export const arenaFrameDelay=(frame,speed,version)=>version===3&&frame.duration>0&&FIXED_EFFECT_MS[frame.event?.type]!==undefined?FIXED_EFFECT_MS[frame.event.type]:frame.duration/speed;
-const cinematic={duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,patch:1200,damage:1000,destroy:1800,heal:1300,reversal:2300};
-const legacy={duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,patch:320,damage:280,destroy:420,heal:240,reversal:500};
+const cinematic={accel:900,'rage-gain':900,'rage-spend':0,duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,patch:1200,damage:1000,destroy:1800,heal:1300,reversal:2300};
+const legacy={accel:300,'rage-gain':300,'rage-spend':0,duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,patch:320,damage:280,destroy:420,heal:240,reversal:500};
 export function* openingFrames({reducedMotion=false,version=1}={}){
  const slow=cinematicVersion(version),hold=n=>reducedMotion?0:n;
  for(const side of ['white','black']){
@@ -120,7 +120,10 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[]}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,zarSp:e.sp,zarAttack:e.attack}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+ case 'rage-gain':
+ case 'rage-spend':return {...next,units:update(e.unit,{rage:e.rage}),highlight:e.unit};
+ case 'accel':return {...next,units:update(e.unit,{accel:e.accel}),highlight:e.unit};
  case 'ability':{
    const old=state.combatStats?.[e.unit],i=state.dice?.units.indexOf(e.unit);
    if(e.pilot==='arts'&&old&&i>=0){
@@ -132,7 +135,7 @@ export function applyFrame(state,frame) {
   case 'judge':return {...next,attackPair:e.winner===null?state.duel:[e.units[e.winner],e.units[1-e.winner]]};
   case 'sp-check':return {...next,attackPair:[e.winner,e.units.find(id=>id!==e.winner)]};
   case 'attack':{
-   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0),atk:e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
+   const combatStats={...state.combatStats,[e.from]:{...state.combatStats?.[e.from],base:e.base,bonus:e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0),atk:e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0)},[e.to]:{...state.combatStats?.[e.to],df:e.df}};
    return {...next,combatStats,lastAttack:e,attackPair:[e.from,e.to],highlight:e.from};
   }
   case 'damage':return {...next,units:update(e.to,{hp:e.hp}),highlight:e.to};
