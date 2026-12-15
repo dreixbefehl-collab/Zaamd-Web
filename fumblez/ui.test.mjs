@@ -1490,3 +1490,56 @@ test('v11 ZAR shop visibility, ownership and manual CPU selection respect the re
   assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fixed battle readouts',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'}),errors=[],requests=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const {patchIds}=await import('./engine.mjs');
+ const wallet={chips:0,expect:25,owned:[],price:50,expectPrice:25,patchExpectPrice:25,patches:Object.fromEntries(patchIds(13).map(id=>[id,0])),freePatches:0,patchPrice:50};
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/v13-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="8">')}));
+  await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();requests.push(q);return r.fulfill({json:q.action==='fumblez-shop'?wallet:q.action==='fumblez-entry'?{version:1,ready:false,revision:0,team:[{},{},{},{}]}:q.mode==='ranking'?{top:[]}:{best:0,current:0,team:null,pending:null}});});
+  await page.goto(base+'/v13-preview');
+  await page.locator('#menuRule').click();await page.locator('#guideDetails').click();
+  assert.match(await page.locator('#referenceContent').textContent(),/3個＞2個＞1個/);
+  assert.match(await page.locator('#referenceContent').textContent(),/ACCEL/);
+  assert.match(await page.locator('#referenceContent').textContent(),/RAGE/);
+  await page.locator('#referenceBack').click();await page.locator('#menuShop').click();
+  await page.locator('[data-shop-card-expect="kur"]').waitFor({state:'visible'});
+  assert.match(await page.locator('[data-shop-card-expect="kur"]').textContent(),/25 EXPECT/);
+  await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
+  const slot=()=>page.locator('#slots .slot').first();
+  await slot().locator('select').first().selectOption('king');
+  await slot().locator('select').nth(1).selectOption('kur');
+  await slot().locator('[data-patch-slot]').selectOption('zar');
+  await slot().locator('[data-custom-slot]').click();
+  const dialog=page.locator('#machineCustomize');
+  await dialog.getByRole('button',{name:'攻撃 1個を下げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'SPを上げる',exact:true}).click();
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  assert.match(await slot().locator('.custom-summary').textContent(),/SP 5/);
+  await page.locator('#blackTab').click();
+  await slot().locator('select').first().selectOption('general');
+  await slot().locator('select').nth(1).selectOption('bull_alt');
+  await slot().locator('[data-patch-slot]').selectOption('zar');
+  await page.locator('#menuBack').click();await page.locator('#menuTeam').click();
+  await page.waitForFunction(()=>!document.getElementById('slots').inert);
+  await slot().locator('select').first().selectOption('king');
+  assert.ok(await slot().locator('select').nth(1).locator('option[value=kur]').isDisabled());
+  assert.ok(await slot().locator('[data-patch-slot] option[value=zar]').isDisabled());
+  await page.locator('#menuBack').click();await page.locator('#menuCpu').click();
+  await page.locator('#start').click();
+  await page.locator('#battle').waitFor({state:'visible'});
+  await page.locator('#board .combat-info:visible').first().waitFor({timeout:15000});
+  assert.match(await page.locator('#board .combat-info:visible').first().textContent(),/SP \d+.*RAGE \d+/);
+  for(const viewport of [{width:320,height:640},{width:853,height:384}]){
+   await page.setViewportSize(viewport);
+   const bounds=await page.locator('#board').boundingBox();
+   assert.ok(bounds&&bounds.width<=viewport.width&&bounds.y+bounds.height<=viewport.height);
+   assert.ok(await page.locator('#board .combat-info:visible').first().evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.card-cell').getBoundingClientRect();return a.width<=b.width&&a.top>=b.top&&a.bottom<=b.bottom;}));
+  }
+  assert.ok(!requests.some(q=>q.mode==='exchange'||q.mode==='patch-exchange'));
+  assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
