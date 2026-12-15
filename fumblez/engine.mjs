@@ -361,9 +361,11 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           if(to.machine==='knight')to.drawForm=cycle(configs[to.side][to.slot].forms,choiceRng(to.side,to.slot,99));
           brokenInDuel.delete(to.id);
           const sacrificed=modern?teams[to.side].filter(x=>x!==to&&alive(x)).sort((a,b)=>Math.abs(b.slot-to.slot)-Math.abs(a.slot-to.slot)).slice(0,1):teams[to.side].filter(x=>x!==to&&alive(x)&&isPatch(x,'zar'));
+          const newTraamRecipients=modern&&sacrificed[0]?.pilot==='traam'?teams[to.side].filter(u=>u!==to&&u!==sacrificed[0]&&alive(u)&&Math.abs(u.slot-to.slot)<=1&&!has(active(u),'traam')):[];
           for(const ally of sacrificed){if(modern){const virtual={...to,id:ally.id,pilot:ally.pilot,get hp(){return to.hp;}};inherited.set(to.id,virtual);if(ally.pilot==='traam')to.hp+=50;}ally.hp=0;defeats.set(ally.id,defeats.get(ally.id)+1);}
           firePatch(to,{zar:true,revived:true,hp:to.hp,attack:modern?100:150,sp:modern?3:5,df:250,form:1,lostForms:[],sacrificed:sacrificed.map(x=>x.id),...(modern?{inherited:sacrificed[0]?.pilot??null}:{})});
           for(const ally of sacrificed)emit('destroy',{unit:ally.id,sacrifice:true});
+          for(const u of newTraamRecipients)heal(u,50,inherited.get(to.id));
         }
       }
     }

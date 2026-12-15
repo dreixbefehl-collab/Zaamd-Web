@@ -870,6 +870,23 @@ test('v13 battle events preserve caps and replay HP, RAGE and ACCEL',async()=>{
  assert.ok(accel>0&&rage>0&&self>0&&zar>0);
 });
 
+test('v13 ZAR inherits TRAAM HP for newly covered living neighbors and replays it',async()=>{
+ const {machineStats}=await import('./engine.mjs');
+ const white=[{machine:'general',pilot:'leader',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',dice:[10,0,0]},{machine:'emperor',pilot:'bull',dice:[10,0,0]},{machine:'castle',pilot:'traam',dice:[10,0,0]}];
+ let covered=0;
+ for(let seed=1;seed<=400&&covered<5;seed++){
+  const m=simulate([],white,{seed,rulesVersion:13,whiteAllowPatches:true,blackAutoCustomize:true});
+  const index=m.events.findIndex(e=>e.type==='patch'&&e.zar&&e.unit==='white:0'&&e.inherited==='traam');
+  if(index<0)continue;
+  const z=m.events[index];assert.deepEqual(z.sacrificed,['white:3']);assert.equal(z.hp,machineStats(m.configs.white[0]).hp+150);
+  assert.deepEqual(m.events[index+1],{type:'destroy',unit:'white:3',sacrifice:true});
+  const h=m.events[index+2];assert.equal(h.type,'heal');assert.equal(h.unit,'white:1');assert.equal(h.source,'white:3');assert.equal(h.amount,50);covered++;
+  let s=initialPlayback(m.configs,13);for(const frame of frames(m,{reducedMotion:true,version:2}))s=applyFrame(s,frame);
+  for(const u of Object.values(m.teams).flat())assert.equal(s.units[u.id].hp,u.hp);
+ }
+ assert.ok(covered>0,'TRAAM inheritance must be observed');
+});
+
 test('v13 invalid saved customization permits recovery without touching the original on read',async()=>{
  const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
  const p={id:'p',name:'P'},q={id:'q',name:'Q'},key=entryKey(p.id);
