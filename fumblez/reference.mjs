@@ -24,6 +24,21 @@ export const ALL_PILOT_EFFECTS=Object.freeze({...PILOT_EFFECTS,bull_alt:PILOT_EF
  leader:'SP＋2'+self,mite:'攻撃値＋50、SP＋1'+self,traam:'攻撃値＋50、HP＋50'+self,mike:'基礎攻撃値300を400に変更'+self,
  carly:'相手が6を出した時、相手に100ダメージ（1ロール1回）'+self,lala:'自分とあいこになった相手に100ダメージ'+self,
  mirai:'通常攻撃を受けた時、相手に50ダメージ'+self,aude:'攻撃値＋100'+self,anna_leen:'自分が6を出した時、相手に100ダメージ（1ロール1回）'+self,codename1:'相手にダメージを与えた時、HP100回復'+self});
+// Short player-facing equipment copy. Exact conditions remain in the detailed RULE.
+const PATCH_SUMMARY_V14=Object.freeze({
+ booster:'敵に追加のダイスを振らせ、攻撃を失敗させるチャンスを作る！',
+ barrier:'敵からのダメージを合計500まで防ぐ！',
+ limit_break:'Critical（1）が出るたびに、さらに攻撃＋150！',
+ reboot:'6が出たら振り直せる！ 1戦2回まで。',
+ berserker:'HP300以下で暴走！ 攻撃＋250・SP＋5。狙う敵はおまかせになる。',
+ last_stand:'倒されても1度だけ、戦闘開始時のHPの半分で復活！',
+ revenge:'敵の通常攻撃で受けたダメージを次の攻撃に上乗せ！',
+ hunter:'HP200以下の敵を狙う！ 攻撃＋150・SP＋10。6が出たら1回振り直せる。',
+ combo:'攻撃を当て続けるたびに攻撃＋100！ 上限なし。外すとリセット。',
+ avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
+ zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
+});
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -89,7 +104,7 @@ export function ruleSections(rulesVersion=1){
  if(rulesVersion>=13)sections[7][1].push('WIN STREAKは毎回ランダムCPUと戦う専用モード。5連勝ごとに5 CHIPを連勝終了時にまとめて獲得。編成変更で連勝終了。通常CPU BATTLEは練習専用で報酬なし。');
  if(rulesVersion>=15){
   const old=sections;
-  const patchText=old[1][1].filter(p=>(/^[A-Z ]+：/.test(p)&&!p.startsWith('BOOSTER：')&&!p.startsWith('REBOOT：'))||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
+  const patchText=old[1][1].filter(p=>/^[A-Z ]+：/.test(p)||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
   const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは'));
   return [
    ['ゲームの目的・カードの見方',[
@@ -128,7 +143,7 @@ export function ruleSections(rulesVersion=1){
     '例えばBARRIERは敵からのダメージを吸収する。機体の特徴や戦術に合ったパッチを選ぼう。',
     ...patchText,
     'トラームの能力が失われた時のHP減少はBARRIER・RAGEの対象外。ZARによる継承でも同じ扱い。',
-    'BOOSTER：通常ダイス勝負の敗者のみ発動。Fumble負けも対象。SP差に関係なく勝者に初回9個（3個×3回）、2回目6個（3個×2回）の追加ロールを強制する。勝利・あいこ・追加ロール中は発動しない。途中で逆転したら終了する。通常の命中判定を省略する場合も、敗者のBOOSTERが残っていれば追加ロールが発生する。']],
+    'BOOSTER：通常ダイス勝負の敗者のみ発動。Fumble負けも対象。SP差に関係なく勝者に初回9個（3個×3回）、2回目6個（3個×2回）の追加ロールを強制する。勝利・あいこ・追加ロール中は発動せず、途中で逆転したら終了する。通常の命中判定を省略する場合も、敗者のBOOSTERが残っていれば追加ロールが発生する。']],
    ['戦闘中の特殊効果：ACCEL・RAGE',[
     old[4][1].find(p=>p.startsWith('ACCEL（')).replace('バリアで完全吸収','完全に吸収'),
     old[5][1].find(p=>p.startsWith('RAGE（'))]],

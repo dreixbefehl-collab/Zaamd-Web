@@ -1,9 +1,9 @@
 import {normalizeDraft} from './arena-entry.mjs?v=20261215-r44';
 import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r44';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r44';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261215-r44';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r44';
 import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r44';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261215-r44';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r44';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -265,16 +265,17 @@ function patchEffectPicker(options,picker,current,rulesVersion){
   const dialog=el('dialog','custom-dialog patch-effect-dialog');
   dialog.setAttribute('aria-label','パッチの効果と装備');
   const close=el('button','patch-effect-close','閉じる');close.type='button';close.onclick=()=>dialog.close();
-  const header=el('div','patch-effect-header');header.append(el('strong',null,'PATCH 効果・装備'),close);dialog.append(header);
+  const header=el('div','patch-effect-header');header.append(el('strong',null,'パッチを選ぶ'),close);dialog.append(header);
   const list=el('div','patch-effect-list');
   for(const [id,name,disabled] of options){
    const b=el('button','patch-effect-option');b.type='button';b.disabled=!!disabled;
    const selected=(current??'')===id;
    b.setAttribute('aria-pressed',String(selected));
-   b.append(el('strong',null,name+(selected?' ✓':'')),el('small',null,PATCHES[id]?patchDescription(id,rulesVersion):id===''&&name.startsWith('AUTO')?'CPUが自動でパッチを選択する。':'パッチを装備しない。'));
+   b.append(el('strong',null,name+(selected?' ✓':'')),el('small',null,PATCHES[id]?patchSummary(id,rulesVersion):id===''&&name.startsWith('AUTO')?'CPUが自動でパッチを選択する。':'パッチを装備しない。'));
    b.onclick=()=>{dialog.close();picker.value=id;picker.dispatchEvent(new Event('change',{bubbles:true}));};
    list.append(b);
   }
+  if(rulesVersion>=14)dialog.append(el('p','custom-attack','詳しい発動条件はRULEのパッチ説明へ。'));
   dialog.append(list);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
  };
  return open;
@@ -306,12 +307,12 @@ function renderEditor(){
     const options=[['','AUTO（自動装着）'],['none','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];return [id,p.name]})];
     const picker=select(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
     picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH（CPU無料）',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,Object.hasOwn(s,'patch')?(s.patch??'none'):'',editorRules()));
-    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
+    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }else if(editorRules()>=5&&editing!=='black'){
     const options=[['','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];const owned=patchCount(id),used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=patchCount(v);if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
     picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field(freePractice()?'PATCH（無料）':'PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,s.patch,editorRules()));
-    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchDescription(s.patch,editorRules())));
+    if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }
   }
   if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
@@ -755,7 +756,7 @@ function renderShop(){
    const row=el('section','catalog-card patch-shop-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
    const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'無料で受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
    buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};
-   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,patchDescription(id,previewRules)),buy);
+   row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,patchSummary(id,previewRules)),buy);
    if(!free&&count<PATCH_LIMIT&&Number.isSafeInteger(cardWallet?.expect)){const price=(cardWallet.patchExpectPrice??PATCH_PRICE/5),exp=el('button',null,price+' EXPECTで交換');exp.type='button';exp.dataset.shopPatchExpect=id;exp.disabled=shopBusy||cardWallet.expect<price;exp.onclick=async()=>{if(shopBusy||!confirm(p.name+'を'+price+' EXPECTで交換しますか？'))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free:false,currency:'EXPECT'});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};row.append(exp);}
    list.append(row);
   }
