@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r43';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r43';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r44';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r44';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -87,5 +87,57 @@ export function ruleSections(rulesVersion=1){
   sections[4][1].splice(2,0,'BOOSTERは通常ダイス勝負の敗者のみ発動。Fumble負けも対象で、SP差に関係なく勝者に初回9個（3個×3回）、2回目6個（3個×2回）の追加ロールを強制する。勝利・あいこ・追加ロール中は発動せず、途中で逆転したら追加ロールは終了する。');
  }
  if(rulesVersion>=13)sections[7][1].push('WIN STREAKは毎回ランダムCPUと戦う専用モード。5連勝ごとに5 CHIPを連勝終了時にまとめて獲得。編成変更で連勝終了。通常CPU BATTLEは練習専用で報酬なし。');
+ if(rulesVersion>=15){
+  const old=sections;
+  const patchText=old[1][1].filter(p=>/^[A-Z ]+：/.test(p)||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
+  const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは'));
+  return [
+   ['ゲームの目的・カードの見方',[
+    'FUMBLEZは4機対4機の自動カードバトル。1機につきパイロット1人を選び、4組で部隊を作る。相手の4機をすべて撃破すれば勝利。',
+    '機体のHPは耐久力。0になると撃破される。DFは防御力で、通常攻撃のダメージを減らす。SPは速さで、行動順や攻撃の当たりやすさに関係する。',
+    '攻撃値は攻撃の威力。ダイスを1個・2個・3個振った時の攻撃値が機体カードに書かれている。パイロットには機体を助ける固有能力がある。']],
+   ['部隊の編成・パイロット能力',[
+    '士・衛はそれぞれ3機まで。騎・王・帝はそれぞれ2機まで（騎2・王2も可）。その他の機体と各パイロットは1枚まで。同名の色違いも1枚まで。騎の3形態は同じ1機として数える。',
+    '各機体は自分と上下に隣接する生存機体のパイロット能力を使える。端は通常2人分、中央は3人分。撃破された位置は詰めないので、隣から得ていた能力も失う。',
+    old[5][1][1],old[5][1][2],old[5][1][3],old[1][1].find(p=>p.startsWith('トラームのHP＋50')).replace('BARRIER・RAGEの対象外。ZARによる継承でも同様。','通常攻撃や自傷による減少とは区別する。')]],
+   ['自動戦闘の設定',[
+    '編成画面でRANDOM（おまかせ）を選んだ項目は、戦闘開始時に自動で決まる。自分で指定した項目はそのまま使用する。',
+    '攻撃対象はランダムか、事前に設定した優先順位から生存中の相手を選ぶ。',
+    ...old[2][1],
+    'CPUも対戦前にダイス配分を決め、対戦中に相手の出目を読んで変更しない。騎の形態喪失による再配分は例外。']],
+   ['ダイス勝負のルール',[
+    '交戦する2機がそれぞれ1〜3個のダイスを振り、どちらが攻撃するチャンスを得るかを決める。多く振れば高い攻撃値を使える機体が多いが、6が出る危険も増える。',
+    '6はFumble（失敗）。片方だけ6が出たらその側が負け。両方に6が出たら振り直す。',
+    '双方に6がなければ多く振った側が勝ち（3個＞2個＞1個）。振った個数が同じなら、出目の合計が小さい側が勝ち（例：2＋3＝5は4＋5＝9に勝つ）。合計も同じなら振り直す。',
+    '1はCritical（クリティカル）。1が出た数だけ攻撃値に50ずつ加算する。ファンとアーキンは元の出目を先に変換し、変換後の出目で判定する。変換は連鎖しない。']],
+   ['SP・DFと命中判定',[
+    '機体SPが高い機体から行動する。SPが同じなら上段、同じ段なら白が先。戦闘中にSPが変わると、まだ行動していない機体の順番も変わる。',
+    old[4][1][0],old[4][1][1]+' 片方だけFumbleで負けた時は通常の命中判定を省略する。',
+    old[4][1].find(p=>p.startsWith('攻撃を仕掛ける'))]],
+   ['ダメージ・回復',[
+    '通常攻撃が命中すると、通常ダイスの個数に対応する攻撃値にCriticalや能力などの補正を足し、相手のDFを引いた分だけHPを減らす（最低0）。',
+    'パイロット能力による直接ダメージはDFを無視する。HPは初期値を超えて回復できる。']],
+   ['騎の変形とFORM BREAK',old[6][1]],
+   ['ゲームモード',[
+    'CPU BATTLEは練習用。自分とCPUの両方の編成を自由に設定できる。報酬はない。',
+    'WIN STREAKは連勝に挑むモード。毎回ランダムなCPUと戦い、連勝中は編成とルールを固定する。編成を変えると連勝終了。5連勝ごとに5 CHIPを終了時にまとめて獲得する。',
+    'TEAM EDITはARENA出場用の編成を作る場所。登録や観戦の方法はメニューのGUIDEでも確認できる。',...old[7][1].slice(0,3)]],
+   ['PATCH（パッチ）とは？',[
+    'パッチは機体に装備する追加アイテム。パイロットの能力とは別に、攻撃の強化、ダメージの吸収、復活などの特殊効果を得られる。',
+    '機体1機につき1枚まで。装備は使い捨てではなく、対戦が終わると使用回数や効果がリセットされる。',
+    '例えばBARRIERは敵からのダメージを吸収し、REBOOTはFumbleを振り直す。機体の特徴や戦術に合ったパッチを選ぼう。',
+    ...patchText,
+    'BOOSTERは通常ダイス勝負の敗者のみ発動。Fumble負けも対象。SP差に関係なく勝者に初回9個（3個×3回）、2回目6個（3個×2回）の追加ロールを強制する。勝利・あいこ・追加ロール中は発動しない。途中で逆転したら終了する。通常の命中判定を省略する場合も、敗者のBOOSTERが残っていれば追加ロールが発生する。']],
+   ['戦闘中の特殊効果：ACCEL・RAGE',[
+    old[4][1].find(p=>p.startsWith('ACCEL（')),
+    old[5][1].find(p=>p.startsWith('RAGE（'))]],
+   ['CUSTOMIZE（機体改造）',[customization]],
+   ['カード・パッチの入手と登録',[
+    'CPU BATTLEとWIN STREAKでは全カード・パッチを無料で使える。CPUも全パイロット（色違いを含む）を使用する。',
+    'TEAM EDITでは限定カード・パッチを所持数の範囲で登録する。限定カードは1枚50 CHIPまたは10 EXPECTで交換できる。',
+    'パッチは最初の4枚を無料交換でき、以後は1枚50 CHIPまたは10 EXPECT。各種類4枚まで所持できる。',
+    'CPU BATTLEや最高連勝時の編成は保存・呼び出しできる。TEAM EDITに登録する時は所持制限が適用される。']]
+  ];
+ }
  return sections;
 }

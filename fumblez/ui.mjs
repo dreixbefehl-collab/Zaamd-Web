@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r43';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r43';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r43';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261215-r43';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r43';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261215-r43';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r44';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r44';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r44';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261215-r44';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r44';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261215-r44';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r43';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r44';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r43';
+document.documentElement.dataset.fumblezUi='20261215-r44';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -1029,8 +1029,8 @@ function ruleDiagram(index){
   const black=[['bull','general'],['gil','guard'],['emperor','emperor'],['fan','soldier']];
   const white=[['arkin','king'],['arts','knight'],['jake','guard'],['ray','officer']];
   for(let i=0;i<4;i++)grid.append(ruleCard('pilot',black[i][0]),ruleCard('machine',black[i][1]),ruleCard('machine',white[i][1]),ruleCard('pilot',white[i][0]));
-  f.append(grid);ruleNote(f,'黒と白の1対1。各陣営が機体4機を持つ。黒は左、白は右。中央が機体、外側がパイロット。');
-  f=add('自動戦闘の流れ');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'ダイス勝負で攻撃のチャンスをつかみ、相手のHPを減らそう。相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
+  f.append(grid);ruleNote(f,'黒は左、白は右。中央が機体、外側がパイロット。');
+  f=add('自動戦闘の流れ');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'BATTLE STARTを押すと戦闘は自動で進む。');
  }else if(index===1){
   let f=add('2段目の騎が使える能力（例）');
   const grid=el('div','rule-neighbors');
@@ -1055,13 +1055,13 @@ function ruleDiagram(index){
   const f=add('実効SPの計算例');
   const row=el('div','rule-stat-pair');row.append(ruleCard('machine','general'),el('div','rule-stat','将：SP8 / DF50\nDF差100 → SP＋2\n実効SP10'),ruleCard('machine','knight'),el('div','rule-stat','騎：SP3 / DF150\n実効SP3'));f.append(row);
   ruleNote(f,previewRules>=13?'DF差50ごとに低DF側の実効SP＋1。命中判定と連続行動に使用。':'DF差50ごとに低DF側の実効SP＋1。基本の行動順は変わらない。');
-  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7',previewRules>=13?'命中判定 3＋3個':'命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,previewRules>=15?'途中で6が出たら逆転（変換後の出目で判定）。Fumble負けでは通常の命中判定なし。ただし敗者のBOOSTERが残っていれば追加ロールが発生する。':'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
-   if(previewRules>=13){const h=add('SP差で連続行動');ruleNote(h,'SP差0以下：1回 ／ 1～3：2回 ／ 4以上：3回（同じ敵と交戦）');ruleFlow(h,'実効SP差4','1回目','2回目','3回目');const a=add('ACCEL：攻撃を当てると加速！');ruleFlow(a,'SP3','命中 → SP5','反撃命中 → SP7');ruleNote(a,'実際にダメージを与えた時だけSP＋2。');}
+  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7',previewRules>=13?'命中判定 3＋3個':'命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,previewRules>=15?'途中で6が出たら逆転（変換後の出目で判定）。Fumble負けでは通常の命中判定なし。':'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
+   if(previewRules>=13){const h=add('SP差で連続行動');ruleNote(h,'SP差0以下：1回 ／ 1～3：2回 ／ 4以上：3回（同じ敵と交戦）');ruleFlow(h,'実効SP差4','1回目','2回目','3回目');if(previewRules<15){const a=add('ACCEL：攻撃を当てると加速！');ruleFlow(a,'SP3','命中 → SP5','反撃命中 → SP7');ruleNote(a,'実際にダメージを与えた時だけSP＋2。');}}
  }else if(index===5){
   let f=add('通常攻撃の計算例');ruleFlow(f,'攻撃値300','Critical＋50','相手DF −100');const n=el('strong','rule-big','250 ダメージ');f.append(n);
   f=add('HP50でも本来のダメージを表示');ruleFlow(f,'HP 50','−250','HP 0');ruleNote(f,'直接ダメージはDFを無視。HP0で撃破、回復は初期HPを超えても有効。');
   f=add('皇帝の能力は直後に発動');const row=el('div','rule-hit');row.append(ruleCard('pilot','emperor'),el('div','rule-stat','相手にダメージ\n↓\n自分のHP＋50'));f.append(row);
-   if(previewRules>=13){f=add('RAGE：怒りを次の攻撃へ');ruleFlow(f,'バーン50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');ruleNote(f,'通常攻撃でダメージを与えると全消費。回避・完全吸収・回復では減らない。');}
+   if(previewRules>=13&&previewRules<15){f=add('RAGE：怒りを次の攻撃へ');ruleFlow(f,'バーン50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');ruleNote(f,'通常攻撃でダメージを与えると全消費。回避・完全吸収・回復では減らない。');}
  }else if(index===6){
   let f=add('戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
   f=add('弐式でダメージを受けた例');const g=el('div','rule-pair');g.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight',0));f.append(g);
@@ -1158,9 +1158,17 @@ function openDetailedRule(area){
  $('referenceTitle').textContent='詳しいルール';
  area.replaceChildren();
  area.append(guideButton('guideRestart','‹ 入門ガイドへ',()=>openRuleGuide(area),'guide-secondary'));
- area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
- const order=[0,3,5,1,2,4,6,7];
- order.forEach((i,n)=>{const [name,paragraphs]=ruleSections(previewRules)[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name),ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));area.append(section);});
+ if(previewRules<15)area.append(el('p',null,'FUMBLEZ — 黒と白の2人対戦（各陣営4機・自動戦闘）'));
+ const order=previewRules>=15?[0,3,5,4,1,6,2,9,8,10,7,11]:[0,3,5,1,2,4,6,7];
+ const sections=ruleSections(previewRules);
+ order.forEach((i,n)=>{const [name,paragraphs]=sections[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name));
+  if(previewRules>=15){
+   // Explain terms before diagrams and place each exception in its own topic.
+   for(const p of paragraphs)section.append(el('p',null,p));
+   if(i<=7)section.append(ruleDiagram(i));
+  }else{section.append(ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));}
+  area.append(section);
+ });
  window.scrollTo(0,0);
 }
 function openMenuGuide(area){

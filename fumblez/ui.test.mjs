@@ -964,7 +964,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261215-r43')versioned.add(name);
+   if(url.searchParams.get('v')==='20261215-r44')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -972,7 +972,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r43');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r44');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1582,4 +1582,10 @@ test('r42 client supports previous Worker HTML during staged deployment',async()
 test('v15 beginner dice guide explains count and sum without old terminology',async()=>{
  const page=await browser.newPage({viewport:{width:320,height:580},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v15-dice-guide',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="10">')}));await page.goto(base+'/v15-dice-guide');await page.locator('#menuRule').click();for(let i=0;i<4;i++)await page.locator('#guideNext').click();const guide=page.locator('#ruleGuide');assert.equal(await guide.locator('.guide-title').textContent(),'ダイスで勝負だ！');assert.deepEqual(await guide.locator('.guide-matchups .guide-match-row:not(.guide-match-head)').evaluateAll(nodes=>nodes.map(n=>[Number(n.querySelector('.guide-winner').dataset.diceCount),Number(n.querySelector('.guide-loser').dataset.diceCount)])),[[3,2],[2,1]]);assert.deepEqual(await guide.locator('.guide-sum-value').allTextContents(),['2＋3＝5','4＋5＝9']);assert.deepEqual(await guide.locator('.guide-sum-row .rule-die').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['2','3','4','5']);assert.match(await guide.textContent(),/合計も同じなら振り直し/);assert.doesNotMatch(await guide.textContent(),/ジャンケン|じゃんけん/);for(const width of [320,360,384,430]){await page.setViewportSize({width,height:580});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await page.evaluate(()=>document.querySelector('.guide-nav').getBoundingClientRect().bottom<=innerHeight+1),'navigation below viewport at '+width);}assert.deepEqual(errors,[]);}finally{await page.close();}
+});
+
+
+test('v15 detailed rulebook introduces concepts before equipment and separates shop and random settings',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}});
+ try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v15-rulebook-order',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="10">')}));await page.goto(base+'/v15-rulebook-order');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();const sections=page.locator('#referenceContent details');assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','4','1','6','2','9','8','10','7','11']);const first=sections.first();assert.match(await first.textContent(),/HPは耐久力/);assert.doesNotMatch(await first.textContent(),/RANDOM|ランダム|PATCH|CHIP|EXPECT/);const patch=page.locator('[data-rule-section="8"]');assert.match(await patch.locator('p').first().textContent(),/機体に装備する追加アイテム/);assert.match(await patch.textContent(),/BOOSTER/);assert.doesNotMatch(await patch.textContent(),/50 CHIP|10 EXPECT/);assert.match(await page.locator('[data-rule-section="11"]').textContent(),/50 CHIP/);assert.match(await page.locator('[data-rule-section="2"]').textContent(),/RANDOM（おまかせ）/);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}finally{await page.close();}
 });
