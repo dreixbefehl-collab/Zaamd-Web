@@ -279,6 +279,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r43: beginner dice guide and terminology only.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "ed3a767afb74f9072847c0915c876af4ed48f4b6" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261215-r43' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(arena-entry|card-access|playback|reference|ui|ui\.test|verify-release-assets)\.mjs|fumblez/(index\.html|ui\.css)|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

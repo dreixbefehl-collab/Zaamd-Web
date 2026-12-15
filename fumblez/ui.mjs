@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r42';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r42';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r42';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261215-r42';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r42';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261215-r42';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r43';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r43';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r43';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchDescription,patchIds} from './engine.mjs?v=20261215-r43';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r43';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections} from './reference.mjs?v=20261215-r43';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r42';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r43';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r42';
+document.documentElement.dataset.fumblezUi='20261215-r43';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -1030,7 +1030,7 @@ function ruleDiagram(index){
   const white=[['arkin','king'],['arts','knight'],['jake','guard'],['ray','officer']];
   for(let i=0;i<4;i++)grid.append(ruleCard('pilot',black[i][0]),ruleCard('machine',black[i][1]),ruleCard('machine',white[i][1]),ruleCard('pilot',white[i][0]));
   f.append(grid);ruleNote(f,'黒と白の1対1。各陣営が機体4機を持つ。黒は左、白は右。中央が機体、外側がパイロット。');
-  f=add('自動戦闘の流れ');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'サイコロジャンケンで攻撃のチャンスをつかみ、相手のHPを減らそう。相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
+  f=add('自動戦闘の流れ');ruleFlow(f,'編成','BATTLE START','自動戦闘');ruleNote(f,'ダイス勝負で攻撃のチャンスをつかみ、相手のHPを減らそう。相手4機をすべて撃破すると勝利。指定しない項目はRANDOM。');
  }else if(index===1){
   let f=add('2段目の騎が使える能力（例）');
   const grid=el('div','rule-neighbors');
@@ -1078,7 +1078,7 @@ const GUIDE_PAGES=[
  [["それぞれのパイロットには","効果があるぞ！"],'例えばブルは機体の攻撃値を50増やす！'],
  [["攻撃する側を決める","ダイスロール！"],'騎・壱式は、多く振るほど攻撃値が高くなるぞ！'],
  [["でも、6には","気をつけよう！"],'多く振るほど6が出やすくなるぞ！'],
- [["やることは","サイコロジャンケンだ！"],previewRules>=13?'6がなければ、多く振った側が攻撃のチャンスを得るぞ！ 同数なら合計が小さい側が勝ち。':'勝った側が攻撃のチャンスを得るぞ！ 同じ個数なら合計が小さい側が勝ち。'],
+ [["ダイスで勝負だ！"],previewRules>=13?'勝った側が攻撃のチャンスを得るぞ！':'同じ個数を振ったら、出目の合計が小さい側が勝ち。'],
  [["相手の4機を倒せば勝利！"],'お気に入りの機体とパイロットで4機部隊を作ろう！ 戦闘は自動で進むぞ。']
 ];
 const guideKey=previewRules>=13?'fumblez.guide.completed.v13':'fumblez.guide.completed.v1';
@@ -1131,8 +1131,15 @@ function openRuleGuide(area){
   }else if(step===4){
    const cycle=el('div','guide-matchups');
    const headings=el('div','guide-match-row guide-match-head');headings.append(el('strong','guide-win-label','勝ち'),el('span',null,''),el('strong','guide-lose-label','負け'));cycle.append(headings);
-   for(const [a,b] of (previewRules>=13?[[3,2],[2,1],[3,1]]:[[3,2],[2,1],[1,3]])){const row=el('div','guide-match-row');row.append(guideDiceGroup(a,'guide-winner'),el('strong','guide-match-arrow','＞'),guideDiceGroup(b,'guide-loser'));cycle.append(row);}
-   visual.append(cycle,el('small','guide-footnote','双方に6が出ていない場合'));
+   for(const [a,b] of (previewRules>=13?[[3,2],[2,1]]:[[3,2],[2,1],[1,3]])){const row=el('div','guide-match-row');row.append(guideDiceGroup(a,'guide-winner'),el('strong','guide-match-arrow','＞'),guideDiceGroup(b,'guide-loser'));cycle.append(row);}
+   if(previewRules>=13){
+    visual.append(el('small','guide-footnote','お互いに6が出なかった場合'),cycle,el('strong','guide-dice-principle','多く振った方が勝ち！'));
+    const same=el('section','guide-same-count');same.append(el('strong','guide-same-title','振った個数が同じなら？'));
+    const row=el('div','guide-match-row guide-sum-row');
+    const example=(faces,kind,label)=>{const group=el('div','guide-dice-group '+kind);group.append(el('small',null,label),ruleDice(faces),el('strong','guide-sum-value',faces.join('＋')+'＝'+faces.reduce((a,b)=>a+b,0)));return group;};
+    row.append(example([2,3],'guide-winner','勝ち'),el('span',null,'VS'),example([4,5],'guide-loser','負け'));
+    same.append(row,el('strong','guide-dice-principle','出目の合計が小さい方が勝ち！'),el('small','guide-footnote','合計も同じなら振り直し。'));visual.append(same);
+   }else visual.append(cycle,el('small','guide-footnote','双方に6が出ていない場合'));
   }else if(step===5){
    const row=el('div','guide-four');for(const id of ['king','knight','guard','officer'])row.append(ruleCard('machine',id,0,true));visual.append(row);
   }
