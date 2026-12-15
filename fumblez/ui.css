@@ -307,3 +307,5 @@ body:has(#fumblezMenu:not([hidden])) #app>header>a{display:none}
 
 /* Compact dice-count and face-sum examples on the beginner rule page. */
 .guide-same-count{width:100%;max-width:390px;display:grid;gap:4px;padding-top:6px;border-top:1px solid var(--line)}.guide-same-title{font-size:14px;color:#f4dfad}.guide-dice-principle{font-size:14px;line-height:1.4;color:#f4dfad}.guide-sum-value{font-size:15px;line-height:1.2;white-space:nowrap}.guide-sum-row .guide-dice-group small{font-size:11px;line-height:1.1}.guide-sum-row .guide-winner small{color:#9de8b0}.guide-sum-row .guide-loser small{color:#d2c6ce}.guide-panel[data-step="5"] .guide-title{margin:6px 0}.guide-panel[data-step="5"] .guide-visual{gap:4px;margin:4px 0 6px}.guide-panel[data-step="5"] .guide-message{margin:4px 0 7px;font-size:13px}.guide-panel[data-step="5"] .guide-secondary{margin-top:6px}
+
+#referenceContent .rule-lead{font-size:14px;line-height:1.55;margin:6px 0 8px}#referenceContent .rule-extra{background:#19181d;margin-top:10px;border-color:#514735}#referenceContent .rule-extra>summary{font-size:12px;font-weight:600}#referenceContent .rule-extra p{font-size:12px;line-height:1.55}

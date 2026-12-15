@@ -1141,3 +1141,15 @@ test('v15 detailed RULE documents current mechanics and Fumble BOOSTER exception
  assert.ok(!all.includes('全形態復活'));
  assert.ok(!JSON.stringify(ruleSections(14)).includes('Fumble負けも対象'));
 });
+
+
+test('v16 ZAR restores Knight forms and original allocation; v15 remains unchanged',async()=>{
+ const {patchDescription}=await import('./engine.mjs');const {ruleSections}=await import('./reference.mjs');assert.match(patchDescription('zar',16),/全形態復活/);assert.match(patchDescription('zar',15),/復活しない/);assert.ok(JSON.stringify(ruleSections(16)).includes(patchDescription('zar',16)));
+ for(const form of [2,3]){let observed=0,reused=0;for(let seed=1;seed<=500;seed++){
+ const white=[{machine:'knight',pilot:'bull',patch:'zar',forms:form===2?[0,10,0]:[0,0,10],formDice:[[0,0,10],[0,0,10],[0,0,10]]},{machine:'king',pilot:'jake'},{machine:'emperor',pilot:'oath'},{machine:'castle',pilot:'gil'}];const opts={seed,whiteAllowPatches:true,blackAutoCustomize:true};
+ const m=simulate([],white,{...opts,rulesVersion:16});const z=m.events.find(e=>e.type==='patch'&&e.zar&&e.unit==='white:0');if(!z)continue;const index=m.events.indexOf(z);const lost=m.events.slice(0,index).filter(e=>e.type==='form-break'&&e.unit==='white:0').map(e=>e.lost);if(!lost.includes(form))continue;
+ const old=simulate([],white,{...opts,rulesVersion:15});const oz=old.events.find(e=>e.type==='patch'&&e.zar&&e.unit==='white:0');assert.ok(oz);assert.deepEqual(oz.lostForms,lost);assert.deepEqual(z.lostForms,[]);for(const key of ['hp','attack','sp','df','sacrificeSP','sacrificed','inherited'])assert.deepEqual(z[key],oz[key],key);
+ let playback=initialPlayback(m.configs,16);for(const frame of frames(m,{reducedMotion:true,version:2})){playback=applyFrame(playback,frame);if(frame.event===z)assert.deepEqual(playback.units['white:0'].lostForms,[]);}for(const u of Object.values(m.teams).flat())assert.deepEqual(playback.units[u.id].lostForms,u.lostForms);
+ const next=m.events.slice(index+1).find(e=>e.type==='form'&&e.unit==='white:0');if(next){assert.equal(next.form,form);reused++;}observed++;if(observed>=10&&reused>=3)break;
+ }assert.ok(observed>0,'awakening after loss of form '+form);assert.ok(reused>0,'restored form used '+form);}
+});
