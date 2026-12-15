@@ -1258,7 +1258,7 @@ if(watchMode)startWatch();else{renderEditor();if(menuEnabled){showMenu();playMen
  window.addEventListener('pageshow',()=>{if(menuEnabled&&!watchMode&&!document.body.classList.contains('battling'))bgm.resume();});
 function startWatch(){
  const id=location.hash.slice(1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false;
+ let cursor=0,configs=null,profiles=null,watchTimer=null,openingDone=false,busy=false,finished=false,skipped=false,chosen=null,deadline=0,wallet=null,stakeBusy=false,clock=null,started=false,stopping=false,viewedLive=false;
  const request=async(input)=>{const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({...input,id})});const data=await r.json();if(!r.ok)throw Error(data.error||'通信エラー');return data;};
  let niceSeq=0,niceLeft=0,niceUntil=0,niceBusy=false,niceTimer=null,niceOverlayTimer=null,iconsTimer=null;
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1341,12 +1341,12 @@ function startWatch(){
   if(!configs)init(d);
   const items=d.events??[];
   if(items.length&&!started){$('status').classList.remove('watch-message');started=true;hidePrediction();$('status').textContent='BATTLE START';}
-  const elapsed=d.serverNow-d.startsAt;
-  const received=performance.now();
+  // Keep every animation for active viewers even when playback trails the server.
+  // A viewer opening an already finished match can still reconstruct the result immediately.
+  const catchUpFinished=!viewedLive&&d.phase==='finished';
   for(const item of items){
    if(stopping)return;
-   const lag=elapsed+performance.now()-received-item.at;
-   const quick=reduced||document.hidden||lag>16000;
+   const quick=reduced||document.hidden||catchUpFinished;
    if(item.event.type==='roll')previousFrame=null;
    for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick,version:d.presentationVersion??1})){
     if(stopping)return;
@@ -1370,6 +1370,7 @@ function startWatch(){
    const requestedAt=performance.now();
    const d=await request({action:'fumblez-view',cursor});
    if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
+   if(d.phase!=='finished')viewedLive=true;
    watchPlaybackSpeed=d.playbackSpeed===2?2:1;watchPresentationVersion=d.presentationVersion??1;
    if(!configs)init(d);
    updateNice(d.nice,d.phase==='battle');
