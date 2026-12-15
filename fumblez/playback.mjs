@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261215-r50';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261215-r51';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],

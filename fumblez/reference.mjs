@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r50';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r50';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261215-r51';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r51';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -169,4 +169,28 @@ export function diceGuideResult(rows,units,winner,fumble,name){
  if(rows[0].length!==rows[1].length)return ['サイコロの個数で勝負！',black.label+'は'+black.row.length+'個、'+white.label+'は'+white.row.length+'個。どちらも6がないので、サイコロの個数が多い'+win+'が勝ったよ。'];
  const expr=x=>x.row.join('＋')+'＝'+sum(x.row);
  return ['同じ個数で勝負！',black.label+'は'+expr(black)+'、'+white.label+'は'+expr(white)+'。出目の合計が小さい'+win+'が勝ったよ。'];
+}
+
+// Basic lessons come first, but early special effects are not forgotten. Each topic is taught once.
+export function specialGuideLesson(event,seen,pending,name,rulesVersion){
+ const key=e=>e?.type==='patch'?'patch-'+e.patch:e?.type==='ability'||e?.type==='conversion'?'ability':null;
+ const current=key(event);
+ if(current&&!seen.has(current)&&!pending.has(current))pending.set(current,event);
+ if(!seen.has('attack-basics'))return null;
+ // Prefer the effect happening now; otherwise recall an earlier effect at the next event.
+ if(!event)return null;
+ const id=current&&!seen.has(current)?current:[...pending.keys()].find(k=>k.startsWith('patch-')&&!seen.has(k))??[...pending.keys()].find(k=>!seen.has(k));
+ if(!id)return null;
+ const actual=id===current,e=actual?event:pending.get(id);pending.delete(id);
+ if(e.type==='patch'){
+  const first=![...seen].some(k=>k.startsWith('patch-'));
+  const label=PATCHES[e.patch]?.name??'パッチ';
+  const intro=first?'パッチは機体の持ち物。パイロットとは別の効果を追加できるよ。':'';
+  const effect=e.patch==='reboot'&&rulesVersion>=14?'6が出るとサイコロを振り直せる！ 1戦2回まで。':patchSummary(e.patch,rulesVersion);
+  return [id,actual?'パッチ発動！':'さっきのパッチを覚えよう',intro+(actual?'今は':'さっきは')+name(e.unit)+'の'+label+'が発動。'+effect];
+ }
+ const pilot=ALL_PILOT_NAMES[e.pilot]??'パイロット';
+ const intro='パイロットは機体に特殊な力を与えるよ。機体は自分と上下の仲間のパイロットの能力も使える。';
+ const example=(actual?'今は':'さっきは')+pilot+'の能力が'+name(e.unit)+'に発動したよ。';
+ return [id,actual?'パイロットの力！':'さっきのパイロットの力',intro+example];
 }
