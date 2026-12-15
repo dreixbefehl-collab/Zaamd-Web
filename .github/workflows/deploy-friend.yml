@@ -162,7 +162,18 @@ jobs:
             await page.route('**/arena-api',r=>r.abort());
             await page.route('**/rear-api',r=>r.abort());
             await page.addInitScript(()=>localStorage.setItem('zaamd-web.bgm.v1','on'));
-            const response=await page.goto('https://zaamd-friend.zaamd-support.workers.dev/fumblez',{waitUntil:'domcontentloaded',timeout:30000});
+            // Cloudflare can briefly serve the previous Worker immediately after deploy.
+            const liveUrl='https://zaamd-friend.zaamd-support.workers.dev/fumblez';
+            let ready=false;
+            for(let attempt=0;attempt<24;attempt++){
+              try{
+                const probe=await page.request.get(liveUrl+'?release-check='+attempt,{headers:{'Cache-Control':'no-cache'},timeout:10000});
+                if(probe.ok()&&(await probe.text()).includes('data-fumblez-cpu-customization="9"')){ready=true;break;}
+              }catch{}
+              await new Promise(resolve=>setTimeout(resolve,5000));
+            }
+            assert.ok(ready,'deployed Worker did not expose v14 marker');
+            const response=await page.goto(liveUrl+'?release-check=final',{waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(response.status(),200);
             await page.locator('#fumblezMenu').waitFor({state:'visible',timeout:20000});
             assert.equal(await page.locator('#streakRanking').isVisible(),true);
@@ -193,8 +204,8 @@ jobs:
             await page.locator('#guideBuild').tap();
             assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
             assert.equal(await page.locator('#cpuRecord').isVisible(),true);
-            assert.equal(await page.locator('#speed').inputValue(),'2');
-            assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.5×','1×','2×']);
+            assert.equal(await page.locator('#speed').inputValue(),'4');
+            assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.25×','0.5×','1×','2×']);
             assert.equal(await page.locator('#cpuRecord-streak').textContent(),'0');
             assert.equal(await page.locator('#cpuRecord-best').textContent(),'0');
             assert.equal(await page.locator('#slots .slot').count(),4);
