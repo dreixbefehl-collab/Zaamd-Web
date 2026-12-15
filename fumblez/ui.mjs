@@ -416,8 +416,8 @@ function renderCards(frame){
    if(kind==='machine'){
     c.cell.classList.toggle('berserk-mode',!!u.berserk&&!u.destroyed&&!finished);
     if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
-    else if(e?.type==='patch'&&e.unit===u.id){
-     clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
+    else if(['patch','accel','rage-gain'].includes(e?.type)&&e.unit===u.id){
+     clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=e.type==='accel'?'ACCEL！\nSP ＋2':e.type==='rage-gain'?'RAGE！\n攻撃 ＋'+e.gain:(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
      patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},800));
     }
     c.cell.classList.remove('attack-lunge');
@@ -504,23 +504,26 @@ function statusText(f){
  if(f.kind==='dice')return f.additional?'命中判定！ 6はFumble！':f.active!=null?(f.units[f.active].startsWith('white:')?'WHITE':'BLACK')+' DICE ROLL':'DICE ROLL';
  const e=f.event;
  switch(e.type){
- case 'duel':return 'ROUND '+e.round+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
+ case 'duel':return 'ROUND '+e.round+(e.actions>1?'　連続行動 '+(e.step+1)+'/'+e.actions:'')+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
  case 'form-break':return 'FORM BREAK！！ '+unitName(e.unit)+'・'+formNames[e.lost-1]+' 使用不能';
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
- case 'patch':return unitName(e.unit)+'　'+(PATCHES[e.patch]?.name??'PATCH')+(e.revived?'！ HP '+e.hp+'で復活':' 発動！');
+ case 'patch':return unitName(e.unit)+'　'+(PATCHES[e.patch]?.name??'PATCH')+(e.revived?'！ HP '+e.hp+'で復活'+(e.inherited?'・'+P[e.inherited]+' 継承':''):' 発動！');
  case 'ability':return P[e.pilot]+'　'+(abilityCaption[e.pilot]??'能力発動');
  case 'judge':{
   const rows=state.dice?.faces??[],a=rows[0],b=rows[1];
   if(e.winner===null)return a?.includes(6)&&b?.includes(6)?'双方Fumble！ 振り直し':'あいこ！ 振り直し';
   const w=unitName(e.units[e.winner]);
   if(e.fumble)return w+' 勝利（相手Fumble）';
-  return w+' 勝利（'+(a?.length===b?.length?'合計が小さい':'ダイス個数の相性')+'）';
+  return w+' 勝利（'+(a?.length===b?.length?'合計が小さい':state.duelActions!==undefined?'ダイス個数が多い':'ダイス個数の相性')+'）';
  }
  case 'sp-check':return e.extra?'命中判定！ 6はFumble！':'命中判定不要';
  case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
- case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0))+' − 防御 '+e.df+' ＝ '+e.amount;
+ case 'accel':return unitName(e.unit)+'　ACCEL！ SP＋2（累計＋'+e.accel+'）';
+ case 'rage-gain':return unitName(e.unit)+'　RAGE！ ＋'+e.gain+'（蓄積 '+e.rage+'）';
+ case 'rage-spend':return e.amount?'RAGE '+e.amount+' 消費':'';
+ case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0))+' − 防御 '+e.df+' ＝ '+e.amount;
  case 'damage':return unitName(e.to)+'　'+displayedDamage(state,e)+' ダメージ';
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
