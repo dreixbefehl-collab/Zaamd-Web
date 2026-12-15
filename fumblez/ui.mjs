@@ -635,11 +635,19 @@ function guideBattleMoment(f){
   return [key,...diceGuideResult(rows,e.units,e.winner,e.fumble,unitName)];
  }
  if(!seen.has('result-basics'))return null;
+ // SP is a basic lesson: teach at the first actual SP check, before damage.
+ if(e.type==='sp-check'){
+  const w=e.units.indexOf(e.winner),other=e.units[1-w];
+  const intro='SPは機体の速さ。速い相手に攻撃するには、追加のサイコロが必要なことがあるよ。';
+  const values=unitName(e.winner)+'のSPは'+e.sp[w]+'、'+unitName(other)+'は'+e.sp[1-w]+'。';
+  if(!seen.has('speed-basics'))return ['speed-basics','SP（速さ）を見よう！',intro+values+(e.extra>0?'今回は'+e.extra+'個振る。6が出ると逆転されるよ。':'今回は追加なし。追加のサイコロで6が出ると逆転されるよ。')];
+  if(e.extra>0&&!seen.has('speed')&& !battleGuide.firstSpeedHadExtra)return ['speed','追加のサイコロ！',unitName(e.winner)+'は追加で'+e.extra+'個振るよ。6が出ると攻撃する側が逆転する。'];
+  return null;
+ }
+ if(e.type==='reversal')return ['reversal','逆転！',e.reason==='form-break'?'形態が壊れたので、攻撃する側が変わったよ。':'追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
  if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);if(seen.has('attack-basics')&&e.critical<=0)return null;const key=seen.has('attack-basics')?'critical':'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
  // Advanced events must never interrupt the basic dice/result/attack sequence.
  if(!seen.has('attack-basics'))return null;
- if(e.type==='sp-check'&&e.extra>0)return ['speed','速い相手を狙う！',unitName(e.winner)+'はダイス勝負に勝ったけど、追加のサイコロが必要だ。6を出すと相手の機体に攻撃のチャンスが移るよ。'];
- if(e.type==='reversal')return ['reversal','逆転！','追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
  if(e.type==='form')return ['form','騎が変形した！','騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
  if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
  if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
@@ -651,6 +659,7 @@ function maybeBattleGuide(frame,t){
  if(!battleGuide)return false;
  const note=guideBattleMoment(frame);if(!note||battleGuide.seen.has(note[0]))return false;
  battleGuide.seen.add(note[0]);
+ if(note[0]==='speed-basics')battleGuide.firstSpeedHadExtra=frame.event.extra>0;
  const patchUnit=note[0].startsWith('patch-')?frame.event?.unit:null;
  // Keep the on-card notice alive while the player reads this actual patch event.
  if(patchUnit){clearTimeout(patchNotices.get(patchUnit));patchNotices.delete(patchUnit);}
