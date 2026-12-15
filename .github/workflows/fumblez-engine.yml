@@ -132,3 +132,6 @@ jobs:
         if: github.ref == 'refs/heads/feature/fumblez-zar-v11'
       - run: FUMBLEZ_CPU_TEST=7 node fumblez-worker-local.test.mjs
         if: github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity'
+
+      - run: FUMBLEZ_CPU_TEST=8 node fumblez-worker-local.test.mjs
+        if: github.ref == 'refs/heads/feature/fumblez-combat-v13'
