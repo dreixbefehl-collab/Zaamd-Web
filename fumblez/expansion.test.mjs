@@ -1159,3 +1159,13 @@ test('all rulebook versions describe game-item access without implying real-mone
  const {ruleSections}=await import('./reference.mjs');for(let version=1;version<=16;version++)assert.doesNotMatch(JSON.stringify(ruleSections(version)),/無料|有料|購入|課金/,'rulebook version '+version);
  const text=JSON.stringify(ruleSections(16));assert.match(text,/ゲーム内の50 CHIPまたは10 EXPECT/);assert.match(text,/ゲーム内で獲得するポイント/);
 });
+
+test('dice guide explicitly names the compared values and both teams in either event order',async()=>{
+ const {diceGuideResult}=await import('./reference.mjs');const name=id=>id.startsWith('black:')?'黒の将':'白の騎';
+ const expected='黒の将は3＋5＋3＝11、白の騎は2＋5＋2＝9。出目の合計が小さい白の騎が勝ったよ。';
+ assert.equal(diceGuideResult([[3,5,3],[2,5,2]],['black:1','white:3'],1,false,name)[1],expected);
+ assert.equal(diceGuideResult([[2,5,2],[3,5,3]],['white:3','black:1'],0,false,name)[1],expected);
+ assert.match(diceGuideResult([[1],[2,3]],['black:1','white:3'],1,false,name)[1],/黒の将は1個、白の騎は2個。.*サイコロの個数が多い白の騎/);
+ assert.match(diceGuideResult([[2,6],[1]],['black:1','white:3'],1,true,name)[1],/黒の将が6を出したので、白の騎/);
+ assert.match(diceGuideResult([[6],[6]],['black:1','white:3'],null,false,name)[1],/黒と白の両方が6/);
+});
