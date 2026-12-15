@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r52';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r52';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r52';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r52';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r52';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261215-r52';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r53';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r53';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r53';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r53';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r53';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261215-r53';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r52';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r53';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r52';
+document.documentElement.dataset.fumblezUi='20261215-r53';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -332,8 +332,8 @@ function renderEditor(){
   block.append(details);$('slots').append(block);
  });
 }
-$('whiteTab').onclick=()=>{editing=menuMode==='team'?'arena':menuMode==='streak'?'streak':'white';renderEditor();};
-$('blackTab').onclick=()=>{editing='black';renderEditor();};
+$('whiteTab').onclick=()=>{if(practiceImportBusy)return;editing=menuMode==='team'?'arena':menuMode==='streak'?'streak':'white';practiceImportMessage='';renderEditor();refreshEntryPanel();};
+$('blackTab').onclick=()=>{if(practiceImportBusy)return;editing='black';practiceImportMessage='';renderEditor();refreshEntryPanel();};
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 let cpuInput=null;
@@ -979,25 +979,71 @@ $('editor').insertBefore(cpuImport,$('slots'));
   }catch(e){bestImportNote.textContent=previewRules>=13&&/unowned|patch_inventory/.test(e.message)?'未交換のカード・パッチがあります。TEAM EDITには交換済みのものが必要です。':'連勝記録を読み込めません。再試行してください。';}
   finally{leavingTeam=false;refreshEntryPanel();if(imported)void flushAutosave();}
  };
+// Reverse imports: read registered teams without changing entry readiness or streak state.
+const practiceImport=el('details','cpu-team-import');practiceImport.id='practiceTeamImport';practiceImport.hidden=true;
+const practiceImportTitle=el('summary',null,'他のモードから編成を読み込む');
+const practiceImportActions=el('div','entry-actions'),practiceImportNote=el('p',null,'');practiceImportNote.setAttribute('role','status');
+let practiceImportBusy=false,practiceImportMessage='';
+const practiceButtons=[];
+for(const [id,label,available] of [['arena','TEAM EDITの出撃編成',entryEnabled],['streak','WIN STREAKの現在の編成',streakEnabled],['best','WIN STREAKの最高記録',streakEnabled]]){
+ if(!available)continue;
+ const b=el('button',null,label);b.type='button';b.id='practiceImport-'+id;practiceImportActions.append(b);practiceButtons.push(b);
+ b.onclick=()=>void importPracticeTeam(id);
+}
+practiceImport.append(practiceImportTitle,practiceImportActions,practiceImportNote);$('editor').insertBefore(practiceImport,$('slots'));
+async function importPracticeTeam(source){
+ if(menuMode!=='cpu'||practiceImportBusy||!['white','black'].includes(editing))return;
+ const side=editing;
+ practiceImportBusy=true;practiceImportMessage='読み込み中…';refreshEntryPanel();
+ try{
+  let raw;
+  if(source==='arena'){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   try{
+    const response=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-entry',mode:'read',...(previewRules>=4?{clientRulesVersion:previewRules}:{})})});
+    if(!response.ok)throw Error('read_failed');
+    const data=await response.json();if(data.recoveryRequired)throw Error('recovery_required');raw=data.team;
+   }finally{clearTimeout(timer);}
+  }else{
+   const data=await streakRequest('read');
+   if(source==='best'&&(!data.bestTeam||!(data.best>0)))throw Error('no_best');
+   raw=source==='best'?data.bestTeam:data.team??drafts.streak;
+  }
+  const next=normalizeDraft(previewRules>=13?migrateStoredTeam(raw):raw,{rulesVersion:previewRules,allowedPilots:expansionEnabled?(side==='black'?availableCpuPilots():previewRules>=13?ALL_PILOTS:availablePilots()):null,patchInventory:patchesEnabled&&side==='white'&&previewRules<13?cardWallet?.patches??{}:null});
+  if(!next.some(s=>s.machine||s.pilot))throw Error('empty_team');
+  if(menuMode!=='cpu'||editing!==side)return;
+  const name=side==='white'?'自分（WHITE）':'CPU（BLACK）';
+  if(!confirm(name+'の編成を上書きしますか？ 元の編成は変更しません。')){practiceImportMessage='読み込みをキャンセルしました。';return;}
+  // Explicit stock/no-patch settings prevent CPU auto-customization from changing a copied team.
+  drafts[side]=structuredClone(next.map(s=>side==='black'&&manualCpuSetup&&s.machine?{...s,customization:s.customization??null,patch:s.patch??null}:s));
+  save();renderEditor();practiceImportMessage=name+'に編成を読み込みました。';
+ }catch(e){practiceImportMessage=e.message==='no_best'?'まだ連勝記録がありません。':e.message==='empty_team'?'読み込める編成がありません。':e.message==='recovery_required'?'TEAM EDITで旧編成を確認してください。':'編成を読み込めません。元の設定は保持しています。';}
+ finally{practiceImportBusy=false;refreshEntryPanel();}
+}
 function entryDirty(){
  if(!entry)return false;
  try{return JSON.stringify(playerDraft(drafts.arena))!==JSON.stringify(entry.team);}catch{return true;}
 }
 function refreshEntryPanel(){
  const teamMode=entryEnabled&&menuMode==='team';
+ const practiceMode=menuMode==='cpu'&&menuEnabled&&practiceButtons.length>0;
+ practiceImport.hidden=!practiceMode;
+ practiceImportNote.textContent=practiceImportMessage||((editing==='black'?'CPU（BLACK）':'自分（WHITE）')+'にコピーします。');
+ for(const b of practiceButtons)b.disabled=practiceImportBusy;
+ $('whiteTab').disabled=practiceImportBusy;$('blackTab').disabled=practiceImportBusy;
 
  streakPanel.hidden=menuMode!=='streak';
  $('arenaEntry').hidden=!teamMode;
  cpuImport.hidden=!teamMode;
  bestImport.hidden=!teamMode||!streakEnabled;bestImportButton.disabled=!entry||leavingTeam;
  for(const b of Object.values(importButtons))b.disabled=!entry||leavingTeam;
- $('slots').inert=teamMode&&(!entry||leavingTeam);
- $('reset').disabled=teamMode&&(!entry||leavingTeam);
- $('menuBack').disabled=teamMode&&leavingTeam;
+ $('slots').inert=practiceImportBusy||teamMode&&(!entry||leavingTeam);
+ $('reset').disabled=practiceImportBusy||teamMode&&(!entry||leavingTeam);
+ $('menuBack').disabled=practiceImportBusy||teamMode&&leavingTeam;
  editorSwitch.textContent=teamMode?'CPU BATTLEへ':'TEAM EDITへ';
- editorSwitch.disabled=teamMode&&leavingTeam;
+ editorSwitch.disabled=practiceImportBusy||teamMode&&leavingTeam;
  if(menuMode==='streak'){syncStreakEditor();return;}
- $('start').disabled=false;$('start').textContent='BATTLE START';
+ $('start').disabled=practiceImportBusy;$('start').textContent='BATTLE START';
  if(!teamMode)return;
  const dirty=entryDirty();
  $('entryStatus').dataset.ready=String(entry?.ready===true);
@@ -1374,9 +1420,9 @@ $('referenceBack').onclick=()=>{if(partyGuide){cancelPartyGuide();return;}$('ref
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
 function showMenu(){void loadStreakRanking();void readShop();guideHint.hidden=previewRules>=16?partySeen:guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
-function showEditor(mode){void readShop();menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
+function showEditor(mode){void readShop();practiceImportMessage='';practiceImport.open=false;menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
 async function leaveEditor(destination){
- if(leavingTeam||streakBusy)return;
+ if(leavingTeam||streakBusy||practiceImportBusy)return;
  const go=()=>destination==='menu'?showMenu():showEditor(destination);
  if(menuMode!=='team'){go();return;}
  leavingTeam=true;refreshEntryPanel();
