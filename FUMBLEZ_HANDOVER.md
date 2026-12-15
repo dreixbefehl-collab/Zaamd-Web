@@ -30,6 +30,8 @@
 - r47最終：CI49533609801対象6job全success、PR80 squash merge成功 main bbf9d27ee7ff02eb4317b3b778ece07e726b9cdd。Pages49534492565・Mission gate49534492435 success、FRIEND49534492764実行中。最終案内「戦わせてみよう！」。
 - r48：未体験者向けの通知をトップページとFumblezメニューに追加。編成ガイド開始時に専用キー fumblez.party-guide.seen.v1 を保存、旧RULE既読とは独立。トップ通知から同一origin /fumblez?guide=party に直接遷移しBGM引継ぎも維持。ツァームドのTRAINING通知から基本操作を直接開始、開始履歴または既存training CLEARで通知非表示。通知を見なくなってもRULEから編成ガイド再利用・TRAINING通常入口は維持。履歴は端末ブラウザ単位、サーバー変更なし。PR81 head 647a8b0ba2a373e948347cb34ed451693c9a81de、CI49534819066 queued、未merge/未公開。r47 Worker公開検査確認後、r48 CI合格・統合・公開検査を進める。
 
+- r47公開完了：main bbf9d27ee7ff02eb4317b3b778ece07e726b9cdd、Pages49534492565、Mission gate49534492435、FRIEND49534492764（deploy152507105799/account-smoke152509347642）全success。編成ガイド完成後「戦わせてみよう！」でCPU戦開始、編成確認のみも可能。r48候補647a8b0ba2a373e948347cb34ed451693c9a81deのCI49534819066はengine/sound/site-volume/expansion-worker success、browser/worker進行中。r48未公開。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
