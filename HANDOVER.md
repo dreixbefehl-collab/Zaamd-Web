@@ -1,4 +1,7 @@
 
+- r50最終CI49544263186 engine/browser/sound/worker全success、対象外3job skip。PR83 head 2cff38712e65e2f3eab50b45797f9eb85b6e81c2/base ea0cf51e85e30016418837000e7eb1473574abf7 を照合後merge成功。main 63c495077924245f5673e441e6c8c9421547e2fe。ユーザー指示：説明はくどくせず、初見でも理解できる短く具体的な表現。現行ガイド文を再確認し追加説明は増やさず公開方針。実機での理解しやすさは未確認。配信・本番検査未確認。
+
+
 - r48本番公開完了：main 6fed081aa4a029c6c0e85ea31002dc2e668a1a7a。Deploy website 49540105528 success、Mission05 adaptive goal release gate 49540105303 全3job success、Deploy FRIEND Worker 49540105380 deploy 152526742095 / account-smoke 152528993820 ともsuccess。公開後検査も成功。実機での新戦闘ガイドの読みやすさ・操作感はユーザー確認対象。全修正が公開済み。
 
 
