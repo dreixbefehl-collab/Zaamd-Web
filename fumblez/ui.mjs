@@ -311,12 +311,12 @@ function renderEditor(){
    if(editorRules()>=5&&cpuManual){
     const options=[['','AUTO（自動装着）'],['none','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];return [id,p.name]})];
     const picker=select(options,Object.hasOwn(s,'patch')?(s.patch??'none'):'',v=>{if(v==='')delete s.patch;else s.patch=v==='none'?null:v;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH（CPU無料）',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,Object.hasOwn(s,'patch')?(s.patch??'none'):'',editorRules()));
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,Object.hasOwn(s,'patch')?(s.patch??'none'):'',editorRules()));
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }else if(editorRules()>=5&&editing!=='black'){
     const options=[['','装着なし'],...patchIds(editorRules()).map(id=>{const p=PATCHES[id];const owned=patchCount(id),used=team.filter((x,j)=>j!==i&&x.patch===id).length;return [id,p.name+'（'+Math.max(0,owned-used)+'枚）',s.patch!==id&&used>=owned];})];
     const picker=select(options,s.patch,v=>{if(v){const owned=patchCount(v);if(team.filter((x,j)=>j!==i&&x.patch===v).length>=owned){renderEditor();return;}s.patch=v;}else delete s.patch;save();renderEditor();});
-    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field(freePractice()?'PATCH（無料）':'PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,s.patch,editorRules()));
+    picker.setAttribute('aria-label','POSITION '+(i+1)+' PATCH');picker.dataset.patchSlot=String(i);const patchField=field('PATCH',picker);patchField.classList.add('patch-field');block.append(patchField,patchEffectPicker(options,picker,s.patch,editorRules()));
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }
   }
@@ -714,7 +714,7 @@ const streakEnabled=menuEnabled&&document.body.dataset.fumblezStreak==='1';
 const shopButton=el('button');shopButton.id='menuShop';shopButton.type='button';shopButton.hidden=!expansionEnabled||!entryEnabled;
 shopButton.append(el('strong',null,'CARD SHOP'),el('span',null,'CHIPで限定カードを交換'));$('menuCards').after(shopButton);
 shopButton.onclick=()=>openReference('shop');
-const patchShopButton=el('button');patchShopButton.id='menuPatchShop';patchShopButton.type='button';patchShopButton.hidden=!patchesEnabled||!entryEnabled;patchShopButton.append(el('strong',null,'PATCH SHOP'),el('span',null,'好きな4枚を無料交換・機体に装着'));shopButton.after(patchShopButton);patchShopButton.onclick=()=>openReference('patch-shop');
+const patchShopButton=el('button');patchShopButton.id='menuPatchShop';patchShopButton.type='button';patchShopButton.hidden=!patchesEnabled||!entryEnabled;patchShopButton.append(el('strong',null,'PATCH SHOP'),el('span',null,'好きな4枚を受け取る・機体に装着'));shopButton.after(patchShopButton);patchShopButton.onclick=()=>openReference('patch-shop');
 const inShop=()=>!$('reference').hidden&&['CARD SHOP','PATCH SHOP'].includes($('referenceTitle').textContent);
 async function shopRequest(mode,card,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
@@ -740,7 +740,7 @@ function readShop(){
 function renderShop(){
  const area=$('referenceContent');area.replaceChildren();
  const patchShop=$('referenceTitle').textContent==='PATCH SHOP';
- if(!patchShop)area.append(el('p',null,previewRules>=13?'CPU戦・連勝は全カード無料。TEAM EDITに限定カードを登録するには交換が必要です。':'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
+ if(!patchShop)area.append(el('p',null,previewRules>=13?'CPU戦・連勝ではすべてのカードを自由に使えます。ARENA出場用の限定カードはゲーム内のCHIP・EXPECTで交換します。現金は必要ありません。':'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
  const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'残高確認中…':'所持 '+cardWallet.chips+' CHIP'+(Number.isSafeInteger(cardWallet.expect)?' / '+cardWallet.expect+' EXPECT':'')));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
  const reload=el('button',null,'残高・交換状況を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
  const grid=el('div','catalog-grid');
@@ -754,13 +754,13 @@ function renderShop(){
  }
  if(!patchShop)area.append(grid);
  if(patchesEnabled&&patchShop){
-  area.append(el('h2',null,'PATCH SHOP'),el('p',null,previewRules>=13?'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIPまたは10 EXPECT。':'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を無料交換できます。以後1枚50 CHIP。'));
-  const gifts=el('p',null,'無料交換 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
+  area.append(el('h2',null,'PATCH SHOP'),el('p',null,previewRules>=13?'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を受け取れます。以後はゲーム内の50 CHIPまたは10 EXPECTで1枚交換。現金は必要ありません。':'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を受け取れます。以後はゲーム内の50 CHIPで1枚交換。'));
+  const gifts=el('p',null,'初回プレゼント 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
   const list=el('div','patch-shop-list');
   for(const id of patchIds(previewRules)){const p=PATCHES[id];
    const row=el('section','catalog-card patch-shop-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
-   const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'無料で受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
-   buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'無料で受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};
+   const buy=el('button','gold',count>=PATCH_LIMIT?'所持上限':free?'受け取る':PATCH_PRICE+' CHIPで交換');buy.type='button';buy.dataset.shopPatch=id;buy.disabled=shopBusy||!cardWallet||count>=PATCH_LIMIT||!free&&cardWallet.chips<PATCH_PRICE;
+   buy.onclick=async()=>{if(shopBusy||!cardWallet||count>=PATCH_LIMIT||!confirm(p.name+'を'+(free?'受け取りますか？':PATCH_PRICE+' CHIPで交換しますか？')))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};
    row.append(el('strong',null,p.name+'　'+count+' / 4'),el('small',null,patchSummary(id,previewRules)),buy);
    if(!free&&count<PATCH_LIMIT&&Number.isSafeInteger(cardWallet?.expect)){const price=(cardWallet.patchExpectPrice??PATCH_PRICE/5),exp=el('button',null,price+' EXPECTで交換');exp.type='button';exp.dataset.shopPatchExpect=id;exp.disabled=shopBusy||cardWallet.expect<price;exp.onclick=async()=>{if(shopBusy||!confirm(p.name+'を'+price+' EXPECTで交換しますか？'))return;shopBusy=true;shopMessage='';renderShop();try{await shopRequest('patch-exchange',id,{expectedCount:count,free:false,currency:'EXPECT'});shopMessage='交換しました！';}catch(e){shopMessage=e.message;}finally{shopBusy=false;if(inShop())renderShop();}};row.append(exp);}
    list.append(row);
@@ -1203,7 +1203,7 @@ function renderPartyGuide(){
   panel.append(el('h2','guide-title',(idx+1)+'機目をカスタム！'),el('p','guide-message','攻撃力や耐久力を自分好みに変えてみよう。初期性能のままでもOK！'));
   const pair=el('div','party-pair party-preview');pair.append(ruleCard('machine',slot.machine),ruleCard('pilot',slot.pilot));panel.append(pair);
   const m=machineStats(slot);panel.append(el('p','party-stats','HP '+m.hp+' / DF '+m.df+' / SP '+m.sp+'　攻撃 '+m.attack.join(' / ')),guideButton('partyCustomize','機体を改造する',()=>openCustomize(idx),'gold'));
-  if(editorRules()>=5){panel.append(el('p','guide-message','パッチを装備すると特殊な力が使えるよ。練習では無料！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=select(options,slot.patch,v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker,patchEffectPicker(options,picker,slot.patch??'',editorRules()));if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
+  if(editorRules()>=5){panel.append(el('p','guide-message','パッチを装備すると特殊な力が使えるよ。好きな効果を選ぼう！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=select(options,slot.patch,v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker,patchEffectPicker(options,picker,slot.patch??'',editorRules()));if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
   const more=el('details','party-combat');more.append(el('summary',null,'ダイスや攻撃対象も設定する（任意）'),el('p',null,'わからなければおまかせで大丈夫。'));const targets=[['','RANDOM（おまかせ）'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];more.append(field('攻撃対象',select(targets,slot.target?.join(','),v=>{slot.target=v?v.split(',').map(Number):null;})));if(slot.machine==='knight'){more.append(allocationEditor('変形配分',slot.forms,v=>{slot.forms=v;},['壱式','弐式','参式']));['壱式','弐式','参式'].forEach((name,j)=>more.append(allocationEditor(name+' ダイス配分',slot.formDice?.[j],v=>{slot.formDice??=[null,null,null];slot.formDice[j]=v;})));}else more.append(allocationEditor('ダイス配分',slot.dice,v=>{slot.dice=v;}));panel.append(more);
  }else{
   panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','さあ、自分で作った部隊で戦わせてみよう！'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
@@ -1236,7 +1236,7 @@ function openDetailedRule(area){
     8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
     9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！'],
     10:['攻撃値を減らして、HP・DF・SPなどに振り分けよう。'],
-    11:['練習・連勝ではカードもパッチも無料！','ARENA出場用の装備はショップで入手しよう。']
+    11:['CPU戦・連勝では全カード・パッチを自由に使える！','ARENA出場用の装備はゲーム内のCHIP・EXPECTで交換しよう。現金は必要ないよ。']
    };
    for(const p of short[i]??[])section.append(el('p','rule-lead',p));
    if(i<=7||i===9)section.append(ruleDiagram(i));
@@ -1254,8 +1254,8 @@ function openMenuGuide(area){
  $('referenceTitle').textContent='メニューガイド';
  const intro=el('p','menu-guide-intro','何から遊べばいい？ 目的に合わせてメニューを選ぼう！');area.append(intro);
  const cards=[
- ['CPU BATTLE','練習・戦術研究',previewRules>=13?'全カード・パッチを無料で使える！ 自分とCPUの編成を自由に決めて、強い組み合わせを探そう。':'自分とCPUの編成を自由に決めて対戦。機体・パイロット・ダイス配分を試して、強い組み合わせを探そう。','まずはここで練習しよう！',()=>showEditor('cpu')],
- ...(streakEnabled?[['WIN STREAK','連勝記録に挑戦',previewRules>=13?'全カード・パッチを無料で使い、固定編成でランダムCPUと連戦。最高連勝と編成は保存されます。編成変更で連勝終了。':'自分の編成を固定し、毎回ランダムなCPUと連戦。最高連勝はランキングに載り、その時の編成も保存されます。編成を変えると現在の連勝は終了します。','中断した対戦は途中から再開できます。',()=>showEditor('streak')]]:[]),
+ ['CPU BATTLE','練習・戦術研究',previewRules>=13?'全カード・パッチを自由に使える！ 自分とCPUの編成を自由に決めて、強い組み合わせを探そう。':'自分とCPUの編成を自由に決めて対戦。機体・パイロット・ダイス配分を試して、強い組み合わせを探そう。','まずはここで練習しよう！',()=>showEditor('cpu')],
+ ...(streakEnabled?[['WIN STREAK','連勝記録に挑戦',previewRules>=13?'全カード・パッチを自由に使い、固定編成でランダムCPUと連戦。最高連勝と編成は保存されます。編成変更で連勝終了。':'自分の編成を固定し、毎回ランダムなCPUと連戦。最高連勝はランキングに載り、その時の編成も保存されます。編成を変えると現在の連勝は終了します。','中断した対戦は途中から再開できます。',()=>showEditor('streak')]]:[]),
  ['TEAM EDIT','アリーナに出場する準備',previewRules>=13?'ARENA出撃用チームを作る場所。練習や最高連勝の編成をコピーできるが、限定カード・パッチは所持数の範囲で登録できます。':'自分の出撃チームを作る場所。編成は自動保存されます。CPU BATTLEの自分の編成や、最高連勝時の編成もコピーできます。','① 編成を作る → ② 出撃準備をON → ③ オンライン中に抽選で出場',()=>showEditor('team')],
  ['ARENA','試合を観戦・勝敗予想','出撃準備ONの登録者が2人以上、サイトに5人以上がオンラインなどの開催条件が揃うと、登録チーム同士が自動対戦します。出場者も操作不要。観戦だけでも楽しめます。','勝敗予想・NICEでの応援も可能。開催状況はARENAで確認。',()=>location.assign($('menuArena').href)],
  ['RULE','ゲームのルールを学ぶ','カードの組み合わせやダイスの相性を図で確認。初めて遊ぶ人にもおすすめ。','入門ガイドと詳しいルールがあります。',()=>openReference('rule')],
