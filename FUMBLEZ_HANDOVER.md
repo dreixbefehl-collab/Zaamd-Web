@@ -52,6 +52,8 @@
 
 - r49 CI起動修正：回帰workflowのpush対象が個別ブランチ指定だったため新ブランチで未起動。fix/battle-guide-learning-orderを対象に追加。PR82最新head 1e4cd14edadb9aba347653f3fd10c6f3fe579482。回帰合格後にmergeする。まだ本番r48のまま。
 
+- r49最終CI 49542573365：engine、browser、sound、worker全success。site-volume、expansion-worker、mission-replay-compatはworkflowの対象外skip。PR82 head 1e4cd14edadb9aba347653f3fd10c6f3fe579482/base 6fed081aa4a029c6c0e85ea31002dc2e668a1a7a照合後squash merge成功。main ea0cf51e85e30016418837000e7eb1473574abf7。Pages/Worker配信・公開後検査未確認。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
