@@ -969,6 +969,7 @@ function entryAction(mode){
    if(typeof data.ready!=='boolean'||!Array.isArray(data.team)||data.team.length!==4)throw Error('応答を確認できません');
    const normalized=normalizeDraft(data.team,{rulesVersion:previewRules});
    entry={...data,team:normalized};
+   if(data.recoveryRequired)entryMessage='旧編成の一部を読み込めませんでした。表示中の編成を確認・編集してから保存してください。';
    if(mode==='read'){drafts.arena=structuredClone(normalized);if(menuMode==='team'&&editing==='arena')renderEditor();}
    return true;
   }catch(e){entryMessage='通信を確認できません。変更を保持しています。再試行してください。';return false;}

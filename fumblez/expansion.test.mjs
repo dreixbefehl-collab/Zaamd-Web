@@ -870,6 +870,23 @@ test('v13 battle events preserve caps and replay HP, RAGE and ACCEL',async()=>{
  assert.ok(accel>0&&rage>0&&self>0&&zar>0);
 });
 
+test('v13 invalid saved customization permits recovery without touching the original on read',async()=>{
+ const {entryRequest,entryKey,selectFumblezPair}=await import('./arena-entry.mjs');
+ const p={id:'p',name:'P'},q={id:'q',name:'Q'},key=entryKey(p.id);
+ const invalid={version:1,ready:true,team:[{machine:'king',pilot:'leader',customization:{attack:[-50,0,0],hp:999,sp:0,df:0}},{machine:'general'},{},{}],revision:4,updatedAt:1};
+ const map=new Map([[key,structuredClone(invalid)]]),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const call=(mode,extra={})=>entryRequest(tx,p,{mode,clientRulesVersion:13,...extra},10,{rulesVersion:13});
+ const read=await call('read');assert.equal(read.status,200);assert.equal(read.body.recoveryRequired,true);assert.equal(read.body.ready,false);
+ assert.deepEqual(read.body.team,[{machine:'king',pilot:'leader'},{machine:'general'},{},{}]);assert.deepEqual(map.get(key),invalid);
+ assert.equal(selectFumblezPair([p,q],{p:10,q:10},{p:invalid,q:{version:1,ready:true,revision:1,team:[{},{},{},{}]}},10,{rulesVersion:13}),null);
+ assert.equal((await call('enable')).status,409);assert.deepEqual(map.get(key),invalid);
+ const disabled=await call('disable');assert.equal(disabled.status,200);assert.deepEqual(map.get(key).team,invalid.team);assert.equal(map.get(key).ready,false);
+ const restored=await call('save',{team:read.body.team});assert.equal(restored.status,200);assert.equal(restored.body.recoveryRequired,undefined);assert.equal(restored.body.ready,false);assert.deepEqual(map.get(key).team,read.body.team);
+ assert.equal((await call('enable')).body.ready,true);
+ map.set(key,{...invalid,team:null});const malformed=await call('read');assert.equal(malformed.status,200);assert.equal(malformed.body.recoveryRequired,true);assert.deepEqual(malformed.body.team,[{},{},{},{}]);assert.equal(map.get(key).team,null);
+ assert.equal((await call('save',{team:[{machine:'king',customization:invalid.team[0].customization},{},{},{}]})).status,400);assert.equal(map.get(key).team,null);
+});
+
 test('v13 free practice and owned arena entry, shop prices and old pending protection',async()=>{
  const {streakRequest,streakKey}=await import('./streak-service.mjs');
  const {entryRequest}=await import('./arena-entry.mjs');

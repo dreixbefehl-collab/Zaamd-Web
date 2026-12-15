@@ -31,16 +31,34 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
  validatePatches(team,{rulesVersion,allowPatches:rulesVersion>=5,ownedPatches:patchInventory});
  return team;
 }
+// Recovery is a read-only preview until a player explicitly saves or enables a replacement.
+function readModernEntry(prior){
+ try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:13})};}catch{}
+ let team=[{},{},{},{}];
+ if(Array.isArray(prior.team)&&prior.team.length===4){
+  try{
+   const repaired=prior.team.map(slot=>{try{return migrateStoredTeam([slot])[0];}catch{if(!object(slot))throw Error('invalid_slot');const {customization,...rest}=slot;return rest;}});
+   team=normalizeDraft(repaired,{rulesVersion:13});
+  }catch{}
+ }
+ return {...prior,ready:false,team,recoveryRequired:true};
+}
 export async function entryRequest(tx,player,input,now,{rulesVersion=1}={}){
  if(!player?.id)return {status:403,body:{error:'forbidden'}};
  if(!validKeys(input,['mode','team','clientRulesVersion'])||!['read','save','enable','disable'].includes(input.mode)||('team' in input&&!['save','enable'].includes(input.mode)))return {status:400,body:{error:'invalid_input'}};
  if(rulesVersion>=4&&['save','enable'].includes(input.mode)&&input.clientRulesVersion!==rulesVersion)return {status:409,body:{error:'upgrade_required'}};
  const key=entryKey(player.id),old=await tx.get(key),prior=old??{version:ENTRY_VERSION,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0};
- if(input.mode==='read')return {status:200,body:rulesVersion>=13?{...prior,team:migrateStoredTeam(prior.team)}:prior};
- let team=rulesVersion>=13?migrateStoredTeam(prior.team):prior.team;
+ const view=rulesVersion>=13?readModernEntry(prior):prior;
+ if(input.mode==='read')return {status:200,body:view};
+ if(view.recoveryRequired&&input.mode==='disable'){
+  if(prior.ready){const next={...prior,ready:false,revision:prior.revision+1,updatedAt:now};await tx.put(key,next);return {status:200,body:readModernEntry(next)};}
+  return {status:200,body:view};
+ }
+ if(view.recoveryRequired&&input.mode==='enable'&&!Object.hasOwn(input,'team'))return {status:409,body:{error:'recovery_required'}};
+ let team=view.team;
  if(input.mode==='save'||input.mode==='enable'&&Object.hasOwn(input,'team')){try{team=normalizeDraft(input.team,{rulesVersion,allowedPilots:rulesVersion>=2?allowedPlayerPilots(player):null,patchInventory:rulesVersion>=5?ownedPatches(player):null});}catch(e){return {status:400,body:{error:e.message}}}}
  if(rulesVersion>=13&&input.mode==='enable'){try{team=normalizeDraft(team,{rulesVersion,allowedPilots:allowedPlayerPilots(player),patchInventory:ownedPatches(player)});}catch(e){return {status:400,body:{error:e.message}}}}
- const ready=input.mode==='enable'?true:input.mode==='disable'?false:prior.ready;
+ const ready=input.mode==='enable'?true:input.mode==='disable'||view.recoveryRequired?false:prior.ready;
  if(ready===prior.ready&&JSON.stringify(team)===JSON.stringify(prior.team))return {status:200,body:prior};
  const next={version:ENTRY_VERSION,ready,team,revision:prior.revision+1,updatedAt:now};
  await tx.put(key,next);return {status:200,body:next};
