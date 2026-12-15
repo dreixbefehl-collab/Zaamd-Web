@@ -1343,7 +1343,7 @@ test('v5 patch shop shows four gifts and equips only owned copies, without touch
   await page.route(base+'/patch-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1">')}));
   await page.route('**/arena-api',r=>{const q=r.request().postDataJSON();if(q.action==='fumblez-shop'){if(q.mode==='patch-exchange'){assert.equal(q.expectedCount,wallet.patches[q.card]);wallet.patches[q.card]++;if(q.free)wallet.freePatches--;else wallet.chips-=50;}return r.fulfill({json:wallet});}return r.fulfill({json:{top:[]}});});
   await page.goto(base+'/patch-preview');await page.locator('#menuPatchShop').click();
-  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('4 / 4'));
+  await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('4 / 4'));assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/残高|無料|有料|購入|課金/);assert.equal(await page.locator('#referenceContent h2').filter({hasText:'PATCH SHOP'}).count(),0);assert.match(await page.locator('#patchGifts').textContent(),/プレゼント/);
   await page.locator('[data-shop-patch="booster"]').click();
   await page.waitForFunction(()=>document.getElementById('patchGifts')?.textContent.includes('3 / 4'));
   assert.equal(wallet.chips,100);assert.equal(wallet.patches.booster,1);

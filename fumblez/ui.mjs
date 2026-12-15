@@ -783,9 +783,9 @@ function readShop(){
 function renderShop(){
  const area=$('referenceContent');area.replaceChildren();
  const patchShop=$('referenceTitle').textContent==='PATCH SHOP';
- if(!patchShop)area.append(el('p',null,previewRules>=13?'CPU戦・連勝ではすべてのカードを自由に使えます。ARENA出場用の限定カードはゲーム内で獲得したCHIP・EXPECTで交換します。現金は必要ありません。':'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
- const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'残高確認中…':'所持 '+cardWallet.chips+' CHIP'+(Number.isSafeInteger(cardWallet.expect)?' / '+cardWallet.expect+' EXPECT':'')));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
- const reload=el('button',null,'残高・交換状況を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
+ if(!patchShop)area.append(el('p',null,previewRules>=13?'CPU戦・連勝ではすべてのカードを自由に使えます。ARENA出場用の限定カードは、対戦などで集めたCHIP・EXPECTで交換します。':'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
+ const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'所持ポイントを確認中…':'所持 '+cardWallet.chips+' CHIP'+(Number.isSafeInteger(cardWallet.expect)?' / '+cardWallet.expect+' EXPECT':'')));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
+ const reload=el('button',null,'所持ポイント・装備を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
  const grid=el('div','catalog-grid');
  if(!patchShop)for(const c of currentCatalog().filter(c=>c.kind==='pilot'&&c.locked)){
   const item=el('section','catalog-card'),img=el('img');img.src=cardImage(c.page);img.alt=c.name;img.loading='lazy';
@@ -797,8 +797,8 @@ function renderShop(){
  }
  if(!patchShop)area.append(grid);
  if(patchesEnabled&&patchShop){
-  area.append(el('h2',null,'PATCH SHOP'),el('p',null,previewRules>=13?'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を受け取れます。以後はゲーム内の50 CHIPまたは10 EXPECTで1枚交換。現金は必要ありません。':'機体1機に1枚装着。各種類4枚まで。最初は好きな4枚を受け取れます。以後はゲーム内の50 CHIPで1枚交換。'));
-  const gifts=el('p',null,'初回プレゼント 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
+  area.append(el('p',null,previewRules>=13?'機体1機につき1枚装備。各種類4枚まで。最初の4枚はプレゼント！ その後は50 CHIPまたは10 EXPECTで交換。':'機体1機につき1枚装備。各種類4枚まで。最初の4枚はプレゼント！ その後は50 CHIPで交換。'));
+  const gifts=el('p',null,'プレゼント 残り '+(cardWallet?.freePatches??'—')+' / 4');gifts.id='patchGifts';area.append(gifts);
   const list=el('div','patch-shop-list');
   for(const id of patchIds(previewRules)){const p=PATCHES[id];
    const row=el('section','catalog-card patch-shop-card'),count=cardWallet?.patches?.[id]??0,free=(cardWallet?.freePatches??0)>0;
@@ -1287,7 +1287,7 @@ function openDetailedRule(area){
     8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
     9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！'],
     10:['攻撃値を減らして、HP・DF・SPなどに振り分けよう。'],
-    11:['CPU戦・連勝では全カード・パッチを自由に使える！','ARENA出場用の装備はゲーム内で獲得したCHIP・EXPECTで交換しよう。現金は必要ないよ。']
+    11:['CPU戦・連勝では全カード・パッチを自由に使える！','ARENA出場用の装備は、対戦などで集めたCHIP・EXPECTで交換しよう。']
    };
    for(const p of short[i]??[])section.append(el('p','rule-lead',p));
    if(i<=7||i===9)section.append(ruleDiagram(i));
