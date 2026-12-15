@@ -1130,3 +1130,14 @@ test('v15 BOOSTER duel with both equipped activates only the dice loser regardle
  }
  assert.ok(both&&lower&&higher&&equal&&second&&exhausted&&whiteUsed&&blackUsed,JSON.stringify({both,lower,higher,equal,second,exhausted,whiteUsed,blackUsed}));
 });
+
+
+test('v15 detailed RULE documents current mechanics and Fumble BOOSTER exception',async()=>{
+ const {ruleSections}=await import('./reference.mjs');const {patchIds,patchDescription}=await import('./engine.mjs');
+ const sections=ruleSections(15),all=JSON.stringify(sections);
+ for(const term of ['Fumble負けも対象','追加ロール中は発動せず','トラームのHP＋50','覚醒前の撃破','通常ダイスだけでなく追加ロールでも発動','色違いを含む','5連勝ごとに5 CHIP','騎・王・帝はそれぞれ2機まで'])assert.ok(all.includes(term),term);
+ for(const id of patchIds(15))assert.ok(all.includes(patchDescription(id,15)),id);
+ assert.ok(!all.includes('敗北（追加命中判定なし）'));
+ assert.ok(!all.includes('全形態復活'));
+ assert.ok(!JSON.stringify(ruleSections(14)).includes('Fumble負けも対象'));
+});
