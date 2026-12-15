@@ -2365,3 +2365,5 @@
 - 2026-12-15 ユーザー承認：入門ガイド5/6の「サイコロジャンケン」を「ダイスで勝負だ！」に改め、現行ルールは3対2・2対1の個数比較、同数時は出目2＋3＝5対4＋5＝9、合計同じなら振り直しを図示。詳しいRULEも「ダイス勝負」に統一。全6ページ維持、戦闘エンジン・パッチ・連勝・報酬は変更なし。PR76 r43 head b1e5f738c7bfae1b6448da8cff3604f3e3e4b16e、CI [{"id":49501988155,"status":"in_progress","conclusion":null}]。320/360/384/430幅のナビ収まり・出目と合計・旧版互換・本番smokeを検証。未merge/未公開、全有効CI合格後にsquash merge・Pages/Worker/account-smoke確認。
 
 - PR76 r43最終CI49501988155全6有効job成功。main b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9 にsquash merge。本番Pages/Worker/account-smoke結果未確認。戦闘仕様v15・RAGE・ACCELは変更なし。
+
+- r43本番公開完了確認：main b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9、Pages49502671853成功、Mission05 gate49502671871全3成功、Worker49502671789 deploy/account-smokeとも成功。入門ガイド5/6とRULEの表現改善を公開。戦闘仕様v15維持。実機Androidでの目視は未確認。
