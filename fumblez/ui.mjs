@@ -740,7 +740,7 @@ function readShop(){
 function renderShop(){
  const area=$('referenceContent');area.replaceChildren();
  const patchShop=$('referenceTitle').textContent==='PATCH SHOP';
- if(!patchShop)area.append(el('p',null,previewRules>=13?'CPU戦・連勝ではすべてのカードを自由に使えます。ARENA出場用の限定カードはゲーム内のCHIP・EXPECTで交換します。現金は必要ありません。':'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
+ if(!patchShop)area.append(el('p',null,previewRules>=13?'CPU戦・連勝ではすべてのカードを自由に使えます。ARENA出場用の限定カードはゲーム内で獲得したCHIP・EXPECTで交換します。現金は必要ありません。':'交換したカードは自分のPLAYERアカウントで使用できます。CPUは色違いを使用しません。クルのみ交換後にCPUも使用できます。'));
  const status=el('p',null,shopBusy?'交換中…':shopMessage||(!cardWallet?'残高確認中…':'所持 '+cardWallet.chips+' CHIP'+(Number.isSafeInteger(cardWallet.expect)?' / '+cardWallet.expect+' EXPECT':'')));status.id='shopStatus';status.setAttribute('role','status');area.append(status);
  const reload=el('button',null,'残高・交換状況を更新');reload.type='button';reload.disabled=shopBusy;reload.onclick=()=>void readShop();area.append(reload);
  const grid=el('div','catalog-grid');
@@ -1236,7 +1236,7 @@ function openDetailedRule(area){
     8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
     9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！'],
     10:['攻撃値を減らして、HP・DF・SPなどに振り分けよう。'],
-    11:['CPU戦・連勝では全カード・パッチを自由に使える！','ARENA出場用の装備はゲーム内のCHIP・EXPECTで交換しよう。現金は必要ないよ。']
+    11:['CPU戦・連勝では全カード・パッチを自由に使える！','ARENA出場用の装備はゲーム内で獲得したCHIP・EXPECTで交換しよう。現金は必要ないよ。']
    };
    for(const p of short[i]??[])section.append(el('p','rule-lead',p));
    if(i<=7||i===9)section.append(ruleDiagram(i));

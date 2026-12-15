@@ -1153,3 +1153,9 @@ test('v16 ZAR restores Knight forms and original allocation; v15 remains unchang
  const next=m.events.slice(index+1).find(e=>e.type==='form'&&e.unit==='white:0');if(next){assert.equal(next.form,form);reused++;}observed++;if(observed>=10&&reused>=3)break;
  }assert.ok(observed>0,'awakening after loss of form '+form);assert.ok(reused>0,'restored form used '+form);}
 });
+
+
+test('all rulebook versions describe game-item access without implying real-money payment',async()=>{
+ const {ruleSections}=await import('./reference.mjs');for(let version=1;version<=16;version++)assert.doesNotMatch(JSON.stringify(ruleSections(version)),/無料|有料|購入|課金/,'rulebook version '+version);
+ const text=JSON.stringify(ruleSections(16));assert.match(text,/ゲーム内の50 CHIPまたは10 EXPECT/);assert.match(text,/現金は必要ない/);
+});
