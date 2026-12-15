@@ -1004,3 +1004,32 @@ test('v13 free practice and owned arena entry, shop prices and old pending prote
  assert.equal((await buy('patch-exchange','zar',{expectedCount:1,free:false,currency:'CHIP'})).status,200);assert.equal(p.chips,150);
  assert.equal((await entry()).status,200);
 });
+
+test('v14 patch upgrades have consistent replay, bounded charges and visible rule text',async()=>{
+ const {PATCHES,patchDescription,machineStats}=await import('./engine.mjs');
+ const roster=['emperor','knight','guard','king'];
+ for(const patch of Object.keys(PATCHES)){
+  assert.ok(patchDescription(patch,14).length>0);
+  let observed=0;
+  for(let seed=1;seed<=60;seed++){
+   const m=simulate([],roster.map(machine=>({machine,patch})),{seed,rulesVersion:14,whiteAllowPatches:true,blackAutoCustomize:true});
+   const events=m.events.filter(e=>e.type==='patch'&&e.patch===patch&&e.unit.startsWith('white:'));
+   observed+=events.length;
+   for(let i=0;i<4;i++){
+    const id='white:'+i,es=events.filter(e=>e.unit===id);
+    if(patch==='barrier')assert.ok(es.reduce((sum,e)=>sum+(e.reduction??0),0)<=500);
+    if(patch==='reboot')assert.ok(es.filter(e=>e.discarded).length<=2);
+    if(patch==='booster'){const used=es.filter(e=>e.forcedExtra).map(e=>e.forcedExtra);assert.deepEqual(used,[9,6].slice(0,used.length));}
+    if(patch==='last_stand')for(const e of es.filter(e=>e.revived))assert.equal(e.hp,Math.ceil(machineStats(m.configs.white[i]).hp/100)*50);
+    if(patch==='berserker')for(const e of es.filter(e=>e.berserkStarted)){assert.ok(e.hp<=300);assert.equal(e.attack,250);assert.equal(e.sp,5);}
+    if(patch==='limit_break')for(const e of es.filter(e=>e.attack))assert.equal(e.attack%150,0);
+    if(patch==='combo')for(const e of es.filter(e=>e.attack))assert.equal(e.attack%100,0);
+    if(patch==='hunter')for(const e of es){if(e.sp)assert.equal(e.sp,10);if(e.attack)assert.equal(e.attack,150);}
+   }
+   let state=initialPlayback(m.configs,14);
+   for(const frame of frames(m,{reducedMotion:true,version:2}))state=applyFrame(state,frame);
+   for(const u of Object.values(m.teams).flat())assert.equal(state.units[u.id].hp,u.hp);
+  }
+  assert.ok(observed>0,patch+' must activate');
+ }
+});
