@@ -880,11 +880,32 @@ test('v13 ZAR inherits TRAAM HP for newly covered living neighbors and replays i
   if(index<0)continue;
   const z=m.events[index];assert.deepEqual(z.sacrificed,['white:3']);assert.equal(z.hp,machineStats(m.configs.white[0]).hp+150);
   assert.deepEqual(m.events[index+1],{type:'destroy',unit:'white:3',sacrifice:true});
-  const h=m.events[index+2];assert.equal(h.type,'heal');assert.equal(h.unit,'white:1');assert.equal(h.source,'white:3');assert.equal(h.amount,50);covered++;
+  const h=m.events.slice(index+2).find(e=>e.type==='heal'&&e.unit==='white:1'&&e.source==='white:3');assert.ok(h);assert.equal(h.amount,50);covered++;
   let s=initialPlayback(m.configs,13);for(const frame of frames(m,{reducedMotion:true,version:2}))s=applyFrame(s,frame);
   for(const u of Object.values(m.teams).flat())assert.equal(s.units[u.id].hp,u.hp);
  }
  assert.ok(covered>0,'TRAAM inheritance must be observed');
+});
+
+test('v13 TRAAM loss is a non-attack HP reduction, lethal effects resolve and replay agrees',()=>{
+ let losses=0,lethal=0,revived=0;
+ const white=[{machine:'general',pilot:'traam',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'last_stand',dice:[10,0,0]},{machine:'emperor',pilot:'bull',patch:'avenger',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];
+ for(let seed=1;seed<=500;seed++){
+  const m=simulate([],white,{seed,rulesVersion:13,whiteAllowPatches:true,blackAutoCustomize:true});
+  let s=initialPlayback(m.configs,13);
+  for(const frame of frames(m,{reducedMotion:true,version:2})){
+   const e=frame.event;
+   if(e?.type==='damage'&&e.kind==='traam-loss'){
+    assert.equal(e.from,e.to);assert.equal(e.resolvedAmount,50);assert.equal(e.amount,Math.min(50,s.units[e.to].hp));assert.equal(e.hp,Math.max(0,s.units[e.to].hp-50));losses++;
+    const i=m.events.indexOf(e),next=m.events[i+1];
+    assert.notEqual(next?.type,'rage-gain');
+    if(e.hp===0){lethal++;assert.ok(next?.type==='destroy'||next?.type==='patch');if(next?.revived&&!next?.zar)revived++;}
+   }
+   s=applyFrame(s,frame);
+  }
+  for(const u of Object.values(m.teams).flat()){assert.equal(s.units[u.id].hp,u.hp);assert.equal(s.units[u.id].rage??0,u.rage);}
+ }
+ assert.ok(losses>0);assert.ok(lethal>0);
 });
 
 test('v13 invalid saved customization permits recovery without touching the original on read',async()=>{

@@ -370,6 +370,7 @@ function pilotEffect(frame,id){
  if(!e||visiblePilotSource(e.source)!==id||state.units[id]?.destroyed)return '';
  if(e.type==='conversion')return '出目変換\n'+e.from+' → '+e.to;
  if(e.type==='heal')return 'HP回復\n+'+e.amount;
+ if(e.type==='damage'&&e.kind==='traam-loss')return 'トラーム効果消失\n−'+e.amount;
  if(e.type==='damage'&&e.kind==='ability')return '直接ダメージ\n'+displayedDamage(state,e);
  if(e.type!=='ability')return '';
  if(e.pilot==='arts'){
@@ -529,7 +530,7 @@ function statusText(f){
  case 'rage-gain':return unitName(e.unit)+'　RAGE！ ＋'+e.gain+'（蓄積 '+e.rage+'）';
  case 'rage-spend':return e.amount?'RAGE '+e.amount+' 消費':'';
  case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0))+' − 防御 '+e.df+' ＝ '+e.amount;
- case 'damage':return unitName(e.to)+'　'+displayedDamage(state,e)+' ダメージ';
+ case 'damage':return unitName(e.to)+(e.kind==='traam-loss'?'　トラーム効果消失 HP−'+e.amount:'　'+displayedDamage(state,e)+' ダメージ');
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
  default:return '';

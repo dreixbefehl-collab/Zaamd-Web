@@ -320,13 +320,37 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const active=u=>{const src=sources(teams[u.side],u.slot);if(!modern)return src;for(const x of src.slice()){const v=inherited.get(x.id);if(v)src.push(v);}return src.sort(priority);};
   const alive=u=>u.hp>0;
   const df=u=>(ps(u).zar?250:machineStats(u).df)+(has(active(u),'gil')?50:0);
-  if(expanded)for(const u of all)if(has(active(u),'traam'))u.hp+=50;
+  const traamSource=u=>active(u).find(x=>x.pilot==='traam');
+  const traamBonus=new Map();
+  if(expanded)for(const u of all)if(has(active(u),'traam')){u.hp+=50;if(modern)traamBonus.set(u.id,traamSource(u));}
   let decidedWinner=null;
   const result=()=>decidedWinner??(!teams.black.some(alive)?'white':!teams.white.some(alive)?'black':null);
   const bonusSP=u=>expanded?active(u).reduce((n,x)=>n+(x.pilot==='leader'?2:x.pilot==='mite'?1:0),0):0;
   const heal=(u,n,source)=>{if(!alive(u)||n<=0)return;const before=u.hp;u.hp+=n;emit('heal',{unit:u.id,source:source.id,amount:u.hp-before,hp:u.hp});};
   const firePatch=(u,extra={})=>emit('patch',{unit:u.id,patch:u.patch,...extra});
   const brokenInDuel=new Set();
+  let syncingTraam=false;
+  const syncTraam=()=>{
+    if(!modern||syncingTraam)return;
+    syncingTraam=true;
+    try{
+      // Resolve changes after a complete defeat/awakening, then repeat for chains.
+      for(;;){
+        let changed=false;
+        for(const u of all){
+          if(!alive(u)){traamBonus.delete(u.id);continue;}
+          const prior=traamBonus.get(u.id),next=traamSource(u);
+          if(prior&&next){traamBonus.set(u.id,next);continue;}
+          if(!prior&&!next)continue;
+          changed=true;
+          if(next){traamBonus.set(u.id,next);heal(u,50,next);}
+          else{traamBonus.delete(u.id);damage(u,u,50,prior,'traam-loss');}
+          break;
+        }
+        if(!changed)break;
+      }
+    }finally{syncingTraam=false;}
+  };
   const damage=(from,to,n,source,kind)=>{
     if(!alive(from)||!alive(to)||n<=0)return;
     const before=to.hp;
@@ -361,11 +385,10 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           if(to.machine==='knight')to.drawForm=cycle(configs[to.side][to.slot].forms,choiceRng(to.side,to.slot,99));
           brokenInDuel.delete(to.id);
           const sacrificed=modern?teams[to.side].filter(x=>x!==to&&alive(x)).sort((a,b)=>Math.abs(b.slot-to.slot)-Math.abs(a.slot-to.slot)).slice(0,1):teams[to.side].filter(x=>x!==to&&alive(x)&&isPatch(x,'zar'));
-          const newTraamRecipients=modern&&sacrificed[0]?.pilot==='traam'?teams[to.side].filter(u=>u!==to&&u!==sacrificed[0]&&alive(u)&&Math.abs(u.slot-to.slot)<=1&&!has(active(u),'traam')):[];
-          for(const ally of sacrificed){if(modern){const virtual={...to,id:ally.id,pilot:ally.pilot,get hp(){return to.hp;}};inherited.set(to.id,virtual);if(ally.pilot==='traam')to.hp+=50;}ally.hp=0;defeats.set(ally.id,defeats.get(ally.id)+1);}
+          for(const ally of sacrificed){if(modern){const virtual={...to,id:ally.id,pilot:ally.pilot,get hp(){return to.hp;}};inherited.set(to.id,virtual);}ally.hp=0;defeats.set(ally.id,defeats.get(ally.id)+1);}
+          if(modern){const source=traamSource(to);if(source){to.hp+=50;traamBonus.set(to.id,source);}else traamBonus.delete(to.id);}
           firePatch(to,{zar:true,revived:true,hp:to.hp,attack:modern?100:150,sp:modern?3:5,df:250,form:1,lostForms:[],sacrificed:sacrificed.map(x=>x.id),...(modern?{inherited:sacrificed[0]?.pilot??null}:{})});
           for(const ally of sacrificed)emit('destroy',{unit:ally.id,sacrifice:true});
-          for(const u of newTraamRecipients)heal(u,50,inherited.get(to.id));
         }
       }
     }
@@ -373,6 +396,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       emit('destroy',{unit:to.id});
       if(expanded&&!decidedWinner&&!teams[to.side].some(alive))decidedWinner=to.side==='black'?'white':'black';
     }
+    if(modern)syncTraam();
     if(expanded){
       if(from.id===to.id)return true; // Self damage never triggers healing for damage to an opponent.
       for(const e of active(from).filter(u=>['emperor','codename1'].includes(pilotIdentity(u.pilot)))){
