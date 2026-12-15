@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r49';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r49';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r50';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r50';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -156,4 +156,17 @@ export function ruleSections(rulesVersion=1){
   ];
  }
  return sections;
+}
+
+// Beginner explanations use the actual participating machines, not left/right or an implicit subject.
+export function diceGuideResult(rows,units,winner,fumble,name){
+ const sum=row=>row.reduce((n,v)=>n+v,0);
+ const sides=units.map((id,i)=>({id,row:rows[i],label:name(id)})).sort((a,b)=>Number(a.id.startsWith('white:'))-Number(b.id.startsWith('white:')));
+ const [black,white]=sides;
+ if(winner===null)return ['振り直し！',rows.every(row=>row.includes(6))?'黒と白の両方が6を出したので、両機がサイコロを振り直すよ。':'黒と白のサイコロの個数も出目の合計も同じなので、両機が振り直すよ。'];
+ const win=name(units[winner]),lose=name(units[1-winner]);
+ if(fumble)return ['6が出た！',lose+'が6を出したので、'+win+'がダイス勝負に勝ったよ。'];
+ if(rows[0].length!==rows[1].length)return ['サイコロの個数で勝負！',black.label+'は'+black.row.length+'個、'+white.label+'は'+white.row.length+'個。どちらも6がないので、サイコロの個数が多い'+win+'が勝ったよ。'];
+ const expr=x=>x.row.join('＋')+'＝'+sum(x.row);
+ return ['同じ個数で勝負！',black.label+'は'+expr(black)+'、'+white.label+'は'+expr(white)+'。出目の合計が小さい'+win+'が勝ったよ。'];
 }

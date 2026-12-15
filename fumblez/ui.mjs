@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r49';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r49';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r49';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r49';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r49';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r49';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r50';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r50';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r50';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r50';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r50';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult} from './reference.mjs?v=20261215-r50';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r49';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r50';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r49';
+document.documentElement.dataset.fumblezUi='20261215-r50';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -620,34 +620,30 @@ function clearBattleGuide(){
 function guideBattleMoment(f){
  const e=f.event;
  const seen=battleGuide.seen;
- if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','白がきみの部隊、黒がCPU。相手の4機を倒せば勝ち！ 戦闘は自動で進むよ。'];
- if(f.kind==='dice'&&!f.additional&&f.active===null&&f.faces?.every(row=>row?.length)&&f.locked?.every(row=>row?.every(Boolean)))return !seen.has('dice-basics')?['dice-basics','出た目を見てみよう！','6が出ると普通は負け。6がなければ、多く振った方が勝つ。同じ個数なら合計が小さい方の勝ちだよ。']:null;
+ if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','右の白4機がきみの部隊、左の黒4機がCPU。相手の4機を全部倒した部隊が勝ち！'];
+ if(f.kind==='dice'&&!f.additional&&f.active===null&&f.faces?.every(row=>row?.length)&&f.locked?.every(row=>row?.every(Boolean)))return !seen.has('dice-basics')?['dice-basics','出た目を見てみよう！','6を出した機体は原則負け。両機とも6がなければサイコロの個数が多い機体が勝つ。同じ個数なら出目の合計が小さい機体が勝つよ。']:null;
  if(f.kind!=='event')return null;
- if(e.type==='duel'&&!seen.has('duel-basics'))return ['duel-basics','この2機でダイス勝負！','1〜3個ずつサイコロを振って、どちらが攻撃するか決めるよ。多く振るほど強い攻撃を使いやすいけど、6が出る危険も増えるぞ！'];
+ if(e.type==='duel'&&!seen.has('duel-basics'))return ['duel-basics','この2機でダイス勝負！',unitName(e.attacker)+'と'+unitName(e.defender)+'が1〜3個ずつサイコロを振って、どちらの機体が攻撃するか決めるよ。サイコロが多いほど6が出やすくなるぞ！'];
  if(!seen.has('dice-basics'))return null;
  if(e.type==='judge'){
   const rows=state.dice?.faces??[],a=rows[0],b=rows[1];if(!a||!b)return null;
-  const name=e.winner===null?'':unitName(e.units[e.winner]);const sum=x=>x.reduce((n,v)=>n+v,0);
-  if(e.winner===null)return !seen.has('result-basics')?['draw','振り直し！',a.includes(6)&&b.includes(6)?'両方に6が出たので、もう一度振るよ。':'個数も合計も同じなので、もう一度振るよ。']:null;
-  if(seen.has('result-basics')&&!seen.has('attack-basics'))return null;
-  const key=seen.has('result-basics')?(e.fumble?'fumble':a.length!==b.length?'count':'sum'):'result-basics';
-  if(e.fumble)return [key,'6が出た！',name+'の勝ち。6が出た側はダイス勝負に負けるよ。'];
-  if(a.length!==b.length)return [key,'ダイス勝負！','両方に6がなければ、多く振った方が勝つ。今回は'+name+'が攻撃のチャンスを得たよ。'];
-  return [key,'同じ個数で勝負！','出目の合計は'+sum(a)+'と'+sum(b)+'。小さい方の'+name+'が勝ったよ。'];
+  const key=e.winner===null?'draw':seen.has('result-basics')?(e.fumble?'fumble':a.length!==b.length?'count':'sum'):'result-basics';
+  if(seen.has('result-basics')&&(e.winner===null||!seen.has('attack-basics')))return null;
+  return [key,...diceGuideResult(rows,e.units,e.winner,e.fumble,unitName)];
  }
  if(!seen.has('result-basics'))return null;
- if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);const key=seen.has('attack-basics')?(e.critical>0?'critical':'attack'):'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1が出ると攻撃力が上がるよ。':'')+'攻撃 '+power+' − 相手の防御 '+e.df+' ＝ '+e.amount+' ダメージ。HP（耐久力）が減るよ。'];}
+ if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);const key=seen.has('attack-basics')?(e.critical>0?'critical':'attack'):'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
  // Advanced events must never interrupt the basic dice/result/attack sequence.
  if(!seen.has('attack-basics'))return null;
- if(e.type==='sp-check'&&e.extra>0)return ['speed','速い相手を狙う！','遅い側がダイス勝負に勝った時などは、追加でダイスを振る。6が出ると逆転することがあるよ。'];
- if(e.type==='reversal')return ['reversal','逆転！',unitName(e.winner)+'が攻撃する側に変わったよ。'];
+ if(e.type==='sp-check'&&e.extra>0)return ['speed','速い相手を狙う！',unitName(e.winner)+'はダイス勝負に勝ったけど、追加のサイコロが必要だ。6を出すと相手の機体に攻撃のチャンスが移るよ。'];
+ if(e.type==='reversal')return ['reversal','逆転！','追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
  if(e.type==='ability'||e.type==='conversion'){const source=e.source,unit=e.unit??e.target,neighbor=source&&unit&&source!==unit;return ['ability','パイロットの力！',String(P[e.pilot]??'パイロット')+'の能力が発動。'+(neighbor?'隣の仲間の能力も使えるんだ。':'機体は自分や上下の仲間の能力を使えるよ。')];}
  if(e.type==='patch')return ['patch-'+e.patch,'パッチ発動！','機体に装備したパッチの特殊効果だよ。'+(PATCHES[e.patch]?.name??'パッチ')+'：'+patchSummary(e.patch,previewRules)];
  if(e.type==='form')return ['form','騎が変形した！','騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
- if(e.type==='form-break')return ['break','形態が壊れた！','弐式・参式で通常攻撃のダメージを受けると壱式へ。壊れた形態は使えなくなる。ZARで覚醒すると復活するよ。'];
- if(e.type==='accel')return ['accel','ACCEL！','通常攻撃でダメージを与えるとSP＋2。戦いながら速くなるよ。'];
- if(e.type==='rage-gain')return ['rage','RAGE！','敵の能力などで減ったHPを、次の通常攻撃に上乗せできるよ。'];
- if(e.type==='destroy')return ['destroy','機体が倒された！','HPが0になると撃破。相手の4機を倒せば勝利だよ。'];
+ if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
+ if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
+ if(e.type==='rage-gain')return ['rage','RAGE！',unitName(e.unit)+'が敵の能力などで受けたダメージをRAGEにためたよ。次の通常攻撃の攻撃値に加わるぞ。'];
+ if(e.type==='destroy')return ['destroy','機体が倒された！',unitName(e.unit)+'のHP（耐久力）が0になって撃破されたよ。相手の4機を全部倒した部隊が勝ち！'];
  return null;
 }
 function maybeBattleGuide(frame,t){
