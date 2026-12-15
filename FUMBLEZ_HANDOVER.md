@@ -46,6 +46,8 @@
 
 - r48最終CI49539275228：対象6job全success、mission-replay-compat対象外skip。browser152523789092全55件合格（ガイド付き戦闘の停止再開・スキップ・盤面固定、編成保持、通知、パッチ選択、ショップ文言含む）。engine拡張127件全pass。PR81 head fbfa6cfbfcc797468ccc746a3c59863f66d91096、base bbf9d27ee7ff02eb4317b3b778ece07e726b9cddを照合、squash merge成功。main 6fed081aa4a029c6c0e85ea31002dc2e668a1a7a。Pages/FRIEND Worker/本番検査は未確認。公開完了と案内する前にmain commitの配信workflowと実サイト検査の全成功を確認すること。
 
+- r48本番公開完了：main 6fed081aa4a029c6c0e85ea31002dc2e668a1a7a。Deploy website 49540105528 success、Mission05 adaptive goal release gate 49540105303 全3job success、Deploy FRIEND Worker 49540105380 deploy 152526742095 / account-smoke 152528993820 ともsuccess。公開後検査も成功。実機での新戦闘ガイドの読みやすさ・操作感はユーザー確認対象。全修正が公開済み。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
