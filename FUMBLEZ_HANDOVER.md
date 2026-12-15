@@ -20,6 +20,8 @@
 - r45続行：最終CI49524511264対象6jobすべてsuccess、PR78 squash merge完了、main b83d701574471d432852276942df5599f127813b。Pages49525955088・Mission gate49525955140 success、FRIEND Worker49525955187は確認時in_progress。r45の公開検査に旧body marker 10のassertが残っていることを発見（v16は11）、次のr46に修正を含めた。公開完了とはまだ案内しない。
 - r46新規要望：お気に入り機体・パイロットから始める体験型パーティー編成ガイド。ユーザー明確化：CPU戦を開始するモードではない。CPU BATTLEの戦闘前の自分の編成画面に完成部隊を登録するための支援。4組選択→4機の改造・パッチ・任意ダイス/対象設定→完成確認→「編成画面に登録する」。自動戦闘開始なし。初回トップから直接開始、入門ガイド各ページと詳しいルールからも再利用。別の一時draftで既存白黒・ARENA・連勝を途中で変更しない。完了時のみ白CPU編成に保存。r46 PR79 https://github.com/dreixbefehl-collab/Zaamd-Web/pull/79 head 2e2174b42e94b6975b255694269e895b72136f53。最終CI49526454993実行中。新規ブラウザ試験で4組の実選択、改造・ZAR装備、保存確認、戦闘非開始を検査する。未merge・未公開。r45 Worker状態を確認し、r46全CI合格後にPR79統合と配信検査を行う。
 
+- r46続行：CI49526454993対象6job全success、mission-replay-compat対象外skip。browser job152479139375の全53試験pass（新規ガイドの4組選択・改造・ZAR装備・白CPU編成保存・戦闘非開始を含む）。r45 Worker49525955187は本体配信成功後、実サイト検査で新マーカー11に旧期待値10を照合したためfailure。r46でこの検査を修正済み。PR79のhead/baseと差分を照合しsquash merge成功、main 72de6be1a5ee34232c52193e3fdc2d8f807a4d33。r46本番配信・公開後の検査は未確認。次はmainのPages/FRIEND Worker・実サイト検査の全successを確認。
+
 更新: 2026-12-08 JST / DREIXBEFEHL
 
 ## 最優先更新：2026-12-08 夜の新構想（4機対4機 自動チーム戦）
