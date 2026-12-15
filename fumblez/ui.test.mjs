@@ -372,7 +372,7 @@ test('full browser match with reduced motion and rematch',async()=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/index.html');
  await page.evaluate(()=>localStorage.setItem('fumblez.cpu.record.v1',JSON.stringify({wins:3,losses:1,streak:2,best:2})));await page.reload();
- assert.equal(await page.locator('#cpuRecord-streak').textContent(),'2');assert.equal(await page.locator('#cpuRecord-rate').textContent(),'75.0%');
+ assert.equal(await page.locator('#cpuRecord').count(),0);
  await page.locator('#start').click();
  await page.locator('#again').waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.getElementById('again').disabled,{},{timeout:30000});
@@ -380,16 +380,15 @@ test('full browser match with reduced motion and rematch',async()=>{
  const dead=await page.locator('.card-cell.dead').count();assert.ok(dead>=8&&dead<=14);
  assert.equal(await page.locator('#victory').isVisible(),true);
  const winner=await page.locator('#victoryTeam').textContent();assert.ok(['WHITE TEAM','BLACK TEAM'].includes(winner));
- const expected=winner==='WHITE TEAM'?{wins:4,losses:1,streak:3,best:3}:{wins:3,losses:2,streak:0,best:2};
+ const expected={wins:3,losses:1,streak:2,best:2};
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.record.v1'))),expected);
- assert.equal(await page.locator('#cpuResultRecord').isVisible(),true);
- assert.match(await page.locator('#cpuResultRecord').textContent(),new RegExp('連勝 '+expected.streak+' ／ 最高 '+expected.best));
+ assert.equal(await page.locator('#cpuResultRecord').isVisible(),false);
 
  const survivors=await page.locator('.card-cell.victorious[data-kind="machine"]').count();
  assert.ok(survivors>=1&&survivors<=4);assert.equal(await page.locator('#survivors').textContent(),'生存機体 '+survivors+' / 4');
  await page.locator('#again').click();assert.equal(await page.locator('#again').isDisabled(),true);
  await page.locator('#exit').click();assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.record.v1'))),expected);
- await page.reload();assert.equal(await page.locator('#cpuRecord-streak').textContent(),String(expected.streak));assert.equal(await page.locator('#cpuRecord-best').textContent(),String(expected.best));
+ await page.reload();assert.equal(await page.locator('#cpuRecord').count(),0);
  assert.deepEqual(errors,[]);await page.close();
 });
 test('opening reveals eight machines and both pilot groups in white-first order',async()=>{
@@ -965,7 +964,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261215-r41')versioned.add(name);
+   if(url.searchParams.get('v')==='20261215-r42')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -973,7 +972,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r41');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r42');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
