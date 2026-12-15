@@ -289,6 +289,20 @@ function openCustomize(index){
 }
 // Keep the compact select for quick changes, and offer a full-width effect picker
 // before equipping. Native mobile option labels cannot reliably wrap long rules.
+// Examples supplement the full rules; never show a modern example for an old streak.
+const PATCH_GUIDE_EXAMPLES=Object.freeze({
+ booster:['負けた勝負をひっくり返す！','自分が負ける → 相手が追加ダイス → 6が出れば逆転。初回は最大9個、次は最大6個。'],
+ barrier:['ダメージから機体を守る！','通常攻撃300を吸収 → 残り200。次の通常攻撃300なら200を吸収し、HPは100減る。'],
+ limit_break:['クリティカルを大ダメージに！','有効打のダイスに1が2個 → パッチ分の攻撃＋300。'],
+ reboot:['失敗したダイスを振り直す！','6が出てFumble → ダイスを振り直す。1戦に2回まで。'],
+ berserker:['追い詰められるほど凶暴に！','HP350 → 300で暴走。攻撃＋250、SP＋5。ただし狙う相手はランダムになる。'],
+ last_stand:['とどめを受けても立ち上がる！','初期HP750の機体が致死ダメージ → HP400で復活。1戦1回。'],
+ revenge:['受けた痛みを次の一撃に！','通常攻撃でHPが200、次に150減る → 次の有効打に攻撃＋350。'],
+ hunter:['弱った敵を仕留める！','HP150の敵がいる → 優先して狙う。その敵との交戦で攻撃＋150、実効SP＋10、Fumbleの振り直しも可能。'],
+ combo:['当て続けて攻撃を強くする！','連続で命中 → 次の攻撃＋100 → さらに命中で次は＋200。命中しなければリセット。'],
+ avenger:['仲間が倒れるほど強くなる！','味方1機撃破で攻撃＋100・SP＋3・DF＋50。2機なら攻撃＋200・SP＋6・DF＋100（機体DF上限250）。'],
+ zar:['最初に倒されることが覚醒の鍵！','自軍最初の撃破が自分 → 最も遠い生存味方を犠牲に覚醒。初期HP＋500で復活し、パイロットとSPを継承。失った騎の形態は戻らない。']
+});
 function patchEffectPicker(options,picker,current,rulesVersion){
  const open=el('button','patch-effect-open','効果を見て選ぶ');open.type='button';
  open.onclick=()=>{
@@ -302,6 +316,8 @@ function patchEffectPicker(options,picker,current,rulesVersion){
    const selected=(current??'')===id;
    b.setAttribute('aria-pressed',String(selected));
    b.append(el('strong',null,name+(selected?' ✓':'')),el('small',null,PATCHES[id]?patchDescription(id,rulesVersion):id===''&&name.startsWith('AUTO')?'CPUが自動でパッチを選択する。':'パッチを装備しない。'));
+   const example=rulesVersion>=15?PATCH_GUIDE_EXAMPLES[id]:null;
+   if(example){b.append(el('strong','patch-guide-purpose',example[0]),el('small','patch-guide-example','例：'+example[1]));}
    b.onclick=()=>{dialog.close();picker.value=id;picker.dispatchEvent(new Event('change',{bubbles:true}));};
    list.append(b);
   }
