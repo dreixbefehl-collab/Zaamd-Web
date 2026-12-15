@@ -1170,13 +1170,14 @@ test('dice guide explicitly names the compared values and both teams in either e
  assert.match(diceGuideResult([[6],[6]],['black:1','white:3'],null,false,name)[1],/黒と白の両方が6/);
 });
 
-test('guided battle recalls early equipment and pilot effects after basics, even beyond ten lessons',async()=>{
- const {specialGuideLesson}=await import('./reference.mjs');const seen=new Set(['start','duel-basics','dice-basics']);const pending=new Map();const name=id=>id==='white:0'?'白の王':'黒の将';
+test('guided battle only explains special effects during their actual event',async()=>{
+ const {specialGuideLesson}=await import('./reference.mjs');const seen=new Set(['start','duel-basics','dice-basics']);const name=id=>id==='white:0'?'白の王':'黒の将';
  const reboot={type:'patch',patch:'reboot',unit:'white:0'},ability={type:'ability',pilot:'jake',unit:'white:0',source:'white:1'};
- assert.equal(specialGuideLesson(reboot,seen,pending,name,16),null);assert.equal(specialGuideLesson(ability,seen,pending,name,16),null);
+ assert.equal(specialGuideLesson(reboot,seen,name,16),null);assert.equal(specialGuideLesson(ability,seen,name,16),null);
  for(const key of ['result-basics','attack-basics','speed','reversal','form','break','accel','rage','destroy'])seen.add(key);
- const first=specialGuideLesson({type:'duel'},seen,pending,name,16);assert.equal(first[0],'patch-reboot');assert.match(first[2],/パッチは機体の持ち物.*パイロットとは別の効果.*さっきは白の王.*REBOOT.*6が出ると.*1戦2回まで/);seen.add(first[0]);
- const second=specialGuideLesson({type:'duel'},seen,pending,name,16);assert.equal(second[0],'ability');assert.match(second[2],/上下の仲間.*ジェイク.*白の王/);seen.add(second[0]);
- assert.equal(specialGuideLesson(reboot,seen,pending,name,16),null);
- const barrier=specialGuideLesson({type:'patch',patch:'barrier',unit:'black:0'},seen,pending,name,16);assert.equal(barrier[0],'patch-barrier');assert.match(barrier[2],/今は黒の将.*500/);assert.doesNotMatch(barrier[2],/機体の持ち物/);
+ assert.equal(specialGuideLesson({type:'duel'},seen,name,16),null);
+ const first=specialGuideLesson(reboot,seen,name,16);assert.equal(first[0],'patch-reboot');assert.match(first[2],/機体の持ち物.*パイロットとは別の効果.*今は白の王.*REBOOT.*6が出ると.*1戦2回まで/);seen.add(first[0]);
+ const second=specialGuideLesson(ability,seen,name,16);assert.equal(second[0],'ability');assert.match(second[2],/上下の仲間.*ジェイク.*白の王/);seen.add(second[0]);
+ assert.equal(specialGuideLesson(reboot,seen,name,16),null);assert.equal(specialGuideLesson({type:'attack'},seen,name,16),null);
+ const barrier=specialGuideLesson({type:'patch',patch:'barrier',unit:'black:0'},seen,name,16);assert.equal(barrier[0],'patch-barrier');assert.match(barrier[2],/今は黒の将.*500/);assert.doesNotMatch(barrier[2],/機体の持ち物/);
 });

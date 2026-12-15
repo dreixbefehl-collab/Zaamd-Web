@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r51';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r51';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r51';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r51';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r51';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261215-r51';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r52';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r52';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r52';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r52';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r52';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261215-r52';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r51';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r52';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r51';
+document.documentElement.dataset.fumblezUi='20261215-r52';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -39,7 +39,7 @@ const speedOptions=[['1','0.25×'],['2','0.5×'],['4','1×'],['8','2×']];
 for(const [value,label] of speedOptions){const option=[...speedSelect.options].find(o=>o.value===value);if(option)option.textContent=label;}
 let preferredSpeed='4';try{const stored=localStorage.getItem(speedKey);if(speedOptions.some(([value])=>value===stored))preferredSpeed=stored;}catch{}
 speedSelect.value=preferredSpeed;
-speedSelect.addEventListener('change',()=>{if(speedOptions.some(([value])=>value===speedSelect.value))try{localStorage.setItem(speedKey,speedSelect.value);}catch{}});
+speedSelect.addEventListener('change',()=>{if(!battleGuide&&speedOptions.some(([value])=>value===speedSelect.value)){preferredSpeed=speedSelect.value;try{localStorage.setItem(speedKey,preferredSpeed);}catch{}}});
 let watchPlaybackSpeed=1,watchPresentationVersion=1;
 const battleSpeed=()=>document.body.classList.contains('spectating')?watchPlaybackSpeed:Number(speedSelect.value)||4;
 const se=createBattleSe();
@@ -615,12 +615,13 @@ let battleGuide=null;
 const battleGuidePanel=el('section','battle-guide-panel');battleGuidePanel.id='battleGuidePanel';battleGuidePanel.hidden=true;battleGuidePanel.setAttribute('aria-label','戦闘ガイド');
 $('battle').querySelector('.controls').before(battleGuidePanel);
 function clearBattleGuide(){
+ if(battleGuide)speedSelect.value=battleGuide.previousSpeed;
  battleGuide=null;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guided-battle','guide-paused');
 }
 function guideBattleMoment(f){
  const e=f.event;
  const seen=battleGuide.seen;
- const special=specialGuideLesson(f.kind==='event'?e:null,seen,battleGuide.pending,unitName,previewRules);
+ const special=specialGuideLesson(f.kind==='event'?e:null,seen,unitName,previewRules);
  if(special)return special;
  if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','画面右のYOU / WHITE（白）がきみの部隊。左のCPU / BLACK（黒）が相手。中央2列は機体、外側2列はパイロット。相手の機体4機を倒せば勝ち！'];
  if(f.kind==='dice'&&!f.additional&&f.active===null&&f.faces?.every(row=>row?.length)&&f.locked?.every(row=>row?.every(Boolean)))return !seen.has('dice-basics')?['dice-basics','出た目を見てみよう！','6を出した機体は原則負け。両機とも6がなければサイコロの個数が多い機体が勝つ。同じ個数なら出目の合計が小さい機体が勝つよ。']:null;
@@ -631,14 +632,19 @@ function guideBattleMoment(f){
   const rows=state.dice?.faces??[],a=rows[0],b=rows[1];if(!a||!b)return null;
   const key=e.winner===null?'draw':seen.has('result-basics')?(e.fumble?'fumble':a.length!==b.length?'count':'sum'):'result-basics';
   if(seen.has('result-basics')&&(e.winner===null||!seen.has('attack-basics')))return null;
-  return [key,...diceGuideResult(rows,e.units,e.winner,e.fumble,unitName)];
+  const [title,body]=diceGuideResult(rows,e.units,e.winner,e.fumble,unitName);
+  return [key,title,body+(key==='result-basics'?' 相手のSP（速さ）が高いと追加のサイコロが必要なこともある。そこで6を出すと逆転されるよ。':'')];
  }
  if(!seen.has('result-basics'))return null;
+ // The first result introduces SP even if Fumble skips the hit check.
+ // Teach the actual extra roll on its first occurrence, including before the first attack.
+ if(e.type==='sp-check'&&e.extra>0){
+  return ['speed','追加のサイコロ！',unitName(e.winner)+'は追加で'+e.extra+'個振るよ。6を出すと攻撃する側が逆転する。'];
+ }
+ if(e.type==='reversal')return ['reversal','逆転！',e.reason==='form-break'?'形態が壊れたので、攻撃する側が変わったよ。':'追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
  if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);if(seen.has('attack-basics')&&e.critical<=0)return null;const key=seen.has('attack-basics')?'critical':'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
  // Advanced events must never interrupt the basic dice/result/attack sequence.
  if(!seen.has('attack-basics'))return null;
- if(e.type==='sp-check'&&e.extra>0)return ['speed','速い相手を狙う！',unitName(e.winner)+'はダイス勝負に勝ったけど、追加のサイコロが必要だ。6を出すと相手の機体に攻撃のチャンスが移るよ。'];
- if(e.type==='reversal')return ['reversal','逆転！','追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
  if(e.type==='form')return ['form','騎が変形した！','騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
  if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
  if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
@@ -650,10 +656,13 @@ function maybeBattleGuide(frame,t){
  if(!battleGuide)return false;
  const note=guideBattleMoment(frame);if(!note||battleGuide.seen.has(note[0]))return false;
  battleGuide.seen.add(note[0]);
+ const patchUnit=note[0].startsWith('patch-')?frame.event?.unit:null;
+ // Keep the on-card notice alive while the player reads this actual patch event.
+ if(patchUnit){clearTimeout(patchNotices.get(patchUnit));patchNotices.delete(patchUnit);}
  paused=true;clearTimeout(timer);se.stop();$('battle').classList.add('guide-paused');$('pause').disabled=true;$('pause').textContent='ガイド中';
  const actions=el('div','battle-guide-actions'),resume=el('button','gold','つづける ›'),skip=el('button',null,'説明を終了');
  resume.id='battleGuideContinue';skip.id='battleGuideSkip';resume.type=skip.type='button';
- const proceed=end=>{if(t!==token||!iterator||!battleGuide)return;battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guide-paused');if(end){clearBattleGuide();}paused=false;$('pause').disabled=false;$('pause').textContent='一時停止';se.unlock();next(t);};
+ const proceed=end=>{if(t!==token||!iterator||!battleGuide)return;if(patchUnit){const c=cells.get(patchUnit+':machine');if(c){c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}battleGuidePanel.hidden=true;battleGuidePanel.replaceChildren();$('battle').classList.remove('guide-paused');if(end){clearBattleGuide();}paused=false;$('pause').disabled=false;$('pause').textContent='一時停止';se.unlock();next(t);};
  resume.onclick=()=>proceed(false);skip.onclick=()=>proceed(true);actions.append(skip,resume);
  battleGuidePanel.dataset.moment=note[0];const copy=el('div','battle-guide-copy');copy.append(el('strong',null,'GUIDE　'+note[1]),el('p',null,note[2]));battleGuidePanel.replaceChildren(copy,actions);battleGuidePanel.hidden=false;copy.scrollTop=0;return true;
 }
@@ -699,7 +708,7 @@ function begin(black,white,rankedSeed=null,pending=null,withGuide=false){
  try{if(patchesEnabled&&rankedSeed===null)validatePatches(white,{rulesVersion:previewRules,allowPatches:true,ownedPatches:previewRules>=13?null:cardWallet?.patches??{}});const seed=rankedSeed===null?crypto.getRandomValues(new Uint32Array(1))[0]:rankedSeed;candidate=simulate(black,white,{seed,...(pending?.rulesVersion>=2?{rulesVersion:pending.rulesVersion,blackAutoCustomize:pending.rulesVersion>=6,whiteAllowCustomization:pending.rulesVersion>=4,whiteAllowPatches:pending.rulesVersion>=5,...(pending.cpuAllowedPilots?{blackAllowedPilots:pending.cpuAllowedPilots}:{})}:expansionEnabled&&menuMode==='cpu'?{rulesVersion:previewRules,blackAutoCustomize:previewRules>=6,blackManualSetup:manual,blackAllowCustomization:manual,blackAllowPatches:manual,whiteAllowCustomization:previewRules>=4,whiteAllowPatches:previewRules>=5,whiteAllowedPilots:previewRules>=13?ALL_PILOTS:availablePilots(),blackAllowedPilots:availableCpuPilots()}:{})});}catch(e){setError('設定を確認してください：'+e.message);return;}
  cpuInput=structuredClone(black);
  const pos=bgm.menuPosition();if(pos!==null)menuPosition=pos;
- stop();se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;if(withGuide&&menuMode==='cpu'&&rankedSeed===null){battleGuide={seen:new Set(),pending:new Map()};$('battle').classList.add('guided-battle');}
+ stop();se.unlock();bgm.start(pos!==null?menuMusic.file:null);match=candidate;if(withGuide&&menuMode==='cpu'&&rankedSeed===null){battleGuide={seen:new Set(),previousSpeed:speedSelect.value};speedSelect.value='2';$('battle').classList.add('guided-battle');}
  $('again').textContent=menuMode==='streak'?'NEXT':'再戦';state=initialPlayback(match.configs,pending?(pending.rulesVersion??1):previewRules);
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling');
  $('status').textContent='READY';syncBattleExit();$('again').disabled=true;$('pause').disabled=false;$('pause').textContent='一時停止';
