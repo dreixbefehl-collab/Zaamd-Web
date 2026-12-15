@@ -718,7 +718,7 @@ const inShop=()=>!$('reference').hidden&&['CARD SHOP','PATCH SHOP'].includes($('
 async function shopRequest(mode,card,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
-  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-shop',mode,...(card?{card}:{}),...extra})});
+  const r=await fetch(location.origin+'/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action:'fumblez-shop',mode,...(previewRules>=13&&mode!=='read'?{clientRulesVersion:13}:{}),...(card?{card}:{}),...extra})});
   const data=await r.json();
   if(!r.ok)throw Error(r.status===403||r.status===401?'PLAYERでログインしてください':data.error==='insufficient_chips'?'CHIPが足りません':data.error==='insufficient_expect'?'EXPECTが足りません':data.error==='arena_protection'?'通信量保護中です。再試行してください':data.error||'通信エラー');
   if(!Number.isSafeInteger(data.chips)||data.chips<0||!Number.isSafeInteger(data.price)||data.price<=0||!Array.isArray(data.owned)||data.owned.some(id=>!LOCKED_PILOTS.includes(id)))throw Error('交換情報を確認できません');
