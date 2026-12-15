@@ -62,3 +62,40 @@ export function watchRequest(state,rooms,actorId,input,now){
  state.day=day;state.used=used+1;state.leases=[...other,{id:input.id,actor:actorId,lastAt:now,expiresAt:now+WATCH_LEASE_MS}];
  return ok({snapshot,pollMs:WATCH_POLL_MS});
 }
+
+// Live ordinary spectators: read-only hibernating sockets; no history or periodic reads.
+export const WATCH_SOCKET_TAG='rear-live-view',WATCH_SOCKET_BUDGET='rear-live-connect-v1';
+const socketAtt=ws=>ws.deserializeAttachment();
+const activeWatchSockets=ctx=>ctx.getWebSockets(WATCH_SOCKET_TAG).filter(ws=>ws.readyState===1&&!socketAtt(ws)?.terminal);
+export const isWatchViewer=ws=>socketAtt(ws)?.role===WATCH_SOCKET_TAG;
+export const liveWatchCount=(ctx,id)=>activeWatchSockets(ctx).filter(ws=>socketAtt(ws).id===id).length;
+const sendWatch=(ws,data)=>{try{if(ws.readyState===1)ws.send(JSON.stringify(data))}catch{}};
+export function endWatchViewer(ws){const a=socketAtt(ws);if(a)ws.serializeAttachment({...a,terminal:true});}
+const participant=(rooms,actor,now)=>Object.values(rooms).some(r=>r.expiresAt>now&&r.guest&&!r.game?.battle?.result&&seats.some(s=>actorAt(r,s)===actor));
+export async function connectWatchViewer(ctx,rooms,actor,id,now,ws,cap,beforeBoard=async()=>{}){
+ if(!actor||!idPattern.test(id??''))return 'invalid_input';
+ if(participant(rooms,actor,now))return 'participant';
+ const room=Object.values(rooms).find(r=>r.spectatorId===id&&watchable(r,now)&&!r.game.battle.result);
+ if(!room)return 'unavailable';
+ const list=activeWatchSockets(ctx);
+ if(cap<=0)return 'arena_protection';
+ if(list.length>=cap||liveWatchCount(ctx,id)>=WATCH_MAX)return 'watch_capacity';
+ if(list.some(s=>socketAtt(s).actor===actor))return 'watch_duplicate';
+ const day=Math.floor(now/86400000);
+ const allowed=await ctx.storage.transaction(async tx=>{const b=await tx.get(WATCH_SOCKET_BUDGET),used=b?.day===day?b.used:0;if(used>=WATCH_DAILY_MAX)return false;await tx.put(WATCH_SOCKET_BUDGET,{day,used:used+1});return true;});
+ if(!allowed)return 'watch_daily_limit';
+ const snapshot=watchSnapshot(room,now);if(!snapshot)return 'unavailable';
+ await beforeBoard(room);
+ ctx.acceptWebSocket(ws,[WATCH_SOCKET_TAG]);
+ ws.serializeAttachment({role:WATCH_SOCKET_TAG,id,actor,revision:snapshot.revision});
+ sendWatch(ws,{type:'board',snapshot});return null;
+}
+export function publishWatchBoards(ctx,rooms,now){
+ for(const ws of activeWatchSockets(ctx)){
+  const a=socketAtt(ws),room=Object.values(rooms).find(r=>r.spectatorId===a.id);
+  const snapshot=!participant(rooms,a.actor,now)&&room?watchSnapshot(room,now):null;
+  if(!snapshot){sendWatch(ws,{type:'ended'});endWatchViewer(ws);try{ws.close(1000,'ended')}catch{}continue;}
+  if(snapshot.revision!==a.revision||snapshot.result){sendWatch(ws,{type:'board',snapshot});ws.serializeAttachment({...a,revision:snapshot.revision,terminal:!!snapshot.result});}
+  if(snapshot.result)try{ws.close(1000,'finished')}catch{}
+ }
+}

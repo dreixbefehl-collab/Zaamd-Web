@@ -57,7 +57,7 @@ const call=(s,action,extra={})=>good(post('/test-api/'+action,{code:s.code,token
 const arena=(cookie,action='current',id)=>post('/arena-api',{action,...(id?{id}:{})},cookie);
 const stake=(cookie,id,amount,side='white',currency='CHIP')=>post('/arena-api',{action:'stake',id,currency,amount,side},cookie);
 const current=async cookie=>(await good(arena(cookie))).body;
-const openSocket=(cookie,id)=>{const ws=new WebSocket(base.replace('http:','ws:')+'/arena-socket?id='+id,{headers:{Cookie:cookie,Origin:base}}),messages=[];ws.on('message',b=>messages.push(JSON.parse(b.toString())));ws.on('error',()=>{});return {ws,messages}};
+const openSocket=(cookie,id,route='/arena-socket')=>{const ws=new WebSocket(base.replace('http:','ws:')+route+'?id='+id,{headers:{Cookie:cookie,Origin:base}}),messages=[];ws.on('message',b=>messages.push(JSON.parse(b.toString())));ws.on('error',()=>{});return {ws,messages}};
 async function until(fn){for(let i=0;i<100;i++){const v=fn();if(v)return v;await pause(25)}throw Error('socket event timeout')}
 const denied=(cookie,id)=>new Promise((resolve,reject)=>{const ws=new WebSocket(base.replace('http:','ws:')+'/arena-socket?id='+id,{headers:{Cookie:cookie,Origin:base}});ws.on('unexpected-response',(_,r)=>{r.resume();resolve(r.statusCode)});ws.on('error',reject);ws.on('open',()=>{ws.close();reject(Error('unexpected socket acceptance'))})});
 async function guest(){
@@ -169,6 +169,7 @@ try{
  const ordinary=await good(post('/rear-watch-api',{action:'read',id:active.id},wc));assert.equal(ordinary.body.snapshot.id,active.id);
  const afterIntro=(await good(arena(wc,'intro',active.id))).body;assert.equal(afterIntro.prediction.eligible,false);
  await good(post('/rear-watch-api',{action:'leave',id:active.id},wc));
+ const ordinaryLive=openSocket(wc,active.id,'/rear-watch-socket');const ordinaryInitial=await until(()=>ordinaryLive.messages.find(m=>m.type==='board'));assert.equal(ordinaryInitial.snapshot.revision,v.game.battle.revision);
  const live=openSocket(viewer,active.id);
  const initial=await until(()=>live.messages.find(m=>m.type==='board'));assert.equal(initial.snapshot.revision,v.game.battle.revision);
  assert.equal(initial.snapshot.cells.length,35);assert.equal(initial.profiles.white.name,'アリーナ検証騎士');assert.deepEqual(Object.keys(initial.profiles.white).sort(),['background','comment','icon','name','qa','unit']);assert.equal(await denied(viewer,active.id),429);
@@ -182,6 +183,7 @@ try{
  const command=legal(hostState).find(x=>x.kind==='move');assert.ok(command);
  const moved=(await call(first[0],'battle',{command,revision:hostState.revision})).body.game.battle;
  const pushed=await until(()=>live.messages.find(m=>m.type==='board'&&m.snapshot.revision===moved.revision));assert.deepEqual(pushed.snapshot.cells.map(c=>c.map(p=>p.k)),moved.cells.map(c=>c.map(p=>p.k)));
+ const ordinaryPushed=await until(()=>ordinaryLive.messages.find(m=>m.type==='board'&&m.snapshot.revision===moved.revision));assert.deepEqual(ordinaryPushed.snapshot,pushed.snapshot);assert.equal(ordinaryPushed.snapshot.lastAction.kind,'move');ordinaryLive.ws.close(1000,'viewer_done');
  const beforeCount=live.messages.filter(m=>m.type==='board').length;await call(first[0],'status');await pause(150);assert.equal(live.messages.filter(m=>m.type==='board').length,beforeCount);
  // The second match starts while the first occupies the arena.
  const second=await online(wc,await guest()),v2=await start(second);

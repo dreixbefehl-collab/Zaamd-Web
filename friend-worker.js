@@ -34,8 +34,8 @@ import {accountPageWithBackground} from './player-page.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
 import {challengeRequest} from './rear-line-challenge.mjs';
-import {prepareWatch,publicMatch,watchCount,watchRequest} from './rear-line-spectator.mjs';
-import {watchPage,missionWatchPage,withWatchAudio} from './rear-line-watch-page.mjs';
+import {prepareWatch,publicMatch,watchCount,watchRequest,connectWatchViewer,isWatchViewer,endWatchViewer,liveWatchCount,publishWatchBoards} from './rear-line-spectator.mjs';
+import {watchPage,liveWatchPage,missionWatchPage,withWatchAudio} from './rear-line-watch-page.mjs';
 import {connectMissionHost,connectMissionViewer,relayMissionBoard,endMissionSocket,missionWatchTargets} from './rear-line-mission-relay.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
@@ -120,6 +120,25 @@ export class FriendRoom extends DurableObject {
         if(!actor)return json({error:'invalid_credential'},401);
         const [client,server]=Object.values(new WebSocketPair()),error=await connectArenaNotice(this.ctx,actor.id,server,now);
         if(error)return json({error},429);
+        return new Response(null,{status:101,webSocket:client});
+      });
+    }
+    if(request.method==='GET'&&path==='/rear-watch-socket'){
+      if(!rearPublic(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
+      const session=readSession(request),guest=rearGuestToken(request),now=Date.now(),params=new URL(request.url).searchParams;
+      if(!session&&hasAccountCookie(request))return json({error:'invalid_credential'},401);
+      if([...params.keys()].length!==1||!params.has('id'))return json({error:'invalid_input'},400);
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const pressure=await readArenaPressure(this.ctx.storage,now);
+        if(pressure.cap===0)return json({error:'arena_protection'},429);
+        const gate=await reserveRearRequest(this.ctx.storage,now);if(!gate.allowed)return rearLimit(gate.resetAt);
+        const actor=session?sessionPlayer(await this.ctx.storage.get(PLAYER_KEY)??[],session,now,false):await guestActor(await this.ctx.storage.get(GUEST_KEY),guest,now);
+        if(!actor)return json({error:'invalid_credential'},401);
+        const rooms=await this.ctx.storage.get('rooms')??{},[client,server]=Object.values(new WebSocketPair());
+        const error=await connectWatchViewer(this.ctx,rooms,actor.id,params.get('id'),now,server,pressure.cap,async room=>{
+          if(arenaEnabled(this.env)&&session&&room.arenaBroadcast)await this.ctx.storage.transaction(tx=>lockExpectBeforeBoard(tx,room,actor.id));
+        });
+        if(error)return json({error},error==='participant'?403:error==='invalid_input'?400:error==='unavailable'?404:429);
         return new Response(null,{status:101,webSocket:client});
       });
     }
@@ -431,7 +450,7 @@ export class FriendRoom extends DurableObject {
         const r=rooms[result.body.code];
         if(r.game?.phase==='battle'&&!r.game.battle.result&&r.spectatorId){
           const state=await this.ctx.storage.get('rear-watch-leases-v1');
-          result.body.watch={count:watchCount(state,r,now)+(arenaEnabled(this.env)&&r.arenaBroadcast?arenaViewerCount(this.ctx,r.spectatorId):0),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true,arenaId:r.spectatorId,nice:recentNice(await this.ctx.storage.get(NICE_KEY),r.spectatorId,now)}:{})};
+          result.body.watch={count:watchCount(state,r,now)+liveWatchCount(this.ctx,r.spectatorId)+(arenaEnabled(this.env)&&r.arenaBroadcast?arenaViewerCount(this.ctx,r.spectatorId):0),...(arenaEnabled(this.env)&&r.arenaBroadcast?{arena:true,arenaId:r.spectatorId,nice:recentNice(await this.ctx.storage.get(NICE_KEY),r.spectatorId,now)}:{})};
         }
       }
       if(result.body.game?.battle&&rooms[result.body.code]?.game?.battle)result.body.game.battle.specialBgm=rooms[result.body.code].game.battle.specialBgm===true;
@@ -441,16 +460,17 @@ export class FriendRoom extends DurableObject {
     });
   }
   webSocketMessage(ws,message){
+    if(isWatchViewer(ws)){try{ws.close(1008,'read_only')}catch{}return}
     if(isArenaViewer(ws)){if(!arenaEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}return this.ctx.blockConcurrencyWhile(async()=>{try{await receiveArenaNice(this.ctx,ws,message,Date.now())}catch(e){console.warn('arena nice failed',String(e))}})}
     if(isArenaNotice(ws)){try{ws.close(1008,'read_only')}catch{}return}
     if(!missionWatchEnabled(this.env)){try{ws.close(1000,'disabled')}catch{}return}
     relayMissionBoard(this.ctx,ws,message);
   }
   webSocketClose(ws,code,reason){
-    if(isArenaNotice(ws))endArenaNotice(ws);else if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);
+    if(isWatchViewer(ws))endWatchViewer(ws);else if(isArenaNotice(ws))endArenaNotice(ws);else if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);
     try{if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close()}catch{}
   }
-  webSocketError(ws){if(isArenaNotice(ws))endArenaNotice(ws);else if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
+  webSocketError(ws){if(isWatchViewer(ws))endWatchViewer(ws);else if(isArenaNotice(ws))endArenaNotice(ws);else if(isArenaViewer(ws))endArenaViewer(this.ctx,ws);else endMissionSocket(this.ctx,ws);try{ws.close(1011,'connection_error')}catch{}}
   async schedulePurge(now){
     const old=await this.ctx.storage.getAlarm(),due=nextPurge(now);
     if(old===null||old>due)await this.ctx.storage.setAlarm(due);
@@ -458,6 +478,7 @@ export class FriendRoom extends DurableObject {
   async save(rooms,previous,now,extra={}){
     if(arenaEnabled(this.env)){const stored=await this.ctx.storage.get(EXPECT_ACTIVE_KEY),next=captureExpectFinish(stored,rooms,previous,now);if(next!==stored){extra[EXPECT_ACTIVE_KEY]=next;const journal=await this.ctx.storage.get(EXPECT_FINISH_KEY),archived=archiveExpectFinish(journal,next);if(archived!==journal)extra[EXPECT_FINISH_KEY]=archived}}
     const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null);
+    if(rearPublic(this.env))try{publishWatchBoards(this.ctx,rooms,now)}catch(e){console.warn('rear watch push failed',String(e))}
     if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);if(extra[ARENA_SLOT_KEY]?.kind==='HUMAN')publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY],null,await this.ctx.storage.get(PLAYER_KEY)??[])}catch(e){console.warn('arena push failed',String(e))}
     const cpuDue=cpuArenaEnabled(this.env)?arenaCpuDue(await this.ctx.storage.get(CPU_MATCH_KEY)):Infinity;
     const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
@@ -624,6 +645,16 @@ export default {
         if(!(await env.TEST_LIMIT.limit({key:'arena-notice:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'rate_limit'},429);
         const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
         return await stub.fetch(new Request('https://internal/arena-notice-socket',request));
+      }catch{return json({error:'unavailable'},503)}
+    }
+    if(request.method==='GET'&&path==='/rear-watch-socket'){
+      if(!rearPublic(env))return json({error:'not_found'},404);
+      if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
+      if(url.search.length>128||(!readSession(request)&&!rearGuestToken(request)))return json({error:'invalid_input'},400);
+      try{
+        if(!(await env.TEST_LIMIT.limit({key:'rear-watch:'+(request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch(new Request('https://internal/rear-watch-socket'+url.search,request));
       }catch{return json({error:'unavailable'},503)}
     }
     if(request.method==='GET'&&path==='/arena-socket'){
@@ -895,7 +926,7 @@ export default {
     }
     if(request.method==="GET"&&path==="/rear-watch"){
       if(!rearPublic(env))return json({error:"not_found"},404);
-      return new Response(withRefreshGuard(withScreenSettings(withWatchAudio(watchPage),'watch')),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(withScreenSettings(withWatchAudio(liveWatchPage()),'watch')),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pieces/; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/test")return presencePage(request,env,arenaEnabled(env)?withArenaParticipantNotice(testPage):testPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io; media-src https://dreixbefehl-collab.github.io; base-uri 'none'; frame-src 'self'; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){

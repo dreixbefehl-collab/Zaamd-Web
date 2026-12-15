@@ -35,7 +35,10 @@ console.log('Mission relay: zero viewers, locked viewer, read-only, bounded fano
 
 for(const name of ['mission','mission02','mission03','mission04','mission05','mission06','mission07','mission08','mission08win']){
  const html=readFileSync(name+'.html','utf8');const patched=withMissionWatchClient(html,name);
- assert.equal(patched.split('missionWatchClient.committed(').length,2);
+ assert.ok(patched.includes("missionWatchClient.committed(a,i,'core_level',turn)"),name+' core level');
+ assert.ok(patched.includes("missionWatchClient.committed(a,i,'revive',turn)"),name+' revive');
+ assert.ok(patched.includes("missionWatchClient.committed(i,i,'deploy',turn)"),name+' deploy');
+ assert.ok(patched.split('missionWatchClient.committed(').length>=5,name+' committed hooks');
  assert.equal(patched.split('missionWatchClient.afterCommit()').length,2);
 }
 const raw={...board,revision:2,lastAction:{kind:'move',a:32,b:27,side:'white',revision:2,private:'never forward'}};
@@ -55,3 +58,8 @@ hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:2,refresh:true}
 assert.equal(sent.length,3);assert.equal(sent[2].revision,2);assert.equal(sent[2].lastAction,null);
 hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:0})});client.committed(27,22,'move','white',undefined,true);state.cells[22]=state.cells[27];state.cells[27]=[];client.afterCommit();assert.equal(sent.length,3);
 console.log('Mission committed action metadata, template hooks, no-viewer suppression, dedup, refresh and sanitization passed');
+
+hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:1,refresh:true})});const beforeFinal=sent.length;
+client.committed(22,17,'shoot','white',undefined,true);state.cells[17]=state.cells[22];state.cells[22]=[];client.finish('white');
+assert.equal(sent.length,beforeFinal+1);assert.equal(sent.at(-1).result,'white');assert.equal(sent.at(-1).lastAction.kind,'shoot');assert.equal(sanitizeMissionBoard(sent.at(-1)).lastAction.kind,'shoot');
+console.log('Final mission action is retained without replay history');
