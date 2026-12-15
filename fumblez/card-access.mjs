@@ -3,7 +3,7 @@ export function ownedCards(player){return LOCKED_PILOTS.filter(id=>Array.isArray
 export function allowedPlayerPilots(player){const owned=ownedCards(player);return ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||owned.includes(id));}
 
 // Standalone CPU opponents never use cosmetic variants; Kur requires the human owner's unlock.
-export function allowedCpuPilots(player){return ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||id==='kur'&&ownedCards(player).includes('kur'));}
+export function allowedCpuPilots(player,rulesVersion=12){if(rulesVersion>=13)return ALL_PILOTS.slice();return ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||id==='kur'&&ownedCards(player).includes('kur'));}
 
 export function ownedPatches(player){
  const raw=player?.ownedFumblezPatches;
