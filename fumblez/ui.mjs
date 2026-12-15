@@ -364,7 +364,7 @@ function setupBoard(){
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
  }
 }
-function visiblePilotSource(id){return Object.values(state.units).find(u=>!u.destroyed&&u.inheritedSource===id)?.id??id;}
+function visiblePilotSource(id){if(typeof id!=='string')return id;return Object.values(state.units).find(u=>!u.destroyed&&u.inheritedSource===id)?.id??id;}
 function pilotEffect(frame,id){
  const e=frame?.event;
  if(!e||visiblePilotSource(e.source)!==id||state.units[id]?.destroyed)return '';
