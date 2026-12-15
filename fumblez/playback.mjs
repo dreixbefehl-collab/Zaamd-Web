@@ -67,10 +67,10 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 export function initialPlayback(configs,rulesVersion=1) {
  const units={};
  for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:machineStats(c).hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
- return {units,...(rulesVersion>=13?{modern:true}:{}),dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+ return {units,...(rulesVersion>=13?{modern:true}:{}),...(rulesVersion>=14?{v14:true}:{}),dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 // Current action-order speed; pair-specific DF/pilot/temporary boosts are shown separately.
-export function displayedSpeed(state,id){const u=state.units[id];return machineStats(u).sp+(u.accel??0)+(u.zarSp??0)+(u.berserk?3:0)+(u.patch==='avenger'?Math.min(4,Object.values(state.units).filter(x=>x.id!==id&&x.id.split(':')[0]===id.split(':')[0]).reduce((n,x)=>n+(x.defeats??0),0)):0);}
+export function displayedSpeed(state,id){const u=state.units[id];return machineStats(u).sp+(u.accel??0)+(u.zarSp??0)+(u.berserk?(state.v14?5:3):0)+(u.patch==='avenger'?(state.v14?3:1)*Math.min(4,Object.values(state.units).filter(x=>x.id!==id&&x.id.split(':')[0]===id.split(':')[0]).reduce((n,x)=>n+(x.defeats??0),0)):0);}
 // All presentation values are derived from already revealed events only.
 const baseAttack=(u,n)=>machineStats(u).attack[n-1];
 const ones=(faces,locked)=>faces?.filter((n,i)=>n===1&&locked?.[i]).length??0;

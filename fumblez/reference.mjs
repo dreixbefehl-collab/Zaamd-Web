@@ -1,4 +1,4 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit} from './engine.mjs?v=20261215-r39';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r39';
 import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r39';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
@@ -75,6 +75,6 @@ export function ruleSections(rulesVersion=1){
   sections[5][1].push('RAGE（レイジ）：敵の能力による直接ダメージ（バーン）や自傷で実際に減ったHPを、次の通常攻撃に加算する。通常攻撃の被弾では増えない。命中してダメージを与えると全消費。回避・ダメージ0・完全吸収では維持。回復してもRAGEは減らない。');
   sections[7][1].push('WIN STREAKは全カード・パッチを無料で試せる。連勝中は編成とルールを固定する。最高記録の編成の保存・呼び出しは無料だが、TEAM EDITに登録する時は所持制限が適用される。');
  }
- if(rulesVersion>=14)sections[1][1]=sections[1][1].map(p=>p.startsWith('ZAR（')?p.replace('騎の全形態復活','騎の失った弐式・参式は復活しない'):p);
+ if(rulesVersion>=14){sections[1][1]=sections[1][1].filter(p=>!['ZAR（','BERSERKERは','BARRIERは','BOOSTERは'].some(prefix=>p.startsWith(prefix)));for(const id of patchIds(rulesVersion))sections[1][1].push(id.replaceAll('_',' ').toUpperCase()+'：'+patchDescription(id,rulesVersion));}
  return sections;
 }
