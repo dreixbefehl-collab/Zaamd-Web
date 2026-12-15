@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r44';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r44';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds} from './engine.mjs?v=20261215-r45';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261215-r45';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機の力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -132,7 +132,7 @@ export function ruleSections(rulesVersion=1){
    ['ダメージ・回復',[
     '通常攻撃が命中すると、通常ダイスの個数に対応する攻撃値にCriticalや能力などの補正を足し、相手のDFを引いた分だけHPを減らす（最低0）。',
     'パイロット能力による直接ダメージはDFを無視する。HPは初期値を超えて回復できる。']],
-   ['騎の変形とFORM BREAK',old[6][1]],
+   ['騎の変形とFORM BREAK',rulesVersion>=16?[...old[6][1].map(p=>p.replace('試合終了まで使用不能','通常は試合終了まで使用不能')),'ZARで覚醒した騎は弐式・参式が復活し、編成時の変形配分に戻る。']:old[6][1]],
    ['ゲームモード',[
     'CPU BATTLEは練習用。自分とCPUの両方の編成を自由に設定できる。報酬はない。',
     'WIN STREAKは連勝に挑むモード。毎回ランダムなCPUと戦い、連勝中は編成とルールを固定する。編成を変えると連勝終了。5連勝ごとに5 CHIPを終了時にまとめて獲得する。',

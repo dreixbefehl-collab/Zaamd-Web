@@ -656,7 +656,7 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   for(let i=0;i<titles.length;i++){
    assert.equal(await guide.locator('.guide-title').textContent(),titles[i]);
    assert.equal(await guide.getAttribute('data-step'),String(i+1));
-   assert.equal(await page.locator('#referenceContent details').count(),0);
+   assert.equal(await page.locator('#referenceContent > details').count(),0);
    if(i===0)assert.equal(await guide.locator('.rule-intro-pair img').first().getAttribute('alt'),'騎・壱式');
    if(i===1){
     assert.match(await guide.locator('.guide-definition').textContent(),/攻撃値＝攻撃の威力/);
@@ -686,7 +686,7 @@ test('mobile RULE and original CARD LIST open, enlarge and preserve edited team'
   assert.match(await page.locator('#referenceContent').textContent(),/士と衛は各3機まで/);
   assert.match(await page.locator('#referenceContent > p').textContent(),/黒と白の2人対戦（各陣営4機/);
   assert.doesNotMatch(await page.locator('#referenceContent').textContent(),/4人戦|4人対戦|4対4/);
-  const sections=page.locator('#referenceContent details');
+  const sections=page.locator('#referenceContent > details');
   assert.equal(await sections.count(),8);
   assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','1','2','4','6','7']);
   assert.equal(await sections.first().locator('.rule-board .rule-card').count(),16);
@@ -964,7 +964,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261215-r44')versioned.add(name);
+   if(url.searchParams.get('v')==='20261215-r45')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -972,7 +972,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r44');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r45');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1587,10 +1587,15 @@ test('v15 beginner dice guide explains count and sum without old terminology',as
 
 test('v15 detailed rulebook introduces concepts before equipment and separates shop and random settings',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}});
- try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v15-rulebook-order',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="10">')}));await page.goto(base+'/v15-rulebook-order');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();const sections=page.locator('#referenceContent details');assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','4','1','6','2','9','10','8','7','11']);const first=sections.first();assert.match(await first.textContent(),/HPは耐久力/);assert.doesNotMatch(await first.textContent(),/RANDOM|ランダム|PATCH|CHIP|EXPECT/);const patch=page.locator('[data-rule-section="8"]');assert.match(await patch.locator('p').first().textContent(),/機体に装備する追加アイテム/);assert.match(await patch.textContent(),/BOOSTER/);assert.doesNotMatch(await patch.textContent(),/50 CHIP|10 EXPECT/);assert.match(await page.locator('[data-rule-section="11"]').textContent(),/50 CHIP/);assert.match(await page.locator('[data-rule-section="2"]').textContent(),/RANDOM（おまかせ）/);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}finally{await page.close();}
+ try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v15-rulebook-order',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="10">')}));await page.goto(base+'/v15-rulebook-order');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();const sections=page.locator('#referenceContent > details');assert.deepEqual(await sections.evaluateAll(nodes=>nodes.map(n=>n.dataset.ruleSection)),['0','3','5','4','1','6','2','9','10','8','7','11']);const first=sections.first();assert.match(await first.textContent(),/HPは耐久力/);assert.doesNotMatch(await first.textContent(),/RANDOM|ランダム|PATCH|CHIP|EXPECT/);const patch=page.locator('[data-rule-section="8"]');assert.match(await patch.locator('p').first().textContent(),/機体に装備する追加アイテム/);assert.match(await patch.textContent(),/BOOSTER/);assert.doesNotMatch(await patch.textContent(),/50 CHIP|10 EXPECT/);assert.match(await page.locator('[data-rule-section="11"]').textContent(),/50 CHIP/);assert.match(await page.locator('[data-rule-section="2"]').textContent(),/RANDOM（おまかせ）/);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}finally{await page.close();}
 });
 
 
 test('v15 patch summaries are short player-facing copy, with precise rules preserved',async()=>{
  const {patchSummary,ruleSections}=await import('./reference.mjs');const {patchIds,patchDescription}=await import('./engine.mjs');const full=JSON.stringify(ruleSections(15));for(const id of patchIds(15)){const short=patchSummary(id,15);assert.ok(short.length<=85,id);assert.doesNotMatch(short,/実効|自傷|有効打|交戦|致死|蓄積|加算/);assert.ok(full.includes(patchDescription(id,15)),id);}assert.match(patchSummary('booster',15),/負けても逆転/);assert.match(patchSummary('zar',15),/味方1機を犠牲/);
+});
+
+
+test('v16 rulebook shows a short dice introduction, interleaved examples and collapsed exceptions',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v16-rules',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="11">')}));await page.goto(base+'/v16-rules');await page.locator('#menuRule').click();await page.locator('#guideDetails').click();const section=page.locator('[data-rule-section="3"]');await section.locator(':scope > summary').click();assert.equal(await section.locator(':scope > p').count(),1);assert.ok((await section.locator(':scope > p').textContent()).length<60);assert.equal(await section.locator('.rule-extra').evaluate(e=>e.open),false);assert.match(await section.locator('.rule-diagrams figcaption').first().textContent(),/6が出たら失敗/);assert.equal(await section.locator('.rule-diagrams figcaption').count(),4);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await section.locator('.rule-extra > summary').click();assert.equal(await section.locator('.rule-extra').evaluate(e=>e.open),true);assert.match(await page.locator('[data-rule-section="8"]').textContent(),/騎の壊れた形態も復活/);assert.deepEqual(errors,[]);}finally{await page.close();}
 });

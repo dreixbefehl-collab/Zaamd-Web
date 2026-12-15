@@ -1,21 +1,21 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r44';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r44';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r44';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r44';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r44';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r44';
+import {normalizeDraft} from './arena-entry.mjs?v=20261215-r45';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r45';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r45';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r45';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r45';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary} from './reference.mjs?v=20261215-r45';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10'].includes(document.body.dataset.fumblezCpuCustomization);
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r44';
+import {allowedCpuPilots} from './card-access.mjs?v=20261215-r45';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r44';
+document.documentElement.dataset.fumblezUi='20261215-r45';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -1046,6 +1046,11 @@ function ruleDiagram(index){
   const bag=el('div','rule-bag');[1,1,1,2,2,2,3,3,3,3].forEach(n=>bag.append(el('span','rule-token','×'+n)));f.append(bag);
   ruleFlow(f,'シャッフル','1回ずつ使用','10回で再シャッフル');ruleNote(f,'例：3個 → 1個 → 2個 …。出目ではなく、振る個数を設定する。');
   const k=add('騎は4組の設定');ruleFlow(k,'形態の配分','形態ごとのダイス配分');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));k.append(row);
+ }else if(index===3&&previewRules>=15){
+  let f=add('① 6が出たら失敗！');ruleVersus(f,[2,3],[2,6],'左の勝ち');ruleVersus(f,[6],[6,4],'両方6 → 振り直し');
+  f=add('② 6がなければ、多く振った方が勝ち！');ruleVersus(f,[2,4,5],[2,3],'左の勝ち（3個 ＞ 2個）');
+  f=add('③ 同じ個数なら、出目の合計が小さい方が勝ち！');ruleVersus(f,[2,3],[4,5],'左の勝ち（5 ＜ 9）');ruleVersus(f,[2,4],[3,3],'合計も同じ → 振り直し');
+  f=add('④ 1が出たら攻撃＋50！');ruleVersus(f,[1,3],[4,5],'左の勝ち・攻撃＋50');ruleNote(f,'1が2個なら＋100。');
  }else if(index===3){
   let f=add(previewRules>=13?'多く振った方が勝ち（双方6なし）':'ダイス個数の三すくみ（双方6なし）');
   const cycle=el('div','rule-cycle');for(const [a,b] of (previewRules>=13?[[3,2],[2,1],[3,1]]:[[3,2],[2,1],[1,3]])){const r=el('div','rule-count-win');r.append(el('strong',null,a+'個'),el('span',null,'勝ち ＞'),el('span',null,b+'個'));cycle.append(r);}f.append(cycle);
@@ -1066,7 +1071,7 @@ function ruleDiagram(index){
  }else if(index===6){
   let f=add('戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
   f=add('弐式でダメージを受けた例');const g=el('div','rule-pair');g.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight',0));f.append(g);
-  const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');
+  const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');if(previewRules>=16)ruleNote(f,'ただしZARで復活した時は、すべての形態が戻る。');
  }else if(index===9){
   let f=add('ACCEL：攻撃を当てると加速');ruleFlow(f,'SP3','命中 → SP5','反撃命中 → SP7');
   f=add('RAGE：受けた能力ダメージや自傷を攻撃に変える');ruleFlow(f,'直接ダメージ50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');
@@ -1167,9 +1172,28 @@ function openDetailedRule(area){
  const sections=ruleSections(previewRules);
  order.forEach((i,n)=>{const [name,paragraphs]=sections[i];const section=el('details');section.dataset.ruleSection=String(i);section.append(el('summary',null,(n+1)+'. '+name));
   if(previewRules>=15){
-   // Explain terms before diagrams and place each exception in its own topic.
-   for(const p of paragraphs)section.append(el('p',null,p));
+   // Show one short explanation and its illustration before optional details.
+   const short={
+    0:['機体とパイロットを4組選ぼう。相手の4機を倒せば勝ち！','HP＝耐久力　DF＝防御力　SP＝速さ'],
+    1:['自分と上下のパイロットの能力を使える！'],
+    2:['振るダイスの個数や狙う敵を、戦う前に決めよう。','RANDOM（おまかせ）なら自動で決まる。'],
+    3:['お互いにダイスを1〜3個振って、どちらが攻撃するかを決める。'],
+    4:['SPが高いと先に動ける。速い相手には攻撃が当たりにくい。'],
+    5:['攻撃値から相手のDFを引いた分だけ、HPを減らす。'],
+    6:['騎は3つの形態を使い分ける。弐式・参式で攻撃を受けると壊れる。'],
+    7:['CPU BATTLE＝練習','WIN STREAK＝連勝に挑戦','TEAM EDIT＝ARENAへの出撃準備'],
+    8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
+    9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力によるダメージを次の攻撃に上乗せ！'],
+    10:['攻撃値を減らして、HP・DF・SPなどに振り分けよう。'],
+    11:['練習・連勝ではカードもパッチも無料！','ARENA出場用の装備はショップで入手しよう。']
+   };
+   for(const p of short[i]??[])section.append(el('p','rule-lead',p));
    if(i<=7||i===9)section.append(ruleDiagram(i));
+   if(i===8){const list=el('div','rule-diagrams');for(const id of patchIds(previewRules)){const f=ruleFigure(PATCHES[id].name);ruleNote(f,patchSummary(id,previewRules));list.append(f);}section.append(list);}
+   const more=el('details','rule-extra');more.append(el('summary',null,'詳しい条件・例外を見る'));
+   for(const p of paragraphs)more.append(el('p',null,p));
+   if(i===3){const f=ruleFigure('パイロットによる出目の変換');const row=el('div','rule-versus');row.append(ruleDice([6,6,6]),el('span','rule-vs','→'),ruleDice([1,1,1]),el('strong','rule-result','アーキン：＋150'));f.append(row);more.append(f);}
+   section.append(more);
   }else{section.append(ruleDiagram(i));for(const p of paragraphs)section.append(el('p',null,p));}
   area.append(section);
  });
