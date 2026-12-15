@@ -2360,3 +2360,6 @@
 - PR75最終CI49499013669全6有効job成功。squash merge main a53502608bea0c49e2f3781ed11f5aa3a0e355fa。r42のPages/Worker/account-smoke公開結果未確認。戦闘仕様v15維持。
 
 - PR75 r42本番公開：Pages49499837494成功、Mission05 gate49499837491全3成功。Worker49499837551 deploy実反映済み（Cloudflare version 12bae1c4-8a3c-4858-afba-ca7e5e1455e5、2026-12-15T08:44:15Z）。本番ブラウザでr42/v15・ランキング・入門ガイド確認後、旧CPU戦績表示必須のassertで失敗、account-smoke未実行。ゲーム側修正不要。main ed3a767afb74f9072847c0915c876af4ed48f4b6 に公開後smokeのみ修正（CPU戦績DOMなし・現行採用上限検証）。新規workflow [{"id":49500578163,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":49500578148,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":49500578257,"name":"Deploy website","status":"in_progress","conclusion":null}]。次は再公開とaccount-smoke成功確認。既存のゲーム・ルールは不変。
+
+- r42再公開確認完了：main ed3a767afb74f9072847c0915c876af4ed48f4b6、Pages49500578257、Worker49500578148 deploy/account-smoke、Mission49500578163全成功。
+- 2026-12-15 ユーザー承認：入門ガイド5/6の「サイコロジャンケン」を「ダイスで勝負だ！」に改め、現行ルールは3対2・2対1の個数比較、同数時は出目2＋3＝5対4＋5＝9、合計同じなら振り直しを図示。詳しいRULEも「ダイス勝負」に統一。全6ページ維持、戦闘エンジン・パッチ・連勝・報酬は変更なし。PR76 r43 head b1e5f738c7bfae1b6448da8cff3604f3e3e4b16e、CI [{"id":49501988155,"status":"in_progress","conclusion":null}]。320/360/384/430幅のナビ収まり・出目と合計・旧版互換・本番smokeを検証。未merge/未公開、全有効CI合格後にsquash merge・Pages/Worker/account-smoke確認。
