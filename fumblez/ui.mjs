@@ -657,6 +657,14 @@ function maybeBattleGuide(frame,t){
  resume.onclick=()=>proceed(false);skip.onclick=()=>proceed(true);actions.append(skip,resume);
  battleGuidePanel.dataset.moment=note[0];const copy=el('div','battle-guide-copy');copy.append(el('strong',null,'GUIDE　'+note[1]),el('p',null,note[2]));battleGuidePanel.replaceChildren(copy,actions);battleGuidePanel.hidden=false;copy.scrollTop=0;return true;
 }
+function finishBattleGuide(){
+ if(!battleGuide)return;
+ $('battle').classList.remove('guide-paused');
+ const copy=el('div','battle-guide-copy'),actions=el('div','battle-guide-actions'),done=el('button','gold','編成へ戻る');
+ done.id='battleGuideDone';done.type='button';done.onclick=()=>returnToEditor();
+ copy.append(el('strong',null,'GUIDE　さあ、ここからが本番！'),el('p',null,'機体・パイロット・パッチを組み合わせて、きみだけの強いパーティーを作ろう！ わからないことはRULEを見たり、コミュニティやREAR LINE（リアライン）で質問してみよう。'));
+ actions.append(done);battleGuidePanel.dataset.moment='finish';battleGuidePanel.replaceChildren(copy,actions);battleGuidePanel.hidden=false;copy.scrollTop=0;
+}
 function stop(){clearBattleGuide();clearPatchNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
 function next(t){
  if(t!==token||paused||!iterator)return;
@@ -672,7 +680,7 @@ function next(t){
  if(frame.kind!=='finish'){playbackCursor++;saveCheckpoint();}
  if(frame.kind==='finish'){bgm.stop();if(menuMode==='streak')void settleStreak();
  if(state.winner){$('victoryTeam').textContent=state.winner.toUpperCase()+' TEAM';$('victoryName').textContent=state.winner==='white'?'YOU':'CPU';$('survivors').textContent='生存機体 '+Object.values(state.units).filter(u=>u.id.startsWith(state.winner+':')&&!u.destroyed).length+' / 4';$('victory').hidden=false;}
- if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;syncBattleExit();return;}
+ if(menuMode!=='streak')$('again').disabled=false;$('pause').disabled=true;iterator=null;syncBattleExit();finishBattleGuide();return;}
  if(maybeBattleGuide(frame,t))return;
  const speed=battleSpeed();timer=setTimeout(()=>next(t),localFrameDelay(frame,speed));
 }
