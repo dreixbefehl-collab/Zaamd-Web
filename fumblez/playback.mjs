@@ -106,7 +106,7 @@ export function applyFrame(state,frame) {
  const update=(id,changes)=>({...state.units,[id]:{...state.units[id],...changes}});
  let next={...state,highlight:null,phase:e.type};
  switch(e.type){
-  case 'duel':return {...next,duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],lastAttack:null,combatStats:null,dice:null,highlight:e.attacker};
+  case 'duel':return {...next,...(e.actions!==undefined?{duelActions:e.actions}:{}),duel:[e.attacker,e.defender],attackPair:[e.attacker,e.defender],lastAttack:null,combatStats:null,dice:null,highlight:e.attacker};
   case 'form-break':{
    const old=state.combatStats?.[e.unit],base=old?baseAttack({...state.units[e.unit],form:1},old.count):0;
    return {...next,combatStats:old?{...state.combatStats,[e.unit]:{...old,base,atk:base+old.bonus}}:state.combatStats,units:update(e.unit,{form:1,lostForms:e.lostForms.slice()}),highlight:e.unit};
