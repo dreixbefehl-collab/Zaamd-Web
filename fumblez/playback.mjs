@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261215-r39';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261215-r40';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -17,11 +17,11 @@ export const INTRO_DURATION_MS=2540;
 // v2 is the new cinematic presentation; combat RNG and decisions are untouched.
 export const PRESENTATION_VERSION=2; // local playback/checkpoints remain unchanged
 export const ARENA_PRESENTATION_VERSION=3;
-const cinematicVersion=version=>version===2||version===3;
+const cinematicVersion=version=>version===2||version===3||version===4;
 export const introDuration=version=>cinematicVersion(version)?9100:INTRO_DURATION_MS;
 export const FIXED_EFFECT_MS=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900,accel:650,'rage-gain':650});
 // Archived broadcasts retain their original timing. New ones use normal local effect holds.
-export const arenaFrameDelay=(frame,speed,version)=>version===3&&frame.duration>0&&FIXED_EFFECT_MS[frame.event?.type]!==undefined?FIXED_EFFECT_MS[frame.event.type]:frame.duration/speed;
+export const arenaFrameDelay=(frame,speed,version)=>(version===3||version===4)&&frame.duration>0&&FIXED_EFFECT_MS[frame.event?.type]!==undefined?(version===4&&frame.event.type==='patch'?1050:FIXED_EFFECT_MS[frame.event.type]):frame.duration/speed;
 const cinematic={accel:900,'rage-gain':900,'rage-spend':0,duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,patch:1200,damage:1000,destroy:1800,heal:1300,reversal:2300};
 const legacy={accel:300,'rage-gain':300,'rage-spend':0,duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,patch:320,damage:280,destroy:420,heal:240,reversal:500};
 export function* openingFrames({reducedMotion=false,version=1}={}){
@@ -67,10 +67,10 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 export function initialPlayback(configs,rulesVersion=1) {
  const units={};
  for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:machineStats(c).hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
- return {units,...(rulesVersion>=13?{modern:true}:{}),dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
+ return {units,...(rulesVersion>=13?{modern:true}:{}),...(rulesVersion>=14?{v14:true}:{}),dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 // Current action-order speed; pair-specific DF/pilot/temporary boosts are shown separately.
-export function displayedSpeed(state,id){const u=state.units[id];return machineStats(u).sp+(u.accel??0)+(u.zarSp??0)+(u.berserk?3:0)+(u.patch==='avenger'?Math.min(4,Object.values(state.units).filter(x=>x.id!==id&&x.id.split(':')[0]===id.split(':')[0]).reduce((n,x)=>n+(x.defeats??0),0)):0);}
+export function displayedSpeed(state,id){const u=state.units[id];return machineStats(u).sp+(u.accel??0)+(u.zarSp??0)+(u.berserk?(state.v14?5:3):0)+(u.patch==='avenger'?(state.v14?3:1)*Math.min(4,Object.values(state.units).filter(x=>x.id!==id&&x.id.split(':')[0]===id.split(':')[0]).reduce((n,x)=>n+(x.defeats??0),0)):0);}
 // All presentation values are derived from already revealed events only.
 const baseAttack=(u,n)=>machineStats(u).attack[n-1];
 const ones=(faces,locked)=>faces?.filter((n,i)=>n===1&&locked?.[i]).length??0;
@@ -122,7 +122,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:e.lostForms?.slice()??[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'rage-gain':
  case 'rage-spend':return {...next,units:update(e.unit,{rage:e.rage}),highlight:e.unit};
  case 'accel':return {...next,units:update(e.unit,{accel:e.accel}),highlight:e.unit};

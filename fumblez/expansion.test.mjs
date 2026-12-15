@@ -887,6 +887,36 @@ test('v13 ZAR inherits TRAAM HP for newly covered living neighbors and replays i
  assert.ok(covered>0,'TRAAM inheritance must be observed');
 });
 
+test('v14 ZAR preserves broken Knight forms while v13 restores them',async()=>{
+ const {patchDescription}=await import('./engine.mjs');
+ assert.match(patchDescription('zar',14),/復活しない/);
+ assert.match(patchDescription('zar',13),/全形態復活/);
+ let witnessed=0,legacy=0;
+ for(const form of [2,3])for(let seed=1;seed<=500;seed++){
+  const white=[{machine:'knight',pilot:'bull',patch:'zar',forms:form===2?[0,10,0]:[0,0,10],formDice:[[0,0,10],[0,0,10],[0,0,10]]},{machine:'king',pilot:'jake'},{machine:'emperor',pilot:'oath'},{machine:'castle',pilot:'gil'}];
+  const opts={seed,whiteAllowPatches:true,blackAutoCustomize:true};
+  for(const rulesVersion of [13,14]){
+   const m=simulate([],white,{...opts,rulesVersion});
+   const i=m.events.findIndex(e=>e.type==='patch'&&e.zar&&e.unit==='white:0');
+   if(i<0)continue;
+   const lost=m.events.slice(0,i).filter(e=>e.type==='form-break'&&e.unit==='white:0').map(e=>e.lost);
+   if(!lost.length)continue;
+   const z=m.events[i];assert.deepEqual(z.lostForms,rulesVersion===14?lost:[]);
+   if(rulesVersion===13){legacy++;continue;}
+   witnessed++;
+   assert.ok(!m.events.slice(i+1).some(e=>e.type==='form'&&e.unit==='white:0'&&lost.includes(e.form)));
+   let s=initialPlayback(m.configs,rulesVersion);
+   for(const frame of frames(m,{reducedMotion:true,version:2})){
+    s=applyFrame(s,frame);
+    if(frame.event===z)assert.deepEqual(s.units['white:0'].lostForms,lost);
+   }
+   for(const u of Object.values(m.teams).flat())assert.deepEqual(s.units[u.id].lostForms,u.lostForms);
+  }
+  if(witnessed>=20&&legacy>=20)break;
+ }
+ assert.ok(witnessed>0);assert.ok(legacy>0);
+});
+
 test('v13 TRAAM own ZAR awakening preserves adjacent HP until final defeat',()=>{
  const white=[{machine:'general',pilot:'traam',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',patch:'barrier',dice:[10,0,0]},{machine:'emperor',pilot:'bull',dice:[10,0,0]},{machine:'castle',pilot:'oath',dice:[10,0,0]}];
  let awaken=0,finalLoss=0;
@@ -973,4 +1003,65 @@ test('v13 free practice and owned arena entry, shop prices and old pending prote
  assert.equal((await buy('patch-exchange','zar',{expectedCount:0,free:false,currency:'EXPECT'})).status,200);assert.equal(p.expect,80);
  assert.equal((await buy('patch-exchange','zar',{expectedCount:1,free:false,currency:'CHIP'})).status,200);assert.equal(p.chips,150);
  assert.equal((await entry()).status,200);
+});
+
+test('v14 patch upgrades have consistent replay, bounded charges and visible rule text',async()=>{
+ const {PATCHES,patchDescription,machineStats}=await import('./engine.mjs');
+ const roster=['emperor','knight','guard','king'];
+ for(const patch of Object.keys(PATCHES)){
+  assert.ok(patchDescription(patch,14).length>0);
+  let observed=0;
+  for(let seed=1;seed<=60;seed++){
+   const m=simulate([],roster.map(machine=>({machine,patch})),{seed,rulesVersion:14,whiteAllowPatches:true,blackAutoCustomize:true});
+   const events=m.events.filter(e=>e.type==='patch'&&e.patch===patch&&e.unit.startsWith('white:'));
+   observed+=events.length;
+   for(let i=0;i<4;i++){
+    const id='white:'+i,es=events.filter(e=>e.unit===id);
+    if(patch==='barrier')assert.ok(es.reduce((sum,e)=>sum+(e.reduction??0),0)<=500);
+    if(patch==='reboot')assert.ok(es.filter(e=>e.discarded).length<=2);
+    if(patch==='booster'){const used=es.filter(e=>e.forcedExtra).map(e=>e.forcedExtra);assert.deepEqual(used,[9,6].slice(0,used.length));}
+    if(patch==='last_stand')for(const e of es.filter(e=>e.revived))assert.equal(e.hp,Math.ceil(machineStats(m.configs.white[i]).hp/100)*50);
+    if(patch==='berserker')for(const e of es.filter(e=>e.berserkStarted)){assert.ok(e.hp<=300);assert.equal(e.attack,250);assert.equal(e.sp,5);}
+    if(patch==='limit_break')for(const e of es.filter(e=>e.attack))assert.equal(e.attack%150,0);
+    if(patch==='combo')for(const e of es.filter(e=>e.attack))assert.equal(e.attack%100,0);
+    if(patch==='hunter')for(const e of es){if(e.sp)assert.equal(e.sp,10);if(e.attack)assert.equal(e.attack,150);}
+   }
+   let state=initialPlayback(m.configs,14);
+   for(const frame of frames(m,{reducedMotion:true,version:2}))state=applyFrame(state,frame);
+   for(const u of Object.values(m.teams).flat())assert.equal(state.units[u.id].hp,u.hp);
+  }
+  assert.ok(observed>0,patch+' must activate');
+ }
+});
+
+test('v14 ZAR inherits donor action-order SP including ACCEL and AVENGER, legacy fixed SP retained',async()=>{
+ const {machineStats,patchDescription}=await import('./engine.mjs');
+ const {displayedSpeed}=await import('./playback.mjs');
+ const white=[{machine:'knight',pilot:'bull',patch:'zar',dice:[0,0,10]},{machine:'king',pilot:'jake',dice:[10,0,0]},{machine:'emperor',pilot:'oath',dice:[10,0,0]},{machine:'general',pilot:'gil',patch:'avenger',dice:[0,0,10],customization:{attack:[-250,-300,50],hp:0,sp:10,df:0}}];
+ let seen=0,accelerated=0,legacy=0;
+ assert.match(patchDescription('zar',14),/生贄の現在SP/);
+ for(let seed=1;seed<=250;seed++){
+  for(const rulesVersion of [13,14]){
+   const m=simulate([],white,{seed,rulesVersion,whiteAllowPatches:true,whiteAllowCustomization:true,blackAutoCustomize:true});
+   let state=initialPlayback(m.configs,rulesVersion),awakened=false;
+   for(const frame of frames(m,{reducedMotion:true,version:2})){
+    const e=frame.event;
+    if(e?.type==='patch'&&e.zar&&e.unit==='white:0'){
+     const donor=state.units[e.sacrificed[0]];assert.equal(donor.id,'white:3');
+     const old=displayedSpeed(state,e.unit);
+     if(rulesVersion===14){
+      const expected=displayedSpeed(state,donor.id)+3;
+      assert.equal(e.sp,expected);assert.equal(e.sacrificeSP,expected);seen++;
+      if(donor.accel>0)accelerated++;
+     }else{assert.equal(e.sp,3);assert.equal(e.sacrificeSP,undefined);legacy++;}
+     state=applyFrame(state,frame);
+     assert.equal(displayedSpeed(state,e.unit),old+e.sp);
+     awakened=true;
+    }else state=applyFrame(state,frame);
+   }
+   if(awakened)for(const u of Object.values(m.teams).flat())assert.equal(state.units[u.id].hp,u.hp);
+  }
+  if(seen>=10&&accelerated>=3&&legacy>=10)break;
+ }
+ assert.ok(seen>0&&accelerated>0&&legacy>0,'must witness accelerated donor and legacy awakening');
 });

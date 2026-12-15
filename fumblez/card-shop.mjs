@@ -11,7 +11,7 @@ export async function cardShopRequest(tx,playerKey,players,actor,input,{patches=
  if(!actor)return fail(403,'forbidden');
  const player=players.find(p=>p.id===actor.id);if(!player)return fail(403,'forbidden');
  if(!input||!['read','exchange',...(patches?['patch-exchange']:[])].includes(input.mode))return fail(400,'invalid_input');
- if(rulesVersion>=13&&input.mode!=='read'&&input.clientRulesVersion!==13)return fail(409,'upgrade_required');
+ if(rulesVersion>=13&&input.mode!=='read'&&input.clientRulesVersion!==rulesVersion)return fail(409,'upgrade_required');
  const keys=input.mode==='read'?['action','mode']:input.mode==='patch-exchange'?['action','mode','card','expectedCount','free']:['action','mode','card'];
  if(Object.hasOwn(input,'clientRulesVersion')&&input.mode!=='read')keys.push('clientRulesVersion');
  if(Object.hasOwn(input,'currency')&&input.mode!=='read')keys.push('currency');

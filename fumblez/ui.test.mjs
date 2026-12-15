@@ -965,7 +965,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261215-r39')versioned.add(name);
+   if(url.searchParams.get('v')==='20261215-r40')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -973,7 +973,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r39');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r40');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1011,11 +1011,11 @@ test('default cinematic playback holds each reveal and real Web Audio SE unlocks
    new MutationObserver(()=>{const n=document.querySelectorAll('#board .card-cell:not(.covered)').length;if(n!==count){count=n;window.revealTimes.push([n,performance.now()]);}}).observe(document.getElementById('board'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   });
   await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'2');
-   assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.5×','1×','2×']);
+  assert.equal(await page.locator('#speed').inputValue(),'4');
+   assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.25×','0.5×','1×','2×']);
   await page.waitForFunction(()=>window.revealTimes.some(([n])=>n===4),{},{timeout:10000});
   const times=await page.evaluate(()=>window.revealTimes);const one=times.find(([n])=>n===1),four=times.find(([n])=>n===4);
-  assert.ok(one&&four&&four[1]-one[1]>=850&&four[1]-one[1]<1900,'opening should breathe at standard speed');
+  assert.ok(one&&four&&four[1]-one[1]>=400&&four[1]-one[1]<1200,'opening should breathe at standard speed');
   await page.locator('#exit').click();
  }finally{await page.close();}
 });
@@ -1024,16 +1024,16 @@ test('battle speed preference persists across reload and invalid stored speed de
  try{
   await page.goto(base+'/index.html');
   await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'2');
-  for(const v of ['1','4']){
+  assert.equal(await page.locator('#speed').inputValue(),'4');
+  for(const v of ['1','2','8']){
    await page.locator('#speed').selectOption(v);
    await page.reload();
    await page.locator('#start').click();
    assert.equal(await page.locator('#speed').inputValue(),v);
   }
-  await page.evaluate(()=>localStorage.setItem('fumblez.playback.speed.v1','invalid'));
+  await page.evaluate(()=>localStorage.setItem('fumblez.playback.speed.v2','invalid'));
   await page.reload();await page.locator('#start').click();
-  assert.equal(await page.locator('#speed').inputValue(),'2');
+  assert.equal(await page.locator('#speed').inputValue(),'4');
  }finally{await page.close();}
 });
 test('cinematic duel identifies both endpoints, paired hit precedes HP, defeated cards turn over without board movement',async()=>{
@@ -1428,7 +1428,7 @@ test('v9 BARRIER announces reduction and remaining capacity on the activating ca
  assert.ok(seed);
  try{
   const template=await readFile(resolve(root,'index.html'),'utf8');
-  await page.addInitScript(({white,black,seed})=>{localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify({white,black}));localStorage.setItem('fumblez.playback.speed.v1','2');const orig=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?(a[0]=seed,a):orig(a);},{white,black,seed});
+  await page.addInitScript(({white,black,seed})=>{localStorage.setItem('fumblez.cpu.drafts.v1',JSON.stringify({white,black}));localStorage.setItem('fumblez.playback.speed.v2','2');const orig=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?(a[0]=seed,a):orig(a);},{white,black,seed});
   await page.route(base+'/barrier-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="4">')}));
   await page.route('**/arena-api',r=>r.fulfill({json:r.request().postDataJSON().action==='fumblez-shop'?wallet:{top:[]}}));
   await page.goto(base+'/barrier-preview');await page.locator('#menuPatchShop').click();await page.locator('[data-shop-patch="barrier"]').waitFor({state:'visible'});await page.locator('#referenceBack').click();await page.locator('#menuCpu').click();
@@ -1547,5 +1547,22 @@ test('v13 browser: free practice, owned TEAM EDIT, equal exchange, rules and fix
   }
   assert.ok(!requests.some(q=>q.mode==='exchange'||q.mode==='patch-exchange'));
   assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
+test('v14 browser: inspect patch effects before equipping on a narrow phone',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/v14-preview',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="9">')}));
+  await page.route('**/arena-api',r=>r.fulfill({json:{top:[],best:0,current:0,team:null,pending:null}}));
+  await page.goto(base+'/v14-preview');await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();
+  const slot=page.locator('#slots .slot').first();await slot.locator('select').first().selectOption('king');
+  await slot.locator('.patch-effect-open').click();
+  const dialog=page.locator('.patch-effect-dialog');await dialog.waitFor({state:'visible'});
+  assert.match(await dialog.textContent(),/上限なし/);assert.match(await dialog.textContent(),/初期HP＋500/);
+  await dialog.locator('.patch-effect-option').filter({hasText:'COMBO'}).click();
+  assert.equal(await slot.locator('[data-patch-slot]').inputValue(),'combo');
+  assert.match(await slot.locator('.custom-attack').last().textContent(),/上限なし/);
  }finally{await page.close();}
 });
