@@ -2342,3 +2342,5 @@
 - 観戦PR74の最新CI49492847354 site-volume成功、実ログ152363509069でCHROME_BIN版rear-line-watch-ui.test.mjs（通常live socketの現行演出・欠落revisionの非再生・pollゼロ・既存ARENA/mission音声と4 viewport）成功。engine/sound/expansion-worker含む4/6有効job合格。worker152363508981 arena-worker-local、browser152363509034 Fumblez UI進行中。PR74 mergeable=true、head854b3276/base f56bba3b、未merge・未公開。次は残り2job成功確認後統合・公開検証。
 
 - 観戦PR74 CI49492847354 browser152363509034成功、Fumblez UI46/46、rear-line-watch-ui再確認合格。5/6有効job成功、worker152363508981のみ実行中。PagesはWorker先行（Fumblez静的素材変更なし・既存r41照合）、循環依存なしの見込み。PR74 head854b3276/base f56bba3b mergeable=true。未統合・未公開。
+
+- 観戦PR74 CI49492847354全6有効job合格、mission-replay-compat対象外。head/base/mergeable再照合してsquash merge成功、main eea69587f9eeb0b218fde905c3a7110c23a21ce9。公開run [{"id":49493486897,"name":"Deploy website","status":"waiting","conclusion":null},{"id":49493487008,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null}]。本番公開未確認、次はPages/Worker/Mission gate/account-smokeと本番ログ確認。Android実機未確認。
