@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {simulate,restoredZarPatches,patchDescription,machineStats} from './engine.mjs';
+import {simulate,restoredZarPatches,patchDescription,machineStats,normalizeKnightPriority,knightCombatForm} from './engine.mjs';
 import {initialPlayback,applyFrame,displayedSpeed} from './playback.mjs';
 import {specialGuideLesson, ruleSections,patchSummary} from './reference.mjs';
 import {normalizeDraft} from './arena-entry.mjs';
@@ -65,3 +65,28 @@ test('v19 guided ZAR awakening names the donor and recipient, with final-unit re
   }
   assert.ok(awakened&&priorAccel&&revived,JSON.stringify({awakened,priorAccel,revived}));
  });
+
+test('v21 knight uses both advanced forms, alternates, and resets after form one',()=>{
+ assert.deepEqual(normalizeKnightPriority([1]),[2,3,1]);
+ assert.deepEqual(normalizeKnightPriority([3,1]),[3,2,1]);
+ for(const preferred of [2,3]){
+  let f=1;const seen=[];
+  for(const [a,b] of [[8,2],[8,2],[8,2],[3,3],[8,2],[2,8],[8,2]]){f=knightCombatForm(a,b,f,preferred);seen.push(f);}
+  assert.deepEqual(seen,[preferred,5-preferred,preferred,1,preferred,1,preferred]);
+ }
+ const team=mk(['zar','last_stand','barrier','booster']);team[0].machine='knight';team[0].formOrder=[3,1];
+ assert.deepEqual(normalizeDraft(team,{rulesVersion:21})[0].formOrder,[3,2,1]);
+ let two=0,three=0,one=0;
+ for(let seed=1;seed<=100;seed++){
+  const m=simulate(team,team,{seed,rulesVersion:21,blackAllowPatches:true,whiteAllowPatches:true});assert.ok(m.winner);
+  let state=initialPlayback(m.configs,21);
+  for(const e of m.events){
+   assert.notEqual(e.type,'form-break');assert.notEqual(e.type,'form-clash');
+   if(e.type==='form'){const old=state.units[e.unit].form;assert.notEqual(old,e.form);if(e.form===2)two++;if(e.form===3)three++;if(e.form===1)one++;}
+   state=applyFrame(state,e.type==='roll'?{kind:'dice',units:e.units,faces:e.raw,locked:e.raw.map(a=>a?.map(()=>true)??null),additional:e.additional,discarded:e.discarded}:{kind:'event',event:e});
+  }
+  for(const u of [...m.teams.black,...m.teams.white]){assert.deepEqual(u.lostForms,[]);assert.equal(state.units[u.id].form,u.form);}
+ }
+ assert.ok(two&&three&&one);
+ assert.match(JSON.stringify(ruleSections(21)),/形態は壊れない/);
+});

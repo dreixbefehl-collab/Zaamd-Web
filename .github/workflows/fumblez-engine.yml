@@ -141,6 +141,8 @@ jobs:
       - run: FUMBLEZ_CPU_TEST=10 node fumblez-worker-local.test.mjs
         if: github.ref == 'refs/heads/feature/fumblez-booster-v15' || github.ref == 'refs/heads/fix/live-watch-real-time' || github.ref == 'refs/heads/fix/fumblez-remove-cpu-record' || github.ref == 'refs/heads/fix/fumblez-dice-guide' || github.ref == 'refs/heads/fix/fumblez-rulebook-order' || github.ref == 'refs/heads/feature/fumblez-inherited-patches-v19' || github.ref == 'refs/heads/feature/fumblez-front-target-v18' || github.ref == 'refs/heads/feature/fumblez-ordered-zar-v17' || github.ref == 'refs/heads/feature/fumblez-zar-v16' || github.ref == 'refs/heads/feature/fumblez-party-guide' || github.ref == 'refs/heads/fix/fumblez-guide-first-battle' || github.ref == 'refs/heads/feature/first-play-notices'
 
+      - run: FUMBLEZ_CPU_TEST=16 node fumblez-worker-local.test.mjs
+        if: github.ref == 'refs/heads/feature/fumblez-inherited-patches-v19'
       - run: FUMBLEZ_CPU_TEST=15 node fumblez-worker-local.test.mjs
         if: github.ref == 'refs/heads/feature/fumblez-inherited-patches-v19'
       - run: FUMBLEZ_CPU_TEST=14 node fumblez-worker-local.test.mjs

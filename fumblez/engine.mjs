@@ -57,7 +57,7 @@ export const PATCHES=Object.freeze({
 export const patchIds=(rulesVersion=5)=>Object.keys(PATCHES).filter(id=>id!=='zar'||rulesVersion>=11);
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
 const PATCH_V14=Object.freeze({"combo":"連続有効打ごとに次の攻撃＋100（上限なし）。交戦で有効打を出せなければリセット","hunter":"HP200以下の敵の最低HP・上段優先。対象との交戦で攻撃＋150・実効SP＋10、交戦ごとにFumbleを1回振り直す","berserker":"HP300以下で暴走：攻撃＋250・SP＋5、攻撃対象ランダム。回復しても解除されない","revenge":"敵の通常攻撃で実際に減ったHPを蓄積し、次の有効打に全加算して消費","limit_break":"Criticalの出目1個につき追加攻撃＋150","barrier":"敵の通常攻撃・バーンを累計500まで吸収（自傷除外）","booster":"敵の通常追加ロールを初回9個、2回目6個に強制。双方装備時は実効SP・上段・白優先","last_stand":"1戦1回、致死ダメージで改造済み初期HPの半分（50単位切り上げ）で復活。撃破扱いなし","reboot":"Fumble時に1戦2回まで振り直す","avenger":"味方の撃破ごとに攻撃＋100・SP＋3・機体DF＋50（最大4段階、機体DF250まで）","zar":"自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋500・攻撃＋100・生贄の現在SPを加算（ACCEL・パッチ補正含む。実効SP補正を除く）・機体DF250、失った騎の形態は復活しない"});
-export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=20&&id==='zar'?patchDescription('zar',19).replace('装備機のパイロット能力を継承する。','装備機のパイロット能力を継承する。覚醒先の機体SPに装備機の改造済み初期SPを加算する（ACCEL・パッチ補正・パイロット補正は含まない）。'):rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方が覚醒。指定した味方の残存HPに装備機の改造済み初期HPの100％を加算し、装備機のパイロット能力を継承する。指定した味方が撃破済みなら、その味方がHP0から復活する。覚醒先自身のパッチ（ZAR除外）と騎の変形使用権をリセット。覚醒機はツァー装備機の位置へ移動し、元の位置は空く。他の味方は犠牲にならない。RAGE・ACCEL・コンボ等の蓄積はリセット。装備機が最後の生存機でも、ZARが未発動なら指定した味方が復活して戦闘続行。チーム1戦1回。':rulesVersion>=17&&id==='zar'?'装備機が撃破されると指定した別の味方が覚醒。生存味方の残存HPを集約し、装備機のパイロット能力と他の全10パッチを獲得。騎の変形使用権復活。最後の1機では不発、チーム1戦1回。':rulesVersion>=16&&id==='zar'?PATCH_V14.zar.replace('失った騎の形態は復活しない','騎の全形態復活（元の変形配分に戻る）'):rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=21&&id==='zar'?patchDescription('zar',20).replace('と騎の変形使用権','と騎の変形状態'):rulesVersion>=20&&id==='zar'?patchDescription('zar',19).replace('装備機のパイロット能力を継承する。','装備機のパイロット能力を継承する。覚醒先の機体SPに装備機の改造済み初期SPを加算する（ACCEL・パッチ補正・パイロット補正は含まない）。'):rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方が覚醒。指定した味方の残存HPに装備機の改造済み初期HPの100％を加算し、装備機のパイロット能力を継承する。指定した味方が撃破済みなら、その味方がHP0から復活する。覚醒先自身のパッチ（ZAR除外）と騎の変形使用権をリセット。覚醒機はツァー装備機の位置へ移動し、元の位置は空く。他の味方は犠牲にならない。RAGE・ACCEL・コンボ等の蓄積はリセット。装備機が最後の生存機でも、ZARが未発動なら指定した味方が復活して戦闘続行。チーム1戦1回。':rulesVersion>=17&&id==='zar'?'装備機が撃破されると指定した別の味方が覚醒。生存味方の残存HPを集約し、装備機のパイロット能力と他の全10パッチを獲得。騎の変形使用権復活。最後の1機では不発、チーム1戦1回。':rulesVersion>=16&&id==='zar'?PATCH_V14.zar.replace('失った騎の形態は復活しない','騎の全形態復活（元の変形配分に戻る）'):rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -228,6 +228,16 @@ export function normalizeFormOrder(value,legacy=null,rng=null){
  if(!Array.isArray(value)||value.length<1||value.length>3||!value.includes(1)||new Set(value).size!==value.length||value.some(f=>![1,2,3].includes(f)))throw Error('invalid_form_order');
  return value.slice();
 }
+// v21: keep the legacy field for saved teams; both advanced forms are mandatory.
+export function normalizeKnightPriority(value,legacy=null,rng=null){
+ const order=value==null&&legacy==null?null:normalizeFormOrder(value,legacy);
+ const preferred=order?.find(f=>f===2||f===3)??(rng&&rng()>=.5?3:2);
+ return [preferred,preferred===2?3:2,1];
+}
+export function knightCombatForm(ownSP,enemySP,previous,preferred){
+ if(ownSP<=enemySP)return 1;
+ return previous===2?3:previous===3?2:preferred===3?3:2;
+}
 export function normalizeZarTarget(value,slot){
  const n=value??(slot===0?1:0);
  if(!Number.isInteger(n)||n<0||n>3||n===slot)throw Error('invalid_zar_target');
@@ -259,7 +269,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -271,7 +281,7 @@ export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPil
     if(target!==null&&(!Array.isArray(target)||target.length!==4||new Set(target).size!==4||target.some(n=>!Number.isInteger(n)||n<0||n>3)))throw Error('invalid target priority');
     if(s.customization!=null&&(rulesVersion<CUSTOM_RULES_VERSION||!allowCustomization||s.machine==null))throw Error('invalid_customization');
     const customization=normalizeCustomization(machine,s.customization,rulesVersion);
-    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),...(s.patch?{patch:s.patch}:{}),...(rulesVersion>=17&&s.patch==='zar'?{zarTarget:normalizeZarTarget(s.zarTarget,i)}:{}),...(rulesVersion>=17&&machine==='knight'?{formOrder:normalizeFormOrder(s.formOrder,s.forms,rng)}:{}),
+    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),...(s.patch?{patch:s.patch}:{}),...(rulesVersion>=17&&s.patch==='zar'?{zarTarget:normalizeZarTarget(s.zarTarget,i)}:{}),...(rulesVersion>=17&&machine==='knight'?{formOrder:rulesVersion>=21?normalizeKnightPriority(s.formOrder,s.forms,rng):normalizeFormOrder(s.formOrder,s.forms,rng)}:{}),
       ...(machine==='knight'?{forms:allocation(s.forms,rng),formDice:Array.from({length:3},(_,j)=>allocation(s.formDice?.[j],rng))}:{dice:allocation(s.dice,rng)})};
   });
 }
@@ -473,7 +483,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     return true;
   };
   const roll=n=>Array.from({length:n},()=>1+Math.floor(rng()*6));
-  const form=u=>{if(u.drawForm){const next=v17?(u.formOrder[u.formIndex++]??1):u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
+  const form=(u,enemy)=>{if(u.drawForm){const next=rulesVersion>=21?knightCombatForm(machineStats(u).sp+accel(u)+speedDelta(u),machineStats(enemy).sp+accel(enemy)+speedDelta(enemy),u.form,u.formOrder[0]):v17?(u.formOrder[u.formIndex++]??1):u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
   const draw=u=>u.draw[u.machine==='knight'?u.form-1:0]();
   const rollEffects=(pair,raw,bonus,additional=false,criticals=null)=>{
     const [a,b]=pair, present=raw.map(x=>x!==null);
@@ -540,8 +550,8 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       if(modern){const as=effectiveSP(a,b,df(a),df(b));as[0]+=accel(a)+bonusSP(a)+speedDelta(a)+hunterSP(a,b);as[1]+=accel(b)+bonusSP(b)+speedDelta(b)+hunterSP(b,a);const gap=as[0]-as[1];actions=gap<=0?1:gap<=3?2:3;}
       for(let step=0;step<actions&&(step===0||alive(a)&&alive(b));step++){
       emit('duel',{attacker:a.id,defender:b.id,round,...(modern?{step,actions}:{})});
-      brokenInDuel.clear();if(v14)for(const u of [a,b])ps(u).hunterUsed=false;form(a);form(b);
-      const duelEpoch=awakenEpoch,chosen=v17?[a,b].map(u=>({u,form:u.form,epoch:u.epoch})):[];
+      brokenInDuel.clear();if(v14)for(const u of [a,b])ps(u).hunterUsed=false;form(a,b);form(b,a);
+      const duelEpoch=awakenEpoch,chosen=v17&&rulesVersion<21?[a,b].map(u=>({u,form:u.form,epoch:u.epoch})):[];
       booster.clear();for(const u of [a,b])if(rulesVersion<8&&isPatch(u,'booster')&&!ps(u).used){ps(u).used=true;booster.add(u.id);firePatch(u,{sp:3});}
       let resolved=false,hitBy=null;
       for(let retry=0;retry<maxRerolls;retry++){

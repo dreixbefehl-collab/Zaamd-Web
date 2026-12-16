@@ -325,6 +325,14 @@ jobs:
             node --test fumblez/inherited-zar.test.mjs
             needs_worker=no
           fi
+          # r59: repeatable knight forms v21; compatible assets first.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "3b1f4367e8e41695e169cbdc18570dabb520f413" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261216-r59' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(arena-entry|card-access|engine|inherited-zar\.test|playback|reference|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/inherited-zar.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
