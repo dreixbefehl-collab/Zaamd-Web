@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r54';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r54';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r55';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r55';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -76,13 +76,13 @@ export function ruleSections(rulesVersion=1){
  if(rulesVersion>=10)sections[1][1].push('BERSERKERは生存HP200以下になった瞬間に暴走。攻撃＋150・SP＋3、自分から攻撃する対象がランダムになり、回復しても解除されない。効果はその戦闘だけ。');
  if(rulesVersion>=9)sections[1][1].push('BARRIERは敵からのダメージを累計150まで吸収する。複数回の被弾に使え、自傷には発動しない。残量は対戦ごとに150に戻る。');
  if(rulesVersion>=8)sections[1][1].push('BOOSTERは実効SP＋3で必要な命中判定のダイス数が有利に変わる時だけ発動（1戦1回）。');
- if(rulesVersion>=7)sections[1][1].push('CPUは高い攻撃値を優先してダイス配分を対戦前に決める。攻撃対象もランダム・全機共通・2機ずつの優先順位を使い分ける。');
+ if(rulesVersion>=7)sections[1][1].push('CPUは高い攻撃値を優先してダイス配分を対戦前に決める。'+(rulesVersion>=18?'攻撃対象はプレイヤーと同じ規則。':'攻撃対象もランダム・全機共通・2機ずつの優先順位を使い分ける。'));
  if(rulesVersion>=6)sections[1][1].push('CPUも機体ごとに自動改造とパッチ装備を行う。対戦中に相手の出目を読んでダイス配分を変更することはない。騎の形態喪失による形態配分の変更は例外。');
  if(rulesVersion>=4)sections[1][1].push('CUSTOMIZEは機体改造。攻撃値を50ずつ減らして振り分ける。攻撃値100で別の攻撃値+50・HP+50・SP+1のいずれか、50でDF+50。改造後の機体攻撃値は0～400、機体DFは250まで（パイロット能力やCriticalの加算は別）。騎は元の攻撃値250・300・350ごとに全形態で連動（ダイス個数ではなく元の攻撃値を基準にする）。連勝中は編成を固定する。');
  if(rulesVersion>=13){
   sections[0][1][2]='CPU BATTLEとWIN STREAKでは全カード・パッチを所持数に関係なく使用できる。CPUも全パイロット（色違いを含む）を使用する。TEAM EDIT（ARENA出撃編成）の限定カードは1枚50 CHIPまたは10 EXPECTで交換し、パッチも所持数の範囲で装着する。';
   sections[1][1][0]='自分と上下に隣接する生存機体のパイロット能力を共有。端は通常2人分、中央は通常3人分。撃破された機体の位置は詰めず、能力も失う（ZARの継承は例外）。';
-  sections[1][1][1]='機体SPとパッチ・ACCELの補正が高い機体から行動する。同SPなら上段、同段なら白。未行動の機体の順番は戦闘中のSP変化に応じて更新。攻撃対象はランダムか事前指定の優先順位で決める。';
+  sections[1][1][1]='機体SPとパッチ・ACCELの補正が高い機体から行動する。同SPなら上段、同段なら白。未行動の機体の順番は戦闘中のSP変化に応じて更新。'+(rulesVersion>=18?'正面・近い敵・上段の順で攻撃対象を決める。':'攻撃対象はランダムか事前指定の優先順位で決める。');
   sections[1][1]=sections[1][1].map(p=>p.startsWith('PATCHは')?'PATCHは1機1枚。CPU戦・連勝では所持数に関係なく使える。TEAM EDITは所持数の範囲で装着。最初の4枚は受け取れる。以後はゲーム内の50 CHIPまたは10 EXPECTで1枚交換、各種類4枚まで。装備は消費されず戦闘ごとに効果が戻る。':p.startsWith('CPU BATTLEの黒側')?'CPU BATTLEでは両陣営のカード・パッチを自由に試せる。黒側のAUTOは自動設定。連勝モードのCPUは自動編成。':p.startsWith('ZAR（')?'ZAR（ツァー）― 自軍最初の撃破がZAR装備機なら覚醒。改造済み初期HP＋100で復活、攻撃＋100・SP＋3、機体DF250、騎の全形態復活。最も遠い生存味方1機を犠牲にし、そのパイロットの能力も継承する。覚醒機が生存中は隣接機にも継承能力が届く。トラームの効果範囲に入るとHP＋50、効果が消えるとHP－50（重複加算なし）。HPが0なら撃破扱い。HP減少は攻撃・自傷ではなく、バリア・RAGEの対象外。致死時はLAST STAND等の撃破処理を適用。ZAR継承時も同じ。トラーム自身がZARで覚醒する時は効果を維持するため、生存隣接機のHPは変化しない。覚醒後に撃破されればHP－50。味方がいない場合は単独覚醒。AVENGERは覚醒前撃破・犠牲・再撃破も各1段階、最大4段階。LAST STANDは撃破扱いなし。':p.startsWith('CUSTOMIZEは')?'CUSTOMIZEは機体改造。攻撃値50を減らすごとに、別の攻撃値＋50・HP＋50・DF＋50・SP＋1のいずれかに交換。機体攻撃値0～400、DF250まで（能力・Criticalなどの補正は別）。騎は元の攻撃値250・300・350ごとに全形態で連動。連勝中の編成は固定。':p);
   sections[3][1][1]='片方だけ6を含めば、その側が敗北（追加命中判定なし）。双方に6があれば振り直し。双方6なしなら多く振った側が勝ち（3個＞2個＞1個）。振った個数が同じなら、出目の合計が小さい側が勝ち（例：2＋3＝5は4＋5＝9に勝つ）。合計も同じなら振り直し。';
   sections[4][1]=['DF差50ごとに低DF側の実効SP＋1。実効SPは追加命中判定・連続行動の判定に使う。DF補正は全体の行動順には反映しない。','通常ダイスの勝者の実効SPが相手より低いと、追加ダイスを振る。差1～3なら3個、差4以上なら6個（3個ずつ）。変換後の6が出ると勝敗逆転。追加ロールでも能力・Criticalが発動する。','攻撃を仕掛ける機体の実効SPが高ければ連続行動。差1～3なら合計2回、差4以上なら合計3回。同じ相手との交戦を繰り返し、どちらかが撃破されれば終了。回数は最初に決まり、途中の加速で追加しない。','ACCEL（アクセル）：通常攻撃・反撃で実際にダメージを与えるたびにSP＋2。ダメージ0やバリアで完全吸収された時、能力ダメージでは増えない。上がったSPはその戦闘中維持される。'];
@@ -118,7 +118,7 @@ export function ruleSections(rulesVersion=1){
     old[5][1][1],old[5][1][2],old[5][1][3],old[1][1].find(p=>p.startsWith('トラームのHP＋50')).replace('、BARRIER・RAGEの対象外。ZARによる継承でも同様。','。')]],
    ['自動戦闘の設定',[
     '編成画面でRANDOM（おまかせ）を選んだ項目は、戦闘開始時に自動で決まる。自分で指定した項目はそのまま使用する。',
-    '攻撃対象はランダムか、事前に設定した優先順位から生存中の相手を選ぶ。',
+    rulesVersion>=18?'正面（同じ段）の生存敵を攻撃する。いなければ最も近い敵、同じ距離なら上段を優先。撃破済みの位置は空いたまま。ハンター・バーサーカーの特殊効果は例外。':'攻撃対象はランダムか、事前に設定した優先順位から生存中の相手を選ぶ。',
     ...old[2][1].filter(p=>rulesVersion<17||!p.includes('形態配分')),
     'CPUも対戦前にダイス配分を決め、対戦中に相手の出目を読んで変更しない。'+(rulesVersion>=17?'':'騎の形態喪失による再配分は例外。')+'']],
    ['ダイス勝負のルール',[

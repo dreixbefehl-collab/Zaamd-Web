@@ -35,6 +35,9 @@ export const EXPANSION_RULES_VERSION=2;
 export const CUSTOM_RULES_VERSION=4;
 export const PATCH_RULES_VERSION=5;
 export const ORDERED_ZAR_RULES_VERSION=17;
+export const FRONT_TARGET_RULES_VERSION=18;
+// Positions remain fixed after destruction. Equal distances prefer the upper row.
+export function frontTarget(slot,enemies){return enemies.filter(u=>u.hp>0).slice().sort((a,b)=>Math.abs(a.slot-slot)-Math.abs(b.slot-slot)||a.slot-b.slot)[0];}
 export const PATCHES=Object.freeze({
  booster:{name:'BOOSTER',description:'最初の交戦で実効SP＋3（攻撃・回避共通）'},
  barrier:{name:'BARRIER',description:'最初の敵からのダメージを150軽減'},
@@ -187,7 +190,7 @@ export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6,manualSetup=fal
   }else if(slots[i]?.dice==null)out.dice=allocate(machineStats(out).attack,rng);
   return out;
  });
- if(rulesVersion>=7){const plan=cpuTargetPlan(rng);for(let i=0;i<enhanced.length;i++)if(slots[i]?.target==null)enhanced[i].target=plan[i];}
+ if(rulesVersion>=7&&rulesVersion<18){const plan=cpuTargetPlan(rng);for(let i=0;i<enhanced.length;i++)if(slots[i]?.target==null)enhanced[i].target=plan[i];}
  return enhanced;
 }
 export function seededRandom(seed) {
@@ -253,7 +256,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -261,7 +264,7 @@ export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPil
   const choices=rulesVersion>=2?ALL_PILOTS:PILOTS;
   const pilots=completeField(slots,'pilot',allowedPilots===null?choices:choices.filter(id=>allowedPilots.includes(id)),rng,rulesVersion);
   return slots.map((s,i)=>{
-    const machine=machines[i],pilot=pilots[i],target=s.target??null;
+    const machine=machines[i],pilot=pilots[i],target=rulesVersion>=18?null:s.target??null;
     if(target!==null&&(!Array.isArray(target)||target.length!==4||new Set(target).size!==4||target.some(n=>!Number.isInteger(n)||n<0||n>3)))throw Error('invalid target priority');
     if(s.customization!=null&&(rulesVersion<CUSTOM_RULES_VERSION||!allowCustomization||s.machine==null))throw Error('invalid_customization');
     const customization=normalizeCustomization(machine,s.customization,rulesVersion);
@@ -521,7 +524,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
       const enemies=teams[a.side==='black'?'white':'black'].filter(alive);
       if(!enemies.length)break outer;
       const hunted=v14&&isPatch(a,'hunter')?enemies.filter(u=>u.hp<=200).sort((x,y)=>x.hp-y.hp||x.slot-y.slot)[0]:null;
-      const b=hunted??(a.target&&!(rulesVersion>=10&&berserk(a))? a.target.map(s=>enemies.find(u=>u.slot===s)).find(Boolean):pick(enemies,rng));
+      const b=hunted??(rulesVersion>=18?berserk(a)?pick(enemies,rng):frontTarget(a.slot,enemies):(a.target&&!(rulesVersion>=10&&berserk(a))?a.target.map(s=>enemies.find(u=>u.slot===s)).find(Boolean):pick(enemies,rng)));
       // Lock action count and target at the start of the chain. No recursive bonus.
       let actions=1;
       if(modern){const as=effectiveSP(a,b,df(a),df(b));as[0]+=accel(a)+bonusSP(a)+speedDelta(a)+hunterSP(a,b);as[1]+=accel(b)+bonusSP(b)+speedDelta(b)+hunterSP(b,a);const gap=as[0]-as[1];actions=gap<=0?1:gap<=3?2:3;}

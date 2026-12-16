@@ -1,6 +1,6 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261216-r54';
-import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261216-r54';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261216-r55';
+import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261216-r55';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -12,7 +12,7 @@ function counts(v){
  return v.slice();
 }
 export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInventory=null}={}){
- if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].includes(rulesVersion))throw Error('invalid_rules_version');
+ if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18].includes(rulesVersion))throw Error('invalid_rules_version');
  const machines=rulesVersion>=2?ALL_MACHINES:MACHINES,pilots=rulesVersion>=2?ALL_PILOTS:PILOTS;
  if(!Array.isArray(input)||input.length!==4)throw Error('invalid_team');
  const team=input.map((s,i)=>{
@@ -22,7 +22,7 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
   if(s.customization!=null){if(rulesVersion<4||!out.machine)throw Error('invalid_customization');const c=normalizeCustomization(out.machine,s.customization,rulesVersion);if(c)out.customization=c;}
   if(s.patch!=null){if(rulesVersion<5||!out.machine||typeof s.patch!=='string')throw Error('invalid_patch');out.patch=s.patch;}
   if(s.pilot!=null){if(!pilots.includes(s.pilot))throw Error('invalid_pilot');if(allowedPilots&&!allowedPilots.includes(s.pilot))throw Error('unowned_pilot');out.pilot=s.pilot;}
-  if(s.target!=null){if(!Array.isArray(s.target)||s.target.length!==4||new Set(s.target).size!==4||!s.target.every(n=>integer(n,0,3)))throw Error('invalid_target');out.target=s.target.slice();}
+  if(rulesVersion<18&&s.target!=null){if(!Array.isArray(s.target)||s.target.length!==4||new Set(s.target).size!==4||!s.target.every(n=>integer(n,0,3)))throw Error('invalid_target');out.target=s.target.slice();}
   for(const k of ['dice','forms'])if(s[k]!=null)out[k]=counts(s[k]);
   if(s.formDice!=null){if(!Array.isArray(s.formDice)||s.formDice.length!==3)throw Error('invalid_form_dice');out.formDice=s.formDice.map(counts);}
   if(rulesVersion>=17){if(out.machine==='knight'||!out.machine&&s.formOrder!=null){if(s.formOrder!=null||s.forms!=null)out.formOrder=normalizeFormOrder(s.formOrder,s.forms);}
@@ -36,12 +36,12 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
 }
 // Recovery is a read-only preview until a player explicitly saves or enables a replacement.
 function readModernEntry(prior,rulesVersion=13){
- try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:rulesVersion>=17?17:13})};}catch{}
+ try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:rulesVersion>=18?18:rulesVersion>=17?17:13})};}catch{}
  let team=[{},{},{},{}];
  if(Array.isArray(prior.team)&&prior.team.length===4){
   try{
    const repaired=prior.team.map(slot=>{try{return migrateStoredTeam([slot])[0];}catch{if(!object(slot))throw Error('invalid_slot');const {customization,...rest}=slot;return rest;}});
-   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=17?17:13});
+   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=18?18:rulesVersion>=17?17:13});
   }catch{}
  }
  return {...prior,ready:false,team,recoveryRequired:true};
