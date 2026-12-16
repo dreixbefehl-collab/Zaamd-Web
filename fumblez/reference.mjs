@@ -182,6 +182,7 @@ export function specialGuideLesson(e,seen,name,rulesVersion){
   const label=PATCHES[e.patch]?.name??'パッチ';
   const intro=first?'パッチは機体の持ち物。パイロットとは別の効果を追加できるよ。':'';
   const effect=e.patch==='reboot'&&rulesVersion>=14?'6が出るとサイコロを振り直せる！ 1戦2回まで。':patchSummary(e.patch,rulesVersion);
+  if(rulesVersion>=19&&e.patch==='zar'&&e.awakened)return [id,'ツァー発動！',intro+name(e.trigger)+'が倒され、'+name(e.unit)+'が覚醒！ HPが'+e.hpAdded+'増え、ツァー装備機の位置へ移動するよ。最後の1機でも未発動なら復活できるぞ。'];
   return [id,'パッチ発動！',intro+'今は'+name(e.unit)+'の'+label+'が発動。'+effect];
  }
  const pilot=ALL_PILOT_NAMES[e.pilot]??'パイロット';
