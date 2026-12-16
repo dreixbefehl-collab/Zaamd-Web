@@ -1,6 +1,6 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261216-r55';
-import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261216-r55';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261216-r56';
+import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261216-r56';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -12,7 +12,7 @@ function counts(v){
  return v.slice();
 }
 export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInventory=null}={}){
- if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18].includes(rulesVersion))throw Error('invalid_rules_version');
+ if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19].includes(rulesVersion))throw Error('invalid_rules_version');
  const machines=rulesVersion>=2?ALL_MACHINES:MACHINES,pilots=rulesVersion>=2?ALL_PILOTS:PILOTS;
  if(!Array.isArray(input)||input.length!==4)throw Error('invalid_team');
  const team=input.map((s,i)=>{
@@ -36,12 +36,12 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
 }
 // Recovery is a read-only preview until a player explicitly saves or enables a replacement.
 function readModernEntry(prior,rulesVersion=13){
- try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:rulesVersion>=18?18:rulesVersion>=17?17:13})};}catch{}
+ try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:rulesVersion>=19?19:rulesVersion>=18?18:rulesVersion>=17?17:13})};}catch{}
  let team=[{},{},{},{}];
  if(Array.isArray(prior.team)&&prior.team.length===4){
   try{
    const repaired=prior.team.map(slot=>{try{return migrateStoredTeam([slot])[0];}catch{if(!object(slot))throw Error('invalid_slot');const {customization,...rest}=slot;return rest;}});
-   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=18?18:rulesVersion>=17?17:13});
+   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=19?19:rulesVersion>=18?18:rulesVersion>=17?17:13});
   }catch{}
  }
  return {...prior,ready:false,team,recoveryRequired:true};

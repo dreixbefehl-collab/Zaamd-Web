@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r55';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r55';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r56';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r56';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'指定した味方が覚醒し、生存味方のHPと装備機のパイロット能力を集約。自身と犠牲になった味方のパッチを継承（ZAR・重複除外、使用回数リセット）。最後の1機では不発。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -105,7 +105,7 @@ export function ruleSections(rulesVersion=1){
  if(rulesVersion>=15){
   const old=sections;
   let patchText=old[1][1].filter(p=>/^[A-Z ]+：/.test(p)||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
-  if(rulesVersion>=17)patchText=patchText.filter(p=>!p.startsWith('ZAR：')).concat('ZAR：'+patchDescription('zar',17)+' 覚醒先は自機以外の1〜4番。デフォルトは1番（自機が1番なら2番）。指定機が撃破済みでも復活。生贄では連鎖しない。');
+  if(rulesVersion>=17)patchText=patchText.filter(p=>!p.startsWith('ZAR：')).concat('ZAR：'+patchDescription('zar',rulesVersion)+' 覚醒先は自機以外の1〜4番。デフォルトは1番（自機が1番なら2番）。指定機が撃破済みでも復活。生贄では連鎖しない。');
   const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは'));
   return [
    ['ゲームの目的・カードの見方',[
