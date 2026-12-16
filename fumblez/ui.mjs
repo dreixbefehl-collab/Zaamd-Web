@@ -633,7 +633,7 @@ function guideBattleMoment(f){
  const seen=battleGuide.seen;
  const special=specialGuideLesson(f.kind==='event'?e:null,seen,unitName,previewRules);
  if(special)return special;
- if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','画面右のYOU / WHITE（白）がきみの部隊。左のCPU / BLACK（黒）が相手。中央2列は機体、外側2列はパイロット。相手の機体4機を倒せば勝ち！'];
+ if(f.kind==='intro'&&f.label==='BATTLE START')return ['start','さあ、戦闘開始！','画面右のYOU / WHITE（白）がきみの部隊。左のCPU / BLACK（黒）が相手。中央2列は機体、外側2列はパイロット。'+(previewRules>=19?'相手の生存機がいなくなれば勝ち！':'相手の機体4機を倒せば勝ち！')];
  if(f.kind==='dice'&&!f.additional&&f.active===null&&f.faces?.every(row=>row?.length)&&f.locked?.every(row=>row?.every(Boolean)))return !seen.has('dice-basics')?['dice-basics','出た目を見てみよう！','6を出した機体は原則負け。両機とも6がなければサイコロの個数が多い機体が勝つ。同じ個数なら出目の合計が小さい機体が勝つよ。']:null;
  if(f.kind!=='event')return null;
  if(e.type==='duel'&&!seen.has('duel-basics'))return ['duel-basics','この2機でダイス勝負！',unitName(e.attacker)+'と'+unitName(e.defender)+'が1〜3個ずつサイコロを振って、どちらの機体が攻撃するか決めるよ。サイコロが多いほど6が出やすくなるぞ！'];
@@ -660,7 +660,7 @@ function guideBattleMoment(f){
  if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
  if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
  if(e.type==='rage-gain')return ['rage','RAGE！',unitName(e.unit)+'が敵の能力などで受けたダメージをRAGEにためたよ。次の通常攻撃の攻撃値に加わるぞ。'];
- if(e.type==='destroy')return ['destroy','機体が倒された！',unitName(e.unit)+'のHP（耐久力）が0になって撃破されたよ。相手の4機を全部倒した部隊が勝ち！'];
+ if(e.type==='destroy')return ['destroy','機体が倒された！',unitName(e.unit)+'のHP（耐久力）が0になって撃破されたよ。'+(previewRules>=19?'復活する機体もいなくなれば勝利！':'相手の4機を全部倒した部隊が勝ち！')];
  return null;
 }
 function maybeBattleGuide(frame,t){
@@ -1217,7 +1217,7 @@ const GUIDE_PAGES=[
  [["攻撃する側を決める","ダイスロール！"],'騎・壱式は、多く振るほど攻撃値が高くなるぞ！'],
  [["でも、6には","気をつけよう！"],'多く振るほど6が出やすくなるぞ！'],
  [["ダイスで勝負だ！"],previewRules>=13?'勝った側が攻撃のチャンスを得るぞ！':'同じ個数を振ったら、出目の合計が小さい側が勝ち。'],
- [["相手の4機を倒せば勝利！"],'お気に入りの機体とパイロットで4機部隊を作ろう！ 戦闘は自動で進むぞ。']
+ [previewRules>=19?["相手を全滅させれば勝利！"]:["相手の4機を倒せば勝利！"],'お気に入りの機体とパイロットで4機部隊を作ろう！ 戦闘は自動で進むぞ。']
 ];
 const guideKey=previewRules>=13?'fumblez.guide.completed.v13':'fumblez.guide.completed.v1';
 let guideCompleted=false;try{guideCompleted=localStorage.getItem(guideKey)==='1';}catch{}
@@ -1357,7 +1357,7 @@ function openDetailedRule(area){
   if(previewRules>=15){
    // Show one short explanation and its illustration before optional details.
    const short={
-    0:['機体とパイロットを4組選ぼう。相手の4機を倒せば勝ち！','HP＝耐久力　DF＝防御力　SP＝速さ'],
+    0:['機体とパイロットを4組選ぼう。'+(previewRules>=19?'相手の生存機がいなくなれば勝ち！':'相手の4機を倒せば勝ち！'),'HP＝耐久力　DF＝防御力　SP＝速さ'],
     1:['自分と上下のパイロットの能力を使える！'],
     2:['振るダイスの個数や狙う敵を、戦う前に決めよう。','RANDOM（おまかせ）なら自動で決まる。'],
     3:['お互いにダイスを1〜3個振って、どちらが攻撃するかを決める。'],
