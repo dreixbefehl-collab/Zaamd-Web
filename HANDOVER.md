@@ -1,4 +1,6 @@
 
+- 2026-12-16 ユーザー承認：ZARの全10パッチ獲得を廃止、覚醒先自身＋覚醒時に犠牲になった生存味方の装備パッチだけを種類ごとに1枚分継承。ZAR除外・重複なし・消耗回数リセット。全4ZAR可、HP集約・パイロット継承・騎の復活・1戦1回は維持。v19/r56/flag14。候補 feature/fumblez-inherited-patches-v19 head cf458885ecc2a1dc67cea7f6d5d852482763d4fc（tree 59d3de294af9dbd5089bb0460a9b9ef0a12a57b8）。実装9b6a467→テスト/公開設定追加。旧1〜18各5戦の全結果一致、新400戦（覚醒39件）異常継承なしを実コード確認。新450戦の継承・重複・全ZAR・ブースター・再生テストとv19 Worker/ブラウザテストをCIに追加。現時点main c2a3f38（r55/v18）未変更、CI全実行job成功を確認してから旧SHA限定fast-forward→Pages→Worker→実本番r56/flag14確認。未公開。
+
 - 2026-12-16 r55/v18正式公開完了。main c2a3f38af3b79186a2c45cca1614455c7e8eb339。CI49725057657全6実行job成功（対象外skipのみ）、Pages49725834898成功、Mission05 gate49725834902成功、FRIEND Worker49725834833 deploy/account-smokeとも成功。公開資産ハッシュ照合・本番モバイルメニュー/RULE/新設定確認成功。正面優先→最寄り→同距離上段、攻撃対象設定廃止、ガイド/RULE修正を公開確認済み。次はユーザー実機確認。ツァー性能変更なし。
 
 - 2026-12-16 r55/v18本番反映開始。CI49725057657全6実行job成功、mission-replay-compat対象外skip。旧main 3b0c10a54e69db8fc1aa5f5a4800f93b3a349a62一致確認後、expected_sha付き非force更新成功、候補c2a3f38af3b79186a2c45cca1614455c7e8eb339へ。Pages 49725834898、FRIEND Worker 49725834833、Mission05 gate 49725834902起動確認、現時点実行中。公開完了未確認。次は各run成功・資産ハッシュ・実本番r55/flag13とブラウザスモーク確認。追加仕様変更なし。
