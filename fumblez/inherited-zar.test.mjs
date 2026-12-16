@@ -14,16 +14,20 @@ test('v19 transfer: recipient patch only; rules and four ZAR legal',()=>{
  assert.match(JSON.stringify(ruleSections(19)),/初期HPの100％/);
  assert.doesNotMatch(JSON.stringify(ruleSections(19)),/全10パッチ/);
  assert.match(patchDescription('zar',18),/全10パッチ/);
+ assert.match(patchDescription('zar',18),/最後の1機では不発/);
+ assert.match(patchDescription('zar',19),/最後の1機でも未発動なら復活/);
+ assert.match(JSON.stringify(ruleSections(19)),/復活処理後に生存機がいなくなった側が敗北/);
+ assert.doesNotMatch(JSON.stringify(ruleSections(19)),/最後の1機では不発/);
  assert.equal(normalizeDraft(mk(['zar','zar','zar','zar']),{rulesVersion:19}).length,4);
 });
 test('v19 battles: transfer initial HP, retain allies, revive dead recipient, restore only its patch',()=>{
- let awakening=0,empty=0,revived=0,living=0,boosts=0,priorSpent=0,retained=0;
+ let awakening=0,empty=0,revived=0,living=0,boosts=0,priorSpent=0,retained=0,lastRevived=0,lastContinued=0;
  for(let seed=1;seed<=180;seed++)for(const patches of [['zar','zar','zar','zar'],['zar','booster','booster','zar'],['zar','avenger','reboot','barrier'],['zar','last_stand','barrier','booster']]){
   const team=mk(patches),m=simulate(team,team,{seed,rulesVersion:19,blackAllowPatches:true,whiteAllowPatches:true});
   assert.ok(m.winner);let state=initialPlayback(m.configs,19),active=new Map(),counts=new Map(),prior=new Map(),sides=new Set();
   for(const e of m.events){
    assert.ok(!e.sacrifice);
-   if(e.awakened){awakening++;const target=state.units[e.unit],trigger=state.units[e.trigger],side=e.unit.split(':')[0];assert.ok(!sides.has(side));sides.add(side);assert.equal(trigger.patch,'zar');assert.notEqual(e.unit,e.trigger);assert.equal(e.inherited,trigger.pilot);assert.equal(e.hpAdded,machineStats(trigger).hp);assert.equal(e.hp,target.hp+e.hpAdded);assert.deepEqual(e.sacrificed,[]);assert.equal(e.fromSlot,target.slot);assert.equal(e.toSlot,trigger.slot);const expected=restoredZarPatches(target);assert.deepEqual(e.inheritedPatches,expected);if(!expected.length)empty++;if(target.hp===0)revived++;else living++;if(Object.values(state.units).some(u=>u.id!==e.unit&&u.id!==e.trigger&&u.id.startsWith(side+':')&&u.hp>0))retained++;if(prior.get(e.unit))priorSpent++;active.set(e.unit,expected);counts.set(e.unit,0);}
+   if(e.awakened){awakening++;const target=state.units[e.unit],trigger=state.units[e.trigger],side=e.unit.split(':')[0];assert.ok(!sides.has(side));sides.add(side);assert.equal(trigger.patch,'zar');assert.notEqual(e.unit,e.trigger);assert.equal(e.inherited,trigger.pilot);assert.equal(e.hpAdded,machineStats(trigger).hp);assert.equal(e.hp,target.hp+e.hpAdded);assert.deepEqual(e.sacrificed,[]);assert.equal(e.fromSlot,target.slot);assert.equal(e.toSlot,trigger.slot);const expected=restoredZarPatches(target);assert.deepEqual(e.inheritedPatches,expected);if(!Object.values(state.units).some(u=>u.id.startsWith(side+':')&&u.hp>0)){lastRevived++;assert.equal(target.hp,0);assert.equal(e.hp,e.hpAdded);assert.ok(m.events.slice(m.events.indexOf(e)+1).some(n=>n.type==='duel'&&(n.attacker===e.unit||n.defender===e.unit)));lastContinued++;}if(!expected.length)empty++;if(target.hp===0)revived++;else living++;if(Object.values(state.units).some(u=>u.id!==e.unit&&u.id!==e.trigger&&u.id.startsWith(side+':')&&u.hp>0))retained++;if(prior.get(e.unit))priorSpent++;active.set(e.unit,expected);counts.set(e.unit,0);}
    else if(e.type==='patch'&&e.patch==='booster'&&e.forcedExtra!==undefined){if(active.has(e.unit)){const n=counts.get(e.unit);assert.ok(n<2);assert.equal(e.forcedExtra,n===0?9:6);counts.set(e.unit,n+1);boosts++;}else prior.set(e.unit,true);}
    if(e.type==='patch'&&!e.awakened&&active.has(e.unit)&&e.patch!=='zar')assert.ok(active.get(e.unit).includes(e.patch),JSON.stringify(e));
    if(e.type==='roll'){state=applyFrame(state,{kind:'dice',units:e.units,faces:e.raw,locked:e.raw.map(a=>a?.map(()=>true)??null),additional:e.additional,discarded:e.discarded});continue;}
@@ -32,5 +36,5 @@ test('v19 battles: transfer initial HP, retain allies, revive dead recipient, re
   }
   for(const u of [...m.teams.black,...m.teams.white]){assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].slot,u.slot);}
  }
- assert.ok(awakening&&empty&&revived&&living&&boosts&&priorSpent&&retained,JSON.stringify({awakening,empty,revived,living,boosts,priorSpent,retained}));
+ assert.ok(awakening&&empty&&revived&&living&&boosts&&priorSpent&&retained&&lastRevived&&lastContinued,JSON.stringify({awakening,empty,revived,living,boosts,priorSpent,retained,lastRevived,lastContinued}));
 });

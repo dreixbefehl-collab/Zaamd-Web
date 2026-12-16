@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'指定した味方が覚醒！ 装備機の改造済み初期HPを丸ごと加算し、パイロット能力を継承。撃破済みでも復活し、自身のパッチ・変形も回復。装備機がいた位置に移動。味方の犠牲なし。最後の1機では不発。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'指定した味方が覚醒！ 装備機の改造済み初期HPを丸ごと加算し、パイロット能力を継承。撃破済みでも復活し、自身のパッチ・変形も回復。装備機がいた位置に移動。味方の犠牲なし。最後の1機でも未発動なら復活（チーム1戦1回）。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -116,7 +116,7 @@ export function ruleSections(rulesVersion=1){
    ['部隊の編成・パイロット能力',[
     '士・衛はそれぞれ3機まで。騎・王・帝はそれぞれ2機まで（騎2・王2も可）。その他の機体と各パイロットは1枚まで。同名の色違いも1枚まで。騎の3形態は同じ1機として数える。',
     '各機体は自分と上下に隣接する生存機体のパイロット能力を使える。端は通常2人分、中央は3人分。撃破された位置は詰めないので、隣から得ていた能力も失う。',
-    old[5][1][1],old[5][1][2],old[5][1][3],old[1][1].find(p=>p.startsWith('トラームのHP＋50')).replace('、BARRIER・RAGEの対象外。ZARによる継承でも同様。','。')]],
+    rulesVersion>=19?old[5][1][1].replace('先に相手の最後の機体を撃破した側が勝利し','復活処理後に生存機がいなくなった側が敗北し'):old[5][1][1],old[5][1][2],old[5][1][3],old[1][1].find(p=>p.startsWith('トラームのHP＋50')).replace('、BARRIER・RAGEの対象外。ZARによる継承でも同様。','。')]],
    ['自動戦闘の設定',[
     '編成画面でRANDOM（おまかせ）を選んだ項目は、戦闘開始時に自動で決まる。自分で指定した項目はそのまま使用する。',
     rulesVersion>=18?'正面（同じ段）の生存敵を攻撃する。いなければ最も近い敵、同じ距離なら上段を優先。撃破済みの位置は空いたまま。ハンター・バーサーカーの特殊効果は例外。':'攻撃対象はランダムか、事前に設定した優先順位から生存中の相手を選ぶ。',
