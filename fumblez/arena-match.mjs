@@ -8,7 +8,8 @@ export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='ar
 export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
 export const INTRO_MS=INTRO_DURATION_MS,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
 const sides=['white','black'];
-const BROADCAST_SPEED=2;
+// Screen 1× corresponds to internal divisor 4.
+const BROADCAST_SPEED=4;
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
  if(!validId(id)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!pair?.white?.owner||!pair?.black?.owner||pair.white.owner===pair.black.owner)throw Error('invalid_match');
@@ -35,7 +36,7 @@ export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
 export function publicFumblezMatch(match,now,cursor=0){
  if(!match)return null;
  if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid_cursor');
- const info={id:match.id,kind:'FUMBLEZ',...(match.rulesVersion>=2?{rulesVersion:match.rulesVersion}:{}),presentationVersion:match.presentationVersion??1,playbackSpeed:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
+ const info={id:match.id,kind:'FUMBLEZ',...(match.rulesVersion>=2?{rulesVersion:match.rulesVersion}:{}),presentationVersion:match.presentationVersion??1,playbackSpeed:match.playbackSpeed===4?4:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
  // Card preview is available to replay the opening. No outcome, seed, private
  // allocation or future combat data is exposed while predictions remain open.
  if(now<match.startsAt)return {...info,cards:match.cards,phase:now<match.introAt?'intro':'prediction',events:[],nextCursor:0};
