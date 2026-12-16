@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {simulate,restoredZarPatches,patchDescription,machineStats,normalizeKnightPriority,knightCombatForm} from './engine.mjs';
+import {simulate,restoredZarPatches,patchDescription,machineStats,normalizeKnightPriority,knightCombatForm,additionalHitDice} from './engine.mjs';
 import {initialPlayback,applyFrame,displayedSpeed} from './playback.mjs';
 import {specialGuideLesson, ruleSections,patchSummary} from './reference.mjs';
 import {normalizeDraft} from './arena-entry.mjs';
@@ -89,4 +89,22 @@ test('v21 knight uses both advanced forms, alternates, and resets after form one
  }
  assert.ok(two&&three&&one);
  assert.match(JSON.stringify(ruleSections(21)),/形態は壊れない/);
+});
+
+test('v21 hit dice thresholds and BOOSTER uses both nine, preserve old rules',()=>{
+ for(const [gap,n] of [[0,0],[1,3],[3,3],[4,6],[6,6],[7,9],[20,9]])assert.equal(additionalHitDice(gap,21),n);
+ assert.equal(additionalHitDice(7,20),6);
+ const team=mk(['booster','booster','booster','booster']);let second=0,naturalNine=0;
+ for(let seed=1;seed<=100;seed++){
+  const m=simulate(team,team,{seed,rulesVersion:21,blackAllowPatches:true,whiteAllowPatches:true});const uses=new Map();
+  for(const e of m.events){
+   if(e.type==='patch'&&e.patch==='booster'&&e.forcedExtra!==undefined){assert.equal(e.forcedExtra,9);const n=(uses.get(e.unit)??0)+1;uses.set(e.unit,n);assert.ok(n<=2);if(n===2)second++;}
+  }
+  const unpatched=mk([null,null,null,null]).map(({patch,...u})=>u);
+  const n=simulate(unpatched,unpatched,{seed,rulesVersion:21});
+  for(const e of n.events)if(e.type==='sp-check'){const gap=e.sp[e.units.indexOf(e.winner)===0?1:0]-e.sp[e.units.indexOf(e.winner)];assert.equal(e.extra,additionalHitDice(gap,21));if(e.extra===9)naturalNine++;}
+ }
+ assert.ok(second&&naturalNine,JSON.stringify({second,naturalNine}));
+ assert.match(JSON.stringify(ruleSections(21)),/差7以上なら9個/);assert.match(patchDescription('booster',21),/1戦2回まで/);
+ assert.doesNotMatch(JSON.stringify(ruleSections(21)),/2回目6個/);
 });

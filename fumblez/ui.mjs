@@ -1195,7 +1195,7 @@ function ruleDiagram(index){
   const f=add('実効SPの計算例');
   const row=el('div','rule-stat-pair');row.append(ruleCard('machine','general'),el('div','rule-stat','将：SP8 / DF50\nDF差100 → SP＋2\n実効SP10'),ruleCard('machine','knight'),el('div','rule-stat','騎：SP3 / DF150\n実効SP3'));f.append(row);
   ruleNote(f,previewRules>=13?'DF差50ごとに低DF側の実効SP＋1。命中判定と連続行動に使用。':'DF差50ごとに低DF側の実効SP＋1。基本の行動順は変わらない。');
-  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7',previewRules>=13?'命中判定 3＋3個':'命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,previewRules>=15?'途中で6が出たら逆転（変換後の出目で判定）。Fumble負けでは通常の命中判定なし。':'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
+  const g=add('通常判定の勝者が遅い場合');ruleFlow(g,'騎が勝利','SP差7',previewRules>=21?'命中判定 3＋3＋3個':previewRules>=13?'命中判定 3＋3個':'命中判定 3＋3＋1個');const ok=el('div','rule-hit');ok.append(ruleDice([2,3,4]),el('strong','rule-result','6なし → 次の命中判定へ'));g.append(ok);const hit=el('div','rule-hit');hit.append(ruleDice([2,6,4]),el('strong','rule-result','6あり → 勝敗逆転'));g.append(hit);ruleNote(g,previewRules>=15?'途中で6が出たら逆転（変換後の出目で判定）。Fumble負けでは通常の命中判定なし。':'途中で6が出たら逆転（変換後の出目で判定）。片方だけFumbleで決着した時は命中判定なし。');
    if(previewRules>=13){const h=add('SP差で連続行動');ruleNote(h,'SP差0以下：1回 ／ 1～3：2回 ／ 4以上：3回（同じ敵と交戦）');ruleFlow(h,'実効SP差4','1回目','2回目','3回目');if(previewRules<15){const a=add('ACCEL：攻撃を当てると加速！');ruleFlow(a,'SP3','命中 → SP5','反撃命中 → SP7');ruleNote(a,'実際にダメージを与えた時だけSP＋2。');}}
  }else if(index===5){
   let f=add('通常攻撃の計算例');ruleFlow(f,'攻撃値300','Critical＋50','相手DF −100');const n=el('strong','rule-big','250 ダメージ');f.append(n);

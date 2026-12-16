@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=20&&id==='zar'?'装備機が倒されると、指定した味方に装備機の初期HP・初期SPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方のHPに装備機の初期HPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=21&&id==='booster'?'ダイス勝負で負けた時、敵に追加ダイスを9個振らせる。1戦2回まで。':rulesVersion>=20&&id==='zar'?'装備機が倒されると、指定した味方に装備機の初期HP・初期SPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方のHPに装備機の初期HPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -107,6 +107,7 @@ export function ruleSections(rulesVersion=1){
   let patchText=old[1][1].filter(p=>/^[A-Z ]+：/.test(p)||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
   if(rulesVersion>=17)patchText=patchText.filter(p=>!p.startsWith('ZAR：')).concat('ZAR：'+patchDescription('zar',rulesVersion)+' 覚醒先は自機以外の1〜4番。デフォルトは1番（自機が1番なら2番）。指定機が撃破済みでも復活。'+(rulesVersion>=19?'再覚醒なし。':'生贄では連鎖しない。'));
   if(rulesVersion>=19)patchText=patchText.map(p=>p.startsWith('ZARの覚醒前')?'AVENGERは自分以外の味方の実際の撃破を各1段階、最大4段階として加算。自身の撃破・LAST STANDは数えない。':p);
+  if(rulesVersion>=21)patchText=patchText.map(p=>p.startsWith('BOOSTER：')?'BOOSTER：'+patchDescription('booster',rulesVersion):p);
   const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは'));
   return [
    ['ゲームの目的・カードの見方',[
@@ -129,7 +130,7 @@ export function ruleSections(rulesVersion=1){
     '1はCritical（クリティカル）。1が出た数だけ攻撃値に50ずつ加算する。ファンとアーキンは元の出目を先に変換し、変換後の出目で判定する。変換は連鎖しない。']],
    ['SP・DFと命中判定',[
     '機体SPが高い機体から行動する。SPが同じなら上段、同じ段なら白が先。戦闘中にSPが変わると、まだ行動していない機体の順番も変わる。',
-    old[4][1][0],old[4][1][1]+' 片方だけFumbleで負けた時は通常の命中判定を省略する。',
+    old[4][1][0],(rulesVersion>=21?old[4][1][1].replace('差4以上なら6個（3個ずつ）','差4～6なら6個、差7以上なら9個（3個ずつ）'):old[4][1][1])+' 片方だけFumbleで負けた時は通常の命中判定を省略する。',
     old[4][1].find(p=>p.startsWith('攻撃を仕掛ける'))]],
    ['ダメージ・回復',[
     '通常攻撃が命中すると、通常ダイスの個数に対応する攻撃値にCriticalや能力などの補正を足し、相手のDFを引いた分だけHPを減らす（最低0）。',
@@ -145,7 +146,7 @@ export function ruleSections(rulesVersion=1){
     '例えばBARRIERは敵からのダメージを吸収する。機体の特徴や戦術に合ったパッチを選ぼう。',
     ...patchText,
     'トラームの能力が失われた時のHP減少はBARRIER・RAGEの対象外。ZARによる継承でも同じ扱い。',
-    'BOOSTER：通常ダイス勝負の敗者のみ発動。Fumble負けも対象。SP差に関係なく勝者に初回9個（3個×3回）、2回目6個（3個×2回）の追加ロールを強制する。勝利・あいこ・追加ロール中は発動せず、途中で逆転したら終了する。通常の命中判定を省略する場合も、敗者のBOOSTERが残っていれば追加ロールが発生する。']],
+    'BOOSTER：通常ダイス勝負の敗者のみ発動。Fumble負けも対象。SP差に関係なく勝者に'+(rulesVersion>=21?'9個（3個×3回、1戦2回まで）':'初回9個（3個×3回）、2回目6個（3個×2回）')+'の追加ロールを強制する。勝利・あいこ・追加ロール中は発動せず、途中で逆転したら終了する。通常の命中判定を省略する場合も、敗者のBOOSTERが残っていれば追加ロールが発生する。']],
    ['戦闘中の特殊効果：ACCEL・RAGE',[
     old[4][1].find(p=>p.startsWith('ACCEL（')).replace('バリアで完全吸収','完全に吸収'),
     old[5][1].find(p=>p.startsWith('RAGE（'))]],
