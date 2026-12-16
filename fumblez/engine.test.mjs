@@ -689,3 +689,30 @@ test('full hit damage remains visible even when remaining HP is lower',()=>{
   assert.ok(overkill>0);
  }
 });
+
+test('v23 tactical CPU commits a legal speed-aware plan before combat, with old v22 intact',async()=>{
+ const {completeTeam,enhanceCpuTeam,cpuSpeedRating,machineStats,normalizeCustomization,seededRandom,simulate}=await import('./engine.mjs');
+ let ones=0,twos=0,threes=0,slow=0;
+ for(let seed=1;seed<=240;seed++){
+  const configs=completeTeam([],seededRandom(seed),{rulesVersion:23});
+  const cpu=enhanceCpuTeam(configs,[],seededRandom(seed^1234),{rulesVersion:23});
+  assert.deepEqual(cpu,enhanceCpuTeam(configs,[],seededRandom(seed^1234),{rulesVersion:23}));
+  for(const [i,u] of cpu.entries()){
+   assert.deepEqual(normalizeCustomization(u.machine,u.customization,23),u.customization??null);
+   const near=cpu.slice(Math.max(0,i-1),i+2),sp=near.reduce((n,x)=>n+(x.pilot==='leader'?2:x.pilot==='mite'?1:0),0),df=near.some(x=>x.pilot==='gil')?50:0,rating=cpuSpeedRating(u,sp,df);
+   const plans=u.machine==='knight'?u.formDice:[u.dice];
+   for(const [j,d] of plans.entries()){
+    assert.equal(d.reduce((a,b)=>a+b),10);
+    if(d[0]){assert.ok(rating>=11);assert.ok(machineStats(u,j+1).attack[0]>=250);if(u.machine==='knight')assert.equal(j,1);}
+    if(rating<11){slow++;assert.equal(d[0],0);}
+    ones+=d[0];twos+=d[1];threes+=d[2];
+   }
+  }
+ }
+ assert.ok(ones>0&&twos>0&&threes>0&&slow>0);
+ const manual=[{machine:'guard',pilot:'bull',dice:[10,0,0],customization:null,patch:null}];
+ const game=simulate(manual,[],{seed:100,rulesVersion:23,blackAutoCustomize:true,blackManualSetup:true});
+ assert.deepEqual(game.configs.black[0].dice,[10,0,0]);
+ const old=simulate([],[],{seed:42,rulesVersion:22,blackAutoCustomize:true});
+ assert.deepEqual(old,simulate([],[],{seed:42,rulesVersion:22,blackAutoCustomize:true}));
+});

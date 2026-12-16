@@ -176,10 +176,64 @@ export function cpuTargetPlan(rng){
  const group=shuffle([0,1,2,3],rng);
  return Array.from({length:4},(_,i)=>(group.indexOf(i)<2?first:second).slice());
 }
+// v23: choose the build and its dice plan before combat, using only our own team.
+// DF reduces relative SP one point per 50 against a fixed 150-DF benchmark.
+// Temporary ACCEL/HUNTER/AVENGER bonuses are deliberately not assumed.
+export function cpuSpeedRating(unit,pilotSP=0,pilotDF=0){
+ const m=machineStats(unit);return m.sp+pilotSP-Math.floor((m.df+pilotDF-150)/50);
+}
+function cpuSupport(team,i){
+ const near=team.slice(Math.max(0,i-1),i+2);
+ return {sp:near.reduce((n,u)=>n+(u.pilot==='leader'?2:u.pilot==='mite'?1:0),0),df:near.some(u=>u.pilot==='gil')?50:0};
+}
+export function tacticalCpuBuild(unit,rng,support={sp:0,df:0}){
+ const base=attackFloors(unit.machine),m=ALL_MACHINES[unit.machine];
+ const knight=unit.machine==='knight';
+ // A one-die build has to earn its slot by investing in speed.
+ const fast=cpuSpeedRating({...unit,customization:null},support.sp,support.df)>=5&&rng()<.45;
+ const primary=knight?2:fast?0:(base[2]>=base[1]&&rng()<.7?2:1);
+ const c={attack:[0,0,0],hp:0,sp:0,df:0};
+ const donors=[0,1,2].filter(i=>i!==primary).sort((a,b)=>base[a]-base[b]);
+ const retain=knight?100:0;
+ const purchase=(kind)=>{
+  if(kind==='attack'&&base[primary]+c.attack[primary]>=400||kind==='sp'&&c.sp>=15||kind==='df'&&m.df+c.df>=250||kind==='hp'&&c.hp>=750)return false;
+  if(donors.reduce((n,i)=>n+Math.max(0,base[i]+c.attack[i]-retain),0)<50)return false;
+  const i=donors.find(i=>base[i]+c.attack[i]-retain>=50);
+  if(i===undefined)return false;c.attack[i]-=50;
+  if(kind==='attack')c.attack[primary]+=50;else c[kind]+=kind==='sp'?1:50;return true;
+ };
+ while(base[primary]+c.attack[primary]<350&&purchase('attack')){}
+ if(fast){
+  while(cpuSpeedRating({...unit,customization:c},support.sp,support.df)<12&&purchase('sp')){}
+  while(purchase('attack')){}
+  while(purchase('sp')){}
+ }else{
+  while(purchase('attack')){}
+  const style=pick(['hp','df','sp'],rng);
+  while(purchase(style)||purchase('hp')){}
+ }
+ return normalizeCustomization(unit.machine,c,23);
+}
+export function tacticalCpuDice(unit,rng,support={sp:0,df:0},form=1){
+ const attacks=machineStats(unit,form).attack;
+ const speed=cpuSpeedRating(unit,support.sp,support.df);
+ // One die is reserved for credible speed specialists; knight I only occurs
+ // when not faster and knight III naturally favors two dice.
+ const eligible=[0,1,2].filter(i=>i!==0||(speed>=11&&attacks[0]>=250&&(unit.machine!=='knight'||form===2)));
+ const ranked=eligible.sort((a,b)=>attacks[b]-attacks[a]||b-a);
+ const floor=Math.min(250,attacks[ranked[0]]);
+ const choices=ranked.filter(i=>attacks[i]>=floor);
+ if(choices.length===1){const out=[0,0,0];out[choices[0]]=10;return out;}
+ const out=[0,0,0],top=choices[0],next=choices[1];
+ // Prefer the stronger attack; for equal power, avoid unnecessary dice.
+ const w=attacks[top]-attacks[next]>=100?pick([9,10],rng):pick([6,7,8,9,10],rng);
+ out[top]=w;out[next]=10-w;return out;
+}
 export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6,manualSetup=false}={}){
  const allocate=rulesVersion>=7?strongCpuDiceAllocation:cpuDiceAllocation;
  const enhanced=configs.map((unit,i)=>{
-  const customization=cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7,diverse:rulesVersion>=12,rulesVersion}),out={...unit,patch:pick(patchIds(rulesVersion),rng)};
+  const support=rulesVersion>=23?cpuSupport(configs,i):null;
+   const customization=rulesVersion>=23?tacticalCpuBuild(unit,rng,support):cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7,diverse:rulesVersion>=12,rulesVersion}),out={...unit,patch:pick(patchIds(rulesVersion),rng)};
   if(customization)out.customization=customization;else delete out.customization;
   // Only local CPU training opts into explicit per-slot equipment. Null means fixed stock/no patch.
   if(manualSetup&&slots[i]?.machine){
@@ -189,8 +243,8 @@ export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6,manualSetup=fal
   if(rulesVersion>=17){if(out.patch==='zar')out.zarTarget=normalizeZarTarget(manualSetup&&slots[i]?.zarTarget!=null?slots[i].zarTarget:null,i);else delete out.zarTarget;}
   // Explicit CPU training settings are kept; RANDOM uses the auto allocation.
   if(unit.machine==='knight'){
-   out.formDice=Array.from({length:3},(_,j)=>slots[i]?.formDice?.[j]!=null?unit.formDice[j]:allocate(machineStats(out,j+1).attack,rng));
-  }else if(slots[i]?.dice==null)out.dice=allocate(machineStats(out).attack,rng);
+   out.formDice=Array.from({length:3},(_,j)=>slots[i]?.formDice?.[j]!=null?unit.formDice[j]:(rulesVersion>=23?tacticalCpuDice(out,rng,support,j+1):allocate(machineStats(out,j+1).attack,rng)));
+  }else if(slots[i]?.dice==null)out.dice=rulesVersion>=23?tacticalCpuDice(out,rng,support):allocate(machineStats(out).attack,rng);
   return out;
  });
  if(rulesVersion>=7&&rulesVersion<18){const plan=cpuTargetPlan(rng);for(let i=0;i<enhanced.length;i++)if(slots[i]?.target==null)enhanced[i].target=plan[i];}
@@ -272,7 +326,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
