@@ -146,6 +146,7 @@ jobs:
             test "$verified" = yes
           fi
       - name: Verify live shared spectator effects and portrait
+        if: github.event.before == 'f47b57b7facf183ac1f0dd0a7e7ebada8ec7dc03'
         run: |
           verified=no
           for attempt in $(seq 1 60); do

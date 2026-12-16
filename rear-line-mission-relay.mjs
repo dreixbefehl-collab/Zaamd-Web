@@ -62,7 +62,8 @@ export function sanitizeMissionBoard(s){
  const revision=Number.isSafeInteger(s.revision)&&s.revision>=0?s.revision:null;
  const stock=['white','black'].every(k=>Number.isSafeInteger(s.stock?.[k])&&bounded(s.stock[k],0,100))?{white:s.stock.white,black:s.stock.black}:null;
  const display=s.display&&typeof s.display==='object'?Object.fromEntries(['white','black','status'].filter(k=>typeof s.display[k]==='string').map(k=>[k,s.display[k].slice(0,120)])):null;
- return {cells,round:s.round,turn:s.turn,score,...(stock?{stock}:{}),...(display?{display}:{}),...(s.result&&typeof s.resultReason==='string'?{resultReason:s.resultReason.slice(0,120)}:{}),result:s.result??null,...(revision===null?{}:{revision,lastAction:publicWatchAction(s.lastAction,revision)})};
+ const story=s.story&&typeof s.story.line==='string'&&s.story.line.length<=500&&typeof s.story.name==='string'&&s.story.name.length<=80?{name:s.story.name,line:s.story.line,asset:['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield'].includes(s.story.asset)?s.story.asset:''}:null;
+ return {cells,round:s.round,turn:s.turn,score,...(story?{story}:{}),...(stock?{stock}:{}),...(display?{display}:{}),...(s.result&&typeof s.resultReason==='string'?{resultReason:s.resultReason.slice(0,120)}:{}),result:s.result??null,...(revision===null?{}:{revision,lastAction:publicWatchAction(s.lastAction,revision)})};
 }
 export function relayMissionBoard(ctx,ws,message){
  const a=attachment(ws);

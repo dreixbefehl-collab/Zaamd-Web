@@ -23,7 +23,7 @@ const before=structuredClone(rooms);
 assert.equal(read('a').status,403);assert.equal(read(null).status,403);
 const unrelated={...friend,rearActorIds:{host:'busy',guest:'other'}};assert.equal(watchRequest({}, {...rooms,'654321':unrelated},'busy',{action:'read',id},now).status,403);
 const result=read('c');assert.equal(result.status,200);
-assert.equal(result.body.snapshot.cells.length,35);
+assert.equal(result.body.snapshot.cells.length,35);assert.deepEqual(result.body.snapshot.stock,{white:0,black:0});assert.ok(Number.isFinite(result.body.snapshot.timing.white));assert.ok(Number.isFinite(result.body.snapshot.timing.turnRemaining));
 assert.equal(result.body.snapshot.cells[0][0].k,'king');
 const serialized=JSON.stringify(result.body);
 for(const secret of ['secret-host','secret-guest','123456','privateMarker','do-not-share','playerIds','rearActorIds','actions','deadline'])assert.ok(!serialized.includes(secret),secret);

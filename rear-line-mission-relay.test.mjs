@@ -63,3 +63,6 @@ hostSocket.onmessage({data:JSON.stringify({type:'watchers',count:1,refresh:true}
 client.committed(22,17,'shoot','white',undefined,true);state.cells[17]=state.cells[22];state.cells[22]=[];client.finish('white');
 assert.equal(sent.length,beforeFinal+1);assert.equal(sent.at(-1).result,'white');assert.equal(sent.at(-1).lastAction.kind,'shoot');assert.equal(sanitizeMissionBoard(sent.at(-1)).lastAction.kind,'shoot');
 console.log('Final mission action is retained without replay history');
+
+const visual=sanitizeMissionBoard({...board,stock:{white:2,black:1,private:7},display:{white:'PLAYER / KING',black:'CPU / KNIGHT',status:'残り 3 手',secret:'never'},story:{asset:'attendant',name:'レイ・コール',line:'行こう！',private:'never'},result:'white',resultReason:'目標達成'});
+assert.deepEqual(visual.stock,{white:2,black:1});assert.deepEqual(visual.display,{white:'PLAYER / KING',black:'CPU / KNIGHT',status:'残り 3 手'});assert.deepEqual(visual.story,{asset:'attendant',name:'レイ・コール',line:'行こう！'});assert.equal(visual.resultReason,'目標達成');assert.equal(sanitizeMissionBoard({...board,story:{asset:'../bad',name:'x',line:'x'}}).story.asset,'');
