@@ -1,4 +1,6 @@
 
+- 2026-12-16 v22/r60緊急続行：c21979aのengine142/142（DF変形・追加ロール実戦を含む）、sound成功。expansion-worker153339754267はflag17のページ属性が未対応で失敗（Workerの戦闘/登録処理は通過）。friend-worker.jsとfumblez-page.mjsのflag17伝達を修正し候補 3762f897c09268b4855d8e2843efbe83d4c4a77e（tree 325a81aa3ba46c58146d012d7f1f517d71651386）へ更新済み。戦闘処理変更なし。旧候補は公開禁止。最新CI全6有効job成功後のみmainをd3acb8fe92d5581d43de179634a3d63d131635deからexpected_sha付き非force更新、Pages/Worker/Mission05/account-smoke・70資産・r60/flag17確認。未公開。
+
 - 2026-12-16 ユーザー緊急修正指示：騎の変形を表示SPでなくDF差・パイロット・ACCEL・恒常パッチ・HUNTERを含む通常命中判定と同じ実効SPに統一（交戦開始時）。相手より高い時だけ弐式/参式、同値以下で壱式。交互使用・形態破壊なし・追加ロール3/6/9・BOOSTER・ZARは変更なし。v22/r60/flag17で旧v1〜21の連勝・再生を保持。候補 c21979aac1b537e5d9d76bd6aff8fbd1e94c0bb3（旧e9589d7はflag17構成テスト未対応のため公開禁止）、feature/fumblez-inherited-patches-v19、CI49774012528開始。DF差で表示SP同値の騎が変形し相手の勝利時に3個追加となる実戦回帰、旧v21の再生、説明/編成/図解/Worker/本番検査を更新。main d3acb8fe92d5581d43de179634a3d63d131635de (r59) 未変更。最新CI全6有効job合格確認後のみmainをexpected_sha付き非force更新→Pages/Worker/Mission05/account-smokeと70資産SHA-256/MIME/CORS、実ブラウザr60/flag17確認。現時点未公開。追加仕様変更なし。
 
 - 2026-12-16 v21/r59公開完了確認。main d3acb8fe92d5581d43de179634a3d63d131635de（ゲーム本体57ce0ec、追加は公開確認テストのみ）。Pages49772000590、Mission05 49772000595、Worker49772000541 deploy153332858689/account-smoke153334976665すべてsuccess。70公開資産SHA-256/MIME/CORS一致、実ブラウザr59確認成功。騎優先形態2択・保存、SP差7以上9個、BOOSTER9個2回（自然9個でも消費）を公開済み。旧候補への戻し禁止。
