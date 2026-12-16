@@ -1,4 +1,6 @@
 
+- 2026-12-16 17:10以降 引き継ぎ再開：最新候補9a441e519817eca8a990c3a5ef3dece1e3332c53、main c2a3f38af3b79186a2c45cca1614455c7e8eb339 に対しahead4/behind0、20差分確認。CI49750227705 engine成功（実ログFumblez/ARENA 136/136、v19の720戦HP/復活位置/継承/再生試験合格）、site-volume/expansion-worker/sound成功、worker/browser実行中、mission-replay-compat対象外skip。engineのslot更新・安定ID・frontTarget/隣接/行動順、playbackのslot同期、UIのgridRow/gridColumn再配置、HP加算表示、RULE説明をコード照合。実ブラウザでの覚醒瞬間の目視は未確認。main未変更、未公開。残り2job成功確認後に旧main SHAをlease付き非force更新しPages→Worker→本番r56/flag14確認。仕様追加なし。
+
 - 2026-12-16 ユーザー承認の最終v19/r56：全生贄廃止、指定された味方（撃破済みも可）に発動者の改造済み初期HP100%を残存HPへ加算、発動者のパイロット能力を継承。覚醒先自身の非ZARパッチだけを新品化、騎の形態復活、RAGE/ACCEL/コンボ等リセット、AVENGER従来通り（自身の撃破は数えない）、4ZAR可・チーム1戦1回・最後の1機不発。追加指示：覚醒先の生死を問わず発動者の位置へ移動、元位置は空席（撃破カードをそこへ移す）、安定ID維持、攻撃対象・SP同値順・隣接能力を移動後位置で判定、再生/盤面も追従。候補35dd530→9a441e519817eca8a990c3a5ef3dece1e3332c53（tree efac83a2897d4fda8ddad6eec1edbb9c9f88b81b）。実コード720戦（覚醒1336、撃破済み復活41、他味方生存1327、初回交戦対象8250件）位置/HP/生贄/決着不一致0、旧90戦一致。旧全生贄候補cf458885のCIは全6成功したが仕様撤回で公開しない。最新候補CI全実行job成功・盤面移動再生テストを確認してからmain旧c2a3f38をexpected_sha付き非force更新→Pages→Worker→本番r56/flag14確認。現時点未公開。
 
 - 2026-12-16 ユーザー明示方針変更：ZARの全生贄を廃止する。全生贄を残すv19/r56候補cf458885ecc2a1dc67cea7f6d5d852482763d4fcは公開保留。残存味方の扱い、覚醒HP、パッチ継承元は新仕様確定後に実装・再検証。旧候補をmainへ進めない。
