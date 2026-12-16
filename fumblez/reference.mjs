@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -104,7 +104,8 @@ export function ruleSections(rulesVersion=1){
  if(rulesVersion>=13)sections[7][1].push('WIN STREAKは毎回ランダムCPUと戦う専用モード。5連勝ごとに5 CHIPを連勝終了時にまとめて獲得。編成変更で連勝終了。通常CPU BATTLEは練習専用で報酬なし。');
  if(rulesVersion>=15){
   const old=sections;
-  const patchText=old[1][1].filter(p=>/^[A-Z ]+：/.test(p)||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
+  let patchText=old[1][1].filter(p=>/^[A-Z ]+：/.test(p)||p.startsWith('ZARの覚醒前')||p.startsWith('REBOOTは通常'));
+  if(rulesVersion>=17)patchText=patchText.filter(p=>!p.startsWith('ZAR：')).concat('ZAR：'+patchDescription('zar',17)+' 覚醒先は自機以外の1〜4番。デフォルトは1番（自機が1番なら2番）。指定機が撃破済みでも復活。生贄では連鎖しない。');
   const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは'));
   return [
    ['ゲームの目的・カードの見方',[
@@ -118,8 +119,8 @@ export function ruleSections(rulesVersion=1){
    ['自動戦闘の設定',[
     '編成画面でRANDOM（おまかせ）を選んだ項目は、戦闘開始時に自動で決まる。自分で指定した項目はそのまま使用する。',
     '攻撃対象はランダムか、事前に設定した優先順位から生存中の相手を選ぶ。',
-    ...old[2][1],
-    'CPUも対戦前にダイス配分を決め、対戦中に相手の出目を読んで変更しない。騎の形態喪失による再配分は例外。']],
+    ...old[2][1].filter(p=>rulesVersion<17||!p.includes('形態配分')),
+    'CPUも対戦前にダイス配分を決め、対戦中に相手の出目を読んで変更しない。'+(rulesVersion>=17?'':'騎の形態喪失による再配分は例外。')+'']],
    ['ダイス勝負のルール',[
     '交戦する2機がそれぞれ1〜3個のダイスを振り、どちらが攻撃するチャンスを得るかを決める。多く振れば高い攻撃値を使える機体が多いが、6が出る危険も増える。',
     '6はFumble（失敗）。片方だけ6が出たらその側が負け。両方に6が出たら振り直す。',
@@ -132,7 +133,7 @@ export function ruleSections(rulesVersion=1){
    ['ダメージ・回復',[
     '通常攻撃が命中すると、通常ダイスの個数に対応する攻撃値にCriticalや能力などの補正を足し、相手のDFを引いた分だけHPを減らす（最低0）。',
     'パイロット能力による直接ダメージはDFを無視する。HPは初期値を超えて回復できる。']],
-   ['騎の変形とFORM BREAK',rulesVersion>=16?[...old[6][1].map(p=>p.replace('試合終了まで使用不能','通常は試合終了まで使用不能')),'ZARで覚醒した騎は弐式・参式が復活し、編成時の変形配分に戻る。']:old[6][1]],
+   ['騎の変形とFORM BREAK',rulesVersion>=17?['騎は壱式・弐式・参式の使用順を編成で設定できる。弐式・参式は0（不使用）にもできる。','弐式・参式は各1回の交戦で使い切る。攻撃・被弾のどちらでも消費し、あいこや追加ロールでは同じ形態を維持する。指定順の終了後は壱式で戦う。','ツァーで覚醒すると変形順と使用権が復活する。']:rulesVersion>=16?[...old[6][1].map(p=>p.replace('試合終了まで使用不能','通常は試合終了まで使用不能')),'ZARで覚醒した騎は弐式・参式が復活し、編成時の変形配分に戻る。']:old[6][1]],
    ['ゲームモード',[
     'CPU BATTLEは練習用。自分とCPUの両方の編成を自由に設定できる。報酬はない。',
     'WIN STREAKは連勝に挑むモード。毎回ランダムなCPUと戦い、連勝中は編成とルールを固定する。編成を変えると連勝終了。5連勝ごとに5 CHIPを終了時にまとめて獲得する。',
