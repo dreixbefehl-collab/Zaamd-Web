@@ -984,7 +984,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261215-r53')versioned.add(name);
+   if(url.searchParams.get('v')==='20261216-r54')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -992,7 +992,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261215-r53');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261216-r54');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1636,3 +1636,11 @@ test('first-play notices deep-link to party guide independently of older RULE hi
 
 async function choosePatch(page,picker,id){await picker.click();await page.locator('.patch-effect-dialog [data-patch-option="'+id+'"]').click();}
 async function patchDisabled(page,picker,id){await picker.click();const dialog=page.locator('.patch-effect-dialog');const disabled=await dialog.locator('[data-patch-option="'+id+'"]').isDisabled();await dialog.locator('.patch-effect-close').click();return disabled;}
+
+
+test('v17 ordered forms and ally-only ZAR save, reload and machine presets',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v17-editor',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="12">')}));await page.route('**/arena-api',r=>r.fulfill({json:{}}));
+ await page.goto(base+'/v17-editor');await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();const slot=page.locator('#slots .slot').first();await slot.locator('select').first().selectOption('knight');await slot.locator('select').nth(1).selectOption('bull');await choosePatch(page,slot.locator('[data-patch-slot]'),'zar');const target=slot.getByLabel('ツァー：覚醒する味方');assert.equal(await target.inputValue(),'1');assert.equal(await target.locator('option[value="0"]').count(),0);await target.selectOption('2');await slot.locator('details summary').click();const form=slot.getByLabel('騎：変形順');await form.selectOption('2,1');let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v13')));assert.deepEqual(saved.white[0].formOrder,[2,1]);assert.equal(saved.white[0].zarTarget,2);await page.reload();await page.locator('#menuCpu').click();assert.equal(await slot.getByLabel('ツァー：覚醒する味方').inputValue(),'2');await slot.locator('details summary').click();assert.equal(await slot.getByLabel('騎：変形順').inputValue(),'2,1');await slot.locator('select').first().selectOption('king');await slot.locator('select').first().selectOption('knight');await slot.locator('details summary').click();assert.equal(await slot.getByLabel('騎：変形順').inputValue(),'2,1');assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});

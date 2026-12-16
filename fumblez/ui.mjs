@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261215-r53';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r53';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r53';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261215-r53';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r53';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261215-r53';
+import {normalizeDraft} from './arena-entry.mjs?v=20261216-r54';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261216-r54';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261216-r54';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261216-r54';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261216-r54';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261216-r54';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261215-r53';
+import {allowedCpuPilots} from './card-access.mjs?v=20261216-r54';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261215-r53';
+document.documentElement.dataset.fumblezUi='20261216-r54';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -67,21 +67,22 @@ try{const saved=JSON.parse(localStorage.getItem(key)??(previewRules>=13?localSto
 const diceMemoryKey='fumblez.machine-dice-memory.v1';
 const diceMemory={player:Object.create(null),cpu:Object.create(null)};
 const validRemembered=v=>v===null||Array.isArray(v)&&v.length===3&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&v.reduce((a,b)=>a+b,0)===10;
+const validRememberedField=(field,v)=>{if(field!=='formOrder')return validRemembered(v);if(v===null)return true;try{normalizeFormOrder(v);return Array.isArray(v);}catch{return false;}};
 const memorySide=side=>side==='black'?'cpu':'player';
 try{
  const saved=JSON.parse(localStorage.getItem(diceMemoryKey));
  for(const side of ['player','cpu'])for(const [machine,entry] of Object.entries(saved?.[side]??{})){
   if(!Object.hasOwn(MACHINES,machine)||!entry||typeof entry!=='object')continue;
   const record={};
-  for(const name of machine==='knight'?['forms','form0','form1','form2']:['dice'])if(Object.hasOwn(entry,name)&&validRemembered(entry[name]))record[name]=structuredClone(entry[name]);
+  for(const name of machine==='knight'?['forms','form0','form1','form2','formOrder']:['dice'])if(Object.hasOwn(entry,name)&&validRememberedField(name,entry[name]))record[name]=structuredClone(entry[name]);
   if(Object.keys(record).length)diceMemory[side][machine]=record;
  }
 }catch{}
 function writeDiceMemory(){try{localStorage.setItem(diceMemoryKey,JSON.stringify(diceMemory));}catch{}}
 function rememberDice(side,slot,field,value,{onlyMissing=false}={}){
  if(side==='guide')return;
- if(!Object.hasOwn(MACHINES,slot.machine)||!validRemembered(value))return;
- if(!(slot.machine==='knight'?['forms','form0','form1','form2']:['dice']).includes(field))return;
+ if(!Object.hasOwn(MACHINES,slot.machine)||!validRememberedField(field,value))return;
+ if(!(slot.machine==='knight'?['forms','form0','form1','form2','formOrder']:['dice']).includes(field))return;
  const table=diceMemory[memorySide(side)],record=table[slot.machine]??(table[slot.machine]={});
  if(onlyMissing&&Object.hasOwn(record,field))return;
  record[field]=structuredClone(value);writeDiceMemory();
@@ -143,7 +144,7 @@ function changeMachine(side,slot,id){
  }else if(Object.hasOwn(preset,'dice'))slot.dice=structuredClone(preset.dice);
 }
 const cleanCpuDraft=()=>{for(const slot of drafts.black){if(!manualCpuSetup||!slot.machine){delete slot.customization;delete slot.patch;}else{if(slot.customization!=null)try{normalizeCustomization(slot.machine,slot.customization,previewRules);}catch{delete slot.customization;}if(slot.patch!=null&&!Object.hasOwn(PATCHES,slot.patch))delete slot.patch;}}if(!expansionEnabled)return;const allowed=availableCpuPilots();for(const slot of drafts.black)if(slot.pilot&&!allowed.includes(slot.pilot))delete slot.pilot;};
-const save=()=>{if(editing==='guide')return;if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
+const save=()=>{if(editing==='guide')return;if(editorRules()>=17)for(const s of drafts[editing])if(s.patch!=='zar')delete s.zarTarget;if(editing==='streak'){try{localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(drafts.streak));}catch{}refreshEntryPanel();return;}if(editing==='arena')queueAutosave();else try{localStorage.setItem(key,JSON.stringify({black:drafts.black,white:drafts.white}));}catch{}refreshEntryPanel();};
 const setError=s=>{$('error').textContent=s;};
 function select(items,current,callback){
  const n=el('select');for(const [value,label,disabled] of items){const o=el('option',null,label);o.value=value;o.disabled=!!disabled;n.append(o);}
@@ -152,7 +153,7 @@ function select(items,current,callback){
 function field(name,node){const l=el('label',null,name);l.append(node);return l;}
 function formOrderEditor(slot,write){
  const names=['壱式','弐式','参式'],orders=[[1],[1,2],[2,1],[1,3],[3,1],[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]];
- const wrap=el('div','alloc'),current=slot.formOrder??(slot.forms?normalizeFormOrder(null,slot.forms):null);
+ const wrap=el('div','alloc');let current=null;try{current=slot.formOrder??(slot.forms?normalizeFormOrder(null,slot.forms):null);}catch{}
  wrap.append(field('騎：変形順',select([['','RANDOM'],...orders.map(o=>[o.join(','),o.map(f=>names[f-1]).join(' → ')+([2,3].some(f=>!o.includes(f))?' ／ '+[2,3].filter(f=>!o.includes(f)).map(f=>names[f-1]+' 0').join(' '):'')])],current?.join(','),v=>{if(v)slot.formOrder=v.split(',').map(Number);else delete slot.formOrder;delete slot.forms;write();})));
  wrap.append(el('small','custom-attack','弐式・参式は各1交戦のみ。0は不使用。指定順の終了後は壱式。'));return wrap;
 }
