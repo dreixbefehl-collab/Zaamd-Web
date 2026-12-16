@@ -1,34 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {simulate,inheritedZarPatches,patchDescription} from './engine.mjs';
+import {simulate,restoredZarPatches,patchDescription,machineStats} from './engine.mjs';
 import {initialPlayback,applyFrame,displayedSpeed} from './playback.mjs';
 import {ruleSections,patchSummary} from './reference.mjs';
 import {normalizeDraft} from './arena-entry.mjs';
 const mk=(patches)=>['general','king','emperor','guard'].map((machine,i)=>({machine,pilot:['fan','arkin','emperor','bull'][i],patch:patches[i],...(patches[i]==='zar'?{zarTarget:(i+1)%4}:{}),dice:[0,0,10]}));
-test('v19 only distinct equipped non-ZAR patches, including recipients own',()=>{
- assert.deepEqual(inheritedZarPatches({patch:'booster'},[{patch:'booster'},{patch:'zar'}]),['booster']);
- assert.deepEqual(inheritedZarPatches({patch:'zar'},[{patch:'zar'},{patch:'zar'}]),[]);
- assert.deepEqual(inheritedZarPatches({patch:'avenger'},[{patch:'barrier'},{patch:'reboot'}]),['avenger','barrier','reboot']);
- assert.match(patchDescription('zar',19),/重複なし/);
- assert.match(patchSummary('zar',19),/重複除外/);
- assert.match(JSON.stringify(ruleSections(19)),/重複なし/);
+test('v19 transfer: recipient patch only; rules and four ZAR legal',()=>{
+ assert.deepEqual(restoredZarPatches({patch:'booster'}),['booster']);
+ assert.deepEqual(restoredZarPatches({patch:'zar'}),[]);
+ assert.deepEqual(restoredZarPatches({}),[]);
+ assert.match(patchDescription('zar',19),/初期HPの100％/);
+ assert.match(patchSummary('zar',19),/犠牲なし/);
+ assert.match(JSON.stringify(ruleSections(19)),/初期HPの100％/);
  assert.doesNotMatch(JSON.stringify(ruleSections(19)),/全10パッチ/);
  assert.match(patchDescription('zar',18),/全10パッチ/);
  assert.equal(normalizeDraft(mk(['zar','zar','zar','zar']),{rulesVersion:19}).length,4);
 });
-test('v19 actual battles: no extra patches, duplicates never multiply, reset, playback',()=>{
- let awakening=0,empty=0,duplicates=0,boosts=0;
- for(let seed=1;seed<=150;seed++)for(const patches of [['zar','zar','zar','zar'],['zar','booster','booster','zar'],['zar','avenger','reboot','barrier']]){
+test('v19 battles: transfer initial HP, retain allies, revive dead recipient, restore only its patch',()=>{
+ let awakening=0,empty=0,revived=0,living=0,boosts=0,priorSpent=0,retained=0;
+ for(let seed=1;seed<=180;seed++)for(const patches of [['zar','zar','zar','zar'],['zar','booster','booster','zar'],['zar','avenger','reboot','barrier'],['zar','last_stand','barrier','booster']]){
   const team=mk(patches),m=simulate(team,team,{seed,rulesVersion:19,blackAllowPatches:true,whiteAllowPatches:true});
-  assert.ok(m.winner);let state=initialPlayback(m.configs,19),active=new Map(),counts=new Map();
+  assert.ok(m.winner);let state=initialPlayback(m.configs,19),active=new Map(),counts=new Map(),prior=new Map(),sides=new Set();
   for(const e of m.events){
-   if(e.awakened){awakening++;const target=state.units[e.unit],sacrificed=e.sacrificed.map(id=>state.units[id]);const expected=[...new Set([target,...sacrificed].map(u=>u.patch).filter(p=>p&&p!=='zar'))];assert.deepEqual(e.inheritedPatches,expected);if(!expected.length)empty++;if([target,...sacrificed].filter(u=>u.patch==='booster').length===2)duplicates++;active.set(e.unit,expected);counts.set(e.unit,0);}
-   else if(e.type==='patch'&&active.has(e.unit)&&e.patch!=='zar'){assert.ok(active.get(e.unit).includes(e.patch),JSON.stringify(e));if(e.patch==='booster'){const n=counts.get(e.unit);assert.ok(n<2);assert.equal(e.forcedExtra,n===0?9:6);counts.set(e.unit,n+1);boosts++;}}
+   assert.ok(!e.sacrifice);
+   if(e.awakened){awakening++;const target=state.units[e.unit],trigger=state.units[e.trigger],side=e.unit.split(':')[0];assert.ok(!sides.has(side));sides.add(side);assert.equal(trigger.patch,'zar');assert.notEqual(e.unit,e.trigger);assert.equal(e.inherited,trigger.pilot);assert.equal(e.hpAdded,machineStats(trigger).hp);assert.equal(e.hp,target.hp+e.hpAdded);assert.deepEqual(e.sacrificed,[]);const expected=restoredZarPatches(target);assert.deepEqual(e.inheritedPatches,expected);if(!expected.length)empty++;if(target.hp===0)revived++;else living++;if(Object.values(state.units).some(u=>u.id!==e.unit&&u.id!==e.trigger&&u.id.startsWith(side+':')&&u.hp>0))retained++;if(prior.get(e.unit))priorSpent++;active.set(e.unit,expected);counts.set(e.unit,0);}
+   else if(e.type==='patch'&&e.patch==='booster'&&e.forcedExtra!==undefined){if(active.has(e.unit)){const n=counts.get(e.unit);assert.ok(n<2);assert.equal(e.forcedExtra,n===0?9:6);counts.set(e.unit,n+1);boosts++;}else prior.set(e.unit,true);}
+   if(e.type==='patch'&&!e.awakened&&active.has(e.unit)&&e.patch!=='zar')assert.ok(active.get(e.unit).includes(e.patch),JSON.stringify(e));
    if(e.type==='roll'){state=applyFrame(state,{kind:'dice',units:e.units,faces:e.raw,locked:e.raw.map(a=>a?.map(()=>true)??null),additional:e.additional,discarded:e.discarded});continue;}
    state=applyFrame(state,{kind:'event',event:e});
-   if(e.awakened){assert.deepEqual(state.units[e.unit].inheritedPatches,e.inheritedPatches);}
+   if(e.awakened)assert.deepEqual(state.units[e.unit].inheritedPatches,e.inheritedPatches);
   }
   for(const u of [...m.teams.black,...m.teams.white])assert.equal(state.units[u.id].hp,u.hp);
  }
- assert.ok(awakening&&empty&&duplicates&&boosts);
+ assert.ok(awakening&&empty&&revived&&living&&boosts&&priorSpent&&retained,JSON.stringify({awakening,empty,revived,living,boosts,priorSpent,retained}));
 });
