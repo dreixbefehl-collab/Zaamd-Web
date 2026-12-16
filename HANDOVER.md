@@ -1,4 +1,6 @@
 
+- 2026-12-16 ユーザー最終決定：ARENA Fumblez観戦は画面0.5×（内部速度2）のまま維持。放送が短すぎて参加機会を逃す懸念から1×への変更を撤回。r61候補8102434aef3d2299de16a36b664e67f6250ca247は公開禁止。自動公開タスク停止済み。現行main r60の放送速度2を確認。戦闘・予想受付時間など追加変更なし。
+
 - 2026-12-16 ユーザー指示：ARENA Fumblez観戦を画面の1×固定に修正。従来の内部2は画面0.5×だったため、サーバー新規放送の内部速度4と公開API/観戦クライアントの受信対応を統一。開始演出・戦闘イベント・終了時刻も速度4で算定、予想時間30秒・固定変形/パッチ等演出・戦闘ルール・既に生成済み放送の速度1/2は維持。r61/flag17/v22。候補 8102434aef3d2299de16a36b664e67f6250ca247 (tree cb2be48bb7bb0e352c9fb50382965ea9862f9913)、feature/fumblez-inherited-patches-v19、CI []。main旧r60 a74b8ae6754bde638bda1d13095a21615d4fd91d。最新全6有効job成功・旧main一致・behind0確認後のみexpected_sha付き非forceでmain更新、Pages先行→Worker→Mission05/account-smoke・70資産SHA-256/MIME/CORS・r61/flag17実ブラウザ確認。ユーザーは追加応答なしで公開まで進めるよう指示。未公開。
 
 - 2026-12-16 19:32 JST v22/r60本番公開完了確認。main a74b8ae6754bde638bda1d13095a21615d4fd91d 一致。CI49774417399全6有効job成功、Pages49775282605、Mission05 49775282612、Worker49775282642 deploy153344195838/account-smoke153346595764全success。実ログ70資産SHA-256/MIME/CORS一致、Cloudflare version 2b440ccf-5a8e-4e50-b259-0a46d8c1757a、19:32:31 JST実ブラウザr60/flag17検査成功、19:32:49 account-smoke成功。騎はDF差・能力補正込み実効SPで変形、旧v1〜21保持。追加仕様変更なし。実機でのプレイはユーザー確認対象。公開タスク完了。
