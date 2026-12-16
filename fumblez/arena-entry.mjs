@@ -1,5 +1,5 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches} from './engine.mjs?v=20261215-r53';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261215-r53';
 import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261215-r53';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
@@ -12,11 +12,11 @@ function counts(v){
  return v.slice();
 }
 export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInventory=null}={}){
- if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(rulesVersion))throw Error('invalid_rules_version');
+ if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].includes(rulesVersion))throw Error('invalid_rules_version');
  const machines=rulesVersion>=2?ALL_MACHINES:MACHINES,pilots=rulesVersion>=2?ALL_PILOTS:PILOTS;
  if(!Array.isArray(input)||input.length!==4)throw Error('invalid_team');
- const team=input.map(s=>{
-  if(!validKeys(s,['machine','pilot','target','dice','forms','formDice','customization','patch']))throw Error('invalid_slot');
+ const team=input.map((s,i)=>{
+  if(!validKeys(s,['machine','pilot','target','dice','forms','formDice','customization','patch',...(rulesVersion>=17?['formOrder','zarTarget']:[])]))throw Error('invalid_slot');
   const out={};
   if(s.machine!=null){if(typeof s.machine!=='string'||!Object.hasOwn(machines,s.machine))throw Error('invalid_machine');out.machine=s.machine;}
   if(s.customization!=null){if(rulesVersion<4||!out.machine)throw Error('invalid_customization');const c=normalizeCustomization(out.machine,s.customization,rulesVersion);if(c)out.customization=c;}
@@ -25,6 +25,9 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
   if(s.target!=null){if(!Array.isArray(s.target)||s.target.length!==4||new Set(s.target).size!==4||!s.target.every(n=>integer(n,0,3)))throw Error('invalid_target');out.target=s.target.slice();}
   for(const k of ['dice','forms'])if(s[k]!=null)out[k]=counts(s[k]);
   if(s.formDice!=null){if(!Array.isArray(s.formDice)||s.formDice.length!==3)throw Error('invalid_form_dice');out.formDice=s.formDice.map(counts);}
+  if(rulesVersion>=17){if(out.machine==='knight'||!out.machine&&s.formOrder!=null){if(s.formOrder!=null||s.forms!=null)out.formOrder=normalizeFormOrder(s.formOrder,s.forms);}
+   if(out.patch==='zar')out.zarTarget=normalizeZarTarget(s.zarTarget,i);
+  }
   return out;
  });
  for(const k of ['machine','pilot']){const values=team.map(s=>s[k]).filter(v=>v!=null);if(!validCardCounts(values,k,rulesVersion))throw Error('duplicate_'+k);}
@@ -32,13 +35,13 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
  return team;
 }
 // Recovery is a read-only preview until a player explicitly saves or enables a replacement.
-function readModernEntry(prior){
- try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:13})};}catch{}
+function readModernEntry(prior,rulesVersion=13){
+ try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:rulesVersion>=17?17:13})};}catch{}
  let team=[{},{},{},{}];
  if(Array.isArray(prior.team)&&prior.team.length===4){
   try{
    const repaired=prior.team.map(slot=>{try{return migrateStoredTeam([slot])[0];}catch{if(!object(slot))throw Error('invalid_slot');const {customization,...rest}=slot;return rest;}});
-   team=normalizeDraft(repaired,{rulesVersion:13});
+   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=17?17:13});
   }catch{}
  }
  return {...prior,ready:false,team,recoveryRequired:true};
@@ -48,10 +51,10 @@ export async function entryRequest(tx,player,input,now,{rulesVersion=1}={}){
  if(!validKeys(input,['mode','team','clientRulesVersion'])||!['read','save','enable','disable'].includes(input.mode)||('team' in input&&!['save','enable'].includes(input.mode)))return {status:400,body:{error:'invalid_input'}};
  if(rulesVersion>=4&&['save','enable'].includes(input.mode)&&input.clientRulesVersion!==rulesVersion)return {status:409,body:{error:'upgrade_required'}};
  const key=entryKey(player.id),old=await tx.get(key),prior=old??{version:ENTRY_VERSION,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0};
- const view=rulesVersion>=13?readModernEntry(prior):prior;
+ const view=rulesVersion>=13?readModernEntry(prior,rulesVersion):prior;
  if(input.mode==='read')return {status:200,body:view};
  if(view.recoveryRequired&&input.mode==='disable'){
-  if(prior.ready){const next={...prior,ready:false,revision:prior.revision+1,updatedAt:now};await tx.put(key,next);return {status:200,body:readModernEntry(next)};}
+  if(prior.ready){const next={...prior,ready:false,revision:prior.revision+1,updatedAt:now};await tx.put(key,next);return {status:200,body:readModernEntry(next,rulesVersion)};}
   return {status:200,body:view};
  }
  if(view.recoveryRequired&&input.mode==='enable'&&!Object.hasOwn(input,'team'))return {status:409,body:{error:'recovery_required'}};
