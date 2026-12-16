@@ -302,6 +302,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/ordered-zar.test.mjs fumblez/front-target.test.mjs
             needs_worker=no
           fi
+          # r56: inherited ZAR patches v19; publish compatible assets before Worker.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "c2a3f38af3b79186a2c45cca1614455c7e8eb339" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261216-r56' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(arena-entry|card-access|engine|front-target\.test|inherited-zar\.test|playback|reference|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/ordered-zar.test.mjs fumblez/front-target.test.mjs fumblez/inherited-zar.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
