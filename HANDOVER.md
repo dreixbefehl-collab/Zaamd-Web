@@ -1,4 +1,6 @@
 
+- 2026-12-16 r54/v17正式公開確認。main 3b0c10a54e69db8fc1aa5f5a4800f93b3a349a62。Pages 49720249902成功、公開資産ハッシュ照合成功、FRIEND Worker 49720250088 deploy job成功（Deploy FRIEND only、実本番モバイルメニュー/RULEおよびr54・flag12・騎変形順操作確認成功）。account-smoke追加jobは確認時queued。最新CI49720110866全6実行job成功、mission-replay-compat対象外skip。本編ミッション互換性ゲート49720249901の3job成功。騎の順番変形・味方のみZAR覚醒、仕様変更なしで本番反映。追加の全ZARバランス検証は後日ユーザー指示に従う。実装後1400戦、旧80戦一致。次はaccount-smoke結果確認とユーザー実機フィードバック。
+
 - 2026-12-16 r54本番反映開始。CI49719587930が全6実行job成功（対象外mission-replay-compatのみskip）を確認。最新3b0c10a54e69db8fc1aa5f5a4800f93b3a349a62は合格済み23b4986とゲームコード・設定・テスト同一、差分はpages.yml/deploy-friend.yml/verify-release-assets.mjsの公開手順3ファイルのみとGitHub compareで確認。最新再CI49720110866のengine/soundは成功、残り再実行中。公開手順差分・旧SHA限定ゲート・全20ファイル許可リスト確認済みのため重複再CI終了は待たずmainを旧6b370ebから3b0c10aへ非force fast-forward、main SHA再取得一致。公開処理は未確認。次はmainのPages成功→r54静的資産ハッシュ確認→Worker成功→本番HTML marker12・UI r54確認。失敗時は原因特定、旧互換性維持。まだユーザーに公開完了と伝えない。
 
 - 2026-12-16 r54公開手順修正の直後、Pages workflow 49720000381がYAML不正でjob起動前失敗。原因はJS置換文字列内の正規表現末尾$と引用符の特殊置換。main原本から関数置換で再挿入し3b0c10a54e69db8fc1aa5f5a4800f93b3a349a62で修復、追加ブロックを除いた内容が原本と完全一致、20ファイルすべて正しい末尾アンカー付き許可リストに合致。最新CI49720110866開始。候補23b4986のCI49719587930はbrowserも成功、残りworkerのみ実行中。最新headの変更は公開手順のみ。main未変更、正式公開未実施。次回は最新CIと23b4986 workerを確認、合格を確認してmain fast-forward、PagesとWorker両方の公開確認。
