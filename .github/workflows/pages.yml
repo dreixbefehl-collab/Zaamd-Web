@@ -294,6 +294,14 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/ordered-zar.test.mjs
             needs_worker=no
           fi
+          # r55: front-target v18; publish compatible assets before Worker.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "3b0c10a54e69db8fc1aa5f5a4800f93b3a349a62" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261216-r55' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(arena-entry|card-access|engine|front-target\.test|playback|reference|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/ordered-zar.test.mjs fumblez/front-target.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
