@@ -229,8 +229,11 @@ jobs:
             assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'knight');
             const slot=page.locator('#slots .slot').first();
             await slot.locator('details summary').tap();
-            await slot.getByLabel('騎：変形順').selectOption('2,1');
-            assert.equal(await slot.getByLabel('騎：変形順').inputValue(),'2,1');
+            const formPriority=slot.getByLabel('騎：優先形態');
+            assert.deepEqual(await formPriority.locator('option').allTextContents(),['弐式優先','参式優先']);
+            assert.equal(await formPriority.inputValue(),'2');
+            await formPriority.selectOption('3');
+            assert.equal(await formPriority.inputValue(),'3');
             assert.equal(await slot.getByLabel('攻撃対象の優先順位').count(),0);
             assert.equal(await page.locator('#editorSwitch').textContent(),'TEAM EDITへ');
             await page.locator('#editorSwitch').tap();
@@ -240,6 +243,7 @@ jobs:
             await page.locator('#editorSwitch').tap();
             await page.locator('#editorTitle').filter({hasText:'CPU BATTLE'}).waitFor();
             assert.equal(await page.locator('#slots .slot').first().locator('select').first().inputValue(),'knight');
+            assert.equal(await slot.getByLabel('騎：優先形態').inputValue(),'3');
             await page.waitForFunction(()=>{const a=document.getElementById('battleBgm');return a.readyState>=2&&!a.paused},{},{timeout:20000});
             console.log('Verified live Fumblez revision 20261216-r59, beginner RULE and playing menu BGM on mobile viewport.');
           }finally{await browser.close();}
