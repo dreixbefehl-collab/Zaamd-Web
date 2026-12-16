@@ -1,4 +1,6 @@
 
+- 2026-12-16 19:28 JST 最終候補 a74b8ae6754bde638bda1d13095a21615d4fd91d のCI49774417399全6有効job成功（mission-replay-compatは対象外skip）。main旧SHA一致、ahead4/behind0確認後expected_sha付き非force更新成功。本番公開検証待ち。Pages/Worker/Mission05/account-smokeと70資産SHA-256/MIME/CORS、r60/flag17実ブラウザの成功確認まで完了扱い禁止。追加仕様変更なし。
+
 - 2026-12-16 v22/r60最終候補 a74b8ae6754bde638bda1d13095a21615d4fd91d。3762f89の戦闘コード等は不変、Pages先行公開条件のBEFORE_SHAを実際の公開r59 d3acb8fe92d5581d43de179634a3d63d131635deへ修正（Workerとの相互待ち防止）。最新CI [{"id":49774417399,"status":"in_progress","conclusion":null}]。旧候補は公開しない。main旧SHAとbehind0を照合して最新全6有効job成功後のみexpected_sha付き非force更新。Pages/Worker/Mission05/account-smoke、70資産SHA-256/MIME/CORSとr60/flag17実ブラウザを確認して完了を記録。未公開。追加バランス変更なし。
 
 - 2026-12-16 v22/r60緊急続行：c21979aのengine142/142（DF変形・追加ロール実戦を含む）、sound成功。expansion-worker153339754267はflag17のページ属性が未対応で失敗（Workerの戦闘/登録処理は通過）。friend-worker.jsとfumblez-page.mjsのflag17伝達を修正し候補 3762f897c09268b4855d8e2843efbe83d4c4a77e（tree 325a81aa3ba46c58146d012d7f1f517d71651386）へ更新済み。戦闘処理変更なし。旧候補は公開禁止。最新CI全6有効job成功後のみmainをd3acb8fe92d5581d43de179634a3d63d131635deからexpected_sha付き非force更新、Pages/Worker/Mission05/account-smoke・70資産・r60/flag17確認。未公開。
