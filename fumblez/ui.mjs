@@ -962,19 +962,45 @@ const cpuImport=el('section','cpu-team-import');
 cpuImport.id='cpuTeamImport';cpuImport.hidden=true;
 const importActions=el('div','entry-actions');
 const importButtons={};
+const cpuImportNote=el('p',null,'未指定の項目はRANDOMのまま読み込みます。');
+cpuImportNote.id='cpuImportStatus';cpuImportNote.setAttribute('role','status');
+let cpuImportBusy=false;
 for(const [side,label] of [['white','自分の編成'],['black','CPUの編成']]){
  const b=el('button',null,label);b.type='button';b.id=side==='white'?'importCpuWhite':'importCpuBlack';importActions.append(b);importButtons[side]=b;
- b.onclick=()=>{
-  if(menuMode!=='team'||!entry||leavingTeam)return;
-  let next;
-  try{next=playerDraft(drafts[side]);}catch(e){entryMessage=e.message==='unowned_pilot'||e.message==='unowned_patch'?'未交換のカード・パッチがあります。TEAM EDITには交換済みのものが必要です。':'CPU戦の編成を確認してください：'+e.message;refreshEntryPanel();return;}
-  let same=false;try{same=JSON.stringify(next)===JSON.stringify(playerDraft(drafts.arena));}catch{}
-  if(same){if(entryDirty())queueAutosave();return;}
-  drafts.arena=structuredClone(next);
-  renderEditor();save();
+ b.onclick=async()=>{
+  if(menuMode!=='team'||!entry||leavingTeam||cpuImportBusy)return;
+  cpuImportBusy=true;cpuImportNote.textContent=label+'を確認中…';refreshEntryPanel();
+  try{
+   if(expansionEnabled&&!cardWallet){await readShop();if(!cardWallet)throw Error('wallet_unavailable');}
+   if(menuMode!=='team'||!entry||leavingTeam)return;
+   const raw=structuredClone(drafts[side]),adjustments=[],used={};
+   if(previewRules>=13){
+    const allowed=availablePilots();
+    const valid=a=>a==null||Array.isArray(a)&&a.length===3&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=10)&&a.reduce((n,v)=>n+v,0)===10;
+    for(const [i,slot] of raw.entries()){
+     if(slot.machine==='knight'){delete slot.dice;if(slot.formDice!=null){if(!Array.isArray(slot.formDice)||slot.formDice.length!==3){delete slot.formDice;adjustments.push('POSITION '+(i+1)+' ダイスをRANDOM');}else slot.formDice=slot.formDice.map(a=>valid(a)?a:(adjustments.push('POSITION '+(i+1)+' ダイスをRANDOM'),null));}}
+     else if(slot.machine){delete slot.forms;delete slot.formDice;delete slot.formOrder;if(!valid(slot.dice)){delete slot.dice;adjustments.push('POSITION '+(i+1)+' ダイスをRANDOM');}}
+     if(slot.machine==='knight'&&previewRules>=21){slot.formOrder=normalizeKnightPriority(slot.formOrder,valid(slot.forms)?slot.forms:null);delete slot.forms;}
+     if(slot.pilot&&!allowed.includes(slot.pilot)){
+      const original=slot.pilot,base=pilotIdentity(original);
+      if(base!==original&&allowed.includes(base))slot.pilot=base;else delete slot.pilot;
+      adjustments.push('POSITION '+(i+1)+' 未交換パイロットを'+(slot.pilot?'通常版':'RANDOM')+'に変更');
+     }
+     if(slot.patch){const n=used[slot.patch]??0;if(n>=(cardWallet?.patches?.[slot.patch]??0)){delete slot.patch;adjustments.push('POSITION '+(i+1)+' 未所持パッチを外しました');}else used[slot.patch]=n+1;}
+     if(slot.patch!=='zar')delete slot.zarTarget;
+    }
+   }
+   const next=playerDraft(raw);
+   let same=false;try{same=JSON.stringify(next)===JSON.stringify(playerDraft(drafts.arena));}catch{}
+   if(!same){drafts.arena=structuredClone(next);renderEditor();save();}
+   else if(entryDirty())queueAutosave();
+   cpuImportNote.textContent=label+(same?'と同じ編成です。':'を読み込みました。')+(adjustments.length?' '+adjustments.join('。')+'。':'');
+  }catch(e){
+   cpuImportNote.textContent=e.message==='wallet_unavailable'?'所持カード・パッチを確認できません。再試行してください。':'CPU戦の編成を読み込めません。元の編成を保持しています。';
+  }finally{cpuImportBusy=false;refreshEntryPanel();}
  };
 }
-cpuImport.append(el('h2',null,'CPU BATTLEから読み込む'),importActions,el('p',null,'未指定の項目はRANDOMのまま読み込みます。'));
+cpuImport.append(el('h2',null,'CPU BATTLEから読み込む'),importActions,cpuImportNote);
 $('editor').insertBefore(cpuImport,$('slots'));
  const bestImport=el('section','cpu-team-import');bestImport.id='streakTeamImport';bestImport.hidden=true;
  const bestImportButton=el('button',null,'最高連勝時の自分の編成をコピー');bestImportButton.id='importStreakBest';bestImportButton.type='button';
@@ -1053,7 +1079,7 @@ function refreshEntryPanel(){
  $('arenaEntry').hidden=!teamMode;
  cpuImport.hidden=!teamMode;
  bestImport.hidden=!teamMode||!streakEnabled;bestImportButton.disabled=!entry||leavingTeam;
- for(const b of Object.values(importButtons))b.disabled=!entry||leavingTeam;
+ for(const b of Object.values(importButtons))b.disabled=!entry||leavingTeam||cpuImportBusy;
  $('slots').inert=practiceImportBusy||teamMode&&(!entry||leavingTeam);
  $('reset').disabled=practiceImportBusy||teamMode&&(!entry||leavingTeam);
  $('menuBack').disabled=practiceImportBusy||teamMode&&leavingTeam;
@@ -1442,7 +1468,7 @@ $('referenceBack').onclick=()=>{if(partyGuide){cancelPartyGuide();return;}$('ref
 $('cardDetailClose').onclick=()=>$('cardDetail').close();
 const watchMode=document.body.dataset.arenaWatch==='1';
 function showMenu(){void loadStreakRanking();void readShop();guideHint.hidden=previewRules>=16?partySeen:guideCompleted;menuMode='cpu';refreshEntryPanel();$('editor').hidden=true;$('reference').hidden=true;$('fumblezMenu').hidden=false;window.scrollTo(0,0);}
-function showEditor(mode){void readShop();practiceImportMessage='';practiceImport.open=false;menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
+function showEditor(mode){void readShop();practiceImportMessage='';practiceImport.open=false;menuMode=mode;editing=mode==='team'?'arena':mode==='streak'?'streak':'white';if(mode==='team'){entry=null;entryMessage='';cpuImportNote.textContent='未指定の項目はRANDOMのまま読み込みます。';drafts.arena=blank();bestImportNote.textContent='機体・パイロット・戦闘設定を出撃チームにコピーします。';}$('fumblezMenu').hidden=true;$('editor').hidden=false;$('editorTitle').textContent=mode==='team'?'TEAM EDIT':mode==='streak'?'WIN STREAK':'CPU BATTLE';$('menuBack').hidden=false;$('blackTab').hidden=mode!=='cpu';$('start').hidden=mode==='team';$('whiteTab').textContent=mode==='team'?'出撃チーム':'YOU / WHITE';renderEditor();refreshEntryPanel();if(mode==='team')void entryAction('read');else if(mode==='streak')void readStreak();window.scrollTo(0,0);}
 async function leaveEditor(destination){
  if(leavingTeam||streakBusy||practiceImportBusy)return;
  const go=()=>destination==='menu'?showMenu():showEditor(destination);

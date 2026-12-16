@@ -870,6 +870,30 @@ test('TEAM EDIT imports both CPU drafts, autosaves nested settings and isolates 
   assert.equal(await first.locator('select').first().inputValue(),'knight');assert.equal(await first.locator('select').nth(1).inputValue(),'jake');assert.equal(entry.ready,true);
  }finally{await page.close();}
 });
+test('v23 CPU-to-TEAM imports use owned parts instead of silently rejecting practice drafts',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740}}),errors=[];
+ const white=[{machine:'knight',pilot:'bull_alt',formOrder:[2,1],patch:'zar'},{machine:'guard',pilot:'gil',dice:[2,3,5],patch:'barrier'},{},{ }];
+ const black=[{machine:'soldier',pilot:'kur',dice:[0,0,10],patch:'barrier'},{},{},{}];
+ const {PATCHES}=await import('./engine.mjs');
+ const wallet={chips:100,owned:[],price:50,patches:Object.fromEntries(Object.keys(PATCHES).map(id=>[id,id==='barrier'?1:0])),freePatches:4,patchPrice:50};
+ let entry={ready:true,team:[{machine:'king'},{},{},{}],revision:1};
+ try{
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(d=>{localStorage.setItem('fumblez.cpu.drafts.v13',JSON.stringify(d));localStorage.setItem('fumblez.picker-mode.v1','simple');},{white,black});
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/v23-import',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="18">')}));
+  await page.route('**/arena-api',async r=>{const q=r.request().postDataJSON();if(q.action==='fumblez-shop')return r.fulfill({json:wallet});if(q.action==='fumblez-streak')return r.fulfill({json:{top:[]}});if(q.mode==='save')entry={...entry,team:q.team,revision:entry.revision+1};await r.fulfill({json:entry});});
+  await page.goto(base+'/v23-import');await page.locator('#menuTeam').click();
+  await page.locator('#importCpuWhite').click();await page.waitForFunction(()=>document.getElementById('cpuImportStatus').textContent.includes('を読み込みました'));
+  await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
+  assert.equal(entry.team[0].machine,'knight');assert.equal(entry.team[0].pilot,'bull');assert.equal(entry.team[0].patch,undefined);assert.equal(entry.team[1].patch,'barrier');
+  await page.locator('#importCpuBlack').click();await page.waitForFunction(()=>document.getElementById('cpuImportStatus').textContent.includes('CPUの編成を読み込みました'));
+  await page.waitForFunction(()=>document.getElementById('entryDirty').textContent==='自動保存済み');
+  assert.equal(entry.team[0].machine,'soldier');assert.equal(entry.team[0].pilot,undefined);assert.equal(entry.team[0].patch,'barrier');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v13'))),{white,black});assert.deepEqual(errors,[]);
+  await page.locator('#menuBack').click();await page.locator('#menuCpu').click();await page.locator('#blackTab').click();await page.locator('#whiteTab').click();await page.locator('#menuBack').click();await page.locator('#menuRule').click();await page.locator('#referenceBack').click();await page.locator('#menuCards').click();await page.locator('#referenceBack').click();assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 test('CPU imports registered and streak teams independently into white or black without writes',async()=>{
  const page=await browser.newPage({viewport:{width:360,height:740}}),calls=[],errors=[];
  const arena=[{machine:'knight',pilot:'arts',forms:[0,10,0],formDice:[[10,0,0],[0,10,0],[0,0,10]],target:[3,2,1,0],patch:'reboot',customization:{attack:[-50,0,0],hp:0,sp:1,df:0}},{},{},{}];
