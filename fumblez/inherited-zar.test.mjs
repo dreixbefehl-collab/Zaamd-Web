@@ -10,12 +10,14 @@ test('v19 transfer: recipient patch only; rules and four ZAR legal',()=>{
  assert.deepEqual(restoredZarPatches({patch:'zar'}),[]);
  assert.deepEqual(restoredZarPatches({}),[]);
  assert.match(patchDescription('zar',19),/初期HPの100％/);
- assert.match(patchSummary('zar',19),/犠牲なし/);
+ assert.equal(patchSummary('zar',19),"装備機が倒されると、指定した味方のHPに装備機の初期HPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。");
+ assert.match(patchDescription('zar',19),/他の味方は犠牲にならない/);
+ assert.match(patchDescription('zar',19),/指定した味方が撃破済みなら、その味方がHP0から復活/);
  assert.match(JSON.stringify(ruleSections(19)),/初期HPの100％/);
  assert.doesNotMatch(JSON.stringify(ruleSections(19)),/全10パッチ/);
  assert.match(patchDescription('zar',18),/全10パッチ/);
  assert.match(patchDescription('zar',18),/最後の1機では不発/);
- assert.match(patchDescription('zar',19),/最後の1機でも未発動なら復活/);
+ assert.match(patchDescription('zar',19),/装備機が最後の生存機でも、ZARが未発動なら指定した味方が復活/);
  assert.match(JSON.stringify(ruleSections(19)),/復活処理後に生存機がいなくなった側が敗北/);
  assert.doesNotMatch(JSON.stringify(ruleSections(19)),/最後の1機では不発/);
  assert.equal(normalizeDraft(mk(['zar','zar','zar','zar']),{rulesVersion:19}).length,4);
@@ -41,5 +43,5 @@ test('v19 battles: transfer initial HP, retain allies, revive dead recipient, re
 
 test('v19 guided ZAR awakening names the donor and recipient, with final-unit revival',()=>{
  const lesson=specialGuideLesson({type:'patch',patch:'zar',awakened:true,trigger:'white:0',unit:'white:2',hpAdded:1000},new Set(['attack-basics']),id=>id==='white:0'?'装備機':'指定機',19);
- assert.equal(lesson[1],'ツァー発動！');assert.match(lesson[2],/装備機が倒され、指定機が覚醒/);assert.match(lesson[2],/HPが1000増え/);assert.match(lesson[2],/最後の1機でも未発動なら復活/);
+ assert.equal(lesson[1],'ツァー発動！');assert.match(lesson[2],/装備機が倒され、指定機が覚醒/);assert.match(lesson[2],/HPが1000増え/);assert.match(lesson[2],/装備機が最後の1機でも、ZARが未発動なら指定した味方が復活/);
 });

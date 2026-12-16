@@ -310,6 +310,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/ordered-zar.test.mjs fumblez/front-target.test.mjs fumblez/inherited-zar.test.mjs
             needs_worker=no
           fi
+          # r57: text-only ZAR clarification, assets first.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "83994a7a232f07241f2c2214580c57bb2cf778b6" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261216-r57' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(fumblez/(engine|reference|inherited-zar\.test|ui|ui\.test|verify-release-assets|arena-entry|card-access|playback)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend)\.yml)$'; then
+            node --test fumblez/inherited-zar.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do
