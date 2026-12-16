@@ -92,6 +92,7 @@ function seedDiceMemory(side,team){
  for(const slot of team){
   if(slot.machine==='knight'){
    if(slot.forms!=null)rememberDice(side,slot,'forms',slot.forms,{onlyMissing:true});
+   if(slot.formOrder!=null)rememberDice(side,slot,'formOrder',slot.formOrder,{onlyMissing:true});
    for(let j=0;j<3;j++)if(slot.formDice?.[j]!=null)rememberDice(side,slot,'form'+j,slot.formDice[j],{onlyMissing:true});
   }else if(slot.dice!=null)rememberDice(side,slot,'dice',slot.dice,{onlyMissing:true});
  }
@@ -137,6 +138,7 @@ function changeMachine(side,slot,id){
  if(!preset)return;
  if(id==='knight'){
   if(Object.hasOwn(preset,'forms'))slot.forms=structuredClone(preset.forms);
+  if(editorRules()>=17&&Object.hasOwn(preset,'formOrder')){if(preset.formOrder==null)delete slot.formOrder;else slot.formOrder=structuredClone(preset.formOrder);delete slot.forms;}
   if([0,1,2].some(j=>Object.hasOwn(preset,'form'+j)))slot.formDice=[0,1,2].map(j=>structuredClone(preset['form'+j]??null));
  }else if(Object.hasOwn(preset,'dice'))slot.dice=structuredClone(preset.dice);
 }
@@ -148,6 +150,12 @@ function select(items,current,callback){
  n.value=current??'';n.addEventListener('change',()=>callback(n.value));return n;
 }
 function field(name,node){const l=el('label',null,name);l.append(node);return l;}
+function formOrderEditor(slot,write){
+ const names=['壱式','弐式','参式'],orders=[[1],[1,2],[2,1],[1,3],[3,1],[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]];
+ const wrap=el('div','alloc'),current=slot.formOrder??(slot.forms?normalizeFormOrder(null,slot.forms):null);
+ wrap.append(field('騎：変形順',select([['','RANDOM'],...orders.map(o=>[o.join(','),o.map(f=>names[f-1]).join(' → ')+([2,3].some(f=>!o.includes(f))?' ／ '+[2,3].filter(f=>!o.includes(f)).map(f=>names[f-1]+' 0').join(' '):'')])],current?.join(','),v=>{if(v)slot.formOrder=v.split(',').map(Number);else delete slot.formOrder;delete slot.forms;write();})));
+ wrap.append(el('small','custom-attack','弐式・参式は各1交戦のみ。0は不使用。指定順の終了後は壱式。'));return wrap;
+}
 function allocationEditor(title,value,write,labels=['1個','2個','3個']){
  const wrap=el('div','alloc'),head=el('div','alloc-head'),toggle=el('input');toggle.type='checkbox';toggle.checked=Array.isArray(value);toggle.setAttribute('aria-label',title+'を固定');
  head.append(el('span',null,title),el('span',null,'固定'),toggle);wrap.append(head);
@@ -327,7 +335,7 @@ function renderEditor(){
   details.append(field('攻撃対象の優先順位',select(targets,s.target?.join(','),v=>{s.target=v?v.split(',').map(Number):null;save();})));
   if(s.machine!=='knight')details.append(allocationEditor('通常ダイス配分',s.dice,v=>{s.dice=v;rememberDice(editing,s,'dice',v);save();}));
   if(!s.machine||s.machine==='knight'){
-   if(editorRules()>=17){const names=['壱式','弐式','参式'];const orders=[[1],[1,2],[2,1],[1,3],[3,1],[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]];let current=s.formOrder??(s.forms?normalizeFormOrder(null,s.forms):null);details.append(field('騎：変形順',select([['','RANDOM'],...orders.map(o=>[o.join(','),o.map(f=>names[f-1]).join(' → ')+' ／ '+[2,3].filter(f=>!o.includes(f)).map(f=>names[f-1]+' 0').join(' ')])],current?.join(','),v=>{if(v)s.formOrder=v.split(',').map(Number);else delete s.formOrder;delete s.forms;save();})));details.append(el('small','custom-attack','弐式・参式は各1交戦のみ。順番にない形態（0）は使わず、以降は壱式。'));}else details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;rememberDice(editing,s,'forms',v);save();},['壱式','弐式','参式']));
+   if(editorRules()>=17){details.append(formOrderEditor(s,()=>{rememberDice(editing,s,'formOrder',s.formOrder??null);save();}));}else details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;rememberDice(editing,s,'forms',v);save();},['壱式','弐式','参式']));
    ['壱式','弐式','参式'].forEach((name,j)=>details.append(allocationEditor(name+' ダイス配分',s.formDice?.[j],v=>{s.formDice??=[null,null,null];s.formDice[j]=v;rememberDice(editing,s,'form'+j,v);save();})));
   }
   block.append(details);$('slots').append(block);
@@ -647,6 +655,7 @@ function guideBattleMoment(f){
  // Advanced events must never interrupt the basic dice/result/attack sequence.
  if(!seen.has('attack-basics'))return null;
  if(e.type==='form')return ['form','騎が変形した！','騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
+ if(e.type==='form-break'&&e.kind==='spent')return ['break','変形の使用終了！','弐式・参式は1回の交戦で使い切るよ。次は編成で決めた形態に進む。'];
  if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
  if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
  if(e.type==='rage-gain')return ['rage','RAGE！',unitName(e.unit)+'が敵の能力などで受けたダメージをRAGEにためたよ。次の通常攻撃の攻撃値に加わるぞ。'];
@@ -1187,9 +1196,9 @@ function ruleDiagram(index){
   f=add('皇帝の能力は直後に発動');const row=el('div','rule-hit');row.append(ruleCard('pilot','emperor'),el('div','rule-stat','相手にダメージ\n↓\n自分のHP＋50'));f.append(row);
    if(previewRules>=13&&previewRules<15){f=add('RAGE：怒りを次の攻撃へ');ruleFlow(f,'バーン50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');ruleNote(f,'通常攻撃でダメージを与えると全消費。回避・完全吸収・回復では減らない。');}
  }else if(index===6){
-  let f=add('戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
-  f=add('弐式でダメージを受けた例');const g=el('div','rule-pair');g.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight',0));f.append(g);
-  const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');if(previewRules>=16)ruleNote(f,'ただしZARで復活した時は、すべての形態が戻る。');
+  let f=add(previewRules>=17?'変形順を決めよう':'戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,previewRules>=17?'攻撃する時も、攻撃される時も指定順で変形。HPは引き継ぎ、あいこ中は維持。':'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
+  f=add(previewRules>=17?'弐式で交戦した例':'弐式でダメージを受けた例');const g=el('div','rule-pair');g.append(ruleCard('machine','knight',1),el('span','rule-arrow','→'),ruleCard('machine','knight',0));f.append(g);
+  const lost=el('div','rule-pair');for(let i=0;i<3;i++){const c=ruleCard('machine','knight',i);if(i===1){c.classList.add('rule-unavailable');c.append(el('b','rule-cross','×'));}lost.append(c);}f.append(lost);ruleNote(f,previewRules>=17?'弐式は使用終了。次は指定順で進み、残りがなければ壱式。0にした形態は使わない。':'弐式は使用不能。壱式・参式は5回ずつ再配分。回復しても弐式は戻らない。');if(previewRules>=16)ruleNote(f,'ただしZARで復活した時は、すべての形態が戻る。');
  }else if(index===9){
   let f=add('ACCEL：攻撃を当てると加速');ruleFlow(f,'SP3','命中 → SP5','反撃命中 → SP7');
   f=add('RAGE：受けた能力ダメージや自傷を攻撃に変える');ruleFlow(f,'直接ダメージ50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');
@@ -1298,7 +1307,7 @@ async function finishPartyGuide(startBattle=false){
  if(menuMode==='team'&&entry&&!await flushAutosave()){g.busy=false;g.error='出撃編成を保存できませんでした。ガイドを戻って確認してください。';renderPartyGuide();return;}
  if(partyGuide!==g)return;
  partyGuide=null;delete drafts.guide;drafts.white=team;editing='white';
- for(const slot of team){rememberCustomization('white',slot.machine,slot.customization??null);if(slot.machine==='knight'){if(slot.forms)rememberDice('white',slot,'forms',slot.forms);for(let i=0;i<3;i++)if(slot.formDice?.[i])rememberDice('white',slot,'form'+i,slot.formDice[i]);}else if(slot.dice)rememberDice('white',slot,'dice',slot.dice);}
+ for(const slot of team){rememberCustomization('white',slot.machine,slot.customization??null);if(slot.machine==='knight'){if(slot.forms)rememberDice('white',slot,'forms',slot.forms);if(slot.formOrder)rememberDice('white',slot,'formOrder',slot.formOrder);for(let i=0;i<3;i++)if(slot.formDice?.[i])rememberDice('white',slot,'form'+i,slot.formDice[i]);}else if(slot.dice)rememberDice('white',slot,'dice',slot.dice);}
  markGuideComplete();$('reference').hidden=true;showEditor('cpu');save();
  if(startBattle)begin(drafts.black,drafts.white,null,null,true);
 }
@@ -1316,14 +1325,14 @@ function renderPartyGuide(){
   panel.append(el('h2','guide-title',(idx+1)+'機目をカスタム！'),el('p','guide-message','攻撃力や耐久力を自分好みに変えてみよう。初期性能のままでもOK！'));
   const pair=el('div','party-pair party-preview');pair.append(ruleCard('machine',slot.machine),ruleCard('pilot',slot.pilot));panel.append(pair);
   const m=machineStats(slot);panel.append(el('p','party-stats','HP '+m.hp+' / DF '+m.df+' / SP '+m.sp+'　攻撃 '+m.attack.join(' / ')),guideButton('partyCustomize','機体を改造する',()=>openCustomize(idx),'gold'));
-  if(editorRules()>=5){panel.append(el('p','guide-message','パッチは機体の持ち物。パイロットとは別の効果を追加できるよ！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=patchEffectPicker(options,slot.patch,editorRules(),v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker);if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));}
-  const more=el('details','party-combat');more.append(el('summary',null,'ダイスや攻撃対象も設定する（任意）'),el('p',null,'わからなければおまかせで大丈夫。'));const targets=[['','RANDOM（おまかせ）'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];more.append(field('攻撃対象',select(targets,slot.target?.join(','),v=>{slot.target=v?v.split(',').map(Number):null;})));if(slot.machine==='knight'){more.append(allocationEditor('変形配分',slot.forms,v=>{slot.forms=v;},['壱式','弐式','参式']));['壱式','弐式','参式'].forEach((name,j)=>more.append(allocationEditor(name+' ダイス配分',slot.formDice?.[j],v=>{slot.formDice??=[null,null,null];slot.formDice[j]=v;})));}else more.append(allocationEditor('ダイス配分',slot.dice,v=>{slot.dice=v;}));panel.append(more);
+  if(editorRules()>=5){panel.append(el('p','guide-message','パッチは機体の持ち物。パイロットとは別の効果を追加できるよ！'));const options=[['','装着なし'],...patchIds(editorRules()).map(id=>[id,PATCHES[id].name])];const picker=patchEffectPicker(options,slot.patch,editorRules(),v=>{if(v)slot.patch=v;else delete slot.patch;renderPartyGuide();});picker.id='partyPatch';picker.setAttribute('aria-label','パッチ');panel.append(picker);if(slot.patch)panel.append(el('p','guide-message',patchSummary(slot.patch,editorRules())));if(editorRules()>=17&&slot.patch==='zar'){const opts=[0,1,2,3].filter(j=>j!==idx).map(j=>[String(j),'POSITION '+(j+1)]);panel.append(field('ツァー：覚醒する味方',select(opts,String(normalizeZarTarget(slot.zarTarget,idx)),v=>{slot.zarTarget=Number(v);})));}}
+  const more=el('details','party-combat');more.append(el('summary',null,'ダイスや攻撃対象も設定する（任意）'),el('p',null,'わからなければおまかせで大丈夫。'));const targets=[['','RANDOM（おまかせ）'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];more.append(field('攻撃対象',select(targets,slot.target?.join(','),v=>{slot.target=v?v.split(',').map(Number):null;})));if(slot.machine==='knight'){if(editorRules()>=17)more.append(formOrderEditor(slot,()=>{}));else more.append(allocationEditor('変形配分',slot.forms,v=>{slot.forms=v;},['壱式','弐式','参式']));['壱式','弐式','参式'].forEach((name,j)=>more.append(allocationEditor(name+' ダイス配分',slot.formDice?.[j],v=>{slot.formDice??=[null,null,null];slot.formDice[j]=v;})));}else more.append(allocationEditor('ダイス配分',slot.dice,v=>{slot.dice=v;}));panel.append(more);
  }else{
   panel.append(el('h2','guide-title','自分だけの4機部隊が完成！'),el('p','guide-message','さあ、自分で作った部隊を戦わせてみよう！ 戦闘中にガイドが説明するよ。'));const roster=el('div','party-roster');team.forEach((s,i)=>{const row=el('div','party-roster-row');row.append(el('strong',null,String(i+1)),ruleCard('machine',s.machine),ruleCard('pilot',s.pilot),el('small',null,s.patch?PATCHES[s.patch].name:'装着なし'));roster.append(row);});panel.append(roster,el('p','guide-message','今の自分のCPU戦用編成は、この部隊に置き換わるよ。'));
  }
  if(g.error)panel.append(el('p','party-error',g.error));
  const nav=el('div','guide-nav');const prev=guideButton('partyPrev','戻る',()=>{g.error='';g.step--;renderPartyGuide();window.scrollTo(0,0);});prev.disabled=step===0||g.busy;nav.append(prev);
- const next=guideButton('partyNext',step===8?'戦わせてみよう！':step<4?'次へ ›':'この設定で次へ ›',()=>{if(step===8){void finishPartyGuide(true);return;}if(step<4&&(!slot.machine||!slot.pilot))return;try{normalizeDraft(team,{rulesVersion:previewRules});}catch{g.error='ダイス・変形配分は合計10にしてね。';return renderPartyGuide();}g.error='';g.step++;renderPartyGuide();window.scrollTo(0,0);},'gold');next.disabled=g.busy||step<4&&(!slot.machine||!slot.pilot);nav.append(next);panel.append(nav);
+ const next=guideButton('partyNext',step===8?'戦わせてみよう！':step<4?'次へ ›':'この設定で次へ ›',()=>{if(step===8){void finishPartyGuide(true);return;}if(step<4&&(!slot.machine||!slot.pilot))return;try{normalizeDraft(team,{rulesVersion:previewRules});}catch{g.error=previewRules>=17?'ダイス配分と変形順を確認してね。':'ダイス・変形配分は合計10にしてね。';return renderPartyGuide();}g.error='';g.step++;renderPartyGuide();window.scrollTo(0,0);},'gold');next.disabled=g.busy||step<4&&(!slot.machine||!slot.pilot);nav.append(next);panel.append(nav);
  if(step===8){const review=guideButton('partyReview','編成画面で確認する',()=>void finishPartyGuide(false),'guide-secondary');review.disabled=g.busy;panel.append(review);}
  const cancel=guideButton('partyCancel','編成せずに入門ガイドへ',cancelPartyGuide,'guide-secondary');cancel.disabled=g.busy;panel.append(cancel);area.append(panel);
 }
