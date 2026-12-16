@@ -1,4 +1,6 @@
 
+- 2026-12-16 CPU強化指示：v23/r62/flag18候補 8738211143b572096df6855edaadb3b1b5ca5a31 (tree c08b75bc2a530161685f474e58960dfbe3ceaed1)、feature/fumblez-tactical-cpu-v23。旧main r60 a74b8ae6754bde638bda1d13095a21615d4fd91dから分岐し、撤回r61は含まない。CPU戦/連勝の自動編成で初期実効SP（DF150基準、近接LEADER/MITE/GIL考慮）を評価し、速度特化型の改造と1個振りをセットに、低速型は2/3個。騎の壱/参は1個振りを選ばない。相手の編成を参照せず、開始前に固定し対戦中に変更しない。手動CPU設定/旧v1〜22の連勝・再生維持。240シード合法性・速度条件・多様性・手動設定テスト追加。勝率比較は未実施、強化効果未確定。ARENA観戦0.5×固定と他の戦闘仕様は不変。CI []。全6有効job合格・旧main一致・behind0確認後のみexpected_sha付き非force更新、Pages先行→Worker→Mission05/account-smoke、70資産SHA-256/MIME/CORS、r62/flag18実ブラウザ確認。未公開。
+
 - 2026-12-16 ユーザー最終決定：ARENA Fumblez観戦は画面0.5×（内部速度2）のまま維持。放送が短すぎて参加機会を逃す懸念から1×への変更を撤回。r61候補8102434aef3d2299de16a36b664e67f6250ca247は公開禁止。自動公開タスク停止済み。現行main r60の放送速度2を確認。戦闘・予想受付時間など追加変更なし。
 
 - 2026-12-16 ユーザー指示：ARENA Fumblez観戦を画面の1×固定に修正。従来の内部2は画面0.5×だったため、サーバー新規放送の内部速度4と公開API/観戦クライアントの受信対応を統一。開始演出・戦闘イベント・終了時刻も速度4で算定、予想時間30秒・固定変形/パッチ等演出・戦闘ルール・既に生成済み放送の速度1/2は維持。r61/flag17/v22。候補 8102434aef3d2299de16a36b664e67f6250ca247 (tree cb2be48bb7bb0e352c9fb50382965ea9862f9913)、feature/fumblez-inherited-patches-v19、CI []。main旧r60 a74b8ae6754bde638bda1d13095a21615d4fd91d。最新全6有効job成功・旧main一致・behind0確認後のみexpected_sha付き非forceでmain更新、Pages先行→Worker→Mission05/account-smoke・70資産SHA-256/MIME/CORS・r61/flag17実ブラウザ確認。ユーザーは追加応答なしで公開まで進めるよう指示。未公開。
