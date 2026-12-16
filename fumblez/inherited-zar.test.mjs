@@ -45,3 +45,23 @@ test('v19 guided ZAR awakening names the donor and recipient, with final-unit re
  const lesson=specialGuideLesson({type:'patch',patch:'zar',awakened:true,trigger:'white:0',unit:'white:2',hpAdded:1000},new Set(['attack-basics']),id=>id==='white:0'?'装備機':'指定機',19);
  assert.equal(lesson[1],'ツァー発動！');assert.match(lesson[2],/装備機が倒され、指定機が覚醒/);assert.match(lesson[2],/HPが1000増え/);assert.match(lesson[2],/装備機が最後の1機でも、ZARが未発動なら指定した味方が復活/);
 });
+
+ test('v20 ZAR inherits modified initial machine SP, never ACCEL or patch bonuses; v19 remains unchanged',()=>{
+  assert.match(patchSummary('zar',20),/初期HP・初期SP/);
+  assert.match(patchDescription('zar',20),/改造済み初期SP/);
+  assert.doesNotMatch(patchSummary('zar',19),/初期SP/);
+  let awakened=0,priorAccel=0,revived=0;
+  for(let seed=1;seed<=180;seed++)for(const patches of [['zar','zar','zar','zar'],['zar','last_stand','barrier','booster']]){
+   const team=mk(patches);team[0].customization={hp:0,df:0,sp:2,attack:[-100,0,0]};
+   const opts={seed,blackAllowPatches:true,whiteAllowPatches:true,blackAllowCustomization:true,whiteAllowCustomization:true};
+   const m=simulate(team,team,{...opts,rulesVersion:20});assert.ok(m.winner);
+   let s=initialPlayback(m.configs,20);
+   for(const e of m.events){
+    if(e.awakened){const a=s.units[e.trigger],b=s.units[e.unit];assert.equal(e.spAdded,machineStats(a).sp);assert.equal(e.spAdded,machineStats(m.configs[a.id.split(':')[0]][Number(a.id.split(':')[1])]).sp);const expected=machineStats(b).sp+e.spAdded;if(a.accel>0||b.accel>0)priorAccel++;if(b.hp===0)revived++;s=applyFrame(s,{kind:'event',event:e});assert.equal(machineStats(s.units[e.unit]).sp,expected);assert.equal(s.units[e.unit].accel,0);assert.equal(s.units[e.unit].rage,0);awakened++;continue;}
+    s=applyFrame(s,e.type==='roll'?{kind:'dice',units:e.units,faces:e.raw,locked:e.raw.map(a=>a?.map(()=>true)??null),additional:e.additional,discarded:e.discarded}:{kind:'event',event:e});
+   }
+   for(const u of [...m.teams.black,...m.teams.white]){assert.equal(machineStats(s.units[u.id]).sp,machineStats(u).sp);assert.equal(s.units[u.id].hp,u.hp);}
+   const old=simulate(team,team,{...opts,rulesVersion:19});assert.ok(old.events.every(e=>e.spAdded===undefined));assert.ok([...old.teams.black,...old.teams.white].every(u=>u.inheritedMachineSP===undefined));
+  }
+  assert.ok(awakened&&priorAccel&&revived,JSON.stringify({awakened,priorAccel,revived}));
+ });

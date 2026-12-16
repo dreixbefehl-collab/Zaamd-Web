@@ -317,6 +317,14 @@ jobs:
             node --test fumblez/inherited-zar.test.mjs
             needs_worker=no
           fi
+          # r58: ZAR initial SP inheritance, v20; compatible assets first.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "9cbe2d55e3b15745fd2c9ba622dca9dc6d2ee289" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261216-r58' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(arena-entry|card-access|engine|inherited-zar\.test|playback|reference|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node rear-line-release-config.test.mjs
+            node --test fumblez/inherited-zar.test.mjs
+            needs_worker=no
+          fi
           if [ "$needs_worker" = yes ]; then
             ready=no
             for i in $(seq 1 60); do

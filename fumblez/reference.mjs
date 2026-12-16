@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r57';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r57';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r58';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r58';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方のHPに装備機の初期HPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=20&&id==='zar'?'装備機が倒されると、指定した味方に装備機の初期HP・初期SPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方のHPに装備機の初期HPを加算。指定した味方は装備機のパイロット能力を継承し、撃破済みなら復活する。チームで1戦1回。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
@@ -182,7 +182,7 @@ export function specialGuideLesson(e,seen,name,rulesVersion){
   const label=PATCHES[e.patch]?.name??'パッチ';
   const intro=first?'パッチは機体の持ち物。パイロットとは別の効果を追加できるよ。':'';
   const effect=e.patch==='reboot'&&rulesVersion>=14?'6が出るとサイコロを振り直せる！ 1戦2回まで。':patchSummary(e.patch,rulesVersion);
-  if(rulesVersion>=19&&e.patch==='zar'&&e.awakened)return [id,'ツァー発動！',intro+name(e.trigger)+'が倒され、'+name(e.unit)+'が覚醒！ HPが'+e.hpAdded+'増え、ツァー装備機の位置へ移動するよ。装備機が最後の1機でも、ZARが未発動なら指定した味方が復活するよ。'];
+  if(rulesVersion>=19&&e.patch==='zar'&&e.awakened)return [id,'ツァー発動！',intro+name(e.trigger)+'が倒され、'+name(e.unit)+'が覚醒！ HPが'+e.hpAdded+'増え'+(Number.isInteger(e.spAdded)?'、機体SPが'+e.spAdded+'増え':'')+'、ツァー装備機の位置へ移動するよ。装備機が最後の1機でも、ZARが未発動なら指定した味方が復活するよ。'];
   return [id,'パッチ発動！',intro+'今は'+name(e.unit)+'の'+label+'が発動。'+effect];
  }
  const pilot=ALL_PILOT_NAMES[e.pilot]??'パイロット';

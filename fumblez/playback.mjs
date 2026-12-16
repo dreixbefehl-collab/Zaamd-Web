@@ -1,5 +1,5 @@
 // Shared CPU BATTLE / ARENA playback. Never changes authoritative combat events.
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261216-r57';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,seededRandom,priority,machineStats} from './engine.mjs?v=20261216-r58';
 export const PIPS = Object.freeze({
  1:[[50,50]],2:[[27,27],[73,73]],3:[[27,27],[50,50],[73,73]],
  4:[[27,27],[73,27],[27,73],[73,73]],
@@ -124,7 +124,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':if(e.awakened){const units=update(e.unit,{hp:e.hp,destroyed:false,zar:true,awakened:true,...(Array.isArray(e.inheritedPatches)?{inheritedPatches:e.inheritedPatches.slice()}:{}),form:1,lostForms:[],accel:0,rage:0,berserk:!!e.berserkStarted,inherited:e.inherited,inheritedSource:e.inheritedSource,zarSp:0,zarAttack:0,...(Number.isInteger(e.toSlot)?{slot:e.toSlot}:{})});if(Number.isInteger(e.fromSlot))units[e.trigger]={...units[e.trigger],slot:e.fromSlot};return {...next,units,highlight:e.unit};}return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:e.lostForms?.slice()??[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':if(e.awakened){const units=update(e.unit,{hp:e.hp,destroyed:false,zar:true,awakened:true,...(Array.isArray(e.inheritedPatches)?{inheritedPatches:e.inheritedPatches.slice()}:{}),form:1,lostForms:[],accel:0,rage:0,berserk:!!e.berserkStarted,inherited:e.inherited,inheritedSource:e.inheritedSource,zarSp:0,zarAttack:0,...(Number.isInteger(e.spAdded)?{inheritedMachineSP:e.spAdded}:{}),...(Number.isInteger(e.toSlot)?{slot:e.toSlot}:{})});if(Number.isInteger(e.fromSlot))units[e.trigger]={...units[e.trigger],slot:e.fromSlot};return {...next,units,highlight:e.unit};}return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:e.lostForms?.slice()??[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'rage-gain':
  case 'rage-spend':return {...next,units:update(e.unit,{rage:e.rage}),highlight:e.unit};
  case 'accel':return {...next,units:update(e.unit,{accel:e.accel}),highlight:e.unit};
