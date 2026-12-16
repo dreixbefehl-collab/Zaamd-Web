@@ -284,7 +284,7 @@ export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPil
     if(target!==null&&(!Array.isArray(target)||target.length!==4||new Set(target).size!==4||target.some(n=>!Number.isInteger(n)||n<0||n>3)))throw Error('invalid target priority');
     if(s.customization!=null&&(rulesVersion<CUSTOM_RULES_VERSION||!allowCustomization||s.machine==null))throw Error('invalid_customization');
     const customization=normalizeCustomization(machine,s.customization,rulesVersion);
-    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),...(s.patch?{patch:s.patch}:{}),...(rulesVersion>=17&&s.patch==='zar'?{zarTarget:normalizeZarTarget(s.zarTarget,i)}:{}),...(rulesVersion>=17&&machine==='knight'?{formOrder:rulesVersion>=21?normalizeKnightPriority(s.formOrder,s.forms,rng):normalizeFormOrder(s.formOrder,s.forms,rng)}:{}),
+    return {machine,pilot,target:target?.slice()??null,...(customization?{customization}:{}),...(s.patch?{patch:s.patch}:{}),...(rulesVersion>=17&&s.patch==='zar'?{zarTarget:normalizeZarTarget(s.zarTarget,i)}:{}),...(rulesVersion>=17&&machine==='knight'?{formOrder:rulesVersion>=21?normalizeKnightPriority(s.formOrder,s.forms,s.machine==null?rng:null):normalizeFormOrder(s.formOrder,s.forms,rng)}:{}),
       ...(machine==='knight'?{forms:allocation(s.forms,rng),formDice:Array.from({length:3},(_,j)=>allocation(s.formDice?.[j],rng))}:{dice:allocation(s.dice,rng)})};
   });
 }

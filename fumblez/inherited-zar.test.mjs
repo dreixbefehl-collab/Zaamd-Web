@@ -108,3 +108,5 @@ test('v21 hit dice thresholds and BOOSTER uses both nine, preserve old rules',()
  assert.match(JSON.stringify(ruleSections(21)),/差7以上なら9個/);assert.match(patchDescription('booster',21),/1戦2回まで/);
  assert.doesNotMatch(JSON.stringify(ruleSections(21)),/2回目6個/);
 });
+
+test('v21 manually chosen knight defaults to the same priority shown in editor',()=>{const team=mk([null,null,null,null]).map(({patch,...u})=>u);team[0].machine='knight';for(let seed=1;seed<=12;seed++){const m=simulate(team,team,{seed,rulesVersion:21});assert.deepEqual(m.configs.white[0].formOrder,[2,3,1]);assert.deepEqual(m.configs.black[0].formOrder,[2,3,1]);}});
