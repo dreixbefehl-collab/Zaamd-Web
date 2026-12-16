@@ -1,4 +1,6 @@
 
+- 2026-12-16 20:50 JST r62/v23本番公開完了。main f47b57b7facf183ac1f0dd0a7e7ebada8ec7dc03 と一致。CI49784494455全6有効job成功、Pages49789203985、Mission05 49789204108、Worker49789204084（deploy153392110080/account-smoke153394318088）全成功。実ログ70資産SHA-256/MIME/CORS一致、Cloudflare version 7a41db99-a2c5-4655-bd8b-1c8314311d2d、20:50:23実ブラウザr62/flag18成功、20:50:41 account-smoke成功。CPU比較320戦256勝64敗（80%）、両編成読込とモバイル回帰テスト合格。ARENA0.5×維持。ユーザー実機プレイ確認は別。本件公開タスク完了。
+
 - 2026-12-16 20:46 JST r62/v23最新候補 f47b57b7facf183ac1f0dd0a7e7ebada8ec7dc03 のCI49784494455全6有効job成功、エンジン144/144、320戦256勝64敗、browser/worker/expansion-worker/site-volume/sound成功。main旧SHA a74b8ae6754bde638bda1d13095a21615d4fd91d 一致、ahead4/behind0を照合しexpected_sha付き非forceでmain更新成功。公開処理開始。Pages/Worker/Mission05/account-smokeと70資産SHA-256/MIME/CORS・r62/flag18実ブラウザ確認まで完了扱い禁止。ARENA0.5×維持。
 
 - 2026-12-16 r62最新候補 f47b57b7facf183ac1f0dd0a7e7ebada8ec7dc03 (tree 691cf0bc9aebcecba176911385edf8bcb5f61654)。旧候補6762a9cのエンジン144/144、CPU比較320戦256勝64敗（80%）成功。新ブランチでsite-volume/expansion-workerがskipされていたため全6有効jobの条件を修正。戦闘・UIコード変更なし。CI [{"id":49784494455,"status":"in_progress","conclusion":null}]。最新全6有効job成功・旧main a74b8ae6754bde638bda1d13095a21615d4fd91d一致・behind0を条件にexpected_sha付き非forceで更新。Pages/Worker/Mission05/account-smoke・70資産SHA-256/MIME/CORS・r62/flag18実ブラウザ確認まで未完了。ARENA0.5×維持。ユーザー追加応答不要で公開継続。
