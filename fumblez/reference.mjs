@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r59';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r59';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r60';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r60';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -135,7 +135,7 @@ export function ruleSections(rulesVersion=1){
    ['ダメージ・回復',[
     '通常攻撃が命中すると、通常ダイスの個数に対応する攻撃値にCriticalや能力などの補正を足し、相手のDFを引いた分だけHPを減らす（最低0）。',
     'パイロット能力による直接ダメージはDFを無視する。HPは初期値を超えて回復できる。']],
-   [rulesVersion>=21?'騎の変形':'騎の変形とFORM BREAK',rulesVersion>=21?['騎は攻撃・防御を問わず、交戦開始時に相手の表示SPと自分の表示SPを比較する。自分が上なら弐式・参式、同じか下なら壱式。DF差による命中補正や一時的な命中補正は含めない。','編成では弐式優先か参式優先を選ぶ。弐式・参式はどちらも必ず使用候補になり、同じ形態を連続使用できない。直前が壱式なら優先形態、弐式なら参式、参式なら弐式を選ぶ。','形態は壊れない。あいこや追加ロールの間は同じ形態を維持し、次の交戦で再判定する。ZARで覚醒した騎は壱式に戻る。']:rulesVersion>=17?['騎は壱式・弐式・参式の使用順を編成で設定できる。弐式・参式は0（不使用）にもできる。','弐式・参式は各1回の交戦で使い切る。攻撃・被弾のどちらでも消費し、あいこや追加ロールでは同じ形態を維持する。指定順の終了後は壱式で戦う。','ツァーで覚醒すると変形順と使用権が復活する。']:rulesVersion>=16?[...old[6][1].map(p=>p.replace('試合終了まで使用不能','通常は試合終了まで使用不能')),'ZARで覚醒した騎は弐式・参式が復活し、編成時の変形配分に戻る。']:old[6][1]],
+   [rulesVersion>=21?'騎の変形':'騎の変形とFORM BREAK',rulesVersion>=21?[rulesVersion>=22?'騎は攻撃・防御を問わず、交戦開始時に命中判定と同じ実効SPを比較する。DF差・能力によるSP補正を含め、自分が上なら弐式・参式、同じか下なら壱式。':'騎は攻撃・防御を問わず、交戦開始時に相手の表示SPと自分の表示SPを比較する。自分が上なら弐式・参式、同じか下なら壱式。DF差による命中補正や一時的な命中補正は含めない。','編成では弐式優先か参式優先を選ぶ。弐式・参式はどちらも必ず使用候補になり、同じ形態を連続使用できない。直前が壱式なら優先形態、弐式なら参式、参式なら弐式を選ぶ。','形態は壊れない。あいこや追加ロールの間は同じ形態を維持し、次の交戦で再判定する。ZARで覚醒した騎は壱式に戻る。']:rulesVersion>=17?['騎は壱式・弐式・参式の使用順を編成で設定できる。弐式・参式は0（不使用）にもできる。','弐式・参式は各1回の交戦で使い切る。攻撃・被弾のどちらでも消費し、あいこや追加ロールでは同じ形態を維持する。指定順の終了後は壱式で戦う。','ツァーで覚醒すると変形順と使用権が復活する。']:rulesVersion>=16?[...old[6][1].map(p=>p.replace('試合終了まで使用不能','通常は試合終了まで使用不能')),'ZARで覚醒した騎は弐式・参式が復活し、編成時の変形配分に戻る。']:old[6][1]],
    ['ゲームモード',[
     'CPU BATTLEは練習用。自分とCPUの両方の編成を自由に設定できる。報酬はない。',
     'WIN STREAKは連勝に挑むモード。毎回ランダムなCPUと戦い、連勝中は編成とルールを固定する。編成を変えると連勝終了。5連勝ごとに5 CHIPを終了時にまとめて獲得する。',

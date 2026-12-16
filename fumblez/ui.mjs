@@ -1,21 +1,21 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261216-r59';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261216-r59';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261216-r59';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261216-r59';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261216-r59';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261216-r59';
+import {normalizeDraft} from './arena-entry.mjs?v=20261216-r60';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261216-r60';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261216-r60';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261216-r60';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261216-r60';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261216-r60';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16'].includes(document.body.dataset.fumblezCpuCustomization);
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='16'?21:document.body.dataset.fumblezCpuCustomization==='15'?20:document.body.dataset.fumblezCpuCustomization==='14'?19:document.body.dataset.fumblezCpuCustomization==='13'?18:document.body.dataset.fumblezCpuCustomization==='12'?17:document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='17'?22:document.body.dataset.fumblezCpuCustomization==='16'?21:document.body.dataset.fumblezCpuCustomization==='15'?20:document.body.dataset.fumblezCpuCustomization==='14'?19:document.body.dataset.fumblezCpuCustomization==='13'?18:document.body.dataset.fumblezCpuCustomization==='12'?17:document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261216-r59';
+import {allowedCpuPilots} from './card-access.mjs?v=20261216-r60';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261216-r59';
+document.documentElement.dataset.fumblezUi='20261216-r60';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=2)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝のうち1種類だけ2機まで、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -155,7 +155,7 @@ function formOrderEditor(slot,write){
  if(editorRules()>=21){
   const wrap=el('div','alloc');let order=normalizeKnightPriority(slot.formOrder,slot.forms);
   wrap.append(field('騎：優先形態',select([['2','弐式優先'],['3','参式優先']],String(order[0]),v=>{slot.formOrder=normalizeKnightPriority([Number(v),1]);delete slot.forms;write();})));
-  wrap.append(el('small','custom-attack','相手よりSPが高い時は弐式・参式を交互に使用。相手以下なら壱式。'));return wrap;
+  wrap.append(el('small','custom-attack',editorRules()>=22?'実効SPが相手より高い時は弐式・参式を交互に使用。相手以下なら壱式。':'相手よりSPが高い時は弐式・参式を交互に使用。相手以下なら壱式。'));return wrap;
  }
  const names=['壱式','弐式','参式'],orders=[[1],[1,2],[2,1],[1,3],[3,1],[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]];
  const wrap=el('div','alloc');let current=null;try{current=slot.formOrder??(slot.forms?normalizeFormOrder(null,slot.forms):null);}catch{}
@@ -660,7 +660,7 @@ function guideBattleMoment(f){
  if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);if(seen.has('attack-basics')&&e.critical<=0)return null;const key=seen.has('attack-basics')?'critical':'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
  // Advanced events must never interrupt the basic dice/result/attack sequence.
  if(!seen.has('attack-basics'))return null;
- if(e.type==='form')return ['form','騎が変形した！',previewRules>=21?'騎は相手よりSPが高ければ弐式・参式、相手以下なら壱式になるよ。弐式・参式は交互に使う。':'騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
+ if(e.type==='form')return ['form','騎が変形した！',previewRules>=22?'騎はDF差などを含む実効SPが相手より高ければ弐式・参式、相手以下なら壱式になるよ。弐式・参式は交互に使う。':previewRules>=21?'騎は相手よりSPが高ければ弐式・参式、相手以下なら壱式になるよ。弐式・参式は交互に使う。':'騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
  if(e.type==='form-break'&&e.kind==='spent')return ['break','変形の使用終了！','弐式・参式は1回の交戦で使い切るよ。次は編成で決めた形態に進む。'];
  if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
  if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
@@ -1204,7 +1204,7 @@ function ruleDiagram(index){
    if(previewRules>=13&&previewRules<15){f=add('RAGE：怒りを次の攻撃へ');ruleFlow(f,'バーン50','自傷50','RAGE＋100');ruleFlow(f,'攻撃値300','RAGE＋100','攻撃値400');ruleNote(f,'通常攻撃でダメージを与えると全消費。回避・完全吸収・回復では減らない。');}
  }else if(index===6){
   if(previewRules>=21){
-   let f=add('SPで変形！');ruleFlow(f,'相手よりSPが高い','弐式・参式');ruleFlow(f,'相手以下のSP','壱式');ruleNote(f,'攻撃・防御のどちらでも、交戦開始時のSPで決まる。');
+   let f=add('SPで変形！');ruleFlow(f,previewRules>=22?'相手より実効SPが高い':'相手よりSPが高い','弐式・参式');ruleFlow(f,previewRules>=22?'相手以下の実効SP':'相手以下のSP','壱式');ruleNote(f,previewRules>=22?'攻撃・防御のどちらでも、DF差などを含む命中判定と同じ実効SPで決まる。':'攻撃・防御のどちらでも、交戦開始時のSPで決まる。');
    f=add('弐式優先の例');ruleFlow(f,'弐式','参式','弐式');ruleFlow(f,'弐式','壱式','弐式');ruleNote(f,'弐式・参式は同じ形態を連続使用できない。壱式を挟むと優先形態に戻る。形態は壊れない。');
   }else{
   let f=add(previewRules>=17?'変形順を決めよう':'戦闘参加時に形態を自動抽選');const row=el('div','rule-pair');for(let i=0;i<3;i++)row.append(ruleCard('machine','knight',i));f.append(row);ruleNote(f,previewRules>=17?'攻撃する時も、攻撃される時も指定順で変形。HPは引き継ぎ、あいこ中は維持。':'攻撃する時も、攻撃される時も抽選。HPは引き継ぎ、あいこ中は維持。');
@@ -1372,7 +1372,7 @@ function openDetailedRule(area){
     3:['お互いにダイスを1〜3個振って、どちらが攻撃するかを決める。'],
     4:['SPが高いと先に動ける。速い相手には攻撃が当たりにくい。'],
     5:['攻撃値から相手のDFを引いた分だけ、HPを減らす。'],
-    6:previewRules>=21?['相手よりSPが高いと弐式・参式、相手以下なら壱式。','弐式・参式は交互に使用。形態は壊れない。']:['騎は3つの形態を使い分ける。弐式・参式で通常攻撃のダメージを受けると壊れる。'],
+    6:previewRules>=22?['DF差などを含む実効SPが相手より高いと弐式・参式、相手以下なら壱式。','弐式・参式は交互に使用。形態は壊れない。']:previewRules>=21?['相手よりSPが高いと弐式・参式、相手以下なら壱式。','弐式・参式は交互に使用。形態は壊れない。']:['騎は3つの形態を使い分ける。弐式・参式で通常攻撃のダメージを受けると壊れる。'],
     7:['CPU BATTLE＝練習','WIN STREAK＝連勝に挑戦','TEAM EDIT＝ARENAへの出撃準備'],
     8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
     9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！'],

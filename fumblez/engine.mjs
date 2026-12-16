@@ -272,7 +272,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -486,7 +486,8 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     return true;
   };
   const roll=n=>Array.from({length:n},()=>1+Math.floor(rng()*6));
-  const form=(u,enemy)=>{if(u.drawForm){const next=rulesVersion>=21?knightCombatForm(machineStats(u).sp+accel(u)+speedDelta(u),machineStats(enemy).sp+accel(enemy)+speedDelta(enemy),u.form,u.formOrder[0]):v17?(u.formOrder[u.formIndex++]??1):u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
+  const combatSP=(u,v)=>{const sp=effectiveSP(u,v,df(u),df(v));return [sp[0]+accel(u)+bonusSP(u)+speedDelta(u)+hunterSP(u,v),sp[1]+accel(v)+bonusSP(v)+speedDelta(v)+hunterSP(v,u)];};
+  const form=(u,enemy)=>{if(u.drawForm){const sp=rulesVersion>=22?combatSP(u,enemy):null;const next=rulesVersion>=21?knightCombatForm(sp?sp[0]:machineStats(u).sp+accel(u)+speedDelta(u),sp?sp[1]:machineStats(enemy).sp+accel(enemy)+speedDelta(enemy),u.form,u.formOrder[0]):v17?(u.formOrder[u.formIndex++]??1):u.drawForm();if(next!==u.form){u.form=next;emit('form',{unit:u.id,form:next});}}};
   const draw=u=>u.draw[u.machine==='knight'?u.form-1:0]();
   const rollEffects=(pair,raw,bonus,additional=false,criticals=null)=>{
     const [a,b]=pair, present=raw.map(x=>x!==null);

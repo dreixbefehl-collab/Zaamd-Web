@@ -110,3 +110,20 @@ test('v21 hit dice thresholds and BOOSTER uses both nine, preserve old rules',()
 });
 
 test('v21 manually chosen knight defaults to the same priority shown in editor',()=>{const team=mk([null,null,null,null]).map(({patch,...u})=>u);team[0].machine='knight';for(let seed=1;seed<=12;seed++){const m=simulate(team,team,{seed,rulesVersion:21});assert.deepEqual(m.configs.white[0].formOrder,[2,3,1]);assert.deepEqual(m.configs.black[0].formOrder,[2,3,1]);}});
+
+
+test('v22 knight form uses the same effective SP as hit checks, including DF; v21 replay remains unchanged',()=>{
+ const mkSide=high=>['knight','guard','scholar','army'].map((machine,i)=>({machine,pilot:['bull','fan','arkin','emperor'][i],dice:[10,0,0],...(i===0?{formOrder:[2,1],formDice:[[10,0,0],[10,0,0],[10,0,0]],...(high?{customization:{hp:0,sp:0,df:50,attack:[-50,0,0]}}:{})}:{})}));
+ let confirmed=0;
+ for(let seed=1;seed<=40;seed++){
+  const opts={seed,blackAllowCustomization:true,whiteAllowCustomization:true};
+  for(const version of [21,22]){
+   const m=simulate(mkSide(false),mkSide(true),{...opts,rulesVersion:version});
+   const i=m.events.findIndex(e=>e.type==='duel');const duel=m.events[i];assert.equal(duel.attacker,'white:0');assert.equal(duel.defender,'black:0');
+   const end=m.events.findIndex((e,j)=>j>i&&e.type==='roll');const forms=m.events.slice(i,end).filter(e=>e.type==='form');
+   assert.deepEqual(forms.map(e=>[e.unit,e.form]),version===22?[['black:0',2]]:[]);
+   if(version===22){const next=m.events.findIndex((e,j)=>j>i&&e.type==='duel');const check=m.events.slice(i,next<0?undefined:next).find(e=>e.type==='sp-check');if(check){assert.deepEqual(check.sp,[3,4]);if(check.winner==='white:0'){assert.equal(check.extra,3);confirmed++;}}}
+  }
+ }
+ assert.ok(confirmed>0);assert.match(JSON.stringify(ruleSections(22)),/命中判定と同じ実効SP/);assert.match(JSON.stringify(ruleSections(21)),/DF差による命中補正や一時的な命中補正は含めない/);
+});
