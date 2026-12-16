@@ -96,7 +96,7 @@ jobs:
       - run: CHROME_BIN="$(command -v google-chrome)" node rear-line-watch-ui.test.mjs
 
   mission-replay-compat:
-    if: github.ref == 'refs/heads/fix/foreground-mission-compat' || github.ref == 'refs/heads/fix/mission-reward-linebreak'
+    if: github.ref == 'refs/heads/fix/foreground-mission-compat' || github.ref == 'refs/heads/fix/mission-reward-linebreak' || github.ref == 'refs/heads/fix/mission03-progressive-hints'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -105,6 +105,44 @@ jobs:
           node-version: '22'
       - run: node --test mission05.test.mjs mission05-exploration.test.mjs mission05-loss-only.test.mjs mission05-adversarial.test.mjs
       - run: node --test mission-growth.test.mjs mission-reward-config.test.mjs mission-reward-client.test.mjs player-mission-reward.test.mjs player-mission-service.test.mjs player-service.test.mjs
+      - name: Prepare shared BGM durations for release lifecycle tests
+        if: github.ref == 'refs/heads/fix/mission03-progressive-hints'
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node friend-bgm-build.mjs
+      - name: Test room lifecycle before publication
+        if: github.ref == 'refs/heads/fix/mission03-progressive-hints'
+        run: |
+          node friend-room.test.mjs
+          node friend-match.test.mjs
+          node friend-cpu.test.mjs
+          node friend-cpu-replay.test.mjs
+          node player-cpu-reward.test.mjs
+          node player-cpu-service.test.mjs
+          node player-cpu-win.test.mjs
+          node player-cpu-difficulties.test.mjs
+          node friend-battle.test.mjs
+          node --test friend-bgm-playlist.test.mjs
+          node player-account.test.mjs
+          node rear-line-preview.test.mjs
+          node rear-line-release-config.test.mjs
+          node mission05-learning-client.test.mjs
+          node player-service.test.mjs
+          node player-mission-reward.test.mjs
+          node player-mission-service.test.mjs
+          node mission-reward-config.test.mjs
+          node mission-reward-preview.test.mjs
+          node mission-reward-client.test.mjs
+          node mission-growth.test.mjs
+          node player-integration.test.mjs
+          node player-title.test.mjs
+          node --test fumblez/engine.test.mjs fumblez/expansion.test.mjs fumblez/streak-service.test.mjs fumblez/ordered-zar.test.mjs fumblez/front-target.test.mjs fumblez/inherited-zar.test.mjs
+          if grep -q '"ARENA_RELEASE_ENABLED": "1"' wrangler-live.jsonc; then
+            node --test arena-release.test.mjs arena-entry.test.mjs arena-broadcast.test.mjs arena-live-relay.test.mjs arena-start-notice.test.mjs arena-nice.test.mjs arena-expect.test.mjs arena-intro-page.test.mjs arena-lobby.test.mjs arena-live-page.test.mjs
+          fi
 
   expansion-worker:
     if: github.ref == 'refs/heads/feature/fumblez-booster-v15' || github.ref == 'refs/heads/fix/live-watch-real-time' || github.ref == 'refs/heads/fix/fumblez-remove-cpu-record' || github.ref == 'refs/heads/fix/fumblez-dice-guide' || github.ref == 'refs/heads/fix/fumblez-rulebook-order' || github.ref == 'refs/heads/fix/mission03-progressive-hints' || github.ref == 'refs/heads/fix/spectator-presentation-parity' || github.ref == 'refs/heads/feature/fumblez-tactical-cpu-v23' || github.ref == 'refs/heads/feature/fumblez-inherited-patches-v19' || github.ref == 'refs/heads/feature/fumblez-front-target-v18' || github.ref == 'refs/heads/feature/fumblez-ordered-zar-v17' || github.ref == 'refs/heads/feature/fumblez-zar-v16' || github.ref == 'refs/heads/feature/fumblez-party-guide' || github.ref == 'refs/heads/fix/fumblez-guide-first-battle' || github.ref == 'refs/heads/feature/first-play-notices' || github.ref == 'refs/heads/feature/fumblez-patches-v14' || github.ref == 'refs/heads/feature/fumblez-combat-v13' || github.ref == 'refs/heads/fix/fumblez-cpu-dice-diversity' || github.ref == 'refs/heads/feature/fumblez-zar-v11' || github.ref == 'refs/heads/feature/fumblez-berserker-v10' || github.ref == 'refs/heads/feature/fumblez-arena-timing' || github.ref == 'refs/heads/fix/fumblez-watch-profiles' || github.ref == 'refs/heads/feature/fumblez-cpu-customization' || github.ref == 'refs/heads/feature/expect-shop-payments' || github.ref == 'refs/heads/feature/fumblez-equipment-patches' || github.ref == 'refs/heads/feature/fumblez-customize' || github.ref == 'refs/heads/feature/fumblez-expansion' || github.ref == 'refs/heads/feature/fumblez-streak-rewards' || github.ref == 'refs/heads/fix/fumblez-cpu-card-access' || github.ref == 'refs/heads/fix/fumblez-royal-pairs' || github.ref == 'refs/heads/fix/bgm-playlist-continuity'
