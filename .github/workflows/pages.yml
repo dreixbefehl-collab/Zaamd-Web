@@ -326,7 +326,7 @@ jobs:
             needs_worker=no
           fi
           # r60: effective SP knight forms v22; compatible assets first.
-          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "3b1f4367e8e41695e169cbdc18570dabb520f413" ] &&
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "d3acb8fe92d5581d43de179634a3d63d131635de" ] &&
              [ -n "${changes:-}" ] && grep -q '20261216-r60' fumblez/ui.mjs &&
              ! printf '%s\n' "$changes" | grep -Evq '^(arena-release\.mjs|friend-worker\.js|fumblez-page\.mjs|fumblez-worker-local\.test\.mjs|rear-line-release-config\.test\.mjs|wrangler-live\.jsonc|fumblez/(arena-entry|card-access|engine|inherited-zar\.test|playback|reference|streak-service|ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
             node rear-line-release-config.test.mjs
