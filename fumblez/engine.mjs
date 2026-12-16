@@ -57,7 +57,7 @@ export const PATCHES=Object.freeze({
 export const patchIds=(rulesVersion=5)=>Object.keys(PATCHES).filter(id=>id!=='zar'||rulesVersion>=11);
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
 const PATCH_V14=Object.freeze({"combo":"連続有効打ごとに次の攻撃＋100（上限なし）。交戦で有効打を出せなければリセット","hunter":"HP200以下の敵の最低HP・上段優先。対象との交戦で攻撃＋150・実効SP＋10、交戦ごとにFumbleを1回振り直す","berserker":"HP300以下で暴走：攻撃＋250・SP＋5、攻撃対象ランダム。回復しても解除されない","revenge":"敵の通常攻撃で実際に減ったHPを蓄積し、次の有効打に全加算して消費","limit_break":"Criticalの出目1個につき追加攻撃＋150","barrier":"敵の通常攻撃・バーンを累計500まで吸収（自傷除外）","booster":"敵の通常追加ロールを初回9個、2回目6個に強制。双方装備時は実効SP・上段・白優先","last_stand":"1戦1回、致死ダメージで改造済み初期HPの半分（50単位切り上げ）で復活。撃破扱いなし","reboot":"Fumble時に1戦2回まで振り直す","avenger":"味方の撃破ごとに攻撃＋100・SP＋3・機体DF＋50（最大4段階、機体DF250まで）","zar":"自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋500・攻撃＋100・生贄の現在SPを加算（ACCEL・パッチ補正含む。実効SP補正を除く）・機体DF250、失った騎の形態は復活しない"});
-export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'撃破されると指定した別の味方が覚醒。装備機の改造済み初期HPの100％を残存HPに加算し、装備機のパイロット能力を継承。撃破済みならHP0から復活。覚醒先自身のパッチ（ZAR除外）と騎の変形使用権をリセット。他の味方は犠牲にならない。RAGE・ACCEL・コンボ等の蓄積はリセット。最後の1機では不発、チーム1戦1回。':rulesVersion>=17&&id==='zar'?'装備機が撃破されると指定した別の味方が覚醒。生存味方の残存HPを集約し、装備機のパイロット能力と他の全10パッチを獲得。騎の変形使用権復活。最後の1機では不発、チーム1戦1回。':rulesVersion>=16&&id==='zar'?PATCH_V14.zar.replace('失った騎の形態は復活しない','騎の全形態復活（元の変形配分に戻る）'):rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'撃破されると指定した別の味方が覚醒。装備機の改造済み初期HPの100％を残存HPに加算し、装備機のパイロット能力を継承。撃破済みならHP0から復活。覚醒先自身のパッチ（ZAR除外）と騎の変形使用権をリセット。覚醒機はツァー装備機の位置へ移動し、元の位置は空く。他の味方は犠牲にならない。RAGE・ACCEL・コンボ等の蓄積はリセット。最後の1機では不発、チーム1戦1回。':rulesVersion>=17&&id==='zar'?'装備機が撃破されると指定した別の味方が覚醒。生存味方の残存HPを集約し、装備機のパイロット能力と他の全10パッチを獲得。騎の変形使用権復活。最後の1機では不発、チーム1戦1回。':rulesVersion>=16&&id==='zar'?PATCH_V14.zar.replace('失った騎の形態は復活しない','騎の全形態復活（元の変形配分に戻る）'):rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -418,17 +418,20 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
           const target=teams[to.side][normalizeZarTarget(to.zarTarget,to.slot)];
           const sacrificed=rulesVersion>=19?[]:teams[to.side].filter(x=>x!==target&&alive(x));
           const hpAdded=rulesVersion>=19?machineStats(to).hp:0;
+          const fromSlot=target.slot,toSlot=to.slot;
           const hp=target.hp+sacrificed.reduce((n,x)=>n+x.hp,0)+hpAdded;
           const inheritedPatches=rulesVersion>=19?restoredZarPatches(target):null;
           if(hp<=0)throw Error('invalid awakening hp');
           for(const ally of sacrificed){ally.hp=0;defeats.set(ally.id,defeats.get(ally.id)+1);}
           target.hp=hp;target.form=1;target.lostForms=[];target.formIndex=0;target.epoch++;target.rage=0;target.accel=0;
           Object.assign(ps(target),{awakened:true,used:false,revenge:0,combo:0,barrierRemaining:500,uses:0,hunterUsed:false,rebootUses:0,boosterUses:0,lastUsed:false,barrierUsed:false,berserk:hp<=300&&(inheritedPatches===null||inheritedPatches.includes('berserker')),...(inheritedPatches===null?{}:{inheritedPatches})});
+          // Keep identities and configured indices stable; only swap board positions.
+          if(rulesVersion>=19){target.slot=toSlot;to.slot=fromSlot;}
           const virtual={...target,id:to.id,pilot:to.pilot,get hp(){return target.hp;}};
           inherited.set(target.id,virtual);brokenInDuel.delete(target.id);
           // v19 has surviving neighbors: let syncTraam reconcile the real before/after aura.
           if(rulesVersion<19){traamBonus.delete(target.id);const source=traamSource(target);if(source)traamBonus.set(target.id,source);}
-          emit('patch',{unit:target.id,patch:'zar',zar:true,awakened:true,revived:true,hp,trigger:to.id,berserkStarted:hp<=300&&(inheritedPatches===null||inheritedPatches.includes('berserker')),...(inheritedPatches===null?{}:{inheritedPatches:inheritedPatches.slice(),hpAdded}),inherited:to.pilot,inheritedSource:to.id,form:1,lostForms:[],sacrificed:sacrificed.map(x=>x.id)});
+          emit('patch',{unit:target.id,patch:'zar',zar:true,awakened:true,revived:true,hp,trigger:to.id,berserkStarted:hp<=300&&(inheritedPatches===null||inheritedPatches.includes('berserker')),...(inheritedPatches===null?{}:{inheritedPatches:inheritedPatches.slice(),hpAdded,fromSlot,toSlot}),inherited:to.pilot,inheritedSource:to.id,form:1,lostForms:[],sacrificed:sacrificed.map(x=>x.id)});
           for(const ally of sacrificed)emit('destroy',{unit:ally.id,sacrifice:true});
         }
       }else if(!firstDefeat.has(to.side)){

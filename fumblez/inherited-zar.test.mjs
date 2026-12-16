@@ -23,14 +23,14 @@ test('v19 battles: transfer initial HP, retain allies, revive dead recipient, re
   assert.ok(m.winner);let state=initialPlayback(m.configs,19),active=new Map(),counts=new Map(),prior=new Map(),sides=new Set();
   for(const e of m.events){
    assert.ok(!e.sacrifice);
-   if(e.awakened){awakening++;const target=state.units[e.unit],trigger=state.units[e.trigger],side=e.unit.split(':')[0];assert.ok(!sides.has(side));sides.add(side);assert.equal(trigger.patch,'zar');assert.notEqual(e.unit,e.trigger);assert.equal(e.inherited,trigger.pilot);assert.equal(e.hpAdded,machineStats(trigger).hp);assert.equal(e.hp,target.hp+e.hpAdded);assert.deepEqual(e.sacrificed,[]);const expected=restoredZarPatches(target);assert.deepEqual(e.inheritedPatches,expected);if(!expected.length)empty++;if(target.hp===0)revived++;else living++;if(Object.values(state.units).some(u=>u.id!==e.unit&&u.id!==e.trigger&&u.id.startsWith(side+':')&&u.hp>0))retained++;if(prior.get(e.unit))priorSpent++;active.set(e.unit,expected);counts.set(e.unit,0);}
+   if(e.awakened){awakening++;const target=state.units[e.unit],trigger=state.units[e.trigger],side=e.unit.split(':')[0];assert.ok(!sides.has(side));sides.add(side);assert.equal(trigger.patch,'zar');assert.notEqual(e.unit,e.trigger);assert.equal(e.inherited,trigger.pilot);assert.equal(e.hpAdded,machineStats(trigger).hp);assert.equal(e.hp,target.hp+e.hpAdded);assert.deepEqual(e.sacrificed,[]);assert.equal(e.fromSlot,target.slot);assert.equal(e.toSlot,trigger.slot);const expected=restoredZarPatches(target);assert.deepEqual(e.inheritedPatches,expected);if(!expected.length)empty++;if(target.hp===0)revived++;else living++;if(Object.values(state.units).some(u=>u.id!==e.unit&&u.id!==e.trigger&&u.id.startsWith(side+':')&&u.hp>0))retained++;if(prior.get(e.unit))priorSpent++;active.set(e.unit,expected);counts.set(e.unit,0);}
    else if(e.type==='patch'&&e.patch==='booster'&&e.forcedExtra!==undefined){if(active.has(e.unit)){const n=counts.get(e.unit);assert.ok(n<2);assert.equal(e.forcedExtra,n===0?9:6);counts.set(e.unit,n+1);boosts++;}else prior.set(e.unit,true);}
    if(e.type==='patch'&&!e.awakened&&active.has(e.unit)&&e.patch!=='zar')assert.ok(active.get(e.unit).includes(e.patch),JSON.stringify(e));
    if(e.type==='roll'){state=applyFrame(state,{kind:'dice',units:e.units,faces:e.raw,locked:e.raw.map(a=>a?.map(()=>true)??null),additional:e.additional,discarded:e.discarded});continue;}
    state=applyFrame(state,{kind:'event',event:e});
-   if(e.awakened)assert.deepEqual(state.units[e.unit].inheritedPatches,e.inheritedPatches);
+   if(e.awakened){assert.deepEqual(state.units[e.unit].inheritedPatches,e.inheritedPatches);assert.equal(state.units[e.unit].slot,e.toSlot);assert.equal(state.units[e.trigger].slot,e.fromSlot);const side=e.unit.split(':')[0];assert.equal(new Set(Object.values(state.units).filter(u=>u.id.startsWith(side+':')).map(u=>u.slot)).size,4);}
   }
-  for(const u of [...m.teams.black,...m.teams.white])assert.equal(state.units[u.id].hp,u.hp);
+  for(const u of [...m.teams.black,...m.teams.white]){assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].slot,u.slot);}
  }
  assert.ok(awakening&&empty&&revived&&living&&boosts&&priorSpent&&retained,JSON.stringify({awakening,empty,revived,living,boosts,priorSpent,retained}));
 });

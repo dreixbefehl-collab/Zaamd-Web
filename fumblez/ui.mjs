@@ -350,7 +350,7 @@ const patchNotices=new Map();
 const LOCAL_PATCH_HOLD_MS=1050;
 function localFrameDelay(frame,speed=battleSpeed()){const fixed=frame.event?.type==='patch'?LOCAL_PATCH_HOLD_MS:FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
-function patchDetail(e){return e.zar?(e.hpAdded!==undefined?'覚醒！ HP ＋'+e.hpAdded+' / HP '+e.hp:'神はただ一人。 HP '+e.hp+' 完全復活')+(e.sacrificeSP!==undefined?' / SP ＋'+e.sacrificeSP:'')+(Array.isArray(e.inheritedPatches)?' / パッチ回復：'+(e.inheritedPatches.map(id=>PATCHES[id].name).join('・')||'なし'):''):e.berserkStarted?'暴走！ 攻撃＋'+e.attack+' / SP＋'+e.sp:e.forcedExtra!==undefined?'追加ロール '+e.forcedExtra+'個強制':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
+function patchDetail(e){return e.zar?(e.hpAdded!==undefined?'覚醒！ HP ＋'+e.hpAdded+' / HP '+e.hp+(Number.isInteger(e.toSlot)?' / POSITION '+(e.toSlot+1):''):'神はただ一人。 HP '+e.hp+' 完全復活')+(e.sacrificeSP!==undefined?' / SP ＋'+e.sacrificeSP:'')+(Array.isArray(e.inheritedPatches)?' / パッチ回復：'+(e.inheritedPatches.map(id=>PATCHES[id].name).join('・')||'なし'):''):e.berserkStarted?'暴走！ 攻撃＋'+e.attack+' / SP＋'+e.sp:e.forcedExtra!==undefined?'追加ロール '+e.forcedExtra+'個強制':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
 const checkpointKey='fumblez.streak.checkpoint.v1';
 function saveCheckpoint(){if(!playbackMatchId)return;try{localStorage.setItem(checkpointKey,JSON.stringify({id:playbackMatchId,cursor:playbackCursor,reduced:playbackReduced,version:PRESENTATION_VERSION}));}catch{}}
@@ -397,6 +397,7 @@ function renderCards(frame){
  for(const u of Object.values(state.units)){
   for(const kind of ['pilot','machine']){
    const c=cells.get(u.id+':'+kind);
+   if(Number.isInteger(u.slot)){c.cell.style.gridRow=String(u.slot+1);c.cell.style.gridColumn=String(u.id.startsWith('black:')?(kind==='pilot'?1:2):(kind==='machine'?3:4));}
    const page=kind==='pilot'?PILOT_PAGES[u.pilot]:MACHINE_PAGES[u.machine][u.machine==='knight'?u.form-1:0];
    const name=kind==='pilot'?P[u.pilot]:M[u.machine]+(u.machine==='knight'?'・'+formNames[u.form-1]:'')+(u.customization?' CUSTOM':'');
    if(c.page!==page){c.page=page;c.img.alt=name;c.img.hidden=false;c.missing.hidden=true;c.img.src=cardPath(page);}
@@ -448,7 +449,7 @@ function renderCards(frame){
     const damage=e?.type==='damage'&&e.to===u.id,revived=e?.type==='patch'&&e.revived&&e.unit===u.id,healing=(e?.type==='heal'&&e.unit===u.id)||revived;
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
-    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?e.hp:e.amount);
+    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?(e.hpAdded??e.hp):e.amount);
     c.hp.textContent=shown?'HP '+u.hp:'　';c.combatInfo.hidden=!state.modern||!shown||u.destroyed;c.combatInfo.textContent='SP '+displayedSpeed(state,u.id)+'　RAGE '+(u.rage??0);c.combatInfo.dataset.charged=String((u.rage??0)>0);c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }

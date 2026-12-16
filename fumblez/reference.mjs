@@ -38,7 +38,7 @@ const PATCH_SUMMARY_V14=Object.freeze({
  avenger:'味方が倒されるたびに攻撃＋100・SP＋3・DF＋50！',
  zar:'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。'
 });
-export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'指定した味方が覚醒！ 装備機の改造済み初期HPを丸ごと加算し、パイロット能力を継承。撃破済みでも復活し、自身のパッチ・変形も回復。味方の犠牲なし。最後の1機では不発。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
+export const patchSummary=(id,rulesVersion=5)=>rulesVersion>=19&&id==='zar'?'指定した味方が覚醒！ 装備機の改造済み初期HPを丸ごと加算し、パイロット能力を継承。撃破済みでも復活し、自身のパッチ・変形も回復。装備機がいた位置に移動。味方の犠牲なし。最後の1機では不発。':rulesVersion>=17&&id==='zar'?'倒された時、指定した味方1機に残存HP・自分のパイロット能力・全10パッチを集約！ 最後の1機では不発。':rulesVersion>=16&&id==='zar'?'味方の中で最初に倒されると、味方1機を犠牲にその力を受け継いで復活！ 初期HP＋500。騎の壊れた形態も復活。':rulesVersion>=15&&id==='booster'?'ダイス勝負に負けても逆転のチャンス！ 敵に追加ダイスを初回9個、2回目6個振らせる。':rulesVersion>=14?(PATCH_SUMMARY_V14[id]??patchDescription(id,rulesVersion)):patchDescription(id,rulesVersion);
 export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp';
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){

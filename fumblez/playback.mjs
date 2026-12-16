@@ -34,15 +34,17 @@ export function* openingFrames({reducedMotion=false,version=1}={}){
 }
 export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}) {
  const rng=seededRandom(visualSeed),slow=cinematicVersion(version),hold=n=>reducedMotion?0:n;
+ const positions=new Map();
  for(const event of match.events){
   if(event.type!=='roll'){
+   if(event.awakened&&Number.isInteger(event.toSlot)){positions.set(event.unit,event.toSlot);positions.set(event.trigger,event.fromSlot);}
    if(slow&&event.type==='damage'&&!reducedMotion)yield {kind:'impact',event,duration:500};
    yield {kind:'event',event,impactPlayed:slow&&event.type==='damage'&&!reducedMotion,duration:hold((slow?cinematic:legacy)[event.type]??0)};continue;
   }
   const raw=event.raw;
   const participants=event.units.map(id=>{
    const [side,slot]=id.split(':');
-   return {...match.configs[side][Number(slot)],side,slot:Number(slot)};
+   return {...match.configs[side][Number(slot)],side,slot:positions.get(id)??Number(slot)};
   });
   const order=raw.map((row,i)=>row&&(!event.rerolled||event.rerolled.includes(i))?i:null).filter(i=>i!==null).sort((a,b)=>priority(participants[a],participants[b]));
   const offsets=[],step=slow?750:150,tick=slow?100:50;
@@ -66,7 +68,7 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
 }
 export function initialPlayback(configs,rulesVersion=1) {
  const units={};
- for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,hp:machineStats(c).hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
+ for(const side of ['black','white'])configs[side].forEach((c,i)=>{const id=side+':'+i;units[id]={...c,id,...(rulesVersion>=19?{slot:i}:{}),hp:machineStats(c).hp+(configs[side].some((u,j)=>Math.abs(i-j)<=1&&u.pilot==='traam')?50:0),form:1,lostForms:[],destroyed:false};});
  return {units,...(rulesVersion>=13?{modern:true}:{}),...(rulesVersion>=14?{v14:true}:{}),dice:null,duel:null,attackPair:null,lastAttack:null,combatStats:null,highlight:null,phase:'ready',winner:null,unresolved:null};
 }
 // Current action-order speed; pair-specific DF/pilot/temporary boosts are shown separately.
@@ -122,7 +124,7 @@ export function applyFrame(state,frame) {
    if(old){const bonus=old.carry+ones(faces[i],dice.locked[i])*50;combatStats[e.target]={...old,bonus,atk:old.base+bonus};}
    return {...next,combatStats,dice:{...dice,faces},highlight:e.source};
   }
-  case 'patch':if(e.awakened)return {...next,units:update(e.unit,{hp:e.hp,destroyed:false,zar:true,awakened:true,...(Array.isArray(e.inheritedPatches)?{inheritedPatches:e.inheritedPatches.slice()}:{}),form:1,lostForms:[],accel:0,rage:0,berserk:!!e.berserkStarted,inherited:e.inherited,inheritedSource:e.inheritedSource,zarSp:0,zarAttack:0}),highlight:e.unit};return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:e.lostForms?.slice()??[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
+  case 'patch':if(e.awakened){const units=update(e.unit,{hp:e.hp,destroyed:false,zar:true,awakened:true,...(Array.isArray(e.inheritedPatches)?{inheritedPatches:e.inheritedPatches.slice()}:{}),form:1,lostForms:[],accel:0,rage:0,berserk:!!e.berserkStarted,inherited:e.inherited,inheritedSource:e.inheritedSource,zarSp:0,zarAttack:0,...(Number.isInteger(e.toSlot)?{slot:e.toSlot}:{})});if(Number.isInteger(e.fromSlot))units[e.trigger]={...units[e.trigger],slot:e.fromSlot};return {...next,units,highlight:e.unit};}return {...next,...(e.revived?{units:update(e.unit,{hp:e.hp,destroyed:false,...(e.zar?{zar:true,form:1,lostForms:e.lostForms?.slice()??[],...(Object.hasOwn(e,'inherited')?{inherited:e.inherited,inheritedSource:e.sacrificed?.[0]??null,zarSp:e.sp,zarAttack:e.attack,defeats:(state.units[e.unit].defeats??0)+1}:{})}: {})})}:e.berserkStarted?{units:update(e.unit,{berserk:true})}:{}),highlight:e.unit};
  case 'rage-gain':
  case 'rage-spend':return {...next,units:update(e.unit,{rage:e.rage}),highlight:e.unit};
  case 'accel':return {...next,units:update(e.unit,{accel:e.accel}),highlight:e.unit};
