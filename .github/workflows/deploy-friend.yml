@@ -145,6 +145,14 @@ jobs:
             done
             test "$verified" = yes
           fi
+      - name: Verify live shared spectator effects and portrait
+        run: |
+          verified=no
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error --max-time 15 'https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js?v=9' -o /tmp/zaamd-watch-effects.js && cmp -s battle-effects.js /tmp/zaamd-watch-effects.js && curl --fail --silent --show-error --max-time 15 'https://dreixbefehl-collab.github.io/Zaamd-Web/assets/pilots/attendant.webp' -o /tmp/zaamd-watch-portrait.webp && test -s /tmp/zaamd-watch-portrait.webp; then verified=yes; break; fi
+            sleep 10
+          done
+          test "$verified" = yes
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler-live.jsonc

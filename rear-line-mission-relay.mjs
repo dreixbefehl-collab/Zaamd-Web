@@ -60,7 +60,9 @@ export function sanitizeMissionBoard(s){
  if(!bounded(score.white,0,100)||!bounded(score.black,0,100))return null;
  if(s.result!==null&&s.result!==undefined&&!sides.has(s.result))return null;
  const revision=Number.isSafeInteger(s.revision)&&s.revision>=0?s.revision:null;
- return {cells,round:s.round,turn:s.turn,score,result:s.result??null,...(revision===null?{}:{revision,lastAction:publicWatchAction(s.lastAction,revision)})};
+ const stock=['white','black'].every(k=>Number.isSafeInteger(s.stock?.[k])&&bounded(s.stock[k],0,100))?{white:s.stock.white,black:s.stock.black}:null;
+ const display=s.display&&typeof s.display==='object'?Object.fromEntries(['white','black','status'].filter(k=>typeof s.display[k]==='string').map(k=>[k,s.display[k].slice(0,120)])):null;
+ return {cells,round:s.round,turn:s.turn,score,...(stock?{stock}:{}),...(display?{display}:{}),...(s.result&&typeof s.resultReason==='string'?{resultReason:s.resultReason.slice(0,120)}:{}),result:s.result??null,...(revision===null?{}:{revision,lastAction:publicWatchAction(s.lastAction,revision)})};
 }
 export function relayMissionBoard(ctx,ws,message){
  const a=attachment(ws);

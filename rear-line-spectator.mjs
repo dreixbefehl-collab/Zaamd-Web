@@ -19,7 +19,7 @@ export function watchCount(state,room,now){
  return new Set((Array.isArray(state?.leases)?state.leases:[]).filter(x=>x.id===room.spectatorId&&x.expiresAt>now).map(x=>x.actor)).size;
 }
 const safePiece=p=>p&&pieces.has(p.k)&&sides.includes(p.side)?{k:p.k,side:p.side,lv:Number.isInteger(p.lv)?p.lv:0,form:[1,2,3].includes(p.form)?p.form:1,...(sides.includes(p.original)?{original:p.original}:{})}:null;
-// Expose only the last committed public command, never legal actions, clocks or private indices.
+// Expose only the last committed public command, never legal actions, private indices, or raw server deadlines.
 export function publicWatchAction(a,revision){
  if(!a||a.revision!==revision||!Number.isSafeInteger(revision)||!sides.includes(a.side)||!['move','merge','melee','shoot','suppress','crush','burst','accelerate','deploy','revive','core_level','transform'].includes(a.kind))return null;
  const valid=n=>Number.isInteger(n)&&n>=0&&n<35;
@@ -33,7 +33,10 @@ export function watchSnapshot(room,now){
  const b=room.game.battle;
  if(!Array.isArray(b.cells)||b.cells.length!==35)return null;
  const score=Object.fromEntries(sides.map(s=>[s,Number.isFinite(b.score?.[s])?b.score[s]:0]));
- return {id:room.spectatorId,revision:b.revision,round:b.round,turn:b.turn,score,lastAction:publicWatchAction(b.lastAction,b.revision),cells:b.cells.map(cell=>Array.isArray(cell)?cell.slice(0,2).map(safePiece).filter(Boolean):[]),result:b.result&&sides.includes(b.result.winner)?{winner:b.result.winner,reason:typeof b.result.reason==='string'?b.result.reason.slice(0,60):''}:null,observedAt:now};
+ const stock=sides.every(side=>Number.isSafeInteger(b.stock?.[side])&&b.stock[side]>=0&&b.stock[side]<=100)?{white:b.stock.white,black:b.stock.black}:null;
+ const elapsed=b.result?0:Math.max(0,now-b.startedAt);
+ const timing=sides.every(side=>Number.isFinite(b.clock?.[side]))&&Number.isFinite(b.startedAt)&&Number.isFinite(b.deadline)?{white:Math.max(0,b.clock.white-(b.turn==='white'?elapsed:0)),black:Math.max(0,b.clock.black-(b.turn==='black'?elapsed:0)),turnRemaining:b.result?0:Math.max(0,b.deadline-now)}:null;
+ return {id:room.spectatorId,revision:b.revision,round:b.round,turn:b.turn,score,...(stock?{stock}:{}),...(timing?{timing}:{}),lastAction:publicWatchAction(b.lastAction,b.revision),cells:b.cells.map(cell=>Array.isArray(cell)?cell.slice(0,2).map(safePiece).filter(Boolean):[]),result:b.result&&sides.includes(b.result.winner)?{winner:b.result.winner,reason:typeof b.result.reason==='string'?b.result.reason.slice(0,60):''}:null,observedAt:now};
 }
 // Returns only an independent public watch ID for current matches, never a room code.
 export function watchTarget(rooms,actorId,now){
