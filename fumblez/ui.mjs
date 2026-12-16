@@ -1,7 +1,7 @@
 import {normalizeDraft} from './arena-entry.mjs?v=20261215-r53';
 import {createBattleSe,frameSounds} from './se.mjs?v=20261215-r53';
 import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261215-r53';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds} from './engine.mjs?v=20261215-r53';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,CUSTOM_DF_CAP,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeZarTarget} from './engine.mjs?v=20261215-r53';
 import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261215-r53';
 import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261215-r53';
 const $=id=>document.getElementById(id);
@@ -10,8 +10,8 @@ const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.bo
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11'].includes(document.body.dataset.fumblezCpuCustomization);
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11','12'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='12'?17:document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
@@ -128,7 +128,7 @@ seedCustomMemory('white',drafts.white);seedCustomMemory('black',drafts.black);
 function changeMachine(side,slot,id){
  if((slot.machine??'')===id)return;
  // Remembered settings are machine-specific, not position-specific.
- delete slot.customization;delete slot.patch;delete slot.dice;delete slot.forms;delete slot.formDice;
+ delete slot.customization;delete slot.patch;delete slot.dice;delete slot.forms;delete slot.formDice;delete slot.formOrder;delete slot.zarTarget;
  if(!id){delete slot.machine;return;}
  slot.machine=id;
  if(customizationEnabled&&side!=='black'&&customMemory[id])slot.customization=structuredClone(customMemory[id]);
@@ -320,13 +320,14 @@ function renderEditor(){
     if(s.patch&&PATCHES[s.patch])block.append(el('small','custom-attack',patchSummary(s.patch,editorRules())));
    }
   }
+  if(editorRules()>=17&&s.patch==='zar'){const opts=[0,1,2,3].filter(j=>j!==i).map(j=>[String(j),'POSITION '+(j+1)+(team[j].machine?' '+M[team[j].machine]: '')]);block.append(field('ツァー：覚醒する味方',select(opts,String(normalizeZarTarget(s.zarTarget,i)),v=>{s.zarTarget=Number(v);save();})));}
   if(s.pilot&&A[s.pilot])block.append(el('p',null,A[s.pilot]));
   const details=el('details');details.append(el('summary',null,'戦闘設定'));
   const targets=[['','RANDOM'],...permutations.map(p=>[p.join(','),p.map(n=>n+1).join(' → ')])];
   details.append(field('攻撃対象の優先順位',select(targets,s.target?.join(','),v=>{s.target=v?v.split(',').map(Number):null;save();})));
   if(s.machine!=='knight')details.append(allocationEditor('通常ダイス配分',s.dice,v=>{s.dice=v;rememberDice(editing,s,'dice',v);save();}));
   if(!s.machine||s.machine==='knight'){
-   details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;rememberDice(editing,s,'forms',v);save();},['壱式','弐式','参式']));
+   if(editorRules()>=17){const names=['壱式','弐式','参式'];const orders=[[1],[1,2],[2,1],[1,3],[3,1],[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]];let current=s.formOrder??(s.forms?normalizeFormOrder(null,s.forms):null);details.append(field('騎：変形順',select([['','RANDOM'],...orders.map(o=>[o.join(','),o.map(f=>names[f-1]).join(' → ')+' ／ '+[2,3].filter(f=>!o.includes(f)).map(f=>names[f-1]+' 0').join(' ')])],current?.join(','),v=>{if(v)s.formOrder=v.split(',').map(Number);else delete s.formOrder;delete s.forms;save();})));details.append(el('small','custom-attack','弐式・参式は各1交戦のみ。順番にない形態（0）は使わず、以降は壱式。'));}else details.append(allocationEditor('騎：形態配分',s.forms,v=>{s.forms=v;rememberDice(editing,s,'forms',v);save();},['壱式','弐式','参式']));
    ['壱式','弐式','参式'].forEach((name,j)=>details.append(allocationEditor(name+' ダイス配分',s.formDice?.[j],v=>{s.formDice??=[null,null,null];s.formDice[j]=v;rememberDice(editing,s,'form'+j,v);save();})));
   }
   block.append(details);$('slots').append(block);
@@ -510,7 +511,7 @@ function statusText(f){
  const e=f.event;
  switch(e.type){
  case 'duel':return 'ROUND '+e.round+(e.actions>1?'　連続行動 '+(e.step+1)+'/'+e.actions:'')+'　'+unitName(e.attacker)+' VS '+unitName(e.defender);
- case 'form-break':return 'FORM BREAK！！ '+unitName(e.unit)+'・'+formNames[e.lost-1]+' 使用不能';
+ case 'form-break':return (e.kind==='spent'?'FORM END！！ ':'FORM BREAK！！ ')+unitName(e.unit)+'・'+formNames[e.lost-1]+' 使用不能';
  case 'form-clash':return '双方変形解除・攻撃なし';
  case 'form':return unitName(e.unit)+'　'+formNames[e.form-1]+'へ変形';
  case 'conversion':return P[e.pilot]+'　'+e.from+' → '+e.to+(e.to===1?' Critical！！':e.to===6?' Fumble！！':'');
@@ -854,7 +855,8 @@ function streakDraftForStart(team){
  const cleaned=team.map(s=>{
   const out=structuredClone(s);
   if(out.machine==='knight')delete out.dice;
-  else if(out.machine){delete out.forms;delete out.formDice;}
+  else if(out.machine){delete out.forms;delete out.formDice;delete out.formOrder;}
+  if(out.patch!=='zar')delete out.zarTarget;
   return out;
  });
  for(const [i,s] of cleaned.entries()){
