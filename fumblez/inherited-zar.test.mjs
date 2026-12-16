@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {simulate,restoredZarPatches,patchDescription,machineStats} from './engine.mjs';
 import {initialPlayback,applyFrame,displayedSpeed} from './playback.mjs';
-import {ruleSections,patchSummary} from './reference.mjs';
+import {specialGuideLesson, ruleSections,patchSummary} from './reference.mjs';
 import {normalizeDraft} from './arena-entry.mjs';
 const mk=(patches)=>['general','king','emperor','guard'].map((machine,i)=>({machine,pilot:['fan','arkin','emperor','bull'][i],patch:patches[i],...(patches[i]==='zar'?{zarTarget:(i+1)%4}:{}),dice:[0,0,10]}));
 test('v19 transfer: recipient patch only; rules and four ZAR legal',()=>{
@@ -37,4 +37,9 @@ test('v19 battles: transfer initial HP, retain allies, revive dead recipient, re
   for(const u of [...m.teams.black,...m.teams.white]){assert.equal(state.units[u.id].hp,u.hp);assert.equal(state.units[u.id].slot,u.slot);}
  }
  assert.ok(awakening&&empty&&revived&&living&&boosts&&priorSpent&&retained&&lastRevived&&lastContinued,JSON.stringify({awakening,empty,revived,living,boosts,priorSpent,retained,lastRevived,lastContinued}));
+});
+
+test('v19 guided ZAR awakening names the donor and recipient, with final-unit revival',()=>{
+ const lesson=specialGuideLesson({type:'patch',patch:'zar',awakened:true,trigger:'white:0',unit:'white:2',hpAdded:1000},new Set(['attack-basics']),id=>id==='white:0'?'装備機':'指定機',19);
+ assert.equal(lesson[1],'ツァー発動！');assert.match(lesson[2],/装備機が倒され、指定機が覚醒/);assert.match(lesson[2],/HPが1000増え/);assert.match(lesson[2],/最後の1機でも未発動なら復活/);
 });
