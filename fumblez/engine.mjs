@@ -445,7 +445,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     }
     if(modern)syncTraam();
     if(expanded){
-      if(from.id===to.id)return true; // Self damage never triggers healing for damage to an opponent.
+      if(from.id===to.id||v17&&!alive(from))return true; // Self damage never triggers healing for damage to an opponent.
       for(const e of active(from).filter(u=>['emperor','codename1'].includes(pilotIdentity(u.pilot)))){
         emit('ability',{source:e.id,unit:from.id,pilot:e.pilot,interrupt:true});heal(from,pilotIdentity(e.pilot)==='emperor'?50:100,e);
       }
@@ -486,8 +486,10 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     const j=additional?null:judge(...values,rulesVersion);
     if(j)emit('judge',{units:pair.map(u=>u.id),...j});
     for(let i=0;i<2;i++)if(present[i]){const ones=count(values[i],1);bonus[i]+=ones*50;if(criticals)criticals[i]+=ones;}
+    const effectEpoch=awakenEpoch;
     const pending=pair.flatMap((u,i)=>active(u).map(source=>({source,i}))).sort((x,y)=>priority(x.source,y.source));
     for(const {source,i} of pending){
+      if(v17&&awakenEpoch!==effectEpoch)break;
       const u=pair[i],v=pair[1-i],own=values[i],other=values[1-i];
       if(!alive(u)||!alive(v)||!alive(source)||!active(u).includes(source))continue;
       const p=pilotIdentity(source.pilot);
@@ -495,6 +497,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
         const hit=p==='carly'&&other?.includes(6)||p==='anna_leen'&&own?.includes(6)||p==='lala'&&j?.sword;
         const kurHit=p==='kur'&&(own?.includes(1)||other?.includes(1));
         if(hit||kurHit){emit('ability',{source:source.id,unit:u.id,pilot:source.pilot});damage(u,v,hit?100:50,source,'ability');}
+        if(v17&&awakenEpoch!==effectEpoch)break;
         // Finish this card's remaining printed effects even if the opponent just died.
         if(own?.includes(6)&&alive(u)){emit('ability',{source:source.id,unit:u.id,pilot:source.pilot});damage(u,u,50,source,'ability');}
         continue;
