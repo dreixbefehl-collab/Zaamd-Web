@@ -1,4 +1,6 @@
 
+- 2026-12-16 続行：最終候補83994a7a232f07241f2c2214580c57bb2cf778b6、CI49752261016 engine実ログ137/137合格（新ZAR720戦・最終機復活・ガイド説明含む）。状況：engine:completed/success、worker:in_progress/null、browser:in_progress/null、sound:completed/success、site-volume:completed/success、expansion-worker:completed/success、mission-replay-compat:completed/skipped。main c2a3f38に対しahead9/behind0、20差分すべてr56 Pages先行許可条件内、Worker公開スモークr56/flag14、wrangler flag14照合。全有効job合格確認前はmainを変更しない。追加仕様変更なし。
+
 - 2026-12-16 ユーザー指示：ツァー関連記載を全体で新仕様に統一。bfa0f804のCI49751804634 engine136/136成功（ZAR720戦含む）、patchDescription/patchSummaryが詳細RULE・編成・SHOP・パッチ選択・編成ガイドで共通使用されることを照合。v19入門ガイド/戦闘開始・撃破ガイド/ルール図解に残っていた4機撃破勝利の旧表現を生存機全滅に統一（29747b66）、実戦ガイドのZAR発動で装備機と覚醒先を正しく区別してHP加算・位置移動・最後の1機復活を説明（942859a5）、回帰試験追加（最新83994a7a232f07241f2c2214580c57bb2cf778b6）。v1〜18の表示・エンジンは変更なし。最新候補のCI全有効job合格後のみ公開。main c2a3f38未変更、r56未公開。
 
 - 2026-12-16 続行：2ad23867のCI49751174466 engineは135/136、720戦の最終機復活・HP・再交戦・盤面/再生・1戦1回の実戦試験は合格（ok122）。失敗はRULEの勝敗説明の置換先が旧配列index1で実際はindex2だったため（ok121のみ不合格）。reference.mjsのみ修正し、v19ゲーム目的と詳細説明に復活処理後の勝敗確定を明記。最新候補bfa0f80454319192720b776740ea13907ffadc03、エンジンやゲーム性能に追加変更なし。旧v1〜18の説明は不変。最新CI結果未確認。main c2a3f38未変更・未公開。最新全有効job合格後にlease付き非force更新→Pages→Worker→r56/flag14本番確認。
