@@ -716,3 +716,20 @@ test('v23 tactical CPU commits a legal speed-aware plan before combat, with old 
  const old=simulate([],[],{seed:42,rulesVersion:22,blackAutoCustomize:true});
  assert.deepEqual(old,simulate([],[],{seed:42,rulesVersion:22,blackAutoCustomize:true}));
 });
+
+test('v23 tactical CPU beats the v22 generator in a mirrored seeded benchmark',async()=>{
+ const {completeTeam,enhanceCpuTeam,seededRandom,simulate}=await import('./engine.mjs');
+ let wins=0,losses=0,draws=0;
+ const options={rulesVersion:23,blackAllowCustomization:true,whiteAllowCustomization:true,blackAllowPatches:true,whiteAllowPatches:true};
+ for(let i=1;i<=160;i++){
+  const config=completeTeam([],seededRandom(i^0x12768),{rulesVersion:23});
+  const old=enhanceCpuTeam(config,[],seededRandom(i^0x3168),{rulesVersion:22});
+  const next=enhanceCpuTeam(config,[],seededRandom(i^0x3168),{rulesVersion:23});
+  for(const flip of [false,true]){
+   const result=simulate(flip?old:next,flip?next:old,{...options,seed:i^0x8511});
+   if(!result.winner)draws++;else if(result.winner===(flip?'white':'black'))wins++;else losses++;
+  }
+ }
+ console.log('TACTICAL_CPU_BENCHMARK',JSON.stringify({wins,losses,draws,matches:wins+losses+draws}));
+ assert.ok(wins>losses,'new CPU must beat old CPU in the mirrored benchmark');
+});
