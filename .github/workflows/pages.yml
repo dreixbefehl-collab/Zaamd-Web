@@ -340,6 +340,13 @@ jobs:
             node --test fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r64: notice reconnect and checkpoint-on-watch, compatible with previous Worker notice markup.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "52a9eff395ea33c045b1a24866f6f5ceba23b4c9" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261217-r64' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-start-notice(\.test)?\.mjs|fumblez/(ui|ui\.test|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test arena-start-notice.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           # Spectator presentation: stage backward-compatible shared assets first.
           if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "f47b57b7facf183ac1f0dd0a7e7ebada8ec7dc03" ] &&
              [ -n "${changes:-}" ] && grep -q 'battle-effects.js?v=9' rear-line-watch-page.mjs &&
