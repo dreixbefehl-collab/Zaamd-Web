@@ -23,3 +23,10 @@ test('admission pause does not disable access, accounting or running CPU work',(
  const slot={id:'running-match',kind:'CPU',startedAt:10};
  assert.deepEqual(advanceArenaSlot({},20,null,slot),slot);
 });
+
+test('v24 royal triples release switch preserves v23',async()=>{
+ const {fumblezRulesVersion}=await import('./arena-release.mjs');
+ const env={REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1'};
+ assert.equal(fumblezRulesVersion({...env,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'18'}),23);
+ assert.equal(fumblezRulesVersion({...env,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'19'}),24);
+});
