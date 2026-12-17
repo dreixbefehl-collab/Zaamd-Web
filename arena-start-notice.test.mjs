@@ -24,3 +24,22 @@ test('Fumblez broadcast notification exposes only public names and icons',()=>{
  publishArenaStart(ctx,{},1,{kind:'FUMBLEZ',id},match);publishArenaStart(ctx,{},1,{kind:'FUMBLEZ',id},match);
  assert.deepEqual(ws.messages,[{type:'arena-start',id,kind:'FUMBLEZ',players:{white:{name:'WHITE',icon:'knight'},black:{name:'BLACK',icon:'king'}}}]);
 });
+
+test('notice reconnects on foreground and bfcache restore without duplicate sockets or background polling',()=>{
+ const sockets=[],wEvents={},dEvents={},shown=[],keys=new Set();
+ class WS{constructor(url){this.url=url;sockets.push(this)}close(){this.closed=true}}
+ const element=()=>({style:{},append(){},setAttribute(){},remove(){}});
+ const document={hidden:false,addEventListener:(n,f)=>dEvents[n]=f,createElement:element,querySelector:()=>null,body:{append:n=>shown.push(n)}};
+ const window={addEventListener:(n,f)=>wEvents[n]=f};window.top=window;
+ const script=withArenaStartNotice('<body></body>').match(/<script>([\s\S]*?)<\/script>/)[1];
+ vm.runInNewContext(script,{window,document,location:{origin:'https://example.test',pathname:'/fumblez'},URL,WebSocket:WS,sessionStorage:{getItem:k=>keys.has(k)?'1':null,setItem:k=>keys.add(k)},setTimeout:()=>{}});
+ assert.equal(sockets.length,1);wEvents.pageshow();assert.equal(sockets.length,1);
+ document.hidden=true;dEvents.visibilitychange();assert.equal(sockets[0].closed,true);
+ document.hidden=false;dEvents.visibilitychange();wEvents.pageshow();assert.equal(sockets.length,2);
+ sockets[0].onclose();wEvents.pageshow();assert.equal(sockets.length,2);
+ const data=JSON.stringify({type:'arena-start',id:'12345678-1234-1234-1234-123456789abc',kind:'FUMBLEZ'});
+ sockets[0].onmessage({data});assert.equal(shown.length,0);sockets[1].onmessage({data});assert.equal(shown.length,1);
+ sockets[1].onmessage({data});assert.equal(shown.length,1);
+ wEvents.pagehide();assert.equal(sockets[1].closed,true);wEvents.pageshow();assert.equal(sockets.length,3);
+ sockets[2].onclose();wEvents.pageshow();assert.equal(sockets.length,3);
+});
