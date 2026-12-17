@@ -307,7 +307,7 @@ export function forcedAttackWinner(pair,broken){
  const a=broken.has(pair[0].id),b=broken.has(pair[1].id);
  return a&&b?null:a?1:b?0:undefined;
 }
-export const cardLimit=(key,id,rulesVersion=1)=>key==='machine'?(['soldier','guard'].includes(id)?3:rulesVersion>=2&&royalMachines.includes(id)?2:1):1;
+export const cardLimit=(key,id,rulesVersion=1)=>key==='machine'?(['soldier','guard'].includes(id)?3:rulesVersion>=2&&royalMachines.includes(id)?(rulesVersion>=24?3:2):1):1;
 export function validCardCounts(values,key,rulesVersion=1){
   const counts=new Map();
   for(const id of values){const identity=rulesVersion>=2&&key==='pilot'?pilotIdentity(id):id;const n=(counts.get(identity)??0)+1;if(n>cardLimit(key,id,rulesVersion))return false;counts.set(identity,n);}
@@ -326,7 +326,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
