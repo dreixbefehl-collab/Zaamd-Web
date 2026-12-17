@@ -7,8 +7,12 @@ export const streakKey=id=>'fumblez-streak-v1:'+id;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const empty=()=>({best:0,bestTeam:null,current:0,team:null,pending:null,last:null});
 export const streakReward=count=>Number.isSafeInteger(count)&&count>0?Math.floor(count/5)*5:0;
-const publicState=s=>({...(s.reward?{reward:s.reward}:{}),best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed,...(s.pending.rulesVersion>=2?{rulesVersion:s.pending.rulesVersion}:{}),...(s.pending.cpuAllowedPilots?{cpuAllowedPilots:s.pending.cpuAllowedPilots}:{}),...(s.pending.checkpoint?{checkpoint:s.pending.checkpoint}:{})}:null,last:s.last,...(s.team&&s.rulesVersion>=2?{rulesVersion:s.rulesVersion}:{}),...(s.bestRulesVersion>=2?{bestRulesVersion:s.bestRulesVersion}:{})});
+const publicState=s=>({...(s.lastOpponent?{lastOpponent:s.lastOpponent}:{}),...(s.reward?{reward:s.reward}:{}),best:s.best,bestTeam:s.bestTeam,current:s.current,team:s.team,pending:s.pending?{id:s.pending.id,seed:s.pending.seed,...(s.pending.rulesVersion>=2?{rulesVersion:s.pending.rulesVersion}:{}),...(s.pending.cpuAllowedPilots?{cpuAllowedPilots:s.pending.cpuAllowedPilots}:{}),...(s.pending.checkpoint?{checkpoint:s.pending.checkpoint}:{})}:null,last:s.last,...(s.team&&s.rulesVersion>=2?{rulesVersion:s.rulesVersion}:{}),...(s.bestRulesVersion>=2?{bestRulesVersion:s.bestRulesVersion}:{})});
 const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+function simulateStreak(team,seed,version,cpuAllowedPilots){
+ return simulate([],team,{seed,rulesVersion:version,blackAutoCustomize:version>=6,whiteAllowCustomization:version>=4,whiteAllowPatches:version>=5,...(cpuAllowedPilots?{blackAllowedPilots:cpuAllowedPilots}:{})});
+}
+const lossReview=(match,version,count)=>({rulesVersion:version,streak:count,black:structuredClone(match.configs.black),white:structuredClone(match.configs.white)});
 // Server commits a single pending opponent and outcome before revealing its seed.
 // A pending battle can only be resumed, settled once, or forfeited by ending the run.
 export async function streakRequest(tx,players,actor,input,now,{random=rand,id=()=>crypto.randomUUID(),rulesVersion=1,playerKey=null,requireClientVersion=false}={}){
@@ -53,6 +57,10 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
   if(s.last?.id===input.id&&typeof input.id==='string')return ok(state());
   if(!s.pending||input.id!==s.pending.id)return fail(409,'streak_match_missing');
   const {winner,id:matchId}=s.pending;
+  if(winner!=='white'){
+   const version=s.pending.rulesVersion??s.rulesVersion??1;
+   s.lastOpponent=s.pending.lossReview??lossReview(simulateStreak(s.team,s.pending.seed,version,s.pending.cpuAllowedPilots??s.cpuAllowedPilots),version,s.current);
+  }
   s.pending=null;s.last={id:matchId,winner};
   if(winner==='white'){
    s.current++;
@@ -73,8 +81,8 @@ export async function streakRequest(tx,players,actor,input,now,{random=rand,id=(
  // Freeze the card pool for the entire active streak. Only start chooses
  // the current release rules; next preserves the run's original version.
  const version=s.rulesVersion??1;
- const match=simulate([],s.team,{seed,rulesVersion:version,blackAutoCustomize:version>=6,whiteAllowCustomization:version>=4,whiteAllowPatches:version>=5,...(s.cpuAllowedPilots?{blackAllowedPilots:s.cpuAllowedPilots}:{})});
- s.pending={id:id(),seed,winner:match.winner??null,...(version>=2?{rulesVersion:version}:{}),...(s.cpuAllowedPilots?{cpuAllowedPilots:s.cpuAllowedPilots.slice()}:{})};
+ const match=simulateStreak(s.team,seed,version,s.cpuAllowedPilots);
+ s.pending={id:id(),seed,winner:match.winner??null,...(match.winner!=='white'?{lossReview:lossReview(match,version,s.current)}:{}),...(version>=2?{rulesVersion:version}:{}),...(s.cpuAllowedPilots?{cpuAllowedPilots:s.cpuAllowedPilots.slice()}:{})};
  await tx.put(key,s);return ok(state());
 }
 export async function deleteStreak(tx,id){
