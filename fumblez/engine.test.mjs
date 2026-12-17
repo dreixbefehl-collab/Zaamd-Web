@@ -733,3 +733,23 @@ test('v23 tactical CPU beats the v22 generator in a mirrored seeded benchmark',a
  console.log('TACTICAL_CPU_BENCHMARK',JSON.stringify({wins,losses,draws,matches:wins+losses+draws}));
  assert.ok(wins>losses,'new CPU must beat old CPU in the mirrored benchmark');
 });
+
+test('v24 royal triples only; old rule limits and other card limits unchanged',async()=>{
+ const {cardLimit,validCardCounts,completeTeam,seededRandom,ALL_MACHINES}=await import('./engine.mjs');
+ const {normalizeDraft}=await import('./arena-entry.mjs');
+ const {catalog,ruleSections}=await import('./reference.mjs');
+ for(const id of ['knight','king','emperor']){
+  assert.equal(cardLimit('machine',id,23),2);assert.equal(cardLimit('machine',id,24),3);
+  const team=[{machine:id},{machine:id},{machine:id},{machine:'soldier'}];
+  assert.equal(validCardCounts(team.map(x=>x.machine),'machine',24),true);
+  assert.throws(()=>normalizeDraft(team,{rulesVersion:23}),/duplicate_machine/);
+  assert.equal(normalizeDraft(team,{rulesVersion:24}).length,4);
+  assert.equal(completeTeam(team,seededRandom(42),{rulesVersion:24}).filter(x=>x.machine===id).length,3);
+  assert.equal(validCardCounts(Array(4).fill(id),'machine',24),false);
+  assert.equal(catalog({rulesVersion:24}).find(x=>x.kind==='machine'&&x.id===id).limit,3);
+ }
+ for(const id of Object.keys(ALL_MACHINES).filter(x=>!['knight','king','emperor'].includes(x)))assert.equal(cardLimit('machine',id,24),cardLimit('machine',id,23));
+ assert.equal(validCardCounts(['bull','bull'],'pilot',24),false);
+ assert.match(JSON.stringify(ruleSections(24)),/騎・王・帝はそれぞれ3機まで/);
+ for(let seed=1;seed<=100;seed++){const t=completeTeam([],seededRandom(seed),{rulesVersion:24});assert.ok(validCardCounts(t.map(x=>x.machine),'machine',24));}
+});
