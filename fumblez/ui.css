@@ -321,3 +321,6 @@ body:has(#fumblezMenu:not([hidden])) #app>header>a{display:none}
 
 /* Keep the actual patch announcement visible only while that event is paused. */
 .guided-battle.guide-paused .battle-announcement[data-kind=patch]:not([hidden]){visibility:visible;animation:none}
+
+/* Private last-opponent review; the victory overlay remains transparent to other controls. */
+.streak-result-review:not([hidden]){pointer-events:auto;width:min(96%,480px);margin:3px auto;gap:4px}.streak-result-review button{min-height:36px;white-space:normal;line-height:1.25;letter-spacing:0;text-shadow:none}.streak-result-review[hidden]{display:none!important}.last-cpu-body{display:grid;gap:8px}.last-cpu-slot{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;border:1px solid var(--line);border-radius:6px;padding:7px}.last-cpu-art{display:flex;align-items:flex-start;gap:3px}.last-cpu-art img{width:calc(50% - 2px);height:auto;object-fit:contain}.last-cpu-details{min-width:0;overflow-wrap:anywhere}.last-cpu-details strong{color:var(--gold);font-size:13px}.last-cpu-details p{font-size:12px;line-height:1.4;margin:3px 0}
