@@ -1759,3 +1759,20 @@ test('v22 knight priority two choices, retained after reload; effective SP and n
  await page.reload();await page.locator('#menuRule').click();await page.locator('#guideDetails').click();assert.equal(await page.locator('#ruleParty').count(),1);const content=await page.evaluate(async()=>JSON.stringify((await import(new URL('./reference.mjs?v=20261217-r65',location.href).href)).ruleSections(22)));assert.match(content,/命中判定と同じ実効SP/);assert.match(content,/差7以上なら9個/);assert.match(content,/形態は壊れない/);assert.match(content,/1戦2回まで/);assert.doesNotMatch(content,/2回目6個/);
  }finally{await page.close();}
 });
+
+test('v24 picker permits three royal machines and blocks the fourth',async()=>{
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+ const template=await readFile(resolve(root,'index.html'),'utf8');
+ await page.route(base+'/v24-royals',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="19">')}));
+ await page.route('**/arena-api',r=>r.fulfill({json:{}}));
+ await page.goto(base+'/v24-royals');await page.locator('#menuCpu').click();
+ assert.match(await page.locator('#editorRuleHint').textContent(),/騎・王・帝は各3機/);
+ const pick=slot=>page.locator('[data-pick-slot="'+slot+'"][data-pick-kind="machine"]'),grid=page.locator('#teamPickerGrid');
+ for(const id of ['knight','king','emperor']){
+ for(const i of [0,1,2]){await pick(i).click();assert.equal(await grid.locator('[data-card-id='+id+']').isDisabled(),false);await grid.locator('[data-card-id='+id+']').click();await page.locator('#teamPickerConfirm').click();}
+ await pick(3).click();assert.equal(await grid.locator('[data-card-id='+id+']').isDisabled(),true);await page.locator('#teamPickerClose').click();
+ }
+ assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
