@@ -1,4 +1,6 @@
 
+- 2026-12-17 09:45 JST CI49944055286再確認：engine/sound/site-volume/expansion-worker/mission-replay-compat成功、worker/browser進行中。全7成功とbrowser実ログ確認までmain更新禁止。候補204399a698f88ca812a353ee508c90edfb49fe74不変。
+
 - 2026-12-17 ユーザー緊急修正：MISSION03拮抗ヒントで行動範囲が間のマスしか見えない。黄色枠・凡例・重なりの色分けは不要と明示。実際の5×7盤面を両図に表示し、官/闘のLv1行動範囲（官[1,10,11,12,15,17]、闘[6,8,11,13,21,23]）をすべて青色、相手駒の上にも同じ青枠と半透明青を描画。駒の位置・文言・他ヒント・戦闘・CPU・観戦変更なし。全35マス、正確な範囲6マスずつ、駒上の青枠の描画順、黄色枠/凡例なし、4画面サイズの回帰を追加。最新候補204399a698f88ca812a353ee508c90edfb49fe74 fix/mission03-progressive-hints、旧main 5630385e4a98c5d4817d1de3e68b135315abc741、ahead2/behind0、CI49944055286進行中。全7job成功（mission-replay-compat/room lifecycle含む）と新図のbrowser実ログ確認後、main最新一致・behind0を照合してexpected_sha付き非force更新。Pages/Worker/account-smoke、Mission05 gate、70資産/r62維持、本番ヒント文言/青色表示とテストフックなしを確認。旧候補の再公開禁止。現在修正版未公開。
 
 - 2026-12-17 06:40 JST MISSION03候補5630385e4a98c5d4817d1de3e68b135315abc741 CI49901210588全7job成功（mission-replay-compat/room lifecycle含む）。main acfd2be8dcc948273453e9ba9718c2c547439993、ahead2/behind0、差分mission03.htmlとCIのみ確認しexpected_sha付き非force更新成功。公開処理開始。次回はmain再照合、候補SHAのPages/Worker/Mission05/account-smoke・70資産照合・r62維持・本番MISSION03段階ヒント文言とテストフックなし確認。未完了、再更新不要。
