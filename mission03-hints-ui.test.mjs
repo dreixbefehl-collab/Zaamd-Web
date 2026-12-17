@@ -25,6 +25,18 @@ try{
  assert.equal(await grids.nth(0).locator('[data-index="17"] img').getAttribute('src'),'assets/pieces/white_fighter.png');
  assert.equal(await grids.nth(0).locator('[data-index="17"]').getAttribute('data-range'),'0');
  assert.equal(await grids.nth(1).locator('[data-index="6"]').getAttribute('data-range'),'0');
+ // Each figure must show the complete board and every actual Lv1 square, including the occupied opponent square.
+ for(const [n,expected,target] of [[0,[1,10,11,12,15,17],17],[1,[6,8,11,13,21,23],6]]){
+  const grid=grids.nth(n);
+  assert.deepEqual(await grid.locator('.m3-hint-cell').evaluateAll(c=>c.map(e=>Number(e.dataset.index))),Array.from({length:35},(_,i)=>i));
+  assert.deepEqual(await grid.locator('[data-range="0"]').evaluateAll(c=>c.map(e=>Number(e.dataset.index))),expected);
+  assert.equal(await grid.locator('[data-clash]').count(),0);
+  const targetCell=grid.locator('[data-index="'+target+'"]');
+  assert.ok(await targetCell.evaluate(e=>{const overlay=getComputedStyle(e,'::after'),image=getComputedStyle(e.querySelector('img'));return overlay.content!=='none'&&overlay.borderTopColor==='rgb(64, 196, 255)'&&parseFloat(overlay.borderTopWidth)>=2&&Number(overlay.zIndex)>Number(image.zIndex==='auto'?0:image.zIndex)&&overlay.pointerEvents==='none'}));
+ }
+ assert.equal(await hint.locator('.m3-hint-legend').count(),0);
+ for(const viewport of [{width:320,height:520},{width:393,height:780},{width:853,height:384}]){await page.setViewportSize(viewport);await verify(1);assert.equal(await grids.nth(0).locator('[data-range="0"]').count(),6);assert.equal(await grids.nth(1).locator('[data-range="0"]').count(),6)}
+ await page.setViewportSize({width:360,height:740});
  assert.equal(await hint.locator('.m3-hint-review button').count(),0);
  await ok();await page.getByRole('button',{name:'もう一度挑戦',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.hintTest.state()),initial);
  await lose();await verify(2);assert.equal(await count(),'2');assert.equal(await hint.locator('[data-stack="merge"]').count(),1);assert.equal(await grids.nth(0).locator('[data-range]').count(),4);assert.equal(await grids.nth(1).locator('[data-range]').count(),8);await review('拮抗').click();await verify(1);await review('前線合流').click();await verify(2);await ok();
