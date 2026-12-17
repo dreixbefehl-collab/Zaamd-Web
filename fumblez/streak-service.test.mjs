@@ -34,6 +34,12 @@ test('server controls random opponents, freezes complete settings, saves best an
  const third=(await call('next')).body;assert.equal(third.pending.seed,losses[0]);const ended=(await call('finish',{id:third.pending.id})).body;
  assert.equal(ended.current,0);assert.equal(ended.team,null);assert.equal(ended.best,2);assert.deepEqual(ended.bestTeam,fixed);
  assert.equal((await call('next')).status,409);
+ assert.equal(first.lastOpponent,undefined);assert.equal(third.pending.lossReview,undefined);
+ const exact=simulate([],fixed,{seed:third.pending.seed});
+ assert.deepEqual(ended.lastOpponent,{rulesVersion:1,streak:2,black:exact.configs.black,white:exact.configs.white});
+ assert.deepEqual((await call('read')).body.lastOpponent,ended.lastOpponent);
+ assert.equal((await call('read',{},other)).body.lastOpponent,undefined);
+ assert.deepEqual((await call('finish',{id:third.pending.id})).body,ended);
  assert.deepEqual((await call('ranking',{},null)).body,{top:[{rank:1,name:player.name,icon:'king',streak:2}]});
  assert.equal(map.get(STREAK_RANK_KEY).p.best,2);
 });
@@ -147,4 +153,21 @@ test('v16 client resumes v15 streak without changing seed, outcome, or original 
  const call=(mode,extra={},version=16,client=16)=>streakRequest(tx,players,player,{action:'fumblez-streak',mode,clientRulesVersion:client,...extra},1000,{rulesVersion:version,requireClientVersion:true,random:()=>42,id:()=>String(++n)});
  const team=Array.from({length:4},()=>({}));const old=(await call('start',{team},15,15)).body;assert.equal(old.rulesVersion,15);const stored=structuredClone(map.get(streakKey(player.id)));const resumed=(await call('next')).body;assert.deepEqual(resumed,old);assert.deepEqual(map.get(streakKey(player.id)),stored);
  await call('end');assert.equal((await call('start',{team},16,15)).body.error,'upgrade_required');const fresh=(await call('start',{team})).body;assert.equal(fresh.rulesVersion,16);assert.equal(fresh.pending.rulesVersion,16);assert.deepEqual((await call('next')).body,fresh);
+});
+
+
+test('modern last CPU snapshot retains full upgraded configuration and permits fresh-seed exact practice',async()=>{
+ const team=completeTeam([],seededRandom(541),{rulesVersion:23,allowCustomization:true,allowPatches:true});
+ let chosen;for(let seed=1;seed<=100;seed++){const match=simulate([],team,{seed,rulesVersion:23,blackAutoCustomize:true,whiteAllowCustomization:true,whiteAllowPatches:true});if(match.winner==='black'){chosen={seed,match};break;}}
+ assert.ok(chosen);
+ const map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ map.set(streakKey(player.id),{best:23,bestTeam:team,current:23,team,rulesVersion:23,pending:{id:'old',seed:chosen.seed,winner:'black',rulesVersion:23},last:null});
+ const call=(mode,extra={})=>streakRequest(tx,players,player,{action:'fumblez-streak',mode,clientRulesVersion:23,...extra},1,{rulesVersion:23,random:()=>42,id:()=> 'new'});
+ const settled=(await call('finish',{id:'old'})).body,review=settled.lastOpponent;
+ assert.equal(review.rulesVersion,23);assert.equal(review.streak,23);assert.deepEqual(review.black,chosen.match.configs.black);assert.deepEqual(review.white,chosen.match.configs.white);
+ const rematch=simulate(review.black,review.white,{seed:444,rulesVersion:23,blackAllowCustomization:true,whiteAllowCustomization:true,blackAllowPatches:true,whiteAllowPatches:true});
+ assert.deepEqual(rematch.configs.black,review.black);assert.deepEqual(rematch.configs.white,review.white);
+ assert.deepEqual((await call('read')).body,settled);
+ assert.deepEqual((await call('start',{team})).body.lastOpponent,review);
+ assert.deepEqual((await call('end')).body.lastOpponent,review);
 });
