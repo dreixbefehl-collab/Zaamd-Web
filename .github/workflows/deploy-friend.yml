@@ -182,7 +182,7 @@ jobs:
               }catch{}
               await new Promise(resolve=>setTimeout(resolve,5000));
             }
-            assert.ok(ready,'deployed Worker did not expose v19 marker');
+            assert.ok(ready,'deployed Worker did not expose v24 marker (CPU setting 19)');
             const response=await page.goto(liveUrl+'?release-check=final',{waitUntil:'domcontentloaded',timeout:30000});
             assert.equal(response.status(),200);
             await page.locator('#fumblezMenu').waitFor({state:'visible',timeout:20000});
@@ -193,7 +193,7 @@ jobs:
             assert.equal(await page.locator('#menuHomeLink').getAttribute('href'),'https://zaamd-friend.zaamd-support.workers.dev/rear-home');
             assert.ok(await page.locator('#menuHomeLink').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=144&&r.height>=48&&r.right<=innerWidth&&r.left>=innerWidth/2-30;}));
             assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261217-r65');
-            assert.equal(await page.locator('body').getAttribute('data-fumblez-cpu-customization'),'18');
+            assert.equal(await page.locator('body').getAttribute('data-fumblez-cpu-customization'),'19');
             const audio=page.locator('#battleBgm');
             assert.equal(await audio.evaluate(a=>a.volume),.45);
             assert.match(await audio.getAttribute('src'),/Dawn.*After.*the.*War/);
@@ -222,7 +222,7 @@ jobs:
             await page.locator('#menuCpu').tap();
             assert.equal(await page.locator('#editorTitle').textContent(),'CPU BATTLE');
             assert.equal(await page.locator('#cpuRecord').count(),0);
-            assert.match(await page.locator('#editorRuleHint').textContent(),/騎・王・帝は各2機/);
+            assert.match(await page.locator('#editorRuleHint').textContent(),/騎・王・帝は各3機/);
             assert.equal(await page.locator('#speed').inputValue(),'4');
             assert.deepEqual(await page.locator('#speed option').allTextContents(),['0.25×','0.5×','1×','2×']);
             assert.equal(await page.locator('#slots .slot').count(),4);
