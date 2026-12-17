@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261216-r62';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261216-r62';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261217-r65';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261217-r65';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -43,7 +43,7 @@ export const cardImage=page=>'./cards/card-'+String(page).padStart(2,'0')+'.webp
 export function catalog({rulesVersion=1}={}){
  if(rulesVersion>=2){
   const pilots=ALL_PILOTS.map(id=>({page:ALL_PILOT_PAGES[id],kind:'pilot',id,name:ALL_PILOT_NAMES[id],effect:ALL_PILOT_EFFECTS[id],limit:1,locked:LOCKED_PILOTS.includes(id)}));
-  const machines=Object.entries(ALL_MACHINES).flatMap(([id,m])=>ALL_MACHINE_PAGES[id].map((page,i)=>({page,kind:'machine',id,name:ALL_MACHINE_NAMES[id]+(id==='knight'?'・'+['壱式','弐式','参式'][i]:''),hp:m.hp,df:m.df,sp:m.sp,attack:(id==='knight'?KNIGHT_ATTACK[i]:m.attack).slice(),limit:cardLimit('machine',id,2)})));
+  const machines=Object.entries(ALL_MACHINES).flatMap(([id,m])=>ALL_MACHINE_PAGES[id].map((page,i)=>({page,kind:'machine',id,name:ALL_MACHINE_NAMES[id]+(id==='knight'?'・'+['壱式','弐式','参式'][i]:''),hp:m.hp,df:m.df,sp:m.sp,attack:(id==='knight'?KNIGHT_ATTACK[i]:m.attack).slice(),limit:cardLimit('machine',id,rulesVersion)})));
   return [...pilots,...machines].sort((a,b)=>a.page-b.page);
  }
  const pilots=PILOTS.map(id=>({page:PILOT_PAGES[id],kind:'pilot',id,name:PILOT_NAMES[id],effect:PILOT_EFFECTS[id],limit:cardLimit('pilot',id)}));
@@ -66,6 +66,7 @@ export function ruleSections(rulesVersion=1){
  const sections=RULE_SECTIONS.map(([title,paragraphs])=>[title,paragraphs.slice()]);
  sections[0][1][0]='黒と白の2人対戦。各陣営は4機の機体と4枚のパイロットカードを組み合わせる。士と衛は各3機まで。騎・王・帝のうち1種類だけ2機まで選べる（例：騎2・王1・帝1はOK、騎2・王2はNG）。その他の機体と各パイロットは1枚まで。色違いも同じ名前なら1枚まで。騎の形態は1機として扱う。';
  if(rulesVersion>=3)sections[0][1][0]='黒と白の2人対戦。各陣営は4機の機体と4枚のパイロットカードを組み合わせる。士と衛は各3機まで。騎・王・帝はそれぞれ2機まで（例：騎2・王2、王2・帝2もOK）。その他の機体と各パイロットは1枚まで。色違いも同じ名前なら1枚まで。騎の形態は1機として扱う。';
+ if(rulesVersion>=24)sections[0][1][0]=sections[0][1][0].replace('それぞれ2機まで（例：騎2・王2、王2・帝2もOK）','それぞれ3機まで（例：騎3・王1、王3・帝1もOK）');
  sections[0][1].push('交換限定カードはCARD SHOPで入手すると自分の編成で使用可能。CPUは色違いカードを使わない。クルは自分が交換済みの場合に限りCPUも使用可能。');
  sections[5][1].push('新パイロットの自傷は、6が複数出ても1回のロールにつき50ダメージ。カードに複数の効果がある場合は上から順に処理する。先に相手の最後の機体を撃破した側が勝利し、同じカードの残りの効果も最後まで演出する。','ミライは通常攻撃のダメージに反応する。コードネーム1は通常攻撃と能力による相手へのダメージに反応し、HP100を回復する。');
  sections[6][1][1]='弐式・参式で通常攻撃のダメージを受けると、その形態は試合終了まで使用不能。即座に壱式へ戻り、残り2形態は5回ずつ、壱式のみなら10回に抽選を組み直す。回復しても復元しない。';
@@ -115,7 +116,7 @@ export function ruleSections(rulesVersion=1){
     '機体のHPは耐久力。0になると撃破される。DFは防御力で、通常攻撃のダメージを減らす。SPは速さで、行動順や攻撃の当たりやすさに関係する。',
     '攻撃値は攻撃の威力。ダイス（サイコロ）を1個・2個・3個振った時の攻撃値が機体カードに書かれている。パイロットには機体を助ける固有能力がある。']],
    ['部隊の編成・パイロット能力',[
-    '士・衛はそれぞれ3機まで。騎・王・帝はそれぞれ2機まで（騎2・王2も可）。その他の機体と各パイロットは1枚まで。同名の色違いも1枚まで。騎の3形態は同じ1機として数える。',
+    '士・衛はそれぞれ3機まで。'+(rulesVersion>=24?'騎・王・帝はそれぞれ3機まで（騎3・王1も可）。':'騎・王・帝はそれぞれ2機まで（騎2・王2も可）。')+'その他の機体と各パイロットは1枚まで。同名の色違いも1枚まで。騎の3形態は同じ1機として数える。',
     '各機体は自分と上下に隣接する生存機体のパイロット能力を使える。端は通常2人分、中央は3人分。撃破された位置は詰めないので、隣から得ていた能力も失う。',
     old[5][1][1],rulesVersion>=19?old[5][1][2].replace('先に相手の最後の機体を撃破した側が勝利し','復活処理後に生存機がいなくなった側が敗北し'):old[5][1][2],old[5][1][3],old[1][1].find(p=>p.startsWith('トラームのHP＋50')).replace('、BARRIER・RAGEの対象外。ZARによる継承でも同様。','。')]],
    ['自動戦闘の設定',[
