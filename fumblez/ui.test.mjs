@@ -346,7 +346,7 @@ test('last CPU review from defeat and after reload; exact practice never settles
   const writes=()=>calls.filter(q=>q.action==='fumblez-streak'&&['start','next','finish','checkpoint','end'].includes(q.mode)).length;
   const before=writes();
   await d.locator('#lastCpuFight').click();await page.locator('#battle').waitFor();assert.equal(await page.locator('#exit').textContent(),'編成へ');assert.equal(await page.locator('#battleStreakEnd').isVisible(),false);
-  await page.waitForFunction(()=>document.getElementById('cpuResultRecord').textContent.includes('練習戦')&&!document.getElementById('again').disabled',null,{timeout:30000});
+  await page.waitForFunction(()=>document.getElementById('cpuResultRecord').textContent.includes('練習戦')&&!document.getElementById('again').disabled,null,{timeout:30000});
   assert.equal(writes(),before);assert.deepEqual(record,saved);
   await page.locator('#again').click();await page.locator('#exit').click();await page.locator('#streakLastCpu').waitFor();
   assert.equal(writes(),before);assert.match(await page.locator('#streakStats').textContent(),/最高 27/);
