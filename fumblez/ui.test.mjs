@@ -319,6 +319,39 @@ test('WIN STREAK menu ranking, fixed team, random opponent, saved record and exp
  }finally{await page.close();}
 });
 
+test('ranked broadcast link waits for server checkpoint, blocks on failure and resumes the exact frame',async()=>{
+ const {streakRequest,streakKey}=await import('./streak-service.mjs');
+ const {completeTeam,seededRandom}=await import('./engine.mjs');
+ const team=completeTeam([],seededRandom(12345)),p={id:'watch-checkpoint',name:'検証',icon:'king'};
+ const map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
+ let seq=0,now=100,fail=true;const calls=[],errors=[];
+ const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  const template=await readFile(resolve(root,'index.html'),'utf8');
+  await page.route(base+'/index.html',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1">')}));
+  await page.route(base+'/arena-intro',r=>r.fulfill({contentType:'text/html',body:'<body>WATCH</body>'}));
+  await page.route(base+'/arena-api',async r=>{const q=r.request().postDataJSON();calls.push(q);if(q.action!=='fumblez-streak')return r.fulfill({json:{chips:0,owned:[],patches:{}}});if(q.mode==='checkpoint'&&fail)return r.fulfill({status:503,json:{error:'unavailable'}});const result=await streakRequest(tx,[p],p,q,++now,{random:()=>42,id:()=>String(++seq)});return r.fulfill({status:result.status,json:result.body});});
+  await page.addInitScript(t=>{if(!localStorage.getItem('fumblez.streak.draft.v1'))localStorage.setItem('fumblez.streak.draft.v1',JSON.stringify(t));},team);
+  await page.goto(base+'/index.html');await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.locator('#start').click();await page.waitForFunction(()=>{if(!/ダメージ|撃破/.test(document.getElementById('status').textContent))return false;document.getElementById('pause').click();return true;},null,{polling:4});
+  const cursor=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.streak.checkpoint.v1')).cursor);
+  const before=await page.evaluate(()=>Array.from(document.querySelectorAll('#board .hp'),e=>e.textContent));
+  await page.evaluate(()=>{const n=document.createElement('div');n.className='arena-start-notice';const a=document.createElement('a');a.href=location.origin+'/arena-intro#12345678-1234-1234-1234-123456789abc';a.textContent='観戦する';n.append(a);document.body.append(n);});
+  const link=page.locator('.arena-start-notice a');
+  await link.click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('中断を保存できません'));
+  assert.equal(page.url(),base+'/index.html');assert.equal(await page.locator('#battle').isVisible(),true);assert.equal(map.get(streakKey(p.id)).pending.checkpoint,undefined);
+  fail=false;await link.click();await page.waitForURL(base+'/arena-intro#12345678-1234-1234-1234-123456789abc');
+  const stored=map.get(streakKey(p.id));assert.equal(stored.pending.checkpoint.cursor,cursor);assert.equal(stored.current,0);assert.equal(stored.best,0);assert.equal(calls.filter(q=>q.mode==='checkpoint').length,2);assert.equal(calls.filter(q=>q.mode==='finish'||q.mode==='end').length,0);
+  await page.evaluate(()=>localStorage.removeItem('fumblez.streak.checkpoint.v1'));
+  await page.goto(base+'/index.html');await page.locator('#menuStreak').click();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  assert.equal(await page.locator('#start').textContent(),'対戦を再開');
+  await page.locator('#start').click();await page.waitForFunction(()=>{if(document.getElementById('battle').hidden||document.getElementById('status').textContent==='READY')return false;document.getElementById('pause').click();return true;},null,{polling:4});
+  assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('#board .hp'),e=>e.textContent)),before);
+  assert.equal(calls.filter(q=>q.mode==='start').length,1);assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
+
 test('last CPU review from defeat and after reload; exact practice never settles or changes streak',async()=>{
  const {completeTeam,seededRandom,simulate}=await import('./engine.mjs');
  const team=completeTeam([],seededRandom(541),{rulesVersion:23,allowCustomization:true,allowPatches:true});
@@ -1044,7 +1077,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/fumblez',async route=>{const p=fumblezPage(template,base+'/fumblez');await route.fulfill({status:200,headers:p.headers,body:p.page});});
   await page.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{
    const url=new URL(route.request().url()),name=url.pathname.slice('/Zaamd-Web/'.length),file=resolve('/tmp/fumblez-site',name);
-   if(url.searchParams.get('v')==='20261217-r63')versioned.add(name);
+   if(url.searchParams.get('v')==='20261217-r64')versioned.add(name);
    if(!file.startsWith('/tmp/fumblez-site/'))return route.abort();
    const type=mime[extname(file)]??(file.endsWith('.mp3')?'audio/mpeg':'application/octet-stream');
    try{const data=await readFile(file);assets.add(name);await route.fulfill({status:200,headers:{'Content-Type':type,'Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'},body:data});}catch{await route.fulfill({status:404,body:''});}
@@ -1052,7 +1085,7 @@ test('staged cross-origin Pages assets load under exact Worker CSP with same-ori
   await page.route(base+'/arena-api',async route=>{api.push(route.request().postDataJSON());await route.fulfill({json:{version:1,ready:false,team:[{},{},{},{}],revision:0,updatedAt:0}});});
   await page.goto(base+'/fumblez');await page.locator('#fumblezMenu').waitFor({state:'visible'});
   assert.equal(await page.locator('#menuArena').getAttribute('href'),base+'/arena');
-  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261217-r63');
+  assert.equal(await page.locator('html').getAttribute('data-fumblez-ui'),'20261217-r64');
   assert.deepEqual([...versioned].sort(),['fumblez/arena-entry.mjs','fumblez/bgm.mjs','fumblez/card-access.mjs','fumblez/engine.mjs','fumblez/playback.mjs','fumblez/reference.mjs','fumblez/se.mjs','fumblez/ui.css','fumblez/ui.mjs']);
   await page.locator('#menuRule').click();assert.match(await page.locator('#referenceContent').textContent(),/パイロットと機体を組み合わせよう！/);
   await page.locator('#referenceBack').click();
@@ -1723,6 +1756,6 @@ test('v22 knight priority two choices, retained after reload; effective SP and n
  const page=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v21-editor',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-streak="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="17">')}));await page.route('**/arena-api',r=>r.fulfill({json:{}}));
  await page.goto(base+'/v21-editor');await page.locator('#menuCpu').click();await page.locator('#simplePickerMode').click();const slot=page.locator('#slots .slot').first();await slot.locator('select').first().selectOption('knight');await slot.locator('select').nth(1).selectOption('bull');await slot.locator('details summary').click();const form=slot.getByLabel('騎：優先形態');assert.deepEqual(await form.locator('option').allTextContents(),['弐式優先','参式優先']);assert.equal(await form.inputValue(),'2');await form.selectOption('3');let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fumblez.cpu.drafts.v13')));assert.deepEqual(saved.white[0].formOrder,[3,2,1]);await page.reload();await page.locator('#menuCpu').click();await slot.locator('details summary').click();assert.equal(await form.inputValue(),'3');assert.deepEqual(errors,[]);
- await page.reload();await page.locator('#menuRule').click();await page.locator('#guideDetails').click();assert.equal(await page.locator('#ruleParty').count(),1);const content=await page.evaluate(async()=>JSON.stringify((await import(new URL('./reference.mjs?v=20261217-r63',location.href).href)).ruleSections(22)));assert.match(content,/命中判定と同じ実効SP/);assert.match(content,/差7以上なら9個/);assert.match(content,/形態は壊れない/);assert.match(content,/1戦2回まで/);assert.doesNotMatch(content,/2回目6個/);
+ await page.reload();await page.locator('#menuRule').click();await page.locator('#guideDetails').click();assert.equal(await page.locator('#ruleParty').count(),1);const content=await page.evaluate(async()=>JSON.stringify((await import(new URL('./reference.mjs?v=20261217-r64',location.href).href)).ruleSections(22)));assert.match(content,/命中判定と同じ実効SP/);assert.match(content,/差7以上なら9個/);assert.match(content,/形態は壊れない/);assert.match(content,/1戦2回まで/);assert.doesNotMatch(content,/2回目6個/);
  }finally{await page.close();}
 });
