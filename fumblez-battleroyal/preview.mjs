@@ -16,7 +16,11 @@ async function loadArt(){
  if(index?.ok){
   const data=await index.json();
   if(!Array.isArray(data.files)||data.files.length!==28||new Set(data.files).size!==28||data.files.some(n=>! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg)$/.test(n)))throw Error('asset index');
-  for(const name of data.files)art.set(name,'./cards/'+name);
+  for(const name of data.files){
+   const actual=data.paths?.[name]??name;
+   if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
+   art.set(name,'./cards/'+actual);
+  }
   $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
  }
  const response=await fetch('./battleroyal-cards.zip');if(!response.ok)throw Error('archive');const bytes=await response.arrayBuffer();const v=new DataView(bytes);let off=0;
@@ -42,17 +46,18 @@ $('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().ca
 function save(){try{localStorage.setItem(storageKey,JSON.stringify({match,run,entry,pausedAt:pausedAt||clock()}));}catch{}}
 function restore(){try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.match?.battle?.ring?.includes(playerId)){match=saved.match;run=saved.run;entry=saved.entry;pausedAt=saved.pausedAt;$('resume').hidden=false;}}catch{}}
 restore();
-function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock());active=true;pausedAt=0;$('setup').hidden=true;$('game').hidden=false;save();render();}
+function showBattle(show){document.body.classList.toggle('in-battle',show);$('game').hidden=!show;$('setup').hidden=show;$('guide').hidden=true;window.scrollTo(0,0);}
+function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock());active=true;pausedAt=0;showBattle(true);save();render();}
 $('start').onclick=()=>{try{entry={id:playerId,machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms')};run=createCpuRun();startMatch();}catch{$('setupError').textContent='配分はそれぞれ0〜9、合計9にしてください。';}};
-$('pause').onclick=()=>{active=false;pausedAt=clock();save();$('game').hidden=true;$('setup').hidden=false;$('resume').hidden=false;};
-$('resume').onclick=()=>{if(!match)return;const elapsed=Math.max(0,clock()-pausedAt);if(match.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}active=true;pausedAt=0;$('setup').hidden=true;$('game').hidden=false;render();};
+$('pause').onclick=()=>{active=false;pausedAt=clock();save();showBattle(false);$('resume').hidden=false;};
+$('resume').onclick=()=>{if(!match)return;const elapsed=Math.max(0,clock()-pausedAt);if(match.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}active=true;pausedAt=0;showBattle(true);render();};
 const symbols=['⚀','⚁','⚂','⚃','⚄','⚅'];
 function diceBox(title,faces,color,rolling=false){const x=node('div',undefined,'dice-side '+color);x.append(node('div',title));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(node('span',symbols[(rolling?Math.floor(Math.random()*6):v-1)],'die'));x.append(r);return x;}
 function render(){
  if(!match)return;const p=publicMatch(match,playerId),w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const a=result?resultRoll.turn:p.turn,b=result?resultRoll.target:w?.kind==='duel'?(p.turn===playerId&&w.submitted.target?w.submitted.target:neighbours(p.ring,p.turn).left):null;
  $('run').textContent=run.size+'人戦 / '+run.wins+'連勝';$('clock').textContent=w?Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
- $('ring').replaceChildren();p.ring.forEach((id,i)=>{const f=p.players[id],pos=seatPositions(p.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',id===playerId?'YOU':id.toUpperCase(),'who'));const pair=node('div',undefined,'art');pair.append(artNode(f,'machine'),artNode(f,'pilot'));button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+p.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){try{choose(match,playerId,w.id,'target',id,clock());render();}catch{}}};$('ring').append(button);});
+ $('ring').replaceChildren();$('ring').dataset.size=p.ring.length;p.ring.forEach((id,i)=>{const f=p.players[id],pos=seatPositions(p.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',id===playerId?'YOU':id.toUpperCase(),'who'));const pair=node('div',undefined,'art');pair.append(artNode(f,'machine'),artNode(f,'pilot'));button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+p.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){try{choose(match,playerId,w.id,'target',id,clock());render();}catch{}}};$('ring').append(button);});
  $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
  if(result){const rolling=w.deadline-clock()>750;$('status').textContent='ダイス対決：'+a+' VS '+b;const layout=diceLayout(p.ring,a,b);$('duel').className=layout.direction;for(const group of layout.groups)$('duel').append(diceBox(group.id,group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));if(!rolling){const extra=p.events.find(e=>e.kind==='extra-roll');$('result').textContent=p.events.filter(e=>e.kind==='damage'||e.kind==='heal'||e.kind==='ko').map(e=>e.kind==='ko'?e.killer+' 撃破！':e.id+(e.kind==='heal'?' 回復 ':' ダメージ ')+e.amount).join(' / ')+(extra?'\n追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+' / 攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense:'');}}
  else if(w){

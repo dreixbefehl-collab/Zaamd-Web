@@ -3,3 +3,46 @@
 #duel.vertical{flex-direction:column;align-items:stretch}#duel.horizontal{flex-direction:row;align-items:stretch}#duel.vertical .dice-side{flex:0 0 auto}#duel.horizontal .dice-side{flex:1 1 0;min-width:0}
 
 .guide-launch{width:100%;border-color:#e2c588;color:#e2c588;margin-bottom:4px}#guide p{line-height:1.55}.guide-example{background:#1c2230;border-radius:6px;padding:8px;text-align:center;display:grid;gap:5px;margin:6px 0}.guide-options,.guide-controls{display:flex;gap:5px;flex-wrap:wrap}.guide-options button,.guide-controls button{flex:1}.guide-green{border:2px solid #50db85;border-radius:5px;padding:4px}.guide-red{border:2px solid #f46868;border-radius:5px;padding:4px}.guide-ring{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.guide-ring div{padding:8px;border-radius:6px;border:1px solid #888}.guide-ring .guide-green{border:2px solid #50db85}.guide-ring .guide-red{border:2px solid #f46868}.guide-feedback{min-height:20px;color:#e2c588}
+
+/* Battle-only viewport: setup/rules can scroll; live play never needs to.
+   Reserve identical control space in all phases so the board does not jump. */
+body.in-battle{overflow:hidden;overscroll-behavior:none}
+body.in-battle main{max-width:none;padding:0}
+body.in-battle header{display:none}
+#game{position:fixed;inset:0;z-index:5;width:min(100%,640px);height:100dvh;margin:0 auto;padding:5px max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));padding-top:max(5px,env(safe-area-inset-top));border:0;border-radius:0;display:grid;grid-template-rows:32px minmax(0,1fr) auto;gap:4px;overflow:hidden;background:#10131a}
+#game .topline{min-height:0;font-size:13px}
+#game #pause{min-height:30px}
+#game #ring{min-height:0;margin:0;grid-template-rows:repeat(4,minmax(0,1fr));gap:3px}
+#game .fighter{min-height:0;gap:1px;padding:2px;justify-content:center}
+#game .fighter .who{font-size:12px;line-height:14px}
+#game .fighter .art{flex:1 1 0;min-height:0;height:auto;max-height:100px;align-items:center}
+#game .art img{min-height:0;max-height:100%;width:48%;object-fit:contain}
+#game .stats{font-size:clamp(9px,2.7vw,12px);line-height:12px}
+#game .hp{height:4px;flex-shrink:0}
+.battle-controls{min-height:0;display:grid;grid-template-rows:28px 76px 42px 68px 23px;gap:3px}
+#game #status,#game #result{margin:0;min-height:0;line-height:14px;overflow-wrap:anywhere}
+#game #status{display:grid;place-items:center}
+#game #duel{min-height:0;height:100%;gap:2px}
+#game #duel.vertical .dice-side{flex:1 1 0}
+#game .dice-side{min-height:0;padding:1px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px}
+#game .dice-row{gap:2px}
+#game .die{font-size:23px}
+#game #choices{margin:0;gap:3px;flex-wrap:nowrap;align-items:stretch}
+#game #choices button{min-width:0;min-height:40px;padding:3px;font-size:14px}
+#game #result{font-size:11px;align-self:start}
+#game #audience{min-height:0;display:flex;gap:3px;overflow-x:auto;overflow-y:hidden}
+@media(max-height:640px) and (orientation:portrait){
+ .battle-controls{grid-template-rows:27px 64px 40px 61px 20px;gap:2px}
+ #game .die{font-size:20px}
+ #game .stats{font-size:9px;line-height:10px}
+ #game .fighter .who{font-size:10px;line-height:11px}
+ #game .hp{height:3px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #game{width:100%;max-width:900px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:30px minmax(0,1fr)}
+ #game .topline{grid-column:1/-1}
+ #game #ring{grid-column:1;grid-row:2}
+ .battle-controls{grid-column:2;grid-row:2;grid-template-rows:28px minmax(58px,1fr) 42px 82px 23px}
+ #game .stats{font-size:10px;line-height:11px}
+ #game .fighter .who{font-size:10px;line-height:12px}
+}

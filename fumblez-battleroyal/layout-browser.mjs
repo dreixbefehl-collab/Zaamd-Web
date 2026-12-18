@@ -1,0 +1,56 @@
+// Run live preview in actual Chromium at all player counts, phases and sizes.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname} from 'node:path';
+import {chromium} from 'playwright-core';
+const root=resolve(process.env.BR_PREVIEW_ROOT||'fumblez-battleroyal');
+const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.zip':'application/zip','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
+const server=createServer(async(req,res)=>{try{const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+'/'))throw Error();res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'}).end(await readFile(path));}catch{res.writeHead(404).end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
+ for(const [width,height] of [[320,568],[384,640],[430,740],[853,384]]){
+  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const page=await context.newPage();
+  await page.goto('http://127.0.0.1:'+server.address().port+'/preview.html');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now()+1000));
+  for(let size=2;size<=6;size++){
+   for(const phase of ['duel','form','result','relocate','finished']){
+    await page.evaluate(async({size,phase})=>{
+     const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
+     const cards=await fetch('./cards.json').then(r=>r.json());
+     const entry={id:'me',machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
+     const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25);
+     if(phase==='result'){
+      advanceMatch(match,match.window.deadline,()=>.25);
+      match.window.deadline=now+450;match.window.openedAt=now-650;
+      // Layout-only stress fixture: long confirmed damage readout.
+      const target=match.battle.ring.find(x=>x!=='me');
+      match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'extra-roll',faces:[1,2,3,4,5,6,1,2,3],attack:450,reduction:100,defense:150}];
+     }else if(phase==='form'||phase==='relocate'){
+      match.window.kind=phase;match.window.options={me:phase==='form'?{form:[1,2,3]}:{move:[false,true]}};
+     }else if(phase==='finished'){match.window=null;match.battle.winner='me';}
+     localStorage.setItem('battleroyal-preview-v1',JSON.stringify({match,run:{size,wins:0},entry,pausedAt:now}));
+    },{size,phase});
+    await page.reload();
+    await page.locator('#resume').waitFor({state:'visible'});
+    await page.locator('#resume').tap();
+    await page.locator('#game').waitFor({state:'visible'});
+    const state=await page.evaluate(()=>{
+     const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};
+     const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause')];
+     const outside=all.filter(e=>{const r=rect(e);return r.top<0||r.left<0||r.bottom>innerHeight+1||r.right>innerWidth+1||r.height<=0||r.width<=0;}).map(e=>e.className||e.id||e.textContent);
+     const clipped=[...document.querySelectorAll('#game .fighter')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2).length;
+     const result=document.querySelector('#result'), controls=document.querySelector('.battle-controls'),audience=document.querySelector('#audience');
+     return {outside,clipped,ring:rect(document.querySelector('#ring')),count:document.querySelectorAll('#ring .fighter').length,scroll:scrollY,overflow:document.documentElement.scrollHeight>innerHeight+1,overlap:result.getBoundingClientRect().bottom>audience.getBoundingClientRect().top+1||controls.getBoundingClientRect().bottom>innerHeight+1,button:[...document.querySelectorAll('#choices button')].every(e=>e.getBoundingClientRect().height>=39)};
+    });
+    assert.equal(state.count,size);assert.deepEqual(state.outside,[],JSON.stringify({width,height,size,phase,state}));assert.equal(state.clipped,0,JSON.stringify({width,height,size,phase,state}));assert.equal(state.scroll,0);assert.equal(state.overflow,false);assert.equal(state.overlap,false,JSON.stringify({width,height,size,phase,state}));assert.equal(state.button,true);
+   }
+  }
+  await context.close();
+  console.log('BattleRoyal fixed screen '+width+'x'+height+': 2–6 players x 5 phases, no scroll, clipping or overlap.');
+ }
+}finally{await browser?.close();await new Promise(r=>server.close(r));}

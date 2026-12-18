@@ -42,3 +42,4 @@ jobs:
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/preview-browser.mjs
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
       - run: BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/preview-browser.mjs
+      - run: BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/layout-browser.mjs

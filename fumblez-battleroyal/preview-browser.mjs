@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {join,resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 const root=resolve(process.env.BR_PREVIEW_ROOT||'fumblez-battleroyal');
-const types={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.zip':'application/zip','.png':'image/png','.jpg':'image/jpeg'};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.zip':'application/zip','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
 const server=createServer(async(req,res)=>{
  try{
   const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
@@ -63,7 +63,7 @@ try{
   assert.match(await page.locator('#run').innerText(),/2人戦/);
   await fits();
   assert.deepEqual(errors,[]);
-  if(process.env.BR_PREVIEW_ROOT){assert.ok(requests.some(x=>x.startsWith('/cards/')));assert.ok(!requests.includes('/battleroyal-cards.zip'));}
+  if(process.env.BR_PREVIEW_ROOT){assert.ok(requests.some(x=>x.startsWith('/cards/')));assert.ok(!requests.includes('/battleroyal-cards.zip'));assert.equal(await page.evaluate(async()=>{const data=await fetch('./asset-index.json').then(r=>r.json());return (await Promise.all(data.files.map(async name=>{const img=new Image();img.src='./cards/'+data.paths[name];await img.decode();return img.naturalWidth>0;}))).filter(Boolean).length;}),28);}
   await context.close();
   console.log('BattleRoyal mobile preview '+width+'px: 28 assets, 9 guide lessons, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
  }

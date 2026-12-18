@@ -32,22 +32,31 @@ def stage(destination):
         if archive.testzip() is not None:
             raise ValueError('Corrupt archive')
         hashes = {}
+        paths = {}
         for name in sorted(expected):
             info = archive.getinfo(name)
             if not 0 < info.file_size <= 3_000_000:
                 raise ValueError('Unexpected image size')
             raw = archive.read(name)
-            if name.endswith('.png') and not raw.startswith(b'\x89PNG\r\n\x1a\n'):
-                raise ValueError('Invalid PNG')
-            if name.endswith('.jpg') and not raw.startswith(b'\xff\xd8'):
-                raise ValueError('Invalid JPEG')
-            target = dest/'cards'/name
+            if raw.startswith(bytes.fromhex('89504e470d0a1a0a')):
+                ext = '.png'
+            elif raw.startswith(bytes.fromhex('ffd8')):
+                ext = '.jpg'
+            elif raw.startswith(b'RIFF') and raw[8:12] == b'WEBP':
+                ext = '.webp'
+            else:
+                raise ValueError('Unsupported image format: '+name+' '+raw[:12].hex())
+            actual = str(Path(name).with_suffix(ext))
+            paths[name] = actual
+            if actual != name:
+                print('Card format corrected: '+name+' -> '+actual)
+            target = dest/'cards'/actual
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(raw)
             hashes[name] = hashlib.sha256(raw).hexdigest()
     for name in CLIENT:
         shutil.copyfile(SOURCE/name,dest/name)
-    (dest/'asset-index.json').write_text(json.dumps({'files':sorted(expected),'sha256':hashes},sort_keys=True),encoding='utf-8')
+    (dest/'asset-index.json').write_text(json.dumps({'files':sorted(expected),'sha256':hashes,'paths':paths},sort_keys=True),encoding='utf-8')
     print('BattleRoyal staged: 28 validated individual card images, explicit client files, no ZIP or server handlers.')
 if __name__ == '__main__':
     if len(sys.argv) != 2:
