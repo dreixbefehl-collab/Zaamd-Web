@@ -1,3 +1,7 @@
+- 2026-12-19 待機離脱対策候補 59339b8794d97634fa7ed234693477e36924127a。ONLINE待機を最終更新から20秒のleaseで管理、期限切れを10秒マッチ成立判定より先に除外。CPU-onlyは募集しない、ONLINEで期限切れ後の復帰時は再参加。待機から離れた人のCPUを誤って凍結しないAPI回帰追加。CI [{"id":50398980369,"status":"queued","conclusion":null}] 合否未確認。20秒は暫定通信設定。次は実配信経路と通信制限（現状30/min/読書別/IP、テスト1000/min）・対戦中離脱/観戦/移行。main/本番/実残高未変更。
+
+- 2026-12-19 56d83fe0a1f48ca82f2bb1f6196924fe25c4bf24 CI50398140549全3job成功。155493320020実ログ「CPU-only > pause > reload > ONLINE > pause > CPU-only, same match and HP, no queue in CPU-only, no page error or scroll」。実WorkerとChromiumで共有セーブ確認済み。テスト専用proxyであり本番HTTPS配信経路・負荷・対人観戦は未完了。
+
 - 2026-12-19 ユーザー懸念：味気ないゲームにしない。候補 56d83fe0a1f48ca82f2bb1f6196924fe25c4bf24。battle-view.mjsでダイス対決の内部ID表示を名前に訂正、出目変換時のアーキン/ファン名＋発動文字、被弾赤発光/回復緑発光/撃破名色を追加。盤面サイズ・選択時間・能力・ダメージ不変、動き軽減対応。CI [{"id":50398140549,"status":"in_progress","conclusion":null}] 合否未確認。正式UIブラウザ試験も継続、次は通信負荷/同一origin配信/切断復帰/観戦/移行。
 
 - 2026-12-19 a8ce6e95 CI50397570332はbattle-royal/mobile-preview合格、worker内新ブラウザ試験がCDPの__Host cookie設定Invalid cookie fieldsで開始前に失敗。候補9b95d0614e67b9dda4d839e0eef5cecbec6031b3で隔離HTTPテスト専用cookie alias→proxyで実発行された認証cookieをWranglerに渡すよう修正。本番cookie/認証は変更なし。実HTTPSブラウザ認証は別途検証が必要。main/本番/実残高未変更。
