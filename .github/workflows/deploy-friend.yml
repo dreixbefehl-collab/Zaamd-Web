@@ -177,14 +177,12 @@ jobs:
             let ready=false;
             for(let attempt=0;attempt<24;attempt++){
               try{
-                const probe=await page.request.get(liveUrl+'?release-check='+attempt,{headers:{'Cache-Control':'no-cache'},timeout:10000});
-                if(probe.ok()&&(await probe.text()).includes('data-fumblez-cpu-customization="20"')){ready=true;break;}
+                const response=await page.goto(liveUrl+'?release-check='+Date.now()+'-'+attempt,{waitUntil:'domcontentloaded',timeout:30000});
+                if(response?.ok()&&await page.locator('body').getAttribute('data-fumblez-cpu-customization')==='20'){ready=true;break;}
               }catch{}
               await new Promise(resolve=>setTimeout(resolve,5000));
             }
-            assert.ok(ready,'deployed Worker did not expose v25 marker (CPU setting 20)');
-            const response=await page.goto(liveUrl+'?release-check=final',{waitUntil:'domcontentloaded',timeout:30000});
-            assert.equal(response.status(),200);
+            assert.ok(ready,'deployed Worker navigation did not expose v25 marker (CPU setting 20)');
             await page.locator('#fumblezMenu').waitFor({state:'visible',timeout:20000});
             assert.equal(await page.locator('#streakRanking').isVisible(),true);
             assert.equal(await page.locator('#fumblezMenu').evaluate(e=>e.firstElementChild.id),'streakRanking');
