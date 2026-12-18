@@ -7,11 +7,15 @@ import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged')}){
  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
+ // HTTP loopback cannot reliably install __Host secure cookies in CDP.
+ // Use a test-only alias, forwarding the actual issued session to Wrangler.
+ const alias='br-test-session=local-browser-fixture';
  const server=createServer(async(req,res)=>{
   try{
    if(req.url==='/battleroyal-api'&&req.method==='POST'){
+    if(!(req.headers.cookie??'').split(';').map(x=>x.trim()).includes(alias)){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'unauthorized'}));return;}
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
-    const r=await fetch(workerOrigin+'/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:req.headers.cookie??''},body:Buffer.concat(chunks)});
+    const r=await fetch(workerOrigin+'/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:cookie},body:Buffer.concat(chunks)});
     const data=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(data);return;
    }
    const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
@@ -25,8 +29,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
  try{
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
   const context=await browser.newContext({viewport:{width:384,height:640},isMobile:true,hasTouch:true,deviceScaleFactor:1});
-  const equal=cookie.indexOf('=');
-  await context.addCookies([{name:cookie.slice(0,equal),value:cookie.slice(equal+1),url:origin,secure:true,httpOnly:true}]);
+  await context.addCookies([{name:'br-test-session',value:'local-browser-fixture',url:origin+'/',httpOnly:true}]);
   const page=await context.newPage(),errors=[],responses=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
