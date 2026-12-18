@@ -1,3 +1,5 @@
+- 2026-12-18 BattleRoyal実ローカルWorker検査候補 85112995c3e71f0aa4af9e5b3e54fec35a395238。worker-local.mjs と専用CI worker job追加。Wrangler dev --local + SQLite DO、独立一時領域、テスト用残高100のみ、OFF/Origin/JSON/サイズ/認証/同時購入/プロフィール残高/他人未所持/独立CPU/10秒PvPとCPU中断を実HTTPで確認する。rate limitは検査時1000に緩和（本番負荷は未検証）。ゲーム/本番設定は変更なし。CI [{"id":50315424663,"status":"queued","conclusion":null}]、実ログ未確認。次は結果確認/修正・通信負荷/アラーム掃除・観戦・UI/画像・補填。main/本番/実残高未変更。
+
 - 2026-12-18 23:24 JST BattleRoyal候補36aabf57e69bc334c1a099839a749e4b30701642の専用CI50314879702成功。job155202254526実ログで44 tests/44 pass/0 fail/0 skip、新API統合4件すべて合格。模擬ストレージの検証であり実Worker/Wrangler・モバイル・負荷・観戦/掃除・補填は未検証。main/本番/残高未変更。
 
 - 2026-12-18 BattleRoyal API統合回帰候補 36aabf57e69bc334c1a099839a749e4b30701642（feature/fumblez-battleroyal）。api.mjsで所有権をトランザクション内の正規アカウントから取得、api.test.mjsでカードデータ一致・不正入力/未所持拒否・購入再試行・CPU独立・10秒PvP/中断復帰/報酬重複防止の模擬統合検証を追加。専用CI battleroyal-candidate.yml はfeatureブランチのみ、全mjs構文・全単体/統合回帰、run 50314879702 queued（合否未確認）。次はCI実ログ、実Wrangler/ブラウザ接続、通信負荷・アラーム/掃除・観戦/画像/UI・補填。main/本番/残高未変更、公開禁止条件維持。
