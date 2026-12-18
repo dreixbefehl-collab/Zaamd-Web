@@ -9,7 +9,7 @@ const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.j
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 config.vars={...config.vars,BATTLEROYAL_ENABLED:'1'};
-config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
+config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 export {CpuReplayVerifier};
 export class FriendRoom extends BaseRoom {

@@ -45,6 +45,22 @@
         "limit": 10,
         "period": 60
       }
+    },
+    {
+      "name": "BR_SESSION_LIMIT",
+      "namespace_id": "762311",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "BR_IP_LIMIT",
+      "namespace_id": "762312",
+      "simple": {
+        "limit": 600,
+        "period": 60
+      }
     }
   ],
   "compatibility_flags": [

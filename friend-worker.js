@@ -662,11 +662,14 @@ export default {
       const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
       try{
         const body=await smallBody(request,2048);if(!body)return json({error:'invalid_input'},400);
-        // Independent read/write buckets; local candidate only, tune or replace
-        // with push transport before enabling live 3-second selection windows.
-        const read=['read','ranking'].includes(body.input?.mode);
+        // Keep BattleRoyal traffic independent of existing account/game buckets.
+        // Deadline-driven reads, choices and ONLINE heartbeat share a session
+        // budget; the broader IP gate also bounds random invalid session abuse.
         const ip=request.headers.get('CF-Connecting-IP')||'unknown';
-        if(!(await env.TEST_LIMIT.limit({key:'br:'+ (read?'read:':'write:')+ip})).success)return json({error:'rate_limit'},429);
+        if(!(await env.BR_IP_LIMIT.limit({key:'br-ip:'+ip})).success)return json({error:'rate_limit'},429);
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session));
+        const sessionKey=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+        if(!(await env.BR_SESSION_LIMIT.limit({key:'br-session:'+sessionKey})).success)return json({error:'rate_limit'},429);
         const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
         return await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'__Host-zaamd-player='+session},body:JSON.stringify(body)});
       }catch{return json({error:'unavailable'},503);}
