@@ -1,3 +1,7 @@
+- 2026-12-18 BattleRoyalモバイルプレビュー検査候補 0aa78e905d5edcf59e3cce10d056aa60e631b19a。preview-browser.mjsと専用CI mobile-preview追加。実Chromium 320/384/430pxでアップロードZIP28枚の展開・実画像、9段初心者ガイドの誤答再試行、配分検証、2人戦、中断/再読込/復帰、横はみ出し・JSエラーを検査する。CI [{"id":50315853145,"status":"in_progress","conclusion":null}]、結果未確認。プレビューはCPUローカル版で正式対人UI未接続。仕様追加なし。次はモバイル実ログ/修正、実UI通信・負荷/アラーム掃除/観戦/画像配信・補填。main/本番/残高未変更。
+
+- 2026-12-18 実Worker候補85112995c3e71f0aa4af9e5b3e54fec35a395238 CI50315424663両job合格。job155204129128実ログでfeature gate/origin/JSON/size/session/concurrent purchase/independent accounts/ten-second lobby/CPU suspension合格、155204129743実ログ44/44 pass/0 fail/0 skip。ローカルSQLite DO、検査時のみrate limit1000。正式通信負荷・モバイルUI接続・本番未検証。
+
 - 2026-12-18 BattleRoyal実ローカルWorker検査候補 85112995c3e71f0aa4af9e5b3e54fec35a395238。worker-local.mjs と専用CI worker job追加。Wrangler dev --local + SQLite DO、独立一時領域、テスト用残高100のみ、OFF/Origin/JSON/サイズ/認証/同時購入/プロフィール残高/他人未所持/独立CPU/10秒PvPとCPU中断を実HTTPで確認する。rate limitは検査時1000に緩和（本番負荷は未検証）。ゲーム/本番設定は変更なし。CI [{"id":50315424663,"status":"queued","conclusion":null}]、実ログ未確認。次は結果確認/修正・通信負荷/アラーム掃除・観戦・UI/画像・補填。main/本番/実残高未変更。
 
 - 2026-12-18 23:24 JST BattleRoyal候補36aabf57e69bc334c1a099839a749e4b30701642の専用CI50314879702成功。job155202254526実ログで44 tests/44 pass/0 fail/0 skip、新API統合4件すべて合格。模擬ストレージの検証であり実Worker/Wrangler・モバイル・負荷・観戦/掃除・補填は未検証。main/本番/残高未変更。
