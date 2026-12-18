@@ -13,7 +13,8 @@ export function normalWinner(a,b){
 }
 export function fumbleDoubleDamage(faces){return isDouble(faces)&&faces[0]===6?(faces.length-1)*50:0;}
 export function effectiveSpeeds(a,b){
- return {a:a.sp+Math.max(0,Math.floor((a.df-b.df)/50)),b:b.sp+Math.max(0,Math.floor((b.df-a.df)/50))};
+ // Match the legacy rule: lower DF gains effective SP, never the heavier side.
+ return {a:a.sp+Math.max(0,Math.floor((b.df-a.df)/50)),b:b.sp+Math.max(0,Math.floor((a.df-b.df)/50))};
 }
 export function extraCount(winnerSp,opponentSp){return Math.max(0,opponentSp-winnerSp);}
 export function candidateImpact(attack,defense,extra,required){

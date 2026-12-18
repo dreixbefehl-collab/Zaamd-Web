@@ -10,3 +10,19 @@ test('extra six only reduces attack',()=>{let s=newBattle([entry('a','将','gil'
 
 test('converted dice cannot change again, regardless of priority',()=>{const arkin={user:'a',other:'b',owner:'a',pilot:'arkin'},fan={user:'b',other:'a',owner:'b',pilot:'fan'};for(const order of [[arkin,fan],[fan,arkin]]){for(const [raw,expected] of [[[6,6],[1,1]],[[1,1],[6,6]],[[6,6,6],[1,1,1]],[[1,1,1],[6,6,6]]]){const r=resolveFaces(raw,[2],order,'a','b');assert.deepEqual(r.faces.a,expected);assert.equal(r.changes.length,1);}}});
 test('turn own, turn right, opponent own, opponent right',()=>{const s=newBattle([entry('a','将','arkin'),entry('b','帝','fan'),entry('c','軍','ray')],cards);assert.deepEqual(pilotOrder(s,'a','b').map(x=>[x.user,x.owner]),[['a','a'],['a','c'],['b','b'],['b','a']]);});
+
+test('Gil grants DF but gives the lighter enemy effective SP, including borrowed Gil',()=>{
+ let s=newBattle([entry('a','将','gil'),entry('b','将','bull')],cards);
+ assert.equal(stats(s,'a').df,100);assert.equal(stats(s,'b').df,50);
+ let win=beginDuel({...s,turn:'a'},'b',[2,3],[2]);
+ assert.equal(win.pending.attacker,'a');assert.equal(win.pending.required,1);
+ win=beginDuel({...s,turn:'a'},'b',[2],[2,3]);
+ assert.equal(win.pending.attacker,'b');assert.equal(win.pending.required,0);
+ s=newBattle([entry('a','将','bull'),entry('b','帝','bull'),entry('c','軍','gil')],cards);
+ assert.equal(stats(s,'a').df,100);assert.equal(stats(s,'b').df,50);
+ win=beginDuel({...s,turn:'a'},'b',[2,3],[2]);
+ assert.equal(win.pending.required,0); // SP8 vs SP7+1
+ s.players.b.sp=8;
+ win=beginDuel({...s,turn:'a'},'b',[2,3],[2]);
+ assert.equal(win.pending.required,1);
+});
