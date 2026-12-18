@@ -12,7 +12,7 @@ SPECIAL_JPG = {'emperor-master','arkin-master','bull-master'}
 # Explicit client allowlist: do not publish server handlers or test fixtures.
 CLIENT = ('preview.html','preview.css','preview.mjs','cards.json','play.mjs',
           'core.mjs','battle.mjs','dice.mjs','layout.mjs','guide.mjs',
-          'session.mjs','pilot-basics.mjs')
+          'session.mjs','pilot-basics.mjs','battle-view.mjs')
 def stage(destination):
     dest = Path(destination).resolve()
     if dest == SOURCE or SOURCE in dest.parents:
