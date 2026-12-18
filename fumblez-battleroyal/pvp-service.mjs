@@ -1,0 +1,66 @@
+// Transactional PvP candidate. Not routed from the live worker yet.
+// The caller must authenticate actor, authorize the draft, provide server time,
+// and invoke inside one durable storage transaction. No client seed or outcome.
+import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from './lobby.mjs';
+import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
+import {makeBag} from './core.mjs';
+export const QUEUE_KEY='br:v1:queue';
+export const memberKey=id=>'br:v1:member:'+id;
+export const matchKey=id=>'br:v1:match:'+id;
+const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
+const emptyQueue=()=>({lobby:newLobby(),drafts:{}});
+const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
+function validDraft(d,cards,allowed){
+ if(!d||Object.keys(d).sort().join(',')!=='counts,formCounts,machine,pilot'||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
+ try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
+}
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId}={}){
+ if(!actor||!safeId(actor.id))return bad(403,'forbidden');
+ if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
+ const id=actor.id,mode=input?.mode;
+ const keys={read:['mode'],join:['mode','draft'],leave:['mode'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
+ if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
+ let q=await tx.get(QUEUE_KEY)??emptyQueue();
+ // Freeze expired lobby before admitting newcomers. All membership changes are atomic.
+ async function launch(){
+  if(!lobbyReady(q.lobby,now))return;
+  const locked=startLobby(q.lobby,now),mid=newId();
+  if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
+  const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
+  const state=createMatch(entries,cards,now,random);
+  await tx.put(matchKey(mid),{id:mid,state,createdAt:now,finishedAt:null});
+  for(const pid of locked.players)await tx.put(memberKey(pid),mid);
+  q=emptyQueue();await tx.put(QUEUE_KEY,q);
+ }
+ await launch();
+ let mid=await tx.get(memberKey(id));
+ if(mid){
+  const match=await tx.get(matchKey(mid));
+  if(!match||!match.state.battle.ring.includes(id))throw Error('membership_corrupt');
+  if(['choose','ack'].includes(mode)&&input.matchId!==mid)return bad(409,'match_changed');
+  // Resolve at most one expired phase per request, ensuring time for the next one.
+  let changed=advanceMatch(match.state,now,random);
+  if(match.state.battle.winner&&!match.state.window&&match.finishedAt===null){match.finishedAt=now;changed=true;}
+  if(mode==='choose'){
+   try{choose(match.state,id,input.windowId,input.field,input.value,now);changed=true;}
+   catch{if(changed)await tx.put(matchKey(mid),match);return bad(409,'selection_closed');}
+  }
+  if(changed)await tx.put(matchKey(mid),match);
+  if(mode==='ack'){
+   if(match.finishedAt===null)return bad(409,'match_active');
+   await tx.delete(memberKey(id));return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
+  }
+  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null});
+ }
+ if(['choose','ack'].includes(mode))return bad(409,'match_missing');
+ if(mode==='join'){
+  if(!validDraft(input.draft,cards,allowedPilots))return bad(400,'invalid_draft');
+  const joined=joinLobby(q.lobby,id,now);
+  if(!joined.accepted)return bad(409,'lobby_closed');
+  if(!q.lobby.players.includes(id))q.drafts[id]=input.draft;
+  q.lobby=joined.lobby;await tx.put(QUEUE_KEY,q);await launch();
+  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false});}
+ }
+ if(mode==='leave'){q.lobby=leaveLobby(q.lobby,id,now);delete q.drafts[id];await tx.put(QUEUE_KEY,q);}
+ return ok({kind:q.lobby.players.includes(id)?'waiting':'idle',lobby:publicLobby(q.lobby,now)});
+}
