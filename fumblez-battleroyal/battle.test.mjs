@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {newBattle,beginDuel,finishDuel,relocate,setForm,stats,transformFaces,pilotOrder,resolveFaces} from './battle.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {newBattle,beginDuel,finishDuel,relocate,setForm,stats,transformFaces,pilotOrder,resolveFaces,pilotIds,declareStance,beginStanceDuel} from './battle.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const entry=(id,machine,pilot)=>({id,machine,pilot});
 test('one duel knockout wins without respawn',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','gil')],cards);s.players.b.hp=50;s=beginDuel(s,'b',[1,1],[2]);assert.equal(s.phase,'extra');assert.equal(s.pending.required,0);s=finishDuel(s,[]);assert.equal(s.winner,'a');assert.equal(s.players.b.hp,0);});
@@ -88,4 +88,42 @@ test('Oath only cancels common fumble damage, not separate Kul self damage',()=>
  assert.equal(s.events.filter(e=>e.id==='a'&&e.reason==='normal-self').reduce((a,e)=>a+e.amount,0),150);
  assert.equal(s.events.filter(e=>e.id==='a'&&e.kind==='heal').reduce((a,e)=>a+e.amount,0),150);
  assert.equal(s.players.a.hp,200);
+});
+
+const stanceDuel=(s,target,a,b,af,bf)=>beginStanceDuel(declareStance(declareStance(s,s.turn,a),target,b),target,af,bf);
+test('SP8 caps all attack bonuses before defense, no extra dice',()=>{
+ let s=newBattle([entry('a','将','bull'),entry('b','博','gil')],cards);
+ s=stanceDuel(s,'b','sp','defense',[1],[3,4,5]);
+ const hit=s.events.find(e=>e.kind==='attack-result');
+ assert.deepEqual(hit,{kind:'attack-result',id:'a',defender:'b',attack:650,defense:200,damage:450});
+ assert.equal(s.players.b.hp,150);assert.equal(s.players.a.spUsed,true);assert.equal(s.players.a.stance,'attack');assert.equal(s.players.b.stance,'attack');
+ assert.equal(s.events.some(e=>e.kind==='extra-roll'),false);assert.deepEqual(pilotIds(s,'a'),[]);
+ assert.throws(()=>declareStance(s,'a','sp'));
+});
+test('DF only applies in defense mode, whose winning attack is reduced by 50',()=>{
+ const make=()=>newBattle([entry('a','将','ray'),entry('b','博','gil')],cards);
+ let s=stanceDuel(make(),'b','attack','attack',[2],[3,4,5]);
+ assert.equal(s.events.find(e=>e.kind==='attack-result').damage,250);
+ s=stanceDuel(make(),'b','defense','attack',[2],[3,4,5]);
+ assert.equal(s.events.find(e=>e.kind==='attack-result').damage,200);
+ s=stanceDuel(make(),'b','attack','defense',[2],[3,4,5]);
+ assert.equal(s.events.find(e=>e.kind==='attack-result').damage,50);
+});
+test('face-down disables own and loaned ability immediately, still borrows active neighbor',()=>{
+ let s=newBattle([entry('a','将','arkin'),entry('b','帝','gil'),entry('c','軍','oath')],cards);
+ assert.deepEqual(pilotIds(s,'b'),['gil','arkin']);
+ s=declareStance(s,'a','sp');
+ assert.deepEqual(pilotIds(s,'b'),['gil']);assert.deepEqual(pilotIds(s,'a'),['oath']);
+ assert.equal(pilotOrder(s,'a','b').some(x=>x.owner==='a'),false);
+ assert.throws(()=>declareStance(s,'a','attack'));
+ s=declareStance(s,'b','attack');s=beginStanceDuel(s,'b',[6],[2]);
+ assert.equal(s.players.a.spUsed,true);
+});
+test('SP consumed on tie, restored on multiplayer respawn',()=>{
+ let s=newBattle([entry('a','将','bull'),entry('b','帝','gil'),entry('c','軍','ray')],cards);
+ s=stanceDuel(s,'b','sp','attack',[2],[2]);
+ assert.equal(s.players.a.spUsed,true);assert.equal(s.players.a.stance,'attack');
+ s.players.a.hp=50;s=stanceDuel(s,'a','attack','attack',[2,3],[2]);
+ assert.equal(s.players.a.hp,350);assert.equal(s.players.a.spUsed,false);assert.equal(s.phase,'relocate');
+ assert.ok(pilotIds(s,'a').includes('bull'));assert.ok(pilotIds(s,'b').includes('bull'));
 });
