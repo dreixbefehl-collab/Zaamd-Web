@@ -1,0 +1,22 @@
+name: BattleRoyal candidate regression
+on:
+  push:
+    branches: [feature/fumblez-battleroyal]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  battle-royal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check friend-worker.js
+          for file in fumblez-battleroyal/*.mjs; do node --check "$file"; done
+      - name: BattleRoyal regression
+        run: node --test fumblez-battleroyal/*.test.mjs

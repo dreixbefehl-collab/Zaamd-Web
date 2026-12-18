@@ -5,8 +5,11 @@ import {pvpRequest} from './pvp-service.mjs';
 import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
 export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID()}={}){
- if(!actor||!players.some(p=>p.id===actor.id))return {status:403,body:{error:'forbidden'}};
- if(!input||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ const account=actor&&players.find(p=>p.id===actor.id);
+ if(!account)return {status:403,body:{error:'forbidden'}};
+ // Resolve ownership from the transaction's account, not a stale caller snapshot.
+ actor=account;
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
  if(input.action==='shop')return battleRoyalShop(tx,playerKey,players,actor,input.input);
  const opts={cards,allowedPilots,playerKey,random,newId};

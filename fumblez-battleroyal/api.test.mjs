@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {battleRoyalRequest} from './api.mjs';
+import {cards} from './cards-data.mjs';
+import {cpuRunKey} from './cpu-service.mjs';
+import {matchKey} from './pvp-service.mjs';
+const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
+function fixture(){
+ const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
+ let serial=0;
+ const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial});
+ return {data,tx,call};
+}
+test('Worker card module agrees with source data',()=>{
+ assert.deepEqual(cards,JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8')));
+});
+test('dispatcher rejects unknown actors, client seed/reward fields and forged ownership',async()=>{
+ const {tx,call,data}=fixture();
+ assert.equal((await call('missing','shop',{mode:'read'})).status,403);
+ assert.equal((await battleRoyalRequest(tx,'players',await tx.get('players'),{id:'a'},{action:'cpu',input:{mode:'read'},seed:1},0)).status,400);
+ assert.equal((await call('a','cpu',{mode:'read',reward:10000})).status,400);
+ assert.equal((await call({id:'a',ownedBattleRoyalPilots:['inma']},'cpu',{mode:'start',draft:{...draft,pilot:'inma'}})).status,400);
+ assert.equal(data.get('players')[0].chips,100);
+});
+test('purchase retry, canonical ownership, independent CPU runs',async()=>{
+ const {call,data}=fixture();
+ assert.equal((await call('a','cpu',{mode:'start',draft:{...draft,pilot:'inma'}})).status,400);
+ for(let i=0;i<2;i++)assert.equal((await call('a','shop',{mode:'exchange',card:'inma'})).status,200);
+ assert.equal(data.get('players')[0].chips,50);
+ assert.deepEqual(data.get('players')[0].ownedFumblezCards,['old']);
+ assert.equal((await call('a','cpu',{mode:'start',draft:{...draft,pilot:'inma'}})).status,200);
+ assert.equal((await call('b','cpu',{mode:'start',draft:{...draft,pilot:'inma'}})).status,400);
+ assert.equal((await call('b','cpu',{mode:'read'})).body.match,null);
+});
+test('PvP launches after ten seconds, freezes CPU, settles winner once and resumes',async()=>{
+ const {call,data,tx}=fixture();
+ const cpu=await call('a','cpu',{mode:'start',draft},0);
+ await call('a','pvp',{mode:'join',draft},0);
+ await call('b','pvp',{mode:'join',draft},100);
+ const before=await call('a','pvp',{mode:'read'},10099);
+ assert.equal(before.body.kind,'waiting');
+ const a=await call('a','pvp',{mode:'read'},10100);
+ assert.equal(a.body.kind,'match');
+ assert.equal((await call('a','cpu',{mode:'read'},10101)).body.suspended,true);
+ const m=await tx.get(matchKey(a.body.id));
+ m.state.battle.winner='a';m.state.window=null;
+ await tx.put(matchKey(a.body.id),m);
+ for(const id of ['a','b','a'])assert.equal((await call(id,'pvp',{mode:'read'},10102)).body.reward.chips,10);
+ assert.equal(data.get('players')[0].chips,110);
+ assert.equal(data.get('players')[1].chips,0);
+ assert.equal((await call('a','pvp',{mode:'ack',matchId:a.body.id},10103)).status,200);
+ const resumed=await call('a','cpu',{mode:'read'},10104);
+ assert.equal(resumed.body.matchId,cpu.body.matchId);
+ assert.equal(resumed.body.suspended,false);
+ assert.equal(data.get(cpuRunKey('a')).suspendedAt,null);
+});
