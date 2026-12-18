@@ -1,3 +1,5 @@
+- 2026-12-18 BattleRoyal API統合回帰候補 36aabf57e69bc334c1a099839a749e4b30701642（feature/fumblez-battleroyal）。api.mjsで所有権をトランザクション内の正規アカウントから取得、api.test.mjsでカードデータ一致・不正入力/未所持拒否・購入再試行・CPU独立・10秒PvP/中断復帰/報酬重複防止の模擬統合検証を追加。専用CI battleroyal-candidate.yml はfeatureブランチのみ、全mjs構文・全単体/統合回帰、run 50314879702 queued（合否未確認）。次はCI実ログ、実Wrangler/ブラウザ接続、通信負荷・アラーム/掃除・観戦/画像/UI・補填。main/本番/残高未変更、公開禁止条件維持。
+
 - 2026-12-18 BattleRoyal Worker接続候補 3c3028d913faafbcccbda3aaeda306ed3fcef0b1。friend-worker.js /battleroyal-api、api/cards-data：BATTLEROYAL_ENABLED=1限定（設定無変更、OFF）、同一Origin/JSON/サイズ/セッション/レート/pressure、既存PLAYER_KEYトランザクション、暗号乱数、CPU/PvP/ショップ振分。構文確認のみ。Wranglerローカル/ブラウザ未検証、3秒操作に適した通信負荷/アラーム/観戦/画面/画像/補填実装と総合テストが必要、main無変更・本番未公開。
 
 - 2026-12-18 BattleRoyal初心者ガイド/補填確認 278a0d592695436c2308b7e4b7f4a36f0b5dc8e7：添付で旧版有料パイロット4枚、200 CHIP相当＋パッチ500＝700 CHIP相当（旧版終了時照合・一度のみ、現残高未変更）。guide.mjs/testとpreview.html/css：入口、短い9段階例題、実判定利用、17選択検証成功。初心者に段階的説明、誤答再試行、報酬なし、実機未検証。実Worker/通信/観戦/公開未完、main無変更。
