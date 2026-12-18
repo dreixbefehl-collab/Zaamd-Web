@@ -26,7 +26,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
   const context=await browser.newContext({viewport:{width:384,height:640},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const equal=cookie.indexOf('=');
-  await context.addCookies([{name:cookie.slice(0,equal),value:cookie.slice(equal+1),url:origin,secure:false}]);
+  await context.addCookies([{name:cookie.slice(0,equal),value:cookie.slice(equal+1),url:origin,secure:true,httpOnly:true}]);
   const page=await context.newPage(),errors=[],responses=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
