@@ -42,3 +42,27 @@ test('partial triples trigger legacy pilot abilities but never all-six self dama
  assert.equal(s.events.filter(e=>e.kind==='damage'&&e.reason==='normal-pilot'&&e.id==='b').length,1);
  assert.equal(s.events.filter(e=>e.reason==='normal-self').length,0);
 });
+
+test('damage-triggered recovery occurs for every opponent damage, including borrowed abilities',()=>{
+ // a borrows cannon; own Kul and borrowed cannon both deal 50.
+ let s=newBattle([entry('a','将','kul-master'),entry('b','博','bull'),entry('c','軍','cannon')],cards);
+ s.ring=['a','b','c'];s.turn='a';s.players.a.hp=150;
+ s=beginDuel(s,'b',[1],[6]);
+ assert.equal(s.players.a.hp,250);
+ assert.deepEqual(s.events.filter(e=>e.reason==='damage-pilot').map(e=>e.amount),[50,50]);
+ assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);
+ assert.equal(s.phase,'extra');
+ s=finishDuel(s,Array(s.pending.required).fill(2));
+ assert.equal(s.players.a.hp,300);
+});
+test('Emperor recovery is capped and excludes self damage',()=>{
+ let s=newBattle([entry('a','将','emperor'),entry('b','博','bull')],cards);
+ s.players.a.hp=200;
+ s=beginDuel(s,'b',[6,6],[2]);
+ assert.equal(s.players.a.hp,150);
+ assert.equal(s.events.filter(e=>e.kind==='heal'&&e.id==='a').length,0);
+ let x=newBattle([entry('a','将','emperor'),entry('b','博','bull')],cards);
+ x.players.a.hp=330;
+ x=beginDuel(x,'b',[2,3],[2]);x=finishDuel(x,Array(x.pending.required).fill(2));
+ assert.equal(x.players.a.hp,350);
+});

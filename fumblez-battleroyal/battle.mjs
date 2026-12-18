@@ -55,6 +55,13 @@ function attackValue(p,ids,faces){
 }
 function heal(s,id,n,reason){const p=s.players[id],amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
 function harm(s,id,n,reason){const p=s.players[id],amount=Math.max(0,n);if(amount){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason});}}
+// Legacy damage-triggered healing is per successful opponent damage event,
+// not once per roll. Self damage and zero damage never trigger recovery.
+function dealOpponentDamage(s,from,to,amount,reason,order){
+ if(amount<=0||s.players[to].hp<=0)return;
+ harm(s,to,amount,reason);
+ if(s.players[from].hp>0)for(const {user,pilot} of order)if(user===from&&['emperor','emperor-master','kul-master'].includes(pilot))heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');
+}
 function stepTurn(s){const i=s.ring.indexOf(s.turn);s.turn=s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;}
 function settle(s,a,b){
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
@@ -83,16 +90,14 @@ export function beginDuel(state,target,rawTurn,rawTarget){
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
  for(const id of ids)harm(s,id,fumbleDoubleDamage(converted.faces[id]),'normal-self');
- const outgoing=new Set();
  for(const {user:id,other,pilot} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   if(pilot==='inma'&&!counted.has(id)){p.inmaCount=inmaNormalCount(p.inmaCount,own);counted.add(id);}
   if(pilot==='jake'||pilot==='oath')heal(s,id,50*faceCount(own,pilot==='jake'?1:6),'normal-pilot');
   if(pilot==='kul-master')harm(s,id,kulSelfDamage(own),'normal-self');
   const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&win===null)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
-  if(fires){harm(s,other,50,'normal-pilot');outgoing.add(id);}
+  if(fires)dealOpponentDamage(s,id,other,50,'normal-pilot',order);
  }
- for(const {user:id,pilot} of order)if(outgoing.has(id)&&s.players[id].hp>0&&['emperor','emperor-master','kul-master'].includes(pilot))heal(s,id,50,'damage-pilot');
  if(ids.some(id=>s.players[id].hp===0)||win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j],speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
  s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s.players[attacker],pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
@@ -101,7 +106,7 @@ export function finishDuel(state,extra){
  if(state.phase!=='extra')throw Error('wrong_phase');
  const s=battleClone(state),{a,b,attacker,defender,attack,defense,required}=s.pending,impact=candidateImpact(attack,defense,extra,required);
  s.events.push({kind:'extra-roll',id:attacker,faces:[...extra],attack,defense,...impact});
- if(impact.damage>0){harm(s,defender,impact.damage,'attack');for(const {user,pilot} of pilotOrder(s,a,b))if(user===attacker&&['emperor','emperor-master','kul-master'].includes(pilot))heal(s,attacker,50,'attack-pilot');if(pilotIds(s,attacker).includes('inma'))s.players[attacker].inmaCount=0;}
+ if(impact.damage>0){dealOpponentDamage(s,attacker,defender,impact.damage,'attack',pilotOrder(s,a,b));if(pilotIds(s,attacker).includes('inma'))s.players[attacker].inmaCount=0;}
  if(impact.reflection>0)harm(s,attacker,impact.reflection,'reflection');
  return settle(s,a,b);
 }
