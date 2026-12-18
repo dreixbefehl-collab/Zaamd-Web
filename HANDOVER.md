@@ -1,3 +1,7 @@
+- 2026-12-18 BattleRoyal個別画像配信候補 87d1ab6157909f49e8a6cb076555c9c2e87303b5。stage.pyでZIPの28カードの正確な名前/CRC/PNG・JPEG署名/サイズを検証し、元画質の個別画像とSHA256 index、明示クライアント許可ファイルだけを隔離出力。preview.mjsはstaged index優先・開発ZIPフォールバック。CIでstagedモバイル実ブラウザ/ZIPを取得しないことも検査。CI [{"id":50317177319,"status":"queued","conclusion":null}]、合否未確認。公開ワークフローへの接続はまだなし。次は実ログ/修正、正式画面API/通信負荷・アラーム掃除・観戦・ランキング/補填。仕様変更なし、main/本番/残高未変更。
+
+- 2026-12-18 モバイル候補0aa78e905d5edcf59e3cce10d056aa60e631b19a CI50315853145 全3job成功。155205644397実ログで320/384/430pxすべて28画像/9段ガイド/配分拒否/CPU戦/中断再読込復帰/横はみ出しなし/JS例外なし合格。ローカルCPUプレビューの実Chromiumであり正式通信UI/物理端末未検証。
+
 - 2026-12-18 BattleRoyalモバイルプレビュー検査候補 0aa78e905d5edcf59e3cce10d056aa60e631b19a。preview-browser.mjsと専用CI mobile-preview追加。実Chromium 320/384/430pxでアップロードZIP28枚の展開・実画像、9段初心者ガイドの誤答再試行、配分検証、2人戦、中断/再読込/復帰、横はみ出し・JSエラーを検査する。CI [{"id":50315853145,"status":"in_progress","conclusion":null}]、結果未確認。プレビューはCPUローカル版で正式対人UI未接続。仕様追加なし。次はモバイル実ログ/修正、実UI通信・負荷/アラーム掃除/観戦/画像配信・補填。main/本番/残高未変更。
 
 - 2026-12-18 実Worker候補85112995c3e71f0aa4af9e5b3e54fec35a395238 CI50315424663両job合格。job155204129128実ログでfeature gate/origin/JSON/size/session/concurrent purchase/independent accounts/ten-second lobby/CPU suspension合格、155204129743実ログ44/44 pass/0 fail/0 skip。ローカルSQLite DO、検査時のみrate limit1000。正式通信負荷・モバイルUI接続・本番未検証。
