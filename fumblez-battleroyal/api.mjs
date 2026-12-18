@@ -1,0 +1,14 @@
+// Authenticated, feature-gated API dispatcher. All mutations happen inside
+// the existing account DO transaction. Never accept actor, seed or reward from a client.
+import {cpuRequest} from './cpu-service.mjs';
+import {pvpRequest} from './pvp-service.mjs';
+import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
+import {cards} from './cards-data.mjs';
+export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID()}={}){
+ if(!actor||!players.some(p=>p.id===actor.id))return {status:403,body:{error:'forbidden'}};
+ if(!input||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ const allowedPilots=allowedBattleRoyalPilots(actor,cards);
+ if(input.action==='shop')return battleRoyalShop(tx,playerKey,players,actor,input.input);
+ const opts={cards,allowedPilots,playerKey,random,newId};
+ return input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts);
+}

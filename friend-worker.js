@@ -2,6 +2,7 @@ import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAccep
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
+import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
 import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
@@ -175,6 +176,24 @@ export class FriendRoom extends DurableObject {
         const error=role==='host'?connectMissionHost(this.ctx,actor.id,params.get('mission'),server):connectMissionViewer(this.ctx,actor.id,params.get('id'),(params.get('progress')??'').split(',').filter(Boolean),server);
         if(error)return json({error},error==='watch_capacity'?429:error==='mission_locked'?403:404);
         return new Response(null,{status:101,webSocket:client});
+      });
+    }
+    if(request.method==="POST"&&path==="/battleroyal-api"){
+      if(this.env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
+      const session=readSession(request);
+      if(!session)return json({error:'invalid_credential'},401);
+      const input=await smallBody(request,2048);
+      if(!input)return json({error:'invalid_input'},400);
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const now=Date.now();
+        const result=await this.ctx.storage.transaction(async tx=>{
+          const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false);
+          if(!actor)return {status:403,body:{error:'forbidden'}};
+          const {cap}=await readArenaPressure(tx,now);
+          if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
+          return battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now);
+        });
+        return json(result.body,result.status);
       });
     }
     if(request.method==="POST"&&path==="/rear-social"){
@@ -637,6 +656,22 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(path==='/battleroyal-api'){
+      if(env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
+      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
+      const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
+      try{
+        const body=await smallBody(request,2048);if(!body)return json({error:'invalid_input'},400);
+        // Independent read/write buckets; local candidate only, tune or replace
+        // with push transport before enabling live 3-second selection windows.
+        const read=['read','ranking'].includes(body.input?.mode);
+        const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+        if(!(await env.TEST_LIMIT.limit({key:'br:'+ (read?'read:':'write:')+ip})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'__Host-zaamd-player='+session},body:JSON.stringify(body)});
+      }catch{return json({error:'unavailable'},503);}
+    }
+
     if(request.method==='GET'&&path==='/arena-notice-socket'){
       if(!arenaEnabled(env))return json({error:'not_found'},404);
       if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'forbidden'},403);
