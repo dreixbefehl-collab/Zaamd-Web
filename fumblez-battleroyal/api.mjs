@@ -4,6 +4,7 @@ import {cpuRequest} from './cpu-service.mjs';
 import {pvpRequest} from './pvp-service.mjs';
 import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
+import {profileFields} from '../player-account.mjs';
 export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID()}={}){
  const account=actor&&players.find(p=>p.id===actor.id);
  if(!account)return {status:403,body:{error:'forbidden'}};
@@ -13,5 +14,12 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
  if(input.action==='shop')return battleRoyalShop(tx,playerKey,players,actor,input.input);
  const opts={cards,allowedPilots,playerKey,random,newId};
- return input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts);
+ const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
+ if(response.status!==200)return response;
+ const ring=response.body.match?.ring??[];
+ const profiles=Object.fromEntries(ring.map((id,i)=>{
+  const p=players.find(x=>x.id===id);
+  return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'CPU '+(i+1),icon:'guest'}];
+ }));
+ return {status:200,body:{...response.body,self:actor.id,serverNow:now,...(ring.length?{profiles}:{})}};
 }

@@ -56,3 +56,13 @@ test('PvP launches after ten seconds, freezes CPU, settles winner once and resum
  assert.equal(resumed.body.suspended,false);
  assert.equal(data.get(cpuRunKey('a')).suspendedAt,null);
 });
+
+test('network snapshots expose only participant display names, icon and own authenticated ID',async()=>{
+ const {call}=fixture();
+ const r=await call('a','cpu',{mode:'start',draft},1234);
+ assert.equal(r.body.self,'a');assert.equal(r.body.serverNow,1234);
+ assert.deepEqual(r.body.profiles.a,{name:'Alice',icon:'guest'});
+ assert.equal(Object.keys(r.body.profiles).length,2);
+ assert.equal(r.body.profiles.b,undefined);
+ for(const p of Object.values(r.body.profiles))assert.deepEqual(Object.keys(p).sort(),['icon','name']);
+});
