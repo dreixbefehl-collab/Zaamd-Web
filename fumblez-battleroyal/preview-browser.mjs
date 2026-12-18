@@ -4,8 +4,8 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {join,resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-const root=resolve('fumblez-battleroyal');
-const types={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.zip':'application/zip'};
+const root=resolve(process.env.BR_PREVIEW_ROOT||'fumblez-battleroyal');
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.zip':'application/zip','.png':'image/png','.jpg':'image/jpeg'};
 const server=createServer(async(req,res)=>{
  try{
   const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
@@ -19,7 +19,8 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
  for(const width of [320,384,430]){
   const context=await browser.newContext({viewport:{width,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
-  const page=await context.newPage(),errors=[];
+  const page=await context.newPage(),errors=[],requests=[];
+  page.on('request',r=>requests.push(new URL(r.url()).pathname));
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/preview.html');
   await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
@@ -62,6 +63,7 @@ try{
   assert.match(await page.locator('#run').innerText(),/2人戦/);
   await fits();
   assert.deepEqual(errors,[]);
+  if(process.env.BR_PREVIEW_ROOT){assert.ok(requests.some(x=>x.startsWith('/cards/')));assert.ok(!requests.includes('/battleroyal-cards.zip'));}
   await context.close();
   console.log('BattleRoyal mobile preview '+width+'px: 28 assets, 9 guide lessons, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
  }

@@ -10,6 +10,15 @@ const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefi
 function assetPath(p,type){if(type==='pilot')return 'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');return 'machines/'+mNames[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';}
 function artNode(p,type){const img=node('img');img.alt=type==='pilot'?cards.pilots.find(x=>x.id===p.pilot)?.name??p.pilot:p.machine;const url=art.get(assetPath(p,type));if(url)img.src=url;return img;}
 async function loadArt(){
+ // Staged pages serve individual immutable card images; the source-only
+ // development preview may still load its local archive.
+ const index=await fetch('./asset-index.json').catch(()=>null);
+ if(index?.ok){
+  const data=await index.json();
+  if(!Array.isArray(data.files)||data.files.length!==28||new Set(data.files).size!==28||data.files.some(n=>! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg)$/.test(n)))throw Error('asset index');
+  for(const name of data.files)art.set(name,'./cards/'+name);
+  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
+ }
  const response=await fetch('./battleroyal-cards.zip');if(!response.ok)throw Error('archive');const bytes=await response.arrayBuffer();const v=new DataView(bytes);let off=0;
  while(off+30<=v.byteLength&&v.getUint32(off,true)===0x04034b50){
   const flags=v.getUint16(off+6,true),method=v.getUint16(off+8,true),packed=v.getUint32(off+18,true),size=v.getUint32(off+22,true),nameLen=v.getUint16(off+26,true),extra=v.getUint16(off+28,true),begin=off+30+nameLen+extra,end=begin+packed;
