@@ -1,9 +1,9 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261218-r67';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261218-r67';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261218-r67';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,customizationDfCap,customizationHpAllowed,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261218-r67';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261218-r67';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261218-r67';
+import {normalizeDraft} from './arena-entry.mjs?v=20261218-r68';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261218-r68';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261218-r68';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,customizationDfCap,customizationHpAllowed,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261218-r68';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,HP_READOUT_MS,arenaFrameDelay} from './playback.mjs?v=20261218-r68';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261218-r68';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
@@ -15,7 +15,7 @@ const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.data
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261218-r67';
+import {allowedCpuPilots} from './card-access.mjs?v=20261218-r68';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team,previewRules):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261218-r67';
+document.documentElement.dataset.fumblezUi='20261218-r68';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=24)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各3機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -352,9 +352,11 @@ $('blackTab').onclick=()=>{if(practiceImportBusy)return;editing='black';practice
 $('reset').onclick=()=>{drafts[editing]=blank();save();renderEditor();};
 let match=null,state=null,iterator=null,token=0,timer=null,paused=false,cells=new Map(),revealed=null;
 let cpuInput=null,streakPractice=null;
-const patchNotices=new Map();
+const patchNotices=new Map(),hpNotices=new Map();
+function clearHpNotices(){for(const timer of hpNotices.values())clearTimeout(timer);hpNotices.clear();for(const c of cells.values())if(c.change)c.change.hidden=true;}
+function showHpNotice(c,id,text,healing){clearTimeout(hpNotices.get(id));c.change.textContent=text;c.change.classList.toggle('healing',healing);c.change.hidden=false;hpNotices.set(id,setTimeout(()=>{c.change.hidden=true;hpNotices.delete(id);},HP_READOUT_MS));}
 const LOCAL_PATCH_HOLD_MS=1050;
-function localFrameDelay(frame,speed=battleSpeed()){const fixed=frame.event?.type==='patch'?LOCAL_PATCH_HOLD_MS:FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
+function localFrameDelay(frame,speed=battleSpeed()){const fixed=frame.event?.type==='patch'?LOCAL_PATCH_HOLD_MS:frame.event?.type==='destroy'&&frame.duration>0?800:FIXED_EFFECT_MS[frame.event?.type];return fixed??Math.max(4,frame.duration/speed);}
 function clearPatchNotices(){for(const id of patchNotices.values())clearTimeout(id);patchNotices.clear();for(const c of cells.values()){if(c.patchNotice)c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}}
 function patchDetail(e){return e.zar?(e.hpAdded!==undefined?'覚醒！ HP ＋'+e.hpAdded+' / HP '+e.hp+(Number.isInteger(e.toSlot)?' / POSITION '+(e.toSlot+1):''):'神はただ一人。 HP '+e.hp+' 完全復活')+(Number.isInteger(e.spAdded)?' / SP ＋'+e.spAdded:'')+(e.sacrificeSP!==undefined?' / SP ＋'+e.sacrificeSP:'')+(Array.isArray(e.inheritedPatches)?' / パッチ回復：'+(e.inheritedPatches.map(id=>PATCHES[id].name).join('・')||'なし'):''):e.berserkStarted?'暴走！ 攻撃＋'+e.attack+' / SP＋'+e.sp:e.forcedExtra!==undefined?'追加ロール '+e.forcedExtra+'個強制':e.revived?'HP '+e.hp+' 復活':e.reduction!==undefined?'ダメージ −'+e.reduction+(e.remaining!==undefined?' / 残量'+e.remaining:''):e.sp!==undefined?'SP ＋'+e.sp:e.attack!==undefined?'攻撃 ＋'+e.attack:e.discarded?'振り直し':e.hp!==undefined?'HP '+e.hp+' で耐える':'発動';}
 let playbackCursor=0,playbackReduced=false,playbackMatchId=null;
@@ -372,7 +374,7 @@ function cardCell(u,kind){
  cells.set(u.id+':'+kind,{cell,img,missing,name,hp,change,ability,patchNotice,combatInfo,page:null});return cell;
 }
 function setupBoard(){
- clearPatchNotices();cells=new Map();$('board').replaceChildren();
+ clearPatchNotices();clearHpNotices();cells=new Map();$('board').replaceChildren();
  for(let i=0;i<4;i++){
   const b=state.units['black:'+i],w=state.units['white:'+i];
   $('board').append(cardCell(b,'pilot'),cardCell(b,'machine'),cardCell(w,'machine'),cardCell(w,'pilot'));
@@ -453,9 +455,7 @@ function renderCards(frame){
      }
     }
     const damage=e?.type==='damage'&&e.to===u.id,revived=e?.type==='patch'&&e.revived&&e.unit===u.id,healing=(e?.type==='heal'&&e.unit===u.id)||revived;
-    c.change.hidden=!(damage||healing);
-    c.change.classList.toggle('healing',healing);
-    if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?(e.hpAdded??e.hp):e.amount);
+    if(frame?.kind==='event'&&!frame.suppressHpNotice&&(damage||healing))showHpNotice(c,u.id,(damage?'−':'+')+(damage?displayedDamage(state,e):revived?(e.hpAdded??e.hp):e.amount),healing);
     c.hp.textContent=shown?'HP '+u.hp:'　';c.combatInfo.hidden=!state.modern||!shown||u.destroyed;c.combatInfo.textContent='SP '+displayedSpeed(state,u.id)+'　RAGE '+(u.rage??0)+(state.v26?'\nFUMBLE +'+(u.fumble??0):'');c.combatInfo.style.whiteSpace=state.v26?'pre-line':'';c.combatInfo.dataset.charged=String((u.rage??0)>0);c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
@@ -693,7 +693,7 @@ function finishBattleGuide(){
  copy.append(el('strong',null,'GUIDE　さあ、ここからが本番！'),el('p',null,'機体・パイロット・パッチを組み合わせて、きみだけの強いパーティーを作ろう！ わからないことはRULEを見たり、コミュニティやREAR LINE（リアライン）で質問してみよう。'));
  actions.append(done);battleGuidePanel.dataset.moment='finish';battleGuidePanel.replaceChildren(copy,actions);battleGuidePanel.hidden=false;copy.scrollTop=0;
 }
-function stop(){streakPractice=null;streakResultReview.hidden=true;clearBattleGuide();clearPatchNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
+function stop(){streakPractice=null;streakResultReview.hidden=true;clearBattleGuide();clearPatchNotices();clearHpNotices();resultRecord.hidden=true;clearDiceCalls();renderShowcase();announcement.hidden=true;bgm.stop();se.stop();previousFrame=null;revealed=null;$('victory').hidden=true;token++;clearTimeout(timer);timer=null;iterator=null;paused=false;playbackCursor=0;playbackMatchId=null;}
 function next(t){
  if(t!==token||paused||!iterator)return;
  const step=iterator.next();
@@ -741,7 +741,7 @@ function begin(black,white,rankedSeed=null,pending=null,withGuide=false,practice
    const frame=step.value;if(frame.kind==='intro'){for(const k of frame.keys)revealed.add(k);}else{revealed=null;if(frame.kind!=='silence')state=applyFrame(state,frame);}previousFrame=frame;playbackCursor++;
   }
  }
- if(previousFrame){render({...previousFrame,duration:0});renderDice();clearDiceCalls();for(const die of document.querySelectorAll('.die.settle-flash'))die.classList.remove('settle-flash');if(previousFrame.kind==='silence')bgm.stop();}
+ if(previousFrame){render({...previousFrame,duration:0,suppressHpNotice:true});renderDice();clearDiceCalls();for(const die of document.querySelectorAll('.die.settle-flash'))die.classList.remove('settle-flash');if(previousFrame.kind==='silence')bgm.stop();}
  else render();
  saveCheckpoint();
  const speed=battleSpeed();
@@ -1647,7 +1647,7 @@ function startWatch(){
    for(const frame of frames({configs,events:[item.event]},{reducedMotion:quick,version:d.presentationVersion??1})){
     if(stopping)return;
     if(frame.kind==='finish')break;
-    state=applyFrame(state,frame);render(frame);
+    state=applyFrame(state,frame);render(quick?{...frame,suppressHpNotice:true}:frame);
     if(!quick&&!document.hidden){for(const cue of frameSounds(frame,previousFrame))se.play(cue);await wait(Math.max(4,arenaFrameDelay(frame,watchPlaybackSpeed,watchPresentationVersion)));}
     previousFrame=frame;
    }
@@ -1666,7 +1666,7 @@ function startWatch(){
    const requestedAt=performance.now();
    const d=await request({action:'fumblez-view',cursor});
    if(d.id!==id||!d.cards||!Number.isFinite(d.serverNow))throw Error('放送を確認できません');
-   watchPlaybackSpeed=d.playbackSpeed===2?2:1;watchPresentationVersion=d.presentationVersion??1;
+   watchPresentationVersion=d.presentationVersion??1;watchPlaybackSpeed=watchPresentationVersion===5&&d.playbackSpeed===8?8:d.playbackSpeed===2?2:1;
    if(!configs)init(d);
    updateNice(d.nice,d.phase==='battle');
    await revealOpening(d);
@@ -1698,7 +1698,7 @@ function startWatch(){
  $('watchSound').hidden=false;$('watchSound').onclick=()=>{se.unlock();bgm.start();$('watchSound').hidden=true;};
  $('watchRefresh').onclick=()=>void poll();
  window.addEventListener('pagehide',()=>{stopping=true;clearTimeout(watchTimer);hidePrediction();stop();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);se.stop();}else if(!finished&&!stopping)void poll();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(watchTimer);clearHpNotices();se.stop();}else if(!finished&&!stopping)void poll();});
  $('editor').hidden=true;$('battle').hidden=false;document.body.classList.add('battling','spectating');$('status').textContent='放送を確認中…';$('status').classList.add('watch-message');$('pause').hidden=true;$('again').hidden=true;$('exit').textContent='ARENAへ';$('exit').onclick=()=>{location.href=location.origin+'/arena';};
  if(!/^[0-9a-f-]{36}$/.test(id)){$('status').textContent='放送IDが無効です';$('status').classList.add('watch-message');return;}
  void poll();

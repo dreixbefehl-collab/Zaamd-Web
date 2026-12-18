@@ -8,13 +8,14 @@ export const FUMBLEZ_MATCH_KEY='arena-fumblez-match-v1',FUMBLEZ_SCHEDULE_KEY='ar
 export const FUMBLEZ_LAST_MATCH_KEY='arena-fumblez-last-match-v1';
 export const INTRO_MS=INTRO_DURATION_MS,PREDICTION_MS=30000,MAX_MATCH_BYTES=96000;
 const sides=['white','black'];
-const BROADCAST_SPEED=2;
+const LEGACY_BROADCAST_SPEED=2,FAST_BROADCAST_SPEED=8;
 const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
  if(!validId(id)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||!pair?.white?.owner||!pair?.black?.owner||pair.white.owner===pair.black.owner)throw Error('invalid_match');
  const battle=simulate(pair.black.team,pair.white.team,{seed,rulesVersion,blackAllowCustomization:rulesVersion>=4,whiteAllowCustomization:rulesVersion>=4,blackAllowPatches:rulesVersion>=5,whiteAllowPatches:rulesVersion>=5});
  if(!battle.winner)return null; // no broadcast or points for a preflight failure
- const presentationVersion=rulesVersion>=14?4:ARENA_PRESENTATION_VERSION;
+ const presentationVersion=rulesVersion>=26?5:rulesVersion>=14?4:ARENA_PRESENTATION_VERSION;
+ const BROADCAST_SPEED=presentationVersion>=5?FAST_BROADCAST_SPEED:LEGACY_BROADCAST_SPEED;
  const introAt=now+introDuration(presentationVersion)/BROADCAST_SPEED,startsAt=introAt+PREDICTION_MS;
  // Only compact authoritative events are stored; animation frames are client-derived.
  const timeline=[];let elapsed=0,index=0;
@@ -35,7 +36,7 @@ export function buildFumblezMatch({id,pair,now,seed,players,rulesVersion=1}){
 export function publicFumblezMatch(match,now,cursor=0){
  if(!match)return null;
  if(!Number.isSafeInteger(cursor)||cursor<0)throw Error('invalid_cursor');
- const info={id:match.id,kind:'FUMBLEZ',...(match.rulesVersion>=2?{rulesVersion:match.rulesVersion}:{}),presentationVersion:match.presentationVersion??1,playbackSpeed:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
+ const info={id:match.id,kind:'FUMBLEZ',...(match.rulesVersion>=2?{rulesVersion:match.rulesVersion}:{}),presentationVersion:match.presentationVersion??1,playbackSpeed:match.presentationVersion===5&&match.playbackSpeed===8?8:match.playbackSpeed===2?2:1,serverNow:now,profiles:match.profiles,startedAt:match.startedAt,introAt:match.introAt,startsAt:match.startsAt};
  // Card preview is available to replay the opening. No outcome, seed, private
  // allocation or future combat data is exposed while predictions remain open.
  if(now<match.startsAt)return {...info,cards:match.cards,phase:now<match.introAt?'intro':'prediction',events:[],nextCursor:0};

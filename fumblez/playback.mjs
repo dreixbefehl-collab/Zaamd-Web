@@ -17,11 +17,17 @@ export const INTRO_DURATION_MS=2540;
 // v2 is the new cinematic presentation; combat RNG and decisions are untouched.
 export const PRESENTATION_VERSION=2; // local playback/checkpoints remain unchanged
 export const ARENA_PRESENTATION_VERSION=3;
-const cinematicVersion=version=>version===2||version===3||version===4;
+const cinematicVersion=version=>version===2||version===3||version===4||version===5;
 export const introDuration=version=>cinematicVersion(version)?9100:INTRO_DURATION_MS;
 export const FIXED_EFFECT_MS=Object.freeze({patch:800,form:1000,'form-break':1100,'form-clash':900,accel:650,'rage-gain':650,'fumble-gain':650});
 // Archived broadcasts retain their original timing. New ones use normal local effect holds.
-export const arenaFrameDelay=(frame,speed,version)=>(version===3||version===4)&&frame.duration>0&&FIXED_EFFECT_MS[frame.event?.type]!==undefined?(version===4&&frame.event.type==='patch'?1050:FIXED_EFFECT_MS[frame.event.type]):frame.duration/speed;
+export const HP_READOUT_MS=800;
+export const arenaFrameDelay=(frame,speed,version)=>{
+ if(frame.duration<=0)return 0;
+ if(version===5&&frame.event?.type==='destroy')return Math.max(800,frame.duration/speed);
+ if((version===3||version===4||version===5)&&FIXED_EFFECT_MS[frame.event?.type]!==undefined)return version>=4&&frame.event.type==='patch'?1050:FIXED_EFFECT_MS[frame.event.type];
+ return frame.duration/speed;
+};
 const cinematic={accel:900,'rage-gain':900,'fumble-gain':450,'rage-spend':0,duel:1600,form:1500,'form-break':2300,'form-clash':1400,conversion:1800,judge:1100,'sp-check':850,ability:1800,attack:1400,patch:1200,damage:1000,destroy:1800,heal:1300,reversal:2300};
 const legacy={accel:300,'rage-gain':300,'fumble-gain':300,'rage-spend':0,duel:260,form:420,'form-break':650,'form-clash':350,conversion:400,judge:160,'sp-check':220,ability:320,attack:260,patch:320,damage:280,destroy:420,heal:240,reversal:500};
 export function* openingFrames({reducedMotion=false,version=1}={}){
