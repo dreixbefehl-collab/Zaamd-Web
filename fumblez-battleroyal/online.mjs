@@ -1,0 +1,120 @@
+import {createRemoteBattle} from './remote-client.mjs';
+import {createBattleView} from './battle-view.mjs';
+const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
+const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
+const art=new Map();
+let owned=[],chips=0,authenticated=false;
+const clock=()=>Date.now();
+const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+function assetPath(p,type){if(type==='pilot')return 'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');return 'machines/'+mNames[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';}
+function artNode(p,type){const img=node('img');img.alt=type==='pilot'?cards.pilots.find(x=>x.id===p.pilot)?.name??p.pilot:p.machine;const url=art.get(assetPath(p,type));if(url)img.src=url;return img;}
+async function loadArt(){
+ // Staged pages serve individual immutable card images; the source-only
+ // development preview may still load its local archive.
+ const index=await fetch('./asset-index.json').catch(()=>null);
+ if(index?.ok){
+  const data=await index.json();
+  if(!Array.isArray(data.files)||data.files.length!==28||new Set(data.files).size!==28||data.files.some(n=>! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg)$/.test(n)))throw Error('asset index');
+  for(const name of data.files){
+   const actual=data.paths?.[name]??name;
+   if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
+   art.set(name,'./cards/'+actual);
+  }
+  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
+ }
+ throw Error('staged assets required');
+
+}
+function fillSelect(id,values,format){for(const x of values){const o=node('option',format(x));o.value=x.id??x.name;$(id).append(o);}}
+fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x=>x.name+(x.grade==='normal'?'':' / '+x.grade));
+function alloc(id){for(let i=1;i<=3;i++){const label=node('label',String(i)+'個');if(id==='forms')label.textContent=['壱式','弐式','参式'][i-1];const input=node('input');input.type='number';input.min=0;input.max=9;input.value=3;input.inputMode='numeric';label.append(input);$(id).append(label);}}
+alloc('alloc');alloc('forms');
+const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
+function updateSetup(){const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=!(p.machine==='騎'&&p.pilot==='bull-master');$('buy').hidden=!pilot.chipPrice||owned.includes(pilot.id)||!authenticated;}
+$('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(()=>{$('assetStatus').textContent='画像を読み込めません。再読み込みしてください。';});
+
+let cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false;
+const errors={connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
+function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
+const cpu=createRemoteBattle({onState:s=>{cpuState=s;},onError:error});
+const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onError:error});
+const client=()=>activeMode==='pvp'?pvp:cpu;
+const current=()=>activeMode==='pvp'?pvpState:cpuState;
+function showBattle(mode){
+ activeMode=mode;menu=false;document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
+}
+function showMenu(){
+ menu=true;document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
+}
+function render(){
+ if(menu)return;const s=current();if(!s?.match)return;
+ const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
+ if(key!==viewKey){viewKey=key;view=createBattleView({playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',onChoose:enqueueChoice,onNext:nextMatch});}
+ const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:'対人戦'};
+ view.render(s.match,r);
+ if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
+ if(retryAt>clock())$('clock').textContent='通信確認';
+ if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won?' ＋'+s.last.chips+' CHIP':'');
+ if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
+}
+function syncMenu(){
+ const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
+ $('join').hidden=waiting||inPvp;$('leave').hidden=!waiting;
+ $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
+ $('start').hidden=inCpu||inPvp;$('resume').hidden=!inCpu&&!inPvp;$('end').hidden=!inCpu||inPvp;
+ $('resume').textContent=inPvp?'対人戦に戻る':'CPU連勝を再開';
+ for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!authenticated||working;
+}
+function draft(){
+ const d={machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms')};
+ if([d.counts,d.formCounts].some(a=>a.some(n=>!Number.isInteger(n)||n<0||n>9)||a.reduce((s,n)=>s+n,0)!==9))throw Error('配分は0〜9、合計9にしてください。');
+ const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('先にパイロットを交換してください。');return d;
+}
+async function perform(fn){
+ if(working)return false;working=true;syncMenu();
+ try{const r=await fn();if(r?.ok)$('setupError').textContent='';return r;}
+ finally{working=false;syncMenu();if(pvpState?.kind==='match'&&activeMode!=='pvp')showBattle('pvp');else render();}
+}
+async function refreshWallet(){
+ const r=await cpu.request('shop',{mode:'read'});
+ if(r.ok){authenticated=true;owned=r.body.owned;chips=r.body.chips;$('wallet').textContent=chips+' CHIP';$('accountLink').hidden=true;updateSetup();}
+ return r;
+}
+async function refreshRanking(){
+ const r=await cpu.request('cpu',{mode:'ranking'});if(!r.ok)return;
+ const rows=r.body.top??[];$('ranking').replaceChildren();
+ if(!rows.length)$('ranking').textContent='まだ連勝記録がありません';
+ const add=row=>{const line=node('div',undefined,'rank-row');line.append(node('span',row.rank+'位'));const img=node('img');img.alt='';if(/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(row.icon))img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+row.icon+'.webp';line.append(img,node('span',row.name),node('strong',row.streak+'連勝'));$('ranking').append(line);};
+ rows.forEach(add);if(r.body.own&&!rows.some(x=>x.rank===r.body.own.rank))add(r.body.own);
+}
+function enqueueChoice(windowId,field,value){
+ if(menu||!current()?.match?.window)return;
+ // At most two queued distinct choices; no automatic retry after a failed write.
+ const key=activeMode+':'+windowId+':'+field;
+ if(queuedChoice?.some(q=>q.key===key))return;
+ (queuedChoice??=[]).push({key,mode:activeMode,windowId,field,value});
+}
+async function nextMatch(){
+ if(working)return;
+ if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.read('cpu');await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
+ else await perform(async()=>{const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
+}
+$('start').onclick=()=>{try{const d=draft();void perform(async()=>{const r=await cpu.start(d);if(r.ok)showBattle('cpu');return r;});}catch(e){$('setupError').textContent=e.message;}};
+$('join').onclick=()=>{try{const d=draft();void perform(()=>pvp.join(d));}catch(e){$('setupError').textContent=e.message;}};
+$('leave').onclick=()=>void perform(()=>pvp.request('pvp',{mode:'leave'}));
+$('pause').onclick=()=>showMenu();
+$('resume').onclick=()=>void perform(async()=>{const mode=pvpState?.kind==='match'?'pvp':'cpu';const r=await (mode==='pvp'?pvp:cpu).read(mode);if(r.ok&&r.body.match)showBattle(mode);return r;});
+$('end').onclick=()=>{if(confirm('この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
+$('buy').onclick=()=>{const id=$('pilot').value;if(confirm('50 CHIPで交換しますか？'))void perform(async()=>{const r=await cpu.request('shop',{mode:'exchange',card:id});if(r.ok)await refreshWallet();return r;});};
+syncMenu();
+await perform(async()=>{const r=await refreshWallet();if(!r.ok)return r;await refreshRanking();await pvp.read('pvp');if(pvpState?.kind!=='match')await cpu.read('cpu');ready=true;return r;});
+// Deadline-driven reads rather than frame-rate network polling. Selection writes
+// take priority; the UI clock and animations run locally from server time.
+setInterval(()=>{
+ render();if(!ready||!authenticated||working||document.hidden||clock()<retryAt)return;
+ if(queuedChoice?.length){const q=queuedChoice.shift();if(q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
+ const s=current(),w=s?.match?.window;
+ if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
+ if(pvpState?.kind==='waiting'&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(()=>pvp.read('pvp'));return;}
+ if(menu&&pvpState?.kind==='match'&&pvpState.match?.window&&pvp.now()>=pvpState.match.window.deadline+30)void perform(()=>pvp.read('pvp'));
+},100);

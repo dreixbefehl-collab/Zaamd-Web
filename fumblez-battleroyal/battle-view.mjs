@@ -42,7 +42,7 @@ function render(p,run){
  if(!p)return;const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='duel'?(board.turn===playerId&&w.submitted.target?w.submitted.target:neighbours(board.ring,board.turn).left):null;
- $('run').textContent=run.size+'人戦 / '+run.wins+'連勝';$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(displayName),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
