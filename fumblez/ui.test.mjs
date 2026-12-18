@@ -1804,3 +1804,15 @@ test('v25 editor spends the last HP points, permits DF300 and preserves saved bu
  assert.deepEqual(errors,[]);
  }finally{await page.close();}
 });
+
+
+test('v26 mobile rule and FUMBLE readout preserve v25 rule and fit card',async()=>{
+ const page=await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{const template=await readFile(resolve(root,'index.html'),'utf8');await page.route(base+'/v26-fumble',r=>r.fulfill({contentType:'text/html',body:template.replace('<body>','<body data-arena-entry="1" data-fumblez-menu="1" data-fumblez-expansion="1" data-fumblez-royal-pairs="1" data-fumblez-customization="1" data-fumblez-patches="1" data-fumblez-cpu-customization="21">')}));
+ await page.route('**/arena-api',r=>r.fulfill({json:{}}));await page.goto(base+'/v26-fumble');
+ const rules=await page.evaluate(async()=>{const {ruleSections}=await import(new URL('./reference.mjs?v=20261218-r67',location.href).href);return [JSON.stringify(ruleSections(25)),JSON.stringify(ruleSections(26))];});
+ assert.doesNotMatch(rules[0],/6が1個確定するたび/);assert.match(rules[1],/6が1個確定するたび/);assert.match(rules[1],/通常・追加ロール・あいこも対象/);
+ await page.locator('#menuCpu').click();await page.locator('#start').click();await page.locator('#board .combat-info:visible').first().waitFor({timeout:15000});
+ const info=page.locator('#board .combat-info:visible').first();assert.match(await info.textContent(),/FUMBLE \+\d+/);assert.ok(await info.evaluate(el=>el.scrollWidth<=el.clientWidth+1));assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
