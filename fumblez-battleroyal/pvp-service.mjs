@@ -4,6 +4,7 @@
 import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from './lobby.mjs';
 import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
 import {makeBag} from './core.mjs';
+import {settleBattleRoyalReward} from './wallet.mjs';
 export const QUEUE_KEY='br:v1:queue';
 export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
@@ -14,7 +15,7 @@ function validDraft(d,cards,allowed){
  if(!d||Object.keys(d).sort().join(',')!=='counts,formCounts,machine,pilot'||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
  try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
 }
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
@@ -41,6 +42,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   // Resolve at most one expired phase per request, ensuring time for the next one.
   let changed=advanceMatch(match.state,now,random);
   if(match.state.battle.winner&&!match.state.window&&match.finishedAt===null){match.finishedAt=now;changed=true;}
+  if(playerKey!==null&&match.finishedAt!==null&&!match.reward){await settleBattleRoyalReward(tx,playerKey,match,now,'pvp');changed=true;}
   if(mode==='choose'){
    try{choose(match.state,id,input.windowId,input.field,input.value,now);changed=true;}
    catch{if(changed)await tx.put(matchKey(mid),match);return bad(409,'selection_closed');}
@@ -50,7 +52,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
    if(match.finishedAt===null)return bad(409,'match_active');
    await tx.delete(memberKey(id));return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
   }
-  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null});
+  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.reward?{reward:match.reward}:{})});
  }
  if(['choose','ack'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){

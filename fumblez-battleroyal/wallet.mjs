@@ -1,0 +1,33 @@
+// New-version ownership is isolated from the legacy game. Only the authenticated
+// account transaction may mutate the wallet. No client-provided balance or price.
+import {chipFields,spendShopPrice,addChips} from '../player-account.mjs';
+import {victoryChips} from './session.mjs';
+export const paidPilots=['kul-master','emperor-master','arkin-master','bull-master','inma'];
+export function ownedBattleRoyalPilots(player){return paidPilots.filter(id=>Array.isArray(player.ownedBattleRoyalPilots)&&player.ownedBattleRoyalPilots.includes(id));}
+export function allowedBattleRoyalPilots(player,cards){return cards.pilots.filter(p=>p.grade==='normal'||ownedBattleRoyalPilots(player).includes(p.id)).map(p=>p.id);}
+const walletView=p=>({chips:chipFields(p).chips,owned:ownedBattleRoyalPilots(p),price:50});
+const walletFail=(status,error)=>({status,body:{error}});
+export async function battleRoyalShop(tx,playerKey,players,actor,input){
+ const player=players.find(p=>p.id===actor?.id);
+ if(!player)return walletFail(403,'forbidden');
+ if(input?.mode==='read'&&Object.keys(input).length===1)return {status:200,body:walletView(player)};
+ if(input?.mode!=='exchange'||Object.keys(input).length!==2||!paidPilots.includes(input.card))return walletFail(400,'invalid_card');
+ if(ownedBattleRoyalPilots(player).includes(input.card))return {status:200,body:walletView(player)};
+ const error=spendShopPrice(player,50,'CHIP');if(error)return walletFail(409,error);
+ player.ownedBattleRoyalPilots=[...ownedBattleRoyalPilots(player),input.card];
+ await tx.put(playerKey,players);return {status:200,body:walletView(player)};
+}
+// Caller persists match and account mutation in the SAME transaction.
+// A receipt lives on the authoritative match; retries cannot pay again.
+// Missing/deleted account gets a zero receipt, never a payment to someone else.
+export async function settleBattleRoyalReward(tx,playerKey,match,now,mode){
+ if(match.reward)return match.reward;
+ const b=match.state.battle;
+ if(!b.winner||match.state.window||match.finishedAt===null||!b.ring.includes(b.winner))throw Error('unsettled_match');
+ const amount=victoryChips(mode,b.ring.length),players=await tx.get(playerKey)??[];
+ const player=players.find(p=>p.id===b.winner);
+ const eligible=player&&!b.players[b.winner].cpu;
+ let credited=0;
+ if(eligible){const before=chipFields(player).chips;addChips(player,amount,now);credited=chipFields(player).chips-before;await tx.put(playerKey,players);}
+ return match.reward={winner:b.winner,chips:credited,mode,at:now};
+}
