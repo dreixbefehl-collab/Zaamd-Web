@@ -805,13 +805,13 @@ test('new v26 Arena uses screen 2x speed with unchanged prediction and legacy cl
  const seed=42,m=simulate([],[],{seed,rulesVersion:26});
  const pair={white:{owner:'white',team:m.configs.white},black:{owner:'black',team:m.configs.black}};
  const stored=buildFumblezMatch({id,pair,seed,now,players:[],rulesVersion:26});assert.ok(stored);assert.equal(stored.presentationVersion,5);assert.equal(stored.playbackSpeed,8);
- assert.equal(stored.introAt-now,introDuration(5)/8);assert.equal(stored.startsAt-stored.introAt,30000);
+ assert.equal(stored.introAt-now,Math.ceil(introDuration(5)/8));assert.equal(stored.startsAt-stored.introAt,30000);assert.ok([stored.introAt,stored.startsAt,stored.finishAt].every(Number.isSafeInteger));
  const view=publicFumblezMatch(stored,stored.startedAt);assert.equal(view.playbackSpeed,8);assert.equal(view.events.length,0);assert.equal(view.winner,undefined);
  const battle=simulate(pair.black.team,pair.white.team,{seed,rulesVersion:26,blackAllowCustomization:true,whiteAllowCustomization:true,blackAllowPatches:true,whiteAllowPatches:true});
  const v5=[...frames(battle,{version:5})],v4=[...frames(battle,{version:4})];assert.deepEqual(v5,v4);
  assert.deepEqual(stored.timeline.map(x=>x.event),battle.events);
  const ms=(fs,s,v)=>fs.reduce((n,x)=>n+arenaFrameDelay(x,s,v),0);
- assert.equal(stored.finishAt-stored.startsAt,ms(v5,8,5)+225);assert.ok(ms(v5,8,5)<ms(v4,2,4));
+ assert.equal(stored.finishAt-stored.startsAt,Math.ceil(ms(v5,8,5)+225));assert.ok(ms(v5,8,5)<ms(v4,2,4));
  assert.equal(arenaFrameDelay({kind:'event',duration:1800,event:{type:'destroy'}},8,5),800);
  assert.equal(arenaFrameDelay({kind:'event',duration:1300,event:{type:'heal'}},8,5),162.5);assert.equal(HP_READOUT_MS,800);
  assert.equal(arenaFrameDelay({kind:'event',duration:1200,event:{type:'patch'}},8,5),1050);
