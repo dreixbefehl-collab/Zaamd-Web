@@ -1,0 +1,80 @@
+// Real local Worker/SQLite DO regression. Never connects to production.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const dir=await mkdtemp(join(tmpdir(),'br-local-'));
+const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.jsonc',harness='br-worker.local-test-harness.mjs';
+const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+config.main=harness;
+config.vars={...config.vars,BATTLEROYAL_ENABLED:'1'};
+config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
+await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
+export {CpuReplayVerifier};
+export class FriendRoom extends BaseRoom {
+ async fetch(request){
+  if(new URL(request.url).pathname==='/__br-fixture'){
+   return this.ctx.blockConcurrencyWhile(async()=>{
+    await this.ctx.storage.transaction(async tx=>{
+      const players=await tx.get('players-v2');
+      const p=players.find(p=>p.name==='BR検証A');
+      if(!p)throw Error('missing fixture');
+      p.chips=100;await tx.put('players-v2',players);
+    });
+    return Response.json({ok:true});
+   });
+  }
+  return super.fetch(request);
+ }
+}
+export default {async fetch(request,env){
+ const path=new URL(request.url).pathname;
+ if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
+ if(path==='/__br-disabled')return worker.fetch(new Request(new URL('/battleroyal-api',request.url),{method:'POST'}),{...env,BATTLEROYAL_ENABLED:'0'});
+ return worker.fetch(request,env);
+}};`);
+await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
+const base='http://127.0.0.1:8797';
+const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8797','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+let logs='';for(const stream of [proc.stdout,proc.stderr])stream.on('data',x=>logs=(logs+x.toString()).slice(-18000));
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function post(path,body,cookie='',origin=base,type='application/json'){
+ const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':type,Origin:origin,Cookie:cookie},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};
+}
+const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r));return r;};
+const req=(cookie,action,input)=>post('/battleroyal-api',{action,input},cookie);
+const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
+try{
+ let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}await pause(1000);}
+ assert.ok(ready,'local worker not ready');
+ assert.equal((await post('/__br-disabled',{})).status,404);
+ assert.equal((await req('','shop',{mode:'read'})).status,401);
+ const register=async name=>(await good(post('/account-api/register',{name,password:'isolated BR test 123',agreed:true}))).cookie.split(';')[0];
+ const a=await register('BR検証A'),b=await register('BR検証B');
+ await good(post('/__br-fixture',{}));
+ assert.equal((await post('/battleroyal-api',{action:'shop',input:{mode:'read'}},a,'https://wrong.invalid')).status,403);
+ assert.equal((await post('/battleroyal-api',{action:'shop',input:{mode:'read'}},a,base,'text/plain')).status,403);
+ assert.equal((await post('/battleroyal-api',{action:'shop',input:{mode:'read'},oversize:'x'.repeat(2200)},a)).status,400);
+ assert.equal((await req(b,'cpu',{mode:'start',draft:{...draft,pilot:'inma'}})).status,400);
+ const buy=()=>req(a,'shop',{mode:'exchange',card:'inma'});
+ for(const r of await Promise.all([buy(),buy()])){assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.body.chips,50);}
+ assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);
+ assert.equal((await good(post('/account-api/profile',{},a))).body.player.chips,50);
+ assert.equal((await good(req(b,'shop',{mode:'read'}))).body.chips,0);
+ const start=await good(req(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma'}}));
+ assert.ok(start.body.matchId);
+ assert.equal((await good(req(b,'cpu',{mode:'read'}))).body.match,null);
+ const j1=await good(req(a,'pvp',{mode:'join',draft}));assert.equal(j1.body.kind,'waiting');
+ const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
+ await pause(10200);
+ const m=await good(req(a,'pvp',{mode:'read'}));assert.equal(m.body.kind,'match');assert.equal(m.body.match.ring.length,2);
+ const suspended=await good(req(a,'cpu',{mode:'read'}));assert.equal(suspended.body.suspended,true);assert.equal(suspended.body.matchId,start.body.matchId);
+ const other=await good(req(b,'pvp',{mode:'read'}));assert.equal(other.body.id,m.body.id);assert.equal(other.body.match.window.fixed,undefined);
+ assert.equal((await req(a,'pvp',{mode:'ack',matchId:m.body.id})).status,409);
+ console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
+}catch(e){console.error(logs);throw e;}finally{
+ proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
+ for(const p of [cfg,community,harness])await rm(p,{force:true});await rm(dir,{recursive:true,force:true,maxRetries:3});
+}
