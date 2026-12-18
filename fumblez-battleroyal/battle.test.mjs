@@ -45,8 +45,9 @@ test('partial triples trigger legacy pilot abilities but never all-six self dama
 
 test('damage-triggered recovery occurs for every opponent damage, including borrowed abilities',()=>{
  // a borrows cannon; own Kul and borrowed cannon both deal 50.
- let s=newBattle([entry('a','将','kul-master'),entry('b','博','bull'),entry('c','軍','cannon')],cards);
- s.ring=['a','b','c'];s.turn='a';s.players.a.hp=150;
+ let s=newBattle([entry('a','将','kul-master'),entry('b','博','bull'),entry('c','軍','bull'),entry('d','衛','cannon')],cards);
+ // Opponent is opposite, not borrowing a's Kul and dealing a counter-hit.
+ s.ring=['a','c','b','d'];s.turn='a';s.players.a.hp=150;
  s=beginDuel(s,'b',[1],[6]);
  assert.equal(s.players.a.hp,250);
  assert.deepEqual(s.events.filter(e=>e.reason==='damage-pilot').map(e=>e.amount),[50,50]);
