@@ -57,7 +57,7 @@ export const PATCHES=Object.freeze({
 export const patchIds=(rulesVersion=5)=>Object.keys(PATCHES).filter(id=>id!=='zar'||rulesVersion>=11);
 export const PATCH_PRICE=50,PATCH_LIMIT=4,PATCH_FREE=4;
 const PATCH_V14=Object.freeze({"combo":"連続有効打ごとに次の攻撃＋100（上限なし）。交戦で有効打を出せなければリセット","hunter":"HP200以下の敵の最低HP・上段優先。対象との交戦で攻撃＋150・実効SP＋10、交戦ごとにFumbleを1回振り直す","berserker":"HP300以下で暴走：攻撃＋250・SP＋5、攻撃対象ランダム。回復しても解除されない","revenge":"敵の通常攻撃で実際に減ったHPを蓄積し、次の有効打に全加算して消費","limit_break":"Criticalの出目1個につき追加攻撃＋150","barrier":"敵の通常攻撃・バーンを累計500まで吸収（自傷除外）","booster":"敵の通常追加ロールを初回9個、2回目6個に強制。双方装備時は実効SP・上段・白優先","last_stand":"1戦1回、致死ダメージで改造済み初期HPの半分（50単位切り上げ）で復活。撃破扱いなし","reboot":"Fumble時に1戦2回まで振り直す","avenger":"味方の撃破ごとに攻撃＋100・SP＋3・機体DF＋50（最大4段階、機体DF250まで）","zar":"自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋500・攻撃＋100・生贄の現在SPを加算（ACCEL・パッチ補正含む。実効SP補正を除く）・機体DF250、失った騎の形態は復活しない"});
-export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=21&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に追加ロール9個を強制する（1戦2回まで）。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=21&&id==='zar'?patchDescription('zar',20).replace('と騎の変形使用権','と騎の変形状態'):rulesVersion>=20&&id==='zar'?patchDescription('zar',19).replace('装備機のパイロット能力を継承する。','装備機のパイロット能力を継承する。覚醒先の機体SPに装備機の改造済み初期SPを加算する（ACCEL・パッチ補正・パイロット補正は含まない）。'):rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方が覚醒。指定した味方の残存HPに装備機の改造済み初期HPの100％を加算し、装備機のパイロット能力を継承する。指定した味方が撃破済みなら、その味方がHP0から復活する。覚醒先自身のパッチ（ZAR除外）と騎の変形使用権をリセット。覚醒機はツァー装備機の位置へ移動し、元の位置は空く。他の味方は犠牲にならない。RAGE・ACCEL・コンボ等の蓄積はリセット。装備機が最後の生存機でも、ZARが未発動なら指定した味方が復活して戦闘続行。チーム1戦1回。':rulesVersion>=17&&id==='zar'?'装備機が撃破されると指定した別の味方が覚醒。生存味方の残存HPを集約し、装備機のパイロット能力と他の全10パッチを獲得。騎の変形使用権復活。最後の1機では不発、チーム1戦1回。':rulesVersion>=16&&id==='zar'?PATCH_V14.zar.replace('失った騎の形態は復活しない','騎の全形態復活（元の変形配分に戻る）'):rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
+export const patchDescription=(id,rulesVersion=5)=>rulesVersion>=25&&id==='avenger'?PATCH_V14.avenger.replace('機体DF250','機体DF300'):rulesVersion>=21&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に追加ロール9個を強制する（1戦2回まで）。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=21&&id==='zar'?patchDescription('zar',20).replace('と騎の変形使用権','と騎の変形状態'):rulesVersion>=20&&id==='zar'?patchDescription('zar',19).replace('装備機のパイロット能力を継承する。','装備機のパイロット能力を継承する。覚醒先の機体SPに装備機の改造済み初期SPを加算する（ACCEL・パッチ補正・パイロット補正は含まない）。'):rulesVersion>=19&&id==='zar'?'装備機が倒されると、指定した味方が覚醒。指定した味方の残存HPに装備機の改造済み初期HPの100％を加算し、装備機のパイロット能力を継承する。指定した味方が撃破済みなら、その味方がHP0から復活する。覚醒先自身のパッチ（ZAR除外）と騎の変形使用権をリセット。覚醒機はツァー装備機の位置へ移動し、元の位置は空く。他の味方は犠牲にならない。RAGE・ACCEL・コンボ等の蓄積はリセット。装備機が最後の生存機でも、ZARが未発動なら指定した味方が復活して戦闘続行。チーム1戦1回。':rulesVersion>=17&&id==='zar'?'装備機が撃破されると指定した別の味方が覚醒。生存味方の残存HPを集約し、装備機のパイロット能力と他の全10パッチを獲得。騎の変形使用権復活。最後の1機では不発、チーム1戦1回。':rulesVersion>=16&&id==='zar'?PATCH_V14.zar.replace('失った騎の形態は復活しない','騎の全形態復活（元の変形配分に戻る）'):rulesVersion>=15&&id==='booster'?'ダイス勝負で負けた時、SP差やFumbleに関係なく敵に初回9個・2回目6個の追加ロールを強制。勝利・あいこ時は温存。双方装備でも敗者だけ発動':rulesVersion>=14?PATCH_V14[id]:id==='zar'&&rulesVersion>=13?'自軍初撃破で覚醒。最遠の生存味方1機を犠牲にパイロット継承・隣接共有。初期HP＋100・攻撃＋100・SP＋3・機体DF250、騎の全形態復活':id==='avenger'&&rulesVersion>=11?'味方の撃破で攻撃＋50・SP＋1（最大4段階）。ZARの覚醒前・犠牲・再撃破も加算':id==='berserker'&&rulesVersion>=10?'HP200以下で暴走：攻撃＋150・SP＋3、攻撃対象ランダム。回復しても解除されない（戦闘終了まで）':id==='barrier'&&rulesVersion>=9?'敵からのダメージを累計150まで吸収（自傷を除く）':id==='booster'&&rulesVersion>=8?'実効SP＋3で命中・回避判定が有利になる時だけ発動（1戦1回）':id==='last_stand'&&rulesVersion>=6?'1戦1回、致死ダメージ（自傷含む）を受けるとHP150で復活。撃破扱いにはならない':PATCHES[id]?.description;
 export function validatePatches(slots,{rulesVersion=1,allowPatches=false,ownedPatches=null}={}){
  const counts=Object.create(null);
  for(const s of slots){if(s.patch==null)continue;
@@ -79,6 +79,8 @@ export function attackFloors(machine){
  return machine==='knight'?KNIGHT_ATTACK[0].slice():m.attack.slice();
 }
 export const CUSTOM_ATTACK_CAP=400,CUSTOM_DF_CAP=250;
+export const customizationDfCap=(rulesVersion=12)=>rulesVersion>=25?300:CUSTOM_DF_CAP;
+export const customizationHpAllowed=(hp,rulesVersion=12)=>rulesVersion>=25||hp<=750;
 // Negative attack deltas refund face value; positive deltas cost twice their value.
 export function customizationBudget(c,rulesVersion=12){
  if(rulesVersion>=13)return -c.attack.reduce((n,v)=>n+v,0)-c.hp-c.sp*50-c.df;
@@ -88,26 +90,26 @@ export function normalizeCustomization(machine,value,rulesVersion=12){
  if(value==null)return null;
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==4||!['attack','hp','sp','df'].every(k=>Object.hasOwn(value,k)))throw Error('invalid_customization');
  const floors=attackFloors(machine),{attack,hp,sp,df}=value;
- if(!Array.isArray(attack)||attack.length!==3||!attack.every((n,i)=>Number.isSafeInteger(n)&&n%50===0&&n>=-floors[i]&&n<=CUSTOM_ATTACK_CAP-floors[i])||!Number.isSafeInteger(hp)||hp<0||hp>750||hp%50!==0||!Number.isSafeInteger(sp)||sp<0||sp>15||!Number.isSafeInteger(df)||df<0||df%50!==0||df>CUSTOM_DF_CAP-ALL_MACHINES[machine].df)throw Error('invalid_customization');
+ if(!Array.isArray(attack)||attack.length!==3||!attack.every((n,i)=>Number.isSafeInteger(n)&&n%50===0&&n>=-floors[i]&&n<=CUSTOM_ATTACK_CAP-floors[i])||!Number.isSafeInteger(hp)||hp<0||!customizationHpAllowed(hp,rulesVersion)||hp%50!==0||!Number.isSafeInteger(sp)||sp<0||sp>15||!Number.isSafeInteger(df)||df<0||df%50!==0||df>customizationDfCap(rulesVersion)-ALL_MACHINES[machine].df)throw Error('invalid_customization');
  if(customizationBudget(value,rulesVersion)!==0)throw Error('invalid_customization_budget');
  return hp||sp||df||attack.some(Boolean)?{attack:attack.slice(),hp,sp,df}:null;
 }
 // Upgrade stored v4–v12 builds without reducing any configured stat.
  // Restore formerly sacrificed attack points with the new budget surplus.
  // Never use this helper to validate a newly submitted v13 build.
-export function migrateCustomization(machine,value){
+export function migrateCustomization(machine,value,rulesVersion=13){
  if(value==null)return null;
- try{return normalizeCustomization(machine,value,13);}catch{}
+ try{return normalizeCustomization(machine,value,rulesVersion);}catch{}
  const old=normalizeCustomization(machine,value,12);
  if(!old)return null;
  const next={...old,attack:old.attack.slice()};
  let surplus=customizationBudget(next,13);
  const donors=[0,1,2].sort((a,b)=>next.attack[a]-next.attack[b]||a-b);
  for(const i of donors){const restore=Math.min(surplus,Math.max(0,-next.attack[i]));next.attack[i]+=restore;surplus-=restore;}
- return normalizeCustomization(machine,next,13);
+ return normalizeCustomization(machine,next,rulesVersion);
 }
-export function migrateStoredTeam(team){
- return team.map(slot=>slot.customization!=null?{...slot,customization:migrateCustomization(slot.machine,slot.customization)}:{...slot});
+export function migrateStoredTeam(team,rulesVersion=13){
+ return team.map(slot=>slot.customization!=null?{...slot,customization:migrateCustomization(slot.machine,slot.customization,rulesVersion)}:{...slot});
 }
 export function machineStats(unit,form=unit.form??1){
  const m=ALL_MACHINES[unit.machine],c=unit.customization;
@@ -130,7 +132,7 @@ export function cpuCustomization(machine,rng,{strong=false,diverse=false,rulesVe
  const extreme=rng()<.25;
  function purchase(kind){
   const cost=rulesVersion>=13||kind==='df'?50:100;
-  if(kind==='attack'&&base[primary]+c.attack[primary]+50>CUSTOM_ATTACK_CAP||kind==='df'&&m.df+c.df+50>CUSTOM_DF_CAP||kind==='hp'&&c.hp>=750||kind==='sp'&&c.sp>=15)return false;
+  if(kind==='attack'&&base[primary]+c.attack[primary]+50>CUSTOM_ATTACK_CAP||kind==='df'&&m.df+c.df+50>customizationDfCap(rulesVersion)||kind==='hp'&&!customizationHpAllowed(c.hp+50,rulesVersion)||kind==='sp'&&c.sp>=15)return false;
   const donors=[0,1,2].filter(i=>i!==primary).sort((a,b)=>(base[a]+c.attack[a])-(base[b]+c.attack[b]));
   const available=i=>Math.max(0,base[i]+c.attack[i]-(extreme||machine==='phantom'?0:Math.min(100,base[i])));
   if(donors.reduce((n,i)=>n+available(i),0)<cost)return false;
@@ -186,7 +188,7 @@ function cpuSupport(team,i){
  const near=team.slice(Math.max(0,i-1),i+2);
  return {sp:near.reduce((n,u)=>n+(u.pilot==='leader'?2:u.pilot==='mite'?1:0),0),df:near.some(u=>u.pilot==='gil')?50:0};
 }
-export function tacticalCpuBuild(unit,rng,support={sp:0,df:0}){
+export function tacticalCpuBuild(unit,rng,support={sp:0,df:0},rulesVersion=23){
  const base=attackFloors(unit.machine),m=ALL_MACHINES[unit.machine];
  const knight=unit.machine==='knight';
  // A one-die build has to earn its slot by investing in speed.
@@ -196,7 +198,7 @@ export function tacticalCpuBuild(unit,rng,support={sp:0,df:0}){
  const donors=[0,1,2].filter(i=>i!==primary).sort((a,b)=>base[a]-base[b]);
  const retain=knight?100:0;
  const purchase=(kind)=>{
-  if(kind==='attack'&&base[primary]+c.attack[primary]>=400||kind==='sp'&&c.sp>=15||kind==='df'&&m.df+c.df>=250||kind==='hp'&&c.hp>=750)return false;
+  if(kind==='attack'&&base[primary]+c.attack[primary]>=400||kind==='sp'&&c.sp>=15||kind==='df'&&m.df+c.df>=customizationDfCap(rulesVersion)||kind==='hp'&&!customizationHpAllowed(c.hp+50,rulesVersion))return false;
   if(donors.reduce((n,i)=>n+Math.max(0,base[i]+c.attack[i]-retain),0)<50)return false;
   const i=donors.find(i=>base[i]+c.attack[i]-retain>=50);
   if(i===undefined)return false;c.attack[i]-=50;
@@ -212,7 +214,7 @@ export function tacticalCpuBuild(unit,rng,support={sp:0,df:0}){
   const style=pick(['hp','df','sp'],rng);
   while(purchase(style)||purchase('hp')){}
  }
- return normalizeCustomization(unit.machine,c,23);
+ return normalizeCustomization(unit.machine,c,rulesVersion);
 }
 export function tacticalCpuDice(unit,rng,support={sp:0,df:0},form=1){
  const attacks=machineStats(unit,form).attack;
@@ -233,7 +235,7 @@ export function enhanceCpuTeam(configs,slots,rng,{rulesVersion=6,manualSetup=fal
  const allocate=rulesVersion>=7?strongCpuDiceAllocation:cpuDiceAllocation;
  const enhanced=configs.map((unit,i)=>{
   const support=rulesVersion>=23?cpuSupport(configs,i):null;
-   const customization=rulesVersion>=23?tacticalCpuBuild(unit,rng,support):cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7,diverse:rulesVersion>=12,rulesVersion}),out={...unit,patch:pick(patchIds(rulesVersion),rng)};
+   const customization=rulesVersion>=23?tacticalCpuBuild(unit,rng,support,rulesVersion):cpuCustomization(unit.machine,rng,{strong:rulesVersion>=7,diverse:rulesVersion>=12,rulesVersion}),out={...unit,patch:pick(patchIds(rulesVersion),rng)};
   if(customization)out.customization=customization;else delete out.customization;
   // Only local CPU training opts into explicit per-slot equipment. Null means fixed stock/no patch.
   if(manualSetup&&slots[i]?.machine){
@@ -326,7 +328,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -415,7 +417,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
   const inherited=new Map();
   const active=u=>{const src=sources(teams[u.side],u.slot);if(!modern)return src;for(const x of src.slice()){const v=inherited.get(x.id);if(v)src.push(v);}return src.sort(priority);};
   const alive=u=>u.hp>0;
-  const df=u=>(ps(u).zar?250:v14?Math.min(250,machineStats(u).df+avenger(u)*50):machineStats(u).df)+(has(active(u),'gil')?50:0);
+  const df=u=>(ps(u).zar?250:v14?Math.min(customizationDfCap(rulesVersion),machineStats(u).df+avenger(u)*50):machineStats(u).df)+(has(active(u),'gil')?50:0);
   const hunter=(u,v)=>isPatch(u,'hunter')&&v.hp<=(v14?200:100);
   const hunterSP=(u,v)=>hunter(u,v)?(v14?10:3):0;
   const traamSource=u=>active(u).find(x=>x.pilot==='traam');
