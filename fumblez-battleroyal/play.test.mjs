@@ -20,3 +20,22 @@ test('results preserve a public pre-impact board and readable timing even after 
  assert.equal(g.window.deadline,17000);
  assert.equal(resultDuration([]),3000);assert.equal(resultStage([],3000,1500),'impact');
 });
+
+test('knight form showcase holds for one second only on a real transformation',()=>{
+ const knight={...entry,machine:'騎',pilot:'bull-master',formCounts:[3,3,3]};
+ const slow={id:'slow',machine:'博',pilot:'bull',counts:[3,3,3]};
+ for(const to of [1,2,3]){
+  const g=createMatch([knight,slow],cards,0,()=>.3),id=g.window.id;
+  assert.equal(g.window.kind,'form');
+  choose(g,'me',id,'form',to,1);
+  assert.equal(publicMatch(g,'slow').window.submitted.form,undefined);
+  advanceMatch(g,3000,()=>.3);
+  if(to===1){assert.equal(g.window.kind,'duel');assert.equal(g.window.deadline,6000);continue;}
+  assert.equal(g.window.kind,'transform');assert.equal(g.window.deadline,4000);
+  assert.deepEqual(publicMatch(g,'slow').window.transformation,{id:'me',from:1,to});
+  assert.equal(g.battle.players.me.form,to);assert.equal(g.battle.players.me.hp,500);
+  assert.throws(()=>choose(g,'me',g.window.id,'dice',1,3001));
+  assert.equal(advanceMatch(g,3999,()=>.3),false);
+  assert.equal(advanceMatch(g,4000,()=>.3),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.deadline,7000);
+ }
+});

@@ -18,11 +18,11 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['duel','form','result','relocate','finished']){
+   for(const phase of ['duel','form','transform','result','relocate','finished']){
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
-     const entry={id:'me',machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
+     const entry={id:'me',machine:phase==='transform'?'騎':'将',pilot:phase==='transform'?'bull-master':'bull',counts:[3,3,3],formCounts:[3,3,3]};
      const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25);
      if(phase==='result'){
       advanceMatch(match,match.window.deadline,()=>.25);
@@ -30,6 +30,8 @@ try{
       // Layout-only stress fixture: long confirmed damage readout.
       const target=match.battle.ring.find(x=>x!=='me');
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'extra-roll',faces:[1,2,3,4,5,6,1,2,3],attack:450,reduction:100,defense:150}];
+     }else if(phase==='transform'){
+      match.battle.players.me.form=2;match.window.kind='transform';match.window.transformation={id:'me',from:1,to:2};match.window.options={};match.window.deadline=now+850;match.window.openedAt=now-150;
      }else if(phase==='form'||phase==='relocate'){
       match.window.kind=phase;match.window.options={me:phase==='form'?{form:[1,2,3]}:{move:[false,true]}};
      }else if(phase==='finished'){match.window=null;match.battle.winner='me';}
@@ -39,9 +41,10 @@ try{
     await page.locator('#resume').waitFor({state:'visible'});
     await page.locator('#resume').evaluate(button=>button.click());
     await page.locator('#game').waitFor({state:'visible'});
+    if(phase==='transform'){await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     const state=await page.evaluate(()=>{
      const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};
-     const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause')];
+     const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause,#game .form-showcase,#game .form-announcement')];
      const outside=all.filter(e=>{const r=rect(e);return r.top<0||r.left<0||r.bottom>innerHeight+1||r.right>innerWidth+1||r.height<=0||r.width<=0;}).map(e=>e.className||e.id||e.textContent);
      const clipped=[...document.querySelectorAll('#game .fighter')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2).length;
      const result=document.querySelector('#result'), controls=document.querySelector('.battle-controls'),audience=document.querySelector('#audience');
@@ -51,6 +54,6 @@ try{
    }
   }
   await context.close();
-  console.log('BattleRoyal fixed screen '+width+'x'+height+': 2–6 players x 5 phases, no scroll, clipping or overlap.');
+  console.log('BattleRoyal fixed screen '+width+'x'+height+': 2–6 players x 6 phases, no scroll, clipping or overlap.');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

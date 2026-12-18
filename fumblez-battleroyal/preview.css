@@ -46,3 +46,17 @@ body.in-battle header{display:none}
  #game .stats{font-size:10px;line-height:11px}
  #game .fighter .who{font-size:10px;line-height:12px}
 }
+
+/* Same cinematic idea as legacy Fumblez: overlay only, never reflow the board. */
+#game #ring{position:relative}
+.form-showcase{position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px;padding:4px;background:radial-gradient(ellipse at 50% 45%,#203549f5 0%,#111720f5 45%,#100f16ed 78%);overflow:hidden;border-radius:6px}
+.form-showcase-cards{position:relative;display:grid;place-items:center;min-width:0;min-height:0;isolation:isolate}
+.form-showcase-cards img{grid-area:1/1;max-width:70%;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;filter:drop-shadow(0 0 10px #9de7ff9e)}
+.form-prior{animation:br-form-prior var(--form-time) var(--form-delay) ease-in-out both}
+.form-next{animation:br-form-next var(--form-time) var(--form-delay) ease-in-out both}
+.form-showcase-cards::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse,#fff 0%,#aeeaffb0 16%,transparent 62%);mix-blend-mode:screen;animation:br-form-flash var(--form-time) var(--form-delay) ease-out both}
+.form-announcement{text-align:center;color:#b9eaff;font-size:clamp(17px,5vw,30px);line-height:1.2;border-block:1px solid #99dcff88;padding:3px;text-shadow:0 2px 5px #000}
+@keyframes br-form-prior{0%,20%{opacity:1;transform:scale(1)}37%{opacity:1;transform:scaleX(.025);filter:brightness(2.2)}38%,100%{opacity:0;visibility:hidden}}
+@keyframes br-form-next{0%,37%{opacity:0;transform:scaleX(.025)}38%{opacity:1;transform:scaleX(.025);filter:brightness(2.4)}53%{opacity:1;transform:scale(1.025);filter:brightness(1.3)}65%,100%{opacity:1;transform:none}}
+@keyframes br-form-flash{0%,24%,100%{opacity:0}38%{opacity:1}65%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.form-prior,.form-next,.form-showcase-cards::after{animation:none}.form-prior{visibility:hidden}.form-showcase-cards::after{opacity:0}}

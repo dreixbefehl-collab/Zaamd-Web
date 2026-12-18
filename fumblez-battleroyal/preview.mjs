@@ -1,4 +1,4 @@
-import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,createCpuRun,nextCpuRun,resultStage} from './play.mjs';
+import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,createCpuRun,nextCpuRun,resultStage,FORM_SHOWCASE_MS} from './play.mjs';
 import {neighbours} from './core.mjs';
 import {seatPositions,diceLayout} from './layout.mjs';
 const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
@@ -68,11 +68,25 @@ function resultText(p,extra){
  if(extra)lines.push('追加 '+extra.faces.map(v=>symbols[v-1]).join(' ')+'　'+extra.attack+'−'+extra.reduction+'−DF'+extra.defense);
  return lines.join('\n');
 }
+const formNames=['壱式','弐式','参式'];
+function showTransformation(w,board){
+ const change=w.transformation;if(!change)return;
+ const fighter=board.players[change.id],panel=node('div',undefined,'form-showcase'),cards=node('div',undefined,'form-showcase-cards');
+ panel.setAttribute('aria-label','騎 '+formNames[change.from-1]+'から'+formNames[change.to-1]+'へ変形');
+ const old=artNode({...fighter,form:change.from},'machine'),next=artNode({...fighter,form:change.to},'machine');
+ old.className='form-prior';next.className='form-next';old.alt=formNames[change.from-1];next.alt=formNames[change.to-1];
+ cards.append(old,next);
+ const label=node('strong',formNames[change.to-1]+'へ変形！','form-announcement');
+ panel.append(cards,label);
+ panel.style.setProperty('--form-time',FORM_SHOWCASE_MS+'ms');
+ panel.style.setProperty('--form-delay',-Math.max(0,FORM_SHOWCASE_MS-(w.deadline-clock()))+'ms');
+ $('ring').append(panel);
+}
 function render(){
  if(!match)return;const p=publicMatch(match,playerId),w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='duel'?(board.turn===playerId&&w.submitted.target?w.submitted.target:neighbours(board.ring,board.turn).left):null;
- $('run').textContent=run.size+'人戦 / '+run.wins+'連勝';$('clock').textContent=w?result?'対決中':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('run').textContent=run.size+'人戦 / '+run.wins+'連勝';$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,art.size,run.wins]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
@@ -88,9 +102,12 @@ function render(){
   if(stage==='extra'&&extra)$('result').textContent='追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+'\n攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense;
   if(stage==='impact')$('result').textContent=resultText(p,extra);
  }
+ else if(w?.kind==='transform'){
+  $('status').textContent='騎 '+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);
+ }
  else if(w){
   $('status').textContent=w.kind==='duel'?'ダイスをタップ！ 緑：手番／赤：予定対象（確定前）':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';
-  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?['壱式','弐式','参式'][value-1]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{try{choose(match,playerId,w.id,field,value,clock());save();render();}catch{}};$('choices').append(btn);}}
+  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{try{choose(match,playerId,w.id,field,value,clock());save();render();}catch{}};$('choices').append(btn);}}
  }
  if(!w&&p.winner){$('status').textContent=p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{run=nextCpuRun(run,p.winner===playerId);startMatch();};$('choices').append(next);}
 }
