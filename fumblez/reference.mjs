@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261217-r65';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261217-r65';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261218-r66';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261218-r66';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -109,7 +109,7 @@ export function ruleSections(rulesVersion=1){
   if(rulesVersion>=17)patchText=patchText.filter(p=>!p.startsWith('ZAR：')).concat('ZAR：'+patchDescription('zar',rulesVersion)+' 覚醒先は自機以外の1〜4番。デフォルトは1番（自機が1番なら2番）。指定機が撃破済みでも復活。'+(rulesVersion>=19?'再覚醒なし。':'生贄では連鎖しない。'));
   if(rulesVersion>=19)patchText=patchText.map(p=>p.startsWith('ZARの覚醒前')?'AVENGERは自分以外の味方の実際の撃破を各1段階、最大4段階として加算。自身の撃破・LAST STANDは数えない。':p);
   if(rulesVersion>=21)patchText=patchText.map(p=>p.startsWith('BOOSTER：')?'BOOSTER：'+patchDescription('booster',rulesVersion):p);
-  const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは'));
+  const customization=old[1][1].find(p=>p.startsWith('CUSTOMIZEは')).replace('DF250まで',rulesVersion>=25?'DF300まで。HPは振り分け可能な攻撃値の範囲内で上限なし':'DF250まで');
   return [
    ['ゲームの目的・カードの見方',[
     'FUMBLEZは4機対4機の自動カードバトル。1機につきパイロット1人を選び、4組で部隊を作る。'+(rulesVersion>=19?'復活処理も終えて相手の生存機がいなくなれば勝利。':'相手の4機をすべて撃破すれば勝利。'),
