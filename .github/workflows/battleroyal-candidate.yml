@@ -28,8 +28,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8
-      - run: node fumblez-battleroyal/worker-local.mjs
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8 playwright-core@1.56.1
+      - run: python3 fumblez-battleroyal/stage.py /tmp/br-worker-staged
+      - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/worker-local.mjs
   mobile-preview:
     runs-on: ubuntu-latest
     timeout-minutes: 10

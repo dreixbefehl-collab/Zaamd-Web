@@ -58,9 +58,11 @@ function render(){
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
 function syncMenu(){
+ if(menu&&cpuState?.draft){const d=cpuState.draft;$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
- $('join').hidden=waiting||inPvp;$('leave').hidden=!waiting;
+ $('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
+ $('pause').disabled=working;
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
  for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
@@ -132,7 +134,7 @@ await perform(async()=>{const r=await refreshWallet();if(!r.ok)return r;await re
 // take priority; the UI clock and animations run locally from server time.
 setInterval(()=>{
  render();if(!ready||!authenticated||working||document.hidden||clock()<retryAt)return;
- if(queuedChoice?.length){const q=queuedChoice.shift();if(q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
+ if(queuedChoice?.length){const q=queuedChoice.shift();if(!menu&&q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
  const s=current(),w=s?.match?.window;
  if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
  if(!menu&&pvpState?.kind==='waiting'&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(()=>pvp.read('pvp'));return;}

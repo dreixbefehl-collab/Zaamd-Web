@@ -1,0 +1,56 @@
+// Actual Chromium + local authenticated Wrangler worker. Test-only asset proxy.
+// No production account, network or wallet mutations.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname} from 'node:path';
+import {chromium} from 'playwright-core';
+export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged')}){
+ const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
+ const server=createServer(async(req,res)=>{
+  try{
+   if(req.url==='/battleroyal-api'&&req.method==='POST'){
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const r=await fetch(workerOrigin+'/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:req.headers.cookie??''},body:Buffer.concat(chunks)});
+    const data=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(data);return;
+   }
+   const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
+   if(!file.startsWith(root+'/')){res.writeHead(403).end();return;}
+   const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream'}).end(data);
+  }catch{if(!res.headersSent)res.writeHead(404);res.end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
+ let browser;
+ try{
+  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:384,height:640},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const equal=cookie.indexOf('=');
+  await context.addCookies([{name:cookie.slice(0,equal),value:cookie.slice(equal+1),url:origin,secure:false}]);
+  const page=await context.newPage(),errors=[],responses=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
+  await page.goto(origin+'/online.html');
+  await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#wallet').textContent.includes('CHIP')&&document.querySelector('#wallet').textContent!=='CHIP —');
+  await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
+  await page.locator('#machine').selectOption('将');await page.locator('#pilot').selectOption('bull');
+  await page.locator('#start').tap();await page.locator('#game').waitFor({state:'visible'});
+  const call=async(action,mode,button)=>{
+   const promise=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action===action&&r.request().postDataJSON()?.input.mode===mode);
+   await button.tap();const r=await promise;assert.equal(r.status(),200);return r.json();
+  };
+  const paused=await call('cpu','pause',page.locator('#pause'));
+  await page.locator('#setup').waitFor({state:'visible'});assert.ok(paused.paused);
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#join').disabled&&document.querySelector('#sharedRun').textContent.includes('共通セーブ'));
+  const resumed=await call('cpu','resume',page.locator('#join'));
+  assert.equal(resumed.matchId,paused.matchId);assert.equal(resumed.match.window.id,paused.match.window.id);assert.deepEqual(resumed.match.players,paused.match.players);
+  await page.locator('#game').waitFor({state:'visible'});await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
+  const pausedAgain=await call('cpu','pause',page.locator('#pause'));await page.locator('#setup').waitFor({state:'visible'});
+  const cpuOnly=await call('cpu','resume',page.locator('#start'));await page.locator('#game').waitFor({state:'visible'});
+  assert.equal(cpuOnly.matchId,pausedAgain.matchId);assert.deepEqual(cpuOnly.match.players,pausedAgain.match.players);
+  assert.doesNotMatch(await page.locator('#run').innerText(),/募集中/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1));
+  assert.deepEqual(errors,[]);await context.close();
+  console.log('BattleRoyal real online browser: CPU-only > pause > reload > ONLINE > pause > CPU-only, same match and HP, no queue in CPU-only, no page error or scroll.');
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
+}

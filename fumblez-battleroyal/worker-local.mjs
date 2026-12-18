@@ -73,6 +73,10 @@ try{
  const suspended=await good(req(a,'cpu',{mode:'read'}));assert.equal(suspended.body.suspended,true);assert.equal(suspended.body.matchId,start.body.matchId);
  const other=await good(req(b,'pvp',{mode:'read'}));assert.equal(other.body.id,m.body.id);assert.equal(other.body.match.window.fixed,undefined);
  assert.equal((await req(a,'pvp',{mode:'ack',matchId:m.body.id})).status,409);
+ if(process.env.CHROME_BIN){
+  const {checkOnlineBrowser}=await import('./online-browser.mjs');
+  const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c});
+ }
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
