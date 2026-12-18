@@ -1,3 +1,5 @@
+- 2026-12-18 BattleRoyal Worker接続候補 3c3028d913faafbcccbda3aaeda306ed3fcef0b1。friend-worker.js /battleroyal-api、api/cards-data：BATTLEROYAL_ENABLED=1限定（設定無変更、OFF）、同一Origin/JSON/サイズ/セッション/レート/pressure、既存PLAYER_KEYトランザクション、暗号乱数、CPU/PvP/ショップ振分。構文確認のみ。Wranglerローカル/ブラウザ未検証、3秒操作に適した通信負荷/アラーム/観戦/画面/画像/補填実装と総合テストが必要、main無変更・本番未公開。
+
 - 2026-12-18 BattleRoyal初心者ガイド/補填確認 278a0d592695436c2308b7e4b7f4a36f0b5dc8e7：添付で旧版有料パイロット4枚、200 CHIP相当＋パッチ500＝700 CHIP相当（旧版終了時照合・一度のみ、現残高未変更）。guide.mjs/testとpreview.html/css：入口、短い9段階例題、実判定利用、17選択検証成功。初心者に段階的説明、誤答再試行、報酬なし、実機未検証。実Worker/通信/観戦/公開未完、main無変更。
 
 - 2026-12-18 BattleRoyal旧版補填のユーザー指示 c8faef8a5341c54ea63ddc0322ee3542ceda3d71：Zar1.の旧版有料所持分のみ補填希望。画像でパッチ14枚−無料4=10枚×50=500 CHIP相当、有料パイロットも要サーバー確認（50/枚案）。月間獲得順位は残高・支出の証明ではないため他アカウント有料所持も読取確認し、該当があれば報告。旧版停止時に対象不変ID/所持状態確認・一度だけ加算・月間ランキングに含めず・旧版記録保存。現時点はDESIGN記録のみ、残高変更/公開/旧版停止なし。
