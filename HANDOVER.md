@@ -1,3 +1,9 @@
+- 2026-12-19 通信制限候補 ae40d4756a49c9f5e7ee5f513431145dff28284c。既存TEST_LIMIT/ATTEMPT_LIMITを維持し、BattleRoyal専用のBR_SESSION_LIMIT 120/min（セッションSHA256）とBR_IP_LIMIT 600/minをlocal/live設定に追加、外部APIルートで両方を確認。従来30/minの不足を回避、ランダムセッション悪用のIP制限も維持。実ローカルWorker試験でBR制限だけ本番候補値を使用。CI [{"id":50399708774,"status":"queued","conclusion":null}] 合否未確認。120/600は暫定値で無料枠や長時間負荷は未検証。次は同一origin正式配信経路、観戦、切断/掃除、移行。main/本番/実残高未変更。
+
+- 2026-12-19 59339b8794d97634fa7ed234693477e36924127a CI50398980369全3job成功。待機lease回帰・実ブラウザ共有セーブ合格。
+
+- 2026-12-19 プレイヤー考察：ブルの汎用性、先手高SPは他者の撃破を助けるリスク。現時点は考察のみ。数値・CPU戦術を勝手に変更しない。
+
 - 2026-12-19 待機離脱対策候補 59339b8794d97634fa7ed234693477e36924127a。ONLINE待機を最終更新から20秒のleaseで管理、期限切れを10秒マッチ成立判定より先に除外。CPU-onlyは募集しない、ONLINEで期限切れ後の復帰時は再参加。待機から離れた人のCPUを誤って凍結しないAPI回帰追加。CI [{"id":50398980369,"status":"queued","conclusion":null}] 合否未確認。20秒は暫定通信設定。次は実配信経路と通信制限（現状30/min/読書別/IP、テスト1000/min）・対戦中離脱/観戦/移行。main/本番/実残高未変更。
 
 - 2026-12-19 56d83fe0a1f48ca82f2bb1f6196924fe25c4bf24 CI50398140549全3job成功。155493320020実ログ「CPU-only > pause > reload > ONLINE > pause > CPU-only, same match and HP, no queue in CPU-only, no page error or scroll」。実WorkerとChromiumで共有セーブ確認済み。テスト専用proxyであり本番HTTPS配信経路・負荷・対人観戦は未完了。
