@@ -62,3 +62,5 @@ body.in-battle header{display:none}
 @media(prefers-reduced-motion:reduce){.form-prior,.form-next,.form-showcase-cards::after{animation:none}.form-prior{visibility:hidden}.form-showcase-cards::after{opacity:0}}
 
 #join,#leave,#end,#buy{width:100%;margin-top:6px}#ranking{display:grid;gap:4px} .rank-row{display:grid;grid-template-columns:42px 30px minmax(0,1fr) auto;align-items:center;gap:6px;padding:4px;border-bottom:1px solid #555}.rank-row img{width:28px;height:28px;object-fit:contain}.rank-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#accountLink a{color:#e2c588}
+
+.mode-entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}.mode-entry button{min-height:72px;font-weight:bold;border-color:#e2c588}.mode-entry small{font-size:11px;font-weight:normal}#sharedRun{font-size:12px;color:#b9bbc7}

@@ -5,7 +5,7 @@ import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from '.
 import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
 import {makeBag} from './core.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
-import {suspendCpuForPvp} from './cpu-service.mjs';
+import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
 export const QUEUE_KEY='br:v1:queue';
 export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
@@ -57,10 +57,11 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  }
  if(['choose','ack'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){
-  if(!validDraft(input.draft,cards,allowedPilots))return bad(400,'invalid_draft');
+  const cpu=await tx.get(cpuRunKey(id));const draft=cpu?.draft??input.draft;
+  if(!validDraft(draft,cards,allowedPilots))return bad(400,'invalid_draft');
   const joined=joinLobby(q.lobby,id,now);
   if(!joined.accepted)return bad(409,'lobby_closed');
-  if(!q.lobby.players.includes(id))q.drafts[id]=input.draft;
+  if(!q.lobby.players.includes(id))q.drafts[id]=draft;
   q.lobby=joined.lobby;await tx.put(QUEUE_KEY,q);await launch();
   mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false});}
  }

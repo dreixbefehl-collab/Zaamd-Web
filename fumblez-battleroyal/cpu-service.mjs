@@ -12,22 +12,32 @@ function draftOk(d,cards,allowed){
  if(!d||Object.keys(d).sort().join(',')!=='counts,formCounts,machine,pilot'||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
  try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
 }
-const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,suspended:r.suspendedAt!==null});
+const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],ranking:['mode']};
+ const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
- const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null};
+ const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(await tx.get(cpuMemberKey(id))){
   if(r.match&&r.suspendedAt===null){r.suspendedAt=now;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
  }
  if(r.suspendedAt!==null){
-  if(r.match?.state.window){const delta=Math.max(0,now-r.suspendedAt);r.match.state.window.openedAt+=delta;r.match.state.window.deadline+=delta;}
+  if(r.match?.state.window&&r.pausedAt==null){const delta=Math.max(0,now-r.suspendedAt);r.match.state.window.openedAt+=delta;r.match.state.window.deadline+=delta;}
   r.suspendedAt=null;await tx.put(key,r);
+ }
+ if(mode==='pause'){
+  if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;await tx.put(key,r);}
+  return success(view(r,id));
+ }
+ if(r.pausedAt!=null){
+  if(mode==='read')return success(view(r,id));
+  if(mode!=='resume'&&mode!=='end')return failure(409,'cpu_paused');
+  if(mode==='resume'&&r.match?.state.window){const delta=Math.max(0,now-r.pausedAt);r.match.state.window.openedAt+=delta;r.match.state.window.deadline+=delta;}
+  r.pausedAt=null;
  }
  if(mode==='end'){await tx.delete(key);return success({run:createCpuRun(),match:null,last:null});}
  if(mode==='start'){

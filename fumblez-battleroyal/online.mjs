@@ -61,11 +61,14 @@ function syncMenu(){
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
  $('join').hidden=waiting||inPvp;$('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
- $('start').hidden=inCpu||inPvp;$('resume').hidden=!inCpu&&!inPvp;$('end').hidden=!inCpu||inPvp;
- $('resume').textContent=inPvp?'対人戦に戻る':'CPU連勝を再開';
+ $('join').hidden=inPvp;$('start').hidden=inPvp;$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
+ $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
+ for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
+ for(const input of document.querySelectorAll('#alloc input,#forms input'))input.disabled=inCpu||waiting||inPvp;
  for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!authenticated||working;
 }
 function draft(){
+ if(cpuState?.draft)return cpuState.draft;
  const d={machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms')};
  if([d.counts,d.formCounts].some(a=>a.some(n=>!Number.isInteger(n)||n<0||n>9)||a.reduce((s,n)=>s+n,0)!==9))throw Error('配分は0〜9、合計9にしてください。');
  const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('先にパイロットを交換してください。');return d;
@@ -96,14 +99,31 @@ function enqueueChoice(windowId,field,value){
 }
 async function nextMatch(){
  if(working)return;
- if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.read('cpu');await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
+ if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
  else await perform(async()=>{const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
-$('start').onclick=()=>{try{const d=draft();void perform(async()=>{const r=await cpu.start(d);if(r.ok)showBattle('cpu');return r;});}catch(e){$('setupError').textContent=e.message;}};
-$('join').onclick=()=>{try{const d=draft();void perform(()=>pvp.join(d));}catch(e){$('setupError').textContent=e.message;}};
+function enterCpu(withMatching){
+ try{const d=draft();void perform(async()=>{
+  // Resolve existing membership first, including a lobby that just launched.
+  const q=await pvp.read('pvp');if(!q.ok||q.body.kind==='match')return q;
+  if(!withMatching&&q.body.kind==='waiting'){
+   const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;
+  }
+  const r=cpuState?.match?await cpu.request('cpu',{mode:'resume'}):await cpu.start(d);
+  if(!r.ok)return r;
+  if(withMatching){const j=await pvp.join(d);if(!j.ok)return j;if(j.body.kind==='match')return j;}
+  showBattle('cpu');return r;
+ });}catch(e){$('setupError').textContent=e.message;}
+}
+$('start').onclick=()=>enterCpu(false);
+$('join').onclick=()=>enterCpu(true);
 $('leave').onclick=()=>void perform(()=>pvp.request('pvp',{mode:'leave'}));
-$('pause').onclick=()=>showMenu();
-$('resume').onclick=()=>void perform(async()=>{const mode=pvpState?.kind==='match'?'pvp':'cpu';const r=await (mode==='pvp'?pvp:cpu).read(mode);if(r.ok&&r.body.match)showBattle(mode);return r;});
+$('pause').onclick=()=>{if(activeMode==='pvp'){showMenu();return;}void perform(async()=>{
+ const r=await cpu.request('cpu',{mode:'pause'});if(!r.ok)return r;
+ if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
+ queuedChoice=null;showMenu();return r;
+});};
+$('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.match)showBattle('pvp');return r;});
 $('end').onclick=()=>{if(confirm('この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
 $('buy').onclick=()=>{const id=$('pilot').value;if(confirm('50 CHIPで交換しますか？'))void perform(async()=>{const r=await cpu.request('shop',{mode:'exchange',card:id});if(r.ok)await refreshWallet();return r;});};
 syncMenu();
@@ -115,6 +135,6 @@ setInterval(()=>{
  if(queuedChoice?.length){const q=queuedChoice.shift();if(q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
  const s=current(),w=s?.match?.window;
  if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
- if(pvpState?.kind==='waiting'&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(()=>pvp.read('pvp'));return;}
+ if(!menu&&pvpState?.kind==='waiting'&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(()=>pvp.read('pvp'));return;}
  if(menu&&pvpState?.kind==='match'&&pvpState.match?.window&&pvp.now()>=pvpState.match.window.deadline+30)void perform(()=>pvp.read('pvp'));
 },100);

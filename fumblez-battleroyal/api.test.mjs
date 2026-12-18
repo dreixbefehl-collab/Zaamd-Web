@@ -66,3 +66,28 @@ test('network snapshots expose only participant display names, icon and own auth
  assert.equal(r.body.profiles.b,undefined);
  for(const p of Object.values(r.body.profiles))assert.deepEqual(Object.keys(p).sort(),['icon','name']);
 });
+
+test('both entry modes share the same CPU run, draft, HP and paused selection time',async()=>{
+ const {call,data}=fixture();
+ const first=await call('a','cpu',{mode:'start',draft},100);
+ const mid=first.body.matchId,w=first.body.match.window;
+ await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'dice',value:2},200);
+ const paused=await call('a','cpu',{mode:'pause'},500);
+ assert.equal(paused.body.paused,true);
+ const idle=await call('a','cpu',{mode:'read'},20000);
+ assert.deepEqual(idle.body.match,paused.body.match);
+ assert.deepEqual(idle.body.draft,draft);
+ assert.equal((await call('a','cpu',{mode:'start',draft},20001)).status,409);
+ const resumed=await call('a','cpu',{mode:'resume'},21000);
+ assert.equal(resumed.body.matchId,mid);
+ assert.equal(resumed.body.match.window.id,w.id);
+ assert.equal(resumed.body.match.window.deadline,23600);
+ assert.equal(resumed.body.match.window.submitted.dice,2);
+ assert.deepEqual(resumed.body.match.players,paused.body.match.players);
+ assert.equal(resumed.body.paused,false);
+ await call('a','pvp',{mode:'join',draft:{...draft,machine:'騎'}},21001);
+ assert.deepEqual(data.get('br:v1:queue').drafts.a,draft);
+ await call('a','pvp',{mode:'leave'},21002);
+ assert.equal((await call('a','pvp',{mode:'read'},21003)).body.kind,'idle');
+ assert.equal((await call('a','cpu',{mode:'read'},21004)).body.matchId,mid);
+});
