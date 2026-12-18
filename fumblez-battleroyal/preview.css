@@ -32,7 +32,7 @@ body.in-battle header{display:none}
 #game #result{font-size:11px;align-self:stretch}
 #game #audience{min-height:0;display:flex;gap:3px;overflow-x:auto;overflow-y:hidden}
 @media(max-height:640px) and (orientation:portrait){
- .battle-controls{grid-template-rows:27px 64px 40px 61px 20px;gap:2px}
+ .battle-controls{grid-template-rows:27px 64px 40px 70px 20px;gap:2px}
  #game .die{font-size:20px}
  #game .stats{font-size:9px;line-height:10px}
  #game .fighter .who{font-size:10px;line-height:11px}

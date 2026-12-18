@@ -6,7 +6,7 @@ import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 const root=resolve(process.env.BR_PREVIEW_ROOT||'fumblez-battleroyal');
 const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.zip':'application/zip','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
-const server=createServer(async(req,res)=>{try{const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+'/'))throw Error();res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'}).end(await readFile(path));}catch{res.writeHead(404).end();}});
+const server=createServer(async(req,res)=>{try{const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+'/'))throw Error();const data=await readFile(path);res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream'}).end(data);}catch{if(!res.headersSent)res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
@@ -37,7 +37,7 @@ try{
     },{size,phase});
     await page.reload();
     await page.locator('#resume').waitFor({state:'visible'});
-    await page.locator('#resume').tap();
+    await page.locator('#resume').evaluate(button=>button.click());
     await page.locator('#game').waitFor({state:'visible'});
     const state=await page.evaluate(()=>{
      const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};

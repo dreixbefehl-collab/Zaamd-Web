@@ -53,13 +53,28 @@ $('pause').onclick=()=>{active=false;pausedAt=clock();save();showBattle(false);$
 $('resume').onclick=()=>{if(!match)return;const elapsed=Math.max(0,clock()-pausedAt);if(match.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}active=true;pausedAt=0;showBattle(true);render();};
 const symbols=['⚀','⚁','⚂','⚃','⚄','⚅'];
 function diceBox(title,faces,color,rolling=false){const x=node('div',undefined,'dice-side '+color);x.append(node('div',title));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(node('span',symbols[(rolling?Math.floor(Math.random()*6):v-1)],'die'));x.append(r);return x;}
+// Keep confirmed damage and recovery compact without discarding their totals.
+function resultText(p,extra){
+ const totals=new Map(),kos=[];
+ const label=id=>id===playerId?'YOU':id.toUpperCase();
+ for(const e of p.events){
+  if(e.kind==='damage'||e.kind==='heal'){
+   const t=totals.get(e.id)??{damage:0,heal:0};t[e.kind]+=e.amount;totals.set(e.id,t);
+  }else if(e.kind==='ko')kos.push(label(e.killer)+' 撃破！');
+  else if(e.kind==='double-ko')kos.push('双方撃破！');
+ }
+ const lines=[...totals].map(([id,t])=>label(id)+' '+[t.damage?'被弾 '+t.damage:'',t.heal?'回復 '+t.heal:''].filter(Boolean).join(' / '));
+ if(kos.length)lines.push(kos.join(' / '));
+ if(extra)lines.push('追加 '+extra.faces.map(v=>symbols[v-1]).join(' ')+'　'+extra.attack+'−'+extra.reduction+'−DF'+extra.defense);
+ return lines.join('\n');
+}
 function render(){
  if(!match)return;const p=publicMatch(match,playerId),w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const a=result?resultRoll.turn:p.turn,b=result?resultRoll.target:w?.kind==='duel'?(p.turn===playerId&&w.submitted.target?w.submitted.target:neighbours(p.ring,p.turn).left):null;
  $('run').textContent=run.size+'人戦 / '+run.wins+'連勝';$('clock').textContent=w?Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  $('ring').replaceChildren();$('ring').dataset.size=p.ring.length;p.ring.forEach((id,i)=>{const f=p.players[id],pos=seatPositions(p.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',id===playerId?'YOU':id.toUpperCase(),'who'));const pair=node('div',undefined,'art');pair.append(artNode(f,'machine'),artNode(f,'pilot'));button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+p.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){try{choose(match,playerId,w.id,'target',id,clock());render();}catch{}}};$('ring').append(button);});
  $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
- if(result){const rolling=w.deadline-clock()>750;$('status').textContent='ダイス対決：'+a+' VS '+b;const layout=diceLayout(p.ring,a,b);$('duel').className=layout.direction;for(const group of layout.groups)$('duel').append(diceBox(group.id,group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));if(!rolling){const extra=p.events.find(e=>e.kind==='extra-roll');$('result').textContent=p.events.filter(e=>e.kind==='damage'||e.kind==='heal'||e.kind==='ko').map(e=>e.kind==='ko'?e.killer+' 撃破！':e.id+(e.kind==='heal'?' 回復 ':' ダメージ ')+e.amount).join(' / ')+(extra?'\n追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+' / 攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense:'');}}
+ if(result){const rolling=w.deadline-clock()>750;$('status').textContent='ダイス対決：'+a+' VS '+b;const layout=diceLayout(p.ring,a,b);$('duel').className=layout.direction;for(const group of layout.groups)$('duel').append(diceBox(group.id,group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));if(!rolling){const extra=p.events.find(e=>e.kind==='extra-roll');$('result').textContent=resultText(p,extra);}}
  else if(w){
   $('status').textContent=w.kind==='duel'?'ダイスをタップ！ 緑：手番／赤：予定対象（確定前）':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';
   for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?Array.from({length:value},()=>symbols[Math.floor(Math.random()*6)]).join(' '):field==='form'?['壱式','弐式','参式'][value-1]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice')btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{try{choose(match,playerId,w.id,field,value,clock());render();}catch{}};$('choices').append(btn);}}
