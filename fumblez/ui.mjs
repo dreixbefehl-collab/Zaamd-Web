@@ -1,21 +1,21 @@
-import {normalizeDraft} from './arena-entry.mjs?v=20261218-r66';
-import {createBattleSe,frameSounds} from './se.mjs?v=20261218-r66';
-import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261218-r66';
-import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,customizationDfCap,customizationHpAllowed,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261218-r66';
-import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261218-r66';
-import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261218-r66';
+import {normalizeDraft} from './arena-entry.mjs?v=20261218-r67';
+import {createBattleSe,frameSounds} from './se.mjs?v=20261218-r67';
+import {createBattleBgm,readMenuMusic,SHARED_BGM_KEY} from './bgm.mjs?v=20261218-r67';
+import {ALL_MACHINES as MACHINES,KNIGHT_ATTACK,PILOTS,ALL_PILOTS,LOCKED_PILOTS,pilotIdentity,simulate,cardLimit,validCardCounts,machineStats,attackFloors,normalizeCustomization,customizationBudget,migrateCustomization,migrateStoredTeam,CUSTOM_ATTACK_CAP,customizationDfCap,customizationHpAllowed,PATCHES,PATCH_LIMIT,PATCH_PRICE,PATCH_FREE,validatePatches,patchIds,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261218-r67';
+import {PIPS,ALL_PILOT_PAGES as PILOT_PAGES,ALL_MACHINE_PAGES as MACHINE_PAGES,frames,openingFrames,initialPlayback,applyFrame,displayedDamage,displayedSpeed,PRESENTATION_VERSION,FIXED_EFFECT_MS,arenaFrameDelay} from './playback.mjs?v=20261218-r67';
+import {MACHINE_NAMES,PILOT_NAMES,ALL_MACHINE_NAMES as M,ALL_PILOT_NAMES as P,ALL_PILOT_EFFECTS as A,catalog,cardImage,ruleSections,patchSummary,diceGuideResult,specialGuideLesson} from './reference.mjs?v=20261218-r67';
 const $=id=>document.getElementById(id);
 // Isolated development preview; production and server-ranked modes remain v1 until migration.
 const expansionEnabled=document.body.dataset.fumblezExpansion==='1'&&document.body.dataset.arenaWatch!=='1';
 const expansionPreview=expansionEnabled&&document.body.dataset.arenaEntry!=='1';
 const customizationEnabled=expansionEnabled&&document.body.dataset.fumblezCustomization==='1';
 const patchesEnabled=customizationEnabled&&document.body.dataset.fumblezPatches==='1';
-const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20'].includes(document.body.dataset.fumblezCpuCustomization);
-const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='20'?25:document.body.dataset.fumblezCpuCustomization==='19'?24:document.body.dataset.fumblezCpuCustomization==='18'?23:document.body.dataset.fumblezCpuCustomization==='17'?22:document.body.dataset.fumblezCpuCustomization==='16'?21:document.body.dataset.fumblezCpuCustomization==='15'?20:document.body.dataset.fumblezCpuCustomization==='14'?19:document.body.dataset.fumblezCpuCustomization==='13'?18:document.body.dataset.fumblezCpuCustomization==='12'?17:document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
+const cpuCustomizationEnabled=patchesEnabled&&['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21'].includes(document.body.dataset.fumblezCpuCustomization);
+const previewRules=expansionEnabled?(cpuCustomizationEnabled?(document.body.dataset.fumblezCpuCustomization==='21'?26:document.body.dataset.fumblezCpuCustomization==='20'?25:document.body.dataset.fumblezCpuCustomization==='19'?24:document.body.dataset.fumblezCpuCustomization==='18'?23:document.body.dataset.fumblezCpuCustomization==='17'?22:document.body.dataset.fumblezCpuCustomization==='16'?21:document.body.dataset.fumblezCpuCustomization==='15'?20:document.body.dataset.fumblezCpuCustomization==='14'?19:document.body.dataset.fumblezCpuCustomization==='13'?18:document.body.dataset.fumblezCpuCustomization==='12'?17:document.body.dataset.fumblezCpuCustomization==='11'?16:document.body.dataset.fumblezCpuCustomization==='10'?15:document.body.dataset.fumblezCpuCustomization==='9'?14:document.body.dataset.fumblezCpuCustomization==='8'?13:document.body.dataset.fumblezCpuCustomization==='7'?12:document.body.dataset.fumblezCpuCustomization==='6'?11:document.body.dataset.fumblezCpuCustomization==='5'?10:document.body.dataset.fumblezCpuCustomization==='4'?9:document.body.dataset.fumblezCpuCustomization==='3'?8:document.body.dataset.fumblezCpuCustomization==='2'?7:6):patchesEnabled?5:customizationEnabled?4:document.body.dataset.fumblezRoyalPairs==='1'||expansionPreview?3:2):1;
 const manualCpuSetup=previewRules>=9;
 if(expansionEnabled)$('menuCards').querySelector('span').textContent='全47枚の原本カード画像';
 let cardWallet=null,shopBusy=false,shopMessage='';
-import {allowedCpuPilots} from './card-access.mjs?v=20261218-r66';
+import {allowedCpuPilots} from './card-access.mjs?v=20261218-r67';
 const availableCpuPilots=()=>allowedCpuPilots({ownedFumblezCards:cardWallet?.owned??[]},previewRules);
 const availablePilots=()=>ALL_PILOTS.filter(id=>!LOCKED_PILOTS.includes(id)||cardWallet?.owned.includes(id));
 const freePractice=()=>editorRules()>=13&&editing!=='arena';
@@ -23,7 +23,7 @@ const patchCount=id=>freePractice()?PATCH_LIMIT:cardWallet?.patches?.[id]??0;
 const currentCatalog=()=>catalog({rulesVersion:previewRules});
 const editorRules=()=>editing==='streak'&&streakState?.team?(streakState.rulesVersion??1):previewRules;
 const playerDraft=team=>normalizeDraft(previewRules>=13?migrateStoredTeam(team,previewRules):team,{rulesVersion:previewRules,allowedPilots:expansionEnabled?availablePilots():null,patchInventory:patchesEnabled?(cardWallet?.patches??{}):null});
-document.documentElement.dataset.fumblezUi='20261218-r66';
+document.documentElement.dataset.fumblezUi='20261218-r67';
 const editorRuleHint=$('editorRuleHint')??document.querySelector('#editor > p');
 if(editorRuleHint&&previewRules>=24)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各3機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
 else if(editorRuleHint&&previewRules>=3)editorRuleHint.textContent='こだわる項目だけ設定。未指定はランダム。士・衛は各3機、騎・王・帝は各2機、その他の機体・パイロットは各1枚まで（同名の色違いを含む）。';
@@ -437,8 +437,8 @@ function renderCards(frame){
    if(kind==='machine'){
     c.cell.classList.toggle('berserk-mode',!!u.berserk&&!u.destroyed&&!finished);
     if(u.destroyed||finished){clearTimeout(patchNotices.get(u.id));patchNotices.delete(u.id);c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');}
-    else if(['patch','accel','rage-gain'].includes(e?.type)&&e.unit===u.id){
-     clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=e.type==='accel'?'ACCEL！\nSP ＋2':e.type==='rage-gain'?'RAGE！\n攻撃 ＋'+e.gain:(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
+    else if(['patch','accel','rage-gain','fumble-gain'].includes(e?.type)&&e.unit===u.id){
+     clearTimeout(patchNotices.get(u.id));c.patchNotice.textContent=e.type==='accel'?'ACCEL！\nSP ＋2':e.type==='rage-gain'?'RAGE！\n攻撃 ＋'+e.gain:e.type==='fumble-gain'?'FUMBLE！\n攻撃 ＋'+e.gain:(PATCHES[e.patch]?.name??'PATCH')+'！\n'+patchDetail(e);c.patchNotice.hidden=false;c.cell.classList.add('patch-active');
      patchNotices.set(u.id,setTimeout(()=>{c.patchNotice.hidden=true;c.cell.classList.remove('patch-active');patchNotices.delete(u.id);},e.type==='patch'&&(!document.body.classList.contains('spectating')||watchPresentationVersion>=4)?LOCAL_PATCH_HOLD_MS:800));
     }
     c.cell.classList.remove('attack-lunge');
@@ -456,7 +456,7 @@ function renderCards(frame){
     c.change.hidden=!(damage||healing);
     c.change.classList.toggle('healing',healing);
     if(damage||healing)c.change.textContent=(damage?'−':'+')+(damage?displayedDamage(state,e):revived?(e.hpAdded??e.hp):e.amount);
-    c.hp.textContent=shown?'HP '+u.hp:'　';c.combatInfo.hidden=!state.modern||!shown||u.destroyed;c.combatInfo.textContent='SP '+displayedSpeed(state,u.id)+'　RAGE '+(u.rage??0);c.combatInfo.dataset.charged=String((u.rage??0)>0);c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
+    c.hp.textContent=shown?'HP '+u.hp:'　';c.combatInfo.hidden=!state.modern||!shown||u.destroyed;c.combatInfo.textContent='SP '+displayedSpeed(state,u.id)+'　RAGE '+(u.rage??0)+(state.v26?'　FUMBLE +'+(u.fumble??0):'');c.combatInfo.dataset.charged=String((u.rage??0)>0);c.cell.classList.toggle('zar-awakened',!!u.zar&&!u.destroyed);c.cell.classList.toggle('form-broken',e?.type==='form-break'&&e.unit===u.id);c.cell.classList.toggle('form-changing',e?.type==='form'&&e.unit===u.id&&frame.duration>0);c.cell.title=u.lostForms?.length?'使用不能：'+u.lostForms.map(n=>formNames[n-1]).join('・'):'';}
   }
  }
 }
@@ -542,9 +542,10 @@ function statusText(f){
  case 'sp-check':return (state.modern?'実効SP '+e.sp.join(' vs ')+' ｜ ':'')+(e.extra?'命中判定 '+e.extra+'個！ 6はFumble！':'命中判定不要');
  case 'reversal':return '逆転！ '+unitName(e.winner)+' が攻撃';
  case 'accel':return unitName(e.unit)+'　ACCEL！ SP＋2（累計＋'+e.accel+'）';
+ case 'fumble-gain':return unitName(e.unit)+'　FUMBLE！ 攻撃＋'+e.gain+'（累計＋'+e.fumble+'）';
  case 'rage-gain':return unitName(e.unit)+'　RAGE！ ＋'+e.gain+'（蓄積 '+e.rage+'）';
  case 'rage-spend':return e.amount?'RAGE '+e.amount+' 消費':'';
- case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0))+' − 防御 '+e.df+' ＝ '+e.amount;
+ case 'attack':return '攻撃 '+(e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0)+(e.fumble??0))+' − 防御 '+e.df+' ＝ '+e.amount;
  case 'damage':return unitName(e.to)+(e.kind==='traam-loss'?'　トラーム効果消失 HP−'+e.amount:'　'+displayedDamage(state,e)+' ダメージ');
  case 'heal':return unitName(e.unit)+'　＋'+e.amount+' HP';
  case 'destroy':return unitName(e.unit)+'　撃破';
@@ -658,13 +659,14 @@ function guideBattleMoment(f){
   return ['speed','追加のサイコロ！',unitName(e.winner)+'は追加で'+e.extra+'個振るよ。6を出すと攻撃する側が逆転する。'];
  }
  if(e.type==='reversal')return ['reversal','逆転！',e.reason==='form-break'?'形態が壊れたので、攻撃する側が変わったよ。':'追加のサイコロで勝敗が逆転し、今度は'+unitName(e.winner)+'が攻撃するよ。'];
- if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0);if(seen.has('attack-basics')&&e.critical<=0)return null;const key=seen.has('attack-basics')?'critical':'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
+ if(e.type==='attack'){const power=e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0)+(e.fumble??0);if(seen.has('attack-basics')&&e.critical<=0)return null;const key=seen.has('attack-basics')?'critical':'attack-basics';return [key,'攻撃が当たった！',(e.critical>0?'1を出すと攻撃値が上がるよ。':'')+unitName(e.from)+'の攻撃値'+power+' − '+unitName(e.to)+'の防御力'+e.df+' ＝ '+e.amount+'ダメージ。'+unitName(e.to)+'のHP（耐久力）が減るよ。'];}
  // Advanced events must never interrupt the basic dice/result/attack sequence.
  if(!seen.has('attack-basics'))return null;
  if(e.type==='form')return ['form','騎が変形した！',previewRules>=22?'騎はDF差などを含む実効SPが相手より高ければ弐式・参式、相手以下なら壱式になるよ。弐式・参式は交互に使う。':previewRules>=21?'騎は相手よりSPが高ければ弐式・参式、相手以下なら壱式になるよ。弐式・参式は交互に使う。':'騎は戦闘に参加する時、設定した配分に従って形態を選ぶよ。'];
  if(e.type==='form-break'&&e.kind==='spent')return ['break','変形の使用終了！','弐式・参式は1回の交戦で使い切るよ。次は編成で決めた形態に進む。'];
  if(e.type==='form-break')return ['break','形態が壊れた！','騎が弐式・参式の時に通常攻撃でダメージを受けると、壱式に戻るよ。壊れた形態は使えなくなる。ZARで覚醒した騎は形態も復活するよ。'];
  if(e.type==='accel')return ['accel','ACCEL！',unitName(e.unit)+'が通常攻撃でダメージを与えたので、その機体のSP（速さ）が2上がったよ。'];
+ if(e.type==='fumble-gain')return ['fumble-growth','FUMBLE！',unitName(e.unit)+'の攻撃値が＋'+e.gain+'！ 6を出すたびに攻撃値が戦闘終了まで上がるよ。'];
  if(e.type==='rage-gain')return ['rage','RAGE！',unitName(e.unit)+'が敵の能力などで受けたダメージをRAGEにためたよ。次の通常攻撃の攻撃値に加わるぞ。'];
  if(e.type==='destroy')return ['destroy','機体が倒された！',unitName(e.unit)+'のHP（耐久力）が0になって撃破されたよ。'+(previewRules>=19?'復活する機体もいなくなれば勝利！':'相手の4機を全部倒した部隊が勝ち！')];
  return null;
@@ -1359,7 +1361,7 @@ function openRuleGuide(area){
   }else if(step===3){
    const example=el('div','guide-fumble-example');
    example.append(ruleDice([6]),el('strong','guide-fumble-label','6はFumble（失敗）！'));
-   visual.append(example,el('p','guide-fumble-rule','片方だけ6が出たら負け。両方に出たら振り直しだ。'));
+   visual.append(example,el('p','guide-fumble-rule','片方だけ6が出たら負け。両方に出たら振り直しだ。'+(previewRules>=26?' でも6が1個出るたび、その機体の攻撃値が戦闘終了まで50上がる！':'')));
    const risks=el('div','guide-risk-compare');
    for(const [count,label] of [[1,'6が出にくい'],[3,'6が出やすい']]){
     const group=guideDiceGroup(count);
@@ -1464,7 +1466,7 @@ function openDetailedRule(area){
     6:previewRules>=22?['DF差などを含む実効SPが相手より高いと弐式・参式、相手以下なら壱式。','弐式・参式は交互に使用。形態は壊れない。']:previewRules>=21?['相手よりSPが高いと弐式・参式、相手以下なら壱式。','弐式・参式は交互に使用。形態は壊れない。']:['騎は3つの形態を使い分ける。弐式・参式で通常攻撃のダメージを受けると壊れる。'],
     7:['CPU BATTLE＝練習','WIN STREAK＝連勝に挑戦','TEAM EDIT＝ARENAへの出撃準備'],
     8:[paragraphs[0],'機体1機につき1枚。何度でも使える。'],
-    9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！'],
+    9:['ACCEL：攻撃を当てるとSP＋2！','RAGE：能力で受けたダメージを次の攻撃に上乗せ！',...(previewRules>=26?['FUMBLE：6が1個出るたび攻撃値＋50！ 戦闘終了まで累積。']:[])],
     10:['攻撃値を減らして、HP・DF・SPなどに振り分けよう。'],
     11:['CPU戦・連勝では全カード・パッチを自由に使える！','ARENA出場用の装備は、対戦などで集めたCHIP・EXPECTで交換しよう。']
    };

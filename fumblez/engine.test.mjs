@@ -784,3 +784,16 @@ test('v25 all machines can spend full HP budget; DF300 and old v24 caps',async()
  const result=simulate([{machine:'scholar',customization:{attack:[-250,-300,-350],hp:750,sp:0,df:150}}],[],{seed:42,rulesVersion:25,blackAllowCustomization:true});
  assert.equal(machineStats(result.configs.black[0]).df,300);
 });
+
+
+test('v26 FUMBLE grows per final six and persists in battle and replay; v25 remains unchanged',async()=>{
+ const {simulate}=await import('./engine.mjs');const {initialPlayback,applyFrame,frames}=await import('./playback.mjs');let gains=0,multiple=0,extra=0,attacks=0;
+ for(let seed=1;seed<=80;seed++){
+  const match=simulate([],[],{seed,rulesVersion:26,maxRounds:60});let pending=null;const total={};
+  for(const e of match.events){if(e.type==='roll'){pending=e.discarded?null:e;}
+   if(e.type==='fumble-gain'){const index=pending.units.indexOf(e.unit);assert.equal(e.gain,50*pending.values[index].filter(n=>n===6).length);total[e.unit]=(total[e.unit]??0)+e.gain;assert.equal(e.fumble,total[e.unit]);gains++;if(e.gain>50)multiple++;if(e.additional)extra++;}
+   if(e.type==='attack'){assert.equal(e.fumble,total[e.from]??0);assert.equal(e.amount,Math.max(0,e.base+e.critical+(e.bull?50:0)+(e.added??0)+(e.patchAttack??0)+(e.rage??0)+e.fumble-e.df));attacks++;}}
+  let state=initialPlayback(match.configs,26);for(const f of frames(match,{reducedMotion:true}))state=applyFrame(state,f);for(const [id,n] of Object.entries(total))assert.equal(state.units[id].fumble,n);
+  assert.ok(!simulate([],[],{seed,rulesVersion:25,maxRounds:60}).events.some(e=>e.type==='fumble-gain'));
+ }assert.ok(gains>0&&multiple>0&&extra>0&&attacks>0);
+});

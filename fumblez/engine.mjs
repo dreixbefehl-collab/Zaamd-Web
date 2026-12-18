@@ -328,7 +328,7 @@ function completeField(slots,key,choices,rng,rulesVersion=1) {
   return slots.map(s=>s[key]??available.pop());
 }
 export function completeTeam(input=[],rng=Math.random,{rulesVersion=1,allowedPilots=null,allowCustomization=false,allowPatches=false,ownedPatches=null}={}) {
-  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25].includes(rulesVersion))throw Error('invalid rules version');
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26].includes(rulesVersion))throw Error('invalid rules version');
   if(!Array.isArray(input)||input.length>4)throw Error('invalid team');
   const slots=Array.from({length:4},(_,i)=>input[i]??{});
   validatePatches(slots,{rulesVersion,allowPatches,ownedPatches});
@@ -566,6 +566,7 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
     }
     conversions.sort((x,y)=>priority(x.source,y.source));
     for(const c of conversions)emit('conversion',{source:c.source.id,pilot:c.source.pilot,unit:pair[c.owner].id,target:pair[c.i].id,indices:c.indices,from:c.from,to:c.to});
+    if(rulesVersion>=26)for(let i=0;i<2;i++){const gain=50*count(values[i]??[],6);if(gain){const u=pair[i];u.fumble=(u.fumble??0)+gain;emit('fumble-gain',{unit:u.id,gain,fumble:u.fumble,additional});}}
     const j=additional?null:judge(...values,rulesVersion);
     if(j)emit('judge',{units:pair.map(u=>u.id),...j});
     for(let i=0;i<2;i++)if(present[i]){const ones=count(values[i],1);bonus[i]+=ones*50;if(criticals)criticals[i]+=ones;}
@@ -659,8 +660,8 @@ export function simulate(blackInput=[],whiteInput=[],{seed=1,maxRounds=500,maxRe
            if(patchAttack&&!ps(u).zar&&!(rulesVersion>=10&&berserk(u)))firePatch(u,{attack:patchAttack},v17&&rulesVersion<19&&ps(u).awakened?'zar':u.patch);
            if(isPatch(u,'revenge')&&!v14)ps(u).revenge=false;
           }
-          const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added+patchAttack+rageOf(u)-df(v));
-          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),...(patchAttack?{patchAttack}:{}),...(modern?{rage:rageOf(u)}:{}),amount});
+          const amount=Math.max(0,base+bonus[w]+(bull?50:0)+added+patchAttack+rageOf(u)+(u.fumble??0)-df(v));
+          emit('attack',{from:u.id,to:v.id,base,critical:bonus[w],bull:bull?.id??null,gil:gil?.id??null,df:df(v),...(expanded?{added}:{}),...(patchAttack?{patchAttack}:{}),...(modern?{rage:rageOf(u)}:{}),...(rulesVersion>=26?{fumble:u.fumble??0}:{}),amount});
           const before=v.hp,usedRage=rageOf(u),usedRevenge=v14&&isPatch(u,'revenge')?(ps(u).revenge||0):0;if(modern)u.rage=0;if(usedRevenge)ps(u).revenge=0;const landed=damage(u,v,amount,null,'normal');if(usedRevenge&&!landed)ps(u).revenge=(ps(u).revenge||0)+usedRevenge;
           if(modern){if(!landed)u.rage+=usedRage;else{emit('rage-spend',{unit:u.id,amount:usedRage,rage:u.rage});if(alive(u)){u.accel+=2;emit('accel',{unit:u.id,gain:2,accel:u.accel,sp:machineStats(u).sp+accel(u)});}}}
           if(v.hp<before||rulesVersion>=6&&landed){hitBy=u.id;if(isPatch(u,'combo'))ps(u).combo=v14?ps(u).combo+1:Math.min(2,ps(u).combo+1);}

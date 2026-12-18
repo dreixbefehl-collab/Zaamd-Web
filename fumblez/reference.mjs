@@ -1,5 +1,5 @@
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261218-r66';
-import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261218-r66';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,LOCKED_PILOTS,KNIGHT_ATTACK,cardLimit,patchDescription,patchIds,PATCHES} from './engine.mjs?v=20261218-r67';
+import {PILOT_PAGES,MACHINE_PAGES,ALL_PILOT_PAGES,ALL_MACHINE_PAGES} from './playback.mjs?v=20261218-r67';
 export const MACHINE_NAMES=Object.freeze({knight:'騎',general:'将',scholar:'博',officer:'官',emperor:'帝',guard:'衛',king:'王',soldier:'士'});
 export const PILOT_NAMES=Object.freeze({bull:'ブル・キル',fan:'ファン・オエル',oath:'オース・アイン',gil:'ギル・ターク',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲',arkin:'アーキン・バーン',ray:'レイ・コール',arts:'アーツ・ロイアー',jake:'ジェイク・ペイド'});
 export const PILOT_EFFECTS=Object.freeze({
@@ -126,7 +126,7 @@ export function ruleSections(rulesVersion=1){
     'CPUも対戦前にダイス配分を決め、対戦中に相手の出目を読んで変更しない。'+(rulesVersion>=17?'':'騎の形態喪失による再配分は例外。')+'']],
    ['ダイス勝負のルール',[
     '交戦する2機がそれぞれ1〜3個のダイスを振り、どちらが攻撃するチャンスを得るかを決める。多く振れば高い攻撃値を使える機体が多いが、6が出る危険も増える。',
-    '6はFumble（失敗）。片方だけ6が出たらその側が負け。両方に6が出たら振り直す。',
+    '6はFumble（失敗）。片方だけ6が出たらその側が負け。両方に6が出たら振り直す。'+(rulesVersion>=26?' 6が1個確定するたび、その機体の攻撃値が戦闘終了まで50上がる。':''),
     '双方に6がなければ多く振った側が勝ち（3個＞2個＞1個）。振った個数が同じなら、出目の合計が小さい側が勝ち（例：2＋3＝5は4＋5＝9に勝つ）。合計も同じなら振り直す。',
     '1はCritical（クリティカル）。1が出た数だけ攻撃値に50ずつ加算する。ファンとアーキンは元の出目を先に変換し、変換後の出目で判定する。変換は連鎖しない。']],
    ['SP・DFと命中判定',[
@@ -148,9 +148,9 @@ export function ruleSections(rulesVersion=1){
     ...patchText,
     'トラームの能力が失われた時のHP減少はBARRIER・RAGEの対象外。ZARによる継承でも同じ扱い。',
     'BOOSTER：通常ダイス勝負の敗者のみ発動。Fumble負けも対象。SP差に関係なく勝者に'+(rulesVersion>=21?'9個（3個×3回、1戦2回まで）':'初回9個（3個×3回）、2回目6個（3個×2回）')+'の追加ロールを強制する。勝利・あいこ・追加ロール中は発動せず、途中で逆転したら終了する。通常の命中判定を省略する場合も、敗者のBOOSTERが残っていれば追加ロールが発生する。']],
-   ['戦闘中の特殊効果：ACCEL・RAGE',[
+   ['戦闘中の特殊効果：ACCEL・RAGE'+(rulesVersion>=26?'・FUMBLE':''),[
     old[4][1].find(p=>p.startsWith('ACCEL（')).replace('バリアで完全吸収','完全に吸収'),
-    old[5][1].find(p=>p.startsWith('RAGE（'))]],
+    old[5][1].find(p=>p.startsWith('RAGE（')),...(rulesVersion>=26?['FUMBLE：変換・振り直し後の確定した6の数だけ、その機体の通常攻撃値が50ずつ上がる。通常・追加ロール・あいこも対象。戦闘終了まで上限なく累積し、攻撃しても消費しない。ツァーで覚醒しても覚醒先自身の蓄積を維持する。']:[])]],
    ['CUSTOMIZE（機体改造）',[customization]],
    ['カード・パッチの入手と登録',[
     'CPU BATTLEとWIN STREAKでは所持数に関係なく全カード・パッチを使える。CPUも全パイロット（色違いを含む）を使用する。',

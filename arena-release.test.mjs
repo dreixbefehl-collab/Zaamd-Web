@@ -30,4 +30,5 @@ test('v24 royal triples release switch preserves v23',async()=>{
  assert.equal(fumblezRulesVersion({...env,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'18'}),23);
  assert.equal(fumblezRulesVersion({...env,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'19'}),24);
  assert.equal(fumblezRulesVersion({...env,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'20'}),25);
+ assert.equal(fumblezRulesVersion({...env,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21'}),26);
 });
