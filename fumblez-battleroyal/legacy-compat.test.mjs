@@ -1,0 +1,48 @@
+// Compare only explicitly inherited mechanics to the actual legacy engine.
+// Do not import legacy rule changes into the BattleRoyal-specific game.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ALL_MACHINES,KNIGHT_ATTACK,effectiveSP} from '../fumblez/engine.mjs';
+import {cards} from './cards-data.mjs';
+import {effectiveSpeeds,extraCount} from './dice.mjs';
+import {newBattle,beginDuel,setForm,stats} from './battle.mjs';
+import {createMatch,cpuEntries,advanceMatch} from './play.mjs';
+const names={'騎':'knight','将':'general','博':'scholar','官':'officer','帝':'emperor','衛':'guard','王':'king','士':'soldier','軍':'army'};
+test('all nine inherited machine base values agree with legacy',()=>{
+ for(const m of cards.machines){const {name,...value}=m;assert.deepEqual(value,ALL_MACHINES[names[name]],name);}
+});
+test('inherited effective SP agrees with legacy in all machine and Gil combinations',()=>{
+ for(const a of cards.machines)for(const b of cards.machines)for(const ga of [0,50,100])for(const gb of [0,50,100]){
+  const x={sp:a.sp,df:a.df+ga},y={sp:b.sp,df:b.df+gb};
+  const expected=effectiveSP({machine:names[a.name]},{machine:names[b.name]},x.df,y.df);
+  const actual=effectiveSpeeds(x,y);
+  assert.deepEqual([actual.a,actual.b],expected);
+  assert.equal(extraCount(actual.a,actual.b),Math.max(0,expected[1]-expected[0]));
+ }
+});
+test('all three inherited knight attack tables agree with legacy',()=>{
+ for(const form of [1,2,3])for(const count of [1,2,3]){
+  const s=newBattle([{id:'a',machine:'騎',pilot:'bull-master'},{id:'b',machine:'博',pilot:'gil'}],cards);
+  const f=setForm(s,form);
+  const own=Array(count).fill(2),opp=Array(count===1?3:count-1).fill(3);
+  const duel=beginDuel(f,'b',own,opp);
+  assert.equal(duel.pending.attacker,'a');
+  assert.equal(duel.pending.attack,KNIGHT_ATTACK[form-1][count-1]+50);
+ }
+});
+test('corrected engine completes seeded CPU matches across every supported size',()=>{
+ let total=0,maxPhases=0;
+ for(let seed=1;seed<=250;seed++){
+  let x=seed;const rng=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+  const size=2+(seed%5),entry={id:'me',machine:cards.machines[seed%9].name,pilot:cards.pilots[seed%17].id,counts:[3,3,3],formCounts:[3,3,3]};
+  const match=createMatch(cpuEntries(size,entry,cards,rng),cards,0,rng);
+  let phases=0;
+  while(match.window&&phases<4000){assert.equal(advanceMatch(match,match.window.deadline,rng),true);phases++;
+   for(const p of Object.values(match.battle.players)){assert.ok(p.hp>=0&&p.hp<=p.maxHp);assert.ok(p.inmaCount>=0&&p.inmaCount<=6);}
+   for(const score of Object.values(match.battle.scores))assert.ok(score>=0&&score<=(size===2?1:3));
+  }
+  assert.equal(match.window,null,'match did not finish seed '+seed);assert.ok(match.battle.winner);
+  total+=phases;maxPhases=Math.max(maxPhases,phases);
+ }
+ console.log('Corrected engine: 250/250 seeded matches finished; '+total+' phases, max '+maxPhases+'.');
+});
