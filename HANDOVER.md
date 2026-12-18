@@ -1,3 +1,7 @@
+- 2026-12-19 ユーザー懸念：味気ないゲームにしない。候補 56d83fe0a1f48ca82f2bb1f6196924fe25c4bf24。battle-view.mjsでダイス対決の内部ID表示を名前に訂正、出目変換時のアーキン/ファン名＋発動文字、被弾赤発光/回復緑発光/撃破名色を追加。盤面サイズ・選択時間・能力・ダメージ不変、動き軽減対応。CI [{"id":50398140549,"status":"in_progress","conclusion":null}] 合否未確認。正式UIブラウザ試験も継続、次は通信負荷/同一origin配信/切断復帰/観戦/移行。
+
+- 2026-12-19 a8ce6e95 CI50397570332はbattle-royal/mobile-preview合格、worker内新ブラウザ試験がCDPの__Host cookie設定Invalid cookie fieldsで開始前に失敗。候補9b95d0614e67b9dda4d839e0eef5cecbec6031b3で隔離HTTPテスト専用cookie alias→proxyで実発行された認証cookieをWranglerに渡すよう修正。本番cookie/認証は変更なし。実HTTPSブラウザ認証は別途検証が必要。main/本番/実残高未変更。
+
 - 2026-12-19 正式画面ブラウザ統合試験候補 a8ce6e952354235e42d9be83f5dd4cf25fc36273（前644818d4ae8f17cad908d732e4c1b047edf57da5）。実Chromium+実ローカルWrangler/SQLite DO、テスト専用同一originプロキシ・テストアカウントのみ。CPU-only→中断→reload→ONLINE→中断→CPU-only、同じmatchID/HP、募集解除、スクロール/ページエラー確認。__Host cookie secure指定。online.mjsの保存編成をメニューへ反映、通信中の中断ボタン無効・メニューで遅延選択を送らない修正。CI [{"id":50397570332,"status":"in_progress","conclusion":null}]、合否未確認。次はブラウザログ確認、配信/通信制限・切断復帰/観戦/移行。main/本番/実残高未変更。
 
 - 2026-12-19 二入口候補f161f869c6c5f8e231714aa16a123a425c184915 CI50396954023全3job成功。API中断復帰回帰合格、正式ブラウザ実通信試験は今回追加。
