@@ -47,3 +47,9 @@ export function defaultCpuChoice({kind,actor,board},random=Math.random){
  if(kind==='target'){const target=neighbours(board.ring,actor.id).left;return {value:actor.options.includes(target)?target:actor.options[0]};}
  return {value:actor.options.includes(false)?false:actor.options[0]};
 }
+
+// Winner-only reward. Call from authoritative settlement, never from client input.
+export function victoryChips(mode,players){
+ if(!Number.isInteger(players)||players<2||players>6||!['cpu','pvp'].includes(mode))throw Error('invalid_reward_config');
+ return players*(mode==='pvp'?5:1);
+}
