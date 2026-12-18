@@ -1,6 +1,6 @@
 // Candidate only. No production routes, ledger writes, or background scheduling.
-import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261217-r65';
-import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261217-r65';
+import {MACHINES,PILOTS,ALL_MACHINES,ALL_PILOTS,completeTeam,seededRandom,validCardCounts,normalizeCustomization,migrateStoredTeam,validatePatches,normalizeFormOrder,normalizeKnightPriority,normalizeZarTarget} from './engine.mjs?v=20261218-r66';
+import {allowedPlayerPilots,ownedPatches} from './card-access.mjs?v=20261218-r66';
 export const ENTRY_VERSION=1;
 export const entryKey=id=>'fumblez-entry-v1:'+id;
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -12,7 +12,7 @@ function counts(v){
  return v.slice();
 }
 export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInventory=null}={}){
- if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24].includes(rulesVersion))throw Error('invalid_rules_version');
+ if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25].includes(rulesVersion))throw Error('invalid_rules_version');
  const machines=rulesVersion>=2?ALL_MACHINES:MACHINES,pilots=rulesVersion>=2?ALL_PILOTS:PILOTS;
  if(!Array.isArray(input)||input.length!==4)throw Error('invalid_team');
  const team=input.map((s,i)=>{
@@ -36,12 +36,12 @@ export function normalizeDraft(input,{rulesVersion=1,allowedPilots=null,patchInv
 }
 // Recovery is a read-only preview until a player explicitly saves or enables a replacement.
 function readModernEntry(prior,rulesVersion=13){
- try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team),{rulesVersion:rulesVersion>=24?24:rulesVersion>=23?23:rulesVersion>=22?22:rulesVersion>=21?21:rulesVersion>=20?20:rulesVersion>=19?19:rulesVersion>=18?18:rulesVersion>=17?17:13})};}catch{}
+ try{return {...prior,team:normalizeDraft(migrateStoredTeam(prior.team,rulesVersion),{rulesVersion:rulesVersion>=25?25:rulesVersion>=24?24:rulesVersion>=23?23:rulesVersion>=22?22:rulesVersion>=21?21:rulesVersion>=20?20:rulesVersion>=19?19:rulesVersion>=18?18:rulesVersion>=17?17:13})};}catch{}
  let team=[{},{},{},{}];
  if(Array.isArray(prior.team)&&prior.team.length===4){
   try{
-   const repaired=prior.team.map(slot=>{try{return migrateStoredTeam([slot])[0];}catch{if(!object(slot))throw Error('invalid_slot');const {customization,...rest}=slot;return rest;}});
-   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=24?24:rulesVersion>=23?23:rulesVersion>=22?22:rulesVersion>=21?21:rulesVersion>=20?20:rulesVersion>=19?19:rulesVersion>=18?18:rulesVersion>=17?17:13});
+   const repaired=prior.team.map(slot=>{try{return migrateStoredTeam([slot],rulesVersion)[0];}catch{if(!object(slot))throw Error('invalid_slot');const {customization,...rest}=slot;return rest;}});
+   team=normalizeDraft(repaired,{rulesVersion:rulesVersion>=25?25:rulesVersion>=24?24:rulesVersion>=23?23:rulesVersion>=22?22:rulesVersion>=21?21:rulesVersion>=20?20:rulesVersion>=19?19:rulesVersion>=18?18:rulesVersion>=17?17:13});
   }catch{}
  }
  return {...prior,ready:false,team,recoveryRequired:true};
@@ -72,7 +72,7 @@ export function selectFumblezPair(players,visits,entries,now,{seed=1,rulesVersio
   const at=Number.isSafeInteger(visits?.[p.id])?visits[p.id]:visits?.[p.id]?.at;
   const entry=entries?.[p.id];
   if(typeof p.id!=='string'||!p.id||seen.has(p.id)||!integer(at,0,now)||now-at>=300000||entry?.version!==ENTRY_VERSION||entry.ready!==true||!integer(entry.revision,0,Number.MAX_SAFE_INTEGER))continue;
-  try{const allowedPilots=rulesVersion>=2?allowedPlayerPilots(p):null;candidates.push({owner:p.id,revision:entry.revision,allowedPilots,draft:normalizeDraft(rulesVersion>=13?migrateStoredTeam(entry.team):entry.team,{rulesVersion,allowedPilots,patchInventory:rulesVersion>=5?ownedPatches(p):null})});seen.add(p.id);}catch{}
+  try{const allowedPilots=rulesVersion>=2?allowedPlayerPilots(p):null;candidates.push({owner:p.id,revision:entry.revision,allowedPilots,draft:normalizeDraft(rulesVersion>=13?migrateStoredTeam(entry.team,rulesVersion):entry.team,{rulesVersion,allowedPilots,patchInventory:rulesVersion>=5?ownedPatches(p):null})});seen.add(p.id);}catch{}
  }
  if(candidates.length<2)return null;
  const take=()=>candidates.splice(Math.floor(rng()*candidates.length),1)[0];
