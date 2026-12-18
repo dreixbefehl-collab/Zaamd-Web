@@ -347,6 +347,13 @@ jobs:
             node --test fumblez/engine.test.mjs fumblez/streak-service.test.mjs
             needs_worker=no
           fi
+          # r66: v25 DF/HP customization, old Worker retains v24 until new assets are live.
+          if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "cabf8d1d078e1f55c4324bed27d514735227f6a7" ] &&
+             [ -n "${changes:-}" ] && grep -q '20261218-r66' fumblez/ui.mjs &&
+             ! printf '%s\n' "$changes" | grep -Evq '^(arena-release(\.test)?\.mjs|rear-line-release-config\.test\.mjs|friend-worker\.js|wrangler-live\.jsonc|fumblez-page\.mjs|fumblez/(engine|engine\.test|arena-entry|streak-service|ui|ui\.test|reference|verify-release-assets)\.mjs|fumblez/index\.html|\.github/workflows/(pages|deploy-friend|fumblez-engine)\.yml)$'; then
+            node --test fumblez/engine.test.mjs fumblez/streak-service.test.mjs
+            needs_worker=no
+          fi
           # r64: notice reconnect and checkpoint-on-watch, compatible with previous Worker notice markup.
           if [ "$needs_worker" = yes ] && [ "${BEFORE_SHA:-}" = "52a9eff395ea33c045b1a24866f6f5ceba23b4c9" ] &&
              [ -n "${changes:-}" ] && grep -q '20261217-r64' fumblez/ui.mjs &&
