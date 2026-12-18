@@ -2,10 +2,10 @@
 // Do not import legacy rule changes into the BattleRoyal-specific game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ALL_MACHINES,KNIGHT_ATTACK,effectiveSP} from '../fumblez/engine.mjs';
+import {ALL_MACHINES,KNIGHT_ATTACK,effectiveSP,transform} from '../fumblez/engine.mjs';
 import {cards} from './cards-data.mjs';
 import {effectiveSpeeds,extraCount} from './dice.mjs';
-import {newBattle,beginDuel,setForm,stats} from './battle.mjs';
+import {newBattle,beginDuel,setForm,stats,transformFaces} from './battle.mjs';
 import {createMatch,cpuEntries,advanceMatch} from './play.mjs';
 const names={'騎':'knight','将':'general','博':'scholar','官':'officer','帝':'emperor','衛':'guard','王':'king','士':'soldier','軍':'army'};
 test('all nine inherited machine base values agree with legacy',()=>{
@@ -45,4 +45,15 @@ test('corrected engine completes seeded CPU matches across every supported size'
   total+=phases;maxPhases=Math.max(maxPhases,phases);
  }
  console.log('Corrected engine: 250/250 seeded matches finished; '+total+' phases, max '+maxPhases+'.');
+});
+
+test('legacy single-pilot face conversions agree on every 1–3 die roll',()=>{
+ const rolls=[];
+ function add(prefix,n){if(!n){rolls.push(prefix);return;}for(let face=1;face<=6;face++)add([...prefix,face],n-1);}
+ for(const n of [1,2,3])add([],n);
+ for(const raw of rolls){
+  assert.deepEqual(transformFaces(raw,['arkin'],[]),transform(raw,[{pilot:'arkin'}],[]));
+  assert.deepEqual(transformFaces(raw,[],['fan']),transform(raw,[],[{pilot:'fan'}]));
+  assert.deepEqual(transformFaces(raw,['arkin-master'],[]),transform(raw,[{pilot:'arkin_alt'}],[]));
+ }
 });

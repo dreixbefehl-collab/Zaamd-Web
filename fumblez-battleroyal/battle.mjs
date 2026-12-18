@@ -1,6 +1,6 @@
 // Development-only combat engine. Server authorization, random generation and persistence are separate.
 import {initialRing,borrowedPilotOwner,makeBag,recordKnockout} from './core.mjs';
-import {isDouble,normalCritical,normalWinner,fumbleDoubleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
+import {hasRepeatedFace,normalCritical,normalWinner,fumbleDoubleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
 import {canChooseKnightForm,inmaNormalCount,artsAttackBonus,kulSelfDamage,respawnBasics} from './pilot-basics.mjs';
 const battleClone=x=>JSON.parse(JSON.stringify(x));
 const faceCount=(xs,n)=>xs.filter(x=>x===n).length;
@@ -23,16 +23,22 @@ export function setForm(state,form){if(state.phase!=='ready'||![1,2,3].includes(
 export function pilotOrder(s,a,b){
  return [a,b].flatMap((id,i)=>{const right=borrowedPilotOwner(s.ring,id);return [{user:id,other:i===0?b:a,owner:id,pilot:s.players[id].pilot},...(right?[{user:id,other:i===0?b:a,owner:right,pilot:s.players[right].pilot}]:[])];});
 }
-// A converted die is locked until this normal roll ends. These two abilities
-// convert every die of a homogeneous roll, so a per-roll lock is equivalent.
+// Legacy pilot trigger uses repeated ORIGINAL faces, not an all-identical roll.
+// Keep the BattleRoyal-specific source priority and lock each converted die.
 export function resolveFaces(rawTurn,rawTarget,order,a,b){
- isDouble(rawTurn);isDouble(rawTarget);
+ const eligible={[a]:hasRepeatedFace(rawTurn),[b]:hasRepeatedFace(rawTarget)};
  const faces={[a]:[...rawTurn],[b]:[...rawTarget]},locked=new Set(),changes=[];
  for(const slot of order){
   const arkin=['arkin','arkin-master'].includes(slot.pilot),fan=slot.pilot==='fan';
   if(!arkin&&!fan)continue;
-  const id=arkin?slot.user:slot.other,from=arkin?6:1,to=arkin?1:6,roll=faces[id];
-  if(!locked.has(id)&&isDouble(roll)&&roll[0]===from){faces[id]=roll.map(()=>to);locked.add(id);changes.push({...slot,id,from,to});}
+  const id=arkin?slot.user:slot.other,from=arkin?6:1,to=arkin?1:6;
+  if(!eligible[id])continue;
+  const indices=[];
+  faces[id]=faces[id].map((face,i)=>{
+   const key=id+':'+i;if(face!==from||locked.has(key))return face;
+   locked.add(key);indices.push(i);return to;
+  });
+  if(indices.length)changes.push({...slot,id,from,to,indices});
  }
  return {faces,changes};
 }
@@ -83,7 +89,7 @@ export function beginDuel(state,target,rawTurn,rawTarget){
   if(pilot==='inma'&&!counted.has(id)){p.inmaCount=inmaNormalCount(p.inmaCount,own);counted.add(id);}
   if(pilot==='jake'||pilot==='oath')heal(s,id,50*faceCount(own,pilot==='jake'?1:6),'normal-pilot');
   if(pilot==='kul-master')harm(s,id,kulSelfDamage(own),'normal-self');
-  const fires=(pilot==='ray'&&isDouble(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&win===null)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
+  const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&win===null)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
   if(fires){harm(s,other,50,'normal-pilot');outgoing.add(id);}
  }
  for(const {user:id,pilot} of order)if(outgoing.has(id)&&s.players[id].hp>0&&['emperor','emperor-master','kul-master'].includes(pilot))heal(s,id,50,'damage-pilot');

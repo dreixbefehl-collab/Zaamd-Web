@@ -2,6 +2,9 @@
 // Inputs are final faces after any applicable card effects.
 function check(faces,min=1,max=3){if(!Array.isArray(faces)||faces.length<min||faces.length>max||faces.some(x=>!Number.isInteger(x)||x<1||x>6))throw Error('invalid_faces');}
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
+// Inherited pilot trigger: any repeated face, including a pair within three dice.
+export function hasRepeatedFace(faces){check(faces);return new Set(faces).size<faces.length;}
+// Common 66/666 self damage still requires all dice to be six.
 export function isDouble(faces){check(faces);return faces.length>=2&&faces.every(x=>x===faces[0]);}
 export function normalCritical(faces){check(faces);return faces.filter(x=>x===1).length*50;}
 export function normalWinner(a,b){

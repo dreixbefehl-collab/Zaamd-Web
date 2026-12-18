@@ -26,3 +26,19 @@ test('Gil grants DF but gives the lighter enemy effective SP, including borrowed
  win=beginDuel({...s,turn:'a'},'b',[2,3],[2]);
  assert.equal(win.pending.required,1);
 });
+
+test('partial triples trigger legacy pilot abilities but never all-six self damage',()=>{
+ assert.deepEqual(transformFaces([2,2,6],['arkin'],[]),[2,2,1]);
+ assert.deepEqual(transformFaces([1,2,2],[],['fan']),[6,2,2]);
+ assert.deepEqual(transformFaces([1,2,6],['arkin'],['fan']),[1,2,6]);
+ const arkin={user:'a',other:'b',owner:'a',pilot:'arkin'},fan={user:'b',other:'a',owner:'b',pilot:'fan'};
+ for(const order of [[arkin,fan],[fan,arkin]]){
+  const r=resolveFaces([1,1,6],[2],order,'a','b');
+  assert.deepEqual(r.faces.a,[6,6,1]);
+  assert.equal(r.changes.flatMap(c=>c.indices).length,3);
+ }
+ let s=newBattle([entry('a','将','ray'),entry('b','博','bull')],cards);
+ s=beginDuel(s,'b',[3],[2,2,6]);
+ assert.equal(s.events.filter(e=>e.kind==='damage'&&e.reason==='normal-pilot'&&e.id==='b').length,1);
+ assert.equal(s.events.filter(e=>e.reason==='normal-self').length,0);
+});
