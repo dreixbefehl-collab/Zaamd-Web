@@ -1,3 +1,5 @@
+- 2026-12-18 BattleRoyal画像ZIPアップロード確認済み：3536398450a130c5787a1d15f90a318be56e6bf1、blob daeec45bc069a0ec3a8a0f5b09fc5a41a0a72170（5975132 bytes）、ローカルGit blob SHA一致・全ZIP CRC正常、28画像＋manifest。対人戦のみアリーナ放送、対戦者画面下に観戦者アイコン横一列を追加承認。現行本編r68は対戦者側watchAudienceの人数表示のみ、個別アイコンなし。新作DESIGN更新 4fb6f5575f0500a053106e5a7803304429ff08c0、画像展開・UI/戦闘/通信実装未完。本編main無変更。公開まで承認済み、戦闘の未決事項をユーザーへ確認。
+
 - 2026-12-18 BattleRoyal 10秒マッチング承認：2人目から10秒、追加で延長なし、6人即開始、期限時2～5人。1人に減れば時計解除（実装判断）。feature/fumblez-battleroyal 601039b01db6eb7f212fef33e9c3122268521ba5 に lobby.mjs/test、DESIGN追加、2～6人全人数の純粋関数確認。添付28カードを原画質ZIP battleroyal-cards.zip にまとめた。ユーザーが同ブランチ fumblez-battleroyal/battleroyal-cards.zip へアップロード予定。画像はGitHub未取込、実戦ルール/UI/通信/通貨未完成。ユーザー公開まで承認済みだが未確定ルールは本番勝手に確定せず旧版維持。main変更なし。
 
 - 2026-12-18 BattleRoyal勝利報酬確定：CPU連勝各勝利は参加人数×1チップ（2～6、全5戦20）、対人戦は優勝者に参加人数×5（10～30）。人数に自分含む、撃破単位ではない。feature/fumblez-battleroyal e6ec79f27fb67060b4987d12abf8f4382a2dbc97 に victoryChips 純粋関数・回帰テスト・DESIGN追加、全10金額実コード確認。混合戦分類未確定、実チップ付与・重複防止・UI/通信未接続、main変更なし。
