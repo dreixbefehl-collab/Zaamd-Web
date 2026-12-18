@@ -89,7 +89,7 @@ export function beginDuel(state,target,rawTurn,rawTarget){
  const counted=new Set();
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
- for(const id of ids)harm(s,id,fumbleDoubleDamage(converted.faces[id]),'normal-self');
+ for(const id of ids)if(!pilotIds(s,id).includes('oath'))harm(s,id,fumbleDoubleDamage(converted.faces[id]),'normal-self');
  for(const {user:id,other,pilot} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   if(pilot==='inma'&&!counted.has(id)){p.inmaCount=inmaNormalCount(p.inmaCount,own);counted.add(id);}

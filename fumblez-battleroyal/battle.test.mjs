@@ -67,3 +67,25 @@ test('Emperor recovery is capped and excludes self damage',()=>{
  x=beginDuel(x,'b',[2,3],[2]);x=finishDuel(x,Array(x.pending.required).fill(2));
  assert.equal(x.players.a.hp,350);
 });
+
+test('Oath prevents common 66/666 self damage and heals 50 per six, including borrowed Oath',()=>{
+ for(const n of [2,3]){
+  let s=newBattle([entry('a','将','oath'),entry('b','博','bull')],cards);
+  s.players.a.hp=50;
+  s=beginDuel(s,'b',Array(n).fill(6),[6]);
+  assert.equal(s.players.a.hp,50+50*n);
+  assert.equal(s.events.some(e=>e.id==='a'&&e.reason==='normal-self'),false);
+  assert.equal(s.events.filter(e=>e.id==='a'&&e.kind==='heal').reduce((a,e)=>a+e.amount,0),50*n);
+  s=newBattle([entry('a','将','bull'),entry('b','帝','bull'),entry('c','軍','oath')],cards);
+  s.players.a.hp=50;s=beginDuel(s,'b',Array(n).fill(6),[6]);
+  assert.equal(s.players.a.hp,50+50*n);
+  assert.equal(s.events.some(e=>e.id==='a'&&e.reason==='normal-self'),false);
+ }
+});
+test('Oath only cancels common fumble damage, not separate Kul self damage',()=>{
+ let s=newBattle([entry('a','将','kul-master'),entry('b','帝','bull'),entry('c','軍','oath')],cards);
+ s.players.a.hp=200;s=beginDuel(s,'b',[6,6,6],[6]);
+ assert.equal(s.events.filter(e=>e.id==='a'&&e.reason==='normal-self').reduce((a,e)=>a+e.amount,0),150);
+ assert.equal(s.events.filter(e=>e.id==='a'&&e.kind==='heal').reduce((a,e)=>a+e.amount,0),150);
+ assert.equal(s.players.a.hp,200);
+});
