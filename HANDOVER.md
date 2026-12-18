@@ -1,3 +1,7 @@
+- 2026-12-18 【最優先訂正・ユーザー再確認】DFが高い側は相対的にSPが低い。前作main fumblez/engine.mjs effectiveSP実コードはDF差50ごとに低DF側SP+1。新版dice.mjsが逆だったため候補 e4cb5a5c3686dfab852f3a045c1e61ef3c3164be で訂正、guide.mjs/DESIGN.md訂正、25組のDF差とギル本人/隣接の追加ロール回帰を追加。旧記録の「高DF側SP+1」は誤り、今後採用禁止。基礎SP・能力値・他ルール不変。CI [{"id":50322285081,"status":"in_progress","conclusion":null}]、合否未確認。次は回帰結果確認・旧研究の勝率は再検証必要、その後正式通信画面。main/本番/残高未変更。
+
+- 2026-12-18 通信基盤cef6f35912006cff55f11b54760b2c9417bdcce1 CI50321208166全3job合格。正式画面への配線は未コミット。
+
 - 2026-12-18 BattleRoyal正式通信コントローラー基盤 cef6f35912006cff55f11b54760b2c9417bdcce1。api成功応答へ認証本人ID/self・serverNow・対戦参加者のみの名前/icon profilesを付与。remote-client.mjsでサーバー状態/時刻補正、CPU/PvP/操作ID/締切/未選択検証、同時要求拒否・通信失敗時状態保持・自動再試行なし。stage許可リスト、API/通信単体3件追加。CI50321208166 in_progress、合否未確認。画面配線と通信スケジューラ/負荷未完成、ポーリング開始しない。次は結果確認、正式ページ/ランキング/CPUとPvP接続・操作通信優先/負荷/アラーム掃除/観戦/補填。main/本番/実残高未変更。
 
 - 2026-12-18 共通描画候補61d41cb391afe2ffd349c71d44a22858ad85b00d CI50320744818全3job成功（unit・Worker・モバイル120条件）。正式画面未接続。
