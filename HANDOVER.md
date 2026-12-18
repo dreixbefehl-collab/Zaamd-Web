@@ -1,3 +1,5 @@
+- 2026-12-18 23:24 JST BattleRoyal候補36aabf57e69bc334c1a099839a749e4b30701642の専用CI50314879702成功。job155202254526実ログで44 tests/44 pass/0 fail/0 skip、新API統合4件すべて合格。模擬ストレージの検証であり実Worker/Wrangler・モバイル・負荷・観戦/掃除・補填は未検証。main/本番/残高未変更。
+
 - 2026-12-18 BattleRoyal API統合回帰候補 36aabf57e69bc334c1a099839a749e4b30701642（feature/fumblez-battleroyal）。api.mjsで所有権をトランザクション内の正規アカウントから取得、api.test.mjsでカードデータ一致・不正入力/未所持拒否・購入再試行・CPU独立・10秒PvP/中断復帰/報酬重複防止の模擬統合検証を追加。専用CI battleroyal-candidate.yml はfeatureブランチのみ、全mjs構文・全単体/統合回帰、run 50314879702 queued（合否未確認）。次はCI実ログ、実Wrangler/ブラウザ接続、通信負荷・アラーム/掃除・観戦/画像/UI・補填。main/本番/残高未変更、公開禁止条件維持。
 
 - 2026-12-18 BattleRoyal Worker接続候補 3c3028d913faafbcccbda3aaeda306ed3fcef0b1。friend-worker.js /battleroyal-api、api/cards-data：BATTLEROYAL_ENABLED=1限定（設定無変更、OFF）、同一Origin/JSON/サイズ/セッション/レート/pressure、既存PLAYER_KEYトランザクション、暗号乱数、CPU/PvP/ショップ振分。構文確認のみ。Wranglerローカル/ブラウザ未検証、3秒操作に適した通信負荷/アラーム/観戦/画面/画像/補填実装と総合テストが必要、main無変更・本番未公開。
