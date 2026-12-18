@@ -753,3 +753,34 @@ test('v24 royal triples only; old rule limits and other card limits unchanged',a
  assert.match(JSON.stringify(ruleSections(24)),/騎・王・帝はそれぞれ3機まで/);
  for(let seed=1;seed<=100;seed++){const t=completeTeam([],seededRandom(seed),{rulesVersion:24});assert.ok(validCardCounts(t.map(x=>x.machine),'machine',24));}
 });
+
+test('v25 all machines can spend full HP budget; DF300 and old v24 caps',async()=>{
+ const {ALL_MACHINES,attackFloors,normalizeCustomization,customizationBudget,migrateStoredTeam,patchDescription,enhanceCpuTeam,completeTeam,seededRandom,machineStats,simulate}=await import('./engine.mjs');
+ const {normalizeDraft}=await import('./arena-entry.mjs');
+ const {ruleSections}=await import('./reference.mjs');
+ for(const [machine,m] of Object.entries(ALL_MACHINES)){
+  const attack=attackFloors(machine).map(n=>-n),budget=-attack.reduce((a,b)=>a+b,0);
+  for(const df of [0,300-m.df]){
+   const c={attack,hp:budget-df,sp:0,df};
+   assert.equal(customizationBudget(c,25),0);
+   assert.deepEqual(normalizeCustomization(machine,c,25),c);
+   assert.deepEqual(migrateStoredTeam([{machine,customization:c}],25)[0].customization,c);
+   assert.deepEqual(normalizeDraft([{machine,customization:c},{},{},{}],{rulesVersion:25})[0].customization,c);
+   assert.throws(()=>normalizeCustomization(machine,{...c,hp:c.hp+50},25),/invalid_customization_budget/);
+   if(df>0)assert.throws(()=>normalizeCustomization(machine,{...c,df:df+50,hp:c.hp-50},25),/invalid_customization/);
+   if(c.hp>750||m.df+df>250)assert.throws(()=>normalizeCustomization(machine,c,24),/invalid_customization/);
+  }
+ }
+ const scholar={attack:[-250,-300,-350],hp:800,sp:0,df:100};
+ assert.equal(machineStats({machine:'scholar',customization:normalizeCustomization('scholar',scholar,25)}).hp,1400);
+ assert.throws(()=>normalizeCustomization('scholar',scholar,24),/invalid_customization/);
+ assert.match(patchDescription('avenger',25),/機体DF300/);
+ assert.match(patchDescription('avenger',24),/機体DF250/);
+ assert.match(JSON.stringify(ruleSections(25)),/DF300まで/);
+ for(let seed=1;seed<=100;seed++){
+  const config=completeTeam([],seededRandom(seed),{rulesVersion:25});
+  for(const u of enhanceCpuTeam(config,[],seededRandom(seed^1234),{rulesVersion:25}))assert.deepEqual(normalizeCustomization(u.machine,u.customization,25),u.customization??null);
+ }
+ const result=simulate([{machine:'scholar',customization:{attack:[-250,-300,-350],hp:750,sp:0,df:150}}],[],{seed:42,rulesVersion:25,blackAllowCustomization:true});
+ assert.equal(machineStats(result.configs.black[0]).df,300);
+});
