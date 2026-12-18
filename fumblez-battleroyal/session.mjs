@@ -1,13 +1,14 @@
 // Private phase state. Expose only publicSelection to clients.
 import {selectRoll,neighbours} from './core.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
+export const SELECTION_MS=3000;
 export function createRun(){return {size:2,wins:0,complete:false};}
 export function advanceRun(run,won){
  if(!Number.isInteger(run.size)||run.size<2||run.size>6||run.complete||won!==true)throw Error('cannot_advance');
- return {size:Math.min(6,run.size+1),wins:run.wins+1,complete:run.size===6};
+ return {size:run.size===6?2:run.size+1,wins:run.wins+1,complete:false};
 }
 export function cardPrice(card){return ['Master','Blez'].includes(card.grade)?50:0;}
-export function openSelection({id,kind,eligible,board,now,durationMs},chooseCpu){
+export function openSelection({id,kind,eligible,board,now,durationMs=SELECTION_MS},chooseCpu){
  if(!['dice','form','target','relocate'].includes(kind)||!Number.isSafeInteger(now)||!Number.isSafeInteger(durationMs)||durationMs<=0||!eligible.length)throw Error('invalid_phase');
  const entries=Object.create(null),cpuUpdates=Object.create(null);
  for(const actor of eligible){
