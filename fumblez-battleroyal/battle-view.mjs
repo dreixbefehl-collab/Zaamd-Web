@@ -53,10 +53,26 @@ function render(p,run){
   const extra=p.events.find(e=>e.kind==='extra-roll'),rolling=stage==='rolling';
   $('status').textContent=stage==='extra'?'追加ロール':stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(p.events.some(e=>e.kind==='pilot-conversion')?'・能力発動':''):'ダイス対決';
   const layout=diceLayout(board.ring,a,b);$('duel').className=layout.direction;
-  for(const group of layout.groups)$('duel').append(diceBox(group.id,group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));
-  if(stage==='normal')$('result').textContent=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':'あいこ';
+  for(const group of layout.groups)$('duel').append(diceBox(displayName(group.id),group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));
+  if(stage==='normal'){
+   const names={arkin:'アーキン','arkin-master':'アーキン',fan:'ファン'};
+   const conversions=p.events.filter(e=>e.kind==='pilot-conversion').map(e=>names[e.pilot]??'能力');
+   const winner=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':'あいこ';
+   $('result').textContent=(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+winner;
+  }
   if(stage==='extra'&&extra)$('result').textContent='追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+'\n攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense;
-  if(stage==='impact')$('result').textContent=resultText(p,extra);
+  if(stage==='impact'){
+   $('result').textContent=resultText(p,extra);
+   const fighters=[...$('ring').querySelectorAll('.fighter')];
+   board.ring.forEach((id,i)=>{
+    const hits=p.events.some(e=>e.kind==='damage'&&e.id===id&&e.amount>0);
+    const heal=p.events.some(e=>e.kind==='heal'&&e.id===id&&e.amount>0);
+    const ko=p.events.some(e=>e.kind==='ko'&&e.victim===id||e.kind==='double-ko'&&e.ids?.includes(id));
+    if(hits)fighters[i].classList.add('impact-hit');
+    if(heal)fighters[i].classList.add('impact-heal');
+    if(ko)fighters[i].classList.add('impact-ko');
+   });
+  }
  }
  else if(w?.kind==='transform'){
   $('status').textContent='騎 '+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);
