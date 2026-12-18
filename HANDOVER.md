@@ -1,3 +1,5 @@
+- 2026-12-18 BattleRoyal 10秒マッチング承認：2人目から10秒、追加で延長なし、6人即開始、期限時2～5人。1人に減れば時計解除（実装判断）。feature/fumblez-battleroyal 601039b01db6eb7f212fef33e9c3122268521ba5 に lobby.mjs/test、DESIGN追加、2～6人全人数の純粋関数確認。添付28カードを原画質ZIP battleroyal-cards.zip にまとめた。ユーザーが同ブランチ fumblez-battleroyal/battleroyal-cards.zip へアップロード予定。画像はGitHub未取込、実戦ルール/UI/通信/通貨未完成。ユーザー公開まで承認済みだが未確定ルールは本番勝手に確定せず旧版維持。main変更なし。
+
 - 2026-12-18 BattleRoyal勝利報酬確定：CPU連勝各勝利は参加人数×1チップ（2～6、全5戦20）、対人戦は優勝者に参加人数×5（10～30）。人数に自分含む、撃破単位ではない。feature/fumblez-battleroyal e6ec79f27fb67060b4987d12abf8f4382a2dbc97 に victoryChips 純粋関数・回帰テスト・DESIGN追加、全10金額実コード確認。混合戦分類未確定、実チップ付与・重複防止・UI/通信未接続、main変更なし。
 
 - 2026-12-18 BattleRoyal追加承認：Masterクル/皇帝/アーキン/ブルとBlez INMA各50チップ。通常12枚は無料扱い、旧所持品移行未決定。CPU戦兼マッチング画面、勝利ごとに2→3→4→5→6人戦。CPUは各選択開始前にダイス個数・対象・変形等を確定し人間の選択前にロック、締切まで非公開。feature/fumblez-battleroyal 最新7191596645610749376137e58e41003477822822、DESIGN/cards価格更新、session.mjs/session.test.mjs追加。実コード5段階進行・価格5枚・4フェイズ10選択ケース事前確定と非公開を検証成功。6人戦以降/敗北後/マッチ成立時の処理未決定。現時点は純粋関数基盤のみ、CPU実戦・サーバー連携・交換実処理・画像・UI未実装、main変更なし。
