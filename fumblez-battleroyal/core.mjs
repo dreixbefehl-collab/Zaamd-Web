@@ -24,5 +24,5 @@ export function recordKnockout(ring,scores,killer,victim,moveRight=false){
  if(killer===victim||!ring.includes(killer)||!ring.includes(victim))throw Error('invalid_knockout');
  const nextScores={...scores,[killer]:(scores[killer]??0)+1,[victim]:Math.max(0,(scores[victim]??0)-1)};
  let nextRing=[...ring];if(moveRight&&ring.length>2){nextRing=nextRing.filter(id=>id!==victim);nextRing.splice(nextRing.indexOf(killer),0,victim);}
- return {ring:nextRing,scores:nextScores,winner:nextScores[killer]>=3?killer:null};
+ return {ring:nextRing,scores:nextScores,winner:nextScores[killer]>=(ring.length===2?1:3)?killer:null};
 }

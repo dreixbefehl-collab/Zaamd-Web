@@ -21,3 +21,15 @@ export function candidateImpact(attack,defense,extra,required){
  const reduction=extra.filter(x=>x===6).length*50,net=attack-reduction-defense;
  return {reduction,net,damage:Math.max(0,net),reflection:Math.max(0,-net)};
 }
+
+// Normal roll only. Additional dice never cause this direct self-damage.
+export function normalFumbleOutcome({ring,scores,turn,opponent,turnHp,opponentHp,turnFaces,opponentFaces}){
+ if(turn===opponent||!ring.includes(turn)||!ring.includes(opponent)||ring.length<2||ring.length>6||turnHp<=0||opponentHp<=0)throw Error('invalid_duel');
+ const damage={[turn]:fumbleDoubleDamage(turnFaces),[opponent]:fumbleDoubleDamage(opponentFaces)};
+ const hp={[turn]:Math.max(0,turnHp-damage[turn]),[opponent]:Math.max(0,opponentHp-damage[opponent])};
+ const defeated=[turn,opponent].filter(id=>hp[id]===0),nextScores={...scores};
+ let winner=null,credit=null;
+ if(defeated.length===2&&ring.length>2){for(const id of defeated)nextScores[id]=Math.max(0,(scores[id]??0)-1);}
+ else if(defeated.length){const victim=defeated[0];credit=victim===turn?opponent:turn;nextScores[victim]=Math.max(0,(scores[victim]??0)-1);nextScores[credit]=(scores[credit]??0)+1;if(nextScores[credit]>=(ring.length===2?1:3))winner=credit;}
+ return {damage,hp,defeated,scores:nextScores,winner,credit,endsDuel:defeated.length>0,respawn:ring.length>2&&!winner?defeated:[]};
+}
