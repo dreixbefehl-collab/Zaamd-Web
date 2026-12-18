@@ -1,0 +1,69 @@
+// Server-owned CPU matches and ranking candidate. Authenticated caller only.
+// Invoke inside a single storage transaction shared with PvP membership/queue.
+import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './play.mjs';
+import {makeBag} from './core.mjs';
+import {settleBattleRoyalReward} from './wallet.mjs';
+import {recordCpuBest,cpuRanking} from './ranking.mjs';
+export const cpuRunKey=id=>'br:v1:cpu:'+id;
+const cpuMemberKey=id=>'br:v1:member:'+id;
+const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
+const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
+function draftOk(d,cards,allowed){
+ if(!d||Object.keys(d).sort().join(',')!=='counts,formCounts,machine,pilot'||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
+ try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
+}
+const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,suspended:r.suspendedAt!==null});
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId}={}){
+ if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
+ if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
+ const id=actor.id,mode=input?.mode;
+ const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],ranking:['mode']};
+ if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
+ if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
+ const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null};
+ if(await tx.get(cpuMemberKey(id))){
+  if(r.match&&r.suspendedAt===null){r.suspendedAt=now;await tx.put(key,r);}
+  return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
+ }
+ if(r.suspendedAt!==null){
+  if(r.match?.state.window){const delta=Math.max(0,now-r.suspendedAt);r.match.state.window.openedAt+=delta;r.match.state.window.deadline+=delta;}
+  r.suspendedAt=null;await tx.put(key,r);
+ }
+ if(mode==='end'){await tx.delete(key);return success({run:createCpuRun(),match:null,last:null});}
+ if(mode==='start'){
+  if(r.match||r.draft)return failure(409,'cpu_run_active');
+  if(!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
+  r.draft=input.draft;
+ }
+ if(['next','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
+ if(r.match){
+  const m=r.match;
+  if(!m.reward){
+   advanceMatch(m.state,now,random);
+   if(m.state.battle.winner&&!m.state.window){
+    m.finishedAt=now;const won=m.state.battle.winner===id;
+    await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
+    r.run=nextCpuRun(r.run,won);
+    if(won)await recordCpuBest(tx,id,r.run.wins,now);
+    r.last={id:m.id,won,chips:m.reward.chips};
+   }
+  }
+  if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
+  if(mode==='next'){
+   if(!m.reward){await tx.put(key,r);return failure(409,'match_active');}
+   r.match=null;
+  }
+ }
+ if((mode==='start'||mode==='next')&&!r.match&&r.draft){
+  const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
+  // CPU ids use a namespace disjoint from this authenticated account.
+  const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  r.match={id:mid,state:createMatch(entries,cards,now,random),finishedAt:null};
+ }
+ await tx.put(key,r);return success(view(r,id));
+}
+// At PvP launch, freeze CPU at the same server timestamp, not the next poll.
+export async function suspendCpuForPvp(tx,id,now){
+ const key=cpuRunKey(id),r=await tx.get(key);
+ if(r?.match&&r.suspendedAt===null){r.suspendedAt=now;await tx.put(key,r);}
+}

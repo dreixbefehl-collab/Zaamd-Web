@@ -5,6 +5,7 @@ import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from '.
 import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
 import {makeBag} from './core.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
+import {suspendCpuForPvp} from './cpu-service.mjs';
 export const QUEUE_KEY='br:v1:queue';
 export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
@@ -30,7 +31,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random);
   await tx.put(matchKey(mid),{id:mid,state,createdAt:now,finishedAt:null});
-  for(const pid of locked.players)await tx.put(memberKey(pid),mid);
+  for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
   q=emptyQueue();await tx.put(QUEUE_KEY,q);
  }
  await launch();
