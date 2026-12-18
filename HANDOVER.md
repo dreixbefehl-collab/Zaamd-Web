@@ -1,3 +1,7 @@
+- 2026-12-18 BattleRoyal共通描画候補 61d41cb391afe2ffd349c71d44a22858ad85b00d。battle-view.mjsを分離し、公開スナップショット・時刻・表示名・画像・操作コールバックだけを受け取る描画器に変更。試遊版から利用、正式対人・観戦も同じ描画器を使い、1画面固定、ダイス/HP表示順、騎変形の差異を防止する方針。stage許可リスト追加。正式ネットワークコントローラー・観戦・ランキングは未接続。CI [{"id":50320744818,"status":"queued","conclusion":null}]、合否未確認。main/本番/残高未変更。
+
+- 2026-12-18 騎変形候補c137787e6ff8e5f64bbb61d0f80737b781a3868a CI50320329756全3job成功。155221193732実ログ46 tests/46 pass/0 fail/0 skip。155221194259実ログ4サイズ×2〜6人×6フェイズ120条件すべてno scroll/clipping/overlap。変形演出・個別画像・Worker回帰合格。正式対人・物理端末未検証。
+
 - 2026-12-18 ユーザー指示：騎変形シーンは前作参考。候補 c137787e6ff8e5f64bbb61d0f80737b781a3868a。main fumblez/ui.mjs renderShowcase・ui.css form-showcase・playback.mjs FIXED_EFFECT_MS form=1000を実読取。新版play.mjsで実変形時のみ固定1000msのtransform表示窓、変形前後カードの中央拡大/青白い光/壱弐参式名表示、盤面グリッド固定、軽減モーション対応。維持時は演出なし、変形完了後に従来3秒ダイス選択、能力・変形条件/配分/HPは不変。公開データは確定後の変形のみ、操作不可窓。play.test.mjs境界/秘匿/HP、layout-browserに変形を追加し4サイズ×5人数×6フェイズ120条件。CI [{"id":50320329756,"status":"in_progress","conclusion":null}]、合否未確認。正式対人/観戦にも同じ変形表示を適用。main/本番/残高未変更。
 
 - 2026-12-18 早送り防止候補8db0b226a93c9a50c3abe633e1c65b65e5122175 CI50319783467全3job成功。戦闘演出3/4秒、旧100画面条件およびWorker回帰合格。正式通信UI・物理端末未検証。
