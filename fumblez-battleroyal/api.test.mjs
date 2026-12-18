@@ -91,3 +91,18 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  assert.equal((await call('a','pvp',{mode:'read'},21003)).body.kind,'idle');
  assert.equal((await call('a','cpu',{mode:'read'},21004)).body.matchId,mid);
 });
+
+test('expired matchmaking leases cannot create ghost opponents or suspend CPU',async()=>{
+ const {call,data}=fixture();
+ const cpu=await call('a','cpu',{mode:'start',draft},0);
+ await call('a','pvp',{mode:'join',draft},0);
+ const b=await call('b','pvp',{mode:'join',draft},20001);
+ assert.equal(b.body.kind,'waiting');assert.equal(b.body.lobby.count,1);assert.equal(b.body.lobby.remainingMs,null);
+ assert.equal(data.has('br:v1:member:a'),false);
+ assert.equal((await call('a','cpu',{mode:'read'},20002)).body.matchId,cpu.body.matchId);
+ assert.equal((await call('a','pvp',{mode:'read'},20003)).body.kind,'idle');
+ await call('a','pvp',{mode:'join',draft},20004);
+ await call('b','pvp',{mode:'read'},25000);
+ const matched=await call('a','pvp',{mode:'read'},30004);
+ assert.equal(matched.body.kind,'match');
+});

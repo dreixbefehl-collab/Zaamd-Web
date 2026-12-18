@@ -10,7 +10,8 @@ export const QUEUE_KEY='br:v1:queue';
 export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
 const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
-const emptyQueue=()=>({lobby:newLobby(),drafts:{}});
+export const QUEUE_LEASE_MS=20000;
+const emptyQueue=()=>({lobby:newLobby(),drafts:{},seen:{}});
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 function validDraft(d,cards,allowed){
  if(!d||Object.keys(d).sort().join(',')!=='counts,formCounts,machine,pilot'||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
@@ -23,6 +24,15 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  const keys={read:['mode'],join:['mode','draft'],leave:['mode'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
  let q=await tx.get(QUEUE_KEY)??emptyQueue();
+ // A closed tab must not be matched indefinitely. A valid waiting read renews
+ // only the caller's lease. Expire before evaluating the ten-second deadline.
+ q.seen??={};let dirty=false;
+ for(const pid of [...q.lobby.players])if(!Number.isSafeInteger(q.seen[pid])||now-q.seen[pid]>=QUEUE_LEASE_MS){
+  q.lobby.players=q.lobby.players.filter(x=>x!==pid);delete q.drafts[pid];delete q.seen[pid];dirty=true;
+ }
+ if(q.lobby.players.length<2)q.lobby.deadline=null;
+ if(q.lobby.players.includes(id)&&['read','join'].includes(mode)){q.seen[id]=now;dirty=true;}
+ if(dirty)await tx.put(QUEUE_KEY,q);
  // Freeze expired lobby before admitting newcomers. All membership changes are atomic.
  async function launch(){
   if(!lobbyReady(q.lobby,now))return;
@@ -62,9 +72,9 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const joined=joinLobby(q.lobby,id,now);
   if(!joined.accepted)return bad(409,'lobby_closed');
   if(!q.lobby.players.includes(id))q.drafts[id]=draft;
-  q.lobby=joined.lobby;await tx.put(QUEUE_KEY,q);await launch();
+  q.lobby=joined.lobby;q.seen[id]=now;await tx.put(QUEUE_KEY,q);await launch();
   mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false});}
  }
- if(mode==='leave'){q.lobby=leaveLobby(q.lobby,id,now);delete q.drafts[id];await tx.put(QUEUE_KEY,q);}
+ if(mode==='leave'){q.lobby=leaveLobby(q.lobby,id,now);delete q.drafts[id];delete q.seen[id];await tx.put(QUEUE_KEY,q);}
  return ok({kind:q.lobby.players.includes(id)?'waiting':'idle',lobby:publicLobby(q.lobby,now)});
 }
