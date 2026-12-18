@@ -1,0 +1,55 @@
+import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './play.mjs';
+import {neighbours} from './core.mjs';
+const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
+const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
+const art=new Map(),playerId='me',storageKey='battleroyal-preview-v1';
+let match=null,run=createCpuRun(),entry=null,active=false,pausedAt=0,lastRender=0;
+const clock=()=>Date.now();
+const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+function assetPath(p,type){if(type==='pilot')return 'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');return 'machines/'+mNames[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';}
+function artNode(p,type){const img=node('img');img.alt=type==='pilot'?cards.pilots.find(x=>x.id===p.pilot)?.name??p.pilot:p.machine;const url=art.get(assetPath(p,type));if(url)img.src=url;return img;}
+async function loadArt(){
+ const response=await fetch('./battleroyal-cards.zip');if(!response.ok)throw Error('archive');const bytes=await response.arrayBuffer();const v=new DataView(bytes);let off=0;
+ while(off+30<=v.byteLength&&v.getUint32(off,true)===0x04034b50){
+  const flags=v.getUint16(off+6,true),method=v.getUint16(off+8,true),packed=v.getUint32(off+18,true),size=v.getUint32(off+22,true),nameLen=v.getUint16(off+26,true),extra=v.getUint16(off+28,true),begin=off+30+nameLen+extra,end=begin+packed;
+  if(flags&8||end>v.byteLength||size>3000000)throw Error('unsupported archive');
+  const name=new TextDecoder().decode(new Uint8Array(bytes,off+30,nameLen));off=end;
+  if(!/^(pilots|machines)\/[a-z0-9-]+\.(png|jpg)$/.test(name))continue;
+  const compressed=new Blob([bytes.slice(begin,end)]);let blob;
+  if(method===0)blob=compressed;else if(method===8)blob=await new Response(compressed.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();else throw Error('compression');
+  if(blob.size!==size)throw Error('size');
+  art.set(name,URL.createObjectURL(new Blob([blob],{type:name.endsWith('.png')?'image/png':'image/jpeg'})));
+ }
+ if(art.size!==28)throw Error('asset count');$('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();
+}
+function fillSelect(id,values,format){for(const x of values){const o=node('option',format(x));o.value=x.id??x.name;$(id).append(o);}}
+fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x=>x.name+(x.grade==='normal'?'':' / '+x.grade));
+function alloc(id){for(let i=1;i<=3;i++){const label=node('label',String(i)+'個');if(id==='forms')label.textContent=['壱式','弐式','参式'][i-1];const input=node('input');input.type='number';input.min=0;input.max=9;input.value=3;input.inputMode='numeric';label.append(input);$(id).append(label);}}
+alloc('alloc');alloc('forms');
+const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
+function updateSetup(){const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice?'（正式版では50 CHIP）':'');$('formSettings').hidden=!(p.machine==='騎'&&p.pilot==='bull-master');}
+$('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(()=>{$('assetStatus').textContent='画像を読み込めません。テキストで試遊できます。';});
+function save(){try{localStorage.setItem(storageKey,JSON.stringify({match,run,entry,pausedAt:pausedAt||clock()}));}catch{}}
+function restore(){try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.match?.battle?.ring?.includes(playerId)){match=saved.match;run=saved.run;entry=saved.entry;pausedAt=saved.pausedAt;$('resume').hidden=false;}}catch{}}
+restore();
+function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock());active=true;pausedAt=0;$('setup').hidden=true;$('game').hidden=false;save();render();}
+$('start').onclick=()=>{try{entry={id:playerId,machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms')};run=createCpuRun();startMatch();}catch{$('setupError').textContent='配分はそれぞれ0〜9、合計9にしてください。';}};
+$('pause').onclick=()=>{active=false;pausedAt=clock();save();$('game').hidden=true;$('setup').hidden=false;$('resume').hidden=false;};
+$('resume').onclick=()=>{if(!match)return;const elapsed=Math.max(0,clock()-pausedAt);if(match.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}active=true;pausedAt=0;$('setup').hidden=true;$('game').hidden=false;render();};
+const positions={2:[[1,2],[4,2]],3:[[1,2],[3,3],[3,1]],4:[[1,2],[2,3],[4,2],[2,1]],5:[[1,2],[2,3],[3,3],[3,1],[2,1]],6:[[1,2],[2,3],[3,3],[4,2],[3,1],[2,1]]};
+const symbols=['⚀','⚁','⚂','⚃','⚄','⚅'];
+function diceBox(title,faces,color,rolling=false){const x=node('div',undefined,'dice-side '+color);x.append(node('div',title));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(node('span',symbols[(rolling?Math.floor(Math.random()*6):v-1)],'die'));x.append(r);return x;}
+function render(){
+ if(!match)return;const p=publicMatch(match,playerId),w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
+ const a=result?resultRoll.turn:p.turn,b=result?resultRoll.target:w?.kind==='duel'?(p.turn===playerId&&w.submitted.target?w.submitted.target:neighbours(p.ring,p.turn).left):null;
+ $('run').textContent=run.size+'人戦 / '+run.wins+'連勝';$('clock').textContent=w?Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('ring').replaceChildren();p.ring.forEach((id,i)=>{const f=p.players[id],pos=positions[p.ring.length][i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',id===playerId?'YOU':id.toUpperCase(),'who'));const pair=node('div',undefined,'art');pair.append(artNode(f,'machine'),artNode(f,'pilot'));button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+p.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){try{choose(match,playerId,w.id,'target',id,clock());render();}catch{}}};$('ring').append(button);});
+ $('duel').replaceChildren();$('choices').replaceChildren();$('result').textContent='';
+ if(result){const rolling=w.deadline-clock()>750;$('status').textContent='ダイス対決：'+a+' VS '+b;$('duel').append(diceBox(a,resultRoll.turnFaces,'green',rolling),diceBox(b,resultRoll.targetFaces,'red',rolling));if(!rolling){const extra=p.events.find(e=>e.kind==='extra-roll');$('result').textContent=p.events.filter(e=>e.kind==='damage'||e.kind==='heal'||e.kind==='ko').map(e=>e.kind==='ko'?e.killer+' 撃破！':e.id+(e.kind==='heal'?' 回復 ':' ダメージ ')+e.amount).join(' / ')+(extra?'\n追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+' / 攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense:'');}}
+ else if(w){
+  $('status').textContent=w.kind==='duel'?'ダイスをタップ！ 緑：手番／赤：予定対象（確定前）':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';
+  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?Array.from({length:value},()=>symbols[Math.floor(Math.random()*6)]).join(' '):field==='form'?['壱式','弐式','参式'][value-1]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice')btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{try{choose(match,playerId,w.id,field,value,clock());render();}catch{}};$('choices').append(btn);}}
+ }
+ if(!w&&p.winner){$('status').textContent=p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{run=nextCpuRun(run,p.winner===playerId);startMatch();};$('choices').append(next);}
+}
+setInterval(()=>{if(!active||!match)return;const now=clock();if(match.window&&now>=match.window.deadline){advanceMatch(match,now);save();}if(now-lastRender>=250){lastRender=now;render();}},80);
