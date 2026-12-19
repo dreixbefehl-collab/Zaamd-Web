@@ -1,31 +1,37 @@
-import {createMatch,choose,advanceMatch,publicMatch,cpuEntries} from './play.mjs';
+import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,resultStage} from './play.mjs';
+import {practiceLesson} from './guide.mjs';
 import {createBattleView} from './battle-view.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
 import {mountBattleSe,battleSe} from './se.mjs';
 const $=id=>document.getElementById(id),me='me',art=new Map(),names={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
 const music=mountBattleRoyalMusic();mountBattleSe();
-let match=null,size=2,active=false,waiting=null,seen=null,cards=null,selected={machine:'騎',pilot:'arkin'};
+let match=null,size=2,active=false,waiting=null,seen=null,cards=null,selected={machine:null,pilot:null},pausedAt=null,taught=new Set();
 const el=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n;};
 const artNode=(p,k)=>{const n=el('img');const key=k==='machine'?'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png':'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');n.alt=k==='machine'?p.machine:p.pilot;if(art.has(key))n.src=art.get(key);return n;};
-const clock=()=>Date.now();
-const view=createBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window)return;try{choose(match,me,id,field,value,clock());waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:()=>{finish();$('practiceError').textContent='練習おつかれさま！ 次は3人戦にも挑戦してみよう。';}});
-function finish(){active=false;waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;}
+const clock=()=>pausedAt??Date.now();
+function hideLesson(){const panel=$('practiceGuide');panel.hidden=true;if(pausedAt!==null){const delay=Date.now()-pausedAt;if(match?.window){match.window.openedAt+=delay;match.window.deadline+=delay;}pausedAt=null;}}
+function showLesson(l){if(!l||taught.has(l.key)||pausedAt!==null)return;taught.add(l.key);pausedAt=Date.now();$('practiceGuideTitle').textContent=l.title;$('practiceGuideText').textContent=l.text;$('practiceGuide').hidden=false;$('clock').textContent='ガイド中';}
+$('practiceContinue').onclick=()=>{hideLesson();render();};
+const view=createBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:()=>{finish();$('practiceError').textContent='練習おつかれさま！ 次は3人戦にも挑戦してみよう。';}});
+function finish(){active=false;hideLesson();waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;}
 $('pause').onclick=finish;
 function pick(kind){
  const dlg=el('dialog');dlg.className='br-card-picker';const head=el('div');head.className='br-picker-head';head.append(el('h2',kind==='machine'?'機体を選ぼう':'パイロットを選ぼう'));const close=el('button','閉じる');close.onclick=()=>dlg.close();head.append(close);
  const grid=el('div');grid.className='br-picker-grid';
- for(const c of (kind==='machine'?cards.machines:cards.pilots.filter(p=>!p.chipPrice))){const id=c.id??c.name,b=el('button');b.className='br-picker-card';b.append(artNode(kind==='machine'?{machine:id,form:1}:{pilot:id},kind),el('strong',c.name),el('small',kind==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp:c.effect));b.onclick=()=>{selected[kind]=id;drawCards();dlg.close();};grid.append(b);}
+ for(const c of (kind==='machine'?cards.machines:cards.pilots.filter(p=>!p.chipPrice))){const id=c.id??c.name,b=el('button');b.className='br-picker-card';b.dataset.cardId=id;b.append(artNode(kind==='machine'?{machine:id,form:1}:{pilot:id},kind),el('strong',c.name),el('small',kind==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp:c.effect));b.onclick=()=>{selected[kind]=id;drawCards();dlg.close();};grid.append(b);}
  dlg.append(head,grid);document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal();
 }
-function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(const k of ['machine','pilot']){const b=el('button');b.className='practice-pick';b.append(artNode({machine:selected.machine,pilot:selected.pilot,form:1},k),el('strong',(k==='machine'?'機体':'パイロット')+'を選ぶ'));b.onclick=()=>pick(k);wrap.append(b);}}
-function start(n){size=n;const now=clock();match=createMatch(cpuEntries(n,{id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards),cards,now,Math.random,{opening:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();}
+function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(const k of ['machine','pilot']){const b=el('button');b.className='practice-pick';if(selected[k])b.append(artNode({machine:selected.machine,pilot:selected.pilot,form:1},k));else b.append(el('span',k==='machine'?'機体カード':'パイロットカード'));b.append(el('strong',(k==='machine'?'機体':'パイロット')+'を選ぶ'));b.onclick=()=>pick(k);wrap.append(b);}for(const id of ['practiceStart','practiceThree'])$(id).disabled=!selected.machine||!selected.pilot;}
+function start(n){if(!selected.machine||!selected.pilot)return;taught=new Set();pausedAt=null;size=n;const now=clock();match=createMatch(cpuEntries(n,{id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards),cards,now,Math.random,{opening:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();}
 function render(){
- if(!active)return;const w=match.window;
+ if(!active||pausedAt!==null)return;const w=match.window;
  if(w&&w.id!==seen){seen=w.id;waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null)w.deadline=clock()+86400000;}
- view.render(publicMatch(match,me),{size,wins:0,label:'ガイド付き練習'});
+ const snapshot=publicMatch(match,me);view.render(snapshot,{size,wins:0,label:'ガイド付き練習'});
  if(waiting!==null)$('clock').textContent='時間制限なし';
  const tips={target:'緑の機体が手番。赤くしたい相手をタップしよう！','stance-turn':'縦＝攻撃、横＝防御、逆さ＝SP。好きな態勢を選ぼう。','stance-target':'相手の態勢を見て、自分の態勢を選ぼう。',duel:'1個は3個に、2個は1個に、3個は2個に勝つ。6には注意！','form-turn':'騎の形態を選ぼう。','form-target':'相手の形態を見て、騎の形態を選ぼう。',relocate:'HUNTすると相手のパイロット能力を借りられるよ。'};
  if(waiting!==null)$('result').textContent=tips[w.kind]??'好きな選択肢をタップしてね。';
+ const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs):null;
+ showLesson(practiceLesson(snapshot,stage));
 }
-setInterval(()=>{if(!active||!match)return;if(waiting===null&&match.window&&clock()>=match.window.deadline)advanceMatch(match,clock());render();},100);
-try{cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error();return r.json();});const index=await fetch('./asset-index.json').then(r=>{if(!r.ok)throw Error();return r.json();});for(const file of index.files)art.set(file,'./cards/'+index.paths[file]);drawCards();$('practiceStart').disabled=false;$('practiceThree').disabled=false;$('practiceStart').onclick=()=>start(2);$('practiceThree').onclick=()=>start(3);}catch{$('practiceError').textContent='カードを読み込めません。再読み込みしてください。';}
+setInterval(()=>{if(!active||!match||pausedAt!==null)return;if(waiting===null&&match.window&&clock()>=match.window.deadline)advanceMatch(match,clock());render();},100);
+try{cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error();return r.json();});const index=await fetch('./asset-index.json').then(r=>{if(!r.ok)throw Error();return r.json();});for(const file of index.files)art.set(file,'./cards/'+index.paths[file]);drawCards();$('practiceStart').onclick=()=>start(2);$('practiceThree').onclick=()=>start(3);}catch{$('practiceError').textContent='カードを読み込めません。再読み込みしてください。';}
