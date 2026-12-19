@@ -1,3 +1,5 @@
+- 2026-12-19 【出撃演出・先手明示の本番公開完了】main/feature=c3737930635cc82b7aeca9c1c211c4203971f7e7、候補CI50497860119全3job成功、FRIEND50498375890 deploy/account-smoke両方success、Pages50498375865 deploy successを実確認。大型機体縮小着地・着地SE・BATTLE START・FIRST TURNと先手名・手番緑枠・対象白発光・ガイドと戦闘文体分離を公開。実Androidでの見え方と音は未確認。戦闘ルール・残高・他モード変更なし。追加push不要。
+
 - 2026-12-19 【出撃演出・先手明示の配信確認】main/feature=c3737930635cc82b7aeca9c1c211c4203971f7e7、Pages50498375865 deploy成功を実確認。FRIEND50498375890=[{"name":"deploy","status":"in_progress","conclusion":null,"current":["Test mobile browser without production traffic"]}]。候補CI50497860119の実Chromeモバイル検査（元ソース・staging両方、layout-browser、既存ガイド回帰）成功を再確認。着地途中のscale、先手名と緑枠の一致も検査済み。FRIEND/account-smoke未成功なら公開完了としない。実Android未確認、追加コード変更・再push不要。
 
 - 2026-12-19 23:21 JST 【出撃演出・先手明示の本番反映開始】候補c3737930635cc82b7aeca9c1c211c4203971f7e7 CI50497860119のmobile-preview/battle-royal/worker全3job成功を実確認。main旧43db8d2からbehind0、変更6ファイルはfumblez-battleroyal内のみ。両HEAD再取得後expected_sha付き非force更新成功、main再取得一致。FRIEND50498375890・Pages50498375865はin_progress。FRIEND/Pages/account-smoke全成功を確認するまで公開完了としない。実Android未確認。ルール・残高・他モード変更なし。再push不要。
