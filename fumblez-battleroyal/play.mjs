@@ -4,7 +4,7 @@
 import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner} from './battle.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual} from './layout.mjs';
-import {SELECTION_MS,createRun,advanceRun} from './session.mjs';
+import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
 const rollFaces=(n,rng)=>Array.from({length:n},()=>1+Math.floor(rng()*6));
 const selectAuto=(p,form,rng)=>selectRoll(form?p.formCounts:p.counts,form?p.formBag:p.bag,null,rng);
@@ -79,7 +79,7 @@ function openWindow(g,kind,now,rng){
    else fixed[id][field]=false;
   }
  }
- g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+SELECTION_MS};
+ g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+(Object.keys(options).some(id=>!b.players[id].cpu)?SELECTION_MS:CPU_SELECTION_MS)};
 }
 function openShowcase(g,kind,now,duration,showcase){
  g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};
