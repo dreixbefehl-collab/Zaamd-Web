@@ -14,6 +14,15 @@ await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier
 export {CpuReplayVerifier};
 export class FriendRoom extends BaseRoom {
  async fetch(request){
+  if(new URL(request.url).pathname==='/__br-broadcast-fixture'){
+   const {matchId}=await request.json();
+   return this.ctx.storage.transaction(async tx=>{
+    const key='br:v1:match:'+matchId,m=await tx.get(key);if(!m)throw Error('missing match');
+    m.broadcastId='test-broadcast';await tx.put(key,m);
+    await tx.put('br:v1:broadcast',{id:'test-broadcast',matchId});
+    return Response.json({ok:true});
+   });
+  }
   if(new URL(request.url).pathname==='/__br-fixture'){
    return this.ctx.blockConcurrencyWhile(async()=>{
     await this.ctx.storage.transaction(async tx=>{
@@ -30,6 +39,7 @@ export class FriendRoom extends BaseRoom {
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
+ if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path==='/__br-disabled')return worker.fetch(new Request(new URL('/battleroyal-api',request.url),{method:'POST'}),{...env,BATTLEROYAL_ENABLED:'0'});
  return worker.fetch(request,env);
@@ -75,7 +85,8 @@ try{
  assert.equal((await req(a,'pvp',{mode:'ack',matchId:m.body.id})).status,409);
  if(process.env.CHROME_BIN){
   const {checkOnlineBrowser}=await import('./online-browser.mjs');
-  const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c});
+  await good(post('/__br-broadcast-fixture',{matchId:m.body.id}));
+  const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
  }
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
 }catch(e){console.error(logs);throw e;}finally{

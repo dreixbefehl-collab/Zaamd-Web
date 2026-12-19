@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged')}){
+export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null}){
  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
  // HTTP loopback cannot reliably install __Host secure cookies in CDP.
  // Use a test-only alias, forwarding the actual issued session to Wrangler.
@@ -56,6 +56,18 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   assert.equal(cpuOnly.matchId,pausedAgain.matchId);assert.deepEqual(cpuOnly.match.players,pausedAgain.match.players);
   assert.doesNotMatch(await page.locator('#run').innerText(),/募集中/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1));
+  if(broadcastId){
+   // Spectator entry shares the exact board renderer, with no combat controls.
+   await page.goto(origin+'/online.html?broadcast='+encodeURIComponent(broadcastId));
+   await page.locator('#game').waitFor({state:'visible'});
+   assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
+   assert.equal(await page.locator('#choices button:not(#spectatorNice)').count(),0);
+   assert.equal(await page.locator('#ring .fighter.me').count(),0);
+   assert.equal(await page.locator('#spectatorNice').count(),1);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
+   await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
+   assert.equal(new URL(page.url()).searchParams.has('broadcast'),false);
+  }
   assert.deepEqual(errors,[]);await context.close();
   console.log('BattleRoyal real online browser: CPU-only > pause > reload > ONLINE > pause > CPU-only, same match and HP, no queue in CPU-only, no page error or scroll.');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
