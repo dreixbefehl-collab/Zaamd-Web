@@ -21,3 +21,10 @@ test('serial requests, failure preserves last server state, no automatic retries
  const first=client.read('cpu');assert.equal((await client.read('pvp')).error,'busy');release();await first;
  assert.equal((await client.read('cpu')).error,'connection_lost');assert.equal(client.snapshot().self,'a');assert.equal(calls,2);assert.deepEqual(errors,['connection_lost']);
 });
+
+test('private prediction lookup does not replace current spectator battle snapshot',async()=>{
+ const seen=[];const client=createRemoteBattle({onState:s=>seen.push(s),fetcher:async(url,o)=>{const req=JSON.parse(o.body);return {ok:true,json:async()=>req.action==='prediction'?{id:'broadcast',receipt:{accepted:true,outcome:'CORRECT',stake:{seat:'seat-1',amount:20},credit:{chip:20,expect:20},wallet:{chips:100,expect:20}}}:{kind:'spectate',id:'broadcast',match:{ring:['seat-1','seat-2'],window:{deadline:9000}},serverNow:1000}};}});
+ await client.request('spectate',{mode:'read',id:'broadcast'});
+ const previous=client.snapshot(),result=await client.request('prediction',{mode:'read',id:'broadcast'});
+ assert.equal(result.body.receipt.outcome,'CORRECT');assert.equal(client.snapshot(),previous);assert.equal(seen.length,1);
+});
