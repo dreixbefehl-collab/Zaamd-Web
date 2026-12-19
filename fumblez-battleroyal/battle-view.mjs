@@ -92,7 +92,7 @@ function showAttackFx(visual,fighters,before,w){
  const x=a.x+a.width/2-r.x-ring.clientLeft,y=a.y+a.height/2-r.y-ring.clientTop,tx=b.x+b.width/2-r.x-ring.clientLeft,ty=b.y+b.height/2-r.y-ring.clientTop;
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;
- const elapsed=Math.max(0,1500-(w.deadline-clock()));
+ const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
  target.classList.add('br-attack-impact');target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');return;}
@@ -122,7 +122,7 @@ function showAttackFx(visual,fighters,before,w){
 }
 function render(p,run){
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
- const stage=result?resultStage(p.events,w.deadline,clock()):null,visual=result?attackVisual(p.events,w.before??p):null,board=result&&stage!=='impact'&&w.before?w.before:p;
+ const stage=result?resultStage(p.events,w.deadline,clock(),w.impactMs):null,visual=result?attackVisual(p.events,w.before??p):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const activated=new Set(stage==='normal'?p.events.filter(e=>e.kind==='pilot-activation'||e.kind==='pilot-conversion').map(e=>e.owner):w?.kind==='transform'?[w.transformation.owner??w.transformation.id]:[]);
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='target'?null:w?.target??null;
  const combat=b?displayName(a)+' → '+displayName(b):displayName(a)+' のターン';
