@@ -121,7 +121,10 @@ test('two Master Bull Knights choose forms in turn order after both stances; onl
  pick(a,'dice',1);pick(b,'dice',1);advanceMatch(g,g.window.deadline,()=>.99);
  assert.equal(g.window.kind,'result');assert.equal(g.battle.events.at(-1).kind,'reroll');
  assert.equal(g.battle.players[a].spUsed,false);assert.equal(g.battle.players[a].form,2);assert.equal(g.battle.players[b].form,3);
- let seq=[.1,.9];advanceMatch(g,g.window.deadline,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.players[a].spUsed,true);assert.equal(g.battle.players[a].form,1);
+ step();assert.equal(g.window.kind,'form-turn');assert.equal(g.battle.turn,a);assert.equal(g.target,b);assert.equal(g.battle.players[a].spUsed,false);
+ pick(a,'form',3);step();assert.equal(g.window.kind,'transform');step();assert.equal(g.window.kind,'form-target');pick(b,'form',2);step();assert.equal(g.window.kind,'transform');step();
+ assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),[a,b].sort());pick(a,'dice',2);pick(b,'dice',1);
+ let seq=[.1,.1,.9];advanceMatch(g,g.window.deadline,()=>seq.shift()??.3);assert.equal(g.window.kind,'result');assert.equal(g.battle.events[0].turnFaces.length,2);assert.equal(g.battle.events[0].targetFaces.length,1);assert.equal(g.battle.players[a].spUsed,true);assert.equal(g.battle.players[a].form,1);
 });
 test('defending Knight alone can transform by preset; spent SP and ordinary Bull cannot transform',()=>{
  for(const scenario of ['active','spent','borrowed']){
