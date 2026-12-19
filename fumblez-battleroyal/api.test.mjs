@@ -379,3 +379,43 @@ test('prediction admission is server-only and evaluated against current match in
  assert.equal(data.get('players')[0].chips,80);
  assert.equal(data.get(matchKey(a.body.id)).state.social.pending.length,1);
 });
+
+test('nine simultaneous six-player offline matches finish, settle once, and respect the eight-match alarm limit',async()=>{
+ const {call,data,tx}=fixture();
+ const players=Array.from({length:54},(_,i)=>({id:'load-'+i,name:'Load'+i,chips:0}));
+ await tx.put('players',players);
+ const mids=[];
+ for(let i=0;i<54;i++){
+  const r=await call(players[i].id,'pvp',{mode:'join',draft:{...draft,counts:[[3,3,3],[5,2,2],[2,5,2],[2,2,5]][i%4],defenseCount:i%11}},100);
+  assert.equal(r.status,200);
+  if(i%6===5){assert.equal(r.body.kind,'match');assert.equal(r.body.match.ring.length,6);mids.push(r.body.id);}
+ }
+ assert.equal(new Set(mids).size,9);
+ let seed=20261219;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const first=await nextBattleRoyalDue(tx);
+ const initial=mids.map(id=>data.get(matchKey(id)).state.window.id);
+ assert.equal(await advanceDueBattleRoyal(tx,'players',first,rng),8);
+ assert.equal(mids.filter((id,i)=>data.get(matchKey(id)).state.window.id!==initial[i]).length,8);
+ assert.equal(await nextBattleRoyalDue(tx),first);
+ assert.equal(await advanceDueBattleRoyal(tx,'players',first,rng),1);
+ let alarms=2,phases=9;
+ while(mids.some(id=>data.get(matchKey(id)).state.window)){
+  assert.ok(alarms<12000,'all offline matches must finish');
+  const at=await nextBattleRoyalDue(tx);assert.ok(Number.isFinite(at));
+  const count=await advanceDueBattleRoyal(tx,'players',at,rng);assert.ok(count>=1&&count<=8);alarms++;phases+=count;
+ }
+ const finished=mids.map(id=>data.get(matchKey(id)));
+ assert.ok(finished.every(m=>m.state.battle.winner&&m.reward&&Number.isSafeInteger(m.finishedAt)));
+ const winners=new Set(finished.map(m=>m.state.battle.winner));
+ assert.equal(winners.size,9);
+ const after=await tx.get('players');
+ for(const p of after)assert.equal(p.chips,winners.has(p.id)?10:0);
+ const cleanup=Math.max(...finished.map(m=>m.finishedAt))+FINISHED_RETENTION_MS;
+ assert.equal(await advanceDueBattleRoyal(tx,'players',cleanup,rng),8);
+ assert.equal(await advanceDueBattleRoyal(tx,'players',cleanup,rng),1);
+ assert.equal(await nextBattleRoyalDue(tx),Infinity);
+ assert.ok(mids.every(id=>!data.has(matchKey(id))));
+ assert.ok(players.every(p=>!data.has('br:v1:member:'+p.id)));
+ assert.deepEqual(await tx.get('players'),after);
+ console.log('Offline load fixture: 54 players, 9 six-player matches, '+alarms+' alarm batches, '+phases+' phases, 9 once-only rewards.');
+});
