@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newPrediction,placePrediction,settlePrediction,predictionReceipt} from './prediction.mjs';
+import {newPrediction,placePrediction,settlePrediction,predictionReceipt,predictionKey,commitPredictionStake,settleMatchPrediction} from './prediction.mjs';
 import {expectWallet} from '../arena-expect.mjs';
 const now=1000,player=(id,chips=100,expect=0)=>({id,chips,expect});
 test('two to six public seats are stable; own match predictions are allowed; no private account ids in receipts',()=>{
@@ -36,4 +36,36 @@ test('cancellation refunds, missing accounts or overflow never silently lose a s
  assert.equal(settlePrediction(r.ledger,[],{winner:'a',finishedAt:now+1}).error,'missing_account');
  assert.equal(settlePrediction(r.ledger,[{...r.player,expect:Number.MAX_SAFE_INTEGER}],{winner:'a',finishedAt:now+1}).error,'balance_limit');
  assert.equal(r.ledger.settled,null);
+});
+
+import {ARENA_SLOT_KEY} from '../arena-broadcast.mjs';
+function transactionFixture(){
+ const m={id:'match',broadcastId:'broadcast',finishedAt:null,state:{window:{id:1},battle:{ring:['a','b'],winner:null}}};
+ const data=new Map([['players',[{...player('a'),name:'Alice'},{...player('b'),name:'Bob'}]],['br:v1:broadcast',{id:'broadcast',matchId:'match'}],[ARENA_SLOT_KEY,{kind:'BATTLEROYAL',id:'broadcast'}],['br:v1:match:match',m]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))};
+ const stake=(id='a',input={seat:'seat-1',amount:20},admissionOpen=true)=>commitPredictionStake(tx,'players',id,'broadcast',input,now,{admissionOpen});
+ return {data,tx,stake};
+}
+test('transaction candidate commits canonical wallet, separate ledger and notice together; retry cannot debit twice',async()=>{
+ const {data,stake}=transactionFixture();
+ assert.equal((await stake('a',{seat:'seat-1',amount:20},false)).error,'closed');
+ assert.equal(data.has(predictionKey('broadcast')),false);
+ assert.equal((await stake()).ok,true);
+ assert.equal(data.get('players')[0].chips,80);
+ assert.equal(data.get('br:v1:match:match').state.social.pending[0].targetName,'Alice');
+ assert.equal((await stake()).error,'already_predicted');
+ assert.equal(data.get('players')[0].chips,80);
+ assert.equal(data.get('br:v1:match:match').state.social.pending.length,1);
+});
+test('settlement uses stored finish, survives slot replacement, credits exactly once',async()=>{
+ const {data,tx,stake}=transactionFixture();
+ await stake();
+ assert.equal((await settleMatchPrediction(tx,'players','match')).error,'invalid_result');
+ const m=data.get('br:v1:match:match');m.state.window=null;m.state.battle.winner='a';m.finishedAt=now+100;
+ data.set(ARENA_SLOT_KEY,{kind:'BATTLEROYAL',id:'different'});
+ assert.equal((await stake('b')).error,'closed');
+ assert.equal((await settleMatchPrediction(tx,'players','match')).ok,true);
+ assert.deepEqual(data.get('players').map(p=>[p.chips,p.expect]),[[100,20],[100,0]]);
+ assert.equal((await settleMatchPrediction(tx,'players','match')).alreadySettled,true);
+ assert.deepEqual(data.get('players').map(p=>[p.chips,p.expect]),[[100,20],[100,0]]);
 });
