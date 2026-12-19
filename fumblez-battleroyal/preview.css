@@ -338,3 +338,10 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .fighter.br-attack-impact .br-hp-changes{animation:br-show-hp .12s var(--fx-hit,250ms) both}
 @keyframes br-show-hp{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#game .br-attack-fx{display:none}#game .br-ram-source .art>img:first-child,#game .fighter.br-attack-impact .br-hp-changes{animation:none}}
+
+#game .fighter.br-attack-lunge .art>img:first-child,#game .br-ram-source .art>img:first-child{animation-delay:var(--fx-elapsed,0ms)}
+#game .fighter.br-attack-impact.impact-hit{animation-delay:var(--fx-hit,0ms);animation-fill-mode:forwards}
+#game .br-hp-value[data-before-hp]{position:relative}
+#game .br-hp-value[data-before-hp]::before{content:attr(data-before-hp);position:absolute;inset:0;color:#fff3d9;background:#24232b;animation:br-prior-hp 1ms var(--fx-hit,0ms) steps(1,end) both}
+@keyframes br-prior-hp{from{visibility:visible}to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#game .br-hp-value[data-before-hp]::before{display:none}}
