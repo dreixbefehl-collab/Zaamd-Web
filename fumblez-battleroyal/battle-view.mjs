@@ -108,6 +108,13 @@ function showAttackFx(visual,fighters,before,w){
   const color=style.split('-')[1];fx.dataset.color=color;fx.classList.toggle('br-heavy-beam',heavy);
   at('br-beam-charge',x,y);
   const ray=at('br-beam-track',x,y);ray.append(node('i',undefined,'br-beam-ray'));
+  if(heavy){
+   // Adapt Android _ShotBeamPainter FINAL BLOW: white core, colored middle,
+   // blurred halo, wavering energy bands, muzzle flash and impact ring.
+   const ns='http://www.w3.org/2000/svg',wave=document.createElementNS(ns,'svg');wave.setAttribute('viewBox','0 0 300 64');wave.setAttribute('preserveAspectRatio','none');wave.classList.add('br-beam-waves');
+   for(let i=0;i<3;i++){const path=document.createElementNS(ns,'path');const y=19+i*13;path.setAttribute('d','M0 32 Q25 '+(y-12)+' 50 '+y+' T100 '+y+' T150 '+y+' T200 '+y+' T250 '+y+' T300 32');path.setAttribute('fill','none');path.setAttribute('stroke',i===1?'white':'var(--beam-glow)');path.setAttribute('stroke-width',i===1?'2':'3.5');path.setAttribute('stroke-linecap','round');path.style.setProperty('--wave-delay',(-i*130)+'ms');wave.append(path);}ray.firstChild.append(wave);
+   at('br-beam-muzzle',x,y);at('br-beam-impact-ring',tx,ty);at('br-beam-screen-flash',r.width/2,r.height/2);
+  }
  }else if(style==='slash'){
   const marks=at('br-slash-marks',tx,ty);
   for(let i=0;i<3;i++){const n=node('i');n.style.setProperty('--slash-angle',(-45+i*42)+'deg');n.style.setProperty('--slash-delay',(i*90)+'ms');marks.append(n);}
