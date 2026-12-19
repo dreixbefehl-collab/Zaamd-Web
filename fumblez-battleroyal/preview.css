@@ -384,3 +384,23 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
  #game #ring:not([data-size="2"]) .br-combat-banner small{font-size:9px}
  .battle-controls{grid-template-rows:26px 58px 42px 62px 16px;gap:2px}
 }
+
+/* A visible, stable instruction row directly above the cards. */
+#game{grid-template-rows:32px 36px minmax(0,1fr) auto}
+#game .br-choice-prompt{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;padding:3px 7px;border:2px solid #eac574;border-radius:6px;background:#48351a;color:#fff2cf;font-weight:900;line-height:1.05}
+#game .br-choice-prompt[hidden]{display:none!important}
+#game:not(.br-your-choice){grid-template-rows:32px 36px minmax(0,1fr) auto}
+#game #ring{grid-row:3}
+#game .battle-controls{grid-row:4}
+#game .br-choice-prompt strong{font-size:clamp(14px,4vw,19px)}
+#game .br-choice-prompt small{font-size:16px;color:#ffdf8b;white-space:nowrap}
+#game .fighter.br-target-choice{border-color:#ffd77d;box-shadow:inset 0 0 0 1px #ffd77d}
+#game .fighter.br-target-choice .art{filter:none;opacity:1}
+@media(orientation:landscape) and (max-height:560px){
+ #game,#game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr)}
+ #game .br-choice-prompt{grid-column:1/-1;grid-row:2}
+ #game #ring{grid-column:1;grid-row:3}
+ #game .battle-controls{grid-column:2;grid-row:3}
+}
+
+#game .topline{grid-row:1}#game .br-choice-prompt{grid-row:2}
