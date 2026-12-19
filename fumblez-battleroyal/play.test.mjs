@@ -5,14 +5,14 @@ test('sequential public stances then private dice, only actual participants cons
  const g=createMatch(cpuEntries(4,entry,cards,()=>.3),cards,0,()=>.4),w=g.window;
  assert.equal(w.kind,'target');choose(g,'me',w.id,'target','cpu2',1);assert.throws(()=>choose(g,'me',w.id,'stance','sp',1));
  assert.equal(publicMatch(g,'cpu2').window.submitted.stance,undefined);
- assert.equal(advanceMatch(g,2999,()=>.4),false);advanceMatch(g,3000,()=>.4);
- assert.equal(g.window.kind,'target-showcase');assert.equal(g.window.deadline,4000);assert.equal(g.target,'cpu2');assert.deepEqual(publicMatch(g,'cpu2').window.options,{});advanceMatch(g,4000,()=>.4);
- assert.equal(g.window.kind,'stance-turn');assert.equal(g.window.deadline,7000);choose(g,'me',g.window.id,'stance','sp',4001);advanceMatch(g,7000,()=>.4);assert.equal(g.window.kind,'stance-showcase');assert.deepEqual(publicMatch(g,'cpu2').window.showcase,{id:'me',stance:'sp',side:'turn'});assert.deepEqual(publicMatch(g,'cpu2').window.options,{});advanceMatch(g,8500,()=>.4);
+ assert.equal(advanceMatch(g,4999,()=>.4),false);advanceMatch(g,5000,()=>.4);
+ assert.equal(g.window.kind,'target-showcase');assert.equal(g.window.deadline,6000);assert.equal(g.target,'cpu2');assert.deepEqual(publicMatch(g,'cpu2').window.options,{});advanceMatch(g,6000,()=>.4);
+ assert.equal(g.window.kind,'stance-turn');assert.equal(g.window.deadline,11000);choose(g,'me',g.window.id,'stance','sp',6001);advanceMatch(g,11000,()=>.4);assert.equal(g.window.kind,'stance-showcase');assert.deepEqual(publicMatch(g,'cpu2').window.showcase,{id:'me',stance:'sp',side:'turn'});assert.deepEqual(publicMatch(g,'cpu2').window.options,{});advanceMatch(g,12500,()=>.4);
  assert.equal(g.window.kind,'stance-target');assert.equal(publicMatch(g,'cpu2').players.me.stance,'sp');assert.equal(publicMatch(g,'cpu2').players.me.spUsed,false);
  const defender=g.battle.players.cpu2,priorBag=[...defender.stanceBag],chosenStance=g.window.fixed.cpu2.stance;
  const expectedBag=chosenStance==='sp'?priorBag.length:(priorBag.length||10)-1;
- advanceMatch(g,11500,()=>.4);assert.equal(g.window.kind,'stance-showcase');advanceMatch(g,13000,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
- choose(g,'me',g.window.id,'dice',2,13001);advanceMatch(g,16000,()=>.4);
+ advanceMatch(g,15500,()=>.4);assert.equal(g.window.kind,'stance-showcase');advanceMatch(g,17000,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
+ choose(g,'me',g.window.id,'dice',2,17001);advanceMatch(g,22000,()=>.4);
  assert.equal(g.window.kind,'result');assert.equal(g.battle.players.me.bag.length,0);assert.equal(g.battle.players.cpu2.bag.length,8);assert.equal(g.battle.players.cpu1.bag.length,0);assert.equal(g.battle.players.cpu3.bag.length,0);
  // A KO can revive the defender and clear spUsed; the spent bag is unchanged.
  assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
@@ -20,13 +20,13 @@ test('sequential public stances then private dice, only actual participants cons
 test('run cycles and failure resets',()=>{let run=createCpuRun();for(let i=0;i<5;i++)run=nextCpuRun(run,true);assert.equal(run.size,2);assert.equal(run.wins,5);assert.equal(nextCpuRun(run,false).wins,0);});
 test('result uses public pre-impact board and no extra-roll interval',()=>{
  const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull',defenseCount:10}],cards,0,()=>.3);
- choose(g,'me',g.window.id,'stance','attack',1);advanceMatch(g,3000,()=>.3);advanceMatch(g,4500,()=>.3);
- choose(g,'slow',g.window.id,'stance','defense',4501);advanceMatch(g,7500,()=>.3);advanceMatch(g,9000,()=>.3);
- const before=publicMatch(g,'me');choose(g,'me',g.window.id,'dice',1,9001);choose(g,'slow',g.window.id,'dice',2,9001);
- advanceMatch(g,12000,()=>.3);const p=publicMatch(g,'me'),w=p.window;
+ choose(g,'me',g.window.id,'stance','attack',1);advanceMatch(g,5000,()=>.3);advanceMatch(g,6500,()=>.3);
+ choose(g,'slow',g.window.id,'stance','defense',6501);advanceMatch(g,11500,()=>.3);advanceMatch(g,13000,()=>.3);
+ const before=publicMatch(g,'me');choose(g,'me',g.window.id,'dice',1,13001);choose(g,'slow',g.window.id,'dice',2,13001);
+ advanceMatch(g,18000,()=>.3);const p=publicMatch(g,'me'),w=p.window;
  assert.equal(w.kind,'result');assert.deepEqual(w.before.players,before.players);assert.equal(Object.hasOwn(w.before.players.me,'bag'),false);
- assert.ok(p.events.some(e=>e.kind==='attack-result'));assert.equal(p.events.some(e=>e.kind==='extra-roll'),false);assert.equal(w.deadline,15000);
- for(const [elapsed,stage] of [[0,'rolling'],[599,'rolling'],[600,'normal'],[1499,'normal'],[1500,'impact'],[2999,'impact']])assert.equal(resultStage(p.events,w.deadline,12000+elapsed),stage);
+ assert.ok(p.events.some(e=>e.kind==='attack-result'));assert.equal(p.events.some(e=>e.kind==='extra-roll'),false);assert.equal(w.deadline,21000);
+ for(const [elapsed,stage] of [[0,'rolling'],[599,'rolling'],[600,'normal'],[1499,'normal'],[1500,'impact'],[2999,'impact']])assert.equal(resultStage(p.events,w.deadline,18000+elapsed),stage);
 });
 test('knight form showcase only on real transformation, after both stances',()=>{
  for(const to of [1,2,3]){
@@ -40,7 +40,7 @@ test('knight form showcase only on real transformation, after both stances',()=>
 });
 test('automatic defense bag has configured ten-use allocation',()=>{
  const g=createMatch([{...entry,defenseCount:10},{id:'slow',machine:'博',pilot:'bull',defenseCount:0}],cards,0,()=>.3);
- advanceMatch(g,3000,()=>.3);assert.equal(g.battle.players.me.stance,'defense');advanceMatch(g,4500,()=>.3);advanceMatch(g,7500,()=>.3);assert.equal(g.battle.players.slow.stance,'attack');assert.equal(g.battle.players.me.stanceBag.length,9);
+ advanceMatch(g,5000,()=>.3);assert.equal(g.battle.players.me.stance,'defense');advanceMatch(g,6500,()=>.3);advanceMatch(g,11500,()=>.3);assert.equal(g.battle.players.slow.stance,'attack');assert.equal(g.battle.players.me.stanceBag.length,9);
 });
 
 test('CPU spends SP for new lethal opportunities but not a routine easy kill',async()=>{
@@ -57,7 +57,7 @@ test('CPU target and stance choices are legal and sealed',()=>{
  advanceMatch(g,7000,()=>.3);assert.equal(g.battle.players.bot.spUsed,false);assert.equal(g.battle.players.bot.stance,'sp');assert.equal(g.battle.players.bot.stanceBag.length,0);assert.equal(g.window.target,undefined);assert.equal(g.target,'me');
 });
 
-test('mutual fumble rerolls same counts and stances without consuming automatic bags',()=>{const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);choose(g,'me',g.window.id,'stance','sp',1);advanceMatch(g,3000,()=>.3);advanceMatch(g,4500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',4501);advanceMatch(g,7500,()=>.3);advanceMatch(g,9000,()=>.3);choose(g,'me',g.window.id,'dice',1,9001);choose(g,'slow',g.window.id,'dice',1,9001);advanceMatch(g,12000,()=>.99);assert.equal(g.battle.events.at(-1).kind,'reroll');assert.equal(g.battle.players.me.spUsed,false);const bags=Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]);let seq=[.1,.9];advanceMatch(g,15000,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.events[0].turnFaces.length,1);assert.equal(g.battle.events[0].targetFaces.length,1);assert.equal(g.battle.events.some(e=>e.kind==='reroll'),false);assert.deepEqual(Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]),bags);assert.equal(g.battle.players.me.spUsed,true);});
+test('mutual fumble rerolls same counts and stances without consuming automatic bags',()=>{const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);choose(g,'me',g.window.id,'stance','sp',1);advanceMatch(g,5000,()=>.3);advanceMatch(g,6500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',6501);advanceMatch(g,11500,()=>.3);advanceMatch(g,13000,()=>.3);choose(g,'me',g.window.id,'dice',1,13001);choose(g,'slow',g.window.id,'dice',1,13001);advanceMatch(g,18000,()=>.99);assert.equal(g.battle.events.at(-1).kind,'reroll');assert.equal(g.battle.players.me.spUsed,false);const bags=Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]);let seq=[.1,.9];advanceMatch(g,21000,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.events[0].turnFaces.length,1);assert.equal(g.battle.events[0].targetFaces.length,1);assert.equal(g.battle.events.some(e=>e.kind==='reroll'),false);assert.deepEqual(Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]),bags);assert.equal(g.battle.players.me.spUsed,true);});
 
 test('spectator projection exposes only confirmed choices and never private inputs or bags',()=>{
  const g=createMatch([{...entry,id:'null'},{id:'slow',machine:'博',pilot:'bull'},{id:'third',machine:'軍',pilot:'gil'}],cards,0,()=>.3);
@@ -72,17 +72,17 @@ test('spectator projection exposes only confirmed choices and never private inpu
  };
  assert.equal(g.window.kind,'target');choose(g,actor,g.window.id,'target',other,1);
  assert.equal(check().window.target,null);assert.equal(publicMatch(g,actor).window.submitted.target,other);
- advanceMatch(g,3000,()=>.3);assert.equal(check().window.target,other);
- assert.equal(check().window.kind,'target-showcase');advanceMatch(g,4000,()=>.3);
- choose(g,actor,g.window.id,'stance','sp',4001);assert.equal(check().players[actor].stance,'attack');
- advanceMatch(g,7000,()=>.3);assert.equal(check().window.showcase.stance,'sp');assert.equal(check().players[actor].spUsed,false);
- advanceMatch(g,8500,()=>.3);choose(g,other,g.window.id,'stance','defense',8501);assert.equal(check().players[other].stance,'attack');
- advanceMatch(g,11500,()=>.3);assert.equal(check().window.showcase.stance,'defense');advanceMatch(g,13000,()=>.3);
- choose(g,actor,g.window.id,'dice',1,13001);choose(g,other,g.window.id,'dice',2,13001);
+ advanceMatch(g,5000,()=>.3);assert.equal(check().window.target,other);
+ assert.equal(check().window.kind,'target-showcase');advanceMatch(g,6000,()=>.3);
+ choose(g,actor,g.window.id,'stance','sp',6001);assert.equal(check().players[actor].stance,'attack');
+ advanceMatch(g,11000,()=>.3);assert.equal(check().window.showcase.stance,'sp');assert.equal(check().players[actor].spUsed,false);
+ advanceMatch(g,12500,()=>.3);choose(g,other,g.window.id,'stance','defense',12501);assert.equal(check().players[other].stance,'attack');
+ advanceMatch(g,17500,()=>.3);assert.equal(check().window.showcase.stance,'defense');advanceMatch(g,19000,()=>.3);
+ choose(g,actor,g.window.id,'dice',1,19001);choose(g,other,g.window.id,'dice',2,19001);
  assert.equal(check().events.some(e=>e.kind==='normal-roll'),false);
  assert.equal(publicMatch(g,actor).window.submitted.dice,1);
  assert.equal(publicMatch(g,other).window.submitted.dice,2);
- advanceMatch(g,16000,()=>.3);assert.equal(check().window.kind,'result');assert.equal(check().window.before.players[actor].spUsed,false);
+ advanceMatch(g,24000,()=>.3);assert.equal(check().window.kind,'result');assert.equal(check().window.before.players[actor].spUsed,false);
  assert.ok(check().events.some(e=>e.kind==='normal-roll'));assert.equal(check().players[actor].spUsed,true);
 });
 
@@ -95,7 +95,7 @@ test('opening reveals actual first-turn order and cannot consume the first selec
   assert.deepEqual(g.battle.ring.map(id=>g.battle.players[id].sp),g.battle.ring.map(id=>g.battle.players[id].sp).sort((a,b)=>b-a));
   assert.throws(()=>choose(g,g.battle.turn,w.id,'stance','attack',101));
   assert.equal(advanceMatch(g,w.deadline-1,()=>.3),false);assert.equal(advanceMatch(g,w.deadline,()=>.3),true);
-  assert.equal(g.window.kind,size===2?'stance-turn':'target');assert.equal(g.window.deadline-g.window.openedAt,3000);
+  assert.equal(g.window.kind,size===2?'stance-turn':'target');assert.equal(g.window.deadline-g.window.openedAt,5000);
   assert.equal(g.battle.turn,'fast0');assert.ok(Object.values(g.battle.players).every(p=>!p.spUsed&&!p.stanceDeclared&&p.bag.length===0));
  }
 });
@@ -112,7 +112,7 @@ test('two Master Bull Knights choose forms in turn order after both stances; onl
  assert.equal(publicMatch(g,null).players[a].form,1);step();
  assert.equal(g.window.kind,'transform');assert.equal(publicMatch(g,null).players[a].form,2);step();
  assert.equal(g.window.kind,'form-target');assert.deepEqual(Object.keys(g.window.options),[b]);
- assert.equal(g.window.deadline-g.window.openedAt,3000);assert.equal(g.battle.players[a].spUsed,false);
+ assert.equal(g.window.deadline-g.window.openedAt,5000);assert.equal(g.battle.players[a].spUsed,false);
  assert.throws(()=>pick(c,'form',2));pick(b,'form',3);step();assert.equal(g.window.kind,'transform');step();
  assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),[a,b].sort());
  assert.equal(g.battle.players[b].form,3);assert.equal(g.battle.players[c].form,1);
@@ -147,7 +147,7 @@ test('Skill Hunt shows only on confirmed relocation and preserves next selection
    assert.equal(g.battle.ring[(g.battle.ring.indexOf('a')+2)%3],'b');assert.equal(publicMatch(g,null).players.b.hunted,true);assert.deepEqual(publicMatch(g,null).players.a.abilities,['bull','gil']);
    assert.equal(advanceMatch(g,3999,()=>.4),false);advanceMatch(g,4000,()=>.4);
   }
-  assert.equal(g.window.kind,'target');assert.equal(g.window.deadline,move?7000:6000);assert.equal(publicMatch(g,null).players.b.hunted,move);
+  assert.equal(g.window.kind,'target');assert.equal(g.window.deadline,move?9000:8000);assert.equal(publicMatch(g,null).players.b.hunted,move);
  }
 });
 
@@ -181,7 +181,7 @@ test('defender can defeat the turn player and Hunt them; their previous Hunt is 
  assert.equal(g.window.kind,'skill-hunt-showcase');assert.deepEqual(publicMatch(g,null).window.showcase,{killer:'b',victim:'a'});
  assert.equal(publicMatch(g,null).players.a.hunted,true);assert.deepEqual(publicMatch(g,null).players.b.abilities,['gil','bull']);
  assert.equal(g.battle.players.a.hp,g.battle.players.a.maxHp);
- step();assert.equal(g.window.kind,'target');assert.equal(g.window.deadline-g.window.openedAt,3000);
+ step();assert.equal(g.window.kind,'target');assert.equal(g.window.deadline-g.window.openedAt,5000);
 });
 
 test('Hunted Master Bull gives Knight the sequential form window and actual transformation source',()=>{
@@ -199,7 +199,7 @@ test('Hunted Master Bull gives Knight the sequential form window and actual tran
 
 test('heavy beam gets additional presentation time without altering attack result or selection',()=>{
  const g=createMatch([{...entry,machine:'帝',pilot:'bull'},{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);
- choose(g,'me',g.window.id,'stance','attack',1);advanceMatch(g,3000,()=>.3);advanceMatch(g,4500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',4501);advanceMatch(g,7500,()=>.3);advanceMatch(g,9000,()=>.3);
- choose(g,'me',g.window.id,'dice',3,9001);choose(g,'slow',g.window.id,'dice',2,9001);advanceMatch(g,12000,()=>.3);
- const p=publicMatch(g,'me');assert.equal(p.events.find(e=>e.kind==='attack-result').id,'me');assert.equal(p.window.impactMs,2300);assert.equal(p.window.deadline,15800);assert.equal(resultStage(p.events,p.window.deadline,12600,p.window.impactMs),'normal');assert.equal(resultStage(p.events,p.window.deadline,13500,p.window.impactMs),'impact');assert.equal(advanceMatch(g,15799,()=>.3),false);
+ choose(g,'me',g.window.id,'stance','attack',1);advanceMatch(g,5000,()=>.3);advanceMatch(g,6500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',6501);advanceMatch(g,11500,()=>.3);advanceMatch(g,13000,()=>.3);
+ choose(g,'me',g.window.id,'dice',3,13001);choose(g,'slow',g.window.id,'dice',2,13001);advanceMatch(g,18000,()=>.3);
+ const p=publicMatch(g,'me');assert.equal(p.events.find(e=>e.kind==='attack-result').id,'me');assert.equal(p.window.impactMs,2300);assert.equal(p.window.deadline,21800);assert.equal(resultStage(p.events,p.window.deadline,18600,p.window.impactMs),'normal');assert.equal(resultStage(p.events,p.window.deadline,19500,p.window.impactMs),'impact');assert.equal(advanceMatch(g,21799,()=>.3),false);
 });
