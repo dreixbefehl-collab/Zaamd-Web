@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {battleRoyalRequest} from './api.mjs';
 import {cards} from './cards-data.mjs';
 import {cpuRunKey} from './cpu-service.mjs';
+import {BR_BROADCAST_KEY} from './spectator-service.mjs';
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(){
@@ -216,4 +217,39 @@ test('all players offline: deadline runner uses preset allocations, pays winner 
  await advanceDueBattleRoyal(tx,'players',now+FINISHED_RETENTION_MS,()=>.4);
  assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);
  assert.equal(await nextBattleRoyalDue(tx),Infinity);assert.equal(data.get('players')[0].chips,110);
+});
+
+test('official spectator API hides inputs and account identifiers; participant can watch, nice, and return',async()=>{
+ const {call,data,tx}=fixture();
+ const players=await tx.get('players');players.push({id:'viewer-account',name:'Carol',chips:20});await tx.put('players',players);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const first=await call('a','pvp',{mode:'read'},10100),mid=first.body.id,key=matchKey(mid);
+ assert.equal((await call('viewer-account','spectate',{mode:'read',id:mid},10101)).status,404);
+ const broadcast='public-broadcast-1',m=await tx.get(key);m.broadcastId=broadcast;
+ await tx.put(key,m);await tx.put(BR_BROADCAST_KEY,{id:broadcast,matchId:mid});
+ assert.equal((await call('missing','spectate',{mode:'read',id:broadcast},10101)).status,403);
+ assert.equal((await call('viewer-account','spectate',{mode:'choose',id:broadcast},10101)).status,400);
+ const start=first.body.match.window.deadline;
+ const turn=await call('a','pvp',{mode:'read'},start),w=turn.body.match.window;
+ assert.equal(w.kind,'stance-turn');
+ await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+1);
+ const view=await call('a','spectate',{mode:'read',id:broadcast},start+2);
+ assert.equal(view.body.self,null);assert.deepEqual(view.body.match.ring,['seat-1','seat-2']);
+ assert.deepEqual(view.body.match.window.options,{});assert.deepEqual(view.body.match.window.submitted,{});
+ assert.equal(view.body.match.players['seat-1'].id,'seat-1');assert.equal(view.body.match.players.a,undefined);
+ assert.deepEqual(view.body.profiles['seat-1'],{name:'Alice',icon:'guest'});
+ assert.equal(view.body.match.players['seat-1'].stance,'attack');
+ const nice=await call('a','spectate',{mode:'nice',id:broadcast},start+3);
+ assert.equal(nice.body.accepted,true);assert.equal(nice.body.niceRemaining,1);
+ assert.equal((await call('viewer-account','spectate',{mode:'nice',id:broadcast},start+4)).body.accepted,false);
+ assert.equal((await call('a','pvp',{mode:'read'},start+5)).body.match.window.submitted.stance,'sp');
+ const reveal=await call('b','pvp',{mode:'read'},w.deadline);
+ assert.equal(reveal.body.match.window.kind,'stance-showcase');
+ const notice=await call('b','pvp',{mode:'read'},reveal.body.match.window.deadline);
+ assert.equal(notice.body.match.window.kind,'social-notice');
+ const watching=await call('viewer-account','spectate',{mode:'read',id:broadcast},reveal.body.match.window.deadline+1);
+ assert.deepEqual(watching.body.match.window.showcase,notice.body.match.window.showcase);
+ assert.deepEqual(watching.body.match.window.options,{});
+ assert.equal((await call('a','pvp',{mode:'read'},notice.body.match.window.deadline)).body.match.window.kind,'stance-target');
+ assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[2].chips,20);
 });

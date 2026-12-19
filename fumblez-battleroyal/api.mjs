@@ -2,6 +2,7 @@
 // the existing account DO transaction. Never accept actor, seed or reward from a client.
 import {cpuRequest} from './cpu-service.mjs';
 import {pvpRequest} from './pvp-service.mjs';
+import {spectatorRequest} from './spectator-service.mjs';
 import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
 import {profileFields} from '../player-account.mjs';
@@ -10,7 +11,8 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  if(!account)return {status:403,body:{error:'forbidden'}};
  // Resolve ownership from the transaction's account, not a stale caller snapshot.
  actor=account;
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(input.action==='spectate')return spectatorRequest(tx,players,actor,input.input,now);
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
  if(input.action==='shop')return battleRoyalShop(tx,playerKey,players,actor,input.input);
  const opts={cards,allowedPilots,playerKey,random,newId};
