@@ -195,3 +195,5 @@ test('Hunted Master Bull gives Knight the sequential form window and actual tran
   assert.equal(g.window.kind,'transform');assert.deepEqual(publicMatch(g,null).window.transformation,{id:'a',from:1,to:3,...(source==='own'?{}:{owner:'c'})});step();assert.equal(g.window.kind,'duel');
  }
 });
+
+test('CPU-only decisions do not consume the human three-second selection window',()=>{const g=createMatch([{...entry,id:'bot',cpu:true},{...entry,id:'me',machine:'博'}],cards,0,()=>.3,{fastCpu:true});assert.equal(g.window.kind,'stance-turn');assert.equal(g.window.deadline,400);advanceMatch(g,400,()=>.3);advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.window.kind,'stance-target');assert.equal(g.window.deadline-g.window.openedAt,3000);choose(g,'me',g.window.id,'stance','attack',g.window.openedAt+1);advanceMatch(g,g.window.deadline,()=>.3);advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.window.kind,'duel');assert.equal(g.window.deadline-g.window.openedAt,3000);});
