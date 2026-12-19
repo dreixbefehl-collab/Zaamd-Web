@@ -143,9 +143,9 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50,'normal-pilot',order);}
  }
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
- // A mutual fumble with equal dice counts and equal sums is a tie followed by a reroll.
+ // Equal dice counts and sums are a tie followed by a reroll.
  // Resolve normal pilot/self effects first; a KO ends the duel as usual.
- if(stanceRules&&win===null&&af.includes(6)&&bf.includes(6)&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
+ if(stanceRules&&win===null&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
  if(win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j];
  if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}return settle(s,a,b);}
