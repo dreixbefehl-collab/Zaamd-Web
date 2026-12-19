@@ -5,17 +5,20 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null}){
+export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null,testPrediction=false}){
  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
  // HTTP loopback cannot reliably install __Host secure cookies in CDP.
  // Use a test-only alias, forwarding the actual issued session to Wrangler.
  const alias='br-test-session=local-browser-fixture';
+ let predictionTestActive=false;
  const server=createServer(async(req,res)=>{
   try{
    if(req.url==='/battleroyal-api'&&req.method==='POST'){
     if(!(req.headers.cookie??'').split(';').map(x=>x.trim()).includes(alias)){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'unauthorized'}));return;}
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
-    const r=await fetch(workerOrigin+'/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:cookie},body:Buffer.concat(chunks)});
+    const body=Buffer.concat(chunks),action=JSON.parse(body.toString()).action;
+    const route=predictionTestActive&&action==='prediction'?'/__br-prediction-test':'/battleroyal-api';
+    const r=await fetch(workerOrigin+route,{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:cookie},body});
     const data=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(data);return;
    }
    const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
@@ -54,6 +57,23 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
+   if(testPrediction){
+    predictionTestActive=true;
+    await receipt.tap();const form=page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
+    assert.equal(await form.locator('select option').count(),2);
+    await form.locator('select').selectOption({index:1});await form.locator('input').fill('5');
+    const submitted=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='stake');
+    await form.locator('button[type=submit]').tap();const stake=await submitted;assert.equal(stake.status(),200,await stake.text());
+    const result=await stake.json();assert.equal(result.receipt.stake.amount,5);assert.equal(result.receipt.wallet.chips,45);
+    await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
+    assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
+    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高 45 CHIP/);
+    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
+    predictionTestActive=false;
+    await receipt.tap();await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
+    assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
+    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
+   }
    const nice=page.locator('#spectatorNice');
    if(await nice.isEnabled()){
     const response=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
