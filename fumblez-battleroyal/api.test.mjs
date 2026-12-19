@@ -312,3 +312,20 @@ test('failed prediction settlement retains terminal evidence after both particip
  const ledger=data.get(predictionKey(bid));assert.equal(ledger.settled,null);assert.equal(ledger.pendingReason,'missing_account');assert.deepEqual(ledger.finish,{winner:'a',finishedAt:10102});
  assert.equal(data.get('players')[0].chips,110);
 });
+
+test('authenticated API retries pending credit before a shop write, never loses restored balance',async()=>{
+ const {call,data,tx}=fixture();
+ const {newPrediction,placePrediction,PREDICTION_PENDING_KEY}=await import('./prediction.mjs');
+ const actor=data.get('players')[0],r=placePrediction(newPrediction('old-broadcast',['a','b']),actor,{seat:'seat-1',amount:20},1000,{active:true});
+ await tx.put('players',[r.player,data.get('players')[1]]);
+ await tx.put(predictionKey('old-broadcast'),{...r.ledger,finish:{winner:'a',finishedAt:1100},pendingReason:'missing_account'});
+ await tx.put(PREDICTION_PENDING_KEY,['old-broadcast']);
+ assert.equal((await call('missing','shop',{mode:'read'},2000)).status,403);
+ assert.equal(data.get('players')[0].chips,80);
+ assert.equal((await call('a','shop',{mode:'exchange',card:'inma'},2001)).status,200);
+ assert.equal(data.get('players')[0].chips,50);
+ assert.equal(data.get('players')[0].expect,20);
+ assert.deepEqual(data.get(PREDICTION_PENDING_KEY),[]);
+ await call('a','shop',{mode:'read'},62001);
+ assert.equal(data.get('players')[0].expect,20);
+});
