@@ -7,7 +7,7 @@ import {cards} from './cards-data.mjs';
 import {effectiveSpeeds,extraCount} from './dice.mjs';
 import {newBattle,beginDuel,setForm,stats,transformFaces} from './battle.mjs';
 import {attackVisual} from './layout.mjs';
-import {createMatch,cpuEntries,advanceMatch,normalPresentationMs} from './play.mjs';
+import {createMatch,cpuEntries,advanceMatch,normalPresentationMs,postPresentationMs} from './play.mjs';
 const names={'騎':'knight','将':'general','博':'scholar','官':'officer','帝':'emperor','衛':'guard','王':'king','士':'soldier','軍':'army'};
 test('all nine inherited machine base values agree with legacy',()=>{
  for(const m of cards.machines){const {name,...value}=m;assert.deepEqual(value,ALL_MACHINES[names[name]],name);}
@@ -56,7 +56,7 @@ test('corrected engine completes seeded CPU matches across every supported size'
    if(kind==='duel'){
     assert.equal(match.window.kind,'result');
     const visual=attackVisual(match.battle.events,match.window.before);
-    assert.equal(match.window.deadline-match.window.openedAt,(visual?.heavy?2900:2100)+normalPresentationMs(match.battle.events)+(match.window.koMs??0)+(match.window.respawnMs??0));
+    assert.equal(match.window.deadline-match.window.openedAt,(visual?.heavy?2900:2100)+normalPresentationMs(match.battle.events)+postPresentationMs(match.battle.events)+(match.window.koMs??0)+(match.window.respawnMs??0));
     assert.ok(!match.battle.events.some(e=>e.kind==='extra-roll'));
     for(const e of match.battle.events)if(e.kind==='attack-result')assert.ok(e.attack<=650&&e.defense>=0&&e.damage>=0);
     if(match.battle.events.some(e=>e.kind==='reroll')){assert.equal(match.battle.turn,prev.turn);assert.equal(Object.values(match.battle.players).filter(p=>p.stanceDeclared).length,2);}

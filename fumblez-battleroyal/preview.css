@@ -729,3 +729,7 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game #duel[data-stage=normal] .br-pip-die.br-die-converted{animation:br-die-conversion .55s ease-out both}
 @keyframes br-die-conversion{0%{transform:rotateY(90deg) scale(.8);filter:brightness(2)}45%{transform:rotateY(0) scale(1.12);filter:brightness(1.6)}100%{transform:none;filter:none}}
 @media(prefers-reduced-motion:reduce){#game #ring .fighter.br-target-selectable,#game.br-your-choice[data-phase=target] #ring .fighter.br-target-selectable .art,#game #duel[data-stage=normal] .br-pip-die.br-die-converted{animation:none}}
+
+/* Keep unaffected dice still throughout pilot playback. */
+#game #duel[data-stage=normal] .br-pip-die.br-die-static{animation:none;transform:none}
+#game .br-ability-hp{top:auto;bottom:19%;z-index:7}

@@ -61,12 +61,12 @@ function attackValue(s,id,ids,faces,stanceRules=false){
  value+=50*inmaOwners(s,id).reduce((sum,owner)=>sum+s.players[owner].inmaCount,0);
  if(stanceRules){if(p.stance==='defense')value-=50;if(p.stance==='sp')value+=50*p.sp;return Math.min(650,Math.max(0,value));}return value;
 }
-function pilotActivation(s,slot){s.events.push({kind:'pilot-activation',owner:slot.owner,user:slot.user,pilot:slot.pilot});}
+function pilotActivation(s,slot,detail={}){s.events.push({kind:'pilot-activation',owner:slot.owner,user:slot.user,pilot:slot.pilot,...detail});}
 function attackActivations(s,attacker,defender,faces,order){
  const p=s.players[attacker],base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][faces.length-1]:p.attack[faces.length-1];
  for(const slot of order){const {user,pilot,owner}=slot;
-  if(user===attacker&&(['bull','bull-master','kul-master'].includes(pilot)||(pilot==='arts'&&faces.includes(1))||(pilot==='inma'&&s.players[owner].inmaCount>0)||(pilot==='emperor-master'&&p.machine==='帝'&&base===250)||(pilot==='arkin-master'&&p.machine==='王'&&base===350)))pilotActivation(s,slot);
-  if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot);
+  if(user===attacker){const bonus=['bull','bull-master','kul-master'].includes(pilot)?50:pilot==='arts'?artsAttackBonus(faces):pilot==='inma'?50*s.players[owner].inmaCount:pilot==='emperor-master'&&p.machine==='帝'&&base===250||pilot==='arkin-master'&&p.machine==='王'&&base===350?100:0;if(bonus)pilotActivation(s,slot,{bonus,bonusKind:'attack'});}
+  if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot,{bonus:50,bonusKind:'df'});
  }
 }
 function heal(s,id,n,reason){const p=s.players[id],amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
@@ -137,7 +137,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  for(const {user:id,other,owner,pilot} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot};
-  if(pilot==='inma'){const card=s.players[owner],before=card.inmaCount;card.inmaCount=inmaNormalCount(before,own);if(card.inmaCount!==before)pilotActivation(s,slot);}
+  if(pilot==='inma'){const card=s.players[owner],before=card.inmaCount;card.inmaCount=inmaNormalCount(before,own);if(card.inmaCount!==before)pilotActivation(s,slot,{countBefore:before,countAfter:card.inmaCount});}
   if(pilot==='jake'||pilot==='oath'){const n=50*faceCount(own,pilot==='jake'?1:6);if(n>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
   if(pilot==='kul-master'){const n=kulSelfDamage(own);if(n>0)pilotActivation(s,slot);harm(s,id,n,'normal-self');}
   const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));

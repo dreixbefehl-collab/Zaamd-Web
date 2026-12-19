@@ -58,16 +58,22 @@ export function resultTail(events,players){const ids=knockedOutIds(events);retur
 export const RAW_DICE_MS=700, PILOT_EFFECT_MS=1000;
 // Presentation only: replay the already-resolved event stream, never reroll or recalculate combat.
 export function presentationEffects(events){const seen=new Set();return events.filter(e=>{if(e.kind==='pilot-conversion')return true;if(e.kind!=='pilot-activation')return false;const key=JSON.stringify([e.owner,e.user,e.pilot]);if(seen.has(key))return false;seen.add(key);return true;});}
-export function normalPresentationMs(events){const n=presentationEffects(events).length;return RESULT_NORMAL_MS+(n?RAW_DICE_MS+n*PILOT_EFFECT_MS:0);}
-export function dicePresentation(events,w,now){const roll=events.find(e=>e.kind==='normal-roll');const effects=presentationEffects(events);if(!roll||!w?.effectSequence||!effects.length)return {key:'verdict',roll,calls:w?.effectSequence?[]:effects,changed:null};const elapsed=w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+(w.koMs??0)+(w.respawnMs??0)-(w.deadline-now);const index=Math.floor((elapsed-RAW_DICE_MS)/PILOT_EFFECT_MS);if(index>=effects.length)return {key:'verdict',roll,calls:[],changed:null};const a=[...(roll.rawTurn??roll.turnFaces)],b=[...(roll.rawTarget??roll.targetFaces)];for(const e of effects.slice(0,Math.max(0,index+1)))if(e.kind==='pilot-conversion'){const faces=e.id===roll.turn?a:b;for(const i of e.indices)faces[i]=e.to;}const call=effects[index];return {key:index<0?'raw':'effect-'+index,roll:{...roll,turnFaces:a,targetFaces:b,winner:null},calls:call?[call]:[],changed:call?.kind==='pilot-conversion'?call:null};}
+// Keep HP events with the actual activation that immediately precedes them. Attack damage is separate.
+export function effectPlan(events){const normal=[],post=[],impact=[];let afterAttack=false,current=null;for(const e of events){if(e.kind==='attack-result'){afterAttack=true;current=null;continue;}const frames=afterAttack?post:normal;if(e.kind==='pilot-conversion'||e.kind==='pilot-activation'){current={call:e,changes:[]};frames.push(current);}else if(e.kind==='damage'||e.kind==='heal'){if(afterAttack&&e.reason==='attack'){impact.push(e);current=null;}else if(current){current.changes.push(e);}else{current={call:null,changes:[e]};frames.push(current);}}else if(e.kind!=='normal-roll'){current=null;}}return {normal,post,impact};}
+export function normalPresentationMs(events){const n=effectPlan(events).normal.length;return RESULT_NORMAL_MS+(n?RAW_DICE_MS+n*PILOT_EFFECT_MS:0);}
+export function postPresentationMs(events){return effectPlan(events).post.length*PILOT_EFFECT_MS;}
+export function applyPresentationBoard(before,frames,changes=[]){const players=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,{...p}]));for(const frame of [...frames,{changes}]){const c=frame.call;if(c?.countAfter!==undefined&&players[c.owner])players[c.owner].inmaCount=c.countAfter;for(const e of frame.changes??[]){const p=players[e.id];if(p)p.hp=Math.min(p.maxHp,Math.max(0,p.hp+(e.kind==='heal'?e.amount:-e.amount)));}}return {...before,players};}
+function legacyDicePresentation(events,w,now){const roll=events.find(e=>e.kind==='normal-roll');const effects=presentationEffects(events);if(!roll||!w?.effectSequence||!effects.length)return {key:'verdict',roll,calls:w?.effectSequence?[]:effects,changed:null};const elapsed=w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+(w.koMs??0)+(w.respawnMs??0)-(w.deadline-now);const index=Math.floor((elapsed-RAW_DICE_MS)/PILOT_EFFECT_MS);if(index>=effects.length)return {key:'verdict',roll,calls:[],changed:null};const a=[...(roll.rawTurn??roll.turnFaces)],b=[...(roll.rawTarget??roll.targetFaces)];for(const e of effects.slice(0,Math.max(0,index+1)))if(e.kind==='pilot-conversion'){const faces=e.id===roll.turn?a:b;for(const i of e.indices)faces[i]=e.to;}const call=effects[index];return {key:index<0?'raw':'effect-'+index,roll:{...roll,turnFaces:a,targetFaces:b,winner:null},calls:call?[call]:[],changed:call?.kind==='pilot-conversion'?call:null};}
+export function dicePresentation(events,w,now,stage='normal'){if(w?.effectSequence!==2)return legacyDicePresentation(events,w,now);const roll=events.find(e=>e.kind==='normal-roll'),plan=effectPlan(events),left=w.deadline-now-(w.koMs??0)-(w.respawnMs??0),postMs=w.postMs??0;let key='verdict',frame=null,frames=[];if(stage==='post'){const i=Math.max(0,Math.min(plan.post.length-1,Math.floor((postMs-left)/PILOT_EFFECT_MS)));frame=plan.post[i];frames=[...plan.normal,{changes:plan.impact},...plan.post.slice(0,i+1)];key='post-'+i;}else if(stage==='impact'){frames=[...plan.normal,{changes:plan.impact}];key='impact';}else if(stage==='normal'){const i=Math.floor((w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+postMs-left-RAW_DICE_MS)/PILOT_EFFECT_MS);frames=plan.normal.slice(0,Math.max(0,i+1));if(plan.normal.length&&i<plan.normal.length){key=i<0?'raw':'effect-'+i;frame=plan.normal[i];}}const a=[...(roll?.rawTurn??roll?.turnFaces??[])],b=[...(roll?.rawTarget??roll?.targetFaces??[])];for(const f of frames){const c=f.call;if(c?.kind==='pilot-conversion'){const faces=c.id===roll.turn?a:b;for(const j of c.indices)faces[j]=c.to;}}return {key,roll:key==='raw'||key.startsWith('effect-')?{...roll,turnFaces:a,targetFaces:b,winner:null}:roll,calls:frame?.call?[frame.call]:[],changed:frame?.call?.kind==='pilot-conversion'?frame.call:null,frames,changes:stage==='impact'?plan.impact:frame?.changes??[],hasEffects:plan.normal.length>0};}
 export function resultDuration(events,impactMs=RESULT_IMPACT_MS,{koMs=0,respawnMs=0}={}){
- return RESULT_ROLL_MS+normalPresentationMs(events)+impactMs+koMs+respawnMs;
+ return RESULT_ROLL_MS+normalPresentationMs(events)+impactMs+postPresentationMs(events)+koMs+respawnMs;
 }
-export function resultStage(events,deadline,now,impactMs=RESULT_IMPACT_MS,normalMs=RESULT_NORMAL_MS,{koMs=0,respawnMs=0}={}){
+export function resultStage(events,deadline,now,impactMs=RESULT_IMPACT_MS,normalMs=RESULT_NORMAL_MS,{koMs=0,respawnMs=0,postMs=0}={}){
  const left=deadline-now;
  if(respawnMs&&left<=respawnMs)return 'respawn';
  if(koMs&&left<=koMs+respawnMs)return 'ko';
- const remaining=left-koMs-respawnMs;
+ const remaining=left-koMs-respawnMs-postMs;
+ if(postMs&&remaining<=0)return 'post';
  if(remaining<=impactMs)return 'impact';
  if(remaining<=impactMs+normalMs)return 'normal';
  return 'rolling';
@@ -186,7 +192,7 @@ function resolveRoll(g,target,a,d,now,rng){
  // Give confirmed rolls/damage a separate display interval before the next choice.
  const impactMs=attackVisual(g.battle.events,before)?.heavy?2300:RESULT_IMPACT_MS;
  const tail=resultTail(g.battle.events,g.battle.players);
- g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail),before,impactMs,normalMs:normalPresentationMs(g.battle.events),effectSequence:true,...tail,options:{},fixed:{},updates:{},inputs:{}};
+ g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail),before,impactMs,normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
  return true;
 }
 function advanceCore(g,now,rng){
@@ -224,7 +230,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:true}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}

@@ -40,7 +40,7 @@ try{
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[2,3,4],targetFaces:phase==='dice-win'?[2,4,6]:[2,3,4],winner:phase==='dice-win'?'me':null}];
      }else if(phase==='result'){
       for(let i=0;i<15&&match.window.kind!=='result';i++)advanceMatch(match,match.window.deadline,()=>.25);
-      match.window.deadline=now+450;match.window.openedAt=now-650;
+      match.window.deadline=now+450;match.window.openedAt=now-650;delete match.window.postMs;delete match.window.effectSequence;
       // Layout-only stress fixture: long confirmed damage readout.
       const target=match.battle.ring.find(x=>x!=='me');
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'attack-result',id:'me',defender:target,attack:650,defense:150,damage:500}];
@@ -100,7 +100,7 @@ try{
     if(phase==='target'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),0);assert.equal(await page.locator('#ring .br-inactive').count(),size-1);}
     if(phase==='target-showcase'||phase==='stance-turn'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),1);assert.equal(await page.locator('#ring .br-inactive').count(),size-2);}
     if(phase==='target'){assert.equal(await page.locator('#ring .br-target-selectable').count(),size-1);assert.equal(await page.locator('#ring .fighter.me.br-target-selectable').count(),0);assert.ok(await page.locator('#ring .br-target-selectable').evaluateAll(es=>es.every(e=>getComputedStyle(e).animationName.includes('br-target-heartbeat'))));}
-    if(phase==='dice-raw'||phase==='dice-conversion'){assert.equal(await page.locator('#duel').getAttribute('data-stage'),'normal');assert.equal(await page.locator('#duel [data-outcome]').count(),0);const dice=await page.locator('#duel .dice-side.green .br-pip-die').evaluateAll(es=>es.map(e=>e.dataset.face));assert.deepEqual(dice,phase==='dice-raw'?['6','6']:['1','1']);assert.equal(await page.locator('#ring .pilot-activated').count(),phase==='dice-raw'?0:1);assert.equal(await page.locator('#duel .br-die-converted').count(),phase==='dice-raw'?0:2);}
+    if(phase==='dice-raw'||phase==='dice-conversion'){assert.equal(await page.locator('#duel').getAttribute('data-stage'),'normal');assert.equal(await page.locator('#duel [data-outcome]').count(),0);const dice=await page.locator('#duel .dice-side.green .br-pip-die').evaluateAll(es=>es.map(e=>e.dataset.face));assert.deepEqual(dice,phase==='dice-raw'?['6','6']:['1','1']);assert.equal(await page.locator('#ring .pilot-activated').count(),phase==='dice-raw'?0:1);assert.equal(await page.locator('#duel .br-die-converted').count(),phase==='dice-raw'?0:2);if(phase==='dice-conversion')assert.equal(await page.locator('#duel .br-die-static').count(),2);}
     if(phase==='dice-win'||phase==='dice-draw'){
      assert.equal(await page.locator('#duel').getAttribute('data-stage'),'normal');
      const sizes=await page.locator('#duel .dice-side').evaluateAll(es=>es.map(e=>({outcome:e.dataset.outcome,width:e.querySelector('.br-pip-die').offsetWidth,inside:[...e.querySelectorAll('.br-pip-die')].every(d=>{const r=d.getBoundingClientRect(),b=e.getBoundingClientRect();return r.left>=b.left-2&&r.right<=b.right+2&&r.top>=b.top-2&&r.bottom<=b.bottom+2})})));

@@ -45,8 +45,8 @@ export function guideReady(w,stage,now){
  const remaining=w.deadline-now;
  if(w.kind==='opening'||w.kind==='skill-hunt-showcase')return remaining<=350;
  if(w.kind==='result'){
-  if(stage==='normal')return remaining<=(w.impactMs??1500)+(w.koMs??0)+(w.respawnMs??0)+900;
-  if(stage==='impact')return remaining<=(w.koMs??0)+(w.respawnMs??0)+300;
+  if(stage==='normal')return remaining<=(w.impactMs??1500)+(w.koMs??0)+(w.respawnMs??0)+(w.postMs??0)+900;
+  if(stage==='impact')return remaining<=(w.koMs??0)+(w.respawnMs??0)+(w.postMs??0)+300;
   if(stage==='ko')return remaining<=(w.respawnMs??0)+300;
   if(stage==='respawn')return remaining<=300;
   return false;
