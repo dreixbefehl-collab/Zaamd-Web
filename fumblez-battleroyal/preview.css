@@ -463,3 +463,14 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game.br-your-choice:not([data-phase=target]) #choices button:not(:disabled){border-width:2px;border-color:#e9bc64;filter:brightness(1.15)}
 #game.br-your-choice .br-target-choice{outline:2px solid #e9bc64;outline-offset:-2px}
 @media(prefers-reduced-motion:reduce){#game.br-attention .br-choice-prompt,#game.br-attention[data-phase=target] .br-target-choice,#game.br-attention:not([data-phase=target]) #choices{animation:none}}
+
+/* Readable attention cues without hiding card art. */
+#game .fighter.br-inactive .who,#game .fighter.br-inactive .stats{color:#d1c8bd}
+#game.br-your-choice[data-phase=target] .br-target-choice .art{animation:br-target-pulse 1.2s ease-in-out infinite;opacity:1;filter:brightness(.94)}
+#game.br-your-choice[data-phase=target] .br-target-choice{outline:3px solid #ffe18a;outline-offset:-3px}
+@keyframes br-target-pulse{0%,100%{filter:brightness(.94)}50%{filter:brightness(1.2) drop-shadow(0 0 5px #ffe18a)}}
+#game .br-personal-alert{position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse,#172f22ed,#10131aee);pointer-events:none;color:#a6ffbf}
+#game .br-personal-alert[data-kind=target]{background:radial-gradient(ellipse,#51252bed,#10131aee);color:#ffb1b1}
+#game .br-personal-alert strong{font-size:clamp(24px,7vw,48px);font-weight:900;text-align:center;text-shadow:0 2px 8px #000;animation:br-attention-shake .5s ease-in-out both}
+#game .br-alert-card{max-width:70%;height:52%;object-fit:contain;filter:drop-shadow(0 0 12px currentColor);animation:br-attention-shake .5s ease-in-out both}
+@media(prefers-reduced-motion:reduce){#game.br-your-choice[data-phase=target] .br-target-choice .art,#game .br-personal-alert strong,#game .br-alert-card{animation:none}}
