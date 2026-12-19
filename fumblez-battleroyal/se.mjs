@@ -19,7 +19,15 @@ export function frameSounds(frame,previous){
  const cues={'form-break':'form-break',form:'transform',conversion:event.to===1?'conversion-good':'conversion-bad',ability:'ability',attack:'attack',damage:'damage',heal:'heal',destroy:'destroy',reversal:'reversal'};
  return cues[event.type]?[cues[event.type]]:[];
 }
+export function phaseCue(kind){return ({target:'select-target','stance-turn':'select-stance','stance-target':'select-defense',duel:'select-dice',form:'select-form','form-turn':'select-form','form-target':'select-form',relocate:'select-hunt'})[kind]??null;}
 const patterns={
+ 'select-target':[[660,880,.09,.16,'triangle'],[880,1120,.10,.12,'triangle',.10]],
+ 'select-stance':[[440,680,.13,.15,'triangle'],[680,880,.10,.12,'sine',.13]],
+ 'select-defense':[[780,420,.14,.16,'triangle'],[520,800,.10,.12,'triangle',.15]],
+ 'select-dice':[[420,650,.07,.14,'square'],[650,920,.09,.12,'triangle',.08]],
+ 'select-form':[[280,880,.18,.13,'sawtooth']],
+ 'select-hunt':[[420,840,.14,.14,'triangle'],[840,1240,.12,.12,'sine',.14]],
+ 'choice-urgent':[[880,880,.075,.11,'sine']],
  flip:[[900,240,.055,.10,'triangle']],
  'reveal-team':[[100,45,.20,.19,'triangle'],[440,660,.14,.08,'triangle']],
  roll:[[180,340,.075,.12,'triangle',0],[260,170,.075,.13,'square',.12],[150,290,.075,.12,'triangle',.24],[280,120,.085,.13,'square',.36],[160,320,.075,.12,'triangle',.48]],
