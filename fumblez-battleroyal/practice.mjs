@@ -1,3 +1,4 @@
+import {orderedPickerCards,appendPickerCategory} from './card-picker.mjs';
 import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,resultStage} from './play.mjs';
 import {practiceLesson} from './guide.mjs';
 import {createBattleView} from './battle-view.mjs';
@@ -18,7 +19,8 @@ $('pause').onclick=finish;
 function pick(kind){
  const dlg=el('dialog');dlg.className='br-card-picker';const head=el('div');head.className='br-picker-head';head.append(el('h2',kind==='machine'?'機体を選ぼう':'パイロットを選ぼう'));const close=el('button','閉じる');close.onclick=()=>dlg.close();head.append(close);
  const grid=el('div');grid.className='br-picker-grid';
- for(const c of (kind==='machine'?cards.machines:cards.pilots.filter(p=>!p.chipPrice))){const id=c.id??c.name,b=el('button');b.className='br-picker-card';b.dataset.cardId=id;b.append(artNode(kind==='machine'?{machine:id,form:1}:{pilot:id},kind),el('strong',c.name),el('small',kind==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp:c.effect));b.onclick=()=>{selected[kind]=id;drawCards();dlg.close();};grid.append(b);}
+ let previousGrade=null;
+ for(const c of orderedPickerCards(cards,kind).filter(c=>kind==='machine'||!c.chipPrice)){if(kind==='pilot'){appendPickerCategory(grid,c,previousGrade);previousGrade=c.grade;}const id=c.id??c.name,b=el('button');b.className='br-picker-card';b.dataset.cardId=id;b.append(artNode(kind==='machine'?{machine:id,form:1}:{pilot:id},kind),el('strong',c.name),el('small',kind==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp:c.effect));b.onclick=()=>{selected[kind]=id;drawCards();dlg.close();};grid.append(b);}
  dlg.append(head,grid);document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal();
 }
 function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(const k of ['machine','pilot']){const b=el('button');b.className='practice-pick';if(selected[k])b.append(artNode({machine:selected.machine,pilot:selected.pilot,form:1},k));else b.append(el('span',k==='machine'?'機体カード':'パイロットカード'));b.append(el('strong',(k==='machine'?'機体':'パイロット')+'を選ぶ'));b.onclick=()=>pick(k);wrap.append(b);}for(const id of ['practiceStart','practiceThree'])$(id).disabled=!selected.machine||!selected.pilot;}
