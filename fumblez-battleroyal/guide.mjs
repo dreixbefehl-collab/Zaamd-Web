@@ -28,11 +28,11 @@ export function practiceLessons(p,stage,me='me'){
  ];
  if(w.kind==='relocate'&&own('move')){
   const ko=p.events?.find(e=>e.kind==='ko'),victim=label(ko?.victim);
-  return [lesson('relocate','撃破した相手をスキルハント！','あなたが倒した'+victim+'を右隣に移すか選べるよ。「SKILL HUNT」をタップすると'+victim+'があなたの右隣に配置され、'+victim+'のパイロット能力も使える。「そのまま」なら位置は変わらないよ。')];
+  return [lesson('relocate','スキルハントとは？','倒した相手のパイロット能力を借りられるのがスキルハントだよ。「SKILL HUNT」を選ぶと、あなたが倒した'+victim+'が自動であなたの右隣に配置される。スキルハントしない場合は「そのまま」を選ぼう。')];
  }
  if(w.kind==='skill-hunt-showcase'&&w.showcase){
   const {killer,victim}=w.showcase;
-  return [lesson('hunt-confirmed','スキルハントの効果','スキルハントされた'+label(victim)+'のパイロットカードが横向きになった。'+label(killer)+'は自分とそのパイロット、両方の能力を使えるよ。どちらかが撃破されるとハントは解除される。')];
+  return [lesson('hunt-confirmed','スキルハントの効果',label(killer)+'は自分のパイロット能力に加えて、'+label(victim)+'のパイロット能力も使えるようになったよ。借りられているパイロットカードは横向きになる。どちらかが撃破されるとハントは解除されるよ。')];
  }
  if(w.kind!=='result')return [];
  const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');if(!roll||![roll.turn,roll.target].includes(me))return [];
