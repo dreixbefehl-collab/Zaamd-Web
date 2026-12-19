@@ -42,7 +42,7 @@ import {ARENA_SLOT_KEY} from '../arena-broadcast.mjs';
 function transactionFixture(){
  const m={id:'match',broadcastId:'broadcast',finishedAt:null,state:{window:{id:1},battle:{ring:['a','b'],winner:null}}};
  const data=new Map([['players',[{...player('a'),name:'Alice'},{...player('b'),name:'Bob'}]],['br:v1:broadcast',{id:'broadcast',matchId:'match'}],[ARENA_SLOT_KEY,{kind:'BATTLEROYAL',id:'broadcast'}],['br:v1:match:match',m]]);
- const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))};
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
  const stake=(id='a',input={seat:'seat-1',amount:20},admissionOpen=true)=>commitPredictionStake(tx,'players',id,'broadcast',input,now,{admissionOpen});
  return {data,tx,stake};
 }
