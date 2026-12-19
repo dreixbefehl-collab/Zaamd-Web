@@ -78,8 +78,7 @@ function openWindow(g,kind,now,rng){
    else fixed[id][field]=false;
   }
  }
- const cpuOnly=g.fastCpu===true&&Object.keys(options).every(id=>b.players[id].cpu);
- g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+(cpuOnly?400:SELECTION_MS)};
+ g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+SELECTION_MS};
 }
 function openShowcase(g,kind,now,duration,showcase){
  g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};
@@ -106,8 +105,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=600, ENTRY_DROP_MS=650, ENTRY_HOLD_MS=900;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,fastCpu=false}={}){
- const g={battle:newBattle(entries,cards),sequence:0,window:null,...(fastCpu?{fastCpu:true}:{})};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false}={}){
+ const g={battle:newBattle(entries,cards),sequence:0,window:null};
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }
