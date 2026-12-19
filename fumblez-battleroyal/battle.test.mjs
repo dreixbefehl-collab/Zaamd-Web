@@ -191,14 +191,45 @@ test('simultaneous INMA knockouts reset both respawn counters but not an uninvol
  for(const id of ['a','b']){assert.equal(s.players[id].hp,s.players[id].maxHp);assert.equal(s.players[id].inmaCount,0);}
  assert.equal(s.players.c.inmaCount,3);
 });
-test('borrowed INMA count belongs to the user; either Hunt endpoint knockout ends borrowed accumulation',()=>{
+test('shared INMA remains on the living card when the hunter dies, resets when the owner respawns',()=>{
  for(const defeated of ['a','c']){
   let s=newBattle([entry('a','将','bull'),entry('b','将','bull'),entry('c','将','inma')],cards);
-  s.ring=['a','b','c'];s.players.c.hunted=true;s.players.a.inmaCount=4;s.players.c.inmaCount=2;
+  s.ring=['a','b','c'];s.players.c.hunted=true;s.players.c.inmaCount=2;
   s.turn=defeated;s.players[defeated].hp=50;
   s=stanceDuel(s,'b','attack','attack',[6,6],[2]);
   assert.equal(s.phase,'relocate');assert.equal(s.players.a.inmaCount,0);
-  assert.equal(s.players.c.inmaCount,defeated==='c'?0:2);
+  assert.equal(s.players.c.inmaCount,defeated==='c'?0:4);
   assert.equal(s.players.c.hunted,false);
  }
+});
+
+test('both Hunt endpoints charge the same INMA card and either can spend it',()=>{
+ for(const attacker of ['a','c']){
+  let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','将','inma')],cards);
+  s.ring=['a','b','c'];s.players.c.hunted=true;s.turn='a';
+  s=stanceDuel(s,'c','attack','attack',[6],[6]);
+  assert.equal(s.players.c.inmaCount,2);assert.equal(s.players.a.inmaCount,0);
+  s=beginStanceDuel(s,'c',[2],[2]);assert.equal(s.players.c.inmaCount,2);
+  s.turn='c';s=stanceDuel(s,'b','attack','attack',[6,6],[2]);
+  assert.equal(s.players.c.inmaCount,4);
+  s.turn=attacker;s=stanceDuel(s,'b','attack','attack',[2],[2,3,4]);
+  const hit=s.events.find(e=>e.kind==='attack-result');
+  assert.equal(hit.attack,attacker==='a'?500:450);
+  assert.equal(s.players.c.inmaCount,0);assert.equal(s.players.a.inmaCount,0);
+ }
+});
+test('INMA shared counter caps at six and an attack blocked by DF does not spend it',()=>{
+ let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','将','inma')],cards);
+ s.ring=['a','b','c'];s.players.c.hunted=true;s.players.c.inmaCount=5;s.turn='a';
+ s=stanceDuel(s,'c','attack','attack',[6],[6]);assert.equal(s.players.c.inmaCount,6);
+ s=beginStanceDuel(s,'c',[2],[2]);s.turn='a';s.players.b.df=650;
+ s=stanceDuel(s,'b','attack','defense',[2],[2,3,4]);
+ assert.equal(s.events.find(e=>e.kind==='attack-result').damage,0);assert.equal(s.players.c.inmaCount,6);
+});
+test('two distinct INMA cards count independently and sum their bonuses when both usable',()=>{
+ let s=newBattle([entry('a','将','inma'),entry('b','博','gil'),entry('c','将','inma')],cards);
+ s.ring=['a','b','c'];s.players.c.hunted=true;s.players.a.inmaCount=1;s.players.c.inmaCount=2;s.turn='a';
+ s=stanceDuel(s,'b','attack','attack',[6],[2]);assert.equal(s.players.a.inmaCount,2);assert.equal(s.players.c.inmaCount,3);
+ s.turn='a';s=stanceDuel(s,'b','attack','attack',[2],[2,3,4]);
+ assert.equal(s.events.find(e=>e.kind==='attack-result').attack,500);assert.equal(s.players.a.inmaCount,0);assert.equal(s.players.c.inmaCount,0);
 });
