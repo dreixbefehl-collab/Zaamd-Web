@@ -124,6 +124,7 @@ function render(){
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
  if(key!==viewKey){viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=createBattleView({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
+ if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won?s.last.chips:activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
  view.render(s.match,r);
  if(activeMode==='spectate'){
   let nice=$('spectatorNice');

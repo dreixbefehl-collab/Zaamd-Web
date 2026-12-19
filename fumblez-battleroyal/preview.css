@@ -733,3 +733,21 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 /* Keep unaffected dice still throughout pilot playback. */
 #game #duel[data-stage=normal] .br-pip-die.br-die-static{animation:none;transform:none}
 #game .br-ability-hp{top:auto;bottom:19%;z-index:7}
+
+/* Longer readable ability beat: keep the source enlarged until the next event. */
+#game .art .pilot-activated{animation:br-pilot-lift var(--pilot-display-ms,2000ms) ease-out both;z-index:8;filter:drop-shadow(0 0 9px #ffe4a0)}
+@keyframes br-pilot-lift{0%{transform:translateY(0) scale(1)}15%,88%{transform:translateY(-3px) scale(1.16);filter:brightness(1.2) drop-shadow(0 0 10px #ffe4a0)}100%{transform:translateY(-2px) scale(1.12);filter:brightness(1.15) drop-shadow(0 0 8px #ffe4a0)}}
+#game #ring .fighter.br-pilot-focus{z-index:8;box-shadow:inset 0 0 10px #f7e6b780,0 0 9px #eac17e99}
+#game .br-ability-hp{background:#1b1118e8;border-block:1px solid #ff929266;padding:3px 1px;gap:2px}
+#game .br-ability-hp .br-hp-change{font-size:clamp(23px,6.5vw,39px);text-shadow:0 2px 3px #000,0 0 7px #000}
+#game .br-target-machine{animation:br-target-white-glow .48s ease-in-out infinite alternate}
+@keyframes br-target-white-glow{from{filter:brightness(1.18) drop-shadow(0 0 5px #fff)}to{filter:brightness(1.65) drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px #fff)}}
+#game #ring .fighter.br-active-target:not(.br-pilot-focus){box-shadow:inset 0 0 0 2px #fff9,inset 0 0 10px #fff4}
+#game .br-target-clash{position:absolute;inset:0;z-index:14;pointer-events:none;overflow:hidden}
+#game .br-clash-card{position:absolute;object-fit:contain;animation:br-clash-move 1s var(--clash-delay,0ms) ease-in-out both;filter:drop-shadow(0 0 6px #fff)}
+@keyframes br-clash-move{0%{transform:none;opacity:1}36%,46%{transform:translate(var(--clash-x),var(--clash-y)) scale(1.06);opacity:1}78%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+#game .br-clash-contact{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0%,#ffe2a2 25%,transparent 70%);animation:br-clash-contact 1s var(--clash-delay,0ms) ease-out both}
+@keyframes br-clash-contact{0%,32%,100%{opacity:0}40%{opacity:1}62%{opacity:0}}
+#game .br-victory-banner>.br-victory-reward{font-size:clamp(17px,5vw,24px);font-weight:800;line-height:1.3;letter-spacing:normal;color:#ffd76a;white-space:nowrap;text-shadow:none}
+@media(orientation:landscape) and (max-height:560px){#game .br-victory-banner:has(.br-victory-reward){padding:4px;gap:2px}#game .br-victory-banner>.br-victory-reward{font-size:17px}}
+@media(prefers-reduced-motion:reduce){#game .br-target-clash{display:none}#game .art .pilot-activated{animation:none;filter:brightness(1.2) drop-shadow(0 0 9px #ffe4a0)}#game .br-target-machine{animation:none;filter:brightness(1.35) drop-shadow(0 0 9px #fff)}}
