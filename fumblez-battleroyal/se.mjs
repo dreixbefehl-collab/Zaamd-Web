@@ -1,0 +1,61 @@
+// Local Web Audio effects; no downloads and no battle RNG dependency.
+export function frameSounds(frame,previous){
+ if(frame.kind==='dice'){
+  const old=previous?.kind==='dice'?previous:null;
+  const cues=[];
+  if(!old||frame.active!=null&&frame.active!==old.active)cues.push('roll');
+  else if(!frame.locked.some((row,i)=>row?.some((v,j)=>v&&!old.locked[i]?.[j]))&&frame.faces.some((row,i)=>row?.some((v,j)=>v!==old.faces[i]?.[j]&&!frame.locked[i][j])))cues.push('rattle');
+  frame.locked.forEach((row,i)=>row?.forEach((locked,j)=>{
+   if(locked&&!old?.locked[i]?.[j])cues.push(frame.faces[i][j]===1?'critical':frame.faces[i][j]===6?'fumble':'settle');
+  }));
+  return cues;
+ }
+ if(frame.kind==='impact')return ['damage'];
+ if(frame.impactPlayed)return [];
+ if(frame.kind==='finish')return [];
+ const event=frame.event;
+ if(!event)return [];
+ if(event.type==='reveal')return [event.kind==='pilot'?'reveal-team':'flip'];
+ const cues={'form-break':'form-break',form:'transform',conversion:event.to===1?'conversion-good':'conversion-bad',ability:'ability',attack:'attack',damage:'damage',heal:'heal',destroy:'destroy',reversal:'reversal'};
+ return cues[event.type]?[cues[event.type]]:[];
+}
+const patterns={
+ flip:[[900,240,.055,.10,'triangle']],
+ 'reveal-team':[[100,45,.20,.19,'triangle'],[440,660,.14,.08,'triangle']],
+ roll:[[180,340,.075,.12,'triangle',0],[260,170,.075,.13,'square',.12],[150,290,.075,.12,'triangle',.24],[280,120,.085,.13,'square',.36],[160,320,.075,.12,'triangle',.48]],
+ rattle:[[290,180,.035,.045,'triangle']],
+ settle:[[165,56,.24,.34,'triangle'],[480,120,.085,.18,'square'],[95,55,.19,.14,'sine']],
+ critical:[[180,65,.22,.30,'triangle'],[520,780,.13,.18,'triangle'],[780,1040,.20,.13,'triangle',.055]],
+ fumble:[[175,45,.28,.32,'triangle'],[270,73,.18,.16,'sawtooth'],[82,38,.20,.13,'sine',.06]],
+ 'conversion-good':[[160,55,.24,.30,'triangle'],[420,960,.18,.18,'triangle',.025],[740,1300,.22,.12,'sine',.09]],
+ 'conversion-bad':[[165,50,.25,.30,'triangle'],[570,115,.23,.17,'triangle',.025]],
+ ability:[[175,58,.25,.32,'triangle'],[380,720,.18,.18,'triangle',.025],[720,980,.20,.13,'sine',.10]],
+ attack:[[300,90,.20,.22,'sawtooth'],[95,50,.19,.18,'triangle',.06]],
+ 'form-break':[[780,90,.24,.15,'sawtooth'],[110,45,.21,.12,'triangle',.12]],
+ transform:[[125,880,.30,.14,'sawtooth'],[240,1750,.35,.11,'triangle',.12],[125,60,.26,.25,'triangle',.34],[680,1020,.24,.10,'sine',.38]],
+ damage:[[150,48,.23,.32,'triangle'],[440,90,.09,.12,'square']],
+ heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
+ destroy:[[110,28,.40,.20,'sawtooth']],
+ reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]]
+
+};
+export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
+ let ctx=null,master=null,enabled=true,foreground=true;
+ const voices=new Set();
+ function unlock(cue){
+  if(!enabled||!foreground||!Context)return;
+  try{if(!ctx){ctx=new Context();master=ctx.createGain();master.gain.value=.95;master.connect(ctx.destination);}if(ctx.state!=='running')ctx.resume().then(()=>{if(cue)play(cue);}).catch(()=>{});else if(cue)play(cue);}catch{}
+ }
+ function stop(){for(const o of voices){try{o.stop();}catch{}}voices.clear();}
+ function play(name){
+  if(!enabled||!foreground||!ctx||ctx.state!=='running')return;
+  for(const [start,end,length,volume,type,delay=0] of patterns[name]??[]){
+   if(voices.size>=16)break;
+   try{const now=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(start,now);o.frequency.exponentialRampToValueAtTime(end,now+length);g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+length);o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(now);o.stop(now+length+.01);}catch{}
+  }
+ }
+ return {unlock,play,stop,setForeground(v){foreground=!!v;if(!foreground)stop();},setEnabled(v){enabled=!!v;if(!enabled)stop();}};
+}
+
+export const battleSe=createBattleSe();
+export function mountBattleSe(){let hidden=false;const sync=()=>battleSe.setForeground(!document.hidden&&!hidden);document.addEventListener('visibilitychange',sync);window.addEventListener('pagehide',()=>{hidden=true;sync();});window.addEventListener('pageshow',()=>{hidden=false;sync();});document.addEventListener('click',()=>battleSe.unlock());sync();}
