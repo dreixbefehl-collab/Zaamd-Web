@@ -611,3 +611,8 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
  #game .fighter .br-score{grid-area:3/2;justify-self:end;font-size:13px;padding:1px 2px}
  #game .br-sp-bonus{font-size:14px}
 }
+
+/* Read SP in steady, full-size text for the first two seconds; only then charge and convert. */
+#game .br-sp-transform-value[data-state=sp]{animation:br-sp-readable 2.5s var(--stance-delay,0ms) both}
+@keyframes br-sp-readable{0%,80%{opacity:1;filter:none;transform:scale(1)}90%{filter:brightness(1.5);transform:scale(1.04)}100%{filter:brightness(2.2) blur(2px);transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){#game .br-sp-transform-value[data-state=sp]{animation:none}}
