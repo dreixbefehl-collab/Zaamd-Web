@@ -122,7 +122,7 @@ function showMenu(){battleSe.stop();music.setScene('menu');
 function render(){
  if(menu||activeMode==='prediction-intro')return;const s=current();if(!s?.match)return;
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
- if(key!==viewKey){viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=createBattleView({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',onChoose:enqueueChoice,onNext:nextMatch});}
+ if(key!==viewKey){viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=createBattleView({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
  view.render(s.match,r);
  if(activeMode==='spectate'){
