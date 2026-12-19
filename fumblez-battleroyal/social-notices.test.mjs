@@ -12,16 +12,16 @@ test('queued nice waits until selection and stance reveal finish; no loss of cho
  choose(g,'a',w.id,'stance','sp',7999);
  advanceMatch(g,8000,()=>.3);
  assert.equal(g.window.kind,'stance-showcase');assert.equal(g.battle.players.a.spUsed,false);
- advanceMatch(g,9500,()=>.3);
- assert.equal(g.window.kind,'social-notice');assert.equal(g.window.deadline,11700);
- assert.deepEqual(publicMatch(g,'b').window.options,{});assert.deepEqual(publicMatch(g,null).window.showcase,{type:'nice',seq:1,name:'Alice',at:9500});
- assert.throws(()=>choose(g,'b',g.window.id,'stance','defense',9501));
- assert.equal(socialInfo(g.social,'viewer',9500).remaining,1);assert.equal(socialInfo(g.social,'other',9500).cooldownMs,5000);
- assert.equal(advanceMatch(g,11699,()=>.3),false);advanceMatch(g,11700,()=>.3);
- assert.equal(g.window.kind,'stance-target');assert.equal(g.window.deadline,19700);
- choose(g,'b',g.window.id,'stance','defense',19699);
- assert.equal(addNice(g.social,'other',{name:'Bob'},14499),null);
- assert.ok(addNice(g.social,'other',{name:'Bob'},14500));
+ advanceMatch(g,12000,()=>.3);
+ assert.equal(g.window.kind,'social-notice');assert.equal(g.window.deadline,14200);
+ assert.deepEqual(publicMatch(g,'b').window.options,{});assert.deepEqual(publicMatch(g,null).window.showcase,{type:'nice',seq:1,name:'Alice',at:12000});
+ assert.throws(()=>choose(g,'b',g.window.id,'stance','defense',12001));
+ assert.equal(socialInfo(g.social,'viewer',12000).remaining,1);assert.equal(socialInfo(g.social,'other',12000).cooldownMs,5000);
+ assert.equal(advanceMatch(g,14199,()=>.3),false);advanceMatch(g,14200,()=>.3);
+ assert.equal(g.window.kind,'stance-target');assert.equal(g.window.deadline,22200);
+ choose(g,'b',g.window.id,'stance','defense',22199);
+ assert.equal(addNice(g.social,'other',{name:'Bob'},16999),null);
+ assert.ok(addNice(g.social,'other',{name:'Bob'},17000));
 });
 test('two nice per viewer; pending stakes are ordered and only one notice per boundary',()=>{
  const g=setup();
