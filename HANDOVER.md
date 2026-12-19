@@ -1,3 +1,5 @@
+- 2026-12-19 【最新ユーザー指摘・最優先】スクリーンショット28292/28294でBRメニューにホームへ戻る導線がない。online.htmlに右下固定44px以上の「ホームへ戻る」リンク(/rear-home、Worker実ルート確認)追加、スクロール上下どちらでも表示、連勝終了操作とは独立し保存を消さない。戦闘時はsetup非表示でリンクも隠す。online-browser.mjsに中断後リンク押下・ホーム遷移・再入場・同じ試合/HPの復元回帰を追加（ホーム画面自体はfixture）。最新候補c3d34df0e0691382cba4f66cd2589c5334e827a7 CI=[{"id":50466613920,"name":"BattleRoyal candidate regression","status":"in_progress","conclusion":null}]、未公開。main=ccc21e1d1b5e2f7b72db66296a6dd02da0f4e050。最新CI全合格確認後main非force更新、FRIEND/Pages本番確認。HP視認性・戦闘ルール・残高変更なし。
+
 - 2026-12-19 【最新修正版公開完了】main=ccc21e1d1b5e2f7b72db66296a6dd02da0f4e050、候補CI50465837765全3job成功、FRIEND50466059260 deploy/account-smoke両方成功、Pages50466059274 deploy成功を実確認。追加ユーザー指示：カードを大きく、HPは小さくしすぎない（現CSS14〜21px太字、色段階維持、余白/補助情報を優先）。旧版品質を損なわない、実機の遊び心地は未確認。残高・ルール変更なし、再配信不要。実サイト入口確認と新規不具合対応のみ。
 
 - 2026-12-19 【最新修正版main反映】候補ccc21e1d1b5e2f7b72db66296a6dd02da0f4e050 CI50465837765のbattle-royal/worker/mobile-preview全3job成功を実確認。main旧264683c3334aa33054a9ab3253153273596f675fとの比較behind0、50コミット・23ファイル、最新feature一致確認後expected_sha付き非force更新成功、main再取得一致。FRIEND/Pages本番デプロイ結果は未確認。次は本番runとaccount-smoke/公開サイトの確認のみ。再push・追加仕様変更不要。実Androidの遊び心地/音は未確認、実残高変更なし。
