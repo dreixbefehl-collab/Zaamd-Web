@@ -1,3 +1,3 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {lessons,exerciseResult} from './guide.mjs';
-test('guided choices match actual dice mechanics',()=>{for(const l of lessons){if(l.answer!==undefined){assert.equal(exerciseResult(l.kind,l.answer).ok,true);for(const x of l.options.filter(x=>x!==l.answer))assert.equal(exerciseResult(l.kind,x).ok,false);}}});
-test('manual choices all accepted',()=>{for(const x of [1,2,3])assert.equal(exerciseResult('manual',x).ok,true);});
+import test from 'node:test';import assert from 'node:assert/strict';import {practiceLesson} from './guide.mjs';
+test('guide explains live choices without questions or answers',()=>{for(const kind of ['target','stance-turn','stance-target','duel','form-turn','form-target','relocate']){const l=practiceLesson({window:{kind}});assert.ok(l.title&&l.text);assert.equal(l.options,undefined);assert.equal(l.answer,undefined);}});
+test('guide uses actual rolled faces and damage',()=>{const p={window:{kind:'result'},events:[{kind:'normal-roll',turnFaces:[1,2],targetFaces:[3]},{kind:'attack-result',attack:350,defense:100,damage:250}]};assert.equal(practiceLesson(p,'normal').key,'critical');assert.match(practiceLesson(p,'impact').text,/350.*100.*250/);assert.equal(practiceLesson(p,'rolling'),null);});
