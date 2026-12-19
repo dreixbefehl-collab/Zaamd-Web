@@ -50,7 +50,7 @@ function optionTable(g,kind){
 // Presentation timing only. Selection duration and combat rules are unchanged.
 export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, SKILL_HUNT_SHOWCASE_MS=1000;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_IMPACT_MS=1500;
-export const KO_SHOW_MS=1100, RESPAWN_SHOW_MS=1100;
+export const KO_SHOW_MS=2100, RESPAWN_SHOW_MS=1100;
 export function knockedOutIds(events){return [...new Set(events.flatMap(e=>e.kind==='ko'?[e.victim]:e.kind==='double-ko'?e.ids:[]))];}
 export function resultTail(events,players){const ids=knockedOutIds(events);return {koMs:ids.length?KO_SHOW_MS:0,respawnMs:ids.some(id=>players[id]?.hp>0)?RESPAWN_SHOW_MS:0};}
 export function resultDuration(events,impactMs=RESULT_IMPACT_MS,{koMs=0,respawnMs=0}={}){
