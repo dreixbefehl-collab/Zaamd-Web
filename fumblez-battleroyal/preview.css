@@ -119,3 +119,8 @@ body.in-battle header{display:none}
 .br-receipt-panel strong{font-size:15px;color:#ffe5a0}.br-receipt-panel button{justify-self:end;min-height:32px;padding:4px 12px}
 
 .br-receipt-panel form{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:5px;align-items:center}.br-receipt-panel form select,.br-receipt-panel form input{width:100%;min-width:0;padding:5px;font-size:12px}.br-receipt-panel form span{font-size:10px}.br-receipt-panel form button{min-height:32px;padding:4px;justify-self:stretch}
+
+/* Skill Hunt is a one-second authoritative presentation phase, not a new combat rule. */
+.br-skill-hunt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;color:#ffe4a0;background:#202633d9;border-block:1px solid #e2c588;padding:6px 12px;font-size:clamp(20px,6vw,36px);font-weight:800;letter-spacing:.035em;white-space:nowrap;text-shadow:0 0 9px #e6bb62;animation:br-hunt-in .22s ease-out both}
+@keyframes br-hunt-in{from{opacity:0;transform:translate(-50%,-50%) scale(.85)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media(prefers-reduced-motion:reduce){.br-skill-hunt{animation:none}}
