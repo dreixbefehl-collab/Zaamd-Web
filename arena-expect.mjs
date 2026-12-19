@@ -158,11 +158,12 @@ export function archiveExpectFinish(journal,state){
 // Isolated test-only transaction ledger. Each match has its own durable key;
 // unsettled liabilities are never dropped when the active slot changes.
 export const expectLedgerKey=id=>'arena-expect-ledger-v1:'+id;
+export const expectLatestKey=id=>'arena-expect-latest-v1:'+id;
 export async function commitExpectStake(tx,playerKey,players,state,actor,input,now){
  if(!state?.transactional||!actor)return fail('ineligible');
  const r=placeExpect(state,actor,input,now);if(!r.ok)return r;
  const next=players.map(p=>p.id===actor.id?r.player:p);
- await tx.put(playerKey,next);await tx.put(EXPECT_ACTIVE_KEY,r.state);await tx.put(expectLedgerKey(state.id),r.state);
+ await tx.put(playerKey,next);await tx.put(EXPECT_ACTIVE_KEY,r.state);await tx.put(expectLedgerKey(state.id),r.state);await tx.put(expectLatestKey(actor.id),state.id);
  return {ok:true,stake:r.stake,wallet:expectWallet(r.player,now)};
 }
 // Called inside the existing room/account transaction. No external effects and

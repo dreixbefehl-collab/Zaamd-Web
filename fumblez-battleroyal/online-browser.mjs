@@ -13,11 +13,11 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
  let predictionTestActive=false;
  const server=createServer(async(req,res)=>{
   try{
-   if(req.url==='/battleroyal-api'&&req.method==='POST'){
+   if(['/battleroyal-api','/arena-api'].includes(req.url)&&req.method==='POST'){
     if(!(req.headers.cookie??'').split(';').map(x=>x.trim()).includes(alias)){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'unauthorized'}));return;}
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     const body=Buffer.concat(chunks),action=JSON.parse(body.toString()).action;
-    const route=predictionTestActive&&action==='prediction'?'/__br-prediction-test':'/battleroyal-api';
+    const route=predictionTestActive&&action==='prediction'?'/__br-prediction-test':req.url;
     const r=await fetch(workerOrigin+route,{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:cookie},body});
     const data=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(data);return;
    }
@@ -89,11 +89,9 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.ok(responses.filter(x=>x.request.action==='pvp'&&x.body.kind==='match').every(x=>x.body.id===participantMatchId));
    if(testPrediction){
     await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
-    const latest=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read'&&!Object.hasOwn(r.request().postDataJSON().input,'id'));
-    await page.locator('#latestPrediction').tap();const response=await latest;assert.equal(response.status(),200,await response.text());
-    const own=await response.json();assert.equal(own.receipt.stake.amount,5);assert.equal(own.receipt.wallet.chips,45);
-    await page.waitForFunction(()=>document.querySelector('#latestPredictionResult').textContent.includes('予想済 5 CHIP'));
-    assert.equal(await page.locator('#wallet').innerText(),'45 CHIP');
+    assert.equal(await page.locator('#latestPrediction').count(),0);
+    const own=await page.evaluate(async()=>{const r=await fetch('/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'latest-receipts'})});if(!r.ok)throw Error('arena receipt '+r.status);return r.json()});
+    assert.equal(own.battleroyal.stake.amount,5);assert.equal(own.wallet.chips,45);
     await page.locator('#resume').tap();await page.waitForFunction(()=>!document.querySelector('#game').hidden&&document.querySelector('#run').textContent.includes('対人戦'));
    }
    assert.deepEqual(errors,[]);await context.close();
@@ -146,9 +144,8 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
    await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
    assert.equal(new URL(page.url()).searchParams.has('broadcast'),false);
-   const latest=await call('prediction','read',page.locator('#latestPrediction'));
-   assert.equal(latest.id,null);assert.equal(latest.receipt.accepted,false);
-   await page.waitForFunction(()=>document.querySelector('#latestPredictionResult').textContent.includes('まだ勝敗予想はありません'));
+   assert.equal(await page.locator('#latestPrediction').count(),0);
+   const latest=await page.evaluate(async()=>{const r=await fetch('/arena-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'latest-receipts'})});if(!r.ok)throw Error('arena receipt '+r.status);return r.json()});assert.equal(latest.battleroyal.accepted,false);
   }
   assert.deepEqual(errors,[]);await context.close();
   console.log('BattleRoyal real online browser: CPU-only > pause > reload > ONLINE > pause > CPU-only, same match and HP, no queue in CPU-only, no page error or scroll.');

@@ -4,6 +4,7 @@ import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
 import {livePredictionAdmission} from './fumblez-battleroyal/prediction.mjs';
+import {latestArenaReceipts} from './arena-receipts.mjs';
 import {legacySettlementStatus} from './fumblez-battleroyal/legacy-migration-audit.mjs';
 import {retryPendingPredictions} from './fumblez-battleroyal/prediction.mjs';
 import {nextBattleRoyalDue,advanceDueBattleRoyal,BR_BROADCAST_KEY,matchKey as brMatchKey} from './fumblez-battleroyal/pvp-service.mjs';
@@ -219,7 +220,7 @@ export class FriendRoom extends DurableObject {
       if(!gate.allowed){this.rearPausedUntil=gate.resetAt;return rearLimit(gate.resetAt)}
       if(input.action==='arena')return this.ctx.blockConcurrencyWhile(async()=>{
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
-        if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice','fumblez-skip','fumblez-streak','fumblez-shop'].includes(input.input.action))return json({error:'invalid_input'},400);
+        if(!input.input||!['current','intro','stake','receipt','latest-receipts','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice','fumblez-skip','fumblez-streak','fumblez-shop'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action;
         if(!legacyFumblezModeAllowed(this.env,action,input.input.mode))return json({error:'legacy_closing'},409);
         if(action==='fumblez-shop'){
@@ -266,11 +267,15 @@ export class FriendRoom extends DurableObject {
         }
         const keys=action==='fumblez-view'?['action','id','cursor']:action==='stake'?['action','id','currency','side','amount']:['intro','receipt','fumblez-nice','fumblez-skip'].includes(action)?['action','id']:['action'];
         if(Object.keys(input.input).length!==keys.length||keys.some(k=>!Object.hasOwn(input.input,k)))return json({error:'invalid_input'},400);
-        if(['stake','receipt','ranking'].includes(action)&&!expectEnabled(this.env))return json({error:'not_found'},404);
+        if(['stake','receipt','latest-receipts','ranking'].includes(action)&&!expectEnabled(this.env))return json({error:'not_found'},404);
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[];
           const actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),rearGuestToken(request),now);
           if(!actor)return {status:403,body:{error:'forbidden'}};
+          if(action==='latest-receipts'){
+            if(!session)return {status:403,body:{error:'forbidden'}};
+            return {status:200,body:await latestArenaReceipts(tx,actor,now)};
+          }
           if(action==='receipt'){
             if(!session)return {status:403,body:{error:'forbidden'}};
             const id=input.input.id;if(typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))return {status:400,body:{error:'invalid_input'}};
