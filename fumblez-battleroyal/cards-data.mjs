@@ -211,7 +211,7 @@ export const cards={
       "id": "sword",
       "name": "剣",
       "grade": "normal",
-      "effect": "ダイスロールで自分とあいこになった相手にダメージ＋50",
+      "effect": "自分と同じ個数のダイスを振った相手に50ダメージ（出目不問）",
       "sourceFile": "28185.png",
       "chipPrice": 0
     },

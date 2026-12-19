@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {isDouble,normalCritical,normalWinner,fumbleDoubleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
-test('cyclic dice count and fumble precedence',()=>{assert.equal(normalWinner([2],[2,3]),'b');assert.equal(normalWinner([2,3],[2,3,4]),'b');assert.equal(normalWinner([2,3,4],[2]),'b');assert.equal(normalWinner([6],[5,5,5]),'b');assert.equal(normalWinner([6],[6,5,5]),'a');assert.equal(normalWinner([6,1],[6,2]),'a');assert.equal(normalWinner([6,1],[1,6]),null);});
+test('cyclic dice count and fumble precedence',()=>{assert.equal(normalWinner([2],[2,3]),'b');assert.equal(normalWinner([2,3],[2,3,4]),'b');assert.equal(normalWinner([2,3,4],[2]),'b');assert.equal(normalWinner([6],[5,5,5]),'b');assert.equal(normalWinner([6],[6,5,5]),'a');assert.equal(normalWinner([6,1],[6,2]),null);assert.equal(normalWinner([6,1],[1,6]),null);});
 test('normal critical and all-six doubles',()=>{assert.equal(normalCritical([1,1,6]),100);assert.equal(isDouble([6]),false);assert.equal(fumbleDoubleDamage([6,6]),50);assert.equal(fumbleDoubleDamage([6,6,6]),100);assert.equal(fumbleDoubleDamage([6,6,1]),0);});
 test('candidate 2 exact count, signed impact and effective SP',()=>{assert.deepEqual(effectiveSpeeds({sp:1,df:150},{sp:8,df:50}),{a:1,b:10});assert.equal(extraCount(1,10),9);assert.deepEqual(candidateImpact(250,50,[6,6,6,6,6,6,1],7),{reduction:300,net:-100,damage:0,reflection:100});assert.equal(candidateImpact(250,50,[1,1],2).damage,200);assert.throws(()=>candidateImpact(250,50,[6],2));});
 
@@ -16,3 +16,5 @@ test('DF difference gives effective SP only to the lower-DF combatant',()=>{
   assert.deepEqual(effectiveSpeeds({sp:5,df:b},{sp:5,df:a}),{a:result.b,b:result.a});
  }
 });
+
+test('mutual fumble with equal dice count ties regardless of sum',()=>{for(const [a,b] of [[[6],[6]],[[6,1],[6,5]],[[6,1,2],[6,4,5]]]){assert.equal(normalWinner(a,b),null);assert.equal(normalWinner(b,a),null);}assert.equal(normalWinner([6],[6,5]),'b');assert.equal(normalWinner([1,2],[6,5]),'a');assert.equal(normalWinner([1,2],[3,4]),'a');});

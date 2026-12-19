@@ -21,6 +21,7 @@ function resultText(p,extra){
  }
  const lines=[...totals].map(([id,t])=>label(id)+' '+[t.damage?'被弾 '+t.damage:'',t.heal?'回復 '+t.heal:''].filter(Boolean).join(' / '));
  if(kos.length)lines.push(kos.join(' / '));
+ if(p.events.some(e=>e.kind==='reroll'))lines.push('双方FUMBLE！ あいこ・振り直し');
  const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push('攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
  if(extra)lines.push('追加 '+extra.faces.map(v=>symbols[v-1]).join(' ')+'　'+extra.attack+'−'+extra.reduction+'−DF'+extra.defense);
  return lines.join('\n');
@@ -58,7 +59,7 @@ function render(p,run){
   if(stage==='normal'){
    const names={arkin:'アーキン','arkin-master':'アーキン',fan:'ファン'};
    const conversions=p.events.filter(e=>e.kind==='pilot-conversion').map(e=>names[e.pilot]??'能力');
-   const winner=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':'あいこ';
+   const winner=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':p.events.some(e=>e.kind==='reroll')?'あいこ・振り直し':'あいこ';
    $('result').textContent=(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+winner;
   }
   if(stage==='extra'&&extra)$('result').textContent='追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+'\n攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense;

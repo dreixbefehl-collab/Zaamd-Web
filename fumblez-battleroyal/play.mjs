@@ -125,8 +125,11 @@ export function tickMatch(g,now,rng=Math.random){
   const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openWindow(g,'duel',now,rng);return true;
  }
  const target=g.target,a=choice(g,b.turn,'dice',rng),d=choice(g,target,'dice',rng);
- const before=publicBoard(b);
- g.battle=beginStanceDuel(b,target,rollFaces(a,rng),rollFaces(d,rng));
+ return resolveRoll(g,target,a,d,now,rng);
+}
+function resolveRoll(g,target,a,d,now,rng){
+ const before=publicBoard(g.battle);
+ g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng));
  // Give confirmed rolls/damage a separate display interval before the next choice.
  g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events),before,options:{},fixed:{},updates:{},inputs:{}};
  return true;
@@ -134,6 +137,8 @@ export function tickMatch(g,now,rng=Math.random){
 export function advanceMatch(g,now,rng=Math.random){
  if(g.window?.kind==='result'){
   if(now<g.window.deadline)return false;
+  const reroll=g.battle.events.find(e=>e.kind==='reroll');
+  if(reroll)return resolveRoll(g,reroll.target,reroll.count,reroll.count,now,rng);
   if(g.battle.winner)g.window=null;
   else if(g.battle.phase==='relocate')openWindow(g,'relocate',now,rng);
   else openTurn(g,now,rng);

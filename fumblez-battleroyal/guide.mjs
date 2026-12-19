@@ -3,7 +3,7 @@ import {normalWinner,normalCritical,fumbleDoubleDamage,effectiveSpeeds,extraCoun
 export const lessons=[
  {title:'まずは機体を選ぼう',text:'機体1枚とパイロット1枚で戦うよ。HPは耐久力、SPは速さ、DFは防御力。ダイスの個数で攻撃値が変わる。',kind:'machine'},
  {title:'ダイスで攻撃を決めよう',text:'1個は2個に負け、2個は3個に負け、3個は1個に負ける。相手が1個なら、何個振れば勝てる？',kind:'count',options:[1,2,3],answer:2},
- {title:'6が出るとFumble！',text:'通常ロールで片方だけ6を出すと、その人は負け。ダイスの個数に関係ないよ。',kind:'fumble',options:['自分','相手'],answer:'相手'},
+ {title:'6が出るとFumble！',text:'片方だけ6を出すと、その人は負け。双方に6がありダイス個数も同じなら、あいこで振り直すよ。',kind:'fumble',options:['自分','相手'],answer:'相手'},
  {title:'1が出るとCritical！',text:'通常ロールで1が出るたびに攻撃値＋50。66なら自傷50、666なら自傷100（オースの能力で無効）。',kind:'critical',options:[0,50,100],answer:100},
  {title:'カードの向きで態勢を選ぼう',text:'縦は攻撃、横は防御（攻撃−50・DF有効）、逆さはSP（SP×50攻撃増加、上限650）。SPは復活まで一度。使用すると自分のパイロットを裏返し、隣もその能力を使えない。相手の防御態勢のDFは攻撃値から引く。',kind:'extra',options:[50,100,150],answer:100},
  {title:'3秒以内にタップ！',text:'手番側が相手と態勢を選び、相手が態勢を選ぶ。その後、双方がダイスを選ぶよ。無操作でも自動で進む。',kind:'manual',options:[1,2,3]},

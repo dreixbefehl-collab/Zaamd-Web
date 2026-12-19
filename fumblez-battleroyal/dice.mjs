@@ -12,6 +12,7 @@ export function normalWinner(a,b){
  const af=a.includes(6),bf=b.includes(6);
  if(af!==bf)return af?'b':'a';
  if(a.length!==b.length)return (a.length%3+1===b.length)?'b':'a';
+ if(af&&bf)return null;
  const delta=sum(a)-sum(b);return delta===0?null:delta<0?'a':'b';
 }
 export function fumbleDoubleDamage(faces){return isDouble(faces)&&faces[0]===6?(faces.length-1)*50:0;}
