@@ -11,17 +11,18 @@ export function newBattle(entries,cards){
   const m=cards.machines.find(m=>m.name===e.machine),pilot=cards.pilots.find(p=>p.id===e.pilot);
   if(!m||!pilot)throw Error('invalid_card');
   const counts=e.counts??[3,3,3],formCounts=e.formCounts??[3,3,3],defenseCount=e.defenseCount??5;if(!Number.isInteger(defenseCount)||defenseCount<0||defenseCount>10)throw Error('invalid_defense_count');makeBag(counts,()=>0);makeBag(formCounts,()=>0);
-  return {id:e.id,machine:m.name,pilot:pilot.id,maxHp:Math.min(650,m.hp),hp:Math.min(650,m.hp),stance:'attack',stanceDeclared:false,spUsed:false,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
+  return {id:e.id,machine:m.name,pilot:pilot.id,maxHp:Math.min(650,m.hp),hp:Math.min(650,m.hp),stance:'attack',stanceDeclared:false,spUsed:false,hunted:false,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
  return {ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[]};
 }
-export function pilotIds(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');const right=borrowedPilotOwner(s.ring,id);return [id,...(right?[right]:[])].filter(owner=>!s.players[owner].spUsed).map(owner=>s.players[owner].pilot);}
+function activePilotOwners(s,id){if(!s.players[id])throw Error('unknown_player');const right=borrowedPilotOwner(s.ring,id);return [id,...(right&&s.players[right].hunted===true?[right]:[])].filter(owner=>!s.players[owner].spUsed);}
+export function pilotIds(s,id){return activePilotOwners(s,id).map(owner=>s.players[owner].pilot);}
 export function stats(s,id){const p=s.players[id];return {sp:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:p.maxHp};}
 export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||p.spUsed||!canChooseKnightForm(p.machine,p.pilot)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
 // Within each timing window: turn own, turn right, opponent own, opponent right.
 export function pilotOrder(s,a,b){
- return [a,b].flatMap((id,i)=>{const right=borrowedPilotOwner(s.ring,id);return [id,...(right?[right]:[])].filter(owner=>!s.players[owner].spUsed).map(owner=>({user:id,other:i===0?b:a,owner,pilot:s.players[owner].pilot}));});
+ return [a,b].flatMap((id,i)=>{return activePilotOwners(s,id).map(owner=>({user:id,other:i===0?b:a,owner,pilot:s.players[owner].pilot}));});
 }
 // Legacy pilot trigger uses repeated ORIGINAL faces, not an all-identical roll.
 // Keep the BattleRoyal-specific source priority and lock each converted die.
@@ -68,13 +69,13 @@ function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
  for(const p of Object.values(s.players)){
-  if(p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spUsed=true;s.events.push({kind:'sp-spent',id:p.id});}
+  if(p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spUsed=true;p.hunted=false;s.events.push({kind:'sp-spent',id:p.id});}
   p.stance='attack';p.stanceDeclared=false;
   if(p.spUsed&&p.pilot==='bull-master')p.form=1;
  }
  for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
 }
-function revive(p){Object.assign(p,respawnBasics(p.maxHp),{spUsed:false,stance:'attack',stanceDeclared:false});}
+function revive(p){Object.assign(p,respawnBasics(p.maxHp),{spUsed:false,hunted:false,stance:'attack',stanceDeclared:false});}
 function settle(s,a,b){
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
@@ -88,7 +89,7 @@ function settle(s,a,b){
 export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
- if(move){s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.events.push({kind:'relocate',killer,victim});}
+ if(move){s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
  for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
  stepTurn(s);return s;
 }
