@@ -52,14 +52,14 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    const receiptResponse=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read');
    await receipt.tap();const receiptResult=await receiptResponse;assert.equal(receiptResult.status(),200,await receiptResult.text());
    await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
-   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/予想なし/);
-   assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
+   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),testPrediction?/誰が勝つ？/:/予想なし/);
+   assert.equal(await page.locator('#spectatorPredictionForm').count(),testPrediction?1:0);
    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高.*CHIP.*EXPECT/);
    assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
    if(testPrediction){
-    predictionTestActive=true;
+    // Exercise the actual Worker policy, not the test-only bypass.
     await receipt.tap();const form=page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
     assert.equal(await form.locator('select option').count(),2);
     await form.locator('select').selectOption({index:1});await form.locator('input').fill('5');

@@ -419,3 +419,20 @@ test('nine simultaneous six-player offline matches finish, settle once, and resp
  assert.deepEqual(await tx.get('players'),after);
  console.log('Offline load fixture: 54 players, 9 six-player matches, '+alarms+' alarm batches, '+phases+' phases, 9 once-only rewards.');
 });
+
+import {livePredictionAdmission} from './prediction.mjs';
+test('live prediction is open during battle including later result phases, closes at authoritative winner before presentation finishes',async()=>{
+ const {call,data,tx}=fixture(true,livePredictionAdmission);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),bid=a.body.broadcastId,key=matchKey(a.body.id);
+ const players=await tx.get('players');players.push({id:'viewer',name:'Viewer',chips:50},{id:'late',name:'Late',chips:50});await tx.put('players',players);
+ let state=await tx.get(key);let now=10101;
+ for(let i=0;i<12&&state.state.window.kind!=='result';i++){now=state.state.window.deadline;await call('a','pvp',{mode:'read'},now);state=await tx.get(key);}
+ assert.equal(state.state.window.kind,'result');assert.equal(state.state.battle.winner,null);
+ for(const id of ['a','viewer']){assert.equal((await call(id,'prediction',{mode:'read',id:bid},now)).body.open,true);assert.equal((await call(id,'prediction',{mode:'stake',id:bid,seat:'seat-1',amount:5},now)).status,200);}
+ assert.equal((await call('a','prediction',{mode:'stake',id:bid,seat:'seat-1',amount:5},now)).body.error,'already_predicted');
+ state=await tx.get(key);state.state.battle.winner='a';await tx.put(key,state);
+ assert.equal((await call('late','prediction',{mode:'stake',id:bid,seat:'seat-1',amount:5},now)).body.error,'closed');assert.equal((await call('late','prediction',{mode:'read',id:bid},now)).status,404);
+ assert.equal(data.get('players').find(p=>p.id==='late').chips,50);
+ assert.equal((await call('a','prediction',{mode:'read',id:bid},now)).body.receipt.accepted,true);
+});

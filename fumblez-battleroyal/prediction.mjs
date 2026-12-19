@@ -170,8 +170,13 @@ export async function predictionReadRequest(tx,actor,input,now,admission=null){
  return {status:200,body:{id:input.id,open,receipt:predictionReceipt(ledger,actor,now)}};
 }
 
-// Server-only admission policy; unavailable until the final timing policy is
-// installed by the trusted Worker. Never accept the policy from request JSON.
+// User-approved: official live matches remain open to predictions until the
+// authoritative winner is determined, even during result animation or a later turn.
+// No first-roll cutoff. A finished match can still provide private receipts.
+export function livePredictionAdmission({match}){
+ return match?.finishedAt===null&&!!match.state?.window&&!match.state?.battle?.winner;
+}
+// Server-only admission policy. Never accept the policy from request JSON.
 export async function predictionStakeRequest(tx,playerKey,actor,input,now,admission){
  const bad=(status,error)=>({status,body:{error}});
  if(typeof admission!=='function'||input?.mode!=='stake'||Object.keys(input).sort().join(',')!=='amount,id,mode,seat'||!valid(input.id))return bad(400,'invalid_input');

@@ -3,6 +3,7 @@ import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
+import {livePredictionAdmission} from './fumblez-battleroyal/prediction.mjs';
 import {legacyAuditEnabled,legacyAuditRead} from './fumblez-battleroyal/legacy-migration-audit.mjs';
 import {retryPendingPredictions} from './fumblez-battleroyal/prediction.mjs';
 import {nextBattleRoyalDue,advanceDueBattleRoyal,BR_BROADCAST_KEY,matchKey as brMatchKey} from './fumblez-battleroyal/pvp-service.mjs';
@@ -207,7 +208,8 @@ export class FriendRoom extends DurableObject {
           const broadcastEnabled=this.env.BATTLEROYAL_ARENA_ENABLED==='1'&&arenaAcceptsNew(this.env)&&cap>0;
           const checkStart=broadcastEnabled&&input.action==='pvp';
           const prior=checkStart?await tx.get(ARENA_SLOT_KEY):null;
-          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled});
+          const predictionAdmission=this.env.BATTLEROYAL_PREDICTION_ENABLED==='1'?livePredictionAdmission:null;
+          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission});
           if(checkStart){const slot=await tx.get(ARENA_SLOT_KEY);if(slot?.kind==='BATTLEROYAL'&&slot.id!==prior?.id){const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.id===slot.id){const match=await tx.get(brMatchKey(broadcast.matchId));return {...response,arenaStart:{slot,match,players}};}}}
           return response;
         });

@@ -9,7 +9,7 @@ const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.j
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 config.assets={directory:'/tmp/br-worker-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
-config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',BR_LEGACY_AUDIT_ENABLED:'1',BR_LEGACY_OWNER_ID:'00000000000000000000000000000001',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
+config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',BR_LEGACY_AUDIT_ENABLED:'1',BR_LEGACY_OWNER_ID:'00000000000000000000000000000001',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
@@ -123,7 +123,7 @@ try{
  if(process.env.CHROME_BIN){
   const {checkOnlineBrowser}=await import('./online-browser.mjs');
   await good(post('/__br-broadcast-fixture',{matchId:m.body.id}));
-  const receipt=await good(req(a,'prediction',{mode:'read',id:'test-broadcast'}));assert.equal(receipt.body.receipt.accepted,false);
+  const receipt=await good(req(a,'prediction',{mode:'read',id:'test-broadcast'}));assert.equal(receipt.body.receipt.accepted,false);assert.equal(receipt.body.open,true);
   await checkOnlineBrowser({workerOrigin:base,cookie:a,participantMatchId:m.body.id,testPrediction:true});
   assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,45);
   const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
