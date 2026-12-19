@@ -51,13 +51,16 @@ export function settlePrediction(ledger,players,{winner,finishedAt,cancelled=fal
 export function predictionReceipt(ledger,player,now){
  const stake=ledger&&valid(player?.id)&&Object.hasOwn(ledger.entries,player.id)?ledger.entries[player.id]:null;
  const credit=stake?ledger.settled?.credits[player.id]:null;
- return {accepted:!!stake,...(stake?{stake:{...stake},outcome:credit?.outcome??'ACTIVE',credit:{chip:credit?.chip??0,expect:credit?.expect??0}}:{}),wallet:expectWallet(player,now)};
+ return {accepted:!!stake,...(stake?{stake:{...stake},outcome:credit?.outcome??(ledger.finish?'PENDING':'ACTIVE'),credit:{chip:credit?.chip??0,expect:credit?.expect??0}}:{}),wallet:expectWallet(player,now)};
 }
 
 // Transaction adapters, deliberately not routed until admission policy,
 // account removal and finished-receipt lifecycle have been integrated.
 // Caller MUST run inside one authoritative durable-storage transaction.
 export const predictionKey=id=>'br:v1:prediction:'+id;
+export const PREDICTION_PENDING_KEY='br:v1:prediction-pending';
+const RETRY_AT_KEY='br:v1:prediction-retry-at';
+async function addPending(tx,id){const ids=await tx.get(PREDICTION_PENDING_KEY)??[];if(!ids.includes(id))await tx.put(PREDICTION_PENDING_KEY,[...ids,id]);}
 export async function commitPredictionStake(tx,playerKey,actorId,broadcastId,input,now,{admissionOpen=false}={}){
  if(!admissionOpen||!valid(actorId)||!valid(broadcastId))return fail('closed');
  const reservation=await tx.get('br:v1:broadcast'),slot=await tx.get(ARENA_SLOT_KEY);
@@ -91,8 +94,34 @@ export async function settleMatchPrediction(tx,playerKey,matchId){
  if(!r.ok){
   // Keep authoritative terminal evidence independently of match cleanup.
   await tx.put(key,{...ledger,finish:{winner:m.state.battle.winner,finishedAt:m.finishedAt},pendingReason:r.error});
+  await addPending(tx,m.broadcastId);
   return {...r,finishRecorded:true};
  }
  if(!r.alreadySettled){const next={...r.ledger};delete next.pendingReason;await tx.put(playerKey,r.players);await tx.put(key,next);}
  return {ok:true,alreadySettled:!!r.alreadySettled};
+}
+
+// Retry at most two durable debts per invocation, no new alarm or polling.
+// Call inside an existing account transaction. Unresolved entries rotate.
+export async function retryPendingPredictions(tx,playerKey,now){
+ if(!integer(now))throw Error('invalid_retry_time');
+ const ids=await tx.get(PREDICTION_PENDING_KEY)??[];
+ if(!ids.length)return 0;
+ const prior=await tx.get(RETRY_AT_KEY);
+ if(integer(prior)&&now-prior<60000)return 0;
+ await tx.put(RETRY_AT_KEY,now);
+ const batch=ids.slice(0,2),remaining=ids.slice(2);
+ let players=await tx.get(playerKey)??[],settled=0;
+ for(const id of batch){
+  const key=predictionKey(id),ledger=await tx.get(key);
+  if(!ledger?.finish){remaining.push(id);continue;}
+  if(ledger.settled)continue;
+  const r=settlePrediction(ledger,players,ledger.finish);
+  if(!r.ok){remaining.push(id);if(ledger.pendingReason!==r.error)await tx.put(key,{...ledger,pendingReason:r.error});continue;}
+  const next={...r.ledger};delete next.pendingReason;
+  players=r.players;await tx.put(key,next);settled++;
+ }
+ if(settled)await tx.put(playerKey,players);
+ if(JSON.stringify(ids)!==JSON.stringify(remaining))await tx.put(PREDICTION_PENDING_KEY,remaining);
+ return settled;
 }
