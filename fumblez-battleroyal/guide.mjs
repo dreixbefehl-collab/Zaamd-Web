@@ -21,9 +21,9 @@ export function practiceLessons(p,stage,me='me'){
  }
  if((w.kind==='form-turn'||w.kind==='form-target'||w.kind==='form')&&own('form'))return [lesson('form-turn','騎の変形を選ぼう！','騎は青いブルの能力が有効なときに変形できる。壱式はダイス3個、弐式は1個、参式は2個の基本攻撃値が一番高い。ボタンの攻撃値を見て形態を選ぼう。')];
  if(w.kind==='duel'&&own('dice'))return [
-  lesson('duel','ダイスでどちらが攻撃するか決めよう！','戦う2人がダイスを振り、勝った人が相手に攻撃するよ。攻撃を仕掛けられた側も、ダイスで勝てば反撃できる。'),
-  lesson('dice-attack','ダイスの個数と攻撃値','機体カードには、ダイス1個・2個・3個それぞれの基本攻撃値が書いてある。ダイスで勝つと、自分が振った個数に対応する攻撃値で攻撃するよ。'),
-  lesson('dice-match','ダイスの個数で勝敗が変わる！','1個は3個に勝ち、3個は2個に勝ち、2個は1個に勝つ。相手が何個振るかを予想して選ぼう。ただし、6が出たときは別の判定になる。')
+  lesson('duel','ダイスでどちらが攻撃するか決めよう！','あなたと相手が、それぞれ1〜3個のダイスを振るよ。振った個数と出目によって、どちらの機体が相手を攻撃するかが決まる。攻撃を仕掛けられた側が反撃することもあるよ。'),
+  lesson('dice-attack','ダイスの個数と攻撃値','機体カードには、ダイス1個・2個・3個それぞれの基本攻撃値が書いてある。あなたが攻撃する側に決まったら、あなたが振った個数に対応する攻撃値を使うよ。'),
+  lesson('dice-match','何個振ると攻撃できる？','あなたが1個、相手が3個を振った場合、攻撃するのはあなた。3個と2個なら3個の側、2個と1個なら2個の側が攻撃するよ。ただし、片方だけ6が出た場合は、6を出していない側が攻撃する。')
  ];
  if(w.kind==='relocate'&&own('move')){
   const ko=p.events?.find(e=>e.kind==='ko'),victim=label(ko?.victim);
@@ -38,14 +38,14 @@ export function practiceLessons(p,stage,me='me'){
  if(stage==='normal'){
   const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),one=a.includes(1)||b.includes(1),out=[];
   const winner=roll.winner??null,win=winner?label(winner):null;
-  if(sixA!==sixB)out.push(lesson('fumble','Fumble（ファンブル）！',label(sixA?roll.turn:roll.target)+'のダイスに6が出たので、6を出していない'+label(sixA?roll.target:roll.turn)+'がダイス勝利。片方だけ6が出ると、個数に関係なくその人が負けるよ。'));
+  if(sixA!==sixB)out.push(lesson('fumble','Fumble（ファンブル）！',label(sixA?roll.turn:roll.target)+'のダイスに6が出たので、6を出していない'+label(sixA?roll.target:roll.turn)+'が通常攻撃をする側に決まった。片方だけ6が出たら、個数に関係なく6を出していない側が攻撃するよ。'));
   else if(sixA&&sixB)out.push(lesson('both-fumble','2人ともFumble！','2人とも6を出したときは、ダイスの個数と出目の合計で勝敗を決めるよ。'));
   if(sixA===sixB){
-   if(a.length!==b.length)out.push(lesson('count-result','ダイスの個数で勝敗が決まった！',label(roll.turn)+'は'+a.length+'個、'+label(roll.target)+'は'+b.length+'個。'+(win?win+'が個数の相性でダイス勝利。':'個数の相性で勝つ側が決まるよ。')));
+   if(a.length!==b.length)out.push(lesson('count-result','ダイスの個数で攻撃する側が決まった！',label(roll.turn)+'は'+a.length+'個、'+label(roll.target)+'は'+b.length+'個。'+(win?win+'が攻撃する側に決まった。':'個数の組み合わせで攻撃する側が決まるよ。')));
    else if(sum(a)===sum(b))out.push(lesson('tie','あいこ！','2人ともダイス'+a.length+'個で、出目の合計も'+sum(a)+'。撃破された機体がなければ、同じ相手とダイスの個数を選び直して振り直すよ。'));
-   else out.push(lesson('same-count','同じ個数のダイスで勝負！',label(roll.turn)+'の合計は'+sum(a)+'、'+label(roll.target)+'の合計は'+sum(b)+'。同じ個数のときは、出目の合計が小さい'+label(sum(a)<sum(b)?roll.turn:roll.target)+'が勝つよ。'));
+   else out.push(lesson('same-count','同じ個数のダイスで勝負！',label(roll.turn)+'の合計は'+sum(a)+'、'+label(roll.target)+'の合計は'+sum(b)+'。同じ個数のときは、出目の合計が小さい'+label(sum(a)<sum(b)?roll.turn:roll.target)+'が攻撃する側に決まるよ。'));
   }
-  if(one)out.push(lesson('critical','Critical（クリティカル）！','ダイスの出目が1なら、勝って攻撃するときに1の数×50が攻撃値に加わるよ。'));
+  if(one)out.push(lesson('critical','Critical（クリティカル）！','攻撃する機体のダイスに1が出ていると、1が1個につき攻撃値が50増えるよ。'));
   return out;
  }
  if(stage==='impact'){
