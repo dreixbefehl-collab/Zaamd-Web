@@ -440,3 +440,16 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
  #game .fighter .br-fighter-meta .stats{font-size:8px}
  #game .fighter .br-hp-value{font-size:14px}
 }
+
+/* Role is the outer green/red frame; mode is the independent inner frame. */
+#game [data-stance=attack]{--stance-color:#a12632}
+#game [data-stance=defense]{--stance-color:#2453a8}
+#game [data-stance=sp]{--stance-color:#d4a300}
+#game .fighter[data-stance]::after{content:"";position:absolute;inset:3px;border:3px solid var(--stance-color);border-radius:4px;pointer-events:none;z-index:3}
+#game #choices .stance-choice[data-stance]{box-shadow:inset 0 0 0 3px var(--stance-color)}
+#game .stance-showcase[data-stance]{box-shadow:inset 0 0 0 4px var(--stance-color)}
+/* Keep rotated cards entirely within the allotted seat, even on short screens. */
+#game .art.br-machine-sideways>img:nth-child(2){left:72%;top:52%;right:auto;bottom:auto;translate:-50% -50%;width:min(46cqw,70cqh);height:min(76cqh,65cqw);transform:rotate(7deg)}
+#game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:nth-child(2){left:28%;right:auto;transform:rotate(-7deg)}
+#game .art.br-machine-sideways>img:first-child{width:min(76cqh,50cqw);height:min(100cqh,70cqw)}
+#game #ring[data-size="2"] .art.br-machine-sideways>img:first-child{width:min(76cqh,50cqw);height:min(100cqh,70cqw)}
