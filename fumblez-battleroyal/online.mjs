@@ -1,3 +1,4 @@
+import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker} from './card-picker.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
 import {setGuideArt} from './guide.mjs';
@@ -35,8 +36,8 @@ fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x
 function alloc(id){for(let i=1;i<=3;i++){const label=node('label',String(i)+'個');if(id==='forms')label.textContent=['壱式','弐式','参式'][i-1];const input=node('input');input.type='number';input.min=0;input.max=9;input.value=3;input.inputMode='numeric';label.append(input);$(id).append(label);}}
 alloc('alloc');alloc('forms');
 const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
-const picker=mountCardPicker({cards,artNode,owned:()=>owned}),music=mountBattleRoyalMusic();
-function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=!pilot.chipPrice||owned.includes(pilot.id)||!authenticated;}
+const picker=mountCardPicker({cards,artNode,owned:()=>owned,balance:()=>chips,canExchange:()=>authenticated&&!working,onExchange:async id=>{if(!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
+function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=true;}
 $('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(()=>{$('assetStatus').textContent='画像を読み込めません。再読み込みしてください。';});
 
 let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false,pauseRequested=false;
@@ -116,7 +117,7 @@ function clearWatch(){
 function showBattle(mode){music.setScene('battle');
  activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':'メニュー';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
 }
-function showMenu(){music.setScene('menu');
+function showMenu(){battleSe.stop();music.setScene('menu');
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 function render(){
@@ -243,7 +244,7 @@ $('watchOwn').onclick=()=>void perform(async()=>{
 });
 $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.match)showBattle('pvp');return r;});
 $('end').onclick=()=>{if(confirm('この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
-$('buy').onclick=()=>{const id=$('pilot').value;if(confirm('50 CHIPで交換しますか？'))void perform(async()=>{const r=await cpu.request('shop',{mode:'exchange',card:id});if(r.ok)await refreshWallet();return r;});};
+
 syncMenu();
 await perform(async()=>{
  const r=await refreshWallet();if(!r.ok)return r;
