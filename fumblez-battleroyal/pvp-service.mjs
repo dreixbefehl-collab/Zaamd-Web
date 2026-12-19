@@ -11,6 +11,8 @@ export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
 const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
 export const QUEUE_LEASE_MS=20000;
+// Provisional retention for already settled, unacknowledged results.
+export const FINISHED_RETENTION_MS=24*60*60*1000;
 const emptyQueue=()=>({lobby:newLobby(),drafts:{},seen:{}});
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 function validDraft(d,cards,allowed){
@@ -46,8 +48,17 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  }
  await launch();
  let mid=await tx.get(memberKey(id));
+ let match=mid?await tx.get(matchKey(mid)):null;
+ // Only expire a finished match whose reward transaction has already settled.
+ // On re-entry release all remaining memberships of that exact match, never
+ // a newer match or an active CPU run. No scan or background polling needed.
+ if(mid&&match?.reward&&Number.isSafeInteger(match.finishedAt)&&
+    !match.state.window&&match.state.battle.winner&&
+    now-match.finishedAt>=FINISHED_RETENTION_MS&&match.state.battle.ring.includes(id)){
+  for(const pid of match.state.battle.ring)if(await tx.get(memberKey(pid))===mid)await tx.delete(memberKey(pid));
+  await tx.delete(matchKey(mid));mid=null;match=null;
+ }
  if(mid){
-  const match=await tx.get(matchKey(mid));
   if(!match||!match.state.battle.ring.includes(id))throw Error('membership_corrupt');
   if(['choose','ack'].includes(mode)&&input.matchId!==mid)return bad(409,'match_changed');
   // Resolve at most one expired phase per request, ensuring time for the next one.
