@@ -1,3 +1,5 @@
+- 2026-12-19 20:50 JST 【騎変形選択CI合格・main反映】候補398bee6ac975e3c84d6e24df8027dd6628b9b0c7 CI50483583113 worker/mobile-preview/battle-royal全成功を実確認。旧main6483eee0からbehind0/ahead4、変更4ファイル、指定ダイス修正からbehind0。両HEAD再取得後expected_sha付き非force更新成功、main再取得一致。FRIEND/Pages/account-smokeは未確認、再push不要。前版SP/DF配信成功確認。公開サイト直接アクセス不可、実Android・実負荷未確認。残高変更なし。
+
 - 2026-12-19 【騎変形選択・攻撃値表示】ユーザー確定。壱式/弐式/参式ボタンに基本攻撃値1/2/3個を3行表示、最高350のみ金色。戦闘の共通KNIGHT_FORM_ATTACKSを参照、壱250/300/350、弐350/300/250、参250/350/300。ダイス欄と選択欄を使いタップ面積確保、手番/非手番双方・振り直しにも適用。ルール/時間/残高変更なし。4画面×2〜6人の表示値・金色・はみ出し回帰追加。候補398bee6ac975e3c84d6e24df8027dd6628b9b0c7 CI=[{"id":50483583113,"status":"in_progress","conclusion":null}]、未公開。全検査合格後main非force更新、FRIEND/Pages/account-smoke確認。実機未確認。main6483eee0公開済み。
 
 - 2026-12-19 【SP/DF本番公開完了】main=6483eee0cffaaafa99241b355fce93f8bcf83569、候補CI50482545608全3job成功、FRIEND配信50482804288 deploy/account-smoke両成功、Pages50482804262成功確認。SP4秒・DF数値演出公開完了。Android実機で新SP/DFは未確認、攻撃演出は前公開でユーザー好評。騎の形態選択は文字のみ、攻撃値の視認性についてユーザー相談（変更確定ではない）。
