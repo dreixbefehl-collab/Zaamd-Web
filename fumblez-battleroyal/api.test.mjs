@@ -85,7 +85,7 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  const resumed=await call('a','cpu',{mode:'resume'},21000);
  assert.equal(resumed.body.matchId,mid);
  assert.equal(resumed.body.match.window.id,w.id);
- assert.equal(resumed.body.match.window.deadline,23600);
+ assert.equal(resumed.body.match.window.deadline,25600);
  assert.equal(resumed.body.match.window.submitted.stance,'defense');
  assert.deepEqual(resumed.body.match.players,paused.body.match.players);
  assert.equal(resumed.body.paused,false);
@@ -190,7 +190,7 @@ test('PvP reconnect processes at most one expired window and grants full next se
  const other=await call('a','pvp',{mode:'read'},late+1);
  assert.equal(other.body.match.window.id,r.body.match.window.id);
  const defender=await call('b','pvp',{mode:'read'},late+1500);
- assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+4500);
+ assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+6500);
  assert.deepEqual(defender.body.match.window.options.stance,['attack','defense','sp']);
  assert.equal(data.get('players')[0].chips,100);
 });
