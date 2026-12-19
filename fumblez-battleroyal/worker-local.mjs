@@ -68,6 +68,7 @@ export default {async fetch(request,env){
  if(path==='/__br-audit-disabled')return worker.fetch(new Request(new URL('/battleroyal-migration-audit',request.url),request),{...env,BR_LEGACY_AUDIT_ENABLED:'0'});
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url)),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}
+ if(path==='/__br-old-cutover')return worker.fetch(new Request(new URL('/fumblez?guide=party',request.url)),{...env,FUMBLEZ_RELEASE_ENABLED:'0',BATTLEROYAL_HOME_ENABLED:'1'});
  if(path==='/__br-disabled')return worker.fetch(new Request(new URL('/battleroyal-api',request.url),{method:'POST'}),{...env,BATTLEROYAL_ENABLED:'0'});
  return worker.fetch(request,env);
 }};`);
@@ -87,6 +88,9 @@ try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}await pause(1000);}
  assert.ok(ready,'local worker not ready');
  assert.equal((await post('/__br-disabled',{})).status,404);
+ const legacyPage=await fetch(base+'/fumblez');assert.equal(legacyPage.status,200);assert.match(await legacyPage.text(),/id="legacyClosingNotice"/);
+ const legacyWatch=await fetch(base+'/fumblez-watch');assert.equal(legacyWatch.status,200);assert.doesNotMatch(await legacyWatch.text(),/id="legacyClosingNotice"/);
+ const cutover=await fetch(base+'/__br-old-cutover',{redirect:'manual'});assert.equal(cutover.status,302);assert.equal(cutover.headers.get('location'),base+'/battleroyal');assert.equal(cutover.headers.get('cache-control'),'no-store');
  for(const mode of ['off','legacy','new']){const res=await fetch(base+'/__br-home-'+mode);assert.equal(res.status,200);const html=await res.text();assert.equal(html.includes('id="battleRoyalEntrance"'),mode==='new');assert.equal(html.includes('id="fumblezEntrance"'),mode==='legacy');if(mode==='new')assert.ok(html.includes(base+'/battleroyal'));}
  const entryPage=await fetch(base+'/battleroyal');assert.equal(entryPage.status,200);assert.match(await entryPage.text(),/id="watchOwn"/);
  const client=await fetch(base+'/battleroyal/online.mjs');assert.equal(client.status,200);assert.match(await client.text(),/createRemoteBattle/);
