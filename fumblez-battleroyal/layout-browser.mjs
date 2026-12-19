@@ -91,6 +91,8 @@ try{
      assert.equal(await page.locator('#ring .inma-counter').innerText(),'3/6');
     }
     if(['target','target-showcase','stance-turn','duel'].includes(phase)){assert.equal(await page.locator('#ring .br-turn-machine').count(),1);assert.equal(await page.locator('#ring .br-combat-banner').count(),1);}
+    if(phase==='duel'){const dice=await page.locator('#choices .br-pip-die').evaluateAll(es=>es.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,pips:e.children.length})));assert.equal(dice.length,6);assert.ok(dice.every(d=>d.w>=25&&d.h>=25&&d.pips>=1&&d.pips<=6),JSON.stringify(dice));}
+    if(phase==='result'){assert.equal(await page.locator('#duel .br-pip-die').count(),6);assert.equal(await page.locator('#duel .br-critical').count(),1);assert.equal(await page.locator('#duel .br-fumble').count(),1);}
     if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
     if(phase.startsWith('transform')){const lifted=page.locator('#ring .pilot-activated');assert.equal(await lifted.count(),1);assert.equal(await page.locator('#ring .fighter.me .pilot-activated').count(),phase==='transform-borrowed'?0:1);assert.equal(await lifted.evaluate(e=>e.classList.contains('hunted-pilot')),phase==='transform-borrowed');await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
@@ -134,6 +136,9 @@ try{
         const view=createBattleView({root:host,playerId:self,clock:()=>Date.now(),artNode:()=>document.createElement('img'),playerName:id=>id});
         const snapshot=publicMatch(match,self);
         view.render(snapshot,{size:ring.length,wins:0});
+        const seatMap=()=>[...host.querySelectorAll('#ring .fighter')].map(e=>[e.querySelector('.fighter-profile-name').textContent,e.style.gridRow,e.style.gridColumn]);
+        const originalSeats=seatMap();
+        if(phase==='hunt-active'){for(const turn of ring){view.render({...snapshot,turn},{size:ring.length,wins:0});if(JSON.stringify(seatMap())!==JSON.stringify(originalSeats))throw Error('seat changed during turn');}view.render(snapshot,{size:ring.length,wins:0});}
         const fighters=[...host.querySelectorAll('#ring .fighter')];
         out.push({self,seats:fighters.map(el=>({name:el.querySelector('.fighter-profile-name').textContent,row:Number(el.style.gridRow),col:Number(el.style.gridColumn),machine:getComputedStyle(el.querySelector('.art>img')).transform,pilot:getComputedStyle(el.querySelector('.art>img:nth-child(2),.hunted-pilot img')).transform,seat:getComputedStyle(el).transform,order:getComputedStyle(el.querySelector('.art')).flexDirection})),own:fighters.filter(el=>el.classList.contains('me')).map(el=>el.querySelector('.fighter-profile-name').textContent)});
        }
