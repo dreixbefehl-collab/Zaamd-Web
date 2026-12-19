@@ -50,7 +50,7 @@ export function mountGuide({container,openButton,onClose=()=>{}}){
   container.append(feedback);
   const back=el('button','戻る');back.disabled=index===0;back.onclick=()=>{index--;draw();};controls.append(back,next);
   next.onclick=()=>{if(!passed)return;if(index===lessons.length-1){closeGuide();}else{index++;draw();}};
-  const close=el('button','ガイドを閉じる');close.onclick=closeGuide;controls.append(close);container.append(controls);window.scrollTo(0,0);
+  const close=el('button','ガイドを閉じる');close.onclick=closeGuide;controls.append(close);container.append(controls);if(l.kind==='end'&&location.pathname.includes('/battleroyal/')){const link=el('a','ガイド付き練習戦へ！','practice-link');link.href='./practice.html';container.append(link);}window.scrollTo(0,0);
  }
  openButton.onclick=()=>{index=0;if(setup)setup.hidden=true;container.hidden=false;document.body.classList.add('in-guide');draw();window.scrollTo(0,0);};
 }
