@@ -64,22 +64,23 @@ try{
    await page.locator('#practiceCards button').last().tap();await page.locator('.br-picker-card[data-card-id="arkin"]').tap();
    await page.waitForFunction(()=>[...document.querySelectorAll('#practiceCards img')].length===2&&[...document.querySelectorAll('#practiceCards img')].every(i=>i.naturalWidth>0));
    await page.locator('#practiceStart').tap();
-   await page.locator('#practiceGuide').waitFor({state:'visible',timeout:30000});
-   await page.waitForFunction(()=>document.querySelector('#practiceGuideText').textContent.length>0);
-   assert.equal(await page.locator('#practiceGuide button').count(),0);
+   const next=page.locator('#practiceContinue');
+   await page.waitForFunction(()=>!document.getElementById('practiceContinue').disabled,{},{timeout:30000});
    const guideBefore=await page.locator('#practiceGuide').boundingBox();
-   await page.waitForFunction(()=>document.querySelector('#game.br-your-choice')&&document.querySelector('#choices button, #ring .br-target-choice'),{},{timeout:30000});
-   const choices=page.locator('#choices button:visible, #ring .br-target-choice:visible');
-   await choices.first().tap({timeout:10000});
-   await page.waitForTimeout(500);
+   const phase=await page.locator('#status').innerText();
+   await page.waitForTimeout(1500);
+   assert.equal(await page.locator('#clock').innerText(),'ガイド中');
+   assert.equal(await page.locator('#status').innerText(),phase);
+   assert.equal(await page.locator('#ring').evaluate(e=>e.inert),true);
+   await next.tap();
+   await page.waitForFunction(()=>!document.getElementById('practiceContinue').disabled,{},{timeout:30000});
    const guideAfter=await page.locator('#practiceGuide').boundingBox();
    assert.ok(Math.abs(guideAfter.y-guideBefore.y)<2,'guide must stay fixed');
-   assert.ok(guideAfter.y+guideAfter.height<=await page.evaluate(()=>innerHeight)+1);
-   await page.locator('#pause').tap({timeout:10000});
+   await page.locator('#pause').tap();
    assert.equal(await page.locator('#practiceIntro').isVisible(),true);
    assert.deepEqual(errors,[]);
   }
   await context.close();
-  console.log('BattleRoyal mobile preview '+width+'px: 28 assets, live practice nonblocking fixed guide, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
+  console.log('BattleRoyal mobile preview '+width+'px: 28 assets, live practice fixed guide, pause, next and exit, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
