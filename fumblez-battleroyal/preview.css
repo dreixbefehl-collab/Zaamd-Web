@@ -636,10 +636,10 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game #practiceContinue:disabled{visibility:hidden}
 @media(orientation:landscape){body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr) 54px}#game #practiceGuide{grid-row:4}#practiceGuideText{font-size:12px}}
 
-/* Battle frames: role colors only. Mode is shown by the card orientation and text. */
+/* Battle frames: only the turn player's green outline. */
 #game .fighter[data-stance]::after{display:none}
 #game .fighter.br-active-turn{border-color:#74d397;background:#22212b;box-shadow:none}
-#game .fighter.br-active-target{border-color:#e27a80;background:#22212b;box-shadow:none}
+#game .fighter.br-active-target{border-color:#69636a;background:#22212b;box-shadow:none}
 #game .opening-ring .fighter{border-color:#69636a;box-shadow:none}
 #game #choices .stance-choice[data-stance]{border-color:#88838b!important;box-shadow:none}
 #game #choices .stance-choice.selected{border-color:#f1eee7!important;box-shadow:none}
@@ -658,3 +658,15 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 @keyframes br-guide-attention{0%,100%{box-shadow:0 0 8px #ffffff55}50%{box-shadow:0 0 13px #ffffffcc}}
 @media(orientation:landscape){body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr) 54px}#game #practiceGuide[data-paused="true"] #practiceGuideText{font-size:13px}}
 @media(prefers-reduced-motion:reduce){#game #practiceGuide[data-paused="true"]{animation:none}}
+
+/* Single green role accent. Selection and results retain text and motion. */
+#game #ring .fighter{border-color:#69636a;box-shadow:none;outline:none}
+#game #ring .fighter.br-active-turn{border-color:#74d397}
+#game #ring .fighter.br-target-choice{outline:1px solid #b5b2b9;outline-offset:-3px}
+#game #ring .fighter.br-target-selected{outline:1px solid #e4e1e7;outline-offset:-3px}
+#game .br-active-target .br-role-tag{background:#57545e;color:#fff}
+#game #choices .br-dice-choice{border-color:#88838b!important}
+#game #duel .dice-side{border-color:#69636a;box-shadow:none}
+#game #duel .dice-side.green{border-color:#74d397}
+#game #duel[data-stage=normal] .dice-side[data-outcome=win]{border-color:#b5b2b9;box-shadow:none}
+#game #duel[data-stage=normal] .dice-side.green[data-outcome=win]{border-color:#74d397}

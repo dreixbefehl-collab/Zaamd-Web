@@ -82,6 +82,7 @@ try{
    await next.tap();
    await page.waitForFunction(()=>!document.getElementById('practiceContinue').disabled,{},{timeout:30000});
    const guideAfter=await page.locator('#practiceGuide').boundingBox();
+   assert.ok(await page.locator('#ring .fighter').evaluateAll(es=>es.every(e=>getComputedStyle(e).borderTopColor===(e.classList.contains('br-active-turn')?'rgb(116, 211, 151)':'rgb(105, 99, 106)'))));
    assert.ok(Math.abs(guideAfter.y-guideBefore.y)<2,'guide must stay fixed');
    await page.locator('#pause').tap();
    assert.equal(await page.locator('#practiceIntro').isVisible(),true);
