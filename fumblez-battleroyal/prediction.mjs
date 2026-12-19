@@ -88,7 +88,11 @@ export async function settleMatchPrediction(tx,playerKey,matchId){
  const key=predictionKey(m.broadcastId),ledger=await tx.get(key);
  if(!ledger)return {ok:true,noPrediction:true};
  const players=await tx.get(playerKey)??[],r=settlePrediction(ledger,players,{winner:m.state.battle.winner,finishedAt:m.finishedAt});
- if(!r.ok)return r;
- if(!r.alreadySettled){await tx.put(playerKey,r.players);await tx.put(key,r.ledger);}
+ if(!r.ok){
+  // Keep authoritative terminal evidence independently of match cleanup.
+  await tx.put(key,{...ledger,finish:{winner:m.state.battle.winner,finishedAt:m.finishedAt},pendingReason:r.error});
+  return {...r,finishRecorded:true};
+ }
+ if(!r.alreadySettled){const next={...r.ledger};delete next.pendingReason;await tx.put(playerKey,r.players);await tx.put(key,next);}
  return {ok:true,alreadySettled:!!r.alreadySettled};
 }
