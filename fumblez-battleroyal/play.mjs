@@ -56,7 +56,7 @@ export function resultDuration(events,impactMs=RESULT_IMPACT_MS){
 export function resultStage(events,deadline,now,impactMs=RESULT_IMPACT_MS){
  const remaining=deadline-now;
  if(remaining<=impactMs)return 'impact';
- if(remaining<=RESULT_IMPACT_MS+RESULT_NORMAL_MS)return 'normal';
+ if(remaining<=impactMs+RESULT_NORMAL_MS)return 'normal';
  return 'rolling';
 }
 function publicBoard(b){
