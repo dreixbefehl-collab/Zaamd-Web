@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newPrediction,placePrediction,settlePrediction,predictionReceipt,predictionKey,commitPredictionStake,settleMatchPrediction,retryPendingPredictions,PREDICTION_PENDING_KEY} from './prediction.mjs';
+import {newPrediction,placePrediction,settlePrediction,predictionReceipt,predictionKey,commitPredictionStake,settleMatchPrediction,retryPendingPredictions,PREDICTION_PENDING_KEY,markDeletedPredictionAccount} from './prediction.mjs';
 import {expectWallet} from '../arena-expect.mjs';
 const now=1000,player=(id,chips=100,expect=0)=>({id,chips,expect});
 test('two to six public seats are stable; own match predictions are allowed; no private account ids in receipts',()=>{
@@ -98,4 +98,17 @@ test('retry is throttled and rotates unresolved records instead of starving late
  assert.equal(await retryPendingPredictions(tx,'players',now+60002),1);
  assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[0].expect,1);
  assert.deepEqual(data.get(PREDICTION_PENDING_KEY),['y','x']);
+});
+
+test('confirmed deletion marks only affected unsettled active or pending stakes',async()=>{
+ const {data,tx,stake}=transactionFixture();await stake('a');await stake('b');
+ const active=data.get(predictionKey('broadcast'));
+ const old={...active,id:'old',finish:{winner:'a',finishedAt:now+1},pendingReason:'missing_account'};
+ data.set(predictionKey('old'),old);data.set(PREDICTION_PENDING_KEY,['old']);
+ await markDeletedPredictionAccount(tx,'a');await markDeletedPredictionAccount(tx,'a');await markDeletedPredictionAccount(tx,'unknown');
+ for(const id of ['broadcast','old'])assert.deepEqual(data.get(predictionKey(id)).deletedAccounts,['a']);
+ data.set('players',data.get('players').filter(p=>p.id!=='a'));
+ assert.equal(await retryPendingPredictions(tx,'players',now+2),1);
+ assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[0].expect,20);
+ assert.equal(data.get(predictionKey('old')).settled.credits.a,undefined);
 });
