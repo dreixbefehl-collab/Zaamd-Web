@@ -2,11 +2,33 @@
 import {resultStage,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,openingDuration} from './play.mjs';
 import {neighbours} from './core.mjs';
 import {seatPositions,diceLayout} from './layout.mjs';
-export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,onChoose=()=>{},onNext=()=>{}}){
+export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,onChoose=()=>{},onNext=()=>{}}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const displayName=id=>id===playerId?'YOU':String(playerName(id)??'PLAYER').slice(0,8);
- let lastKey='';
+ let lastKey='',lastNotice=0;
+ const profileName=id=>String(playerName(id)??'PLAYER').slice(0,8);
+ function profileLabel(id){
+  const line=node('span',undefined,'who');
+  const icon=playerIcon(id);
+  if(typeof icon==='string'&&/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(icon)){
+   const img=node('img',undefined,'fighter-profile-icon');img.alt='';img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+icon+'.webp';line.append(img);
+  }else{const dot=node('span','●','fighter-profile-placeholder');dot.setAttribute('aria-hidden','true');line.append(dot);}
+  line.append(node('span',profileName(id),'fighter-profile-name'));return line;
+ }
+ function notice(e){
+  if(!e||!Number.isSafeInteger(e.seq)||e.seq<=lastNotice||!Number.isSafeInteger(e.at)||clock()<e.at)return;
+  lastNotice=e.seq;
+  if(clock()-e.at>=2200||!['nice','stake'].includes(e.type))return;
+  if(e.type==='stake'&&(!Number.isSafeInteger(e.amount)||e.amount<=0||typeof e.targetName!=='string'))return;
+  root.querySelector('.br-social-notice')?.remove();
+  const n=node('div',undefined,'br-social-notice');n.setAttribute('role','status');
+  const t=node('strong',e.type==='nice'?'NICE':String(e.amount)+' CHIP');
+  const by=node('span',e.type==='nice'?'By '+String(e.name):String(e.name)+' → '+e.targetName);
+  n.append(t,by);
+  for(let i=0;i<8;i++){const star=node('i','✧');star.style.setProperty('--star-x',String(i%4*30)+'%');star.style.setProperty('--star-y',i<4?'-12px':'100%');star.style.setProperty('--star-delay',String(i*80)+'ms');n.append(star);}
+  $('game').append(n);setTimeout(()=>n.remove(),Math.max(0,2200-(clock()-e.at)));
+ }
  const symbols=['⚀','⚁','⚂','⚃','⚄','⚅'];
 function diceBox(title,faces,color,rolling=false){const x=node('div',undefined,'dice-side '+color);x.append(node('div',title));const r=node('div',undefined,'dice-row');for(const v of faces){const die=node('span',symbols[(rolling?Math.floor(Math.random()*6):v-1)],'die');if(rolling)die.dataset.rolling='1';r.append(die);}x.append(r);return x;}
 // Keep confirmed damage and recovery compact without discarding their totals.
@@ -56,15 +78,15 @@ function showStance(w,board){
  $('ring').append(panel);
 }
 function render(p,run){
- if(!p)return;const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
+ if(!p)return;notice(run.notice);const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
  $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
- const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(displayName),w?.transformation]);
+ const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(profileName),board.ring.map(playerIcon),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
  lastKey=key;
- $('ring').replaceChildren();$('ring').classList.toggle('opening-ring',w?.kind==='opening');$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',displayName(id),'who'));const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));const pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');pair.append(machine,pilot);if(w?.kind==='opening'){const index=w.showcase.order.indexOf(id),elapsed=Math.max(0,openingDuration(board.ring.length)-(w.deadline-clock()));button.dataset.entryOrder=String(index+1);button.classList.add('opening-fighter');button.style.setProperty('--entry-delay',(index*ENTRY_STEP_MS-elapsed)+'ms');button.style.setProperty('--entry-drop',ENTRY_DROP_MS+'ms');}button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
+ $('ring').replaceChildren();$('ring').classList.toggle('opening-ring',w?.kind==='opening');$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));const pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');pair.append(machine,pilot);if(w?.kind==='opening'){const index=w.showcase.order.indexOf(id),elapsed=Math.max(0,openingDuration(board.ring.length)-(w.deadline-clock()));button.dataset.entryOrder=String(index+1);button.classList.add('opening-fighter');button.style.setProperty('--entry-delay',(index*ENTRY_STEP_MS-elapsed)+'ms');button.style.setProperty('--entry-drop',ENTRY_DROP_MS+'ms');}button.append(pair,profileLabel(id));button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
  $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
  if(result){
   const rolling=stage==='rolling';
@@ -110,5 +132,5 @@ function render(p,run){
  }
  if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
 }
- return {render,reset(){lastKey='';}};
+ return {render,reset(){lastKey='';root.querySelector('.br-social-notice')?.remove();}};
 }

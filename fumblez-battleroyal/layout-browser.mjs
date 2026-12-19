@@ -64,6 +64,7 @@ try{
      const cards=await page.locator('#choices .stance-choice img').evaluateAll(images=>images.map(img=>{const r=img.getBoundingClientRect(),b=img.parentElement.getBoundingClientRect();return {width:r.width,height:r.height,inside:r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1};}));
      assert.ok(cards.every(c=>c.width>=60&&c.height>=60&&c.inside),JSON.stringify({width,height,size,phase,cards}));
     }
+    assert.equal(await page.locator('#ring .fighter .art + .who').count(),size);
     const state=await page.evaluate(()=>{
      const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};
      const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause,#game .form-showcase,#game .form-announcement')];
