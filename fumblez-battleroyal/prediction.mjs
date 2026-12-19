@@ -2,6 +2,8 @@
 // and payout are preserved. No client can provide a winner or a wallet balance.
 // A future caller must commit ledger + players + notice in one transaction.
 import {expectWallet,CHIP_DAILY_LIMIT} from '../arena-expect.mjs';
+import {addAcceptedStakeNotice} from './social-notices.mjs';
+import {ARENA_SLOT_KEY} from '../arena-broadcast.mjs';
 const fail=error=>({ok:false,error});
 const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['__proto__','prototype','constructor'].includes(id);
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -50,4 +52,43 @@ export function predictionReceipt(ledger,player,now){
  const stake=ledger&&valid(player?.id)&&Object.hasOwn(ledger.entries,player.id)?ledger.entries[player.id]:null;
  const credit=stake?ledger.settled?.credits[player.id]:null;
  return {accepted:!!stake,...(stake?{stake:{...stake},outcome:credit?.outcome??'ACTIVE',credit:{chip:credit?.chip??0,expect:credit?.expect??0}}:{}),wallet:expectWallet(player,now)};
+}
+
+// Transaction adapters, deliberately not routed until admission policy,
+// account removal and finished-receipt lifecycle have been integrated.
+// Caller MUST run inside one authoritative durable-storage transaction.
+export const predictionKey=id=>'br:v1:prediction:'+id;
+export async function commitPredictionStake(tx,playerKey,actorId,broadcastId,input,now,{admissionOpen=false}={}){
+ if(!admissionOpen||!valid(actorId)||!valid(broadcastId))return fail('closed');
+ const reservation=await tx.get('br:v1:broadcast'),slot=await tx.get(ARENA_SLOT_KEY);
+ if(reservation?.id!==broadcastId||!valid(reservation.matchId)||slot?.kind!=='BATTLEROYAL'||slot.id!==broadcastId)return fail('closed');
+ const key='br:v1:match:'+reservation.matchId,m=await tx.get(key);
+ if(m?.id!==reservation.matchId||m.broadcastId!==broadcastId||m.finishedAt!==null||!m.state?.window||m.state.battle.winner)return fail('closed');
+ const players=await tx.get(playerKey)??[],actor=players.find(p=>p.id===actorId);
+ if(!actor)return fail('forbidden');
+ const ledger=await tx.get(predictionKey(broadcastId))??newPrediction(broadcastId,m.state.battle.ring);
+ const r=placePrediction(ledger,actor,input,now,{active:true});
+ if(!r.ok)return r;
+ const target=players.find(p=>p.id===ledger.seats[r.stake.seat]);
+ if(!target||typeof actor.name!=='string'||typeof target.name!=='string')return fail('missing_account');
+ const notice=addAcceptedStakeNotice(m.state.social,{name:actor.name,targetName:target.name,amount:r.stake.amount},now);
+ if(!notice)return fail('notice_unavailable');
+ m.state.social=notice.state;
+ await tx.put(playerKey,players.map(p=>p.id===actorId?r.player:p));
+ await tx.put(predictionKey(broadcastId),r.ledger);
+ await tx.put(key,m);
+ return {ok:true,receipt:predictionReceipt(r.ledger,r.player,now)};
+}
+// No client winner parameter. The durable match is the only result source.
+// The per-broadcast ledger survives replacement of the active reservation.
+export async function settleMatchPrediction(tx,playerKey,matchId){
+ if(!valid(matchId))return fail('invalid_result');
+ const m=await tx.get('br:v1:match:'+matchId);
+ if(m?.id!==matchId||!valid(m.broadcastId)||m.state?.window!==null||!integer(m.finishedAt)||!m.state?.battle?.winner)return fail('invalid_result');
+ const key=predictionKey(m.broadcastId),ledger=await tx.get(key);
+ if(!ledger)return {ok:true,noPrediction:true};
+ const players=await tx.get(playerKey)??[],r=settlePrediction(ledger,players,{winner:m.state.battle.winner,finishedAt:m.finishedAt});
+ if(!r.ok)return r;
+ if(!r.alreadySettled){await tx.put(playerKey,r.players);await tx.put(key,r.ledger);}
+ return {ok:true,alreadySettled:!!r.alreadySettled};
 }
