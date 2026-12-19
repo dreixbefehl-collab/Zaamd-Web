@@ -158,7 +158,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(w.options[id]??{}),submitted:copyPlay(w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}

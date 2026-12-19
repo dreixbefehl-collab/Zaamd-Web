@@ -52,3 +52,30 @@ test('CPU target and stance choices are legal and sealed',()=>{
 });
 
 test('mutual fumble rerolls same counts and stances without consuming automatic bags',()=>{const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);choose(g,'me',g.window.id,'stance','sp',1);advanceMatch(g,3000,()=>.3);advanceMatch(g,4500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',4501);advanceMatch(g,7500,()=>.3);advanceMatch(g,9000,()=>.3);choose(g,'me',g.window.id,'dice',1,9001);choose(g,'slow',g.window.id,'dice',1,9001);advanceMatch(g,12000,()=>.99);assert.equal(g.battle.events.at(-1).kind,'reroll');assert.equal(g.battle.players.me.spUsed,false);const bags=Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]);let seq=[.1,.9];advanceMatch(g,15000,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.events[0].turnFaces.length,1);assert.equal(g.battle.events[0].targetFaces.length,1);assert.equal(g.battle.events.some(e=>e.kind==='reroll'),false);assert.deepEqual(Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]),bags);assert.equal(g.battle.players.me.spUsed,true);});
+
+test('spectator projection exposes only confirmed choices and never private inputs or bags',()=>{
+ const g=createMatch([{...entry,id:'null'},{id:'slow',machine:'博',pilot:'bull'},{id:'third',machine:'軍',pilot:'gil'}],cards,0,()=>.3);
+ const actor='null',other='slow';
+ const view=()=>publicMatch(g,null);
+ const check=()=>{
+  const p=view();
+  assert.deepEqual(p.window.options,{});assert.deepEqual(p.window.submitted,{});
+  for(const field of ['fixed','inputs','updates'])assert.equal(Object.hasOwn(p.window,field),false);
+  for(const player of Object.values(p.players))for(const field of ['bag','stanceBag','formBag','counts','formCounts','defenseCount'])assert.equal(Object.hasOwn(player,field),false);
+  return p;
+ };
+ assert.equal(g.window.kind,'target');choose(g,actor,g.window.id,'target',other,1);
+ assert.equal(check().window.target,null);assert.equal(publicMatch(g,actor).window.submitted.target,other);
+ advanceMatch(g,3000,()=>.3);assert.equal(check().window.target,other);
+ assert.equal(check().window.kind,'target-showcase');advanceMatch(g,4000,()=>.3);
+ choose(g,actor,g.window.id,'stance','sp',4001);assert.equal(check().players[actor].stance,'attack');
+ advanceMatch(g,7000,()=>.3);assert.equal(check().window.showcase.stance,'sp');assert.equal(check().players[actor].spUsed,false);
+ advanceMatch(g,8500,()=>.3);choose(g,other,g.window.id,'stance','defense',8501);assert.equal(check().players[other].stance,'attack');
+ advanceMatch(g,11500,()=>.3);assert.equal(check().window.showcase.stance,'defense');advanceMatch(g,13000,()=>.3);
+ choose(g,actor,g.window.id,'dice',1,13001);choose(g,other,g.window.id,'dice',2,13001);
+ assert.equal(check().events.some(e=>e.kind==='normal-roll'),false);
+ assert.equal(publicMatch(g,actor).window.submitted.dice,1);
+ assert.equal(publicMatch(g,other).window.submitted.dice,2);
+ advanceMatch(g,16000,()=>.3);assert.equal(check().window.kind,'result');assert.equal(check().window.before.players[actor].spUsed,false);
+ assert.ok(check().events.some(e=>e.kind==='normal-roll'));assert.equal(check().players[actor].spUsed,true);
+});
