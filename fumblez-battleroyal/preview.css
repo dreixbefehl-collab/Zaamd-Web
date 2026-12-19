@@ -529,3 +529,11 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @keyframes br-score-pulse{0%,100%{filter:none}40%{filter:brightness(2);transform:scale(1.18)}}
 @media(prefers-reduced-motion:reduce){#game .br-score-flight{animation:br-score-static 1.8s var(--score-elapsed,0ms) both}#game .br-score-arrival{animation:none}}
 @keyframes br-score-static{0%,85%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
+
+#game #duel[data-stage=normal] .br-critical,#game #duel[data-stage=normal] .br-fumble{animation:br-dice-special .65s ease-out both}
+@keyframes br-dice-special{0%{transform:scale(.7) rotate(-14deg)}17%{transform:scale(1.27) rotate(13deg);filter:brightness(1.8)}35%{transform:scale(1.16) rotate(-12deg)}52%{transform:scale(1.1) rotate(9deg)}72%{transform:scale(1.05) rotate(-4deg)}100%{transform:none;filter:none}}
+#game #duel[data-stage=normal] .dice-side[data-outcome=win]{border:2px solid #ffdc85;box-shadow:0 0 12px #f4cc6480}
+#game #duel[data-stage=normal] .dice-side[data-outcome=lose]{filter:brightness(.72)}
+#game #duel[data-stage=normal] .dice-side[data-outcome=win] .br-dice-name{color:#ffe18b;font-weight:950}
+#game .br-dice-verdict{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:18;max-width:100%;white-space:nowrap;pointer-events:none;padding:5px 12px;border-block:1px solid #f3cc7e;background:#201821ec;color:#ffe397;font-size:clamp(17px,5vw,30px);font-weight:950;text-shadow:0 2px 5px #000;animation:br-life-in .25s ease-out both}
+@media(prefers-reduced-motion:reduce){#game #duel[data-stage=normal] .br-critical,#game #duel[data-stage=normal] .br-fumble,#game .br-dice-verdict{animation:none}}
