@@ -186,12 +186,12 @@ test('PvP reconnect processes at most one expired window and grants full next se
  const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+3001);
  assert.equal(selected.status,200);
  const late=90000,r=await call('b','pvp',{mode:'read'},late);
- assert.equal(r.body.match.window.kind,'stance-showcase');assert.equal(r.body.match.window.deadline,late+1500);
+ assert.equal(r.body.match.window.kind,'stance-showcase');assert.equal(r.body.match.window.deadline,late+4000);
  assert.equal(r.body.match.players.a.spUsed,false);
  const other=await call('a','pvp',{mode:'read'},late+1);
  assert.equal(other.body.match.window.id,r.body.match.window.id);
- const defender=await call('b','pvp',{mode:'read'},late+1500);
- assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+9500);
+ const defender=await call('b','pvp',{mode:'read'},late+4000);
+ assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+12000);
  assert.deepEqual(defender.body.match.window.options.stance,['attack','defense','sp']);
  assert.equal(data.get('players')[0].chips,100);
 });
