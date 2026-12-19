@@ -27,6 +27,8 @@ try{
   await page.waitForFunction(()=>['machineArt','pilotArt'].every(id=>document.getElementById(id).naturalWidth>0));
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width);
   await fits();
+  assert.equal(await page.locator('header .br-bgm-toggle').innerText(),'BGM ON');
+  await page.locator('header .br-bgm-toggle').tap();assert.equal(await page.locator('header .br-bgm-toggle').innerText(),'BGM OFF');
   await page.locator('#openGuide').tap();
   const guide=page.locator('#guide'),next=async()=>{await guide.getByRole('button',{name:'次へ',exact:true}).tap();await fits();assert.equal(await page.locator('#setup').isVisible(),false);};
   assert.equal(await page.locator('#setup').isVisible(),false);
@@ -45,8 +47,8 @@ try{
   await guide.getByRole('button',{name:'編成へ',exact:true}).tap();
   assert.equal(await guide.isVisible(),false);
   assert.equal(await page.locator('#setup').isVisible(),true);
-  await page.locator('#machine').selectOption('騎');
-  await page.locator('#pilot').selectOption('bull-master');
+  await page.locator('#machinePicker').tap();await page.locator('.br-picker-card[data-card-id="騎"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#machine').inputValue(),'騎');
+  await page.locator('#pilotPicker').tap();await page.locator('.br-picker-card[data-card-id="bull-master"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#pilot').inputValue(),'bull-master');
   assert.equal(await page.locator('#formSettings').isVisible(),true);
   await page.locator('#alloc input').first().fill('0');
   await page.locator('#start').tap();
