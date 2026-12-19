@@ -32,19 +32,39 @@ test('all three inherited knight attack tables agree with legacy',()=>{
 });
 test('corrected engine completes seeded CPU matches across every supported size',()=>{
  let total=0,maxPhases=0;
- for(let seed=1;seed<=250;seed++){
+ for(let seed=1;seed<=1000;seed++){
   let x=seed;const rng=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
   const size=2+(seed%5),entry={id:'me',machine:cards.machines[seed%9].name,pilot:cards.pilots[seed%17].id,counts:[3,3,3],formCounts:[3,3,3]};
-  const match=createMatch(cpuEntries(size,entry,cards,rng),cards,0,rng);
+  const entries=cpuEntries(size,entry,cards,rng);
+  // Alternate between a timeout-only human and all-CPU play. The latter
+  // exercises SP planning even when the original human seat takes its turn.
+  if(seed%2===0)entries[0].cpu=true;
+  const match=createMatch(entries,cards,0,rng);
   let phases=0;
-  while(match.window&&phases<4000){assert.equal(advanceMatch(match,match.window.deadline,rng),true);phases++;
+  while(match.window&&phases<4000){
+   const w=match.window,prev=match.battle,kind=w.kind;
+   if(kind==='duel'){
+    const ids=[prev.turn,match.target];
+    assert.equal(new Set(ids).size,2);
+    assert.deepEqual(prev.ring.filter(id=>prev.players[id].stanceDeclared).sort(),ids.sort());
+    for(const id of ids){const p=prev.players[id];if(p.stance==='sp')assert.equal(p.spUsed,true);}
+   }
+   assert.equal(advanceMatch(match,w.deadline,rng),true);phases++;
+   assert.notEqual(match.battle.phase,'extra');
+   if(kind==='duel'){
+    assert.equal(match.window.kind,'result');
+    assert.equal(match.window.deadline-match.window.openedAt,3000);
+    assert.ok(!match.battle.events.some(e=>e.kind==='extra-roll'));
+    for(const e of match.battle.events)if(e.kind==='attack-result')assert.ok(e.attack<=650&&e.defense>=0&&e.damage>=0);
+    assert.ok(Object.values(match.battle.players).every(p=>p.stance==='attack'&&!p.stanceDeclared));
+   }
    for(const p of Object.values(match.battle.players)){assert.ok(p.hp>=0&&p.hp<=p.maxHp);assert.ok(p.inmaCount>=0&&p.inmaCount<=6);}
    for(const score of Object.values(match.battle.scores))assert.ok(score>=0&&score<=(size===2?1:3));
   }
   assert.equal(match.window,null,'match did not finish seed '+seed);assert.ok(match.battle.winner);
   total+=phases;maxPhases=Math.max(maxPhases,phases);
  }
- console.log('Corrected engine: 250/250 seeded matches finished; '+total+' phases, max '+maxPhases+'.');
+ console.log('Corrected engine: 1000/1000 seeded matches finished (500 all-CPU, 500 timeout-human); '+total+' phases, max '+maxPhases+'.');
 });
 
 test('legacy single-pilot face conversions agree on every 1–3 die roll',()=>{
