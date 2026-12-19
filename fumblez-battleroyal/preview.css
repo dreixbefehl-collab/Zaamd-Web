@@ -161,7 +161,7 @@ body.in-battle header{display:none}
 .br-prediction-panel form button[type=submit]{grid-column:1/-1}
 
 /* Beginner guide is its own screen; all examples use actual card art. */
-body.in-guide #setup{display:none!important}
+body:has(#guide:not([hidden])) #setup{display:none!important}
 #guide{padding:12px;border-color:#766344;background:#171d28;font-size:16px;line-height:1.45}
 #guide .guide-top{display:flex;justify-content:space-between;align-items:center;color:#e2c588;font-size:13px;border-bottom:1px solid #766344;padding-bottom:6px}
 #guide h2{font-size:20px;line-height:1.25;color:#f6dfac;margin:10px 0 6px}
