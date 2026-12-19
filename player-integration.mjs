@@ -1,4 +1,5 @@
 import {deleteArenaEntries} from './arena-entry.mjs';
+import {markDeletedPredictionAccount} from './fumblez-battleroyal/prediction.mjs';
 import {sessionPlayer,titledPlayer,titleHolders,recordOnlineResult,prunePlayers,DAY,addChips,chipFields,CPU_INTERRUPTION_CHIPS,ONLINE_WIN_CHIPS} from './player-account.mjs';
 import {EXPECT_ACTIVE_KEY,expectStateForRoom,expectLedgerKey,settleExpectTransaction,retryExpectPending,markDeletedExpectAccount} from './arena-expect.mjs';
 export const PLAYER_KEY='players-v2';
@@ -76,6 +77,7 @@ export async function saveGameState(storage,rooms,previous,now,extra={},expectTe
   const recorded=settleResults(copy.rooms,copy.previous,players,now);
   const flags=assignOpeningMusic(copy.rooms,players,now);
   for(const [k,v] of Object.entries(extra))await tx.put(k,v);
+  if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id))await markDeletedPredictionAccount(tx,p.id);}
   if(expectTest){
    if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id)){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}}
    let state=await tx.get(EXPECT_ACTIVE_KEY);
