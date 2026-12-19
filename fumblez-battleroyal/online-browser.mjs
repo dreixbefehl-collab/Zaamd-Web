@@ -43,6 +43,14 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    const first=responses.find(x=>x.request.action==='pvp'&&x.body.id===participantMatchId);
    assert.ok(first);
    await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
+   if(testPrediction){
+    await page.waitForFunction(()=>document.querySelector('#wallet').textContent==='50 CHIP');
+    await page.locator('#openShop').tap();
+    assert.deepEqual(await page.locator('.br-picker-card').evaluateAll(es=>es.map(e=>e.dataset.cardId)),['bull-master','emperor-master','arkin-master','kul-master','inma']);
+    const purchased=page.locator('.br-picker-card[data-card-id="inma"]');assert.equal(await purchased.getAttribute('data-owned'),'true');assert.equal(await purchased.locator('.br-owned-label').innerText(),'購入済み');assert.match(await purchased.locator('img').evaluate(e=>getComputedStyle(e).filter),/brightness\(0\.42\)/);
+    await purchased.tap();assert.equal(await page.locator('.br-card-picker').getByRole('button',{name:'購入済み'}).isDisabled(),true);
+    await page.locator('.br-card-picker').getByRole('button',{name:'閉じる'}).tap();
+   }
    await page.locator('#watchOwn').tap();await page.locator('#game').waitFor({state:'visible'});
    if(testPrediction){
     await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 勝敗予想'));
