@@ -47,7 +47,7 @@ import homeTemplate from './index.html';
 import fumblezTemplate from './fumblez/index.html';
 import {fumblezPage} from './fumblez-page.mjs';
 import {fumblezNews,fumblezLatest,fumblezSound} from './fumblez-release-content.mjs';
-import {fumblezHomeLink} from './fumblez-home.mjs';
+import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled} from './fumblez-home.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
 import mission01 from './mission.html';
@@ -772,7 +772,7 @@ export default {
     if(request.method==="GET"&&path==="/rear-home"){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
       try{
-        return presencePage(request,env,(fumblezEnabled(env)?fumblezHomeLink(arenaHomeLink(rearHomePage(fumblezLatest(homeTemplate,env.FUMBLEZ_RELEASE_DATE),url.href,soundTemplate),url.href),url.href):(arenaEnabled(env)?arenaHomeLink(rearHomePage(homeTemplate,url.href,fumblezSound(soundTemplate,false)),url.href):rearHomePage(homeTemplate,url.href,fumblezSound(soundTemplate,false)))),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+        return presencePage(request,env,(battleRoyalHomeEnabled(env)?battleRoyalHomeLink(arenaEnabled(env)?arenaHomeLink(rearHomePage(homeTemplate,url.href,fumblezSound(soundTemplate,false)),url.href):rearHomePage(homeTemplate,url.href,fumblezSound(soundTemplate,false)),url.href):fumblezEnabled(env)?fumblezHomeLink(arenaHomeLink(rearHomePage(fumblezLatest(homeTemplate,env.FUMBLEZ_RELEASE_DATE),url.href,soundTemplate),url.href),url.href):(arenaEnabled(env)?arenaHomeLink(rearHomePage(homeTemplate,url.href,fumblezSound(soundTemplate,false)),url.href):rearHomePage(homeTemplate,url.href,fumblezSound(soundTemplate,false)))),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
       }catch{return json({error:"unavailable"},503)}
     }
     if(path==='/arena-api'&&!arenaEnabled(env))return json({error:'not_found'},404);

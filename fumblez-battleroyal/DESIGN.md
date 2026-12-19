@@ -202,3 +202,6 @@ Workerの/battleroyal/online.htmlと限定クライアント・画像のBR_ASSET
 
 
 公開前追加回帰：隔離ローカルWorker/SQLite DOで独立した6アカウントを登録し同時募集、6人目即成立・同じ試合/席順・全員人間・非手番の対象選択拒否・確定前の選択秘匿・対象確定後の順次態勢選択を確認する。実環境負荷測定や本番6人同時接続の保証ではない。
+
+
+公式ホーム入口候補：BATTLEROYAL_ENABLED・BATTLEROYAL_HOME_ENABLED・BR_ASSETS・旧版FUMBLEZ_RELEASE_ENABLED明示0を全て要求する。旧稼働時は従来入口のまま。新版表示はFumblez BattleRoyal / 2〜6人対戦 / PLAY。旧版専用パーティーガイド通知は新入口に引き継がない。ローカルWorkerで旧・非公開・切替の3状態を回帰。公開設定は変更しない。旧版停止/放送精算/補填監査の実運用とトップ以外の残存リンクは別途確認。
