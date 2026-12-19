@@ -5,6 +5,7 @@ import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from '.
 import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
 import {makeBag} from './core.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
+import {settleMatchPrediction} from './prediction.mjs';
 import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot} from '../arena-broadcast.mjs';
 export const BR_BROADCAST_KEY='br:v1:broadcast';
@@ -46,6 +47,15 @@ export async function nextBattleRoyalDue(storage){
  const index=await storage.get(PVP_DUE_KEY)??{};
  return Math.min(Infinity,...Object.values(index));
 }
+// Record settlement or durable terminal evidence before match cleanup.
+async function finalizePrediction(tx,playerKey,m){
+ if(!m.broadcastId||m.predictionFinalized||m.finishedAt===null||playerKey===null)return false;
+ await tx.put(matchKey(m.id),m);
+ const result=await settleMatchPrediction(tx,playerKey,m.id);
+ if(!result.ok&&!result.finishRecorded)throw Error('prediction_finish_unrecorded');
+ m.predictionFinalized=true;
+ return true;
+}
 async function removeSettledMatch(tx,m){
  for(const pid of m.state.battle.ring)if(await tx.get(memberKey(pid))===m.id)await tx.delete(memberKey(pid));
  await releaseBroadcast(tx,m);
@@ -60,10 +70,11 @@ export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random)
  for(const [id] of due){
   const m=await tx.get(matchKey(id));
   if(!m){await setMatchDue(tx,id,Infinity);continue;}
-  if(m.reward&&!m.state.window&&now>=m.finishedAt+FINISHED_RETENTION_MS){await removeSettledMatch(tx,m);continue;}
+  if(m.reward&&!m.state.window&&now>=m.finishedAt+FINISHED_RETENTION_MS){await finalizePrediction(tx,playerKey,m);await removeSettledMatch(tx,m);continue;}
   advanceMatch(m.state,now,random);
   if(m.state.battle.winner&&!m.state.window&&m.finishedAt===null){m.finishedAt=now;await releaseBroadcast(tx,m);}
   if(m.finishedAt!==null&&!m.reward)await settleBattleRoyalReward(tx,playerKey,m,now,'pvp');
+  await finalizePrediction(tx,playerKey,m);
   await tx.put(matchKey(id),m);await setMatchDue(tx,id,dueFor(m));
  }
  return due.length;
@@ -112,7 +123,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  if(mid&&match?.reward&&Number.isSafeInteger(match.finishedAt)&&
     !match.state.window&&match.state.battle.winner&&
     now-match.finishedAt>=FINISHED_RETENTION_MS&&match.state.battle.ring.includes(id)){
-  await removeSettledMatch(tx,match);mid=null;match=null;
+  await finalizePrediction(tx,playerKey,match);await removeSettledMatch(tx,match);mid=null;match=null;
  }
  if(mid){
   if(!match||!match.state.battle.ring.includes(id))throw Error('membership_corrupt');
@@ -121,6 +132,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   let changed=advanceMatch(match.state,now,random);
   if(match.state.battle.winner&&!match.state.window&&match.finishedAt===null){match.finishedAt=now;await releaseBroadcast(tx,match);changed=true;}
   if(playerKey!==null&&match.finishedAt!==null&&!match.reward){await settleBattleRoyalReward(tx,playerKey,match,now,'pvp');changed=true;}
+  if(await finalizePrediction(tx,playerKey,match))changed=true;
   if(mode==='choose'){
    try{choose(match.state,id,input.windowId,input.field,input.value,now);changed=true;}
    catch{if(changed)await tx.put(matchKey(mid),match);await setMatchDue(tx,mid,dueFor(match));return bad(409,'selection_closed');}
