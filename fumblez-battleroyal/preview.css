@@ -411,3 +411,32 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-hp-value[data-hp-tone=low]{color:#ffad62}
 #game .br-hp-value[data-hp-tone=critical]{color:#ff636d}
 #game .fighter.impact-hit .br-hp-value{text-shadow:0 0 5px #ff6a6a}
+
+/* Landscape cards overlap only inside their own seat; keep the machine face in front. */
+#game .fighter .art.br-overlap{display:flex;isolation:isolate}
+#game .art.br-overlap>img:first-child{position:absolute;left:0;top:0;width:58%;height:100%;max-width:none;max-height:none;z-index:2}
+#game .art.br-overlap>img:nth-child(2),#game .art.br-overlap>.hunted-pilot{position:absolute;right:3%;bottom:3%;left:auto;top:auto;width:52%;height:82%;max-width:none;max-height:none;z-index:1}
+#game .art.br-machine-sideways>img:first-child{left:38%;top:42%;translate:-50% -50%;width:min(78cqh,50cqw);height:min(110cqh,70cqw);max-width:none;max-height:none}
+#game .art.br-machine-sideways>img:nth-child(2){right:4%;bottom:4%;width:48%;height:80%;transform:rotate(7deg)}
+#game .art.br-overlap>.hunted-pilot{width:62%;height:85%}
+#game #ring[data-size="2"] .duel-left .art.br-overlap>img:first-child{left:auto;right:0}
+#game #ring[data-size="2"] .duel-left .art.br-overlap>img:nth-child(2),#game #ring[data-size="2"] .duel-left .art.br-overlap>.hunted-pilot{right:auto;left:3%}
+#game #ring[data-size="2"] .art.br-machine-sideways>img:first-child{height:min(110cqh,70cqw);width:min(78cqh,50cqw)}
+#game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:first-child{right:38%;left:auto;translate:50% -50%}
+#game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:nth-child(2){transform:rotate(-7deg)}
+/* Preserve card area by compressing metadata into two lines, not three. */
+@media(orientation:portrait){
+ #game .fighter{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 12px 20px;align-items:center;justify-content:stretch;column-gap:2px;row-gap:1px}
+ #game .fighter .art{grid-area:1/1/2/3;height:100%;max-height:none}
+ #game .fighter .who{grid-area:2/1;justify-content:flex-start}
+ #game .fighter .br-hp-value{grid-area:3/1;text-align:left}
+ #game .fighter .br-fighter-meta{display:contents}
+ #game .fighter .br-fighter-meta .stats{grid-area:2/2;font-size:clamp(7px,2.05vw,10px);justify-self:end}
+ #game .fighter .br-score{grid-area:3/2;justify-self:end}
+ .battle-controls{grid-template-rows:22px 52px 40px 54px 16px;gap:2px}
+}
+@media(orientation:portrait) and (max-height:640px){
+ #game .fighter .who{font-size:9px}
+ #game .fighter .br-fighter-meta .stats{font-size:8px}
+ #game .fighter .br-hp-value{font-size:14px}
+}
