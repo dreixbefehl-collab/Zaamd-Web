@@ -220,3 +220,6 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @keyframes br-turn-glow{from{filter:drop-shadow(0 0 3px #73ffa5) brightness(1.06)}to{filter:drop-shadow(0 0 9px #50ff90) brightness(1.27)}}
 @keyframes br-target-glow{from{filter:drop-shadow(0 0 3px #ff8181)}to{filter:drop-shadow(0 0 8px #ff4747) brightness(1.15)}}
 @media(prefers-reduced-motion:reduce){#game .br-turn-machine,#game .br-target-machine{animation:none}#game .br-turn-machine{filter:drop-shadow(0 0 6px #50ff90)}#game .br-target-machine{filter:drop-shadow(0 0 6px #ff4747)}}
+
+.practice-link{display:block;text-align:center;padding:12px;margin:6px 0;border:1px solid #d9bc7e;border-radius:6px;color:#f7dfab;background:#443822;text-decoration:none;font-weight:bold}
+#practiceIntro p{font-size:15px;line-height:1.5}#practiceIntro>a{color:#f5d398}#practiceCards{align-items:stretch;margin:10px 0}.practice-pick{flex:1;min-width:0;display:grid;justify-items:center;gap:6px}.practice-pick img{width:100%;height:clamp(100px,25dvh,210px);object-fit:contain}#practiceStart,#practiceThree{display:block;width:100%;margin:6px 0;min-height:44px;color:#ffe1a0;border-color:#d6bb7c}.in-practice #result{color:#fff1cf}
