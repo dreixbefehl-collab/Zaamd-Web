@@ -78,10 +78,10 @@ function showStance(w,board){
  $('ring').append(panel);
 }
 function render(p,run){
- if(!p)return;notice(run.notice);const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
+ if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
- $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='social-notice'?'観戦通知':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(profileName),board.ring.map(playerIcon),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
@@ -111,6 +111,9 @@ function render(p,run){
     if(ko)fighters[i].classList.add('impact-ko');
    });
   }
+ }
+ else if(w?.kind==='social-notice'){
+  $('status').textContent='観戦通知';
  }
  else if(w?.kind==='opening'){
   $('status').textContent='FUMBLEZ — 出撃！';$('result').textContent=displayName(board.turn)+' からターン開始';

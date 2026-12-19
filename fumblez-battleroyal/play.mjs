@@ -149,7 +149,7 @@ function resolveRoll(g,target,a,d,now,rng){
  g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events),before,options:{},fixed:{},updates:{},inputs:{}};
  return true;
 }
-export function advanceMatch(g,now,rng=Math.random){
+function advanceCore(g,now,rng){
  if(g.window?.kind==='result'){
   if(now<g.window.deadline)return false;
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
@@ -160,6 +160,27 @@ export function advanceMatch(g,now,rng=Math.random){
   return true;
  }
  return tickMatch(g,now,rng);
+}
+// A social notice is an authoritative phase, never an interruption to a live
+// selection or a combat animation. The next choice keeps its full duration.
+export const SOCIAL_SHOW_MS=2200,SOCIAL_COOLDOWN_MS=5000;
+export function advanceMatch(g,now,rng=Math.random){
+ if(g.window?.kind==='social-notice'){
+  if(now<g.window.deadline)return false;
+  const next=g.noticeResume;delete g.noticeResume;
+  if(next){const duration=next.deadline-next.openedAt;next.id=++g.sequence;next.openedAt=now;next.deadline=now+duration;}
+  g.window=next??null;return true;
+ }
+ if(!advanceCore(g,now,rng))return false;
+ const social=g.social,next=g.window;
+ // Do not cover target/stance/transform/result animations. Only insert at
+ // the boundary immediately before the next actual selection (or final screen).
+ if(social?.pending?.length&&now>=(social.until??0)&&(!next||Object.keys(next.options).length)){
+  const event={...social.pending.shift(),at:now};
+  social.events=[...social.events,event].slice(-12);social.until=now+SOCIAL_COOLDOWN_MS;
+  g.noticeResume=next;openShowcase(g,'social-notice',now,SOCIAL_SHOW_MS,event);
+ }
+ return true;
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;

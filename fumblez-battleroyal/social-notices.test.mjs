@@ -1,21 +1,42 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {addNice,addAcceptedStakeNotice,socialInfo} from './social-notices.mjs';
-test('BattleRoyal nice is two per viewer per match and globally locked for five seconds',()=>{
- const a=addNice(null,'a',{name:'Alice'},0);assert.equal(socialInfo(a.state,'a',0).remaining,1);
- assert.equal(addNice(a.state,'b',{name:'Bob'},4999),null);
- const b=addNice(a.state,'b',{name:'Bob'},5000);assert.ok(b);
- const c=addNice(b.state,'a',{name:'Alice'},10000);assert.equal(socialInfo(c.state,'a',10000).remaining,0);
- assert.equal(addNice(c.state,'a',{name:'Alice'},15000),null);
- assert.equal(socialInfo(c.state,'b',15000).remaining,1);
+import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
+import {cards} from './cards-data.mjs';
+const entry={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:0};
+const setup=()=>createMatch([{...entry,id:'a'},{...entry,id:'b',machine:'博'}],cards,0,()=>.3);
+test('queued nice waits until selection and stance reveal finish; no loss of choice time',()=>{
+ const g=setup(),w=g.window;
+ g.social=addNice(null,'viewer',{name:'Alice'},100).state;
+ assert.equal(addNice(g.social,'other',{name:'Bob'},200),null);
+ assert.equal(g.window.id,w.id);assert.equal(g.window.deadline,3000);
+ choose(g,'a',w.id,'stance','sp',2999);
+ advanceMatch(g,3000,()=>.3);
+ assert.equal(g.window.kind,'stance-showcase');assert.equal(g.battle.players.a.spUsed,false);
+ advanceMatch(g,4500,()=>.3);
+ assert.equal(g.window.kind,'social-notice');assert.equal(g.window.deadline,6700);
+ assert.deepEqual(publicMatch(g,'b').window.options,{});assert.deepEqual(publicMatch(g,null).window.showcase,{type:'nice',seq:1,name:'Alice',at:4500});
+ assert.throws(()=>choose(g,'b',g.window.id,'stance','defense',4501));
+ assert.equal(socialInfo(g.social,'viewer',4500).remaining,1);assert.equal(socialInfo(g.social,'other',4500).cooldownMs,5000);
+ assert.equal(advanceMatch(g,6699,()=>.3),false);advanceMatch(g,6700,()=>.3);
+ assert.equal(g.window.kind,'stance-target');assert.equal(g.window.deadline,9700);
+ choose(g,'b',g.window.id,'stance','defense',9699);
+ assert.equal(addNice(g.social,'other',{name:'Bob'},9499),null);
+ assert.ok(addNice(g.social,'other',{name:'Bob'},9500));
 });
-test('confirmed stake notices reserve non-overlapping slots and share the nice cooldown',()=>{
- const a=addNice(null,'a',{name:'Alice'},100);
- const b=addAcceptedStakeNotice(a.state,{name:'Bob',targetName:'Alice',amount:10},200);
- const c=addAcceptedStakeNotice(b.state,{name:'Carol',targetName:'Bob',amount:20},300);
- assert.equal(b.event.at,5100);assert.equal(c.event.at,10100);
- assert.equal(addNice(c.state,'d',{name:'Dave'},15099),null);
- assert.equal(socialInfo(c.state,'d',5100).events[0].amount,10);
- assert.equal(socialInfo(c.state,'d',10100).events[0].targetName,'Bob');
- assert.ok(addNice(c.state,'d',{name:'Dave'},15100));
- assert.equal(addAcceptedStakeNotice(c.state,{name:'x',targetName:'y',amount:-1},0),null);
+test('two nice per viewer; pending stakes are ordered and only one notice per boundary',()=>{
+ const g=setup();
+ g.social=addNice(null,'a',{name:'Alice'},0).state;
+ g.social=addAcceptedStakeNotice(g.social,{name:'Bob',targetName:'Alice',amount:10},100).state;
+ g.social=addAcceptedStakeNotice(g.social,{name:'Carol',targetName:'Bob',amount:20},200).state;
+ assert.equal(socialInfo(g.social,'a',200).remaining,1);
+ assert.equal(addNice(g.social,'b',{name:'Bob'},200),null);
+ let lastAt=-5000,seq=[];
+ for(let i=0;i<80&&g.window&&seq.length<3;i++){
+  advanceMatch(g,g.window.deadline,()=>.3);
+  if(g.window?.kind==='social-notice'){const e=g.window.showcase;assert.ok(e.at-lastAt>=5000);lastAt=e.at;seq.push(e.seq);}
+ }
+ assert.deepEqual(seq,[1,2,3]);assert.equal(g.social.pending.length,0);
+ const next=addNice(g.social,'a',{name:'Alice'},lastAt+5000);assert.ok(next);assert.equal(socialInfo(next.state,'a',lastAt+5000).remaining,0);
+ assert.equal(addNice(next.state,'a',{name:'Alice'},lastAt+10000),null);
+ assert.equal(addAcceptedStakeNotice(next.state,{name:'x',targetName:'y',amount:-1},0),null);
 });
