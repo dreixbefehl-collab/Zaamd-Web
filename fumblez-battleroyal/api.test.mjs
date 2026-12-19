@@ -280,3 +280,35 @@ test('existing broadcast is never displaced by a new PvP match',async()=>{
   assert.deepEqual(data.get(ARENA_SLOT_KEY),prior);assert.equal(data.has(BR_BROADCAST_KEY),false);
  }
 });
+
+import {commitPredictionStake,predictionKey} from './prediction.mjs';
+test('broadcast finish settles predictions through both participant reads and offline deadline runner',async()=>{
+ for(const offline of [false,true]){
+  const {call,data,tx}=fixture(true);
+  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+  const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,bid=a.body.broadcastId;
+  assert.equal((await commitPredictionStake(tx,'players','a',bid,{seat:'seat-1',amount:20},10101,{admissionOpen:true})).ok,true);
+  const m=await tx.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;await tx.put(matchKey(mid),m);
+  if(offline)await advanceDueBattleRoyal(tx,'players',a.body.match.window.deadline,()=>.4);
+  else await call('a','pvp',{mode:'read'},10102);
+  assert.equal(data.get('players')[0].chips,110);assert.equal(data.get('players')[0].expect,20);
+  assert.equal(data.get(predictionKey(bid)).settled.winningSeat,'seat-1');
+  const at=data.get(matchKey(mid)).finishedAt;
+  await call('a','pvp',{mode:'ack',matchId:mid},at+1);await call('b','pvp',{mode:'ack',matchId:mid},at+2);
+  assert.equal(data.has(matchKey(mid)),false);assert.equal(data.get('players')[0].chips,110);assert.equal(data.get('players')[0].expect,20);
+  assert.ok(data.get(predictionKey(bid)).settled);
+ }
+});
+test('failed prediction settlement retains terminal evidence after both participants acknowledge',async()=>{
+ const {call,data,tx}=fixture(true);
+ const players=await tx.get('players');players.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',players);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,bid=a.body.broadcastId;
+ assert.equal((await commitPredictionStake(tx,'players','viewer',bid,{seat:'seat-1',amount:20},10101,{admissionOpen:true})).ok,true);
+ await tx.put('players',(await tx.get('players')).filter(p=>p.id!=='viewer'));
+ const m=await tx.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;await tx.put(matchKey(mid),m);
+ await call('a','pvp',{mode:'ack',matchId:mid},10102);await call('b','pvp',{mode:'ack',matchId:mid},10103);
+ assert.equal(data.has(matchKey(mid)),false);
+ const ledger=data.get(predictionKey(bid));assert.equal(ledger.settled,null);assert.equal(ledger.pendingReason,'missing_account');assert.deepEqual(ledger.finish,{winner:'a',finishedAt:10102});
+ assert.equal(data.get('players')[0].chips,110);
+});
