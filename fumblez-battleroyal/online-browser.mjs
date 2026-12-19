@@ -39,6 +39,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   await page.locator('#machine').selectOption('将');await page.locator('#pilot').selectOption('bull');
   await page.locator('#start').tap();await page.locator('#game').waitFor({state:'visible'});
   const call=async(action,mode,button)=>{
+   await button.waitFor({state:'visible'});
    const promise=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action===action&&r.request().postDataJSON()?.input.mode===mode);
    await button.tap();const r=await promise;assert.equal(r.status(),200);return r.json();
   };

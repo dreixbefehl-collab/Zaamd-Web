@@ -31,3 +31,19 @@ test('automatic defense bag has configured ten-use allocation',()=>{
  const g=createMatch([{...entry,defenseCount:10},{id:'slow',machine:'博',pilot:'bull',defenseCount:0}],cards,0,()=>.3);
  advanceMatch(g,3000,()=>.3);assert.equal(g.battle.players.me.stance,'defense');advanceMatch(g,6000,()=>.3);assert.equal(g.battle.players.slow.stance,'attack');assert.equal(g.battle.players.me.stanceBag.length,9);
 });
+
+test('CPU spends SP for new lethal opportunities but not a routine easy kill',async()=>{
+ const {cpuStance}=await import('./play.mjs');
+ const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3),b=g.battle;
+ b.players.slow.hp=450;assert.equal(cpuStance(b,'me','slow','attack'),'sp');
+ b.players.slow.hp=50;assert.equal(cpuStance(b,'me','slow','attack'),'attack');
+ b.players.slow.hp=450;b.players.me.spUsed=true;assert.equal(cpuStance(b,'me','slow','attack'),'attack');
+});
+test('CPU target and stance choices are legal and sealed',()=>{
+ const g=createMatch([{id:'bot',cpu:true,machine:'将',pilot:'bull',defenseCount:0},{...entry,id:'me',machine:'官'},{id:'other',machine:'博',pilot:'bull'}],cards,0,()=>.3);
+ // Run initial turn, then manually arrange a fresh turn through the public engine.
+ // Direct strategy test is separate; this asserts CPU declarations are legal and sealed.
+ assert.ok(g.window.options.bot.stance.includes(g.window.fixed.bot.stance));
+ assert.equal(publicMatch(g,'me').window.fixed,undefined);
+ assert.ok(g.window.options.bot.target.includes(g.window.fixed.bot.target));
+});

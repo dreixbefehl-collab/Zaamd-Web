@@ -129,3 +129,8 @@ export function beginStanceDuel(state,target,rawTurn,rawTarget){
  if(!state.players[state.turn]?.stanceDeclared||!state.players[target]?.stanceDeclared||state.ring.some(id=>id!==state.turn&&id!==target&&state.players[id].stanceDeclared))throw Error('stances_not_ready');
  return beginDuel(state,target,rawTurn,rawTarget,true);
 }
+
+// Deterministic no-critical attack preview for CPU planning; never rolls dice.
+export function stanceAttackPreview(state,id,stance){
+ const s=declareStance(state,id,stance),p=s.players[id];return [1,2,3].map(n=>attackValue(p,pilotIds(s,id),Array(n).fill(2),true));
+}

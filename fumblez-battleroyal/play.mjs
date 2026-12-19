@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds} from './battle.mjs';
+import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds,stanceAttackPreview} from './battle.mjs';
 import {canChooseKnightForm} from './pilot-basics.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {SELECTION_MS,createRun,advanceRun} from './session.mjs';
@@ -13,6 +13,29 @@ function autoStance(p,rng){
  const bag=p.stanceBag?.length?[...p.stanceBag]:[...Array(10-(p.defenseCount??5)).fill('attack'),...Array(p.defenseCount??5).fill('defense')];
  if(!p.stanceBag?.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
  return {value:bag.shift(),bag};
+}
+// CPU only: plan from public HP, declared stance, visible abilities and its own cards.
+ // Keep the configured attack/defense bag unless spending the one-use SP creates
+ // a credible new knockout opportunity. Never inspect hidden enemy choices.
+export function cpuStance(b,id,enemy,automatic){
+ const p=b.players[id],q=b.players[enemy];if(!p||!q||p.spUsed||p.stanceDeclared)return automatic;
+ const normal=stanceAttackPreview(b,id,automatic),burst=stanceAttackPreview(b,id,'sp');
+ const shield=q.stanceDeclared?(q.stance==='defense'?stats(b,enemy).df:0):stats(b,enemy).df;
+ const threshold=q.hp+shield;
+ const weighted=xs=>xs.reduce((sum,v,i)=>sum+(v>=threshold?p.counts[i]:0),0);
+ const gain=weighted(burst)-weighted(normal);
+ // Prefer preserving a useful pilot unless at least a third of the configured
+ // roll distribution changes from nonlethal to lethal, or at low HP.
+ if(gain>=3||(gain>0&&p.hp<=150))return 'sp';
+ return automatic;
+}
+function cpuTarget(b,id){
+ const left=neighbours(b.ring,id).left,others=b.ring.filter(x=>x!==id);
+ const p=b.players[id],normal=Math.max(...stanceAttackPreview(b,id,'attack'));
+ const burst=p.spUsed?normal:Math.max(...stanceAttackPreview(b,id,'sp'));
+ // Reliable finishing opportunities first, then burst opportunities, then HP.
+ const score=x=>{const q=b.players[x],effective=q.hp+stats(b,x).df;return [effective<=normal?0:effective<=burst?1:2,q.hp,-b.scores[x],x===left?0:1];};
+ return others.sort((a,c)=>{const x=score(a),y=score(c);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;})[0];
 }
 function optionTable(g,kind){
  const b=g.battle;
@@ -46,8 +69,8 @@ function openWindow(g,kind,now,rng){
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
-   else if(field==='target')fixed[id][field]=neighbours(b.ring,id).left;
-   else if(field==='stance'){const r=autoStance(p,rng);fixed[id][field]=r.value;updates[id].stanceBag=r.bag;}
+   else if(field==='target')fixed[id][field]=cpuTarget(b,id);
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?fixed[id].target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else fixed[id][field]=false;
   }
  }
