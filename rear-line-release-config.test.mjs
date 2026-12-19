@@ -8,7 +8,7 @@ const {vars,assets,...bindings}=live;
 assert.deepEqual(assets,{directory:'/tmp/br-live-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'});
 assert.deepEqual(bindings,local,'Production and local Worker definitions must match except release flags');
 assert.equal(live.name,'zaamd-friend');
-const {FUMBLEZ_RELEASE_ENABLED:fumblez,FUMBLEZ_RELEASE_DATE:date,FUMBLEZ_EXPANSION_ENABLED:expansion,FUMBLEZ_CUSTOMIZATION_ENABLED:customization,FUMBLEZ_PATCHES_ENABLED:patches,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:cpuCustomization,...baseVars}=vars;
+const {FUMBLEZ_RELEASE_ENABLED:fumblez,FUMBLEZ_RELEASE_DATE:date,FUMBLEZ_EXPANSION_ENABLED:expansion,FUMBLEZ_CUSTOMIZATION_ENABLED:customization,FUMBLEZ_PATCHES_ENABLED:patches,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:cpuCustomization,FUMBLEZ_LEGACY_CLOSING:closing,BATTLEROYAL_ENABLED:br,BATTLEROYAL_HOME_ENABLED:brHome,BATTLEROYAL_ARENA_ENABLED:brArena,BATTLEROYAL_PREDICTION_ENABLED:brPrediction,...baseVars}=vars;
 assert.ok(fumblez===undefined||fumblez==='0'||fumblez==='1');
 assert.ok(expansion===undefined||expansion==='0'||expansion==='1');
 if(expansion==='1')assert.equal(fumblez,'1');
@@ -20,5 +20,14 @@ assert.deepEqual(baseVars,{REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HO
 assert.ok(read('./index.html').includes(staticLaunchScript(true)));
 assert.ok(read('./.github/workflows/deploy-friend.yml').includes('deploy --config wrangler-live.jsonc'));
 assert.ok(read('./.github/workflows/deploy-friend.yml').includes('python3 fumblez-battleroyal/stage.py /tmp/br-live-staged'));
-assert.notEqual(vars.BATTLEROYAL_ENABLED,'1','Candidate must not open production gameplay before release approval gates');
+for(const flag of [closing,br,brHome,brArena,brPrediction])assert.ok(flag===undefined||flag==='0'||flag==='1');
+if(br==='1'){
+ assert.equal(fumblez,'0');assert.equal(closing,'1');
+ for(const flag of [expansion,customization,patches,cpuCustomization])assert.ok(flag===undefined||flag==='0');
+ assert.equal(brHome,'1');assert.equal(brArena,'1');assert.equal(brPrediction,'1');
+}else{
+ assert.notEqual(brHome,'1');assert.notEqual(brArena,'1');assert.notEqual(brPrediction,'1');
+ if(closing==='1')assert.equal(fumblez,'1');
+}
+assert.ok(read('./.github/workflows/deploy-friend.yml').includes('legacyFumblezSettled===true'),'Release workflow must check settled legacy before opening BattleRoyal');
 console.log('Release configuration, unchanged database bindings and canonical homepage transition verified');
