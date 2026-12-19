@@ -347,6 +347,11 @@ test('private prediction receipts remain readable after match cleanup; other acc
  const receipt=await call('a','prediction',{mode:'read',id:bid},10105);
  assert.equal(receipt.status,200);assert.equal(receipt.body.receipt.outcome,'CORRECT');assert.deepEqual(receipt.body.receipt.credit,{chip:20,expect:20});
  assert.equal(receipt.body.receipt.wallet.chips,110);
+ const latest=await call('a','prediction',{mode:'read'},10106);
+ assert.deepEqual(latest.body,receipt.body);
+ const otherLatest=await call('b','prediction',{mode:'read'},10106);
+ assert.equal(otherLatest.body.id,null);assert.equal(otherLatest.body.receipt.accepted,false);
+ assert.equal((await call('b','prediction',{mode:'read',actor:'a'},10106)).status,400);
  assert.equal((await call('b','prediction',{mode:'read',id:bid},10105)).status,404);
  assert.equal((await call('b','prediction',{mode:'read',id:'unknown'},10105)).status,404);
  assert.equal((await call('missing','prediction',{mode:'read',id:bid},10105)).status,403);
