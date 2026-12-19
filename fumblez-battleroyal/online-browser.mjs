@@ -49,6 +49,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    await receipt.tap();const receiptResult=await receiptResponse;assert.equal(receiptResult.status(),200,await receiptResult.text());
    await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/予想なし/);
+   assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高.*CHIP.*EXPECT/);
    assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
