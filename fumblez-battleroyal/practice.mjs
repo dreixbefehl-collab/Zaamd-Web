@@ -32,7 +32,7 @@ function render(){
  if(waiting!==null)$('clock').textContent='時間制限なし';
  const tips={target:'緑の機体が手番。赤くしたい相手をタップしよう！','stance-turn':'縦＝攻撃、横＝防御、逆さ＝SP。好きな態勢を選ぼう。','stance-target':'相手の態勢を見て、自分の態勢を選ぼう。',duel:'1個は3個に、2個は1個に、3個は2個に勝つ。6には注意！','form-turn':'騎の形態を選ぼう。','form-target':'相手の形態を見て、騎の形態を選ぼう。',relocate:'HUNTすると相手のパイロット能力を借りられるよ。'};
  if(waiting!==null)$('result').textContent=tips[w.kind]??'好きな選択肢をタップしてね。';
- const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs):null;
+ const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
  if(stage==='normal'&&!guideDiceLessonReady(w,clock()))return;
  showLesson(practiceLesson(snapshot,stage),stage);
 }
