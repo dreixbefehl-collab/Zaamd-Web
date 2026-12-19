@@ -162,7 +162,7 @@ jobs:
         run: |
           node --test fumblez-battleroyal/*.test.mjs arena-start-notice.test.mjs arena-broadcast.test.mjs arena-lobby.test.mjs
           if grep -q '"BATTLEROYAL_ENABLED": "1"' wrangler-live.jsonc; then
-            curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.legacyFumblezSettled!==true)process.exit(1);if(!(v.legacyFumblezSettled===true))process.exit(1)})'
+            curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.legacyFumblezSettled!==true)process.exit(1)})'
           fi
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
@@ -175,8 +175,13 @@ jobs:
               if curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/rear-home -o /tmp/br-home-live.html &&
                  grep -Fq 'id="battleRoyalEntrance"' /tmp/br-home-live.html &&
                  ! grep -Fq 'id="fumblezEntrance"' /tmp/br-home-live.html &&
-                 curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/battleroyal -o /tmp/br-entry-live.html &&
-                 grep -Fq 'id="watchOwn"' /tmp/br-entry-live.html; then exit 0; fi
+                 curl --fail --silent --show-error --location --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/battleroyal -o /tmp/br-entry-live.html &&
+                 grep -Fq 'id="watchOwn"' /tmp/br-entry-live.html &&
+                 curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/battleroyal/asset-index.json -o /tmp/br-index-live.json &&
+                 cmp -s /tmp/br-index-live.json /tmp/br-live-staged/asset-index.json &&
+                 curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/battleroyal/online.mjs -o /tmp/br-online-live.mjs &&
+                 cmp -s /tmp/br-online-live.mjs /tmp/br-live-staged/online.mjs &&
+                 test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' https://zaamd-friend.zaamd-support.workers.dev/battleroyal/legacy-migration-audit.mjs)" = 404; then exit 0; fi
             else
               if curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||typeof v.legacyFumblezSettled!=="boolean")process.exit(1)})' &&
                  curl --fail --silent --show-error --max-time 10 https://zaamd-friend.zaamd-support.workers.dev/fumblez -o /tmp/br-closing-live.html &&
