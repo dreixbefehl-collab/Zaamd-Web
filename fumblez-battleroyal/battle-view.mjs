@@ -111,6 +111,7 @@ function render(p,run){
   }
   if(stage==='impact'){
    $('result').textContent=resultText(p);
+   const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
    const fighters=[...$('ring').querySelectorAll('.fighter')];
    board.ring.forEach((id,i)=>{
     const hits=p.events.some(e=>e.kind==='damage'&&e.id===id&&e.amount>0);
@@ -118,6 +119,8 @@ function render(p,run){
     const ko=p.events.some(e=>e.kind==='ko'&&e.victim===id||e.kind==='double-ko'&&e.ids?.includes(id));
     if(hits)fighters[i].classList.add('impact-hit');
     if(heal)fighters[i].classList.add('impact-heal');
+    const changes=p.events.filter(e=>e.id===id&&(e.kind==='damage'||e.kind==='heal')&&e.amount>0);
+    if(changes.length){const notice=node('div',undefined,'br-hp-changes');for(const kind of ['damage','heal']){const n=changes.filter(e=>e.kind===kind).reduce((sum,e)=>sum+e.amount,0);if(n)notice.append(node('strong',(kind==='damage'?'−':'+')+n,'br-hp-change '+(kind==='heal'?'healing':'damaging')));}fighters[i].append(notice);}
     if(ko)fighters[i].classList.add('impact-ko');
    });
   }
