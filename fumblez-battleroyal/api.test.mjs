@@ -106,3 +106,24 @@ test('expired matchmaking leases cannot create ghost opponents or suspend CPU',a
  const matched=await call('a','pvp',{mode:'read'},30004);
  assert.equal(matched.body.kind,'match');
 });
+
+test('finished PvP result survives first acknowledgement and cleans up after last without repeating reward',async()=>{
+ const {call,data,tx}=fixture();
+ await call('a','pvp',{mode:'join',draft},0);
+ await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,key=matchKey(mid);
+ assert.equal((await call('a','pvp',{mode:'ack',matchId:mid},10101)).status,409);
+ assert.equal(data.has(key),true);
+ const m=await tx.get(key);m.state.battle.winner='a';m.state.window=null;await tx.put(key,m);
+ assert.equal((await call('a','pvp',{mode:'ack',matchId:mid},10102)).status,200);
+ assert.equal(data.has(key),true);assert.equal(data.get('players')[0].chips,110);
+ assert.equal((await call('a','pvp',{mode:'ack',matchId:mid},10103)).status,409);
+ // A has already entered another lobby, while B is still reading the result.
+ assert.equal((await call('a','pvp',{mode:'join',draft},10104)).body.kind,'waiting');
+ const b=await call('b','pvp',{mode:'read'},10105);assert.equal(b.body.match.winner,'a');assert.equal(b.body.reward.chips,10);
+ assert.equal((await call('b','pvp',{mode:'ack',matchId:mid},10106)).status,200);
+ assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);
+ assert.equal((await call('a','pvp',{mode:'read'},10107)).body.kind,'waiting');
+ assert.equal((await call('b','pvp',{mode:'ack',matchId:mid},10108)).status,409);
+ assert.equal(data.get('players')[0].chips,110);assert.equal(data.get('players')[1].chips,0);
+});

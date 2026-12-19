@@ -61,7 +61,16 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(changed)await tx.put(matchKey(mid),match);
   if(mode==='ack'){
    if(match.finishedAt===null)return bad(409,'match_active');
-   await tx.delete(memberKey(id));return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
+   await tx.delete(memberKey(id));
+   // Retain the final result until every participant has acknowledged it.
+   // Never delete a newer membership when a former participant has rejoined.
+   // The account reward and this cleanup share the same transaction.
+   if(match.reward){
+    let remaining=false;
+    for(const pid of match.state.battle.ring)if(pid!==id&&await tx.get(memberKey(pid))===mid){remaining=true;break;}
+    if(!remaining)await tx.delete(matchKey(mid));
+   }
+   return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
   }
   return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.reward?{reward:match.reward}:{})});
  }
