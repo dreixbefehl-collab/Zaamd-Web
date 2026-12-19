@@ -60,7 +60,7 @@ export function resultStage(events,deadline,now){
  return 'rolling';
 }
 function publicBoard(b){
- return {ring:[...b.ring],players:Object.fromEntries(b.ring.map(x=>{const p=b.players[x];return [x,{id:x,machine:p.machine,pilot:p.pilot,form:p.form,stance:p.stance??'attack',spUsed:!!p.spUsed,inmaCount:p.inmaCount,cpu:p.cpu,...stats(b,x),abilities:pilotIds(b,x)}];})),scores:{...b.scores},turn:b.turn,round:b.round,winner:b.winner};
+ return {ring:[...b.ring],players:Object.fromEntries(b.ring.map(x=>{const p=b.players[x];return [x,{id:x,machine:p.machine,pilot:p.pilot,form:p.form,stance:p.stance??'attack',spUsed:!!p.spUsed,hunted:!p.spUsed&&p.hunted===true,inmaCount:p.inmaCount,cpu:p.cpu,...stats(b,x),abilities:pilotIds(b,x)}];})),scores:{...b.scores},turn:b.turn,round:b.round,winner:b.winner};
 }
 function openWindow(g,kind,now,rng){
  const b=g.battle,options=optionTable(g,kind),fixed={},updates={},inputs={};
