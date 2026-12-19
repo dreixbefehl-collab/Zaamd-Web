@@ -409,7 +409,7 @@ test('nine simultaneous six-player offline matches finish, settle once, and resp
  const winners=new Set(finished.map(m=>m.state.battle.winner));
  assert.equal(winners.size,9);
  const after=await tx.get('players');
- for(const p of after)assert.equal(p.chips,winners.has(p.id)?10:0);
+ for(const p of after)assert.equal(p.chips,winners.has(p.id)?30:0);
  const cleanup=Math.max(...finished.map(m=>m.finishedAt))+FINISHED_RETENTION_MS;
  assert.equal(await advanceDueBattleRoyal(tx,'players',cleanup,rng),8);
  assert.equal(await advanceDueBattleRoyal(tx,'players',cleanup,rng),1);
