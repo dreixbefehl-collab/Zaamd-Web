@@ -276,3 +276,9 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @keyframes br-deploy-title{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 #game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) cubic-bezier(.24,.8,.35,1) both}
 @media(prefers-reduced-motion:reduce){#game .br-deploy-title,#game .opening-fighter .art{animation:none}}
+
+/* Target selection: only the turn player is illuminated until confirmation. */
+#game .fighter.br-inactive{background:#16141c;border-color:#50473e}
+#game .fighter.br-inactive .art{filter:brightness(.43) saturate(.65);opacity:.78}
+#game .fighter.br-inactive .who,#game .fighter.br-inactive .stats{color:#a29c93}
+#game .fighter.br-active-turn .art,#game .fighter.br-active-target .art{filter:none;opacity:1}
