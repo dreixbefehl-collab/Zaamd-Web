@@ -1,3 +1,5 @@
+import {mountCardPicker} from './card-picker.mjs';
+import {mountBattleRoyalMusic} from './bgm.mjs';
 import {setGuideArt} from './guide.mjs';
 import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './play.mjs';
 import {createBattleView} from './battle-view.mjs';
@@ -42,12 +44,13 @@ fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x
 function alloc(id){for(let i=1;i<=3;i++){const label=node('label',String(i)+'個');if(id==='forms')label.textContent=['壱式','弐式','参式'][i-1];const input=node('input');input.type='number';input.min=0;input.max=9;input.value=3;input.inputMode='numeric';label.append(input);$(id).append(label);}}
 alloc('alloc');alloc('forms');
 const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
-function updateSetup(){const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice?'（正式版では50 CHIP）':'');$('formSettings').hidden=p.machine!=='騎';}
+const picker=mountCardPicker({cards,artNode,preview:true}),music=mountBattleRoyalMusic();
+function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice?'（正式版では50 CHIP）':'');$('formSettings').hidden=p.machine!=='騎';}
 $('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(()=>{$('assetStatus').textContent='画像を読み込めません。テキストで試遊できます。';});
 function save(){try{localStorage.setItem(storageKey,JSON.stringify({match,run,entry,pausedAt:pausedAt||clock()}));}catch{}}
 function restore(){try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.match?.battle?.players?.[playerId]?.stanceBag&&saved.match.battle.ring.includes(playerId)){match=saved.match;run=saved.run;entry=saved.entry;pausedAt=saved.pausedAt;$('resume').hidden=false;}}catch{}}
 restore();
-function showBattle(show){battleView.reset();document.body.classList.toggle('in-battle',show);$('game').hidden=!show;$('setup').hidden=show;$('guide').hidden=true;window.scrollTo(0,0);}
+function showBattle(show){music.setScene(show?'battle':'menu');battleView.reset();document.body.classList.toggle('in-battle',show);$('game').hidden=!show;$('setup').hidden=show;$('guide').hidden=true;window.scrollTo(0,0);}
 function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock(),Math.random,{opening:true});active=true;pausedAt=0;showBattle(true);save();render();}
 $('start').onclick=()=>{try{entry={id:playerId,machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:Number($('defenseCount').value)};run=createCpuRun();startMatch();}catch{$('setupError').textContent='配分はそれぞれ0〜9、合計9にしてください。';}};
 $('pause').onclick=()=>{active=false;pausedAt=clock();save();showBattle(false);$('resume').hidden=false;};
