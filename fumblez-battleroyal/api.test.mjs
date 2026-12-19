@@ -335,7 +335,7 @@ test('private prediction receipts remain readable after match cleanup; other acc
  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
  const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,bid=a.body.broadcastId;
  const before=await call('a','prediction',{mode:'read',id:bid},10101);
- assert.equal(before.status,200);assert.equal(before.body.receipt.accepted,false);assert.equal(before.body.receipt.wallet.chips,100);
+ assert.equal(before.status,200);assert.equal(before.body.open,false);assert.equal(before.body.receipt.accepted,false);assert.equal(before.body.receipt.wallet.chips,100);
  assert.equal((await call('a','prediction',{mode:'stake',id:bid,seat:'seat-1',amount:20},10101)).status,400);
  assert.equal((await commitPredictionStake(tx,'players','a',bid,{seat:'seat-1',amount:20},10101,{admissionOpen:true})).ok,true);
  const active=await call('a','prediction',{mode:'read',id:bid},10102);
@@ -361,10 +361,13 @@ test('prediction admission is server-only and evaluated against current match in
  const a=await call('a','pvp',{mode:'read'},10100),bid=a.body.broadcastId;
  const players=await tx.get('players');players.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',players);
  const input={mode:'stake',id:bid,seat:'seat-1',amount:20};
+ assert.equal((await call('a','prediction',{mode:'read',id:bid},10101)).body.open,true);
  assert.equal((await call('missing','prediction',input,10101)).status,403);
  assert.equal((await call('a','prediction',{...input,admissionOpen:true},10101)).status,400);
  assert.equal((await call('a','prediction',input,10101)).status,200);
  assert.equal(data.get('players')[0].chips,80);
+ assert.equal((await call('a','prediction',{mode:'read',id:bid},10102)).body.open,false);
+ assert.equal((await call('viewer','prediction',{mode:'read',id:bid},a.body.match.window.deadline)).body.open,false);
  assert.equal((await call('a','prediction',input,10102)).body.error,'already_predicted');
  assert.equal((await call('viewer','prediction',input,a.body.match.window.deadline)).body.error,'closed');
  assert.equal(data.get('players').find(p=>p.id==='viewer').chips,50);
