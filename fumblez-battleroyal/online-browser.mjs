@@ -94,7 +94,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   }
   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#wallet').textContent.includes('CHIP')&&document.querySelector('#wallet').textContent!=='CHIP —');
   await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
-  await page.locator('#machine').selectOption('将');await page.locator('#pilot').selectOption('bull');
+  await page.locator('#machinePicker').tap();await page.locator('.br-picker-card[data-card-id="将"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#machine').inputValue(),'将');await page.locator('#pilotPicker').tap();await page.locator('.br-picker-card[data-card-id="bull"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#pilot').inputValue(),'bull');
   await page.locator('#start').tap();await page.locator('#game').waitFor({state:'visible'});
   const call=async(action,mode,button)=>{
    await button.waitFor({state:'visible'});
