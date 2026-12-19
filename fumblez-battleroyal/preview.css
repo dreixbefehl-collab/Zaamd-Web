@@ -634,3 +634,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-form-best{color:#ffdb79;text-shadow:0 0 4px #d9a941}
 #game #choices .br-form-choice.selected{opacity:1;border-color:#e2c588;box-shadow:inset 0 0 8px #e2c58855}
 @media(max-width:350px){#game #choices .br-form-choice{padding-inline:4px;gap:1px}}
+
+/* Keep the actual choice buttons / dice visible while explaining them. */
+#practiceGuide[data-stage=stance-turn],#practiceGuide[data-stage=stance-target],#practiceGuide[data-stage=duel],#practiceGuide[data-stage=form-turn],#practiceGuide[data-stage=form-target],#practiceGuide[data-stage=relocate]{align-items:flex-start;background:linear-gradient(180deg,#0008,transparent 60%)}
+@media(orientation:landscape){#practiceGuide:is([data-stage=stance-turn],[data-stage=stance-target],[data-stage=duel],[data-stage=form-turn],[data-stage=form-target],[data-stage=relocate]){justify-content:flex-start}#practiceGuide:is([data-stage=stance-turn],[data-stage=stance-target],[data-stage=duel],[data-stage=form-turn],[data-stage=form-target],[data-stage=relocate]) .practice-guide-panel{max-width:58%;max-height:100%;overflow:auto}}
