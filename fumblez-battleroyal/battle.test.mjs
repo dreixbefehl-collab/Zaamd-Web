@@ -262,3 +262,27 @@ test('Turn-start left neighbour is next unless the turn player Hunts that neighb
 test('three players: A Hunts left neighbour B to the right, C takes next turn',()=>{const s=newBattle(['a','b','c'].map(id=>entry(id,'将','bull')),cards);s.ring=['a','b','c'];s.turn='a';s.phase='relocate';s.pending={killer:'a',victim:'b'};const moved=relocate(s,true);assert.equal(moved.turn,'c');assert.equal(moved.ring[(moved.ring.indexOf('a')+2)%3],'b');});
 
 test('three players: C defeats A during the turn of A; B takes the next turn even if A moves',()=>{const s=newBattle(['a','b','c'].map(id=>entry(id,'将','bull')),cards);s.ring=['a','b','c'];s.turn='a';s.phase='relocate';s.pending={killer:'c',victim:'a'};const moved=relocate(s,true);assert.deepEqual(moved.ring,['b','a','c']);assert.equal(moved.turn,'b');});
+
+
+test('all seventeen printed pilot effects: current stance combat reference cases',()=>{
+ const duel=(pilot,a,b,{machine='将',enemy='bull',stance='attack',def='attack',hp,form,count}={})=>{let s=newBattle([entry('a',machine,pilot),entry('b','博',enemy)],cards);s.turn='a';if(hp!==undefined)s.players.a.hp=hp;if(count!==undefined)s.players.a.inmaCount=count;if(form)s=setForm(s,form);return stanceDuel(s,'b',stance,def,a,b);};
+ const hit=s=>s.events.find(e=>e.kind==='attack-result');const direct=(s,id)=>s.events.filter(e=>e.kind==='damage'&&e.reason==='normal-pilot'&&e.id===id).reduce((n,e)=>n+e.amount,0);const healed=(s,id)=>s.events.filter(e=>e.kind==='heal'&&e.id===id).reduce((n,e)=>n+e.amount,0);
+ let s=duel('arkin',[2,2,6],[2,3]);assert.deepEqual(s.events[0].turnFaces,[2,2,1]);
+ s=duel('ray',[2],[2,2,3]);assert.equal(direct(s,'b'),50);
+ s=duel('jake',[1],[2,3,4],{hp:200});assert.equal(healed(s,'a'),50);
+ s=duel('arts',[1],[2,3,4]);assert.equal(hit(s).attack,350);
+ s=duel('bull',[2],[2,3,4]);assert.equal(hit(s).attack,300);
+ s=duel('fan',[2],[1,2,2]);assert.deepEqual(s.events[0].targetFaces,[6,2,2]);
+ s=duel('gil',[2],[2,3],{stance:'defense',enemy:'jake'});assert.equal(hit(s).defense,100);
+ s=duel('oath',[6,6],[6],{hp:150});assert.equal(healed(s,'a'),100);assert.ok(!s.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'));
+ s=duel('emperor',[2],[2,3,4],{hp:200});assert.equal(healed(s,'a'),50);
+ s=duel('shield',[6],[2]);assert.equal(direct(s,'b'),50);
+ s=duel('sword',[2],[3]);assert.equal(direct(s,'b'),50);assert.equal(hit(s).id,'a');
+ s=duel('cannon',[2],[6]);assert.equal(direct(s,'b'),50);
+ s=duel('kul-master',[1],[2,3,4],{hp:150});assert.equal(direct(s,'b'),50);assert.equal(healed(s,'a'),100);assert.equal(hit(s).attack,350);
+ s=duel('kul-master',[6,6],[6],{hp:300});assert.equal(s.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self').reduce((n,e)=>n+e.amount,0),150);
+ s=duel('emperor-master',[2],[2,3,4],{machine:'帝',hp:200});assert.equal(hit(s).attack,350);assert.equal(healed(s,'a'),50);
+ s=duel('arkin-master',[6,6,2],[2,3],{machine:'王'});assert.deepEqual(s.events[0].turnFaces,[1,1,2]);assert.equal(hit(s).attack,550);
+ s=duel('bull-master',[2],[2,3,4],{machine:'騎',form:2});assert.equal(hit(s).attack,400);
+ s=duel('inma',[2],[2,3,4],{count:2});assert.equal(hit(s).attack,350);assert.equal(s.players.a.inmaCount,0);
+});
