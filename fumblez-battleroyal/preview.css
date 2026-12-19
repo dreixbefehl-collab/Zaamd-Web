@@ -670,3 +670,10 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game #duel .dice-side.green{border-color:#74d397}
 #game #duel[data-stage=normal] .dice-side[data-outcome=win]{border-color:#b5b2b9;box-shadow:none}
 #game #duel[data-stage=normal] .dice-side.green[data-outcome=win]{border-color:#74d397}
+
+/* Identify the target by a soft white light on its machine, not a colored frame. */
+#game .br-target-machine{animation:br-target-white-glow 1.1s ease-in-out infinite alternate}
+@keyframes br-target-white-glow{from{filter:brightness(1.05) drop-shadow(0 0 3px #ffffff88)}to{filter:brightness(1.28) drop-shadow(0 0 8px #fff)}}
+@keyframes br-target-pulse{0%,100%{filter:brightness(.96)}50%{filter:brightness(1.2) drop-shadow(0 0 5px #fff)}}
+#game .br-personal-alert[data-kind=target]{background:radial-gradient(ellipse,#36343bed,#10131aee);color:#fff}
+@media(prefers-reduced-motion:reduce){#game .br-target-machine{animation:none;filter:brightness(1.15) drop-shadow(0 0 6px #fff)}}
