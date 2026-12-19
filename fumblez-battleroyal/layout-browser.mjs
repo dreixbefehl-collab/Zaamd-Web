@@ -173,6 +173,14 @@ try{
 
    }
   }
+  // A single DOM text element changes from SP 8 into attack +400 at the conversion beat.
+  const spMorph=await page.evaluate(async()=>{
+   const {createBattleView}=await import('./battle-view.mjs'),{createMatch,publicMatch,STANCE_SHOWCASE_MS}=await import('./play.mjs');
+   const cards=await fetch('./cards.json').then(r=>r.json()),host=document.createElement('div');host.append(document.querySelector('#game').cloneNode(true));document.body.append(host);
+   try{let now=1000;const g=createMatch([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'博',pilot:'bull'}],cards,now,()=>.3),p=publicMatch(g,'a');p.players.a.sp=8;p.players.a.stance='sp';p.window={id:200,kind:'stance-showcase',deadline:now+STANCE_SHOWCASE_MS,showcase:{id:'a',stance:'sp',side:'turn'},options:{},submitted:{}};
+    const view=createBattleView({root:host,playerId:'a',clock:()=>now,artNode:()=>document.createElement('img'),playerName:id=>id});view.render(p,{size:2,wins:0});const value=host.querySelector('.br-sp-transform-value'),initial=value.textContent;now+=650;view.render(p,{size:2,wins:0});return {initial,after:value.textContent,same:value===host.querySelector('.br-sp-transform-value'),count:host.querySelectorAll('.br-sp-transform-value').length};
+   }finally{host.remove();}
+  });assert.deepEqual(spMorph,{initial:'SP 8',after:'攻撃値＋400',same:true,count:1});
   // Exercise each animation family on the actual shared renderer, including counterattacks.
   const fxChecks=await page.evaluate(async()=>{
    const {createBattleView}=await import('./battle-view.mjs');
