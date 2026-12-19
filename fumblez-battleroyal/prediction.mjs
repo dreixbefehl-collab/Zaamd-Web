@@ -17,7 +17,7 @@ export function newPrediction(id,ring){
 export function placePrediction(ledger,player,input,now,{active=false}={}){
  if(!ledger||ledger.settled||!active||!valid(player?.id)||!integer(now))return fail('closed');
  if(Object.hasOwn(ledger.entries,player.id))return fail('already_predicted');
- if(!input||Object.keys(input).sort().join(',')!=='amount,seat'||!Object.hasOwn(ledger.seats,input.seat)||!integer(input.amount)||input.amount===0)return fail('invalid_input');
+ if(!input||Object.keys(input).sort().join(',')!=='amount,seat'||typeof input.seat!=='string'||!Object.hasOwn(ledger.seats,input.seat)||!integer(input.amount)||input.amount===0)return fail('invalid_input');
  const {amount,seat}=input,wallet=expectWallet(player,now);
  if(amount>wallet.chips)return fail('insufficient_balance');
  if(amount>wallet.chipAllowance)return fail('chip_daily_limit');
