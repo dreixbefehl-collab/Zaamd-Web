@@ -43,9 +43,20 @@ function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove
 function showReceiptError(message){
  closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','status');panel.append(node('span',message));const close=node('button','閉じる');close.id='closeSpectatorReceipt';close.onclick=closeReceipt;panel.append(close);$('game').append(panel);
 }
-function showReceipt(own){
+function showReceipt(own,open=false){
  closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label','勝敗予想結果');
- panel.append(node('strong',receiptText(own)),node('span','残高 '+own.wallet.chips+' CHIP / '+own.wallet.expect+' EXPECT'));
+ panel.append(node('strong',open&&!own.accepted?'誰が勝つ？':receiptText(own)),node('span','残高 '+own.wallet.chips+' CHIP / '+own.wallet.expect+' EXPECT'));
+ if(open&&!own.accepted){
+  const max=Math.min(own.wallet.chips,own.wallet.chipAllowance),id=broadcastId;
+  if(max>0&&spectatorState?.id===id){
+   const form=node('form');form.id='spectatorPredictionForm';const seat=node('select');seat.setAttribute('aria-label','勝つと思うプレイヤー');
+   for(const key of spectatorState.match.ring){const option=node('option',spectatorState.profiles[key]?.name??key);option.value=key;seat.append(option);}
+   const amount=node('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max=String(max);amount.step='1';amount.value='1';amount.required=true;amount.setAttribute('aria-label','予想に使うCHIP');
+   const submit=node('button','予想する');submit.type='submit';form.append(seat,amount,node('span','CHIP（あと '+own.wallet.chipAllowance+' CHIP / 日）'),submit);
+   form.onsubmit=e=>{e.preventDefault();if(working||broadcastId!==id)return;const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<1||n>max)return;submit.disabled=true;void perform(async()=>{const result=await spectator.request('prediction',{mode:'stake',id,seat:seat.value,amount:n});if(broadcastId===id){if(result.ok){receiptView={id,receipt:result.body.receipt};showReceipt(result.body.receipt);}else showReceiptError(result.error==='closed'?'予想の受付は終了しました。':'予想を受け付けられませんでした。予想確認から受付状況をご確認ください。');}return result;});};
+   panel.append(form);
+  }else panel.append(node('span','使用できるCHIPがありません。'));
+ }
  if(own.accepted)panel.append(node('span','返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT'));
  const close=node('button','閉じる');close.id='closeSpectatorReceipt';close.onclick=closeReceipt;panel.append(close);$('game').append(panel);
 }
@@ -53,7 +64,7 @@ const receiptText=r=>!r.accepted?'予想なし':({ACTIVE:'予想済',PENDING:'�
 async function readWatchReceipt(){
  const id=broadcastId;if(!id)return false;
  const r=await spectator.request('prediction',{mode:'read',id});
- if(broadcastId===id){if(r.ok){receiptView={id,receipt:r.body.receipt};showReceipt(r.body.receipt);}else showReceiptError(r.error==='broadcast_unavailable'?'この放送の予想結果はありません。':'予想結果を確認できませんでした。もう一度お試しください。');}
+ if(broadcastId===id){if(r.ok){receiptView={id,receipt:r.body.receipt};showReceipt(r.body.receipt,r.body.open===true);}else showReceiptError(r.error==='broadcast_unavailable'?'この放送の予想結果はありません。':'予想結果を確認できませんでした。もう一度お試しください。');}
  return r;
 }
 const spectator=createRemoteBattle({onState:s=>{spectatorState=s;},onError:error});
