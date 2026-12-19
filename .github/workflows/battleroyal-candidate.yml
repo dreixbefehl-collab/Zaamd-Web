@@ -34,6 +34,11 @@ jobs:
           node rear-line-release-config.test.mjs
           python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
           WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/br-dry-run
+      - name: Verify live legacy settlement before final cutover
+        run: |
+          if grep -q '"BATTLEROYAL_ENABLED": "1"' wrangler-live.jsonc; then
+            curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.legacyFumblezSettled!==true)process.exit(1);console.log("Legacy settlement verified true")})'
+          fi
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-worker-staged
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/worker-local.mjs
   mobile-preview:
