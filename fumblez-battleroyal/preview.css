@@ -616,3 +616,9 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-sp-transform-value[data-state=sp]{animation:br-sp-readable 2.5s var(--stance-delay,0ms) both}
 @keyframes br-sp-readable{0%,80%{opacity:1;filter:none;transform:scale(1)}90%{filter:brightness(1.5);transform:scale(1.04)}100%{filter:brightness(2.2) blur(2px);transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){#game .br-sp-transform-value[data-state=sp]{animation:none}}
+
+/* Defensive value appears at the horizontal card lock, then remains readable. */
+#game .stance-showcase[data-stance=defense] .stance-showcase-cards{position:relative}
+#game .br-df-showcase-value{position:absolute;left:0;right:0;top:50%;z-index:5;text-align:center;font-size:clamp(28px,9vw,52px);line-height:1.15;font-weight:950;white-space:nowrap;color:#d1edff;background:linear-gradient(90deg,transparent,#102d59e8 24%,#102d59e8 76%,transparent);text-shadow:0 0 12px #4a9bff,0 2px 5px #000;pointer-events:none;animation:br-df-lock var(--stance-time,1500ms) var(--stance-delay,0ms) both}
+@keyframes br-df-lock{0%,37%{opacity:0;transform:translateY(-50%) scale(.75)}45%{opacity:1;transform:translateY(-50%) scale(1.18);filter:brightness(1.6)}60%,100%{opacity:1;transform:translateY(-50%) scale(1);filter:none}}
+@media(prefers-reduced-motion:reduce){#game .br-df-showcase-value{animation:none;transform:translateY(-50%)}}
