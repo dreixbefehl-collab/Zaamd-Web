@@ -77,7 +77,7 @@ function dealOpponentDamage(s,from,to,amount,reason,order){
  harm(s,to,amount,reason);
  if(s.players[from].hp>0)for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');}
 }
-function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;}
+function stepTurn(s){const i=s.ring.indexOf(s.turn);s.turn=s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;}
 function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
@@ -115,12 +115,11 @@ function settle(s,a,b){
 export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
- // A turn player's Hunt changes their left neighbour. For a counterattack, preserve the already established next player.
- const next=s.ring[(s.ring.indexOf(s.turn)+1)%s.ring.length];
+ // Finish the relocation first; the current turn player's left neighbour in the final ring takes the next turn.
  if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
  resetUnavailableForms(s);
  for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
- stepTurn(s,killer===s.turn?null:next);return s;
+ stepTurn(s);return s;
 }
 export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  if(state.phase!=='ready'||target===state.turn||!state.ring.includes(target))throw Error('wrong_phase');
