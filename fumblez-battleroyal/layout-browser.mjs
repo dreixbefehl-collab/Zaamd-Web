@@ -68,7 +68,7 @@ try{
      assert.equal(await rotated.count(),phase==='hunt-cleared'?0:1);
      if(phase!=='hunt-cleared'){
       await page.waitForFunction(()=>document.querySelector('#ring .hunted-pilot img')?.naturalWidth>0);
-      const card=await rotated.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {inside:r.width>0&&r.height>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1,transform:getComputedStyle(e).transform};});
+      const card=await rotated.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {inside:r.width>0&&r.height>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1,transform:getComputedStyle(e).transform,rect:{x:r.x,y:r.y,w:r.width,h:r.height},slot:{x:p.x,y:p.y,w:p.width,h:p.height}};});
       assert.ok(card.inside,JSON.stringify({width,height,size,phase,card}));assert.equal(card.transform,'matrix(0, 1, -1, 0, 0, 0)');
      }
      if(phase==='skill-hunt-showcase'){assert.equal(await page.locator('.br-skill-hunt').innerText(),'ՏKIᒪᒪ HUNT');assert.equal(await page.locator('#choices button').count(),0);}
