@@ -43,7 +43,14 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    await page.locator('#watchOwn').tap();await page.locator('#game').waitFor({state:'visible'});
    await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
-   assert.equal(await page.locator('#choices button:not(#spectatorNice)').count(),0);
+   assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
+   const receipt=page.locator('#spectatorReceipt');
+   await receipt.tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
+   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/予想なし/);
+   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高.*CHIP.*EXPECT/);
+   assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
+   await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
    const nice=page.locator('#spectatorNice');
    if(await nice.isEnabled()){
     const response=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
@@ -86,7 +93,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    await page.goto(origin+'/online.html?broadcast='+encodeURIComponent(broadcastId));
    await page.locator('#game').waitFor({state:'visible'});
    assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
-   assert.equal(await page.locator('#choices button:not(#spectatorNice)').count(),0);
+   assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
    assert.equal(await page.locator('#spectatorNice').count(),1);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
