@@ -41,3 +41,17 @@ test('migration aborts on changed ownership, second payer, wrong ID and unsafe b
   assert.equal(r.ok,false,scenario);assert.deepEqual(data.get('players'),before);assert.equal(data.has(LEGACY_REFUND_KEY),false);
  }
 });
+
+import {legacyAuditRead,legacyAuditEnabled} from './legacy-migration-audit.mjs';
+test('owner audit requires explicit frozen configuration and exposes no other account details',async()=>{
+ const {data}=migrationFixture(),players=data.get('players');
+ players[1].ownedFumblezCards=['kur'];players[1].passwordHash='private';players[1].sessions=['secret'];
+ const env={FUMBLEZ_LEGACY_CLOSING:'1',BR_LEGACY_AUDIT_ENABLED:'1',BR_LEGACY_OWNER_ID:'owner-immutable'};
+ const tx={get:async()=>structuredClone(players),put:async()=>assert.fail('audit write')};
+ for(const key of Object.keys(env)){const off={...env,[key]:undefined};assert.equal(legacyAuditEnabled(off),false);assert.equal((await legacyAuditRead(tx,'players',players[0],off,26)).status,404);}
+ for(const actor of [null,players[1],{id:'other',name:'Zar1.'}])assert.equal((await legacyAuditRead(tx,'players',actor,env,26)).status,403);
+ const result=await legacyAuditRead(tx,'players',players[0],env,26);
+ assert.equal(result.status,200);assert.equal(result.body.owner.estimate,700);assert.equal(result.body.otherPaidAccounts,1);assert.equal(result.body.complete,true);
+ const serialized=JSON.stringify(result.body);for(const privateValue of ['Other','private','secret','passwordHash','sessions'])assert.ok(!serialized.includes(privateValue));
+ players[1].name='Zar1.';assert.equal((await legacyAuditRead(tx,'players',players[0],env,26)).status,409);
+});

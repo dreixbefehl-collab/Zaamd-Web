@@ -49,3 +49,19 @@ export async function compensateLegacyOwner(storage,playerKey,{legacyStopped=fal
   return {ok:true,alreadyApplied:false,receipt};
  });
 }
+
+// The public-facing audit is restricted to an authenticated, explicitly
+// configured immutable owner ID. It never exposes another account's data.
+export function legacyAuditEnabled(env){
+ return env.FUMBLEZ_LEGACY_CLOSING==='1'&&env.BR_LEGACY_AUDIT_ENABLED==='1'&&typeof env.BR_LEGACY_OWNER_ID==='string'&&env.BR_LEGACY_OWNER_ID.length>0;
+}
+export async function legacyAuditRead(tx,playerKey,actor,env,rulesVersion){
+ const fail=(status,error)=>({status,body:{error}});
+ if(!legacyAuditEnabled(env))return fail(404,'not_found');
+ if(!actor||actor.id!==env.BR_LEGACY_OWNER_ID||actor.name!=='Zar1.')return fail(403,'forbidden');
+ const players=await tx.get(playerKey);
+ if(!Array.isArray(players)||players.filter(p=>p.name==='Zar1.').length!==1||!players.some(p=>p.id===actor.id&&p.name===actor.name))return fail(409,'audit_requires_review');
+ let audit;try{audit=auditLegacyOwnership(players,rulesVersion);}catch{return fail(409,'audit_requires_review');}
+ const owner=audit.eligible.find(p=>p.id===actor.id)??null;
+ return {status:200,body:{complete:audit.complete,owner,otherPaidAccounts:audit.eligible.filter(p=>p.id!==actor.id).length,issueCount:audit.issues.length}};
+}

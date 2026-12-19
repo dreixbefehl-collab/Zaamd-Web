@@ -3,6 +3,7 @@ import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
+import {legacyAuditEnabled,legacyAuditRead} from './fumblez-battleroyal/legacy-migration-audit.mjs';
 import {retryPendingPredictions} from './fumblez-battleroyal/prediction.mjs';
 import {nextBattleRoyalDue,advanceDueBattleRoyal,BR_BROADCAST_KEY,matchKey as brMatchKey} from './fumblez-battleroyal/pvp-service.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
@@ -179,6 +180,16 @@ export class FriendRoom extends DurableObject {
         if(error)return json({error},error==='watch_capacity'?429:error==='mission_locked'?403:404);
         return new Response(null,{status:101,webSocket:client});
       });
+    }
+    if(request.method==="POST"&&path==="/battleroyal-migration-audit"){
+      if(!legacyAuditEnabled(this.env))return json({error:'not_found'},404);
+      const session=readSession(request);if(!session)return json({error:'forbidden'},403);
+      const input=await smallBody(request,128);if(!input||Object.keys(input).length!==0)return json({error:'invalid_input'},400);
+      const result=await this.ctx.blockConcurrencyWhile(()=>this.ctx.storage.transaction(async tx=>{
+        const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,Date.now(),false);
+        return legacyAuditRead(tx,PLAYER_KEY,actor,this.env,fumblezRulesVersion(this.env));
+      }));
+      return json(result.body,result.status);
     }
     if(request.method==="POST"&&path==="/battleroyal-api"){
       if(this.env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
@@ -686,6 +697,17 @@ export default {
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file==='online.html'){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
       return new Response(asset.body,{status:asset.status,headers});
+    }
+    if(path==='/battleroyal-migration-audit'){
+      if(!legacyAuditEnabled(env))return json({error:'not_found'},404);
+      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
+      const session=readSession(request);if(!session)return json({error:'forbidden'},403);
+      try{
+        const input=await smallBody(request,128);if(!input||Object.keys(input).length!==0)return json({error:'invalid_input'},400);
+        const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+        if(!(await env.ATTEMPT_LIMIT.limit({key:'br-audit:'+ip})).success)return json({error:'rate_limit'},429);
+        return await env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/battleroyal-migration-audit',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'__Host-zaamd-player='+session},body:'{}'});
+      }catch{return json({error:'unavailable'},503);}
     }
     if(path==='/battleroyal-api'){
       if(env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
