@@ -3,6 +3,7 @@ import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
+import {nextBattleRoyalDue,advanceDueBattleRoyal} from './fumblez-battleroyal/pvp-service.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
 import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
@@ -193,6 +194,8 @@ export class FriendRoom extends DurableObject {
           if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
           return battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now);
         });
+        const due=await nextBattleRoyalDue(this.ctx.storage),old=await this.ctx.storage.getAlarm();
+        if(Number.isFinite(due)&&(old===null||old>due))await this.ctx.storage.setAlarm(Math.max(now+1,due));
         return json(result.body,result.status);
       });
     }
@@ -502,7 +505,8 @@ export class FriendRoom extends DurableObject {
     const cpuDue=cpuArenaEnabled(this.env)?arenaCpuDue(await this.ctx.storage.get(CPU_MATCH_KEY)):Infinity;
     const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
     const fumblezDue=fm?Math.max(now+1000,fm.finishAt>now?fm.finishAt:now+60000):Infinity;
-    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue,fumblezDue);
+    const brDue=this.env.BATTLEROYAL_ENABLED==='1'?await nextBattleRoyalDue(this.ctx.storage):Infinity;
+    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue,fumblezDue,Math.max(now+1,brDue));
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
@@ -591,6 +595,7 @@ export class FriendRoom extends DurableObject {
       }
       const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
       if(fm&&now>=fm.finishAt)await this.ctx.storage.transaction(tx=>settleFumblezMatch(tx,PLAYER_KEY,now));
+      if(this.env.BATTLEROYAL_ENABLED==='1'&&await nextBattleRoyalDue(this.ctx.storage)<=now)await this.ctx.storage.transaction(tx=>advanceDueBattleRoyal(tx,PLAYER_KEY,now,()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296));
       await this.save(rooms,previous,now,extra);
       return claimed?.request?{id:claimed.match.id,token,request:claimed.request}:null;
     });

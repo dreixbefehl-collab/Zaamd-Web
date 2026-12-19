@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {battleRoyalRequest} from './api.mjs';
 import {cards} from './cards-data.mjs';
 import {cpuRunKey} from './cpu-service.mjs';
-import {matchKey,FINISHED_RETENTION_MS} from './pvp-service.mjs';
+import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(){
  const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
@@ -191,4 +191,29 @@ test('PvP reconnect processes at most one expired window and grants full next se
  assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+4500);
  assert.deepEqual(defender.body.match.window.options.stance,['attack','defense','sp']);
  assert.equal(data.get('players')[0].chips,100);
+});
+
+test('all players offline: deadline runner uses preset allocations, pays winner once and blocks new matches until completion',async()=>{
+ const {call,data,tx}=fixture();
+ const one={...draft,counts:[9,0,0],defenseCount:0},three={...draft,counts:[0,0,9],defenseCount:0};
+ await call('a','pvp',{mode:'join',draft:one},0);await call('b','pvp',{mode:'join',draft:three},100);
+ const start=await call('a','pvp',{mode:'read'},10100),mid=start.body.id,key=matchKey(mid);
+ assert.equal((await call('a','cpu',{mode:'start',draft},10101)).status,409);
+ assert.equal((await call('a','pvp',{mode:'join',draft:three},10102)).body.id,mid);
+ assert.equal((await call('a','pvp',{mode:'leave'},10103)).body.id,mid);
+ assert.equal(await nextBattleRoyalDue(tx),start.body.match.window.deadline);
+ let phases=0;
+ while(data.get(key).state.window&&phases++<100){
+  const at=await nextBattleRoyalDue(tx);assert.ok(Number.isFinite(at));
+  await advanceDueBattleRoyal(tx,'players',at,()=>.4);
+ }
+ const done=data.get(key);assert.equal(done.state.window,null);assert.equal(done.state.battle.winner,'a');
+ assert.equal(done.state.battle.players.a.cpu,false);assert.equal(done.reward.chips,10);assert.equal(data.get('players')[0].chips,110);
+ const now=done.finishedAt;
+ assert.equal((await call('a','pvp',{mode:'read'},now+1)).body.id,mid);
+ assert.equal((await call('a','pvp',{mode:'read'},now+2)).body.reward.chips,10);
+ assert.equal(data.get('players')[0].chips,110);
+ await advanceDueBattleRoyal(tx,'players',now+FINISHED_RETENTION_MS,()=>.4);
+ assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);
+ assert.equal(await nextBattleRoyalDue(tx),Infinity);assert.equal(data.get('players')[0].chips,110);
 });
