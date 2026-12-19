@@ -1,6 +1,6 @@
 // UI-only order: keep card data, CPU random selection and saved IDs untouched.
 const MACHINE_ORDER=['騎','博','将','官','帝','衛','王','士','軍'];
-const PILOT_ORDER=['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake','kul-master','emperor-master','arkin-master','bull-master','inma'];
+const PILOT_ORDER=['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts','bull-master','emperor-master','arkin-master','kul-master','inma'];
 export function orderedPickerCards(cards,kind){
  const order=kind==='machine'?MACHINE_ORDER:PILOT_ORDER,items=kind==='machine'?cards.machines:cards.pilots;
  const rank=c=>{const i=order.indexOf(c.id??c.name);return i<0?order.length:i;};
