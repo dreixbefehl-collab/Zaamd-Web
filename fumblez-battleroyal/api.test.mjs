@@ -442,12 +442,23 @@ test('prediction board preserves opening order and profile, even after HUNT chan
  const ps=await tx.get('players');ps.push({id:'c',name:'Carol',chips:10},{id:'d',name:'Dan',chips:10});await tx.put('players',ps);
  for(const id of ['a','b','c','d'])await call(id,'pvp',{mode:'join',draft},100);
  const a=await call('a','pvp',{mode:'read'},10100),bid=a.body.broadcastId,key=matchKey(a.body.id);
- const first=(await call('a','spectate',{mode:'read',id:bid},10101)).body;
- assert.equal(first.predictionBoard.length,4);assert.deepEqual(first.predictionBoard.map(p=>p.seat),first.match.ring);
+ const first=(await call('a','prediction',{mode:'read',id:bid},10101)).body;
+ assert.equal(first.predictionBoard.length,4);assert.equal(first.match,undefined);assert.equal(first.open,true);
  assert.ok(first.predictionBoard.every(p=>Object.keys(p).sort().join(',')==='icon,name,seat'));
  const state=await tx.get(key);const ring=state.state.battle.ring;[ring[1],ring[2]]=[ring[2],ring[1]];await tx.put(key,state);
  const changed=await tx.get('players');changed[0].name='Renamed';await tx.put('players',changed);
- const later=(await call('a','spectate',{mode:'read',id:bid},10102)).body;
- assert.notDeepEqual(later.match.ring,first.match.ring);assert.deepEqual(later.predictionBoard,first.predictionBoard);
+ const later=(await call('a','prediction',{mode:'read',id:bid},10102)).body;
+ assert.equal(later.match,undefined);assert.deepEqual(later.predictionBoard,first.predictionBoard);
  const pick=first.predictionBoard.find(p=>p.name==='Carol');const result=await call('a','prediction',{mode:'stake',id:bid,seat:pick.seat,amount:5},10103);assert.equal(result.status,200);assert.equal(result.body.receipt.stake.seat,pick.seat);
+});
+
+test('live spectator read permanently closes prediction before any board is disclosed',async()=>{
+ const {call,tx,data}=fixture(true,livePredictionAdmission);
+ const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',ps);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),id=a.body.broadcastId;
+ const before=await call('viewer','prediction',{mode:'read',id},10101);assert.equal(before.body.open,true);assert.equal(before.body.match,undefined);assert.equal(before.body.predictionBoard.length,2);
+ assert.equal((await call('viewer','spectate',{mode:'read',id},10102)).status,200);
+ const after=await call('viewer','prediction',{mode:'read',id},10103);assert.equal(after.body.open,false);assert.equal(after.body.predictionBoard,undefined);
+ assert.equal((await call('viewer','prediction',{mode:'stake',id,seat:'seat-1',amount:5},10104)).body.error,'closed');assert.equal(data.get('players').find(p=>p.id==='viewer').chips,50);
 });

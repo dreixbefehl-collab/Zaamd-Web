@@ -42,15 +42,14 @@ const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onError:error});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
 function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove();}
 function showReceiptError(message){
- closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','status');panel.append(node('span',message));const close=node('button','閉じる');close.id='closeSpectatorReceipt';close.onclick=closeReceipt;panel.append(close);$('game').append(panel);
+ closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','status');panel.append(node('span',message));const close=node('button','閉じる');close.id='closeSpectatorReceipt';close.onclick=activeMode==='prediction-intro'?()=>void perform(enterLiveWatch):closeReceipt;if(activeMode==='prediction-intro')close.textContent='観戦する';panel.append(close);$('game').append(panel);
 }
-function showReceipt(own,open=false){
+function showReceipt(own,open=false,initial=null){
  closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label','勝敗予想結果');
  panel.append(node('strong',open&&!own.accepted?'誰が勝つ？':receiptText(own)),node('span','残高 '+own.wallet.chips+' CHIP / '+own.wallet.expect+' EXPECT'));
  if(open&&!own.accepted){
   const max=Math.min(own.wallet.chips,own.wallet.chipAllowance),id=broadcastId;
-  if(max>0&&spectatorState?.id===id){
-   const initial=spectatorState.predictionBoard;
+  if(max>0&&id){
    if(!Array.isArray(initial)||initial.length<2||initial.length>6){panel.append(node('span','開始時の配置を確認できません。'));}else{
    panel.classList.add('br-prediction-panel');
    const form=node('form');form.id='spectatorPredictionForm';
@@ -59,18 +58,18 @@ function showReceipt(own,open=false){
    for(const [i,p] of initial.entries()){const [row,col]=seatPositions(initial.length)[i],button=node('button',undefined,'br-prediction-seat');button.type='button';button.dataset.seat=p.seat;button.style.gridRow=row;button.style.gridColumn=col;button.setAttribute('aria-pressed','false');const icon=node('img');icon.alt='';const code=/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(p.icon)?p.icon:'guest';icon.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+code+'.webp';button.append(icon,node('span',p.name));button.onclick=()=>{selected=p.seat;for(const x of buttons)x.setAttribute('aria-pressed',String(x===button));submit.disabled=false;};buttons.push(button);board.append(button);}
    const amount=node('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max=String(max);amount.step='1';amount.value='1';amount.required=true;amount.setAttribute('aria-label','予想に使うCHIP');
    const submit=node('button','予想する');submit.type='submit';submit.disabled=true;form.append(board,node('span','開始時の配置から選んでね！','br-prediction-hint'),amount,node('span','CHIP（あと '+own.wallet.chipAllowance+' CHIP / 日）'),submit);
-   form.onsubmit=e=>{e.preventDefault();if(working||broadcastId!==id||!selected)return;const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<1||n>max)return;submit.disabled=true;void perform(async()=>{const result=await spectator.request('prediction',{mode:'stake',id,seat:selected,amount:n});if(broadcastId===id){if(result.ok){receiptView={id,receipt:result.body.receipt};showReceipt(result.body.receipt);}else showReceiptError(result.error==='closed'?'予想の受付は終了しました。':'予想を受け付けられませんでした。予想確認から受付状況をご確認ください。');}return result;});};
+   form.onsubmit=e=>{e.preventDefault();if(working||broadcastId!==id||!selected)return;const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<1||n>max)return;submit.disabled=true;void perform(async()=>{const result=await spectator.request('prediction',{mode:'stake',id,seat:selected,amount:n});if(broadcastId===id){if(result.ok){receiptView={id,receipt:result.body.receipt};if(activeMode==='prediction-intro'){await enterLiveWatch();}showReceipt(result.body.receipt);}else showReceiptError(result.error==='closed'?'予想の受付は終了しました。':'予想を受け付けられませんでした。予想確認から受付状況をご確認ください。');}return result;});};
    panel.append(form);}
   }else panel.append(node('span','使用できるCHIPがありません。'));
  }
  if(own.accepted)panel.append(node('span','返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT'));
- const close=node('button','閉じる');close.id='closeSpectatorReceipt';close.onclick=closeReceipt;panel.append(close);$('game').append(panel);
+ const intro=activeMode==='prediction-intro';const close=node('button',intro?'予想せず観戦する':'閉じる');close.id='closeSpectatorReceipt';close.onclick=intro?()=>void perform(enterLiveWatch):closeReceipt;panel.append(close);$('game').append(panel);
 }
 const receiptText=r=>!r.accepted?'予想なし':({ACTIVE:'予想済',PENDING:'精算待ち',CORRECT:'的中',INCORRECT:'外れ',NO_CONTEST:'返金'}[r.outcome]??'予想確認')+' '+r.stake.amount+' CHIP';
 async function readWatchReceipt(){
  const id=broadcastId;if(!id)return false;
  const r=await spectator.request('prediction',{mode:'read',id});
- if(broadcastId===id){if(r.ok){receiptView={id,receipt:r.body.receipt};showReceipt(r.body.receipt,r.body.open===true);}else showReceiptError(r.error==='broadcast_unavailable'?'この放送の予想結果はありません。':'予想結果を確認できませんでした。もう一度お試しください。');}
+ if(broadcastId===id){if(r.ok){receiptView={id,receipt:r.body.receipt};showReceipt(r.body.receipt,false);}else showReceiptError(r.error==='broadcast_unavailable'?'この放送の予想結果はありません。':'予想結果を確認できませんでした。もう一度お試しください。');}
  return r;
 }
 const spectator=createRemoteBattle({onState:s=>{spectatorState=s;},onError:error});
@@ -84,6 +83,21 @@ async function watchRequest(mode){
  if(!r.ok&&mode==='read'&&r.error==='broadcast_unavailable'&&activeMode==='spectate')return exitWatch();
  if(!r.ok)retryAt=Math.max(retryAt,clock()+1000);
  return r;
+}
+async function enterLiveWatch(){
+ const r=await watchRequest('read');if(r.ok){closeReceipt();queuedChoice=null;showBattle('spectate');}else if(activeMode==='prediction-intro'){showReceiptError('放送を終了したか、通信できませんでした。');}return r;
+}
+async function beginWatch(){
+ const id=broadcastId;
+ const r=await spectator.request('prediction',{mode:'read',id});
+ if(r.ok&&r.body.open&&r.body.predictionBoard){
+  receiptView={id,receipt:r.body.receipt};spectatorState=null;activeMode='prediction-intro';menu=false;
+  document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;
+  for(const el of ['ring','duel','choices','result','audience'])$(el).replaceChildren();
+  $('run').textContent='ARENA 勝敗予想';$('clock').textContent='';$('status').textContent='';$('pause').textContent='戻る';view?.reset();viewKey='';
+  showReceipt(r.body.receipt,true,r.body.predictionBoard);return r;
+ }
+ return enterLiveWatch();
 }
 async function exitWatch(){
  clearWatch();activeMode=null;view?.reset();viewKey='';queuedChoice=null;showMenu();
@@ -101,7 +115,7 @@ function showMenu(){
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 function render(){
- if(menu)return;const s=current();if(!s?.match)return;
+ if(menu||activeMode==='prediction-intro')return;const s=current();if(!s?.match)return;
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
  if(key!==viewKey){viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=createBattleView({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
@@ -115,7 +129,7 @@ function render(){
   let receipt=$('spectatorReceipt');
   if(!receipt){receipt=node('button','予想確認');receipt.id='spectatorReceipt';receipt.onclick=()=>void perform(readWatchReceipt);$('choices').append(receipt);}
   const own=receiptView?.id===s.id?receiptView.receipt:null;
-  receipt.textContent=own?.accepted?receiptText(own):'勝敗予想';
+  receipt.textContent=own?.accepted?receiptText(own):'予想確認';
   receipt.disabled=working||!!(s.finished&&own&&!own.accepted);
   receipt.title=own?'CHIP '+own.wallet.chips+' / EXPECT '+own.wallet.expect+(own.accepted?' / 返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT':''):'自分の勝敗予想を確認';
   // A queued notice's lock is server-owned; refresh only at a phase boundary.
@@ -203,7 +217,7 @@ $('join').onclick=()=>enterCpu(true);
 $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{mode:'leave'});if(r.ok)wantsMatching=false;return r;});
 function drainPause(){
  if(!pauseRequested||working)return;
- if(activeMode==='spectate'&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
+ if(['spectate','prediction-intro'].includes(activeMode)&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
  if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
  void perform(async()=>{
   try{
@@ -220,7 +234,7 @@ $('pause').onclick=()=>{
 $('watchOwn').onclick=()=>void perform(async()=>{
  const id=pvpState?.broadcastId;if(!id)return false;
  broadcastId=id;const url=new URL(location.href);url.searchParams.set('broadcast',id);history.replaceState(null,'',url);
- const r=await watchRequest('read');if(r.ok){queuedChoice=null;showBattle('spectate');}else clearWatch();return r;
+ const r=await beginWatch();if(!r.ok)clearWatch();return r;
 });
 $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.match)showBattle('pvp');return r;});
 $('end').onclick=()=>{if(confirm('この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
@@ -228,7 +242,7 @@ $('buy').onclick=()=>{const id=$('pilot').value;if(confirm('50 CHIPで交換し�
 syncMenu();
 await perform(async()=>{
  const r=await refreshWallet();if(!r.ok)return r;
- if(broadcastId){const watch=await watchRequest('read');if(watch.ok){showBattle('spectate');ready=true;return watch;}clearWatch();}
+ if(broadcastId){const watch=await beginWatch();if(watch.ok){ready=true;return watch;}clearWatch();}
  await refreshRanking();await pvp.read('pvp');if(pvpState?.kind!=='match')await cpu.read('cpu');ready=true;return r;
 });
 // Deadline-driven reads rather than frame-rate network polling. Selection writes
@@ -238,6 +252,7 @@ setInterval(()=>{
  if(pauseRequested){drainPause();return;}
  if(queuedChoice?.length){const q=queuedChoice.shift();if(!menu&&q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
  const s=current(),w=s?.match?.window;
+ if(!menu&&activeMode==='prediction-intro')return;
  if(!menu&&activeMode==='spectate'){
   if(w&&spectator.now()>=w.deadline+100&&clock()-lastWatchPoll>=500)void perform(()=>watchRequest('read'));
   return;

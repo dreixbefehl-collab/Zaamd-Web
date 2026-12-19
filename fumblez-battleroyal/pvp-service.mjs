@@ -110,7 +110,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random,{opening:true});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
-  if(broadcastEnabled&&playerKey!==null){const players=await tx.get(playerKey)??[];m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));}
+  if(playerKey!==null){const players=await tx.get(playerKey)??[];m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));}
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}

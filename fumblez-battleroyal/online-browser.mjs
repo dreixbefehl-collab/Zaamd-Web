@@ -44,41 +44,29 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.ok(first);
    await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
    await page.locator('#watchOwn').tap();await page.locator('#game').waitFor({state:'visible'});
-   await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
-   assert.equal(await page.locator('#ring .fighter.me').count(),0);
-   assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
-   const receipt=page.locator('#spectatorReceipt');
-    await receipt.evaluate(e=>{window.__brReceiptNode=e;});
-   const receiptResponse=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read');
-   await receipt.tap();const receiptResult=await receiptResponse;assert.equal(receiptResult.status(),200,await receiptResult.text());
-   await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
-   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),testPrediction?/誰が勝つ？/:/予想なし/);
-   assert.equal(await page.locator('#spectatorPredictionForm').count(),testPrediction?1:0);
-   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高.*CHIP.*EXPECT/);
-   assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
-   await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
    if(testPrediction){
-    // Exercise the actual Worker policy, not the test-only bypass.
-    await receipt.tap();const form=page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 勝敗予想'));
+    assert.equal(await page.locator('#ring .fighter').count(),0);
+    assert.ok(!responses.some(x=>x.request.action==='spectate'));
+    const form=page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
     const seats=form.locator('.br-prediction-seat');assert.equal(await seats.count(),2);
     assert.deepEqual(await seats.evaluateAll(es=>es.map(e=>[e.style.gridRow,e.style.gridColumn])),[['1','1'],['1','2']]);
     assert.equal(await form.locator('button[type=submit]').isDisabled(),true);assert.equal(await seats.locator('img').count(),2);
-    const selected=await seats.nth(1).getAttribute('data-seat');await seats.nth(1).tap();assert.equal(await seats.nth(1).getAttribute('aria-pressed'),'true');await form.locator('input').fill('5');
+    const selected=await seats.nth(1).getAttribute('data-seat');await seats.nth(1).tap();await form.locator('input').fill('5');
     const submitted=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='stake');
     await form.locator('button[type=submit]').tap();const stake=await submitted;assert.equal(stake.status(),200,await stake.text());
     const result=await stake.json();assert.equal(result.receipt.stake.amount,5);assert.equal(result.receipt.stake.seat,selected);assert.equal(result.receipt.wallet.chips,45);
     await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
-    assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
-    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高 45 CHIP/);
-    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
-    predictionTestActive=false;
-    const reread=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read');
-     await receipt.tap();const confirmed=await reread;assert.equal(confirmed.status(),200,await confirmed.text());assert.equal((await confirmed.json()).receipt.stake.amount,5);
-     await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
-    assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
-    await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
+    await page.locator('#closeSpectatorReceipt').tap();
    }
+   await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
+   assert.equal(await page.locator('#ring .fighter.me').count(),0);
+   assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
+   const receipt=page.locator('#spectatorReceipt');await receipt.evaluate(e=>{window.__brReceiptNode=e;});
+   await receipt.tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
+   assert.match(await page.locator('#spectatorReceiptPanel').innerText(),testPrediction?/予想済 5 CHIP/:/予想なし/);
+   assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
+   await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
    assert.equal(await receipt.evaluate(e=>e===window.__brReceiptNode),true,'spectator receipt button must survive phase updates');
     const nice=page.locator('#spectatorNice');
    if(await nice.isEnabled()){
@@ -130,7 +118,10 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    // Spectator entry shares the exact board renderer, with no combat controls.
    await page.goto(origin+'/online.html?broadcast='+encodeURIComponent(broadcastId),{waitUntil:'domcontentloaded'});
    await page.locator('#game').waitFor({state:'visible'});
-   assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
+   await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 勝敗予想'));
+   assert.equal(await page.locator('#ring .fighter').count(),0);
+   await page.locator('#closeSpectatorReceipt').tap();await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
+   await page.locator('#spectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});assert.equal(await page.locator('#spectatorPredictionForm').count(),0);await page.locator('#closeSpectatorReceipt').tap();
    assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
    assert.equal(await page.locator('#spectatorNice').count(),1);

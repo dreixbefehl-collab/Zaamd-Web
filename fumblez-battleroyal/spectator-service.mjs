@@ -5,6 +5,7 @@ import {matchKey} from './pvp-service.mjs';
 import {publicMatch} from './play.mjs';
 import {addNice,socialInfo} from './social-notices.mjs';
 import {profileFields} from '../player-account.mjs';
+import {predictionOpeningBoard,hasViewedPredictionBoard} from './prediction.mjs';
 export const BR_BROADCAST_KEY='br:v1:broadcast';
 const bad=(status,error)=>({status,body:{error}});
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
@@ -27,16 +28,18 @@ export async function spectatorRequest(tx,players,actor,input,now){
  const m=await tx.get(matchKey(slot.matchId));
  if(!m||m.broadcastId!==slot.id)return bad(404,'broadcast_unavailable');
  const active=!!m.state.window&&!m.state.battle.winner&&m.finishedAt===null;
- let accepted=false;
+ let accepted=false,dirty=false;
  if(mode==='nice'){
   if(!active)return bad(409,'broadcast_finished');
   const result=addNice(m.state.social,actor.id,{name:actor.name},now);
-  if(result){m.state.social=result.state;await tx.put(matchKey(m.id),m);accepted=true;}
+  if(result){m.state.social=result.state;dirty=true;accepted=true;}
  }
+ // Lock the account before returning any live board, even via a direct API call.
+ if(active&&!hasViewedPredictionBoard(m,actor.id)){m.predictionViewed={...m.predictionViewed,[actor.id]:true};dirty=true;}
+ if(dirty)await tx.put(matchKey(m.id),m);
  const {match,ids}=spectatorBoard(m);
  const profiles=Object.fromEntries([...ids].map(([key,alias])=>{const p=players.find(p=>p.id===key);return [alias,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));
- const initial=m.initialRing;
- const predictionBoard=Array.isArray(initial)&&initial.length===ids.size&&new Set(initial).size===ids.size&&initial.every(key=>ids.has(key))?initial.map(key=>({seat:ids.get(key),name:m.initialProfiles?.[key]?.name??profiles[ids.get(key)].name,icon:m.initialProfiles?.[key]?.icon??profiles[ids.get(key)].icon})):null;
+ const predictionBoard=predictionOpeningBoard(m);
  const info=socialInfo(m.state.social,actor.id,now);
  return {status:200,body:{kind:'spectate',id:slot.id,match,profiles,predictionBoard,self:null,serverNow:now,finished:m.finishedAt!==null,niceRemaining:active?info.remaining:0,cooldownMs:active?info.cooldownMs:0,nicePending:active&&info.pending,...(mode==='nice'?{accepted}:{})}};
 }

@@ -9,6 +9,13 @@ const valid=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['__pr
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const dayAt=now=>Math.floor(now/86400000);
 const add=(a,b)=>{if(!integer(a)||!integer(b)||!integer(a+b))throw Error('balance_limit');return a+b;};
+// Only opening seat aliases and frozen profiles; never a live board.
+export function predictionOpeningBoard(m){
+ const ring=m?.initialRing,current=m?.state?.battle?.ring;
+ if(!Array.isArray(ring)||!Array.isArray(current)||ring.length!==current.length||new Set(ring).size!==ring.length||ring.some(x=>!current.includes(x)||!m.initialProfiles?.[x]))return null;
+ const sorted=[...ring].sort();return ring.map(x=>({seat:'seat-'+(sorted.indexOf(x)+1),name:m.initialProfiles[x].name,icon:m.initialProfiles[x].icon}));
+}
+export function hasViewedPredictionBoard(m,id){return Object.hasOwn(m?.predictionViewed??{},id);}
 export function newPrediction(id,ring){
  if(!valid(id)||!Array.isArray(ring)||ring.length<2||ring.length>6||ring.some(x=>!valid(x))||new Set(ring).size!==ring.length)throw Error('invalid_prediction');
  return {id,seats:Object.fromEntries([...ring].sort().map((x,i)=>['seat-'+(i+1),x])),entries:{},settled:null};
@@ -73,6 +80,7 @@ export async function commitPredictionStake(tx,playerKey,actorId,broadcastId,inp
  if(!actor)return fail('forbidden');
  if(typeof admissionOpen==='function'&&admissionOpen({match:m,actor,now,slot})!==true)return fail('closed');
  const ledger=await tx.get(predictionKey(broadcastId))??newPrediction(broadcastId,m.state.battle.ring);
+ if(hasViewedPredictionBoard(m,actorId)&&!Object.hasOwn(ledger.entries,actorId))return fail('closed');
  const r=placePrediction(ledger,actor,input,now,{active:true});
  if(!r.ok)return r;
  const target=players.find(p=>p.id===ledger.seats[r.stake.seat]);
@@ -159,15 +167,16 @@ export async function predictionReadRequest(tx,actor,input,now,admission=null){
  if(keys!=='id,mode'||!valid(input.id))return bad(400,'invalid_input');
  const ledger=await tx.get(predictionKey(input.id));
  const own=ledger&&Object.hasOwn(ledger.entries,actor.id)&&!ledger.deletedAccounts?.includes(actor.id);
- let open=false;
+ let open=false,opening=null;
  if(!own){
   const reservation=await tx.get('br:v1:broadcast'),slot=await tx.get(ARENA_SLOT_KEY);
   if(reservation?.id!==input.id||!valid(reservation.matchId)||slot?.kind!=='BATTLEROYAL'||slot.id!==input.id)return bad(404,'broadcast_unavailable');
   const m=await tx.get('br:v1:match:'+reservation.matchId);
   if(m?.broadcastId!==input.id||m.finishedAt!==null||!m.state?.window||m.state.battle.winner)return bad(404,'broadcast_unavailable');
-  open=typeof admission==='function'&&admission({match:m,actor,now,slot})===true&&!ledger?.settled&&!ledger?.deletedAccounts?.includes(actor.id);
+  opening=predictionOpeningBoard(m);
+  open=!!opening&&!hasViewedPredictionBoard(m,actor.id)&&typeof admission==='function'&&admission({match:m,actor,now,slot})===true&&!ledger?.settled&&!ledger?.deletedAccounts?.includes(actor.id);
  }
- return {status:200,body:{id:input.id,open,receipt:predictionReceipt(ledger,actor,now)}};
+ return {status:200,body:{id:input.id,open,receipt:predictionReceipt(ledger,actor,now),...(open?{predictionBoard:opening}:{})}};
 }
 
 // User-approved: official live matches remain open to predictions until the
