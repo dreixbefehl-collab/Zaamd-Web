@@ -25,7 +25,7 @@ function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(co
 function start(n){if(!selected.machine||!selected.pilot)return;taught=new Set();pausedAt=null;size=n;const now=clock();match=createMatch(cpuEntries(n,{id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards),cards,now,Math.random,{opening:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();}
 function render(){
  if(!active||pausedAt!==null)return;const w=match.window;
- if(w&&w.id!==seen){seen=w.id;waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null)w.deadline=clock()+86400000;}
+ if(w&&w.id!==seen){seen=w.id;waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
  const snapshot=publicMatch(match,me);view.render(snapshot,{size,wins:0,label:'ガイド付き練習'});
  if(waiting!==null)$('clock').textContent='時間制限なし';
  const tips={target:'緑の機体が手番。赤くしたい相手をタップしよう！','stance-turn':'縦＝攻撃、横＝防御、逆さ＝SP。好きな態勢を選ぼう。','stance-target':'相手の態勢を見て、自分の態勢を選ぼう。',duel:'1個は3個に、2個は1個に、3個は2個に勝つ。6には注意！','form-turn':'騎の形態を選ぼう。','form-target':'相手の形態を見て、騎の形態を選ぼう。',relocate:'HUNTすると相手のパイロット能力を借りられるよ。'};
