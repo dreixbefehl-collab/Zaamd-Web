@@ -34,8 +34,9 @@ export function createBattleView({root=document,playerId=null,clock=()=>Date.now
  const pips={1:[[50,50]],2:[[25,25],[75,75]],3:[[25,25],[50,50],[75,75]],4:[[25,25],[75,25],[25,75],[75,75]],5:[[25,25],[75,25],[50,50],[25,75],[75,75]],6:[[25,22],[75,22],[25,50],[75,50],[25,78],[75,78]]};
  function paintDie(d,face){if(d.dataset.face===String(face))return;d.dataset.face=String(face);d.replaceChildren();for(const [x,y] of pips[face]){const pip=node('i');pip.style.left=x+'%';pip.style.top=y+'%';d.append(pip);}}
  function makeDie(face,rolling=false){const d=node('span',undefined,'die br-pip-die');paintDie(d,face);if(rolling)d.dataset.rolling='1';else{d.setAttribute('aria-label',String(face));d.classList.add('br-settled');if(face===1)d.classList.add('br-critical');if(face===6)d.classList.add('br-fumble');}return d;}
-function diceBox(title,faces,color,rolling=false){const x=node('div',undefined,'dice-side '+color);x.append(node('strong',title,'br-dice-name'));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(makeDie(rolling?1+Math.floor(Math.random()*6):v,rolling));x.append(r);if(!rolling){const label=[faces.includes(1)?'Critical!':'',faces.includes(6)?'Fumble!':''].filter(Boolean).join(' / ');if(label)x.append(node('strong',label,'br-dice-call '+(faces.includes(6)?'fumble-call':'critical-call')));}return x;}
+function diceBox(title,faces,color,rolling=false,outcome=null){const x=node('div',undefined,'dice-side '+color);x.append(node('strong',title,'br-dice-name'));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(makeDie(rolling?1+Math.floor(Math.random()*6):v,rolling));x.append(r);if(!rolling){if(outcome){x.dataset.outcome=outcome;x.querySelector('.br-dice-name').textContent=title+' '+(outcome==='win'?'WIN':outcome==='lose'?'LOSE':'DRAW');}const label=[faces.includes(1)?'Critical!':'',faces.includes(6)?'Fumble!':''].filter(Boolean).join(' / ');if(label)x.append(node('strong',label,'br-dice-call '+(faces.includes(6)?'fumble-call':'critical-call')));}return x;}
 // Keep confirmed damage and recovery compact without discarding their totals.
+function diceReason(roll){const a=roll.turnFaces,b=roll.targetFaces,af=a.includes(6),bf=b.includes(6);if(af!==bf)return '片方だけ6 → FUMBLE';if(a.length!==b.length)return a.length+'個 vs '+b.length+'個：個数の相性';const sa=a.reduce((x,y)=>x+y,0),sb=b.reduce((x,y)=>x+y,0);return '合計 '+sa+' vs '+sb+(sa===sb?'：あいこ':'：小さい方が勝利');}
 function resultText(p){
  const totals=new Map(),kos=[];
  const label=id=>displayName(id);
@@ -48,7 +49,7 @@ function resultText(p){
  const lines=[...totals].map(([id,t])=>label(id)+' '+[t.damage?'被弾 '+t.damage:'',t.heal?'回復 '+t.heal:''].filter(Boolean).join(' / '));
  if(kos.length)lines.push(kos.join(' / '));
  const spent=p.events.filter(e=>e.kind==='sp-spent');if(spent.length)lines.push(spent.map(e=>label(e.id)).join('・')+' SP使用済');
- if(p.events.some(e=>e.kind==='reroll'))lines.push('双方FUMBLE！ あいこ・振り直し');
+ if(p.events.some(e=>e.kind==='reroll'))lines.push('あいこ！ 振り直し');
  const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push('攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
  return lines.join('\n');
 }
@@ -167,12 +168,14 @@ function render(p,run){
   const rolling=stage==='rolling';
   $('status').textContent=stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(activated.size?'・能力発動':''):'ダイスロール！';
   const layout=diceLayout(board.ring,a,b);$('duel').className=layout.direction+' br-result-dice';$('duel').dataset.stage=stage;
-  for(const group of layout.groups)$('duel').append(diceBox(displayName(group.id),group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));
+  for(const group of layout.groups)$('duel').append(diceBox(displayName(group.id),group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling,stage==='normal'?(resultRoll.winner?(group.id===resultRoll.winner?'win':'lose'):'draw'):null));
   if(stage==='normal'){
    const names={arkin:'アーキン','arkin-master':'アーキン',fan:'ファン'};
    const conversions=p.events.filter(e=>e.kind==='pilot-conversion').map(e=>names[e.pilot]??'能力');
    const winner=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':p.events.some(e=>e.kind==='reroll')?'あいこ・振り直し':'あいこ';
-   $('result').textContent=(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+winner;
+   $('status').textContent=winner;
+   $('result').textContent=(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+diceReason(resultRoll);
+   $('ring').append(node('div',winner,'br-dice-verdict'));
   }
   if(stage==='impact'){
    $('result').textContent=resultText(p);
