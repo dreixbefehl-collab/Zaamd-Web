@@ -79,7 +79,7 @@ function openWindow(g,kind,now,rng){
    else fixed[id][field]=false;
   }
  }
- const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human?500:0;
+ const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human?3000:0;
  g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,attentionMs,deadline:now+attentionMs+(human?SELECTION_MS:CPU_SELECTION_MS)};
 }
 function openShowcase(g,kind,now,duration,showcase){
