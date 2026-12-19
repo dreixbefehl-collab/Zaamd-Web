@@ -174,3 +174,31 @@ test('new Hunt replaces previous right-side Hunt instead of passing it to anothe
  assert.equal(s.players.b.hunted,false);assert.equal(s.players.c.hunted,true);
  assert.deepEqual(pilotIds(s,'a'),['bull','ray']);assert.deepEqual(pilotIds(s,'c'),['ray']);
 });
+
+test('INMA count is reset on respawn, even when the finishing roll added counters',()=>{
+ let s=newBattle([entry('a','将','inma'),entry('b','将','bull'),entry('c','将','inma')],cards);
+ s.turn='a';s.players.a.inmaCount=4;s.players.c.inmaCount=3;s.players.a.hp=50;
+ s=stanceDuel(s,'b','attack','attack',[6,6],[2]);
+ assert.equal(s.phase,'relocate');assert.equal(s.players.a.hp,s.players.a.maxHp);assert.equal(s.players.a.inmaCount,0);assert.equal(s.players.c.inmaCount,3);
+ s=relocate(s,true);assert.equal(s.players.a.inmaCount,0);assert.equal(s.players.b.inmaCount,0);
+});
+test('simultaneous INMA knockouts reset both respawn counters but not an uninvolved player',()=>{
+ let s=newBattle([entry('a','将','inma'),entry('b','将','inma'),entry('c','将','inma')],cards);
+ s.turn='a';s.players.a.hp=s.players.b.hp=50;
+ s.players.a.inmaCount=2;s.players.b.inmaCount=5;s.players.c.inmaCount=3;
+ s=stanceDuel(s,'b','attack','attack',[6,6],[6,6]);
+ assert.equal(s.phase,'ready');assert.ok(s.events.some(e=>e.kind==='double-ko'));
+ for(const id of ['a','b']){assert.equal(s.players[id].hp,s.players[id].maxHp);assert.equal(s.players[id].inmaCount,0);}
+ assert.equal(s.players.c.inmaCount,3);
+});
+test('borrowed INMA count belongs to the user; either Hunt endpoint knockout ends borrowed accumulation',()=>{
+ for(const defeated of ['a','c']){
+  let s=newBattle([entry('a','将','bull'),entry('b','将','bull'),entry('c','将','inma')],cards);
+  s.ring=['a','b','c'];s.players.c.hunted=true;s.players.a.inmaCount=4;s.players.c.inmaCount=2;
+  s.turn=defeated;s.players[defeated].hp=50;
+  s=stanceDuel(s,'b','attack','attack',[6,6],[2]);
+  assert.equal(s.phase,'relocate');assert.equal(s.players.a.inmaCount,0);
+  assert.equal(s.players.c.inmaCount,defeated==='c'?0:2);
+  assert.equal(s.players.c.hunted,false);
+ }
+});
