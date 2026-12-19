@@ -45,7 +45,9 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
    assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
    const receipt=page.locator('#spectatorReceipt');
-   await receipt.tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
+   const receiptResponse=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read');
+   await receipt.tap();const receiptResult=await receiptResponse;assert.equal(receiptResult.status(),200,await receiptResult.text());
+   await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/予想なし/);
    assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高.*CHIP.*EXPECT/);
    assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
