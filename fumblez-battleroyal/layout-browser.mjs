@@ -74,6 +74,27 @@ try{
      return {outside,clipped,ring:rect(document.querySelector('#ring')),count:document.querySelectorAll('#ring .fighter').length,scroll:scrollY,overflow:document.documentElement.scrollHeight>innerHeight+1,overlap:result.scrollHeight>result.clientHeight+1||result.getBoundingClientRect().bottom>audience.getBoundingClientRect().top+1||controls.getBoundingClientRect().bottom>innerHeight+1,button:[...document.querySelectorAll('#choices button')].every(e=>e.getBoundingClientRect().height>=39)};
     });
     assert.equal(state.count,size);assert.deepEqual(state.outside,[],JSON.stringify({width,height,size,phase,state}));assert.equal(state.clipped,0,JSON.stringify({width,height,size,phase,state}));assert.equal(state.scroll,0);assert.equal(state.overflow,false);assert.equal(state.overlap,false,JSON.stringify({width,height,size,phase,state}));assert.equal(state.button,true);
+    if(phase==='duel'){
+     // Render actual shared overlay with a synthetic accepted notification.
+     // Test only: do not create a server notice or spend currency.
+     const info=await page.evaluate(async()=>{
+      const {createBattleView}=await import('./battle-view.mjs');
+      const {publicMatch}=await import('./play.mjs');
+      const saved=JSON.parse(localStorage.getItem('battleroyal-preview-v1'));
+      const p=publicMatch(saved.match,'me');
+      let tapped=0;
+      const view=createBattleView({playerId:'me',clock:()=>Date.now(),artNode:()=>document.createElement('img'),onChoose:()=>tapped++});
+      view.render(p,{size:p.ring.length,wins:0,notice:{type:'nice',seq:1,name:'TEST',at:Date.now()}});
+      const n=document.querySelector('.br-social-notice'),style=getComputedStyle(n),r=n.getBoundingClientRect();
+      const btn=document.querySelector('#choices button'),b=btn.getBoundingClientRect();
+      const clickable=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===btn;
+      btn.click();
+      const data={background:style.backgroundColor,alpha:style.color,pointerEvents:style.pointerEvents,fontSize:parseFloat(style.fontSize),width:r.width,screen:innerWidth,clickable,tapped};
+      n.remove();return data;
+     });
+     assert.equal(info.background,'rgba(0, 0, 0, 0)');assert.match(info.alpha,/0\.72/);assert.equal(info.pointerEvents,'none');assert.ok(info.fontSize<=38);assert.ok(info.width<=info.screen*.72+2);assert.equal(info.clickable,true);assert.equal(info.tapped,1);
+    }
+
    }
   }
   await context.close();

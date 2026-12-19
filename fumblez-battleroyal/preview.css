@@ -107,7 +107,7 @@ body.in-battle header{display:none}
 #game .fighter-profile-placeholder{font-size:7px;line-height:10px;color:#aab2c4}
 #game .fighter-profile-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Separate presentation layer: never consumes space or intercepts game taps. */
-.br-social-notice{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;text-align:center;color:#ffe5a0;text-shadow:0 2px 5px #15100b,0 0 18px #e9b94c;width:max-content;max-width:90%;font-size:clamp(28px,10vw,55px);line-height:1.1}
-.br-social-notice strong,.br-social-notice span{display:block}.br-social-notice span{font-size:clamp(12px,3.8vw,18px);font-weight:700;color:#fff3c9;overflow-wrap:anywhere;margin-top:5px}.br-social-notice i{position:absolute;left:var(--star-x);top:var(--star-y);font-size:18px;font-style:normal;animation:br-social-spark .65s var(--star-delay) alternate 3 both;pointer-events:none}
-@keyframes br-social-spark{from{opacity:.3;transform:scale(.7)}to{opacity:1;transform:scale(1.3)}}
+.br-social-notice{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:20;pointer-events:none;text-align:center;color:rgba(255,229,160,.72);text-shadow:0 1px 3px rgba(21,16,11,.36),0 0 9px rgba(233,185,76,.24);background:transparent;border:0;box-shadow:none;width:max-content;max-width:72%;font-size:clamp(21px,7vw,38px);line-height:1.1}
+.br-social-notice strong,.br-social-notice span{display:block}.br-social-notice span{font-size:clamp(11px,3vw,15px);font-weight:600;color:rgba(255,243,201,.78);overflow-wrap:anywhere;margin-top:3px}.br-social-notice i{position:absolute;left:var(--star-x);top:var(--star-y);font-size:12px;font-style:normal;color:rgba(255,229,160,.55);animation:br-social-spark .65s var(--star-delay) alternate 3 both;pointer-events:none}
+@keyframes br-social-spark{from{opacity:.2;transform:scale(.8)}to{opacity:.8;transform:scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.br-social-notice i{animation:none}}
