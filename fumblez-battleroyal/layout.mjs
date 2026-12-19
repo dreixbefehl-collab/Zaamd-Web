@@ -39,3 +39,6 @@ export function attackVisual(events,before){
 }
 
 export function attackContactMs(visual){if(!visual)return 0;const style=visual.style;return visual.heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;}
+
+// Remaining HP ratio determines the persistent health colour.
+export function hpTone(hp,maxHp){const ratio=hp/Math.max(1,maxHp);return ratio<=.25?'critical':ratio<=.5?'low':ratio<1?'damaged':'full';}
