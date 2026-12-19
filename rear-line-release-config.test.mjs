@@ -29,5 +29,5 @@ if(br==='1'){
  assert.notEqual(brHome,'1');assert.notEqual(brArena,'1');assert.notEqual(brPrediction,'1');
  if(closing==='1')assert.equal(fumblez,'1');
 }
-assert.ok(read('./.github/workflows/deploy-friend.yml').includes('legacyFumblezSettled===true'),'Release workflow must check settled legacy before opening BattleRoyal');
+assert.ok(read('./.github/workflows/deploy-friend.yml').includes('v.legacyFumblezSettled!==true)process.exit(1)'),'Release workflow must reject unless legacy settlement is exactly true');
 console.log('Release configuration, unchanged database bindings and canonical homepage transition verified');
