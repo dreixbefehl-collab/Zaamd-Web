@@ -346,11 +346,6 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @keyframes br-prior-hp{from{visibility:visible}to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#game .br-hp-value[data-before-hp]::before{display:none}}
 
-/* Practice pauses the actual battle while the player reads. No quiz controls. */
-#practiceGuide{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:6px;background:linear-gradient(0deg,#000b,transparent 60%);pointer-events:auto}
-#practiceGuide[hidden]{display:none}
-.practice-guide-panel{width:100%;max-width:520px;background:#221e2a;border:1px solid #e2c588;border-radius:8px;padding:9px 12px;box-shadow:0 4px 16px #000b;color:#fff3d9}
-.practice-guide-panel h2{font-size:17px;margin:0 0 5px;color:#ffe0a0}.practice-guide-panel p{font-size:14px;line-height:1.45;margin:0 0 8px}.practice-guide-panel button{width:100%;min-height:40px;color:#ffe2a0;border-color:#e2c588}
 .practice-pick>span{display:grid;place-items:center;min-height:100px;border:1px dashed #a88b55;border-radius:6px;width:100%;color:#e2c588}
 
 /* Give the actual card faces priority. Preserve clockwise seating and stable board bounds. */
@@ -497,10 +492,6 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 .br-picker-card.br-shop-owned>strong,.br-picker-card.br-shop-owned>.br-card-summary{color:#a6aab4}
 .br-picker-card .br-owned-label{font-weight:800;color:#f2e3b6;background:#353029;border:1px solid #897852;border-radius:4px;padding:3px 10px}
 
-/* During the settled-dice lesson, keep the actual dice visible in the lower controls. */
-#practiceGuide[data-stage=normal]{align-items:flex-start;background:linear-gradient(180deg,#0007,transparent 60%)}
-@media(orientation:landscape){#practiceGuide[data-stage=normal]{justify-content:flex-start}#practiceGuide[data-stage=normal] .practice-guide-panel{max-width:58%}}
-
 /* Selected target and distinct knockout / respawn beats. No seat or card layout changes. */
 #game .fighter.br-target-selected{border-color:#e5c177;box-shadow:inset 0 0 0 2px #e5c177}
 #game .fighter.br-target-selected .art{filter:brightness(.35) saturate(.55);animation:none}
@@ -635,6 +626,10 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game #choices .br-form-choice.selected{opacity:1;border-color:#e2c588;box-shadow:inset 0 0 8px #e2c58855}
 @media(max-width:350px){#game #choices .br-form-choice{padding-inline:4px;gap:1px}}
 
-/* Keep the actual choice buttons / dice visible while explaining them. */
-#practiceGuide[data-stage=stance-turn],#practiceGuide[data-stage=stance-target],#practiceGuide[data-stage=duel],#practiceGuide[data-stage=form-turn],#practiceGuide[data-stage=form-target],#practiceGuide[data-stage=relocate]{align-items:flex-start;background:linear-gradient(180deg,#0008,transparent 60%)}
-@media(orientation:landscape){#practiceGuide:is([data-stage=stance-turn],[data-stage=stance-target],[data-stage=duel],[data-stage=form-turn],[data-stage=form-target],[data-stage=relocate]){justify-content:flex-start}#practiceGuide:is([data-stage=stance-turn],[data-stage=stance-target],[data-stage=duel],[data-stage=form-turn],[data-stage=form-target],[data-stage=relocate]) .practice-guide-panel{max-width:58%;max-height:100%;overflow:auto}}
+
+/* The guide occupies its own fixed row. It never covers cards, choices or exit. */
+body.in-practice #game{grid-template-rows:32px 36px minmax(0,1fr) auto 48px}
+body.in-practice #game:not(.br-your-choice){grid-template-rows:32px 36px minmax(0,1fr) auto 48px}
+#game #practiceGuide{grid-row:5;grid-column:1/-1;min-height:0;display:flex;align-items:center;justify-content:center;pointer-events:none;background:#221e2a;border:1px solid #8e7951;border-radius:5px;padding:3px 7px;overflow:hidden}
+#practiceGuideText{margin:0;white-space:pre-line;color:#ffe4aa;font-size:13px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+@media(orientation:landscape){body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr) 42px}#game #practiceGuide{grid-row:4}#practiceGuideText{font-size:12px}}
