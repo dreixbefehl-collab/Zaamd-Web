@@ -29,7 +29,7 @@ try{
       match.window.deadline=now+450;match.window.openedAt=now-650;
       // Layout-only stress fixture: long confirmed damage readout.
       const target=match.battle.ring.find(x=>x!=='me');
-      match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'extra-roll',faces:[1,2,3,4,5,6,1,2,3],attack:450,reduction:100,defense:150}];
+      match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'attack-result',id:'me',defender:target,attack:650,defense:150,damage:500}];
      }else if(phase==='stance-target'||phase==='duel'){
       match.target='me';match.window.kind=phase;match.window.options={me:phase==='duel'?{dice:[1,2,3]}:{stance:['attack','defense','sp']}};
      }else if(phase==='transform'){

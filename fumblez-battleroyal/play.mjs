@@ -47,16 +47,14 @@ function optionTable(g,kind){
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
 export const FORM_SHOWCASE_MS=1000;
-export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_EXTRA_MS=1000, RESULT_IMPACT_MS=1500;
+export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_IMPACT_MS=1500;
 export function resultDuration(events){
- return RESULT_ROLL_MS+RESULT_NORMAL_MS+RESULT_IMPACT_MS+(events.some(e=>e.kind==='extra-roll'&&e.faces.length)?RESULT_EXTRA_MS:0);
+ return RESULT_ROLL_MS+RESULT_NORMAL_MS+RESULT_IMPACT_MS;
 }
 export function resultStage(events,deadline,now){
  const remaining=deadline-now;
  if(remaining<=RESULT_IMPACT_MS)return 'impact';
- const hasExtra=events.some(e=>e.kind==='extra-roll'&&e.faces.length);
- if(hasExtra&&remaining<=RESULT_IMPACT_MS+RESULT_EXTRA_MS)return 'extra';
- if(remaining<=RESULT_IMPACT_MS+(hasExtra?RESULT_EXTRA_MS:0)+RESULT_NORMAL_MS)return 'normal';
+ if(remaining<=RESULT_IMPACT_MS+RESULT_NORMAL_MS)return 'normal';
  return 'rolling';
 }
 function publicBoard(b){

@@ -10,7 +10,7 @@ export function createBattleView({root=document,playerId=null,clock=()=>Date.now
  const symbols=['⚀','⚁','⚂','⚃','⚄','⚅'];
 function diceBox(title,faces,color,rolling=false){const x=node('div',undefined,'dice-side '+color);x.append(node('div',title));const r=node('div',undefined,'dice-row');for(const v of faces){const die=node('span',symbols[(rolling?Math.floor(Math.random()*6):v-1)],'die');if(rolling)die.dataset.rolling='1';r.append(die);}x.append(r);return x;}
 // Keep confirmed damage and recovery compact without discarding their totals.
-function resultText(p,extra){
+function resultText(p){
  const totals=new Map(),kos=[];
  const label=id=>displayName(id);
  for(const e of p.events){
@@ -23,7 +23,6 @@ function resultText(p,extra){
  if(kos.length)lines.push(kos.join(' / '));
  if(p.events.some(e=>e.kind==='reroll'))lines.push('双方FUMBLE！ あいこ・振り直し');
  const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push('攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
- if(extra)lines.push('追加 '+extra.faces.map(v=>symbols[v-1]).join(' ')+'　'+extra.attack+'−'+extra.reduction+'−DF'+extra.defense);
  return lines.join('\n');
 }
 const formNames=['壱式','弐式','参式'];
@@ -52,8 +51,8 @@ function render(p,run){
  $('ring').replaceChildren();$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',displayName(id),'who'));const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));const pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');pair.append(machine,pilot);button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
  $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
  if(result){
-  const extra=p.events.find(e=>e.kind==='extra-roll'),rolling=stage==='rolling';
-  $('status').textContent=stage==='extra'?'追加ロール':stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(p.events.some(e=>e.kind==='pilot-conversion')?'・能力発動':''):'ダイス対決';
+  const rolling=stage==='rolling';
+  $('status').textContent=stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(p.events.some(e=>e.kind==='pilot-conversion')?'・能力発動':''):'ダイス対決';
   const layout=diceLayout(board.ring,a,b);$('duel').className=layout.direction;
   for(const group of layout.groups)$('duel').append(diceBox(displayName(group.id),group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));
   if(stage==='normal'){
@@ -62,9 +61,8 @@ function render(p,run){
    const winner=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':p.events.some(e=>e.kind==='reroll')?'あいこ・振り直し':'あいこ';
    $('result').textContent=(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+winner;
   }
-  if(stage==='extra'&&extra)$('result').textContent='追加：'+extra.faces.map(v=>symbols[v-1]).join(' ')+'\n攻撃 '+extra.attack+' − '+extra.reduction+' − DF '+extra.defense;
   if(stage==='impact'){
-   $('result').textContent=resultText(p,extra);
+   $('result').textContent=resultText(p);
    const fighters=[...$('ring').querySelectorAll('.fighter')];
    board.ring.forEach((id,i)=>{
     const hits=p.events.some(e=>e.kind==='damage'&&e.id===id&&e.amount>0);

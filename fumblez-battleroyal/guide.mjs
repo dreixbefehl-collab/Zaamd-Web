@@ -1,4 +1,4 @@
-import {normalWinner,normalCritical,fumbleDoubleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
+import {normalWinner,normalCritical} from './dice.mjs';
 // Short, deterministic teaching exercises. No account state or rewards.
 export const lessons=[
  {title:'まずは機体を選ぼう',text:'機体1枚とパイロット1枚で戦うよ。HPは耐久力、SPは速さ、DFは防御力。ダイスの個数で攻撃値が変わる。',kind:'machine'},
