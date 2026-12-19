@@ -208,7 +208,14 @@ function render(p,run){
   }
   for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:field==='stance'?{attack:'攻撃',defense:'防御',sp:'SP'}[value]:value?'ՏKIᒪᒪ HUNT':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');btn.classList.add('br-dice-choice');const row=node('span',undefined,'br-choice-dice');for(let i=0;i<value;i++)row.append(makeDie(1+Math.floor(Math.random()*6),true));btn.append(row,node('strong',value+'個'));}if(field==='stance'){const img=artNode(p.players[playerId],'machine');img.className='stance-'+value;btn.classList.add('stance-choice');btn.dataset.stance=value;btn.append(img);btn.setAttribute('aria-label',label+'モード');}btn.disabled=attention||Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
  }
- if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
+ if(!w&&p.winner){
+  const won=playerId===null||p.winner===playerId;
+  const victor=[...$('ring').querySelectorAll('.fighter')].find(e=>e.dataset.player===p.winner);victor?.classList.add('br-victorious');
+  const overlay=node('div',undefined,'br-victory');overlay.dataset.outcome=won?'victory':'defeat';overlay.setAttribute('role','status');
+  const banner=node('div',undefined,'br-victory-banner');
+  banner.append(node('strong',won?'VICTORY':'DEFEAT'),node('b',profileName(p.winner)),node('small','WINNER / '+(p.scores[p.winner]??0)+'点'));
+  overlay.append(banner);$('ring').append(overlay);
+  $('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
 }
  return {render,reset(){lastKey='';lastCue='';lastTurn=null;lastUrgent='';root.querySelector('.br-personal-alert')?.remove();root.querySelector('.br-social-notice')?.remove();}};
 }
