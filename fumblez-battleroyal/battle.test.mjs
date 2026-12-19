@@ -259,4 +259,4 @@ test('Turn-start left neighbour is next unless the turn player Hunts that neighb
 
 test('three players: A Hunts left neighbour B to the right, C takes next turn',()=>{const s=newBattle(['a','b','c'].map(id=>entry(id,'将','bull')),cards);s.ring=['a','b','c'];s.turn='a';s.phase='relocate';s.pending={killer:'a',victim:'b'};const moved=relocate(s,true);assert.equal(moved.turn,'c');assert.equal(moved.ring[(moved.ring.indexOf('a')+2)%3],'b');});
 
-test('three players: C defeats A on A's turn; B takes the next turn even if A moves',()=>{const s=newBattle(['a','b','c'].map(id=>entry(id,'将','bull')),cards);s.ring=['a','b','c'];s.turn='a';s.phase='relocate';s.pending={killer:'c',victim:'a'};const moved=relocate(s,true);assert.deepEqual(moved.ring,['b','a','c']);assert.equal(moved.turn,'b');});
+test('three players: C defeats A during the turn of A; B takes the next turn even if A moves',()=>{const s=newBattle(['a','b','c'].map(id=>entry(id,'将','bull')),cards);s.ring=['a','b','c'];s.turn='a';s.phase='relocate';s.pending={killer:'c',victim:'a'};const moved=relocate(s,true);assert.deepEqual(moved.ring,['b','a','c']);assert.equal(moved.turn,'b');});
