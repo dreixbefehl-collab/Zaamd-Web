@@ -2,6 +2,7 @@
 import {initialRing,borrowedPilotOwner,makeBag,recordKnockout} from './core.mjs';
 import {hasRepeatedFace,normalCritical,normalWinner,fumbleDoubleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
 import {canChooseKnightForm,inmaNormalCount,artsAttackBonus,kulSelfDamage,respawnBasics} from './pilot-basics.mjs';
+export const KNIGHT_FORM_ATTACKS=Object.freeze([[250,300,350],[350,300,250],[250,350,300]].map(Object.freeze));
 const battleClone=x=>JSON.parse(JSON.stringify(x));
 const faceCount=(xs,n)=>xs.filter(x=>x===n).length;
 const copies=(ids,...names)=>ids.filter(x=>names.includes(x)).length;
@@ -53,7 +54,7 @@ function inmaOwners(s,id){return activePilotOwners(s,id).filter(owner=>s.players
 function spendInma(s,id){for(const owner of inmaOwners(s,id))s.players[owner].inmaCount=0;}
 function attackValue(s,id,ids,faces,stanceRules=false){
  const p=s.players[id];
- const n=faces.length,base=p.machine==='騎'?[[250,300,350],[350,300,250],[250,350,300]][p.form-1][n-1]:p.attack[n-1];
+ const n=faces.length,base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][n-1]:p.attack[n-1];
  let value=base+normalCritical(faces)+artsAttackBonus(faces)*copies(ids,'arts')+50*copies(ids,'bull','bull-master','kul-master');
  if(p.machine==='帝'&&base===250&&ids.includes('emperor-master'))value+=100;
  if(p.machine==='王'&&base===350&&ids.includes('arkin-master'))value+=100;
@@ -62,7 +63,7 @@ function attackValue(s,id,ids,faces,stanceRules=false){
 }
 function pilotActivation(s,slot){s.events.push({kind:'pilot-activation',owner:slot.owner,user:slot.user,pilot:slot.pilot});}
 function attackActivations(s,attacker,defender,faces,order){
- const p=s.players[attacker],base=p.machine==='騎'?[[250,300,350],[350,300,250],[250,350,300]][p.form-1][faces.length-1]:p.attack[faces.length-1];
+ const p=s.players[attacker],base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][faces.length-1]:p.attack[faces.length-1];
  for(const slot of order){const {user,pilot,owner}=slot;
   if(user===attacker&&(['bull','bull-master','kul-master'].includes(pilot)||(pilot==='arts'&&faces.includes(1))||(pilot==='inma'&&s.players[owner].inmaCount>0)||(pilot==='emperor-master'&&p.machine==='帝'&&base===250)||(pilot==='arkin-master'&&p.machine==='王'&&base===350)))pilotActivation(s,slot);
   if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot);
