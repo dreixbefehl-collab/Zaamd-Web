@@ -30,7 +30,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  const ring=response.body.match?.ring??[];
  const profiles=Object.fromEntries(ring.map((id,i)=>{
   const p=players.find(x=>x.id===id);
-  return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'CPU '+(i+1),icon:'guest'}];
+  return [id,p?{name:p.name,icon:profileFields(p).icon,comment:profileFields(p).comment}:{name:'CPU '+(i+1),icon:'guest',comment:''}];
  }));
  return {status:200,body:{...response.body,self:actor.id,serverNow:now,...(ring.length?{profiles}:{})}};
 }
