@@ -109,15 +109,18 @@ test('DF only applies in defense mode, whose winning attack is reduced by 50',()
  s=stanceDuel(make(),'b','attack','defense',[2],[3,4,5]);
  assert.equal(s.events.find(e=>e.kind==='attack-result').damage,50);
 });
-test('face-down disables own and loaned ability immediately, still borrows active neighbor',()=>{
+test('SP pilot remains active for own and borrowed effects until settlement',()=>{
  let s=newBattle([entry('a','将','arkin'),entry('b','帝','gil'),entry('c','軍','oath')],cards);
  assert.deepEqual(pilotIds(s,'b'),['gil','arkin']);
  s=declareStance(s,'a','sp');
- assert.deepEqual(pilotIds(s,'b'),['gil']);assert.deepEqual(pilotIds(s,'a'),['oath']);
- assert.equal(pilotOrder(s,'a','b').some(x=>x.owner==='a'),false);
+ assert.equal(s.players.a.spUsed,false);
+ assert.deepEqual(pilotIds(s,'b'),['gil','arkin']);assert.deepEqual(pilotIds(s,'a'),['arkin','oath']);
+ assert.equal(pilotOrder(s,'a','b').filter(x=>x.owner==='a').length,2);
  assert.throws(()=>declareStance(s,'a','attack'));
- s=declareStance(s,'b','attack');s=beginStanceDuel(s,'b',[6],[2]);
- assert.equal(s.players.a.spUsed,true);
+ s=declareStance(s,'b','attack');s=beginStanceDuel(s,'b',[6,6],[6,6,2]);
+ assert.deepEqual(s.events[0].turnFaces,[1,1]);assert.deepEqual(s.events[0].targetFaces,[1,1,2]);
+ assert.ok(s.events.some(e=>e.kind==='sp-spent'&&e.id==='a'));
+ assert.equal(s.players.a.spUsed,true);assert.deepEqual(pilotIds(s,'b'),['gil']);assert.deepEqual(pilotIds(s,'a'),['oath']);
 });
 test('SP consumed on tie, restored on multiplayer respawn',()=>{
  let s=newBattle([entry('a','将','bull'),entry('b','帝','gil'),entry('c','軍','ray')],cards);
@@ -129,6 +132,9 @@ test('SP consumed on tie, restored on multiplayer respawn',()=>{
 });
 
 test('sword triggers on equal count regardless of faces, without replacing normal winner',()=>{for(const [a,b] of [[[1],[4]],[[4],[1]],[[6],[2]],[[2],[6]],[[3],[3]],[[6],[6]]]){let s=newBattle([entry('a','将','sword'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','attack','attack',a,b);assert.equal(s.events.filter(e=>e.kind==='damage'&&e.reason==='normal-pilot'&&e.id==='b').length,1);}let s=newBattle([entry('a','将','sword'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','attack','attack',[2],[3,4]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,0);});
-test('equal-count equal-sum mutual fumble preserves declared stances until reroll, unless KO',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','sp','defense',[6,1],[1,6]);assert.equal(s.turn,'a');assert.equal(s.players.a.stance,'sp');assert.equal(s.players.a.spUsed,true);assert.equal(s.players.b.stance,'defense');assert.equal(s.events.at(-1).kind,'reroll');s=beginStanceDuel(s,'b',[2,3],[6,5]);assert.equal(s.players.a.stance,'attack');assert.equal(s.events.some(e=>e.kind==='reroll'),false);let k=newBattle([entry('a','将','bull'),entry('b','博','bull')],cards);k.players.a.hp=50;k=stanceDuel(k,'b','attack','attack',[6,6],[6,1]);assert.equal(k.winner,'b');assert.equal(k.events.some(e=>e.kind==='reroll'),false);});
+test('equal-count equal-sum mutual fumble preserves declared stances until reroll, unless KO',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','sp','defense',[6,1],[1,6]);assert.equal(s.turn,'a');assert.equal(s.players.a.stance,'sp');assert.equal(s.players.a.spUsed,false);assert.equal(s.players.b.stance,'defense');assert.equal(s.events.at(-1).kind,'reroll');s=beginStanceDuel(s,'b',[2,3],[6,5]);assert.equal(s.players.a.stance,'attack');assert.equal(s.events.some(e=>e.kind==='reroll'),false);let k=newBattle([entry('a','将','bull'),entry('b','博','bull')],cards);k.players.a.hp=50;k=stanceDuel(k,'b','attack','attack',[6,6],[6,1]);assert.equal(k.winner,'b');assert.equal(k.events.some(e=>e.kind==='reroll'),false);});
 
 test('mutual fumble with unequal sums resolves normal attack rather than reroll',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','attack','attack',[6,1],[6,4]);assert.equal(s.events[0].winner,'a');assert.equal(s.events.some(e=>e.kind==='reroll'),false);assert.equal(s.events.find(e=>e.kind==='attack-result').id,'a');});
+
+test('SP uses own pilot attack bonus before the pilot is flipped',()=>{let s=newBattle([entry('a','官','bull'),entry('b','博','gil')],cards);s=stanceDuel(s,'b','sp','attack',[2],[3,4,5]);assert.equal(s.events.find(e=>e.kind==='attack-result').attack,600);assert.equal(s.players.a.spUsed,true);});
+test('both SP pilots remain usable on a reroll and are consumed only after final result',()=>{let s=newBattle([entry('a','将','sword'),entry('b','博','sword')],cards);s=stanceDuel(s,'b','sp','sp',[6],[6]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.ok(s.events.some(e=>e.kind==='reroll'));assert.ok(!s.players.a.spUsed&&!s.players.b.spUsed);s=beginStanceDuel(s,'b',[2],[2]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.equal(s.events.filter(e=>e.kind==='sp-spent').length,2);assert.ok(s.players.a.spUsed&&s.players.b.spUsed);});

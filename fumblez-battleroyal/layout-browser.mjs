@@ -34,7 +34,7 @@ try{
       match.target=match.battle.ring.find(x=>x!=='me');
       const stance=phase.split('-')[1];
       if(phase==='target-showcase'){match.window.kind=phase;match.window.showcase={id:match.target,side:'target'};}
-      else{match.window.kind='stance-showcase';match.window.showcase={id:'me',side:'turn',stance};match.battle.players.me.stance=stance;match.battle.players.me.spUsed=stance==='sp';}
+      else{match.window.kind='stance-showcase';match.window.showcase={id:'me',side:'turn',stance};match.battle.players.me.stance=stance;match.battle.players.me.spUsed=false;}
       match.window.options={};match.window.deadline=now+750;match.window.openedAt=now-750;
      }else if(phase==='target'||phase==='stance-turn'){
       match.window.kind=phase;match.target=phase==='target'?null:match.battle.ring.find(x=>x!=='me');match.window.options={me:phase==='target'?{target:match.battle.ring.filter(x=>x!=='me')}:{stance:['attack','defense','sp']}};

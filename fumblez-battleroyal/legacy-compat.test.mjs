@@ -47,7 +47,7 @@ test('corrected engine completes seeded CPU matches across every supported size'
     const ids=[prev.turn,match.target];
     assert.equal(new Set(ids).size,2);
     assert.deepEqual(prev.ring.filter(id=>prev.players[id].stanceDeclared).sort(),ids.sort());
-    for(const id of ids){const p=prev.players[id];if(p.stance==='sp')assert.equal(p.spUsed,true);}
+    for(const id of ids){const p=prev.players[id];if(p.stance==='sp')assert.equal(p.spUsed,false);}
    }
    assert.equal(advanceMatch(match,w.deadline,rng),true);phases++;
    assert.notEqual(match.battle.phase,'extra');
@@ -57,7 +57,7 @@ test('corrected engine completes seeded CPU matches across every supported size'
     assert.ok(!match.battle.events.some(e=>e.kind==='extra-roll'));
     for(const e of match.battle.events)if(e.kind==='attack-result')assert.ok(e.attack<=650&&e.defense>=0&&e.damage>=0);
     if(match.battle.events.some(e=>e.kind==='reroll')){assert.equal(match.battle.turn,prev.turn);assert.equal(Object.values(match.battle.players).filter(p=>p.stanceDeclared).length,2);}
-    else assert.ok(Object.values(match.battle.players).every(p=>p.stance==='attack'&&!p.stanceDeclared));
+    else {assert.ok(Object.values(match.battle.players).every(p=>p.stance==='attack'&&!p.stanceDeclared));for(const p of Object.values(prev.players))if(p.stance==='sp')assert.ok(match.battle.events.some(e=>e.kind==='sp-spent'&&e.id===p.id));}
    }
    for(const p of Object.values(match.battle.players)){assert.ok(p.hp>=0&&p.hp<=p.maxHp);assert.ok(p.inmaCount>=0&&p.inmaCount<=6);}
    for(const score of Object.values(match.battle.scores))assert.ok(score>=0&&score<=(size===2?1:3));

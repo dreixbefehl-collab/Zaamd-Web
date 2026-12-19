@@ -21,6 +21,7 @@ function resultText(p){
  }
  const lines=[...totals].map(([id,t])=>label(id)+' '+[t.damage?'被弾 '+t.damage:'',t.heal?'回復 '+t.heal:''].filter(Boolean).join(' / '));
  if(kos.length)lines.push(kos.join(' / '));
+ const spent=p.events.filter(e=>e.kind==='sp-spent');if(spent.length)lines.push(spent.map(e=>label(e.id)).join('・')+' SP使用済');
  if(p.events.some(e=>e.kind==='reroll'))lines.push('双方FUMBLE！ あいこ・振り直し');
  const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push('攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
  return lines.join('\n');
@@ -47,7 +48,7 @@ function showStance(w,board){
  img.style.setProperty('--stance-angle',s.stance==='defense'?'90deg':s.stance==='sp'?'180deg':'0deg');
  cards.append(img);
  const label=node('strong',displayName(s.id)+'：'+stanceNames[s.stance]+'モード','form-announcement');
- if(s.stance==='sp')label.append(node('small','パイロット裏向き・能力停止','stance-pilot-note'));
+ if(s.stance==='sp')label.append(node('small','パイロット能力は今回有効','stance-pilot-note'));
  panel.append(cards,label);
  panel.style.setProperty('--stance-time',STANCE_SHOWCASE_MS+'ms');
  panel.style.setProperty('--stance-delay',-Math.max(0,STANCE_SHOWCASE_MS-(w.deadline-clock()))+'ms');

@@ -64,7 +64,16 @@ function dealOpponentDamage(s,from,to,amount,reason,order){
  if(s.players[from].hp>0)for(const {user,pilot} of order)if(user===from&&['emperor','emperor-master','kul-master'].includes(pilot))heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');
 }
 function stepTurn(s){const i=s.ring.indexOf(s.turn);s.turn=s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;}
-function resetStances(s){for(const p of Object.values(s.players)){p.stance='attack';p.stanceDeclared=false;if(p.spUsed&&p.pilot==='bull-master')p.form=1;}}
+function resetStances(s){
+ // SP keeps the pilot active through the whole duel, including any rerolls.
+ // Only after all damage, recovery and attack effects have resolved is it spent.
+ for(const p of Object.values(s.players)){
+  if(p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spUsed=true;s.events.push({kind:'sp-spent',id:p.id});}
+  p.stance='attack';p.stanceDeclared=false;
+  if(p.spUsed&&p.pilot==='bull-master')p.form=1;
+ }
+ for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
+}
 function revive(p){Object.assign(p,respawnBasics(p.maxHp),{spUsed:false,stance:'attack',stanceDeclared:false});}
 function settle(s,a,b){
  resetStances(s);
@@ -122,11 +131,10 @@ export function finishDuel(state,extra){
 }
 
 // New stance rules, isolated entry point until the sequential selection UI is wired.
-// Declarations are committed before rolling. A face-down pilot cannot be borrowed.
+// Declarations are committed before rolling; SP pilots remain face-up until settlement.
 export function declareStance(state,id,stance){
  const p=state.players[id];if(state.phase!=='ready'||!p||p.stanceDeclared||!['attack','defense','sp'].includes(stance)||(stance==='sp'&&p.spUsed))throw Error('invalid_stance');
  const s=battleClone(state),q=s.players[id];q.stance=stance;q.stanceDeclared=true;
- if(stance==='sp'){q.spUsed=true;for(const x of s.ring)if(!pilotIds(s,x).includes('inma'))s.players[x].inmaCount=0;}
  return s;
 }
 export function beginStanceDuel(state,target,rawTurn,rawTarget){
