@@ -75,11 +75,23 @@ function resetStances(s){
  }
  for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
 }
+// A horizontal card belongs to the Hunt relationship with its left neighbour.
+// Defeating either endpoint cancels that relationship before any seat changes.
+function clearHuntsOnDefeat(s,defeated){
+ for(const id of defeated){
+  s.players[id].hunted=false;
+  const right=borrowedPilotOwner(s.ring,id);
+  if(right)s.players[right].hunted=false;
+ }
+}
+function clearUnusedInma(s){for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;}
 function revive(p){Object.assign(p,respawnBasics(p.maxHp),{spUsed:false,hunted:false,stance:'attack',stanceDeclared:false});}
 function settle(s,a,b){
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
+ clearHuntsOnDefeat(s,defeated);
+ clearUnusedInma(s);
  if(defeated.length===2&&s.ring.length>2){for(const id of defeated){s.scores[id]=Math.max(0,s.scores[id]-1);revive(s.players[id]);}s.events.push({kind:'double-ko',ids:defeated});stepTurn(s);return s;}
  const victim=defeated[0],killer=victim===a?b:a,result=recordKnockout(s.ring,s.scores,killer,victim);
  s.scores=result.scores;s.winner=result.winner;s.events.push({kind:'ko',killer,victim});
@@ -89,7 +101,7 @@ function settle(s,a,b){
 export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
- if(move){s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
+ if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
  for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
  stepTurn(s);return s;
 }
