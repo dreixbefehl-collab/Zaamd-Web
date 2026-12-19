@@ -537,3 +537,21 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game #duel[data-stage=normal] .dice-side[data-outcome=win] .br-dice-name{color:#ffe18b;font-weight:950}
 #game .br-dice-verdict{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:18;max-width:100%;white-space:nowrap;pointer-events:none;padding:5px 12px;border-block:1px solid #f3cc7e;background:#201821ec;color:#ffe397;font-size:clamp(17px,5vw,30px);font-weight:950;text-shadow:0 2px 5px #000;animation:br-life-in .25s ease-out both}
 @media(prefers-reduced-motion:reduce){#game #duel[data-stage=normal] .br-critical,#game #duel[data-stage=normal] .br-fumble,#game .br-dice-verdict{animation:none}}
+
+/* Android FINAL BLOW (_ShotBeamPainter): rapid expansion, bright white core,
+   blurred colored outer energy, oscillating bands, then fade and impact ring. */
+#game .br-heavy-beam .br-beam-charge{width:70px;height:70px;animation:br-charge .83s var(--fx-elapsed) both}
+#game .br-heavy-beam .br-beam-track{height:clamp(24px,8vw,44px)}
+#game .br-heavy-beam .br-beam-ray{position:relative;overflow:visible;border:0;border-radius:999px;background:var(--beam-glow);box-shadow:0 0 14px 7px var(--beam-glow),0 0 28px 8px var(--beam-glow);animation:br-finisher-fire 1.47s calc(var(--fx-elapsed) + 830ms) ease-out both}
+#game .br-heavy-beam .br-beam-ray::before{content:'';position:absolute;inset:29% 0;border-radius:999px;background:#fff;box-shadow:0 0 9px 3px #fff8}
+#game .br-beam-waves{position:absolute;inset:-28% 0;width:100%;height:156%;overflow:visible;filter:drop-shadow(0 0 4px var(--beam-glow))}
+#game .br-beam-waves path{animation:br-wave .21s var(--wave-delay) ease-in-out infinite alternate;transform-origin:center}
+#game .br-beam-muzzle{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#fff 0 24%,var(--beam-glow) 38%,transparent 74%);animation:br-finisher-burst 1.47s calc(var(--fx-elapsed) + 830ms) both;transform:translate(-50%,-50%)}
+#game .br-beam-impact-ring{width:65px;height:65px;border-radius:50%;border:4px solid white;box-shadow:0 0 16px var(--beam-glow),inset 0 0 15px var(--beam-glow);animation:br-finisher-ring 1.30s calc(var(--fx-elapsed) + 1000ms) both;transform:translate(-50%,-50%)}
+#game .br-beam-screen-flash{width:100%;height:100%;background:white;transform:translate(-50%,-50%);animation:br-finisher-flash .14s calc(var(--fx-elapsed) + 830ms) both}
+#game .br-heavy-beam .br-fx-impact{width:55px;height:55px;background:radial-gradient(circle,white 0 20%,var(--beam-glow) 40%,transparent 70%)}
+@keyframes br-finisher-fire{0%{opacity:0;transform:scaleX(0) scaleY(.65)}12%{opacity:1;transform:scaleX(1) scaleY(1)}28%,54%,72%{opacity:1;transform:scaleX(1) scaleY(.9)}40%,65%,82%{opacity:1;transform:scaleX(1) scaleY(1.05)}100%{opacity:0;transform:scaleX(1) scaleY(.18)}}
+@keyframes br-wave{from{transform:scaleY(.68);opacity:.65}to{transform:scaleY(1.2);opacity:1}}
+@keyframes br-finisher-burst{0%{opacity:0;scale:.3}12%,75%{opacity:1;scale:1}100%{opacity:0;scale:.6}}
+@keyframes br-finisher-ring{0%{opacity:0;scale:.2}12%{opacity:1;scale:.7}100%{opacity:0;scale:1.8}}
+@keyframes br-finisher-flash{0%{opacity:.32}100%{opacity:0}}
