@@ -56,7 +56,7 @@ test('corrected engine completes seeded CPU matches across every supported size'
    if(kind==='duel'){
     assert.equal(match.window.kind,'result');
     const visual=attackVisual(match.battle.events,match.window.before);
-    assert.equal(match.window.deadline-match.window.openedAt,(visual?.heavy?3800:3000)+(match.window.koMs??0)+(match.window.respawnMs??0));
+    assert.equal(match.window.deadline-match.window.openedAt,(visual?.heavy?4900:4100)+(match.window.koMs??0)+(match.window.respawnMs??0));
     assert.ok(!match.battle.events.some(e=>e.kind==='extra-roll'));
     for(const e of match.battle.events)if(e.kind==='attack-result')assert.ok(e.attack<=650&&e.defense>=0&&e.damage>=0);
     if(match.battle.events.some(e=>e.kind==='reroll')){assert.equal(match.battle.turn,prev.turn);assert.equal(Object.values(match.battle.players).filter(p=>p.stanceDeclared).length,2);}
