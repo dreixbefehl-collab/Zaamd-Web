@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,nextCpuRun,createCpuRun,resultDuration,resultStage,resultTail,KO_SHOW_MS,RESPAWN_SHOW_MS} from './play.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,nextCpuRun,createCpuRun,resultDuration,resultStage,resultTail,KO_SHOW_MS,RESPAWN_SHOW_MS,SP_SHOWCASE_MS,stanceShowcaseMs} from './play.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const entry={id:'me',machine:'将',pilot:'bull',counts:[3,3,3]};
 test('sequential public stances then private dice, only actual participants consume bags',()=>{
@@ -7,12 +7,12 @@ test('sequential public stances then private dice, only actual participants cons
  assert.equal(publicMatch(g,'cpu2').window.submitted.stance,undefined);
  assert.equal(advanceMatch(g,7999,()=>.4),false);advanceMatch(g,8000,()=>.4);
  assert.equal(g.window.kind,'target-showcase');assert.equal(g.window.deadline,9000);assert.equal(g.target,'cpu2');assert.deepEqual(publicMatch(g,'cpu2').window.options,{});advanceMatch(g,9000,()=>.4);
- assert.equal(g.window.kind,'stance-turn');assert.equal(g.window.deadline,17000);choose(g,'me',g.window.id,'stance','sp',12001);advanceMatch(g,17000,()=>.4);assert.equal(g.window.kind,'stance-showcase');assert.deepEqual(publicMatch(g,'cpu2').window.showcase,{id:'me',stance:'sp',side:'turn'});assert.deepEqual(publicMatch(g,'cpu2').window.options,{});advanceMatch(g,18500,()=>.4);
+ assert.equal(g.window.kind,'stance-turn');assert.equal(g.window.deadline,17000);choose(g,'me',g.window.id,'stance','sp',12001);advanceMatch(g,17000,()=>.4);assert.equal(g.window.kind,'stance-showcase');assert.deepEqual(publicMatch(g,'cpu2').window.showcase,{id:'me',stance:'sp',side:'turn'});assert.deepEqual(publicMatch(g,'cpu2').window.options,{});assert.equal(g.window.deadline,17000+SP_SHOWCASE_MS);assert.equal(advanceMatch(g,g.window.deadline-1,()=>.4),false);advanceMatch(g,g.window.deadline,()=>.4);
  assert.equal(g.window.kind,'stance-target');assert.equal(publicMatch(g,'cpu2').players.me.stance,'sp');assert.equal(publicMatch(g,'cpu2').players.me.spUsed,false);
  const defender=g.battle.players.cpu2,priorBag=[...defender.stanceBag],chosenStance=g.window.fixed.cpu2.stance;
  const expectedBag=chosenStance==='sp'?priorBag.length:(priorBag.length||10)-1;
- advanceMatch(g,21500,()=>.4);assert.equal(g.window.kind,'stance-showcase');advanceMatch(g,23000,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
- choose(g,'me',g.window.id,'dice',2,26001);advanceMatch(g,31000,()=>.4);
+ advanceMatch(g,g.window.deadline,()=>.4);assert.equal(g.window.kind,'stance-showcase');assert.equal(g.window.deadline-g.window.openedAt,stanceShowcaseMs(chosenStance));advanceMatch(g,g.window.deadline,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
+ choose(g,'me',g.window.id,'dice',2,g.window.openedAt+3001);advanceMatch(g,g.window.deadline,()=>.4);
  assert.equal(g.window.kind,'result');assert.equal(g.battle.players.me.bag.length,0);assert.equal(g.battle.players.cpu2.bag.length,8);assert.equal(g.battle.players.cpu1.bag.length,0);assert.equal(g.battle.players.cpu3.bag.length,0);
  // A KO can revive the defender and clear spUsed; the spent bag is unchanged.
  assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
