@@ -92,7 +92,7 @@ try{
       const data={background:style.backgroundColor,alpha:style.color,pointerEvents:style.pointerEvents,fontSize:parseFloat(style.fontSize),width:r.width,screen:innerWidth,clickable,tapped};
       n.remove();return data;
      });
-     assert.equal(info.background,'rgba(0, 0, 0, 0)');assert.match(info.alpha,/0\.72/);assert.equal(info.pointerEvents,'none');assert.ok(info.fontSize<=38);assert.ok(info.width<=info.screen*.72+2);assert.equal(info.clickable,true);assert.equal(info.tapped,1);
+     assert.equal(info.background,'rgba(44, 46, 50, 0.55)');assert.match(info.alpha,/0\.9/);assert.equal(info.pointerEvents,'none');assert.ok(info.fontSize<=38);assert.ok(info.width<=info.screen*.72+2);assert.equal(info.clickable,true);assert.equal(info.tapped,1);
     }
 
    }
