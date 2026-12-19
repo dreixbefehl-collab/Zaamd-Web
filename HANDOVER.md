@@ -1,3 +1,5 @@
+- 2026-12-19 新Fumblez BattleRoyal正式公開完了。main=e66cd20653d74f431bec78ce21de77222b8fbab6、FRIEND50451042917 deploy/account-smoke成功、Pages50451042952 deploy success、Mission05 gate50451042978全3job成功。正式版online.html/guide.mjsを確認し、初心者ガイドはメニューの「まずは初心者ガイドを見よう！」から手動で開始、全9段階の選択練習、繰り返し閲覧可。実Android手動対戦と実負荷・一般プレイヤー勝率は未確認。補填なし、実残高手動変更なし、再デプロイ不要。
+
 - 2026-12-19 正式解禁e66cd206：FRIEND50451042917のdeploy/account-smoke両方success実確認。deployログで本番解禁4フラグ1、旧精算gate、公開入口・asset-index.json/online.mjsバイト一致・非公開モジュール404、実本番スマホブラウザメニュー/RULE、既存機能・独立2セッション検査成功。Mission05 gate50451042978全3job成功。Pages50451042952はin_progress/未確定。main/feature同一を再確認済み、再更新不要。残るPages完了確認。 実Android手動対戦・実負荷・一般プレイヤー勝率未確認。補填なし、今回実残高/コード変更なし。
 
 - 2026-12-19 正式解禁main=e66cd20653d74f431bec78ce21de77222b8fbab6、feature同一を再確認。正式解禁push runs: FRIEND50451042917、website50451042952、Mission05 gate50451042978。候補CI50448813966全3job成功、実旧精算trueを確認済み。FRIEND現状 [{"name":"deploy","status":"in_progress","conclusion":null,"steps":[{"name":"Test mobile browser without production traffic","status":"in_progress","conclusion":null}]}]。本番解禁のHTTP/実デプロイ成功はまだ未確認、mainを再更新しない。次は同runの結果と公開入口/素材照合/既存機能検証を確認。実負荷・一般プレイヤーの実戦勝率は未計測。補填なし。
