@@ -66,7 +66,7 @@ try{
      }else if(phase==='form-turn'||phase==='form-target'||phase==='relocate'){
       if(phase==='form-target')match.target='me';
       match.window.kind=phase;match.window.options={me:phase.startsWith('form-')?{form:[1,2,3]}:{move:[false,true]}};
-     }else if(phase==='finished'){match.window=null;match.battle.winner='me';}
+     }else if(phase==='finished'){match.window=null;match.battle.winner='me';match.battle.players.me.spUsed=true;}
      localStorage.setItem('battleroyal-preview-v1',JSON.stringify({match,run:{size,wins:0},entry,pausedAt:now}));
     },{size,phase});
     await page.reload();
@@ -95,6 +95,7 @@ try{
     if(phase==='target-showcase'||phase==='stance-turn'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),1);assert.equal(await page.locator('#ring .br-inactive').count(),size-2);}
     if(phase==='duel'){const dice=await page.locator('#choices .br-pip-die').evaluateAll(es=>es.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,pips:e.children.length})));assert.equal(dice.length,6);assert.ok(dice.every(d=>d.w>=25&&d.h>=25&&d.pips>=1&&d.pips<=6),JSON.stringify(dice));}
     if(phase==='result'){assert.equal(await page.locator('#ring .br-attack-impact').count(),1);assert.equal(await page.locator('#ring').getAttribute('data-attack-style'),'scatter');assert.equal(await page.locator('#ring .br-attack-fx[data-effect=scatter] .br-projectile').count(),7);assert.equal(await page.locator('#ring .br-card-hole').count(),7);assert.equal(await page.locator('#duel .br-pip-die').count(),6);assert.equal(await page.locator('#duel .br-critical').count(),1);assert.equal(await page.locator('#duel .br-fumble').count(),1);}
+    if(phase==='finished'){const back=page.locator('#ring .fighter.me img.pilot-back');assert.equal(await back.count(),1);await page.waitForFunction(()=>document.querySelector('#ring .fighter.me img.pilot-back')?.naturalWidth>0);assert.match(await back.getAttribute('src'),/card-back\.webp$/);}
     if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
     if(phase.startsWith('transform')){const lifted=page.locator('#ring .pilot-activated');assert.equal(await lifted.count(),1);assert.equal(await page.locator('#ring .fighter.me .pilot-activated').count(),phase==='transform-borrowed'?0:1);assert.equal(await lifted.evaluate(e=>e.classList.contains('hunted-pilot')),phase==='transform-borrowed');await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
