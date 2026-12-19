@@ -113,3 +113,7 @@ body.in-battle header{display:none}
 @media(prefers-reduced-motion:reduce){.br-social-notice i{animation:none}}
 
 #game #spectatorNice{color:#ffe5a0;border-color:#b89958;max-width:240px;flex:1 1 160px}#game #spectatorNice:disabled{opacity:.5}
+
+/* On-demand personal receipt: non-modal, no board reflow or polling pause. */
+.br-receipt-panel{position:absolute;z-index:21;top:39px;right:7px;width:min(280px,calc(100% - 14px));display:grid;gap:5px;padding:9px;border:1px solid #b89958;border-radius:7px;background:#202633f5;color:#f4f4f4;font-size:12px;box-shadow:0 3px 12px #0008}
+.br-receipt-panel strong{font-size:15px;color:#ffe5a0}.br-receipt-panel button{justify-self:end;min-height:32px;padding:4px 12px}
