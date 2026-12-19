@@ -23,11 +23,11 @@ export function practiceLessons(p,stage,me='me'){
  if(w.kind==='duel'&&own('dice'))return [
   lesson('duel','ダイスで攻撃を当てる人を決めよう！','戦う2人がダイスを振り、勝った人が相手に攻撃するよ。攻撃を仕掛けられた側も、ダイスで勝てば反撃できる。'),
   lesson('dice-attack','ダイスの個数と攻撃値','機体カードには、ダイス1個・2個・3個それぞれの基本攻撃値が書いてある。ダイスで勝つと、自分が振った個数に対応する攻撃値で攻撃するよ。'),
-  lesson('dice-match','ダイスの個数で勝敗が変わる！','1個は3個に勝ち、3個は2個に勝ち、2個は1個に勝つ。どの個数にも勝てる個数があるよ。ただし、6が出たときは別の判定になる。')
+  lesson('dice-match','ダイスの個数で勝敗が変わる！','1個は3個に勝ち、3個は2個に勝ち、2個は1個に勝つ。相手が何個振るかを予想して選ぼう。ただし、6が出たときは別の判定になる。')
  ];
  if(w.kind==='relocate'&&own('move')){
   const ko=p.events?.find(e=>e.kind==='ko'),victim=label(ko?.victim);
-  return [lesson('relocate','撃破した相手をスキルハント！','あなたが倒した'+victim+'を右隣に移すか選べるよ。「SKILL HUNT」をタップすると'+victim+'があなたの右隣に移動して、'+victim+'のパイロット能力も使える。「そのまま」なら位置は変わらないよ。')];
+  return [lesson('relocate','撃破した相手をスキルハント！','あなたが倒した'+victim+'を右隣に移すか選べるよ。「SKILL HUNT」をタップすると'+victim+'があなたの右隣に配置され、'+victim+'のパイロット能力も使える。「そのまま」なら位置は変わらないよ。')];
  }
  if(w.kind==='skill-hunt-showcase'&&w.showcase){
   const {killer,victim}=w.showcase;
@@ -51,7 +51,7 @@ export function practiceLessons(p,stage,me='me'){
  if(stage==='impact'){
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return [];
   const defense=w.before?.players?.[hit.defender]?.stance;
-  return [lesson('impact','攻撃でHPが減る！',label(hit.id)+'の攻撃値 '+hit.attack+' − '+label(hit.defender)+'のDF '+hit.defense+' ＝ ダメージ '+hit.damage+'。'+(defense&&defense!=='defense'?'相手はDFモードではないのでDFは0。':'')+'受けたダメージぶん、機体のHPが減るよ。')];
+  return [lesson('impact','ダメージの計算！',label(hit.id)+'の攻撃値 '+hit.attack+' − '+label(hit.defender)+'のDF '+hit.defense+' ＝ ダメージ '+hit.damage+'。'+(defense&&defense!=='defense'?'相手はDFモードではないのでDFは0。':'')+(hit.damage>0?'受けたダメージぶん、機体のHPが減るよ。':'ダメージが0なので、攻撃を受けた機体のHPは減らないよ。'))];
  }
  if(stage==='ko'){
   const ko=events.find(e=>e.kind==='ko');if(!ko)return [];
