@@ -121,11 +121,22 @@ function showAttackFx(visual,fighters,before,w){
  const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');
  ring.append(fx);
 }
+function showScoreTransfer(p,w){
+ const ring=$('ring'),r=ring.getBoundingClientRect(),elapsed=Math.max(0,(w.koMs??2100)+(w.respawnMs??0)-(w.deadline-clock()));
+ for(const id of p.ring){
+  const old=w.before.scores[id]??0,now=p.scores[id]??0,delta=now-old;if(!delta)continue;
+  const score=[...ring.querySelectorAll('.fighter')].find(f=>f.dataset.player===id)?.querySelector('.br-score');if(!score)continue;
+  const target=score.getBoundingClientRect();score.dataset.previousScore=old+'点';score.classList.add('br-score-arrival');score.style.setProperty('--score-elapsed',-elapsed+'ms');
+  const fly=node('div',undefined,'br-score-flight');fly.dataset.player=id;fly.dataset.delta=String(delta);fly.append(node('small',displayName(id)),node('strong',delta>0?'＋'+delta+'点獲得！':delta+'点'));
+  fly.style.setProperty('--score-x',(target.x+target.width/2-r.x-r.width/2)+'px');fly.style.setProperty('--score-y',(target.y+target.height/2-r.y-r.height/2)+'px');fly.style.setProperty('--score-elapsed',-elapsed+'ms');ring.append(fly);
+  if(delta>0&&elapsed<400)battleSe.play('score-up',.35);
+ }
+}
 function render(p,run){
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null,visual=result?attackVisual(p.events,w.before??p):null;
  const koIds=result?knockedOutIds(p.events):[],respawnIds=koIds.filter(id=>p.players[id]?.hp>0);
- const board=result&&['rolling','normal'].includes(stage)&&w.before?w.before:result&&['impact','ko'].includes(stage)&&koIds.length?{...p,players:{...p.players,...Object.fromEntries(koIds.map(id=>[id,{...p.players[id],hp:0}]))}}:p;
+ const board=result&&['rolling','normal'].includes(stage)&&w.before?w.before:result&&['impact','ko'].includes(stage)&&koIds.length?{...p,players:{...p.players,...Object.fromEntries(koIds.map(id=>[id,{...p.players[id],hp:0}]))},scores:stage==='impact'&&w.before?w.before.scores:p.scores}:p;
  const impactWindow=result?{...w,deadline:w.deadline-(w.koMs??0)-(w.respawnMs??0)}:null;
  const activated=new Set(stage==='normal'?p.events.filter(e=>e.kind==='pilot-activation'||e.kind==='pilot-conversion').map(e=>e.owner):w?.kind==='transform'?[w.transformation.owner??w.transformation.id]:[]);
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='target'?null:w?.target??null;
@@ -184,6 +195,7 @@ function render(p,run){
    $('status').textContent=stage==='ko'?'撃破！':'リスポーン！';
    $('result').textContent=ids.map(id=>displayName(id)+(stage==='ko'?' 撃破！ HP 0':' 復帰！ HP '+p.players[id].hp)).join(' / ');
    for(const fighter of $('ring').querySelectorAll('.fighter'))if(ids.includes(fighter.dataset.player)){fighter.classList.add(stage==='ko'?'br-ko-showcase':'br-respawn-showcase');fighter.append(node('strong',stage==='ko'?'撃破！':'復帰！','br-life-banner'));}
+   if(stage==='ko'&&w.before)showScoreTransfer(p,w);
   }
  }
  else if(w?.kind==='social-notice'){
