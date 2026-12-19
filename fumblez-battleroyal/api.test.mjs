@@ -8,11 +8,11 @@ import {BR_BROADCAST_KEY} from './spectator-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcast.mjs';
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
-function fixture(broadcastEnabled=false){
+function fixture(broadcastEnabled=false,predictionAdmission=null){
  const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
  let serial=0;
- const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial,broadcastEnabled});
+ const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission});
  return {data,tx,call};
 }
 test('Worker card module agrees with source data',()=>{
@@ -351,4 +351,23 @@ test('private prediction receipts remain readable after match cleanup; other acc
  assert.equal((await call('b','prediction',{mode:'read',id:'unknown'},10105)).status,404);
  assert.equal((await call('missing','prediction',{mode:'read',id:bid},10105)).status,403);
  assert.equal((await call('a','prediction',{mode:'read',id:bid,actor:'b'},10105)).status,400);
+});
+
+test('prediction admission is server-only and evaluated against current match inside transaction',async()=>{
+ // Test-only policy, not a production prediction window.
+ const policy=({match,now})=>match.state.window?.kind==='opening'&&now<match.state.window.deadline;
+ const {call,data,tx}=fixture(true,policy);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),bid=a.body.broadcastId;
+ const players=await tx.get('players');players.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',players);
+ const input={mode:'stake',id:bid,seat:'seat-1',amount:20};
+ assert.equal((await call('missing','prediction',input,10101)).status,403);
+ assert.equal((await call('a','prediction',{...input,admissionOpen:true},10101)).status,400);
+ assert.equal((await call('a','prediction',input,10101)).status,200);
+ assert.equal(data.get('players')[0].chips,80);
+ assert.equal((await call('a','prediction',input,10102)).body.error,'already_predicted');
+ assert.equal((await call('viewer','prediction',input,a.body.match.window.deadline)).body.error,'closed');
+ assert.equal(data.get('players').find(p=>p.id==='viewer').chips,50);
+ assert.equal(data.get('players')[0].chips,80);
+ assert.equal(data.get(matchKey(a.body.id)).state.social.pending.length,1);
 });
