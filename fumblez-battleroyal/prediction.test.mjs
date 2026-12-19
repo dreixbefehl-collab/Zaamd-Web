@@ -14,7 +14,7 @@ test('two to six public seats are stable; own match predictions are allowed; no 
 });
 test('no private target ids, arbitrary result, closed match, invalid amount or daily limit',()=>{
  const l=newPrediction('broadcast',['a','b']),p={...player('viewer'),expectChipDay:{day:0,used:40}};
- for(const input of [{seat:'a',amount:1},{seat:'seat-3',amount:1},{seat:'seat-1',amount:0},{seat:'seat-1',amount:-1},{seat:'seat-1',amount:1.5},{seat:'seat-1',amount:1,winner:'a'}])assert.equal(placePrediction(l,p,input,now,{active:true}).ok,false);
+ for(const input of [{seat:['seat-1'],amount:1},{seat:{toString:'seat-1'},amount:1},{seat:null,amount:1},{seat:'a',amount:1},{seat:'seat-3',amount:1},{seat:'seat-1',amount:0},{seat:'seat-1',amount:-1},{seat:'seat-1',amount:1.5},{seat:'seat-1',amount:1,winner:'a'}])assert.equal(placePrediction(l,p,input,now,{active:true}).ok,false);
  assert.equal(placePrediction(l,p,{seat:'seat-1',amount:11},now,{active:true}).error,'chip_daily_limit');
  assert.equal(placePrediction(l,p,{seat:'seat-1',amount:1},now).error,'closed');
  assert.equal(settlePrediction(l,[p],{winner:'viewer',finishedAt:now}).error,'invalid_result');
