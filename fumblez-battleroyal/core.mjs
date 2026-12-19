@@ -10,7 +10,7 @@ export function selectRoll(counts,bag=[],manual=null,random=Math.random){
  const next=bag.length?[...bag]:makeBag(counts,random);return {value:next.shift(),bag:next};
 }
 // Ring order is clockwise. Right neighbour is previous (viewed facing centre).
-// Orientation is provisional until the seating UI is agreed.
+// All clients share the same absolute seat order; SP order determines the opening top seat.
 export function initialRing(players){
  if(players.length<2||players.length>6||new Set(players.map(p=>p.id)).size!==players.length)throw Error('invalid_players');
  return [...players].sort((a,b)=>b.sp-a.sp).map(p=>p.id);
