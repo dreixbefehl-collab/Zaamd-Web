@@ -130,8 +130,12 @@ test('finished PvP result survives first acknowledgement and cleans up after las
 
 test('expired settled PvP result releases stale membership and restores frozen CPU without a second reward',async()=>{
  const {call,data,tx}=fixture();
- const cpu=await call('a','cpu',{mode:'start',draft},0);
+ await call('a','cpu',{mode:'start',draft},0);
  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ // Advance the CPU selection shortly before PvP launches, as the real UI does.
+ // An already expired window would legitimately advance immediately on resume.
+ const cpu=await call('a','cpu',{mode:'read'},10000);
+ assert.ok(cpu.body.match.window.deadline>10100);
  const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,key=matchKey(mid);
  const m=await tx.get(key);m.state.battle.winner='a';m.state.window=null;await tx.put(key,m);
  const finished=10101;
@@ -145,6 +149,8 @@ test('expired settled PvP result releases stale membership and restores frozen C
  const resumed=await call('a','cpu',{mode:'read'},finished+FINISHED_RETENTION_MS+1);
  assert.equal(resumed.body.matchId,cpu.body.matchId);assert.equal(resumed.body.suspended,false);
  assert.deepEqual(resumed.body.match.players,cpu.body.match.players);
+ assert.equal(resumed.body.match.window.id,cpu.body.match.window.id);
+ assert.equal(resumed.body.match.window.deadline-(finished+FINISHED_RETENTION_MS+1),cpu.body.match.window.deadline-10100);
  assert.equal(data.get('players')[0].chips,110);
  assert.equal((await call('b','pvp',{mode:'ack',matchId:mid},finished+FINISHED_RETENTION_MS+2)).status,409);
 });
@@ -163,4 +169,22 @@ test('finished expiry does not remove newer membership of a former participant o
  assert.equal(result.body.kind,'idle');assert.equal(data.has(key),false);
  assert.equal(data.get('br:v1:member:a'),'newer');assert.equal(data.has('br:v1:member:b'),false);
  assert.equal(data.get('players')[0].chips,110);
+});
+
+test('PvP reconnect processes at most one expired window and grants full next selection or reveal duration',async()=>{
+ const {call,data}=fixture();
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const first=await call('a','pvp',{mode:'read'},10100),mid=first.body.id,w=first.body.match.window;
+ assert.equal(w.kind,'stance-turn');
+ const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},10101);
+ assert.equal(selected.status,200);
+ const late=90000,r=await call('b','pvp',{mode:'read'},late);
+ assert.equal(r.body.match.window.kind,'stance-showcase');assert.equal(r.body.match.window.deadline,late+1500);
+ assert.equal(r.body.match.players.a.spUsed,false);
+ const other=await call('a','pvp',{mode:'read'},late+1);
+ assert.equal(other.body.match.window.id,r.body.match.window.id);
+ const defender=await call('b','pvp',{mode:'read'},late+1500);
+ assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+4500);
+ assert.deepEqual(defender.body.match.window.options.stance,['attack','defense','sp']);
+ assert.equal(data.get('players')[0].chips,100);
 });
