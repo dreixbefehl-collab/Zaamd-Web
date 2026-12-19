@@ -1,6 +1,7 @@
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {prepareGuestTransfer,applyGuestTransfer,transferReceipt} from './player-guest-transfer.mjs';
 import {markDeletedExpectAccount} from './arena-expect.mjs';
+import {markDeletedPredictionAccount} from './fumblez-battleroyal/prediction.mjs';
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon,expectBalance} from './player-account.mjs';
 import {issueCpuTicket,reserveCpuProof,completeCpuProof,lookupCpuTicket,claimCpuClear,LIGHT_CPU_VERSION} from './player-cpu-reward.mjs';
 import {playerLevelProgress,missionClearedLevels,gamerClearedLevels,gamerUnitCleared,recordGamerUnit} from './mission-reward-config.mjs';
@@ -16,7 +17,7 @@ const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2
 export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={}){
  return storage.transaction(async tx=>{
   const p=await tx.get(KEY)??[],before=JSON.stringify(p),live=prunePlayers(p,now);
-  if(arenaExpect){const retained=new Set(live.map(x=>x.id));for(const x of p)if(!retained.has(x.id)){await markDeletedExpectAccount(tx,x.id);await deleteArenaEntries(tx,x.id)}}
+  if(live.length!==p.length){const retained=new Set(live.map(x=>x.id));for(const x of p)if(!retained.has(x.id)){await markDeletedPredictionAccount(tx,x.id);if(arenaExpect){await markDeletedExpectAccount(tx,x.id);await deleteArenaEntries(tx,x.id)}}}
   if(before!==JSON.stringify(live))await tx.put(KEY,live);return p.length-live.length;
  });
 }
@@ -26,7 +27,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
  if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClear','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
-  if(before!==JSON.stringify(players)){if(arenaExpect){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id)){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}}await tx.put(KEY,players)}
+  if(before!==JSON.stringify(players)){if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id)){await markDeletedPredictionAccount(tx,p.id);if(arenaExpect){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}}}await tx.put(KEY,players)}
   const day=Math.floor(now/86400000);
   // Lightweight CPU tickets use the same reserved settlement approach as missions.
   // NORMAL/HARD tickets exist only for the existing ONLINE interruption bonus.
@@ -158,6 +159,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   }
   if(action==='delete'){
    if(input.confirm!==true)return fail(400,'confirmation_required');
+   await markDeletedPredictionAccount(tx,p.id);
    if(arenaExpect){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
