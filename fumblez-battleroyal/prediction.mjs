@@ -39,8 +39,9 @@ export function settlePrediction(ledger,players,{winner,finishedAt,cancelled=fal
  const next=structuredClone(players),credits={};
  try{
   for(const [id,stake] of Object.entries(ledger.entries)){
+   if(ledger.deletedAccounts?.includes(id))continue;
    const p=next.find(x=>x.id===id);
-   if(!p){if(ledger.deletedAccounts?.includes(id))continue;return fail('missing_account');}
+   if(!p)return fail('missing_account');
    const correct=stake.seat===winningSeat,chip=cancelled||correct?stake.amount:0,expect=!cancelled&&correct?stake.amount:0;
    const wallet=expectWallet(p,finishedAt);p.chips=add(wallet.chips,chip);p.expect=add(wallet.expect,expect);
    credits[id]={outcome:cancelled?'NO_CONTEST':correct?'CORRECT':'INCORRECT',chip,expect};
@@ -124,4 +125,16 @@ export async function retryPendingPredictions(tx,playerKey,now){
  if(settled)await tx.put(playerKey,players);
  if(JSON.stringify(ids)!==JSON.stringify(remaining))await tx.put(PREDICTION_PENDING_KEY,remaining);
  return settled;
+}
+
+// Only called in the same transaction as confirmed account removal or expiry.
+// The sole live broadcast and pending index cover all unresolved liabilities.
+export async function markDeletedPredictionAccount(tx,id){
+ if(!valid(id))return;
+ const active=await tx.get('br:v1:broadcast'),pending=await tx.get(PREDICTION_PENDING_KEY)??[];
+ for(const bid of new Set([active?.id,...pending].filter(valid))){
+  const key=predictionKey(bid),ledger=await tx.get(key);
+  if(!ledger||ledger.settled||!Object.hasOwn(ledger.entries,id)||ledger.deletedAccounts?.includes(id))continue;
+  await tx.put(key,{...ledger,deletedAccounts:[...(ledger.deletedAccounts??[]),id]});
+ }
 }
