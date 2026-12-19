@@ -161,3 +161,25 @@ test('CPU accepts Hunt when it has no active right-side ability, preserves exist
   advanceMatch(g,6000,()=>.4);assert.equal(g.battle.players.b.hunted,!existing);assert.equal(g.battle.players.d.hunted,existing);
  }
 });
+
+test('defender can defeat the turn player and Hunt them; their previous Hunt is released',()=>{
+ const entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'将',pilot:'gil'},{id:'c',machine:'将',pilot:'ray'}];
+ const g=createMatch(entries,cards,0,()=>.4);
+ g.battle.ring=['a','b','c'];g.battle.turn='a';g.battle.players.c.hunted=true;g.battle.players.a.hp=50;g.battle.scores.a=1;
+ const pick=(id,field,value)=>choose(g,id,g.window.id,field,value,g.window.openedAt+1);
+ const step=(random=()=>.4)=>advanceMatch(g,g.window.deadline,random);
+ pick('a','target','b');step();step();
+ pick('a','stance','attack');step();step();pick('b','stance','attack');step();step();
+ assert.equal(g.window.kind,'duel');pick('a','dice',1);pick('b','dice',1);
+ const rolls=[.99,.2];step(()=>rolls.shift());
+ assert.equal(g.window.kind,'result');
+ assert.equal(g.battle.events.find(e=>e.kind==='attack-result').id,'b');
+ assert.deepEqual(g.battle.events.find(e=>e.kind==='ko'),{kind:'ko',killer:'b',victim:'a'});
+ assert.equal(g.battle.scores.a,0);assert.equal(g.battle.scores.b,1);assert.equal(g.battle.players.c.hunted,false);
+ step();assert.equal(g.window.kind,'relocate');assert.deepEqual(publicMatch(g,'a').window.options,{});assert.deepEqual(publicMatch(g,'b').window.options,{move:[false,true]});
+ assert.throws(()=>pick('a','move',true));pick('b','move',true);step();
+ assert.equal(g.window.kind,'skill-hunt-showcase');assert.deepEqual(publicMatch(g,null).window.showcase,{killer:'b',victim:'a'});
+ assert.equal(publicMatch(g,null).players.a.hunted,true);assert.deepEqual(publicMatch(g,null).players.b.abilities,['gil','bull']);
+ assert.equal(g.battle.players.a.hp,g.battle.players.a.maxHp);
+ step();assert.equal(g.window.kind,'target');assert.equal(g.window.deadline-g.window.openedAt,3000);
+});
