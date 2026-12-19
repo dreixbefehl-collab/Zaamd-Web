@@ -23,7 +23,7 @@ async function loadArt(){
    if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
    art.set(name,'./cards/'+actual);
   }
-  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
+  $('assetStatus').textContent='カード画像28枚読み込み完了';setGuideArt(art);updateSetup();return;
  }
  throw Error('staged assets required');
 
