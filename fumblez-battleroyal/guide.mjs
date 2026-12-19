@@ -1,3 +1,6 @@
+// Local guide only: keep settled dice on screen before opening the explanation.
+export const GUIDE_DICE_VIEW_MS=2000;
+export function guideDiceLessonReady(window,now){return window.deadline-now<=window.impactMs+900;}
 // Explanations are shown during real practice, not as quizzes.
 export function practiceLesson(p,stage){
  const w=p.window;if(!w)return {key:'finish',title:'おつかれさま！',text:'ここからは好きな機体とパイロットで対戦してみよう。分からないことはカード説明を確認しよう。'};
