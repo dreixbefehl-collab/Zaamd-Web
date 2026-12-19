@@ -37,3 +37,5 @@ export function attackVisual(events,before){
  const style=attackStyle(fighter.machine,fighter.form,faces.length);
  return {style,source:hit.id,target:hit.defender,count:faces.length,heavy:style.endsWith('-heavy')};
 }
+
+export function attackContactMs(visual){if(!visual)return 0;const style=visual.style;return visual.heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;}
