@@ -48,7 +48,7 @@ function optionTable(g,kind){
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
-export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, SKILL_HUNT_SHOWCASE_MS=1000;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_IMPACT_MS=1500;
 export function resultDuration(events){
  return RESULT_ROLL_MS+RESULT_NORMAL_MS+RESULT_IMPACT_MS;
@@ -143,7 +143,13 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='target'){g.target=choice(g,b.turn,'target',rng);openShowcase(g,'target-showcase',now,TARGET_SHOWCASE_MS,{id:g.target,side:'target'});return true;}
  if(kind==='target-showcase'){openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='stance-showcase'){if(g.window.showcase.side==='turn')openWindow(g,'stance-target',now,rng);else openCombatForms(g,now,rng);return true;}
- if(kind==='relocate'){g.battle=relocate(b,choice(g,b.pending.killer,'move',rng));openTurn(g,now,rng);return true;}
+ if(kind==='relocate'){
+  const {killer,victim}=b.pending,move=choice(g,killer,'move',rng);
+  g.battle=relocate(b,move);g.target=null;
+  if(move)openShowcase(g,'skill-hunt-showcase',now,SKILL_HUNT_SHOWCASE_MS,{killer,victim});else openTurn(g,now,rng);
+  return true;
+ }
+ if(kind==='skill-hunt-showcase'){openTurn(g,now,rng);return true;}
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
   if(!g.target)g.target=choice(g,b.turn,'target',rng);const stance=choice(g,b.turn,'stance',rng);
