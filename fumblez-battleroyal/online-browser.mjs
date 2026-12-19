@@ -36,7 +36,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   const page=await context.newPage(),errors=[],responses=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
-  await page.goto(origin+'/online.html');
+  await page.goto(origin+'/online.html',{waitUntil:'domcontentloaded'});
   if(participantMatchId){
    await page.locator('#game').waitFor({state:'visible'});
    assert.match(await page.locator('#run').innerText(),/対人戦/);
@@ -126,7 +126,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1));
   if(broadcastId){
    // Spectator entry shares the exact board renderer, with no combat controls.
-   await page.goto(origin+'/online.html?broadcast='+encodeURIComponent(broadcastId));
+   await page.goto(origin+'/online.html?broadcast='+encodeURIComponent(broadcastId),{waitUntil:'domcontentloaded'});
    await page.locator('#game').waitFor({state:'visible'});
    assert.match(await page.locator('#run').innerText(),/ARENA 観戦/);
    assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
