@@ -10,3 +10,30 @@ export function diceLayout(ring,turn,target){
  const groups=[{id:turn,color:'green'},{id:target,color:'red'}];
  return {direction:vertical?'vertical':'horizontal',groups:turnFirst?groups:groups.reverse()};
 }
+
+// Attack presentation is chosen by the actual attacker's machine/form and number of dice, never the turn owner or a die face.
+const attackStyles={
+ '騎:1':['lunge','beam-blue-thin','beam-blue-heavy'],
+ '騎:2':['slash','beam-blue-thin','lunge'],
+ '騎:3':['lunge','scatter','beam-blue-thin'],
+ '官':['lunge','beam-white-thin','ram'],
+ '博':['lunge','beam-green-thin','beam-green-heavy'],
+ '将':['lunge','slash','scatter'],
+ '王':['lunge','ram','scatter'],
+ '士':['lunge','ram','bullet'],
+ '帝':['slash','scatter','beam-red-heavy'],
+ '衛':['lunge','bullet','beam-black-heavy'],
+ '軍':['lunge','ram','beam-gold-heavy']
+};
+export function attackStyle(machine,form,count){
+ const key=machine==='騎'?'騎:'+([1,2,3].includes(form)?form:1):machine;
+ return (attackStyles[key]??attackStyles['軍'])[Math.min(3,Math.max(1,count||1))-1];
+}
+export function attackVisual(events,before){
+ const hit=events.find(e=>e.kind==='attack-result'),roll=events.find(e=>e.kind==='normal-roll');
+ if(!hit||!roll)return null;
+ const fighter=before?.players?.[hit.id],faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
+ if(!fighter||!faces?.length)return null;
+ const style=attackStyle(fighter.machine,fighter.form,faces.length);
+ return {style,source:hit.id,target:hit.defender,count:faces.length,heavy:style.endsWith('-heavy')};
+}
