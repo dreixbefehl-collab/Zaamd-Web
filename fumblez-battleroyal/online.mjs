@@ -115,7 +115,7 @@ function clearWatch(){
  broadcastId=null;receiptView=null;closeReceipt();const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
 }
 function showBattle(mode){music.setScene('battle');
- activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':'メニュー';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
+ activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':mode==='cpu'?'中断・保存':'メニューへ';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
 }
 function showMenu(){battleSe.stop();music.setScene('menu');
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
@@ -152,9 +152,9 @@ function syncMenu(){
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
  $('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
- $('pause').disabled=pauseRequested;
+ $('pause').disabled=pauseRequested;if(pauseRequested)$('pause').textContent='保存中…';else if(!menu)$('pause').textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?'中断・保存':'メニューへ';
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
- $('join').hidden=inPvp;$('start').hidden=inPvp;$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
+ $('join').hidden=inPvp;$('start').hidden=inPvp;$('start').firstChild.textContent=inCpu?'CPU連勝を再開':'CPU連勝';$('join').firstChild.textContent=inCpu?'ONLINEで再開':'ONLINE';$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
  for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=inCpu||waiting||inPvp;
@@ -235,6 +235,7 @@ function drainPause(){
 }
 $('pause').onclick=()=>{
  if(menu)return;
+ if(activeMode==='pvp'&&!confirm('対人戦は中断できません。試合は進行したままメニューへ戻りますか？'))return;
  pauseRequested=true;syncMenu();drainPause();
 };
 $('watchOwn').onclick=()=>void perform(async()=>{
