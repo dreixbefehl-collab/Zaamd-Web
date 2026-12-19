@@ -345,3 +345,10 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-hp-value[data-before-hp]::before{content:attr(data-before-hp);position:absolute;inset:0;color:#fff3d9;background:#24232b;animation:br-prior-hp 1ms var(--fx-hit,0ms) steps(1,end) both}
 @keyframes br-prior-hp{from{visibility:visible}to{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#game .br-hp-value[data-before-hp]::before{display:none}}
+
+/* Practice pauses the actual battle while the player reads. No quiz controls. */
+#practiceGuide{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:6px;background:linear-gradient(0deg,#000b,transparent 60%);pointer-events:auto}
+#practiceGuide[hidden]{display:none}
+.practice-guide-panel{width:100%;max-width:520px;background:#221e2a;border:1px solid #e2c588;border-radius:8px;padding:9px 12px;box-shadow:0 4px 16px #000b;color:#fff3d9}
+.practice-guide-panel h2{font-size:17px;margin:0 0 5px;color:#ffe0a0}.practice-guide-panel p{font-size:14px;line-height:1.45;margin:0 0 8px}.practice-guide-panel button{width:100%;min-height:40px;color:#ffe2a0;border-color:#e2c588}
+.practice-pick>span{display:grid;place-items:center;min-height:100px;border:1px dashed #a88b55;border-radius:6px;width:100%;color:#e2c588}
