@@ -137,6 +137,7 @@ try{
  const afterWindow=async v=>{await pause(Math.max(0,v.match.window.deadline-Date.now())+75);return all();};
  const targetPhase=await afterWindow(first[0]),turn=targetPhase[0].match.turn,turnIndex=targetPhase.findIndex(v=>v.self===turn),target=ring.find(id=>id!==turn),otherIndex=targetPhase.findIndex(v=>v.self===target);
  for(const v of targetPhase){assert.equal(v.match.window.kind,'target');assert.equal(v.match.window.options.target?.length??0,v.self===turn?5:0);}
+ await pause(Math.max(0,targetPhase[turnIndex].match.window.selectAt-Date.now())+75);
  const windowId=targetPhase[turnIndex].match.window.id,choice={mode:'choose',matchId:mid,windowId,field:'target',value:target};
  assert.equal((await req(six[otherIndex],'pvp',choice)).status,409);
  assert.equal((await good(req(six[turnIndex],'pvp',choice))).body.match.window.submitted.target,target);
