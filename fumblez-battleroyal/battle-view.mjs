@@ -1,6 +1,6 @@
 import {battleSe,phaseCue} from './se.mjs';
 // Shared battle renderer. Consumes public snapshots only; local/remote controllers own all decisions.
-import {resultStage,knockedOutIds,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,openingDuration} from './play.mjs';
+import {resultStage,knockedOutIds,FORM_SHOWCASE_MS,stanceShowcaseMs,SP_CONVERT_AT_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,openingDuration} from './play.mjs';
 import {neighbours} from './core.mjs';
 import {seatPositions,diceLayout,attackVisual,attackContactMs,hpTone} from './layout.mjs';
 export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[]}){
@@ -73,7 +73,7 @@ function showTransformation(w,board){
 const stanceNames={attack:'攻撃',defense:'DF',sp:'SP'};
 function updateSpConversion(value,w){
  if(!value||w?.kind!=='stance-showcase'||w.showcase?.stance!=='sp'||value.dataset.window!==String(w.id))return;
- const converted=clock()>=w.deadline-STANCE_SHOWCASE_MS+650;
+ const converted=clock()>=w.deadline-stanceShowcaseMs('sp')+SP_CONVERT_AT_MS;
  const state=converted?'attack':'sp';if(value.dataset.state===state)return;
  value.dataset.state=state;value.textContent=converted?'攻撃値＋'+Number(value.dataset.sp)*50:'SP '+value.dataset.sp;
  if(converted&&clock()<w.deadline-300)battleSe.play('score-up');
@@ -91,8 +91,9 @@ function showStance(w,board){
   label.append(node('small','攻撃値上限650・パイロット能力は今回有効','stance-pilot-note'));
  }
  panel.append(cards,label);
- panel.style.setProperty('--stance-time',STANCE_SHOWCASE_MS+'ms');
- panel.style.setProperty('--stance-delay',-Math.max(0,STANCE_SHOWCASE_MS-(w.deadline-clock()))+'ms');
+ const duration=stanceShowcaseMs(s.stance);
+ panel.style.setProperty('--stance-time',Math.min(duration,1500)+'ms');
+ panel.style.setProperty('--stance-delay',-Math.max(0,duration-(w.deadline-clock()))+'ms');
  panel.setAttribute('aria-label',displayName(s.id)+' '+stanceNames[s.stance]+'モード確定');
  $('ring').append(panel);
 }
