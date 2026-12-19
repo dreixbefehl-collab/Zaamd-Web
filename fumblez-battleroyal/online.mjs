@@ -38,7 +38,14 @@ const errors={connection_lost:'通信が切れました。接続を確認して�
 function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
 const cpu=createRemoteBattle({onState:s=>{cpuState=s;},onError:error});
 const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onError:error});
-let spectatorState=null,lastWatchPoll=0;
+let spectatorState=null,lastWatchPoll=0,receiptView=null;
+const receiptText=r=>!r.accepted?'予想なし':({ACTIVE:'予想済',PENDING:'精算待ち',CORRECT:'的中',INCORRECT:'外れ',NO_CONTEST:'返金'}[r.outcome]??'予想確認')+' '+r.stake.amount+' CHIP';
+async function readWatchReceipt(){
+ const id=broadcastId;if(!id)return false;
+ const r=await spectator.request('prediction',{mode:'read',id});
+ if(r.ok&&broadcastId===id){receiptView={id,receipt:r.body.receipt};const own=r.body.receipt;const detail=own.accepted?'\n返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT':'';alert(receiptText(own)+'\n残高 '+own.wallet.chips+' CHIP / '+own.wallet.expect+' EXPECT'+detail);}
+ return r;
+}
 const spectator=createRemoteBattle({onState:s=>{spectatorState=s;},onError:error});
 const initialBroadcast=new URL(location.href).searchParams.get('broadcast');
 let broadcastId=initialBroadcast&&/^[a-zA-Z0-9_-]{1,100}$/.test(initialBroadcast)?initialBroadcast:null;
@@ -58,7 +65,7 @@ async function exitWatch(){
  return q;
 }
 function clearWatch(){
- broadcastId=null;const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
+ broadcastId=null;receiptView=null;const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
 }
 function showBattle(mode){
  activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':'メニュー';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
@@ -78,6 +85,12 @@ function render(){
   const wait=Math.max(0,s.cooldownMs-Math.max(0,spectator.now()-s.serverNow));
   nice.textContent='NICE 残り'+s.niceRemaining+'回'+(s.nicePending?' / 通知待ち':wait>0?' / '+Math.ceil(wait/1000)+'秒':'');
   nice.disabled=working||s.finished||!s.niceRemaining||s.nicePending||wait>0||s.match.window?.kind==='social-notice';
+  let receipt=$('spectatorReceipt');
+  if(!receipt){receipt=node('button','予想確認');receipt.id='spectatorReceipt';receipt.onclick=()=>void perform(readWatchReceipt);$('choices').append(receipt);}
+  const own=receiptView?.id===s.id?receiptView.receipt:null;
+  receipt.textContent=own?receiptText(own):'予想確認';
+  receipt.disabled=working||!!(s.finished&&own&&!own.accepted);
+  receipt.title=own?'CHIP '+own.wallet.chips+' / EXPECT '+own.wallet.expect+(own.accepted?' / 返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT':''):'自分の勝敗予想を確認';
   // A queued notice's lock is server-owned; refresh only at a phase boundary.
   if(s.cooldownMs>0&&!s.match.window)nice.disabled=true;
  }
