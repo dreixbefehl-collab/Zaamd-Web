@@ -18,7 +18,8 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','result','relocate','finished']){
+   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','result','relocate','skill-hunt-showcase','hunt-active','hunt-cleared','finished']){
+    if(size===2&&['skill-hunt-showcase','hunt-active','hunt-cleared'].includes(phase))continue;
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
@@ -32,6 +33,14 @@ try{
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'attack-result',id:'me',defender:target,attack:650,defense:150,damage:500}];
      }else if(phase==='social-notice'){
       match.window.kind='social-notice';match.window.options={};match.window.showcase={type:'nice',seq:1,name:'TEST',at:now};match.window.deadline=now+2200;
+      }else if(['skill-hunt-showcase','hunt-active','hunt-cleared'].includes(phase)){
+      const victim=match.battle.ring.find(x=>x!=='me');
+      match.battle.ring=match.battle.ring.filter(x=>x!==victim);match.battle.ring.splice(match.battle.ring.indexOf('me'),0,victim);
+      match.battle.players[victim].hunted=phase!=='hunt-cleared';
+      match.window.kind=phase==='skill-hunt-showcase'?phase:'target';
+      match.window.showcase=phase==='skill-hunt-showcase'?{killer:'me',victim}:undefined;
+      match.window.options=phase==='skill-hunt-showcase'?{}:{me:{target:match.battle.ring.filter(x=>x!=='me')}};
+      match.window.deadline=now+1000;
      }else if(phase==='target-showcase'||phase.endsWith('-showcase')){
       match.target=match.battle.ring.find(x=>x!=='me');
       const stance=phase.split('-')[1];
@@ -54,6 +63,17 @@ try{
     await page.locator('#resume').waitFor({state:'visible'});
     await page.locator('#resume').evaluate(button=>button.click());
     await page.locator('#game').waitFor({state:'visible'});
+    if(['skill-hunt-showcase','hunt-active','hunt-cleared'].includes(phase)){
+     const rotated=page.locator('#ring .hunted-pilot img');
+     assert.equal(await rotated.count(),phase==='hunt-cleared'?0:1);
+     if(phase!=='hunt-cleared'){
+      await page.waitForFunction(()=>document.querySelector('#ring .hunted-pilot img')?.naturalWidth>0);
+      const card=await rotated.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {inside:r.width>0&&r.height>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1,transform:getComputedStyle(e).transform};});
+      assert.ok(card.inside,JSON.stringify({width,height,size,phase,card}));assert.equal(card.transform,'matrix(0, 1, -1, 0, 0, 0)');
+     }
+     if(phase==='skill-hunt-showcase'){assert.equal(await page.locator('.br-skill-hunt').innerText(),'ՏKIᒪᒪ HUNT');assert.equal(await page.locator('#choices button').count(),0);}
+     else assert.equal(await page.locator('.br-skill-hunt').count(),0);
+    }
     if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
     if(phase==='transform'){await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
@@ -70,7 +90,7 @@ try{
     assert.equal(await page.locator('#ring .fighter .art + .who').count(),size);
     const state=await page.evaluate(()=>{
      const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};
-     const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause,#game .form-showcase,#game .form-announcement')];
+     const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause,#game .form-showcase,#game .form-announcement,#game .br-skill-hunt')];
      const outside=all.filter(e=>{const r=rect(e);return r.top<0||r.left<0||r.bottom>innerHeight+1||r.right>innerWidth+1||r.height<=0||r.width<=0;}).map(e=>e.className||e.id||e.textContent);
      const clipped=[...document.querySelectorAll('#game .fighter')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2).length;
      const result=document.querySelector('#result'), controls=document.querySelector('.battle-controls'),audience=document.querySelector('#audience');
@@ -86,6 +106,6 @@ try{
    }
   }
   await context.close();
-  console.log('BattleRoyal fixed screen '+width+'x'+height+': 2–6 players x 6 phases, no scroll, clipping or overlap.');
+  console.log('BattleRoyal fixed screen '+width+'x'+height+': 2–6 players across battle phases, no scroll, clipping or overlap.');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
