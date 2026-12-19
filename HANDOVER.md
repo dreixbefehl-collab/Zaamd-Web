@@ -1,3 +1,5 @@
+- 2026-12-19 候補fcfa2cdb4df4801875f9ad3cc70eeebbdfcea12b。直前8f40e46の6人PvP報酬期待値を既存victoryChips('pvp',6)=30 CHIPへ訂正（10は2人戦値）。試験のみ修正、実際の報酬ルール変更なし。新CI [{"id":50439242800,"status":"queued","conclusion":null}]、合否未確認。前候補fe7f4c0の全3job合格実確認済み。公開前残作業は直下の記録通り。main/本番/実残高無変更。
+
 - 2026-12-19 候補8f40e46222ebc6851198829dbad3456f85e9e551。前候補fe7f4c0 CI50438881544 全3job合格実確認（本番構成のWrangler dry-run含む）。54人・6人戦9試合同時の模擬ストレージAPI負荷回帰を追加。全員離脱・1回8試合の処理上限・残りの期限再処理・全試合完走・勝者一度のみ報酬・期限cleanupを確認する試験。実Cloudflare使用量測定ではない。新CI [{"id":50439155076,"status":"in_progress","conclusion":null}]、合否未確認。正式予想受付条件・旧版有料所持サーバー照合/補填・正式入口/公開残存。main/本番/実残高/戦闘ルール無変更。ユーザー談：3連勝でもすごいと考えている。
 
 - 2026-12-19 候補fe7f4c005b2d078c5a6950f8eb17c14d57d31194（実装37d3a0c/5eeb6e3/8ae41c4）。前候補0135d5e CI50437594310 全3job合格実確認（本人/他人の直近予想メニュー実Chromium含む）。main比較時点 base1c6e8fe、behind0/ahead150（前候補）。正式Workerの素材binding BR_ASSETSを候補wrangler-liveに追加、既存DB/service/migration/公開flagsは維持。将来のmain限定deploy workflowで28枚検証済み素材をstageする手順を追加し、候補CIで本番形状のWrangler dry-run（デプロイなし）を検証する。旧版公開は維持、BR公開フラグ未設定、release config試験で未解禁を明示。新CI [{"id":50438881544,"status":"in_progress","conclusion":null}]、合否未確認。正式予想受付条件・旧版有料所持サーバー照合/補填・負荷検証・正式入口/公開は残存。main/本番/実残高/戦闘仕様無変更。
