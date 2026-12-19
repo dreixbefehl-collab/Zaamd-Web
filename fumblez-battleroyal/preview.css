@@ -584,3 +584,14 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @keyframes br-sp-origin{0%,100%{opacity:1}45%{opacity:.85}62%{opacity:1;filter:brightness(1.45)}}
 @keyframes br-sp-convert{0%,25%{opacity:0;transform:scale(.75)}43%{opacity:1;transform:scale(1.12)}60%,100%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#game .br-sp-before,#game .br-sp-arrow,#game .br-sp-after{animation:none}}
+
+/* One text node, one position: SP changes into the attack bonus on the flash. */
+#game .br-sp-conversion{display:grid;place-items:center}
+#game .br-sp-transform-value{grid-area:1/1;font-size:clamp(28px,9vw,52px);font-weight:950;line-height:1.15;white-space:nowrap;text-align:center;color:#fff2a2;text-shadow:0 0 12px #eab322,0 2px 6px #000}
+#game .br-sp-transform-value[data-state=sp]{animation:br-sp-transform-charge .65s var(--stance-delay,0ms) both}
+#game .br-sp-transform-value[data-state=attack]{animation:br-sp-transform-flash .45s ease-out both}
+@keyframes br-sp-transform-charge{0%{transform:scale(.85);opacity:.75}30%,65%{transform:scale(1);opacity:1}100%{filter:brightness(2.2) blur(2px);transform:scale(1.08)}}
+@keyframes br-sp-transform-flash{0%{color:white;filter:brightness(1.8);transform:scale(1.2)}45%{transform:scale(1.05)}100%{transform:scale(1);filter:none}}
+@media(prefers-reduced-motion:reduce){#game .br-sp-transform-value{animation:none}}
+/* Reserve space for the previous HP text during the impact animation. */
+#game .br-vitals .br-hp-value{min-width:6.4ch}
