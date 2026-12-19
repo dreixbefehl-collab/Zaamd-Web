@@ -20,7 +20,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   if(!account)return {status:403,body:{error:'forbidden'}};
   actor=account;
  }
- if(input.action==='prediction')return input.input.mode==='stake'?predictionStakeRequest(tx,playerKey,actor,input.input,now,predictionAdmission):predictionReadRequest(tx,actor,input.input,now);
+ if(input.action==='prediction')return input.input.mode==='stake'?predictionStakeRequest(tx,playerKey,actor,input.input,now,predictionAdmission):predictionReadRequest(tx,actor,input.input,now,predictionAdmission);
  if(input.action==='spectate')return spectatorRequest(tx,players,actor,input.input,now);
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
  if(input.action==='shop')return battleRoyalShop(tx,playerKey,players,actor,input.input);
