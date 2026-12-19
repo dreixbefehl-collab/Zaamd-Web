@@ -112,6 +112,27 @@ try{
   assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,45);
   const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
  }
+ // Six independently authenticated humans, through the real local Worker
+ // and SQLite DO (not the mock storage and not a CPU-filled match).
+ const six=[];for(let i=0;i<6;i++)six.push(await register('BR六人'+(i+1)));
+ const joins=await Promise.all(six.map(cookie=>good(req(cookie,'pvp',{mode:'join',draft}))));
+ assert.equal(joins.filter(x=>x.body.kind==='waiting').length,5);
+ assert.equal(joins.filter(x=>x.body.kind==='match').length,1);
+ const all=async()=>Promise.all(six.map(cookie=>good(req(cookie,'pvp',{mode:'read'})).then(x=>x.body)));
+ const first=await all(),mid=first[0].id,ring=first[0].match.ring;
+ assert.equal(new Set(first.map(x=>x.self)).size,6);
+ assert.equal(ring.length,6);assert.notEqual(mid,m.body.id);
+ for(const v of first){assert.equal(v.id,mid);assert.deepEqual(v.match.ring,ring);assert.ok(ring.every(id=>v.match.players[id].cpu===false));assert.equal(Object.keys(v.profiles).length,6);assert.equal(v.match.window.fixed,undefined);}
+ const afterWindow=async v=>{await pause(Math.max(0,v.match.window.deadline-Date.now())+75);return all();};
+ const targetPhase=await afterWindow(first[0]),turn=targetPhase[0].match.turn,turnIndex=targetPhase.findIndex(v=>v.self===turn),target=ring.find(id=>id!==turn),otherIndex=targetPhase.findIndex(v=>v.self===target);
+ for(const v of targetPhase){assert.equal(v.match.window.kind,'target');assert.equal(v.match.window.options.target?.length??0,v.self===turn?5:0);}
+ const windowId=targetPhase[turnIndex].match.window.id,choice={mode:'choose',matchId:mid,windowId,field:'target',value:target};
+ assert.equal((await req(six[otherIndex],'pvp',choice)).status,409);
+ assert.equal((await good(req(six[turnIndex],'pvp',choice))).body.match.window.submitted.target,target);
+ const hidden=await all();for(const v of hidden)if(v.self!==turn)assert.deepEqual(v.match.window.submitted,{});
+ const shown=await afterWindow(hidden[turnIndex]);for(const v of shown){assert.equal(v.match.window.kind,'target-showcase');assert.equal(v.match.window.target,target);}
+ const stance=await afterWindow(shown[0]);for(const v of stance){assert.equal(v.match.window.kind,'stance-turn');assert.equal(v.match.window.options.stance?.length??0,v.self===turn?3:0);}
+ console.log('BattleRoyal real local Worker: six separate human sessions, immediate matching, identical ring, private target submission and sequential stance ownership passed.');
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
