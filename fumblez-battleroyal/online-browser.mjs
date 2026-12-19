@@ -106,7 +106,16 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   assert.ok(await page.locator('#ring .fighter.me .fighter-profile-name').innerText()!=='YOU');
   const paused=await call('cpu','pause',page.locator('#pause'));
   await page.locator('#setup').waitFor({state:'visible'});assert.ok(paused.paused);
-  await page.reload();await page.waitForFunction(()=>!document.querySelector('#join').disabled&&document.querySelector('#sharedRun').textContent.includes('共通セーブ'));
+  const home=page.locator('#backHome');assert.equal(await home.getAttribute('href'),'/rear-home');
+  // The exit is reachable at either end of the scrollable menu, without ending the saved run.
+  for(const bottom of [false,true]){
+   await page.evaluate(b=>window.scrollTo(0,b?document.documentElement.scrollHeight:0),bottom);
+   assert.ok(await home.evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.bottom<=innerHeight&&r.right<=innerWidth&&r.top>=0&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;}));
+  }
+  await page.route(origin+'/rear-home',route=>route.fulfill({contentType:'text/html',body:'<title>Home fixture</title>ホーム'}));
+  await home.tap();await page.waitForURL(origin+'/rear-home');
+  await page.goto(origin+'/online.html');
+  await page.waitForFunction(()=>!document.querySelector('#join').disabled&&document.querySelector('#sharedRun').textContent.includes('共通セーブ'));
   const resumed=await call('cpu','resume',page.locator('#join'));
   assert.equal(resumed.matchId,paused.matchId);assert.equal(resumed.match.window.id,paused.match.window.id);assert.deepEqual(resumed.match.players,paused.match.players);
   await page.locator('#game').waitFor({state:'visible'});await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
