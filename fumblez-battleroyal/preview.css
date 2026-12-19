@@ -453,3 +453,13 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:nth-child(2){left:28%;right:auto;transform:rotate(-7deg)}
 #game .art.br-machine-sideways>img:first-child{width:min(76cqh,50cqw);height:min(100cqh,70cqw)}
 #game #ring[data-size="2"] .art.br-machine-sideways>img:first-child{width:min(76cqh,50cqw);height:min(100cqh,70cqw)}
+
+/* A half-second attention cue precedes the selection clock. Only the relevant controls move. */
+#game:not(.br-your-choice) .br-choice-prompt{background:#222e3b;border-color:#61748a;color:#f5e7c4}
+#game.br-your-choice .br-choice-prompt{background:#70501c;border-color:#ffdb79;color:white}
+#game.br-urgent .br-choice-prompt small{color:#fff;background:#b82b36;border-radius:4px;padding:3px 5px}
+#game.br-attention .br-choice-prompt,#game.br-attention[data-phase=target] .br-target-choice,#game.br-attention:not([data-phase=target]) #choices{animation:br-attention-shake .5s ease-in-out both}
+@keyframes br-attention-shake{0%,100%{translate:0 0}20%,60%{translate:-3px 0}40%,80%{translate:3px 0}}
+#game.br-your-choice:not([data-phase=target]) #choices button:not(:disabled){border-width:2px;border-color:#e9bc64;filter:brightness(1.15)}
+#game.br-your-choice .br-target-choice{outline:2px solid #e9bc64;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){#game.br-attention .br-choice-prompt,#game.br-attention[data-phase=target] .br-target-choice,#game.br-attention:not([data-phase=target]) #choices{animation:none}}
