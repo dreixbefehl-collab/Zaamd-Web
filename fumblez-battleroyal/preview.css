@@ -434,6 +434,9 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
  #game .fighter .br-fighter-meta .stats{grid-area:2/2;font-size:clamp(7px,2.05vw,10px);justify-self:end}
  #game .fighter .br-score{grid-area:3/2;justify-self:end}
  .battle-controls{grid-template-rows:22px 52px 40px 54px 16px;gap:2px}
+ /* Keep three result lines within the normal reserve; expand only for longer confirmed results. */
+ #game .battle-controls{grid-template-rows:22px 52px 40px minmax(54px,max-content) 16px}
+ #game #result{line-height:18px}
 }
 @media(orientation:portrait) and (max-height:640px){
  #game .fighter .who{font-size:9px}
