@@ -7,11 +7,11 @@ export function practiceLesson(p,stage,me='me'){
  const own=field=>Array.isArray(w.options?.[field])&&w.options[field].length>0;
  const name=id=>id===me?'君':String(id??'相手').toUpperCase();
  switch(w.kind){
- case 'opening':return lesson('opening',n===2?'「YOU」が君の機体だ。相手を撃破しよう。':'「YOU」が君の機体だ。先に3点を獲得しよう。');
+ case 'opening':return lesson('opening','「YOU」が君の機体だ。'+(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'target':return own('target')?lesson('target','戦う相手のカードをタップしよう。'):null;
  case 'stance-turn':case 'stance-target':
   if(!own('stance'))return null;
-  return lesson('stance','攻撃：通常／防御：DFで軽減・攻撃−50'+(w.options.stance.includes('sp')?'\nSP：攻撃＋'+(mine?mine.sp*50:'SP×50')+'・戦闘後パイロット使用不可':''));
+  return lesson('stance',(w.kind==='stance-target'?'相手に選ばれた。態勢を選ぼう。\n':'態勢を選ぼう。\n')+'攻撃：通常／防御：DFで軽減・攻撃−50'+(w.options.stance.includes('sp')?'\nSP：攻撃＋'+(mine?mine.sp*50:'SP×50')+'・戦闘後パイロット使用不可':''));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','攻撃値を見て、騎の形態を選ぼう。'):null;
  case 'duel':return own('dice')?lesson('duel','君と相手はダイスを1〜3個選び、同時に振る。個数と出目で攻撃側が決まる。'):null;
  case 'relocate':return own('move')?lesson('hunt','倒した相手のパイロット能力を借りるならSKILL HUNT。'):null;

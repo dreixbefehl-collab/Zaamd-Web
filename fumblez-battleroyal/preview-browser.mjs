@@ -67,6 +67,13 @@ try{
    const next=page.locator('#practiceContinue');
    await page.waitForFunction(()=>!document.getElementById('practiceContinue').disabled,{},{timeout:30000});
    const guideBefore=await page.locator('#practiceGuide').boundingBox();
+   const you=page.locator('#ring .fighter.me .fighter-profile-name');
+   assert.equal(await you.innerText(),'YOU');
+   assert.ok(await you.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=20));
+   assert.ok(await you.evaluate(e=>e.getBoundingClientRect().height<=e.parentElement.getBoundingClientRect().height+1));
+   assert.equal(await page.locator('#practiceGuide').evaluate(e=>getComputedStyle(e).borderTopWidth),'2px');
+   assert.ok(await page.locator('#practiceGuideText').evaluate(e=>e.scrollHeight<=e.parentElement.clientHeight));
+   assert.equal(await page.locator('#ring .fighter.me').evaluate(e=>getComputedStyle(e,'::after').display),'none');
    const phase=await page.locator('#status').innerText();
    await page.waitForTimeout(1500);
    assert.equal(await page.locator('#clock').innerText(),'ガイド中');
