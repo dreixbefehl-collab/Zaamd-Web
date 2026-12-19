@@ -53,7 +53,7 @@ try{
       const stance=phase.split('-')[1];
       if(phase==='target-showcase'){match.window.kind=phase;match.window.showcase={id:match.target,side:'target'};}
       else{match.window.kind='stance-showcase';match.window.showcase={id:'me',side:'turn',stance};match.battle.players.me.stance=stance;match.battle.players.me.spUsed=false;}
-      match.window.options={};match.window.deadline=now+750;match.window.openedAt=now-750;
+      match.window.options={};match.window.deadline=now+(stance==='sp'?3250:750);match.window.openedAt=now-750;
      }else if(phase==='target'||phase==='stance-turn'){
       match.window.attentionMs=0;match.window.kind=phase;match.target=phase==='target'?null:match.battle.ring.find(x=>x!=='me');match.window.options={me:phase==='target'?{target:match.battle.ring.filter(x=>x!=='me')}:{stance:['attack','defense','sp']}};
      }else if(phase==='stance-target'||phase==='duel'){
@@ -173,14 +173,14 @@ try{
 
    }
   }
-  // A single DOM text element changes from SP 8 into attack +400 at the conversion beat.
+  // A single DOM text element changes from SP 8 into attack +400 after 2.5 seconds, retaining SP until the conversion beat.
   const spMorph=await page.evaluate(async()=>{
-   const {createBattleView}=await import('./battle-view.mjs'),{createMatch,publicMatch,STANCE_SHOWCASE_MS}=await import('./play.mjs');
+   const {createBattleView}=await import('./battle-view.mjs'),{createMatch,publicMatch,SP_SHOWCASE_MS,SP_CONVERT_AT_MS}=await import('./play.mjs');
    const cards=await fetch('./cards.json').then(r=>r.json()),host=document.createElement('div');host.append(document.querySelector('#game').cloneNode(true));document.body.append(host);
-   try{let now=1000;const g=createMatch([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'博',pilot:'bull'}],cards,now,()=>.3),p=publicMatch(g,'a');p.players.a.sp=8;p.players.a.stance='sp';p.window={id:200,kind:'stance-showcase',deadline:now+STANCE_SHOWCASE_MS,showcase:{id:'a',stance:'sp',side:'turn'},options:{},submitted:{}};
-    const view=createBattleView({root:host,playerId:'a',clock:()=>now,artNode:()=>document.createElement('img'),playerName:id=>id});view.render(p,{size:2,wins:0});const value=host.querySelector('.br-sp-transform-value'),initial=value.textContent;now+=650;view.render(p,{size:2,wins:0});return {initial,after:value.textContent,same:value===host.querySelector('.br-sp-transform-value'),count:host.querySelectorAll('.br-sp-transform-value').length};
+   try{let now=1000;const g=createMatch([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'博',pilot:'bull'}],cards,now,()=>.3),p=publicMatch(g,'a');p.players.a.sp=8;p.players.a.stance='sp';p.window={id:200,kind:'stance-showcase',deadline:now+SP_SHOWCASE_MS,showcase:{id:'a',stance:'sp',side:'turn'},options:{},submitted:{}};
+    const view=createBattleView({root:host,playerId:'a',clock:()=>now,artNode:()=>document.createElement('img'),playerName:id=>id});view.render(p,{size:2,wins:0});const value=host.querySelector('.br-sp-transform-value'),initial=value.textContent;now+=SP_CONVERT_AT_MS-1;view.render(p,{size:2,wins:0});const before=value.textContent;now+=1;view.render(p,{size:2,wins:0});return {initial,before,after:value.textContent,same:value===host.querySelector('.br-sp-transform-value'),count:host.querySelectorAll('.br-sp-transform-value').length};
    }finally{host.remove();}
-  });assert.deepEqual(spMorph,{initial:'SP 8',after:'攻撃値＋400',same:true,count:1});
+  });assert.deepEqual(spMorph,{initial:'SP 8',before:'SP 8',after:'攻撃値＋400',same:true,count:1});
   // Exercise each animation family on the actual shared renderer, including counterattacks.
   const fxChecks=await page.evaluate(async()=>{
    const {createBattleView}=await import('./battle-view.mjs');
