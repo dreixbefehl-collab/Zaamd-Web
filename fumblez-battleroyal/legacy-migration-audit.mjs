@@ -23,3 +23,29 @@ export function auditLegacyOwnership(players,rulesVersion){
  }
  return {accountCount:players.length,eligible,issues,complete:issues.length===0};
 }
+
+// Server-only candidate. No route or caller is wired. The trusted release
+// operation must freeze legacy exchanges first and supply a separately
+// reviewed audit row with the immutable account ID.
+export const LEGACY_REFUND_KEY='br:v1:legacy-refund';
+const canonical=row=>JSON.stringify([row.id,row.name,[...row.cards].sort(),Object.entries(row.patches).sort(([a],[b])=>a.localeCompare(b)),row.freePatchesUsed,row.paidPatches,row.estimate]);
+export async function compensateLegacyOwner(storage,playerKey,{legacyStopped=false,approved=null,rulesVersion,now}={}){
+ if(legacyStopped!==true||!approved||typeof approved.id!=='string'||approved.name!=='Zar1.'||!Number.isSafeInteger(now)||now<0)return {ok:false,error:'release_not_approved'};
+ return storage.transaction(async tx=>{
+  const prior=await tx.get(LEGACY_REFUND_KEY);
+  if(prior)return prior.id===approved.id?{ok:true,alreadyApplied:true,receipt:prior}:{ok:false,error:'already_applied_other_account'};
+  const players=await tx.get(playerKey);
+  if(!Array.isArray(players))return {ok:false,error:'missing_accounts'};
+  const audit=auditLegacyOwnership(players,rulesVersion);
+  if(!audit.complete||audit.eligible.length!==1)return {ok:false,error:'audit_requires_review'};
+  const row=audit.eligible[0],matches=players.filter(p=>p.name==='Zar1.');
+  if(matches.length!==1||row.id!==matches[0].id||row.id!==approved.id||canonical(row)!==canonical(approved)||row.estimate<=0)return {ok:false,error:'audit_changed'};
+  const p=matches[0],balance=p.chips===undefined?0:p.chips;
+  if(!Number.isSafeInteger(balance)||balance<0||!Number.isSafeInteger(balance+row.estimate))return {ok:false,error:'balance_limit'};
+  // Do not use addChips: compensation is not a monthly game achievement.
+  const receipt={id:p.id,amount:row.estimate,at:now};
+  await tx.put(playerKey,players.map(x=>x.id===p.id?{...x,chips:balance+row.estimate}:x));
+  await tx.put(LEGACY_REFUND_KEY,receipt);
+  return {ok:true,alreadyApplied:false,receipt};
+ });
+}

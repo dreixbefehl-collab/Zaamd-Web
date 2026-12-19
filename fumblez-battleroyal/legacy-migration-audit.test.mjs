@@ -13,3 +13,31 @@ test('inconsistent or unknown legacy ownership is reported instead of silently g
  assert.equal(r.complete,false);assert.equal(r.issues.length,4);assert.equal(r.eligible.length,0);
  assert.throws(()=>auditLegacyOwnership([{id:'a'},{id:'a'}],26));
 });
+
+import {compensateLegacyOwner,LEGACY_REFUND_KEY} from './legacy-migration-audit.mjs';
+function migrationFixture(){
+ const data=new Map([['players',[{id:'owner-immutable',name:'Zar1.',chips:42,expect:15,monthlyChip:{month:'2026-12',earned:123},ownedFumblezCards:['bull_alt','emperor_alt','arkin_alt','kur'],ownedFumblezPatches:{booster:1,barrier:3,reboot:4,avenger:3,zar:3},fumblezFreePatchesUsed:4},{id:'other',name:'Other',chips:100}]]]);
+ const storage={transaction:async fn=>{const next=structuredClone(data);const r=await fn({get:async k=>structuredClone(next.get(k)),put:async(k,v)=>next.set(k,structuredClone(v))});data.clear();for(const [k,v] of next)data.set(k,v);return r;}};
+ const approved=auditLegacyOwnership(data.get('players'),26).eligible[0];
+ return {data,storage,approved,run:(overrides={})=>compensateLegacyOwner(storage,'players',{legacyStopped:true,approved,rulesVersion:26,now:100,...overrides})};
+}
+test('migration compensation is once only and preserves legacy property and monthly ranking',async()=>{
+ const {data,run}=migrationFixture(),before=structuredClone(data.get('players'));
+ assert.equal((await run({legacyStopped:false})).error,'release_not_approved');
+ assert.deepEqual(data.get('players'),before);assert.equal(data.has(LEGACY_REFUND_KEY),false);
+ const a=await run();assert.equal(a.receipt.amount,700);assert.equal(a.alreadyApplied,false);
+ assert.deepEqual(data.get('players'),[{...before[0],chips:742},before[1]]);
+ assert.equal((await run()).alreadyApplied,true);assert.equal(data.get('players')[0].chips,742);
+ assert.equal(data.get(LEGACY_REFUND_KEY).id,'owner-immutable');
+});
+test('migration aborts on changed ownership, second payer, wrong ID and unsafe balance',async()=>{
+ for(const scenario of ['changed','other','wrong-id','overflow','duplicate-name']){
+  const {data,run,approved}=migrationFixture(),p=data.get('players');
+  if(scenario==='changed')p[0].ownedFumblezCards.pop();
+  if(scenario==='other')p[1].ownedFumblezCards=['kur'];
+  if(scenario==='overflow')p[0].chips=Number.MAX_SAFE_INTEGER;
+  if(scenario==='duplicate-name')p[1].name='Zar1.';
+  const before=structuredClone(p),r=await run(scenario==='wrong-id'?{approved:{...approved,id:'other'}}:{});
+  assert.equal(r.ok,false,scenario);assert.deepEqual(data.get('players'),before);assert.equal(data.has(LEGACY_REFUND_KEY),false);
+ }
+});
