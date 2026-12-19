@@ -1,3 +1,5 @@
+- 2026-12-19 【実機指摘・枠色整理と導入視認性】ユーザー最新指示：YOUだけでよい、大きく、ガイドに気づけない、最初の対戦への流れが分かりにくい、枠色がごちゃごちゃ、何色も使うのをやめる。動画29077.mp4確認、CPU先手から態勢選択までの流れ。候補d580523c0156e91c6f9a8b43f1fe2b1a30ae2fdb：共通戦闘枠を手番緑/対象赤、他は中立色。モードの二重色枠廃止（カード向き・SP数値は維持）、選択ボタン枠中立色、背景の緑赤塗り廃止。練習YOU20px、ガイド白枠と短い発光、次へ・停止・固定位置・終了維持。導入で実際の先手を説明、出撃文字はガイド中のみ隠す。態勢説明に現在の行動を短く補足。ルール/順番/残高変更なし。CI=[{"id":50495308263,"name":"BattleRoyal candidate regression","status":"queued","conclusion":null}]。main=c3cd2e7、新候補未公開・Android実機未確認。全検査成功後にmain非force更新→配信確認。余計な変更禁止。
+
 - 2026-12-19 【短縮ガイド本番公開完了】main/feature=c3cd2e7b58818e5b3bb6395b97db7be3d45bfcf5。候補CI50492373752全3job成功、FRIEND50492641874 deploy/account-smokeとも成功、Pages50492641904 deploy成功を実確認。短い必要説明、戦闘停止、次へ再開、固定位置、ガイド中終了を維持。Android実機未確認。追加変更なし。
 
 - 2026-12-19 【短縮ガイド・配信確認】main/feature=c3cd2e7b58818e5b3bb6395b97db7be3d45bfcf5、FRIEND50492641874=[{"name":"deploy","status":"in_progress","conclusion":null,"current":["Test mobile browser without production traffic"]}]、Pages50492641904=[{"name":"deploy","status":"completed","conclusion":"success","current":[]}]。Pages成功を実確認。FRIEND/account-smokeの成功確認が残る場合は公開完了としない。追加変更なし。実Android未確認。
