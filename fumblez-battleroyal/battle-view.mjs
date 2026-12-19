@@ -93,7 +93,7 @@ function showAttackFx(visual,fighters,before,w){
  const x=a.x+a.width/2-r.x-ring.clientLeft,y=a.y+a.height/2-r.y-ring.clientTop,tx=b.x+b.width/2-r.x-ring.clientLeft,ty=b.y+b.height/2-r.y-ring.clientTop;
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
- const elapsed=Math.max(0,(w.impactMs??1500)-(impactWindow.deadline-clock()));
+ const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
  source.style.setProperty('--fx-elapsed',-elapsed+'ms');target.classList.add('br-attack-impact');const hp=target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');return;}
@@ -142,7 +142,7 @@ function render(p,run){
   alert?.remove();alert=node('div',undefined,'br-personal-alert');alert.dataset.window=String(w.id);alert.dataset.kind=alertKind;
   const card=artNode(board.players[playerId],'machine');card.classList.add('br-alert-card');alert.append(node('strong',alertKind==='turn'?'YOUR TURN':'攻撃対象に選択されました！'),card);$('game').append(alert);battleSe.play(alertKind==='turn'?'your-turn':'target-alert');
  }
- if(cueKey!==lastCue){lastCue=cueKey;const cue=phaseCue(w?.kind);if(cue)battleSe.play(cue);if(w?.kind==='opening')battleSe.play('reveal-team');else if(w?.kind==='target-showcase')battleSe.play('target-lock');else if(w?.kind==='stance-showcase')battleSe.play('flip');else if(w?.kind==='transform')battleSe.play('transform');else if(w?.kind==='skill-hunt-showcase')battleSe.play('ability');else if(result&&stage==='rolling')battleSe.play('roll');else if(result&&stage==='normal'){battleSe.play('settle');const faces=[...resultRoll.turnFaces,...resultRoll.targetFaces];if(faces.includes(1))battleSe.play('critical');if(faces.includes(6))battleSe.play('fumble');if(activated.size)battleSe.play('ability');}else if(result&&stage==='ko'){battleSe.play('destroy');}else if(result&&stage==='respawn'){battleSe.play('respawn');}else if(result&&stage==='impact'){if(visual)battleSe.play(visual.style.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):visual.style==='lunge'?'attack':visual.style);const hitDelay=Math.max(0,attackContactMs(visual)-Math.max(0,(w.impactMs??1500)-(w.deadline-clock())))/1000;if(p.events.some(e=>e.kind==='damage'&&e.amount>0))battleSe.play('damage',hitDelay);if(p.events.some(e=>e.kind==='heal'&&e.amount>0))battleSe.play('heal',hitDelay);if(koIds.length&&!w.koMs)battleSe.play('destroy',hitDelay);}}
+ if(cueKey!==lastCue){lastCue=cueKey;const cue=phaseCue(w?.kind);if(cue)battleSe.play(cue);if(w?.kind==='opening')battleSe.play('reveal-team');else if(w?.kind==='target-showcase')battleSe.play('target-lock');else if(w?.kind==='stance-showcase')battleSe.play('flip');else if(w?.kind==='transform')battleSe.play('transform');else if(w?.kind==='skill-hunt-showcase')battleSe.play('ability');else if(result&&stage==='rolling')battleSe.play('roll');else if(result&&stage==='normal'){battleSe.play('settle');const faces=[...resultRoll.turnFaces,...resultRoll.targetFaces];if(faces.includes(1))battleSe.play('critical');if(faces.includes(6))battleSe.play('fumble');if(activated.size)battleSe.play('ability');}else if(result&&stage==='ko'){battleSe.play('destroy');}else if(result&&stage==='respawn'){battleSe.play('respawn');}else if(result&&stage==='impact'){if(visual)battleSe.play(visual.style.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):visual.style==='lunge'?'attack':visual.style);const hitDelay=Math.max(0,attackContactMs(visual)-Math.max(0,(w.impactMs??1500)-(impactWindow.deadline-clock())))/1000;if(p.events.some(e=>e.kind==='damage'&&e.amount>0))battleSe.play('damage',hitDelay);if(p.events.some(e=>e.kind==='heal'&&e.amount>0))battleSe.play('heal',hitDelay);if(koIds.length&&!w.koMs)battleSe.play('destroy',hitDelay);}}
  $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='social-notice'?'観戦通知':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind==='skill-hunt-showcase'?'スキルハント':w.kind?.endsWith('-showcase')?'態勢確認':(attention?'準備':seconds+'秒'):'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  if(canChoose&&!attention&&seconds<=2&&seconds>0&&lastUrgent!==w.id+':'+seconds){lastUrgent=w.id+':'+seconds;battleSe.play('choice-urgent');}
@@ -178,6 +178,12 @@ function render(p,run){
     if(changes.length){const notice=node('div',undefined,'br-hp-changes');for(const kind of ['damage','heal']){const n=changes.filter(e=>e.kind===kind).reduce((sum,e)=>sum+e.amount,0);if(n)notice.append(node('strong',(kind==='damage'?'−':'+')+n,'br-hp-change '+(kind==='heal'?'healing':'damaging')));}fighters[i].append(notice);}
     if(ko)fighters[i].classList.add('impact-ko');
    });
+  }
+  if(stage==='ko'||stage==='respawn'){
+   const ids=stage==='ko'?koIds:respawnIds;
+   $('status').textContent=stage==='ko'?'撃破！':'リスポーン！';
+   $('result').textContent=ids.map(id=>displayName(id)+(stage==='ko'?' 撃破！ HP 0':' 復帰！ HP '+p.players[id].hp)).join(' / ');
+   for(const fighter of $('ring').querySelectorAll('.fighter'))if(ids.includes(fighter.dataset.player)){fighter.classList.add(stage==='ko'?'br-ko-showcase':'br-respawn-showcase');fighter.append(node('strong',stage==='ko'?'撃破！':'復帰！','br-life-banner'));}
   }
  }
  else if(w?.kind==='social-notice'){
