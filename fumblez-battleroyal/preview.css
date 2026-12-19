@@ -555,3 +555,19 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @keyframes br-finisher-burst{0%{opacity:0;scale:.3}12%,75%{opacity:1;scale:1}100%{opacity:0;scale:.6}}
 @keyframes br-finisher-ring{0%{opacity:0;scale:.2}12%{opacity:1;scale:.7}100%{opacity:0;scale:1.8}}
 @keyframes br-finisher-flash{0%{opacity:.32}100%{opacity:0}}
+
+/* Keep HP and DF in the same prominent information row, clear of the mode frame. */
+#game .fighter{padding-inline:6px}
+#game .br-vitals{display:flex;align-items:center;justify-content:space-between;gap:3px;width:100%;min-width:0;flex-shrink:0;white-space:nowrap}
+#game .br-vitals .br-hp-value{width:auto;text-align:left;flex:0 0 auto}
+#game .br-df-value{font-size:clamp(14px,4vw,19px);font-weight:900;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;color:#b4c6db;flex-shrink:0}
+#game .fighter[data-stance=defense] .br-df-value{color:#b8e3ff;text-shadow:0 0 5px #3b8dff;background:#183761;border-radius:3px;padding:1px 2px;box-shadow:0 0 0 1px #458bd0}
+#game .fighter .br-fighter-meta .stats{font-size:12px;font-weight:750;white-space:nowrap}
+#game .fighter[data-stance=sp] .stats{color:#ffe172;font-weight:900;text-shadow:0 0 4px #d4a300}
+@media(orientation:portrait){
+ #game .fighter .br-vitals{grid-area:3/1;align-self:center}
+ #game .fighter .br-vitals .br-hp-value{grid-area:auto}
+ #game .fighter .br-df-value{font-size:clamp(14px,4vw,19px)}
+ #game .fighter .br-fighter-meta .stats{font-size:11px;line-height:12px}
+}
+@media(max-width:350px){#game .fighter{padding-inline:5px}#game .br-vitals{gap:1px}#game .fighter .br-df-value{font-size:14px}#game .fighter[data-stance=defense] .br-df-value{padding-inline:0}}
