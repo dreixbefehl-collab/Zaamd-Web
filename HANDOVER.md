@@ -1,3 +1,5 @@
+- 2026-12-19 一括修正版main=7dcda9e05983af936c69df7a773941474e36176f FRIEND50457244604 deploy/account-smoke全成功を確認。Pages50457244515=[{"name":"deploy","status":"in_progress","conclusion":null}]。追加ユーザー指摘：旧版の攻撃動作消失。旧ui.css card-lungeとui.mjs方向計算を参照し、実際の攻撃機（反撃含む）から被弾機方向へ機体画像が突進、攻撃SEと被弾揺れ、席固定を実装。候補feature=51d623842ee791bec0c3cef934daeda478eec0c3 CI=[{"id":50457619739,"status":"queued","conclusion":null}]。追加攻撃演出は未公開。最新CI合格後にmain再取得し非force公開、FRIEND/Pages確認。既存ルール・残高は変更しない。
+
 - 2026-12-19 【一括修正版本番反映確認】main/feature=7dcda9e05983af936c69df7a773941474e36176f、候補CI50457066026全3job成功。Mission05 gate50457244573全3job成功。FRIEND50457244604は本番前mobile browser検査中、Pages50457244515はaccount backend待ち。再push・検査省略不要。実デプロイと公開URL確認を優先し、ユーザーに完了を断言するのは実確認後。ゲーム仕様・残高は追加変更しない。
 
 - 【今後の制作必須方針・ユーザー指示】既存ゲーム刷新では旧版の良いUI・操作性・カード演出・ダイス・HP/攻撃値表示・能力発動・BGM/SE・初心者ガイド・中断保存を既存コードから原則再利用する。必要な新ルールと配置のみ変更。旧版との比較およびスマホ全画面・全フェーズの視認性検査を公開前に実施し、既知の問題をユーザーに一つずつ再指摘させない。最新一括候補7dcda9e05983af936c69df7a773941474e36176f、CI50457066026のbattle-royal/worker成功、mobile-preview layout-browser実行中。mainとの比較behind0、変更15ファイル。全検査後にまとめて非force公開、本番FRIEND/Pages実成功確認。未確認を完成と断言しない。
