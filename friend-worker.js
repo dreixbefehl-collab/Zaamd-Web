@@ -3,6 +3,7 @@ import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
+import {retryPendingPredictions} from './fumblez-battleroyal/prediction.mjs';
 import {nextBattleRoyalDue,advanceDueBattleRoyal,BR_BROADCAST_KEY,matchKey as brMatchKey} from './fumblez-battleroyal/pvp-service.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
 import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
@@ -606,6 +607,7 @@ export class FriendRoom extends DurableObject {
       const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
       if(fm&&now>=fm.finishAt)await this.ctx.storage.transaction(tx=>settleFumblezMatch(tx,PLAYER_KEY,now));
       if(this.env.BATTLEROYAL_ENABLED==='1'&&await nextBattleRoyalDue(this.ctx.storage)<=now)await this.ctx.storage.transaction(tx=>advanceDueBattleRoyal(tx,PLAYER_KEY,now,()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296));
+      if(this.env.BATTLEROYAL_ENABLED==='1')await this.ctx.storage.transaction(tx=>retryPendingPredictions(tx,PLAYER_KEY,now));
       await this.save(rooms,previous,now,extra);
       return claimed?.request?{id:claimed.match.id,token,request:claimed.request}:null;
     });
