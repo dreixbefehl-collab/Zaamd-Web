@@ -284,3 +284,8 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .fighter.br-active-turn .art,#game .fighter.br-active-target .art{filter:none;opacity:1}
 
 #game .br-hp-value{display:block;width:100%;text-align:center;font-size:clamp(14px,4.5vw,21px);font-weight:900;line-height:1.05;color:#fff3d9;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}#game .impact-hit .br-hp-value{color:#ff7777;text-shadow:0 0 6px #ff3535}#game .impact-heal .br-hp-value{color:#78ffaf;text-shadow:0 0 6px #48d57e}
+
+#game .fighter{position:relative}
+#game .br-hp-changes{position:absolute;z-index:4;left:0;right:0;top:35%;display:flex;flex-wrap:wrap;justify-content:center;gap:3px;pointer-events:none}
+#game .br-hp-change{font-size:clamp(20px,6vw,36px);font-weight:950;color:#ff6767;text-shadow:0 2px 2px #000,0 0 5px #000,-1px -1px 1px #000,1px 1px 1px #000;line-height:1.1;font-variant-numeric:tabular-nums}
+#game .br-hp-change.healing{color:#70ffab}
