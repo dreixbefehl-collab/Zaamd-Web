@@ -203,7 +203,7 @@ function render(p,run){
    $('ring').append(node('div',winner,'br-dice-verdict'));
   }
   if(stage==='impact'){
-   $('result').textContent=resultText(p);
+   $('result').textContent=resultText(ordered?{...p,events:[...changes,...p.events.filter(e=>['attack-result','reroll'].includes(e.kind))]}:p);
    const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
    const fighters=[...$('ring').querySelectorAll('.fighter')];
    showAttackFx(visual,fighters,w.before??p,impactWindow);

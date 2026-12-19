@@ -64,8 +64,9 @@ function attackValue(s,id,ids,faces,stanceRules=false){
 function pilotActivation(s,slot,detail={}){s.events.push({kind:'pilot-activation',owner:slot.owner,user:slot.user,pilot:slot.pilot,...detail});}
 function attackActivations(s,attacker,defender,faces,order){
  const p=s.players[attacker],base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][faces.length-1]:p.attack[faces.length-1];
+ const masterBonuses=new Set();
  for(const slot of order){const {user,pilot,owner}=slot;
-  if(user===attacker){const bonus=['bull','bull-master','kul-master'].includes(pilot)?50:pilot==='arts'?artsAttackBonus(faces):pilot==='inma'?50*s.players[owner].inmaCount:pilot==='emperor-master'&&p.machine==='帝'&&base===250||pilot==='arkin-master'&&p.machine==='王'&&base===350?100:0;if(bonus)pilotActivation(s,slot,{bonus,bonusKind:'attack'});}
+  if(user===attacker){let bonus=['bull','bull-master','kul-master'].includes(pilot)?50:pilot==='arts'?artsAttackBonus(faces):pilot==='inma'?50*s.players[owner].inmaCount:pilot==='emperor-master'&&p.machine==='帝'&&base===250||pilot==='arkin-master'&&p.machine==='王'&&base===350?100:0;if(bonus&&['emperor-master','arkin-master'].includes(pilot)){if(masterBonuses.has(pilot))bonus=0;else masterBonuses.add(pilot);}if(bonus)pilotActivation(s,slot,{bonus,bonusKind:'attack'});}
   if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot,{bonus:50,bonusKind:'df'});
  }
 }
