@@ -1,3 +1,15 @@
+// UI-only order: keep card data, CPU random selection and saved IDs untouched.
+const MACHINE_ORDER=['騎','博','将','官','帝','衛','王','士','軍'];
+const PILOT_ORDER=['bull','fan','oath','gil','emperor','shield','sword','cannon','arkin','ray','arts','jake','kul-master','emperor-master','arkin-master','bull-master','inma'];
+export function orderedPickerCards(cards,kind){
+ const order=kind==='machine'?MACHINE_ORDER:PILOT_ORDER,items=kind==='machine'?cards.machines:cards.pilots;
+ const rank=c=>{const i=order.indexOf(c.id??c.name);return i<0?order.length:i;};
+ return [...items].sort((a,b)=>rank(a)-rank(b));
+}
+export function appendPickerCategory(grid,card,previousGrade){
+ if(card.grade===previousGrade)return;
+ const heading=document.createElement('strong');heading.className='br-picker-category';heading.style.gridColumn='1 / -1';heading.textContent=card.grade==='normal'?'通常パイロット':card.grade;grid.append(heading);
+}
 // The native selects remain the internal draft values, not a visible picker.
 export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false}){
  const dialog=document.createElement('dialog');dialog.className='br-card-picker';dialog.setAttribute('aria-label','カードを選ぶ');document.body.append(dialog);
@@ -24,8 +36,10 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
  function shell(title){dialog.replaceChildren();const head=el('div',null,'br-picker-head');head.append(el('h2',title),button('閉じる',()=>dialog.close()));dialog.append(head);}
  function list(){
   shell(kind==='shop'?'SHOP｜カード交換':kind==='machine'?'機体を選ぼう！':'パイロットを選ぼう！');
-  const grid=el('div',null,'br-picker-grid');const k=kind==='shop'?'pilot':kind;const values=k==='machine'?cards.machines:cards.pilots.filter(c=>kind==='shop'?c.chipPrice&&!owned().includes(c.id):preview||!c.chipPrice||owned().includes(c.id));if(kind==='shop'){dialog.append(el('p','残高 '+balance()+' CHIP'));if(!values.length)dialog.append(el('p','交換できるカードはありません。'));}
+  const grid=el('div',null,'br-picker-grid');const k=kind==='shop'?'pilot':kind;const values=orderedPickerCards(cards,k).filter(c=>k==='machine'||(kind==='shop'?c.chipPrice&&!owned().includes(c.id):preview||!c.chipPrice||owned().includes(c.id)));if(kind==='shop'){dialog.append(el('p','残高 '+balance()+' CHIP'));if(!values.length)dialog.append(el('p','交換できるカードはありません。'));}
+  let previousGrade=null;
   for(const c of values){
+   if(k==='pilot'){appendPickerCategory(grid,c,previousGrade);previousGrade=c.grade;}
    const id=c.id??c.name,b=button('',()=>{scroll=grid.scrollTop;chosen=id;detail();});b.className='br-picker-card';b.dataset.cardId=id;b.setAttribute('aria-label',label(c));b.setAttribute('aria-pressed',String(id===selects[k]?.value));
    b.append(art(k,c),el('strong',label(c)),el('span',summary(k,c),'br-card-summary'));
    const badge=status(k,c);if(badge)b.append(el('small',badge,'br-card-lock'));grid.append(b);
