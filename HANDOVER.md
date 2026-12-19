@@ -1,3 +1,5 @@
+- 2026-12-19 【最新ユーザー指示・高速出撃と防御選択数値】候補383293f734175e76f435ac88352e945649ecdb6a：MISSION03〜07の実増援コード（110px上・450ms・ease-in）確認、BRは350ms着地/300ms間隔・加速降下・1.9倍→等倍・反動なし、先手告知は維持。防御選択にDF＋現在のDF（ギル補正込み）/攻撃−50を追加、SP表示維持。戦闘ルール・残高・ミッション変更なし。2〜6人モバイルブラウザで実DF/SP値と枠内表示、開幕350msを検査。CI=[{"id":50499981351,"name":"BattleRoyal candidate regression","status":"queued","conclusion":null}]。main=c3737930、未公開・実Android未確認。最新CI全3job成功後のみmainを非force更新しFRIEND/Pages/account-smoke成功確認。
+
 - 2026-12-19 【出撃演出・先手明示の本番公開完了】main/feature=c3737930635cc82b7aeca9c1c211c4203971f7e7、候補CI50497860119全3job成功、FRIEND50498375890 deploy/account-smoke両方success、Pages50498375865 deploy successを実確認。大型機体縮小着地・着地SE・BATTLE START・FIRST TURNと先手名・手番緑枠・対象白発光・ガイドと戦闘文体分離を公開。実Androidでの見え方と音は未確認。戦闘ルール・残高・他モード変更なし。追加push不要。
 
 - 2026-12-19 【出撃演出・先手明示の配信確認】main/feature=c3737930635cc82b7aeca9c1c211c4203971f7e7、Pages50498375865 deploy成功を実確認。FRIEND50498375890=[{"name":"deploy","status":"in_progress","conclusion":null,"current":["Test mobile browser without production traffic"]}]。候補CI50497860119の実Chromeモバイル検査（元ソース・staging両方、layout-browser、既存ガイド回帰）成功を再確認。着地途中のscale、先手名と緑枠の一致も検査済み。FRIEND/account-smoke未成功なら公開完了としない。実Android未確認、追加コード変更・再push不要。
