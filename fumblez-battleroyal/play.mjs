@@ -49,6 +49,8 @@ function optionTable(g,kind){
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
 export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, SKILL_HUNT_SHOWCASE_MS=1000;
+export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
+export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_IMPACT_MS=1500;
 export const KO_SHOW_MS=2100, RESPAWN_SHOW_MS=1100;
 export function knockedOutIds(events){return [...new Set(events.flatMap(e=>e.kind==='ko'?[e.victim]:e.kind==='double-ko'?e.ids:[]))];}
@@ -165,10 +167,10 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
   if(!g.target)g.target=choice(g,b.turn,'target',rng);const stance=choice(g,b.turn,'stance',rng);
-  g.battle=declareStance(b,b.turn,stance);openShowcase(g,'stance-showcase',now,STANCE_SHOWCASE_MS,{id:b.turn,stance,side:'turn'});return true;
+  g.battle=declareStance(b,b.turn,stance);openShowcase(g,'stance-showcase',now,stanceShowcaseMs(stance),{id:b.turn,stance,side:'turn'});return true;
  }
  if(kind==='stance-target'){
-  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openShowcase(g,'stance-showcase',now,STANCE_SHOWCASE_MS,{id:g.target,stance,side:'target'});return true;
+  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openShowcase(g,'stance-showcase',now,stanceShowcaseMs(stance),{id:g.target,stance,side:'target'});return true;
  }
  const target=g.target,a=choice(g,b.turn,'dice',rng),d=choice(g,target,'dice',rng);
  return resolveRoll(g,target,a,d,now,rng);
