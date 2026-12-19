@@ -500,3 +500,20 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 /* During the settled-dice lesson, keep the actual dice visible in the lower controls. */
 #practiceGuide[data-stage=normal]{align-items:flex-start;background:linear-gradient(180deg,#0007,transparent 60%)}
 @media(orientation:landscape){#practiceGuide[data-stage=normal]{justify-content:flex-start}#practiceGuide[data-stage=normal] .practice-guide-panel{max-width:58%}}
+
+/* Selected target and distinct knockout / respawn beats. No seat or card layout changes. */
+#game .fighter.br-target-selected{border-color:#e5c177;box-shadow:inset 0 0 0 2px #e5c177}
+#game .fighter.br-target-selected .art{filter:brightness(.35) saturate(.55);animation:none}
+#game .br-target-selected-label,#game .br-life-banner{position:absolute;z-index:12;top:45%;left:0;right:0;transform:translateY(-50%);padding:4px 1px;text-align:center;font-weight:900;font-size:clamp(12px,3.8vw,20px);color:#fff1c7;background:#211c12ed;text-shadow:0 1px 3px #000;pointer-events:none;border-block:1px solid #e5c177}
+#game .fighter.br-ko-showcase{border-color:#f44;box-shadow:0 0 14px #f44336b0}
+#game .fighter.br-ko-showcase .art{animation:br-ko-card .65s ease-out both}
+#game .fighter.br-ko-showcase .br-hp-value{color:#ff6060;text-shadow:0 0 6px red}
+#game .fighter.br-ko-showcase .br-life-banner{background:#570c12ed;border-color:#ff6c66;color:#fff;animation:br-life-in .25s ease-out both}
+#game .fighter.br-respawn-showcase{border-color:#64e8bc;box-shadow:0 0 18px #50db8580}
+#game .fighter.br-respawn-showcase .art{animation:br-respawn-card .8s ease-out both}
+#game .fighter.br-respawn-showcase .br-hp-value{color:#76ffbd;text-shadow:0 0 6px #58ef9c}
+#game .fighter.br-respawn-showcase .br-life-banner{background:#104934ed;border-color:#7bffd2;color:#e8fff1;animation:br-life-in .25s ease-out both}
+@keyframes br-ko-card{0%{filter:brightness(2.4);transform:scale(1.04)}25%{filter:brightness(1.4) saturate(0)}100%{filter:brightness(.23) saturate(0);transform:scale(.93)}}
+@keyframes br-respawn-card{0%{filter:brightness(2.2);opacity:.25;transform:scale(.65)}60%{filter:brightness(1.4);opacity:1;transform:scale(1.06)}100%{filter:none;opacity:1;transform:scale(1)}}
+@keyframes br-life-in{from{opacity:0;transform:translateY(-50%) scale(.8)}to{opacity:1;transform:translateY(-50%) scale(1)}}
+@media(prefers-reduced-motion:reduce){#game .fighter.br-ko-showcase .art{animation:none;filter:brightness(.23) saturate(0)}#game .fighter.br-respawn-showcase .art,#game .br-life-banner{animation:none}}
