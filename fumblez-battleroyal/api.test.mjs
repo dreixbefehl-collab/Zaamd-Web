@@ -329,3 +329,26 @@ test('authenticated API retries pending credit before a shop write, never loses 
  await call('a','shop',{mode:'read'},62001);
  assert.equal(data.get('players')[0].expect,20);
 });
+
+test('private prediction receipts remain readable after match cleanup; other accounts see no historical stake',async()=>{
+ const {call,data,tx}=fixture(true);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,bid=a.body.broadcastId;
+ const before=await call('a','prediction',{mode:'read',id:bid},10101);
+ assert.equal(before.status,200);assert.equal(before.body.receipt.accepted,false);assert.equal(before.body.receipt.wallet.chips,100);
+ assert.equal((await call('a','prediction',{mode:'stake',id:bid,seat:'seat-1',amount:20},10101)).status,400);
+ assert.equal((await commitPredictionStake(tx,'players','a',bid,{seat:'seat-1',amount:20},10101,{admissionOpen:true})).ok,true);
+ const active=await call('a','prediction',{mode:'read',id:bid},10102);
+ assert.equal(active.body.receipt.outcome,'ACTIVE');assert.equal(active.body.receipt.wallet.chips,80);
+ assert.equal((await call('b','prediction',{mode:'read',id:bid},10102)).body.receipt.accepted,false);
+ const m=await tx.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;await tx.put(matchKey(mid),m);
+ await call('a','pvp',{mode:'ack',matchId:mid},10103);await call('b','pvp',{mode:'ack',matchId:mid},10104);
+ assert.equal(data.has(matchKey(mid)),false);
+ const receipt=await call('a','prediction',{mode:'read',id:bid},10105);
+ assert.equal(receipt.status,200);assert.equal(receipt.body.receipt.outcome,'CORRECT');assert.deepEqual(receipt.body.receipt.credit,{chip:20,expect:20});
+ assert.equal(receipt.body.receipt.wallet.chips,110);
+ assert.equal((await call('b','prediction',{mode:'read',id:bid},10105)).status,404);
+ assert.equal((await call('b','prediction',{mode:'read',id:'unknown'},10105)).status,404);
+ assert.equal((await call('missing','prediction',{mode:'read',id:bid},10105)).status,403);
+ assert.equal((await call('a','prediction',{mode:'read',id:bid,actor:'b'},10105)).status,400);
+});
