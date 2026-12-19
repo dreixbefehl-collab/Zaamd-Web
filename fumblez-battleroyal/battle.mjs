@@ -115,8 +115,9 @@ function settle(s,a,b){
 export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
- // The next turn always belongs to the turn-start left neighbour, regardless of who was defeated.
- const next=s.ring[(s.ring.indexOf(s.turn)+1)%s.ring.length];
+ // Use the original left neighbour, skipping only that neighbour if the turn player Hunts them to the right.
+ const i=s.ring.indexOf(s.turn),left=s.ring[(i+1)%s.ring.length];
+ const next=move&&killer===s.turn&&victim===left?s.ring[(i+2)%s.ring.length]:left;
  if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
  resetUnavailableForms(s);
  for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
