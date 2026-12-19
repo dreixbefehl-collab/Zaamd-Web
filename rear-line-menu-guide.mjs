@@ -1,18 +1,18 @@
 // Top-menu tour: independent of REAR LINE and each menu's own guide.
 export const HOME_MENU_GUIDE_KEY='zaamd-web.home-menu-guide.v1.seen';
 export const homeMenuSteps=[
- ['TRAINING','まずは騎士への第一歩！','基本操作を覚えたら、物語を追うMISSIONに挑戦！ クリアするたびに新しい戦いが待っています。'],
+ ['TRAINING','まずは騎士への第一歩！','基本操作を覚えたら、物語を追うMISSIONに挑戦！ クリアするたびに新しい戦いが待っている。'],
  ['LOCAL','隣の友達といざ勝負！','スマホ1台で2人対戦。交代で駒を動かし、読み合いを楽しもう。'],
- ['FRIEND','離れた仲間とも対戦！','6桁のコードを友達に伝えるだけ。離れた場所からでも一緒に遊べます。'],
- ['ONLINE','全国の騎士に挑もう！','対戦相手を自動で探します。待ち時間もCPU戦で楽しめる！ 登録者は勝利でCHIPを獲得できます。'],
+ ['FRIEND','離れた仲間とも対戦！','6桁のコードを友達に伝えるだけ。離れた場所からでも一緒に遊べる。'],
+ ['ONLINE','全国の騎士に挑もう！','対戦相手を自動で探す。待ち時間もCPU戦で楽しめる！ 登録者は勝利でCHIPを獲得できる。'],
  ['DATABASE','機体とパイロットを知ろう！','機体の能力や駒の行動範囲、パイロットの紹介をチェック。お気に入りの機体を探そう。'],
  ['RULE','戦術を磨こう！','移動・格闘・射撃・合流など、ツァームドならではのルールを確認しよう。'],
  ['NEWS','新しい情報をチェック！','最新の追加機能や更新情報をお届け。新しい楽しみを見逃さないように！'],
- ['COMMUNITY','騎士たちと語り合おう！','掲示板で戦術や感想を語ったり、新しい話題を立てたりできます。'],
+ ['COMMUNITY','騎士たちと語り合おう！','掲示板で戦術や感想を語ったり、新しい話題を立てたりできる。'],
  ['MOVIE','ツァームドの世界へ！','公式映像やキャラクター解説を楽しもう。物語のネタバレ表示にもご注意を。'],
  ['SOUND','戦いを彩る音楽！','オリジナルの主題歌や戦闘BGMを試聴。お気に入りの曲を見つけよう。'],
- ['NOVEL〈Z〉','物語の原点を読もう！','小説〈Z〉第一章・全12話。製品版のイラストとともに、ツァームドの物語を楽しめます。読書位置は端末に保存されます。'],
- ['EXPECT Z ARENA','勝敗予想のキングを目指そう！','育てたGAMERやプレイヤー同士の戦いを観戦！ EXPECTやCHIPを使って勝敗予想に参加できます。観戦だけでも楽しめます。']
+ ['NOVEL〈Z〉','物語の原点を読もう！','小説〈Z〉第一章・全12話。製品版のイラストとともに、ツァームドの物語を楽しめる。読書位置は端末に保存される。'],
+ ['EXPECT Z ARENA','勝敗予想のキングを目指そう！','育てたGAMERやプレイヤー同士の戦いを観戦！ EXPECTやCHIPを使って勝敗予想に参加できる。観戦だけでも楽しめる。']
 ];
 const style=`<style>
 #homeMenuGuideBar,#homeMenuGuide{grid-column:1/-1;min-width:0}
@@ -73,8 +73,8 @@ export function withHomeMenuGuide(html){
 export const PLAYER_HUB_GUIDE_KEY='zaamd-web.player-hub-guide.v1.seen';
 export const playerHubSteps=[
  ['PLAYER','登録すると戦績の保存やCHIPの獲得ができます。'],
- ['MONTHLY CHIP RANKING','今月獲得したCHIP数を競います。'],
- ['Sechs Lichtsäulen','ONLINE・REAR LINEの対人戦で実力を示した者に与えられる特別称号です。']
+ ['MONTHLY CHIP RANKING','今月獲得したCHIP数を競う。'],
+ ['Sechs Lichtsäulen','ONLINE・REAR LINEの対人戦で実力を示した者に与えられる特別称号だ。']
 ];
 const hubStyle=`<style>
 #playerHubGuideOpen,#playerHubGuide button{min-height:38px;border:1px solid #9c8858;border-radius:6px;background:#252d38;color:#e6d4a0;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}

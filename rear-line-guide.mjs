@@ -2,17 +2,17 @@
 export const REAR_GUIDE_KEY='zaamd-web.rear-guide.v3.seen';
 export function guideSteps(guest){
  const steps=[
- {target:'rearLineWelcome',after:true,title:'REAR LINEへようこそ！',text:'ここは騎士たちが集う交流広場。仲間を見つけたり、いいねを送り合ったり、気軽に楽しもう！'},
- {target:'rearRosterScroll',title:'今、誰がいる？',text:'ONLINEにいる騎士をチェック！ 緑は待機中、赤は対人戦中、青はCPU戦中、黄は離席中。下へスクロールするとOFFLINEの登録騎士も見られます。'},
- {target:'rearRosterScroll',title:'気になる騎士をタップ！',text:'アイコンや名前を押すと、その騎士のプロフィールが開きます。戦績や一言、遊びプロフィールを見てみよう。'},
- {target:'rearRosterScroll',title:'☆ お気に入り',text:'また会いたい登録騎士はプロフィールで☆を押そう。自分の一覧で優先表示されます。もう一度押すと解除できます。相手に通知は届きません。'},
- {target:'rearRosterScroll',title:'♡ いいねを贈ろう！',text:guest?'プロフィールのいいねで気軽に交流！ 名無しの騎士も送受信できますが、チップは発生しません。':'登録者同士のいいねで受け取った側に1 CHIP（週5枚、同じ相手から週3枚まで）。名無しの騎士とも送受信できますがチップは対象外。対人戦中の通知は終了後に届きます。'},
- {target:'rearRosterScroll',title:'気になる相手に挑戦！',text:'待機中の騎士のプロフィールから対戦を申し込もう。相手が承諾したら対戦へ。登録者は勝利で10 CHIPを獲得できます。ONLINE戦・リアライン対戦はプロフィールから自由に観戦できます。FRIEND戦は非公開です。'},
- {target:'rearChat',title:'自分の一言を設定しよう！',text:'「対戦相手募集中！」など60文字まで。騎士一覧に表示される一言を自由に設定できます。新しい一言で上書き、解除または24時間経過で元のセリフに戻ります。'}
+ {target:'rearLineWelcome',after:true,title:'REAR LINEへようこそ！',text:'ここは騎士たちが集う交流広場だ。仲間を見つけ、交流を楽しもう。'},
+ {target:'rearRosterScroll',title:'今、誰がいる？',text:'ONLINEにいる騎士をチェック！ 緑は待機中、赤は対人戦中、青はCPU戦中、黄は離席中。下へスクロールするとOFFLINEの登録騎士も見られる。'},
+ {target:'rearRosterScroll',title:'気になる騎士をタップ！',text:'アイコンや名前を押すと、その騎士のプロフィールが開く。戦績や一言、遊びプロフィールを見てみよう。'},
+ {target:'rearRosterScroll',title:'☆ お気に入り',text:'また会いたい登録騎士はプロフィールで☆を押そう。君の一覧で優先表示される。もう一度押すと解除できる。相手に通知は届かない。'},
+ {target:'rearRosterScroll',title:'♡ いいねを贈ろう！',text:guest?'プロフィールのいいねで気軽に交流！ 名無しの騎士も送受信できるが、チップは発生しない。':'登録者同士のいいねで受け取った側に1 CHIP（週5枚、同じ相手から週3枚まで）。名無しの騎士とも送受信できるがチップは対象外。対人戦中の通知は終了後に届く。'},
+ {target:'rearRosterScroll',title:'気になる相手に挑戦！',text:'待機中の騎士のプロフィールから対戦を申し込もう。相手が承諾したら対戦へ。登録者は勝利で10 CHIPを獲得できる。ONLINE戦・リアライン対戦はプロフィールから自由に観戦できる。FRIEND戦は非公開だ。'},
+ {target:'rearChat',title:'自分の一言を設定しよう！',text:'「対戦相手募集中！」など60文字まで。騎士一覧に表示される一言を自由に設定できる。新しい一言で上書き、解除または24時間経過で元のセリフに戻る。'}
  ];
  if(!guest)steps.push(
- {target:'backgroundShopOpen',title:'プロフィールを彩ろう！',text:'集めたCHIPで背景を交換できます。気になる背景は試着してから選ぼう！'},
- {target:'qaEditorOpen',title:'自分らしさをアピール！',text:'遊びプロフィールに答えて、ほかの騎士に自分のことを知ってもらおう。無料の項目やCHIPで解放できる項目があります。'});
+ {target:'backgroundShopOpen',title:'プロフィールを彩ろう！',text:'集めたCHIPで背景を交換できる。気になる背景は試着してから選ぼう！'},
+ {target:'qaEditorOpen',title:'自分らしさをアピール！',text:'遊びプロフィールに答えて、ほかの騎士に自分のことを知ってもらおう。無料の項目やCHIPで解放できる項目がある。'});
  return steps;
 }
 export const rearGuideStyle=`<style>
