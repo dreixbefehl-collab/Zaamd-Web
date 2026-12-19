@@ -1,3 +1,5 @@
+- 2026-12-19 【最新修正版公開完了】main=ccc21e1d1b5e2f7b72db66296a6dd02da0f4e050、候補CI50465837765全3job成功、FRIEND50466059260 deploy/account-smoke両方成功、Pages50466059274 deploy成功を実確認。追加ユーザー指示：カードを大きく、HPは小さくしすぎない（現CSS14〜21px太字、色段階維持、余白/補助情報を優先）。旧版品質を損なわない、実機の遊び心地は未確認。残高・ルール変更なし、再配信不要。実サイト入口確認と新規不具合対応のみ。
+
 - 2026-12-19 【最新修正版main反映】候補ccc21e1d1b5e2f7b72db66296a6dd02da0f4e050 CI50465837765のbattle-royal/worker/mobile-preview全3job成功を実確認。main旧264683c3334aa33054a9ab3253153273596f675fとの比較behind0、50コミット・23ファイル、最新feature一致確認後expected_sha付き非force更新成功、main再取得一致。FRIEND/Pages本番デプロイ結果は未確認。次は本番runとaccount-smoke/公開サイトの確認のみ。再push・追加仕様変更不要。実Androidの遊び心地/音は未確認、実残高変更なし。
 
 - 2026-12-19 【17:32 JST 引き継ぎ・最優先】1e93a77のCI50465397765はbattle-royal/worker成功、mobile-preview失敗（430x740、2人戦result、結果欄54pxに3行の15px×1.25が収まらずoverlap、カード自体はoutside=[]/clipped=0）。候補ccc21e1d1b5e2f7b72db66296a6dd02da0f4e050で縦画面の結果行を18px、3行分54pxを維持し長い結果時のみ必要な高さに拡張するCSSに修正。CI50465837765 queued、未検証・未公開。main=264683c3334aa33054a9ab3253153273596f675f、前候補behind0。最新CI全3job確認、失敗ならログ修正、合格した最新候補だけmain非force更新、FRIEND/Pages本番確認。直下のユーザー指示（3秒準備＋5秒操作、専用SE、個人通知、態勢色、重ね配置、実戦ガイド）維持。戦闘ルール・残高変更なし。ユーザーを検査担当にしない。
