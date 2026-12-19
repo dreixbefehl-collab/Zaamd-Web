@@ -13,9 +13,21 @@ config.vars={...config.vars,BATTLEROYAL_ENABLED:'1'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
+import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
+import {readSession,PLAYER_KEY} from './player-integration.mjs';
+import {sessionPlayer} from './player-account.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends BaseRoom {
  async fetch(request){
+  if(new URL(request.url).pathname==='/__br-prediction-test'){
+   const input=await request.json(),session=readSession(request),now=Date.now();
+   return this.ctx.blockConcurrencyWhile(async()=>this.ctx.storage.transaction(async tx=>{
+    const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false);
+    if(input?.action!=='prediction')return Response.json({error:'invalid_input'},{status:400});
+    const result=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{predictionAdmission:({match})=>match.broadcastId==='test-broadcast'});
+    return Response.json(result.body,{status:result.status});
+   }));
+  }
   if(new URL(request.url).pathname==='/__br-broadcast-fixture'){
    const {matchId}=await request.json();
    return this.ctx.storage.transaction(async tx=>{
@@ -42,6 +54,7 @@ export class FriendRoom extends BaseRoom {
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
+ if(path==='/__br-prediction-test')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-prediction-test',{method:'POST',headers:{'Content-Type':'application/json',Cookie:request.headers.get('Cookie')??''},body:await request.text()});
  if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path==='/__br-disabled')return worker.fetch(new Request(new URL('/battleroyal-api',request.url),{method:'POST'}),{...env,BATTLEROYAL_ENABLED:'0'});
@@ -95,7 +108,8 @@ try{
   const {checkOnlineBrowser}=await import('./online-browser.mjs');
   await good(post('/__br-broadcast-fixture',{matchId:m.body.id}));
   const receipt=await good(req(a,'prediction',{mode:'read',id:'test-broadcast'}));assert.equal(receipt.body.receipt.accepted,false);
-  await checkOnlineBrowser({workerOrigin:base,cookie:a,participantMatchId:m.body.id});
+  await checkOnlineBrowser({workerOrigin:base,cookie:a,participantMatchId:m.body.id,testPrediction:true});
+  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,45);
   const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
  }
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
