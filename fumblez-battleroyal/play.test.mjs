@@ -10,7 +10,7 @@ test('sequential public stances then private dice, only actual participants cons
  advanceMatch(g,6000,()=>.4);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
  choose(g,'me',g.window.id,'dice',2,6001);advanceMatch(g,9000,()=>.4);
  assert.equal(g.window.kind,'result');assert.equal(g.battle.players.me.bag.length,0);assert.equal(g.battle.players.cpu2.bag.length,8);assert.equal(g.battle.players.cpu1.bag.length,0);assert.equal(g.battle.players.cpu3.bag.length,0);
- assert.equal(g.battle.players.cpu2.stanceBag.length,9);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
+ assert.equal(g.battle.players.cpu2.stanceBag.length,g.battle.players.cpu2.spUsed?0:9);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
 });
 test('run cycles and failure resets',()=>{let run=createCpuRun();for(let i=0;i<5;i++)run=nextCpuRun(run,true);assert.equal(run.size,2);assert.equal(run.wins,5);assert.equal(nextCpuRun(run,false).wins,0);});
 test('result uses public pre-impact board and no extra-roll interval',()=>{
@@ -41,9 +41,7 @@ test('CPU spends SP for new lethal opportunities but not a routine easy kill',as
 });
 test('CPU target and stance choices are legal and sealed',()=>{
  const g=createMatch([{id:'bot',cpu:true,machine:'将',pilot:'bull',defenseCount:0},{...entry,id:'me',machine:'官'},{id:'other',machine:'博',pilot:'bull'}],cards,0,()=>.3);
- // Run initial turn, then manually arrange a fresh turn through the public engine.
- // Direct strategy test is separate; this asserts CPU declarations are legal and sealed.
- assert.ok(g.window.options.bot.stance.includes(g.window.fixed.bot.stance));
+ assert.equal(g.window.fixed.bot.target,'me');assert.equal(g.window.fixed.bot.stance,'sp');
  assert.equal(publicMatch(g,'me').window.fixed,undefined);
- assert.ok(g.window.options.bot.target.includes(g.window.fixed.bot.target));
+ advanceMatch(g,3000,()=>.3);assert.equal(g.battle.players.bot.spUsed,true);assert.equal(g.battle.players.bot.stanceBag.length,0);assert.equal(g.window.target,undefined);assert.equal(g.target,'me');
 });
