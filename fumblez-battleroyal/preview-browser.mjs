@@ -29,24 +29,8 @@ try{
   await fits();
   assert.equal(await page.locator('header .br-bgm-toggle').innerText(),'BGM ON');
   await page.locator('header .br-bgm-toggle').tap();assert.equal(await page.locator('header .br-bgm-toggle').innerText(),'BGM OFF');
-  await page.locator('#openGuide').tap();
-  const guide=page.locator('#guide'),next=async()=>{await guide.getByRole('button',{name:'次へ',exact:true}).tap();await fits();assert.equal(await page.locator('#setup').isVisible(),false);};
-  assert.equal(await page.locator('#setup').isVisible(),false);
-  await page.waitForFunction(()=>[...document.querySelectorAll('#guide .guide-card')].length===2&&[...document.querySelectorAll('#guide .guide-card')].every(i=>i.naturalWidth>0));
-  await fits();
-  await next();
-  await guide.getByRole('button',{name:'1',exact:true}).tap();
-  assert.equal(await guide.getByRole('button',{name:'次へ',exact:true}).isDisabled(),true);
-  await guide.getByRole('button',{name:'2',exact:true}).tap();await next();
-  await guide.getByRole('button',{name:'相手',exact:true}).tap();await next();
-  await guide.getByRole('button',{name:'100',exact:true}).tap();await next();
-  await guide.getByRole('button',{name:'100',exact:true}).tap();await next();
-  await guide.locator('.guide-options button').first().tap();await next();
-  await next();
-  await guide.getByRole('button',{name:'1',exact:true}).tap();await next();
-  await guide.getByRole('button',{name:'編成へ',exact:true}).tap();
-  assert.equal(await guide.isVisible(),false);
-  assert.equal(await page.locator('#setup').isVisible(),true);
+  assert.equal(await page.locator('#openGuide').getAttribute('href'),'./practice.html');
+  assert.equal(await page.locator('#guide .guide-options').count(),0);
   await page.locator('#machinePicker').tap();await page.locator('.br-picker-card[data-card-id="騎"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#machine').inputValue(),'騎');
   await page.locator('#pilotPicker').tap();await page.locator('.br-picker-card[data-card-id="bull-master"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#pilot').inputValue(),'bull-master');
   assert.equal(await page.locator('#formSettings').isVisible(),true);
@@ -71,21 +55,29 @@ try{
   assert.deepEqual(errors,[]);
   if(process.env.BR_PREVIEW_ROOT){assert.ok(requests.some(x=>x.startsWith('/cards/')));assert.ok(!requests.includes('/battleroyal-cards.zip'));assert.equal(await page.evaluate(async()=>{const data=await fetch('./asset-index.json').then(r=>r.json());return (await Promise.all(data.files.map(async name=>{const img=new Image();img.src='./cards/'+data.paths[name];await img.decode();return img.naturalWidth>0;}))).filter(Boolean).length;}),28);}
   if(process.env.BR_PREVIEW_ROOT){
-   await page.goto('http://127.0.0.1:'+server.address().port+'/practice.html');
-   await page.waitForFunction(()=>!document.querySelector('#practiceStart').disabled);
-   await page.waitForFunction(()=>[...document.querySelectorAll('#practiceCards img')].every(i=>i.naturalWidth>0));
+   await page.goto('http://127.0.0.1:'+server.address().port+'/preview.html');
+   await page.locator('#openGuide').tap();
+   await page.waitForURL('**/practice.html');
+   await page.waitForFunction(()=>document.querySelectorAll('#practiceCards button').length===2);
+   assert.equal(await page.locator('#practiceStart').isDisabled(),true);
+   await page.locator('#practiceCards button').first().tap();await page.locator('.br-picker-card[data-card-id="騎"]').tap();
+   await page.locator('#practiceCards button').last().tap();await page.locator('.br-picker-card[data-card-id="arkin"]').tap();
+   await page.waitForFunction(()=>[...document.querySelectorAll('#practiceCards img')].length===2&&[...document.querySelectorAll('#practiceCards img')].every(i=>i.naturalWidth>0));
    await page.locator('#practiceStart').tap();
-   await page.waitForFunction(()=>document.querySelector('#clock').textContent==='時間制限なし',{},{timeout:30000});
+   await page.locator('#practiceGuide').waitFor({state:'visible',timeout:30000});
    assert.equal(await page.locator('#ring .br-turn-machine').count(),1);
+   const before=await page.locator('#status').innerText();
    await page.waitForTimeout(3300);
-   assert.equal(await page.locator('#clock').innerText(),'時間制限なし');
-   await page.locator('#choices button').first().tap();
-   await page.waitForFunction(()=>document.querySelector('#clock').textContent!=='時間制限なし');
+   assert.equal(await page.locator('#clock').innerText(),'ガイド中');
+   assert.equal(await page.locator('#status').innerText(),before);
+   assert.equal(await page.locator('#practiceGuide button').count(),1);
+   await page.locator('#practiceContinue').tap();
+   assert.equal(await page.locator('#practiceGuide').isVisible(),false);
    await page.locator('#pause').tap();
    assert.equal(await page.locator('#practiceIntro').isVisible(),true);
    assert.deepEqual(errors,[]);
   }
   await context.close();
-  console.log('BattleRoyal mobile preview '+width+'px: 28 assets, 9 guide lessons, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
+  console.log('BattleRoyal mobile preview '+width+'px: 28 assets, live practice guide pause, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
