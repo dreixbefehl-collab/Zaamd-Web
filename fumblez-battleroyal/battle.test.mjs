@@ -2,14 +2,14 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const entry=(id,machine,pilot)=>({id,machine,pilot});
 test('one duel knockout wins without respawn',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','gil')],cards);s.players.b.hp=50;s=beginDuel(s,'b',[1,1],[2]);assert.equal(s.phase,'extra');assert.equal(s.pending.required,0);s=finishDuel(s,[]);assert.equal(s.winner,'a');assert.equal(s.players.b.hp,0);});
-test('borrowed DF and own-only transformation',()=>{let s=newBattle([entry('a','騎','bull-master'),entry('b','博','gil'),entry('c','軍','fan')],cards);assert.equal(stats(s,'a').df,200);s=setForm(s,2);assert.equal(s.players.a.form,2);assert.throws(()=>setForm({...s,turn:'c'},2));});
+test('borrowed DF and own-only transformation',()=>{let s=newBattle([entry('a','騎','bull-master'),entry('b','博','gil'),entry('c','軍','fan')],cards);assert.equal(stats(s,'a').df,150);s.players.b.hunted=true;assert.equal(stats(s,'a').df,200);s=setForm(s,2);assert.equal(s.players.a.form,2);assert.throws(()=>setForm({...s,turn:'c'},2));});
 test('transform once',()=>{assert.deepEqual(transformFaces([6,6],['arkin'],['fan']),[1,1]);assert.deepEqual(transformFaces([1,1],['arkin'],['fan']),[6,6]);assert.deepEqual(transformFaces([6],['arkin'],['fan']),[6]);});
 test('simultaneous normal self KO in 3+ battle',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','軍','fan')],cards);s.players.a.hp=s.players.b.hp=50;s.scores.a=2;s.scores.b=1;s=beginDuel(s,'b',[6,6],[6,6]);assert.equal(s.scores.a,1);assert.equal(s.scores.b,0);assert.equal(s.players.a.hp,350);assert.equal(s.players.b.hp,600);assert.equal(s.winner,null);});
 test('normal roll knockout and relocation right',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','軍','fan')],cards);s.players.b.hp=50;s=beginDuel(s,'b',[2],[6,6]);assert.equal(s.scores.a,1);assert.equal(s.phase,'relocate');s=relocate(s,true);assert.equal(s.ring[(s.ring.indexOf('a')+2)%3],'b');assert.equal(s.players.b.hp,600);});
 test('extra six only reduces attack',()=>{let s=newBattle([entry('a','将','gil'),entry('b','博','oath')],cards);s=beginDuel(s,'b',[2],[2,3]);assert.equal(s.pending.attacker,'b');s=finishDuel(s,Array(s.pending.required).fill(6));assert.equal(s.events.filter(e=>e.kind==='heal').length,0);assert.equal(s.events.filter(e=>e.reason==='normal-self').length,0);});
 
 test('converted dice cannot change again, regardless of priority',()=>{const arkin={user:'a',other:'b',owner:'a',pilot:'arkin'},fan={user:'b',other:'a',owner:'b',pilot:'fan'};for(const order of [[arkin,fan],[fan,arkin]]){for(const [raw,expected] of [[[6,6],[1,1]],[[1,1],[6,6]],[[6,6,6],[1,1,1]],[[1,1,1],[6,6,6]]]){const r=resolveFaces(raw,[2],order,'a','b');assert.deepEqual(r.faces.a,expected);assert.equal(r.changes.length,1);}}});
-test('turn own, turn right, opponent own, opponent right',()=>{const s=newBattle([entry('a','将','arkin'),entry('b','帝','fan'),entry('c','軍','ray')],cards);assert.deepEqual(pilotOrder(s,'a','b').map(x=>[x.user,x.owner]),[['a','a'],['a','c'],['b','b'],['b','a']]);});
+test('turn own, turn right, opponent own, opponent right',()=>{const s=newBattle([entry('a','将','arkin'),entry('b','帝','fan'),entry('c','軍','ray')],cards);s.players.a.hunted=true;s.players.c.hunted=true;assert.deepEqual(pilotOrder(s,'a','b').map(x=>[x.user,x.owner]),[['a','a'],['a','c'],['b','b'],['b','a']]);});
 
 test('Gil grants DF but gives the lighter enemy effective SP, including borrowed Gil',()=>{
  let s=newBattle([entry('a','将','gil'),entry('b','将','bull')],cards);
@@ -19,6 +19,7 @@ test('Gil grants DF but gives the lighter enemy effective SP, including borrowed
  win=beginDuel({...s,turn:'a'},'b',[2],[2,3]);
  assert.equal(win.pending.attacker,'b');assert.equal(win.pending.required,0);
  s=newBattle([entry('a','将','bull'),entry('b','帝','bull'),entry('c','軍','gil')],cards);
+ s.players.c.hunted=true;
  assert.equal(stats(s,'a').df,100);assert.equal(stats(s,'b').df,50);
  win=beginDuel({...s,turn:'a'},'b',[2,3],[2]);
  assert.equal(win.pending.required,0); // SP8 vs SP7+1
@@ -47,7 +48,7 @@ test('damage-triggered recovery occurs for every opponent damage, including borr
  // a borrows cannon; own Kul and borrowed cannon both deal 50.
  let s=newBattle([entry('a','将','kul-master'),entry('b','博','bull'),entry('c','軍','bull'),entry('d','衛','cannon')],cards);
  // Opponent is opposite, not borrowing a's Kul and dealing a counter-hit.
- s.ring=['a','c','b','d'];s.turn='a';s.players.a.hp=150;
+ s.ring=['a','c','b','d'];s.players.d.hunted=true;s.turn='a';s.players.a.hp=150;
  s=beginDuel(s,'b',[1],[6]);
  assert.equal(s.players.a.hp,250);
  assert.deepEqual(s.events.filter(e=>e.reason==='damage-pilot').map(e=>e.amount),[50,50]);
@@ -77,14 +78,14 @@ test('Oath prevents common 66/666 self damage and heals 50 per six, including bo
   assert.equal(s.events.some(e=>e.id==='a'&&e.reason==='normal-self'),false);
   assert.equal(s.events.filter(e=>e.id==='a'&&e.kind==='heal').reduce((a,e)=>a+e.amount,0),50*n);
   s=newBattle([entry('a','将','bull'),entry('b','帝','bull'),entry('c','軍','oath')],cards);
-  s.players.a.hp=50;s=beginDuel(s,'b',Array(n).fill(6),[6]);
+  s.players.c.hunted=true;s.players.a.hp=50;s=beginDuel(s,'b',Array(n).fill(6),[6]);
   assert.equal(s.players.a.hp,50+50*n);
   assert.equal(s.events.some(e=>e.id==='a'&&e.reason==='normal-self'),false);
  }
 });
 test('Oath only cancels common fumble damage, not separate Kul self damage',()=>{
  let s=newBattle([entry('a','将','kul-master'),entry('b','帝','bull'),entry('c','軍','oath')],cards);
- s.players.a.hp=200;s=beginDuel(s,'b',[6,6,6],[6]);
+ s.players.c.hunted=true;s.players.a.hp=200;s=beginDuel(s,'b',[6,6,6],[6]);
  assert.equal(s.events.filter(e=>e.id==='a'&&e.reason==='normal-self').reduce((a,e)=>a+e.amount,0),150);
  assert.equal(s.events.filter(e=>e.id==='a'&&e.kind==='heal').reduce((a,e)=>a+e.amount,0),150);
  assert.equal(s.players.a.hp,200);
@@ -111,6 +112,7 @@ test('DF only applies in defense mode, whose winning attack is reduced by 50',()
 });
 test('SP pilot remains active for own and borrowed effects until settlement',()=>{
  let s=newBattle([entry('a','将','arkin'),entry('b','帝','gil'),entry('c','軍','oath')],cards);
+ s.players.a.hunted=true;s.players.c.hunted=true;
  assert.deepEqual(pilotIds(s,'b'),['gil','arkin']);
  s=declareStance(s,'a','sp');
  assert.equal(s.players.a.spUsed,false);
@@ -128,7 +130,7 @@ test('SP consumed on tie, restored on multiplayer respawn',()=>{
  assert.equal(s.players.a.spUsed,true);assert.equal(s.players.a.stance,'attack');
  s.players.a.hp=50;s=stanceDuel(s,'a','attack','attack',[2,3],[2]);
  assert.equal(s.players.a.hp,350);assert.equal(s.players.a.spUsed,false);assert.equal(s.phase,'relocate');
- assert.ok(pilotIds(s,'a').includes('bull'));assert.ok(pilotIds(s,'b').includes('bull'));
+ assert.ok(pilotIds(s,'a').includes('bull'));assert.ok(!pilotIds(s,'b').includes('bull'));assert.equal(s.players.a.hunted,false);
 });
 
 test('sword triggers on equal count regardless of faces, without replacing normal winner',()=>{for(const [a,b] of [[[1],[4]],[[4],[1]],[[6],[2]],[[2],[6]],[[3],[3]],[[6],[6]]]){let s=newBattle([entry('a','将','sword'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','attack','attack',a,b);assert.equal(s.events.filter(e=>e.kind==='damage'&&e.reason==='normal-pilot'&&e.id==='b').length,1);}let s=newBattle([entry('a','将','sword'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','attack','attack',[2],[3,4]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,0);});
@@ -138,3 +140,14 @@ test('mutual fumble with unequal sums resolves normal attack rather than reroll'
 
 test('SP uses own pilot attack bonus before the pilot is flipped',()=>{let s=newBattle([entry('a','官','bull'),entry('b','博','gil')],cards);s=stanceDuel(s,'b','sp','attack',[2],[3,4,5]);assert.equal(s.events.find(e=>e.kind==='attack-result').attack,600);assert.equal(s.players.a.spUsed,true);});
 test('both SP pilots remain usable on a reroll and are consumed only after final result',()=>{let s=newBattle([entry('a','将','sword'),entry('b','博','sword')],cards);s=stanceDuel(s,'b','sp','sp',[6],[6]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.ok(s.events.some(e=>e.kind==='reroll'));assert.ok(!s.players.a.spUsed&&!s.players.b.spUsed);s=beginStanceDuel(s,'b',[2],[2]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.equal(s.events.filter(e=>e.kind==='sp-spent').length,2);assert.ok(s.players.a.spUsed&&s.players.b.spUsed);});
+
+test('initial pilots upright; only hunted right pilot grants extra ability and respawn clears it',()=>{
+ let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','軍','fan')],cards);
+ assert.ok(Object.values(s.players).every(p=>p.hunted===false));
+ for(const id of s.ring)assert.deepEqual(pilotIds(s,id),[s.players[id].pilot]);
+ s.players.b.hp=50;s=beginDuel(s,'b',[2],[6,6]);assert.equal(s.phase,'relocate');assert.equal(s.players.b.hunted,false);
+ const no=relocate(s,false);assert.equal(no.players.b.hunted,false);assert.deepEqual(pilotIds(no,'a'),['bull']);
+ s=relocate(s,true);assert.equal(s.players.b.hunted,true);assert.deepEqual(pilotIds(s,'a'),['bull','gil']);assert.deepEqual(pilotIds(s,'b'),['gil']);
+ s.turn='a';s.players.b.hp=50;s=beginDuel(s,'b',[2],[6,6]);assert.equal(s.players.b.hunted,false);assert.deepEqual(pilotIds(s,'a'),['bull']);
+ s=relocate(s,true);assert.equal(s.players.b.hunted,true);s.players.b.spUsed=true;assert.deepEqual(pilotIds(s,'a'),['bull']);assert.deepEqual(pilotIds(s,'b'),[]);
+});
