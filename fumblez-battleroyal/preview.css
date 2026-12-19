@@ -71,3 +71,14 @@ body.in-battle header{display:none}
 @media(prefers-reduced-motion:reduce){#game .impact-hit,#game .impact-heal .hp{animation:none}}
 
 .stance-defense{transform:rotate(90deg)}.stance-sp{transform:rotate(180deg)}.pilot-back{display:flex;align-items:center;justify-content:center;width:48%;height:100%;border:1px solid #9c8059;border-radius:3px;background:#342d27;color:#e6c996;font-size:9px;text-align:center;line-height:1.1}.stance-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}.stance-choice img{width:34px;height:30px;object-fit:contain}#game #choices .stance-choice{font-size:11px;min-height:40px;padding:1px}
+
+/* Stance choices reuse the empty dice row, not the board or result space.
+   Keep the same ring height in every phase and show the actual rotated cards. */
+.battle-controls:has(#choices .stance-choice) #status{grid-area:1/1}
+.battle-controls:has(#choices .stance-choice) #duel{grid-area:2/1;visibility:hidden}
+.battle-controls:has(#choices .stance-choice) #choices{grid-area:2/1/4/2;z-index:1}
+.battle-controls:has(#choices .stance-choice) #result{grid-area:4/1}
+.battle-controls:has(#choices .stance-choice) #audience{grid-area:5/1}
+#game #choices .stance-choice{font-size:14px;gap:4px;padding:4px 2px}
+#game #choices .stance-choice img{width:min(76px,100%);height:76px;flex:0 1 76px;min-height:0;object-fit:contain}
+#game #choices .stance-choice.selected{border-color:#e2c588;opacity:1;box-shadow:inset 0 0 8px #e2c58855}
