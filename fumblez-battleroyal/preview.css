@@ -496,3 +496,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 .br-picker-card.br-shop-owned>img{filter:brightness(.42) saturate(.4)}
 .br-picker-card.br-shop-owned>strong,.br-picker-card.br-shop-owned>.br-card-summary{color:#a6aab4}
 .br-picker-card .br-owned-label{font-weight:800;color:#f2e3b6;background:#353029;border:1px solid #897852;border-radius:4px;padding:3px 10px}
+
+/* During the settled-dice lesson, keep the actual dice visible in the lower controls. */
+#practiceGuide[data-stage=normal]{align-items:flex-start;background:linear-gradient(180deg,#0007,transparent 60%)}
+@media(orientation:landscape){#practiceGuide[data-stage=normal]{justify-content:flex-start}#practiceGuide[data-stage=normal] .practice-guide-panel{max-width:58%}}
