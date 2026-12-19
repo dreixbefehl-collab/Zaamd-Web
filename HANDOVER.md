@@ -1,3 +1,5 @@
+- 2026-12-19 【SP/DF本番公開完了】main=6483eee0cffaaafa99241b355fce93f8bcf83569、候補CI50482545608全3job成功、FRIEND配信50482804288 deploy/account-smoke両成功、Pages50482804262成功確認。SP4秒・DF数値演出公開完了。Android実機で新SP/DFは未確認、攻撃演出は前公開でユーザー好評。騎の形態選択は文字のみ、攻撃値の視認性についてユーザー相談（変更確定ではない）。
+
 - 2026-12-19 【SP/DF全検査合格・main反映】候補6483eee0cffaaafa99241b355fce93f8bcf83569 CI50482545608全3job成功確認。旧main63d240bからbehind0・ahead11非force更新成功、main一致。配信run=[{"id":50482804262,"name":"Deploy website","status":"queued","conclusion":null},{"id":50482804288,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50482545608,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。FRIEND/Pages/account-smoke成功確認が残る。SP4秒/DF数値演出、好評の攻撃演出は変更なし。Android実機未確認。
 
 - 2026-12-19 【SP/DF公開前再検査】候補b4281e9 CI50478440967 mobile/worker成功、battle失敗4件はいずれもSP旧1.5秒固定テスト（API再接続、振り直し、観戦投影、いいね通知）。新4秒の期限に合わせテスト修正。最新候補6483eee0cffaaafa99241b355fce93f8bcf83569 CI=[{"id":50482545608,"status":"in_progress","conclusion":null}]。本番は63d240bのまま。全合格後main非force更新、FRIEND/Pages/account-smoke確認。ゲーム処理/演出は前候補と同じ。
