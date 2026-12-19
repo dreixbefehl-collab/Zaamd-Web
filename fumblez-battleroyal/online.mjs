@@ -40,6 +40,9 @@ const cpu=createRemoteBattle({onState:s=>{cpuState=s;},onError:error});
 const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onError:error});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
 function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove();}
+function showReceiptError(message){
+ closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','status');panel.append(node('span',message));const close=node('button','閉じる');close.id='closeSpectatorReceipt';close.onclick=closeReceipt;panel.append(close);$('game').append(panel);
+}
 function showReceipt(own){
  closeReceipt();const panel=node('div',undefined,'br-receipt-panel');panel.id='spectatorReceiptPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label','勝敗予想結果');
  panel.append(node('strong',receiptText(own)),node('span','残高 '+own.wallet.chips+' CHIP / '+own.wallet.expect+' EXPECT'));
@@ -50,7 +53,7 @@ const receiptText=r=>!r.accepted?'予想なし':({ACTIVE:'予想済',PENDING:'�
 async function readWatchReceipt(){
  const id=broadcastId;if(!id)return false;
  const r=await spectator.request('prediction',{mode:'read',id});
- if(r.ok&&broadcastId===id){receiptView={id,receipt:r.body.receipt};showReceipt(r.body.receipt);}
+ if(broadcastId===id){if(r.ok){receiptView={id,receipt:r.body.receipt};showReceipt(r.body.receipt);}else showReceiptError(r.error==='broadcast_unavailable'?'この放送の予想結果はありません。':'予想結果を確認できませんでした。もう一度お試しください。');}
  return r;
 }
 const spectator=createRemoteBattle({onState:s=>{spectatorState=s;},onError:error});
