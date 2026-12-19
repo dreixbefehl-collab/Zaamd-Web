@@ -117,8 +117,8 @@ test('SP pilot remains active for own and borrowed effects until settlement',()=
  assert.deepEqual(pilotIds(s,'b'),['gil','arkin']);assert.deepEqual(pilotIds(s,'a'),['arkin','oath']);
  assert.equal(pilotOrder(s,'a','b').filter(x=>x.owner==='a').length,2);
  assert.throws(()=>declareStance(s,'a','attack'));
- s=declareStance(s,'b','attack');s=beginStanceDuel(s,'b',[6,6],[6,6,2]);
- assert.deepEqual(s.events[0].turnFaces,[1,1]);assert.deepEqual(s.events[0].targetFaces,[1,1,2]);
+ s=declareStance(s,'b','attack');s=beginStanceDuel(s,'b',[6,6,2],[6,6]);
+ assert.deepEqual(s.events[0].turnFaces,[1,1,2]);assert.deepEqual(s.events[0].targetFaces,[1,1]);
  assert.ok(s.events.some(e=>e.kind==='sp-spent'&&e.id==='a'));
  assert.equal(s.players.a.spUsed,true);assert.deepEqual(pilotIds(s,'b'),['gil']);assert.deepEqual(pilotIds(s,'a'),['oath']);
 });
