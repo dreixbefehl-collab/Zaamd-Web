@@ -71,8 +71,9 @@ try{
    assert.equal(await page.locator('#clock').innerText(),'ガイド中');
    assert.equal(await page.locator('#status').innerText(),before);
    assert.equal(await page.locator('#practiceGuide button').count(),1);
-   await page.locator('#practiceContinue').tap();
-   assert.equal(await page.locator('#practiceGuide').isVisible(),false);
+   assert.equal(await page.locator('#game .br-choice-prompt small').innerText(),'時間制限なし');
+   const titles=[];for(let i=0;i<5&&await page.locator('#practiceGuide').isVisible();i++){titles.push(await page.locator('#practiceGuideTitle').innerText());await page.locator('#practiceContinue').tap();}
+   assert.ok(titles.length>=2);assert.equal(await page.locator('#practiceGuide').isVisible(),false);
    await page.locator('#pause').tap();
    assert.equal(await page.locator('#practiceIntro').isVisible(),true);
    assert.deepEqual(errors,[]);
