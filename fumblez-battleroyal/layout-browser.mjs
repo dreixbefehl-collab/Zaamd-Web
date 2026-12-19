@@ -55,9 +55,9 @@ try{
       else{match.window.kind='stance-showcase';match.window.showcase={id:'me',side:'turn',stance};match.battle.players.me.stance=stance;match.battle.players.me.spUsed=false;}
       match.window.options={};match.window.deadline=now+750;match.window.openedAt=now-750;
      }else if(phase==='target'||phase==='stance-turn'){
-      match.window.kind=phase;match.target=phase==='target'?null:match.battle.ring.find(x=>x!=='me');match.window.options={me:phase==='target'?{target:match.battle.ring.filter(x=>x!=='me')}:{stance:['attack','defense','sp']}};
+      match.window.attentionMs=0;match.window.kind=phase;match.target=phase==='target'?null:match.battle.ring.find(x=>x!=='me');match.window.options={me:phase==='target'?{target:match.battle.ring.filter(x=>x!=='me')}:{stance:['attack','defense','sp']}};
      }else if(phase==='stance-target'||phase==='duel'){
-      match.target='me';match.window.kind=phase;match.window.options={me:phase==='duel'?{dice:[1,2,3]}:{stance:['attack','defense','sp']}};
+      match.window.attentionMs=0;match.target='me';match.window.kind=phase;match.window.options={me:phase==='duel'?{dice:[1,2,3]}:{stance:['attack','defense','sp']}};
      }else if(phase.startsWith('transform')){
       const {knightFormOwner}=await import('./battle.mjs');
       if(phase!=='transform'){const victim=match.battle.ring.find(x=>x!=='me');match.battle.ring=match.battle.ring.filter(x=>x!==victim);match.battle.ring.splice(match.battle.ring.indexOf('me'),0,victim);match.battle.players[victim].hunted=true;match.battle.players[victim].pilot='bull-master';}
@@ -65,7 +65,7 @@ try{
       match.battle.players.me.form=2;match.window.kind='transform';match.window.transformation={id:'me',from:1,to:2,...(owner==='me'?{}:{owner})};match.window.options={};match.window.deadline=now+850;match.window.openedAt=now-150;
      }else if(phase==='form-turn'||phase==='form-target'||phase==='relocate'){
       if(phase==='form-target')match.target='me';
-      match.window.kind=phase;match.window.options={me:phase.startsWith('form-')?{form:[1,2,3]}:{move:[false,true]}};
+      match.window.attentionMs=0;match.window.kind=phase;match.window.options={me:phase.startsWith('form-')?{form:[1,2,3]}:{move:[false,true]}};
      }else if(phase==='finished'){match.window=null;match.battle.winner='me';match.battle.players.me.spUsed=true;}
      localStorage.setItem('battleroyal-preview-v1',JSON.stringify({match,run:{size,wins:0},entry,pausedAt:now}));
     },{size,phase});
