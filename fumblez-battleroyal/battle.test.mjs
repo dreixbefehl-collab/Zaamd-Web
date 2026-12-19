@@ -233,3 +233,14 @@ test('two distinct INMA cards count independently and sum their bonuses when bot
  s.turn='a';s=stanceDuel(s,'b','attack','attack',[2],[2,3,4]);
  assert.equal(s.events.find(e=>e.kind==='attack-result').attack,500);assert.equal(s.players.a.inmaCount,0);assert.equal(s.players.c.inmaCount,0);
 });
+
+test('borrowed pilot activation names the actual card owner rather than the beneficiary',()=>{
+ let s=newBattle([entry('a','将','gil'),entry('b','博','jake'),entry('c','将','sword')],cards);
+ s.ring=['a','b','c'];s.turn='a';s.players.c.hunted=true;
+ s=stanceDuel(s,'b','attack','attack',[2],[2]);
+ assert.deepEqual(s.events.filter(e=>e.kind==='pilot-activation'),[{kind:'pilot-activation',owner:'c',user:'a',pilot:'sword'}]);
+ let t=newBattle([entry('a','将','gil'),entry('b','博','jake'),entry('c','将','bull')],cards);
+ t.ring=['a','b','c'];t.turn='a';t.players.c.hunted=true;
+ t=stanceDuel(t,'b','attack','attack',[2],[2,3,6]);
+ assert.ok(t.events.some(e=>e.kind==='pilot-activation'&&e.owner==='c'&&e.user==='a'&&e.pilot==='bull'));
+});
