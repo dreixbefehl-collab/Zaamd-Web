@@ -1,8 +1,8 @@
 import {normalWinner,normalCritical} from './dice.mjs';
 // Short, deterministic teaching exercises. No account state or rewards.
 export const lessons=[
- {title:'まずは機体を選ぼう',text:'機体1枚とパイロット1枚で戦うよ。HPは耐久力、SPは速さ、DFは防御力。ダイスの個数で攻撃値が変わる。',kind:'machine'},
- {title:'ダイスで攻撃を決めよう',text:'1個は2個に負け、2個は3個に負け、3個は1個に負ける。相手が1個なら、何個振れば勝てる？',kind:'count',options:[1,2,3],answer:2},
+ {title:'まずは機体を選ぼう',text:'機体とパイロットを1枚ずつ選んで戦おう！ HP＝耐久力、SP＝速さ、DF＝防御力。',kind:'machine'},
+ {title:'ダイスで攻撃を決めよう',text:'お互いにダイスを1〜3個振って、どちらが攻撃するか決めるよ。',kind:'count',options:[1,2,3],answer:2},
  {title:'6が出るとFumble！',text:'片方だけ6を出すと、その人は負け。双方に6があるとき、同じ個数なら合計が小さい方の勝ち。合計も同じなら振り直すよ。',kind:'fumble',options:['自分','相手'],answer:'相手'},
  {title:'1が出るとCritical！',text:'通常ロールで1が出るたびに攻撃値＋50。66なら自傷50、666なら自傷100（オースの能力で無効）。',kind:'critical',options:[0,50,100],answer:100},
  {title:'カードの向きで態勢を選ぼう',text:'縦は攻撃、横は防御（攻撃−50・DF有効）、逆さはSP（SP×50攻撃増加、上限650）。SPは復活まで一度。この戦闘中はパイロット能力を使える。戦闘終了時に自分のパイロットを裏返し、以降は本人も隣もその能力を使えない。相手の防御態勢のDFは攻撃値から引く。',kind:'extra',options:[50,100,150],answer:100},
@@ -21,12 +21,12 @@ export function exerciseResult(kind,choice){
  return {ok:true,text:''};
 }
 let guideArt=new Map();
-export function setGuideArt(art){guideArt=art;}
+export function setGuideArt(art){guideArt=art;for(const img of globalThis.document?.querySelectorAll('#guide img[data-guide-art]')??[]){const src=art.get(img.dataset.guideArt);if(src){img.src=src;img.hidden=false;}}}
 export function mountGuide({container,openButton,onClose=()=>{}}){
  let index=0,passed=false;
  const setup=document.getElementById('setup'),game=document.getElementById('game');
  const closeGuide=()=>{container.hidden=true;document.body.classList.remove('in-guide');if(game?.hidden&&setup)setup.hidden=false;onClose();};
- const card=(path,alt)=>{const n=el('img',undefined,'guide-card');n.alt=alt;const src=guideArt.get(path);if(src)n.src=src;else n.hidden=true;return n;};
+ const card=(path,alt)=>{const n=el('img',undefined,'guide-card');n.alt=alt;n.dataset.guideArt=path;const src=guideArt.get(path);if(src)n.src=src;else n.hidden=true;return n;};
  const dice=(faces)=>{const n=el('div',undefined,'guide-dice');for(const face of faces)n.append(el('span',die(face)));return n;};
  const pair=(label,faces,cls='')=>{const n=el('div',undefined,'guide-demo-side '+cls);n.append(el('strong',label),dice(faces));return n;};
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n;};
