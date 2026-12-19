@@ -136,6 +136,10 @@ function render(p,run){
  }
  else if(w){
   $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':['form','form-turn','form-target'].includes(w.kind)?displayName(w.kind==='form-target'?w.target:board.turn)+'：騎の形態を選択':'撃破した相手を右隣に移す？';
+  if(w.kind==='relocate'){
+   const ko=p.events.find(e=>e.kind==='ko');
+   if(ko)$('status').textContent=ko.killer===playerId?'撃破した相手を右隣に移す？':displayName(ko.killer)+' がHUNTを選択中';
+  }
   for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:field==='stance'?{attack:'攻撃',defense:'防御',sp:'SP'}[value]:value?'ՏKIᒪᒪ HUNT':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}if(field==='stance'){const img=artNode(p.players[playerId],'machine');img.className='stance-'+value;btn.classList.add('stance-choice');btn.append(img);btn.setAttribute('aria-label',label+'モード');}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
  }
  if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
