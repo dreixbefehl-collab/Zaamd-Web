@@ -47,12 +47,15 @@ export function resolveFaces(rawTurn,rawTarget,order,a,b){
 export function transformFaces(raw,own,other){
  return resolveFaces(raw,[2],[...own.map(pilot=>({user:'a',other:'b',owner:'a',pilot})),...other.map(pilot=>({user:'b',other:'a',owner:'b',pilot}))],'a','b').faces.a;
 }
-function attackValue(p,ids,faces,stanceRules=false){
+function inmaOwners(s,id){return activePilotOwners(s,id).filter(owner=>s.players[owner].pilot==='inma');}
+function spendInma(s,id){for(const owner of inmaOwners(s,id))s.players[owner].inmaCount=0;}
+function attackValue(s,id,ids,faces,stanceRules=false){
+ const p=s.players[id];
  const n=faces.length,base=p.machine==='騎'?[[250,300,350],[350,300,250],[250,350,300]][p.form-1][n-1]:p.attack[n-1];
  let value=base+normalCritical(faces)+artsAttackBonus(faces)*copies(ids,'arts')+50*copies(ids,'bull','bull-master','kul-master');
  if(p.machine==='帝'&&base===250&&ids.includes('emperor-master'))value+=100;
  if(p.machine==='王'&&base===350&&ids.includes('arkin-master'))value+=100;
- if(ids.includes('inma'))value+=50*p.inmaCount;
+ value+=50*inmaOwners(s,id).reduce((sum,owner)=>sum+s.players[owner].inmaCount,0);
  if(stanceRules){if(p.stance==='defense')value-=50;if(p.stance==='sp')value+=50*p.sp;return Math.min(650,Math.max(0,value));}return value;
 }
 function heal(s,id,n,reason){const p=s.players[id],amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
@@ -73,7 +76,7 @@ function resetStances(s){
   p.stance='attack';p.stanceDeclared=false;
   if(p.spUsed&&p.pilot==='bull-master')p.form=1;
  }
- for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
+ for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
 }
 // A horizontal card belongs to the Hunt relationship with its left neighbour.
 // Defeating either endpoint cancels that relationship before any seat changes.
@@ -84,7 +87,7 @@ function clearHuntsOnDefeat(s,defeated){
   if(right)s.players[right].hunted=false;
  }
 }
-function clearUnusedInma(s){for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;}
+function clearUnusedInma(s){for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;}
 function revive(p){Object.assign(p,respawnBasics(p.maxHp),{spUsed:false,hunted:false,stance:'attack',stanceDeclared:false});}
 function settle(s,a,b){
  resetStances(s);
@@ -102,7 +105,7 @@ export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
  if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
- for(const id of s.ring)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
+ for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
  stepTurn(s);return s;
 }
 export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
@@ -111,14 +114,13 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  const win=normalWinner(af,bf),ids=[a,b],faces=[af,bf],pilots=[ai,bi];
  s.events=[{kind:'normal-roll',turn:a,target:b,rawTurn:[...rawTurn],rawTarget:[...rawTarget],turnFaces:af,targetFaces:bf,winner:win==='a'?a:win==='b'?b:null}];
  for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
- for(const id of ids)if(!pilotIds(s,id).includes('inma'))s.players[id].inmaCount=0;
- const counted=new Set();
+ 
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
  for(const id of ids)if(!pilotIds(s,id).includes('oath'))harm(s,id,fumbleDoubleDamage(converted.faces[id]),'normal-self');
- for(const {user:id,other,pilot} of order){
+ for(const {user:id,other,owner,pilot} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
-  if(pilot==='inma'&&!counted.has(id)){p.inmaCount=inmaNormalCount(p.inmaCount,own);counted.add(id);}
+  if(pilot==='inma'){const card=s.players[owner];card.inmaCount=inmaNormalCount(card.inmaCount,own);}
   if(pilot==='jake'||pilot==='oath')heal(s,id,50*faceCount(own,pilot==='jake'?1:6),'normal-pilot');
   if(pilot==='kul-master')harm(s,id,kulSelfDamage(own),'normal-self');
   const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
@@ -130,15 +132,15 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  if(stanceRules&&win===null&&af.includes(6)&&bf.includes(6)&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
  if(win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j];
- if(stanceRules){const attack=attackValue(s.players[attacker],pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);if(pilotIds(s,attacker).includes('inma'))s.players[attacker].inmaCount=0;}return settle(s,a,b);}
+ if(stanceRules){const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}return settle(s,a,b);}
  const speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
- s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s.players[attacker],pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
+ s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s,attacker,pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
 }
 export function finishDuel(state,extra){
  if(state.phase!=='extra')throw Error('wrong_phase');
  const s=battleClone(state),{a,b,attacker,defender,attack,defense,required}=s.pending,impact=candidateImpact(attack,defense,extra,required);
  s.events.push({kind:'extra-roll',id:attacker,faces:[...extra],attack,defense,...impact});
- if(impact.damage>0){dealOpponentDamage(s,attacker,defender,impact.damage,'attack',pilotOrder(s,a,b));if(pilotIds(s,attacker).includes('inma'))s.players[attacker].inmaCount=0;}
+ if(impact.damage>0){dealOpponentDamage(s,attacker,defender,impact.damage,'attack',pilotOrder(s,a,b));spendInma(s,attacker);}
  if(impact.reflection>0)harm(s,attacker,impact.reflection,'reflection');
  return settle(s,a,b);
 }
@@ -157,5 +159,5 @@ export function beginStanceDuel(state,target,rawTurn,rawTarget){
 
 // Deterministic no-critical attack preview for CPU planning; never rolls dice.
 export function stanceAttackPreview(state,id,stance){
- const s=declareStance(state,id,stance),p=s.players[id];return [1,2,3].map(n=>attackValue(p,pilotIds(s,id),Array(n).fill(2),true));
+ const s=declareStance(state,id,stance),p=s.players[id];return [1,2,3].map(n=>attackValue(s,id,pilotIds(s,id),Array(n).fill(2),true));
 }
