@@ -4,7 +4,7 @@ import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
 import {livePredictionAdmission} from './fumblez-battleroyal/prediction.mjs';
-import {legacyAuditEnabled,legacyAuditRead} from './fumblez-battleroyal/legacy-migration-audit.mjs';
+import {legacySettlementStatus} from './fumblez-battleroyal/legacy-migration-audit.mjs';
 import {retryPendingPredictions} from './fumblez-battleroyal/prediction.mjs';
 import {nextBattleRoyalDue,advanceDueBattleRoyal,BR_BROADCAST_KEY,matchKey as brMatchKey} from './fumblez-battleroyal/pvp-service.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
@@ -113,7 +113,7 @@ const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
-    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore});}
+    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore,...(fumblezLegacyClosing(this.env)?{legacyFumblezSettled:(await this.ctx.storage.transaction(tx=>legacySettlementStatus(tx))).ready}:{})});}
     if(request.method==='GET'&&path==='/arena-notice-socket'){
       if(!arenaEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
       const session=readSession(request),guest=rearGuestToken(request),now=Date.now();
@@ -181,16 +181,6 @@ export class FriendRoom extends DurableObject {
         if(error)return json({error},error==='watch_capacity'?429:error==='mission_locked'?403:404);
         return new Response(null,{status:101,webSocket:client});
       });
-    }
-    if(request.method==="POST"&&path==="/battleroyal-migration-audit"){
-      if(!legacyAuditEnabled(this.env))return json({error:'not_found'},404);
-      const session=readSession(request);if(!session)return json({error:'forbidden'},403);
-      const input=await smallBody(request,128);if(!input||Object.keys(input).length!==0)return json({error:'invalid_input'},400);
-      const result=await this.ctx.blockConcurrencyWhile(()=>this.ctx.storage.transaction(async tx=>{
-        const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,Date.now(),false);
-        return legacyAuditRead(tx,PLAYER_KEY,actor,this.env,fumblezRulesVersion(this.env));
-      }));
-      return json(result.body,result.status);
     }
     if(request.method==="POST"&&path==="/battleroyal-api"){
       if(this.env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
@@ -700,17 +690,6 @@ export default {
       if(file==='online.html'){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
       return new Response(asset.body,{status:asset.status,headers});
     }
-    if(path==='/battleroyal-migration-audit'){
-      if(!legacyAuditEnabled(env))return json({error:'not_found'},404);
-      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
-      const session=readSession(request);if(!session)return json({error:'forbidden'},403);
-      try{
-        const input=await smallBody(request,128);if(!input||Object.keys(input).length!==0)return json({error:'invalid_input'},400);
-        const ip=request.headers.get('CF-Connecting-IP')||'unknown';
-        if(!(await env.ATTEMPT_LIMIT.limit({key:'br-audit:'+ip})).success)return json({error:'rate_limit'},429);
-        return await env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/battleroyal-migration-audit',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'__Host-zaamd-player='+session},body:'{}'});
-      }catch{return json({error:'unavailable'},503);}
-    }
     if(path==='/battleroyal-api'){
       if(env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
       if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
@@ -1026,7 +1005,7 @@ export default {
     if((request.method==="GET"||request.method==="HEAD")&&(path==="/"||path==="/health")){
       if(request.method==="HEAD")return new Response(null,{headers:{"Cache-Control":"no-store"}});
       if(path==="/")return json({service:"zaamd-friend",status:"ready",matchmaking:true,connectionTest:true});
-      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,accountApi:ready&&result.accountApi===true,ownerBalanceCorrection:result.ownerBalanceCorrection,ownerKingRestore:result.ownerKingRestore,matchmaking:true,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
+      try{const check=await env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1")).fetch("https://internal/health");const result=await check.json();const ready=check.ok&&result.roomBackend==="ready"&&result.release===RELEASE;return json({service:"zaamd-friend",status:ready?"ready":"unavailable",roomBackend:ready?"ready":"unavailable",release:typeof result.release==="string"?result.release:null,accountApi:ready&&result.accountApi===true,ownerBalanceCorrection:result.ownerBalanceCorrection,ownerKingRestore:result.ownerKingRestore,...(fumblezLegacyClosing(env)?{legacyFumblezSettled:ready&&result.legacyFumblezSettled===true}:{}),matchmaking:true,connectionTest:true},ready?200:503)}catch{return json({status:"unavailable"},503)}
     }
     const action=path.startsWith("/test-api/")?path.slice(10):"";
     if(request.method!=="POST"||!routes.includes(action))return json({error:"not_found"},404);

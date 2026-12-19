@@ -9,7 +9,7 @@ const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.j
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 config.assets={directory:'/tmp/br-worker-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
-config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',BR_LEGACY_AUDIT_ENABLED:'1',BR_LEGACY_OWNER_ID:'00000000000000000000000000000001',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
+config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
@@ -43,9 +43,6 @@ export class FriendRoom extends BaseRoom {
     return Response.json({ok:true});
    });
   }
-  if(new URL(request.url).pathname==='/__br-audit-fixture'){
-   return this.ctx.storage.transaction(async tx=>{const players=await tx.get(PLAYER_KEY),p=players.find(p=>p.name==='Zar1.');if(!p)throw Error('missing audit fixture');p.id='00000000000000000000000000000001';p.ownedFumblezCards=['kur'];p.chips=17;await tx.put(PLAYER_KEY,players);return Response.json({ok:true});});
-  }
   if(new URL(request.url).pathname==='/__br-fixture'){
    return this.ctx.blockConcurrencyWhile(async()=>{
     await this.ctx.storage.transaction(async tx=>{
@@ -64,8 +61,6 @@ export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
  if(path==='/__br-prediction-test')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-prediction-test',{method:'POST',headers:{'Content-Type':'application/json',Cookie:request.headers.get('Cookie')??''},body:await request.text()});
  if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
- if(path==='/__br-audit-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-audit-fixture',{method:'POST'});
- if(path==='/__br-audit-disabled')return worker.fetch(new Request(new URL('/battleroyal-migration-audit',request.url),request),{...env,BR_LEGACY_AUDIT_ENABLED:'0'});
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url)),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}
  if(path==='/__br-old-cutover')return worker.fetch(new Request(new URL('/fumblez?guide=party',request.url)),{...env,FUMBLEZ_RELEASE_ENABLED:'0',BATTLEROYAL_HOME_ENABLED:'1'});
@@ -149,17 +144,10 @@ try{
  const shown=await afterWindow(hidden[turnIndex]);for(const v of shown){assert.equal(v.match.window.kind,'target-showcase');assert.equal(v.match.window.target,target);}
  const stance=await afterWindow(shown[0]);for(const v of stance){assert.equal(v.match.window.kind,'stance-turn');assert.equal(v.match.window.options.stance?.length??0,v.self===turn?3:0);}
  console.log('BattleRoyal real local Worker: six separate human sessions, immediate matching, identical ring, private target submission and sequential stance ownership passed.');
- const owner=await register('Zar1.');await good(post('/__br-audit-fixture',{}));
- const route='/battleroyal-migration-audit';
- assert.equal((await post('/__br-audit-disabled',{},owner)).status,404);
- assert.equal((await post(route,{},owner,'https://wrong.invalid')).status,403);
- assert.equal((await post(route,{},owner,base,'text/plain')).status,403);
- assert.equal((await post(route,{},a)).status,403);
- assert.equal((await post(route,{})).status,403);
- assert.equal((await post(route,{id:'other'},owner)).status,400);
- const audit=await good(post(route,{},owner));assert.equal(audit.body.owner.estimate,50);assert.equal(audit.body.otherPaidAccounts,0);assert.equal(audit.body.issueCount,0);assert.equal(audit.body.complete,true);assert.equal(audit.body.settlement.ready,true);
- assert.equal((await good(post('/account-api/profile',{},owner))).body.player.chips,17);
- console.log('BattleRoyal migration audit: real local authenticated owner-only read, invalid requests rejected, no balance changes.');
+ const status=await fetch(base+'/health');assert.equal(status.status,200);assert.equal((await status.json()).legacyFumblezSettled,true);
+ assert.equal((await post('/battleroyal-migration-audit',{},a)).status,404);
+ assert.equal((await post('/battleroyal-migration-refund',{},a)).status,404);
+ console.log('BattleRoyal cutover: settlement readiness only; no audit or refund route.');
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
