@@ -1,5 +1,5 @@
 // The native selects remain the internal draft values, not a visible picker.
-export function mountCardPicker({cards,artNode,owned=()=>[],preview=false}){
+export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false}){
  const dialog=document.createElement('dialog');dialog.className='br-card-picker';dialog.setAttribute('aria-label','カードを選ぶ');document.body.append(dialog);
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;};
  const button=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b;};
@@ -15,29 +15,31 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false}){
  const status=(k,c)=>k==='pilot'&&c.chipPrice&&!owned().includes(c.id)?(preview?'限定カード':'未所持・'+c.chipPrice+' CHIP'):'';
  const art=(k,c,form=1)=>artNode(k==='machine'?{machine:c.name,form}:{pilot:c.id},k);
  function refresh(){
+  for(const o of selects.pilot.options){const c=get('pilot',o.value);o.disabled=!preview&&!!c?.chipPrice&&!owned().includes(c.id);}
+  if(selects.pilot.selectedOptions[0]?.disabled&&!selects.pilot.disabled)selects.pilot.value=cards.pilots.find(c=>!c.chipPrice).id;
   for(const k of ['machine','pilot']){const select=selects[k],b=triggers[k],c=get(k,select.value);b.textContent=(c?label(c):'選ぶ')+'  ›';b.disabled=select.disabled;}
-  if(dialog.open&&kind&&selects[kind].disabled)dialog.close();
+  if(dialog.open&&kind&&kind!=='shop'&&selects[kind].disabled)dialog.close();
  }
  const observer=new MutationObserver(refresh);for(const s of Object.values(selects))observer.observe(s,{attributes:true,attributeFilter:['disabled']});
  function shell(title){dialog.replaceChildren();const head=el('div',null,'br-picker-head');head.append(el('h2',title),button('閉じる',()=>dialog.close()));dialog.append(head);}
  function list(){
-  shell(kind==='machine'?'機体を選ぼう！':'パイロットを選ぼう！');
-  const grid=el('div',null,'br-picker-grid');const values=kind==='machine'?cards.machines:cards.pilots;
+  shell(kind==='shop'?'SHOP｜カード交換':kind==='machine'?'機体を選ぼう！':'パイロットを選ぼう！');
+  const grid=el('div',null,'br-picker-grid');const k=kind==='shop'?'pilot':kind;const values=k==='machine'?cards.machines:cards.pilots.filter(c=>kind==='shop'?c.chipPrice&&!owned().includes(c.id):preview||!c.chipPrice||owned().includes(c.id));if(kind==='shop'){dialog.append(el('p','残高 '+balance()+' CHIP'));if(!values.length)dialog.append(el('p','交換できるカードはありません。'));}
   for(const c of values){
-   const id=c.id??c.name,b=button('',()=>{scroll=grid.scrollTop;chosen=id;detail();});b.className='br-picker-card';b.dataset.cardId=id;b.setAttribute('aria-label',label(c));b.setAttribute('aria-pressed',String(id===selects[kind].value));
-   b.append(art(kind,c),el('strong',label(c)),el('span',summary(kind,c),'br-card-summary'));
-   const badge=status(kind,c);if(badge)b.append(el('small',badge,'br-card-lock'));grid.append(b);
+   const id=c.id??c.name,b=button('',()=>{scroll=grid.scrollTop;chosen=id;detail();});b.className='br-picker-card';b.dataset.cardId=id;b.setAttribute('aria-label',label(c));b.setAttribute('aria-pressed',String(id===selects[k]?.value));
+   b.append(art(k,c),el('strong',label(c)),el('span',summary(k,c),'br-card-summary'));
+   const badge=status(k,c);if(badge)b.append(el('small',badge,'br-card-lock'));grid.append(b);
   }
   dialog.append(grid);grid.scrollTop=scroll;
  }
  function detail(){
-  const c=get(kind,chosen);if(!c)return; shell(label(c));
-  const body=el('div',null,'br-picker-detail');body.append(art(kind,c),el('p',summary(kind,c)));
+  const k=kind==='shop'?'pilot':kind,c=get(k,chosen);if(!c)return; shell(label(c));
+  const body=el('div',null,'br-picker-detail');body.append(art(k,c),el('p',summary(k,c)));
   if(kind==='machine'&&c.name==='騎'){const forms=el('div',null,'br-picker-forms');for(let i=0;i<cards.knightForms.length;i++){const f=cards.knightForms[i],cell=el('div');cell.append(art(kind,c,i+1),el('strong',f.name),el('small','攻撃 '+f.attack.join(' / ')));forms.append(cell);}body.append(forms);}
   const badge=status(kind,c);if(badge)body.append(el('p',badge+'（カード選択だけではCHIPを消費しません）','br-card-lock'));
-  const footer=el('div',null,'br-picker-footer');footer.append(button('一覧に戻る',list),button('このカードを選ぶ',()=>{const s=selects[kind];if(s.disabled){dialog.close();return;}s.value=chosen;s.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();refresh();}));dialog.append(body,footer);
+  const footer=el('div',null,'br-picker-footer');if(kind==='shop'){const msg=el('p',''),buy=button(c.chipPrice+' CHIPで交換',async()=>{if(!canExchange()||balance()<c.chipPrice||owned().includes(c.id))return;buy.disabled=true;try{if(await onExchange(c.id)){list();return;}msg.textContent='交換できませんでした。';}finally{buy.disabled=!canExchange()||balance()<c.chipPrice;}});buy.disabled=!canExchange()||balance()<c.chipPrice;footer.append(button('一覧に戻る',list),buy);dialog.append(body,msg,footer);return;}footer.append(button('一覧に戻る',list),button('このカードを選ぶ',()=>{const s=selects[kind];if(s.disabled){dialog.close();return;}s.value=chosen;s.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();refresh();}));dialog.append(body,footer);
  }
  function open(k){if(selects[k].disabled)return;kind=k;scroll=0;list();dialog.showModal();}
- dialog.addEventListener('close',()=>{if(kind)triggers[kind].focus({preventScroll:true});});
- refresh();return {refresh};
+ dialog.addEventListener('close',()=>{if(kind&&triggers[kind])triggers[kind].focus({preventScroll:true});});
+ if(!preview){const shop=button('SHOP｜カード交換',()=>{kind='shop';scroll=0;list();dialog.showModal();});shop.id='openShop';shop.className='guide-launch';document.getElementById('openGuide').after(shop);}refresh();return {refresh};
 }
