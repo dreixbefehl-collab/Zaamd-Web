@@ -16,7 +16,7 @@ export function practiceLessons(p,stage,me='me'){
   const out=[basics];
   if(w.kind==='stance-target')out.push(lesson('stance-target','相手の態勢を見て選ぼう！','今度はあなたが攻撃を受ける側。相手が選んだ態勢を見てから、あなたの機体の態勢を選ぼう。'));
   out.push(lesson('stance-turn','攻撃モードとDFモード','攻撃モードは通常の攻撃値で戦う。DFモードは機体カードを横向きにして、攻撃値を50下げる代わりに、相手の攻撃をDFの数値ぶん減らせるよ。'));
-  if(w.options.stance.includes('sp'))out.push(lesson('sp-mode','SPモードで攻撃値アップ！','機体カードを逆さにすると、SP×50が攻撃値に加わる。'+(mine?'あなたのSPは'+mine.sp+'なので、攻撃値＋'+mine.sp*50+'！':'')+' この戦闘が終わると自分のパイロットカードが裏返り、'+(n===2?'以後':'復帰するまで')+'パイロット能力とSPモードは使えなくなるよ。'));
+  if(w.options.stance.includes('sp'))out.push(lesson('sp-mode','SPモードで攻撃値アップ！','機体カードを逆さにすると、SP×50が攻撃値に加わる。'+(mine?'あなたのSPは'+mine.sp+'なので、攻撃値＋'+mine.sp*50+'！':'')+' 攻撃値の上限は650。この戦闘が終わると自分のパイロットカードが裏返り、'+(n===2?'以後':'復帰するまで')+'パイロット能力とSPモードは使えなくなるよ。'));
   return out;
  }
  if((w.kind==='form-turn'||w.kind==='form-target'||w.kind==='form')&&own('form'))return [lesson('form-turn','騎の変形を選ぼう！','騎は青いブルの能力が有効なときに変形できる。壱式はダイス3個、弐式は1個、参式は2個の基本攻撃値が一番高い。ボタンの攻撃値を見て形態を選ぼう。')];
@@ -27,14 +27,14 @@ export function practiceLessons(p,stage,me='me'){
  ];
  if(w.kind==='relocate'&&own('move')){
   const ko=p.events?.find(e=>e.kind==='ko'),victim=label(ko?.victim);
-  return [lesson('relocate','撃破した相手をスキルハント！','あなたが倒した'+victim+'を右隣に移すか選べるよ。「SKILL HUNT」をタップすると'+victim+'があなたの右隣に復帰して、'+victim+'のパイロット能力も使える。「そのまま」なら位置は変わらないよ。')];
+  return [lesson('relocate','撃破した相手をスキルハント！','あなたが倒した'+victim+'を右隣に移すか選べるよ。「SKILL HUNT」をタップすると'+victim+'があなたの右隣に移動して、'+victim+'のパイロット能力も使える。「そのまま」なら位置は変わらないよ。')];
  }
  if(w.kind==='skill-hunt-showcase'&&w.showcase){
   const {killer,victim}=w.showcase;
   return [lesson('hunt-confirmed','スキルハントの効果','スキルハントされた'+label(victim)+'のパイロットカードが横向きになった。'+label(killer)+'は自分とそのパイロット、両方の能力を使えるよ。どちらかが撃破されるとハントは解除される。')];
  }
  if(w.kind!=='result')return [];
- const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');if(!roll)return [];
+ const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');if(!roll||![roll.turn,roll.target].includes(me))return [];
  if(stage==='normal'){
   const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),one=a.includes(1)||b.includes(1),out=[];
   const winner=roll.winner??null,win=winner?label(winner):null;
