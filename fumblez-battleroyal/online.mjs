@@ -97,7 +97,7 @@ function showMenu(){
 function render(){
  if(menu)return;const s=current();if(!s?.match)return;
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
- if(key!==viewKey){viewKey=key;view=createBattleView({playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',onChoose:enqueueChoice,onNext:nextMatch});}
+ if(key!==viewKey){viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=createBattleView({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
  view.render(s.match,r);
  if(activeMode==='spectate'){
@@ -142,7 +142,7 @@ function draft(){
  const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('先にパイロットを交換してください。');return d;
 }
 async function perform(fn){
- if(working)return false;working=true;syncMenu();
+ if(working)return false;working=true;syncMenu();if(activeMode==='spectate'){for(const id of ['spectatorNice','spectatorReceipt'])if($(id))$(id).disabled=true;}
  try{const r=await fn();if(r?.ok)$('setupError').textContent='';return r;}
  finally{working=false;syncMenu();if(!broadcastId&&pvpState?.kind==='match'&&activeMode!=='pvp')showBattle('pvp');else render();}
 }

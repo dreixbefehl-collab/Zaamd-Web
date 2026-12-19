@@ -48,6 +48,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
    assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
    const receipt=page.locator('#spectatorReceipt');
+    await receipt.evaluate(e=>{window.__brReceiptNode=e;});
    const receiptResponse=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read');
    await receipt.tap();const receiptResult=await receiptResponse;assert.equal(receiptResult.status(),200,await receiptResult.text());
    await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
@@ -70,11 +71,14 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
     assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高 45 CHIP/);
     await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
     predictionTestActive=false;
-    await receipt.tap();await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
+    const reread=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='read');
+     await receipt.tap();const confirmed=await reread;assert.equal(confirmed.status(),200,await confirmed.text());assert.equal((await confirmed.json()).receipt.stake.amount,5);
+     await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
     assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
     await page.locator('#closeSpectatorReceipt').tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'detached'});
    }
-   const nice=page.locator('#spectatorNice');
+   assert.equal(await receipt.evaluate(e=>e===window.__brReceiptNode),true,'spectator receipt button must survive phase updates');
+    const nice=page.locator('#spectatorNice');
    if(await nice.isEnabled()){
     const response=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
     await nice.tap();assert.equal((await response).status(),200);

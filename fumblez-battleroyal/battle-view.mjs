@@ -2,7 +2,7 @@
 import {resultStage,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,openingDuration} from './play.mjs';
 import {neighbours} from './core.mjs';
 import {seatPositions,diceLayout} from './layout.mjs';
-export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,onChoose=()=>{},onNext=()=>{}}){
+export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[]}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const displayName=id=>id===playerId?'YOU':String(playerName(id)??'PLAYER').slice(0,8);
@@ -88,7 +88,7 @@ function render(p,run){
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
  lastKey=key;
  $('ring').replaceChildren();$('ring').classList.toggle('opening-ring',w?.kind==='opening');$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));let pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');if(f.hunted&&!f.spUsed){const slot=node('span',undefined,'hunted-pilot');slot.setAttribute('aria-label','HUNTされたパイロット');slot.append(pilot);pilot=slot;}if(activated.has(id)&&!f.spUsed)pilot.classList.add('pilot-activated');pair.append(machine,pilot);if(f.pilot==='inma'&&!f.spUsed){const count=node('span',String(f.inmaCount??0)+'/6','inma-counter');count.setAttribute('aria-label','INMA カウント '+(f.inmaCount??0));pair.append(count);}if(w?.kind==='opening'){const index=w.showcase.order.indexOf(id),elapsed=Math.max(0,openingDuration(board.ring.length)-(w.deadline-clock()));button.dataset.entryOrder=String(index+1);button.classList.add('opening-fighter');button.style.setProperty('--entry-delay',(index*ENTRY_STEP_MS-elapsed)+'ms');button.style.setProperty('--entry-drop',ENTRY_DROP_MS+'ms');}button.append(pair,profileLabel(id));button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
- $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
+ $('duel').replaceChildren();$('duel').className='';for(const child of [...$('choices').children])if(!preserveChoiceIds.includes(child.id))child.remove();$('result').textContent='';
  if(result){
   const rolling=stage==='rolling';
   $('status').textContent=stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(activated.size?'・能力発動':''):'ダイス対決';
