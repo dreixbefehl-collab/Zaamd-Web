@@ -63,13 +63,14 @@ export const PREDICTION_PENDING_KEY='br:v1:prediction-pending';
 const RETRY_AT_KEY='br:v1:prediction-retry-at';
 async function addPending(tx,id){const ids=await tx.get(PREDICTION_PENDING_KEY)??[];if(!ids.includes(id))await tx.put(PREDICTION_PENDING_KEY,[...ids,id]);}
 export async function commitPredictionStake(tx,playerKey,actorId,broadcastId,input,now,{admissionOpen=false}={}){
- if(!admissionOpen||!valid(actorId)||!valid(broadcastId))return fail('closed');
+ if((admissionOpen!==true&&typeof admissionOpen!=='function')||!valid(actorId)||!valid(broadcastId)||!integer(now))return fail('closed');
  const reservation=await tx.get('br:v1:broadcast'),slot=await tx.get(ARENA_SLOT_KEY);
  if(reservation?.id!==broadcastId||!valid(reservation.matchId)||slot?.kind!=='BATTLEROYAL'||slot.id!==broadcastId)return fail('closed');
  const key='br:v1:match:'+reservation.matchId,m=await tx.get(key);
  if(m?.id!==reservation.matchId||m.broadcastId!==broadcastId||m.finishedAt!==null||!m.state?.window||m.state.battle.winner)return fail('closed');
  const players=await tx.get(playerKey)??[],actor=players.find(p=>p.id===actorId);
  if(!actor)return fail('forbidden');
+ if(typeof admissionOpen==='function'&&admissionOpen({match:m,actor,now,slot})!==true)return fail('closed');
  const ledger=await tx.get(predictionKey(broadcastId))??newPrediction(broadcastId,m.state.battle.ring);
  const r=placePrediction(ledger,actor,input,now,{active:true});
  if(!r.ok)return r;
@@ -154,4 +155,15 @@ export async function predictionReadRequest(tx,actor,input,now){
   if(m?.broadcastId!==input.id||m.finishedAt!==null||!m.state?.window||m.state.battle.winner)return bad(404,'broadcast_unavailable');
  }
  return {status:200,body:{id:input.id,receipt:predictionReceipt(ledger,actor,now)}};
+}
+
+// Server-only admission policy; unavailable until the final timing policy is
+// installed by the trusted Worker. Never accept the policy from request JSON.
+export async function predictionStakeRequest(tx,playerKey,actor,input,now,admission){
+ const bad=(status,error)=>({status,body:{error}});
+ if(typeof admission!=='function'||input?.mode!=='stake'||Object.keys(input).sort().join(',')!=='amount,id,mode,seat'||!valid(input.id))return bad(400,'invalid_input');
+ if(!valid(actor?.id))return bad(403,'forbidden');
+ const r=await commitPredictionStake(tx,playerKey,actor.id,input.id,{seat:input.seat,amount:input.amount},now,{admissionOpen:admission});
+ if(!r.ok)return bad(r.error==='invalid_input'?400:r.error==='forbidden'?403:409,r.error);
+ return {status:200,body:{id:input.id,receipt:r.receipt}};
 }
