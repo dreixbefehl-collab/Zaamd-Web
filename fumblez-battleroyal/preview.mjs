@@ -22,7 +22,7 @@ async function loadArt(){
    if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
    art.set(name,'./cards/'+actual);
   }
-  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
+  $('assetStatus').textContent='カード画像28枚読み込み完了';setGuideArt(art);updateSetup();return;
  }
  const response=await fetch('./battleroyal-cards.zip');if(!response.ok)throw Error('archive');const bytes=await response.arrayBuffer();const v=new DataView(bytes);let off=0;
  while(off+30<=v.byteLength&&v.getUint32(off,true)===0x04034b50){
@@ -35,7 +35,7 @@ async function loadArt(){
   if(blob.size!==size)throw Error('size');
   art.set(name,URL.createObjectURL(new Blob([blob],{type:name.endsWith('.png')?'image/png':'image/jpeg'})));
  }
- if(art.size!==28)throw Error('asset count');$('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();
+ if(art.size!==28)throw Error('asset count');$('assetStatus').textContent='カード画像28枚読み込み完了';setGuideArt(art);updateSetup();
 }
 function fillSelect(id,values,format){for(const x of values){const o=node('option',format(x));o.value=x.id??x.name;$(id).append(o);}}
 fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x=>x.name+(x.grade==='normal'?'':' / '+x.grade));
