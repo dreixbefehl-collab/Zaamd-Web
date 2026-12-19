@@ -9,7 +9,17 @@ export const cpuArenaAcceptsNew=env=>cpuArenaEnabled(env)&&arenaAcceptsNew(env)&
 
 // Fumblez remains disabled until the integrated Worker and site are ready.
 export const fumblezEnabled=env=>expectEnabled(env)&&env.FUMBLEZ_RELEASE_ENABLED==='1';
-export const fumblezAcceptsNew=env=>fumblezEnabled(env)&&arenaAcceptsNew(env)&&env.FUMBLEZ_PAUSE_NEW!=='1';
+export const fumblezLegacyClosing=env=>env.FUMBLEZ_LEGACY_CLOSING==='1';
+export const fumblezAcceptsNew=env=>fumblezEnabled(env)&&arenaAcceptsNew(env)&&env.FUMBLEZ_PAUSE_NEW!=='1'&&!fumblezLegacyClosing(env);
+// Allow existing runs to finish and existing arena stakes to settle. Do not
+// start a new run, arena entry, or ownership exchange during the cutover.
+export function legacyFumblezModeAllowed(env,action,mode){
+ if(!fumblezLegacyClosing(env))return true;
+ if(action==='fumblez-shop')return mode==='read';
+ if(action==='fumblez-streak')return ['read','ranking','finish','end','checkpoint'].includes(mode);
+ if(action==='fumblez-entry')return ['read','disable'].includes(mode);
+ return true;
+}
 
 export const fumblezExpansionEnabled=env=>fumblezEnabled(env)&&env.FUMBLEZ_EXPANSION_ENABLED==='1';
 

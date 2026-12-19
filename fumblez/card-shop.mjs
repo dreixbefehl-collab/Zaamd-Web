@@ -6,11 +6,12 @@ export const CARD_PRICE=100;
 export const cardPrice=rulesVersion=>rulesVersion>=13?50:CARD_PRICE;
 export function cardWallet(player,{patches=false,rulesVersion=5}={}){return {chips:chipFields(player??{}).chips,expect:expectBalance(player),owned:ownedCards(player),price:cardPrice(rulesVersion),...(rulesVersion>=13?{expectPrice:expectPrice(cardPrice(rulesVersion)),patchExpectPrice:expectPrice(PATCH_PRICE)}:{}),...(patches?{patches:Object.fromEntries(patchIds(rulesVersion).map(id=>[id,ownedPatches(player)[id]])),patchPrice:PATCH_PRICE,freePatches:freePatchesRemaining(player)}:{})};}
 // Call only inside the account storage transaction, never using client balance.
-export async function cardShopRequest(tx,playerKey,players,actor,input,{patches=false,rulesVersion=5}={}){
+export async function cardShopRequest(tx,playerKey,players,actor,input,{patches=false,rulesVersion=5,closing=false}={}){
  const fail=(status,error)=>({status,body:{error}}),ok=p=>({status:200,body:cardWallet(p,{patches,rulesVersion})});
  if(!actor)return fail(403,'forbidden');
  const player=players.find(p=>p.id===actor.id);if(!player)return fail(403,'forbidden');
  if(!input||!['read','exchange',...(patches?['patch-exchange']:[])].includes(input.mode))return fail(400,'invalid_input');
+ if(closing&&input.mode!=='read')return fail(409,'legacy_closing');
  if(rulesVersion>=13&&input.mode!=='read'&&input.clientRulesVersion!==rulesVersion)return fail(409,'upgrade_required');
  const keys=input.mode==='read'?['action','mode']:input.mode==='patch-exchange'?['action','mode','card','expectedCount','free']:['action','mode','card'];
  if(Object.hasOwn(input,'clientRulesVersion')&&input.mode!=='read')keys.push('clientRulesVersion');

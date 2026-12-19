@@ -1,4 +1,4 @@
-import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezPatchesEnabled,fumblezCpuCustomizationEnabled,fumblezRulesVersion} from './arena-release.mjs';
+import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezLegacyClosing,legacyFumblezModeAllowed,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezPatchesEnabled,fumblezCpuCustomizationEnabled,fumblezRulesVersion} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
@@ -218,6 +218,7 @@ export class FriendRoom extends DurableObject {
         if(!arenaEnabled(this.env))return json({error:'not_found'},404);
         if(!input.input||!['current','intro','stake','receipt','ranking','cpu-entry','fumblez-entry','fumblez-view','fumblez-nice','fumblez-skip','fumblez-streak','fumblez-shop'].includes(input.input.action))return json({error:'invalid_input'},400);
         const action=input.input.action;
+        if(!legacyFumblezModeAllowed(this.env,action,input.input.mode))return json({error:'legacy_closing'},409);
         if(action==='fumblez-shop'){
           if(!fumblezExpansionEnabled(this.env))return json({error:'not_found'},404);
           if(!session)return json({error:'forbidden'},403);
@@ -225,7 +226,7 @@ export class FriendRoom extends DurableObject {
             const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false);
             if(!actor)return {status:403,body:{error:'forbidden'}};
             if(['exchange','patch-exchange'].includes(input.input.mode)){const {cap}=await readArenaPressure(tx,now);if(cap===0)return {status:429,body:{error:'arena_protection'}};}
-            return cardShopRequest(tx,PLAYER_KEY,players,actor,input.input,{patches:fumblezPatchesEnabled(this.env),rulesVersion:fumblezRulesVersion(this.env)});
+            return cardShopRequest(tx,PLAYER_KEY,players,actor,input.input,{patches:fumblezPatchesEnabled(this.env),rulesVersion:fumblezRulesVersion(this.env),closing:fumblezLegacyClosing(this.env)});
           });
           return json(result.body,result.status);
         }
