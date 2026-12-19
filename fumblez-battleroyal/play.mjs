@@ -79,7 +79,8 @@ function openWindow(g,kind,now,rng){
    else fixed[id][field]=false;
   }
  }
- g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+(Object.keys(options).some(id=>!b.players[id].cpu)?SELECTION_MS:CPU_SELECTION_MS)};
+ const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human?500:0;
+ g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,attentionMs,deadline:now+attentionMs+(human?SELECTION_MS:CPU_SELECTION_MS)};
 }
 function openShowcase(g,kind,now,duration,showcase){
  g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};
@@ -113,7 +114,7 @@ export function createMatch(entries,cards,now,rng=Math.random,{opening=false}={}
 }
 export function choose(g,id,windowId,field,value,now){
  const w=g.window,p=g.battle.players[id];
- if(!w||w.id!==windowId||!p||p.cpu||now<w.openedAt||now>=w.deadline||!w.options[id]?.[field]?.includes(value)||Object.hasOwn(w.inputs[id]??{},field))throw Error('invalid_selection');
+ if(!w||w.id!==windowId||!p||p.cpu||now<w.openedAt+(w.attentionMs??0)||now>=w.deadline||!w.options[id]?.[field]?.includes(value)||Object.hasOwn(w.inputs[id]??{},field))throw Error('invalid_selection');
  w.inputs[id]={...w.inputs[id],[field]:value};
 }
 function choice(g,id,field,rng){
@@ -209,7 +210,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
