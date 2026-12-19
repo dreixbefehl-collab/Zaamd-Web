@@ -59,6 +59,7 @@ export function predictionReceipt(ledger,player,now){
 // account removal and finished-receipt lifecycle have been integrated.
 // Caller MUST run inside one authoritative durable-storage transaction.
 export const predictionKey=id=>'br:v1:prediction:'+id;
+export const predictionLatestKey=id=>'br:v1:prediction-latest:'+id;
 export const PREDICTION_PENDING_KEY='br:v1:prediction-pending';
 const RETRY_AT_KEY='br:v1:prediction-retry-at';
 async function addPending(tx,id){const ids=await tx.get(PREDICTION_PENDING_KEY)??[];if(!ids.includes(id))await tx.put(PREDICTION_PENDING_KEY,[...ids,id]);}
@@ -81,6 +82,7 @@ export async function commitPredictionStake(tx,playerKey,actorId,broadcastId,inp
  m.state.social=notice.state;
  await tx.put(playerKey,players.map(p=>p.id===actorId?r.player:p));
  await tx.put(predictionKey(broadcastId),r.ledger);
+ await tx.put(predictionLatestKey(actorId),broadcastId);
  await tx.put(key,m);
  return {ok:true,receipt:predictionReceipt(r.ledger,r.player,now)};
 }
@@ -132,6 +134,7 @@ export async function retryPendingPredictions(tx,playerKey,now){
 // The sole live broadcast and pending index cover all unresolved liabilities.
 export async function markDeletedPredictionAccount(tx,id){
  if(!valid(id))return;
+ if(await tx.get(predictionLatestKey(id))!==undefined)await tx.delete(predictionLatestKey(id));
  const active=await tx.get('br:v1:broadcast'),pending=await tx.get(PREDICTION_PENDING_KEY)??[];
  for(const bid of new Set([active?.id,...pending].filter(valid))){
   const key=predictionKey(bid),ledger=await tx.get(key);
@@ -144,8 +147,16 @@ export async function markDeletedPredictionAccount(tx,id){
 // Unknown IDs and other accounts' historical receipts are indistinguishable.
 export async function predictionReadRequest(tx,actor,input,now,admission=null){
  const bad=(status,error)=>({status,body:{error}});
- if(input?.mode!=='read'||Object.keys(input).sort().join(',')!=='id,mode'||!valid(input.id))return bad(400,'invalid_input');
+ if(input?.mode!=='read')return bad(400,'invalid_input');
  if(!valid(actor?.id))return bad(403,'forbidden');
+ const keys=Object.keys(input).sort().join(',');
+ if(keys==='mode'){
+  const id=await tx.get(predictionLatestKey(actor.id));
+  const ledger=valid(id)?await tx.get(predictionKey(id)):null;
+  const own=ledger&&Object.hasOwn(ledger.entries,actor.id)&&!ledger.deletedAccounts?.includes(actor.id);
+  return {status:200,body:{id:own?id:null,open:false,receipt:predictionReceipt(own?ledger:null,actor,now)}};
+ }
+ if(keys!=='id,mode'||!valid(input.id))return bad(400,'invalid_input');
  const ledger=await tx.get(predictionKey(input.id));
  const own=ledger&&Object.hasOwn(ledger.entries,actor.id)&&!ledger.deletedAccounts?.includes(actor.id);
  let open=false;
