@@ -47,7 +47,7 @@ function optionTable(g,kind){
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
-export const FORM_SHOWCASE_MS=1000;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_IMPACT_MS=1500;
 export function resultDuration(events){
  return RESULT_ROLL_MS+RESULT_NORMAL_MS+RESULT_IMPACT_MS;
@@ -74,6 +74,9 @@ function openWindow(g,kind,now,rng){
   }
  }
  g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+SELECTION_MS};
+}
+function openShowcase(g,kind,now,duration,showcase){
+ g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};
 }
 function openTarget(g,now,rng){
  if(g.battle.ring.length===2){g.target=neighbours(g.battle.ring,g.battle.turn).left;openWindow(g,'stance-turn',now,rng);}
@@ -119,15 +122,17 @@ export function tickMatch(g,now,rng=Math.random){
   return true;
  }
  if(kind==='transform'){openTarget(g,now,rng);return true;}
- if(kind==='target'){g.target=choice(g,b.turn,'target',rng);openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='target'){g.target=choice(g,b.turn,'target',rng);openShowcase(g,'target-showcase',now,TARGET_SHOWCASE_MS,{id:g.target,side:'target'});return true;}
+ if(kind==='target-showcase'){openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='stance-showcase'){openWindow(g,g.window.showcase.side==='turn'?'stance-target':'duel',now,rng);return true;}
  if(kind==='relocate'){g.battle=relocate(b,choice(g,b.pending.killer,'move',rng));openTurn(g,now,rng);return true;}
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
   if(!g.target)g.target=choice(g,b.turn,'target',rng);const stance=choice(g,b.turn,'stance',rng);
-  g.battle=declareStance(b,b.turn,stance);openWindow(g,'stance-target',now,rng);return true;
+  g.battle=declareStance(b,b.turn,stance);openShowcase(g,'stance-showcase',now,STANCE_SHOWCASE_MS,{id:b.turn,stance,side:'turn'});return true;
  }
  if(kind==='stance-target'){
-  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openWindow(g,'duel',now,rng);return true;
+  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openShowcase(g,'stance-showcase',now,STANCE_SHOWCASE_MS,{id:g.target,stance,side:'target'});return true;
  }
  const target=g.target,a=choice(g,b.turn,'dice',rng),d=choice(g,target,'dice',rng);
  return resolveRoll(g,target,a,d,now,rng);
@@ -153,7 +158,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(w.options[id]??{}),submitted:copyPlay(w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(w.options[id]??{}),submitted:copyPlay(w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}

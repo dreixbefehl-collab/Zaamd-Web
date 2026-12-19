@@ -1,5 +1,5 @@
 // Shared battle renderer. Consumes public snapshots only; local/remote controllers own all decisions.
-import {resultStage,FORM_SHOWCASE_MS} from './play.mjs';
+import {resultStage,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS} from './play.mjs';
 import {neighbours} from './core.mjs';
 import {seatPositions,diceLayout} from './layout.mjs';
 export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,onChoose=()=>{},onNext=()=>{}}){
@@ -39,11 +39,26 @@ function showTransformation(w,board){
  panel.style.setProperty('--form-delay',-Math.max(0,FORM_SHOWCASE_MS-(w.deadline-clock()))+'ms');
  $('ring').append(panel);
 }
+const stanceNames={attack:'攻撃',defense:'DF',sp:'SP'};
+function showStance(w,board){
+ const s=w.showcase;if(!s||!board.players[s.id])return;
+ const panel=node('div',undefined,'form-showcase stance-showcase '+(s.side==='turn'?'green':'red')),cards=node('div',undefined,'stance-showcase-cards');
+ const img=artNode(board.players[s.id],'machine');img.className='stance-showcase-card';img.alt=stanceNames[s.stance]+'モード';
+ img.style.setProperty('--stance-angle',s.stance==='defense'?'90deg':s.stance==='sp'?'180deg':'0deg');
+ cards.append(img);
+ const label=node('strong',displayName(s.id)+'：'+stanceNames[s.stance]+'モード','form-announcement');
+ if(s.stance==='sp')label.append(node('small','パイロット裏向き・能力停止','stance-pilot-note'));
+ panel.append(cards,label);
+ panel.style.setProperty('--stance-time',STANCE_SHOWCASE_MS+'ms');
+ panel.style.setProperty('--stance-delay',-Math.max(0,STANCE_SHOWCASE_MS-(w.deadline-clock()))+'ms');
+ panel.setAttribute('aria-label',displayName(s.id)+' '+stanceNames[s.stance]+'モード確定');
+ $('ring').append(panel);
+}
 function render(p,run){
  if(!p)return;const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
- $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(displayName),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
@@ -76,6 +91,14 @@ function render(p,run){
  }
  else if(w?.kind==='transform'){
   $('status').textContent='騎 '+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);
+ }
+ else if(w?.kind==='target-showcase'){
+  $('status').textContent=displayName(board.turn)+' → '+displayName(w.target)+'　攻撃対象決定！';
+  $('result').textContent=playerId===w.target?'あなたが狙われています！':'対戦相手が決定しました';
+ }
+ else if(w?.kind==='stance-showcase'){
+  $('status').textContent=displayName(w.showcase.id)+'：'+stanceNames[w.showcase.stance]+'モード確定';
+  showStance(w,board);
  }
  else if(w){
   $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';

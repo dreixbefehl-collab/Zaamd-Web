@@ -18,18 +18,24 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['target','stance-turn','stance-target','duel','form','transform','result','relocate','finished']){
+   for(const phase of ['target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','duel','form','transform','result','relocate','finished']){
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
      const entry={id:'me',machine:phase==='transform'?'騎':'将',pilot:phase==='transform'?'bull-master':'bull',counts:[3,3,3],formCounts:[3,3,3]};
      const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25);
      if(phase==='result'){
-      for(let i=0;i<(size===2?3:4);i++)advanceMatch(match,match.window.deadline,()=>.25);
+      for(let i=0;i<15&&match.window.kind!=='result';i++)advanceMatch(match,match.window.deadline,()=>.25);
       match.window.deadline=now+450;match.window.openedAt=now-650;
       // Layout-only stress fixture: long confirmed damage readout.
       const target=match.battle.ring.find(x=>x!=='me');
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'attack-result',id:'me',defender:target,attack:650,defense:150,damage:500}];
+     }else if(phase==='target-showcase'||phase.endsWith('-showcase')){
+      match.target=match.battle.ring.find(x=>x!=='me');
+      const stance=phase.split('-')[1];
+      if(phase==='target-showcase'){match.window.kind=phase;match.window.showcase={id:match.target,side:'target'};}
+      else{match.window.kind='stance-showcase';match.window.showcase={id:'me',side:'turn',stance};match.battle.players.me.stance=stance;match.battle.players.me.spUsed=stance==='sp';}
+      match.window.options={};match.window.deadline=now+750;match.window.openedAt=now-750;
      }else if(phase==='target'||phase==='stance-turn'){
       match.window.kind=phase;match.target=phase==='target'?null:match.battle.ring.find(x=>x!=='me');match.window.options={me:phase==='target'?{target:match.battle.ring.filter(x=>x!=='me')}:{stance:['attack','defense','sp']}};
      }else if(phase==='stance-target'||phase==='duel'){
@@ -46,6 +52,12 @@ try{
     await page.locator('#resume').evaluate(button=>button.click());
     await page.locator('#game').waitFor({state:'visible'});
     if(phase==='transform'){await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
+    if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
+     await page.locator('.stance-showcase-card').waitFor({state:'visible'});
+     await page.waitForFunction(()=>document.querySelector('.stance-showcase-card').naturalWidth>0);
+     const inside=await page.locator('.stance-showcase-card').evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.width>=60&&r.height>=60&&r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1;});
+     assert.ok(inside,JSON.stringify({width,height,size,phase}));assert.equal(await page.locator('#choices button').count(),0);
+    }
     if(phase==='stance-turn'||phase==='stance-target'){
      await page.waitForFunction(()=>document.querySelectorAll('#choices .stance-choice img').length===3&&[...document.querySelectorAll('#choices .stance-choice img')].every(i=>i.naturalWidth>0));
      const cards=await page.locator('#choices .stance-choice img').evaluateAll(images=>images.map(img=>{const r=img.getBoundingClientRect(),b=img.parentElement.getBoundingClientRect();return {width:r.width,height:r.height,inside:r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1};}));
