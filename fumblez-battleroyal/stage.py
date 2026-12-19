@@ -54,6 +54,11 @@ def stage(destination):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(raw)
             hashes[name] = hashlib.sha256(raw).hexdigest()
+    back = SOURCE.parent/'fumblez'/'card-back.webp'
+    raw = back.read_bytes()
+    if not (raw[:4] == b'RIFF' and raw[8:12] == b'WEBP'):
+        raise ValueError('Invalid legacy card back')
+    shutil.copyfile(back,dest/'card-back.webp')
     for name in CLIENT:
         shutil.copyfile(SOURCE/name,dest/name)
     (dest/'asset-index.json').write_text(json.dumps({'files':sorted(expected),'sha256':hashes,'paths':paths},sort_keys=True),encoding='utf-8')
