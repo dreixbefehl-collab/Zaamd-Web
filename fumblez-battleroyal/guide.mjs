@@ -20,19 +20,26 @@ export function exerciseResult(kind,choice){
  if(kind==='score')return {ok:choice===1,text:choice===1?'正解！ 2点から1点になる。':'倒されると1点減るよ。'};
  return {ok:true,text:''};
 }
+let guideArt=new Map();
+export function setGuideArt(art){guideArt=art;}
 export function mountGuide({container,openButton,onClose=()=>{}}){
  let index=0,passed=false;
+ const setup=document.getElementById('setup'),game=document.getElementById('game');
+ const closeGuide=()=>{container.hidden=true;document.body.classList.remove('in-guide');if(game?.hidden&&setup)setup.hidden=false;onClose();};
+ const card=(path,alt)=>{const n=el('img',undefined,'guide-card');n.alt=alt;const src=guideArt.get(path);if(src)n.src=src;else n.hidden=true;return n;};
+ const dice=(faces)=>{const n=el('div',undefined,'guide-dice');for(const face of faces)n.append(el('span',die(face)));return n;};
+ const pair=(label,faces,cls='')=>{const n=el('div',undefined,'guide-demo-side '+cls);n.append(el('strong',label),dice(faces));return n;};
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;if(cls)n.className=cls;return n;};
  const die=n=>['⚀','⚁','⚂','⚃','⚄','⚅'][n-1];
  function draw(){
-  const l=lessons[index];passed=!l.options;container.replaceChildren();
-  container.append(el('small',(index+1)+' / '+lessons.length),el('h2',l.title),el('p',l.text));
+  const l=lessons[index];passed=!l.options;container.replaceChildren();container.dataset.step=String(index+1);
+  const top=el('div',undefined,'guide-top');top.append(el('span','初心者ガイド'),el('strong',(index+1)+' / '+lessons.length));container.append(top,el('h2',l.title),el('p',l.text));
   const v=el('div',undefined,'guide-example');
-  if(l.kind==='machine'){v.append(el('strong','騎　HP500 / SP3 / DF150'),el('div','⚀ 250　 ⚀⚁ 300　 ⚀⚁⚂ 350'));}
-  if(l.kind==='count'){v.append(el('div','相手：⚁'),el('div','1個 ＜ 2個 ＜ 3個 ＜ 1個'));}
-  if(l.kind==='fumble'){v.append(el('div','自分：⚁ ⚅','guide-green'),el('div','相手：⚁','guide-red'),el('strong','どちらが勝つ？'));}
-  if(l.kind==='critical'){v.append(el('div',[1,1,3].map(die).join(' ')),el('strong','攻撃値は何ポイント増える？'));}
-  if(l.kind==='extra'){v.append(el('div','攻撃250 / 相手DF100'),el('div','双方：防御態勢'),el('strong','相手に与えるダメージは？'));}
+  if(l.kind==='machine'){const row=el('div',undefined,'guide-card-pair');row.append(card('machines/knight.png','機体：騎'),card('pilots/bull.png','パイロット：ブル・キル'));v.append(row,el('strong','騎　HP500 / SP3 / DF150'));const values=el('div',undefined,'guide-attack-values');for(let i=1;i<=3;i++)values.append(pair('攻撃 '+(200+50*i),Array(i).fill(2)));v.append(values);}
+  if(l.kind==='count'){const table=el('div',undefined,'guide-matchups');for(const [a,b] of [[2,1],[3,2],[1,3]]){const row=el('div',undefined,'guide-match-row');row.append(pair('勝ち',Array(a).fill(2),'guide-green'),el('strong','＞'),pair('負け',Array(b).fill(2),'guide-red'));table.append(row);}v.append(table,el('strong','相手が1個なら？'));}
+  if(l.kind==='fumble'){v.append(pair('自分',[2,6],'guide-green'),pair('相手',[2],'guide-red'),el('strong','どちらが勝つ？'));}
+  if(l.kind==='critical'){v.append(dice([1,1,3]),el('strong','攻撃値は何ポイント増える？'));}
+  if(l.kind==='extra'){const row=el('div',undefined,'guide-stance-row');for(const [title,cls] of [['攻撃',''],['防御','guide-defense'],['SP','guide-sp']]){const cell=el('div',undefined,'guide-stance');const frame=el('div',undefined,'guide-stance-frame');const img=card('machines/knight.png','騎');if(cls)img.classList.add(cls);frame.append(img);cell.append(frame,el('strong',title));row.append(cell);}v.append(row,el('div','攻撃250 / 相手DF100'),el('div','双方：防御態勢'),el('strong','相手に与えるダメージは？'));}
   if(l.kind==='manual')v.append(el('div','1個・2個・3個からタップ'));
   if(l.kind==='ring'){const ring=el('div',undefined,'guide-ring');for(const [name,cls] of [['自分','guide-green'],['左隣','guide-red'],['CPU',''],['右隣','']])ring.append(el('div',name,cls));v.append(ring);}
   if(l.kind==='score')v.append(el('strong','勝ち点2の相手を撃破！'),el('div','相手の勝ち点はいくつ？'));
@@ -42,8 +49,8 @@ export function mountGuide({container,openButton,onClose=()=>{}}){
   if(l.options){const choices=el('div',undefined,'guide-options');for(const val of l.options){const b=el('button',l.kind==='manual'?Array(val).fill('⚂').join(' '):String(val));b.onclick=()=>{const r=exerciseResult(l.kind,val);feedback.textContent=r.text;passed=r.ok;next.disabled=!passed;};choices.append(b);}container.append(choices);}
   container.append(feedback);
   const back=el('button','戻る');back.disabled=index===0;back.onclick=()=>{index--;draw();};controls.append(back,next);
-  next.onclick=()=>{if(!passed)return;if(index===lessons.length-1){container.hidden=true;onClose();}else{index++;draw();}};
-  const close=el('button','ガイドを閉じる');close.onclick=()=>{container.hidden=true;onClose();};controls.append(close);container.append(controls);
+  next.onclick=()=>{if(!passed)return;if(index===lessons.length-1){closeGuide();}else{index++;draw();}};
+  const close=el('button','ガイドを閉じる');close.onclick=closeGuide;controls.append(close);container.append(controls);window.scrollTo(0,0);
  }
- openButton.onclick=()=>{index=0;container.hidden=false;draw();container.scrollIntoView({block:'start'});};
+ openButton.onclick=()=>{index=0;if(setup)setup.hidden=true;container.hidden=false;document.body.classList.add('in-guide');draw();window.scrollTo(0,0);};
 }
