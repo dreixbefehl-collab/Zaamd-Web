@@ -71,6 +71,11 @@ function openWindow(g,kind,now,rng){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='target')fixed[id][field]=cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='move'){
+    // Take a new ability when no active right-hand Hunt exists; preserve an existing one.
+    const right=neighbours(b.ring,id).right,prior=b.players[right];
+    fixed[id][field]=!prior.hunted||prior.spUsed;
+   }
    else fixed[id][field]=false;
   }
  }
