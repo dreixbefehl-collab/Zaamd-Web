@@ -28,9 +28,15 @@ test('result uses public pre-impact board and no extra-roll interval',()=>{
  assert.ok(p.events.some(e=>e.kind==='attack-result'));assert.equal(p.events.some(e=>e.kind==='extra-roll'),false);assert.equal(w.deadline,15000);
  for(const [elapsed,stage] of [[0,'rolling'],[599,'rolling'],[600,'normal'],[1499,'normal'],[1500,'impact'],[2999,'impact']])assert.equal(resultStage(p.events,w.deadline,12000+elapsed),stage);
 });
-test('knight form showcase only on real transformation',()=>{
- for(const to of [1,2,3]){const g=createMatch([{...entry,machine:'騎',pilot:'bull-master'},{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);assert.equal(g.window.kind,'form');choose(g,'me',g.window.id,'form',to,1);advanceMatch(g,3000,()=>.3);
- if(to!==1){assert.equal(g.window.kind,'transform');assert.deepEqual(publicMatch(g,'slow').window.transformation,{id:'me',from:1,to});advanceMatch(g,4000,()=>.3);}assert.equal(g.window.kind,'stance-turn');}
+test('knight form showcase only on real transformation, after both stances',()=>{
+ for(const to of [1,2,3]){
+  const g=createMatch([{...entry,machine:'騎',pilot:'bull-master'},{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);
+  assert.equal(g.window.kind,'stance-turn');
+  for(let i=0;i<4;i++)advanceMatch(g,g.window.deadline,()=>.3);
+  assert.equal(g.window.kind,'form-turn');choose(g,'me',g.window.id,'form',to,g.window.openedAt+1);advanceMatch(g,g.window.deadline,()=>.3);
+  if(to!==1){assert.equal(g.window.kind,'transform');assert.deepEqual(publicMatch(g,'slow').window.transformation,{id:'me',from:1,to});advanceMatch(g,g.window.deadline,()=>.3);}
+  assert.equal(g.window.kind,'duel');assert.equal(g.battle.players.me.form,to);
+ }
 });
 test('automatic defense bag has configured ten-use allocation',()=>{
  const g=createMatch([{...entry,defenseCount:10},{id:'slow',machine:'博',pilot:'bull',defenseCount:0}],cards,0,()=>.3);
@@ -91,5 +97,39 @@ test('opening reveals actual first-turn order and cannot consume the first selec
   assert.equal(advanceMatch(g,w.deadline-1,()=>.3),false);assert.equal(advanceMatch(g,w.deadline,()=>.3),true);
   assert.equal(g.window.kind,size===2?'stance-turn':'target');assert.equal(g.window.deadline-g.window.openedAt,3000);
   assert.equal(g.battle.turn,'fast0');assert.ok(Object.values(g.battle.players).every(p=>!p.spUsed&&!p.stanceDeclared&&p.bag.length===0));
+ }
+});
+
+test('two Master Bull Knights choose forms in turn order after both stances; only dice are simultaneous',()=>{
+ const g=createMatch([{...entry,machine:'騎',pilot:'bull-master'},{...entry,id:'enemy',machine:'騎',pilot:'bull-master'},{...entry,id:'third',machine:'騎',pilot:'bull-master'}],cards,0,()=>.3);
+ const a=g.battle.turn,b=g.battle.ring.find(id=>id!==a),c=g.battle.ring.find(id=>id!==a&&id!==b);
+ const step=()=>advanceMatch(g,g.window.deadline,()=>.3);
+ const pick=(id,field,value)=>choose(g,id,g.window.id,field,value,g.window.openedAt+1);
+ assert.equal(g.window.kind,'target');pick(a,'target',b);step();step();
+ pick(a,'stance','sp');step();step();pick(b,'stance','defense');step();step();
+ assert.equal(g.window.kind,'form-turn');assert.deepEqual(Object.keys(g.window.options),[a]);
+ assert.throws(()=>pick(b,'form',3));pick(a,'form',2);
+ assert.equal(publicMatch(g,null).players[a].form,1);step();
+ assert.equal(g.window.kind,'transform');assert.equal(publicMatch(g,null).players[a].form,2);step();
+ assert.equal(g.window.kind,'form-target');assert.deepEqual(Object.keys(g.window.options),[b]);
+ assert.equal(g.window.deadline-g.window.openedAt,3000);assert.equal(g.battle.players[a].spUsed,false);
+ assert.throws(()=>pick(c,'form',2));pick(b,'form',3);step();assert.equal(g.window.kind,'transform');step();
+ assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),[a,b].sort());
+ assert.equal(g.battle.players[b].form,3);assert.equal(g.battle.players[c].form,1);
+ assert.equal(g.battle.players[c].formBag.length,0);assert.equal(g.battle.players[a].formBag.length,0);assert.equal(g.battle.players[b].formBag.length,0);
+ pick(a,'dice',1);pick(b,'dice',1);advanceMatch(g,g.window.deadline,()=>.99);
+ assert.equal(g.window.kind,'result');assert.equal(g.battle.events.at(-1).kind,'reroll');
+ assert.equal(g.battle.players[a].spUsed,false);assert.equal(g.battle.players[a].form,2);assert.equal(g.battle.players[b].form,3);
+ let seq=[.1,.9];advanceMatch(g,g.window.deadline,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.players[a].spUsed,true);assert.equal(g.battle.players[a].form,1);
+});
+test('defending Knight alone can transform by preset; spent SP and borrowed Bull cannot transform',()=>{
+ for(const scenario of ['active','spent','borrowed']){
+  const g=createMatch([{...entry,pilot:'bull-master'},{...entry,id:'enemy',machine:'騎',pilot:scenario==='borrowed'?'bull':'bull-master',formCounts:[0,0,9]}],cards,0,()=>.3);
+  if(scenario==='spent')g.battle.players.enemy.spUsed=true;
+  for(let i=0;i<4;i++)advanceMatch(g,g.window.deadline,()=>.3);
+  if(scenario==='active'){
+   assert.equal(g.window.kind,'form-target');advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.battle.players.enemy.form,3);assert.equal(g.battle.players.enemy.formBag.length,8);advanceMatch(g,g.window.deadline,()=>.3);
+  }
+  assert.equal(g.window.kind,'duel');assert.equal(g.battle.players.me.formBag.length,0);
  }
 });

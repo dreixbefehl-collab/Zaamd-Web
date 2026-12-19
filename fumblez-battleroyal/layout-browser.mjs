@@ -18,7 +18,7 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form','transform','result','relocate','finished']){
+   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','result','relocate','finished']){
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
@@ -44,8 +44,9 @@ try{
       match.target='me';match.window.kind=phase;match.window.options={me:phase==='duel'?{dice:[1,2,3]}:{stance:['attack','defense','sp']}};
      }else if(phase==='transform'){
       match.battle.players.me.form=2;match.window.kind='transform';match.window.transformation={id:'me',from:1,to:2};match.window.options={};match.window.deadline=now+850;match.window.openedAt=now-150;
-     }else if(phase==='form'||phase==='relocate'){
-      match.window.kind=phase;match.window.options={me:phase==='form'?{form:[1,2,3]}:{move:[false,true]}};
+     }else if(phase==='form-turn'||phase==='form-target'||phase==='relocate'){
+      if(phase==='form-target')match.target='me';
+      match.window.kind=phase;match.window.options={me:phase.startsWith('form-')?{form:[1,2,3]}:{move:[false,true]}};
      }else if(phase==='finished'){match.window=null;match.battle.winner='me';}
      localStorage.setItem('battleroyal-preview-v1',JSON.stringify({match,run:{size,wins:0},entry,pausedAt:now}));
     },{size,phase});

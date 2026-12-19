@@ -56,7 +56,7 @@ function showTransformation(w,board){
  const old=artNode({...fighter,form:change.from},'machine'),next=artNode({...fighter,form:change.to},'machine');
  old.className='form-prior';next.className='form-next';old.alt=formNames[change.from-1];next.alt=formNames[change.to-1];
  cards.append(old,next);
- const label=node('strong',formNames[change.to-1]+'へ変形！','form-announcement');
+ const label=node('strong',displayName(change.id)+'：'+formNames[change.to-1]+'へ変形！','form-announcement');
  panel.append(cards,label);
  panel.style.setProperty('--form-time',FORM_SHOWCASE_MS+'ms');
  panel.style.setProperty('--form-delay',-Math.max(0,FORM_SHOWCASE_MS-(w.deadline-clock()))+'ms');
@@ -119,7 +119,7 @@ function render(p,run){
   $('status').textContent='FUMBLEZ — 出撃！';$('result').textContent=displayName(board.turn)+' からターン開始';
  }
  else if(w?.kind==='transform'){
-  $('status').textContent='騎 '+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);
+  $('status').textContent=displayName(w.transformation.id)+'：'+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);
  }
  else if(w?.kind==='target-showcase'){
   $('status').textContent=displayName(board.turn)+' → '+displayName(w.target)+'　攻撃対象決定！';
@@ -130,7 +130,7 @@ function render(p,run){
   showStance(w,board);
  }
  else if(w){
-  $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';
+  $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':['form','form-turn','form-target'].includes(w.kind)?displayName(w.kind==='form-target'?w.target:board.turn)+'：騎の形態を選択':'撃破した相手の位置を選択';
   for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:field==='stance'?{attack:'攻撃',defense:'防御',sp:'SP'}[value]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}if(field==='stance'){const img=artNode(p.players[playerId],'machine');img.className='stance-'+value;btn.classList.add('stance-choice');btn.append(img);btn.setAttribute('aria-label',label+'モード');}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
  }
  if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}

@@ -18,7 +18,7 @@ export function newBattle(entries,cards){
 }
 export function pilotIds(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');const right=borrowedPilotOwner(s.ring,id);return [id,...(right?[right]:[])].filter(owner=>!s.players[owner].spUsed).map(owner=>s.players[owner].pilot);}
 export function stats(s,id){const p=s.players[id];return {sp:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:p.maxHp};}
-export function setForm(state,form){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[state.turn];if(p.spUsed||!canChooseKnightForm(p.machine,p.pilot))throw Error('form_not_allowed');const s=battleClone(state);s.players[s.turn].form=form;return s;}
+export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||p.spUsed||!canChooseKnightForm(p.machine,p.pilot)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
 // Within each timing window: turn own, turn right, opponent own, opponent right.
 export function pilotOrder(s,a,b){
  return [a,b].flatMap((id,i)=>{const right=borrowedPilotOwner(s.ring,id);return [id,...(right?[right]:[])].filter(owner=>!s.players[owner].spUsed).map(owner=>({user:id,other:i===0?b:a,owner,pilot:s.players[owner].pilot}));});

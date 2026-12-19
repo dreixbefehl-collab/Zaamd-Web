@@ -39,7 +39,8 @@ function cpuTarget(b,id){
 }
 function optionTable(g,kind){
  const b=g.battle;
- if(kind==='form')return {[b.turn]:{form:[1,2,3]}};
+ if(kind==='form'||kind==='form-turn')return {[b.turn]:{form:[1,2,3]}};
+ if(kind==='form-target')return {[g.target]:{form:[1,2,3]}};
  if(kind==='relocate')return {[b.pending.killer]:{move:[false,true]}};
  if(kind==='target')return {[b.turn]:{target:b.ring.filter(x=>x!==b.turn)}};
  if(kind==='stance-turn')return {[b.turn]:{stance:stances(b.players[b.turn])}};
@@ -84,8 +85,19 @@ function openTarget(g,now,rng){
 }
 function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
- g.target=null;const p=g.battle.players[g.battle.turn];
- if(!p.spUsed&&canChooseKnightForm(p.machine,p.pilot))openWindow(g,'form',now,rng);else openTarget(g,now,rng);
+ g.target=null;delete g.legacyFormDone;openTarget(g,now,rng);
+}
+function canForm(g,id){const p=g.battle.players[id];return !!p&&!p.spUsed&&canChooseKnightForm(p.machine,p.pilot);}
+function openDefenderForm(g,now,rng){
+ if(canForm(g,g.target))openWindow(g,'form-target',now,rng);else openWindow(g,'duel',now,rng);
+}
+function openCombatForms(g,now,rng){
+ if(!g.legacyFormDone&&canForm(g,g.battle.turn))openWindow(g,'form-turn',now,rng);else openDefenderForm(g,now,rng);
+}
+function afterForm(g,side,now,rng){
+ if(side==='turn')openDefenderForm(g,now,rng);
+ else if(side==='target')openWindow(g,'duel',now,rng);
+ else {g.legacyFormDone=true;openTarget(g,now,rng);}
 }
 export const ENTRY_STEP_MS=450, ENTRY_DROP_MS=400, ENTRY_HOLD_MS=550;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
@@ -119,17 +131,18 @@ export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
  if(kind==='opening'){openTurn(g,now,rng);return true;}
- if(kind==='form'){
-  const from=b.players[b.turn].form,to=choice(g,b.turn,'form',rng);
-  g.battle=setForm(b,to);
-  if(from===to)openTarget(g,now,rng);
-  else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id:b.turn,from,to},options:{},fixed:{},updates:{},inputs:{}};
+ if(['form','form-turn','form-target'].includes(kind)){
+  const side=kind==='form-turn'?'turn':kind==='form-target'?'target':'legacy',id=side==='target'?g.target:b.turn;
+  const from=b.players[id].form,to=choice(g,id,'form',rng);
+  g.battle=setForm(b,to,id);
+  if(from===to)afterForm(g,side,now,rng);
+  else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id,from,to},formSide:side,options:{},fixed:{},updates:{},inputs:{}};
   return true;
  }
- if(kind==='transform'){openTarget(g,now,rng);return true;}
+ if(kind==='transform'){afterForm(g,g.window.formSide??'legacy',now,rng);return true;}
  if(kind==='target'){g.target=choice(g,b.turn,'target',rng);openShowcase(g,'target-showcase',now,TARGET_SHOWCASE_MS,{id:g.target,side:'target'});return true;}
  if(kind==='target-showcase'){openWindow(g,'stance-turn',now,rng);return true;}
- if(kind==='stance-showcase'){openWindow(g,g.window.showcase.side==='turn'?'stance-target':'duel',now,rng);return true;}
+ if(kind==='stance-showcase'){if(g.window.showcase.side==='turn')openWindow(g,'stance-target',now,rng);else openCombatForms(g,now,rng);return true;}
  if(kind==='relocate'){g.battle=relocate(b,choice(g,b.pending.killer,'move',rng));openTurn(g,now,rng);return true;}
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
