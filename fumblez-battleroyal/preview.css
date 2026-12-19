@@ -96,9 +96,9 @@ body.in-battle header{display:none}
 /* Opening uses the authoritative turn ring, with each card pair landing in its reserved seat. */
 #game #ring.opening-ring{overflow:hidden;isolation:isolate}
 #game .opening-fighter{pointer-events:none;animation:br-entry-reveal var(--entry-drop) var(--entry-delay) both}
-#game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) cubic-bezier(.24,.8,.35,1) both}
-@keyframes br-entry-reveal{0%{opacity:0}25%,100%{opacity:1}}
-@keyframes br-entry-drop{0%{transform:translateY(-100vh);opacity:0}75%{transform:translateY(3px);opacity:1}100%{transform:translateY(0);opacity:1}}
+#game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) linear both}
+@keyframes br-entry-reveal{0%{opacity:0}8%,100%{opacity:1}}
+@keyframes br-entry-drop{0%{transform:translateY(-85px);opacity:0}12%{transform:translateY(-72px);opacity:1}70%{transform:translateY(-15px);opacity:1}86%{transform:translateY(3px);opacity:1}100%{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){#game .opening-fighter,#game .opening-fighter .art{animation:none}}
 
 /* Actual player profile below the card pair, in the existing one-line name slot. */
@@ -274,7 +274,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-combat-banner{border-block:1px solid #d8b36b;background:linear-gradient(90deg,#17131deb,#26202bed,#17131deb);text-shadow:0 2px 4px #000}
 #game .br-deploy-title{position:absolute;z-index:4;pointer-events:none;left:0;right:0;top:43%;text-align:center;font:italic 900 clamp(22px,7vw,38px) Georgia,serif;letter-spacing:.035em;color:#ffe2a0;text-shadow:0 2px 6px #000;background:linear-gradient(90deg,transparent,#18141ded 15%,#18141ded 85%,transparent);padding:5px 0;animation:br-deploy-title .65s ease-out both}
 @keyframes br-deploy-title{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
-#game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) cubic-bezier(.24,.8,.35,1) both}
+#game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) linear both}
 @media(prefers-reduced-motion:reduce){#game .br-deploy-title,#game .opening-fighter .art{animation:none}}
 
 /* Target selection: only the turn player is illuminated until confirmation. */
@@ -677,3 +677,9 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 @keyframes br-target-pulse{0%,100%{filter:brightness(.96)}50%{filter:brightness(1.2) drop-shadow(0 0 5px #fff)}}
 #game .br-personal-alert[data-kind=target]{background:radial-gradient(ellipse,#36343bed,#10131aee);color:#fff}
 @media(prefers-reduced-motion:reduce){#game .br-target-machine{animation:none;filter:brightness(1.15) drop-shadow(0 0 6px #fff)}}
+
+/* Let the descending card travel outside its seat; clip only at the arena edge. */
+#game #ring.opening-ring .opening-fighter{overflow:visible}
+#game #ring.opening-ring .opening-fighter .art{overflow:visible;z-index:5}
+#game #ring.opening-ring .br-deploy-title{animation-delay:var(--entry-title-delay,0ms);animation-fill-mode:both}
+@media(prefers-reduced-motion:reduce){#game #ring.opening-ring .br-deploy-title{animation:none}}

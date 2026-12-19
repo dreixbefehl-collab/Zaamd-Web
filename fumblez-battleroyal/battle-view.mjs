@@ -227,7 +227,7 @@ function render(p,run){
   $('status').textContent='観戦通知';
  }
  else if(w?.kind==='opening'){
-  $('ring').append(node('div','FUMBLEZ — 出撃！','br-deploy-title'));
+  const title=node('div','FUMBLEZ — 出撃！','br-deploy-title');title.style.setProperty('--entry-title-delay',(w.deadline-clock()-900)+'ms');$('ring').append(title);
   $('status').textContent='FUMBLEZ — 出撃！';$('result').textContent=displayName(board.turn)+' からターン開始';
  }
  else if(w?.kind==='transform'){

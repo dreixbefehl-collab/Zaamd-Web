@@ -113,7 +113,7 @@ function afterForm(g,side,now,rng){
  else if(side==='target')openWindow(g,'duel',now,rng);
  else {g.legacyFormDone=true;openTarget(g,now,rng);}
 }
-export const ENTRY_STEP_MS=600, ENTRY_DROP_MS=650, ENTRY_HOLD_MS=900;
+export const ENTRY_STEP_MS=850, ENTRY_DROP_MS=850, ENTRY_HOLD_MS=900;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
 export function createMatch(entries,cards,now,rng=Math.random,{opening=false}={}){
  const g={battle:newBattle(entries,cards),sequence:0,window:null};
