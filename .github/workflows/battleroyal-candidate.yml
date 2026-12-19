@@ -29,6 +29,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8 playwright-core@1.56.1
+      - name: Validate production-shaped bundle without deployment
+        run: |
+          node rear-line-release-config.test.mjs
+          python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
+          WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/br-dry-run
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-worker-staged
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/worker-local.mjs
   mobile-preview:
