@@ -19,7 +19,7 @@ jobs:
           node --check friend-worker.js
           for file in fumblez-battleroyal/*.mjs; do node --check "$file"; done
       - name: BattleRoyal regression
-        run: node --test fumblez-battleroyal/*.test.mjs
+        run: node --test fumblez-battleroyal/*.test.mjs arena-start-notice.test.mjs arena-broadcast.test.mjs arena-lobby.test.mjs
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12

@@ -192,8 +192,14 @@ export class FriendRoom extends DurableObject {
           if(!actor)return {status:403,body:{error:'forbidden'}};
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
-          return battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled:this.env.BATTLEROYAL_ARENA_ENABLED==='1'&&arenaAcceptsNew(this.env)&&cap>0});
+          const broadcastEnabled=this.env.BATTLEROYAL_ARENA_ENABLED==='1'&&arenaAcceptsNew(this.env)&&cap>0;
+          const checkStart=broadcastEnabled&&input.action==='pvp';
+          const prior=checkStart?await tx.get(ARENA_SLOT_KEY):null;
+          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled});
+          if(checkStart){const slot=await tx.get(ARENA_SLOT_KEY);if(slot?.kind==='BATTLEROYAL'&&slot.id!==prior?.id){const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.id===slot.id){const match=await tx.get(brMatchKey(broadcast.matchId));return {...response,arenaStart:{slot,match,players}};}}}
+          return response;
         });
+        if(result.arenaStart)try{const {slot,match,players}=result.arenaStart;publishArenaStart(this.ctx,{},now,slot,match,players)}catch(e){console.warn('BattleRoyal notice failed',String(e))}
         const due=await nextBattleRoyalDue(this.ctx.storage),old=await this.ctx.storage.getAlarm();
         if(Number.isFinite(due)&&(old===null||old>due))await this.ctx.storage.setAlarm(Math.max(now+1,due));
         return json(result.body,result.status);

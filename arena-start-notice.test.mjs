@@ -43,3 +43,16 @@ test('notice reconnects on foreground and bfcache restore without duplicate sock
  wEvents.pagehide();assert.equal(sockets[1].closed,true);wEvents.pageshow();assert.equal(sockets.length,3);
  sockets[2].onclose();wEvents.pageshow();assert.equal(sockets.length,3);
 });
+
+ test('BattleRoyal start projects two to six names and icons, excludes participants, deduplicates',()=>{
+ const id='12345678-1234-1234-1234-123456789abc';
+ for(let size=2;size<=6;size++){
+  const ring=Array.from({length:size},(_,i)=>'private-'+i),players=ring.map((id,i)=>({id,name:'Player'+i,icon:'guest',passwordHash:'secret'}));
+  const match={broadcastId:id,finishedAt:null,state:{window:{kind:'opening'},battle:{ring}}};
+  const socket=actor=>({readyState:1,a:{actor,role:'arena-notice'},messages:[],deserializeAttachment(){return this.a},serializeAttachment(a){this.a=a},send(v){this.messages.push(JSON.parse(v))}});
+  const own=socket(ring[0]),viewer=socket('viewer'),ctx={getWebSockets:()=>[own,viewer]},slot={kind:'BATTLEROYAL',id};
+  publishArenaStart(ctx,{},1,slot,match,players);publishArenaStart(ctx,{},1,slot,match,players);
+  assert.deepEqual(own.messages,[]);assert.deepEqual(viewer.messages,[{type:'arena-start',id,kind:'BATTLEROYAL',players:players.map(p=>({name:p.name,icon:'guest'}))}]);assert.doesNotMatch(JSON.stringify(viewer.messages),/private-|secret/);
+ }
+ assert.match(withArenaStartNotice('<body></body>'),/battleroyal\/online\.html\?broadcast=/);
+ });
