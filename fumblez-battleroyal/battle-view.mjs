@@ -1,3 +1,4 @@
+import {battleSe} from './se.mjs';
 // Shared battle renderer. Consumes public snapshots only; local/remote controllers own all decisions.
 import {resultStage,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,openingDuration} from './play.mjs';
 import {neighbours} from './core.mjs';
@@ -6,7 +7,7 @@ export function createBattleView({root=document,playerId=null,clock=()=>Date.now
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const displayName=id=>id===playerId?'YOU':String(playerName(id)??'PLAYER').slice(0,8);
- let lastKey='',lastNotice=0;
+ let lastKey='',lastNotice=0,lastCue='';
  const profileName=id=>String(playerName(id)??'PLAYER').slice(0,8);
  function profileLabel(id){
   const line=node('span',undefined,'who');
@@ -81,17 +82,22 @@ function render(p,run){
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const activated=new Set(stage==='normal'?p.events.filter(e=>e.kind==='pilot-activation'||e.kind==='pilot-conversion').map(e=>e.owner):w?.kind==='transform'?[w.transformation.owner??w.transformation.id]:[]);
- const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
+ const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??(board.ring.length===2?neighbours(board.ring,board.turn).left:null)):null);
+ const combat=b?displayName(a)+' → '+displayName(b):displayName(a)+' のターン';
+ const involved=playerId===a||playerId===b,role=playerId===a?'あなたの攻撃':playerId===b?'あなたへの攻撃':'他のプレイヤーの対戦';
+ const cueKey=String(w?.id??'end')+':'+stage;
+ if(cueKey!==lastCue){lastCue=cueKey;if(w?.kind==='opening')battleSe.play('reveal-team');else if(w?.kind==='target-showcase')battleSe.play('attack');else if(w?.kind==='stance-showcase')battleSe.play('flip');else if(w?.kind==='transform')battleSe.play('transform');else if(w?.kind==='skill-hunt-showcase')battleSe.play('ability');else if(result&&stage==='rolling')battleSe.play('roll');else if(result&&stage==='normal'){battleSe.play('settle');const faces=[...resultRoll.turnFaces,...resultRoll.targetFaces];if(faces.includes(1))battleSe.play('critical');if(faces.includes(6))battleSe.play('fumble');if(activated.size)battleSe.play('ability');}else if(result&&stage==='impact'){if(p.events.some(e=>e.kind==='damage'&&e.amount>0))battleSe.play('damage');if(p.events.some(e=>e.kind==='heal'&&e.amount>0))battleSe.play('heal');if(p.events.some(e=>e.kind==='ko'||e.kind==='double-ko'))battleSe.play('destroy');}}
  $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='social-notice'?'観戦通知':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind==='skill-hunt-showcase'?'スキルハント':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(profileName),board.ring.map(playerIcon),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
  lastKey=key;
- $('ring').replaceChildren();$('ring').classList.toggle('opening-ring',w?.kind==='opening');$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];if(board.ring.length===2&&i===0)button.classList.add('duel-left');const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));let pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');if(f.hunted&&!f.spUsed){const slot=node('span',undefined,'hunted-pilot');slot.setAttribute('aria-label','HUNTされたパイロット');slot.append(pilot);pilot=slot;}if(activated.has(id)&&!f.spUsed)pilot.classList.add('pilot-activated');pair.append(machine,pilot);if(f.pilot==='inma'&&!f.spUsed){const count=node('span',String(f.inmaCount??0)+'/6','inma-counter');count.setAttribute('aria-label','INMA カウント '+(f.inmaCount??0));pair.append(count);}if(w?.kind==='opening'){const index=w.showcase.order.indexOf(id),elapsed=Math.max(0,openingDuration(board.ring.length)-(w.deadline-clock()));button.dataset.entryOrder=String(index+1);button.classList.add('opening-fighter');button.style.setProperty('--entry-delay',(index*ENTRY_STEP_MS-elapsed)+'ms');button.style.setProperty('--entry-drop',ENTRY_DROP_MS+'ms');}button.append(pair,profileLabel(id));button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
+ $('ring').replaceChildren();$('ring').dataset.combat=String(!!b);$('ring').classList.toggle('opening-ring',w?.kind==='opening');$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];if(board.ring.length===2&&i===0)button.classList.add('duel-left');const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));let pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');if(f.hunted&&!f.spUsed){const slot=node('span',undefined,'hunted-pilot');slot.setAttribute('aria-label','HUNTされたパイロット');slot.append(pilot);pilot=slot;}if(activated.has(id)&&!f.spUsed)pilot.classList.add('pilot-activated');pair.append(machine,pilot);if(f.pilot==='inma'&&!f.spUsed){const count=node('span',String(f.inmaCount??0)+'/6','inma-counter');count.setAttribute('aria-label','INMA カウント '+(f.inmaCount??0));pair.append(count);}if(w?.kind==='opening'){const index=w.showcase.order.indexOf(id),elapsed=Math.max(0,openingDuration(board.ring.length)-(w.deadline-clock()));button.dataset.entryOrder=String(index+1);button.classList.add('opening-fighter');button.style.setProperty('--entry-delay',(index*ENTRY_STEP_MS-elapsed)+'ms');button.style.setProperty('--entry-drop',ENTRY_DROP_MS+'ms');}button.append(pair,profileLabel(id));button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
+ if(b&&w?.kind!=='opening'){const banner=node('div',undefined,'br-combat-banner');banner.append(node('strong',combat),node('small',role));$('ring').append(banner);}
  $('duel').replaceChildren();$('duel').className='';for(const child of [...$('choices').children])if(!preserveChoiceIds.includes(child.id))child.remove();$('result').textContent='';
  if(result){
   const rolling=stage==='rolling';
-  $('status').textContent=stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(activated.size?'・能力発動':''):'ダイス対決';
+  $('status').textContent=stage==='impact'?'戦闘結果':stage==='normal'?'出目確定'+(activated.size?'・能力発動':''):'ダイスロール！';
   const layout=diceLayout(board.ring,a,b);$('duel').className=layout.direction;
   for(const group of layout.groups)$('duel').append(diceBox(displayName(group.id),group.id===a?resultRoll.turnFaces:resultRoll.targetFaces,group.color,rolling));
   if(stage==='normal'){
@@ -136,7 +142,7 @@ function render(p,run){
   showStance(w,board);
  }
  else if(w){
-  $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':['form','form-turn','form-target'].includes(w.kind)?displayName(w.kind==='form-target'?w.target:board.turn)+'：騎の形態を選択':'撃破した相手を右隣に移す？';
+  $('status').textContent=w.kind==='target'?(playerId===a?'攻撃する相手をタップ！':displayName(a)+' が攻撃相手を選択中'):w.kind==='stance-turn'?(playerId===a?'攻撃時の態勢を選ぼう':displayName(a)+' が態勢を選択中'):w.kind==='stance-target'?(playerId===b?'攻撃された！ 態勢を選ぼう':displayName(b)+' が態勢を選択中'):w.kind==='duel'?(involved?role+'！ ダイスの個数を選ぼう':'ダイス選択中'):['form','form-turn','form-target'].includes(w.kind)?displayName(w.kind==='form-target'?w.target:board.turn)+'：騎の形態を選択':'撃破した相手を右隣に移す？';
   if(w.kind==='relocate'){
    const ko=p.events.find(e=>e.kind==='ko');
    if(ko)$('status').textContent=ko.killer===playerId?'撃破した相手を右隣に移す？':displayName(ko.killer)+' がHUNTを選択中';
@@ -145,5 +151,5 @@ function render(p,run){
  }
  if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
 }
- return {render,reset(){lastKey='';root.querySelector('.br-social-notice')?.remove();}};
+ return {render,reset(){lastKey='';lastCue='';root.querySelector('.br-social-notice')?.remove();}};
 }
