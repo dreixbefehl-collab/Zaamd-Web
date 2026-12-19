@@ -97,6 +97,33 @@ try{
      return {outside,clipped,ring:rect(document.querySelector('#ring')),count:document.querySelectorAll('#ring .fighter').length,scroll:scrollY,overflow:document.documentElement.scrollHeight>innerHeight+1,overlap:result.scrollHeight>result.clientHeight+1||result.getBoundingClientRect().bottom>audience.getBoundingClientRect().top+1||controls.getBoundingClientRect().bottom>innerHeight+1,button:[...document.querySelectorAll('#choices button')].every(e=>e.getBoundingClientRect().height>=39)};
     });
     assert.equal(state.count,size);assert.deepEqual(state.outside,[],JSON.stringify({width,height,size,phase,state}));assert.equal(state.clipped,0,JSON.stringify({width,height,size,phase,state}));assert.equal(state.scroll,0);assert.equal(state.overflow,false);assert.equal(state.overlap,false,JSON.stringify({width,height,size,phase,state}));assert.equal(state.button,true);
+    // Compare the actual shared renderer from every seat and from a spectator.
+    // No viewpoint-dependent rotation, including after a Hunt relocation.
+    if(phase==='opening'||phase==='hunt-active'){
+     const check=await page.evaluate(async({phase})=>{
+      const {publicMatch}=await import('./play.mjs');
+      const {createBattleView}=await import('./battle-view.mjs');
+      const {seatPositions}=await import('./layout.mjs');
+      const {match}=JSON.parse(localStorage.getItem('battleroyal-preview-v1'));
+      const ring=match.battle.ring;
+      const original=document.querySelector('#game');
+      const host=document.createElement('div'),copy=original.cloneNode(true);
+      host.append(copy);document.body.append(host);
+      const out=[];
+      try{
+       for(const self of [...ring,null]){
+        const view=createBattleView({root:host,playerId:self,clock:()=>Date.now(),artNode:()=>document.createElement('img'),playerName:id=>id});
+        const snapshot=publicMatch(match,self);
+        view.render(snapshot,{size:ring.length,wins:0});
+        const fighters=[...host.querySelectorAll('#ring .fighter')];
+        out.push({self,seats:fighters.map(el=>({name:el.querySelector('.fighter-profile-name').textContent,row:Number(el.style.gridRow),col:Number(el.style.gridColumn),machine:getComputedStyle(el.querySelector('.art>img')).transform,pilot:getComputedStyle(el.querySelector('.art>img:nth-child(2),.hunted-pilot img')).transform,seat:getComputedStyle(el).transform})),own:fighters.filter(el=>el.classList.contains('me')).map(el=>el.querySelector('.fighter-profile-name').textContent)});
+       }
+      }finally{host.remove();}
+      return {out,expected:ring.map((id,i)=>({name:id,row:seatPositions(ring.length)[i][0],col:seatPositions(ring.length)[i][1],machine:'none',pilot:match.battle.players[id].hunted?'matrix(0, 1, -1, 0, 0, 0)':'none',seat:'none'})),sp:ring.map(id=>match.battle.players[id].sp)};
+     },{phase});
+     for(const v of check.out){assert.deepEqual(v.seats,check.expected,JSON.stringify({width,height,size,phase,self:v.self}));assert.deepEqual(v.own,v.self===null?[]:[v.self]);}
+     if(phase==='opening')assert.deepEqual(check.sp,[...check.sp].sort((a,b)=>b-a));
+    }
     if(phase==='social-notice'){
      const info=await page.locator('.br-social-notice').evaluate(n=>{const s=getComputedStyle(n);return {background:s.backgroundColor,alpha:s.color,pointerEvents:s.pointerEvents,fontSize:parseFloat(s.fontSize),width:n.getBoundingClientRect().width,screen:innerWidth};});
      assert.equal(info.background,'rgba(44, 46, 50, 0.55)');assert.match(info.alpha,/0\.9/);assert.equal(info.pointerEvents,'none');assert.ok(info.fontSize<=38);assert.ok(info.width<=info.screen*.72+2);
