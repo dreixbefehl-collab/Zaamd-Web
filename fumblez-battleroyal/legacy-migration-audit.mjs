@@ -2,6 +2,9 @@
 // The current-price estimate is NOT a reconstruction of CHIP/EXPECT spending.
 import {LOCKED_PILOTS,PATCHES,PATCH_LIMIT,PATCH_FREE,PATCH_PRICE} from '../fumblez/engine.mjs';
 import {cardPrice} from '../fumblez/card-shop.mjs';
+import {FUMBLEZ_MATCH_KEY} from '../fumblez/arena-match.mjs';
+import {ARENA_SLOT_KEY} from '../arena-broadcast.mjs';
+import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey} from '../arena-expect.mjs';
 export function auditLegacyOwnership(players,rulesVersion){
  if(!Array.isArray(players)||!Number.isSafeInteger(rulesVersion)||rulesVersion<13)throw Error('invalid_audit');
  const seen=new Set(),eligible=[],issues=[];
@@ -28,12 +31,30 @@ export function auditLegacyOwnership(players,rulesVersion){
 // operation must freeze legacy exchanges first and supply a separately
 // reviewed audit row with the immutable account ID.
 export const LEGACY_REFUND_KEY='br:v1:legacy-refund';
+// Read only, inside the same transaction as any eventual refund. Unrelated
+// ZAAMD/CPU broadcasts and their valid debts are not a migration blocker.
+export async function legacySettlementStatus(tx){
+ const match=await tx.get(FUMBLEZ_MATCH_KEY),slot=await tx.get(ARENA_SLOT_KEY),active=await tx.get(EXPECT_ACTIVE_KEY),pending=await tx.get(EXPECT_PENDING_KEY)??[];
+ const oldBroadcast=!!match||slot?.kind==='FUMBLEZ';
+ const oldActiveLedger=active?.kind==='FUMBLEZ'&&!active.settled;
+ let oldPending=0,unknownPending=0;
+ if(!Array.isArray(pending)||pending.length>200){unknownPending=1;}else{
+  for(const id of new Set(pending)){
+   if(typeof id!=='string'||!id){unknownPending++;continue;}
+   const ledger=await tx.get(expectLedgerKey(id));
+   if(!ledger||ledger.id!==id||!ledger.kind){unknownPending++;continue;}
+   if(ledger.kind==='FUMBLEZ'&&!ledger.settled)oldPending++;
+  }
+ }
+ return {ready:!oldBroadcast&&!oldActiveLedger&&oldPending===0&&unknownPending===0,oldBroadcast,oldActiveLedger:!!oldActiveLedger,oldPending,unknownPending};
+}
 const canonical=row=>JSON.stringify([row.id,row.name,[...row.cards].sort(),Object.entries(row.patches).sort(([a],[b])=>a.localeCompare(b)),row.freePatchesUsed,row.paidPatches,row.estimate]);
 export async function compensateLegacyOwner(storage,playerKey,{legacyStopped=false,approved=null,rulesVersion,now}={}){
  if(legacyStopped!==true||!approved||typeof approved.id!=='string'||approved.name!=='Zar1.'||!Number.isSafeInteger(now)||now<0)return {ok:false,error:'release_not_approved'};
  return storage.transaction(async tx=>{
   const prior=await tx.get(LEGACY_REFUND_KEY);
   if(prior)return prior.id===approved.id?{ok:true,alreadyApplied:true,receipt:prior}:{ok:false,error:'already_applied_other_account'};
+  const status=await legacySettlementStatus(tx);if(!status.ready)return {ok:false,error:'legacy_settlement_pending'};
   const players=await tx.get(playerKey);
   if(!Array.isArray(players))return {ok:false,error:'missing_accounts'};
   const audit=auditLegacyOwnership(players,rulesVersion);
@@ -62,6 +83,6 @@ export async function legacyAuditRead(tx,playerKey,actor,env,rulesVersion){
  const players=await tx.get(playerKey);
  if(!Array.isArray(players)||players.filter(p=>p.name==='Zar1.').length!==1||!players.some(p=>p.id===actor.id&&p.name===actor.name))return fail(409,'audit_requires_review');
  let audit;try{audit=auditLegacyOwnership(players,rulesVersion);}catch{return fail(409,'audit_requires_review');}
- const owner=audit.eligible.find(p=>p.id===actor.id)??null;
- return {status:200,body:{complete:audit.complete,owner,otherPaidAccounts:audit.eligible.filter(p=>p.id!==actor.id).length,issueCount:audit.issues.length}};
+ const owner=audit.eligible.find(p=>p.id===actor.id)??null,settlement=await legacySettlementStatus(tx);
+ return {status:200,body:{complete:audit.complete,owner,otherPaidAccounts:audit.eligible.filter(p=>p.id!==actor.id).length,issueCount:audit.issues.length,settlement}};
 }

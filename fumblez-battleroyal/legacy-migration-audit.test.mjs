@@ -47,11 +47,28 @@ test('owner audit requires explicit frozen configuration and exposes no other ac
  const {data}=migrationFixture(),players=data.get('players');
  players[1].ownedFumblezCards=['kur'];players[1].passwordHash='private';players[1].sessions=['secret'];
  const env={FUMBLEZ_LEGACY_CLOSING:'1',BR_LEGACY_AUDIT_ENABLED:'1',BR_LEGACY_OWNER_ID:'owner-immutable'};
- const tx={get:async()=>structuredClone(players),put:async()=>assert.fail('audit write')};
+ const tx={get:async k=>k==='players'?structuredClone(players):undefined,put:async()=>assert.fail('audit write')};
  for(const key of Object.keys(env)){const off={...env,[key]:undefined};assert.equal(legacyAuditEnabled(off),false);assert.equal((await legacyAuditRead(tx,'players',players[0],off,26)).status,404);}
  for(const actor of [null,players[1],{id:'other',name:'Zar1.'}])assert.equal((await legacyAuditRead(tx,'players',actor,env,26)).status,403);
  const result=await legacyAuditRead(tx,'players',players[0],env,26);
  assert.equal(result.status,200);assert.equal(result.body.owner.estimate,700);assert.equal(result.body.otherPaidAccounts,1);assert.equal(result.body.complete,true);
  const serialized=JSON.stringify(result.body);for(const privateValue of ['Other','private','secret','passwordHash','sessions'])assert.ok(!serialized.includes(privateValue));
  players[1].name='Zar1.';assert.equal((await legacyAuditRead(tx,'players',players[0],env,26)).status,409);
+});
+
+import {legacySettlementStatus} from './legacy-migration-audit.mjs';
+import {FUMBLEZ_MATCH_KEY} from '../fumblez/arena-match.mjs';
+import {ARENA_SLOT_KEY} from '../arena-broadcast.mjs';
+import {EXPECT_ACTIVE_KEY,EXPECT_PENDING_KEY,expectLedgerKey} from '../arena-expect.mjs';
+test('legacy compensation cannot run while old broadcasts or old unpaid ledgers remain',async()=>{
+ for(const [key,value] of [[FUMBLEZ_MATCH_KEY,{id:'old'}],[ARENA_SLOT_KEY,{kind:'FUMBLEZ',id:'old'}],[EXPECT_ACTIVE_KEY,{id:'old',kind:'FUMBLEZ',settled:false}],[EXPECT_PENDING_KEY,['old']]]){
+  const {data,run}=migrationFixture();data.set(key,value);if(key===EXPECT_PENDING_KEY)data.set(expectLedgerKey('old'),{id:'old',kind:'FUMBLEZ',settled:false});
+  const before=structuredClone(data);assert.equal((await run()).error,'legacy_settlement_pending');assert.deepEqual(data,before);
+ }
+});
+test('settlement read distinguishes unrelated active broadcasts and unresolved unknown ledgers',async()=>{
+ const data=new Map([[ARENA_SLOT_KEY,{kind:'CPU'}],[EXPECT_ACTIVE_KEY,{kind:'CPU',settled:false}],[EXPECT_PENDING_KEY,['cpu']],[expectLedgerKey('cpu'),{id:'cpu',kind:'CPU',settled:false}]]);
+ const tx={get:async k=>data.get(k)};assert.equal((await legacySettlementStatus(tx)).ready,true);
+ data.set(EXPECT_PENDING_KEY,['cpu','missing']);const status=await legacySettlementStatus(tx);assert.equal(status.ready,false);assert.equal(status.unknownPending,1);
+ data.set(expectLedgerKey('missing'),{id:'missing',kind:'FUMBLEZ',settled:true});assert.equal((await legacySettlementStatus(tx)).ready,true);
 });

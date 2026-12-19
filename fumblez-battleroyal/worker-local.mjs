@@ -157,7 +157,7 @@ try{
  assert.equal((await post(route,{},a)).status,403);
  assert.equal((await post(route,{})).status,403);
  assert.equal((await post(route,{id:'other'},owner)).status,400);
- const audit=await good(post(route,{},owner));assert.equal(audit.body.owner.estimate,50);assert.equal(audit.body.otherPaidAccounts,0);assert.equal(audit.body.issueCount,0);assert.equal(audit.body.complete,true);
+ const audit=await good(post(route,{},owner));assert.equal(audit.body.owner.estimate,50);assert.equal(audit.body.otherPaidAccounts,0);assert.equal(audit.body.issueCount,0);assert.equal(audit.body.complete,true);assert.equal(audit.body.settlement.ready,true);
  assert.equal((await good(post('/account-api/profile',{},owner))).body.player.chips,17);
  console.log('BattleRoyal migration audit: real local authenticated owner-only read, invalid requests rejected, no balance changes.');
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
