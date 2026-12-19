@@ -91,6 +91,8 @@ try{
      assert.equal(await page.locator('#ring .inma-counter').innerText(),'3/6');
     }
     if(['target','target-showcase','stance-turn','duel'].includes(phase)){assert.equal(await page.locator('#ring .br-turn-machine').count(),1);assert.equal(await page.locator('#ring .br-combat-banner').count(),1);}
+    if(phase==='target'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),0);assert.equal(await page.locator('#ring .br-inactive').count(),size-1);}
+    if(phase==='target-showcase'||phase==='stance-turn'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),1);assert.equal(await page.locator('#ring .br-inactive').count(),size-2);}
     if(phase==='duel'){const dice=await page.locator('#choices .br-pip-die').evaluateAll(es=>es.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,pips:e.children.length})));assert.equal(dice.length,6);assert.ok(dice.every(d=>d.w>=25&&d.h>=25&&d.pips>=1&&d.pips<=6),JSON.stringify(dice));}
     if(phase==='result'){assert.equal(await page.locator('#duel .br-pip-die').count(),6);assert.equal(await page.locator('#duel .br-critical').count(),1);assert.equal(await page.locator('#duel .br-fumble').count(),1);}
     if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
