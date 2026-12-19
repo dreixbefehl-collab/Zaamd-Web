@@ -683,7 +683,7 @@ export default {
       if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
       const file=path.slice('/battleroyal/'.length);
       // Only the staged public client files and validated card images.
-      if(!/^(?:online\.html|preview\.css|cards\.json|asset-index\.json|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
+      if(!/^(?:online\.html|preview\.css|cards\.json|asset-index\.json|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
       const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
