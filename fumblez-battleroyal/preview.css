@@ -691,3 +691,14 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 @keyframes br-entry-machine-scale{0%,12%{transform:scale(1.9)}32%{transform:scale(1.55)}67%{transform:scale(1.04)}76%{transform:scale(.96)}88%{transform:scale(1.025)}100%{transform:scale(1)}}
 @keyframes br-entry-pilot{0%,65%{opacity:0}85%,100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#game #ring.opening-ring .opening-fighter .art>img:first-child,#game #ring.opening-ring .opening-fighter .art>:nth-child(2){animation:none}}
+
+/* After all landings, announce the first player before the first selection. */
+#game #ring.opening-ring .br-deploy-title{animation:br-opening-start 700ms var(--entry-title-delay) both}
+@keyframes br-opening-start{0%{opacity:0;transform:scale(.9)}18%,80%{opacity:1;transform:scale(1)}100%{opacity:0}}
+#game #ring.opening-ring .br-first-turn-banner{position:absolute;left:0;right:0;top:43%;z-index:7;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:#17171eeb;color:#fff;padding:5px 0;animation:br-first-turn-name .25s var(--first-turn-delay) both}
+#game .br-first-turn-banner small{color:#a8edbb;font-size:13px;font-weight:800;letter-spacing:.1em}
+#game .br-first-turn-banner strong{font-size:clamp(24px,7vw,40px);line-height:1.05;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game #ring.opening-ring .opening-fighter.br-first-turn{animation:br-entry-reveal var(--entry-drop) var(--entry-delay) both,br-first-turn-frame .35s var(--first-turn-delay) both}
+@keyframes br-first-turn-name{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes br-first-turn-frame{from{border-color:#69636a;box-shadow:none}to{border-color:#74d397;box-shadow:0 0 9px #74d39788}}
+@media(prefers-reduced-motion:reduce){#game #ring.opening-ring .br-deploy-title{display:none}#game #ring.opening-ring .br-first-turn-banner{animation:none}#game #ring.opening-ring .opening-fighter.br-first-turn{animation:none;border-color:#74d397}}
