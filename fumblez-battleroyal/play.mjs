@@ -186,7 +186,7 @@ function advanceCore(g,now,rng){
  if(g.window?.kind==='result'){
   if(now<g.window.deadline)return false;
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
-  if(reroll)return resolveRoll(g,reroll.target,reroll.count,reroll.count,now,rng);
+  if(reroll){g.target=reroll.target;delete g.legacyFormDone;openCombatForms(g,now,rng);return true;}
   if(g.battle.winner)g.window=null;
   else if(g.battle.phase==='relocate')openWindow(g,'relocate',now,rng);
   else openTurn(g,now,rng);
