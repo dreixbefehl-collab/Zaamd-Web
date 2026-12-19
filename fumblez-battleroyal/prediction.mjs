@@ -138,3 +138,20 @@ export async function markDeletedPredictionAccount(tx,id){
   await tx.put(key,{...ledger,deletedAccounts:[...(ledger.deletedAccounts??[]),id]});
  }
 }
+
+// Private receipt survives match cleanup and broadcast replacement.
+// Unknown IDs and other accounts' historical receipts are indistinguishable.
+export async function predictionReadRequest(tx,actor,input,now){
+ const bad=(status,error)=>({status,body:{error}});
+ if(input?.mode!=='read'||Object.keys(input).sort().join(',')!=='id,mode'||!valid(input.id))return bad(400,'invalid_input');
+ if(!valid(actor?.id))return bad(403,'forbidden');
+ const ledger=await tx.get(predictionKey(input.id));
+ const own=ledger&&Object.hasOwn(ledger.entries,actor.id)&&!ledger.deletedAccounts?.includes(actor.id);
+ if(!own){
+  const reservation=await tx.get('br:v1:broadcast'),slot=await tx.get(ARENA_SLOT_KEY);
+  if(reservation?.id!==input.id||!valid(reservation.matchId)||slot?.kind!=='BATTLEROYAL'||slot.id!==input.id)return bad(404,'broadcast_unavailable');
+  const m=await tx.get('br:v1:match:'+reservation.matchId);
+  if(m?.broadcastId!==input.id||m.finishedAt!==null||!m.state?.window||m.state.battle.winner)return bad(404,'broadcast_unavailable');
+ }
+ return {status:200,body:{id:input.id,receipt:predictionReceipt(ledger,actor,now)}};
+}
