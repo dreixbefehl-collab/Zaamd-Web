@@ -123,7 +123,7 @@ function showAttackFx(visual,fighters,before,w){
 }
 function render(p,run){
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
- const stage=result?resultStage(p.events,w.deadline,clock(),w.impactMs):null,visual=result?attackVisual(p.events,w.before??p):null,board=result&&stage!=='impact'&&w.before?w.before:p;
+ const stage=result?resultStage(p.events,w.deadline,clock(),w.impactMs,w.normalMs):null,visual=result?attackVisual(p.events,w.before??p):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const activated=new Set(stage==='normal'?p.events.filter(e=>e.kind==='pilot-activation'||e.kind==='pilot-conversion').map(e=>e.owner):w?.kind==='transform'?[w.transformation.owner??w.transformation.id]:[]);
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='target'?null:w?.target??null;
  const combat=b?displayName(a)+' → '+displayName(b):displayName(a)+' のターン';
