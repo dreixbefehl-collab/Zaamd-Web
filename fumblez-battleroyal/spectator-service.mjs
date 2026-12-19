@@ -38,7 +38,7 @@ export async function spectatorRequest(tx,players,actor,input,now){
  if(active&&!hasViewedPredictionBoard(m,actor.id)){m.predictionViewed={...m.predictionViewed,[actor.id]:true};dirty=true;}
  if(dirty)await tx.put(matchKey(m.id),m);
  const {match,ids}=spectatorBoard(m);
- const profiles=Object.fromEntries([...ids].map(([key,alias])=>{const p=players.find(p=>p.id===key);return [alias,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));
+ const profiles=Object.fromEntries([...ids].map(([key,alias])=>{const p=players.find(p=>p.id===key);return [alias,p?{name:p.name,icon:profileFields(p).icon,comment:profileFields(p).comment}:{name:'PLAYER',icon:'guest',comment:''}];}));
  const predictionBoard=predictionOpeningBoard(m);
  const info=socialInfo(m.state.social,actor.id,now);
  return {status:200,body:{kind:'spectate',id:slot.id,match,profiles,predictionBoard,self:null,serverNow:now,finished:m.finishedAt!==null,niceRemaining:active?info.remaining:0,cooldownMs:active?info.cooldownMs:0,nicePending:active&&info.pending,...(mode==='nice'?{accepted}:{})}};
