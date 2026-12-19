@@ -3,6 +3,7 @@
 // generated only after the deadline, never by the rolling animation.
 import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner} from './battle.mjs';
 import {neighbours,selectRoll} from './core.mjs';
+import {attackVisual} from './layout.mjs';
 import {SELECTION_MS,createRun,advanceRun} from './session.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
 const rollFaces=(n,rng)=>Array.from({length:n},()=>1+Math.floor(rng()*6));
@@ -49,12 +50,12 @@ function optionTable(g,kind){
 // Presentation timing only. Selection duration and combat rules are unchanged.
 export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, SKILL_HUNT_SHOWCASE_MS=1000;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=900, RESULT_IMPACT_MS=1500;
-export function resultDuration(events){
- return RESULT_ROLL_MS+RESULT_NORMAL_MS+RESULT_IMPACT_MS;
+export function resultDuration(events,impactMs=RESULT_IMPACT_MS){
+ return RESULT_ROLL_MS+RESULT_NORMAL_MS+impactMs;
 }
-export function resultStage(events,deadline,now){
+export function resultStage(events,deadline,now,impactMs=RESULT_IMPACT_MS){
  const remaining=deadline-now;
- if(remaining<=RESULT_IMPACT_MS)return 'impact';
+ if(remaining<=impactMs)return 'impact';
  if(remaining<=RESULT_IMPACT_MS+RESULT_NORMAL_MS)return 'normal';
  return 'rolling';
 }
@@ -169,7 +170,8 @@ function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
  g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng));
  // Give confirmed rolls/damage a separate display interval before the next choice.
- g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events),before,options:{},fixed:{},updates:{},inputs:{}};
+ const impactMs=attackVisual(g.battle.events,before)?.heavy?2300:RESULT_IMPACT_MS;
+ g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs),before,impactMs,options:{},fixed:{},updates:{},inputs:{}};
  return true;
 }
 function advanceCore(g,now,rng){
@@ -207,7 +209,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(id==null?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
