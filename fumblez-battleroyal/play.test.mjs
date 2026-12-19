@@ -196,3 +196,10 @@ test('Hunted Master Bull gives Knight the sequential form window and actual tran
  }
 });
 
+
+test('heavy beam gets additional presentation time without altering attack result or selection',()=>{
+ const g=createMatch([{...entry,machine:'帝',pilot:'bull'},{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);
+ choose(g,'me',g.window.id,'stance','attack',1);advanceMatch(g,3000,()=>.3);advanceMatch(g,4500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',4501);advanceMatch(g,7500,()=>.3);advanceMatch(g,9000,()=>.3);
+ choose(g,'me',g.window.id,'dice',3,9001);choose(g,'slow',g.window.id,'dice',2,9001);advanceMatch(g,12000,()=>.3);
+ const p=publicMatch(g,'me');assert.equal(p.events.find(e=>e.kind==='attack-result').id,'me');assert.equal(p.window.impactMs,2300);assert.equal(p.window.deadline,15800);assert.equal(resultStage(p.events,p.window.deadline,12600,p.window.impactMs),'normal');assert.equal(resultStage(p.events,p.window.deadline,13500,p.window.impactMs),'impact');assert.equal(advanceMatch(g,15799,()=>.3),false);
+});
