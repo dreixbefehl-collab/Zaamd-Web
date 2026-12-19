@@ -115,8 +115,8 @@ function settle(s,a,b){
 export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
- // If the turn player was defeated, preserve their original left neighbour before moving their card.
- const next=victim===s.turn?s.ring[(s.ring.indexOf(s.turn)+1)%s.ring.length]:null;
+ // The next turn always belongs to the turn-start left neighbour, regardless of who was defeated.
+ const next=s.ring[(s.ring.indexOf(s.turn)+1)%s.ring.length];
  if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
  resetUnavailableForms(s);
  for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
