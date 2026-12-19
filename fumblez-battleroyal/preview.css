@@ -289,3 +289,9 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-hp-changes{position:absolute;z-index:4;left:0;right:0;top:35%;display:flex;flex-wrap:wrap;justify-content:center;gap:3px;pointer-events:none}
 #game .br-hp-change{font-size:clamp(20px,6vw,36px);font-weight:950;color:#ff6767;text-shadow:0 2px 2px #000,0 0 5px #000,-1px -1px 1px #000,1px 1px 1px #000;line-height:1.1;font-variant-numeric:tabular-nums}
 #game .br-hp-change.healing{color:#70ffab}
+
+/* Ability announcements, including the borrowed pilot, are drawn above the original card. */
+#game .br-pilot-focus{z-index:3;border-color:#d4b0ff;box-shadow:0 0 10px #ae70ffb0}
+#game .fighter.br-pilot-focus .art{filter:none;opacity:1}
+#game .br-pilot-caption{position:absolute;z-index:5;left:0;right:0;top:32%;text-align:center;white-space:pre-line;font-size:clamp(13px,4vw,20px);font-weight:950;line-height:1.15;color:#f1d6ff;background:#21102de8;border-block:1px solid #d4b0ff;text-shadow:0 1px 3px #000;pointer-events:none}
+#game .art .pilot-activated{animation:br-pilot-lift .9s ease-out both;filter:drop-shadow(0 0 7px #e0b5ff)}
