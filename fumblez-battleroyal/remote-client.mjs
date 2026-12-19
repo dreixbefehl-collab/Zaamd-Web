@@ -13,7 +13,7 @@ export function createRemoteBattle({fetcher=fetch,endpoint='/battleroyal-api',cl
    const body=await res.json();
    if(!res.ok){const error=body.error??'unavailable';onError(error,res.status);return {ok:false,error};}
    if(Number.isSafeInteger(body.serverNow))offset=body.serverNow-(started+clock())/2;
-   if(action!=='shop'&&input.mode!=='ranking'){
+   if(action!=='shop'&&action!=='prediction'&&input.mode!=='ranking'){
     state={action,...body};onState(state);
    }
    return {ok:true,body};
