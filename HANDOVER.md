@@ -1,3 +1,5 @@
+- 2026-12-19 最新候補1e82fe001ceb9cc3a2eaf7bf632b70082eae4fee。前CI50460357781のmobile-preview/worker成功、battle-royal失敗2件（太ビーム2300ms impactに対しnormal境界が固定1500ms、1000試合検査の旧3000ms固定）。play.mjs境界修正と独立attackVisualで3800/3000msを検査するよう修正。手番最終確定（開始時左隣、TPがその左隣を右へHUNTした場合のみ次へ）維持。最新CI=[{"id":50460569361,"status":"in_progress","conclusion":null}]。合格後main非force更新、本番確認。追加仕様変更なし。
+
 - 2026-12-19 【最優先・確定】次の手番はターン開始時のTP左隣。ただしTPが左隣を撃破して右隣へHUNTした場合は、そのさらに左隣へ。反撃でTPが撃破されたら元の左隣。HUNTなしも元の左隣。これ以外の過去記載は失効。全機体攻撃演出（軍1旧突き/2斬撃/3高速単発含む）維持。候補c53cefcdcaf3b1b7419f7d1435d5a77af36cf52e、直前CI50460267469のbattle-royalはテスト名の引用符構文エラーで失敗し修正済。最新CI結果待ち。全3job合格後main非force更新、本番FRIEND/Pages確認。残高変更なし。
 
 - 2026-12-19 【最優先・ユーザー再訂正・確定】HUNT後の手番は二分する。TPが相手を撃破した場合はHUNT移動後のTP左隣。反撃でTPが撃破された場合はターン開始時（移動前）のTP左隣。例A→B→C、Aの手番にCがAを倒しHUNTしてもBが次。一律移動後の直前記載は撤回。HUNTなし・同時撃破は元の左隣。battle.mjs実装と3〜6人全組合せ回帰、具体例、DESIGN.md更新済。候補ab59ff0e7c575aade1f2ecf0ab5ae05d8449e01e CI=[{"id":50460072037,"status":"in_progress","conclusion":null}]、未公開。先行の全機体攻撃演出・軍指定を維持。最新CIを確認して非force公開、本番結果確認。残高変更なし。
