@@ -4,7 +4,8 @@ import {staticLaunchScript} from './rear-line-progress.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const local=JSON.parse(read('./wrangler.jsonc'));
 const live=JSON.parse(read('./wrangler-live.jsonc'));
-const {vars,...bindings}=live;
+const {vars,assets,...bindings}=live;
+assert.deepEqual(assets,{directory:'/tmp/br-live-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'});
 assert.deepEqual(bindings,local,'Production and local Worker definitions must match except release flags');
 assert.equal(live.name,'zaamd-friend');
 const {FUMBLEZ_RELEASE_ENABLED:fumblez,FUMBLEZ_RELEASE_DATE:date,FUMBLEZ_EXPANSION_ENABLED:expansion,FUMBLEZ_CUSTOMIZATION_ENABLED:customization,FUMBLEZ_PATCHES_ENABLED:patches,FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:cpuCustomization,...baseVars}=vars;
@@ -18,4 +19,6 @@ if(fumblez==='1'){const {releaseDate}=await import('./fumblez-release-content.mj
 assert.deepEqual(baseVars,{REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',REAR_HOME_LAUNCH:'1',MISSION_REWARDS_ENABLED:'1',REAR_MISSION_WATCH_ENABLED:'1',MISSION05_LEARNING_ENABLED:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',ARENA_CPU_RELEASE_ENABLED:'1'});
 assert.ok(read('./index.html').includes(staticLaunchScript(true)));
 assert.ok(read('./.github/workflows/deploy-friend.yml').includes('deploy --config wrangler-live.jsonc'));
+assert.ok(read('./.github/workflows/deploy-friend.yml').includes('python3 fumblez-battleroyal/stage.py /tmp/br-live-staged'));
+assert.notEqual(vars.BATTLEROYAL_ENABLED,'1','Candidate must not open production gameplay before release approval gates');
 console.log('Release configuration, unchanged database bindings and canonical homepage transition verified');
