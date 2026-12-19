@@ -152,7 +152,7 @@ function syncMenu(){
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
  $('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
- $('pause').disabled=pauseRequested;if(pauseRequested)$('pause').textContent='保存中…';else if(!menu)$('pause').textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?'中断・保存':'メニューへ';
+ $('pause').title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':'CPU連勝を中断・保存';$('pause').disabled=pauseRequested;if(pauseRequested)$('pause').textContent='保存中…';else if(!menu)$('pause').textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?'中断・保存':'メニューへ';
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('start').firstChild.textContent=inCpu?'CPU連勝を再開':'CPU連勝';$('join').firstChild.textContent=inCpu?'ONLINEで再開':'ONLINE';$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
@@ -235,7 +235,6 @@ function drainPause(){
 }
 $('pause').onclick=()=>{
  if(menu)return;
- if(activeMode==='pvp'&&!confirm('対人戦は中断できません。試合は進行したままメニューへ戻りますか？'))return;
  pauseRequested=true;syncMenu();drainPause();
 };
 $('watchOwn').onclick=()=>void perform(async()=>{
