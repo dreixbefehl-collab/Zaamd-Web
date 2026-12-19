@@ -23,7 +23,7 @@ const attackStyles={
  '士':['lunge','ram','bullet'],
  '帝':['slash','scatter','beam-red-heavy'],
  '衛':['lunge','bullet','beam-black-heavy'],
- '軍':['lunge','ram','beam-gold-heavy']
+ '軍':['lunge','slash','bullet']
 };
 export function attackStyle(machine,form,count){
  const key=machine==='騎'?'騎:'+([1,2,3].includes(form)?form:1):machine;
