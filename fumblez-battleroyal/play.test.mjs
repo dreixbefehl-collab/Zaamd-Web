@@ -7,10 +7,13 @@ test('sequential public stances then private dice, only actual participants cons
  assert.equal(publicMatch(g,'cpu2').window.submitted.stance,undefined);
  assert.equal(advanceMatch(g,2999,()=>.4),false);advanceMatch(g,3000,()=>.4);
  assert.equal(g.window.kind,'stance-target');assert.equal(publicMatch(g,'cpu2').players.me.stance,'sp');assert.equal(publicMatch(g,'cpu2').players.me.spUsed,true);
- advanceMatch(g,6000,()=>.4);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
+ const defender=g.battle.players.cpu2,priorBag=[...defender.stanceBag],chosenStance=g.window.fixed.cpu2.stance;
+ const expectedBag=chosenStance==='sp'?priorBag.length:(priorBag.length||10)-1;
+ advanceMatch(g,6000,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
  choose(g,'me',g.window.id,'dice',2,6001);advanceMatch(g,9000,()=>.4);
  assert.equal(g.window.kind,'result');assert.equal(g.battle.players.me.bag.length,0);assert.equal(g.battle.players.cpu2.bag.length,8);assert.equal(g.battle.players.cpu1.bag.length,0);assert.equal(g.battle.players.cpu3.bag.length,0);
- assert.equal(g.battle.players.cpu2.stanceBag.length,g.battle.players.cpu2.spUsed?0:9);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
+ // A KO can revive the defender and clear spUsed; the spent bag is unchanged.
+ assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
 });
 test('run cycles and failure resets',()=>{let run=createCpuRun();for(let i=0;i<5;i++)run=nextCpuRun(run,true);assert.equal(run.size,2);assert.equal(run.wins,5);assert.equal(nextCpuRun(run,false).wins,0);});
 test('result uses public pre-impact board and no extra-roll interval',()=>{
