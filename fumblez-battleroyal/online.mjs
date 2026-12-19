@@ -121,6 +121,7 @@ function render(){
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
 function syncMenu(){
+ $('latestPrediction').disabled=!authenticated||working;
  if(menu&&cpuState?.draft){const d=cpuState.draft;$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});$('defenseCount').value=d.defenseCount??5;updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
  $('leave').hidden=!waiting;
@@ -183,6 +184,14 @@ function enterCpu(withMatching){
   showBattle('cpu');return r;
  });}catch(e){$('setupError').textContent=e.message;}
 }
+$('latestPrediction').onclick=()=>void perform(async()=>{
+ const result=await spectator.request('prediction',{mode:'read'}),out=$('latestPredictionResult');
+ out.hidden=false;
+ if(!result.ok){out.textContent='予想結果を確認できませんでした。';return result;}
+ const own=result.body.receipt;
+ out.textContent=own.accepted?receiptText(own)+' / 返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT':'まだ勝敗予想はありません。';
+ chips=own.wallet.chips;$('wallet').textContent=chips+' CHIP';return result;
+});
 $('start').onclick=()=>enterCpu(false);
 $('join').onclick=()=>enterCpu(true);
 $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{mode:'leave'});if(r.ok)wantsMatching=false;return r;});
