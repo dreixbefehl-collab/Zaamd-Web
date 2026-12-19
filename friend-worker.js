@@ -3,7 +3,7 @@ import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
 import {cardShopRequest} from './fumblez/card-shop.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
-import {nextBattleRoyalDue,advanceDueBattleRoyal} from './fumblez-battleroyal/pvp-service.mjs';
+import {nextBattleRoyalDue,advanceDueBattleRoyal,BR_BROADCAST_KEY,matchKey as brMatchKey} from './fumblez-battleroyal/pvp-service.mjs';
 import {tryScheduleFumblez,noteZaamdBroadcast} from './fumblez/arena-scheduler.mjs';
 import {FUMBLEZ_MATCH_KEY,FUMBLEZ_LAST_MATCH_KEY,FUMBLEZ_SCHEDULE_KEY,settleFumblezMatch,publicFumblezMatch,openFumblezPrediction,closeFumblezPrediction,stakeFumblezPrediction} from './fumblez/arena-match.mjs';
 import {withRefreshGuard} from './refresh-guard.mjs';
@@ -269,6 +269,10 @@ export class FriendRoom extends DurableObject {
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0)return {status:429,body:{error:'arena_protection'}};
           if(action==='ranking')return {status:200,body:expectRanking(players,now,session?actor.id:null)};
+          if(action==='current'&&this.env.BATTLEROYAL_ENABLED==='1'&&this.env.BATTLEROYAL_ARENA_ENABLED==='1'){
+            const slot=await tx.get(ARENA_SLOT_KEY),broadcast=await tx.get(BR_BROADCAST_KEY);
+            if(slot?.kind==='BATTLEROYAL'&&broadcast?.id===slot.id){const m=await tx.get(brMatchKey(broadcast.matchId));if(m?.broadcastId===slot.id&&m.state.window&&m.finishedAt===null)return {status:200,body:{active:true,id:slot.id,kind:'BATTLEROYAL'}};}
+          }
           if(fumblezEnabled(this.env)){
             const fm=await tx.get(FUMBLEZ_MATCH_KEY);
             if(action==='current'&&fm&&now<fm.finishAt)return {status:200,body:{active:true,id:fm.id,kind:'FUMBLEZ'}};
@@ -661,6 +665,19 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(path==='/battleroyal'||path.startsWith('/battleroyal/')){
+      if(env.BATTLEROYAL_ENABLED!=='1'||!env.BR_ASSETS)return json({error:'not_found'},404);
+      if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
+      if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
+      const file=path.slice('/battleroyal/'.length);
+      // Only the staged public client files and validated card images.
+      if(!/^(?:online\.html|preview\.css|cards\.json|asset-index\.json|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
+      const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
+      const headers=new Headers(asset.headers);
+      headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
+      if(file==='online.html'){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
+      return new Response(asset.body,{status:asset.status,headers});
+    }
     if(path==='/battleroyal-api'){
       if(env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
       if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);

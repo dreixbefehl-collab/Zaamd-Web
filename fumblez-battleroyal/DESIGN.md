@@ -158,3 +158,7 @@ online.html?broadcast=公開放送ID から認証観戦、同じカード/HP/ダ
 
 ## 正式アリーナ予約候補
 新規PvP開始時のみ既存単一ARENA_SLOT_KEYが空ならBR放送を予約（公開ID別生成）。BATTLEROYAL_ARENA_ENABLED=1かつ既存arenaAcceptsNewかつ負荷cap>0の時だけ有効。既存CPU/旧FUMBLEZ/人間放送の枠を奪わず、BR予約中も既存スケジューラが占有と判断。終了時に同一予約だけ解放、観戦結果は旧試合cleanupまで維持。暫定の空き枠先着方式、公開入口/通知/交互放送方針・予想精算未接続のためフラグは設定しない。
+
+
+## 同一オリジン正式入口候補
+Workerの/battleroyal/online.htmlと限定クライアント・画像のBR_ASSETS配信経路、既存ARENA currentのBATTLEROYAL種別とリンク、対人メニューの自分の試合を観戦するボタンを追加。ローカルWranglerでのみassets bindingを設定、公開設定・本番deploy workflowは未変更。正式リリース時にstage生成物の配置とbinding/フラグを同時に管理する必要あり。旧アリーナ通知と予想受付/精算未完。

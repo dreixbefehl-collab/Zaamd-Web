@@ -8,6 +8,7 @@ const dir=await mkdtemp(join(tmpdir(),'br-local-'));
 const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.jsonc',harness='br-worker.local-test-harness.mjs';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
+config.assets={directory:'/tmp/br-worker-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
 config.vars={...config.vars,BATTLEROYAL_ENABLED:'1'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
@@ -60,6 +61,11 @@ try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}await pause(1000);}
  assert.ok(ready,'local worker not ready');
  assert.equal((await post('/__br-disabled',{})).status,404);
+ const entryPage=await fetch(base+'/battleroyal');assert.equal(entryPage.status,200);assert.match(await entryPage.text(),/id="watchOwn"/);
+ const client=await fetch(base+'/battleroyal/online.mjs');assert.equal(client.status,200);assert.match(await client.text(),/createRemoteBattle/);
+ assert.equal((await fetch(base+'/battleroyal/preview.html')).status,404);
+ assert.equal((await fetch(base+'/battleroyal/api.mjs')).status,404);
+ assert.equal((await fetch(base+'/battleroyal/asset-index.json')).status,200);
  assert.equal((await req('','shop',{mode:'read'})).status,401);
  const register=async name=>(await good(post('/account-api/register',{name,password:'isolated BR test 123',agreed:true}))).cookie.split(';')[0];
  const a=await register('BR検証A'),b=await register('BR検証B');

@@ -80,6 +80,7 @@ function syncMenu(){
  $('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
  $('pause').disabled=pauseRequested;
+ $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
  for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
@@ -162,6 +163,11 @@ $('pause').onclick=()=>{
  }
  pauseRequested=true;syncMenu();drainPause();
 };
+$('watchOwn').onclick=()=>void perform(async()=>{
+ const id=pvpState?.broadcastId;if(!id)return false;
+ broadcastId=id;const url=new URL(location.href);url.searchParams.set('broadcast',id);history.replaceState(null,'',url);
+ const r=await watchRequest('read');if(r.ok){queuedChoice=null;showBattle('spectate');}else clearWatch();return r;
+});
 $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.match)showBattle('pvp');return r;});
 $('end').onclick=()=>{if(confirm('この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
 $('buy').onclick=()=>{const id=$('pilot').value;if(confirm('50 CHIPで交換しますか？'))void perform(async()=>{const r=await cpu.request('shop',{mode:'exchange',card:id});if(r.ok)await refreshWallet();return r;});};
