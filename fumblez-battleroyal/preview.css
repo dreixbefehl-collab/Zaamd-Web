@@ -92,3 +92,11 @@ body.in-battle header{display:none}
 .stance-pilot-note{display:block;font-size:11px;line-height:1.2;color:#e6c996}
 @keyframes br-stance{0%,15%{transform:rotate(0deg) scale(.86);opacity:.65}45%,100%{transform:rotate(var(--stance-angle)) scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.stance-showcase-card{animation:none;transform:rotate(var(--stance-angle))}}
+
+/* Opening uses the authoritative turn ring, with each card pair landing in its reserved seat. */
+#game #ring.opening-ring{overflow:hidden;isolation:isolate}
+#game .opening-fighter{pointer-events:none;animation:br-entry-reveal var(--entry-drop) var(--entry-delay) both}
+#game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) cubic-bezier(.24,.8,.35,1) both}
+@keyframes br-entry-reveal{0%{opacity:0}25%,100%{opacity:1}}
+@keyframes br-entry-drop{0%{transform:translateY(-100vh);opacity:0}75%{transform:translateY(3px);opacity:1}100%{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#game .opening-fighter,#game .opening-fighter .art{animation:none}}

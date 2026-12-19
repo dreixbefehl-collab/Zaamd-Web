@@ -1,5 +1,5 @@
 // Shared battle renderer. Consumes public snapshots only; local/remote controllers own all decisions.
-import {resultStage,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS} from './play.mjs';
+import {resultStage,FORM_SHOWCASE_MS,STANCE_SHOWCASE_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,openingDuration} from './play.mjs';
 import {neighbours} from './core.mjs';
 import {seatPositions,diceLayout} from './layout.mjs';
 export function createBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,onChoose=()=>{},onNext=()=>{}}){
@@ -59,12 +59,12 @@ function render(p,run){
  if(!p)return;const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
- $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(displayName),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
  lastKey=key;
- $('ring').replaceChildren();$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',displayName(id),'who'));const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));const pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');pair.append(machine,pilot);button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
+ $('ring').replaceChildren();$('ring').classList.toggle('opening-ring',w?.kind==='opening');$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',displayName(id),'who'));const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));const pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');pair.append(machine,pilot);if(w?.kind==='opening'){const index=w.showcase.order.indexOf(id),elapsed=Math.max(0,openingDuration(board.ring.length)-(w.deadline-clock()));button.dataset.entryOrder=String(index+1);button.classList.add('opening-fighter');button.style.setProperty('--entry-delay',(index*ENTRY_STEP_MS-elapsed)+'ms');button.style.setProperty('--entry-drop',ENTRY_DROP_MS+'ms');}button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
  $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
  if(result){
   const rolling=stage==='rolling';
@@ -89,6 +89,9 @@ function render(p,run){
     if(ko)fighters[i].classList.add('impact-ko');
    });
   }
+ }
+ else if(w?.kind==='opening'){
+  $('status').textContent='FUMBLEZ — 出撃！';$('result').textContent=displayName(board.turn)+' からターン開始';
  }
  else if(w?.kind==='transform'){
   $('status').textContent='騎 '+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);

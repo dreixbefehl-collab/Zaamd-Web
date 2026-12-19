@@ -68,7 +68,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
-  r.match={id:mid,state:createMatch(entries,cards,now,random),finishedAt:null};
+  r.match={id:mid,state:createMatch(entries,cards,now,random,{opening:true}),finishedAt:null};
  }
  await tx.put(key,r);return success(view(r,id));
 }

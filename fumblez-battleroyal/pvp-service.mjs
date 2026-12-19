@@ -41,7 +41,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const locked=startLobby(q.lobby,now),mid=newId();
   if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
-  const state=createMatch(entries,cards,now,random);
+  const state=createMatch(entries,cards,now,random,{opening:true});
   await tx.put(matchKey(mid),{id:mid,state,createdAt:now,finishedAt:null});
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
   q=emptyQueue();await tx.put(QUEUE_KEY,q);

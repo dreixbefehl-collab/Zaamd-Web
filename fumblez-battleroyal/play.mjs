@@ -87,8 +87,12 @@ function openTurn(g,now,rng){
  g.target=null;const p=g.battle.players[g.battle.turn];
  if(!p.spUsed&&canChooseKnightForm(p.machine,p.pilot))openWindow(g,'form',now,rng);else openTarget(g,now,rng);
 }
-export function createMatch(entries,cards,now,rng=Math.random){
- const g={battle:newBattle(entries,cards),sequence:0,window:null};openTurn(g,now,rng);return g;
+export const ENTRY_STEP_MS=450, ENTRY_DROP_MS=400, ENTRY_HOLD_MS=550;
+export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false}={}){
+ const g={battle:newBattle(entries,cards),sequence:0,window:null};
+ if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
+ return g;
 }
 export function choose(g,id,windowId,field,value,now){
  const w=g.window,p=g.battle.players[id];
@@ -114,6 +118,7 @@ function choice(g,id,field,rng){
 export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
+ if(kind==='opening'){openTurn(g,now,rng);return true;}
  if(kind==='form'){
   const from=b.players[b.turn].form,to=choice(g,b.turn,'form',rng);
   g.battle=setForm(b,to);

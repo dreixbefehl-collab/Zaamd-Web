@@ -46,7 +46,7 @@ function save(){try{localStorage.setItem(storageKey,JSON.stringify({match,run,en
 function restore(){try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.match?.battle?.players?.[playerId]?.stanceBag&&saved.match.battle.ring.includes(playerId)){match=saved.match;run=saved.run;entry=saved.entry;pausedAt=saved.pausedAt;$('resume').hidden=false;}}catch{}}
 restore();
 function showBattle(show){battleView.reset();document.body.classList.toggle('in-battle',show);$('game').hidden=!show;$('setup').hidden=show;$('guide').hidden=true;window.scrollTo(0,0);}
-function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock());active=true;pausedAt=0;showBattle(true);save();render();}
+function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock(),Math.random,{opening:true});active=true;pausedAt=0;showBattle(true);save();render();}
 $('start').onclick=()=>{try{entry={id:playerId,machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:Number($('defenseCount').value)};run=createCpuRun();startMatch();}catch{$('setupError').textContent='配分はそれぞれ0〜9、合計9にしてください。';}};
 $('pause').onclick=()=>{active=false;pausedAt=clock();save();showBattle(false);$('resume').hidden=false;};
 $('resume').onclick=()=>{if(!match)return;const elapsed=Math.max(0,clock()-pausedAt);if(match.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}active=true;pausedAt=0;showBattle(true);render();};

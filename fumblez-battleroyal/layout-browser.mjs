@@ -18,12 +18,12 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','duel','form','transform','result','relocate','finished']){
+   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','duel','form','transform','result','relocate','finished']){
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
      const entry={id:'me',machine:phase==='transform'?'騎':'将',pilot:phase==='transform'?'bull-master':'bull',counts:[3,3,3],formCounts:[3,3,3]};
-     const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25);
+     const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25,{opening:phase==='opening'});
      if(phase==='result'){
       for(let i=0;i<15&&match.window.kind!=='result';i++)advanceMatch(match,match.window.deadline,()=>.25);
       match.window.deadline=now+450;match.window.openedAt=now-650;
@@ -51,6 +51,7 @@ try{
     await page.locator('#resume').waitFor({state:'visible'});
     await page.locator('#resume').evaluate(button=>button.click());
     await page.locator('#game').waitFor({state:'visible'});
+    if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
     if(phase==='transform'){await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
      await page.locator('.stance-showcase-card').waitFor({state:'visible'});

@@ -69,10 +69,12 @@ test('network snapshots expose only participant display names, icon and own auth
 
 test('both entry modes share the same CPU run, draft, HP and paused selection time',async()=>{
  const {call,data}=fixture();
- const first=await call('a','cpu',{mode:'start',draft},100);
+ const opening=await call('a','cpu',{mode:'start',draft},100);
+ const start=opening.body.match.window.deadline;
+ const first=await call('a','cpu',{mode:'read'},start);
  const mid=first.body.matchId,w=first.body.match.window;
- await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'defense'},200);
- const paused=await call('a','cpu',{mode:'pause'},500);
+ await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'defense'},start+100);
+ const paused=await call('a','cpu',{mode:'pause'},start+400);
  assert.equal(paused.body.paused,true);
  const idle=await call('a','cpu',{mode:'read'},20000);
  assert.deepEqual(idle.body.match,paused.body.match);
@@ -174,9 +176,11 @@ test('finished expiry does not remove newer membership of a former participant o
 test('PvP reconnect processes at most one expired window and grants full next selection or reveal duration',async()=>{
  const {call,data}=fixture();
  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
- const first=await call('a','pvp',{mode:'read'},10100),mid=first.body.id,w=first.body.match.window;
+ const opening=await call('a','pvp',{mode:'read'},10100),mid=opening.body.id;
+ assert.equal(opening.body.match.window.kind,'opening');const start=opening.body.match.window.deadline;
+ const first=await call('a','pvp',{mode:'read'},start),w=first.body.match.window;
  assert.equal(w.kind,'stance-turn');
- const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},10101);
+ const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+1);
  assert.equal(selected.status,200);
  const late=90000,r=await call('b','pvp',{mode:'read'},late);
  assert.equal(r.body.match.window.kind,'stance-showcase');assert.equal(r.body.match.window.deadline,late+1500);

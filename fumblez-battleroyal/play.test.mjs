@@ -79,3 +79,17 @@ test('spectator projection exposes only confirmed choices and never private inpu
  advanceMatch(g,16000,()=>.3);assert.equal(check().window.kind,'result');assert.equal(check().window.before.players[actor].spUsed,false);
  assert.ok(check().events.some(e=>e.kind==='normal-roll'));assert.equal(check().players[actor].spUsed,true);
 });
+
+test('opening reveals actual first-turn order and cannot consume the first selection window',()=>{
+ for(let size=2;size<=6;size++){
+  const all=[{...entry,id:'slow',machine:'博'},...Array.from({length:size-1},(_,i)=>({...entry,id:'fast'+i,machine:i===0?'将':'帝'}))];
+  const g=createMatch(all,cards,100,()=>.3,{opening:true}),w=g.window;
+  assert.equal(w.kind,'opening');assert.deepEqual(w.showcase.order,g.battle.ring);assert.equal(w.showcase.order[0],g.battle.turn);
+  assert.deepEqual(publicMatch(g,null).window.showcase.order,g.battle.ring);
+  assert.deepEqual(g.battle.ring.map(id=>g.battle.players[id].sp),g.battle.ring.map(id=>g.battle.players[id].sp).sort((a,b)=>b-a));
+  assert.throws(()=>choose(g,g.battle.turn,w.id,'stance','attack',101));
+  assert.equal(advanceMatch(g,w.deadline-1,()=>.3),false);assert.equal(advanceMatch(g,w.deadline,()=>.3),true);
+  assert.equal(g.window.kind,size===2?'stance-turn':'target');assert.equal(g.window.deadline-g.window.openedAt,3000);
+  assert.equal(g.battle.turn,'fast0');assert.ok(Object.values(g.battle.players).every(p=>!p.spUsed&&!p.stanceDeclared&&p.bag.length===0));
+ }
+});
