@@ -151,3 +151,26 @@ test('initial pilots upright; only hunted right pilot grants extra ability and r
  s.turn='a';s.players.b.hp=50;s=beginDuel(s,'b',[2],[6,6]);assert.equal(s.players.b.hunted,false);assert.deepEqual(pilotIds(s,'a'),['bull']);
  s=relocate(s,true);assert.equal(s.players.b.hunted,true);s.players.b.spUsed=true;assert.deepEqual(pilotIds(s,'a'),['bull']);assert.deepEqual(pilotIds(s,'b'),[]);
 });
+
+test('Hunt ends when either participant is defeated, even if the winner declines a new Hunt',()=>{
+ const make=()=>{
+  let s=newBattle([entry('a','将','bull'),entry('b','将','gil'),entry('c','将','ray'),entry('d','将','inma')],cards);
+  s.turn='a';s.players.b.hp=50;s=beginDuel(s,'b',[2],[6,6]);s=relocate(s,true);
+  assert.equal(s.players.b.hunted,true);assert.deepEqual(pilotIds(s,'a'),['bull','gil']);return s;
+ };
+ for(const defeated of ['a','b']){
+  let s=make();s.turn=defeated;s.players[defeated].hp=50;s=beginDuel(s,'c',[6,6],[2]);
+  assert.equal(s.phase,'relocate');assert.equal(s.players.b.hunted,false);assert.deepEqual(pilotIds(s,'a'),['bull']);assert.deepEqual(pilotIds(s,'b'),['gil']);
+  s=relocate(s,false);assert.equal(s.players.b.hunted,false);
+ }
+ let s=make();s.turn='c';s.players.d.hp=50;s=beginDuel(s,'d',[2],[6,6]);s=relocate(s,false);
+ assert.equal(s.players.b.hunted,true);assert.deepEqual(pilotIds(s,'a'),['bull','gil']);
+ s=make();s.turn='a';s.players.a.hp=s.players.b.hp=50;s=beginDuel(s,'b',[6,6],[6,6]);assert.equal(s.players.b.hunted,false);assert.deepEqual(pilotIds(s,'a'),['bull']);
+});
+test('new Hunt replaces previous right-side Hunt instead of passing it to another player',()=>{
+ let s=newBattle([entry('a','将','bull'),entry('b','将','gil'),entry('c','将','ray'),entry('d','将','inma')],cards);
+ s.turn='a';s.players.b.hp=50;s=relocate(beginDuel(s,'b',[2],[6,6]),true);
+ s.turn='a';s.players.c.hp=50;s=relocate(beginDuel(s,'c',[2],[6,6]),true);
+ assert.equal(s.players.b.hunted,false);assert.equal(s.players.c.hunted,true);
+ assert.deepEqual(pilotIds(s,'a'),['bull','ray']);assert.deepEqual(pilotIds(s,'c'),['ray']);
+});
