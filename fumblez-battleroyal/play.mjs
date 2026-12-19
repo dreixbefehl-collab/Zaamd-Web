@@ -41,7 +41,8 @@ function optionTable(g,kind){
  const b=g.battle;
  if(kind==='form')return {[b.turn]:{form:[1,2,3]}};
  if(kind==='relocate')return {[b.pending.killer]:{move:[false,true]}};
- if(kind==='stance-turn')return {[b.turn]:{target:b.ring.filter(x=>x!==b.turn),stance:stances(b.players[b.turn])}};
+ if(kind==='target')return {[b.turn]:{target:b.ring.filter(x=>x!==b.turn)}};
+ if(kind==='stance-turn')return {[b.turn]:{stance:stances(b.players[b.turn])}};
  if(kind==='stance-target')return {[g.target]:{stance:stances(b.players[g.target])}};
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
@@ -68,16 +69,20 @@ function openWindow(g,kind,now,rng){
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='target')fixed[id][field]=cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?fixed[id].target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else fixed[id][field]=false;
   }
  }
  g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,deadline:now+SELECTION_MS};
 }
+function openTarget(g,now,rng){
+ if(g.battle.ring.length===2){g.target=neighbours(g.battle.ring,g.battle.turn).left;openWindow(g,'stance-turn',now,rng);}
+ else openWindow(g,'target',now,rng);
+}
 function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
  g.target=null;const p=g.battle.players[g.battle.turn];
- openWindow(g,!p.spUsed&&canChooseKnightForm(p.machine,p.pilot)?'form':'stance-turn',now,rng);
+ if(!p.spUsed&&canChooseKnightForm(p.machine,p.pilot))openWindow(g,'form',now,rng);else openTarget(g,now,rng);
 }
 export function createMatch(entries,cards,now,rng=Math.random){
  const g={battle:newBattle(entries,cards),sequence:0,window:null};openTurn(g,now,rng);return g;
@@ -109,14 +114,16 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='form'){
   const from=b.players[b.turn].form,to=choice(g,b.turn,'form',rng);
   g.battle=setForm(b,to);
-  if(from===to)openWindow(g,'stance-turn',now,rng);
+  if(from===to)openTarget(g,now,rng);
   else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id:b.turn,from,to},options:{},fixed:{},updates:{},inputs:{}};
   return true;
  }
- if(kind==='transform'){openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='transform'){openTarget(g,now,rng);return true;}
+ if(kind==='target'){g.target=choice(g,b.turn,'target',rng);openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='relocate'){g.battle=relocate(b,choice(g,b.pending.killer,'move',rng));openTurn(g,now,rng);return true;}
  if(kind==='stance-turn'){
-  g.target=choice(g,b.turn,'target',rng);const stance=choice(g,b.turn,'stance',rng);
+  // Retain compatibility with already saved combined selection windows.
+  if(!g.target)g.target=choice(g,b.turn,'target',rng);const stance=choice(g,b.turn,'stance',rng);
   g.battle=declareStance(b,b.turn,stance);openWindow(g,'stance-target',now,rng);return true;
  }
  if(kind==='stance-target'){

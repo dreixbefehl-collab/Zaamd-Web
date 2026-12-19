@@ -3,14 +3,15 @@ const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf
 const entry={id:'me',machine:'将',pilot:'bull',counts:[3,3,3]};
 test('sequential public stances then private dice, only actual participants consume bags',()=>{
  const g=createMatch(cpuEntries(4,entry,cards,()=>.3),cards,0,()=>.4),w=g.window;
- assert.equal(w.kind,'stance-turn');choose(g,'me',w.id,'target','cpu2',1);choose(g,'me',w.id,'stance','sp',1);
+ assert.equal(w.kind,'target');choose(g,'me',w.id,'target','cpu2',1);assert.throws(()=>choose(g,'me',w.id,'stance','sp',1));
  assert.equal(publicMatch(g,'cpu2').window.submitted.stance,undefined);
  assert.equal(advanceMatch(g,2999,()=>.4),false);advanceMatch(g,3000,()=>.4);
+ assert.equal(g.window.kind,'stance-turn');assert.equal(g.window.deadline,6000);assert.equal(g.target,'cpu2');choose(g,'me',g.window.id,'stance','sp',3001);advanceMatch(g,6000,()=>.4);
  assert.equal(g.window.kind,'stance-target');assert.equal(publicMatch(g,'cpu2').players.me.stance,'sp');assert.equal(publicMatch(g,'cpu2').players.me.spUsed,true);
  const defender=g.battle.players.cpu2,priorBag=[...defender.stanceBag],chosenStance=g.window.fixed.cpu2.stance;
  const expectedBag=chosenStance==='sp'?priorBag.length:(priorBag.length||10)-1;
- advanceMatch(g,6000,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
- choose(g,'me',g.window.id,'dice',2,6001);advanceMatch(g,9000,()=>.4);
+ advanceMatch(g,9000,()=>.4);assert.equal(g.battle.players.cpu2.stance,chosenStance);assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.window.kind,'duel');assert.deepEqual(Object.keys(g.window.options).sort(),['cpu2','me']);
+ choose(g,'me',g.window.id,'dice',2,9001);advanceMatch(g,12000,()=>.4);
  assert.equal(g.window.kind,'result');assert.equal(g.battle.players.me.bag.length,0);assert.equal(g.battle.players.cpu2.bag.length,8);assert.equal(g.battle.players.cpu1.bag.length,0);assert.equal(g.battle.players.cpu3.bag.length,0);
  // A KO can revive the defender and clear spUsed; the spent bag is unchanged.
  assert.equal(g.battle.players.cpu2.stanceBag.length,expectedBag);assert.equal(g.battle.players.cpu1.stanceBag.length,0);
@@ -44,9 +45,9 @@ test('CPU spends SP for new lethal opportunities but not a routine easy kill',as
 });
 test('CPU target and stance choices are legal and sealed',()=>{
  const g=createMatch([{id:'bot',cpu:true,machine:'将',pilot:'bull',defenseCount:0},{...entry,id:'me',machine:'官'},{id:'other',machine:'博',pilot:'bull'}],cards,0,()=>.3);
- assert.equal(g.window.fixed.bot.target,'me');assert.equal(g.window.fixed.bot.stance,'sp');
+ assert.equal(g.window.fixed.bot.target,'me');assert.equal(g.window.fixed.bot.stance,undefined);advanceMatch(g,3000,()=>.3);assert.equal(g.window.fixed.bot.stance,'sp');
  assert.equal(publicMatch(g,'me').window.fixed,undefined);
- advanceMatch(g,3000,()=>.3);assert.equal(g.battle.players.bot.spUsed,true);assert.equal(g.battle.players.bot.stanceBag.length,0);assert.equal(g.window.target,undefined);assert.equal(g.target,'me');
+ advanceMatch(g,6000,()=>.3);assert.equal(g.battle.players.bot.spUsed,true);assert.equal(g.battle.players.bot.stanceBag.length,0);assert.equal(g.window.target,undefined);assert.equal(g.target,'me');
 });
 
 test('mutual fumble rerolls same counts and stances without consuming automatic bags',()=>{const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);choose(g,'me',g.window.id,'stance','sp',1);advanceMatch(g,3000,()=>.3);choose(g,'slow',g.window.id,'stance','defense',3001);advanceMatch(g,6000,()=>.3);choose(g,'me',g.window.id,'dice',1,6001);choose(g,'slow',g.window.id,'dice',1,6001);advanceMatch(g,9000,()=>.99);assert.equal(g.battle.events.at(-1).kind,'reroll');const bags=Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]);let seq=[.1,.9];advanceMatch(g,12000,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.events[0].turnFaces.length,1);assert.equal(g.battle.events[0].targetFaces.length,1);assert.equal(g.battle.events.some(e=>e.kind==='reroll'),false);assert.deepEqual(Object.values(g.battle.players).map(p=>[p.bag,p.stanceBag]),bags);assert.equal(g.battle.players.me.spUsed,true);});
