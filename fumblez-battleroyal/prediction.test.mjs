@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {newPrediction,placePrediction,settlePrediction,predictionReceipt,predictionKey,commitPredictionStake,settleMatchPrediction} from './prediction.mjs';
+import {newPrediction,placePrediction,settlePrediction,predictionReceipt,predictionKey,commitPredictionStake,settleMatchPrediction,retryPendingPredictions,PREDICTION_PENDING_KEY} from './prediction.mjs';
 import {expectWallet} from '../arena-expect.mjs';
 const now=1000,player=(id,chips=100,expect=0)=>({id,chips,expect});
 test('two to six public seats are stable; own match predictions are allowed; no private account ids in receipts',()=>{
@@ -68,4 +68,34 @@ test('settlement uses stored finish, survives slot replacement, credits exactly 
  assert.deepEqual(data.get('players').map(p=>[p.chips,p.expect]),[[100,20],[100,0]]);
  assert.equal((await settleMatchPrediction(tx,'players','match')).alreadySettled,true);
  assert.deepEqual(data.get('players').map(p=>[p.chips,p.expect]),[[100,20],[100,0]]);
+});
+
+test('failed payout is indexed and can recover after match removal without duplicate credit',async()=>{
+ const {data,tx,stake}=transactionFixture();await stake();
+ const saved=data.get('players');data.set('players',saved.filter(p=>p.id!=='a'));
+ const m=data.get('br:v1:match:match');m.state.window=null;m.state.battle.winner='a';m.finishedAt=now+100;
+ assert.equal((await settleMatchPrediction(tx,'players','match')).finishRecorded,true);
+ assert.equal((await settleMatchPrediction(tx,'players','match')).finishRecorded,true);
+ assert.deepEqual(data.get(PREDICTION_PENDING_KEY),['broadcast']);
+ assert.equal(predictionReceipt(data.get(predictionKey('broadcast')),saved[0],now+100).outcome,'PENDING');
+ data.delete('br:v1:match:match');data.set('players',saved);
+ assert.equal(await retryPendingPredictions(tx,'players',now+200),1);
+ assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[0].expect,20);
+ assert.deepEqual(data.get(PREDICTION_PENDING_KEY),[]);
+ assert.equal(await retryPendingPredictions(tx,'players',now+60200),0);
+ assert.equal(data.get('players')[0].expect,20);
+});
+test('retry is throttled and rotates unresolved records instead of starving later liabilities',async()=>{
+ const {data,tx}=transactionFixture();const ids=['x','y','z'];
+ for(const id of ids){
+  const r=placePrediction(newPrediction(id,['a','b']),player(id),{seat:'seat-1',amount:1},now,{active:true});
+  data.set(predictionKey(id),{...r.ledger,finish:{winner:'a',finishedAt:now+1},pendingReason:'missing_account'});
+ }
+ data.set(PREDICTION_PENDING_KEY,ids);data.set('players',[{...player('z',99),name:'Z'}]);
+ assert.equal(await retryPendingPredictions(tx,'players',now+2),0);
+ assert.deepEqual(data.get(PREDICTION_PENDING_KEY),['z','x','y']);
+ assert.equal(await retryPendingPredictions(tx,'players',now+3),0);
+ assert.equal(await retryPendingPredictions(tx,'players',now+60002),1);
+ assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[0].expect,1);
+ assert.deepEqual(data.get(PREDICTION_PENDING_KEY),['y','x']);
 });
