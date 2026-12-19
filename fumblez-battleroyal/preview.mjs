@@ -1,7 +1,6 @@
 import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker} from './card-picker.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
-import {setGuideArt} from './guide.mjs';
 import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './play.mjs';
 import {createBattleView} from './battle-view.mjs';
 const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
@@ -11,7 +10,7 @@ let match=null,run=createCpuRun(),entry=null,active=false,pausedAt=0,lastRender=
 const clock=()=>Date.now();
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function assetPath(p,type){if(type==='pilot')return 'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');return 'machines/'+mNames[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';}
-setGuideArt(art);
+
 function artNode(p,type){const img=node('img');img.alt=type==='pilot'?cards.pilots.find(x=>x.id===p.pilot)?.name??p.pilot:p.machine;const url=art.get(assetPath(p,type));if(url)img.src=url;return img;}
 async function loadArt(){
  // Staged pages serve individual immutable card images; the source-only
@@ -25,7 +24,7 @@ async function loadArt(){
    if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
    art.set(name,'./cards/'+actual);
   }
-  $('assetStatus').textContent='カード画像28枚読み込み完了';setGuideArt(art);updateSetup();return;
+  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
  }
  const response=await fetch('./battleroyal-cards.zip');if(!response.ok)throw Error('archive');const bytes=await response.arrayBuffer();const v=new DataView(bytes);let off=0;
  while(off+30<=v.byteLength&&v.getUint32(off,true)===0x04034b50){
@@ -38,7 +37,7 @@ async function loadArt(){
   if(blob.size!==size)throw Error('size');
   art.set(name,URL.createObjectURL(new Blob([blob],{type:name.endsWith('.png')?'image/png':'image/jpeg'})));
  }
- if(art.size!==28)throw Error('asset count');$('assetStatus').textContent='カード画像28枚読み込み完了';setGuideArt(art);updateSetup();
+ if(art.size!==28)throw Error('asset count');$('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();
 }
 function fillSelect(id,values,format){for(const x of values){const o=node('option',format(x));o.value=x.id??x.name;$(id).append(o);}}
 fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x=>x.name+(x.grade==='normal'?'':' / '+x.grade));
