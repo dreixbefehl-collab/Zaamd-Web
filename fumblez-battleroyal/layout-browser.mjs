@@ -86,7 +86,7 @@ try{
     }
     if(phase==='pilot-activation'){
      const lifted=page.locator('#ring .pilot-activated');assert.equal(await lifted.count(),1);assert.equal(await lifted.evaluate(e=>e.classList.contains('hunted-pilot')),true);
-     assert.equal(await page.locator('#ring .fighter.me .pilot-activated').count(),0);
+     assert.equal(await page.locator('#ring .fighter.me .pilot-activated').count(),0);assert.equal(await page.locator('#ring .fighter.me .br-pilot-caption').count(),0);assert.match(await page.locator('#ring .br-pilot-caption').innerText(),/INMA！/);
      assert.equal(await lifted.locator('img').evaluate(e=>getComputedStyle(e).transform),'matrix(0, 1, -1, 0, 0, 0)');
      assert.equal(await page.locator('#ring .inma-counter').innerText(),'3/6');
     }
