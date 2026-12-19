@@ -21,6 +21,7 @@ on:
       - fumblez-page.mjs
       - fumblez-release-content.mjs
       - fumblez/**
+      - fumblez-battleroyal/**
       - friend-room.mjs
       - friend-match.mjs
       - friend-match.test.mjs
@@ -155,6 +156,8 @@ jobs:
             sleep 10
           done
           test "$verified" = yes
+      - name: Stage validated BattleRoyal Worker assets
+        run: python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
       - name: Deploy FRIEND only
         if: steps.credentials.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy --config wrangler-live.jsonc
