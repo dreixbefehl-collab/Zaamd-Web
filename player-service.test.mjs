@@ -106,3 +106,19 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
  assert.equal(await purgeInactive(storage,time,{arenaExpect:true}),0);
  console.log('ARENA expiration purge preserves durable settlement evidence');
 }
+
+{
+ const {newPrediction,placePrediction,predictionKey}=await import('./fumblez-battleroyal/prediction.mjs');
+ backing.clear();const time=now+500*day;
+ const r=await accountRequest(storage,'register',data,time);
+ assert.equal(r.status,200);
+ const p=backing.get('players-v2')[0],id=p.id;
+ const placed=placePrediction(newPrediction('br-delete',[id,'other']),{...p,chips:50},{seat:'seat-1',amount:10},time,{active:true});
+ assert.equal(placed.ok,true);
+ backing.set(predictionKey('br-delete'),placed.ledger);backing.set('br:v1:broadcast',{id:'br-delete',matchId:'match'});
+ assert.equal((await accountRequest(storage,'delete',{},time+1,r.session)).status,400);
+ assert.equal(backing.get(predictionKey('br-delete')).deletedAccounts,undefined);
+ assert.equal((await accountRequest(storage,'delete',{confirm:true},time+2,r.session)).status,200);
+ assert.deepEqual(backing.get(predictionKey('br-delete')).deletedAccounts,[id]);
+ assert.equal(backing.get('players-v2').length,0);
+}
