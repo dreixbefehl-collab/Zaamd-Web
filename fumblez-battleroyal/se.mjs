@@ -30,6 +30,7 @@ const patterns={
  'conversion-good':[[160,55,.24,.30,'triangle'],[420,960,.18,.18,'triangle',.025],[740,1300,.22,.12,'sine',.09]],
  'conversion-bad':[[165,50,.25,.30,'triangle'],[570,115,.23,.17,'triangle',.025]],
  ability:[[175,58,.25,.32,'triangle'],[380,720,.18,.18,'triangle',.025],[720,980,.20,.13,'sine',.10]],
+ 'target-lock':[[500,800,.11,.10,'triangle'],[950,1250,.08,.10,'sine',.08]],
  attack:[[300,90,.20,.22,'sawtooth'],[95,50,.19,.18,'triangle',.06]],
  ram:[[95,380,.32,.17,'sawtooth'],[110,38,.25,.3,'triangle',.45]],
  slash:[[900,260,.12,.14,'sawtooth'],[1300,350,.14,.13,'sawtooth',.09],[750,170,.15,.15,'sawtooth',.18]],
@@ -53,11 +54,11 @@ export function createBattleSe({Context=globalThis.AudioContext??globalThis.webk
   try{if(!ctx){ctx=new Context();master=ctx.createGain();master.gain.value=.95;master.connect(ctx.destination);}if(ctx.state!=='running')ctx.resume().then(()=>{if(cue)play(cue);}).catch(()=>{});else if(cue)play(cue);}catch{}
  }
  function stop(){for(const o of voices){try{o.stop();}catch{}}voices.clear();}
- function play(name){
+ function play(name,offset=0){
   if(!enabled||!foreground||!ctx||ctx.state!=='running')return;
   for(const [start,end,length,volume,type,delay=0] of patterns[name]??[]){
    if(voices.size>=16)break;
-   try{const now=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(start,now);o.frequency.exponentialRampToValueAtTime(end,now+length);g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+length);o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(now);o.stop(now+length+.01);}catch{}
+   try{const now=ctx.currentTime+Math.max(0,offset)+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(start,now);o.frequency.exponentialRampToValueAtTime(end,now+length);g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+length);o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(now);o.stop(now+length+.01);}catch{}
   }
  }
  return {unlock,play,stop,setForeground(v){foreground=!!v;if(!foreground)stop();},setEnabled(v){enabled=!!v;if(!enabled)stop();}};
