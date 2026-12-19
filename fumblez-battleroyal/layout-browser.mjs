@@ -18,7 +18,7 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','transform-borrowed','transform-own-hunt','result','dice-win','dice-draw','relocate','skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation','finished']){
+   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','transform-borrowed','transform-own-hunt','result','dice-win','dice-draw','dice-raw','dice-conversion','relocate','skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation','finished']){
     if(size===2&&['skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation','transform-borrowed','transform-own-hunt'].includes(phase))continue;
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
@@ -32,6 +32,8 @@ try{
       match.battle.players[victim].hunted=true;match.battle.players[victim].pilot='inma';match.battle.players[victim].inmaCount=3;
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[6],targetFaces:[2],winner:target},{kind:'pilot-activation',owner:victim,user:'me',pilot:'inma'}];
       match.window.kind='result';match.window.deadline=now+1600;match.window.openedAt=now-1400;match.window.options={};
+     }else if(phase==='dice-raw'||phase==='dice-conversion'){
+      const target=match.battle.ring.find(x=>x!=='me');match.window.kind='result';match.window.options={};match.window.impactMs=1500;match.window.normalMs=3700;match.window.effectSequence=true;match.window.before={ring:[...match.battle.ring],players:Object.fromEntries(match.battle.ring.map(id=>[id,{...match.battle.players[id],maxHp:match.battle.players[id].maxHp}])),scores:{...match.battle.scores},turn:match.battle.turn};match.window.deadline=now+(phase==='dice-raw'?4900:4100);match.window.openedAt=now-600;match.battle.events=[{kind:'normal-roll',turn:'me',target,rawTurn:[6,6],rawTarget:[2,2],turnFaces:[1,1],targetFaces:[2,2],winner:'me'},{kind:'pilot-conversion',owner:'me',user:'me',id:'me',pilot:'arkin',from:6,to:1,indices:[0,1]}];
      }else if(phase==='dice-win'||phase==='dice-draw'){
       const target=match.battle.ring.find(x=>x!=='me');
       match.window.kind='result';match.window.options={};match.window.impactMs=1500;match.window.normalMs=2000;match.window.deadline=now+2500;match.window.openedAt=now-1600;
@@ -97,6 +99,8 @@ try{
     if(['target','target-showcase','stance-turn','duel'].includes(phase)){assert.equal(await page.locator('#ring .br-turn-machine').count(),1);assert.equal(await page.locator('#ring .br-combat-banner').count(),1);}
     if(phase==='target'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),0);assert.equal(await page.locator('#ring .br-inactive').count(),size-1);}
     if(phase==='target-showcase'||phase==='stance-turn'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),1);assert.equal(await page.locator('#ring .br-inactive').count(),size-2);}
+    if(phase==='target'){assert.equal(await page.locator('#ring .br-target-selectable').count(),size-1);assert.equal(await page.locator('#ring .fighter.me.br-target-selectable').count(),0);assert.ok(await page.locator('#ring .br-target-selectable').evaluateAll(es=>es.every(e=>getComputedStyle(e).animationName.includes('br-target-heartbeat'))));}
+    if(phase==='dice-raw'||phase==='dice-conversion'){assert.equal(await page.locator('#duel').getAttribute('data-stage'),'normal');assert.equal(await page.locator('#duel [data-outcome]').count(),0);const dice=await page.locator('#duel .dice-side.green .br-pip-die').evaluateAll(es=>es.map(e=>e.dataset.face));assert.deepEqual(dice,phase==='dice-raw'?['6','6']:['1','1']);assert.equal(await page.locator('#ring .pilot-activated').count(),phase==='dice-raw'?0:1);assert.equal(await page.locator('#duel .br-die-converted').count(),phase==='dice-raw'?0:2);}
     if(phase==='dice-win'||phase==='dice-draw'){
      assert.equal(await page.locator('#duel').getAttribute('data-stage'),'normal');
      const sizes=await page.locator('#duel .dice-side').evaluateAll(es=>es.map(e=>({outcome:e.dataset.outcome,width:e.querySelector('.br-pip-die').offsetWidth,inside:[...e.querySelectorAll('.br-pip-die')].every(d=>{const r=d.getBoundingClientRect(),b=e.getBoundingClientRect();return r.left>=b.left-2&&r.right<=b.right+2&&r.top>=b.top-2&&r.bottom<=b.bottom+2})})));

@@ -1,5 +1,5 @@
 import {orderedPickerCards,appendPickerCategory} from './card-picker.mjs';
-import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,resultStage,RESULT_NORMAL_MS} from './play.mjs';
+import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,resultStage,RESULT_NORMAL_MS,dicePresentation} from './play.mjs';
 import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS} from './guide.mjs';
 import {createBattleView} from './battle-view.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
@@ -29,11 +29,11 @@ function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(co
 function start(n){if(!selected.machine||!selected.pilot)return;pausedAt=null;taught=new Set();setGuidePaused(false);showHint('');size=n;const now=clock();match=createMatch(cpuEntries(n,{id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards),cards,now,Math.random,{opening:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();}
 function render(){
  if(!active||pausedAt!==null)return;const w=match.window;
- if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=RESULT_NORMAL_MS+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
+ if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=(w.normalMs??RESULT_NORMAL_MS)+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
  const snapshot=publicMatch(match,me);if(w?.kind==='result')snapshot.window.normalMs=w.normalMs;view.render(snapshot,{size,wins:0,label:'ガイド付き練習',unlimitedChoices:true});
  if(waiting!==null)$('clock').textContent='時間制限なし';
  const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
- const lesson=practiceLesson(snapshot,stage,me);
+ const lesson=practiceLesson(snapshot,stage==='normal'&&dicePresentation(snapshot.events,w,clock()).key!=='verdict'?'rolling':stage,me);
  if(w&&lesson&&!taught.has(lesson.key)&&guideReady(w,stage,clock()))stopForLesson(lesson);
  else showHint('');
 }
