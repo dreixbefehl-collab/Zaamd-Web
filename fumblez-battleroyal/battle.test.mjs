@@ -124,9 +124,11 @@ test('SP pilot remains active for own and borrowed effects until settlement',()=
  assert.ok(s.events.some(e=>e.kind==='sp-spent'&&e.id==='a'));
  assert.equal(s.players.a.spUsed,true);assert.deepEqual(pilotIds(s,'b'),['gil']);assert.deepEqual(pilotIds(s,'a'),['oath']);
 });
-test('SP consumed on tie, restored on multiplayer respawn',()=>{
+test('SP retained on tie, consumed on resolution, restored on multiplayer respawn',()=>{
  let s=newBattle([entry('a','将','bull'),entry('b','帝','gil'),entry('c','軍','ray')],cards);
- s=stanceDuel(s,'b','sp','attack',[2],[2]);
+ s=stanceDuel(s,'b','sp','attack',[5],[5]);
+ assert.equal(s.turn,'a');assert.equal(s.players.a.spUsed,false);assert.equal(s.events.at(-1).kind,'reroll');
+ s=beginStanceDuel(s,'b',[5],[4]);
  assert.equal(s.players.a.spUsed,true);assert.equal(s.players.a.stance,'attack');
  s.players.a.hp=50;s=stanceDuel(s,'a','attack','attack',[2,3],[2]);
  assert.equal(s.players.a.hp,350);assert.equal(s.players.a.spUsed,false);assert.equal(s.phase,'relocate');
@@ -139,7 +141,7 @@ test('equal-count equal-sum mutual fumble preserves declared stances until rerol
 test('mutual fumble with unequal sums resolves normal attack rather than reroll',()=>{let s=newBattle([entry('a','将','bull'),entry('b','博','bull')],cards);s=stanceDuel(s,'b','attack','attack',[6,1],[6,4]);assert.equal(s.events[0].winner,'a');assert.equal(s.events.some(e=>e.kind==='reroll'),false);assert.equal(s.events.find(e=>e.kind==='attack-result').id,'a');});
 
 test('SP uses own pilot attack bonus before the pilot is flipped',()=>{let s=newBattle([entry('a','官','bull'),entry('b','博','gil')],cards);s=stanceDuel(s,'b','sp','attack',[2],[3,4,5]);assert.equal(s.events.find(e=>e.kind==='attack-result').attack,600);assert.equal(s.players.a.spUsed,true);});
-test('both SP pilots remain usable on a reroll and are consumed only after final result',()=>{let s=newBattle([entry('a','将','sword'),entry('b','博','sword')],cards);s=stanceDuel(s,'b','sp','sp',[6],[6]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.ok(s.events.some(e=>e.kind==='reroll'));assert.ok(!s.players.a.spUsed&&!s.players.b.spUsed);s=beginStanceDuel(s,'b',[2],[2]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.equal(s.events.filter(e=>e.kind==='sp-spent').length,2);assert.ok(s.players.a.spUsed&&s.players.b.spUsed);});
+test('both SP pilots remain usable on a reroll and are consumed only after final result',()=>{let s=newBattle([entry('a','将','sword'),entry('b','博','sword')],cards);s=stanceDuel(s,'b','sp','sp',[6],[6]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.ok(s.events.some(e=>e.kind==='reroll'));assert.ok(!s.players.a.spUsed&&!s.players.b.spUsed);s=beginStanceDuel(s,'b',[2],[3]);assert.equal(s.events.filter(e=>e.reason==='normal-pilot').length,2);assert.equal(s.events.filter(e=>e.kind==='sp-spent').length,2);assert.ok(s.players.a.spUsed&&s.players.b.spUsed);});
 
 test('initial pilots upright; only hunted right pilot grants extra ability and respawn clears it',()=>{
  let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','軍','fan')],cards);
@@ -209,7 +211,7 @@ test('both Hunt endpoints charge the same INMA card and either can spend it',()=
   s.ring=['a','b','c'];s.players.c.hunted=true;s.turn='a';
   s=stanceDuel(s,'c','attack','attack',[6],[6]);
   assert.equal(s.players.c.inmaCount,2);assert.equal(s.players.a.inmaCount,0);
-  s=beginStanceDuel(s,'c',[2],[2]);assert.equal(s.players.c.inmaCount,2);
+  s=beginStanceDuel(s,'c',[2],[2]);assert.equal(s.players.c.inmaCount,2);assert.equal(s.events.at(-1).kind,'reroll');s.players.c.df=650;s.players.c.stance='defense';s=beginStanceDuel(s,'c',[2],[3]);s.players.c.df=cards.machines.find(x=>x.name==='将')?.df??0;assert.equal(s.players.c.inmaCount,2);
   s.turn='c';s=stanceDuel(s,'b','attack','attack',[6,6],[2]);
   assert.equal(s.players.c.inmaCount,4);
   s.turn=attacker;s=stanceDuel(s,'b','attack','attack',[2],[2,3,4]);
@@ -222,7 +224,7 @@ test('INMA shared counter caps at six and an attack blocked by DF does not spend
  let s=newBattle([entry('a','将','bull'),entry('b','博','gil'),entry('c','将','inma')],cards);
  s.ring=['a','b','c'];s.players.c.hunted=true;s.players.c.inmaCount=5;s.turn='a';
  s=stanceDuel(s,'c','attack','attack',[6],[6]);assert.equal(s.players.c.inmaCount,6);
- s=beginStanceDuel(s,'c',[2],[2]);s.turn='a';s.players.b.df=650;
+ s=beginStanceDuel(s,'c',[2],[2]);assert.equal(s.events.at(-1).kind,'reroll');s.players.c.df=650;s.players.c.stance='defense';s=beginStanceDuel(s,'c',[2],[3]);s.turn='a';s.players.b.df=650;
  s=stanceDuel(s,'b','attack','defense',[2],[2,3,4]);
  assert.equal(s.events.find(e=>e.kind==='attack-result').damage,0);assert.equal(s.players.c.inmaCount,6);
 });
