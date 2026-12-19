@@ -44,6 +44,11 @@ try{
     await page.locator('#resume').evaluate(button=>button.click());
     await page.locator('#game').waitFor({state:'visible'});
     if(phase==='transform'){await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
+    if(phase==='stance-turn'||phase==='stance-target'){
+     await page.waitForFunction(()=>document.querySelectorAll('#choices .stance-choice img').length===3&&[...document.querySelectorAll('#choices .stance-choice img')].every(i=>i.naturalWidth>0));
+     const cards=await page.locator('#choices .stance-choice img').evaluateAll(images=>images.map(img=>{const r=img.getBoundingClientRect(),b=img.parentElement.getBoundingClientRect();return {width:r.width,height:r.height,inside:r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1};}));
+     assert.ok(cards.every(c=>c.width>=60&&c.height>=60&&c.inside),JSON.stringify({width,height,size,phase,cards}));
+    }
     const state=await page.evaluate(()=>{
      const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};
      const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause,#game .form-showcase,#game .form-announcement')];
