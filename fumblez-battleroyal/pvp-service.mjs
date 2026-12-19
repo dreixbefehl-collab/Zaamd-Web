@@ -4,6 +4,7 @@
 import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from './lobby.mjs';
 import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
 import {makeBag} from './core.mjs';
+import {profileFields} from '../player-account.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {settleMatchPrediction} from './prediction.mjs';
 import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
@@ -108,7 +109,8 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random,{opening:true});
-  const m={id:mid,state,createdAt:now,finishedAt:null};
+  const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
+  if(broadcastEnabled&&playerKey!==null){const players=await tx.get(playerKey)??[];m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));}
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}

@@ -1,5 +1,6 @@
 import {createRemoteBattle} from './remote-client.mjs';
 import {createBattleView} from './battle-view.mjs';
+import {seatPositions} from './layout.mjs';
 const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
 const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
 const art=new Map();
@@ -49,12 +50,17 @@ function showReceipt(own,open=false){
  if(open&&!own.accepted){
   const max=Math.min(own.wallet.chips,own.wallet.chipAllowance),id=broadcastId;
   if(max>0&&spectatorState?.id===id){
-   const form=node('form');form.id='spectatorPredictionForm';const seat=node('select');seat.setAttribute('aria-label','勝つと思うプレイヤー');
-   for(const key of spectatorState.match.ring){const option=node('option',spectatorState.profiles[key]?.name??key);option.value=key;seat.append(option);}
+   const initial=spectatorState.predictionBoard;
+   if(!Array.isArray(initial)||initial.length<2||initial.length>6){panel.append(node('span','開始時の配置を確認できません。'));}else{
+   panel.classList.add('br-prediction-panel');
+   const form=node('form');form.id='spectatorPredictionForm';
+   const board=node('div',undefined,'br-prediction-board');board.dataset.size=initial.length;board.setAttribute('role','group');board.setAttribute('aria-label','開始時の配置から勝つと思うプレイヤーを選択');
+   let selected=null;const buttons=[];
+   for(const [i,p] of initial.entries()){const [row,col]=seatPositions(initial.length)[i],button=node('button',undefined,'br-prediction-seat');button.type='button';button.dataset.seat=p.seat;button.style.gridRow=row;button.style.gridColumn=col;button.setAttribute('aria-pressed','false');const icon=node('img');icon.alt='';const code=/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(p.icon)?p.icon:'guest';icon.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+code+'.webp';button.append(icon,node('span',p.name));button.onclick=()=>{selected=p.seat;for(const x of buttons)x.setAttribute('aria-pressed',String(x===button));submit.disabled=false;};buttons.push(button);board.append(button);}
    const amount=node('input');amount.type='number';amount.inputMode='numeric';amount.min='1';amount.max=String(max);amount.step='1';amount.value='1';amount.required=true;amount.setAttribute('aria-label','予想に使うCHIP');
-   const submit=node('button','予想する');submit.type='submit';form.append(seat,amount,node('span','CHIP（あと '+own.wallet.chipAllowance+' CHIP / 日）'),submit);
-   form.onsubmit=e=>{e.preventDefault();if(working||broadcastId!==id)return;const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<1||n>max)return;submit.disabled=true;void perform(async()=>{const result=await spectator.request('prediction',{mode:'stake',id,seat:seat.value,amount:n});if(broadcastId===id){if(result.ok){receiptView={id,receipt:result.body.receipt};showReceipt(result.body.receipt);}else showReceiptError(result.error==='closed'?'予想の受付は終了しました。':'予想を受け付けられませんでした。予想確認から受付状況をご確認ください。');}return result;});};
-   panel.append(form);
+   const submit=node('button','予想する');submit.type='submit';submit.disabled=true;form.append(board,node('span','開始時の配置から選んでね！','br-prediction-hint'),amount,node('span','CHIP（あと '+own.wallet.chipAllowance+' CHIP / 日）'),submit);
+   form.onsubmit=e=>{e.preventDefault();if(working||broadcastId!==id||!selected)return;const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<1||n>max)return;submit.disabled=true;void perform(async()=>{const result=await spectator.request('prediction',{mode:'stake',id,seat:selected,amount:n});if(broadcastId===id){if(result.ok){receiptView={id,receipt:result.body.receipt};showReceipt(result.body.receipt);}else showReceiptError(result.error==='closed'?'予想の受付は終了しました。':'予想を受け付けられませんでした。予想確認から受付状況をご確認ください。');}return result;});};
+   panel.append(form);}
   }else panel.append(node('span','使用できるCHIPがありません。'));
  }
  if(own.accepted)panel.append(node('span','返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT'));
@@ -109,7 +115,7 @@ function render(){
   let receipt=$('spectatorReceipt');
   if(!receipt){receipt=node('button','予想確認');receipt.id='spectatorReceipt';receipt.onclick=()=>void perform(readWatchReceipt);$('choices').append(receipt);}
   const own=receiptView?.id===s.id?receiptView.receipt:null;
-  receipt.textContent=own?receiptText(own):'予想確認';
+  receipt.textContent=own?.accepted?receiptText(own):'勝敗予想';
   receipt.disabled=working||!!(s.finished&&own&&!own.accepted);
   receipt.title=own?'CHIP '+own.wallet.chips+' / EXPECT '+own.wallet.expect+(own.accepted?' / 返却 '+own.credit.chip+' CHIP / 獲得 '+own.credit.expect+' EXPECT':''):'自分の勝敗予想を確認';
   // A queued notice's lock is server-owned; refresh only at a phase boundary.

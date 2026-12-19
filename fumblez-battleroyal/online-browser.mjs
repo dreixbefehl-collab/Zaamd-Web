@@ -61,11 +61,13 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    if(testPrediction){
     // Exercise the actual Worker policy, not the test-only bypass.
     await receipt.tap();const form=page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
-    assert.equal(await form.locator('select option').count(),2);
-    await form.locator('select').selectOption({index:1});await form.locator('input').fill('5');
+    const seats=form.locator('.br-prediction-seat');assert.equal(await seats.count(),2);
+    assert.deepEqual(await seats.evaluateAll(es=>es.map(e=>[e.style.gridRow,e.style.gridColumn])),[['1','1'],['1','2']]);
+    assert.equal(await form.locator('button[type=submit]').isDisabled(),true);assert.equal(await seats.locator('img').count(),2);
+    const selected=await seats.nth(1).getAttribute('data-seat');await seats.nth(1).tap();assert.equal(await seats.nth(1).getAttribute('aria-pressed'),'true');await form.locator('input').fill('5');
     const submitted=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='stake');
     await form.locator('button[type=submit]').tap();const stake=await submitted;assert.equal(stake.status(),200,await stake.text());
-    const result=await stake.json();assert.equal(result.receipt.stake.amount,5);assert.equal(result.receipt.wallet.chips,45);
+    const result=await stake.json();assert.equal(result.receipt.stake.amount,5);assert.equal(result.receipt.stake.seat,selected);assert.equal(result.receipt.wallet.chips,45);
     await page.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済 5 CHIP'));
     assert.equal(await page.locator('#spectatorPredictionForm').count(),0);
     assert.match(await page.locator('#spectatorReceiptPanel').innerText(),/残高 45 CHIP/);

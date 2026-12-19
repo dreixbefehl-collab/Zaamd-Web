@@ -35,6 +35,8 @@ export async function spectatorRequest(tx,players,actor,input,now){
  }
  const {match,ids}=spectatorBoard(m);
  const profiles=Object.fromEntries([...ids].map(([key,alias])=>{const p=players.find(p=>p.id===key);return [alias,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));
+ const initial=m.initialRing;
+ const predictionBoard=Array.isArray(initial)&&initial.length===ids.size&&new Set(initial).size===ids.size&&initial.every(key=>ids.has(key))?initial.map(key=>({seat:ids.get(key),name:m.initialProfiles?.[key]?.name??profiles[ids.get(key)].name,icon:m.initialProfiles?.[key]?.icon??profiles[ids.get(key)].icon})):null;
  const info=socialInfo(m.state.social,actor.id,now);
- return {status:200,body:{kind:'spectate',id:slot.id,match,profiles,self:null,serverNow:now,finished:m.finishedAt!==null,niceRemaining:active?info.remaining:0,cooldownMs:active?info.cooldownMs:0,nicePending:active&&info.pending,...(mode==='nice'?{accepted}:{})}};
+ return {status:200,body:{kind:'spectate',id:slot.id,match,profiles,predictionBoard,self:null,serverNow:now,finished:m.finishedAt!==null,niceRemaining:active?info.remaining:0,cooldownMs:active?info.cooldownMs:0,nicePending:active&&info.pending,...(mode==='nice'?{accepted}:{})}};
 }

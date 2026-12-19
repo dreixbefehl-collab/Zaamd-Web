@@ -436,3 +436,18 @@ test('live prediction is open during battle including later result phases, close
  assert.equal(data.get('players').find(p=>p.id==='late').chips,50);
  assert.equal((await call('a','prediction',{mode:'read',id:bid},now)).body.receipt.accepted,true);
 });
+
+test('prediction board preserves opening order and profile, even after HUNT changes live seats',async()=>{
+ const {call,tx}=fixture(true,livePredictionAdmission);
+ const ps=await tx.get('players');ps.push({id:'c',name:'Carol',chips:10},{id:'d',name:'Dan',chips:10});await tx.put('players',ps);
+ for(const id of ['a','b','c','d'])await call(id,'pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),bid=a.body.broadcastId,key=matchKey(a.body.id);
+ const first=(await call('a','spectate',{mode:'read',id:bid},10101)).body;
+ assert.equal(first.predictionBoard.length,4);assert.deepEqual(first.predictionBoard.map(p=>p.seat),first.match.ring);
+ assert.ok(first.predictionBoard.every(p=>Object.keys(p).sort().join(',')==='icon,name,seat'));
+ const state=await tx.get(key);const ring=state.state.battle.ring;[ring[1],ring[2]]=[ring[2],ring[1]];await tx.put(key,state);
+ const changed=await tx.get('players');changed[0].name='Renamed';await tx.put('players',changed);
+ const later=(await call('a','spectate',{mode:'read',id:bid},10102)).body;
+ assert.notDeepEqual(later.match.ring,first.match.ring);assert.deepEqual(later.predictionBoard,first.predictionBoard);
+ const pick=first.predictionBoard.find(p=>p.name==='Carol');const result=await call('a','prediction',{mode:'stake',id:bid,seat:pick.seat,amount:5},10103);assert.equal(result.status,200);assert.equal(result.body.receipt.stake.seat,pick.seat);
+});
