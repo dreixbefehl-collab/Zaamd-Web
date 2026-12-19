@@ -26,8 +26,8 @@ test('result uses public pre-impact board and no extra-roll interval',()=>{
  const before=publicMatch(g,'me');choose(g,'me',g.window.id,'dice',1,22001);choose(g,'slow',g.window.id,'dice',2,22001);
  advanceMatch(g,27000,()=>.3);const p=publicMatch(g,'me'),w=p.window;
  assert.equal(w.kind,'result');assert.deepEqual(w.before.players,before.players);assert.equal(Object.hasOwn(w.before.players.me,'bag'),false);
- assert.ok(p.events.some(e=>e.kind==='attack-result'));assert.equal(p.events.some(e=>e.kind==='extra-roll'),false);assert.equal(w.deadline,31100);assert.equal(w.normalMs,2000);
- for(const [elapsed,stage] of [[0,'rolling'],[599,'rolling'],[600,'normal'],[2599,'normal'],[2600,'impact'],[4099,'impact']])assert.equal(resultStage(p.events,w.deadline,27000+elapsed),stage);
+ assert.ok(p.events.some(e=>e.kind==='attack-result'));assert.equal(p.events.some(e=>e.kind==='extra-roll'),false);assert.equal(w.deadline,32800);assert.equal(w.normalMs,3700);
+ for(const [elapsed,stage] of [[0,'rolling'],[599,'rolling'],[600,'normal'],[4299,'normal'],[4300,'impact'],[5799,'impact']])assert.equal(resultStage(p.events,w.deadline,27000+elapsed,w.impactMs,w.normalMs,w),stage);
 });
 test('knight form showcase only on real transformation, after both stances',()=>{
  for(const to of [1,2,3]){
@@ -205,7 +205,7 @@ test('heavy beam gets additional presentation time without altering attack resul
  const g=createMatch([{...entry,machine:'帝',pilot:'bull'},{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);
  choose(g,'me',g.window.id,'stance','attack',3001);advanceMatch(g,8000,()=>.3);advanceMatch(g,9500,()=>.3);choose(g,'slow',g.window.id,'stance','defense',12501);advanceMatch(g,17500,()=>.3);advanceMatch(g,19000,()=>.3);
  choose(g,'me',g.window.id,'dice',3,22001);choose(g,'slow',g.window.id,'dice',2,22001);advanceMatch(g,27000,()=>.3);
- const p=publicMatch(g,'me');assert.equal(p.events.find(e=>e.kind==='attack-result').id,'me');assert.equal(p.window.impactMs,2300);assert.equal(p.window.deadline,31900);assert.equal(resultStage(p.events,p.window.deadline,27600,p.window.impactMs),'normal');assert.equal(resultStage(p.events,p.window.deadline,29599,p.window.impactMs),'normal');assert.equal(resultStage(p.events,p.window.deadline,29600,p.window.impactMs),'impact');assert.equal(advanceMatch(g,31899,()=>.3),false);
+ const p=publicMatch(g,'me');assert.equal(p.events.find(e=>e.kind==='attack-result').id,'me');assert.equal(p.window.impactMs,2300);assert.equal(p.window.deadline,33600);assert.equal(resultStage(p.events,p.window.deadline,27600,p.window.impactMs,p.window.normalMs,p.window),'normal');assert.equal(resultStage(p.events,p.window.deadline,31299,p.window.impactMs,p.window.normalMs,p.window),'normal');assert.equal(resultStage(p.events,p.window.deadline,31300,p.window.impactMs,p.window.normalMs,p.window),'impact');assert.equal(advanceMatch(g,33599,()=>.3),false);
 });
 
 test('three-second attention is separate from the full five-second human input window',()=>{const g=createMatch([entry,{id:'slow',machine:'博',pilot:'bull'}],cards,0,()=>.3);const w=publicMatch(g,'me').window;assert.equal(w.selectAt,3000);assert.equal(w.deadline-w.selectAt,5000);assert.throws(()=>choose(g,'me',w.id,'stance','attack',2999));choose(g,'me',w.id,'stance','attack',3000);assert.equal(advanceMatch(g,7999,()=>.3),false);assert.equal(advanceMatch(g,8000,()=>.3),true);});
