@@ -252,3 +252,11 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-dice-choice:first-child .br-pip-die{width:clamp(38px,12vw,54px)}
 @media(max-width:350px){#game #duel.horizontal .br-pip-die{width:32px}#game .br-choice-dice .br-pip-die{width:27px}}
 @media(prefers-reduced-motion:reduce){#game .br-settled{animation:none}}
+
+/* Always-visible points, independently of HP/SP/DF, and explicit save control. */
+#game .br-fighter-meta{display:flex;align-items:center;justify-content:space-between;gap:2px;width:100%;min-width:0;flex-shrink:0}
+#game .br-fighter-meta .stats{font-size:clamp(8px,2.3vw,11px);white-space:nowrap}
+#game .br-score{font-size:clamp(13px,4vw,19px);line-height:1;font-weight:900;color:#ffdf8b;font-variant-numeric:tabular-nums;white-space:nowrap;background:#201b12;border:1px solid #ad8b50;border-radius:4px;padding:2px 3px;flex-shrink:0}
+#game .br-score-earned{color:#fff0b8;background:#624c1d;border-color:#ffe19b;text-shadow:0 0 5px #d9a83b}
+#game #pause{background:#684d25;border-color:#dfbd76;color:#fff3cb;font-weight:800;white-space:nowrap;padding:4px 8px;min-height:30px;font-size:13px}
+#game .topline{gap:3px}#game .topline .br-bgm-toggle{margin-left:0;white-space:nowrap;font-size:10px;padding:3px 5px}
