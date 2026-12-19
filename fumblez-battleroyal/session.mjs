@@ -1,7 +1,7 @@
 // Private phase state. Expose only publicSelection to clients.
 import {selectRoll,neighbours} from './core.mjs';
 const clone=x=>JSON.parse(JSON.stringify(x));
-export const SELECTION_MS=3000;
+export const SELECTION_MS=5000, CPU_SELECTION_MS=3000;
 export function createRun(){return {size:2,wins:0,complete:false};}
 export function advanceRun(run,won){
  if(!Number.isInteger(run.size)||run.size<2||run.size>6||run.complete||won!==true)throw Error('cannot_advance');
