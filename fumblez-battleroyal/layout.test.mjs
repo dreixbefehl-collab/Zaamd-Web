@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {seatPositions,diceLayout,attackStyle,attackVisual} from './layout.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {seatPositions,diceLayout,attackStyle,attackVisual,hpTone} from './layout.mjs';
 test('six-seat examples preserve the actual board positions',()=>{const ring=['top','upper-right','lower-right','bottom','lower-left','upper-left'];
  assert.deepEqual(diceLayout(ring,'top','bottom'),{direction:'vertical',groups:[{id:'top',color:'green'},{id:'bottom',color:'red'}]});
  assert.deepEqual(diceLayout(ring,'bottom','top'),{direction:'vertical',groups:[{id:'top',color:'red'},{id:'bottom',color:'green'}]});
@@ -19,3 +19,5 @@ test('all nine machines and all knight forms use the requested three attacks',()
  assert.equal(attackVisual(events,{players:{a:{machine:'将'},b:{machine:'騎',form:3}}}).style,'beam-blue-thin');
  assert.equal(attackVisual(events.slice(0,1),{players:{}}),null);
 });
+
+test('HP colours follow remaining health, not damage events',()=>{assert.deepEqual([500,450,250,125,0].map(hp=>hpTone(hp,500)),['full','damaged','low','critical','critical']);assert.equal(hpTone(300,600),'low');});
