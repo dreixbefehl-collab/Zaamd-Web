@@ -70,6 +70,21 @@ try{
   await fits();
   assert.deepEqual(errors,[]);
   if(process.env.BR_PREVIEW_ROOT){assert.ok(requests.some(x=>x.startsWith('/cards/')));assert.ok(!requests.includes('/battleroyal-cards.zip'));assert.equal(await page.evaluate(async()=>{const data=await fetch('./asset-index.json').then(r=>r.json());return (await Promise.all(data.files.map(async name=>{const img=new Image();img.src='./cards/'+data.paths[name];await img.decode();return img.naturalWidth>0;}))).filter(Boolean).length;}),28);}
+  if(process.env.BR_PREVIEW_ROOT){
+   await page.goto('http://127.0.0.1:'+server.address().port+'/practice.html');
+   await page.waitForFunction(()=>!document.querySelector('#practiceStart').disabled);
+   await page.waitForFunction(()=>[...document.querySelectorAll('#practiceCards img')].every(i=>i.naturalWidth>0));
+   await page.locator('#practiceStart').tap();
+   await page.waitForFunction(()=>document.querySelector('#clock').textContent==='時間制限なし',{},{timeout:30000});
+   assert.equal(await page.locator('#ring .br-turn-machine').count(),1);
+   await page.waitForTimeout(3300);
+   assert.equal(await page.locator('#clock').innerText(),'時間制限なし');
+   await page.locator('#choices button').first().tap();
+   await page.waitForFunction(()=>document.querySelector('#clock').textContent!=='時間制限なし');
+   await page.locator('#pause').tap();
+   assert.equal(await page.locator('#practiceIntro').isVisible(),true);
+   assert.deepEqual(errors,[]);
+  }
   await context.close();
   console.log('BattleRoyal mobile preview '+width+'px: 28 assets, 9 guide lessons, invalid allocation, battle, pause/reload/resume, no overflow or page error passed.');
  }
