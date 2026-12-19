@@ -133,3 +133,20 @@ test('defending Knight alone can transform by preset; spent SP and borrowed Bull
   assert.equal(g.window.kind,'duel');assert.equal(g.battle.players.me.formBag.length,0);
  }
 });
+
+test('Skill Hunt shows only on confirmed relocation and preserves next selection time',()=>{
+ for(const move of [false,true]){
+  const entries=[{id:'a',machine:'将',pilot:'bull',counts:[3,3,3]},{id:'b',machine:'博',pilot:'gil',counts:[3,3,3]},{id:'c',machine:'軍',pilot:'fan',counts:[3,3,3]}];
+  const g=createMatch(entries,cards,0,()=>.4);
+  g.battle.phase='relocate';g.battle.pending={killer:'a',victim:'b'};
+  g.window={id:++g.sequence,kind:'relocate',openedAt:0,deadline:3000,options:{a:{move:[false,true]}},fixed:{},updates:{},inputs:{}};
+  choose(g,'a',g.window.id,'move',move,1);advanceMatch(g,3000,()=>.4);
+  if(move){
+   assert.equal(g.window.kind,'skill-hunt-showcase');assert.equal(g.window.deadline,4000);
+   assert.deepEqual(publicMatch(g,null).window.showcase,{killer:'a',victim:'b'});assert.deepEqual(publicMatch(g,'a').window.options,{});
+   assert.equal(g.battle.ring[(g.battle.ring.indexOf('a')+2)%3],'b');
+   assert.equal(advanceMatch(g,3999,()=>.4),false);advanceMatch(g,4000,()=>.4);
+  }
+  assert.equal(g.window.kind,'target');assert.equal(g.window.deadline,move?7000:6000);
+ }
+});
