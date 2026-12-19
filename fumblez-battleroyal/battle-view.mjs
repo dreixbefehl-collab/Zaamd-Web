@@ -81,7 +81,7 @@ function render(p,run){
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
- $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='social-notice'?'観戦通知':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
+ $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='social-notice'?'観戦通知':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind==='skill-hunt-showcase'?'スキルハント':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(profileName),board.ring.map(playerIcon),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
@@ -125,13 +125,18 @@ function render(p,run){
   $('status').textContent=displayName(board.turn)+' → '+displayName(w.target)+'　攻撃対象決定！';
   $('result').textContent=playerId===w.target?'あなたが狙われています！':'対戦相手が決定しました';
  }
+ else if(w?.kind==='skill-hunt-showcase'){
+  const {killer,victim}=w.showcase;
+  $('status').textContent='ՏKIᒪᒪ HUNT';$('result').textContent=displayName(killer)+' ← '+displayName(victim)+' のパイロット能力';
+  const banner=node('div','ՏKIᒪᒪ HUNT','br-skill-hunt');banner.setAttribute('role','status');$('ring').append(banner);
+ }
  else if(w?.kind==='stance-showcase'){
   $('status').textContent=displayName(w.showcase.id)+'：'+stanceNames[w.showcase.stance]+'モード確定';
   showStance(w,board);
  }
  else if(w){
-  $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':['form','form-turn','form-target'].includes(w.kind)?displayName(w.kind==='form-target'?w.target:board.turn)+'：騎の形態を選択':'撃破した相手の位置を選択';
-  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:field==='stance'?{attack:'攻撃',defense:'防御',sp:'SP'}[value]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}if(field==='stance'){const img=artNode(p.players[playerId],'machine');img.className='stance-'+value;btn.classList.add('stance-choice');btn.append(img);btn.setAttribute('aria-label',label+'モード');}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
+  $('status').textContent=w.kind==='target'?'攻撃する相手をタップ！':w.kind==='stance-turn'?'手番側：戦闘態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':['form','form-turn','form-target'].includes(w.kind)?displayName(w.kind==='form-target'?w.target:board.turn)+'：騎の形態を選択':'撃破した相手を右隣に移す？';
+  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:field==='stance'?{attack:'攻撃',defense:'防御',sp:'SP'}[value]:value?'ՏKIᒪᒪ HUNT':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}if(field==='stance'){const img=artNode(p.players[playerId],'machine');img.className='stance-'+value;btn.classList.add('stance-choice');btn.append(img);btn.setAttribute('aria-label',label+'モード');}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
  }
  if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
 }
