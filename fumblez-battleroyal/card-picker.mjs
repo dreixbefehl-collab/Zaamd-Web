@@ -1,0 +1,43 @@
+// The native selects remain the internal draft values, not a visible picker.
+export function mountCardPicker({cards,artNode,owned=()=>[],preview=false}){
+ const dialog=document.createElement('dialog');dialog.className='br-card-picker';dialog.setAttribute('aria-label','カードを選ぶ');document.body.append(dialog);
+ const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;};
+ const button=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b;};
+ const selects={},triggers={};let kind=null,chosen=null,scroll=0;
+ for(const k of ['machine','pilot']){
+  const select=document.getElementById(k),trigger=button('',()=>open(k));selects[k]=select;triggers[k]=trigger;
+  select.classList.add('br-native-select');select.tabIndex=-1;select.setAttribute('aria-hidden','true');trigger.className='br-card-trigger';trigger.id=k+'Picker';trigger.setAttribute('aria-label',k==='machine'?'機体カードを選ぶ':'パイロットカードを選ぶ');
+  select.after(trigger);const img=document.getElementById(k+'Art');img.onclick=()=>{if(!trigger.disabled)open(k);};img.style.cursor='pointer';
+ }
+ const get=(k,id)=>k==='machine'?cards.machines.find(c=>c.name===id):cards.pilots.find(c=>c.id===id);
+ const label=c=>c.name+(c.grade&&c.grade!=='normal'?' / '+c.grade:'');
+ const summary=(k,c)=>k==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃 '+c.attack.join(' / '):c.effect;
+ const status=(k,c)=>k==='pilot'&&c.chipPrice&&!owned().includes(c.id)?(preview?'限定カード':'未所持・'+c.chipPrice+' CHIP'):'';
+ const art=(k,c,form=1)=>artNode(k==='machine'?{machine:c.name,form}:{pilot:c.id},k);
+ function refresh(){
+  for(const k of ['machine','pilot']){const select=selects[k],b=triggers[k],c=get(k,select.value);b.textContent=(c?label(c):'選ぶ')+'  ›';b.disabled=select.disabled;}
+  if(dialog.open&&kind&&selects[kind].disabled)dialog.close();
+ }
+ const observer=new MutationObserver(refresh);for(const s of Object.values(selects))observer.observe(s,{attributes:true,attributeFilter:['disabled']});
+ function shell(title){dialog.replaceChildren();const head=el('div',null,'br-picker-head');head.append(el('h2',title),button('閉じる',()=>dialog.close()));dialog.append(head);}
+ function list(){
+  shell(kind==='machine'?'機体を選ぼう！':'パイロットを選ぼう！');
+  const grid=el('div',null,'br-picker-grid');const values=kind==='machine'?cards.machines:cards.pilots;
+  for(const c of values){
+   const id=c.id??c.name,b=button('',()=>{scroll=grid.scrollTop;chosen=id;detail();});b.className='br-picker-card';b.dataset.cardId=id;b.setAttribute('aria-label',label(c));b.setAttribute('aria-pressed',String(id===selects[kind].value));
+   b.append(art(kind,c),el('strong',label(c)),el('span',summary(kind,c),'br-card-summary'));
+   const badge=status(kind,c);if(badge)b.append(el('small',badge,'br-card-lock'));grid.append(b);
+  }
+  dialog.append(grid);grid.scrollTop=scroll;
+ }
+ function detail(){
+  const c=get(kind,chosen);if(!c)return; shell(label(c));
+  const body=el('div',null,'br-picker-detail');body.append(art(kind,c),el('p',summary(kind,c)));
+  if(kind==='machine'&&c.name==='騎'){const forms=el('div',null,'br-picker-forms');for(let i=0;i<cards.knightForms.length;i++){const f=cards.knightForms[i],cell=el('div');cell.append(art(kind,c,i+1),el('strong',f.name),el('small','攻撃 '+f.attack.join(' / ')));forms.append(cell);}body.append(forms);}
+  const badge=status(kind,c);if(badge)body.append(el('p',badge+'（カード選択だけではCHIPを消費しません）','br-card-lock'));
+  const footer=el('div',null,'br-picker-footer');footer.append(button('一覧に戻る',list),button('このカードを選ぶ',()=>{const s=selects[kind];if(s.disabled){dialog.close();return;}s.value=chosen;s.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();refresh();}));dialog.append(body,footer);
+ }
+ function open(k){if(selects[k].disabled)return;kind=k;scroll=0;list();dialog.showModal();}
+ dialog.addEventListener('close',()=>{if(kind)triggers[kind].focus({preventScroll:true});});
+ refresh();return {refresh};
+}
