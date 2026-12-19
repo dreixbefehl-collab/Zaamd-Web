@@ -6,6 +6,7 @@ import {ALL_MACHINES,KNIGHT_ATTACK,effectiveSP,transform} from '../fumblez/engin
 import {cards} from './cards-data.mjs';
 import {effectiveSpeeds,extraCount} from './dice.mjs';
 import {newBattle,beginDuel,setForm,stats,transformFaces} from './battle.mjs';
+import {attackVisual} from './layout.mjs';
 import {createMatch,cpuEntries,advanceMatch} from './play.mjs';
 const names={'騎':'knight','将':'general','博':'scholar','官':'officer','帝':'emperor','衛':'guard','王':'king','士':'soldier','軍':'army'};
 test('all nine inherited machine base values agree with legacy',()=>{
@@ -53,7 +54,8 @@ test('corrected engine completes seeded CPU matches across every supported size'
    assert.notEqual(match.battle.phase,'extra');
    if(kind==='duel'||(kind==='result'&&prev.events.some(e=>e.kind==='reroll'))){
     assert.equal(match.window.kind,'result');
-    assert.equal(match.window.deadline-match.window.openedAt,3000);
+    const visual=attackVisual(match.battle.events,match.window.before);
+    assert.equal(match.window.deadline-match.window.openedAt,visual?.heavy?3800:3000);
     assert.ok(!match.battle.events.some(e=>e.kind==='extra-roll'));
     for(const e of match.battle.events)if(e.kind==='attack-result')assert.ok(e.attack<=650&&e.defense>=0&&e.damage>=0);
     if(match.battle.events.some(e=>e.kind==='reroll')){assert.equal(match.battle.turn,prev.turn);assert.equal(Object.values(match.battle.players).filter(p=>p.stanceDeclared).length,2);}
