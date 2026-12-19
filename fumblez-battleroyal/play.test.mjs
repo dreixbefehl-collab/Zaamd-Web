@@ -122,7 +122,7 @@ test('two Master Bull Knights choose forms in turn order after both stances; onl
  assert.equal(g.battle.players[a].spUsed,false);assert.equal(g.battle.players[a].form,2);assert.equal(g.battle.players[b].form,3);
  let seq=[.1,.9];advanceMatch(g,g.window.deadline,()=>seq.shift());assert.equal(g.window.kind,'result');assert.equal(g.battle.players[a].spUsed,true);assert.equal(g.battle.players[a].form,1);
 });
-test('defending Knight alone can transform by preset; spent SP and borrowed Bull cannot transform',()=>{
+test('defending Knight alone can transform by preset; spent SP and ordinary Bull cannot transform',()=>{
  for(const scenario of ['active','spent','borrowed']){
   const g=createMatch([{...entry,pilot:'bull-master'},{...entry,id:'enemy',machine:'騎',pilot:scenario==='borrowed'?'bull':'bull-master',formCounts:[0,0,9]}],cards,0,()=>.3);
   if(scenario==='spent')g.battle.players.enemy.spUsed=true;
@@ -182,4 +182,16 @@ test('defender can defeat the turn player and Hunt them; their previous Hunt is 
  assert.equal(publicMatch(g,null).players.a.hunted,true);assert.deepEqual(publicMatch(g,null).players.b.abilities,['gil','bull']);
  assert.equal(g.battle.players.a.hp,g.battle.players.a.maxHp);
  step();assert.equal(g.window.kind,'target');assert.equal(g.window.deadline-g.window.openedAt,3000);
+});
+
+test('Hunted Master Bull gives Knight the sequential form window and actual transformation source',()=>{
+ for(const side of ['turn','target']){
+  const g=createMatch([{...entry,id:'a',machine:'騎',pilot:'fan',formCounts:[0,0,9]},{...entry,id:'b',machine:'将',pilot:'gil'},{...entry,id:'c',machine:'将',pilot:'bull-master'}],cards,0,()=>.3);
+  g.battle.ring=['a','b','c'];g.battle.turn=side==='turn'?'a':'b';g.battle.players.c.hunted=true;
+  g.window.options={[g.battle.turn]:{target:g.battle.ring.filter(id=>id!==g.battle.turn)}};
+  const step=()=>advanceMatch(g,g.window.deadline,()=>.3),pick=(id,field,v)=>choose(g,id,g.window.id,field,v,g.window.openedAt+1);
+  pick(g.battle.turn,'target',side==='turn'?'b':'a');step();step();pick(g.battle.turn,'stance','attack');step();step();pick(side==='turn'?'b':'a','stance','attack');step();step();
+  assert.equal(g.window.kind,side==='turn'?'form-turn':'form-target');assert.deepEqual(Object.keys(g.window.options),['a']);step();
+  assert.equal(g.window.kind,'transform');assert.deepEqual(publicMatch(g,null).window.transformation,{id:'a',from:1,to:3,owner:'c'});step();assert.equal(g.window.kind,'duel');
+ }
 });

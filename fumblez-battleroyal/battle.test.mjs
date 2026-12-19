@@ -244,3 +244,13 @@ test('borrowed pilot activation names the actual card owner rather than the bene
  t=stanceDuel(t,'b','attack','attack',[2],[2,3,6]);
  assert.ok(t.events.some(e=>e.kind==='pilot-activation'&&e.owner==='c'&&e.user==='a'&&e.pilot==='bull'));
 });
+
+test('Hunted Master Bull enables Knight form; losing it resets immediately, even outside the duel',()=>{
+ const make=()=>{const s=newBattle([entry('a','騎','fan'),entry('b','将','gil'),entry('c','将','bull-master'),entry('d','将','ray')],cards);s.ring=['a','b','d','c'];s.turn='a';return s;};
+ let s=make();assert.throws(()=>setForm(s,2));s.players.c.hunted=true;s=setForm(s,2);assert.equal(s.players.a.form,2);
+ s.turn='b';s.players.c.hp=50;s=stanceDuel(s,'c','attack','attack',[2],[6]);assert.equal(s.players.c.hunted,false);assert.equal(s.players.a.form,1);assert.ok(s.events.some(e=>e.kind==='form-return'&&e.id==='a'));
+ s=make();s.players.c.hunted=true;s=setForm(s,3);s.turn='c';s=stanceDuel(s,'b','sp','attack',[2],[3]);assert.equal(s.players.c.spUsed,true);assert.equal(s.players.a.form,1);
+ s=make();s.players.c.hunted=true;s=setForm(s,2);s.players.b.hp=50;s=stanceDuel(s,'b','attack','attack',[2],[6]);assert.equal(s.players.a.form,2);s=relocate(s,true);assert.equal(s.players.a.form,1);assert.equal(s.players.c.hunted,false);
+ s=make();s.players.c.hunted=true;s.players.a.spUsed=true;s=setForm(s,2);assert.equal(s.players.a.form,2);
+ s.players.a.pilot='bull-master';s.players.a.spUsed=false;s.players.b.hp=50;s=stanceDuel(s,'b','attack','attack',[2],[6]);s=relocate(s,true);assert.equal(s.players.a.form,2);
+});

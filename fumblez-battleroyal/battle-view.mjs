@@ -80,7 +80,7 @@ function showStance(w,board){
 function render(p,run){
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
- const activated=new Set(stage==='normal'?p.events.filter(e=>e.kind==='pilot-activation'||e.kind==='pilot-conversion').map(e=>e.owner):[]);
+ const activated=new Set(stage==='normal'?p.events.filter(e=>e.kind==='pilot-activation'||e.kind==='pilot-conversion').map(e=>e.owner):w?.kind==='transform'?[w.transformation.owner??w.transformation.id]:[]);
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='target'||w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
  $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='social-notice'?'観戦通知':w.kind==='opening'?'出撃準備':w.kind==='transform'?'変形中':w.kind==='skill-hunt-showcase'?'スキルハント':w.kind?.endsWith('-showcase')?'態勢確認':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.

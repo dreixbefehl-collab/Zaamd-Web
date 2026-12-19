@@ -18,8 +18,10 @@ export function newBattle(entries,cards){
 }
 function activePilotOwners(s,id){if(!s.players[id])throw Error('unknown_player');const right=borrowedPilotOwner(s.ring,id);return [id,...(right&&s.players[right].hunted===true?[right]:[])].filter(owner=>!s.players[owner].spUsed);}
 export function pilotIds(s,id){return activePilotOwners(s,id).map(owner=>s.players[owner].pilot);}
+export function knightFormOwner(s,id){const p=s.players[id];if(!p||!canChooseKnightForm(p.machine,...pilotIds(s,id)))return null;return activePilotOwners(s,id).find(owner=>s.players[owner].pilot==='bull-master')??null;}
+function resetUnavailableForms(s){for(const p of Object.values(s.players))if(p.machine==='騎'&&p.form!==1&&!knightFormOwner(s,p.id)){const from=p.form;p.form=1;s.events.push({kind:'form-return',id:p.id,from,to:1});}}
 export function stats(s,id){const p=s.players[id];return {sp:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:p.maxHp};}
-export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||p.spUsed||!canChooseKnightForm(p.machine,p.pilot)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
+export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||!knightFormOwner(state,id)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
 // Within each timing window: turn own, turn right, opponent own, opponent right.
 export function pilotOrder(s,a,b){
  return [a,b].flatMap((id,i)=>{return activePilotOwners(s,id).map(owner=>({user:id,other:i===0?b:a,owner,pilot:s.players[owner].pilot}));});
@@ -82,8 +84,8 @@ function resetStances(s){
  for(const p of Object.values(s.players)){
   if(p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spUsed=true;p.hunted=false;s.events.push({kind:'sp-spent',id:p.id});}
   p.stance='attack';p.stanceDeclared=false;
-  if(p.spUsed&&p.pilot==='bull-master')p.form=1;
  }
+ resetUnavailableForms(s);
  for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
 }
 // A horizontal card belongs to the Hunt relationship with its left neighbour.
@@ -102,6 +104,7 @@ function settle(s,a,b){
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
  clearHuntsOnDefeat(s,defeated);
+ resetUnavailableForms(s);
  clearUnusedInma(s);
  if(defeated.length===2&&s.ring.length>2){for(const id of defeated){s.scores[id]=Math.max(0,s.scores[id]-1);revive(s.players[id]);}s.events.push({kind:'double-ko',ids:defeated});stepTurn(s);return s;}
  const victim=defeated[0],killer=victim===a?b:a,result=recordKnockout(s.ring,s.scores,killer,victim);
@@ -113,6 +116,7 @@ export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
  if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
+ resetUnavailableForms(s);
  for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
  stepTurn(s);return s;
 }

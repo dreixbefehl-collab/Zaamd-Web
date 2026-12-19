@@ -1,8 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds,stanceAttackPreview} from './battle.mjs';
-import {canChooseKnightForm} from './pilot-basics.mjs';
+import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner} from './battle.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {SELECTION_MS,createRun,advanceRun} from './session.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
@@ -92,7 +91,7 @@ function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
  g.target=null;delete g.legacyFormDone;openTarget(g,now,rng);
 }
-function canForm(g,id){const p=g.battle.players[id];return !!p&&!p.spUsed&&canChooseKnightForm(p.machine,p.pilot);}
+function canForm(g,id){return knightFormOwner(g.battle,id)!==null;}
 function openDefenderForm(g,now,rng){
  if(canForm(g,g.target))openWindow(g,'form-target',now,rng);else openWindow(g,'duel',now,rng);
 }
@@ -141,7 +140,7 @@ export function tickMatch(g,now,rng=Math.random){
   const from=b.players[id].form,to=choice(g,id,'form',rng);
   g.battle=setForm(b,to,id);
   if(from===to)afterForm(g,side,now,rng);
-  else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id,from,to},formSide:side,options:{},fixed:{},updates:{},inputs:{}};
+  else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id,from,to,...(knightFormOwner(b,id)!==id?{owner:knightFormOwner(b,id)}:{})},formSide:side,options:{},fixed:{},updates:{},inputs:{}};
   return true;
  }
  if(kind==='transform'){afterForm(g,g.window.formSide??'legacy',now,rng);return true;}
