@@ -94,7 +94,7 @@ try{
     if(phase==='target'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),0);assert.equal(await page.locator('#ring .br-inactive').count(),size-1);}
     if(phase==='target-showcase'||phase==='stance-turn'){assert.equal(await page.locator('#ring .br-active-turn').count(),1);assert.equal(await page.locator('#ring .br-active-target').count(),1);assert.equal(await page.locator('#ring .br-inactive').count(),size-2);}
     if(phase==='duel'){const dice=await page.locator('#choices .br-pip-die').evaluateAll(es=>es.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,pips:e.children.length})));assert.equal(dice.length,6);assert.ok(dice.every(d=>d.w>=25&&d.h>=25&&d.pips>=1&&d.pips<=6),JSON.stringify(dice));}
-    if(phase==='result'){assert.equal(await page.locator('#ring .br-attack-lunge').count(),1);assert.equal(await page.locator('#ring .br-attack-impact').count(),1);assert.ok(await page.locator('#ring .br-attack-lunge .art>img:first-child').evaluate(e=>getComputedStyle(e).animationName.includes('br-card-lunge')));assert.equal(await page.locator('#duel .br-pip-die').count(),6);assert.equal(await page.locator('#duel .br-critical').count(),1);assert.equal(await page.locator('#duel .br-fumble').count(),1);}
+    if(phase==='result'){assert.equal(await page.locator('#ring .br-attack-impact').count(),1);assert.equal(await page.locator('#ring').getAttribute('data-attack-style'),'scatter');assert.equal(await page.locator('#ring .br-attack-fx[data-effect=scatter] .br-projectile').count(),7);assert.equal(await page.locator('#ring .br-card-hole').count(),7);assert.equal(await page.locator('#duel .br-pip-die').count(),6);assert.equal(await page.locator('#duel .br-critical').count(),1);assert.equal(await page.locator('#duel .br-fumble').count(),1);}
     if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
     if(phase.startsWith('transform')){const lifted=page.locator('#ring .pilot-activated');assert.equal(await lifted.count(),1);assert.equal(await page.locator('#ring .fighter.me .pilot-activated').count(),phase==='transform-borrowed'?0:1);assert.equal(await lifted.evaluate(e=>e.classList.contains('hunted-pilot')),phase==='transform-borrowed');await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
@@ -160,6 +160,31 @@ try{
 
    }
   }
+  // Exercise each animation family on the actual shared renderer, including counterattacks.
+  const fxChecks=await page.evaluate(async()=>{
+   const {createBattleView}=await import('./battle-view.mjs');
+   const {attackStyle}=await import('./layout.mjs');
+   const {createMatch,publicMatch}=await import('./play.mjs');
+   const cards=await fetch('./cards.json').then(r=>r.json()),host=document.createElement('div');
+   host.append(document.querySelector('#game').cloneNode(true));document.body.append(host);const game=host.querySelector('#game');game.hidden=false;
+   const out=[];
+   try{
+    for(const [machine,form,count] of [['将',1,1],['王',1,2],['騎',1,2],['騎',1,3],['騎',2,1],['騎',3,2],['士',1,3],['帝',1,3],['衛',1,3],['博',1,3],['官',1,2]]){
+     const now=Date.now(),g=createMatch([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine,pilot:'bull'}],cards,now,()=>.3);
+     const p=publicMatch(g,'a');p.players.b.form=form;
+     const before=structuredClone(p);delete before.window;delete before.events;
+     const impactMs=attackStyle(machine,form,count).endsWith('-heavy')?2300:1500;
+     p.window={id:99,kind:'result',deadline:now+impactMs-50,before,impactMs,target:'b',options:{},submitted:{}};
+     p.events=[{kind:'normal-roll',turn:'a',target:'b',turnFaces:[6],targetFaces:Array(count).fill(2),winner:'b'},{kind:'attack-result',id:'b',defender:'a',attack:350,defense:0,damage:350},{kind:'damage',id:'a',amount:350}];
+     const view=createBattleView({root:host,playerId:'a',clock:()=>now,artNode:()=>document.createElement('img'),playerName:id=>id});view.render(p,{size:2,wins:0});
+     const ring=host.querySelector('#ring'),fx=ring.querySelector('.br-attack-fx'),source=ring.querySelector('[data-player=b]'),target=ring.querySelector('[data-player=a]');
+     const kind=attackStyle(machine,form,count);
+     out.push({kind,actual:ring.dataset.attackStyle,target:target.classList.contains('br-attack-impact'),seats:ring.querySelectorAll('.fighter').length,source:kind==='lunge'?source.classList.contains('br-attack-lunge'):!!fx,ram:kind==='ram'?!!fx?.querySelector('.br-ram-card'):true,heavy:kind.endsWith('-heavy')?fx?.classList.contains('br-heavy-beam'):true});
+    }
+   }finally{host.remove();}
+   return out;
+  });
+  assert.ok(fxChecks.every(x=>x.kind===x.actual&&x.target&&x.seats===2&&x.source&&x.ram&&x.heavy),JSON.stringify(fxChecks));
   await context.close();
   console.log('BattleRoyal fixed screen '+width+'x'+height+': 2–6 players across battle phases, no scroll, clipping or overlap.');
  }
