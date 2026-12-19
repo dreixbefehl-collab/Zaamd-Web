@@ -58,6 +58,14 @@ function attackValue(s,id,ids,faces,stanceRules=false){
  value+=50*inmaOwners(s,id).reduce((sum,owner)=>sum+s.players[owner].inmaCount,0);
  if(stanceRules){if(p.stance==='defense')value-=50;if(p.stance==='sp')value+=50*p.sp;return Math.min(650,Math.max(0,value));}return value;
 }
+function pilotActivation(s,slot){s.events.push({kind:'pilot-activation',owner:slot.owner,user:slot.user,pilot:slot.pilot});}
+function attackActivations(s,attacker,defender,faces,order){
+ const p=s.players[attacker],base=p.machine==='騎'?[[250,300,350],[350,300,250],[250,350,300]][p.form-1][faces.length-1]:p.attack[faces.length-1];
+ for(const slot of order){const {user,pilot,owner}=slot;
+  if(user===attacker&&(['bull','bull-master','kul-master'].includes(pilot)||(pilot==='arts'&&faces.includes(1))||(pilot==='inma'&&s.players[owner].inmaCount>0)||(pilot==='emperor-master'&&p.machine==='帝'&&base===250)||(pilot==='arkin-master'&&p.machine==='王'&&base===350)))pilotActivation(s,slot);
+  if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot);
+ }
+}
 function heal(s,id,n,reason){const p=s.players[id],amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
 function harm(s,id,n,reason){const p=s.players[id],amount=Math.max(0,n);if(amount){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason});}}
 // Legacy damage-triggered healing is per successful opponent damage event,
@@ -65,7 +73,7 @@ function harm(s,id,n,reason){const p=s.players[id],amount=Math.max(0,n);if(amoun
 function dealOpponentDamage(s,from,to,amount,reason,order){
  if(amount<=0||s.players[to].hp<=0)return;
  harm(s,to,amount,reason);
- if(s.players[from].hp>0)for(const {user,pilot} of order)if(user===from&&['emperor','emperor-master','kul-master'].includes(pilot))heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');
+ if(s.players[from].hp>0)for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');}
 }
 function stepTurn(s){const i=s.ring.indexOf(s.turn);s.turn=s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;}
 function resetStances(s){
@@ -117,14 +125,15 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
- for(const id of ids)if(!pilotIds(s,id).includes('oath'))harm(s,id,fumbleDoubleDamage(converted.faces[id]),'normal-self');
+ for(const id of ids){const damage=fumbleDoubleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self');else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot);}
  for(const {user:id,other,owner,pilot} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
-  if(pilot==='inma'){const card=s.players[owner];card.inmaCount=inmaNormalCount(card.inmaCount,own);}
-  if(pilot==='jake'||pilot==='oath')heal(s,id,50*faceCount(own,pilot==='jake'?1:6),'normal-pilot');
-  if(pilot==='kul-master')harm(s,id,kulSelfDamage(own),'normal-self');
+  const slot={user:id,owner,pilot};
+  if(pilot==='inma'){const card=s.players[owner],before=card.inmaCount;card.inmaCount=inmaNormalCount(before,own);if(card.inmaCount!==before)pilotActivation(s,slot);}
+  if(pilot==='jake'||pilot==='oath'){const n=50*faceCount(own,pilot==='jake'?1:6);if(n>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
+  if(pilot==='kul-master'){const n=kulSelfDamage(own);if(n>0)pilotActivation(s,slot);harm(s,id,n,'normal-self');}
   const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
-  if(fires)dealOpponentDamage(s,id,other,50,'normal-pilot',order);
+  if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50,'normal-pilot',order);}
  }
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  // A mutual fumble with equal dice counts and equal sums is a tie followed by a reroll.
@@ -132,7 +141,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  if(stanceRules&&win===null&&af.includes(6)&&bf.includes(6)&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
  if(win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j];
- if(stanceRules){const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}return settle(s,a,b);}
+ if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}return settle(s,a,b);}
  const speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
  s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s,attacker,pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
 }
