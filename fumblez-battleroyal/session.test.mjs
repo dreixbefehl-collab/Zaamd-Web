@@ -8,4 +8,4 @@ test('manual does not consume automatic bag',()=>{const p=openSelection({id:'p',
 import {victoryChips} from './session.mjs';
 test('CPU and PvP winner rewards scale with total match size',()=>{assert.deepEqual([2,3,4,5,6].map(n=>victoryChips('cpu',n)),[2,3,4,5,6]);assert.deepEqual([2,3,4,5,6].map(n=>victoryChips('pvp',n)),[10,15,20,25,30]);assert.equal([2,3,4,5,6].reduce((a,n)=>a+victoryChips('cpu',n),0),20);for(const n of [0,1,7,2.5,'2'])assert.throws(()=>victoryChips('cpu',n));assert.throws(()=>victoryChips('unknown',2));});
 
-test('default selection is three seconds',()=>{const p=openSelection({id:'p',kind:'dice',eligible:[{id:'h',options:[1,2,3]}],board:{},now:100},()=>null);assert.equal(p.closesAt,3100);});
+test('default selection is five seconds',()=>{const p=openSelection({id:'p',kind:'dice',eligible:[{id:'h',options:[1,2,3]}],board:{},now:100},()=>null);assert.equal(p.closesAt,5100);});
