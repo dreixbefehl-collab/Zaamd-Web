@@ -135,3 +135,11 @@ body.in-battle header{display:none}
 #game .art .pilot-activated{animation:br-pilot-lift .65s ease-out both;z-index:2;filter:drop-shadow(0 0 4px #ffe4a0)}
 @keyframes br-pilot-lift{0%,100%{transform:translateY(0) scale(1)}25%,48%{transform:translateY(-3px) scale(1.08);filter:drop-shadow(0 0 6px #ffe4a0)}}
 @media(prefers-reduced-motion:reduce){#game .art .pilot-activated{animation:none;filter:drop-shadow(0 0 5px #ffe4a0)}}
+
+/* 1VS1 only: both machines face the centre; pilots stay on the outside.
+   The same seat order is used in the player and spectator views. */
+#game #ring[data-size="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-items:center}
+#game #ring[data-size="2"] .fighter{height:min(100%,230px)}
+#game #ring[data-size="2"] .fighter .art{max-height:180px}
+#game #ring[data-size="2"] .duel-left .art{flex-direction:row-reverse}
+#game #ring[data-size="2"] .duel-left .inma-counter{left:0;right:auto}

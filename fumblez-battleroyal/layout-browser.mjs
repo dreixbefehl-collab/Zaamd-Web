@@ -104,6 +104,7 @@ try{
      assert.ok(cards.every(c=>c.width>=60&&c.height>=60&&c.inside),JSON.stringify({width,height,size,phase,cards}));
     }
     assert.equal(await page.locator('#ring .fighter .art + .who').count(),size);
+    if(size===2){const geometry=await page.locator('#ring .fighter').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect(),a=e.querySelector('.art'),[machine,pilot]=a.children;return {x:r.x,y:r.y,w:r.width,h:r.height,dx:machine.offsetLeft-pilot.offsetLeft,reverse:getComputedStyle(a).flexDirection};}));const [left,right]=geometry;assert.ok(left.x+left.w<=right.x+1&&Math.abs(left.y-right.y)<1&&Math.abs(left.h-right.h)<1,JSON.stringify({width,height,phase,geometry}));assert.ok(left.dx>0&&right.dx<0,JSON.stringify({width,height,phase,geometry}));assert.equal(left.reverse,'row-reverse');assert.equal(right.reverse,'row');if(phase==='result')assert.equal(await page.locator('#duel.horizontal .dice-side').count(),2);}
     const state=await page.evaluate(()=>{
      const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width};};
      const all=[...document.querySelectorAll('#game .fighter,#game .fighter .stats,#game #choices button,#game .dice-side,#game #status,#game #result,#game #pause,#game .form-showcase,#game .form-announcement,#game .br-skill-hunt')];
@@ -132,10 +133,10 @@ try{
         const snapshot=publicMatch(match,self);
         view.render(snapshot,{size:ring.length,wins:0});
         const fighters=[...host.querySelectorAll('#ring .fighter')];
-        out.push({self,seats:fighters.map(el=>({name:el.querySelector('.fighter-profile-name').textContent,row:Number(el.style.gridRow),col:Number(el.style.gridColumn),machine:getComputedStyle(el.querySelector('.art>img')).transform,pilot:getComputedStyle(el.querySelector('.art>img:nth-child(2),.hunted-pilot img')).transform,seat:getComputedStyle(el).transform})),own:fighters.filter(el=>el.classList.contains('me')).map(el=>el.querySelector('.fighter-profile-name').textContent)});
+        out.push({self,seats:fighters.map(el=>({name:el.querySelector('.fighter-profile-name').textContent,row:Number(el.style.gridRow),col:Number(el.style.gridColumn),machine:getComputedStyle(el.querySelector('.art>img')).transform,pilot:getComputedStyle(el.querySelector('.art>img:nth-child(2),.hunted-pilot img')).transform,seat:getComputedStyle(el).transform,order:getComputedStyle(el.querySelector('.art')).flexDirection})),own:fighters.filter(el=>el.classList.contains('me')).map(el=>el.querySelector('.fighter-profile-name').textContent)});
        }
       }finally{host.remove();}
-      return {out,expected:ring.map((id,i)=>({name:id,row:seatPositions(ring.length)[i][0],col:seatPositions(ring.length)[i][1],machine:'none',pilot:match.battle.players[id].hunted?'matrix(0, 1, -1, 0, 0, 0)':'none',seat:'none'})),sp:ring.map(id=>match.battle.players[id].sp)};
+      return {out,expected:ring.map((id,i)=>({name:id,row:seatPositions(ring.length)[i][0],col:seatPositions(ring.length)[i][1],machine:'none',pilot:match.battle.players[id].hunted?'matrix(0, 1, -1, 0, 0, 0)':'none',seat:'none',order:ring.length===2&&i===0?'row-reverse':'row'})),sp:ring.map(id=>match.battle.players[id].sp)};
      },{phase});
      for(const v of check.out){assert.deepEqual(v.seats,check.expected,JSON.stringify({width,height,size,phase,self:v.self}));assert.deepEqual(v.own,v.self===null?[]:[v.self]);}
      if(phase==='opening')assert.deepEqual(check.sp,[...check.sp].sort((a,b)=>b-a));

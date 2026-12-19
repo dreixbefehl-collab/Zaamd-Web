@@ -1,6 +1,6 @@
 // Board seats and dice presentation share the same geometry.
-// Coordinates are [row,column], clockwise starting at the top.
-const seats={2:[[1,2],[4,2]],3:[[1,2],[3,3],[3,1]],4:[[1,2],[2,3],[4,2],[2,1]],5:[[1,2],[2,3],[3,3],[3,1],[2,1]],6:[[1,2],[2,3],[3,3],[4,2],[3,1],[2,1]]};
+// Coordinates are [row,column]: two seats left-to-right; 3–6 clockwise from the top.
+const seats={2:[[1,1],[1,2]],3:[[1,2],[3,3],[3,1]],4:[[1,2],[2,3],[4,2],[2,1]],5:[[1,2],[2,3],[3,3],[3,1],[2,1]],6:[[1,2],[2,3],[3,3],[4,2],[3,1],[2,1]]};
 export function seatPositions(size){const p=seats[size];if(!p)throw Error('invalid_size');return p.map(x=>[...x]);}
 export function diceLayout(ring,turn,target){
  const positions=seatPositions(ring.length),a=ring.indexOf(turn),b=ring.indexOf(target);
