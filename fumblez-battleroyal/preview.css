@@ -282,3 +282,5 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .fighter.br-inactive .art{filter:brightness(.43) saturate(.65);opacity:.78}
 #game .fighter.br-inactive .who,#game .fighter.br-inactive .stats{color:#a29c93}
 #game .fighter.br-active-turn .art,#game .fighter.br-active-target .art{filter:none;opacity:1}
+
+#game .br-hp-value{display:block;width:100%;text-align:center;font-size:clamp(14px,4.5vw,21px);font-weight:900;line-height:1.05;color:#fff3d9;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}#game .impact-hit .br-hp-value{color:#ff7777;text-shadow:0 0 6px #ff3535}#game .impact-heal .br-hp-value{color:#78ffaf;text-shadow:0 0 6px #48d57e}
