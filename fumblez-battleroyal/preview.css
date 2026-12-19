@@ -184,3 +184,17 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #guide .guide-controls button:last-child{flex-basis:100%;min-height:32px;font-size:13px;background:transparent}
 #guide .guide-feedback:empty{min-height:0;margin:0}
 @media(max-height:650px){#guide{padding:8px}#guide .guide-card{height:95px}#guide .guide-stance-frame .guide-card{height:66px}#guide .guide-stance-frame{height:76px}#guide h2{font-size:18px}#guide p{font-size:14px}#guide .guide-dice{font-size:24px}}
+
+.br-native-select{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none;padding:0!important}
+.br-card-trigger{width:100%;font-weight:bold;border-color:#bba375;color:#f6dfac;min-height:42px}
+.br-card-picker{width:min(96vw,560px);max-width:none;height:min(90dvh,800px);max-height:90dvh;background:#151b25;color:#f4f4f4;border:1px solid #bba375;border-radius:10px;padding:10px;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.br-card-picker:not([open]){display:none}.br-card-picker::backdrop{background:#080b10d9}
+.br-picker-head,.br-picker-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.br-picker-head h2{font-size:18px;color:#f6dfac;margin:0}.br-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:auto;min-height:0;overscroll-behavior:contain}
+.br-picker-card{display:flex;flex-direction:column;align-items:center;text-align:left;gap:5px;min-width:0;padding:6px;background:#202735;border-color:#657084}
+.br-picker-card[aria-pressed=true]{border:2px solid #e2c588}.br-picker-card img{display:block;width:100%;height:clamp(115px,23dvh,200px);object-fit:contain}
+.br-card-summary{white-space:pre-line;font-size:13px;line-height:1.4;width:100%;overflow-wrap:anywhere}
+.br-card-lock{color:#f0cc85}.br-picker-detail{overflow:auto;min-height:0;text-align:center;flex:1}.br-picker-detail>img{max-width:100%;height:clamp(140px,34dvh,280px);object-fit:contain}.br-picker-detail p{white-space:pre-line;font-size:15px;line-height:1.5}
+.br-picker-footer button{flex:1;min-height:44px}.br-picker-footer button:last-child{border-color:#e2c588;background:#554526;color:#fff1cf;font-weight:bold}
+.br-picker-forms{display:flex;gap:5px}.br-picker-forms>div{flex:1;min-width:0;display:grid;gap:3px}.br-picker-forms img{width:100%;height:95px;object-fit:contain}
+.br-bgm-toggle{font-size:12px;padding:5px 8px;margin-left:6px}.br-bgm-toggle[aria-pressed=true]{border-color:#e2c588;color:#e2c588}
