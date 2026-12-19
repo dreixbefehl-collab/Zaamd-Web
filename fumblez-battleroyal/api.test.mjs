@@ -59,14 +59,15 @@ test('PvP launches after ten seconds, freezes CPU, settles winner once and resum
  assert.equal(data.get(cpuRunKey('a')).suspendedAt,null);
 });
 
-test('network snapshots expose only participant display names, icon and own authenticated ID',async()=>{
- const {call}=fixture();
+test('network snapshots expose only participant display names, icon, configured quote and own authenticated ID',async()=>{
+ const {call,data}=fixture();
+ data.get('players')[0].quoteId='騎:melee';
  const r=await call('a','cpu',{mode:'start',draft},1234);
  assert.equal(r.body.self,'a');assert.equal(r.body.serverNow,1234);
- assert.deepEqual(r.body.profiles.a,{name:'Alice',icon:'guest'});
+ assert.deepEqual(r.body.profiles.a,{name:'Alice',icon:'guest',comment:'逃げきれん。'});
  assert.equal(Object.keys(r.body.profiles).length,2);
  assert.equal(r.body.profiles.b,undefined);
- for(const p of Object.values(r.body.profiles))assert.deepEqual(Object.keys(p).sort(),['icon','name']);
+ for(const p of Object.values(r.body.profiles))assert.deepEqual(Object.keys(p).sort(),['comment','icon','name']);
 });
 
 test('both entry modes share the same CPU run, draft, HP and paused selection time',async()=>{
@@ -238,7 +239,7 @@ test('official spectator API hides inputs and account identifiers; participant c
  assert.equal(view.body.self,null);assert.deepEqual(view.body.match.ring,['seat-1','seat-2']);
  assert.deepEqual(view.body.match.window.options,{});assert.deepEqual(view.body.match.window.submitted,{});
  assert.equal(view.body.match.players['seat-1'].id,'seat-1');assert.equal(view.body.match.players.a,undefined);
- assert.deepEqual(view.body.profiles['seat-1'],{name:'Alice',icon:'guest'});
+ assert.deepEqual(view.body.profiles['seat-1'],{name:'Alice',icon:'guest',comment:'あいつには借りがある。'});
  assert.equal(view.body.match.players['seat-1'].stance,'attack');
  const nice=await call('a','spectate',{mode:'nice',id:broadcast},start+3);
  assert.equal(nice.body.accepted,true);assert.equal(nice.body.niceRemaining,1);assert.equal(nice.body.nicePending,true);
