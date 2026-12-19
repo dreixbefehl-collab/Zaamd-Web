@@ -1,3 +1,4 @@
+import {setGuideArt} from './guide.mjs';
 import {createRemoteBattle} from './remote-client.mjs';
 import {createBattleView} from './battle-view.mjs';
 import {seatPositions} from './layout.mjs';
@@ -8,6 +9,7 @@ let owned=[],chips=0,authenticated=false;
 const clock=()=>Date.now();
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function assetPath(p,type){if(type==='pilot')return 'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');return 'machines/'+mNames[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';}
+setGuideArt(art);
 function artNode(p,type){const img=node('img');img.alt=type==='pilot'?cards.pilots.find(x=>x.id===p.pilot)?.name??p.pilot:p.machine;const url=art.get(assetPath(p,type));if(url)img.src=url;return img;}
 async function loadArt(){
  // Staged pages serve individual immutable card images; the source-only
