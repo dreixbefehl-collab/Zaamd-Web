@@ -150,3 +150,14 @@ test('Skill Hunt shows only on confirmed relocation and preserves next selection
   assert.equal(g.window.kind,'target');assert.equal(g.window.deadline,move?7000:6000);assert.equal(publicMatch(g,null).players.b.hunted,move);
  }
 });
+
+test('CPU accepts Hunt when it has no active right-side ability, preserves existing Hunt',()=>{
+ for(const existing of [false,true]){
+  const entries=[{id:'a',machine:'将',pilot:'bull',cpu:true},{id:'b',machine:'将',pilot:'gil'},{id:'c',machine:'将',pilot:'fan'},{id:'d',machine:'将',pilot:'ray'}];
+  const g=createMatch(entries,cards,0,()=>.4);
+  g.battle.ring=['a','b','c','d'];g.battle.turn='a';g.battle.phase='relocate';g.battle.pending={killer:'a',victim:'b'};g.battle.players.d.hunted=existing;
+  g.window={id:++g.sequence,kind:'result',openedAt:0,deadline:3000,options:{},fixed:{},updates:{},inputs:{}};
+  advanceMatch(g,3000,()=>.4);assert.equal(g.window.kind,'relocate');assert.equal(g.window.fixed.a.move,!existing);
+  advanceMatch(g,6000,()=>.4);assert.equal(g.battle.players.b.hunted,!existing);assert.equal(g.battle.players.d.hunted,existing);
+ }
+});
