@@ -58,7 +58,7 @@ function render(){
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
 function syncMenu(){
- if(menu&&cpuState?.draft){const d=cpuState.draft;$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});updateSetup();}
+ if(menu&&cpuState?.draft){const d=cpuState.draft;$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});$('defenseCount').value=d.defenseCount??5;updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
  $('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
@@ -66,12 +66,13 @@ function syncMenu(){
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
  for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
- for(const input of document.querySelectorAll('#alloc input,#forms input'))input.disabled=inCpu||waiting||inPvp;
+ for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=inCpu||waiting||inPvp;
  for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!authenticated||working;
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
- const d={machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms')};
+ const d={machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:Number($('defenseCount').value)};
+ if(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10)throw Error('防御配分は0〜10回にしてください。');
  if([d.counts,d.formCounts].some(a=>a.some(n=>!Number.isInteger(n)||n<0||n>9)||a.reduce((s,n)=>s+n,0)!==9))throw Error('配分は0〜9、合計9にしてください。');
  const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('先にパイロットを交換してください。');return d;
 }

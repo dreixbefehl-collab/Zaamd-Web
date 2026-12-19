@@ -9,7 +9,7 @@ const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 function draftOk(d,cards,allowed){
- if(!d||Object.keys(d).sort().join(',')!=='counts,formCounts,machine,pilot'||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
+ if(!d||!['counts,formCounts,machine,pilot','counts,defenseCount,formCounts,machine,pilot'].includes(Object.keys(d).sort().join(','))||(d.defenseCount!==undefined&&(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10))||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
  try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
 }
 const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});

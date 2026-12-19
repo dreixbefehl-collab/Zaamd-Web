@@ -71,7 +71,7 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  const {call,data}=fixture();
  const first=await call('a','cpu',{mode:'start',draft},100);
  const mid=first.body.matchId,w=first.body.match.window;
- await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'dice',value:2},200);
+ await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'defense'},200);
  const paused=await call('a','cpu',{mode:'pause'},500);
  assert.equal(paused.body.paused,true);
  const idle=await call('a','cpu',{mode:'read'},20000);
@@ -82,7 +82,7 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  assert.equal(resumed.body.matchId,mid);
  assert.equal(resumed.body.match.window.id,w.id);
  assert.equal(resumed.body.match.window.deadline,23600);
- assert.equal(resumed.body.match.window.submitted.dice,2);
+ assert.equal(resumed.body.match.window.submitted.stance,'defense');
  assert.deepEqual(resumed.body.match.players,paused.body.match.players);
  assert.equal(resumed.body.paused,false);
  await call('a','pvp',{mode:'join',draft:{...draft,machine:'騎'}},21001);

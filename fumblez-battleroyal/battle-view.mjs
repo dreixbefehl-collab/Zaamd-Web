@@ -21,6 +21,7 @@ function resultText(p,extra){
  }
  const lines=[...totals].map(([id,t])=>label(id)+' '+[t.damage?'被弾 '+t.damage:'',t.heal?'回復 '+t.heal:''].filter(Boolean).join(' / '));
  if(kos.length)lines.push(kos.join(' / '));
+ const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push('攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
  if(extra)lines.push('追加 '+extra.faces.map(v=>symbols[v-1]).join(' ')+'　'+extra.attack+'−'+extra.reduction+'−DF'+extra.defense);
  return lines.join('\n');
 }
@@ -41,13 +42,13 @@ function showTransformation(w,board){
 function render(p,run){
  if(!p)return;const w=p.window,resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock()):null,board=result&&stage!=='impact'&&w.before?w.before:p;
- const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='duel'?(board.turn===playerId&&w.submitted.target?w.submitted.target:neighbours(board.ring,board.turn).left):null;
+ const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.target??(w?.kind==='stance-turn'?(w.submitted.target??neighbours(board.ring,board.turn).left):null);
  $('run').textContent=run.size+'人戦 / '+(run.label??run.wins+'連勝');$('clock').textContent=w?result?'対決中':w.kind==='transform'?'変形中':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒':'終了';
  // Never replace tappable nodes just to update the clock or animate dice.
  const key=JSON.stringify([w?.id,w?.submitted,stage,board.ring,board.players,board.scores,assetVersion(),run.wins,board.turn,p.winner,board.ring.map(displayName),w?.transformation]);
  if(key===lastKey){for(const d of document.querySelectorAll('[data-rolling]'))d.textContent=symbols[Math.floor(Math.random()*6)];return;}
  lastKey=key;
- $('ring').replaceChildren();$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',displayName(id),'who'));const pair=node('div',undefined,'art');pair.append(artNode(f,'machine'),artNode(f,'pilot'));button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
+ $('ring').replaceChildren();$('ring').dataset.size=board.ring.length;board.ring.forEach((id,i)=>{const f=board.players[id],pos=seatPositions(board.ring.length)[i],button=node('button',undefined,'fighter'+(id===playerId?' me':'')+(id===a?' green':id===b?' red':''));button.style.gridRow=pos[0];button.style.gridColumn=pos[1];button.append(node('span',displayName(id),'who'));const pair=node('div',undefined,'art');const machine=artNode(f,'machine');machine.classList.add('stance-'+(f.stance??'attack'));const pilot=f.spUsed?node('span','SP使用済','pilot-back'):artNode(f,'pilot');pair.append(machine,pilot);button.append(pair);button.append(node('span',f.machine+' HP '+f.hp+'/'+f.maxHp,'stats'));const hp=node('div',undefined,'hp'),bar=node('span');bar.style.width=(100*f.hp/f.maxHp)+'%';hp.append(bar);button.append(hp,node('span','SP '+f.sp+' / DF '+f.df+' / ★'+board.scores[id],'stats'));button.onclick=()=>{if(w?.options.target?.includes(id)&&!Object.hasOwn(w.submitted,'target')){onChoose(w.id,'target',id)}};$('ring').append(button);});
  $('duel').replaceChildren();$('duel').className='';$('choices').replaceChildren();$('result').textContent='';
  if(result){
   const extra=p.events.find(e=>e.kind==='extra-roll'),rolling=stage==='rolling';
@@ -78,8 +79,8 @@ function render(p,run){
   $('status').textContent='騎 '+formNames[w.transformation.to-1]+'へ変形！';showTransformation(w,board);
  }
  else if(w){
-  $('status').textContent=w.kind==='duel'?'ダイスをタップ！ 緑：手番／赤：予定対象（確定前）':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';
-  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
+  $('status').textContent=w.kind==='stance-turn'?'手番側：相手と態勢を選択':w.kind==='stance-target'?'相手の態勢を確認して選択':w.kind==='duel'?'ダイスをタップ！':w.kind==='form'?'騎の形態を選択':'撃破した相手の位置を選択';
+  for(const [field,options] of Object.entries(w.options)){if(field==='target')continue;for(const value of options){const label=field==='dice'?'':field==='form'?formNames[value-1]:field==='stance'?{attack:'攻撃',defense:'防御',sp:'SP'}[value]:value?'右隣へ移す':'そのまま';const btn=node('button',label,Object.hasOwn(w.submitted,field)&&w.submitted[field]===value?'selected':'');if(field==='dice'){btn.style.borderColor=p.turn===playerId?'#50db85':'#f46868';btn.setAttribute('aria-label','ダイス'+value+'個');for(let i=0;i<value;i++){const d=node('span',symbols[Math.floor(Math.random()*6)]);d.dataset.rolling='1';btn.append(d);}}if(field==='stance'){const img=artNode(p.players[playerId],'machine');img.className='stance-'+value;btn.classList.add('stance-choice');btn.append(img);btn.setAttribute('aria-label',label+'モード');}btn.disabled=Object.hasOwn(w.submitted,field);btn.onclick=()=>{onChoose(w.id,field,value)};$('choices').append(btn);}}
  }
  if(!w&&p.winner){$('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
 }

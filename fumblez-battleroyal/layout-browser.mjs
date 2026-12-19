@@ -18,18 +18,20 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['duel','form','transform','result','relocate','finished']){
+   for(const phase of ['stance-turn','stance-target','duel','form','transform','result','relocate','finished']){
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
      const entry={id:'me',machine:phase==='transform'?'騎':'将',pilot:phase==='transform'?'bull-master':'bull',counts:[3,3,3],formCounts:[3,3,3]};
      const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25);
      if(phase==='result'){
-      advanceMatch(match,match.window.deadline,()=>.25);
+      for(let i=0;i<3;i++)advanceMatch(match,match.window.deadline,()=>.25);
       match.window.deadline=now+450;match.window.openedAt=now-650;
       // Layout-only stress fixture: long confirmed damage readout.
       const target=match.battle.ring.find(x=>x!=='me');
       match.battle.events=[{kind:'normal-roll',turn:'me',target,turnFaces:[1,2,3],targetFaces:[4,5,6]},...Array.from({length:6},(_,i)=>({kind:'damage',id:i%2?'me':target,amount:100})),{kind:'extra-roll',faces:[1,2,3,4,5,6,1,2,3],attack:450,reduction:100,defense:150}];
+     }else if(phase==='stance-target'||phase==='duel'){
+      match.target='me';match.window.kind=phase;match.window.options={me:phase==='duel'?{dice:[1,2,3]}:{stance:['attack','defense','sp']}};
      }else if(phase==='transform'){
       match.battle.players.me.form=2;match.window.kind='transform';match.window.transformation={id:'me',from:1,to:2};match.window.options={};match.window.deadline=now+850;match.window.openedAt=now-150;
      }else if(phase==='form'||phase==='relocate'){

@@ -10,8 +10,8 @@ export function newBattle(entries,cards){
  const players=entries.map(e=>{
   const m=cards.machines.find(m=>m.name===e.machine),pilot=cards.pilots.find(p=>p.id===e.pilot);
   if(!m||!pilot)throw Error('invalid_card');
-  const counts=e.counts??[3,3,3],formCounts=e.formCounts??[3,3,3];makeBag(counts,()=>0);makeBag(formCounts,()=>0);
-  return {id:e.id,machine:m.name,pilot:pilot.id,maxHp:Math.min(650,m.hp),hp:Math.min(650,m.hp),stance:'attack',stanceDeclared:false,spUsed:false,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],cpu:e.cpu===true};
+  const counts=e.counts??[3,3,3],formCounts=e.formCounts??[3,3,3],defenseCount=e.defenseCount??5;if(!Number.isInteger(defenseCount)||defenseCount<0||defenseCount>10)throw Error('invalid_defense_count');makeBag(counts,()=>0);makeBag(formCounts,()=>0);
+  return {id:e.id,machine:m.name,pilot:pilot.id,maxHp:Math.min(650,m.hp),hp:Math.min(650,m.hp),stance:'attack',stanceDeclared:false,spUsed:false,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
  return {ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[]};

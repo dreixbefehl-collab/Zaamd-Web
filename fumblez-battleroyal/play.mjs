@@ -1,17 +1,26 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,beginDuel,finishDuel,relocate,setForm,stats,pilotIds} from './battle.mjs';
+import {newBattle,declareStance,beginStanceDuel,relocate,setForm,stats,pilotIds} from './battle.mjs';
 import {canChooseKnightForm} from './pilot-basics.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {SELECTION_MS,createRun,advanceRun} from './session.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
 const rollFaces=(n,rng)=>Array.from({length:n},()=>1+Math.floor(rng()*6));
 const selectAuto=(p,form,rng)=>selectRoll(form?p.formCounts:p.counts,form?p.formBag:p.bag,null,rng);
-function optionTable(b,kind){
+const stances=p=>p.spUsed?['attack','defense']:['attack','defense','sp'];
+function autoStance(p,rng){
+ const bag=p.stanceBag?.length?[...p.stanceBag]:[...Array(10-(p.defenseCount??5)).fill('attack'),...Array(p.defenseCount??5).fill('defense')];
+ if(!p.stanceBag?.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+ return {value:bag.shift(),bag};
+}
+function optionTable(g,kind){
+ const b=g.battle;
  if(kind==='form')return {[b.turn]:{form:[1,2,3]}};
  if(kind==='relocate')return {[b.pending.killer]:{move:[false,true]}};
- return Object.fromEntries(b.ring.map(id=>[id,{dice:[1,2,3],...(id===b.turn?{target:b.ring.filter(x=>x!==id)}:{})}]));
+ if(kind==='stance-turn')return {[b.turn]:{target:b.ring.filter(x=>x!==b.turn),stance:stances(b.players[b.turn])}};
+ if(kind==='stance-target')return {[g.target]:{stance:stances(b.players[g.target])}};
+ return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
 export const FORM_SHOWCASE_MS=1000;
@@ -28,16 +37,17 @@ export function resultStage(events,deadline,now){
  return 'rolling';
 }
 function publicBoard(b){
- return {ring:[...b.ring],players:Object.fromEntries(b.ring.map(x=>{const p=b.players[x];return [x,{id:x,machine:p.machine,pilot:p.pilot,form:p.form,inmaCount:p.inmaCount,cpu:p.cpu,...stats(b,x),abilities:pilotIds(b,x)}];})),scores:{...b.scores},turn:b.turn,round:b.round,winner:b.winner};
+ return {ring:[...b.ring],players:Object.fromEntries(b.ring.map(x=>{const p=b.players[x];return [x,{id:x,machine:p.machine,pilot:p.pilot,form:p.form,stance:p.stance??'attack',spUsed:!!p.spUsed,inmaCount:p.inmaCount,cpu:p.cpu,...stats(b,x),abilities:pilotIds(b,x)}];})),scores:{...b.scores},turn:b.turn,round:b.round,winner:b.winner};
 }
 function openWindow(g,kind,now,rng){
- const b=g.battle,options=optionTable(b,kind),fixed={},updates={},inputs={};
+ const b=g.battle,options=optionTable(g,kind),fixed={},updates={},inputs={};
  for(const [id,fields] of Object.entries(options)){
   const p=b.players[id];if(!p.cpu)continue;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='target')fixed[id][field]=neighbours(b.ring,id).left;
+   else if(field==='stance'){const r=autoStance(p,rng);fixed[id][field]=r.value;updates[id].stanceBag=r.bag;}
    else fixed[id][field]=false;
   }
  }
@@ -45,8 +55,8 @@ function openWindow(g,kind,now,rng){
 }
 function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
- const p=g.battle.players[g.battle.turn];
- openWindow(g,canChooseKnightForm(p.machine,p.pilot)?'form':'duel',now,rng);
+ g.target=null;const p=g.battle.players[g.battle.turn];
+ openWindow(g,!p.spUsed&&canChooseKnightForm(p.machine,p.pilot)?'form':'stance-turn',now,rng);
 }
 export function createMatch(entries,cards,now,rng=Math.random){
  const g={battle:newBattle(entries,cards),sequence:0,window:null};openTurn(g,now,rng);return g;
@@ -61,11 +71,13 @@ function choice(g,id,field,rng){
  if(Object.hasOwn(w.fixed[id]??{},field)){
   if(field==='dice')p.bag=[...w.updates[id].bag];
   if(field==='form')p.formBag=[...w.updates[id].formBag];
+  if(field==='stance')p.stanceBag=[...w.updates[id].stanceBag];
   return w.fixed[id][field];
  }
  if(Object.hasOwn(w.inputs[id]??{},field))return w.inputs[id][field];
  if(field==='target')return neighbours(g.battle.ring,id).left;
  if(field==='move')return false;
+ if(field==='stance'){const r=autoStance(p,rng);p.stanceBag=r.bag;return r.value;}
  const r=selectAuto(p,field==='form',rng);
  if(field==='form')p.formBag=r.bag;else p.bag=r.bag;
  return r.value;
@@ -76,16 +88,22 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='form'){
   const from=b.players[b.turn].form,to=choice(g,b.turn,'form',rng);
   g.battle=setForm(b,to);
-  if(from===to)openWindow(g,'duel',now,rng);
+  if(from===to)openWindow(g,'stance-turn',now,rng);
   else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id:b.turn,from,to},options:{},fixed:{},updates:{},inputs:{}};
   return true;
  }
- if(kind==='transform'){openWindow(g,'duel',now,rng);return true;}
+ if(kind==='transform'){openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='relocate'){g.battle=relocate(b,choice(g,b.pending.killer,'move',rng));openTurn(g,now,rng);return true;}
- const target=choice(g,b.turn,'target',rng),a=choice(g,b.turn,'dice',rng),d=choice(g,target,'dice',rng);
+ if(kind==='stance-turn'){
+  g.target=choice(g,b.turn,'target',rng);const stance=choice(g,b.turn,'stance',rng);
+  g.battle=declareStance(b,b.turn,stance);openWindow(g,'stance-target',now,rng);return true;
+ }
+ if(kind==='stance-target'){
+  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openWindow(g,'duel',now,rng);return true;
+ }
+ const target=g.target,a=choice(g,b.turn,'dice',rng),d=choice(g,target,'dice',rng);
  const before=publicBoard(b);
- g.battle=beginDuel(b,target,rollFaces(a,rng),rollFaces(d,rng));
- if(g.battle.phase==='extra')g.battle=finishDuel(g.battle,rollFaces(g.battle.pending.required,rng));
+ g.battle=beginStanceDuel(b,target,rollFaces(a,rng),rollFaces(d,rng));
  // Give confirmed rolls/damage a separate display interval before the next choice.
  g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events),before,options:{},fixed:{},updates:{},inputs:{}};
  return true;
@@ -102,12 +120,12 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,options:copyPlay(w.options[id]??{}),submitted:copyPlay(w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,target:g.target??null,options:copyPlay(w.options[id]??{}),submitted:copyPlay(w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before)}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
 export function cpuEntries(size,player,cards,rng=Math.random){
  if(!Number.isInteger(size)||size<2||size>6)throw Error('invalid_size');
  const pick=xs=>xs[Math.floor(rng()*xs.length)];
- return [{...player,cpu:false},...Array.from({length:size-1},(_,i)=>({id:'cpu'+(i+1),cpu:true,machine:pick(cards.machines).name,pilot:pick(cards.pilots).id,counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])}))];
+ return [{...player,cpu:false},...Array.from({length:size-1},(_,i)=>({id:'cpu'+(i+1),cpu:true,machine:pick(cards.machines).name,pilot:pick(cards.pilots).id,defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])}))];
 }
