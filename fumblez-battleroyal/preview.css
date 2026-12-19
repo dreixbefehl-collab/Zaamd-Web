@@ -404,3 +404,10 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 }
 
 #game .topline{grid-row:1}#game .br-choice-prompt{grid-row:2}
+
+/* Persistent HP colours; impact colours flash only during the attack. */
+#game .br-hp-value[data-hp-tone=full]{color:#eaffeb}
+#game .br-hp-value[data-hp-tone=damaged]{color:#ffe38a}
+#game .br-hp-value[data-hp-tone=low]{color:#ffad62}
+#game .br-hp-value[data-hp-tone=critical]{color:#ff636d}
+#game .fighter.impact-hit .br-hp-value{text-shadow:0 0 5px #ff6a6a}
