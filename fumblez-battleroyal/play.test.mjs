@@ -185,13 +185,13 @@ test('defender can defeat the turn player and Hunt them; their previous Hunt is 
 });
 
 test('Hunted Master Bull gives Knight the sequential form window and actual transformation source',()=>{
- for(const side of ['turn','target']){
-  const g=createMatch([{...entry,id:'a',machine:'騎',pilot:'fan',formCounts:[0,0,9]},{...entry,id:'b',machine:'将',pilot:'gil'},{...entry,id:'c',machine:'将',pilot:'bull-master'}],cards,0,()=>.3);
-  g.battle.ring=['a','b','c'];g.battle.turn=side==='turn'?'a':'b';g.battle.players.c.hunted=true;
+ for(const side of ['turn','target'])for(const source of ['borrowed','own','spent-own']){
+  const g=createMatch([{...entry,id:'a',machine:'騎',pilot:source==='borrowed'?'fan':'bull-master',formCounts:[0,0,9]},{...entry,id:'b',machine:'将',pilot:'gil'},{...entry,id:'c',machine:'将',pilot:'bull-master'}],cards,0,()=>.3);
+  g.battle.ring=['a','b','c'];g.battle.turn=side==='turn'?'a':'b';g.battle.players.c.hunted=true;g.battle.players.a.spUsed=source==='spent-own';
   g.window.options={[g.battle.turn]:{target:g.battle.ring.filter(id=>id!==g.battle.turn)}};
   const step=()=>advanceMatch(g,g.window.deadline,()=>.3),pick=(id,field,v)=>choose(g,id,g.window.id,field,v,g.window.openedAt+1);
   pick(g.battle.turn,'target',side==='turn'?'b':'a');step();step();pick(g.battle.turn,'stance','attack');step();step();pick(side==='turn'?'b':'a','stance','attack');step();step();
   assert.equal(g.window.kind,side==='turn'?'form-turn':'form-target');assert.deepEqual(Object.keys(g.window.options),['a']);step();
-  assert.equal(g.window.kind,'transform');assert.deepEqual(publicMatch(g,null).window.transformation,{id:'a',from:1,to:3,owner:'c'});step();assert.equal(g.window.kind,'duel');
+  assert.equal(g.window.kind,'transform');assert.deepEqual(publicMatch(g,null).window.transformation,{id:'a',from:1,to:3,...(source==='own'?{}:{owner:'c'})});step();assert.equal(g.window.kind,'duel');
  }
 });

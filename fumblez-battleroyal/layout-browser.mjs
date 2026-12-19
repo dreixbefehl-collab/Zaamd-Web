@@ -18,12 +18,12 @@ try{
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now()+1000));
   for(let size=2;size<=6;size++){
-   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','result','relocate','skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation','finished']){
-    if(size===2&&['skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation'].includes(phase))continue;
+   for(const phase of ['opening','target','target-showcase','stance-turn','stance-target','stance-attack-showcase','stance-defense-showcase','stance-sp-showcase','social-notice','duel','form-turn','form-target','transform','transform-borrowed','transform-own-hunt','result','relocate','skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation','finished']){
+    if(size===2&&['skill-hunt-showcase','hunt-active','hunt-cleared','pilot-activation','transform-borrowed','transform-own-hunt'].includes(phase))continue;
     await page.evaluate(async({size,phase})=>{
      const {createMatch,cpuEntries,advanceMatch}=await import('./play.mjs');
      const cards=await fetch('./cards.json').then(r=>r.json());
-     const entry={id:'me',machine:phase==='transform'?'騎':'将',pilot:phase==='transform'?'bull-master':'bull',counts:[3,3,3],formCounts:[3,3,3]};
+     const entry={id:'me',machine:phase.startsWith('transform')?'騎':'将',pilot:phase==='transform-borrowed'?'bull':phase.startsWith('transform')?'bull-master':'bull',counts:[3,3,3],formCounts:[3,3,3]};
      const now=Date.now(),match=createMatch(cpuEntries(size,entry,cards,()=>.25),cards,now,()=>.25,{opening:phase==='opening'});
      if(phase==='pilot-activation'){
       const victim=match.battle.ring.find(x=>x!=='me');
@@ -58,8 +58,11 @@ try{
       match.window.kind=phase;match.target=phase==='target'?null:match.battle.ring.find(x=>x!=='me');match.window.options={me:phase==='target'?{target:match.battle.ring.filter(x=>x!=='me')}:{stance:['attack','defense','sp']}};
      }else if(phase==='stance-target'||phase==='duel'){
       match.target='me';match.window.kind=phase;match.window.options={me:phase==='duel'?{dice:[1,2,3]}:{stance:['attack','defense','sp']}};
-     }else if(phase==='transform'){
-      match.battle.players.me.form=2;match.window.kind='transform';match.window.transformation={id:'me',from:1,to:2};match.window.options={};match.window.deadline=now+850;match.window.openedAt=now-150;
+     }else if(phase.startsWith('transform')){
+      const {knightFormOwner}=await import('./battle.mjs');
+      if(phase!=='transform'){const victim=match.battle.ring.find(x=>x!=='me');match.battle.ring=match.battle.ring.filter(x=>x!==victim);match.battle.ring.splice(match.battle.ring.indexOf('me'),0,victim);match.battle.players[victim].hunted=true;match.battle.players[victim].pilot='bull-master';}
+      const owner=knightFormOwner(match.battle,'me');if(!owner)throw Error('missing transformation owner');
+      match.battle.players.me.form=2;match.window.kind='transform';match.window.transformation={id:'me',from:1,to:2,...(owner==='me'?{}:{owner})};match.window.options={};match.window.deadline=now+850;match.window.openedAt=now-150;
      }else if(phase==='form-turn'||phase==='form-target'||phase==='relocate'){
       if(phase==='form-target')match.target='me';
       match.window.kind=phase;match.window.options={me:phase.startsWith('form-')?{form:[1,2,3]}:{move:[false,true]}};
@@ -88,7 +91,7 @@ try{
      assert.equal(await page.locator('#ring .inma-counter').innerText(),'3/6');
     }
     if(phase==='opening'){assert.equal(await page.locator('#ring .opening-fighter').count(),size);assert.deepEqual(await page.locator('#ring .opening-fighter').evaluateAll(es=>es.map(e=>Number(e.dataset.entryOrder))),Array.from({length:size},(_,i)=>i+1));assert.equal(await page.locator('#choices button').count(),0);}
-    if(phase==='transform'){await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
+    if(phase.startsWith('transform')){const lifted=page.locator('#ring .pilot-activated');assert.equal(await lifted.count(),1);assert.equal(await page.locator('#ring .fighter.me .pilot-activated').count(),phase==='transform-borrowed'?0:1);assert.equal(await lifted.evaluate(e=>e.classList.contains('hunted-pilot')),phase==='transform-borrowed');await page.locator('.form-showcase').waitFor({state:'visible'});await page.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.naturalWidth>0));assert.match(await page.locator('.form-announcement').innerText(),/弐式へ変形/);}
     if(phase.startsWith('stance-')&&phase.endsWith('-showcase')){
      await page.locator('.stance-showcase-card').waitFor({state:'visible'});
      await page.waitForFunction(()=>document.querySelector('.stance-showcase-card').naturalWidth>0);
