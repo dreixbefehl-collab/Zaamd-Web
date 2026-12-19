@@ -265,7 +265,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game{background:radial-gradient(ellipse at 50% 35%,#36303b 0%,#211e29 47%,#121017 100%);color:#f5efdc}
 #game #ring{background:radial-gradient(ellipse at center,#5f4b2d26,transparent 75%),repeating-linear-gradient(45deg,#c5a1630a 0 1px,transparent 1px 26px),#1a1821;border:1px solid #89734a;box-shadow:inset 0 0 22px #08070b88}
 #game .fighter{background:linear-gradient(155deg,#332e37,#1f1c26);border-color:#77654c;transition:background .18s,border-color .18s}
-#game .fighter.br-inactive .art{filter:brightness(.55) saturate(.7)}
+#game .fighter.br-inactive .art{filter:brightness(.86) saturate(.95)}
 #game .fighter.br-inactive .who{color:#c3b9aa}
 #game .fighter.br-active-turn{border-color:#74f0a0;box-shadow:inset 0 0 0 2px #74f0a0,0 0 9px #40d578aa;background:linear-gradient(155deg,#264535,#1d2826)}
 #game .fighter.br-active-target{border-color:#ff626a;box-shadow:inset 0 0 0 2px #ff626a,0 0 9px #ff424caa;background:linear-gradient(155deg,#492c36,#261c25)}
@@ -279,7 +279,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 
 /* Target selection: only the turn player is illuminated until confirmation. */
 #game .fighter.br-inactive{background:#16141c;border-color:#50473e}
-#game .fighter.br-inactive .art{filter:brightness(.43) saturate(.65);opacity:.78}
+#game .fighter.br-inactive .art{filter:brightness(.86) saturate(.95);opacity:1}
 #game .fighter.br-inactive .who,#game .fighter.br-inactive .stats{color:#a29c93}
 #game .fighter.br-active-turn .art,#game .fighter.br-active-target .art{filter:none;opacity:1}
 
