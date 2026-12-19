@@ -310,7 +310,7 @@ try{
  await page.locator('#rearGuideNext').click();
  assert.match(await page.locator('#rearGuideTitle').textContent(),/お気に入り/);
  await page.locator('#rearGuideNext').click();
- assert.match(await page.locator('#rearGuideText').textContent(),/チップは発生しません/);
+ assert.match(await page.locator('#rearGuideText').textContent(),/チップは発生しない。/);
  await page.locator('#rearGuideNext').click();
  assert.match(await page.locator('#rearGuideTitle').textContent(),/挑戦/);
  await page.locator('#rearGuideNext').click();

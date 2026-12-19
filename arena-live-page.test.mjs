@@ -8,7 +8,7 @@ test('arena spectator page uses shared read-only board and black-above-white lay
  const p=makeArenaWatchPage();
  assert.ok(p.indexOf('id="blackProfile"')<p.indexOf('id="watchBoard"'));
  assert.ok(p.indexOf('id="watchBoard"')<p.indexOf('id="whiteProfile"'));
- assert.match(p,/overflow-x:auto/);assert.match(p,/new WebSocket\(/);assert.doesNotMatch(p,/setTimeout\(poll|function poll\(/);assert.equal((p.match(/fetch\(/g)||[]).length,1);assert.match(p,/action:'receipt'/);assert.match(p,/途中退出しても予想は有効/);
+ assert.match(p,/overflow-x:auto/);assert.match(p,/new WebSocket\(/);assert.doesNotMatch(p,/setTimeout\(poll|function poll\(/);assert.equal((p.match(/fetch\(/g)||[]).length,1);assert.match(p,/action:'receipt'/);assert.match(p,/観戦を途中で終了しても、確定した勝敗予想は有効だ。/);
  assert.match(p,/id="arenaNice" disabled/);assert.doesNotMatch(p,/test-api\/|battle-actions/);
  // Public action descriptions are permitted; no battle input controls or action requests.
  assert.match(p,/id="watchAction"/);assert.match(p,/格闘/);assert.match(p,/射撃/);

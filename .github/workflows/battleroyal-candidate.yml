@@ -19,7 +19,7 @@ jobs:
           node --check friend-worker.js
           for file in fumblez-battleroyal/*.mjs; do node --check "$file"; done
       - name: BattleRoyal regression
-        run: node --test fumblez-battleroyal/*.test.mjs arena-start-notice.test.mjs arena-broadcast.test.mjs arena-lobby.test.mjs
+        run: node --test fumblez-battleroyal/*.test.mjs arena-start-notice.test.mjs arena-broadcast.test.mjs arena-lobby.test.mjs arena-intro-page.test.mjs arena-live-page.test.mjs
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -54,3 +54,5 @@ jobs:
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
       - run: BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/preview-browser.mjs
       - run: BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/layout-browser.mjs
+      - name: Existing site guidance browser regression
+        run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
