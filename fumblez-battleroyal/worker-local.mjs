@@ -12,6 +12,7 @@ config.assets={directory:'/tmp/br-worker-staged',binding:'BR_ASSETS',run_worker_
 config.vars={...config.vars,BATTLEROYAL_ENABLED:'1'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
+import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends BaseRoom {
  async fetch(request){
@@ -21,6 +22,7 @@ export class FriendRoom extends BaseRoom {
     const key='br:v1:match:'+matchId,m=await tx.get(key);if(!m)throw Error('missing match');
     m.broadcastId='test-broadcast';await tx.put(key,m);
     await tx.put('br:v1:broadcast',{id:'test-broadcast',matchId});
+    await tx.put(ARENA_SLOT_KEY,{kind:'BATTLEROYAL',id:'test-broadcast',startedAt:Date.now()});
     return Response.json({ok:true});
    });
   }
@@ -92,6 +94,7 @@ try{
  if(process.env.CHROME_BIN){
   const {checkOnlineBrowser}=await import('./online-browser.mjs');
   await good(post('/__br-broadcast-fixture',{matchId:m.body.id}));
+  const receipt=await good(req(a,'prediction',{mode:'read',id:'test-broadcast'}));assert.equal(receipt.body.receipt.accepted,false);
   await checkOnlineBrowser({workerOrigin:base,cookie:a,participantMatchId:m.body.id});
   const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
  }
