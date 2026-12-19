@@ -154,7 +154,7 @@ function syncMenu(){
  $('pause').title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':'CPU連勝を中断・保存';$('pause').disabled=pauseRequested;if(pauseRequested)$('pause').textContent='保存中…';else if(!menu)$('pause').textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?'中断・保存':'メニューへ';
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('start').firstChild.textContent=inCpu?'CPU連勝を再開':'CPU連勝';$('join').firstChild.textContent=inCpu?'ONLINEで再開':'ONLINE';$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
- $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'どちらの入口でも同じ連勝の続きから遊べます。';
+ $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'ONLINEとCPU連勝のどちらからでも、連勝の続きから再開できる。';
  for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=inCpu||waiting||inPvp;
  for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!authenticated||working;
@@ -162,9 +162,9 @@ function syncMenu(){
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
  const d={machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:Number($('defenseCount').value)};
- if(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10)throw Error('防御配分は0〜10回にしてください。');
- if([d.counts,d.formCounts].some(a=>a.some(n=>!Number.isInteger(n)||n<0||n>9)||a.reduce((s,n)=>s+n,0)!==9))throw Error('配分は0〜9、合計9にしてください。');
- const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('先にパイロットを交換してください。');return d;
+ if(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10)throw Error('防御配分は0〜10回の範囲で設定しよう。');
+ if([d.counts,d.formCounts].some(a=>a.some(n=>!Number.isInteger(n)||n<0||n>9)||a.reduce((s,n)=>s+n,0)!==9))throw Error('各配分は0〜9回、合計9回になるように設定しよう。');
+ const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('このパイロットを使うには、先にCHIPで交換しよう。');return d;
 }
 async function perform(fn){
  if(working)return false;working=true;syncMenu();if(activeMode==='spectate'){for(const id of ['spectatorNice','spectatorReceipt'])if($(id))$(id).disabled=true;}
