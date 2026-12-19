@@ -1,0 +1,33 @@
+name: Inspect Android finishing beam reference
+on:
+  push:
+    branches: [qa/br-finisher-reference]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read pinned Android source without modifying it
+        run: |
+          python3 - <<'PY'
+          import urllib.request, tempfile, zipfile, re
+          url='https://raw.githubusercontent.com/dreixbefehl-collab/Zaamd2/d1998c94683e64b3e4e29416a5247f45a21cf8cf/Zaamd_Clean_Rebuild.zip'
+          with tempfile.TemporaryFile() as f:
+              with urllib.request.urlopen(url,timeout=90) as src:
+                  while b:=src.read(1024*1024):
+                      f.write(b)
+                      if f.tell()>250*1024*1024: raise ValueError('archive too large')
+              f.seek(0)
+              with zipfile.ZipFile(f) as z:
+                  name=next(n for n in z.namelist() if n.endswith('/lib/main.dart'))
+                  lines=z.read(name).decode().splitlines()
+                  hits=[i for i,l in enumerate(lines) if re.search(r'beam|laser|決着.*射撃|射撃.*決着',l,re.I)]
+                  selected=set()
+                  for i in hits:
+                      selected.update(range(max(0,i-5),min(len(lines),i+9)))
+                  print('REFERENCE',name,'hits',len(hits))
+                  for i in sorted(selected):
+                      print(f'{i+1}: {lines[i]}')
+          PY
