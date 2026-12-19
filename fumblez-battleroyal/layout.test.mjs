@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {seatPositions,diceLayout} from './layout.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {seatPositions,diceLayout,attackStyle,attackVisual} from './layout.mjs';
 test('six-seat examples preserve the actual board positions',()=>{const ring=['top','upper-right','lower-right','bottom','lower-left','upper-left'];
  assert.deepEqual(diceLayout(ring,'top','bottom'),{direction:'vertical',groups:[{id:'top',color:'green'},{id:'bottom',color:'red'}]});
  assert.deepEqual(diceLayout(ring,'bottom','top'),{direction:'vertical',groups:[{id:'top',color:'red'},{id:'bottom',color:'green'}]});
@@ -10,3 +10,12 @@ test('all 2–6-seat directed pairs follow screen geometry',()=>{for(let n=2;n<=
 test('1VS1 is left versus right in both turn directions',()=>{const ring=['left','right'];assert.deepEqual(seatPositions(2),[[1,1],[1,2]]);assert.deepEqual(diceLayout(ring,'left','right'),{direction:'horizontal',groups:[{id:'left',color:'green'},{id:'right',color:'red'}]});assert.deepEqual(diceLayout(ring,'right','left'),{direction:'horizontal',groups:[{id:'left',color:'red'},{id:'right',color:'green'}]});});
 
 test('four seats keep the diamond clockwise order',()=>{assert.deepEqual(seatPositions(4),[[1,2],[2,3],[4,2],[2,1]]);});
+
+test('all nine machines and all knight forms use the requested three attacks',()=>{
+ const table=[['騎',1,'lunge','beam-blue-thin','beam-blue-heavy'],['騎',2,'slash','beam-blue-thin','lunge'],['騎',3,'lunge','scatter','beam-blue-thin'],['官',1,'lunge','beam-white-thin','ram'],['博',1,'lunge','beam-green-thin','beam-green-heavy'],['将',1,'lunge','slash','scatter'],['王',1,'lunge','ram','scatter'],['士',1,'lunge','ram','bullet'],['帝',1,'slash','scatter','beam-red-heavy'],['衛',1,'lunge','bullet','beam-black-heavy'],['軍',1,'lunge','ram','beam-gold-heavy']];
+ for(const [machine,form,...expected] of table)assert.deepEqual([1,2,3].map(count=>attackStyle(machine,form,count)),expected);
+ const events=[{kind:'normal-roll',turn:'a',target:'b',turnFaces:[1],targetFaces:[2,3,4]},{kind:'attack-result',id:'b',defender:'a'}];
+ assert.deepEqual(attackVisual(events,{players:{a:{machine:'将'},b:{machine:'騎',form:1}}}),{style:'beam-blue-heavy',source:'b',target:'a',count:3,heavy:true});
+ assert.equal(attackVisual(events,{players:{a:{machine:'将'},b:{machine:'騎',form:3}}}).style,'beam-blue-thin');
+ assert.equal(attackVisual(events.slice(0,1),{players:{}}),null);
+});
