@@ -75,8 +75,8 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  const start=opening.body.match.window.deadline;
  const first=await call('a','cpu',{mode:'read'},start);
  const mid=first.body.matchId,w=first.body.match.window;
- await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'defense'},start+100);
- const paused=await call('a','cpu',{mode:'pause'},start+400);
+ await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'defense'},start+3100);
+ const paused=await call('a','cpu',{mode:'pause'},start+3400);
  assert.equal(paused.body.paused,true);
  const idle=await call('a','cpu',{mode:'read'},20000);
  assert.deepEqual(idle.body.match,paused.body.match);
@@ -182,7 +182,7 @@ test('PvP reconnect processes at most one expired window and grants full next se
  assert.equal(opening.body.match.window.kind,'opening');const start=opening.body.match.window.deadline;
  const first=await call('a','pvp',{mode:'read'},start),w=first.body.match.window;
  assert.equal(w.kind,'stance-turn');
- const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+1);
+ const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+3001);
  assert.equal(selected.status,200);
  const late=90000,r=await call('b','pvp',{mode:'read'},late);
  assert.equal(r.body.match.window.kind,'stance-showcase');assert.equal(r.body.match.window.deadline,late+1500);
@@ -190,7 +190,7 @@ test('PvP reconnect processes at most one expired window and grants full next se
  const other=await call('a','pvp',{mode:'read'},late+1);
  assert.equal(other.body.match.window.id,r.body.match.window.id);
  const defender=await call('b','pvp',{mode:'read'},late+1500);
- assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+6500);
+ assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+9500);
  assert.deepEqual(defender.body.match.window.options.stance,['attack','defense','sp']);
  assert.equal(data.get('players')[0].chips,100);
 });
@@ -233,7 +233,7 @@ test('official spectator API hides inputs and account identifiers; participant c
  const start=first.body.match.window.deadline;
  const turn=await call('a','pvp',{mode:'read'},start),w=turn.body.match.window;
  assert.equal(w.kind,'stance-turn');
- await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+1);
+ await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+3001);
  const view=await call('a','spectate',{mode:'read',id:broadcast},start+2);
  assert.equal(view.body.self,null);assert.deepEqual(view.body.match.ring,['seat-1','seat-2']);
  assert.deepEqual(view.body.match.window.options,{});assert.deepEqual(view.body.match.window.submitted,{});
@@ -243,7 +243,7 @@ test('official spectator API hides inputs and account identifiers; participant c
  const nice=await call('a','spectate',{mode:'nice',id:broadcast},start+3);
  assert.equal(nice.body.accepted,true);assert.equal(nice.body.niceRemaining,1);assert.equal(nice.body.nicePending,true);
  assert.equal((await call('viewer-account','spectate',{mode:'nice',id:broadcast},start+4)).body.accepted,false);
- assert.equal((await call('a','pvp',{mode:'read'},start+5)).body.match.window.submitted.stance,'sp');
+ assert.equal((await call('a','pvp',{mode:'read'},start+3005)).body.match.window.submitted.stance,'sp');
  const reveal=await call('b','pvp',{mode:'read'},w.deadline);
  assert.equal(reveal.body.match.window.kind,'stance-showcase');
  const notice=await call('b','pvp',{mode:'read'},reveal.body.match.window.deadline);
