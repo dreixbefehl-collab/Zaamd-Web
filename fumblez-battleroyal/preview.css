@@ -223,3 +223,32 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 
 .practice-link{display:block;text-align:center;padding:12px;margin:6px 0;border:1px solid #d9bc7e;border-radius:6px;color:#f7dfab;background:#443822;text-decoration:none;font-weight:bold}
 #practiceIntro p{font-size:15px;line-height:1.5}#practiceIntro>a{color:#f5d398}#practiceCards{align-items:stretch;margin:10px 0}.practice-pick{flex:1;min-width:0;display:grid;justify-items:center;gap:6px}.practice-pick img{width:100%;height:clamp(100px,25dvh,210px);object-fit:contain}#practiceStart,#practiceThree{display:block;width:100%;margin:6px 0;min-height:44px;color:#ffe1a0;border-color:#d6bb7c}.in-practice #result{color:#fff1cf}
+
+/* Actual square dice with high-contrast pips, as in the original Fumblez. */
+#game .br-pip-die{display:block;position:relative;flex:none;width:clamp(30px,10vw,46px);height:auto;aspect-ratio:1;border:2px solid #a9a8a0;border-radius:7px;background:linear-gradient(145deg,#fffdf0,#d7d4cb);box-shadow:inset 0 -3px 3px #0003,0 2px 3px #0008}
+#game .br-pip-die i{position:absolute;width:19%;height:19%;border-radius:50%;background:#16171c;transform:translate(-50%,-50%)}
+#game .br-pip-die.br-critical{background:#d8ffe6;border-color:#57df8b;box-shadow:0 0 9px #55e98b}
+#game .br-pip-die.br-critical i{background:#146b36}
+#game .br-pip-die.br-fumble{background:#ffe0e1;border-color:#ff535f;box-shadow:0 0 9px #ff535f}
+#game .br-pip-die.br-fumble i{background:#951b2b}
+#game .br-settled{animation:br-die-lock .28s ease-out both}
+@keyframes br-die-lock{0%{filter:brightness(1.8);transform:scale(.85)}50%{transform:scale(1.05)}100%{transform:none}}
+.battle-controls:has(.br-result-dice) #duel{grid-area:2/1/4/2;z-index:2}
+.battle-controls:has(.br-result-dice) #choices{grid-area:3/1;z-index:3;pointer-events:none}
+.battle-controls:has(.br-result-dice) #choices button{pointer-events:auto}
+.battle-controls:has(.br-dice-choice) #choices{grid-area:2/1/4/2;z-index:2}
+.battle-controls:has(.br-dice-choice) #duel{visibility:hidden}
+#game #duel .dice-side{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:0}
+#game #duel .dice-row{display:flex;gap:3px;justify-content:center}
+#game #duel.vertical .dice-side{flex-direction:row;justify-content:space-evenly;align-items:center}
+#game #duel.vertical .br-pip-die{width:clamp(29px,9vw,40px)}
+#game .br-dice-name{font-size:13px;color:#f5efdc}
+#game .br-dice-call{font-size:clamp(13px,4vw,22px);font-weight:950;font-style:italic;text-shadow:0 0 7px currentColor;line-height:1.1}
+#game .critical-call{color:#7dffae}#game .fumble-call{color:#ff7b82}
+#game #choices .br-dice-choice{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;font-size:17px;border-width:2px}
+#game .br-choice-dice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;place-items:center}
+#game .br-choice-dice .br-pip-die{width:clamp(26px,8vw,38px)}
+#game .br-dice-choice:first-child .br-choice-dice{grid-template-columns:1fr}
+#game .br-dice-choice:first-child .br-pip-die{width:clamp(38px,12vw,54px)}
+@media(max-width:350px){#game #duel.horizontal .br-pip-die{width:32px}#game .br-choice-dice .br-pip-die{width:27px}}
+@media(prefers-reduced-motion:reduce){#game .br-settled{animation:none}}
