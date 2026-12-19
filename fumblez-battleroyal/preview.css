@@ -490,3 +490,9 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-victory[data-outcome=defeat] .br-victory-banner{border-color:#8996ad;color:#d5dcea;background:linear-gradient(90deg,#151218ed,#1b2535f5,#151218ed)}
 @keyframes br-victory-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#game .br-victory-banner{animation:none}}
+
+/* Purchased cards remain in their original SHOP slots; keep the label legible. */
+.br-picker-card.br-shop-owned{background:#171b22;border-color:#484f5b}
+.br-picker-card.br-shop-owned>img{filter:brightness(.42) saturate(.4)}
+.br-picker-card.br-shop-owned>strong,.br-picker-card.br-shop-owned>.br-card-summary{color:#a6aab4}
+.br-picker-card .br-owned-label{font-weight:800;color:#f2e3b6;background:#353029;border:1px solid #897852;border-radius:4px;padding:3px 10px}
