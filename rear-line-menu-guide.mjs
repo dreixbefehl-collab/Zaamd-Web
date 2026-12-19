@@ -72,7 +72,7 @@ export function withHomeMenuGuide(html){
 
 export const PLAYER_HUB_GUIDE_KEY='zaamd-web.player-hub-guide.v1.seen';
 export const playerHubSteps=[
- ['PLAYER','登録すると戦績の保存やCHIPの獲得ができます。'],
+ ['PLAYER','登録すると戦績を保存し、CHIPを獲得できる。'],
  ['MONTHLY CHIP RANKING','今月獲得したCHIP数を競う。'],
  ['Sechs Lichtsäulen','ONLINE・REAR LINEの対人戦で実力を示した者に与えられる特別称号だ。']
 ];
