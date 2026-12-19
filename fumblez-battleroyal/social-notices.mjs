@@ -7,7 +7,7 @@ const clean=x=>String(x??'').slice(0,8);
 const empty=()=>({counts:{},seq:0,totalNice:0,pending:[],events:[],until:0});
 export function socialInfo(state,actor,now){
  const s=state??empty();
- return {remaining:Math.max(0,NICE_LIMIT-(Object.hasOwn(s.counts,actor)?s.counts[actor]:0)),cooldownMs:Math.max(0,s.until-now,s.pending?.length?NICE_COOLDOWN_MS:0),events:s.events.filter(e=>e.at<=now&&now-e.at<DISPLAY_MS)};
+ return {remaining:Math.max(0,NICE_LIMIT-(Object.hasOwn(s.counts,actor)?s.counts[actor]:0)),pending:!!s.pending?.length,cooldownMs:Math.max(0,s.until-now,s.pending?.length?NICE_COOLDOWN_MS:0),events:s.events.filter(e=>e.at<=now&&now-e.at<DISPLAY_MS)};
 }
 export function addNice(state,actor,profile,now){
  const s=state??empty(),info=socialInfo(s,actor,now);

@@ -92,6 +92,7 @@ try{
  if(process.env.CHROME_BIN){
   const {checkOnlineBrowser}=await import('./online-browser.mjs');
   await good(post('/__br-broadcast-fixture',{matchId:m.body.id}));
+  await checkOnlineBrowser({workerOrigin:base,cookie:a,participantMatchId:m.body.id});
   const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
  }
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');

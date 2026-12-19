@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null}){
+export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null}){
  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
  // HTTP loopback cannot reliably install __Host secure cookies in CDP.
  // Use a test-only alias, forwarding the actual issued session to Wrangler.
@@ -34,6 +34,31 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
   await page.goto(origin+'/online.html');
+  if(participantMatchId){
+   await page.locator('#game').waitFor({state:'visible'});
+   assert.match(await page.locator('#run').innerText(),/対人戦/);
+   const first=responses.find(x=>x.request.action==='pvp'&&x.body.id===participantMatchId);
+   assert.ok(first);
+   await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
+   await page.locator('#watchOwn').tap();await page.locator('#game').waitFor({state:'visible'});
+   await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
+   assert.equal(await page.locator('#ring .fighter.me').count(),0);
+   assert.equal(await page.locator('#choices button:not(#spectatorNice)').count(),0);
+   const nice=page.locator('#spectatorNice');
+   if(await nice.isEnabled()){
+    const response=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
+    await nice.tap();assert.equal((await response).status(),200);
+    await page.waitForFunction(()=>document.querySelector('#spectatorNice').disabled);
+   }
+   await page.locator('#pause').tap();
+   await page.waitForFunction(()=>!document.querySelector('#game').hidden&&document.querySelector('#run').textContent.includes('対人戦'));
+   assert.equal(await page.locator('#ring .fighter.me').count(),1);
+   assert.equal(new URL(page.url()).searchParams.has('broadcast'),false);
+   assert.ok(responses.filter(x=>x.request.action==='pvp'&&x.body.kind==='match').every(x=>x.body.id===participantMatchId));
+   assert.deepEqual(errors,[]);await context.close();
+   console.log('BattleRoyal participant browser: same PvP > menu > own broadcast > NICE > same PvP.');
+   return;
+  }
   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#wallet').textContent.includes('CHIP')&&document.querySelector('#wallet').textContent!=='CHIP —');
   await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
   await page.locator('#machine').selectOption('将');await page.locator('#pilot').selectOption('bull');

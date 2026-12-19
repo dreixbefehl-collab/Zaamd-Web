@@ -38,13 +38,25 @@ const errors={connection_lost:'通信が切れました。接続を確認して�
 function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
 const cpu=createRemoteBattle({onState:s=>{cpuState=s;},onError:error});
 const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onError:error});
-let spectatorState=null;
+let spectatorState=null,lastWatchPoll=0;
 const spectator=createRemoteBattle({onState:s=>{spectatorState=s;},onError:error});
 const initialBroadcast=new URL(location.href).searchParams.get('broadcast');
 let broadcastId=initialBroadcast&&/^[a-zA-Z0-9_-]{1,100}$/.test(initialBroadcast)?initialBroadcast:null;
 const client=()=>activeMode==='spectate'?spectator:activeMode==='pvp'?pvp:cpu;
 const current=()=>activeMode==='spectate'?spectatorState:activeMode==='pvp'?pvpState:cpuState;
-const watchRequest=mode=>spectator.request('spectate',{mode,id:broadcastId});
+async function watchRequest(mode){
+ lastWatchPoll=clock();
+ const r=await spectator.request('spectate',{mode,id:broadcastId});
+ if(!r.ok&&mode==='read'&&r.error==='broadcast_unavailable'&&activeMode==='spectate')return exitWatch();
+ if(!r.ok)retryAt=Math.max(retryAt,clock()+1000);
+ return r;
+}
+async function exitWatch(){
+ clearWatch();activeMode=null;view?.reset();viewKey='';queuedChoice=null;showMenu();
+ const q=await pvp.read('pvp');
+ if(q.ok&&q.body.kind==='match')showBattle('pvp');else if(q.ok)await cpu.read('cpu');
+ return q;
+}
 function clearWatch(){
  broadcastId=null;const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
 }
@@ -64,8 +76,8 @@ function render(){
   let nice=$('spectatorNice');
   if(!nice){nice=node('button','NICE');nice.id='spectatorNice';nice.onclick=()=>void perform(()=>watchRequest('nice'));$('choices').append(nice);}
   const wait=Math.max(0,s.cooldownMs-Math.max(0,spectator.now()-s.serverNow));
-  nice.textContent='NICE 残り'+s.niceRemaining+'回'+(wait>0?' / '+Math.ceil(wait/1000)+'秒':'');
-  nice.disabled=working||s.finished||!s.niceRemaining||wait>0||s.match.window?.kind==='social-notice';
+  nice.textContent='NICE 残り'+s.niceRemaining+'回'+(s.nicePending?' / 通知待ち':wait>0?' / '+Math.ceil(wait/1000)+'秒':'');
+  nice.disabled=working||s.finished||!s.niceRemaining||s.nicePending||wait>0||s.match.window?.kind==='social-notice';
   // A queued notice's lock is server-owned; refresh only at a phase boundary.
   if(s.cooldownMs>0&&!s.match.window)nice.disabled=true;
  }
@@ -142,7 +154,8 @@ $('join').onclick=()=>enterCpu(true);
 $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{mode:'leave'});if(r.ok)wantsMatching=false;return r;});
 function drainPause(){
  if(!pauseRequested||working)return;
- if(menu||activeMode==='pvp'){pauseRequested=false;showMenu();return;}
+ if(activeMode==='spectate'&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
+ if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
  void perform(async()=>{
   try{
    const r=await cpu.request('cpu',{mode:'pause'});if(!r.ok)return r;
@@ -153,14 +166,6 @@ function drainPause(){
 }
 $('pause').onclick=()=>{
  if(menu)return;
- if(activeMode==='spectate'){
-  void perform(async()=>{
-   clearWatch();activeMode=null;view?.reset();viewKey='';showMenu();
-   const q=await pvp.read('pvp');
-   if(q.ok&&q.body.kind==='match')showBattle('pvp');else if(q.ok)await cpu.read('cpu');
-   return q;
-  });return;
- }
  pauseRequested=true;syncMenu();drainPause();
 };
 $('watchOwn').onclick=()=>void perform(async()=>{
@@ -184,7 +189,10 @@ setInterval(()=>{
  if(pauseRequested){drainPause();return;}
  if(queuedChoice?.length){const q=queuedChoice.shift();if(!menu&&q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
  const s=current(),w=s?.match?.window;
- if(!menu&&activeMode==='spectate'&&w&&spectator.now()>=w.deadline+100){void perform(()=>watchRequest('read'));return;}
+ if(!menu&&activeMode==='spectate'){
+  if(w&&spectator.now()>=w.deadline+100&&clock()-lastWatchPoll>=500)void perform(()=>watchRequest('read'));
+  return;
+ }
  if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
  if(!menu&&activeMode==='cpu'&&wantsMatching&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.kind==='idle'&&cpuState?.draft)return pvp.join(cpuState.draft);return r;});return;}
  if(menu&&pvpState?.kind==='match'&&pvpState.match?.window&&pvp.now()>=pvpState.match.window.deadline+30)void perform(()=>pvp.read('pvp'));

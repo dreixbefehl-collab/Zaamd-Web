@@ -241,7 +241,7 @@ test('official spectator API hides inputs and account identifiers; participant c
  assert.deepEqual(view.body.profiles['seat-1'],{name:'Alice',icon:'guest'});
  assert.equal(view.body.match.players['seat-1'].stance,'attack');
  const nice=await call('a','spectate',{mode:'nice',id:broadcast},start+3);
- assert.equal(nice.body.accepted,true);assert.equal(nice.body.niceRemaining,1);
+ assert.equal(nice.body.accepted,true);assert.equal(nice.body.niceRemaining,1);assert.equal(nice.body.nicePending,true);
  assert.equal((await call('viewer-account','spectate',{mode:'nice',id:broadcast},start+4)).body.accepted,false);
  assert.equal((await call('a','pvp',{mode:'read'},start+5)).body.match.window.submitted.stance,'sp');
  const reveal=await call('b','pvp',{mode:'read'},w.deadline);
@@ -249,7 +249,7 @@ test('official spectator API hides inputs and account identifiers; participant c
  const notice=await call('b','pvp',{mode:'read'},reveal.body.match.window.deadline);
  assert.equal(notice.body.match.window.kind,'social-notice');
  const watching=await call('viewer-account','spectate',{mode:'read',id:broadcast},reveal.body.match.window.deadline+1);
- assert.deepEqual(watching.body.match.window.showcase,notice.body.match.window.showcase);
+ assert.deepEqual(watching.body.match.window.showcase,notice.body.match.window.showcase);assert.equal(watching.body.nicePending,false);
  assert.deepEqual(watching.body.match.window.options,{});
  assert.equal((await call('a','pvp',{mode:'read'},notice.body.match.window.deadline)).body.match.window.kind,'stance-target');
  assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[2].chips,20);
