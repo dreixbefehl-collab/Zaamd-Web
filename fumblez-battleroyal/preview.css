@@ -295,3 +295,11 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .fighter.br-pilot-focus .art{filter:none;opacity:1}
 #game .br-pilot-caption{position:absolute;z-index:5;left:0;right:0;top:32%;text-align:center;white-space:pre-line;font-size:clamp(13px,4vw,20px);font-weight:950;line-height:1.15;color:#f1d6ff;background:#21102de8;border-block:1px solid #d4b0ff;text-shadow:0 1px 3px #000;pointer-events:none}
 #game .art .pilot-activated{animation:br-pilot-lift .9s ease-out both;filter:drop-shadow(0 0 7px #e0b5ff)}
+
+/* Original Fumblez attack motion, adapted to the fixed BattleRoyal seats. */
+#game .fighter.br-attack-lunge{z-index:5;overflow:visible}
+#game .fighter.br-attack-lunge .art>img:first-child{animation:br-card-lunge .65s cubic-bezier(.2,.7,.3,1) both;z-index:5;filter:drop-shadow(0 0 8px #74f0a0)}
+@keyframes br-card-lunge{0%{translate:0 0;scale:1}20%{translate:calc(var(--lunge-x) * -.22) calc(var(--lunge-y) * -.22);scale:1.015}49%{translate:var(--lunge-x) var(--lunge-y);scale:1.09}72%,100%{translate:0 0;scale:1}}
+#game .fighter.br-attack-impact.impact-hit .art>img:first-child{animation:br-impact-shake .48s .25s ease-out both}
+@keyframes br-impact-shake{0%,100%{translate:0 0}25%{translate:4px 0;filter:brightness(1.6)}50%{translate:-4px 0}75%{translate:2px 0}}
+@media(prefers-reduced-motion:reduce){#game .fighter.br-attack-lunge .art>img:first-child,#game .fighter.br-attack-impact.impact-hit .art>img:first-child{animation:none}}
