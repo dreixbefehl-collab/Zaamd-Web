@@ -7,8 +7,14 @@ export function orderedPickerCards(cards,kind){
  return [...items].sort((a,b)=>rank(a)-rank(b));
 }
 export function appendPickerCategory(grid,card,previousGrade){
- if(card.grade===previousGrade)return;
- const heading=document.createElement('strong');heading.className='br-picker-category';heading.style.gridColumn='1 / -1';heading.textContent=card.grade==='normal'?'通常パイロット':card.grade;grid.append(heading);
+ if(previousGrade!==null&&Boolean(card.chipPrice)===(previousGrade!=='normal'))return;
+ const heading=document.createElement('strong');heading.className='br-picker-category';heading.style.gridColumn='1 / -1';heading.textContent=card.chipPrice?'CHIP交換パイロット':'通常パイロット';grid.append(heading);
+}
+const CHIP_PAIRS=[['bull-master','emperor-master'],['arkin-master','kul-master'],['inma',null]];
+// Keep each purchased pilot in its assigned column even when only one of a pair is available.
+export function pilotPickerSlots(values){
+ const byId=new Map(values.map(c=>[c.id,c]));
+ return [...values.filter(c=>!c.chipPrice),...CHIP_PAIRS.filter(pair=>pair.some(id=>byId.has(id))).flatMap(pair=>pair.map(id=>byId.get(id)??null))];
 }
 // The native selects remain the internal draft values, not a visible picker.
 export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false}){
@@ -38,7 +44,8 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
   shell(kind==='shop'?'SHOP｜カード交換':kind==='machine'?'機体を選ぼう！':'パイロットを選ぼう！');
   const grid=el('div',null,'br-picker-grid');const k=kind==='shop'?'pilot':kind;const values=orderedPickerCards(cards,k).filter(c=>k==='machine'||(kind==='shop'?c.chipPrice&&!owned().includes(c.id):preview||!c.chipPrice||owned().includes(c.id)));if(kind==='shop'){dialog.append(el('p','残高 '+balance()+' CHIP'));if(!values.length)dialog.append(el('p','交換できるカードはありません。'));}
   let previousGrade=null;
-  for(const c of values){
+  for(const c of (k==='pilot'?pilotPickerSlots(values):values)){
+   if(!c){if(previousGrade===null||previousGrade==='normal'){const paid=values.find(x=>x.chipPrice);if(paid){appendPickerCategory(grid,paid,previousGrade);previousGrade=paid.grade;}}const gap=el('span');gap.setAttribute('aria-hidden','true');grid.append(gap);continue;}
    if(k==='pilot'){appendPickerCategory(grid,c,previousGrade);previousGrade=c.grade;}
    const id=c.id??c.name,b=button('',()=>{scroll=grid.scrollTop;chosen=id;detail();});b.className='br-picker-card';b.dataset.cardId=id;b.setAttribute('aria-label',label(c));b.setAttribute('aria-pressed',String(id===selects[k]?.value));
    b.append(art(k,c),el('strong',label(c)),el('span',summary(k,c),'br-card-summary'));
