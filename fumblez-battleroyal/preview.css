@@ -595,3 +595,19 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 @media(prefers-reduced-motion:reduce){#game .br-sp-transform-value{animation:none}}
 /* Reserve space for the previous HP text during the impact animation. */
 #game .br-vitals .br-hp-value{min-width:6.4ch}
+
+/* Short landscape screens use the same two-line metadata layout as portrait.
+   Avoid overflowing the 167px seats with viewport-width-scaled numbers. */
+@media(orientation:landscape) and (max-height:560px){
+ #game .fighter{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 12px 17px;align-items:center;justify-content:stretch;column-gap:2px;row-gap:1px;padding-inline:5px}
+ #game .fighter .art{grid-area:1/1/2/3;height:100%;max-height:none}
+ #game .fighter .who{grid-area:2/1;justify-content:flex-start}
+ #game .fighter .br-fighter-meta{display:contents}
+ #game .fighter .br-fighter-meta .stats{grid-area:2/2;font-size:10px;line-height:12px;justify-self:end}
+ #game .fighter .br-vitals{grid-area:3/1;gap:1px}
+ #game .fighter .br-vitals .br-hp-value{font-size:14px;min-width:6ch;line-height:1}
+ #game .fighter .br-df-value{font-size:14px;line-height:1}
+ #game .fighter[data-stance=defense] .br-df-value{padding:1px 0}
+ #game .fighter .br-score{grid-area:3/2;justify-self:end;font-size:13px;padding:1px 2px}
+ #game .br-sp-bonus{font-size:14px}
+}
