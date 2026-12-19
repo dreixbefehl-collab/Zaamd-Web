@@ -33,6 +33,8 @@ const patterns={
  'choice-urgent':[[880,880,.075,.11,'sine']],
  flip:[[900,240,.055,.10,'triangle']],
  'reveal-team':[[100,45,.20,.19,'triangle'],[440,660,.14,.08,'triangle']],
+ 'entry-land':[[135,38,.24,.28,'triangle'],[280,65,.12,.12,'sawtooth']],
+ 'battle-start':[[220,440,.18,.18,'triangle'],[440,880,.24,.2,'triangle',.12]],
  roll:[[180,340,.075,.12,'triangle',0],[260,170,.075,.13,'square',.12],[150,290,.075,.12,'triangle',.24],[280,120,.085,.13,'square',.36],[160,320,.075,.12,'triangle',.48]],
  rattle:[[290,180,.035,.045,'triangle']],
  settle:[[165,56,.24,.34,'triangle'],[480,120,.085,.18,'square'],[95,55,.19,.14,'sine']],

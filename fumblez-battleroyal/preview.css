@@ -98,7 +98,7 @@ body.in-battle header{display:none}
 #game .opening-fighter{pointer-events:none;animation:br-entry-reveal var(--entry-drop) var(--entry-delay) both}
 #game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) linear both}
 @keyframes br-entry-reveal{0%{opacity:0}8%,100%{opacity:1}}
-@keyframes br-entry-drop{0%{transform:translateY(-85px);opacity:0}12%{transform:translateY(-72px);opacity:1}70%{transform:translateY(-15px);opacity:1}86%{transform:translateY(3px);opacity:1}100%{transform:translateY(0);opacity:1}}
+@keyframes br-entry-drop{0%{transform:translateY(-42px);opacity:0}12%{transform:translateY(-32px);opacity:1}70%{transform:translateY(-9px);opacity:1}86%{transform:translateY(2px);opacity:1}100%{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){#game .opening-fighter,#game .opening-fighter .art{animation:none}}
 
 /* Actual player profile below the card pair, in the existing one-line name slot. */
@@ -683,3 +683,11 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game #ring.opening-ring .opening-fighter .art{overflow:visible;z-index:5}
 #game #ring.opening-ring .br-deploy-title{animation-delay:var(--entry-title-delay,0ms);animation-fill-mode:both}
 @media(prefers-reduced-motion:reduce){#game #ring.opening-ring .br-deploy-title{animation:none}}
+
+/* Perspective descent: the machine approaches at large scale, contracts into its
+   actual card slot, then settles. The pilot appears as the machine lands. */
+#game #ring.opening-ring .opening-fighter .art>img:first-child{position:relative;z-index:6;transform-origin:center center;animation:br-entry-machine-scale var(--entry-drop) var(--entry-delay) linear both}
+#game #ring.opening-ring .opening-fighter .art>:nth-child(2){animation:br-entry-pilot var(--entry-drop) var(--entry-delay) linear both}
+@keyframes br-entry-machine-scale{0%,12%{transform:scale(1.9)}32%{transform:scale(1.55)}67%{transform:scale(1.04)}76%{transform:scale(.96)}88%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes br-entry-pilot{0%,65%{opacity:0}85%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#game #ring.opening-ring .opening-fighter .art>img:first-child,#game #ring.opening-ring .opening-fighter .art>:nth-child(2){animation:none}}
