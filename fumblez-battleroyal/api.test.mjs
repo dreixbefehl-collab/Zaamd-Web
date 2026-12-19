@@ -5,13 +5,14 @@ import {battleRoyalRequest} from './api.mjs';
 import {cards} from './cards-data.mjs';
 import {cpuRunKey} from './cpu-service.mjs';
 import {BR_BROADCAST_KEY} from './spectator-service.mjs';
+import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcast.mjs';
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
-function fixture(){
+function fixture(broadcastEnabled=false){
  const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
  let serial=0;
- const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial});
+ const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial,broadcastEnabled});
  return {data,tx,call};
 }
 test('Worker card module agrees with source data',()=>{
@@ -252,4 +253,30 @@ test('official spectator API hides inputs and account identifiers; participant c
  assert.deepEqual(watching.body.match.window.options,{});
  assert.equal((await call('a','pvp',{mode:'read'},notice.body.match.window.deadline)).body.match.window.kind,'stance-target');
  assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[2].chips,20);
+});
+
+test('new PvP reserves the sole arena slot only when enabled and free; releases at finish',async()=>{
+ const {call,data,tx}=fixture(true);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const started=await call('a','pvp',{mode:'read'},10100),mid=started.body.id,bid=started.body.broadcastId;
+ assert.ok(bid&&bid!==mid);assert.deepEqual(data.get(BR_BROADCAST_KEY),{id:bid,matchId:mid});
+ const slot=data.get(ARENA_SLOT_KEY);assert.equal(slot.kind,'BATTLEROYAL');
+ assert.deepEqual(activeArenaSlot({},10101,slot),slot);
+ assert.deepEqual(advanceArenaSlot({},10101,new Set(),slot),slot);
+ assert.equal((await call('b','spectate',{mode:'read',id:bid},10101)).status,200);
+ const m=await tx.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;await tx.put(matchKey(mid),m);
+ await call('a','pvp',{mode:'read'},10102);
+ assert.equal(data.get(ARENA_SLOT_KEY),null);
+ assert.equal((await call('b','spectate',{mode:'read',id:bid},10103)).body.finished,true);
+ await call('a','pvp',{mode:'ack',matchId:mid},10104);await call('b','pvp',{mode:'ack',matchId:mid},10105);
+ assert.equal(data.has(BR_BROADCAST_KEY),false);
+});
+test('existing broadcast is never displaced by a new PvP match',async()=>{
+ for(const kind of ['CPU','FUMBLEZ','BATTLEROYAL']){
+  const {call,data,tx}=fixture(true),prior={kind,id:'prior',startedAt:0};await tx.put(ARENA_SLOT_KEY,prior);
+  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+  const started=await call('a','pvp',{mode:'read'},10100);
+  assert.equal(started.body.kind,'match');assert.equal(started.body.broadcastId,undefined);
+  assert.deepEqual(data.get(ARENA_SLOT_KEY),prior);assert.equal(data.has(BR_BROADCAST_KEY),false);
+ }
 });

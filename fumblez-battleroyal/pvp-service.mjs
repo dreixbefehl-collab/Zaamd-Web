@@ -6,7 +6,28 @@ import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
 import {makeBag} from './core.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
+import {ARENA_SLOT_KEY,activeArenaSlot} from '../arena-broadcast.mjs';
+export const BR_BROADCAST_KEY='br:v1:broadcast';
 export const QUEUE_KEY='br:v1:queue';
+// Reserve only at a new PvP match, never replace an existing arena broadcast.
+// Separate public broadcast ID; participant membership and CPU saves unchanged.
+async function reserveBroadcast(tx,m,now,newId){
+ const rooms=await tx.get('rooms')??{},stored=await tx.get(ARENA_SLOT_KEY);
+ if(activeArenaSlot(rooms,now,stored))return false;
+ const id=newId();if(!safeId(id)||id===m.id)throw Error('invalid_broadcast_id');
+ m.broadcastId=id;
+ await tx.put(BR_BROADCAST_KEY,{id,matchId:m.id});
+ await tx.put(ARENA_SLOT_KEY,{kind:'BATTLEROYAL',id,startedAt:now});
+ return true;
+}
+async function releaseBroadcast(tx,m){
+ if(!m.broadcastId)return;
+ const slot=await tx.get(ARENA_SLOT_KEY);
+ if(slot?.kind==='BATTLEROYAL'&&slot.id===m.broadcastId)await tx.put(ARENA_SLOT_KEY,null);
+ // Keep the last result available to viewers until normal match cleanup or
+ // the next broadcast replaces it.
+}
+
 export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
 const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
@@ -27,6 +48,8 @@ export async function nextBattleRoyalDue(storage){
 }
 async function removeSettledMatch(tx,m){
  for(const pid of m.state.battle.ring)if(await tx.get(memberKey(pid))===m.id)await tx.delete(memberKey(pid));
+ await releaseBroadcast(tx,m);
+ const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.matchId===m.id)await tx.delete(BR_BROADCAST_KEY);
  await tx.delete(matchKey(m.id));await setMatchDue(tx,m.id,Infinity);
 }
 // Authoritative deadline processing, even if every participant is offline.
@@ -39,7 +62,7 @@ export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random)
   if(!m){await setMatchDue(tx,id,Infinity);continue;}
   if(m.reward&&!m.state.window&&now>=m.finishedAt+FINISHED_RETENTION_MS){await removeSettledMatch(tx,m);continue;}
   advanceMatch(m.state,now,random);
-  if(m.state.battle.winner&&!m.state.window&&m.finishedAt===null)m.finishedAt=now;
+  if(m.state.battle.winner&&!m.state.window&&m.finishedAt===null){m.finishedAt=now;await releaseBroadcast(tx,m);}
   if(m.finishedAt!==null&&!m.reward)await settleBattleRoyalReward(tx,playerKey,m,now,'pvp');
   await tx.put(matchKey(id),m);await setMatchDue(tx,id,dueFor(m));
  }
@@ -51,7 +74,7 @@ function validDraft(d,cards,allowed){
  if(!d||!['counts,formCounts,machine,pilot','counts,defenseCount,formCounts,machine,pilot'].includes(Object.keys(d).sort().join(','))||(d.defenseCount!==undefined&&(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10))||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
  try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
 }
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
@@ -75,6 +98,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random,{opening:true});
   const m={id:mid,state,createdAt:now,finishedAt:null};
+  if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
   q=emptyQueue();await tx.put(QUEUE_KEY,q);
@@ -95,7 +119,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(['choose','ack'].includes(mode)&&input.matchId!==mid)return bad(409,'match_changed');
   // Resolve at most one expired phase per request, ensuring time for the next one.
   let changed=advanceMatch(match.state,now,random);
-  if(match.state.battle.winner&&!match.state.window&&match.finishedAt===null){match.finishedAt=now;changed=true;}
+  if(match.state.battle.winner&&!match.state.window&&match.finishedAt===null){match.finishedAt=now;await releaseBroadcast(tx,match);changed=true;}
   if(playerKey!==null&&match.finishedAt!==null&&!match.reward){await settleBattleRoyalReward(tx,playerKey,match,now,'pvp');changed=true;}
   if(mode==='choose'){
    try{choose(match.state,id,input.windowId,input.field,input.value,now);changed=true;}
@@ -116,7 +140,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
    }
    return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
   }
-  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.reward?{reward:match.reward}:{})});
+  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{})});
  }
  if(['choose','ack'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){
@@ -126,7 +150,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(!joined.accepted)return bad(409,'lobby_closed');
   if(!q.lobby.players.includes(id))q.drafts[id]=draft;
   q.lobby=joined.lobby;q.seen[id]=now;await tx.put(QUEUE_KEY,q);await launch();
-  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false});}
+  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false,...(m.broadcastId?{broadcastId:m.broadcastId}:{})});}
  }
  if(mode==='leave'){q.lobby=leaveLobby(q.lobby,id,now);delete q.drafts[id];delete q.seen[id];await tx.put(QUEUE_KEY,q);}
  return ok({kind:q.lobby.players.includes(id)?'waiting':'idle',lobby:publicLobby(q.lobby,now)});

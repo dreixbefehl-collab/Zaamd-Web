@@ -192,7 +192,7 @@ export class FriendRoom extends DurableObject {
           if(!actor)return {status:403,body:{error:'forbidden'}};
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
-          return battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now);
+          return battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled:this.env.BATTLEROYAL_ARENA_ENABLED==='1'&&arenaAcceptsNew(this.env)&&cap>0});
         });
         const due=await nextBattleRoyalDue(this.ctx.storage),old=await this.ctx.storage.getAlarm();
         if(Number.isFinite(due)&&(old===null||old>due))await this.ctx.storage.setAlarm(Math.max(now+1,due));
