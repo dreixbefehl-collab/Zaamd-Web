@@ -477,3 +477,16 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-personal-alert strong{font-size:clamp(24px,7vw,48px);font-weight:900;text-align:center;text-shadow:0 2px 8px #000;animation:br-attention-shake .5s ease-in-out both}
 #game .br-alert-card{max-width:70%;height:52%;object-fit:contain;filter:drop-shadow(0 0 12px currentColor);animation:br-attention-shake .5s ease-in-out both}
 @media(prefers-reduced-motion:reduce){#game.br-your-choice[data-phase=target] .br-target-choice .art,#game .br-personal-alert strong,#game .br-alert-card{animation:none}}
+
+/* Original Fumblez victory banner, with the winner's public profile. Leave next/menu controls tappable. */
+#game .br-victory{position:absolute;z-index:20;inset:0;display:grid;place-items:center;pointer-events:none;background:#08070a38}
+#game .br-victory-banner{width:100%;max-height:100%;display:grid;justify-items:center;gap:4px;text-align:center;padding:10px 6px;background:linear-gradient(90deg,#151218ed,#241b10f5,#151218ed);border-block:2px solid #d7b36b;color:#f3d892;text-shadow:0 2px 4px #000;animation:br-victory-in .65s ease-out}
+#game .br-victory-banner>strong{font:bold clamp(28px,9vw,48px)/1.05 Georgia,serif;letter-spacing:.07em}
+#game .br-victory-banner>b{font-size:clamp(19px,5vw,28px);line-height:1.1}
+#game .br-victory-icon{width:clamp(38px,13vmin,76px);height:clamp(38px,13vmin,76px);object-fit:contain;border:1px solid #d7b36b;border-radius:8px}
+#game .br-victory-comment{font-size:clamp(14px,4vw,20px);font-weight:800;line-height:1.25;color:#fff3d9;overflow-wrap:anywhere}
+#game .br-victory-banner>small{font-size:12px;letter-spacing:.08em;color:#e7c985}
+#game .fighter.br-victorious{border-color:#ffe29a;box-shadow:inset 0 0 0 2px #ffe29a,0 0 10px #d8b36b88}
+#game .br-victory[data-outcome=defeat] .br-victory-banner{border-color:#8996ad;color:#d5dcea;background:linear-gradient(90deg,#151218ed,#1b2535f5,#151218ed)}
+@keyframes br-victory-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#game .br-victory-banner{animation:none}}
