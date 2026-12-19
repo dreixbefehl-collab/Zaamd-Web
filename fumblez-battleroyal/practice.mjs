@@ -31,7 +31,7 @@ function render(){
  if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=RESULT_NORMAL_MS+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
  const snapshot=publicMatch(match,me);if(w?.kind==='result')snapshot.window.normalMs=w.normalMs;view.render(snapshot,{size,wins:0,label:'ガイド付き練習',unlimitedChoices:true});
  if(waiting!==null)$('clock').textContent='時間制限なし';
- const tips={target:'攻撃したい相手のカードをタップしよう！','stance-turn':'縦＝攻撃、横＝防御、逆さ＝SP。好きな態勢を選ぼう。','stance-target':'相手の態勢を見て、自分の態勢を選ぼう。',duel:'1個と3個なら1個の側が攻撃！ 3個と2個なら3個、2個と1個なら2個。','form-turn':'騎の形態を選ぼう。','form-target':'相手の形態を見て、騎の形態を選ぼう。',relocate:'SKILL HUNTで倒した相手を右隣に移そう。'};
+ const tips={target:'攻撃したい相手のカードをタップしよう！','stance-turn':'縦＝攻撃、横＝防御、逆さ＝SP。好きな態勢を選ぼう。','stance-target':'相手の態勢を見て、自分の態勢を選ぼう。',duel:'相手の個数を予想して選ぼう。2人が同時にダイスを振るよ。','form-turn':'騎の形態を選ぼう。','form-target':'相手の形態を見て、騎の形態を選ぼう。',relocate:'SKILL HUNTで倒した相手を右隣に移そう。'};
  if(waiting!==null)$('result').textContent=tips[w.kind]??'好きな選択肢をタップしてね。';
  const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
  if(stage==='normal'&&!guideDiceLessonReady(w,clock()))return;
