@@ -115,12 +115,12 @@ function settle(s,a,b){
 export function relocate(state,move){
  if(state.phase!=='relocate'||typeof move!=='boolean')throw Error('wrong_phase');
  const s=battleClone(state),{killer,victim}=s.pending;
- // Moving a card cannot retroactively skip the next turn in the pre-Hunt order.
+ // A turn player's Hunt changes their left neighbour. For a counterattack, preserve the already established next player.
  const next=s.ring[(s.ring.indexOf(s.turn)+1)%s.ring.length];
  if(move){const prior=borrowedPilotOwner(s.ring,killer);if(prior)s.players[prior].hunted=false;s.ring=s.ring.filter(id=>id!==victim);s.ring.splice(s.ring.indexOf(killer),0,victim);s.players[victim].hunted=true;s.events.push({kind:'relocate',killer,victim});}
  resetUnavailableForms(s);
  for(const p of Object.values(s.players))if(p.pilot!=='inma'||p.spUsed)p.inmaCount=0;
- stepTurn(s,next);return s;
+ stepTurn(s,killer===s.turn?null:next);return s;
 }
 export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  if(state.phase!=='ready'||target===state.turn||!state.ring.includes(target))throw Error('wrong_phase');
