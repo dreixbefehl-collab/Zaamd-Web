@@ -28,7 +28,10 @@ try{
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width);
   await fits();
   await page.locator('#openGuide').tap();
-  const guide=page.locator('#guide'),next=()=>guide.getByRole('button',{name:'次へ',exact:true}).tap();
+  const guide=page.locator('#guide'),next=async()=>{await guide.getByRole('button',{name:'次へ',exact:true}).tap();await fits();assert.equal(await page.locator('#setup').isVisible(),false);};
+  assert.equal(await page.locator('#setup').isVisible(),false);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#guide .guide-card')].length===2&&[...document.querySelectorAll('#guide .guide-card')].every(i=>i.naturalWidth>0));
+  await fits();
   await next();
   await guide.getByRole('button',{name:'1',exact:true}).tap();
   assert.equal(await guide.getByRole('button',{name:'次へ',exact:true}).isDisabled(),true);
@@ -41,6 +44,7 @@ try{
   await guide.getByRole('button',{name:'1',exact:true}).tap();await next();
   await guide.getByRole('button',{name:'編成へ',exact:true}).tap();
   assert.equal(await guide.isVisible(),false);
+  assert.equal(await page.locator('#setup').isVisible(),true);
   await page.locator('#machine').selectOption('騎');
   await page.locator('#pilot').selectOption('bull-master');
   assert.equal(await page.locator('#formSettings').isVisible(),true);
