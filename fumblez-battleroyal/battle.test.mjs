@@ -254,3 +254,5 @@ test('Hunted Master Bull enables Knight form; losing it resets immediately, even
  s=make();s.players.c.hunted=true;s.players.a.spUsed=true;s=setForm(s,2);assert.equal(s.players.a.form,2);
  s.players.a.pilot='bull-master';s.players.a.spUsed=false;s.players.b.hp=50;s=stanceDuel(s,'b','attack','attack',[2],[6]);s=relocate(s,true);assert.equal(s.players.a.form,2);
 });
+
+test('Hunt relocation never skips the player next in the pre-move turn order',()=>{for(let size=3;size<=6;size++){const ids=Array.from({length:size},(_,i)=>'p'+i);for(const current of ids){for(const victim of ids){for(const killer of ids.filter(id=>id!==victim)){if(current!==victim&&current!==killer)continue;const s=newBattle(ids.map(id=>entry(id,'将','bull')),cards);s.ring=[...ids];s.turn=current;s.phase='relocate';s.pending={killer,victim};const next=ids[(ids.indexOf(current)+1)%size];const moved=relocate(s,true);assert.equal(moved.turn,next);assert.equal(moved.ring[(moved.ring.indexOf(killer)+size-1)%size],victim);}}}}});
