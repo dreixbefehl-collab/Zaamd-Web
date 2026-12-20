@@ -2,7 +2,7 @@
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
 import {newBattle,declareStance,beginStanceDuel,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
-import {starterDeck,validateDeck,pilotName} from './pilot-deck.mjs';
+import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
 import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
@@ -57,7 +57,7 @@ export function cpuStandby(b,id,enemy){
  case 'arts':return 35;
  default:return 40;
  }};
- let best=null,bestScore=-Infinity;const current=subs.slice(0,2).map(c=>c.key);
+ let best=null,bestScore=-Infinity;const current=activeSubCards(p.deck).map(c=>c.key);
  for(const a of subs)for(const c of subs){if(a.key===c.key)continue;
  let v=score(a)+score(c);
  if(a.pilot==='oath'&&c.pilot==='kul-master')v+=12;
@@ -92,7 +92,7 @@ export function cpuAttackTarget(b,id,enemy,cards){
  default:return 30;
  }};
  const threshold=b.ring.length===2?175:220;
- for(const sub of q.deck.subs.slice(0,2)){
+ for(const sub of activeSubCards(q.deck)){
   const name=pilotName(cards,sub.pilot),matches=visible.filter(c=>pilotName(cards,c.pilot)===name);
   const main=matches.some(c=>c.key==='main');
   const value=matches.reduce((sum,c)=>sum+danger(c),0)+(main?100:0);
@@ -192,8 +192,10 @@ function openTurn(g,now,rng){
  g.target=null;g.battle=drawTurn(g.battle,g.cards);const draw=g.battle.events.find(e=>e.kind==='pilot-draw');
  if(draw)openShowcase(g,'draw-turn',now,DRAW_SHOWCASE_MS,draw);else openTarget(g,now,rng);
 }
-function openStandbyTarget(g,now,rng){if(g.battle.players[g.target].deck.subs.length>2)openWindow(g,'standby-target',now,rng);else openCombatForms(g,now,rng);}
-function openStandby(g,now,rng){if(g.battle.players[g.battle.turn].deck.subs.length>2)openWindow(g,'standby-turn',now,rng);else openStandbyTarget(g,now,rng);}
+// No choice is needed with at most two cards, but vacancies are filled only here.
+function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
+function openStandbyTarget(g,now,rng){if(standbyNeedsChoice(g,g.target))openWindow(g,'standby-target',now,rng);else openCombatForms(g,now,rng);}
+function openStandby(g,now,rng){if(standbyNeedsChoice(g,g.battle.turn))openWindow(g,'standby-turn',now,rng);else openStandbyTarget(g,now,rng);}
 function canForm(g,id){return knightFormOwner(g.battle,id)!==null;}
 function openDefenderForm(g,now,rng){
  if(canForm(g,g.target))openWindow(g,'form-target',now,rng);else openWindow(g,'duel',now,rng);

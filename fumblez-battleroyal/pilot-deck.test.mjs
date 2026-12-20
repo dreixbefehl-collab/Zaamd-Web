@@ -47,6 +47,6 @@ function runCases(cards,api,check,throws){
  t=blocked.state;while(t.drawPile.length)t=drawPilot(cards,t).state;
  check(drawPilot(cards,t).event===null,'empty deck no draw');
  check(t.subs.length+t.grave.length===12,'card conservation');
- check(activePilotCards(t,true).length===2,'spent main excluded, subs remain in model');
+ check(activePilotCards(t,true).length===0,'vacancies persist even after further draws');t=selectSubs(t,null);check(activePilotCards(t,true).length===2,'standby replenishes vacancies');
 }
 test('pilot deck construction, ordered draws, targeting and graveyard',()=>runCases(cards,api,(ok,msg)=>assert.ok(ok,msg),(f,msg)=>assert.throws(f,undefined,msg)));

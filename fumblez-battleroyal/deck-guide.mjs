@@ -47,7 +47,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  }
  if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
  if(stage==='ko'&&n>2)return lesson('ko','撃破で＋1点。倒されると−1点（最低0点）。');
- if(stage==='respawn')return lesson('respawn','撃破された機体が全回復して復帰する。');
+ if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰する。');
  return null;
 }
 export function guideReady(w,stage,now){

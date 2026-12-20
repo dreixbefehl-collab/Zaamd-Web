@@ -121,9 +121,9 @@ try{
    const l=get('sub-1').getBoundingClientRect(),r=get('sub-2').getBoundingClientRect();
    const opposite=getComputedStyle(get('sub-1')).transform!==getComputedStyle(get('sub-2')).transform&&l.left<r.left;
    const front=['main','sub-1','sub-2'].every(k=>{cards=draw([k]);const a=get(k);return +getComputedStyle(a).zIndex>Math.max(...cards.filter(c=>c!==a).map(c=>+getComputedStyle(c).zIndex));});
-   const reserveHidden=!art.querySelector('.br-deck-reserve,[data-card-key="reserve-1"]');f.remove();return {opposite,front,reserveHidden};
+   const reserveHidden=!art.querySelector('.br-deck-reserve,[data-card-key="reserve-1"]');player.deck.subs=player.deck.subs.filter(c=>c.key!=='sub-1');player.deck.activeSubKeys=[null,'sub-2'];cards=draw([]);const vacancy=cards.length===2&&get('sub-2')?.dataset.slot==='2'&&!get('reserve-1');player.deck.activeSubKeys=[null,null];cards=draw([]);const bothVacant=cards.length===1&&!get('reserve-1');f.remove();return {opposite,front,reserveHidden,vacancy,bothVacant};
   });
-  assert.ok(fan.opposite&&fan.front&&fan.reserveHidden,'fan geometry and every active card in front');
+  assert.ok(fan.opposite&&fan.front&&fan.reserveHidden&&fan.vacancy&&fan.bothVacant,'fan geometry and every active card in front');
   // Each eliminated pilot stays readable, then disappears from its own bottom edge.
   const wipe=await page.evaluate(async()=>{
    const {showPilotRemoval,pilotImpactStage}=await import('./deck-visuals.mjs');
