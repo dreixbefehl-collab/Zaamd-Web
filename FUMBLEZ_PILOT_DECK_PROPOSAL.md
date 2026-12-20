@@ -100,3 +100,6 @@ feature/fumblez-pilot-deck HEAD 5a77824899d40ac0568e6a9632e75345c4440a4c。既�
 
 ## 開発進捗：旧新エンジン統合回帰
 feature/fumblez-pilot-deck HEAD 6cb4d736f7c626be6baf9cb3a02334973d243c4c。versioned-deck-integration.test.mjs追加。実カードと実versioned-play/旧play/新deck-playをJS実行し、ユーザー案（メイン通常ブル、オース2、INMA2、盾2、ギル2、皇帝2、アーキン1、ファン1）で2〜6人各1試合、計972フェイズ、全試合完走、2勝・サブ攻撃1回。機体は検査用に将を仮使用、選択は自動生成で強さの評価ではない。新デッキ正確性、旧保存試合の継続、旧新混在の初期デッキ補完、山札非公開、観戦者選択非公開、JSON往復を確認し30項目合格。アカウント未変更。最新候補へのpush CIは前HEADでは起動なし。Node CI、実DO/API/観戦予想、実ブラウザ/Android未実行、本番未変更・公開禁止。次はAPI統合テストとCIの対象設定、表示回帰、旧連勝の移行方針確認。
+
+## 開発進捗：API統合回帰とCI起動設定
+feature/fumblez-pilot-deck HEAD c938083115445f107863966c296ee6405e3b7993。api.test.mjsに新デッキ保存・他アカウント隔離・未解放拒否・CPU中断・混在PvP・予想の観戦後締切・観戦匿名化/山札秘匿・サブ攻撃選択/ロックオンまでの実サービス統合テストを追加。構文確認済、テスト実行結果未確認。既存の非公開・非デプロイ候補回帰 workflow のpush対象に feature/fumblez-pilot-deck を追加（deploy-friendはmain限定のまま）。確認時CI: [{"id":50566687758,"name":"BattleRoyal candidate regression","status":"queued","conclusion":null}]。クルと通常ブルは現行各攻撃+50、クルは双方いずれか1で別ダメージ50、クル2枚＋ブルで常時+150。能力変更なし。次はCI結果取得、失敗修正、実ブラウザ新デッキ経路の検査追加。現行本番未変更、公開禁止。
