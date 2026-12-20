@@ -73,19 +73,24 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .art.br-machine-sideways>.br-deck-stack .br-deck-stack-card.pilot-activated{width:min(84cqw,60cqh);height:min(86cqh,120cqw);left:50%;top:50%;translate:-50% -50%}
 #game #ring[data-size="5"] .br-deck-stack,#game #ring[data-size="6"] .br-deck-stack{--fan-width:min(58cqw,46cqh);--fan-height:min(68cqh,83cqw)}
 @media(prefers-reduced-motion:reduce){#game .br-deck-stack-card.pilot-activated>img{animation:none}}
-/* One common visual draw pile, outside all fighter card areas. */
-#game #ring:has(>.br-deck-count){padding-bottom:33px}
-#game #ring>.br-deck-count{position:absolute;bottom:4px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:5px;line-height:1;font-size:11px;z-index:4;pointer-events:none}
-#game #ring>.br-deck-count img{width:18px;height:25px;object-fit:contain;box-shadow:2px 2px #777,4px 3px #302d38}
+/* Shared draw pile: three deeply overlapping, upright backs, viewed from above. */
+#game #ring:has(>.br-deck-count){--pile-w:45px;--pile-h:63px;--pile-step:3px;padding-bottom:75px}
+#game #ring>.br-deck-count{position:absolute;bottom:4px;left:50%;translate:-50% 0;display:block;width:calc(var(--pile-w) + 2 * var(--pile-step));height:calc(var(--pile-h) + 2 * var(--pile-step));z-index:4;pointer-events:none;line-height:0}
+#game #ring>.br-deck-count img{position:absolute;display:block;width:var(--pile-w);height:var(--pile-h);max-width:none;max-height:none;object-fit:contain;transform:none;rotate:none;translate:none;box-shadow:0 1px 2px #000b}
+#game #ring>.br-deck-count img[data-layer="0"]{left:0;top:0;z-index:3}
+#game #ring>.br-deck-count img[data-layer="1"]{left:var(--pile-step);top:var(--pile-step);z-index:2;filter:brightness(.88)}
+#game #ring>.br-deck-count img[data-layer="2"]{left:calc(2 * var(--pile-step));top:calc(2 * var(--pile-step));z-index:1;filter:brightness(.72)}
 @media(orientation:landscape) and (max-height:560px),(orientation:portrait) and (max-height:740px){
- #game #ring:has(>.br-deck-count){padding-bottom:24px}
- #game #ring>.br-deck-count{bottom:3px;font-size:10px}
- #game #ring>.br-deck-count img{width:13px;height:18px;box-shadow:1px 1px #777,2px 2px #302d38}
+ #game #ring:has(>.br-deck-count){--pile-w:33px;--pile-h:46px;--pile-step:3px;padding-bottom:58px}
+ #game #ring>.br-deck-count{bottom:3px}
 }
-
-/* Three or more players: one pile at the center of the ring. */
+/* Center on the wide board. In the narrow portrait diamond, the empty top-right
+   quarter keeps the larger deck clear of fighter cards and HP labels. */
 #game #ring:not([data-size="2"]):has(>.br-deck-count){padding-bottom:3px}
 #game #ring:not([data-size="2"])>.br-deck-count{top:50%;bottom:auto;left:50%;translate:-50% -50%}
+@media(orientation:portrait){
+ #game #ring:not([data-size="2"])>.br-deck-count{top:4px;left:87.5%;bottom:auto;translate:-50% 0}
+}
 
 /* Keep normal board labels behind enlarged cards; retain the actual effect layers. */
 #game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-draw,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-row,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-combat-banner,

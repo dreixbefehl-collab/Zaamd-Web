@@ -57,6 +57,8 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('#ring img')].every(i=>i.complete&&i.naturalWidth>0));
   assert.equal(await page.locator('#ring .br-deck-count').count(),1);
   assert.equal(await page.locator('#ring > .br-deck-count').count(),1);
+  const pile=await page.locator('#ring > .br-deck-count').evaluate(e=>{const a=[...e.querySelectorAll('img')],top=a.find(c=>c.dataset.layer==='0'),back=a.find(c=>c.dataset.layer==='2'),t=top.getBoundingClientRect(),b=back.getBoundingClientRect();return {count:a.length,label:e.textContent.trim(),width:t.width,height:t.height,upright:getComputedStyle(top).transform==='none'&&getComputedStyle(top).rotate==='none',diagonal:b.left>t.left&&b.top>t.top&&b.left<t.left+t.width*.25&&b.top<t.top+t.height*.25,portrait:top.naturalHeight>top.naturalWidth};});
+  assert.ok(pile.count===3&&pile.label===''&&pile.width>=32&&pile.height>=45&&pile.height>pile.width&&pile.upright&&pile.diagonal&&pile.portrait,JSON.stringify(pile));
   assert.ok(await page.locator('#ring').evaluate(r=>{const d=r.querySelector(':scope > .br-deck-count').getBoundingClientRect();return d.width>0&&d.height>0&&[...r.querySelectorAll('.fighter')].every(f=>d.top>=f.getBoundingClientRect().bottom-1); }),'one draw pile below all fighter areas');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.waitForFunction(()=>document.querySelector('#game')?.dataset.phase==='draw-turn',{},{timeout:30000});
@@ -157,7 +159,7 @@ try{
    for(let n=2;n<=6;n++){
     const ring=Array.from({length:n},(_,i)=>'p'+i),players=Object.fromEntries(ring.map((id,i)=>[id,{id,machine:'騎',form:1,stance:i===0?'defense':i===1?'sp':'attack',spUsed:false,hp:500,maxHp:500,sp:3,df:150,deck:{main:{key:'main',pilot:'bull'},subs:[],remaining:12}}]));
     const snapshot={ring,players,scores:Object.fromEntries(ring.map(id=>[id,0])),turn:'p0',events:[],window:{id:n*2,kind:'target-showcase',target:'p1',deadline:2000,options:{},submitted:{}}};
-    view.render({...snapshot,window:{...snapshot.window,id:n*10,kind:'stance-turn'}},{size:n,wins:0});const board=game.querySelector('#ring'),getImages=()=>[...board.querySelectorAll('.fighter .art>img:first-child')],rest=getImages().map(geometry);
+    view.render({...snapshot,window:{...snapshot.window,id:n*10,kind:'stance-turn'}},{size:n,wins:0});const board=game.querySelector('#ring'),pile=board.querySelector(':scope > .br-deck-count').getBoundingClientRect();const overlaps=[...board.querySelectorAll('.fighter')].some(e=>{const r=e.getBoundingClientRect();return Math.min(pile.right,r.right)-Math.max(pile.left,r.left)>1&&Math.min(pile.bottom,r.bottom)-Math.max(pile.top,r.top)>1;});assert.ok(!overlaps,'draw pile overlaps fighter in '+n+' player board');const getImages=()=>[...board.querySelectorAll('.fighter .art>img:first-child')],rest=getImages().map(geometry);
     view.render(snapshot,{size:n,wins:0});const images=getImages(),moving=images.filter(e=>e.classList.contains('br-deck-clash-machine')),overlay=board.querySelector('.br-target-clash');
     const anims=moving.map(e=>e.getAnimations().find(a=>a.animationName==='br-deck-clash-move'));
     const ready=moving.length===2&&anims.every(Boolean)&&!!overlay&&overlay.querySelectorAll('img').length===0&&images.length===n;
