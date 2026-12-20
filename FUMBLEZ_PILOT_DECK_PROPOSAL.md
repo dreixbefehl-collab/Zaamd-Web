@@ -79,3 +79,6 @@ feature/fumblez-pilot-deck HEAD b52ee93fc8bdf4a189fbc0936aad6b04f0f97073。deck-
 
 ## 最新確定・進捗：カードプールと戦闘表示の接続
 ユーザー指定：カードプールの並びは既存パイロット選択画面に合わせる。既存orderedPickerCards/pilotPickerSlots/appendPickerCategoryを共用し、通常12枚・交換5枚を既存順と2列ペア・分類で表示。デッキ本体は上下配置の既存候補を維持、左右配置は未確定。編集13検査合格（JS実行）。feature/fumblez-pilot-deck HEAD ed2bd4e4ad0cc5f8caa029bdb08282e944387c67。deck-battle-view.mjs を既存battle-viewから派生し、デッキスタック・残数・個別INMA・全画面攻撃/スタンバイ選択を接続、選択画面に残り秒数追加。構文検査合格、DOM/実機未検査。ドロー・ロックオン・サブ攻撃/墓地送りの実演出とSE、画面起動/スタイル接続、API/保存/観戦/ガイド/RULE未完成。現行本番未変更、公開禁止。
+
+## 開発進捗：ドロー・ロックオン・排除演出候補
+feature/fumblez-pilot-deck HEAD 5c7c24471c96c605eb3fac88a64dd89e820b3e3b。deck-visuals.mjs追加、deck-battle-view/deck-play/deck-view-parts.css/se更新。ドロー1500ms（名前横の山札残数アイコンから裏表回転、中央から束に移動、無効同名は下から消失）、ロックオン4000ms（緑の細い照準がTP機体→対象→中央、カード回転、白発光、ピピピ/ピーSE）、サブへの実攻撃は既存機体・ダイス数別attackStyleを中央の対象カードに向ける、同名排除は追加1600msの中央表示と下辺消失。既存の選択期限・機体攻撃処理は変更なし。4モジュール構文検査・3件の演出段階判定合格。共有山札束はまだ設置せず個別残数アイコンを起点にした候補（盤面の実測確認後に共有束可否を判断）。DOM描画・SE聴感・演出レイヤー/実機・全回帰は未検証。既存本番未変更、公開禁止。次は隔離画面の起動、描画確認、API/保存、ガイド/RULE統合。
