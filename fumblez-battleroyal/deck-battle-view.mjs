@@ -174,7 +174,8 @@ function render(p,run){
  const koIds=result?knockedOutIds(p.events):[],respawnIds=koIds.filter(id=>p.players[id]?.hp>0);
  let board=result&&['rolling','normal'].includes(stage)&&w.before?w.before:result&&['impact','ko'].includes(stage)&&koIds.length?{...p,players:{...p.players,...Object.fromEntries(koIds.map(id=>[id,{...p.players[id],hp:0}]))},scores:stage==='impact'&&w.before?w.before.scores:p.scores}:p;
  const impactWindow=result?{...w,deadline:w.deadline-(w.koMs??0)-(w.respawnMs??0)-(w.postMs??0)}:null;
- const pilotStage=stage==='impact'?pilotImpactStage(p.events,impactWindow.deadline-clock()):null;
+ const removeMs=w?.pilotRemoveMs??PILOT_REMOVE_MS;
+ const pilotStage=stage==='impact'?pilotImpactStage(p.events,impactWindow.deadline-clock(),removeMs):null;
  const ordered=w?.effectSequence===2, presentation=stage==='normal'||ordered&&['impact','post'].includes(stage)?dicePresentation(p.events,w,clock(),stage):null, shownRoll=presentation?.roll??resultRoll, verdict=presentation?.key==='verdict', calls=presentation?.calls??[],changes=presentation?.changes??[];
  if(ordered&&presentation&&w.before)board=applyPresentationBoard(w.before,presentation.frames);
  if(pilotStage==='remove')board=p;
@@ -223,8 +224,8 @@ function render(p,run){
    const pilotHit=p.events.find(e=>e.kind==='pilot-attack');if(pilotHit){$('status').textContent='サブパイロット排除！';$('result').textContent=p.events.find(e=>e.kind==='pilot-remove')?.name??'';}
    const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
    const fighters=[...$('ring').querySelectorAll('.fighter')];
-   if(pilotStage==='remove'){showPilotRemoval({ring:$('ring'),event:p.events.find(e=>e.kind==='pilot-remove'),artNode,backNode,elapsed:PILOT_REMOVE_MS-(impactWindow.deadline-clock())});}
-   else if(pilotHit){const strikeWindow={...impactWindow,deadline:impactWindow.deadline-PILOT_REMOVE_MS,impactMs:w.impactMs-PILOT_REMOVE_MS};const elapsed=strikeWindow.impactMs-(strikeWindow.deadline-clock());const card=showPilotStrike({ring:$('ring'),event:pilotHit,artNode,backNode,elapsed,duration:strikeWindow.impactMs});showAttackFx(visual,fighters,w.before??p,strikeWindow,card);}
+   if(pilotStage==='remove'){showPilotRemoval({ring:$('ring'),event:p.events.find(e=>e.kind==='pilot-remove'),artNode,backNode,elapsed:removeMs-(impactWindow.deadline-clock()),duration:removeMs});}
+   else if(pilotHit){const strikeWindow={...impactWindow,deadline:impactWindow.deadline-removeMs,impactMs:w.impactMs-removeMs};const elapsed=strikeWindow.impactMs-(strikeWindow.deadline-clock());const card=showPilotStrike({ring:$('ring'),event:pilotHit,artNode,backNode,elapsed,duration:strikeWindow.impactMs});showAttackFx(visual,fighters,w.before??p,strikeWindow,card);}
    else showAttackFx(visual,fighters,w.before??p,impactWindow);
    board.ring.forEach((id,i)=>{
     const impactEvents=ordered?presentation.changes:p.events;
