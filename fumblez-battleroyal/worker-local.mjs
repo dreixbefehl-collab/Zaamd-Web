@@ -1,7 +1,7 @@
 // Real local Worker/SQLite DO regression. Never connects to production.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const dir=await mkdtemp(join(tmpdir(),'br-local-'));
@@ -92,6 +92,15 @@ try{
  assert.equal((await fetch(base+'/battleroyal/preview.html')).status,404);
  assert.equal((await fetch(base+'/battleroyal/api.mjs')).status,404);
  assert.equal((await fetch(base+'/battleroyal/asset-index.json')).status,200);
+ // Exercise the real Worker public gate, not just the staged-directory proxy.
+ for(const name of await readdir('/tmp/br-worker-staged')){
+  if(!/\.(?:mjs|html|css|json|webp)$/.test(name)||name.startsWith('preview')&&name!=='preview.css')continue;
+  const response=await fetch(base+'/battleroyal/'+name);
+  assert.equal(response.status,200,'public asset '+name);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile('/tmp/br-worker-staged/'+name),'public bytes '+name);
+  if(name.endsWith('.html'))assert.ok(response.headers.get('content-security-policy'),'CSP '+name);
+ }
+ for(const name of ['deck-preview.html','deck-preview.mjs','deck-editor-preview.html','deck-battle.test.mjs','server-deck-draft.mjs','wallet.mjs'])assert.equal((await fetch(base+'/battleroyal/'+name)).status,404,'private asset '+name);
  assert.equal((await req('','shop',{mode:'read'})).status,401);
  const register=async name=>(await good(post('/account-api/register',{name,password:'isolated BR test 123',agreed:true}))).cookie.split(';')[0];
  const a=await register('BR検証A'),b=await register('BR検証B');
