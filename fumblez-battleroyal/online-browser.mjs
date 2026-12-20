@@ -41,7 +41,8 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    await page.locator('#game').waitFor({state:'visible'});
    assert.match(await page.locator('#run').innerText(),/対人戦/);
    const first=responses.find(x=>x.request.action==='pvp'&&x.body.id===participantMatchId);
-   assert.ok(first);
+   assert.ok(first);assert.equal(first.body.match.rulesVersion,2);
+   assert.equal(await page.locator('#ring .br-deck-stack').count(),2);
    await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
    if(testPrediction){
     await page.waitForFunction(()=>document.querySelector('#wallet').textContent==='50 CHIP');
@@ -69,6 +70,8 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    }
    await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
+   assert.equal(await page.locator('#ring .br-deck-stack').count(),2);
+   assert.equal(await page.locator('.br-deck-choice-screen').count(),0);
    assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
    const receipt=page.locator('#spectatorReceipt');await receipt.evaluate(e=>{window.__brReceiptNode=e;});
    await receipt.tap();await page.locator('#spectatorReceiptPanel').waitFor({state:'visible'});
@@ -102,6 +105,14 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
   await page.locator('#pilotPicker').tap();assert.equal(await page.locator('.br-picker-card[data-card-id="bull-master"]').count(),0);assert.deepEqual(await page.locator('.br-picker-card').evaluateAll(es=>es.map(e=>e.dataset.cardId)),['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts']);await page.locator('.br-card-picker').getByRole('button',{name:'閉じる'}).tap();await page.locator('#openShop').tap();assert.equal(await page.locator('.br-picker-card[data-card-id="bull-master"]').count(),1);await page.locator('.br-card-picker').getByRole('button',{name:'閉じる'}).tap();
   await page.locator('#machinePicker').tap();assert.deepEqual(await page.locator('.br-picker-card').evaluateAll(es=>es.map(e=>e.dataset.cardId)),['騎','博','将','官','帝','衛','王','士','軍']);await page.locator('.br-picker-card[data-card-id="将"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#machine').inputValue(),'将');await page.locator('#pilotPicker').tap();await page.locator('.br-picker-card[data-card-id="bull"]').tap();await page.locator('.br-card-picker').getByRole('button',{name:'このカードを選ぶ'}).tap();assert.equal(await page.locator('#pilot').inputValue(),'bull');
+  await page.locator('#deckEdit').tap();const editor=page.locator('.br-deck-editor');
+  const deckList=editor.locator('[data-token^="deck:"]');assert.equal(await deckList.count(),12);
+  await deckList.first().tap();await deckList.first().tap();assert.equal(await deckList.count(),11);
+  const add=editor.locator('[data-token="pool:shield"]');await add.tap();await add.tap();assert.equal(await deckList.count(),12);
+  const saved=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='shop'&&r.request().postDataJSON()?.input.mode==='deck-save');
+  await editor.getByRole('button',{name:'保存',exact:true}).tap();const saveResult=await saved;assert.equal(saveResult.status(),200);const savedDeck=(await saveResult.json()).deck;assert.equal(savedDeck.filter(x=>x==='shield').length,2);
+  await editor.waitFor({state:'hidden'});
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled);await page.locator('#deckEdit').tap();assert.equal(await deckList.count(),12);await editor.getByRole('button',{name:'閉じる',exact:true}).tap();
   await page.locator('#start').tap();await page.locator('#game').waitFor({state:'visible'});
   const call=async(action,mode,button)=>{
    await button.waitFor({state:'visible'});
@@ -111,7 +122,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   assert.equal(await page.locator('#ring .fighter .art + .who .fighter-profile-icon').count(),2);
   assert.ok(await page.locator('#ring .fighter.me .fighter-profile-name').innerText()!=='YOU');
   const paused=await call('cpu','pause',page.locator('#pause'));
-  await page.locator('#setup').waitFor({state:'visible'});assert.ok(paused.paused);
+  await page.locator('#setup').waitFor({state:'visible'});assert.ok(paused.paused);assert.equal(paused.match.rulesVersion,2);assert.deepEqual(paused.draft.deck,savedDeck);
   const home=page.locator('#backHome');assert.equal(await home.getAttribute('href'),'/rear-home');
   // The exit is reachable at either end of the scrollable menu, without ending the saved run.
   for(const bottom of [false,true]){
