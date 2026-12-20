@@ -20,6 +20,14 @@ try{
   const dialog=page.locator('.br-deck-editor');
   const pool=dialog.locator('[data-token^="pool:"]'),list=dialog.locator('[data-token^="deck:"]');
   assert.equal(await list.count(),12);
+  const columns=await dialog.evaluate(d=>{
+   const pool=d.querySelector('.br-deck-pool'),deck=d.querySelector('.br-deck-list'),p=pool.closest('.br-deck-scroll'),q=deck.closest('.br-deck-scroll'),pr=p.getBoundingClientRect(),qr=q.getBoundingClientRect();
+   const count=e=>getComputedStyle(e).gridTemplateColumns.split(' ').length;
+   const start=q.scrollTop;p.scrollTop=40;const independent=p.scrollTop>0&&q.scrollTop===start;p.scrollTop=0;
+   const detail=d.querySelector('.br-deck-detail'),footer=d.querySelector('.br-picker-footer');
+   return {twoEach:count(pool)===2&&count(deck)===2,sideBySide:pr.right<=qr.left&&Math.abs(pr.top-qr.top)<2,independent,visible:pr.height>40&&qr.height>40&&detail.getBoundingClientRect().bottom<=pr.top&&footer.getBoundingClientRect().bottom<=d.getBoundingClientRect().bottom+1,noOverflow:p.scrollWidth<=p.clientWidth+1&&q.scrollWidth<=q.clientWidth+1};
+  });
+  assert.ok(Object.values(columns).every(Boolean),JSON.stringify(columns));
   assert.deepEqual(await pool.evaluateAll(es=>es.map(e=>e.dataset.token.slice(5))),['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts','bull-master','emperor-master','arkin-master','kul-master','inma']);
   await list.first().tap();assert.equal(await list.count(),12);
   await list.first().tap();assert.equal(await list.count(),11);
