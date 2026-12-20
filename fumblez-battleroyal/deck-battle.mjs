@@ -1,7 +1,7 @@
 // Isolated deck-combat candidate, based on existing BattleRoyal combat. Not wired to live play.
 import {initialRing,makeBag,recordKnockout} from './core.mjs';
 import {starterDeck,createPilotDeck,drawPilot,selectSubs,activePilotCards,publicPilotDeck,removePilotName} from './pilot-deck.mjs';
-import {hasRepeatedFace,normalCritical,normalWinner,fumbleDoubleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
+import {hasRepeatedFace,normalCritical,normalWinner,deckFumbleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
 import {canChooseKnightForm,inmaNormalCount,artsAttackBonus,kulSelfDamage,respawnBasics} from './pilot-basics.mjs';
 export const KNIGHT_FORM_ATTACKS=Object.freeze([[250,300,350],[350,300,250],[250,350,300]].map(Object.freeze));
 const battleClone=x=>JSON.parse(JSON.stringify(x));
@@ -138,9 +138,9 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
- const commonDamage=Object.fromEntries(ids.map(id=>[id,pilotIds(s,id).includes('oath')?0:fumbleDoubleDamage(converted.faces[id])]));
+ const commonDamage=Object.fromEntries(ids.map(id=>[id,pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
  const commonDouble=ids.every(id=>commonDamage[id]>=s.players[id].hp);
- for(const id of ids){const other=id===a?b:a,damage=fumbleDoubleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
+ for(const id of ids){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
  for(const {user:id,other,owner,pilot,cardKey} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey};
