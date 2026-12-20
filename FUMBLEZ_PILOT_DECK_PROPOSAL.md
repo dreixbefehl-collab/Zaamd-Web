@@ -94,3 +94,6 @@ feature/fumblez-pilot-deck HEAD fde22b10cee2864a460d5bdf9625ed6b257939b0。deck-
 
 ## 開発進捗：正式サーバー接続の候補
 feature/fumblez-pilot-deck HEAD 95ee449e87953db08791faeeb82ab0b17eb25893。server-deck-draft.mjs/versioned-play.mjs追加、cpu-service/pvp-service/spectator-service/remote-client更新。新デッキ付きdraftは認証済み所有権・12枚・同名2枚をサーバーで検証、クライアントからunlocked指定禁止。保存済み検証済draftからエンジン用解放情報を構成。新規デッキ付き対戦はrulesVersion=2、既存進行中の試合や旧draftのみの試合は旧エンジンを維持する互換候補。混在ロビーの旧draftは初期12枚に補完。CPU/PvPの既存保存キー、報酬、ランキング、予想・NICE処理を維持。観戦の新target ID匿名化、サブ順序配列/null通信選択追加。所有権偽装拒否等の純粋JS13検査と構文検査合格。実際のDO/API/旧新混在/観戦匿名化全回帰は未実行。オンラインUIは未接続（旧新renderer振り分け、デッキ編集・正式アカウント永続保存、stage.pyクライアント許可リスト、予想と観戦回帰、実ブラウザが次）。既存旧draftを新版に切り替える最終方針は公開前に検証。現行本番未変更、公開禁止。
+
+## 開発進捗：オンライン画面・アカウントデッキ保存候補
+feature/fumblez-pilot-deck HEAD 5a77824899d40ac0568e6a9632e75345c4440a4c。既存オンライン画面にデッキ構築、RULE、新実戦ガイド、rulesVersionによる旧新描画振り分けを接続。SHOPのdeck-read/deck-saveで認証済アカウントのbattleRoyalDeckに保存（CHIPの増減なし）。未保存/不正な既存値は初期12枚、解放権を再検証。保存ボタンはサーバー成功後のみ閉じる、連勝・待機・対人中は編集不可、新規draftに12枚を含める。stage.pyの正式クライアント許可リスト更新（開発previewやサーバー/テストファイルは追加しない）。ユーザーが考案したオース2・INMA2・盾2・ギル2・皇帝2・アーキン1・ファン1は、INMA解放済みの模擬アカウントで保存/再読込を確認しただけで実アカウントは未変更。模擬保存・権限・CHIP不変7検査、JS構文検査合格。旧版保存の次戦移行方針、実DO/API/ブラウザ/Android、観戦/予想と既存機能の回帰、CIは未完了。本番未変更、公開禁止。次は実統合検査と残存の表示不整合修正。
