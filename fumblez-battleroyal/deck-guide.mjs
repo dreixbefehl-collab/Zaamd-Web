@@ -9,7 +9,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  switch(w.kind){
  case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロットだ。'+(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','君は12枚の山札を持つ。手番の始めと、攻撃相手に選ばれた時に1枚引く。引いたカードはサブパイロットになる。'):null;
- case 'attack-target':return own('attack')?(introAttackDone?lesson('pilot-target','今度は相手のサブパイロットを攻撃しよう。カードを1枚選ぼう。'):lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。')):null;
+ case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')&&!w.options.attack.includes('machine')?lesson('pilot-target','今度は相手のサブパイロットを攻撃しよう。カードを1枚選ぼう。'):!introAttackDone?lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','発動させるサブを2枚、順に選ぼう。選んだ順に能力が発動する。メインも能力を発動する。'):null;
  case 'target':return own('target')?lesson('target','戦う相手のカードをタップしよう。'):null;
  case 'stance-turn':case 'stance-target':
@@ -34,7 +34,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  }
  if(stage==='impact'){
   const removed=events.find(e=>e.kind==='pilot-remove');
-  if(removed)return lesson('pilot-remove','サブへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。');
+  if(removed)return lesson('pilot-remove','サブへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost?'メインも失ったため、復帰してもSPモードは使えない。':''));
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
   if(faces.includes(1))return lesson('critical','Critical：攻撃側の1につき攻撃値＋50。');
