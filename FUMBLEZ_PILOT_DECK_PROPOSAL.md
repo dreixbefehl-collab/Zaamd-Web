@@ -184,3 +184,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 機体を隠さないことの再確認
 前候補6616a269651504126b34cb86896fd936c7fdfc92 CI50576501765全3合格。ただしDF時に発動サブのstackが機体より前になる余地を確認したため、機体とパイロットの表示領域を分離（54%/44%・2%間隔）、発動カードはパイロット内最前面、機体を覆わない。実ブラウザ検査を中心座標差から矩形非重複へ強化。攻撃演出・山札・扇形・ガイドの修正は維持、他の変更なし。候補 8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6 CI [{"id":50576888729,"status":"queued","conclusion":null}]。未公開、全3合格後に本番反映。
+
+## 全修正の本番反映開始
+候補8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6 CI50576888729全3job合格。mainを5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4から期待SHA付き非forceで反映、再取得 8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6。変更7ファイル、戦闘仕様・記録・残高不変。配信run [{"id":50577147546,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50577147594,"name":"Deploy website","status":"queued","conclusion":null},{"id":50576888729,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。本番配信と実URL応答・Android実機は未確認。再push不要。
