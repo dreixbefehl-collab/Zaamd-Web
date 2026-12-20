@@ -54,10 +54,11 @@
 /* Practice lesson must remain above full-screen selection and allow Next. */
 body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=true]{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;z-index:110;min-height:65px;max-height:35dvh;overflow:auto}
 
-/* Restore the old machine-first DF placement; the deck stack takes the pilot slot. */
-#game .art.br-machine-sideways>.br-deck-stack{position:absolute;left:72%;top:52%;right:auto;bottom:auto;translate:-50% -50%;width:min(46cqw,70cqh);height:min(76cqh,65cqw);transform:rotate(7deg);z-index:1}
-#game #ring[data-size="2"] .duel-left .art.br-machine-sideways>.br-deck-stack{left:28%;right:auto;transform:rotate(-7deg)}
-#game .art.br-machine-sideways>img:first-child{z-index:6}
+/* DF: keep horizontal machine and pilot fan in separate card areas. */
+#game #ring[data-size] .fighter .art.br-machine-sideways>img:first-child{left:27%;right:auto;top:50%;translate:-50% -50%;width:min(100cqh,50cqw);height:min(54cqw,140cqh);z-index:6}
+#game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:first-child{left:73%;right:auto;translate:-50% -50%}
+#game .art.br-machine-sideways>.br-deck-stack{position:absolute;left:77%;top:50%;right:auto;bottom:auto;translate:-50% -50%;width:44%;height:94%;transform:none;z-index:1}
+#game #ring[data-size="2"] .duel-left .art.br-machine-sideways>.br-deck-stack{left:23%;right:auto;transform:none}
 /* Fan active subs outward behind main; do not change machine effects. */
 #game .br-deck-stack{--fan-angle:16deg;--fan-width:min(62cqw,49cqh);--fan-height:min(72cqh,89cqw)}
 #game .br-deck-stack-card{top:0;left:0;width:100%;height:100%;transform:none;translate:none}
@@ -71,7 +72,9 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .br-deck-stack-card.pilot-activated{z-index:30;animation:none;filter:none;transform:none}
 #game .br-deck-stack[data-cards="2"] .br-deck-stack-card.pilot-activated,#game .br-deck-stack[data-cards="3"] .br-deck-stack-card.pilot-activated{left:50%;top:50%;width:min(94cqw,66cqh);height:min(96cqh,134cqw);z-index:30;transform:none}
 #game .br-deck-stack-card.pilot-activated>img{animation:br-pilot-lift var(--pilot-display-ms,2000ms) ease-out both;filter:drop-shadow(0 0 9px #ffe4a0)}
-#game .art.br-machine-sideways>.br-deck-stack[data-active="true"]{z-index:7}
+/* Keep the activated pilot in front of its own fan, never over the machine. */
+#game .art.br-machine-sideways>.br-deck-stack[data-active="true"]{z-index:1}
+#game .art.br-machine-sideways>.br-deck-stack .br-deck-stack-card.pilot-activated{width:min(84cqw,60cqh);height:min(86cqh,120cqw);left:50%;top:50%;translate:-50% -50%}
 #game .br-deck-reserve{bottom:0;height:14px;z-index:5;width:auto;left:0;right:auto;pointer-events:none}
 #game #ring[data-size="5"] .br-deck-stack,#game #ring[data-size="6"] .br-deck-stack{--fan-width:min(58cqw,46cqh);--fan-height:min(68cqh,83cqw)}
 @media(prefers-reduced-motion:reduce){#game .br-deck-stack-card.pilot-activated>img{animation:none}}
