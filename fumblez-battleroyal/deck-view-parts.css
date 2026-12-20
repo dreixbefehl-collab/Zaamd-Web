@@ -85,3 +85,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
  #game #ring>.br-deck-count{bottom:3px;font-size:10px}
  #game #ring>.br-deck-count img{width:13px;height:18px;box-shadow:1px 1px #777,2px 2px #302d38}
 }
+
+/* Three or more players: one pile at the center of the ring. */
+#game #ring:not([data-size="2"]):has(>.br-deck-count){padding-bottom:3px}
+#game #ring:not([data-size="2"])>.br-deck-count{top:50%;bottom:auto;left:50%;translate:-50% -50%}
