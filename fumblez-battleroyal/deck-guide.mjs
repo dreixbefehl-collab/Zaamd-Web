@@ -14,11 +14,11 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
   if(!own('stance'))return null;
-  const df=mine?.df??0,sp=mine?.sp??0,hasSP=w.options.stance.includes('sp');
+  const hasSP=w.options.stance.includes('sp');
   return lesson('stance',
-   'ダイスを振る前に、カードの向きで態勢を選ぼう。\n縦：攻撃　横：防御（DF）'+(hasSP?'\n逆さ：速攻決着（SP）':''),
-   '横にすると受ける通常攻撃を'+df+'減らせる。自分の攻撃値は50下がる。',
-   ...(hasSP?['逆さにすると攻撃値＋'+(sp*50)+'。戦闘後はメインが裏向きになり、復帰までSPモードを使えない。']:[]));
+   '通常の攻撃モードは縦。\n防御態勢のDFモードは横。'+(hasSP?'\n速攻決着のSPモードは逆さ。':''),
+   '防御態勢で相手の攻撃に備えよう。受ける通常攻撃はDFの分だけ軽くなる。自分の攻撃値は50下がる。',
+   ...(hasSP?['一気に決着をつけたい時はSPモードだ。攻撃値はSPの50倍だけ上がる。','SPモードで戦うとメインパイロットが裏向きになる。撃破されて復帰するまで、もう一度SPモードにはできない。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
  case 'duel':return own('dice')?lesson('duel','君と相手はダイスを1〜3個選び、同時に振る。勝った側が攻撃する。','機体カードを見よう。振る個数によって攻撃値が変わる。','片方だけ6が出たら、その側は攻撃できない。ダイスの個数を選んでみよう。'):null;
  case 'result':break;
