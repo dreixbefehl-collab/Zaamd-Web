@@ -526,3 +526,21 @@ test('deck API: account-owned configuration, frozen run, mixed lobby and spectat
  assert.ok(/^seat-/.test(locked.body.match.window.showcase.target));
  assert.equal(locked.body.match.window.showcase.key,chosen);
 });
+
+test('deck spectator remaps lethal credit and ordered score changes',async()=>{
+ const {call,tx}=fixture(true,livePredictionAdmission);
+ const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',ps);
+ const deck=(await call('a','shop',{mode:'deck-read'})).body.deck;
+ await call('a','pvp',{mode:'join',draft:{...draft,deck}},0);
+ await call('b','pvp',{mode:'join',draft},100);
+ const a=await call('a','pvp',{mode:'read'},10100),key=matchKey(a.body.id),m=await tx.get(key);
+ // Projection-only fixture: events emitted by ordered KO resolution.
+ m.state.battle.events=[{kind:'damage',id:'b',amount:50,reason:'normal-pilot',lethal:true,credit:'a',simultaneous:false},{kind:'ko',killer:'a',victim:'b',changes:[{id:'a',delta:1},{id:'b',delta:-1}]},{kind:'ko',killer:null,victim:'a',changes:[{id:'a',delta:-1}]}];
+ await tx.put(key,m);
+ const x=await call('viewer','spectate',{mode:'read',id:a.body.broadcastId},10101);
+ assert.equal(x.status,200);
+ const [damage,ko,self]=x.body.match.events;
+ assert.equal(damage.credit,'seat-1');assert.equal(damage.id,'seat-2');
+ assert.deepEqual(ko.changes,[{id:'seat-1',delta:1},{id:'seat-2',delta:-1}]);
+ assert.equal(self.killer,null);assert.deepEqual(self.changes,[{id:'seat-1',delta:-1}]);
+});
