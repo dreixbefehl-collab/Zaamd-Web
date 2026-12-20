@@ -3,7 +3,7 @@ export const PILOT_REMOVE_MS=1600;
 export function pilotImpactStage(events,remaining){return events.some(e=>e.kind==='pilot-attack')?(remaining<=PILOT_REMOVE_MS?'remove':'strike'):null;}
 const node=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
 function fighter(ring,id){return [...ring.querySelectorAll('.fighter')].find(f=>f.dataset.player===id);}
-function targetCard(ring,id,key){const f=fighter(ring,id);return [...(f?.querySelectorAll('[data-card-key]')??[])].find(x=>x.dataset.cardKey===key)??f?.querySelector('.br-deck-reserve')??f?.querySelector('.br-deck-stack');}
+function targetCard(ring,id,key){const f=fighter(ring,id);return [...(f?.querySelectorAll('[data-card-key]')??[])].find(x=>x.dataset.cardKey===key)??f?.querySelector('.br-deck-stack');}
 function center(el,ring){const r=ring.getBoundingClientRect(),q=el?.getBoundingClientRect();return q?{x:q.left+q.width/2-r.left-ring.clientLeft,y:q.top+q.height/2-r.top-ring.clientTop}:{x:r.width/2,y:r.height/2};}
 function pos(n,x,y){n.style.left=x+'px';n.style.top=y+'px';}
 function delta(n,name,point,origin){n.style.setProperty('--'+name+'-x',point.x-origin.x+'px');n.style.setProperty('--'+name+'-y',point.y-origin.y+'px');}
