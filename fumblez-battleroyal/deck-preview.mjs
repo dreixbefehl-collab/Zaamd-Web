@@ -46,7 +46,7 @@ function alloc(id){for(let i=1;i<=3;i++){const label=node('label',String(i)+'個
 alloc('alloc');alloc('forms');
 const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
 const unlocked=cards.pilots.filter(c=>c.chipPrice>0).map(c=>c.id);
-const picker=mountCardPicker({cards,artNode,preview:true}),music=mountBattleRoyalMusic();mountBattleSe();
+const picker=mountCardPicker({cards,artNode,preview:true,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect}),music=mountBattleRoyalMusic();mountBattleSe();
 const editor=mountDeckEditor({cards,artNode,owned:()=>unlocked,trigger:$('deckEdit'),onSave:ids=>{try{localStorage.setItem(deckKey,JSON.stringify(ids));}catch{}}});
 try{const ids=JSON.parse(localStorage.getItem(deckKey));if(ids)editor.replace(ids);}catch{}
 $('start').disabled=false;
