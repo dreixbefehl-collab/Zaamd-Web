@@ -31,8 +31,18 @@ try{
   assert.deepEqual(await pool.evaluateAll(es=>es.map(e=>e.dataset.token.slice(5))),['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts','bull-master','emperor-master','arkin-master','kul-master','inma']);
   await list.first().tap();assert.equal(await list.count(),12);
   await list.first().tap();assert.equal(await list.count(),11);
+  await list.first().tap();assert.equal(await list.count(),11); // shifted different card: details only
+  await list.first().tap();assert.equal(await list.count(),10);
   const inma=dialog.locator('[data-token="pool:inma"]');
   await inma.tap();assert.match(await dialog.locator('.br-deck-detail').innerText(),/カウント/);
+  await inma.tap();assert.equal(await list.count(),11);assert.equal(await inma.getAttribute('aria-pressed'),'true');
+  await inma.tap();assert.equal(await list.count(),12);assert.equal(await inma.getAttribute('aria-pressed'),'true');
+  await inma.tap();assert.equal(await list.count(),12);assert.match(await dialog.locator('.br-deck-status').innerText(),/12枚|2枚/);
+  await list.nth(10).tap();assert.equal(await list.count(),12);
+  await list.nth(10).tap();assert.equal(await list.count(),11);
+  await list.nth(10).tap();assert.equal(await list.count(),10);
+  await inma.tap();assert.equal(await list.count(),10);
+  await inma.tap();assert.equal(await list.count(),11);
   await inma.tap();assert.equal(await list.count(),12);
   await dialog.getByRole('button',{name:'保存',exact:true}).tap();
   await dialog.waitFor({state:'hidden'});

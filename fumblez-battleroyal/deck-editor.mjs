@@ -27,9 +27,16 @@ export function tapEditor(cards,state,zone,key,unlocked=[]){
  const id=zone==='pool'?key:zone==='deck'?state.ids[key]:null;
  if(!id||!cards.pilots.some(c=>c.id===id))throw Error('invalid_card');
  const token=zone+':'+key;
- if(state.selected?.token!==token)return {...state,selected:{token,id},error:''};
- try{const ids=zone==='pool'?addDeckCard(cards,state.ids,id,unlocked):removeDeckCard(state.ids,key);return {ids,selected:null,error:''};}
- catch(e){return {...state,selected:null,error:errorCopy[e.message]??'カードを選び直そう。'};}
+ const selection={token,id};
+ const same=state.selected?.token===token&&state.selected.id===id||zone==='deck'&&state.selected?.token?.startsWith('deck:')&&state.selected.id===id;
+ if(!same)return {...state,selected:selection,error:''};
+ try{
+  const ids=zone==='pool'?addDeckCard(cards,state.ids,id,unlocked):removeDeckCard(state.ids,key);
+  // Keep the selected card's details and allow repeated taps. Never remove a different card shifted into its old slot.
+  if(zone==='deck'){const next=ids[key]===id?key:ids.indexOf(id);selection.token=next<0?null:'deck:'+next;}
+  return {ids,selected:selection,error:''};
+ }
+ catch(e){return {...state,selected:selection,error:errorCopy[e.message]??'カードを選び直そう。'};}
 }
 export function clearEditor(state){return {...state,ids:[],selected:null,error:''};}
 export function mountDeckEditor({cards,artNode,owned=()=>[],initial=null,onSave=()=>{},canEdit=()=>true,trigger}){
@@ -40,7 +47,7 @@ export function mountDeckEditor({cards,artNode,owned=()=>[],initial=null,onSave=
  const head=el('div',null,'br-picker-head'),title=el('h2','デッキ構築'),close=button('閉じる',()=>dialog.close());head.append(title,close);
  const detail=el('section',null,'br-deck-detail');detail.setAttribute('aria-live','polite');
  const content=el('div',null,'br-deck-columns'),poolPane=el('div',null,'br-deck-pane'),deckPane=el('div',null,'br-deck-pane'),poolScroll=el('div',null,'br-deck-scroll'),deckScroll=el('div',null,'br-deck-scroll'),poolTitle=el('h3','カードプール'),pool=el('div',null,'br-deck-grid br-deck-pool'),deckTitle=el('h3','デッキ 12 / 12'),grid=el('div',null,'br-deck-grid br-deck-list');
- const note=el('p','1回タップで詳細。もう1回同じカードをタップすると追加・除去する。','br-deck-help');
+ const note=el('p','1回タップで詳細。選択中の同じカードはタップするたびに追加・除去する。','br-deck-help');
  const status=el('p','','br-deck-status');status.setAttribute('role','status');
  const footer=el('div',null,'br-picker-footer');
  const zero=button('全て0にする',()=>{draft=clearEditor(draft);render();});
