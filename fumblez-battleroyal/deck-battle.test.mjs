@@ -49,3 +49,37 @@ test('INMA per-card counters, reserve reset and same-roll attack bonus',()=>inma
 
 function emperorChecks(e,cards,check){const machine=cards.machines[0].name;function setup(choice){let s=e.newBattle([{id:'a',machine,pilot:'emperor'},{id:'b',machine,pilot:'bull'}],cards,()=>0.9999);s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');s=e.chooseAttackTarget(s,choice);s.players.a.hp-=150;s=e.declareStance(s,'a','attack');return e.declareStance(s,'b','attack');}let s=setup({kind:'pilot',key:'sub-0'});const before=s.players.a.hp;s=e.beginStanceDuel(s,'b',[2,3],[2],cards);check(s.events.some(x=>x.kind==='pilot-attack'),'pilot attack succeeded');check(s.players.a.hp===before&&!s.events.some(x=>x.kind==='heal'&&x.id==='a'),'pilot removal alone does not heal emperor');let t=setup({kind:'machine'});const hp=t.players.a.hp;t=e.beginStanceDuel(t,'b',[2,3],[2],cards);check(t.players.a.hp===hp+50,'machine damage heals emperor');}
 test('Emperor recovery requires machine HP damage',()=>emperorChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+function kulChecks(e,cards,check){
+ const machine=cards.machines[0].name;
+ function setup(n=3,hpA=50,hpB=50,kulSide='a',oath=false){
+  let s=e.newBattle(Array.from({length:n},(_,i)=>{const id=['a','b','c'][i];return {id,machine,pilot:id===kulSide?'kul-master':'bull',unlocked:['kul-master']};}),cards,()=>.9999);
+  s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');
+  for(const id of ['a','b']){const d=s.players[id].deck;d.drawPile.unshift(...d.subs);d.subs=[];}
+  if(oath){const d=s.players.a.deck;const i=d.drawPile.findIndex(c=>c.pilot==='oath');d.subs.push(d.drawPile.splice(i,1)[0]);}
+  s=e.chooseAttackTarget(s);s=e.declareStance(s,'a','attack');s=e.declareStance(s,'b','attack');
+  s.players.a.hp=hpA;s.players.b.hp=hpB;
+  if(n>2)s.scores={a:2,b:1,c:1};
+  return s;
+ }
+ let s=e.beginStanceDuel(setup(),'b',[1,6],[2],cards);
+ const damage=s.events.filter(x=>x.kind==='damage');
+ check(damage[0].id==='a'&&damage[0].amount===50&&damage[0].reason==='normal-self','self damage first');
+ check(damage[1].id==='b'&&damage[1].amount===50,'opponent damage after lethal self');
+ check(!s.events.some(x=>x.kind==='heal'&&x.id==='a'),'dead Kul cannot damage-trigger heal');
+ check(s.events.some(x=>x.kind==='double-ko'),'double KO event');
+ check(s.scores.a===1&&s.scores.b===0&&s.scores.c===1,'both lose one; third unchanged');
+ check(s.players.a.hp===s.players.a.maxHp&&s.players.b.hp===s.players.b.maxHp,'both respawn');
+ let t=e.beginStanceDuel(setup(2),'b',[1,6],[2],cards);
+ check(t.winner==='b','two-player double KO TP loses');
+ let u=e.beginStanceDuel(setup(2,50,50,'b'),'b',[1],[6],cards);
+ check(u.winner==='b','two-player double KO TP loses even when Kul defending');
+ let v=e.beginStanceDuel(setup(3,100,50),'b',[1,6],[2],cards);
+ check(v.players.a.hp===100&&v.scores.a===3&&v.scores.b===0&&v.winner==='a','surviving Kul heals and gets KO');
+ let w=e.beginStanceDuel(setup(3,50,200),'b',[6],[2],cards);
+ check(w.scores.a===1&&w.scores.b===2&&w.events.some(x=>x.kind==='ko'&&x.killer==='b'&&x.victim==='a'),'self KO gives opponent point');
+ let q=e.beginStanceDuel(setup(3,50,50,'a',true),'b',[1,6],[2],cards);
+ check(q.events.some(x=>x.kind==='heal'&&x.id==='a'&&x.reason==='normal-pilot'),'later Oath can recover zero HP before settle');
+ check(q.winner==='a'&&!q.events.some(x=>x.kind==='double-ko'),'later Oath changes final KO');
+}
+test('Kul self damage, opponent damage, recovery and double KO order',()=>kulChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
