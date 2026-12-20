@@ -103,3 +103,6 @@ feature/fumblez-pilot-deck HEAD 6cb4d736f7c626be6baf9cb3a02334973d243c4c。versi
 
 ## 開発進捗：API統合回帰とCI起動設定
 feature/fumblez-pilot-deck HEAD c938083115445f107863966c296ee6405e3b7993。api.test.mjsに新デッキ保存・他アカウント隔離・未解放拒否・CPU中断・混在PvP・予想の観戦後締切・観戦匿名化/山札秘匿・サブ攻撃選択/ロックオンまでの実サービス統合テストを追加。構文確認済、テスト実行結果未確認。既存の非公開・非デプロイ候補回帰 workflow のpush対象に feature/fumblez-pilot-deck を追加（deploy-friendはmain限定のまま）。確認時CI: [{"id":50566687758,"name":"BattleRoyal candidate regression","status":"queued","conclusion":null}]。クルと通常ブルは現行各攻撃+50、クルは双方いずれか1で別ダメージ50、クル2枚＋ブルで常時+150。能力変更なし。次はCI結果取得、失敗修正、実ブラウザ新デッキ経路の検査追加。現行本番未変更、公開禁止。
+
+## 開発進捗：既存回帰合格・新デッキ実ブラウザ検査追加
+feature/fumblez-pilot-deck HEAD 71775e6d62af75693c19a3efd06c44bd15db60c4。前回CI 50566687758の結果 [{"name":"worker","status":"completed","conclusion":"success"},{"name":"mobile-preview","status":"completed","conclusion":"success"},{"name":"battle-royal","status":"completed","conclusion":"success"}]。新デッキAPIを含むNode全回帰、Worker dry-run・ローカル実通信の検査は合格。新デッキ専用deck-browser.mjs追加、実Chromiumで320×740・384×853・853×384のカード画像、既存順、2タップ編集、保存再読み込み、戦闘スタック、ドロー、中断再開、横はみ出し・JS例外を確認するテスト。CIでのみ隔離previewページをstage先へコピー（正式配信許可リストは変更なし）。新CI [{"id":50566938752,"status":"in_progress","conclusion":null}]、まだ結果未確認。クル少数振り・盾3個振りというユーザーの運用指摘は仕様変更なし。次は新CI結果と表示修正、新規対人/サブ選択/ガイドのブラウザ検査、旧保存移行。現行本番未変更、公開禁止。
