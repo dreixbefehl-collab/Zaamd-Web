@@ -48,7 +48,7 @@ function resultText(p){
  for(const e of p.events){
   if(e.kind==='damage'||e.kind==='heal'){
    const t=totals.get(e.id)??{damage:0,heal:0};t[e.kind]+=e.amount;totals.set(e.id,t);
-  }else if(e.kind==='ko')kos.push(label(e.killer)+' 撃破！');
+  }else if(e.kind==='ko')kos.push(e.killer?label(e.killer)+' 撃破！':label(e.victim)+' 自滅！');
   else if(e.kind==='double-ko')kos.push('双方撃破！');
  }
  const lines=[...totals].map(([id,t])=>label(id)+' '+[t.damage?'被弾 '+t.damage:'',t.heal?'回復 '+t.heal:''].filter(Boolean).join(' / '));
