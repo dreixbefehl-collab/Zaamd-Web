@@ -1,17 +1,14 @@
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
-import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './play.mjs';
-import {makeBag} from './core.mjs';
+import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
+import {validateBattleDraft} from './server-deck-draft.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
 const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
-function draftOk(d,cards,allowed){
- if(!d||!['counts,formCounts,machine,pilot','counts,defenseCount,formCounts,machine,pilot'].includes(Object.keys(d).sort().join(','))||(d.defenseCount!==undefined&&(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10))||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
- try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
-}
+const draftOk=validateBattleDraft;
 const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
