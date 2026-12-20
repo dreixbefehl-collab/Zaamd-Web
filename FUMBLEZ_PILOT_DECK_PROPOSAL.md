@@ -166,3 +166,6 @@ main/feature/fumblez-pilot-deck=e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。候�
 
 ## 緊急復旧：本番Worker配信成功・公開資産直接検査追加
 FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-82ba-637ff77e45e2。Pages50573513679の状況 [{"name":"deploy","status":"completed","conclusion":"success"}]。main変更なし。web/実行環境のDNSから公開新版URL直接取得不可のため、独立した検査専用branch verify/br-deck-live-assets-20261220（937fe36a90b5a5f75db3f7cbf55e6464deafcc31）でGitHub runnerから公開15ファイルの200/完全一致と非公開3ファイルの404を読み取り専用で確認するworkflowを追加。配信やアカウント書込なし。run [{"id":50573999355,"name":"Verify live BattleRoyal deck assets","status":"in_progress","conclusion":null}]。結果確認まで実URL検査完了とは言わない。Android実機未確認。
+
+## ガイド改善（実機指摘・態勢を感覚的に）
+緊急復旧の本番直接検査50573999355成功、ユーザー実機でガイド起動確認。ユーザー指摘：縦は通常攻撃、横は防御DF、逆さは速攻決着SPと感覚的に教える。初回の態勢説明を向き→防御→SPの短い3ページに変更、HP/勝利条件・ドロー・ダイスなども短い順序に分割。練習再開始時に進捗をリセット。戦闘仕様変更なし。実ブラウザのページ送り・表示切れ検査を更新。候補 171d4c59e2cf003c65598c775bdb5a7487f0eb72、main 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4、CI [{"id":50574531023,"name":"BattleRoyal candidate regression","status":"in_progress","conclusion":null}]。全検査後に配信する。未公開。
