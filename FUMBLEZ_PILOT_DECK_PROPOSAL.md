@@ -133,3 +133,6 @@ feature/fumblez-pilot-deck HEAD 10c4bb84e68e778bdddf4b59a056476a04ab2663。既�
 
 ## 開発進捗：初心者ガイドの撃破説明と実画面回帰
 盾2枚の運用は既存仕様維持。deck-guide.mjsで通常攻撃前に撃破が成立した場合、ダイス勝者が攻撃すると誤説明しないよう撃破済み本人の後続能力停止・生存相手の能力処理・通常攻撃省略を説明。分岐3件実JS合格。deck-browser.mjsに実ガイド画面の開始・停止・山札説明・初回機体のみ選択・態勢説明・終了のタップ回帰を追加、構文確認済。実行結果未確認。候補HEAD 00500e3f0c6e3166346033a658c698590b9a58b6。前CI50569573361 [{"name":"mobile-preview","status":"completed","conclusion":"success","failed":[]},{"name":"battle-royal","status":"completed","conclusion":"success","failed":[]},{"name":"worker","status":"completed","conclusion":"success","failed":[]}]。本番未変更、公開禁止。
+
+## 開発進捗：CPUの山札多様化
+ユーザーは盾2を残しINMA/クルの2枠を検討中（未確定、アカウント未変更）。deck-play.mjsのCPU専用山札生成を追加。全17種から同名色違い合計2枚制限・12枚を守って生成、CPUは有料パイロットも利用可、プレイヤーの山札秘匿・設定に依存しない。初心者ガイドはCPU初期デッキを維持。100デッキの合法性・多様性と既存進行を含む241検査合格、INMA1/クル1の試験構成で2〜6人各1戦、489フェイズ完走。CPUのサブ選択戦術・攻撃対象のAIは今回未変更。HEAD c35266fe3435f305e7e47e63585bee14604bf53e。直前CI50569828683 [{"name":"worker","status":"completed","conclusion":"success","active":[]},{"name":"mobile-preview","status":"in_progress","conclusion":null,"active":["Deck preview mobile regression (test-only staged pages)"]},{"name":"battle-royal","status":"completed","conclusion":"success","active":[]}]。新CI/実機未確認、本番未変更、公開禁止。
