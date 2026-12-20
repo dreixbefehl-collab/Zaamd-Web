@@ -122,7 +122,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    const promise=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action===action&&r.request().postDataJSON()?.input.mode===mode);
    await button.tap();const r=await promise;assert.equal(r.status(),200);return r.json();
   };
-  assert.equal(await page.locator('#ring .fighter .art + .who .fighter-profile-icon').count(),2);
+  assert.equal(await page.locator('#ring .fighter > .who .fighter-profile-icon').count(),2);
   assert.ok(await page.locator('#ring .fighter.me .fighter-profile-name').innerText()!=='YOU');
   const paused=await call('cpu','pause',page.locator('#pause'));
   await page.locator('#setup').waitFor({state:'visible'});assert.ok(paused.paused);assert.equal(paused.match.rulesVersion,2);assert.deepEqual(paused.draft.deck,savedDeck);
