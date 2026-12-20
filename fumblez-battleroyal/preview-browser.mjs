@@ -25,6 +25,14 @@ try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/preview.html');
   await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
   await page.waitForFunction(()=>['machineArt','pilotArt'].every(id=>document.getElementById(id).naturalWidth>0));
+  await page.evaluate(()=>{window.nativePickerClicks=0;document.addEventListener('click',e=>{if(e.target.matches('#machine,#pilot'))window.nativePickerClicks++;},true);});
+  for(const k of ['machine','pilot']){
+   assert.ok(await page.locator('#'+k).evaluate(e=>e.hidden&&e.labels.length===0&&getComputedStyle(e).display==='none'),'native select cannot be activated by its image');
+   await page.locator('#'+k+'Art').tap();await page.locator('.br-card-picker[open]').waitFor({state:'visible'});assert.equal(await page.locator('.br-card-picker[open]').count(),1);
+   assert.equal(await page.evaluate(()=>window.nativePickerClicks),0,'no forwarded native select click');
+   assert.ok(await page.locator('.br-card-picker[open] .br-picker-card').count()>0);
+   await page.locator('.br-card-picker').getByRole('button',{name:'閉じる'}).tap();
+  }
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width);
   await fits();
   assert.equal(await page.locator('header .br-bgm-toggle').innerText(),'BGM ON');

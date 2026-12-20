@@ -24,8 +24,11 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
  const selects={},triggers={};let kind=null,chosen=null,scroll=0;
  for(const k of ['machine','pilot']){
   const select=document.getElementById(k),trigger=button('',()=>open(k));selects[k]=select;triggers[k]=trigger;
-  select.classList.add('br-native-select');select.tabIndex=-1;select.setAttribute('aria-hidden','true');trigger.className='br-card-trigger';trigger.id=k+'Picker';trigger.setAttribute('aria-label',k==='machine'?'機体カードを選ぶ':'パイロットカードを選ぶ');
-  select.after(trigger);const img=document.getElementById(k+'Art');img.onclick=()=>{if(!trigger.disabled)open(k);};img.style.cursor='pointer';
+  // A wrapping label forwards image taps to its native select on Android.
+  // Remove that implicit activation, including when a cached older HTML shell is used.
+  const field=select.closest('label');if(field){const group=document.createElement('div');group.className='br-card-field';group.append(...field.childNodes);field.replaceWith(group);}
+  select.classList.add('br-native-select');select.hidden=true;select.tabIndex=-1;select.setAttribute('aria-hidden','true');trigger.className='br-card-trigger';trigger.id=k+'Picker';trigger.setAttribute('aria-label',k==='machine'?'機体カードを選ぶ':'パイロットカードを選ぶ');
+  select.after(trigger);const img=document.getElementById(k+'Art');img.onclick=e=>{e.preventDefault();e.stopPropagation();if(!trigger.disabled)open(k);};img.style.cursor='pointer';
  }
  const get=(k,id)=>k==='machine'?cards.machines.find(c=>c.name===id):cards.pilots.find(c=>c.id===id);
  const label=c=>c.name+(c.grade&&c.grade!=='normal'?' / '+c.grade:'');
@@ -61,7 +64,7 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
   const badge=status(kind,c);if(badge)body.append(el('p',badge+'（カード選択だけではCHIPを消費しません）','br-card-lock'));
   const footer=el('div',null,'br-picker-footer');if(kind==='shop'){const purchased=owned().includes(c.id);const msg=el('p',''),buy=button(purchased?'購入済み':c.chipPrice+' CHIPで交換',async()=>{if(!canExchange()||balance()<c.chipPrice||owned().includes(c.id))return;buy.disabled=true;try{if(await onExchange(c.id)){list();return;}msg.textContent='交換できませんでした。';}finally{buy.disabled=owned().includes(c.id)||!canExchange()||balance()<c.chipPrice;}});buy.disabled=owned().includes(c.id)||!canExchange()||balance()<c.chipPrice;footer.append(button('一覧に戻る',list),buy);dialog.append(body,msg,footer);return;}footer.append(button('一覧に戻る',list),button('このカードを選ぶ',()=>{const s=selects[kind];if(s.disabled){dialog.close();return;}s.value=chosen;s.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();refresh();}));dialog.append(body,footer);
  }
- function open(k){if(selects[k].disabled)return;kind=k;scroll=0;list();dialog.showModal();}
+ function open(k){if(selects[k].disabled||dialog.open)return;kind=k;scroll=0;list();dialog.showModal();}
  dialog.addEventListener('close',()=>{if(kind&&triggers[kind])triggers[kind].focus({preventScroll:true});});
  if(!preview){const shop=button('SHOP｜カード交換',()=>{kind='shop';scroll=0;list();dialog.showModal();});shop.id='openShop';shop.className='guide-launch';document.getElementById('openGuide').after(shop);}refresh();return {refresh};
 }
