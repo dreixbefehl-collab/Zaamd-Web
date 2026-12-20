@@ -48,3 +48,6 @@
 #game .br-deck-remove-row{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;z-index:45;pointer-events:none;animation:br-deck-remove var(--deck-fx-ms) var(--deck-fx-delay) both}
 #game .br-deck-remove-row .br-deck-fx-card{position:relative;flex:0 1 28%;width:28%;transform:none}
 @keyframes br-deck-remove{0%,35%{clip-path:inset(0);opacity:1}90%,100%{clip-path:inset(0 0 100% 0);opacity:0}}
+
+/* Practice lesson must remain above full-screen selection and allow Next. */
+body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=true]{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;z-index:110;min-height:65px;max-height:35dvh;overflow:auto}
