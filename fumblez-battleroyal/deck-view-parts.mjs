@@ -1,17 +1,18 @@
 // Deck-specific presentation primitives. The controller owns choice validation.
+function inmaCounter(player,card){const top=[...(player.deck?.main&&!player.spUsed?[player.deck.main]:[]),...(player.deck?.subs??[]).slice(0,2)].find(c=>c.pilot==='inma');return card.key===top?.key?Math.min(6,player.pilotCounters?.[card.key]??0):null;}
 export function stackModel(player){
  const d=player.deck,subs=d?.subs??[],main=d?.main;
- return {remaining:d?.remaining??0,reserveCount:Math.max(0,subs.length-2),cards:[...(main?[{...main,role:'main',spent:!!player.spUsed}]:[]),...subs.slice(0,2).map((c,i)=>({...c,role:'sub',order:i+1}))].map(c=>({...c,count:c.pilot==='inma'?(player.pilotCounters?.[c.key]??0):null}))};
+ return {remaining:d?.remaining??0,reserveCount:Math.max(0,subs.length-2),cards:[...(main?[{...main,role:'main',spent:!!player.spUsed}]:[]),...subs.slice(0,2).map((c,i)=>({...c,role:'sub',order:i+1}))].map(c=>({...c,count:inmaCounter(player,c)}))};
 }
 export function choiceModel(snapshot,playerId){
  const w=snapshot.window;if(!w||!playerId)return null;
  if(w.kind==='attack-target'&&w.options?.attack&&!Object.hasOwn(w.submitted??{},'attack')){
   const target=snapshot.players[w.target];if(!target)return null;
-  return {kind:'attack',id:w.id,actor:w.target,items:w.options.attack.flatMap(key=>key==='machine'?[{key,kind:'machine',player:target}]:target.deck.subs.slice(0,2).filter(c=>c.key===key).map(c=>({...c,kind:'pilot',count:c.pilot==='inma'?(target.pilotCounters?.[c.key]??0):null})))};
+  return {kind:'attack',id:w.id,actor:w.target,items:w.options.attack.flatMap(key=>key==='machine'?[{key,kind:'machine',player:target}]:target.deck.subs.slice(0,2).filter(c=>c.key===key).map(c=>({...c,kind:'pilot',count:inmaCounter(target,c)})))};
  }
  if(['standby-turn','standby-target'].includes(w.kind)&&w.options?.subs&&!Object.hasOwn(w.submitted??{},'subs')){
   const player=snapshot.players[playerId];if(!player)return null;
-  return {kind:'subs',id:w.id,actor:playerId,items:player.deck.subs.filter(c=>w.options.subs.includes(c.key)).map(c=>({...c,kind:'pilot',count:c.pilot==='inma'?(player.pilotCounters?.[c.key]??0):null}))};
+  return {kind:'subs',id:w.id,actor:playerId,items:player.deck.subs.filter(c=>w.options.subs.includes(c.key)).map(c=>({...c,kind:'pilot',count:inmaCounter(player,c)}))};
  }
  return null;
 }
