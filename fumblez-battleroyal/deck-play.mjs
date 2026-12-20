@@ -92,7 +92,7 @@ export function cpuAttackTarget(b,id,enemy,cards){
  default:return 30;
  }};
  const threshold=b.ring.length===2?175:220;
- for(const sub of q.deck.subs){
+ for(const sub of q.deck.subs.slice(0,2)){
   const name=pilotName(cards,sub.pilot),matches=visible.filter(c=>pilotName(cards,c.pilot)===name);
   const main=matches.some(c=>c.key==='main');
   const value=matches.reduce((sum,c)=>sum+danger(c),0)+(main?100:0);
@@ -214,7 +214,7 @@ export function createMatch(entries,cards,now,rng=Math.random,{opening=false,pra
 }
 export function choose(g,id,windowId,field,value,now){
  const w=g.window,p=g.battle.players[id],options=w?.options[id]?.[field];
- const valid=field==='subs'?value===null||(Array.isArray(value)&&value.length===2&&new Set(value).size===2&&value.every(k=>options?.includes(k))):options?.includes(value);
+ const valid=field==='attack'?options?.includes(value)&&attackOptions(g.battle).some(c=>(c.kind==='machine'?'machine':c.key)===value):field==='subs'?value===null||(Array.isArray(value)&&value.length===2&&new Set(value).size===2&&value.every(k=>options?.includes(k))):options?.includes(value);
  if(!w||w.id!==windowId||!p||p.cpu||!options||now<w.openedAt+(w.attentionMs??0)||now>=w.deadline||!valid||Object.hasOwn(w.inputs[id]??{},field))throw Error('invalid_selection');
  w.inputs[id]={...w.inputs[id],[field]:copyPlay(value)};
  if(Object.entries(w.options).every(([actor,fields])=>g.battle.players[actor].cpu||Object.keys(fields).every(k=>Object.hasOwn(w.inputs[actor]??{},k))))w.deadline=now;
@@ -242,7 +242,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='opening'){openTurn(g,now,rng);return true;}
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
  if(kind==='draw-target'){openAttackTarget(g,now,rng);return true;}
- if(kind==='attack-target'){commitAttack(g,choice(g,b.turn,'attack',rng),now,rng);return true;}
+ if(kind==='attack-target'){const key=choice(g,b.turn,'attack',rng);commitAttack(g,attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key)?key:'machine',now,rng);return true;}
  if(kind==='lock-on'){openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='standby-turn'||kind==='standby-target'){const id=kind==='standby-turn'?b.turn:g.target;g.battle=chooseSubPilots(b,id,choice(g,id,'subs',rng));if(kind==='standby-turn')openStandbyTarget(g,now,rng);else openCombatForms(g,now,rng);return true;}
  if(['form','form-turn','form-target'].includes(kind)){
@@ -312,7 +312,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
