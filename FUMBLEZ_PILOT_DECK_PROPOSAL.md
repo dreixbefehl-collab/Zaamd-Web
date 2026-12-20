@@ -163,3 +163,6 @@ main/feature/fumblez-pilot-deck=e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。候�
 
 ## 緊急復旧：修正版main反映済み
 候補CI50573166795全3job成功。実Worker経由全公開資産・新版デッキ保存・対人・観戦のブラウザ検査も成功。main e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421から5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4へ期待SHA付き非force fast-forward成功、再取得一致。変更3ファイル。配信run [{"id":50573513795,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":50573513679,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50573513724,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50573166795,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。本番配信/認証/新規ファイルURLの実応答は未確認、完了を断定しない。再push不要。
+
+## 緊急復旧：本番Worker配信成功・公開資産直接検査追加
+FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-82ba-637ff77e45e2。Pages50573513679の状況 [{"name":"deploy","status":"completed","conclusion":"success"}]。main変更なし。web/実行環境のDNSから公開新版URL直接取得不可のため、独立した検査専用branch verify/br-deck-live-assets-20261220（937fe36a90b5a5f75db3f7cbf55e6464deafcc31）でGitHub runnerから公開15ファイルの200/完全一致と非公開3ファイルの404を読み取り専用で確認するworkflowを追加。配信やアカウント書込なし。run [{"id":50573999355,"name":"Verify live BattleRoyal deck assets","status":"in_progress","conclusion":null}]。結果確認まで実URL検査完了とは言わない。Android実機未確認。
