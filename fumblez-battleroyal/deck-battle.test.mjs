@@ -46,3 +46,6 @@ function inmaChecks(e,cards,check,throws){
  check(['main','sub-0','sub-1'].every(k=>u.players.a.pilotCounters[k]===0),'consume on successful pilot attack');
 }
 test('INMA per-card counters, reserve reset and same-roll attack bonus',()=>inmaChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg),(fn,msg)=>assert.throws(fn,undefined,msg)));
+
+function emperorChecks(e,cards,check){const machine=cards.machines[0].name;function setup(choice){let s=e.newBattle([{id:'a',machine,pilot:'emperor'},{id:'b',machine,pilot:'bull'}],cards,()=>0.9999);s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');s=e.chooseAttackTarget(s,choice);s.players.a.hp-=150;s=e.declareStance(s,'a','attack');return e.declareStance(s,'b','attack');}let s=setup({kind:'pilot',key:'sub-0'});const before=s.players.a.hp;s=e.beginStanceDuel(s,'b',[2,3],[2],cards);check(s.events.some(x=>x.kind==='pilot-attack'),'pilot attack succeeded');check(s.players.a.hp===before&&!s.events.some(x=>x.kind==='heal'&&x.id==='a'),'pilot removal alone does not heal emperor');let t=setup({kind:'machine'});const hp=t.players.a.hp;t=e.beginStanceDuel(t,'b',[2,3],[2],cards);check(t.players.a.hp===hp+50,'machine damage heals emperor');}
+test('Emperor recovery requires machine HP damage',()=>emperorChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
