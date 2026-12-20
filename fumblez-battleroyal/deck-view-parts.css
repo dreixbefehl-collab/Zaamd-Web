@@ -43,9 +43,9 @@
 @keyframes br-deck-lock-aim{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.55)}42%,62%{transform:translate(calc(-50% + var(--to-x)),calc(-50% + var(--to-y))) scale(.55)}72%{transform:translate(-50%,-50%) scale(1.12);border-width:3px;box-shadow:0 0 12px #63ff9f}78%{transform:translate(-50%,-50%) scale(.95);border:4px solid #effff5;box-shadow:0 0 25px white}88%,100%{transform:translate(-50%,-50%) scale(1);border:3px solid #54f995;box-shadow:0 0 12px #54f995}}
 #game .br-deck-strike-card{animation:br-deck-strike var(--deck-fx-ms) var(--deck-fx-delay) both;z-index:18}
 @keyframes br-deck-strike{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.4)}12%,100%{transform:translate(-50%,-50%) scale(1)}}
-#game .br-deck-remove-row{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;z-index:45;pointer-events:none;animation:br-deck-remove var(--deck-fx-ms) var(--deck-fx-delay) both}
-#game .br-deck-remove-row .br-deck-fx-card{position:relative;flex:0 1 28%;width:28%;transform:none}
-@keyframes br-deck-remove{0%,35%{clip-path:inset(0);opacity:1}90%,100%{clip-path:inset(0 0 100% 0);opacity:0}}
+#game .br-deck-remove-row{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;z-index:45;pointer-events:none}
+#game .br-deck-remove-row .br-deck-fx-card{position:relative;flex:0 1 28%;width:28%;transform:none;animation:br-deck-remove var(--deck-fx-ms) var(--deck-fx-delay) linear both}
+@keyframes br-deck-remove{0%,30%{clip-path:inset(0 0 0 0)}95%,100%{clip-path:inset(0 0 100% 0)}}
 
 /* Practice lesson must remain above full-screen selection and allow Next. */
 body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=true]{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;z-index:110;min-height:65px;max-height:35dvh;overflow:auto}
@@ -98,3 +98,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .stance-showcase .form-announcement .br-df-showcase-value{position:relative;inset:auto;transform:none;background:none;z-index:auto;line-height:1.1}
 #game .stance-showcase .form-announcement .br-sp-transform-value,
 #game .stance-showcase .form-announcement .br-df-showcase-value{font-size:clamp(16px,5vw,26px)}
+
+/* Keep the DF card's existing centered position throughout the impact shake. */
+#game #ring[data-size] .fighter.br-attack-impact.impact-hit .art.br-machine-sideways>img:first-child{animation-name:br-deck-df-impact-shake}
+@keyframes br-deck-df-impact-shake{0%,100%{translate:-50% -50%}25%{translate:calc(-50% + 4px) -50%;filter:brightness(1.6)}50%{translate:calc(-50% - 4px) -50%}75%{translate:calc(-50% + 2px) -50%}}
