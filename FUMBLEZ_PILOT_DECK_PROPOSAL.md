@@ -178,3 +178,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 攻撃演出の共通化（ユーザー訂正）
 機体同士だけでなくパイロットにも旧版と同じ攻撃演出を適用することが必須。別レンダラを撤回、旧showAttackFxの演出部分（ring.dataset.attackStyle以降）を文字列完全一致のまま共通化し、攻撃先の座標と被弾対象だけを差し替える。中央に出るパイロットが攻撃エフェクトより前面にあったためz-indexを11（エフェクト12）に修正、旧被弾揺れをパイロットにも適用。機体HP変動演出をサブ排除に誤適用しない。攻撃時間・SE・戦闘仕様不変。最新候補 298ddcc018651ac910bb28a39549ca71cc296582 CI [{"id":50576173869,"status":"queued","conclusion":null}]。main 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4、未公開。全検査後に配信。
+
+## サブパイロットの扇形配置・発動時最前面
+ユーザー明示指示：2枚のサブを斜め扇形、人数が増えたら少し縮小可、発動したカードは毎回一番上。左右16度、メイン手前、発動したカードのみ中央で正立・最前面、旧浮上時間を維持、5/6人のみ僅かに縮小。機体の攻撃演出・SE・ルール変更なし。実ブラウザで左右角度と3枚それぞれの最前面を検査追加。最新候補 6616a269651504126b34cb86896fd936c7fdfc92 CI [{"id":50576501765,"status":"in_progress","conclusion":null}]、main 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4。前候補CI50576173869 [{"name":"mobile-preview","status":"completed","conclusion":"success"},{"name":"battle-royal","status":"completed","conclusion":"success"},{"name":"worker","status":"completed","conclusion":"success"}]。未公開。最新候補全検査後のみ非force反映、公開実URL確認。
