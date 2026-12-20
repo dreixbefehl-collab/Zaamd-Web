@@ -130,3 +130,6 @@ feature/fumblez-pilot-deck HEAD 10c4bb84e68e778bdddf4b59a056476a04ab2663。既�
 
 ## 開発進捗：盾2・クル2の両候補で再回帰
 ユーザーは通常ブルをメインにオース2/INMA2/盾2またはクル2/ギル2/皇帝2/アーキン1/ファン1を検討中。確定デッキではなく実アカウント未変更。versioned-deck-integration.test.mjsを両構成対応に更新し、実JSで各2〜6人戦1回、合計10試合・1944フェイズ完走、60検査合格。双方2勝/5戦（将を仮使用・自動選択・同じ乱数系列の少数試行であり優劣判断不可）。旧版互換・観戦秘匿も再検証。HEAD 3b0c406a30a9f793ce32065398c4d9e2baefc371。直前CI50569347553 [{"name":"mobile-preview","status":"in_progress","conclusion":null,"failed":[]},{"name":"battle-royal","status":"completed","conclusion":"success","failed":[]},{"name":"worker","status":"completed","conclusion":"success","failed":[]}]。最新コミットCI未確認、実機未確認。本番未変更、公開禁止。
+
+## 開発進捗：初心者ガイドの撃破説明と実画面回帰
+盾2枚の運用は既存仕様維持。deck-guide.mjsで通常攻撃前に撃破が成立した場合、ダイス勝者が攻撃すると誤説明しないよう撃破済み本人の後続能力停止・生存相手の能力処理・通常攻撃省略を説明。分岐3件実JS合格。deck-browser.mjsに実ガイド画面の開始・停止・山札説明・初回機体のみ選択・態勢説明・終了のタップ回帰を追加、構文確認済。実行結果未確認。候補HEAD 00500e3f0c6e3166346033a658c698590b9a58b6。前CI50569573361 [{"name":"mobile-preview","status":"completed","conclusion":"success","failed":[]},{"name":"battle-royal","status":"completed","conclusion":"success","failed":[]},{"name":"worker","status":"completed","conclusion":"success","failed":[]}]。本番未変更、公開禁止。
