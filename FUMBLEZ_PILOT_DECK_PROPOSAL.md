@@ -154,3 +154,6 @@ HEAD e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421 のCI50570990760 [{"name":"mobile-
 
 ## 本番反映開始：全3部門合格
 候補CI50570990760のbattle-royal/worker/mobile-preview全成功を直接確認。main a37c4c16a3292c009865ecc31ec13ea94d6ee723→e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421を期待SHA付き非force fast-forwardで更新成功、再取得一致。42差分はBRと候補CIのみ。FRIEND配信50571376000、Pages配信50571376054を確認。現在のjob状態 [[{"name":"deploy","status":"in_progress","conclusion":null}],[{"name":"deploy","status":"in_progress","conclusion":null}]]。配信完了・account-smokeを確認するまで公開完了と言わない。再push不要。Android実機未確認。
+
+## 本番配信完了・次回アップデート候補
+main/feature/fumblez-pilot-deck=e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。候補CI50570990760全3job成功、FRIEND50571376000 deploy/account-smokeともsuccess、Pages50571376054 deploy successを直接確認。本番配信完了、追加push不要。Android実機でのプレイは未確認。旧進行中対戦は終了後の次戦で新デッキに移行、記録・CHIP維持。ユーザーは次回候補のSNS共有用デッキ画像（機体1、メイン1、サブ12、プレイヤー名を一枚にまとめて端末保存）に賛同。今回は未実装、公開直後の実プレイを優先し別の変更として扱う。
