@@ -139,7 +139,7 @@ try{
   const geometry=await player.evaluate(f=>{
    const m=f.querySelector('.art>img'),p=f.querySelector('.br-deck-stack'),a=f.querySelector('.art'),d=f.querySelector('.br-deck-count');
    const r=m.getBoundingClientRect(),s=p.getBoundingClientRect(),ar=a.getBoundingClientRect(),dr=d.getBoundingClientRect();
-   return {machineZ:+getComputedStyle(m).zIndex,pilotZ:+getComputedStyle(p).zIndex,distinct:Math.abs(r.left+r.width/2-s.left-s.width/2)>4,pileBelow:dr.top>=ar.bottom-1};
+   return {machineZ:+getComputedStyle(m).zIndex,pilotZ:+getComputedStyle(p).zIndex,distinct:r.right<=s.left+1||s.right<=r.left+1,pileBelow:dr.top>=ar.bottom-1};
   });
   assert.ok(geometry.machineZ>geometry.pilotZ&&geometry.distinct&&geometry.pileBelow,JSON.stringify(geometry));
   await page.locator('#pause').tap();
