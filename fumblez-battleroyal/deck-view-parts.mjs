@@ -33,7 +33,7 @@ export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
  }
  wrap.append(slot);return wrap;
 }
-export function deckCountNode(player,backNode){const n=node('span',null,'br-deck-count');n.append(backNode(),node('b',String(player.deck?.remaining??0)));n.setAttribute('aria-label','山札 残り'+(player.deck?.remaining??0)+'枚');return n;}
+export function deckPileNode(backNode){const n=node('span',null,'br-deck-count');n.append(backNode(),node('b','山札'));n.setAttribute('aria-label','山札');return n;}
 export function createDeckChoiceView({host,playerId,artNode,onChoose,clock=()=>Date.now()}){
  let current=null,picks=[],sent=false;
  function clear(){host.querySelector('.br-deck-choice-screen')?.remove();current=null;picks=[];sent=false;}
