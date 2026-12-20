@@ -1,0 +1,26 @@
+name: Verify live BattleRoyal deck assets
+on:
+  push:
+    branches: [verify/br-deck-live-assets-20261220]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only verification of production assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://zaamd-friend.zaamd-support.workers.dev/battleroyal
+          for f in online.html online.mjs deck-rules.html deck-practice.html deck-editor.css deck-view-parts.css deck-editor.mjs pilot-deck.mjs deck-battle.mjs deck-play.mjs deck-battle-view.mjs deck-view-parts.mjs deck-visuals.mjs deck-practice.mjs deck-guide.mjs; do
+            curl --fail --silent --show-error --retry 2 --max-time 10 "$base/$f" -o /tmp/br-live-check
+            cmp "/tmp/br-live-check" "fumblez-battleroyal/$f"
+            echo "LIVE 200 exact bytes: $f"
+          done
+          for f in api.mjs deck-battle.test.mjs preview.html; do
+            test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$base/$f")" = 404
+            echo "LIVE 404 expected: $f"
+          done
