@@ -9,7 +9,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  switch(w.kind){
  case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロットだ。','相手のHPを0にすれば撃破だ。'+(n===2?'相手を撃破すれば勝利だ。':'先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインパイロットの後ろに重なるカードがサブパイロットだ。','メインパイロットとサブパイロットの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
- case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')&&!w.options.attack.includes('machine')?lesson('pilot-target','今度は相手の表に出ているサブパイロットを攻撃しよう。カードを1枚選ぼう。'):!introAttackDone?lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。'):null):null;
+ case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','今度は試しに相手のサブパイロットを攻撃してみよう。'):!introAttackDone?lesson('machine-target','相手の機体と表に出ているサブパイロットを攻撃できる。まずは機体同士の戦闘を試してみよう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブパイロットが3枚以上になった。能力を使う2枚を選ぼう。','メインパイロットの次に、選んだ順にサブパイロットの能力が発動する。残りのサブパイロットは控えだ。控えは直接攻撃されない。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
@@ -63,6 +63,6 @@ export function guideReady(w,stage,now){
  return true;
 }
 
-// Only practice choices are restricted: first learn machine combat, then try a sub attack.
-export function lessonAttackOptions(options,progress){if(!Array.isArray(options)||!options.includes('machine'))return options;if(!progress.machineDone)return ['machine'];if(!progress.pilotAttempted&&options.some(x=>x!=='machine'))return options.filter(x=>x!=='machine');return options;}
+// Practice uses exactly the same legal attack choices as normal matches.
+export function lessonAttackOptions(options){return options;}
 export function nextLessonProgress(progress,events){const p={...progress};if(events.some(e=>e.kind==='attack-result'))p.machineDone=true;if(events.some(e=>e.kind==='pilot-attack'))p.pilotAttempted=true;return p;}
