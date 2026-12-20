@@ -196,3 +196,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 攻撃演出の再判断用プレビュー
 ユーザー希望：変更した攻撃演出をすべて見てから再判断。通常戦の演出・ルール・報酬は変更せず、練習ページの明示的な `?attack-review=1` だけ比較モード。変更直後5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4と現在8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6のshowAttackFx全文を名前のみ変更して比較用に使用、旧パイロットz18と現在z11・被弾揺れの差、実カードとSE。全11機体/形態×3ダイス×2攻撃先を選択/連続再生、停止可能。比較用盤面であり完全な対戦再現ではない。控え攻撃制限CI50577896560は旧仕様のdeck-view-parts.test期待値だけ失敗し修正済み。最新候補 03da8669bc2b2703892b23a78d63b9f7ae4bfb57 CI [{"id":50578876337,"status":"queued","conclusion":null}]。未公開。合格・本番配信後の比較URLは既存練習ページhttps://zaamd-friend.zaamd-support.workers.dev/battleroyal/deck-practice.html?attack-review=1。実URL確認までは未公開と明示。
+
+## ユーザー最終指定：攻撃演出とガイド、選択取消
+比較ページは不要との指示で完全撤去（練習の通常動作維持）。ユーザーが一度改悪と呼んだデッキ導入時5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4のshowAttackFxを全文完全一致で採用、サブ攻撃のz18も当時の値。扇形・機体非重複・山札・発動カード最前面・控え非表示/攻撃不可は維持。STANDBYの1枚目を再タップで解除、2枚目確定は従来通り。ガイドはユーザー例文そのまま「通常の攻撃モードは縦。防御態勢のDFモードは横。速攻決着のSPモードは逆さ。」から説明、DF/SPの意図を簡潔に説明し裏向き制限は別ページ。ダイス判定はユーザー訂正につき変更なし。最新候補 21311dd1f9eefe3077f7e8e96e31f522d82aeaa5 CI [{"id":50579598821,"status":"queued","conclusion":null}]。main 8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6。未公開、最新候補合格後に配信。比較ページの開発を再開しない。
