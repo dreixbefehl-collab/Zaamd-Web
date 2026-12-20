@@ -37,8 +37,9 @@ try{
   await page.locator('#game').waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelectorAll('#ring .br-deck-stack').length===2);
   await page.waitForFunction(()=>[...document.querySelectorAll('#ring img')].every(i=>i.complete&&i.naturalWidth>0));
-  assert.equal(await page.locator('#ring .fighter > .br-deck-count').count(),2);
-  assert.ok(await page.locator('#ring .fighter').evaluateAll(fs=>fs.every(f=>{const a=f.querySelector('.art').getBoundingClientRect(),d=f.querySelector('.br-deck-count').getBoundingClientRect();return d.top>=a.bottom-1&&d.width>0&&d.height>0;})),'draw pile below card area');
+  assert.equal(await page.locator('#ring .br-deck-count').count(),1);
+  assert.equal(await page.locator('#ring > .br-deck-count').count(),1);
+  assert.ok(await page.locator('#ring').evaluate(r=>{const d=r.querySelector(':scope > .br-deck-count').getBoundingClientRect();return d.width>0&&d.height>0&&[...r.querySelectorAll('.fighter')].every(f=>d.top>=f.getBoundingClientRect().bottom-1); }),'one draw pile below all fighter areas');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.waitForFunction(()=>document.querySelector('#game')?.dataset.phase==='draw-turn',{},{timeout:30000});
   await page.locator('#ring .br-deck-draw').waitFor({state:'visible'});
@@ -143,7 +144,7 @@ try{
   const player=page.locator('#ring .fighter.me');
   await page.waitForFunction(()=>document.querySelector('#ring .fighter.me .art.br-machine-sideways'),{},{timeout:30000});
   const geometry=await player.evaluate(f=>{
-   const m=f.querySelector('.art>img'),p=f.querySelector('.br-deck-stack'),a=f.querySelector('.art'),d=f.querySelector('.br-deck-count');
+   const m=f.querySelector('.art>img'),p=f.querySelector('.br-deck-stack'),a=f.querySelector('.art'),d=f.parentElement.querySelector(':scope > .br-deck-count');
    const r=m.getBoundingClientRect(),s=p.getBoundingClientRect(),ar=a.getBoundingClientRect(),dr=d.getBoundingClientRect();
    return {machineZ:+getComputedStyle(m).zIndex,pilotZ:+getComputedStyle(p).zIndex,distinct:r.right<=s.left+1||s.right<=r.left+1,pileBelow:dr.top>=ar.bottom-1};
   });
