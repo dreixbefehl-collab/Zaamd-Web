@@ -130,7 +130,8 @@ try{
   await visibleCopy(/能力は君の機体を助ける/);await next.tap();
   await page.waitForFunction(()=>document.querySelector('.br-deck-choice-screen')&& !document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
   await visibleCopy(/機体同士/);
-  assert.equal(await page.locator('.br-deck-choice-screen .br-deck-choice-card').count(),1);
+  assert.equal(await page.locator('.br-deck-choice-screen .br-deck-choice-card').count(),2);
+  assert.equal(await page.locator('.br-deck-choice-screen [data-key="sub-0"]').count(),1);
   assert.equal(await page.locator('.br-deck-choice-screen [data-key="machine"]').count(),1);
   await next.tap();
   await page.locator('.br-deck-choice-screen [data-key="machine"]').tap();
