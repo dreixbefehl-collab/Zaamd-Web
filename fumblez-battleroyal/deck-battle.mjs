@@ -79,13 +79,13 @@ function attackActivations(s,attacker,defender,faces,order){
   if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot,{bonus:50,bonusKind:'df'});
  }
 }
-function heal(s,id,n,reason){const p=s.players[id],amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
-function harm(s,id,n,reason){const p=s.players[id],amount=Math.max(0,n);if(amount){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason});}}
+function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
+function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
 // Legacy damage-triggered healing is per successful opponent damage event,
 // not once per roll. Self damage and zero damage never trigger recovery.
 function dealOpponentDamage(s,from,to,amount,reason,order){
  if(amount<=0||s.players[to].hp<=0)return;
- harm(s,to,amount,reason);
+ harm(s,to,amount,reason,from);
  if(s.players[from].hp>0)for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');}
 }
 function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;}
@@ -103,11 +103,31 @@ function settle(s,a,b){
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
- if(defeated.length===2&&s.ring.length>2){for(const id of defeated){s.scores[id]=Math.max(0,s.scores[id]-1);revive(s.players[id]);}s.events.push({kind:'double-ko',ids:defeated});stepTurn(s);return s;}
- const victim=defeated[0],killer=victim===a?b:a,result=recordKnockout(s.ring,s.scores,killer,victim);
- s.scores=result.scores;s.winner=result.winner;s.events.push({kind:'ko',killer,victim});
+ const kills=s.events.filter(e=>e.kind==='damage'&&e.lethal&&defeated.includes(e.id));
+ const simultaneous=kills.length===2&&kills.every(e=>e.simultaneous);
+ if(s.ring.length===2){
+  // A true simultaneous common fumble retains the TP-loss tie breaker.
+  // Otherwise the first lethal effect decides the one-point match.
+  const victim=simultaneous?a:kills[0]?.id??defeated[0],killer=victim===a?b:a;
+  const result=recordKnockout(s.ring,s.scores,killer,victim);s.scores=result.scores;s.winner=result.winner;
+  s.events.push({kind:'ko',killer,victim});
+  if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:!simultaneous});
+  s.phase='finished';s.pending=null;return s;
+ }
+ if(simultaneous){for(const id of defeated)s.scores[id]=Math.max(0,s.scores[id]-1);s.events.push({kind:'double-ko',ids:defeated});}
+ else {
+  for(const kill of kills){const victim=kill.id,killer=kill.credit;
+   const changes=[];
+   if(killer&&killer!==victim){s.scores[killer]=(s.scores[killer]??0)+1;changes.push({id:killer,delta:1});}
+   const previous=s.scores[victim]??0;s.scores[victim]=Math.max(0,previous-1);if(previous>0)changes.push({id:victim,delta:-1});
+   s.events.push({kind:'ko',killer,victim,changes});
+  }
+  if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:true});
+ }
+ // Finish all already-triggered effects and score changes before checking 3 points.
+ s.winner=s.ring.find(id=>s.scores[id]>=3)??null;
  if(s.winner){s.phase='finished';s.pending=null;return s;}
- revive(s.players[victim]);stepTurn(s);return s;
+ for(const id of defeated)revive(s.players[id]);stepTurn(s);return s;
 }
 export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null){
  if(state.phase!=='ready'||target===state.turn||!state.ring.includes(target))throw Error('wrong_phase');
@@ -118,15 +138,18 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
- for(const id of ids){const damage=fumbleDoubleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self');else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
+ const commonDamage=Object.fromEntries(ids.map(id=>[id,pilotIds(s,id).includes('oath')?0:fumbleDoubleDamage(converted.faces[id])]));
+ const commonDouble=ids.every(id=>commonDamage[id]>=s.players[id].hp);
+ for(const id of ids){const other=id===a?b:a,damage=fumbleDoubleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
  for(const {user:id,other,owner,pilot,cardKey} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey};
   if(pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
-  if(pilot==='jake'||pilot==='oath'){const n=50*faceCount(own,pilot==='jake'?1:6);if(n>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
-  if(pilot==='kul-master'){const n=kulSelfDamage(own);if(n>0)pilotActivation(s,slot);harm(s,id,n,'normal-self');}
+  if(pilot==='jake'||pilot==='oath'){const n=50*faceCount(own,pilot==='jake'?1:6);if(n>0&&p.hp>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
   const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50,'normal-pilot',order);}
+  // Kul card order: opponent damage, damage-triggered healing, finally self damage.
+  if(pilot==='kul-master'){const n=kulSelfDamage(own);if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
  }
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  // Equal dice counts and sums are a tie followed by a reroll.
@@ -152,7 +175,7 @@ export function finishDuel(state,extra){
  const s=battleClone(state),{a,b,attacker,defender,attack,defense,required}=s.pending,impact=candidateImpact(attack,defense,extra,required);
  s.events.push({kind:'extra-roll',id:attacker,faces:[...extra],attack,defense,...impact});
  if(impact.damage>0){dealOpponentDamage(s,attacker,defender,impact.damage,'attack',pilotOrder(s,a,b));spendInma(s,attacker);}
- if(impact.reflection>0)harm(s,attacker,impact.reflection,'reflection');
+ if(impact.reflection>0)harm(s,attacker,impact.reflection,'reflection',defender);
  return settle(s,a,b);
 }
 
