@@ -49,7 +49,7 @@ function optionTable(g,kind){
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
-export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=1500, LOCK_ON_MS=4000, STANDBY_MS=8000;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, LOCK_ON_MS=3500, STANDBY_MS=8000;
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=2000, RESULT_IMPACT_MS=1500;
