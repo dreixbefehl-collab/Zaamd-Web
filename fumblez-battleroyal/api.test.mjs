@@ -544,3 +544,25 @@ test('deck spectator remaps lethal credit and ordered score changes',async()=>{
  assert.deepEqual(ko.changes,[{id:'seat-1',delta:1},{id:'seat-2',delta:-1}]);
  assert.equal(self.killer,null);assert.deepEqual(self.changes,[{id:'seat-1',delta:-1}]);
 });
+
+test('old CPU run preserves active battle and migrates at rewarded next boundary',async()=>{
+ const {call,tx}=fixture();
+ const ids=['oath','oath','shield','shield','gil','gil','emperor','emperor','arkin','fan','bull','jake'];
+ assert.equal((await call('a','shop',{mode:'deck-save',deck:ids})).status,200);
+ const started=await call('a','cpu',{mode:'start',draft},100);
+ assert.equal(started.body.match.rulesVersion,1);
+ assert.equal((await call('a','cpu',{mode:'read'},100)).body.match.rulesVersion,1);
+ assert.equal((await call('a','cpu',{mode:'next',matchId:started.body.matchId},101)).status,409);
+ const key=cpuRunKey('a'),r=await tx.get(key);
+ assert.equal(r.draft.deck,undefined);
+ // Settled match fixture, not a second reward grant.
+ r.match.state.battle.winner='a';r.match.state.window=null;r.match.finishedAt=200;
+ r.match.reward={chips:2};r.run={...r.run,size:3,wins:1};r.last={id:r.match.id,won:true,chips:2};
+ await tx.put(key,r);
+ const next=await call('a','cpu',{mode:'next',matchId:started.body.matchId},201);
+ assert.equal(next.status,200);assert.equal(next.body.match.rulesVersion,2);
+ assert.equal(next.body.run.wins,1);assert.equal(next.body.match.ring.length,3);
+ assert.deepEqual(next.body.draft.deck,ids);assert.equal(next.body.draft.machine,draft.machine);assert.equal(next.body.draft.pilot,draft.pilot);
+ assert.equal((await tx.get('players'))[0].chips,100);
+ assert.equal((await call('a','cpu',{mode:'next',matchId:started.body.matchId},202)).status,409);
+});
