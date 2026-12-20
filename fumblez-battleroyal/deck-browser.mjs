@@ -82,6 +82,34 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.deckTest.picked.at(-1)),{id:3,field:'subs',value:null});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
+  // Real guide page: opening pause, draw lesson, machine-only first target.
+  await page.goto('http://127.0.0.1:'+server.address().port+'/deck-practice.html');
+  await page.locator('#practiceCards .practice-pick').first().tap();
+  const fastest=await page.evaluate(async()=>{const c=await fetch('./cards.json').then(r=>r.json());return c.machines.slice().sort((a,b)=>b.sp-a.sp)[0].name;});
+  await page.locator('.br-picker-card[data-card-id="'+fastest+'"]').tap();
+  await page.locator('#practiceCards .practice-pick').nth(1).tap();
+  await page.locator('.br-picker-card[data-card-id="bull"]').tap();
+  await page.locator('#practiceStart').tap();
+  const next=page.locator('#practiceContinue');
+  await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
+  assert.match(await page.locator('#practiceGuideText').innerText(),/メインパイロット/);
+  assert.equal(await page.locator('#ring').getAttribute('inert'),'');
+  await next.tap();
+  await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
+  assert.match(await page.locator('#practiceGuideText').innerText(),/12枚の山札/);
+  await next.tap();
+  await page.waitForFunction(()=>document.querySelector('.br-deck-choice-screen')&& !document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
+  assert.match(await page.locator('#practiceGuideText').innerText(),/機体同士/);
+  assert.equal(await page.locator('.br-deck-choice-screen .br-deck-choice-card').count(),1);
+  assert.equal(await page.locator('.br-deck-choice-screen [data-key="machine"]').count(),1);
+  await next.tap();
+  await page.locator('.br-deck-choice-screen [data-key="machine"]').tap();
+  await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
+  assert.match(await page.locator('#practiceGuideText').innerText(),/態勢を選ぼう/);
+  await next.tap();
+  await page.locator('#pause').tap();
+  assert.equal(await page.locator('#practiceIntro').isVisible(),true);
+  assert.deepEqual(errors,[]);
   await ctx.close();console.log('Deck preview '+viewport.width+'x'+viewport.height+': editor, save, reload, stack, draw, resume pass');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
