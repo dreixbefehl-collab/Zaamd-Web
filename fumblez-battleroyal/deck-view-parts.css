@@ -76,19 +76,12 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .br-deck-reserve{bottom:0;height:14px;z-index:5;width:auto;left:0;right:auto;pointer-events:none}
 #game #ring[data-size="5"] .br-deck-stack,#game #ring[data-size="6"] .br-deck-stack{--fan-width:min(58cqw,46cqh);--fan-height:min(68cqh,83cqw)}
 @media(prefers-reduced-motion:reduce){#game .br-deck-stack-card.pilot-activated>img{animation:none}}
-/* New visible draw pile beneath the pair, independent of the player name. */
-#game .fighter>.br-deck-count{display:flex;justify-self:center;align-self:center;justify-content:center;gap:4px;min-height:18px;font-size:12px;line-height:1;pointer-events:none}
-#game .fighter>.br-deck-count img{width:16px;height:22px;object-fit:contain;box-shadow:2px 2px #777,4px 3px #302d38}
-@media(orientation:portrait),(orientation:landscape) and (max-height:560px){
- #game .fighter:has(>.br-deck-count){grid-template-rows:minmax(0,1fr) 24px 12px 20px}
- #game .fighter>.br-deck-count{grid-area:2/1/3/3}
- #game .fighter:has(>.br-deck-count) .who{grid-area:3/1}
- #game .fighter:has(>.br-deck-count) .br-fighter-meta .stats{grid-area:3/2}
- #game .fighter:has(>.br-deck-count) .br-vitals{grid-area:4/1}
- #game .fighter:has(>.br-deck-count) .br-score{grid-area:4/2}
-}
+/* One common visual draw pile, outside all fighter card areas. */
+#game #ring:has(>.br-deck-count){padding-bottom:33px}
+#game #ring>.br-deck-count{position:absolute;bottom:4px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:5px;line-height:1;font-size:11px;z-index:4;pointer-events:none}
+#game #ring>.br-deck-count img{width:18px;height:25px;object-fit:contain;box-shadow:2px 2px #777,4px 3px #302d38}
 @media(orientation:landscape) and (max-height:560px),(orientation:portrait) and (max-height:740px){
- #game .fighter:has(>.br-deck-count){grid-template-rows:minmax(0,1fr) 15px 12px 17px}
- #game .fighter>.br-deck-count{min-height:14px;font-size:10px}
- #game .fighter>.br-deck-count img{width:10px;height:14px;box-shadow:1px 1px #777,2px 2px #302d38}
+ #game #ring:has(>.br-deck-count){padding-bottom:24px}
+ #game #ring>.br-deck-count{bottom:3px;font-size:10px}
+ #game #ring>.br-deck-count img{width:13px;height:18px;box-shadow:1px 1px #777,2px 2px #302d38}
 }
