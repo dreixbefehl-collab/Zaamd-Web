@@ -209,7 +209,7 @@ function resolveRoll(g,target,a,d,now,rng){
  g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards);
  // Give confirmed rolls/damage a separate display interval before the next choice.
  const pilotHit=g.battle.events.find(e=>e.kind==='pilot-attack');const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
- const impactMs=(style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS;
+ const impactMs=((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?1600:0);
  const tail=resultTail(g.battle.events,g.battle.players);
  g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail),before,impactMs,normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),pilotEffectMs:PILOT_EFFECT_MS,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
  return true;
