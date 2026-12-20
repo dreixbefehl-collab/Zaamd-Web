@@ -158,7 +158,7 @@ function syncMenu(){
  $('pause').title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':'CPU連勝を中断・保存';$('pause').disabled=pauseRequested;if(pauseRequested)$('pause').textContent='保存中…';else if(!menu)$('pause').textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?'中断・保存':'メニューへ';
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('start').firstChild.textContent=inCpu?'CPU連勝を再開':'CPU連勝';$('join').firstChild.textContent=inCpu?'ONLINEで再開':'ONLINE';$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
- $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）':'ONLINEとCPU連勝のどちらからでも、連勝の続きから再開できる。';
+ $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）'+(cpuState.match.rulesVersion===1?'。旧ルールの対戦終了後、次の連戦から新デッキを使用する。':''):'ONLINEとCPU連勝のどちらからでも、連勝の続きから再開できる。';
  for(const id of ['machine','pilot'])$(id).disabled=inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=inCpu||waiting||inPvp;
  for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!authenticated||working;
