@@ -28,6 +28,9 @@ export class FriendRoom extends BaseRoom {
     return Response.json(result.body,{status:result.status});
    }));
   }
+  if(new URL(request.url).pathname==='/__br-cpu-loss-fixture'){
+   const session=readSession(request),now=Date.now();return this.ctx.storage.transaction(async tx=>{const actor=sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false);if(!actor)throw Error('missing fixture actor');const key='br:v1:cpu:'+actor.id,r=await tx.get(key);if(!r?.match?.state?.window||r.match.reward)throw Error('missing active CPU fixture');r.match.state.battle.winner=r.match.state.battle.ring.find(id=>id!==actor.id);r.match.state.window=null;r.pausedAt=null;await tx.put(key,r);return Response.json({ok:true});});
+  }
   if(new URL(request.url).pathname==='/__br-broadcast-fixture'){
    const {matchId}=await request.json();
    return this.ctx.storage.transaction(async tx=>{
@@ -60,6 +63,7 @@ export class FriendRoom extends BaseRoom {
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
  if(path==='/__br-prediction-test')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-prediction-test',{method:'POST',headers:{'Content-Type':'application/json',Cookie:request.headers.get('Cookie')??''},body:await request.text()});
+ if(path==='/__br-cpu-loss-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-cpu-loss-fixture',{method:'POST',headers:{Cookie:request.headers.get('Cookie')??''}});
  if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url)),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}

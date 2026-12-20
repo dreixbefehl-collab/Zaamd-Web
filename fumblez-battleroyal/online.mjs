@@ -129,7 +129,7 @@ function render(){
  if(key!==viewKey){view?.reset();viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=(s.match.rulesVersion===2?createDeckBattleView:createBattleView)({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
  if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won?s.last.chips:activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
- view.render(s.match,r);
+ view.render(s.match,r);syncPause();
  if(activeMode==='spectate'){
   let nice=$('spectatorNice');
   if(!nice){nice=node('button','NICE');nice.id='spectatorNice';nice.onclick=()=>void perform(()=>watchRequest('nice'));$('choices').append(nice);}
@@ -150,12 +150,14 @@ function render(){
  if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won?' ＋'+s.last.chips+' CHIP':'');
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
+function cpuDefeated(){const m=cpuState?.match;return activeMode==='cpu'&&!!m?.winner&&!m.window&&m.winner!==cpuState.self;}
+function syncPause(){const lost=cpuDefeated(),button=$('pause');button.disabled=pauseRequested;button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost?'終了':'中断・保存'):'メニューへ';}
 function syncMenu(){
  if(menu&&cpuState?.draft){const d=cpuState.draft;$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});$('defenseCount').value=d.defenseCount??5;updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
  $('leave').hidden=!waiting;
  $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/6人'+(pvpState.lobby.remainingMs!==null?' ／ 開始まで約'+Math.ceil(pvpState.lobby.remainingMs/1000)+'秒':' ／ 2人目を待っています'):'';
- $('pause').title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':'CPU連勝を中断・保存';$('pause').disabled=pauseRequested;if(pauseRequested)$('pause').textContent='保存中…';else if(!menu)$('pause').textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?'中断・保存':'メニューへ';
+ syncPause();
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('join').hidden=inPvp;$('start').hidden=inPvp;$('start').firstChild.textContent=inCpu?'CPU連勝を再開':'CPU連勝';$('join').firstChild.textContent=inCpu?'ONLINEで再開':'ONLINE';$('resume').hidden=!inPvp;$('end').hidden=!inCpu||inPvp;
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）'+(cpuState.match.rulesVersion===1?'。旧ルールの対戦終了後、次の連戦から新デッキを使用する。':''):'ONLINEとCPU連勝のどちらからでも、連勝の続きから再開できる。';
@@ -224,6 +226,11 @@ function drainPause(){
  if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
  void perform(async()=>{
   try{
+   if(cpuDefeated()){
+    if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
+    const ended=await cpu.request('cpu',{mode:'end'});if(!ended.ok)return ended;
+    queuedChoice=null;wantsMatching=false;activeMode=null;showMenu();return ended;
+   }
    const r=await cpu.request('cpu',{mode:'pause'});if(!r.ok)return r;
    if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
    queuedChoice=null;wantsMatching=false;showMenu();return r;

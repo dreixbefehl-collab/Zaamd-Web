@@ -58,9 +58,10 @@ restore();
 function showBattle(show){if(!show)battleSe.stop();music.setScene(show?'battle':'menu');battleView.reset();document.body.classList.toggle('in-battle',show);$('game').hidden=!show;$('setup').hidden=show;$('guide').hidden=true;window.scrollTo(0,0);}
 function startMatch(){match=createMatch(cpuEntries(run.size,entry,cards),cards,clock(),Math.random,{opening:true});active=true;pausedAt=0;showBattle(true);save();render();}
 $('start').onclick=()=>{try{entry={id:playerId,machine:$('machine').value,pilot:$('pilot').value,deck:editor.value(),unlocked:[...unlocked],counts:counts('alloc'),formCounts:counts('forms'),defenseCount:Number($('defenseCount').value)};run=createCpuRun();startMatch();}catch(e){$('setupError').textContent='デッキ・カード・配分を確認しよう。（'+e.message+'）';}};
-$('pause').onclick=()=>{active=false;pausedAt=clock();save();showBattle(false);$('resume').hidden=false;};
+function defeated(){return !!match?.battle?.winner&&!match.window&&match.battle.winner!==playerId;}
+$('pause').onclick=()=>{active=false;if(defeated()){match=null;entry=null;run=createCpuRun();pausedAt=0;try{localStorage.removeItem(storageKey);}catch{}showBattle(false);$('resume').hidden=true;return;}pausedAt=clock();save();showBattle(false);$('resume').hidden=false;};
 $('resume').onclick=()=>{if(!match)return;const elapsed=Math.max(0,clock()-pausedAt);if(match.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}if(match.noticeResume){match.noticeResume.openedAt+=elapsed;match.noticeResume.deadline+=elapsed;}active=true;pausedAt=0;showBattle(true);render();};
 const battleView=createDeckBattleView({playerId,clock,artNode,assetVersion:()=>art.size,playerName:id=>id.toUpperCase(),onChoose:(windowId,field,value)=>{try{choose(match,playerId,windowId,field,value,clock());save();render();}catch{}},onNext:won=>{run=nextCpuRun(run,won);startMatch();}});
-function render(){if(match)battleView.render(publicMatch(match,playerId),run);}
+function render(){if(match){$('pause').textContent=defeated()?'終了':'中断・保存';battleView.render(publicMatch(match,playerId),run);}}
 
 setInterval(()=>{if(!active||!match)return;const now=clock();if(match.window&&now>=match.window.deadline){try{advanceMatch(match,now);save();}catch(e){active=false;pausedAt=now;save();$('status').textContent='進行エラー：'+e.message;return;}}if(now-lastRender>=250){lastRender=now;render();}},80);

@@ -153,6 +153,11 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   assert.equal(cpuOnly.matchId,pausedAgain.matchId);assert.deepEqual(cpuOnly.match.players,pausedAgain.match.players);
   assert.doesNotMatch(await page.locator('#run').innerText(),/募集中/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.documentElement.scrollHeight<=innerHeight+1));
+  assert.equal(await page.locator('#pause').innerText(),'中断・保存');
+  // Force only a test account's result in the local Worker. Read/resume/next/end are real APIs.
+  const finishLoss=async()=>{const fixture=await fetch(workerOrigin+'/__br-cpu-loss-fixture',{method:'POST',headers:{Cookie:cookie}});assert.equal(fixture.status,200);await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#sharedRun').textContent.includes('共通セーブ'));await call('cpu','resume',page.locator('#start'));await page.locator('.br-victory[data-outcome="defeat"]').waitFor({state:'visible'});assert.equal(await page.locator('#pause').innerText(),'終了');assert.equal(await page.locator('#choices').getByRole('button',{name:'2人戦から再挑戦'}).count(),1);};
+  await finishLoss();const retry=await call('cpu','next',page.locator('#choices').getByRole('button',{name:'2人戦から再挑戦'}));assert.equal(retry.match.ring.length,2);assert.ok(retry.match.window);assert.equal(await page.locator('#pause').innerText(),'中断・保存');
+  await finishLoss();const ended=await call('cpu','end',page.locator('#pause'));assert.equal(ended.match,null);await page.locator('#setup').waitFor({state:'visible'});assert.equal(await page.locator('#end').isVisible(),false);assert.equal(await page.locator('#machinePicker').isEnabled(),true);await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled&&!document.querySelector('#sharedRun').textContent.includes('共通セーブ'));assert.equal(await page.locator('#end').isVisible(),false);
   if(broadcastId){
    // Spectator entry shares the exact board renderer, with no combat controls.
    await page.goto(origin+'/online.html?broadcast='+encodeURIComponent(broadcastId),{waitUntil:'domcontentloaded'});
