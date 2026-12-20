@@ -1,6 +1,6 @@
 // Deck editor for the isolated 12-card candidate. Does not purchase cards.
 import {DECK_SIZE,starterDeck,validateDeck,addDeckCard,removeDeckCard,pilotName} from './pilot-deck.mjs';
-import {orderedPickerCards} from './card-picker.mjs';
+import {orderedPickerCards,pilotPickerSlots,appendPickerCategory} from './card-picker.mjs';
 const errorCopy={invalid_deck_size:'デッキは12枚までだ。',duplicate_pilot_limit:'同じ名前のカードは色違いも含めて2枚までだ。',pilot_locked:'未解放のカードだ。SHOPで解放しよう。',invalid_deck_index:'カードを選び直そう。'};
 export const pilotDetails={
  arkin:['自分のゾロ目で6を1に変える。','同じ出目が2個以上ある時に発動。3個振りのうち2個が同じでも発動する。'],
@@ -21,6 +21,7 @@ export const pilotDetails={
  'bull-master':['攻撃値＋50。騎の変形が可能になる。','発動中なら騎はダイスを振る前に壱式・弐式・参式を選べる。能力を失うと壱式に戻る。通常ブルと合わせて山札2枚まで。'],
  inma:['自分の6につきカウント＋1。攻撃値＋50×カウント。','各カード上限6。今回の6も即時加算する。攻撃成功（機体・サブ）で発動中の全INMAのカウントを0にする。控えに戻したカードとリスポーン時のカウントも0になる。']
 };
+export function deckPoolSlots(cards){return pilotPickerSlots(orderedPickerCards(cards,'pilot'));}
 export function createEditor(cards,ids=null,unlocked=[]){return {ids:validateDeck(cards,ids??starterDeck(cards),unlocked,false),selected:null,error:''};}
 export function tapEditor(cards,state,zone,key,unlocked=[]){
  const id=zone==='pool'?key:zone==='deck'?state.ids[key]:null;
@@ -38,7 +39,7 @@ export function mountDeckEditor({cards,artNode,owned=()=>[],initial=null,onSave=
  const dialog=el('dialog',null,'br-deck-editor');dialog.setAttribute('aria-label','デッキ構築');document.body.append(dialog);
  const head=el('div',null,'br-picker-head'),title=el('h2','デッキ構築'),close=button('閉じる',()=>dialog.close());head.append(title,close);
  const detail=el('section',null,'br-deck-detail');detail.setAttribute('aria-live','polite');
- const content=el('div',null,'br-deck-scroll'),poolTitle=el('h3','カードプール'),pool=el('div',null,'br-deck-grid'),deckTitle=el('h3','デッキ 12 / 12'),grid=el('div',null,'br-deck-grid');
+ const content=el('div',null,'br-deck-scroll'),poolTitle=el('h3','カードプール'),pool=el('div',null,'br-deck-grid br-deck-pool'),deckTitle=el('h3','デッキ 12 / 12'),grid=el('div',null,'br-deck-grid');
  const note=el('p','1回タップで詳細。もう1回同じカードをタップすると追加・除去する。','br-deck-help');
  const status=el('p','','br-deck-status');status.setAttribute('role','status');
  const footer=el('div',null,'br-picker-footer');
@@ -47,7 +48,7 @@ export function mountDeckEditor({cards,artNode,owned=()=>[],initial=null,onSave=
  footer.append(zero,save);content.append(deckTitle,grid,poolTitle,pool);dialog.append(head,note,detail,content,status,footer);
  function cardButton(c,zone,key){const label=c.name+(c.grade!=='normal'?' / '+c.grade:'');const n=button('',()=>{const previous=draft.ids;draft=tapEditor(cards,draft,zone,key,owned());if(previous!==draft.ids)render();else update();});n.className='br-deck-card';n.dataset.token=zone+':'+key;n.setAttribute('aria-label',label);n.append(artNode({pilot:c.id},'pilot'),el('small',label));if(zone==='pool'){const num=draft.ids.filter(id=>pilotName(cards,id)===c.name).length;n.append(el('small',c.chipPrice&&!owned().includes(c.id)?'未解放':'同名 '+num+'/2'));}return n;}
  function update(){const c=cards.pilots.find(p=>p.id===draft.selected?.id);detail.replaceChildren();if(c){const [effect,explain]=pilotDetails[c.id]??[c.effect,''];detail.append(el('strong',c.name+(c.grade!=='normal'?' / '+c.grade:'')),el('p',effect),el('small',explain));}else detail.append(el('p','カードをタップすると能力を確認できる。'));for(const n of dialog.querySelectorAll('[data-token]'))n.setAttribute('aria-pressed',String(n.dataset.token===draft.selected?.token));status.textContent=draft.error;save.disabled=draft.ids.length!==DECK_SIZE||!canEdit();deckTitle.textContent='デッキ '+draft.ids.length+' / '+DECK_SIZE;}
- function render(){grid.replaceChildren();pool.replaceChildren();for(const [i,id] of draft.ids.entries())grid.append(cardButton(cards.pilots.find(c=>c.id===id),'deck',i));for(const c of orderedPickerCards(cards,'pilot'))pool.append(cardButton(c,'pool',c.id));update();}
+ function render(){grid.replaceChildren();pool.replaceChildren();for(const [i,id] of draft.ids.entries())grid.append(cardButton(cards.pilots.find(c=>c.id===id),'deck',i));let previousGrade=null;for(const c of deckPoolSlots(cards)){if(!c){const gap=el('span');gap.setAttribute('aria-hidden','true');pool.append(gap);continue;}appendPickerCategory(pool,c,previousGrade);previousGrade=c.grade;pool.append(cardButton(c,'pool',c.id));}update();}
  function refresh(){if(trigger){trigger.textContent='デッキ構築 '+saved.length+' / '+DECK_SIZE;trigger.disabled=!canEdit();}}
  function open(){if(!canEdit())return;draft=createEditor(cards,saved,owned());render();dialog.showModal();}
  if(trigger)trigger.onclick=open;dialog.addEventListener('close',()=>{draft=null;trigger?.focus({preventScroll:true});});refresh();
