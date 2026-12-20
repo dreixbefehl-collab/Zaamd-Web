@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import * as api from './pilot-deck.mjs';
+const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
+function runCases(cards,api,check,throws){
+ const {starterDeck,validateDeck,addDeckCard,removeDeckCard,shuffleDeck,createPilotDeck,drawPilot,selectSubs,activePilotCards,attackableSubs,removePilotName,publicPilotDeck}=api;
+ const start=starterDeck(cards);
+ check(start.length===12&&new Set(start).size===12,'starter 12 unique free cards');
+ check(validateDeck(cards,start).join()===start.join(),'complete default');
+ throws(()=>validateDeck(cards,start.slice(1)),'incomplete rejected');
+ throws(()=>addDeckCard(cards,start,'gil'),'13th rejected');
+ throws(()=>addDeckCard(cards,['bull','bull'],'bull-master',['bull-master']),'same name across variants cap');
+ throws(()=>addDeckCard(cards,[],'bull-master'),'locked rejected');
+ check(addDeckCard(cards,['bull'],'bull-master',['bull-master']).length===2,'one unlock allows copies');
+ check(addDeckCard(cards,['bull-master'],'bull-master',['bull-master']).length===2,'unlocked two copies');
+ check(removeDeckCard(['gil','gil','bull'],1).join()==='gil,bull','remove exact instance');
+ check(shuffleDeck(start,()=>0).length===12&&start[0]==='arkin','shuffle copy');
+ throws(()=>shuffleDeck(start,()=>1),'invalid RNG rejected');
+ // RNG near 1 preserves input order in Fisher-Yates.
+ const ids=['bull','gil','bull-master','ray',...start.filter(x=>!['bull','gil','ray','arkin'].includes(x))];
+ check(ids.length===12,'fixture 12');
+ let s=createPilotDeck(cards,'bull-master',ids,['bull-master'],()=>0.999);
+ check(s.main.pilot==='bull-master'&&s.drawPile.length===12,'main separate from duplicate limit');
+ check(!('drawPile' in publicPilotDeck(s)),'secret pile not exposed');
+ s=drawPilot(cards,s).state;s=drawPilot(cards,s).state;
+ check(activePilotCards(s).map(x=>x.pilot).join()==='bull-master,bull,gil','draw order active');
+ s=drawPilot(cards,s).state;s=drawPilot(cards,s).state;
+ check(attackableSubs(s).length===4,'all reserves attackable');
+ check(activePilotCards(s).length===3,'only two subs active');
+ const old=s;
+ s=selectSubs(s,['sub-3','sub-1']);
+ check(activePilotCards(s).map(x=>x.pilot).join()==='bull-master,ray,gil','selection order');
+ check(selectSubs(s,null)===s,'keep current order');
+ throws(()=>selectSubs(s,['sub-0','sub-0']),'same instance invalid');
+ throws(()=>removePilotName(cards,s,'main'),'main direct target rejected');
+ const res=removePilotName(cards,s,'sub-0');s=res.state;
+ check(res.event.mainLost&&res.event.removed.length===3&&s.main===null,'reserve attack removes both variants and main');
+ check(s.subs.length===2&&old.subs.length===4,'immutable removal');
+ check(s.grave.length===3&&s.banishedNames.length===1,'grave and ban record');
+ // Test a same-name card still in the pile.
+ let t=createPilotDeck(cards,'gil',ids,['bull-master'],()=>0.999);
+ t=drawPilot(cards,t).state;t=removePilotName(cards,t,'sub-0').state;t=drawPilot(cards,t).state;
+ const blocked=drawPilot(cards,t);
+ check(blocked.event.discarded&&blocked.state.subs.length===1&&blocked.state.drawPile.length===9,'banned draw uses exactly one draw');
+ check(blocked.state.grave.length===2&&blocked.state.main.pilot==='gil','unrelated main protected');
+ t=blocked.state;while(t.drawPile.length)t=drawPilot(cards,t).state;
+ check(drawPilot(cards,t).event===null,'empty deck no draw');
+ check(t.subs.length+t.grave.length===12,'card conservation');
+ check(activePilotCards(t,true).length===2,'spent main excluded, subs remain in model');
+}
+test('pilot deck construction, ordered draws, targeting and graveyard',()=>runCases(cards,api,(ok,msg)=>assert.ok(ok,msg),(f,msg)=>assert.throws(f,undefined,msg)));
