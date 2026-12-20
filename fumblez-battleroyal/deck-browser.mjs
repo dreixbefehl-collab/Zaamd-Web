@@ -147,6 +147,20 @@ try{
   await page.locator('#pause').tap();
   assert.equal(await page.locator('#practiceIntro').isVisible(),true);
   assert.deepEqual(errors,[]);
+  await page.goto(page.url().split('?')[0]+'?attack-review=1');
+  await page.locator('#reviewVersion').waitFor({state:'visible'});
+  assert.equal(await page.locator('#reviewMachine option').count(),11);
+  await page.locator('#reviewMachine').selectOption('帝:1');
+  await page.locator('#reviewDice').selectOption('3');
+  await page.locator('#reviewTarget').selectOption('pilot');
+  await page.getByRole('button',{name:'再生',exact:true}).tap();
+  assert.equal(await page.locator('#ring').getAttribute('data-attack-style'),'beam-red-heavy');
+  assert.equal(await page.locator('.br-deck-strike-card').evaluate(e=>getComputedStyle(e).zIndex),'18');
+  await page.locator('#reviewVersion').selectOption('current');
+  await page.getByRole('button',{name:'再生',exact:true}).tap();
+  assert.equal(await page.locator('.br-deck-strike-card').evaluate(e=>getComputedStyle(e).zIndex),'11');
+  await page.getByRole('button',{name:'停止',exact:true}).tap();
+  assert.deepEqual(errors,[]);
   await ctx.close();console.log('Deck preview '+viewport.width+'x'+viewport.height+': editor, save, reload, stack, draw, resume pass');
  }
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
