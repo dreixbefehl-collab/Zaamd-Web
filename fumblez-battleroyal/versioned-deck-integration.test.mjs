@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {cards} from './cards-data.mjs';
 import * as api from './versioned-play.mjs';
-function integration(api,cards,check){
- const config={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],deck:['oath','oath','inma','inma','shield','shield','gil','gil','emperor','emperor','arkin','fan']};
+function integration(api,cards,check,variant='shield'){
+ const config={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],deck:['oath','oath','inma','inma',variant,variant,'gil','gil','emperor','emperor','arkin','fan']};
  let seed=271;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};let steps=0,wins=0,hits=0;
  for(const size of [2,3,4,5,6]){
  let g=api.createMatch(api.cpuEntries(size,{id:'me',...config},cards,rng),cards,0,rng,{opening:true});
@@ -17,3 +17,5 @@ function integration(api,cards,check){
  return {steps,wins,hits};
 }
 test('versioned play: exact deck, all CPU sizes, old saves and mixed lobby',()=>integration(api,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+test('versioned play: Bull main and two Kul alternative deck',()=>integration(api,cards,(ok,msg)=>assert.ok(ok,msg),'kul-master'));
