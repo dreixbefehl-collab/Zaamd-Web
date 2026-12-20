@@ -46,6 +46,41 @@ try{
   await page.locator('#resume').waitFor({state:'visible'});
   await page.locator('#resume').tap();
   await page.waitForFunction(()=>document.querySelectorAll('#ring .br-deck-stack').length===2);
+  await page.locator('#pause').tap();
+  // Isolated DOM fixture for the actual deck-choice renderer, including reserves.
+  await page.evaluate(async()=>{
+   const {createDeckChoiceView}=await import('./deck-view-parts.mjs');
+   const cards=await fetch('./cards.json').then(r=>r.json()),index=await fetch('./asset-index.json').then(r=>r.json());
+   const artNode=(p,type)=>{const img=document.createElement('img');img.alt=type==='pilot'?cards.pilots.find(c=>c.id===p.pilot).name:'機体';const name=type==='pilot'?'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png'):'machines/general.png';img.src='./cards/'+index.paths[name];return img;};
+   const host=document.getElementById('game');host.hidden=false;document.getElementById('setup').hidden=true;document.body.classList.add('in-battle');
+   const subs=[{key:'sub-0',pilot:'shield'},{key:'sub-1',pilot:'gil'},{key:'sub-2',pilot:'inma'},{key:'sub-3',pilot:'inma'}];
+   const p={machine:'将',deck:{main:{key:'main',pilot:'bull'},subs,remaining:8},pilotCounters:{'sub-2':4,'sub-3':0}};
+   window.deckTest={picked:[],now:1000};
+   const test=window.deckTest;
+   test.view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:(id,field,value)=>test.picked.push({id,field,value}),clock:()=>test.now});
+   test.render=(kind)=>test.view.render({players:{me:p,other:p},window:{id:kind==='attack-target'?1:kind==='standby-turn'?2:3,kind,target:'other',options:kind==='attack-target'?{attack:['machine',...subs.map(c=>c.key)]}:{subs:subs.map(c=>c.key)},submitted:{},selectAt:1000,deadline:kind==='attack-target'?6000:9000}});
+   test.render('attack-target');
+  });
+  const choice=page.locator('.br-deck-choice-screen'),tiles=choice.locator('.br-deck-choice-card');
+  assert.equal(await tiles.count(),5);
+  assert.equal(await choice.locator('[data-key="main"]').count(),0);
+  assert.equal(await choice.locator('[data-key="sub-2"] .br-deck-counter').innerText(),'4/6');
+  assert.equal(await choice.locator('[data-key="sub-3"] .br-deck-counter').innerText(),'0/6');
+  assert.equal(await choice.locator('.br-deck-choice-timer').innerText(),'5秒');
+  await choice.locator('[data-key="sub-3"]').tap();
+  assert.deepEqual(await page.evaluate(()=>window.deckTest.picked),[{id:1,field:'attack',value:'sub-3'}]);
+  await page.evaluate(()=>window.deckTest.render('standby-turn'));
+  assert.equal(await tiles.count(),4);
+  assert.equal(await choice.locator('.br-deck-choice-timer').innerText(),'8秒');
+  await choice.locator('[data-key="sub-2"]').tap();
+  assert.equal(await choice.locator('[data-key="sub-2"]').getAttribute('data-order'),'1');
+  assert.equal(await page.evaluate(()=>window.deckTest.picked.length),1);
+  await choice.locator('[data-key="sub-0"]').tap();
+  assert.deepEqual(await page.evaluate(()=>window.deckTest.picked.at(-1)),{id:2,field:'subs',value:['sub-2','sub-0']});
+  await page.evaluate(()=>window.deckTest.render('standby-target'));
+  await choice.getByRole('button',{name:'そのまま',exact:true}).tap();
+  assert.deepEqual(await page.evaluate(()=>window.deckTest.picked.at(-1)),{id:3,field:'subs',value:null});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
   await ctx.close();console.log('Deck preview '+viewport.width+'x'+viewport.height+': editor, save, reload, stack, draw, resume pass');
  }
