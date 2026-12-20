@@ -91,3 +91,6 @@ feature/fumblez-pilot-deck HEAD 6564b51f628a8f1da2e7d61703b4b164e6ab5ae3。deck-
 
 ## 開発進捗：初心者ガイド・RULE候補
 feature/fumblez-pilot-deck HEAD fde22b10cee2864a460d5bdf9625ed6b257939b0。deck-practice.html/mjs、deck-guide.mjs、deck-rules.html を追加、隔離deck-previewから各入口を接続。既存実戦形式を共用。最初は機体のみ選択可能、機体への通常攻撃結果を経験した後の自分の攻撃でサブを実選択する練習、その後は自由選択。練習内進捗はページ内で保持、時間制限なし、説明停止時に全画面選択を無効化しガイドを前面に表示、勝敗・CHIP・記録に反映なし。RULEにカードの構成、戦闘順、態勢、ダイス、同名排除、SP、勝利条件、デッキ編集・17種能力一覧を掲載。図式は簡易HTML。最新ガイド分岐7検査・構文検査合格。DOM/スマホ実機・素材付き起動・ガイド全操作/説明量の確認は未実施、正式API/対人/観戦/アカウント保存・CI未接続。既存本番未変更、公開禁止。
+
+## 開発進捗：正式サーバー接続の候補
+feature/fumblez-pilot-deck HEAD 95ee449e87953db08791faeeb82ab0b17eb25893。server-deck-draft.mjs/versioned-play.mjs追加、cpu-service/pvp-service/spectator-service/remote-client更新。新デッキ付きdraftは認証済み所有権・12枚・同名2枚をサーバーで検証、クライアントからunlocked指定禁止。保存済み検証済draftからエンジン用解放情報を構成。新規デッキ付き対戦はrulesVersion=2、既存進行中の試合や旧draftのみの試合は旧エンジンを維持する互換候補。混在ロビーの旧draftは初期12枚に補完。CPU/PvPの既存保存キー、報酬、ランキング、予想・NICE処理を維持。観戦の新target ID匿名化、サブ順序配列/null通信選択追加。所有権偽装拒否等の純粋JS13検査と構文検査合格。実際のDO/API/旧新混在/観戦匿名化全回帰は未実行。オンラインUIは未接続（旧新renderer振り分け、デッキ編集・正式アカウント永続保存、stage.pyクライアント許可リスト、予想と観戦回帰、実ブラウザが次）。既存旧draftを新版に切り替える最終方針は公開前に検証。現行本番未変更、公開禁止。
