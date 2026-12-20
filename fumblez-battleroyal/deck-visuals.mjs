@@ -27,3 +27,10 @@ export function showPilotStrike({ring,event,artNode,backNode,elapsed=0,duration}
 export function showPilotRemoval({ring,event,artNode,backNode,elapsed=0,duration=PILOT_REMOVE_MS}){
  if(!event?.removed?.length)return;const wrap=node('div','br-deck-remove-row');time(wrap,duration,elapsed);for(const c of event.removed){const card=faceCard(c,artNode,backNode);card.classList.add('br-deck-remove-card');wrap.append(card);}ring.append(wrap);
 }
+
+// Show the actual triggering card, then return it to its slot before the effect result.
+export function showPilotAbility({ring,event,artNode,backNode,elapsed=0,duration=1000}){
+ if(!event?.pilot)return;const source=targetCard(ring,event.owner,event.cardKey),c=center(null,ring),from=center(source,ring),card=faceCard(event,artNode,backNode);
+ card.classList.add('br-deck-ability-card');pos(card,c.x,c.y);delta(card,'from',from,c);time(card,duration,elapsed);if(source?.dataset.cardKey===event.cardKey)source.style.visibility='hidden';ring.append(card);
+}
+export function showPilotEffectResult(ring,id,label,tone){const f=fighter(ring,id),machine=f?.querySelector('.art>img:first-child');if(!machine)return;const at=center(machine,ring),n=node('strong','br-deck-effect-result');n.dataset.tone=tone;n.textContent=label;pos(n,at.x,at.y);ring.append(n);}
