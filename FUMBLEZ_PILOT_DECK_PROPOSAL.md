@@ -109,3 +109,6 @@ feature/fumblez-pilot-deck HEAD 71775e6d62af75693c19a3efd06c44bd15db60c4。前�
 
 ## 開発進捗：サブ選択ブラウザ回帰追加
 feature/fumblez-pilot-deck HEAD f0ea184c97eda2d04d8c0cb647ab55c22e0d8d4d。deck-browser.mjsに実DOM選択部品の隔離fixtureを追加、機体+全サブ（控え含む）、メイン非対象、INMA個別4/6・0/6、攻撃5秒/スタンバイ8秒、1枚目の順序表示・2枚確定時のみ送信、順序配列、維持nullを実タップで検査する。構文確認済、ブラウザ実行は未確認。前CI50566938752 [{"name":"worker","status":"completed","conclusion":"success","active":[]},{"name":"mobile-preview","status":"in_progress","conclusion":null,"active":["Existing site guidance browser regression"]},{"name":"battle-royal","status":"completed","conclusion":"success","active":[]}]、最新CI [{"id":50567142172,"status":"in_progress","conclusion":null}]。盾2枚の重複発動は既存仕様のまま。公開前に新画面のCI合格・新ガイド/対人/観戦画面の回帰・実機確認と旧連勝移行を確認する。本番未変更、公開禁止。
+
+## 開発進捗：クルの発動順と相打ちの検証
+feature/fumblez-pilot-deck HEAD 10c4bb84e68e778bdddf4b59a056476a04ab2663。既存挙動を変更せず、deck-battle.test.mjsにクル専用12検査を追加し実エンジンJS実行で合格。共通66/666自傷→各パイロット順（TPメイン/サブ1/サブ2→非TP同順）でクル自傷50×自分の6→双方いずれか1で相手50→生存している場合のみダメージ起点回復（各該当能力）。HP0でも相手へのクル効果は発動、通常効果すべて終了後に撃破判定。後順のオース等通常回復は現コードでHP0からも回復し得ることを検証し、ユーザーに明示（未変更）。双方HP0なら2人戦はTP敗北、3〜6人戦は双方−1（下限0）・双方復帰、第三者不変。片方のみなら相手+1/被撃破−1。新規CI合否未確認。前CI50567142172 [{"name":"worker","status":"completed","conclusion":"success"},{"name":"mobile-preview","status":"completed","conclusion":"success"},{"name":"battle-royal","status":"completed","conclusion":"success"}]。本番未変更、公開禁止。
