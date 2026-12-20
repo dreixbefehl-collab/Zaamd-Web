@@ -23,7 +23,7 @@ const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.
 function counter(value){const n=node('b',value+'/6','br-deck-counter');n.setAttribute('aria-label','INMA カウント '+value);return n;}
 export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
  const m=stackModel(player),wrap=node('span',null,'br-deck-stack');wrap.dataset.reserves=String(m.reserveCount);
- const slot=node('span',null,'br-deck-stack-faces');const cards=m.cards;
+ const slot=node('span',null,'br-deck-stack-faces');const cards=m.cards;wrap.dataset.cards=String(cards.length);wrap.dataset.main=String(cards.some(c=>c.role==='main'));
  if(!cards.some(c=>c.role==='main')){const empty=node('span','メイン喪失','br-deck-main-empty');slot.append(empty);}
  if(m.reserveCount){const pile=node('span',null,'br-deck-reserve');pile.append(node('small','控え '+m.reserveCount));slot.append(pile);}
  for(const c of [...cards].reverse()){
