@@ -84,7 +84,7 @@ function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id
 // Legacy damage-triggered healing is per successful opponent damage event,
 // not once per roll. Self damage and zero damage never trigger recovery.
 function dealOpponentDamage(s,from,to,amount,reason,order){
- if(amount<=0||s.players[to].hp<=0)return;
+ if(amount<=0||s.players[from].hp<=0||s.players[to].hp<=0)return;
  harm(s,to,amount,reason,from);
  if(s.players[from].hp>0)for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');}
 }
@@ -141,10 +141,10 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  const commonDamage=Object.fromEntries(ids.map(id=>[id,pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
  const commonDouble=ids.every(id=>commonDamage[id]>=s.players[id].hp);
  for(const id of ids){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
- // Common fumble is a complete simultaneous damage step. If it defeats either
- // machine, the duel ends before any subsequent normal-roll pilot effects.
- if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
+ // A defeated player's remaining effects are skipped; the living opponent
+ // still resolves their own effects in the established order.
  for(const {user:id,other,owner,pilot,cardKey} of order){
+  if(s.players[id].hp<=0)continue;
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey};
   if(pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
