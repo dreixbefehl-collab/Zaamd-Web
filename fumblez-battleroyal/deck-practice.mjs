@@ -137,7 +137,7 @@ function startAttackReview(){
 }
  const ring=$('ring'),game=$('game'),controls=$('choices');
  $('practiceIntro').hidden=true;game.hidden=false;document.body.classList.add('in-battle','br-attack-review');
- $('practiceGuide').hidden=true;$('run').textContent='攻撃演出 比較用';$('clock').textContent='記録・報酬なし';
+ $('practiceGuide').hidden=true;controls.style.cssText='position:relative;z-index:60;min-height:88px;height:auto;overflow:visible;flex-shrink:0';$('result').style.pointerEvents='none';$('run').textContent='攻撃演出 比較用';$('clock').textContent='記録・報酬なし';
  $('pause').textContent='練習へ戻る';$('pause').onclick=()=>location.href='./deck-practice.html';
  ring.dataset.size='2';ring.dataset.combat='true';ring.style.minHeight='120px';
  const select=(id,items)=>{const n=node('select');n.id=id;for(const [value,label] of items){const o=node('option',label);o.value=value;n.append(o);}return n;};
@@ -145,7 +145,7 @@ function startAttackReview(){
  const version=select('reviewVersion',[['previous','修正前（再確認）'],['current','現在の修正版']]);
  const machine=select('reviewMachine',variants),dice=select('reviewDice',[['1','1個'],['2','2個'],['3','3個']]),target=select('reviewTarget',[['machine','機体へ'],['pilot','パイロットへ']]);
  const play=node('button','再生'),all=node('button','全種類を順番に再生'),stop=node('button','停止');
- const fields=node('div');fields.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:4px';fields.append(version,machine,dice,target,play,all,stop);controls.replaceChildren(fields);
+ const fields=node('div');fields.style.cssText='position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:auto';fields.append(version,machine,dice,target,play,all,stop);controls.replaceChildren(fields);
  let generation=0,timer=null;
  const halt=()=>{generation++;clearTimeout(timer);};
  function fixture(m,form){ring.replaceChildren();delete ring.dataset.attackStyle;ring.style.removeProperty('--fx-hit');
