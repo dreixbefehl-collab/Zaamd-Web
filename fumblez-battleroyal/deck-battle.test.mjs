@@ -143,6 +143,7 @@ function defeatedEffectsChecks(e,cards,check){
  check(x.events.some(e=>e.kind==='pilot-activation'&&e.user==='b'&&e.pilot==='inma'&&e.countAfter===1),'survivor INMA still charges');
  check(x.players.b.pilotCounters.main===1&&x.scores.b===1,'surviving counter and point retained');
  let y=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],50,150),'b',[6],[1,2],cards);
+ check(y.events.filter(e=>e.kind==='damage').length===1&&y.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'),'opponent one cannot trigger Kul damage');
  // Kul damages and heals first, so use two sixes and enough HP for common fumble survival but not own self damage.
  let z=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],100,150),'b',[6,6,2],[2],cards);
  check(z.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'&&e.pilot==='kul-master'),'Kul own self damage fires');
@@ -161,3 +162,27 @@ function defeatedEffectsChecks(e,cards,check){
  check(!k.events.some(e=>e.kind==='attack-result'||e.kind==='reroll'),'no ordinary attack or reroll after either KO');
 }
 test('only the defeated player loses subsequent pilot effects',()=>defeatedEffectsChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+function ownFaceChecks(e,cards,check){
+ const machine=cards.machines[0].name;
+ function setup(aPilot,bPilot,subs=[]){
+  let s=e.newBattle([{id:'a',machine,pilot:aPilot,unlocked:['kul-master','inma']},{id:'b',machine,pilot:bPilot,unlocked:['kul-master','inma']}],cards,()=>.9999);
+  s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');
+  for(const id of ['a','b']){const d=s.players[id].deck;d.drawPile.unshift(...d.subs);d.subs=id==='a'?subs.map((pilot,i)=>({key:'test-'+i,pilot})):[];}
+  s=e.chooseAttackTarget(s);s=e.declareStance(s,'a','attack');return e.declareStance(s,'b','attack');
+ }
+ const events=(p,q,a,b,subs=[])=>e.beginStanceDuel(setup(p,q,subs),'b',a,b,cards).events;
+ const direct=(ev,id)=>ev.filter(x=>x.kind==='damage'&&x.id===id&&x.reason==='normal-pilot');
+ check(direct(events('kul-master','bull',[2],[1]),'b').length===0,'Kul opponent one only no damage');
+ check(direct(events('kul-master','bull',[1],[2]),'b').length===1,'Kul own one fires');
+ check(direct(events('kul-master','bull',[1,1],[2]),'b').length===1,'Kul own multiple ones one trigger per card');
+ check(direct(events('kul-master','bull',[1],[1]),'b').length===1,'both one one trigger');
+ check(direct(events('bull','kul-master',[1],[2]),'a').length===0,'defending Kul opponent one no damage');
+ check(direct(events('bull','kul-master',[2],[1]),'a').length===1,'defending Kul own one fires');
+ check(direct(events('kul-master','bull',[1],[2],['kul-master','kul-master']),'b').length===3,'three active Kul stack independently');
+ const opSix=events('inma','bull',[2],[6],['inma','inma']);
+ check(!opSix.some(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter!==undefined),'opponent six adds no INMA count');
+ const ownSix=events('inma','bull',[6,6,2],[2],['inma','inma']);
+ check(ownSix.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter===2).length===3,'two own sixes per each active INMA');
+}
+test('Kul and INMA use only their own final dice faces',()=>ownFaceChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
