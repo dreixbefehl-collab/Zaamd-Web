@@ -17,7 +17,7 @@ export function pilotPickerSlots(values){
  return [...values.filter(c=>!c.chipPrice),...CHIP_PAIRS.filter(pair=>pair.some(id=>byId.has(id))).flatMap(pair=>pair.map(id=>byId.get(id)??null))];
 }
 // The native selects remain the internal draft values, not a visible picker.
-export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false}){
+export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false,pilotSummary=c=>c.effect}){
  const dialog=document.createElement('dialog');dialog.className='br-card-picker';dialog.setAttribute('aria-label','カードを選ぶ');document.body.append(dialog);
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;};
  const button=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b;};
@@ -29,7 +29,7 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
  }
  const get=(k,id)=>k==='machine'?cards.machines.find(c=>c.name===id):cards.pilots.find(c=>c.id===id);
  const label=c=>c.name+(c.grade&&c.grade!=='normal'?' / '+c.grade:'');
- const summary=(k,c)=>k==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃 '+c.attack.join(' / '):c.effect;
+ const summary=(k,c)=>k==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃 '+c.attack.join(' / '):pilotSummary(c);
  const status=(k,c)=>k==='pilot'&&c.chipPrice&&!owned().includes(c.id)?(preview?'限定カード':'未所持・'+c.chipPrice+' CHIP'):'';
  const art=(k,c,form=1)=>artNode(k==='machine'?{machine:c.name,form}:{pilot:c.id},k);
  function refresh(){
