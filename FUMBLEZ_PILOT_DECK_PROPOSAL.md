@@ -151,3 +151,6 @@ HEAD a5b8c907e44c0194155735a1b291faa257ac8ca4。サブ攻撃の勝ち点なし�
 
 ## 公開直前：実通信検査合格・差分確認
 HEAD e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421 のCI50570990760 [{"name":"mobile-preview","status":"in_progress","conclusion":null,"active":["Run BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN=\"$(command -v google-chrome)\" node fumblez-battleroyal/layout-browser.mjs"]},{"name":"battle-royal","status":"completed","conclusion":"success","active":[]},{"name":"worker","status":"completed","conclusion":"success","active":[]}]。workerログで新版PvP→メニュー→本人放送→NICE→同一PvP、CPUデッキ保存/再読込・共通セーブ再開、6人認証セッションを確認。main a37c4c16a3292c009865ecc31ec13ea94d6ee723 に対し108コミットahead/behind0、差分42ファイルはBRと候補CIのみ。追加仕様変更なし。最新mobile-previewも合格したらHEADとmainを再取得・比較し、承認済み範囲を非forceでmainへ反映、配信workflowとaccount-smokeを確認する。失敗時は原因を直す。本番未変更、Android実機未確認。
+
+## 本番反映開始：全3部門合格
+候補CI50570990760のbattle-royal/worker/mobile-preview全成功を直接確認。main a37c4c16a3292c009865ecc31ec13ea94d6ee723→e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421を期待SHA付き非force fast-forwardで更新成功、再取得一致。42差分はBRと候補CIのみ。FRIEND配信50571376000、Pages配信50571376054を確認。現在のjob状態 [[{"name":"deploy","status":"in_progress","conclusion":null}],[{"name":"deploy","status":"in_progress","conclusion":null}]]。配信完了・account-smokeを確認するまで公開完了と言わない。再push不要。Android実機未確認。
