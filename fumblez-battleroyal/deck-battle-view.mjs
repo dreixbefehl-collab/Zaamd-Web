@@ -114,50 +114,7 @@ function showStance(w,board){
  $('ring').append(panel);
 }
 // A transient overlay travels across the actual machine centres, without moving a grid seat.
-function showAttackFx(visual,fighters,before,w){
- if(!visual)return;
- const source=fighters.find(f=>f.dataset.player===visual.source),target=fighters.find(f=>f.dataset.player===visual.target);
- const machine=source?.querySelector('.art>img'),other=target?.querySelector('.art>img');if(!machine||!other)return;
- const ring=$('ring'),r=ring.getBoundingClientRect(),a=machine.getBoundingClientRect(),b=other.getBoundingClientRect();
- const x=a.x+a.width/2-r.x-ring.clientLeft,y=a.y+a.height/2-r.y-ring.clientTop,tx=b.x+b.width/2-r.x-ring.clientLeft,ty=b.y+b.height/2-r.y-ring.clientTop;
- const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
- const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
- const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
- source.style.setProperty('--fx-elapsed',-elapsed+'ms');target.classList.add('br-attack-impact');const hp=target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
- ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
- if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');return;}
- const fx=node('div',undefined,'br-attack-fx');fx.dataset.effect=style;fx.setAttribute('aria-hidden','true');
- fx.style.setProperty('--fx-elapsed',-elapsed+'ms');fx.style.setProperty('--fx-travel-x',dx+'px');fx.style.setProperty('--fx-travel-y',dy+'px');fx.style.setProperty('--fx-angle',angle+'deg');fx.style.setProperty('--fx-length',len+'px');
- const at=(cls,cx,cy)=>{const n=node('span',undefined,cls);n.style.left=cx+'px';n.style.top=cy+'px';fx.append(n);return n;};
- if(style==='ram'){
-  const card=artNode(before.players[visual.source],'machine');card.className='br-ram-card';card.style.left=(x-a.width/2)+'px';card.style.top=(y-a.height/2)+'px';card.style.width=a.width+'px';card.style.height=a.height+'px';fx.append(card);
-  source.classList.add('br-ram-source');
- }else if(style.startsWith('beam-')){
-  const color=style.split('-')[1];fx.dataset.color=color;fx.classList.toggle('br-heavy-beam',heavy);
-  at('br-beam-charge',x,y);
-  const ray=at('br-beam-track',x,y);ray.append(node('i',undefined,'br-beam-ray'));
-  if(heavy){
-   // Adapt Android _ShotBeamPainter FINAL BLOW: white core, colored middle,
-   // blurred halo, wavering energy bands, muzzle flash and impact ring.
-   const ns='http://www.w3.org/2000/svg',wave=document.createElementNS(ns,'svg');wave.setAttribute('viewBox','0 0 300 64');wave.setAttribute('preserveAspectRatio','none');wave.classList.add('br-beam-waves');
-   for(let i=0;i<3;i++){const path=document.createElementNS(ns,'path');const y=19+i*13;path.setAttribute('d','M0 32 Q25 '+(y-12)+' 50 '+y+' T100 '+y+' T150 '+y+' T200 '+y+' T250 '+y+' T300 32');path.setAttribute('fill','none');path.setAttribute('stroke',i===1?'white':'var(--beam-glow)');path.setAttribute('stroke-width',i===1?'2':'3.5');path.setAttribute('stroke-linecap','round');path.style.setProperty('--wave-delay',(-i*130)+'ms');wave.append(path);}ray.firstChild.append(wave);
-   at('br-beam-muzzle',x,y);at('br-beam-impact-ring',tx,ty);at('br-beam-screen-flash',r.width/2,r.height/2);
-  }
- }else if(style==='slash'){
-  const marks=at('br-slash-marks',tx,ty);
-  for(let i=0;i<3;i++){const n=node('i');n.style.setProperty('--slash-angle',(-45+i*42)+'deg');n.style.setProperty('--slash-delay',(i*90)+'ms');marks.append(n);}
- }else if(style==='scatter'||style==='bullet'){
-  const count=style==='scatter'?7:1;
-  for(let i=0;i<count;i++){
-   const spread=style==='scatter'?(i-3)*5:0,px=tx+Math.cos((angle+90)*Math.PI/180)*spread,py=ty+Math.sin((angle+90)*Math.PI/180)*spread;
-   const pellet=at('br-projectile',x,y);pellet.style.setProperty('--px',(px-x)+'px');pellet.style.setProperty('--py',(py-y)+'px');pellet.style.setProperty('--pellet-delay',(style==='scatter'?(i%3)*25:0)+'ms');
-   if(style==='scatter'){const hole=at('br-card-hole',px,py);hole.style.setProperty('--pellet-delay',(i%3)*25+'ms');}
-  }
- }
- const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');
- ring.append(fx);
-}
-function showPilotAttackFx(visual,fighters,before,w,pilotCard){
+function showAttackFx(visual,fighters,before,w,pilotCard=null){
  if(!visual)return;
  const source=fighters.find(f=>f.dataset.player===visual.source),target=fighters.find(f=>f.dataset.player===visual.target);
  const machine=source?.querySelector('.art>img'),other=pilotCard??target?.querySelector('.art>img');if(!machine||!other)return;
@@ -166,9 +123,9 @@ function showPilotAttackFx(visual,fighters,before,w,pilotCard){
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
  const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
- source.style.setProperty('--fx-elapsed',-elapsed+'ms');if(!pilotCard)target.classList.add('br-attack-impact');const hp=pilotCard?null:target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
+ source.style.setProperty('--fx-elapsed',-elapsed+'ms');if(pilotCard){pilotCard.classList.add('br-pilot-struck');pilotCard.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');}else target.classList.add('br-attack-impact');const hp=pilotCard?null:target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
- if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');if(!pilotCard)return;}
+ if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');return;}
  const fx=node('div',undefined,'br-attack-fx');fx.dataset.effect=style;fx.setAttribute('aria-hidden','true');
  fx.style.setProperty('--fx-elapsed',-elapsed+'ms');fx.style.setProperty('--fx-travel-x',dx+'px');fx.style.setProperty('--fx-travel-y',dy+'px');fx.style.setProperty('--fx-angle',angle+'deg');fx.style.setProperty('--fx-length',len+'px');
  const at=(cls,cx,cy)=>{const n=node('span',undefined,cls);n.style.left=cx+'px';n.style.top=cy+'px';fx.append(n);return n;};
@@ -266,7 +223,7 @@ function render(p,run){
    const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
    const fighters=[...$('ring').querySelectorAll('.fighter')];
    if(pilotStage==='remove'){showPilotRemoval({ring:$('ring'),event:p.events.find(e=>e.kind==='pilot-remove'),artNode,backNode,elapsed:PILOT_REMOVE_MS-(impactWindow.deadline-clock())});}
-   else if(pilotHit){const strikeWindow={...impactWindow,deadline:impactWindow.deadline-PILOT_REMOVE_MS,impactMs:w.impactMs-PILOT_REMOVE_MS};const elapsed=strikeWindow.impactMs-(strikeWindow.deadline-clock());const card=showPilotStrike({ring:$('ring'),event:pilotHit,artNode,backNode,elapsed,duration:strikeWindow.impactMs});showPilotAttackFx(visual,fighters,w.before??p,strikeWindow,card);}
+   else if(pilotHit){const strikeWindow={...impactWindow,deadline:impactWindow.deadline-PILOT_REMOVE_MS,impactMs:w.impactMs-PILOT_REMOVE_MS};const elapsed=strikeWindow.impactMs-(strikeWindow.deadline-clock());const card=showPilotStrike({ring:$('ring'),event:pilotHit,artNode,backNode,elapsed,duration:strikeWindow.impactMs});showAttackFx(visual,fighters,w.before??p,strikeWindow,card);}
    else showAttackFx(visual,fighters,w.before??p,impactWindow);
    board.ring.forEach((id,i)=>{
     const impactEvents=ordered?presentation.changes:p.events;
