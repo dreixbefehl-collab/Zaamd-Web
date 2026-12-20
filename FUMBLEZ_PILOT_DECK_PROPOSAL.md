@@ -127,3 +127,6 @@ feature/fumblez-pilot-deck HEAD 10c4bb84e68e778bdddf4b59a056476a04ab2663。既�
 
 ## 最優先・確定調整：INMAとクルは本人の出目限定
 ユーザー指示：カード原文は双方の出目にも読めるが強すぎるため、INMAは自分の6のみ、クルの直接50ダメージは自分の1のみ。新deck-battleでクルの相手1条件を削除、INMAは既に本人の6のみなので挙動維持。自分の1が複数でもクル1枚につき直接50は1回、同名複数発動は独立。攻撃+50、相手ダメージによる回復、自身6×50自傷、記載順、撃破後本人のみ能力停止、勝ち点処理は維持。本人/相手の出目分離、非TP、複数カードを実JSで検証し全127項目合格。deck-editorの能力説明を更新、カード選択・SHOPにも新版pilotDetailsを渡して旧HUNT説明等を避ける。印刷カード画像と旧版互換のcatalog原文は変更なし。HEAD c4de3bb13e94519d8736f9076f78f52c221dcc06。CI・実画面再確認未完、本番未変更・公開禁止。
+
+## 開発進捗：盾2・クル2の両候補で再回帰
+ユーザーは通常ブルをメインにオース2/INMA2/盾2またはクル2/ギル2/皇帝2/アーキン1/ファン1を検討中。確定デッキではなく実アカウント未変更。versioned-deck-integration.test.mjsを両構成対応に更新し、実JSで各2〜6人戦1回、合計10試合・1944フェイズ完走、60検査合格。双方2勝/5戦（将を仮使用・自動選択・同じ乱数系列の少数試行であり優劣判断不可）。旧版互換・観戦秘匿も再検証。HEAD 3b0c406a30a9f793ce32065398c4d9e2baefc371。直前CI50569347553 [{"name":"mobile-preview","status":"in_progress","conclusion":null,"failed":[]},{"name":"battle-royal","status":"completed","conclusion":"success","failed":[]},{"name":"worker","status":"completed","conclusion":"success","failed":[]}]。最新コミットCI未確認、実機未確認。本番未変更、公開禁止。
