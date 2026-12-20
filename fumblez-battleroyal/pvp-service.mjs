@@ -2,8 +2,8 @@
 // The caller must authenticate actor, authorize the draft, provide server time,
 // and invoke inside one durable storage transaction. No client seed or outcome.
 import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from './lobby.mjs';
-import {createMatch,advanceMatch,choose,publicMatch} from './play.mjs';
-import {makeBag} from './core.mjs';
+import {createMatch,advanceMatch,choose,publicMatch} from './versioned-play.mjs';
+import {validateBattleDraft} from './server-deck-draft.mjs';
 import {profileFields} from '../player-account.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {settleMatchPrediction} from './prediction.mjs';
@@ -82,10 +82,7 @@ export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random)
 }
 const emptyQueue=()=>({lobby:newLobby(),drafts:{},seen:{}});
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
-function validDraft(d,cards,allowed){
- if(!d||!['counts,formCounts,machine,pilot','counts,defenseCount,formCounts,machine,pilot'].includes(Object.keys(d).sort().join(','))||(d.defenseCount!==undefined&&(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10))||!cards.machines.some(m=>m.name===d.machine)||!allowed.includes(d.pilot)||!cards.pilots.some(p=>p.id===d.pilot))return false;
- try{makeBag(d.counts,()=>0);makeBag(d.formCounts,()=>0);return true;}catch{return false;}
-}
+const validDraft=validateBattleDraft;
 export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
