@@ -193,3 +193,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 攻撃対象を表のサブ2枚に限定
 ユーザー追加指示。攻撃対象選択時に表示されている先頭2枚のみ直接攻撃可、控え・メイン直接攻撃不可。人間・CPU・サーバー検証・選択UI共通。控えの待機選択と同名一括除去は維持。既存保存対戦の旧選択肢は除外し、既に入力済みで未確定の控え指定のみ機体にフォールバック、確定済み攻撃は維持。ルール・ガイド・検査更新。候補 0ac8ca4bc95a8a0960e5d07bb1ecd04e670228c3 CI [{"id":50577896560,"status":"queued","conclusion":null}]。未公開。
+
+## 攻撃演出の再判断用プレビュー
+ユーザー希望：変更した攻撃演出をすべて見てから再判断。通常戦の演出・ルール・報酬は変更せず、練習ページの明示的な `?attack-review=1` だけ比較モード。変更直後5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4と現在8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6のshowAttackFx全文を名前のみ変更して比較用に使用、旧パイロットz18と現在z11・被弾揺れの差、実カードとSE。全11機体/形態×3ダイス×2攻撃先を選択/連続再生、停止可能。比較用盤面であり完全な対戦再現ではない。控え攻撃制限CI50577896560は旧仕様のdeck-view-parts.test期待値だけ失敗し修正済み。最新候補 03da8669bc2b2703892b23a78d63b9f7ae4bfb57 CI [{"id":50578876337,"status":"queued","conclusion":null}]。未公開。合格・本番配信後の比較URLは既存練習ページhttps://zaamd-friend.zaamd-support.workers.dev/battleroyal/deck-practice.html?attack-review=1。実URL確認までは未公開と明示。
