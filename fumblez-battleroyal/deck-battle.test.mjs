@@ -28,3 +28,21 @@ function targetChecks(e,cards,check,throws){
  let u=setup();u=e.chooseAttackTarget(u);u=e.declareStance(u,'a','attack');u=e.declareStance(u,'b','attack');const prev=u.players.b.hp;u=e.beginStanceDuel(u,'b',[2,3],[2],cards);check(u.players.b.hp<prev||u.scores.a===1,'machine attack unchanged');check(u.players.b.deck.main!==null,'machine attack does not remove pilots');
 }
 test('pilot attacks, counterattacks and rerolls',()=>targetChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg),(fn,msg)=>assert.throws(fn,undefined,msg)));
+
+function inmaChecks(e,cards,check,throws){
+ const start=cards.pilots.filter(x=>x.chipPrice===0).map(x=>x.id),deck=['inma','inma',...start.slice(0,10)],machine=cards.machines[0].name;
+ function setup(pilot='inma'){let s=e.newBattle([{id:'a',machine,pilot,deck,unlocked:['inma']},{id:'b',machine,pilot:'bull'}],cards,()=>0.9999);s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');s.players.a.deck.subs.push(s.players.a.deck.drawPile.shift(),s.players.a.deck.drawPile.shift());return s;}
+ function declare(s,choice){s=e.chooseAttackTarget(s,choice);s=e.declareStance(s,'a','attack');return e.declareStance(s,'b','attack');}
+ let s=declare(setup());s=e.beginStanceDuel(s,'b',[6],[6],cards);check(s.events.some(x=>x.kind==='reroll'),'INMA tie');check(['main','sub-0','sub-1'].every(k=>s.players.a.pilotCounters[k]===1),'three independent counts from one six');
+ check(e.publicDeckCombat(s).players.a.pilotCounters['sub-1']===1,'counter per visible card');
+ s=e.chooseSubPilots(s,'a',['sub-1','sub-2']);check(s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===1&&s.players.a.pilotCounters.main===1,'only moved-back INMA resets');
+ check(s.events.some(x=>x.kind==='pilot-counter-reset'&&x.cardKey==='sub-0'&&x.reason==='reserve'),'reserve reset event');
+ s=e.chooseSubPilots(s,'a',['sub-0','sub-1']);check(e.publicDeckCombat(s).players.a.pilotCounters['sub-0']===0,'reactivated starts zero');
+ let t=declare(setup());const base=t.players.a.attack[1];t=e.beginStanceDuel(t,'b',[6,2],[6],cards);const attack=t.events.find(x=>x.kind==='attack-result');
+ check(attack?.attack===Math.min(650,base+150),'new six adds 150 on same successful attack');
+ check(t.events.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.bonus===50).length===3,'three current-roll attack bonus events');
+ check(['main','sub-0','sub-1'].every(k=>t.players.a.pilotCounters[k]===0),'consume all three counters');
+ let u=declare(setup(),{kind:'pilot',key:'sub-0'});u=e.beginStanceDuel(u,'b',[6,2],[6],cards);check(u.events.some(x=>x.kind==='pilot-attack'),'pilot attack success');
+ check(['main','sub-0','sub-1'].every(k=>u.players.a.pilotCounters[k]===0),'consume on successful pilot attack');
+}
+test('INMA per-card counters, reserve reset and same-roll attack bonus',()=>inmaChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg),(fn,msg)=>assert.throws(fn,undefined,msg)));
