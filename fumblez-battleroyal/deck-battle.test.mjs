@@ -113,7 +113,7 @@ function fumbleStopChecks(e,cards,check){
  }
  for(const pilot of ['shield','kul-master','inma','jake','cannon','sword','ray']){
   const q=e.beginStanceDuel(setup(pilot),'b',[1,6,6],[1],cards);
-  check(!q.events.some(x=>x.kind==='pilot-activation'||x.kind==='heal'||x.kind==='attack-result'),'stop normal pilot and attack after common KO: '+pilot);
+  check(!q.events.some(x=>x.kind==='pilot-activation'&&x.user==='a'||x.kind==='heal'&&x.id==='a'||x.kind==='attack-result'),'stop defeated pilot and ordinary attack after common KO: '+pilot);
   check(q.events.filter(x=>x.kind==='damage').length===1&&q.players.b.hp===100&&q.scores.b===1,'only common damage and KO score: '+pilot);
  }
  let d=e.beginStanceDuel(setup('shield','kul-master',3,50,100),'b',[1,6,6],[6,6,6],cards);
@@ -127,4 +127,37 @@ function fumbleStopChecks(e,cards,check){
  let w=e.beginStanceDuel(setup('shield','bull',3,100,50),'b',[1,6,6],[2],cards);
  check(w.events.some(x=>x.kind==='pilot-activation'&&x.pilot==='shield')&&w.scores.a===1,'nonlethal common fumble allows pilot attack');
 }
-test('lethal common fumble ends duel before later pilot abilities',()=>fumbleStopChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
+test('lethal common fumble stops defeated player abilities',()=>fumbleStopChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+function defeatedEffectsChecks(e,cards,check){
+ const machine=cards.machines[0].name;
+ function setup(aMain,bMain,aSubs=[],bSubs=[],hpA=50,hpB=150){
+  let s=e.newBattle([{id:'a',machine,pilot:aMain,unlocked:['kul-master','inma']},{id:'b',machine,pilot:bMain,unlocked:['kul-master','inma']},{id:'c',machine,pilot:'bull'}],cards,()=>.9999);
+  s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');
+  for(const [id,subs] of [['a',aSubs],['b',bSubs]]){const d=s.players[id].deck;d.drawPile.unshift(...d.subs);d.subs=subs.map((pilot,i)=>({key:'test-'+i,pilot}));}
+  s=e.chooseAttackTarget(s);s=e.declareStance(s,'a','attack');s=e.declareStance(s,'b','attack');
+  s.players.a.hp=hpA;s.players.b.hp=hpB;return s;
+ }
+ let x=e.beginStanceDuel(setup('shield','inma',[],[],50,150),'b',[1,6,6],[6],cards);
+ check(!x.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'),'common KO skips defeated shield');
+ check(x.events.some(e=>e.kind==='pilot-activation'&&e.user==='b'&&e.pilot==='inma'&&e.countAfter===1),'survivor INMA still charges');
+ check(x.players.b.pilotCounters.main===1&&x.scores.b===1,'surviving counter and point retained');
+ let y=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],50,150),'b',[6],[1,2],cards);
+ // Kul damages and heals first, so use two sixes and enough HP for common fumble survival but not own self damage.
+ let z=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],100,150),'b',[6,6,2],[2],cards);
+ check(z.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'&&e.pilot==='kul-master'),'Kul own self damage fires');
+ check(!z.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'&&['inma','shield'].includes(e.pilot)),'later slots after Kul lethal self skipped');
+ check(z.players.b.hp===150&&z.scores.b===1,'no shield damage after own KO');
+ let q=e.beginStanceDuel(setup('shield','kul-master',['inma'],['jake','shield'],200,50),'b',[6],[1],cards);
+ check(q.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'&&e.pilot==='shield'),'first shield fires');
+ check(q.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'&&e.pilot==='inma'),'living source later INMA fires');
+ check(!q.events.some(e=>e.kind==='pilot-activation'&&e.user==='b'),'opponent lethal pilot damage prevents all later slots');
+ check(q.scores.a===1&&q.players.a.hp===200,'no dead Kul retaliation');
+ let h=e.beginStanceDuel(setup('shield','jake',[],[],50,150),'b',[6,6],[1],cards);
+ check(h.players.b.hp===200&&h.events.some(e=>e.kind==='heal'&&e.id==='b'),'surviving Jake heals after opponent common KO');
+ let k=e.beginStanceDuel(setup('shield','kul-master',[],[],50,50),'b',[1,6,6],[6],cards);
+ check(k.events.some(e=>e.kind==='double-ko'&&e.ordered),'survivor can subsequently self KO');
+ check(k.scores.a===0&&k.scores.b===0,'survivor gains then loses point, dead opponent not credited');
+ check(!k.events.some(e=>e.kind==='attack-result'||e.kind==='reroll'),'no ordinary attack or reroll after either KO');
+}
+test('only the defeated player loses subsequent pilot effects',()=>defeatedEffectsChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
