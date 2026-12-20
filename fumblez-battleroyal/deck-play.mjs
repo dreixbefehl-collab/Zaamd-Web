@@ -2,7 +2,7 @@
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
 import {newBattle,declareStance,beginStanceDuel,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
-import {starterDeck,validateDeck} from './pilot-deck.mjs';
+import {starterDeck,validateDeck,pilotName} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
 import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
@@ -70,6 +70,37 @@ export function cpuStandby(b,id,enemy){
  return best.every((k,i)=>k===current[i])?null:best;
 }
 
+// Prefer scoring a machine KO; otherwise disrupt a visible high-value name.
+// No information about future rolls, hidden piles or submitted choices.
+export function cpuAttackTarget(b,id,enemy,cards){
+ const p=b.players[id],q=b.players[enemy];
+ if(!p||!q||p.hp<=150||q.hp<=100||!q.deck.subs.length)return 'machine';
+ const damage=Math.max(...stanceAttackPreview(b,id,'attack'));
+ if(damage>=q.hp+stats(b,enemy).df)return 'machine';
+ if(!p.spUsed&&p.deck.main&&Math.max(...stanceAttackPreview(b,id,'sp'))>=q.hp+stats(b,enemy).df)return 'machine';
+ const visible=[...(q.deck.main?[q.deck.main]:[]),...q.deck.subs];
+ let best='machine',bestValue=0;
+ const danger=c=>{switch(c.pilot){
+ case 'inma':return 25+50*(q.pilotCounters[c.key]??0);
+ case 'shield':return 60;
+ case 'gil':return 40;
+ case 'oath':return 65;
+ case 'emperor':case 'emperor-master':return 55;
+ case 'kul-master':return 45;
+ case 'bull-master':return q.machine==='騎'?85:35;
+ case 'arkin':case 'arkin-master':return 55;
+ default:return 30;
+ }};
+ const threshold=b.ring.length===2?175:220;
+ for(const sub of q.deck.subs){
+  const name=pilotName(cards,sub.pilot),matches=visible.filter(c=>pilotName(cards,c.pilot)===name);
+  const main=matches.some(c=>c.key==='main');
+  const value=matches.reduce((sum,c)=>sum+danger(c),0)+(main?100:0);
+  if(value>=threshold&&value>bestValue){bestValue=value;best=sub.key;}
+ }
+ return best;
+}
+
 function optionTable(g,kind){
  const b=g.battle;
  if(kind==='form'||kind==='form-turn')return {[b.turn]:{form:[1,2,3]}};
@@ -126,7 +157,7 @@ function openWindow(g,kind,now,rng){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='target')fixed[id][field]=cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
-   else if(field==='attack')fixed[id][field]='machine';
+   else if(field==='attack')fixed[id][field]=g.practice?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs')fixed[id][field]=g.practice?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
    else fixed[id][field]=false;
   }
