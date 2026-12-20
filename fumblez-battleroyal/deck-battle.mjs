@@ -149,7 +149,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
   const slot={user:id,owner,pilot,cardKey};
   if(pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
   if(pilot==='jake'||pilot==='oath'){const n=50*faceCount(own,pilot==='jake'?1:6);if(n>0&&p.hp>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
-  const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&(own.includes(1)||op.includes(1)));
+  const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&own.includes(1));
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50,'normal-pilot',order);}
   // Kul card order: opponent damage, damage-triggered healing, finally self damage.
   if(pilot==='kul-master'){const n=kulSelfDamage(own);if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
