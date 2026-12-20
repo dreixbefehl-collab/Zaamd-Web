@@ -135,22 +135,24 @@ try{
    const out=[];
    const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
    const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+   const geometry=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {center:center(e),width:r.width,height:r.height,transform:s.transform,opacity:Number(s.opacity)};};
    for(let n=2;n<=6;n++){
     const ring=Array.from({length:n},(_,i)=>'p'+i),players=Object.fromEntries(ring.map((id,i)=>[id,{id,machine:'騎',form:1,stance:i===0?'defense':i===1?'sp':'attack',spUsed:false,hp:500,maxHp:500,sp:3,df:150,deck:{main:{key:'main',pilot:'bull'},subs:[],remaining:12}}]));
     const snapshot={ring,players,scores:Object.fromEntries(ring.map(id=>[id,0])),turn:'p0',events:[],window:{id:n*2,kind:'target-showcase',target:'p1',deadline:2000,options:{},submitted:{}}};
-    view.render(snapshot,{size:n,wins:0});const board=game.querySelector('#ring'),images=[...board.querySelectorAll('.fighter .art>img:first-child')],moving=images.filter(e=>e.classList.contains('br-deck-clash-machine')),overlay=board.querySelector('.br-target-clash');
+    view.render({...snapshot,window:{...snapshot.window,id:n*10,kind:'stance-turn'}},{size:n,wins:0});const board=game.querySelector('#ring'),getImages=()=>[...board.querySelectorAll('.fighter .art>img:first-child')],rest=getImages().map(geometry);
+    view.render(snapshot,{size:n,wins:0});const images=getImages(),moving=images.filter(e=>e.classList.contains('br-deck-clash-machine')),overlay=board.querySelector('.br-target-clash');
     const anims=moving.map(e=>e.getAnimations().find(a=>a.animationName==='br-deck-clash-move'));
     const ready=moving.length===2&&anims.every(Boolean)&&!!overlay&&overlay.querySelectorAll('img').length===0&&images.length===n;
     if(!ready){out.push({n,ready,moving:moving.length,images:images.length});continue;}
-    for(const a of anims){a.pause();a.currentTime=0;}
-    const before=images.map(center),base=moving.map(e=>getComputedStyle(e).transform);
+    for(const a of anims)a.pause();await Promise.all(anims.map(a=>a.ready));for(const a of anims)a.currentTime=0;
+    const before=images.map(center);
     for(const a of anims)a.currentTime=400;
     const hit=images.map(center),approach=distance(hit[0],hit[1])<distance(before[0],before[1])-1&&distance(hit[0],before[0])>1&&distance(hit[1],before[1])>1;
     const fixed=images.slice(2).every((e,i)=>distance(hit[i+2],before[i+2])<1);
     for(const a of anims)a.currentTime=1000;
-    const returned=images.every((e,i)=>distance(center(e),before[i])<1)&&moving.every((e,i)=>getComputedStyle(e).transform===base[i]&&getComputedStyle(e).opacity==='1');
+    const final=images.map(geometry),returned=final.every((g,i)=>distance(g.center,rest[i].center)<1&&Math.abs(g.width-rest[i].width)<1&&Math.abs(g.height-rest[i].height)<1&&g.transform===rest[i].transform&&Math.abs(g.opacity-rest[i].opacity)<.01);
     view.render({...snapshot,window:{...snapshot.window,id:n*2+1,kind:'stance-turn'}},{size:n,wins:0});
-    out.push({n,ready,approach,fixed,returned,clean:!board.querySelector('.br-deck-clash-machine,.br-target-clash')});
+    out.push({n,ready,approach,fixed,returned,clean:!board.querySelector('.br-deck-clash-machine,.br-target-clash'),...(!returned?{rest,final}: {})});
    }
    wrapper.remove();return out;
   });

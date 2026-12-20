@@ -117,5 +117,5 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game #ring .fighter.br-deck-clash-fighter{z-index:13;overflow:visible}
 #game #ring .fighter.br-deck-clash-fighter .art{overflow:visible}
 #game #ring .fighter .art>img.br-deck-clash-machine{z-index:9;animation:br-deck-clash-move 1s var(--clash-delay,0ms) ease-in-out both;filter:drop-shadow(0 0 6px #fff)}
-@keyframes br-deck-clash-move{0%,78%,100%{transform:translate(0px,0px) var(--clash-base) scale(1)}36%,46%{transform:translate(var(--clash-x),var(--clash-y)) var(--clash-base) scale(1.06)}}
+@keyframes br-deck-clash-move{0%,78%,100%{translate:var(--clash-origin-x,0px) var(--clash-origin-y,0px);scale:1}36%,46%{translate:calc(var(--clash-origin-x,0px) + var(--clash-x)) calc(var(--clash-origin-y,0px) + var(--clash-y));scale:1.06}}
 @media(prefers-reduced-motion:reduce){#game #ring .fighter .art>img.br-deck-clash-machine{animation:none}}

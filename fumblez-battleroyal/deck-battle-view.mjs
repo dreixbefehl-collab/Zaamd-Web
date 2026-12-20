@@ -70,8 +70,8 @@ function showTargetClash(w,board){
  const dx=boxes[1].left+boxes[1].width/2-(boxes[0].left+boxes[0].width/2),dy=boxes[1].top+boxes[1].height/2-(boxes[0].top+boxes[0].height/2),length=Math.hypot(dx,dy)||1;
  // Animate the two existing machine images, just as the normal lunge does.
  // Only the contact flash belongs to the overlay; never duplicate a card.
- const baseTransforms=originals.map(e=>getComputedStyle(e).transform);
- for(let i=0;i<2;i++){const b=boxes[i],machine=originals[i],offset=Math.min(length*.22,Math.min(b.width,b.height)*.35)*(i===0?-1:1);machine.style.setProperty('--clash-x',(cx+dx/length*offset-b.left-b.width/2)+'px');machine.style.setProperty('--clash-y',(cy+dy/length*offset-b.top-b.height/2)+'px');machine.style.setProperty('--clash-delay',layer.style.getPropertyValue('--clash-delay'));machine.style.setProperty('--clash-base',baseTransforms[i]==='none'?'translate(0px)':baseTransforms[i]);machine.closest('.fighter').classList.add('br-deck-clash-fighter');machine.classList.add('br-deck-clash-machine');}
+ const baseTranslations=originals.map(e=>{const value=getComputedStyle(e).translate;return value==='none'?['0px','0px']:value.split(' ');});
+ for(let i=0;i<2;i++){const b=boxes[i],machine=originals[i],offset=Math.min(length*.22,Math.min(b.width,b.height)*.35)*(i===0?-1:1);machine.style.setProperty('--clash-x',(cx+dx/length*offset-b.left-b.width/2)+'px');machine.style.setProperty('--clash-y',(cy+dy/length*offset-b.top-b.height/2)+'px');machine.style.setProperty('--clash-delay',layer.style.getPropertyValue('--clash-delay'));machine.style.setProperty('--clash-origin-x',baseTranslations[i][0]??'0px');machine.style.setProperty('--clash-origin-y',baseTranslations[i][1]??'0px');machine.closest('.fighter').classList.add('br-deck-clash-fighter');machine.classList.add('br-deck-clash-machine');}
  const flash=node('span',undefined,'br-clash-contact');flash.style.left=(cx-rect.left)+'px';flash.style.top=(cy-rect.top)+'px';layer.append(flash);ring.append(layer);
 }
 function showTransformation(w,board){
