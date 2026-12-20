@@ -108,10 +108,11 @@ try{
  const start=await good(req(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma'}}));
  assert.ok(start.body.matchId);
  assert.equal((await good(req(b,'cpu',{mode:'read'}))).body.match,null);
- const j1=await good(req(a,'pvp',{mode:'join',draft}));assert.equal(j1.body.kind,'waiting');
+ const starter=(await good(req(a,'shop',{mode:'deck-read'}))).body.deck;
+ const j1=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(j1.body.kind,'waiting');
  const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
  await pause(10200);
- const m=await good(req(a,'pvp',{mode:'read'}));assert.equal(m.body.kind,'match');assert.equal(m.body.match.ring.length,2);
+ const m=await good(req(a,'pvp',{mode:'read'}));assert.equal(m.body.kind,'match');assert.equal(m.body.match.ring.length,2);assert.equal(m.body.match.rulesVersion,2);
  const suspended=await good(req(a,'cpu',{mode:'read'}));assert.equal(suspended.body.suspended,true);assert.equal(suspended.body.matchId,start.body.matchId);
  const other=await good(req(b,'pvp',{mode:'read'}));assert.equal(other.body.id,m.body.id);assert.equal(other.body.match.window.fixed,undefined);
  assert.equal((await req(a,'pvp',{mode:'ack',matchId:m.body.id})).status,409);
