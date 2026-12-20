@@ -1,6 +1,7 @@
 // Presentation-only helpers: timings mirror authoritative deck-play windows.
+// Fallback only for results persisted before the new removal timing.
 export const PILOT_REMOVE_MS=1600;
-export function pilotImpactStage(events,remaining){return events.some(e=>e.kind==='pilot-attack')?(remaining<=PILOT_REMOVE_MS?'remove':'strike'):null;}
+export function pilotImpactStage(events,remaining,removeMs=PILOT_REMOVE_MS){return events.some(e=>e.kind==='pilot-attack')?(remaining<=removeMs?'remove':'strike'):null;}
 const node=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
 function fighter(ring,id){return [...ring.querySelectorAll('.fighter')].find(f=>f.dataset.player===id);}
 function targetCard(ring,id,key){const f=fighter(ring,id);return [...(f?.querySelectorAll('[data-card-key]')??[])].find(x=>x.dataset.cardKey===key)??f?.querySelector('.br-deck-stack');}
@@ -23,6 +24,6 @@ export function showPilotStrike({ring,event,artNode,backNode,elapsed=0,duration}
  const from=center(targetCard(ring,event.defender,event.targetKey),ring),c=center(null,ring),card=faceCard(event,artNode,backNode);card.classList.add('br-deck-strike-card');pos(card,c.x,c.y);delta(card,'from',from,c);time(card,duration,elapsed);ring.append(card);
  return card;
 }
-export function showPilotRemoval({ring,event,artNode,backNode,elapsed=0}){
- if(!event?.removed?.length)return;const wrap=node('div','br-deck-remove-row');time(wrap,PILOT_REMOVE_MS,elapsed);for(const c of event.removed){const card=faceCard(c,artNode,backNode);card.classList.add('br-deck-remove-card');wrap.append(card);}ring.append(wrap);
+export function showPilotRemoval({ring,event,artNode,backNode,elapsed=0,duration=PILOT_REMOVE_MS}){
+ if(!event?.removed?.length)return;const wrap=node('div','br-deck-remove-row');time(wrap,duration,elapsed);for(const c of event.removed){const card=faceCard(c,artNode,backNode);card.classList.add('br-deck-remove-card');wrap.append(card);}ring.append(wrap);
 }
