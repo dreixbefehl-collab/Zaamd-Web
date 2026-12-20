@@ -1,7 +1,7 @@
 name: BattleRoyal candidate regression
 on:
   push:
-    branches: [feature/fumblez-battleroyal, feature/fumblez-pilot-deck, feature/rear-line-analytics]
+    branches: [feature/fumblez-battleroyal, feature/fumblez-pilot-deck, feature/rear-line-analytics, feature/rear-line-pageviews]
   workflow_dispatch:
 permissions:
   contents: read

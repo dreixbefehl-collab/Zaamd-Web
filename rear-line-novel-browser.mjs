@@ -11,7 +11,7 @@ const reader={name:'読者',icon:'guest',comment:'',wins:0,losses:0,net:0,online
 const csp="default-src 'none'; base-uri "+staticOrigin+"; style-src 'unsafe-inline'; script-src 'unsafe-inline' "+Object.keys(files).map(name=>assetBase+name).join(' ')+"; connect-src 'self'; img-src "+assetBase+" data:; media-src "+assetBase+"; frame-ancestors 'none'";
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
- const page=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true}),errors=[],statuses=[];
+ const page=await browser.newPage({viewport:{width:384,height:800},isMobile:true,hasTouch:true}),errors=[],statuses=[],pageViews=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(origin=>{if(location.origin===origin){localStorage.setItem('zaamd-web.novel-progress.v1','{"id":"c1-e01","page":2}');localStorage.setItem('zaamd-web.novel-bgm.v1','off');localStorage.setItem('zaamd-web.novel-guide.v1','1')}},staticOrigin);
  await page.route('**/*',async r=>{
@@ -24,7 +24,7 @@ try{
   if(u.origin===workerOrigin){
    if(u.pathname==='/rear-novel-ready')return r.fulfill({headers:{'Access-Control-Allow-Origin':staticOrigin},json:{ready:true}});
    if(u.pathname==='/rear-info/novel.html')return r.fulfill({contentType:'text/html',headers:{'Content-Security-Policy':csp},body:withPresence(rearInfoPage(original,url),true)});
-   if(u.pathname==='/rear-presence'){const body=r.request().postDataJSON();statuses.push(body.status);assert.deepEqual(Object.keys(body),['status']);return r.fulfill({json:{guest:false}})}
+   if(u.pathname==='/rear-presence'){const body=r.request().postDataJSON();statuses.push(body.status);assert.ok(Object.keys(body).every(k=>['status','pageView'].includes(k)));if(body.pageView)pageViews.push(body.pageView);return r.fulfill({json:{guest:false}})}
    if(u.pathname==='/rear-line')return r.fulfill({contentType:'text/html',body:rearLinePreviewPage([reader])});
   }
   return r.abort();
@@ -48,6 +48,7 @@ try{
  const away=page.waitForResponse(r=>r.url()===workerOrigin+'/rear-presence'&&r.request().postDataJSON()?.status==='away',{timeout:20000});
  await page.locator('#novelBack').click();
  await away;
+ assert.deepEqual(pageViews,['novel']);
  await page.goto(workerOrigin+'/rear-line');
  assert.equal(await page.locator('#onlineRoster .state-novel small').textContent(),'読書中');
  await page.evaluate(p=>window.dispatchEvent(new CustomEvent('zaamd-rear-roster',{detail:[{...p,status:'waiting'}]})),reader);

@@ -826,7 +826,7 @@ export default {
           if(!joined.ok)return new Response('REAR LINE — PLAYERへ戻ってログインを確認してください。',{status:joined.status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
           const data=await joined.json(),setCookie=joined.headers.get('Set-Cookie');
           if(setCookie){const issued=setCookie.split(';')[0];headers.Cookie=[account?'__Host-zaamd-player='+account:'',issued].filter(Boolean).join('; ')}
-          const result=await forward({action:'pulse',status:'waiting'});
+          const result=await forward({action:'pulse',status:'waiting',pageView:url.searchParams.get('embedded')==='1'?'home':'rear'});
           if(result.status===429){const b=await result.clone().json().catch(()=>null);if(b?.error==='rear_daily_limit')return rearLimitPage(b.resetAt)}
           if(!result.ok)return json({error:"unavailable"},503);
           const state=await result.json();
@@ -840,7 +840,7 @@ export default {
         if(!account&&!guest)return json({error:"invalid_credential"},401);
         const input=await smallBody(request,path==='/arena-api'&&expectEnabled(env)&&account?65536:2048);if(!input)return json({error:"invalid_input"},400);
         const action=socialPaths.get(path);
-        if(action==='pulse'&&Object.keys(input).some(k=>!['status','rosterTag','chatTag'].includes(k)))return json({error:"invalid_input"},400);
+        if(action==='pulse'&&Object.keys(input).some(k=>!['status','rosterTag','chatTag','pageView'].includes(k)))return json({error:"invalid_input"},400);
         return await forward(action==='pulse'?{...input,action,status:input.status??'away'}:{action,input});
       }catch{return json({error:"unavailable"},503)}
     }

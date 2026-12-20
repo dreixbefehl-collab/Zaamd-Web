@@ -20,12 +20,12 @@ export async function joinGuest(storage,token,now=Date.now()){
   return {status:200,token:issued};
  });
 }
-export async function touchGuest(storage,token,status,now=Date.now()){
+export async function touchGuest(storage,token,status,now=Date.now(),page=null){
  if(!validVisitStatus(status))return {status:400};
  return storage.transaction(async tx=>{
   const list=activeGuests(await tx.get(GUEST_KEY),now),actor=await guestActor(list,token,now);
   if(!actor)return {status:401};
-  if(actor.status!==status||now-actor.lastActive>=MIN_VISIT_MS){const resumed=now-actor.lastActive>=GUEST_ACTIVE;if(resumed||actor.status!==status)await recordActivity(tx,now,'guest',{start:resumed,from:resumed?null:actor.status,to:status});if(resumed)actor.onlineSince=now;else actor.onlineSince??=actor.lastActive;actor.status=status;actor.lastActive=now;await tx.put(GUEST_KEY,list)}
+  if(actor.status!==status||now-actor.lastActive>=MIN_VISIT_MS){const resumed=now-actor.lastActive>=GUEST_ACTIVE;if(resumed||actor.status!==status||page)await recordActivity(tx,now,'guest',{start:resumed,from:resumed?null:actor.status,to:status,page});if(resumed)actor.onlineSince=now;else actor.onlineSince??=actor.lastActive;actor.status=status;actor.lastActive=now;await tx.put(GUEST_KEY,list)}else if(page)await recordActivity(tx,now,'guest',{page});
   return {status:200};
  });
 }

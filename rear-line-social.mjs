@@ -2,6 +2,7 @@
 // Account credentials never become guest IDs.
 import {joinGuest,touchGuest} from './rear-line-guests.mjs';
 import {recordVisit,validVisitStatus} from './rear-line-presence.mjs';
+import {validPageView} from './rear-line-analytics.mjs';
 import {previewRoster,previewChat,previewLikes,previewQA,previewBackground,previewFavorites} from './rear-line-preview.mjs';
 import {sessionPlayer} from './player-account.mjs';
 import {challengeInbox} from './rear-line-challenge.mjs';
@@ -31,8 +32,8 @@ export async function rearSocial(storage,session,guestToken,input,now=Date.now()
   return r.status===200?{status:200,body:{guest:true},guestToken:r.token}:fail(r.status,'guest_unavailable');
  }
  if(input.action==='pulse'){
-  if(Object.keys(input).some(k=>!['action','status','rosterTag','chatTag'].includes(k))||!validVisitStatus(input.status)||['rosterTag','chatTag'].some(k=>Object.hasOwn(input,k)&&!validTag(input[k])))return fail(400,'invalid_input');
-  const r=session?await recordVisit(storage,session,now,input.status,['away','waiting'].includes(input.status),levelSelect):await touchGuest(storage,guestToken,input.status,now);
+  if(Object.keys(input).some(k=>!['action','status','rosterTag','chatTag','pageView'].includes(k))||Object.hasOwn(input,'pageView')&&!validPageView(input.pageView)||!validVisitStatus(input.status)||['rosterTag','chatTag'].some(k=>Object.hasOwn(input,k)&&!validTag(input[k])))return fail(400,'invalid_input');
+  const r=session?await recordVisit(storage,session,now,input.status,['away','waiting'].includes(input.status),levelSelect,input.pageView):await touchGuest(storage,guestToken,input.status,now,input.pageView);
   if(r.status!==200)return fail(r.status,'presence_unavailable');
   const likes=input.status==='pvp'?null:await previewLikes(storage,session,{action:'read'},now,access);
   const roster=input.status==='waiting'?await previewRoster(storage,session,now,access):null;
