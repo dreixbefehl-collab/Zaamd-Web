@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {newBattle,declareStance,beginStanceDuel,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
@@ -113,6 +113,9 @@ function optionTable(g,kind){
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
+export const FORM_ABILITY_MS=1000;
+// Saved legacy windows have no abilityMs and retain their original 1s deadline.
+export function transformationStage(w,now){return w?.kind==='transform'?(w.transformation.abilityMs>0&&now<w.deadline-FORM_SHOWCASE_MS?'ability':'form'):null;}
 export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, LOCK_ON_MS=3500, STANDBY_MS=8000;
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
@@ -253,7 +256,7 @@ export function tickMatch(g,now,rng=Math.random){
   const from=b.players[id].form,to=choice(g,id,'form',rng);
   g.battle=setForm(b,to,id);
   if(from===to)afterForm(g,side,now,rng);
-  else g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+FORM_SHOWCASE_MS,transformation:{id,from,to,...(knightFormOwner(b,id)!==id?{owner:knightFormOwner(b,id)}:{})},formSide:side,options:{},fixed:{},updates:{},inputs:{}};
+  else {const card=knightFormCard(b,id),abilityMs=card?FORM_ABILITY_MS:0;g.window={id:++g.sequence,kind:'transform',openedAt:now,deadline:now+abilityMs+FORM_SHOWCASE_MS,transformation:{id,from,to,...(card?{owner:card.owner,cardKey:card.cardKey,abilityMs}: {})},formSide:side,options:{},fixed:{},updates:{},inputs:{}};}
   return true;
  }
  if(kind==='transform'){afterForm(g,g.window.formSide??'legacy',now,rng);return true;}

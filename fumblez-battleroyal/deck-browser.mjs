@@ -159,7 +159,7 @@ try{
    const wrapper=document.createElement('main'),game=document.querySelector('#game').cloneNode(false);
    game.hidden=false;game.innerHTML='<div class="topline"><span id="run"></span><span id="clock"></span></div><div id="ring"></div><div class="battle-controls"><div id="status"></div><div id="duel"></div><div id="choices"></div><div id="result"></div></div>';
    wrapper.style.cssText='position:fixed;inset:0;z-index:1000;max-width:none;background:#17171e';wrapper.append(game);document.body.append(wrapper);
-   const artNode=()=>{const img=document.createElement('img');img.src='./card-back.webp';return img;},view=createDeckBattleView({root:wrapper,playerId:'p0',clock:()=>1000,artNode});
+   let now=1000;const artNode=(p,k)=>{const img=document.createElement('img');img.src='./card-back.webp';img.dataset.testForm=String(p?.form??'');img.dataset.testPilot=p?.pilot??'';return img;},view=createDeckBattleView({root:wrapper,playerId:'p0',clock:()=>now,artNode});
    const out=[];
    const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
    const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -182,6 +182,11 @@ try{
     view.render({...snapshot,window:{...snapshot.window,id:n*2+1,kind:'stance-turn'}},{size:n,wins:0});
     out.push({n,ready,approach,fixed,returned,clean:!board.querySelector('.br-deck-clash-machine,.br-target-clash'),...(!returned?{rest,final}: {})});
    }
+   const ring=['p0','p1'],players=Object.fromEntries(ring.map(id=>[id,{id,machine:'騎',form:2,stance:'attack',spUsed:false,hp:500,maxHp:650,sp:3,df:150,deck:{main:{key:'main',pilot:'bull'},subs:[{key:'blue',pilot:'bull-master'}],remaining:11}}]));
+   const w={id:1000,kind:'transform',target:'p1',deadline:3000,options:{},submitted:{},transformation:{id:'p0',owner:'p0',cardKey:'blue',from:1,to:2,abilityMs:1000}},snapshot={ring,players,scores:{p0:0,p1:0},turn:'p0',events:[],window:w};const board=game.querySelector('#ring');
+   now=1000;view.render(snapshot,{size:2,wins:0});if(!board.querySelector('.br-deck-ability-card [data-test-pilot="bull-master"]')||board.querySelector('.form-showcase,.pilot-activated')||board.querySelector('[data-player="p0"] .art>img').dataset.testForm!=='1')throw Error('Blue Bull must appear alone before transformation');
+   now=1999;view.render(snapshot,{size:2,wins:0});if(!board.querySelector('.br-deck-ability-card')||board.querySelector('.form-showcase'))throw Error('ability phase must remain distinct');
+   now=2000;view.render(snapshot,{size:2,wins:0});if(board.querySelector('.br-deck-ability-card,.pilot-activated')||!board.querySelector('.form-showcase .form-next[data-test-form="2"]')||board.querySelector('[data-player="p0"] .art>img').dataset.testForm!=='2')throw Error('Knight transforms only after Blue Bull leaves');
    wrapper.remove();return out;
   });
   assert.ok(clashes.every(c=>c.ready&&c.approach&&c.fixed&&c.returned&&c.clean),JSON.stringify(clashes));
