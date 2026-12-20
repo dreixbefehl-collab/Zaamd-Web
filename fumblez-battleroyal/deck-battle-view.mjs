@@ -160,12 +160,12 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
 function showScoreTransfer(p,w){
  const ring=$('ring'),r=ring.getBoundingClientRect(),elapsed=Math.max(0,(w.koMs??2100)+(w.respawnMs??0)-(w.deadline-clock()));
  for(const id of p.ring){
-  const old=w.before.scores[id]??0,now=p.scores[id]??0,delta=now-old;if(!delta)continue;
+  const old=w.before.scores[id]??0,now=p.scores[id]??0,delta=now-old,changes=p.events.filter(e=>e.kind==='ko').flatMap(e=>e.changes??[]).filter(e=>e.id===id),earned=changes.some(e=>e.delta>0),lost=changes.some(e=>e.delta<0);if(!delta&&!changes.length)continue;
   const score=[...ring.querySelectorAll('.fighter')].find(f=>f.dataset.player===id)?.querySelector('.br-score');if(!score)continue;
   const target=score.getBoundingClientRect();score.dataset.previousScore=old+'点';score.classList.add('br-score-arrival');score.style.setProperty('--score-elapsed',-elapsed+'ms');
-  const fly=node('div',undefined,'br-score-flight');fly.dataset.player=id;fly.dataset.delta=String(delta);fly.append(node('small',displayName(id)),node('strong',delta>0?'＋'+delta+'点獲得！':delta+'点'));
+  const fly=node('div',undefined,'br-score-flight');fly.dataset.player=id;fly.dataset.delta=String(delta);fly.append(node('small',displayName(id)),node('strong',earned&&lost?'＋1 / −1点':delta>0?'＋'+delta+'点獲得！':delta+'点'));
   fly.style.setProperty('--score-x',(target.x+target.width/2-r.x-r.width/2)+'px');fly.style.setProperty('--score-y',(target.y+target.height/2-r.y-r.height/2)+'px');fly.style.setProperty('--score-elapsed',-elapsed+'ms');ring.append(fly);
-  if(delta>0&&elapsed<400)battleSe.play('score-up',.35);
+  if((delta>0||earned)&&elapsed<400)battleSe.play('score-up',.35);
  }
 }
 function render(p,run){
