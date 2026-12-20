@@ -187,3 +187,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 全修正の本番反映開始
 候補8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6 CI50576888729全3job合格。mainを5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4から期待SHA付き非forceで反映、再取得 8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6。変更7ファイル、戦闘仕様・記録・残高不変。配信run [{"id":50577147546,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50577147594,"name":"Deploy website","status":"queued","conclusion":null},{"id":50576888729,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。本番配信と実URL応答・Android実機は未確認。再push不要。
+
+## 控えサブの常時表示を省略
+8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6のFRIEND50577147546 deploy/account-smokeとPages50577147594 deploy成功確認。実URL・実Android未確認。ユーザー追加指示：扇形の2枚以外の控えサブは常時表示しない。控え表示バッジのみ除去、メイン・有効サブ2枚・山札は維持。待機選択・攻撃対象選択では控えも従来通り表示し、カードデータ・ルール・演出不変。ブラウザ検査に3枚目の控え非表示を追加。候補 c51d8717625234b253dbdd7b7e5e9192777edd53 CI [{"id":50577548528,"status":"queued","conclusion":null}]、追加修正は未公開。
