@@ -33,7 +33,7 @@ export function tapEditor(cards,state,zone,key,unlocked=[]){
 }
 export function clearEditor(state){return {...state,ids:[],selected:null,error:''};}
 export function mountDeckEditor({cards,artNode,owned=()=>[],initial=null,onSave=()=>{},canEdit=()=>true,trigger}){
- let saved=validateDeck(cards,initial??starterDeck(cards),owned()),draft=null;
+ let saved=validateDeck(cards,initial??starterDeck(cards),owned()),draft=null,saving=false;
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;};
  const button=(t,fn)=>{const n=el('button',t);n.type='button';n.onclick=fn;return n;};
  const dialog=el('dialog',null,'br-deck-editor');dialog.setAttribute('aria-label','デッキ構築');document.body.append(dialog);
@@ -44,13 +44,13 @@ export function mountDeckEditor({cards,artNode,owned=()=>[],initial=null,onSave=
  const status=el('p','','br-deck-status');status.setAttribute('role','status');
  const footer=el('div',null,'br-picker-footer');
  const zero=button('全て0にする',()=>{draft=clearEditor(draft);render();});
- const save=button('保存',()=>{if(!canEdit())return;try{const next=validateDeck(cards,draft.ids,owned());onSave([...next]);saved=next;dialog.close();refresh();}catch(e){status.textContent=errorCopy[e.message]??'保存できなかった。';}});
+ const save=button('保存',async()=>{if(saving||!canEdit())return;saving=true;save.disabled=true;close.disabled=true;zero.disabled=true;content.inert=true;status.textContent='保存中…';try{const next=validateDeck(cards,draft.ids,owned());const result=await onSave([...next]);if(result===false)throw Error('save_failed');saved=next;dialog.close();refresh();}catch(e){status.textContent=errorCopy[e.message]??'保存できなかった。もう一度試そう。';}finally{saving=false;close.disabled=false;zero.disabled=false;content.inert=false;if(dialog.open)save.disabled=draft.ids.length!==DECK_SIZE||!canEdit();}});
  footer.append(zero,save);content.append(deckTitle,grid,poolTitle,pool);dialog.append(head,note,detail,content,status,footer);
  function cardButton(c,zone,key){const label=c.name+(c.grade!=='normal'?' / '+c.grade:'');const n=button('',()=>{const previous=draft.ids;draft=tapEditor(cards,draft,zone,key,owned());if(previous!==draft.ids)render();else update();});n.className='br-deck-card';n.dataset.token=zone+':'+key;n.setAttribute('aria-label',label);n.append(artNode({pilot:c.id},'pilot'),el('small',label));if(zone==='pool'){const num=draft.ids.filter(id=>pilotName(cards,id)===c.name).length;n.append(el('small',c.chipPrice&&!owned().includes(c.id)?'未解放':'同名 '+num+'/2'));}return n;}
  function update(){const c=cards.pilots.find(p=>p.id===draft.selected?.id);detail.replaceChildren();if(c){const [effect,explain]=pilotDetails[c.id]??[c.effect,''];detail.append(el('strong',c.name+(c.grade!=='normal'?' / '+c.grade:'')),el('p',effect),el('small',explain));}else detail.append(el('p','カードをタップすると能力を確認できる。'));for(const n of dialog.querySelectorAll('[data-token]'))n.setAttribute('aria-pressed',String(n.dataset.token===draft.selected?.token));status.textContent=draft.error;save.disabled=draft.ids.length!==DECK_SIZE||!canEdit();deckTitle.textContent='デッキ '+draft.ids.length+' / '+DECK_SIZE;}
  function render(){grid.replaceChildren();pool.replaceChildren();for(const [i,id] of draft.ids.entries())grid.append(cardButton(cards.pilots.find(c=>c.id===id),'deck',i));let previousGrade=null;for(const c of deckPoolSlots(cards)){if(!c){const gap=el('span');gap.setAttribute('aria-hidden','true');pool.append(gap);continue;}appendPickerCategory(pool,c,previousGrade);previousGrade=c.grade;pool.append(cardButton(c,'pool',c.id));}update();}
  function refresh(){if(trigger){trigger.textContent='デッキ構築 '+saved.length+' / '+DECK_SIZE;trigger.disabled=!canEdit();}}
  function open(){if(!canEdit())return;draft=createEditor(cards,saved,owned());render();dialog.showModal();}
- if(trigger)trigger.onclick=open;dialog.addEventListener('close',()=>{draft=null;trigger?.focus({preventScroll:true});});refresh();
+ if(trigger)trigger.onclick=open;dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});dialog.addEventListener('close',()=>{draft=null;trigger?.focus({preventScroll:true});});refresh();
  return {open,refresh,value:()=>[...saved],replace(ids){saved=validateDeck(cards,ids,owned());refresh();}};
 }
