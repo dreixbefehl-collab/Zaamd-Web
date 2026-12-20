@@ -94,7 +94,37 @@ function kulChecks(e,cards,check){
  let low=e.beginStanceDuel(setup(3,50,50),'b',[1,6,6],[2],cards);
  check(low.events.find(x=>x.kind==='damage').lethal===true,'166 common damage lethal at HP50');
  check(!low.events.some(x=>x.kind==='heal'&&x.id==='a'),'no revival from zero after common fumble');
- check(low.scores.a===2&&low.scores.b===1,'first self KO then already-triggered damage score');
+ check(low.scores.a===1&&low.scores.b===2,'common fumble KO awards living opponent one point');
+ check(low.events.filter(x=>x.kind==='damage').length===1,'no Kul damage after common fumble KO');
+ check(!low.events.some(x=>x.kind==='pilot-activation'&&x.pilot==='kul-master'),'no Kul activation after common fumble KO');
  check(!q.events.some(x=>x.kind==='damage'&&x.id==='a'&&x.amount===50),'Oath prevents mixed-six common damage');
 }
 test('Kul card order, lethal HP lock and ordered knockout scoring',()=>kulChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+function fumbleStopChecks(e,cards,check){
+ const machine=cards.machines[0].name;
+ function setup(pilot='shield',op='kul-master',n=3,hpA=50,hpB=100){
+  let s=e.newBattle(Array.from({length:n},(_,i)=>({id:['a','b','c'][i],machine,pilot:i===0?pilot:i===1?op:'bull',unlocked:['kul-master','inma']})),cards,()=>.9999);
+  s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');
+  for(const id of ['a','b']){const d=s.players[id].deck;d.drawPile.unshift(...d.subs);d.subs=[];}
+  s=e.chooseAttackTarget(s);s=e.declareStance(s,'a','attack');s=e.declareStance(s,'b','attack');
+  s.players.a.hp=hpA;s.players.b.hp=hpB;
+  return s;
+ }
+ for(const pilot of ['shield','kul-master','inma','jake','cannon','sword','ray']){
+  const q=e.beginStanceDuel(setup(pilot),'b',[1,6,6],[1],cards);
+  check(!q.events.some(x=>x.kind==='pilot-activation'||x.kind==='heal'||x.kind==='attack-result'),'stop normal pilot and attack after common KO: '+pilot);
+  check(q.events.filter(x=>x.kind==='damage').length===1&&q.players.b.hp===100&&q.scores.b===1,'only common damage and KO score: '+pilot);
+ }
+ let d=e.beginStanceDuel(setup('shield','kul-master',3,50,100),'b',[1,6,6],[6,6,6],cards);
+ check(d.events.some(x=>x.kind==='double-ko'&&!x.ordered)&&d.scores.a===0&&d.scores.b===0,'common simultaneous no gains');
+ check(!d.events.some(x=>x.kind==='pilot-activation'),'both dead no pilot effects');
+ let u=e.beginStanceDuel(setup('shield','kul-master',2,50,100),'b',[1,6,6],[1],cards);
+ check(u.winner==='b'&&!u.events.some(x=>x.kind==='pilot-activation'),'1v1 common lethal ends duel');
+ let v=e.beginStanceDuel(setup('oath','bull',3,50,100),'b',[1,6,6],[2],cards);
+ check(v.events.some(x=>x.kind==='pilot-activation'&&x.preventedSelfDamage===50),'Oath still prevents common fumble before KO check');
+ check(v.events.some(x=>x.kind==='heal'&&x.id==='a'&&x.reason==='normal-pilot'),'surviving Oath still heals');
+ let w=e.beginStanceDuel(setup('shield','bull',3,100,50),'b',[1,6,6],[2],cards);
+ check(w.events.some(x=>x.kind==='pilot-activation'&&x.pilot==='shield')&&w.scores.a===1,'nonlethal common fumble allows pilot attack');
+}
+test('lethal common fumble ends duel before later pilot abilities',()=>fumbleStopChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
