@@ -27,7 +27,7 @@ async function loadArt(){
    if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
    art.set(name,'./cards/'+actual);
   }
-  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
+  updateSetup();$('setup').dataset.cardAssets='ready';return;
  }
  throw Error('staged assets required');
 
@@ -39,7 +39,7 @@ alloc('alloc');alloc('forms');
 const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
 const picker=mountCardPicker({cards,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>authenticated&&!working,onExchange:async id=>{if(!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
 function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=(pilotDetails[pilot.id]?.join(' ')??pilot.effect)+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=true;}
-$('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(()=>{$('assetStatus').textContent='画像を読み込めません。再読み込みしてください。';});
+$('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(error=>{$('setup').dataset.cardAssets='error';console.warn('Card assets unavailable',error);});
 
 let deckReady=false;
 let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false,pauseRequested=false;

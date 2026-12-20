@@ -23,7 +23,8 @@ try{
   page.on('request',r=>requests.push(new URL(r.url()).pathname));
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/preview.html');
-  await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
+  await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&['machineArt','pilotArt'].every(id=>document.getElementById(id)?.naturalWidth>0));
+  assert.equal(await page.locator('#assetStatus').count(),0);assert.doesNotMatch(await page.locator('#setup').innerText(),/カード画像\d+枚読み込み完了|カード素材を読み込み中/);
   await page.waitForFunction(()=>['machineArt','pilotArt'].every(id=>document.getElementById(id).naturalWidth>0));
   await page.evaluate(()=>{window.nativePickerClicks=0;document.addEventListener('click',e=>{if(e.target.matches('#machine,#pilot'))window.nativePickerClicks++;},true);});
   for(const k of ['machine','pilot']){

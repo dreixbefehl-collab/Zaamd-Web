@@ -105,7 +105,8 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    return;
   }
   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#wallet').textContent.includes('CHIP')&&document.querySelector('#wallet').textContent!=='CHIP —');
-  await page.waitForFunction(()=>document.querySelector('#assetStatus').textContent.includes('28枚'));
+  await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&['machineArt','pilotArt'].every(id=>document.getElementById(id)?.naturalWidth>0));
+  assert.equal(await page.locator('#assetStatus').count(),0);assert.doesNotMatch(await page.locator('#setup').innerText(),/カード画像\d+枚読み込み完了|カード素材を読み込み中/);
   await page.evaluate(()=>{window.nativePickerClicks=0;document.addEventListener('click',e=>{if(e.target.matches('#machine,#pilot'))window.nativePickerClicks++;},true);});
   for(const k of ['machine','pilot']){
    assert.ok(await page.locator('#'+k).evaluate(e=>e.hidden&&e.labels.length===0&&getComputedStyle(e).display==='none'),'native select cannot be activated by its image');

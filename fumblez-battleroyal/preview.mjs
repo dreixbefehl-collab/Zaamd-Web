@@ -24,7 +24,7 @@ async function loadArt(){
    if(typeof actual!=='string'||! /^(pilots|machines)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(actual)||actual.replace(/\.[^.]+$/,'')!==name.replace(/\.[^.]+$/,''))throw Error('asset path');
    art.set(name,'./cards/'+actual);
   }
-  $('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();return;
+  updateSetup();$('setup').dataset.cardAssets='ready';return;
  }
  const response=await fetch('./battleroyal-cards.zip');if(!response.ok)throw Error('archive');const bytes=await response.arrayBuffer();const v=new DataView(bytes);let off=0;
  while(off+30<=v.byteLength&&v.getUint32(off,true)===0x04034b50){
@@ -37,7 +37,7 @@ async function loadArt(){
   if(blob.size!==size)throw Error('size');
   art.set(name,URL.createObjectURL(new Blob([blob],{type:name.endsWith('.png')?'image/png':'image/jpeg'})));
  }
- if(art.size!==28)throw Error('asset count');$('assetStatus').textContent='カード画像28枚読み込み完了';updateSetup();
+ if(art.size!==28)throw Error('asset count');updateSetup();$('setup').dataset.cardAssets='ready';
 }
 function fillSelect(id,values,format){for(const x of values){const o=node('option',format(x));o.value=x.id??x.name;$(id).append(o);}}
 fillSelect('machine',cards.machines,x=>x.name);fillSelect('pilot',cards.pilots,x=>x.name+(x.grade==='normal'?'':' / '+x.grade));
@@ -46,7 +46,7 @@ alloc('alloc');alloc('forms');
 const counts=id=>[...$(id).querySelectorAll('input')].map(x=>Number(x.value));
 const picker=mountCardPicker({cards,artNode,preview:true}),music=mountBattleRoyalMusic();mountBattleSe();
 function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=pilot.effect+(pilot.chipPrice?'（正式版では50 CHIP）':'');$('formSettings').hidden=p.machine!=='騎';}
-$('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(()=>{$('assetStatus').textContent='画像を読み込めません。テキストで試遊できます。';});
+$('machine').onchange=$('pilot').onchange=updateSetup;updateSetup();loadArt().catch(error=>{$('setup').dataset.cardAssets='error';console.warn('Card assets unavailable',error);});
 function save(){try{localStorage.setItem(storageKey,JSON.stringify({match,run,entry,pausedAt:pausedAt||clock()}));}catch{}}
 function restore(){try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.match?.battle?.players?.[playerId]?.stanceBag&&saved.match.battle.ring.includes(playerId)){match=saved.match;run=saved.run;entry=saved.entry;pausedAt=saved.pausedAt;$('resume').hidden=false;}}catch{}}
 restore();
