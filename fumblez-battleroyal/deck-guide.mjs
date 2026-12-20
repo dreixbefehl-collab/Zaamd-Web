@@ -9,8 +9,8 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  switch(w.kind){
  case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロットだ。','相手のHPを0にすれば撃破だ。'+(n===2?'相手を撃破すれば勝利だ。':'先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインの後ろに重なるカードがサブパイロットだ。','メインとサブの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
- case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')&&!w.options.attack.includes('machine')?lesson('pilot-target','今度は相手のサブパイロットを攻撃しよう。カードを1枚選ぼう。'):!introAttackDone?lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。'):null):null;
- case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブが3枚以上になった。能力を使う2枚を選ぼう。','メインの次に、選んだ順にサブの能力が発動する。残りのサブは控えだ。'):null;
+ case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')&&!w.options.attack.includes('machine')?lesson('pilot-target','今度は相手の表に出ているサブパイロットを攻撃しよう。カードを1枚選ぼう。'):!introAttackDone?lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。'):null):null;
+ case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブが3枚以上になった。能力を使う2枚を選ぼう。','メインの次に、選んだ順にサブの能力が発動する。残りのサブは控えだ。控えは直接攻撃されない。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
   if(!own('stance'))return null;
