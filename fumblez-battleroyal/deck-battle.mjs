@@ -17,7 +17,7 @@ export function newBattle(entries,cards,random){
   return {id:e.id,deck,pilotCounters:{},maxHp:Math.min(650,m.hp),hp:Math.min(650,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
- return {ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null};
+ return {ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
 }
 function activeSlots(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');return activePilotCards(p.deck,p.spUsed).map(c=>({owner:id,cardKey:c.key,pilot:c.pilot}));}
 export function pilotIds(s,id){return activeSlots(s,id).map(c=>c.pilot);}
@@ -25,8 +25,10 @@ export function knightFormOwner(s,id){const p=s.players[id];return p&&canChooseK
 export function knightFormCard(s,id){return activeSlots(s,id).find(c=>c.pilot==='bull-master')??null;}
 export function drawTurn(state,cards){if(state.phase!=='ready'||state.turnDrawn||state.deckTarget)throw Error('wrong_phase');const s=battleClone(state);s.events=[];const p=s.players[s.turn],r=drawPilot(cards,p.deck);p.deck=r.state;s.turnDrawn=true;if(r.event)s.events.push({...r.event,id:p.id});return s;}
 export function chooseOpponent(state,cards,target){if(state.phase!=='ready'||!state.turnDrawn||state.deckTarget||target===state.turn||!state.ring.includes(target))throw Error('invalid_target');const s=battleClone(state),p=s.players[target],r=drawPilot(cards,p.deck);p.deck=r.state;s.deckTarget=target;if(r.event)s.events.push({...r.event,id:p.id});return s;}
-export function chooseSubPilots(state,id,keys){if(state.phase!=='ready'||!state.deckTarget||![state.turn,state.deckTarget].includes(id))throw Error('wrong_phase');const s=battleClone(state);s.players[id].deck=selectSubs(s.players[id].deck,keys);resetUnavailableForms(s);return s;}
-export function publicDeckCombat(state){return {ring:[...state.ring],turn:state.turn,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:{...p.pilotCounters}}];}))};}
+export function attackOptions(state){if(state.phase!=='ready'||!state.deckTarget)return [];return [{kind:'machine'},...state.players[state.deckTarget].deck.subs.map(c=>({kind:'pilot',key:c.key,pilot:c.pilot}))];}
+export function chooseAttackTarget(state,choice={kind:'machine'}){if(state.phase!=='ready'||!state.deckTarget||state.attackTarget||!choice||typeof choice!=='object')throw Error('wrong_phase');const options=attackOptions(state);const target=options.find(x=>x.kind===choice.kind&&(x.kind==='machine'||x.key===choice.key));if(!target)throw Error('invalid_attack_target');const s=battleClone(state);s.attackTarget=target;s.events.push({kind:'attack-target',id:s.turn,target:s.deckTarget,...target});return s;}
+export function chooseSubPilots(state,id,keys){if(state.phase!=='ready'||!state.deckTarget||!state.attackTarget||![state.turn,state.deckTarget].includes(id))throw Error('wrong_phase');const s=battleClone(state);s.players[id].deck=selectSubs(s.players[id].deck,keys);resetUnavailableForms(s);return s;}
+export function publicDeckCombat(state){return {ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:{...p.pilotCounters}}];}))};}
 function resetUnavailableForms(s){for(const p of Object.values(s.players))if(p.machine==='騎'&&p.form!==1&&!knightFormOwner(s,p.id)){const from=p.form;p.form=1;s.events.push({kind:'form-return',id:p.id,from,to:1});}}
 export function stats(s,id){const p=s.players[id];return {sp:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:p.maxHp};}
 export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||!knightFormOwner(state,id)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
@@ -86,7 +88,7 @@ function dealOpponentDamage(s,from,to,amount,reason,order){
  harm(s,to,amount,reason);
  if(s.players[from].hp>0)for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50,reason==='attack'?'attack-pilot':'damage-pilot');}
 }
-function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;}
+function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;}
 function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
@@ -107,7 +109,7 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  revive(s.players[victim]);stepTurn(s);return s;
 }
-export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
+export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null){
  if(state.phase!=='ready'||target===state.turn||!state.ring.includes(target))throw Error('wrong_phase');
  const s=battleClone(state),a=s.turn,b=target,ai=pilotIds(s,a),bi=pilotIds(s,b),order=pilotOrder(s,a,b),converted=resolveFaces(rawTurn,rawTarget,order,a,b),af=converted.faces[a],bf=converted.faces[b];
  const win=normalWinner(af,bf),ids=[a,b],faces=[af,bf],pilots=[ai,bi];
@@ -132,6 +134,15 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false){
  if(stanceRules&&win===null&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
  if(win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j];
+ if(stanceRules&&win==='a'&&s.attackTarget?.kind==='pilot'){
+  // A TP dice victory removes the selected name, not machine HP. Existing
+  // normal-roll pilot damage/self damage is resolved before this branch.
+  if(!cards)throw Error('cards_required');const key=s.attackTarget.key;
+  const r=removePilotName(cards,s.players[b].deck,key);s.players[b].deck=r.state;
+  for(const card of r.event.removed)delete s.players[b].pilotCounters[card.key];
+  s.events.push({kind:'pilot-attack',id:a,defender:b,targetKey:key,diceCount:faces[i].length,pilot:s.attackTarget.pilot});
+  s.events.push({...r.event,id:b});return settle(s,a,b);
+ }
  if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}return settle(s,a,b);}
  const speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
  s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s,attacker,pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
@@ -152,9 +163,9 @@ export function declareStance(state,id,stance){
  const s=battleClone(state),q=s.players[id];q.stance=stance;q.stanceDeclared=true;
  return s;
 }
-export function beginStanceDuel(state,target,rawTurn,rawTarget){
- if(!state.turnDrawn||state.deckTarget!==target||!state.players[state.turn]?.stanceDeclared||!state.players[target]?.stanceDeclared||state.ring.some(id=>id!==state.turn&&id!==target&&state.players[id].stanceDeclared))throw Error('stances_not_ready');
- return beginDuel(state,target,rawTurn,rawTarget,true);
+export function beginStanceDuel(state,target,rawTurn,rawTarget,cards=null){
+ if(!state.turnDrawn||!state.attackTarget||state.deckTarget!==target||!state.players[state.turn]?.stanceDeclared||!state.players[target]?.stanceDeclared||state.ring.some(id=>id!==state.turn&&id!==target&&state.players[id].stanceDeclared))throw Error('stances_not_ready');
+ return beginDuel(state,target,rawTurn,rawTarget,true,cards);
 }
 
 // Deterministic no-critical attack preview for CPU planning; never rolls dice.
