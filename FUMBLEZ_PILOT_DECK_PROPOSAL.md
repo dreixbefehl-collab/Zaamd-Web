@@ -226,3 +226,6 @@ main 5762513e0eeb2b0042cf448ddebd1fe3fbd5da24、Pages50582668074、FRIEND5058266
 
 ## 被弾とパイロット消滅演出の修正
 ユーザー指摘：DF被弾で斜め下に滑る、パイロット被弾・消滅が速すぎる、以前確定した下からゆっくり消える演出が必要。原因はDF位置指定translateを既存被弾shakeが上書き、消滅は行全体のclipと短時間。DF専用shakeで中心位置維持、パイロット攻撃段階を従来より1200ms延長、消滅3200ms（最初960ms表示、その後約2.08秒かけ各カード下端から上へclip）、旧保存結果は1600msで互換。戦闘ルール・通常攻撃時間・SEは変更しない。新候補 48aa44dc5871fa544f6446e69cc8b7771aae49ce CI [{"id":50584269412,"status":"queued","conclusion":null}]、main 5762513e0eeb2b0042cf448ddebd1fe3fbd5da24。検査中・未公開。全3job合格後のみ非forceで本番反映、配信確認。
+
+## 被弾・消滅演出の本番反映
+CI50584269412全3job合格。mainを5762513e0eeb2b0042cf448ddebd1fe3fbd5da24から期待SHA付き非forceで 48aa44dc5871fa544f6446e69cc8b7771aae49ce へ反映成功、再取得 48aa44dc5871fa544f6446e69cc8b7771aae49ce。配信run [{"id":50584942760,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50584942745,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50584269412,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。配信完了・実機での見え方は未確認。再push不要。
