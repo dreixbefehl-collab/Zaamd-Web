@@ -1,7 +1,7 @@
 name: BattleRoyal candidate regression
 on:
   push:
-    branches: [feature/fumblez-battleroyal, feature/fumblez-pilot-deck]
+    branches: [feature/fumblez-battleroyal, feature/fumblez-pilot-deck, feature/rear-line-analytics]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +34,7 @@ jobs:
           node rear-line-release-config.test.mjs
           node rear-line-social.test.mjs
           node rear-line-novel.test.mjs
+          node rear-line-analytics.test.mjs
           python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
           WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/br-dry-run
       - name: Verify live legacy settlement before final cutover

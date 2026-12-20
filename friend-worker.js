@@ -69,6 +69,7 @@ import mission08 from './mission08.html';
 import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
+import {readAnalytics,analyticsPage} from './rear-line-analytics.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
@@ -210,6 +211,12 @@ export class FriendRoom extends DurableObject {
         if(Number.isFinite(due)&&(old===null||old>due))await this.ctx.storage.setAlarm(Math.max(now+1,due));
         return json(result.body,result.status);
       });
+    }
+    if(request.method==="GET"&&path==="/rear-analytics"){
+      if(!rearPublic(this.env))return json({error:"not_found"},404);
+      const data=await readAnalytics(this.ctx.storage,readSession(request));
+      if(!data)return json({error:"forbidden"},403);
+      return new Response(analyticsPage(data),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="POST"&&path==="/rear-social"){
       if(!rearPublic(this.env))return json({error:"forbidden"},403);
@@ -754,6 +761,16 @@ export default {
         const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
         return await stub.fetch(new Request('https://internal/rear-mission-socket'+url.search,request));
       }catch{return json({error:'unavailable'},503)}
+    }
+    if(request.method==="GET"&&path==="/rear-analytics"){
+      if(!rearPublic(env))return json({error:"not_found"},404);
+      const session=readSession(request);if(!session)return json({error:"forbidden"},403);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"rear-analytics:"+ip})).success)return json({error:"rate_limit"},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-analytics",{headers:{Cookie:"__Host-zaamd-player="+session}});
+      }catch{return json({error:"unavailable"},503)}
     }
     if(request.method==="GET"&&path==="/rear-home-ready"){
       const ready=rearPublic(env)&&env.REAR_HOME_PREVIEW==='1'&&env.REAR_HOME_LAUNCH==='1';

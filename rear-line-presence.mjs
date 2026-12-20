@@ -1,4 +1,5 @@
 import {rearPauseClient} from './rear-line-pause.mjs';
+import {recordActivity} from './rear-line-analytics.mjs';
 import {sessionPlayer,DELETE_MS} from './player-account.mjs';
 import {MISSION_WIN_CHIPS,missionGrowthLevel,missionClearedLevels} from './mission-reward-config.mjs';
 export const VISIT_KEY='rear-line-visits-v1',ACTIVE_MS=5*60_000,MIN_VISIT_MS=90_000,MAX_DAILY_VISITS=3000;
@@ -21,6 +22,8 @@ export async function recordVisit(storage,session,now=Date.now(),status='away',i
   if(state.writes>=MAX_DAILY_VISITS)return {status:429};
   const liveIds=new Set(players.filter(p=>now-p.lastActive<DELETE_MS).map(p=>p.id));
   for(const id of Object.keys(state.visits))if(!liveIds.has(id))delete state.visits[id];
+  const resumed=onlineSince(prev,now)===null;
+  if(resumed||prev.status!==status)await recordActivity(tx,now,'member',{start:resumed,from:resumed?null:prev.status,to:status});
   state.visits[actor.id]={at:now,status,since:onlineSince(prev,now)??now};state.writes++;
   await tx.put(VISIT_KEY,state);
   return result;
