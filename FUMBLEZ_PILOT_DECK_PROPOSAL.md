@@ -229,3 +229,6 @@ main 5762513e0eeb2b0042cf448ddebd1fe3fbd5da24、Pages50582668074、FRIEND5058266
 
 ## 被弾・消滅演出の本番反映
 CI50584269412全3job合格。mainを5762513e0eeb2b0042cf448ddebd1fe3fbd5da24から期待SHA付き非forceで 48aa44dc5871fa544f6446e69cc8b7771aae49ce へ反映成功、再取得 48aa44dc5871fa544f6446e69cc8b7771aae49ce。配信run [{"id":50584942760,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50584942745,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50584269412,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。配信完了・実機での見え方は未確認。再push不要。
+
+## 被弾・消滅演出の本番配信完了
+main 48aa44dc5871fa544f6446e69cc8b7771aae49ce、Pages50584942745、FRIEND50584942760 deploy/account-smoke全成功確認。実機での見え方は未確認。再push不要。
