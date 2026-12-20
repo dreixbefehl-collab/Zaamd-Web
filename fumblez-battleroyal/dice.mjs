@@ -4,7 +4,7 @@ function check(faces,min=1,max=3){if(!Array.isArray(faces)||faces.length<min||fa
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
 // Inherited pilot trigger: any repeated face, including a pair within three dice.
 export function hasRepeatedFace(faces){check(faces);return new Set(faces).size<faces.length;}
-// Common 66/666 self damage still requires all dice to be six.
+// Legacy v1 all-identical check remains available for old saved games.
 export function isDouble(faces){check(faces);return faces.length>=2&&faces.every(x=>x===faces[0]);}
 export function normalCritical(faces){check(faces);return faces.filter(x=>x===1).length*50;}
 export function normalWinner(a,b){
@@ -15,6 +15,8 @@ export function normalWinner(a,b){
  const delta=sum(a)-sum(b);return delta===0?null:delta<0?'a':'b';
 }
 export function fumbleDoubleDamage(faces){return isDouble(faces)&&faces[0]===6?(faces.length-1)*50:0;}
+// Deck rules: count sixes, even if the other die is not a six.
+export function deckFumbleDamage(faces){check(faces);return Math.max(0,faces.filter(x=>x===6).length-1)*50;}
 export function effectiveSpeeds(a,b){
  // Match the legacy rule: lower DF gains effective SP, never the heavier side.
  return {a:a.sp+Math.max(0,Math.floor((b.df-a.df)/50)),b:b.sp+Math.max(0,Math.floor((a.df-b.df)/50))};
