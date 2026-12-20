@@ -157,3 +157,6 @@ HEAD e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421 のCI50570990760 [{"name":"mobile-
 
 ## 本番配信完了・次回アップデート候補
 main/feature/fumblez-pilot-deck=e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。候補CI50570990760全3job成功、FRIEND50571376000 deploy/account-smokeともsuccess、Pages50571376054 deploy successを直接確認。本番配信完了、追加push不要。Android実機でのプレイは未確認。旧進行中対戦は終了後の次戦で新デッキに移行、記録・CHIP維持。ユーザーは次回候補のSNS共有用デッキ画像（機体1、メイン1、サブ12、プレイヤー名を一枚にまとめて端末保存）に賛同。今回は未実装、公開直後の実プレイを優先し別の変更として扱う。
+
+## 緊急修正：本番の新規デッキファイル404
+ユーザー実機画像29101/29103で機体/パイロット/ランキング/CHIP未ロード、別ページnot_found。原因はstage.pyには新規12ファイルを追加済みだがfriend-worker.jsの/battleroyal/公開許可正規表現が旧版のままで、online.mjs依存の新版モジュール等を404にしていたこと。従来のブラウザプロキシがstagedディレクトリを直接配信していたため検査をすり抜けた。明示許可に新版HTML/CSS/JSを追加、全HTML同一CSP。server/test/previewは引き続き拒否。実正規表現21検査合格。worker-localで全公開stagedファイルの実Worker応答/内容/CSPと非公開ファイル404を検査、online-browserの資産配信も実Worker経由へ修正。戦闘・アカウント・残高変更なし。候補 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4、本番 e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。CI確認後非force反映、配信と実際の新版URL応答確認必須。SNS機能は保留。
