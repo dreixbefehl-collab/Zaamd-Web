@@ -214,3 +214,6 @@ CI50579914591全3job合格。mainを8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6か�
 
 ## 拡大カードの前を塞がない
 ユーザー指示：控え表示不要、機体・パイロット拡大時は他の表示を上に重ねない。控えのDOMは既に削除済み、残存CSSと描画フォールバックも削除。拡大演出中の通常バナー・山札・パイロット上のSPバッジ等を隠し、DF/SPの態勢数値は画像外の説明行へ移動、拡大カードの前面を確保。承認済み攻撃演出・SE・速度は維持。スマホ検査追加。前候補f902d5c492945f3591b820cc5338e1d0a3cdcd24 CI50581060637全3合格。最新候補 97af60f4d9531e1c37f9421558e03c78233e4c5e CI [{"id":50581707018,"status":"in_progress","conclusion":null}]、main d2515f873eafac252e7806f5a9fb76ef9f709396。未公開。最新候補全検査合格後のみ配信。
+
+## 最新修正版の本番反映
+CI50581707018全3job合格。mainをd2515f873eafac252e7806f5a9fb76ef9f709396から期待SHA付き非forceで 97af60f4d9531e1c37f9421558e03c78233e4c5e へ反映成功、再取得 97af60f4d9531e1c37f9421558e03c78233e4c5e。ガイド略称廃止・通常戦と同じ攻撃選択・控え非表示・拡大カードの遮蔽防止を含む。配信run [{"id":50581999303,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50581999350,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50581707018,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。配信完了・実URL・実機は未確認。再push不要。
