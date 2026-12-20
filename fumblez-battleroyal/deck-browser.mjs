@@ -135,9 +135,8 @@ try{
   await page.locator('.br-deck-choice-screen [data-key="machine"]').tap();
   await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
   await visibleCopy(/通常の攻撃モードは縦。[\s\S]*防御態勢のDFモードは横。[\s\S]*速攻決着のSPモードは逆さ。/);await next.tap();
-  await visibleCopy(/防御態勢で相手の攻撃に備えよう/);await next.tap();
-  await visibleCopy(/一気に決着をつけたい時はSPモード/);await next.tap();
-  await visibleCopy(/SPモードで戦うとメインパイロットが裏向き/);await next.tap();
+  await visibleCopy(/DFモードは守りを固める態勢/);await next.tap();
+  await visibleCopy(/SPモードを使うとメインパイロットが裏向き/);await next.tap();
   assert.equal(await page.locator('#ring').getAttribute('inert'),null);
   await page.locator('#choices .stance-choice[data-stance="defense"]').tap();
   // Verify the actual horizontal machine and stacked pilot position in a duel.
