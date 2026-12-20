@@ -117,6 +117,7 @@ export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=2000, RESULT_IMPACT_MS=1500;
+export const PILOT_REMOVE_MS=3200, PILOT_STRIKE_HOLD_MS=1200;
 export const KO_SHOW_MS=2100, RESPAWN_SHOW_MS=1100;
 export function knockedOutIds(events){return [...new Set(events.flatMap(e=>e.kind==='ko'?[e.victim]:e.kind==='double-ko'?e.ids:[]))];}
 export function resultTail(events,players){const ids=knockedOutIds(events);return {koMs:ids.length?KO_SHOW_MS:0,respawnMs:ids.some(id=>players[id]?.hp>0)?RESPAWN_SHOW_MS:0};}
@@ -273,9 +274,9 @@ function resolveRoll(g,target,a,d,now,rng){
  g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards);
  // Give confirmed rolls/damage a separate display interval before the next choice.
  const pilotHit=g.battle.events.find(e=>e.kind==='pilot-attack');const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
- const impactMs=((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?1600:0);
+ const impactMs=((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
  const tail=resultTail(g.battle.events,g.battle.players);
- g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail),before,impactMs,normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),pilotEffectMs:PILOT_EFFECT_MS,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
+ g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail),before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),pilotEffectMs:PILOT_EFFECT_MS,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
  return true;
 }
 function advanceCore(g,now,rng){
@@ -312,7 +313,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
