@@ -16,7 +16,8 @@ export function choiceModel(snapshot,playerId){
  return null;
 }
 export function selectStandby(previous,key,valid){
- if(!valid.includes(key)||previous.includes(key)||previous.length>=2)return previous;
+ if(!valid.includes(key)||previous.length>=2)return previous;
+ if(previous.includes(key))return previous.filter(k=>k!==key);
  return [...previous,key];
 }
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
