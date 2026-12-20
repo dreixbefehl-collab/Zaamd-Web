@@ -141,6 +141,9 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  const commonDamage=Object.fromEntries(ids.map(id=>[id,pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
  const commonDouble=ids.every(id=>commonDamage[id]>=s.players[id].hp);
  for(const id of ids){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
+ // Common fumble is a complete simultaneous damage step. If it defeats either
+ // machine, the duel ends before any subsequent normal-roll pilot effects.
+ if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  for(const {user:id,other,owner,pilot,cardKey} of order){
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey};
