@@ -25,7 +25,6 @@ export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
  const m=stackModel(player),wrap=node('span',null,'br-deck-stack');wrap.dataset.reserves=String(m.reserveCount);
  const slot=node('span',null,'br-deck-stack-faces');const cards=m.cards;wrap.dataset.cards=String(cards.length);wrap.dataset.main=String(cards.some(c=>c.role==='main'));wrap.dataset.active=String(cards.some(c=>activeKeys.includes(c.key)));
  if(!cards.some(c=>c.role==='main')){const empty=node('span','メイン喪失','br-deck-main-empty');slot.append(empty);}
- if(m.reserveCount){const pile=node('span',null,'br-deck-reserve');pile.append(node('small','控え '+m.reserveCount));slot.append(pile);}
  for(const c of [...cards].reverse()){
   const tile=node('span',null,'br-deck-stack-card');tile.dataset.cardKey=c.key;tile.dataset.slot=c.role==='main'?'main':String(c.order);
   if(activeKeys.includes(c.key))tile.classList.add('pilot-activated');
