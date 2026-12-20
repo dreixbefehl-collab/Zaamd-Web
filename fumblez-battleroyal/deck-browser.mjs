@@ -125,6 +125,36 @@ try{
   assert.ok(wipe.held&&wipe.gone&&wipe.noRowClip,JSON.stringify(wipe));
   assert.ok(wipe.midway.every(s=>/^inset\(0px 0px [\d.]+%\)$/.test(s)),JSON.stringify(wipe));
   assert.deepEqual(wipe.stages,['strike','remove']);
+  // Actual shared deck renderer: only the two original machine images move.
+  const clashes=await page.evaluate(async()=>{
+   const {createDeckBattleView}=await import('./deck-battle-view.mjs');
+   const wrapper=document.createElement('main'),game=document.querySelector('#game').cloneNode(false);
+   game.hidden=false;game.innerHTML='<div class="topline"><span id="run"></span><span id="clock"></span></div><div id="ring"></div><div class="battle-controls"><div id="status"></div><div id="duel"></div><div id="choices"></div><div id="result"></div></div>';
+   wrapper.style.cssText='position:fixed;inset:0;z-index:1000;max-width:none;background:#17171e';wrapper.append(game);document.body.append(wrapper);
+   const artNode=()=>{const img=document.createElement('img');img.src='./card-back.webp';return img;},view=createDeckBattleView({root:wrapper,playerId:'p0',clock:()=>1000,artNode});
+   const out=[];
+   const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
+   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+   for(let n=2;n<=6;n++){
+    const ring=Array.from({length:n},(_,i)=>'p'+i),players=Object.fromEntries(ring.map((id,i)=>[id,{id,machine:'騎',form:1,stance:i===0?'defense':i===1?'sp':'attack',spUsed:false,hp:500,maxHp:500,sp:3,df:150,deck:{main:{key:'main',pilot:'bull'},subs:[],remaining:12}}]));
+    const snapshot={ring,players,scores:Object.fromEntries(ring.map(id=>[id,0])),turn:'p0',events:[],window:{id:n*2,kind:'target-showcase',target:'p1',deadline:2000,options:{},submitted:{}}};
+    view.render(snapshot,{size:n,wins:0});const board=game.querySelector('#ring'),images=[...board.querySelectorAll('.fighter .art>img:first-child')],moving=images.filter(e=>e.classList.contains('br-deck-clash-machine')),overlay=board.querySelector('.br-target-clash');
+    const anims=moving.map(e=>e.getAnimations().find(a=>a.animationName==='br-deck-clash-move'));
+    const ready=moving.length===2&&anims.every(Boolean)&&!!overlay&&overlay.querySelectorAll('img').length===0&&images.length===n;
+    if(!ready){out.push({n,ready,moving:moving.length,images:images.length});continue;}
+    for(const a of anims){a.pause();a.currentTime=0;}
+    const before=images.map(center),base=moving.map(e=>getComputedStyle(e).transform);
+    for(const a of anims)a.currentTime=400;
+    const hit=images.map(center),approach=distance(hit[0],hit[1])<distance(before[0],before[1])-1&&distance(hit[0],before[0])>1&&distance(hit[1],before[1])>1;
+    const fixed=images.slice(2).every((e,i)=>distance(hit[i+2],before[i+2])<1);
+    for(const a of anims)a.currentTime=1000;
+    const returned=images.every((e,i)=>distance(center(e),before[i])<1)&&moving.every((e,i)=>getComputedStyle(e).transform===base[i]&&getComputedStyle(e).opacity==='1');
+    view.render({...snapshot,window:{...snapshot.window,id:n*2+1,kind:'stance-turn'}},{size:n,wins:0});
+    out.push({n,ready,approach,fixed,returned,clean:!board.querySelector('.br-deck-clash-machine,.br-target-clash')});
+   }
+   wrapper.remove();return out;
+  });
+  assert.ok(clashes.every(c=>c.ready&&c.approach&&c.fixed&&c.returned&&c.clean),JSON.stringify(clashes));
   // Real guide page: opening pause, draw lesson, machine-only first target.
   await page.goto('http://127.0.0.1:'+server.address().port+'/deck-practice.html');
   await page.locator('#practiceCards .practice-pick').first().tap();

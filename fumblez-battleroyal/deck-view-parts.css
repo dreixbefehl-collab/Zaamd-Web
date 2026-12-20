@@ -112,3 +112,10 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .br-deck-effect-result{position:absolute;z-index:49;transform:translate(-50%,-50%);pointer-events:none;text-align:center;white-space:nowrap;font-size:clamp(18px,6vw,34px);font-weight:950;line-height:1.1;color:#ffe078;text-shadow:0 2px 3px #000,0 0 8px #000,0 0 12px #000}
 #game .br-deck-effect-result[data-tone=damage]{color:#ff4b59}#game .br-deck-effect-result[data-tone=heal]{color:#62f5a4}#game .br-deck-effect-result[data-tone=df]{color:#83c8ff}#game .br-deck-effect-result[data-tone=special]{color:#dcb0ff}
 @media(prefers-reduced-motion:reduce){#game .br-deck-ability-card,#game .br-deck-ability-card .br-deck-fx-flip{animation:none}}
+
+/* Target clash moves the original cards, retaining their stance and seat layout. */
+#game #ring .fighter.br-deck-clash-fighter{z-index:13;overflow:visible}
+#game #ring .fighter.br-deck-clash-fighter .art{overflow:visible}
+#game #ring .fighter .art>img.br-deck-clash-machine{z-index:9;animation:br-deck-clash-move 1s var(--clash-delay,0ms) ease-in-out both;filter:drop-shadow(0 0 6px #fff)}
+@keyframes br-deck-clash-move{0%,78%,100%{transform:translate(0px,0px) var(--clash-base) scale(1)}36%,46%{transform:translate(var(--clash-x),var(--clash-y)) var(--clash-base) scale(1.06)}}
+@media(prefers-reduced-motion:reduce){#game #ring .fighter .art>img.br-deck-clash-machine{animation:none}}
