@@ -1,0 +1,10 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>デッキ構築 開発確認</title><link rel="stylesheet" href="./preview.css"><link rel="stylesheet" href="./deck-editor.css"></head><body><main><h1>デッキ構築</h1><p>開発確認用。対戦・CHIP・記録には反映されない。</p><button id="editor" type="button" disabled>デッキ構築</button><p id="status" role="status">読み込み中…</p></main><script type="module">
+import {mountDeckEditor} from './deck-editor.mjs';
+const status=document.getElementById('status'),trigger=document.getElementById('editor');
+try{
+ const cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
+ const index=await fetch('./asset-index.json').then(r=>{if(!r.ok)throw Error('assets');return r.json();});
+ const artNode=({pilot})=>{const img=document.createElement('img');const key='pilots/'+pilot+(['emperor-master','arkin-master','bull-master'].includes(pilot)?'.jpg':'.png');img.alt=cards.pilots.find(p=>p.id===pilot)?.name??pilot;const path=index.paths?.[key]??key;if(index.files.includes(key)&&/^pilots\/[a-z0-9-]+\.(png|jpg|webp)$/.test(path))img.src='./cards/'+path;return img;};
+ mountDeckEditor({cards,artNode,trigger,onSave:ids=>{status.textContent='保存済み '+ids.length+'枚（この開発画面のみ）';}});status.textContent='初期デッキ12枚。';
+}catch{status.textContent='カード素材を読み込めなかった。ステージ済みの開発環境で開こう。';}
+</script></body></html>
