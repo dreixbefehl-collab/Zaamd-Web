@@ -38,6 +38,38 @@ function cpuTarget(b,id){
  const score=x=>{const q=b.players[x],effective=q.hp+stats(b,x).df;return [effective<=normal?0:effective<=burst?1:2,q.hp,-b.scores[x],x===left?0:1];};
  return others.sort((a,c)=>{const x=score(a),y=score(c);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;})[0];
 }
+// Use visible cards and current HP/stance only; never inspect hidden choices.
+export function cpuStandby(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy],subs=p?.deck.subs??[];
+ if(!q||subs.length<=2)return null;
+ const low=p.hp<=150,finish=q.hp<=100,defense=p.stance==='defense';
+ const score=c=>{switch(c.pilot){
+ case 'inma':return 35+50*(p.pilotCounters[c.key]??0);
+ case 'shield':return finish?105:40;
+ case 'gil':return defense?90:15;
+ case 'oath':return low?100:55;
+ case 'kul-master':return low?15:65;
+ case 'emperor':case 'emperor-master':return low?85:50;
+ case 'arkin':case 'arkin-master':return low?85:55;
+ case 'jake':return low?70:30;
+ case 'bull':case 'bull-master':return 55;
+ case 'fan':return 50;
+ case 'arts':return 35;
+ default:return 40;
+ }};
+ let best=null,bestScore=-Infinity;const current=subs.slice(0,2).map(c=>c.key);
+ for(const a of subs)for(const c of subs){if(a.key===c.key)continue;
+ let v=score(a)+score(c);
+ if(a.pilot==='oath'&&c.pilot==='kul-master')v+=12;
+ if(a.pilot==='shield'&&c.pilot==='kul-master'&&finish)v+=12;
+ if(a.pilot==='kul-master'&&c.pilot!=='kul-master'&&low)v-=12;
+ if(a.pilot==='shield'&&c.pilot==='shield'&&finish)v+=50;
+ if(a.key===current[0]&&c.key===current[1])v+=0.5;
+ if(v>bestScore){bestScore=v;best=[a.key,c.key];}
+ }
+ return best.every((k,i)=>k===current[i])?null:best;
+}
+
 function optionTable(g,kind){
  const b=g.battle;
  if(kind==='form'||kind==='form-turn')return {[b.turn]:{form:[1,2,3]}};
@@ -95,7 +127,7 @@ function openWindow(g,kind,now,rng){
    else if(field==='target')fixed[id][field]=cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]='machine';
-   else if(field==='subs')fixed[id][field]=null;
+   else if(field==='subs')fixed[id][field]=g.practice?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
    else fixed[id][field]=false;
   }
  }
@@ -144,8 +176,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false}={}){
- const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false}={}){
+ const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice};
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }
