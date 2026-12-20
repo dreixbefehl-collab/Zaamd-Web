@@ -8,9 +8,9 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  const name=id=>id===me?'君':String(id??'相手').toUpperCase();
  switch(w.kind){
  case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロットだ。','相手のHPを0にすれば撃破だ。'+(n===2?'相手を撃破すれば勝利だ。':'先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
- case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインの後ろに重なるカードがサブパイロットだ。','メインとサブの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
+ case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインパイロットの後ろに重なるカードがサブパイロットだ。','メインパイロットとサブパイロットの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
  case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')&&!w.options.attack.includes('machine')?lesson('pilot-target','今度は相手の表に出ているサブパイロットを攻撃しよう。カードを1枚選ぼう。'):!introAttackDone?lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。'):null):null;
- case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブが3枚以上になった。能力を使う2枚を選ぼう。','メインの次に、選んだ順にサブの能力が発動する。残りのサブは控えだ。控えは直接攻撃されない。'):null;
+ case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブパイロットが3枚以上になった。能力を使う2枚を選ぼう。','メインパイロットの次に、選んだ順にサブパイロットの能力が発動する。残りのサブパイロットは控えだ。控えは直接攻撃されない。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
   if(!own('stance'))return null;
@@ -39,13 +39,13 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  }
  if(stage==='impact'){
   const removed=events.find(e=>e.kind==='pilot-remove');
-  if(removed)return lesson('pilot-remove','サブへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost?'メインも失ったため、復帰してもSPモードは使えない。':''));
+  if(removed)return lesson('pilot-remove','サブパイロットへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost?'メインパイロットも失ったため、復帰してもSPモードは使えない。':''));
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
   if(faces.includes(1))return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
   if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
- if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインを失った機体は、復帰してもSPモードを使えない。');
+ if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
  if(stage==='ko'&&n>2)return lesson('ko','撃破で＋1点。倒されると−1点（最低0点）。');
  if(stage==='respawn')return lesson('respawn','撃破された機体が全回復して復帰する。');
  return null;
