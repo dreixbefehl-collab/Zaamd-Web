@@ -101,10 +101,10 @@ function showStance(w,board){
  const label=node('strong',displayName(s.id)+'：'+stanceNames[s.stance]+'モード','form-announcement');
  if(s.stance==='sp'){
   const sp=board.players[s.id].sp,conversion=node('div',undefined,'br-sp-conversion');
-  const value=node('strong','SP '+sp,'br-sp-transform-value');value.dataset.sp=String(sp);value.dataset.window=String(w.id);conversion.append(value);cards.append(conversion);updateSpConversion(value,w);
+  const value=node('strong','SP '+sp,'br-sp-transform-value');value.dataset.sp=String(sp);value.dataset.window=String(w.id);conversion.append(value);label.append(conversion);updateSpConversion(value,w);
   label.append(node('small','攻撃値上限650・パイロット能力は今回有効','stance-pilot-note'));
  }else if(s.stance==='defense'){
-  const defense=node('strong','DF '+board.players[s.id].df+'！','br-df-showcase-value');cards.append(defense);
+  const defense=node('strong','DF '+board.players[s.id].df+'！','br-df-showcase-value');label.append(defense);
  }
  panel.append(cards,label);
  const duration=stanceShowcaseMs(s.stance);
