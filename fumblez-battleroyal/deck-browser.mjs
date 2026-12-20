@@ -73,8 +73,8 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.deckTest.picked),[{id:1,field:'attack',value:'sub-1'}]);
   await page.evaluate(()=>window.deckTest.render('standby-turn'));
   assert.equal(await tiles.count(),4);
-  assert.equal(await choice.locator('[data-key="sub-2"] .br-deck-counter').innerText(),'4/6');
-  assert.equal(await choice.locator('[data-key="sub-3"] .br-deck-counter').innerText(),'0/6');
+  assert.equal(await choice.locator('[data-key="sub-2"] .br-deck-counter').count(),0);
+  assert.equal(await choice.locator('[data-key="sub-3"] .br-deck-counter').count(),0);
   assert.equal(await choice.locator('.br-deck-choice-timer').innerText(),'8秒');
   await choice.locator('[data-key="sub-2"]').tap();
   assert.equal(await choice.locator('[data-key="sub-2"]').getAttribute('data-order'),'1');
