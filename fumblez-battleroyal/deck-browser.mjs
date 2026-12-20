@@ -141,6 +141,12 @@ try{
   await visibleCopy(/SPモードを使うとメインパイロットが裏向き/);await next.tap();
   assert.equal(await page.locator('#ring').getAttribute('inert'),null);
   await page.locator('#choices .stance-choice[data-stance="defense"]').tap();
+  const showcase=page.locator('#ring > .stance-showcase');
+  await showcase.waitFor({state:'visible'});
+  assert.equal(await showcase.locator('.stance-showcase-cards .br-df-showcase-value').count(),0);
+  assert.equal(await showcase.locator('.form-announcement .br-df-showcase-value').count(),1);
+  assert.equal(await page.locator('#ring > .br-combat-banner').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+  assert.equal(await page.locator('#ring > .br-deck-count').evaluate(e=>getComputedStyle(e).visibility),'hidden');
   // Verify the actual horizontal machine and stacked pilot position in a duel.
   const player=page.locator('#ring .fighter.me');
   await page.waitForFunction(()=>document.querySelector('#ring .fighter.me .art.br-machine-sideways'),{},{timeout:30000});
