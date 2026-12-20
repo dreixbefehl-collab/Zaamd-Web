@@ -175,3 +175,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 攻撃演出の旧版復元
 ユーザー実機指摘。通常機体攻撃のshowAttackFxを旧battle-view.mjsの関数全文と完全一致に復元、サブ攻撃専用showPilotAttackFxへ分離。攻撃時間・SE・計算は変更なし。パイロット浮上時間も旧版のwindow指定を継承。配置修正候補50575083547はbattle-royal/mobile-preview合格、workerの旧DOM隣接セレクタ（art + who）が山札追加で不一致になり失敗。新DOMの直下whoを検査するよう更新、テスト削除なし。最新候補 95abb42a962c1dc8edc3e15409b7b62d1b18ad6f CI [{"id":50576035946,"status":"in_progress","conclusion":null}]。main 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4。未公開。
+
+## 攻撃演出の共通化（ユーザー訂正）
+機体同士だけでなくパイロットにも旧版と同じ攻撃演出を適用することが必須。別レンダラを撤回、旧showAttackFxの演出部分（ring.dataset.attackStyle以降）を文字列完全一致のまま共通化し、攻撃先の座標と被弾対象だけを差し替える。中央に出るパイロットが攻撃エフェクトより前面にあったためz-indexを11（エフェクト12）に修正、旧被弾揺れをパイロットにも適用。機体HP変動演出をサブ排除に誤適用しない。攻撃時間・SE・戦闘仕様不変。最新候補 298ddcc018651ac910bb28a39549ca71cc296582 CI [{"id":50576173869,"status":"queued","conclusion":null}]。main 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4、未公開。全検査後に配信。
