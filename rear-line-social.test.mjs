@@ -22,7 +22,7 @@ const recoveryHome=rearHomePage(readTemplate('index.html'),previewOrigin+'/rear-
 assert.ok(recoveryHome.includes('href="https://dreixbefehl-collab.github.io/Zaamd-Web/?classic=1"'));
 assert.ok(recoveryHome.includes('id="rearClassicReturn"'));
 assert.ok(previewHome.includes('#rear-progress-v1='));
-assert.match(previewHome,/href="https:\/\/test\.invalid\/rear-info\/news\.html#news-rear-line-update"/);
+assert.match(previewHome,/href="https:\/\/test\.invalid\/rear-info\/news\.html#news-expect-arena"/);
 assert.match(previewHome,/<title>鋼王騎帝 -ツァームド- WEB EDITION/);
 assert.ok(previewHome.includes('href="https://dreixbefehl-collab.github.io/Zaamd-Web/novel.html?rear=1"'));
 const previewNovel=rearInfoPage(readTemplate('novel.html'),previewOrigin+'/rear-info/novel.html');
