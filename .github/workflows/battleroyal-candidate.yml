@@ -32,6 +32,8 @@ jobs:
       - name: Validate production-shaped bundle without deployment
         run: |
           node rear-line-release-config.test.mjs
+          node rear-line-social.test.mjs
+          node rear-line-novel.test.mjs
           python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
           WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/br-dry-run
       - name: Verify live legacy settlement before final cutover
@@ -60,3 +62,5 @@ jobs:
           BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/deck-browser.mjs
       - name: Existing site guidance browser regression
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
+      - name: Novel reader presence browser regression
+        run: CHROME_BIN="$(command -v google-chrome)" node rear-line-novel-browser.mjs

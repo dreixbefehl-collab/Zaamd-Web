@@ -17,17 +17,18 @@ function previewNavigation(html,origin){
  return html.replace(/(href=|location\.(?:(?:replace|assign)\(|href\s*=\s*)|routeUrl=w==='white'\?|:)(['"])(index\.html|mission(?:0[2-8](?:win)?)?\.html)(?=[?#'"])/g,(all,attr,quote,file)=>attr+quote+esc(origin+(file==='index.html'?'/rear-home':'/rear-mission/'+file)));
 }
 function infoLinks(html,origin){
- return html.replace(/href="(news|sound)\.html(?=[#"])/g,(_,file)=>'href="'+esc(origin+'/rear-info/'+file+'.html'));
+ return html.replace(/href="(news|sound)\.html(?=[#"])/g,(_,file)=>'href="'+esc(origin+'/rear-info/'+file+'.html')).replaceAll('href="novel.html"','href="'+STATIC_HOME+'novel.html?rear=1"');
 }
 function accountLinks(html,origin){
  return html.replace(/href="https:\/\/zaamd-friend\.zaamd-support\.workers\.dev\/(player|test|community)(\?[^"]*)?"/g,(_,path,query)=>'href="'+esc(origin+'/'+path+(query?query+'&rear=1':'?rear=1'))+'"');
 }
 export function rearInfoPage(html,requestUrl){
  const url=new URL(requestUrl),origin=url.origin;
- if(!['/rear-info/news.html','/rear-info/sound.html'].includes(url.pathname)||!html.includes('<head>'))throw Error('invalid_info_template');
+ if(!['/rear-info/news.html','/rear-info/sound.html','/rear-info/novel.html'].includes(url.pathname)||!html.includes('<head>'))throw Error('invalid_info_template');
  let page=html.replace('<head>','<head><base href="'+STATIC_HOME+'"><meta name="robots" content="noindex">')
  .replaceAll('href="./"','href="'+esc(origin+'/rear-home')+'"')
  .replace(/href="#([^"]*)"/g,(_,hash)=>'href="'+esc(origin+url.pathname+'#'+hash)+'"');
+ if(url.pathname==='/rear-info/novel.html')page=page.replace(/<script id="rearNovelEntry">[\s\S]*?<\/script>/,'').replace('</head>',"<script>(()=>{const marker='#rear-novel-v1=',prefix='zaamd-web.novel-';if(!location.hash.startsWith(marker)||location.hash.length>1024)return;try{const data=JSON.parse(decodeURIComponent(location.hash.slice(marker.length)));const p=data?.position;const put=(key,value)=>{if(localStorage.getItem(prefix+key)===null)localStorage.setItem(prefix+key,value)};if(p&&typeof p.id==='string'&&/^[a-z0-9-]{1,40}$/.test(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<10000)put('progress.v1',JSON.stringify({id:p.id,page:p.page}));if(data?.bgm==='on'||data?.bgm==='off')put('bgm.v1',data.bgm);if(data?.guide==='1')put('guide.v1','1');history.replaceState(history.state,'',location.origin+location.pathname+location.search)}catch{}})();</script>"+'</head>');
  return previewNavigation(accountLinks(infoLinks(page,origin),origin),origin);
 }
 export function rearMissionPage(html,requestUrl,rewards=false,watch=false){

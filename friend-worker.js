@@ -53,6 +53,7 @@ import {fumblezNews,fumblezLatest,fumblezSound} from './fumblez-release-content.
 import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled} from './fumblez-home.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
+import novelTemplate from './novel.html';
 import mission01 from './mission.html';
 import mission02 from './mission02.html';
 import mission03 from './mission03.html';
@@ -757,6 +758,14 @@ export default {
     if(request.method==="GET"&&path==="/rear-home-ready"){
       const ready=rearPublic(env)&&env.REAR_HOME_PREVIEW==='1'&&env.REAR_HOME_LAUNCH==='1';
       return Response.json({ready},{status:ready?200:503,headers:{"Cache-Control":"no-store","Access-Control-Allow-Origin":ACCOUNT_ORIGIN,"X-Content-Type-Options":"nosniff"}});
+    }
+    if(request.method==="GET"&&path==="/rear-novel-ready"){
+      const ready=rearPublic(env)&&env.REAR_HOME_PREVIEW==='1';
+      return Response.json({ready},{status:ready?200:503,headers:{"Cache-Control":"no-store","Access-Control-Allow-Origin":ACCOUNT_ORIGIN,"X-Content-Type-Options":"nosniff"}});
+    }
+    if(request.method==="GET"&&path==="/rear-info/novel.html"){
+      if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
+      return presencePage(request,env,rearInfoPage(novelTemplate,url.href),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/novel-reader.mjs https://dreixbefehl-collab.github.io/Zaamd-Web/novel-catalog.mjs https://dreixbefehl-collab.github.io/Zaamd-Web/novel-music.mjs; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&['/rear-info/news.html','/rear-info/sound.html'].includes(path)){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
