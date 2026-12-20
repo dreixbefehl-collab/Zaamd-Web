@@ -19,3 +19,16 @@ function checks(e,cards,check,throws){
  e.advanceMatch(h,h.window.deadline,()=>0.3);e.advanceMatch(h,h.window.deadline,()=>0.3);check(h.window.kind==='target-showcase'&&h.battle.attackTarget.kind==='machine','automatic attacks machine');
 }
 test('deck phase sequencing, timing and selections',()=>checks(api,cards,(ok,msg)=>assert.ok(ok,msg),(fn,msg)=>assert.throws(fn,undefined,msg)));
+
+function cpuDeckChecks(e,cards,check){
+ let seed=15;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const lists=new Set();let paid=false;
+ for(let i=0;i<100;i++){
+  const ids=e.cpuDeck(cards,rng),counts={};check(ids.length===12,'CPU deck length');for(const id of ids){const c=cards.pilots.find(x=>x.id===id);counts[c.name]=(counts[c.name]??0)+1;if(c.chipPrice)paid=true;}check(Object.values(counts).every(n=>n<=2),'same name limit');lists.add(ids.slice().sort().join(','));
+ }
+ check(lists.size>90,'diverse CPU decks');check(paid,'CPU can use paid cards');
+ const entry={id:'me',machine:cards.machines[0].name,pilot:'bull'};
+ const bots=e.cpuEntries(6,entry,cards,rng);check(bots.length===6&&bots.slice(1).every(p=>p.deck.length===12),'all bots legal');
+ check(bots[0].deck===undefined,'human draft untouched');
+ const training=e.cpuEntries(2,entry,cards,rng,{practice:true});check(training[1].deck.every(id=>cards.pilots.find(c=>c.id===id).chipPrice===0),'practice keeps starter');
+}
+test('CPU decks vary within the same name limit; practice uses starter',()=>cpuDeckChecks(api,cards,(ok,msg)=>assert.ok(ok,msg)));
