@@ -15,3 +15,7 @@
 .br-deck-card[aria-pressed=true]{outline:2px solid #edcd8d;outline-offset:-2px;background:#394257}
 .br-deck-status{min-height:1.2em;font-size:12px;color:#ffcb94}
 @media(min-width:650px){.br-deck-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* Match the established pilot picker: two columns and fixed CHIP pairs. */
+.br-deck-grid.br-deck-pool{grid-template-columns:repeat(2,minmax(0,1fr))}
+.br-deck-pool .br-picker-category{padding:4px 0;font-size:13px;color:#f0d39a}
