@@ -27,8 +27,10 @@ export function createRemoteBattle({fetcher=fetch,endpoint='/battleroyal-api',cl
  const ack=()=>state?.action==='pvp'&&state.finished?request('pvp',{mode:'ack',matchId:state.id}):Promise.resolve({ok:false,error:'match_active'});
  const choose=(windowId,field,value)=>{
   const w=state?.match?.window,mid=state?.action==='cpu'?state.matchId:state?.id;
-  if(!mid||!w||w.id!==windowId||now()<(w.selectAt??0)||now()>=w.deadline||!w.options?.[field]?.includes(value)||Object.hasOwn(w.submitted??{},field))return Promise.resolve({ok:false,error:'selection_closed'});
+  if(!mid||!w||w.id!==windowId||now()<(w.selectAt??0)||now()>=w.deadline||!validRemoteChoice(w.options?.[field],field,value)||Object.hasOwn(w.submitted??{},field))return Promise.resolve({ok:false,error:'selection_closed'});
   return request(state.action,{mode:'choose',matchId:mid,windowId,field,value});
  };
  return {request,read,start,join,next,ack,choose,now,snapshot,busy:()=>pending};
 }
+
+export function validRemoteChoice(options,field,value){if(!Array.isArray(options))return false;if(field==='subs')return value===null||(Array.isArray(value)&&value.length===2&&new Set(value).size===2&&value.every(k=>options.includes(k)));return options.includes(value);}
