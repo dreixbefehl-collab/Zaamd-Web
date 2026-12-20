@@ -77,6 +77,10 @@ try{
   assert.equal(await choice.locator('.br-deck-choice-timer').innerText(),'8秒');
   await choice.locator('[data-key="sub-2"]').tap();
   assert.equal(await choice.locator('[data-key="sub-2"]').getAttribute('data-order'),'1');
+  await choice.locator('[data-key="sub-2"]').tap();
+  assert.equal(await choice.locator('[data-key="sub-2"]').getAttribute('data-order'),'');
+  assert.equal(await choice.locator('[data-key="sub-2"]').getAttribute('aria-pressed'),'false');
+  await choice.locator('[data-key="sub-2"]').tap();
   assert.equal(await page.evaluate(()=>window.deckTest.picked.length),1);
   await choice.locator('[data-key="sub-0"]').tap();
   assert.deepEqual(await page.evaluate(()=>window.deckTest.picked.at(-1)),{id:2,field:'subs',value:['sub-2','sub-0']});
@@ -130,9 +134,10 @@ try{
   await next.tap();
   await page.locator('.br-deck-choice-screen [data-key="machine"]').tap();
   await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
-  await visibleCopy(/縦：攻撃.*横：防御（DF）[\s\S]*逆さ：速攻決着（SP）/);await next.tap();
-  await visibleCopy(/横にすると受ける通常攻撃/);await next.tap();
-  await visibleCopy(/逆さにすると攻撃値/);await next.tap();
+  await visibleCopy(/通常の攻撃モードは縦。[\s\S]*防御態勢のDFモードは横。[\s\S]*速攻決着のSPモードは逆さ。/);await next.tap();
+  await visibleCopy(/防御態勢で相手の攻撃に備えよう/);await next.tap();
+  await visibleCopy(/一気に決着をつけたい時はSPモード/);await next.tap();
+  await visibleCopy(/SPモードで戦うとメインパイロットが裏向き/);await next.tap();
   assert.equal(await page.locator('#ring').getAttribute('inert'),null);
   await page.locator('#choices .stance-choice[data-stance="defense"]').tap();
   // Verify the actual horizontal machine and stacked pilot position in a duel.
