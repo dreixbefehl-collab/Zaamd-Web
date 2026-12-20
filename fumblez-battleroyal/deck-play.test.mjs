@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import * as api from './deck-play.mjs';
+const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
+function checks(e,cards,check,throws){
+ const machine=cards.machines[0].name, entries=Array.from({length:3},(_,i)=>({id:'p'+i,machine,pilot:'gil'}));let g=e.createMatch(entries,cards,0,()=>0.9999);
+ const kind=()=>g.window?.kind;const advance=()=>{const at=g.window.deadline;check(e.advanceMatch(g,at,()=>0.3),'advance');};const submit=(id,field,value)=>{const at=g.window.openedAt+(g.window.attentionMs??0);e.choose(g,id,g.window.id,field,value,at);};
+ check(kind()==='draw-turn'&&g.window.deadline===1500,'draw 1.5s');advance();check(kind()==='target'&&g.window.deadline-g.window.openedAt-g.window.attentionMs===5000,'opponent 5s');
+ const a=g.battle.turn,b=g.battle.ring[1];submit(a,'target',b);check(g.window.deadline===g.window.openedAt+g.window.attentionMs,'early selection');advance();
+ check(kind()==='draw-target','opponent draws');advance();check(kind()==='attack-target'&&g.window.deadline-g.window.openedAt-g.window.attentionMs===5000,'attack 5s');
+ check(e.publicMatch(g,b).window.options.attack===undefined,'only TP selects');throws(()=>submit(a,'attack','main'),'no main target');submit(a,'attack','sub-0');advance();check(kind()==='lock-on'&&g.window.deadline-g.window.openedAt===4000,'lock-on 4s');advance();check(kind()==='stance-turn','TP stance');
+ submit(a,'stance','attack');advance();advance();check(kind()==='stance-target','opponent stance');submit(b,'stance','attack');advance();
+ for(const id of [a,b]){const p=g.battle.players[id];p.deck.subs.push(p.deck.drawPile.shift(),p.deck.drawPile.shift());}
+ advance();check(kind()==='standby-turn'&&g.window.deadline-g.window.openedAt-g.window.attentionMs===8000,'standby TP 8s');throws(()=>submit(a,'subs',['sub-1','sub-1']),'duplicate invalid');submit(a,'subs',['sub-2','sub-1']);advance();check(kind()==='standby-target','opponent follows TP');check(e.publicMatch(g,b).players[a].deck.subs[0].key==='sub-2','TP selection visible');advance();check(kind()==='duel','timeout retains subs and then duel');check(g.battle.players[b].deck.subs[0].key==='sub-0','timeout keeps order');
+ const before=g.window.deadline;submit(a,'dice',2);check(g.window.deadline===before,'wait other human');submit(b,'dice',1);advance();check(kind()==='result','dice result');check(g.battle.events.some(x=>x.kind==='pilot-attack'),'pilot resolved');check(!('drawPile' in e.publicMatch(g,a).players[b].deck),'private pile hidden');
+ advance();check(kind()==='draw-turn','next fixed seat draws');
+ let h=e.createMatch(entries.slice(0,2),cards,0,()=>0.9999);e.advanceMatch(h,h.window.deadline,()=>0.3);check(h.window.kind==='draw-target','1v1 skips opponent selection');
+ e.advanceMatch(h,h.window.deadline,()=>0.3);e.advanceMatch(h,h.window.deadline,()=>0.3);check(h.window.kind==='target-showcase'&&h.battle.attackTarget.kind==='machine','automatic attacks machine');
+}
+test('deck phase sequencing, timing and selections',()=>checks(api,cards,(ok,msg)=>assert.ok(ok,msg),(fn,msg)=>assert.throws(fn,undefined,msg)));
