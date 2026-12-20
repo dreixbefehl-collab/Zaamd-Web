@@ -202,3 +202,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 山札の表示は必ず1個
 ユーザー確定：2人戦は盤面下、3〜6人戦は盤面中央に山札の裏面を1個だけ常設。全員のドロー演出は同じ山札から開始。人数分の表示・残数表示は廃止。個別デッキの内部処理・戦闘計算・演出速度は変更なし。前の確定修正全て維持。候補 d2515f873eafac252e7806f5a9fb76ef9f709396 CI50579914591、本番main 8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6、未公開。最新候補全3job合格後のみ非force配信。
+
+## 最新修正版の本番配信開始
+CI50579914591全3job合格。mainを8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6から期待SHA付き非forceで d2515f873eafac252e7806f5a9fb76ef9f709396 へ反映成功、再取得 d2515f873eafac252e7806f5a9fb76ef9f709396。配信run [{"id":50580354349,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50580354240,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50579914591,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。本番配信完了と実URL・実機はまだ未確認。再push不要。
