@@ -48,3 +48,19 @@ function standbyChecks(e,cards,check){
  check(JSON.stringify(first)===JSON.stringify(second),'enemy hidden deck irrelevant');check(JSON.stringify(b)===before,'decision not mutation');
 }
 test('CPU standby preserves charged INMA and picks visible tactical combinations',()=>standbyChecks(api,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+function attackTargetChecks(e,cards,check){
+ const mk=cards.machines[0].name,g=e.createMatch([{id:'a',machine:mk,pilot:'bull',cpu:true},{id:'b',machine:mk,pilot:'inma',unlocked:['inma']},{id:'c',machine:mk,pilot:'bull'}],cards,0,()=>.9999),b=g.battle,p=b.players.a,q=b.players.b;
+ p.hp=400;p.attack=[100,100,100];p.spUsed=true;q.hp=650;q.df=200;
+ q.deck.subs=[{key:'s',pilot:'shield'},{key:'i',pilot:'inma'}];q.pilotCounters.i=5;
+ check(e.cpuAttackTarget(b,'a','b',cards)==='i','charged same-name main disruption');
+ q.hp=100;check(e.cpuAttackTarget(b,'a','b',cards)==='machine','finish machine first');
+ q.hp=650;p.hp=100;check(e.cpuAttackTarget(b,'a','b',cards)==='machine','low HP prefers KO opportunity');
+ p.hp=400;q.deck.main={key:'main',pilot:'bull'};q.pilotCounters.i=0;
+ check(e.cpuAttackTarget(b,'a','b',cards)==='machine','ordinary single sub not worth targeting');
+ q.deck.main={key:'main',pilot:'inma'};q.pilotCounters.i=6;
+ const before=JSON.stringify(b),first=e.cpuAttackTarget(b,'a','b',cards);q.deck.drawPile.reverse();const second=e.cpuAttackTarget(b,'a','b',cards);q.deck.drawPile.reverse();
+ check(first==='i'&&second===first,'no hidden pile dependence');check(before===JSON.stringify(b),'no state mutation');
+ q.deck.subs=[];check(e.cpuAttackTarget(b,'a','b',cards)==='machine','main never directly targeted');
+}
+test('CPU prioritizes machine KO and otherwise targets dangerous visible sub names',()=>attackTargetChecks(api,cards,(ok,msg)=>assert.ok(ok,msg)));
