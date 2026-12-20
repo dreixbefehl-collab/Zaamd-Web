@@ -83,6 +83,22 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.deckTest.picked.at(-1)),{id:3,field:'subs',value:null});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
+  // The real stack renderer fans both subs and raises each current ability card.
+  const fan=await page.evaluate(async()=>{
+   const {renderPilotStack}=await import('./deck-view-parts.mjs');
+   const artNode=()=>document.createElement('img'),backNode=artNode;
+   const f=document.createElement('div');f.className='fighter';f.style.cssText='position:relative;width:180px;height:130px';
+   const art=document.createElement('div');art.className='art';art.style.cssText='width:170px;height:100px';
+   f.append(art);document.querySelector('#game').append(f);
+   const player={deck:{main:{key:'main',pilot:'bull'},subs:[{key:'sub-1',pilot:'gil'},{key:'sub-2',pilot:'inma'}]}};
+   const draw=keys=>{art.replaceChildren(renderPilotStack(player,{artNode,backNode,activeKeys:keys}));return [...art.querySelectorAll('.br-deck-stack-card')];};
+   let cards=draw([]);const get=(k)=>cards.find(e=>e.dataset.cardKey===k);
+   const l=get('sub-1').getBoundingClientRect(),r=get('sub-2').getBoundingClientRect();
+   const opposite=getComputedStyle(get('sub-1')).transform!==getComputedStyle(get('sub-2')).transform&&l.left<r.left;
+   const front=['main','sub-1','sub-2'].every(k=>{cards=draw([k]);const a=get(k);return +getComputedStyle(a).zIndex>Math.max(...cards.filter(c=>c!==a).map(c=>+getComputedStyle(c).zIndex));});
+   f.remove();return {opposite,front};
+  });
+  assert.ok(fan.opposite&&fan.front,'fan geometry and every active card in front');
   // Real guide page: opening pause, draw lesson, machine-only first target.
   await page.goto('http://127.0.0.1:'+server.address().port+'/deck-practice.html');
   await page.locator('#practiceCards .practice-pick').first().tap();
