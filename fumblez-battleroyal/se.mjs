@@ -45,18 +45,18 @@ const patterns={
  ability:[[175,58,.25,.32,'triangle'],[380,720,.18,.18,'triangle',.025],[720,980,.20,.13,'sine',.10]],
  'pilot-lock-pip':[[1120,1120,.09,.11,'sine']],
  'pilot-lock-confirm':[[1560,1560,.70,.14,'sine']],
- 'pilot-remove':[[540,95,.50,.12,'triangle']],
+ 'pilot-remove':[[190,48,.48,.19,'sawtooth'],[75,30,.38,.17,'triangle',.04]],
  'target-lock':[[500,800,.11,.10,'triangle'],[950,1250,.08,.10,'sine',.08]],
- attack:[[300,90,.20,.22,'sawtooth'],[95,50,.19,.18,'triangle',.06]],
- ram:[[95,380,.32,.17,'sawtooth'],[110,38,.25,.3,'triangle',.45]],
- slash:[[900,260,.12,.14,'sawtooth'],[1300,350,.14,.13,'sawtooth',.09],[750,170,.15,.15,'sawtooth',.18]],
- scatter:[[110,45,.18,.28,'square'],[280,65,.13,.16,'sawtooth',.08],[170,48,.18,.20,'triangle',.15]],
- bullet:[[220,55,.09,.28,'square'],[95,35,.18,.28,'triangle',.16]],
- 'beam-thin':[[780,170,.30,.15,'sawtooth'],[1200,410,.20,.10,'triangle',.10]],
- 'beam-heavy':[[90,490,.48,.14,'sawtooth'],[220,890,.38,.11,'triangle',.14],[520,100,.68,.20,'sawtooth',.49],[110,38,.28,.27,'triangle',1]],
+ attack:[[170,48,.23,.25,'triangle'],[240,85,.13,.10,'sawtooth',.03],[80,36,.25,.18,'sine',.09]],
+ ram:[[70,150,.38,.20,'sawtooth'],[115,32,.34,.30,'triangle',.45],[60,28,.35,.17,'sine',.47]],
+ slash:[[240,75,.18,.16,'sawtooth'],[340,105,.15,.12,'sawtooth',.09],[125,40,.25,.21,'triangle',.25]],
+ scatter:[[140,45,.12,.20,'triangle'],[155,42,.12,.20,'triangle',.08],[130,36,.20,.23,'triangle',.16]],
+ bullet:[[125,42,.10,.26,'triangle'],[90,30,.23,.23,'triangle',.19]],
+ 'beam-thin':[[190,440,.18,.15,'sawtooth'],[430,95,.38,.21,'sawtooth',.13],[120,42,.28,.17,'triangle',.35]],
+ 'beam-heavy':[[65,240,.70,.17,'sawtooth'],[110,410,.60,.13,'triangle',.14],[310,65,.90,.22,'sawtooth',.83],[95,29,.48,.27,'triangle',1]],
  'form-break':[[780,90,.24,.15,'sawtooth'],[110,45,.21,.12,'triangle',.12]],
  transform:[[125,880,.30,.14,'sawtooth'],[240,1750,.35,.11,'triangle',.12],[125,60,.26,.25,'triangle',.34],[680,1020,.24,.10,'sine',.38]],
- damage:[[150,48,.23,.32,'triangle'],[440,90,.09,.12,'square']],
+ damage:[[125,36,.24,.29,'triangle'],[220,60,.12,.12,'sawtooth']],
  heal:[[500,710,.15,.10,'sine'],[710,990,.16,.09,'sine',.10]],
  destroy:[[110,28,.40,.20,'sawtooth'],[80,25,.33,.18,'triangle',.12]],
  'score-up':[[500,760,.13,.18,'triangle'],[760,1140,.20,.18,'sine',.13]],
@@ -64,20 +64,30 @@ const patterns={
  reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]]
 
 };
+// Filtered impact texture, layered with the original oscillator-based cues.
+// [duration, gain, filter frequency, delay, filter type].
+const attackNoise={attack:[[.16,.16,900,.025,'lowpass']],ram:[[.24,.12,480,0,'lowpass'],[.32,.22,800,.45,'lowpass']],slash:[[.19,.16,1750,0,'bandpass'],[.15,.13,2200,.1,'bandpass'],[.18,.17,1000,.27,'lowpass']],scatter:[[.095,.18,1800,0,'lowpass'],[.095,.18,1800,.08,'lowpass'],[.15,.20,1300,.16,'lowpass']],bullet:[[.075,.23,2100,0,'lowpass'],[.15,.13,800,.21,'lowpass']],'beam-thin':[[.40,.12,1800,.13,'bandpass']],'beam-heavy':[[.65,.09,650,.10,'bandpass'],[.95,.20,1350,.83,'lowpass']],damage:[[.16,.12,1000,0,'lowpass']],'pilot-remove':[[.35,.10,700,0,'lowpass']]};
 export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
- let ctx=null,master=null,enabled=true,foreground=true;
+ let ctx=null,master=null,noiseBuffer=null,enabled=true,foreground=true;
  const voices=new Set();
  function unlock(cue){
   if(!enabled||!foreground||!Context)return;
   try{if(!ctx){ctx=new Context();master=ctx.createGain();master.gain.value=.95;master.connect(ctx.destination);}if(ctx.state!=='running')ctx.resume().then(()=>{if(cue)play(cue);}).catch(()=>{});else if(cue)play(cue);}catch{}
  }
  function stop(){for(const o of voices){try{o.stop();}catch{}}voices.clear();}
+ function noise(length,volume,hz,offset,type){
+  if(voices.size>=16||!ctx.createBuffer||!ctx.createBufferSource||!ctx.createBiquadFilter)return;
+  try{if(!noiseBuffer){noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const samples=noiseBuffer.getChannelData(0);let seed=9173;for(let i=0;i<samples.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;samples[i]=seed/2147483648-1;}}
+   const now=ctx.currentTime+Math.max(0,offset),source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();source.buffer=noiseBuffer;filter.type=type;filter.frequency.setValueAtTime(hz,now);filter.Q.value=.7;g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(volume,now+.005);g.gain.exponentialRampToValueAtTime(.0001,now+length);source.connect(filter);filter.connect(g);g.connect(master);voices.add(source);source.onended=()=>{voices.delete(source);source.disconnect();filter.disconnect();g.disconnect();};source.start(now);source.stop(now+length+.01);
+  }catch{}
+ }
  function play(name,offset=0){
   if(!enabled||!foreground||!ctx||ctx.state!=='running')return;
   for(const [start,end,length,volume,type,delay=0] of patterns[name]??[]){
    if(voices.size>=16)break;
    try{const now=ctx.currentTime+Math.max(0,offset)+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(start,now);o.frequency.exponentialRampToValueAtTime(end,now+length);g.gain.setValueAtTime(.0001,now);g.gain.linearRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+length);o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(now);o.stop(now+length+.01);}catch{}
   }
+  for(const [length,volume,hz,delay,type] of attackNoise[name]??[])noise(length,volume,hz,offset+delay,type);
  }
  return {unlock,play,stop,setForeground(v){foreground=!!v;if(!foreground)stop();},setEnabled(v){enabled=!!v;if(!enabled)stop();}};
 }
