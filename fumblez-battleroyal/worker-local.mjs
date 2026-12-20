@@ -105,10 +105,11 @@ try{
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);
  assert.equal((await good(post('/account-api/profile',{},a))).body.player.chips,50);
  assert.equal((await good(req(b,'shop',{mode:'read'}))).body.chips,0);
- const start=await good(req(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma'}}));
+ const starter=(await good(req(a,'shop',{mode:'deck-read'}))).body.deck;
+ const start=await good(req(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma',deck:starter}}));
+ assert.equal(start.body.match.rulesVersion,2);
  assert.ok(start.body.matchId);
  assert.equal((await good(req(b,'cpu',{mode:'read'}))).body.match,null);
- const starter=(await good(req(a,'shop',{mode:'deck-read'}))).body.deck;
  const j1=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(j1.body.kind,'waiting');
  const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
  await pause(10200);
