@@ -463,3 +463,66 @@ test('live spectator read permanently closes prediction before any board is disc
  const after=await call('viewer','prediction',{mode:'read',id},10103);assert.equal(after.body.open,false);assert.equal(after.body.predictionBoard,undefined);
  assert.equal((await call('viewer','prediction',{mode:'stake',id,seat:'seat-1',amount:5},10104)).body.error,'closed');assert.equal(data.get('players').find(p=>p.id==='viewer').chips,50);
 });
+
+
+test('deck API: account-owned configuration, frozen run, mixed lobby and spectator privacy',async()=>{
+ const {call,tx}=fixture(true,livePredictionAdmission);
+ const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',ps);
+ const starter=(await call('a','shop',{mode:'deck-read'})).body.deck;
+ assert.equal(starter.length,12);
+ const ids=['oath','oath','inma','inma','shield','shield','gil','gil','emperor','emperor','arkin','fan'];
+ assert.equal((await call('a','shop',{mode:'deck-save',deck:ids})).status,400);
+ assert.equal((await call('a','shop',{mode:'exchange',card:'inma'})).status,200);
+ assert.equal((await call('a','shop',{mode:'deck-save',deck:ids})).status,200);
+ assert.deepEqual((await call('a','shop',{mode:'deck-read'})).body.deck,ids);
+ assert.deepEqual((await call('b','shop',{mode:'deck-read'})).body.deck,starter);
+ assert.equal((await tx.get('players'))[0].chips,50);
+ const newDraft={...draft,deck:ids};
+ assert.equal((await call('b','cpu',{mode:'start',draft:newDraft})).status,400);
+ const c=await call('a','cpu',{mode:'start',draft:newDraft},0);
+ assert.equal(c.status,200);assert.equal(c.body.match.rulesVersion,2);
+ assert.deepEqual(c.body.draft.deck,ids);
+ assert.equal((await call('a','cpu',{mode:'pause'},100)).body.paused,true);
+ await call('a','pvp',{mode:'join',draft:newDraft},200);
+ await call('b','pvp',{mode:'join',draft},300);
+ const a=await call('a','pvp',{mode:'read'},10300);
+ assert.equal(a.body.kind,'match');assert.equal(a.body.match.rulesVersion,2);
+ assert.equal(a.body.match.players.a.deck.main.pilot,'bull');
+ assert.equal(a.body.match.players.b.deck.remaining,12);
+ assert.equal((await call('a','cpu',{mode:'read'},10301)).body.suspended,true);
+ const bid=a.body.broadcastId;
+ const pred=await call('viewer','prediction',{mode:'read',id:bid},10301);
+ assert.equal(pred.body.open,true);assert.equal(pred.body.match,undefined);
+ const spec=await call('viewer','spectate',{mode:'read',id:bid},10302);
+ assert.equal(spec.status,200);assert.equal(spec.body.match.rulesVersion,2);
+ assert.ok(spec.body.match.ring.every(id=>/^seat-/.test(id)));
+ assert.ok(Object.values(spec.body.match.players).every(p=>!Object.hasOwn(p.deck,'drawPile')));
+ assert.deepEqual(spec.body.match.window.options,{});
+ assert.deepEqual(spec.body.match.window.submitted,{});
+ assert.equal((await call('viewer','prediction',{mode:'read',id:bid},10303)).body.open,false);
+ let m=await tx.get(matchKey(a.body.id));
+ // Advance actual phases to first attack selection, with no client RNG or state edits.
+ for(let i=0;i<8&&m.state.window.kind!=='attack-target';i++){
+  await call('a','pvp',{mode:'read'},m.state.window.deadline);
+  m=await tx.get(matchKey(a.body.id));
+ }
+ assert.equal(m.state.window.kind,'attack-target');
+ const turn=m.state.battle.turn,other=m.state.target,at=m.state.window.openedAt+m.state.window.attentionMs;
+ const turnView=await call(turn,'pvp',{mode:'read'},at);
+ const otherView=await call(other,'pvp',{mode:'read'},at);
+ assert.ok(turnView.body.match.window.options.attack.includes('machine'));
+ assert.ok(turnView.body.match.window.options.attack.some(k=>k.startsWith('sub-')));
+ assert.deepEqual(otherView.body.match.window.options,{});
+ const live=await call('viewer','spectate',{mode:'read',id:bid},at);
+ assert.ok(/^seat-/.test(live.body.match.target));
+ assert.ok(/^seat-/.test(live.body.match.window.target));
+ assert.equal((await call(turn,'pvp',{mode:'choose',matchId:a.body.id,windowId:m.state.window.id,field:'attack',value:'main'},at)).status,409);
+ const chosen=turnView.body.match.window.options.attack.find(k=>k.startsWith('sub-'));
+ assert.equal((await call(turn,'pvp',{mode:'choose',matchId:a.body.id,windowId:m.state.window.id,field:'attack',value:chosen},at)).status,200);
+ m=await tx.get(matchKey(a.body.id));await call(turn,'pvp',{mode:'read'},m.state.window.deadline);
+ m=await tx.get(matchKey(a.body.id));assert.equal(m.state.window.kind,'lock-on');
+ const locked=await call('viewer','spectate',{mode:'read',id:bid},m.state.window.openedAt);
+ assert.ok(/^seat-/.test(locked.body.match.window.showcase.id));
+ assert.ok(/^seat-/.test(locked.body.match.window.showcase.target));
+ assert.equal(locked.body.match.window.showcase.key,chosen);
+});
