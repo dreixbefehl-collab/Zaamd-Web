@@ -24,6 +24,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  if(!roll||![roll.turn,roll.target].includes(me))return null;
  if(stage==='normal'){
   const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),win=roll.winner;
+  if(events.some(e=>e.kind==='damage'&&e.lethal)&&!events.some(e=>e.kind==='attack-result'||e.kind==='pilot-attack'))return lesson('ability-ko','機体が撃破された。その機体の残りのパイロット能力は発動しない。生存した相手の能力だけ処理し、通常攻撃は行わない。');
   if(sixA!==sixB)return lesson('fumble','片方だけ6が出るとFumble。6を出さなかった側が攻撃する。');
   if(a.length!==b.length){
    const pair=[a.length,b.length].sort().join('');
