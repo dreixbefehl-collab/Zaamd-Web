@@ -123,9 +123,9 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
  const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
- source.style.setProperty('--fx-elapsed',-elapsed+'ms');if(pilotCard){pilotCard.classList.add('br-pilot-struck');pilotCard.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');}else target.classList.add('br-attack-impact');const hp=pilotCard?null:target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
+ source.style.setProperty('--fx-elapsed',-elapsed+'ms');if(!pilotCard)target.classList.add('br-attack-impact');const hp=pilotCard?null:target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
- if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');return;}
+ if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');if(!pilotCard)return;}
  const fx=node('div',undefined,'br-attack-fx');fx.dataset.effect=style;fx.setAttribute('aria-hidden','true');
  fx.style.setProperty('--fx-elapsed',-elapsed+'ms');fx.style.setProperty('--fx-travel-x',dx+'px');fx.style.setProperty('--fx-travel-y',dy+'px');fx.style.setProperty('--fx-angle',angle+'deg');fx.style.setProperty('--fx-length',len+'px');
  const at=(cls,cx,cy)=>{const n=node('span',undefined,cls);n.style.left=cx+'px';n.style.top=cy+'px';fx.append(n);return n;};
