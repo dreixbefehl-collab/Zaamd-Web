@@ -160,3 +160,6 @@ main/feature/fumblez-pilot-deck=e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。候�
 
 ## 緊急修正：本番の新規デッキファイル404
 ユーザー実機画像29101/29103で機体/パイロット/ランキング/CHIP未ロード、別ページnot_found。原因はstage.pyには新規12ファイルを追加済みだがfriend-worker.jsの/battleroyal/公開許可正規表現が旧版のままで、online.mjs依存の新版モジュール等を404にしていたこと。従来のブラウザプロキシがstagedディレクトリを直接配信していたため検査をすり抜けた。明示許可に新版HTML/CSS/JSを追加、全HTML同一CSP。server/test/previewは引き続き拒否。実正規表現21検査合格。worker-localで全公開stagedファイルの実Worker応答/内容/CSPと非公開ファイル404を検査、online-browserの資産配信も実Worker経由へ修正。戦闘・アカウント・残高変更なし。候補 5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4、本番 e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421。CI確認後非force反映、配信と実際の新版URL応答確認必須。SNS機能は保留。
+
+## 緊急復旧：修正版main反映済み
+候補CI50573166795全3job成功。実Worker経由全公開資産・新版デッキ保存・対人・観戦のブラウザ検査も成功。main e9a440bbb1d89b5d7817a5489a9a9b2d55ff2421から5a6be8f51b1c5e8e55b57b5b75462bd5b84c14b4へ期待SHA付き非force fast-forward成功、再取得一致。変更3ファイル。配信run [{"id":50573513795,"name":"Mission05 adaptive goal release gate","status":"in_progress","conclusion":null},{"id":50573513679,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50573513724,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50573166795,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。本番配信/認証/新規ファイルURLの実応答は未確認、完了を断定しない。再push不要。
