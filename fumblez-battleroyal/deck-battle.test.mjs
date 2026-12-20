@@ -178,7 +178,16 @@ function ownFaceChecks(e,cards,check){
  check(direct(events('kul-master','bull',[1],[1]),'b').length===1,'both one one trigger');
  check(direct(events('bull','kul-master',[1],[2]),'a').length===0,'defending Kul opponent one no damage');
  check(direct(events('bull','kul-master',[2],[1]),'a').length===1,'defending Kul own one fires');
- check(direct(events('kul-master','bull',[1],[2],['kul-master','kul-master']),'b').length===3,'three active Kul stack independently');
+ const tripleKul=events('kul-master','bull',[1],[2],['kul-master','kul-master']);
+ const tripleDamage=direct(tripleKul,'b');
+ check(tripleDamage.length===1&&tripleDamage[0].amount===150,'three active Kul combine into one 150 damage event');
+ const tripleCalls=tripleKul.filter(x=>x.kind==='pilot-activation'&&x.pilot==='kul-master'&&x.user==='a'&&x.bonusKind===undefined);
+ check(tripleCalls.some(x=>x.cardKey==='main')&&tripleCalls.every(x=>x.cardKey==='main'),'only the first Kul represents combined effects');
+ const doubleShield=events('shield','bull',[6],[2],['shield']);
+ const shieldDamage=direct(doubleShield,'b');
+ check(shieldDamage.length===1&&shieldDamage[0].amount===100,'two shields combine into one 100 damage event');
+ const shieldCalls=doubleShield.filter(x=>x.kind==='pilot-activation'&&x.pilot==='shield');
+ check(shieldCalls.length===1&&shieldCalls[0].cardKey==='main','only first shield activates');
  const opSix=events('inma','bull',[2],[6],['inma','inma']);
  check(!opSix.some(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter!==undefined),'opponent six adds no INMA count');
  const ownSix=events('inma','bull',[6,6,2],[2],['inma','inma']);
