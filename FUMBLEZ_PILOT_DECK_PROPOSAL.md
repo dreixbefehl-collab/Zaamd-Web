@@ -220,3 +220,6 @@ CI50581707018全3job合格。mainをd2515f873eafac252e7806f5a9fb76ef9f709396か�
 
 ## 攻撃SEの重厚化
 前回本番97af60f4d9531e1c37f9421558e03c78233e4c5eのPages50581999303、FRIEND50581999350 deploy/account-smoke成功確認済み。ユーザー指示で攻撃音の可愛い電子音を抑え、格闘・射撃・ビーム・被弾音を重く調整。se.mjsのみ変更、ノイズ層を追加。音声API模擬試験9種＋非攻撃2種成功、CI50582324808全3job成功。mainへ 5762513e0eeb2b0042cf448ddebd1fe3fbd5da24 を期待SHA付き非force反映成功、再取得 5762513e0eeb2b0042cf448ddebd1fe3fbd5da24。配信run [{"id":50582668074,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50582667985,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50582324808,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。配信完了、実機での聴感は未確認。再push不要。
+
+## 攻撃SEの本番配信完了
+main 5762513e0eeb2b0042cf448ddebd1fe3fbd5da24、Pages50582668074、FRIEND50582667985 deploy/account-smoke全成功確認。実機での聴感は未確認。再push不要。
