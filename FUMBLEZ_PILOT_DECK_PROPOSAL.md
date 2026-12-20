@@ -205,3 +205,6 @@ FRIEND50573513724 deploy/account-smoke success。Version ID 5ac3c040-f8c5-4e1c-8
 
 ## 最新修正版の本番配信開始
 CI50579914591全3job合格。mainを8b2d83d8bdbfb56a8cebe6adc708a6d1595e2bb6から期待SHA付き非forceで d2515f873eafac252e7806f5a9fb76ef9f709396 へ反映成功、再取得 d2515f873eafac252e7806f5a9fb76ef9f709396。配信run [{"id":50580354349,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50580354240,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50579914591,"name":"BattleRoyal candidate regression","status":"completed","conclusion":"success"}]。本番配信完了と実URL・実機はまだ未確認。再push不要。
+
+## ガイドの略称を廃止
+ユーザー確定：初心者ガイド全体でメインパイロット、サブパイロットを省略しない。前回本番 d2515f873eafac252e7806f5a9fb76ef9f709396 のFRIEND50580354240 deploy/account-smoke、Pages50580354349 deploy成功確認済み。今回の変更はdeck-guide.mjsのみ、最新候補 d9a21aaf31a3fda6389f9fbbd050ad65b0969aa1 CI50580727446、戦闘検査合格・スマホ/通信検査中。全3job合格後に期待SHA付き非forceで本番反映、配信確認。未公開。
