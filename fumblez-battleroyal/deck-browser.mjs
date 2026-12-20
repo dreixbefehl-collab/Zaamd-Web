@@ -106,6 +106,25 @@ try{
    const reserveHidden=!art.querySelector('.br-deck-reserve,[data-card-key="reserve-1"]');f.remove();return {opposite,front,reserveHidden};
   });
   assert.ok(fan.opposite&&fan.front&&fan.reserveHidden,'fan geometry and every active card in front');
+  // Each eliminated pilot stays readable, then disappears from its own bottom edge.
+  const wipe=await page.evaluate(async()=>{
+   const {showPilotRemoval,pilotImpactStage}=await import('./deck-visuals.mjs');
+   const ring=document.querySelector('#ring'),artNode=()=>document.createElement('img');
+   showPilotRemoval({ring,event:{removed:[{pilot:'gil'},{pilot:'gil'}]},artNode,backNode:artNode,duration:3200});
+   const row=ring.querySelector('.br-deck-remove-row'),cards=[...row.children],animations=cards.map(c=>c.getAnimations()[0]);
+   for(const a of animations){a.pause();a.currentTime=800;}
+   const held=cards.every(c=>getComputedStyle(c).clipPath==='inset(0px)');
+   for(const a of animations)a.currentTime=2000;
+   const midway=cards.map(c=>getComputedStyle(c).clipPath);
+   for(const a of animations)a.currentTime=3200;
+   const gone=cards.every(c=>getComputedStyle(c).clipPath==='inset(0px 0px 100%)');
+   const noRowClip=getComputedStyle(row).clipPath==='none';
+   row.remove();
+   return {held,midway,gone,noRowClip,stages:[pilotImpactStage([{kind:'pilot-attack'}],3201,3200),pilotImpactStage([{kind:'pilot-attack'}],3200,3200)]};
+  });
+  assert.ok(wipe.held&&wipe.gone&&wipe.noRowClip,JSON.stringify(wipe));
+  assert.ok(wipe.midway.every(s=>/^inset\(0px 0px [\d.]+%\)$/.test(s)),JSON.stringify(wipe));
+  assert.deepEqual(wipe.stages,['strike','remove']);
   // Real guide page: opening pause, draw lesson, machine-only first target.
   await page.goto('http://127.0.0.1:'+server.address().port+'/deck-practice.html');
   await page.locator('#practiceCards .practice-pick').first().tap();
