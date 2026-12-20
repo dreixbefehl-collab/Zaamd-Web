@@ -63,17 +63,18 @@ function kulChecks(e,cards,check){
   if(n>2)s.scores={a:2,b:1,c:1};
   return s;
  }
- // With HP50, deal 50, heal to 100, then two sixes deal 100.
- let s=e.beginStanceDuel(setup(),'b',[1,6,6],[2],cards);
+ // With HP100, common fumble 50 first, then deal 50, heal to 100, self damage 100.
+ let s=e.beginStanceDuel(setup(3,100),'b',[1,6,6],[2],cards);
  const hp=s.events.filter(x=>x.kind==='damage'||x.kind==='heal');
- check(hp[0].id==='b'&&hp[0].amount===50&&hp[0].kind==='damage','opponent damage first');
- check(hp[1].id==='a'&&hp[1].amount===50&&hp[1].kind==='heal','heal second');
- check(hp[2].id==='a'&&hp[2].amount===100&&hp[2].reason==='normal-self','self last');
+ check(hp[0].id==='a'&&hp[0].amount===50&&hp[0].reason==='normal-self','common 166 fumble first');
+ check(hp[1].id==='b'&&hp[1].amount===50&&hp[1].kind==='damage','opponent damage next');
+ check(hp[2].id==='a'&&hp[2].amount===50&&hp[2].kind==='heal','heal after opponent damage');
+ check(hp[3].id==='a'&&hp[3].amount===100&&hp[3].reason==='normal-self','self last');
  check(s.events.some(x=>x.kind==='double-ko'&&x.ordered),'ordered double KO event');
  check(s.scores.a===2&&s.scores.b===0&&s.scores.c===1,'Kul plus one minus one, victim loses one');
  check(s.winner===null,'temporary third point not a win after self KO');
  check(s.players.a.hp===s.players.a.maxHp&&s.players.b.hp===s.players.b.maxHp,'both respawn');
- let t=e.beginStanceDuel(setup(2),'b',[1,6,6],[2],cards);
+ let t=e.beginStanceDuel(setup(2,100),'b',[1,6,6],[2],cards);
  check(t.winner==='a','first lethal wins sequential 1v1');
  let u=e.beginStanceDuel(setup(2,50,50,'b'),'b',[1],[6,6],cards);
  // Common 66 damages B first; no healing from zero, first lethal wins.
@@ -89,6 +90,11 @@ function kulChecks(e,cards,check){
  check(d.scores.a===1&&d.scores.b===0&&d.events.some(x=>x.kind==='double-ko'&&!x.ordered),'true simultaneous common fumble unchanged');
  let l=e.beginStanceDuel(setup(2,50,50,'none'),'b',[6,6],[6,6],cards);
  check(l.winner==='b','true simultaneous 1v1 TP loses');
- let zero=setup();zero.scores.a=0;zero=e.beginStanceDuel(zero,'b',[1,6,6],[2],cards);check(zero.scores.a===0,'zero score gains then loses');
+ let zero=setup(3,100);zero.scores.a=0;zero=e.beginStanceDuel(zero,'b',[1,6,6],[2],cards);check(zero.scores.a===0,'zero score gains then loses');
+ let low=e.beginStanceDuel(setup(3,50,50),'b',[1,6,6],[2],cards);
+ check(low.events.find(x=>x.kind==='damage').lethal===true,'166 common damage lethal at HP50');
+ check(!low.events.some(x=>x.kind==='heal'&&x.id==='a'),'no revival from zero after common fumble');
+ check(low.scores.a===2&&low.scores.b===1,'first self KO then already-triggered damage score');
+ check(!q.events.some(x=>x.kind==='damage'&&x.id==='a'&&x.amount===50),'Oath prevents mixed-six common damage');
 }
 test('Kul card order, lethal HP lock and ordered knockout scoring',()=>kulChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
