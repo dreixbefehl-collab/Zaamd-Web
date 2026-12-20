@@ -76,3 +76,6 @@ feature/fumblez-pilot-deck HEAD f7b82f0e805847d3aea8d2f11b42775811cfec84。deck-
 
 ## 開発進捗：戦闘表示部品
 feature/fumblez-pilot-deck HEAD b52ee93fc8bdf4a189fbc0936aad6b04f0f97073。deck-view-parts.mjs/css/testを追加。メインと発動中サブ2枚を浅く重ね、控え枚数・山札残数を省スペース表示する部品、SP使用済み・メイン喪失対応、INMAカード単位のカウンター、全画面の機体/全サブ攻撃対象選択とスタンバイ2枚順序付き選択（そのまま可）を作成。表示モデル12検査合格（JS実行）。既存battle-viewへの組み込み、実ブラウザ/Android、SEとアニメーション、APIは未実施。デッキ編集は現在上下各4列、左右2列ずつ独立スクロール案をユーザーに説明したが変更未承認なので未変更。現行本番未変更、公開禁止。
+
+## 最新確定・進捗：カードプールと戦闘表示の接続
+ユーザー指定：カードプールの並びは既存パイロット選択画面に合わせる。既存orderedPickerCards/pilotPickerSlots/appendPickerCategoryを共用し、通常12枚・交換5枚を既存順と2列ペア・分類で表示。デッキ本体は上下配置の既存候補を維持、左右配置は未確定。編集13検査合格（JS実行）。feature/fumblez-pilot-deck HEAD ed2bd4e4ad0cc5f8caa029bdb08282e944387c67。deck-battle-view.mjs を既存battle-viewから派生し、デッキスタック・残数・個別INMA・全画面攻撃/スタンバイ選択を接続、選択画面に残り秒数追加。構文検査合格、DOM/実機未検査。ドロー・ロックオン・サブ攻撃/墓地送りの実演出とSE、画面起動/スタイル接続、API/保存/観戦/ガイド/RULE未完成。現行本番未変更、公開禁止。
