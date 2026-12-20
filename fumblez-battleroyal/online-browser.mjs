@@ -21,9 +21,12 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
     const r=await fetch(workerOrigin+route,{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:cookie},body});
     const data=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(data);return;
    }
-   const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
-   if(!file.startsWith(root+'/')){res.writeHead(403).end();return;}
-   const data=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream'}).end(data);
+   // Serve public assets through the real Worker gate. The proxy only adapts test cookies.
+   const pathname=new URL(req.url,'http://localhost').pathname;
+   const asset=await fetch(workerOrigin+'/battleroyal'+pathname,{method:req.method});
+   const headers={'Content-Type':asset.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
+   for(const k of ['content-security-policy','x-content-type-options','referrer-policy'])if(asset.headers.has(k))headers[k]=asset.headers.get(k);
+   res.writeHead(asset.status,headers).end(Buffer.from(await asset.arrayBuffer()));
   }catch{if(!res.headersSent)res.writeHead(404);res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
