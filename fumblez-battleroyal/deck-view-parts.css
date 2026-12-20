@@ -32,9 +32,9 @@
 #game .br-deck-draw{animation:br-deck-draw var(--deck-fx-ms) var(--deck-fx-delay) both}
 #game .br-deck-draw .br-deck-fx-flip{animation:br-deck-flip-draw var(--deck-fx-ms) var(--deck-fx-delay) both}
 #game .br-deck-draw-discard{animation-name:br-deck-draw-discard}
-@keyframes br-deck-draw{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.16)}35%,67%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(calc(-50% + var(--to-x)),calc(-50% + var(--to-y))) scale(.43)}}
-@keyframes br-deck-flip-draw{0%{transform:rotateY(180deg)}36%,100%{transform:rotateY(360deg)}}
-@keyframes br-deck-draw-discard{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.16)}35%,65%{transform:translate(-50%,-50%) scale(1);clip-path:inset(0)}100%{transform:translate(-50%,-50%);clip-path:inset(0 0 100% 0);opacity:0}}
+@keyframes br-deck-draw{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.16)}30%,75%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(calc(-50% + var(--to-x)),calc(-50% + var(--to-y))) scale(.43)}}
+@keyframes br-deck-flip-draw{0%{transform:rotateY(180deg)}30%,100%{transform:rotateY(360deg)}}
+@keyframes br-deck-draw-discard{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.16)}30%,75%{transform:translate(-50%,-50%) scale(1);clip-path:inset(0)}100%{transform:translate(-50%,-50%);clip-path:inset(0 0 100% 0);opacity:0}}
 #game .br-deck-lock-card{animation:br-deck-lock-card var(--deck-fx-ms) var(--deck-fx-delay) both}
 #game .br-deck-lock-card .br-deck-fx-flip{animation:br-deck-lock-flip var(--deck-fx-ms) var(--deck-fx-delay) both}
 @keyframes br-deck-lock-card{0%,43%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.45);opacity:0}44%{opacity:1}70%,100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
