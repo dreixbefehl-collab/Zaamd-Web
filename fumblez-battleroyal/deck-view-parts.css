@@ -58,21 +58,23 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .art.br-machine-sideways>.br-deck-stack{position:absolute;left:72%;top:52%;right:auto;bottom:auto;translate:-50% -50%;width:min(46cqw,70cqh);height:min(76cqh,65cqw);transform:rotate(7deg);z-index:1}
 #game #ring[data-size="2"] .duel-left .art.br-machine-sideways>.br-deck-stack{left:28%;right:auto;transform:rotate(-7deg)}
 #game .art.br-machine-sideways>img:first-child{z-index:6}
-/* Expose the upper name/portrait areas of the sub cards. Main is in front. */
-#game .br-deck-stack-card{height:100%;top:0}
-#game .br-deck-stack[data-cards="2"] .br-deck-stack-card{height:64%}
-#game .br-deck-stack[data-cards="2"] .br-deck-stack-card[data-slot="main"]{top:36%}
-#game .br-deck-stack[data-cards="2"] .br-deck-stack-card[data-slot="1"]{top:0}
-#game .br-deck-stack[data-cards="3"] .br-deck-stack-card{height:58%}
-#game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="main"]{top:42%}
-#game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="1"]{top:21%}
-#game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="2"]{top:0}
-#game .br-deck-stack[data-main="false"] .br-deck-stack-card[data-slot="1"]{top:36%}
-#game .br-deck-stack[data-main="false"] .br-deck-stack-card[data-slot="2"]{top:0}
-#game .br-deck-stack[data-main="false"][data-cards="1"] .br-deck-stack-card[data-slot="1"]{top:0}
-#game .br-deck-stack-card img{width:100%;height:100%;max-width:100%;object-fit:contain;object-position:center top}
-#game .br-deck-stack-card.pilot-activated{z-index:8}
-#game .br-deck-reserve{bottom:0;height:14px;z-index:4;width:auto;left:0;right:auto;pointer-events:none}
+/* Fan active subs outward behind main; do not change machine effects. */
+#game .br-deck-stack{--fan-angle:16deg;--fan-width:min(62cqw,49cqh);--fan-height:min(72cqh,89cqw)}
+#game .br-deck-stack-card{top:0;left:0;width:100%;height:100%;transform:none;translate:none}
+#game .br-deck-stack-card img{width:100%;height:100%;max-width:100%;object-fit:contain;object-position:center}
+#game .br-deck-stack[data-cards="2"] .br-deck-stack-card,#game .br-deck-stack[data-cards="3"] .br-deck-stack-card{width:var(--fan-width);height:var(--fan-height);translate:-50% -50%;transform-origin:center}
+#game .br-deck-stack[data-cards="2"] .br-deck-stack-card[data-slot="main"],#game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="main"]{left:50%;top:62%;z-index:4}
+#game .br-deck-stack[data-cards="2"] .br-deck-stack-card[data-slot="1"]{left:38%;top:36%;transform:rotate(calc(-1 * var(--fan-angle)));z-index:2}
+#game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="1"],#game .br-deck-stack[data-main="false"][data-cards="2"] .br-deck-stack-card[data-slot="1"]{left:30%;top:39%;transform:rotate(calc(-1 * var(--fan-angle)));z-index:2}
+#game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="2"],#game .br-deck-stack[data-main="false"][data-cards="2"] .br-deck-stack-card[data-slot="2"]{left:70%;top:39%;transform:rotate(var(--fan-angle));z-index:1}
+#game .br-deck-stack[data-main="false"][data-cards="1"] .br-deck-stack-card{top:0;left:0}
+#game .br-deck-stack-card.pilot-activated{z-index:30;animation:none;filter:none;transform:none}
+#game .br-deck-stack[data-cards="2"] .br-deck-stack-card.pilot-activated,#game .br-deck-stack[data-cards="3"] .br-deck-stack-card.pilot-activated{left:50%;top:50%;width:min(94cqw,66cqh);height:min(96cqh,134cqw);z-index:30;transform:none}
+#game .br-deck-stack-card.pilot-activated>img{animation:br-pilot-lift var(--pilot-display-ms,2000ms) ease-out both;filter:drop-shadow(0 0 9px #ffe4a0)}
+#game .art.br-machine-sideways>.br-deck-stack[data-active="true"]{z-index:7}
+#game .br-deck-reserve{bottom:0;height:14px;z-index:5;width:auto;left:0;right:auto;pointer-events:none}
+#game #ring[data-size="5"] .br-deck-stack,#game #ring[data-size="6"] .br-deck-stack{--fan-width:min(58cqw,46cqh);--fan-height:min(68cqh,83cqw)}
+@media(prefers-reduced-motion:reduce){#game .br-deck-stack-card.pilot-activated>img{animation:none}}
 /* New visible draw pile beneath the pair, independent of the player name. */
 #game .fighter>.br-deck-count{display:flex;justify-self:center;align-self:center;justify-content:center;gap:4px;min-height:18px;font-size:12px;line-height:1;pointer-events:none}
 #game .fighter>.br-deck-count img{width:16px;height:22px;object-fit:contain;box-shadow:2px 2px #777,4px 3px #302d38}
