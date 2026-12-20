@@ -54,5 +54,9 @@ jobs:
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
       - run: BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/preview-browser.mjs
       - run: BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/layout-browser.mjs
+      - name: Deck preview mobile regression (test-only staged pages)
+        run: |
+          cp fumblez-battleroyal/deck-preview.html fumblez-battleroyal/deck-preview.mjs /tmp/br-staged/
+          BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/deck-browser.mjs
       - name: Existing site guidance browser regression
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
