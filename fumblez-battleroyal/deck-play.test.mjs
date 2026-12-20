@@ -32,3 +32,19 @@ function cpuDeckChecks(e,cards,check){
  const training=e.cpuEntries(2,entry,cards,rng,{practice:true});check(training[1].deck.every(id=>cards.pilots.find(c=>c.id===id).chipPrice===0),'practice keeps starter');
 }
 test('CPU decks vary within the same name limit; practice uses starter',()=>cpuDeckChecks(api,cards,(ok,msg)=>assert.ok(ok,msg)));
+
+function standbyChecks(e,cards,check){
+ const mk=cards.machines[0].name,g=e.createMatch([{id:'a',machine:mk,pilot:'bull',cpu:true},{id:'b',machine:mk,pilot:'bull'}],cards,0,()=>.9999),b=g.battle,p=b.players.a,q=b.players.b;
+ p.deck.subs=[{key:'g',pilot:'gil'},{key:'s',pilot:'shield'},{key:'i',pilot:'inma'}];p.pilotCounters.i=6;
+ check(e.cpuStandby(b,'a','b').includes('i'),'charged INMA kept');
+ p.stance='defense';check(e.cpuStandby(b,'a','b').slice().sort().join()==='g,i','defense Gil and charged INMA');
+ p.pilotCounters.i=0;p.stance='attack';q.hp=100;p.deck.subs.push({key:'s2',pilot:'shield'});
+ const finish=e.cpuStandby(b,'a','b');check(finish.includes('s')&&finish.includes('s2'),'double shield finish');
+ p.hp=50;q.hp=200;p.deck.subs=[{key:'k',pilot:'kul-master'},{key:'o',pilot:'oath'},{key:'j',pilot:'jake'}];
+ const safe=e.cpuStandby(b,'a','b');check(safe.includes('o')&&safe.includes('j'),'low HP recovery before risky Kul');
+ p.deck.subs=[{key:'o',pilot:'oath'},{key:'g',pilot:'gil'}];check(e.cpuStandby(b,'a','b')===null,'two subs unchanged');
+ p.deck.subs=[{key:'o',pilot:'oath'},{key:'g',pilot:'gil'},{key:'i',pilot:'inma'}];p.pilotCounters.i=6;
+ const before=JSON.stringify(b),first=e.cpuStandby(b,'a','b');q.deck.drawPile.reverse();const second=e.cpuStandby(b,'a','b');q.deck.drawPile.reverse();
+ check(JSON.stringify(first)===JSON.stringify(second),'enemy hidden deck irrelevant');check(JSON.stringify(b)===before,'decision not mutation');
+}
+test('CPU standby preserves charged INMA and picks visible tactical combinations',()=>standbyChecks(api,cards,(ok,msg)=>assert.ok(ok,msg)));
