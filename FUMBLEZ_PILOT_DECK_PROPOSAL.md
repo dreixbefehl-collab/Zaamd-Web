@@ -136,3 +136,6 @@ feature/fumblez-pilot-deck HEAD 10c4bb84e68e778bdddf4b59a056476a04ab2663。既�
 
 ## 開発進捗：CPUの山札多様化
 ユーザーは盾2を残しINMA/クルの2枠を検討中（未確定、アカウント未変更）。deck-play.mjsのCPU専用山札生成を追加。全17種から同名色違い合計2枚制限・12枚を守って生成、CPUは有料パイロットも利用可、プレイヤーの山札秘匿・設定に依存しない。初心者ガイドはCPU初期デッキを維持。100デッキの合法性・多様性と既存進行を含む241検査合格、INMA1/クル1の試験構成で2〜6人各1戦、489フェイズ完走。CPUのサブ選択戦術・攻撃対象のAIは今回未変更。HEAD c35266fe3435f305e7e47e63585bee14604bf53e。直前CI50569828683 [{"name":"worker","status":"completed","conclusion":"success","active":[]},{"name":"mobile-preview","status":"in_progress","conclusion":null,"active":["Deck preview mobile regression (test-only staged pages)"]},{"name":"battle-royal","status":"completed","conclusion":"success","active":[]}]。新CI/実機未確認、本番未変更、公開禁止。
+
+## 開発進捗：CPUのスタンバイ選択改善
+HEAD 30a96cd1703150c9afffbcd460f4e8c90f88dc78。CPUが全サブの公開カード情報、自分のINMA蓄積、HP、相手HP、宣言態勢から2枚と順序を選択する簡易評価を追加。蓄積INMA温存、防御時ギル、相手HP100以下で盾2、低HP時回復優先など。未来の出目・相手山札・非公開選択は参照せず、既存CPU確定時点を維持。練習は従来順維持。進行とCPUデッキ検査込み248項目合格。初回検査の順序固定アサーションはセット選択確認へ修正（効果順の新規固定仕様なし）。戦術は開発判断の簡易評価、勝率未評価、CPU攻撃対象AI未変更。ガイド追加済みCI50569828683は全3部門合格、直前CPUデッキCI50570026135 [{"name":"battle-royal","status":"completed","conclusion":"success","active":[]},{"name":"worker","status":"completed","conclusion":"success","active":[]},{"name":"mobile-preview","status":"completed","conclusion":"success","active":[]}]。最新CI・実機未確認、本番未変更、公開禁止。
