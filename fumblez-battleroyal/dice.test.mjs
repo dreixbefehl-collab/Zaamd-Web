@@ -18,3 +18,6 @@ test('DF difference gives effective SP only to the lower-DF combatant',()=>{
 });
 
 test('mutual fumble with equal dice count uses sum, reroll only on equal sums',()=>{for(const [a,b] of [[[6],[6]],[[6,1],[1,6]],[[6,1,4],[6,2,3]]]){assert.equal(normalWinner(a,b),null);assert.equal(normalWinner(b,a),null);}for(const [a,b] of [[[6,1],[6,5]],[[6,1,2],[6,4,5]]]){assert.equal(normalWinner(a,b),'a');assert.equal(normalWinner(b,a),'b');}assert.equal(normalWinner([6],[6,5]),'b');assert.equal(normalWinner([1,2],[6,5]),'a');assert.equal(normalWinner([1,2],[3,4]),'a');});
+
+import {deckFumbleDamage} from './dice.mjs';
+test('deck common fumble damage counts all sixes including mixed triples',()=>{for(const [faces,damage] of [[[6],0],[[1,6],0],[[6,2,3],0],[[6,6],50],[[1,6,6],50],[[6,1,6],50],[[6,6,1],50],[[2,6,6],50],[[6,6,6],100]])assert.equal(deckFumbleDamage(faces),damage);});
