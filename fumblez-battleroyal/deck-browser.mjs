@@ -37,7 +37,8 @@ try{
   await page.locator('#game').waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelectorAll('#ring .br-deck-stack').length===2);
   await page.waitForFunction(()=>[...document.querySelectorAll('#ring img')].every(i=>i.complete&&i.naturalWidth>0));
-  assert.equal(await page.locator('#ring .br-deck-count').count(),2);
+  assert.equal(await page.locator('#ring .fighter > .br-deck-count').count(),2);
+  assert.ok(await page.locator('#ring .fighter').evaluateAll(fs=>fs.every(f=>{const a=f.querySelector('.art').getBoundingClientRect(),d=f.querySelector('.br-deck-count').getBoundingClientRect();return d.top>=a.bottom-1&&d.width>0&&d.height>0;})),'draw pile below card area');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.waitForFunction(()=>document.querySelector('#game')?.dataset.phase==='draw-turn',{},{timeout:30000});
   await page.locator('#ring .br-deck-draw').waitFor({state:'visible'});
@@ -115,6 +116,16 @@ try{
   await visibleCopy(/横にすると受ける通常攻撃/);await next.tap();
   await visibleCopy(/逆さにすると攻撃値/);await next.tap();
   assert.equal(await page.locator('#ring').getAttribute('inert'),null);
+  await page.locator('#choices .stance-choice[data-stance="defense"]').tap();
+  // Verify the actual horizontal machine and stacked pilot position in a duel.
+  const player=page.locator('#ring .fighter.me');
+  await page.waitForFunction(()=>document.querySelector('#ring .fighter.me .art.br-machine-sideways'),{},{timeout:30000});
+  const geometry=await player.evaluate(f=>{
+   const m=f.querySelector('.art>img'),p=f.querySelector('.br-deck-stack'),a=f.querySelector('.art'),d=f.querySelector('.br-deck-count');
+   const r=m.getBoundingClientRect(),s=p.getBoundingClientRect(),ar=a.getBoundingClientRect(),dr=d.getBoundingClientRect();
+   return {machineZ:+getComputedStyle(m).zIndex,pilotZ:+getComputedStyle(p).zIndex,distinct:Math.abs(r.left+r.width/2-s.left-s.width/2)>4,pileBelow:dr.top>=ar.bottom-1};
+  });
+  assert.ok(geometry.machineZ>geometry.pilotZ&&geometry.distinct&&geometry.pileBelow,JSON.stringify(geometry));
   await page.locator('#pause').tap();
   assert.equal(await page.locator('#practiceIntro').isVisible(),true);
   assert.deepEqual(errors,[]);
