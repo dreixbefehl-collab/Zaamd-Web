@@ -2,6 +2,7 @@
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
+import {validateDeck,starterDeck} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
@@ -58,6 +59,13 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
   if(mode==='next'){
    if(!m.reward){await tx.put(key,r);return failure(409,'match_active');}
+   // Finish the old match and settle its reward before adopting the new rules.
+   // Preserve the run size, streak, machine and main pilot. Only add a legal deck.
+   if(r.draft&&!Array.isArray(r.draft.deck)){
+    const account=(await tx.get(playerKey)??[]).find(p=>p.id===id);
+    let deck;try{deck=validateDeck(cards,account?.battleRoyalDeck??starterDeck(cards),allowedPilots);}catch{deck=starterDeck(cards);}
+    r.draft={...r.draft,deck};
+   }
    r.match=null;
   }
  }
