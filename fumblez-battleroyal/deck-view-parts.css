@@ -88,7 +88,6 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game #ring:not([data-size="2"])>.br-deck-count{top:50%;bottom:auto;left:50%;translate:-50% -50%}
 
 /* Keep normal board labels behind enlarged cards; retain the actual effect layers. */
-#game #ring>.br-deck-count{z-index:0}
 #game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-draw,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-row,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-combat-banner,
 #game #ring.opening-ring>.br-deck-count,
 #game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-row,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-deck-count{visibility:hidden}
