@@ -7,7 +7,7 @@ export function choiceModel(snapshot,playerId){
  const w=snapshot.window;if(!w||!playerId)return null;
  if(w.kind==='attack-target'&&w.options?.attack&&!Object.hasOwn(w.submitted??{},'attack')){
   const target=snapshot.players[w.target];if(!target)return null;
-  return {kind:'attack',id:w.id,actor:w.target,items:w.options.attack.flatMap(key=>key==='machine'?[{key,kind:'machine',player:target}]:target.deck.subs.filter(c=>c.key===key).map(c=>({...c,kind:'pilot',count:c.pilot==='inma'?(target.pilotCounters?.[c.key]??0):null})))};
+  return {kind:'attack',id:w.id,actor:w.target,items:w.options.attack.flatMap(key=>key==='machine'?[{key,kind:'machine',player:target}]:target.deck.subs.slice(0,2).filter(c=>c.key===key).map(c=>({...c,kind:'pilot',count:c.pilot==='inma'?(target.pilotCounters?.[c.key]??0):null})))};
  }
  if(['standby-turn','standby-target'].includes(w.kind)&&w.options?.subs&&!Object.hasOwn(w.submitted??{},'subs')){
   const player=snapshot.players[playerId];if(!player)return null;
