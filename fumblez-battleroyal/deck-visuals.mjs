@@ -10,7 +10,7 @@ function delta(n,name,point,origin){n.style.setProperty('--'+name+'-x',point.x-o
 function time(n,ms,elapsed){n.style.setProperty('--deck-fx-ms',ms+'ms');n.style.setProperty('--deck-fx-delay',-Math.max(0,elapsed)+'ms');}
 function faceCard(c,artNode,backNode){const wrap=node('div','br-deck-fx-card'),flip=node('div','br-deck-fx-flip'),front=artNode({pilot:c.pilot},'pilot'),back=backNode();front.classList.add('br-deck-fx-front');back.classList.add('br-deck-fx-back');flip.append(front,back);wrap.append(flip);return wrap;}
 export function showDraw({ring,event,artNode,backNode,elapsed=0,duration=2000}){
- if(!event?.card)return;const dest=targetCard(ring,event.id,event.card.key),start=center(fighter(ring,event.id)?.querySelector('.br-deck-count'),ring),end=center(dest,ring),c=center(null,ring),card=faceCard(event.card,artNode,backNode);
+ if(!event?.card)return;const dest=targetCard(ring,event.id,event.card.key),start=center(ring.querySelector(':scope > .br-deck-count'),ring),end=center(dest,ring),c=center(null,ring),card=faceCard(event.card,artNode,backNode);
  card.classList.add('br-deck-draw');if(event.discarded)card.classList.add('br-deck-draw-discard');else if(dest?.dataset.cardKey===event.card.key)dest.style.visibility='hidden';
  pos(card,c.x,c.y);delta(card,'from',start,c);delta(card,'to',end,c);time(card,duration,elapsed);ring.append(card);
 }
