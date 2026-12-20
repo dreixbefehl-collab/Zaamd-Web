@@ -8,19 +8,17 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  const name=id=>id===me?'君':String(id??'相手').toUpperCase();
  switch(w.kind){
  case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロットだ。','相手のHPを0にすれば撃破だ。'+(n===2?'相手を撃破すれば勝利だ。':'先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
- case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','山札から1枚引いた。メインの隣に重なるカードがサブパイロットだ。','メインとサブの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
+ case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインの後ろに重なるカードがサブパイロットだ。','メインとサブの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
  case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')&&!w.options.attack.includes('machine')?lesson('pilot-target','今度は相手のサブパイロットを攻撃しよう。カードを1枚選ぼう。'):!introAttackDone?lesson('machine-target','まずは機体同士の戦闘だ。相手の機体を選ぼう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブが3枚以上になった。能力を使う2枚を選ぼう。','メインの次に、選んだ順にサブの能力が発動する。残りのサブは控えだ。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
   if(!own('stance'))return null;
-  const df=mine?.df??0,sp=mine?.sp??0;
+  const df=mine?.df??0,sp=mine?.sp??0,hasSP=w.options.stance.includes('sp');
   return lesson('stance',
-   (w.kind==='stance-target'?'相手に狙われた。':'戦う相手が決まった。')+'この後、相手とダイスを振って、どちらが攻撃するか決める。',
-   'その前に、君の機体の態勢を選ぼう。攻撃モードなら、カードに書かれた攻撃値を使う。',
-   '防御モードでは受ける通常攻撃をDF（防御値）'+df+'だけ減らす。君の攻撃値は50下がる。',
-   ...(w.options.stance.includes('sp')?['SPモードなら君の攻撃値が'+(sp*50)+'上がる。SP'+sp+'×50の効果だ。','SPモードを使うと、戦闘後にメインが裏向きになり、能力を失う。機体が復帰するまでSPモードも使えない。']:[]),
-   '今回は好きな態勢を選んでみよう。');
+   'ダイスを振る前に、カードの向きで態勢を選ぼう。\n縦：攻撃　横：防御（DF）'+(hasSP?'\n逆さ：速攻決着（SP）':''),
+   '横にすると受ける通常攻撃を'+df+'減らせる。自分の攻撃値は50下がる。',
+   ...(hasSP?['逆さにすると攻撃値＋'+(sp*50)+'。戦闘後はメインが裏向きになり、復帰までSPモードを使えない。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
  case 'duel':return own('dice')?lesson('duel','君と相手はダイスを1〜3個選び、同時に振る。勝った側が攻撃する。','機体カードを見よう。振る個数によって攻撃値が変わる。','片方だけ6が出たら、その側は攻撃できない。ダイスの個数を選んでみよう。'):null;
  case 'result':break;
