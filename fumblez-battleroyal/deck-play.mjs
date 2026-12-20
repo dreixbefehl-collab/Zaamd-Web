@@ -2,6 +2,7 @@
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
 import {newBattle,declareStance,beginStanceDuel,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {starterDeck,validateDeck} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
 import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
@@ -252,8 +253,19 @@ export function publicMatch(g,id){
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
-export function cpuEntries(size,player,cards,rng=Math.random){
+// CPUs use legal personal decks, not the same starter list every match.
+// Build from public card data only; never inspect a human's hidden pile.
+export function cpuDeck(cards,rng=Math.random){
+ const ids=[],counts=new Map(),unlocked=cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id);
+ while(ids.length<12){
+  const available=cards.pilots.filter(p=>(counts.get(p.name)??0)<2);
+  const card=available[Math.floor(rng()*available.length)];
+  ids.push(card.id);counts.set(card.name,(counts.get(card.name)??0)+1);
+ }
+ return validateDeck(cards,ids,unlocked);
+}
+export function cpuEntries(size,player,cards,rng=Math.random,{practice=false}={}){
  if(!Number.isInteger(size)||size<2||size>6)throw Error('invalid_size');
  const pick=xs=>xs[Math.floor(rng()*xs.length)];
- return [{...player,cpu:false},...Array.from({length:size-1},(_,i)=>({id:'cpu'+(i+1),cpu:true,machine:pick(cards.machines).name,pilot:pick(cards.pilots).id,unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])}))];
+ return [{...player,cpu:false},...Array.from({length:size-1},(_,i)=>({id:'cpu'+(i+1),cpu:true,machine:pick(cards.machines).name,pilot:pick(cards.pilots).id,deck:practice?starterDeck(cards):cpuDeck(cards,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])}))];
 }
