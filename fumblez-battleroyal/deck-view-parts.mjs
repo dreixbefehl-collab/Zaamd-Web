@@ -1,0 +1,51 @@
+// Deck-specific presentation primitives. The controller owns choice validation.
+export function stackModel(player){
+ const d=player.deck,subs=d?.subs??[],main=d?.main;
+ return {remaining:d?.remaining??0,reserveCount:Math.max(0,subs.length-2),cards:[...(main?[{...main,role:'main',spent:!!player.spUsed}]:[]),...subs.slice(0,2).map((c,i)=>({...c,role:'sub',order:i+1}))].map(c=>({...c,count:c.pilot==='inma'?(player.pilotCounters?.[c.key]??0):null}))};
+}
+export function choiceModel(snapshot,playerId){
+ const w=snapshot.window;if(!w||!playerId)return null;
+ if(w.kind==='attack-target'&&w.options?.attack&&!Object.hasOwn(w.submitted??{},'attack')){
+  const target=snapshot.players[w.target];if(!target)return null;
+  return {kind:'attack',id:w.id,actor:w.target,items:w.options.attack.flatMap(key=>key==='machine'?[{key,kind:'machine',player:target}]:target.deck.subs.filter(c=>c.key===key).map(c=>({...c,kind:'pilot',count:c.pilot==='inma'?(target.pilotCounters?.[c.key]??0):null})))};
+ }
+ if(['standby-turn','standby-target'].includes(w.kind)&&w.options?.subs&&!Object.hasOwn(w.submitted??{},'subs')){
+  const player=snapshot.players[playerId];if(!player)return null;
+  return {kind:'subs',id:w.id,actor:playerId,items:player.deck.subs.filter(c=>w.options.subs.includes(c.key)).map(c=>({...c,kind:'pilot',count:c.pilot==='inma'?(player.pilotCounters?.[c.key]??0):null}))};
+ }
+ return null;
+}
+export function selectStandby(previous,key,valid){
+ if(!valid.includes(key)||previous.includes(key)||previous.length>=2)return previous;
+ return [...previous,key];
+}
+const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+function counter(value){const n=node('b',value+'/6','br-deck-counter');n.setAttribute('aria-label','INMA カウント '+value);return n;}
+export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
+ const m=stackModel(player),wrap=node('span',null,'br-deck-stack');wrap.dataset.reserves=String(m.reserveCount);
+ const slot=node('span',null,'br-deck-stack-faces');const cards=m.cards;
+ if(!cards.some(c=>c.role==='main')){const empty=node('span','メイン喪失','br-deck-main-empty');slot.append(empty);}
+ if(m.reserveCount){const pile=node('span',null,'br-deck-reserve');pile.append(node('small','控え '+m.reserveCount));slot.append(pile);}
+ for(const c of [...cards].reverse()){
+  const tile=node('span',null,'br-deck-stack-card');tile.dataset.cardKey=c.key;tile.dataset.slot=c.role==='main'?'main':String(c.order);
+  if(activeKeys.includes(c.key))tile.classList.add('pilot-activated');
+  tile.append(c.spent?backNode():artNode({pilot:c.pilot},'pilot'));if(c.count!==null&&!c.spent)tile.append(counter(c.count));slot.append(tile);
+ }
+ wrap.append(slot);return wrap;
+}
+export function deckCountNode(player,backNode){const n=node('span',null,'br-deck-count');n.append(backNode(),node('b',String(player.deck?.remaining??0)));n.setAttribute('aria-label','山札 残り'+(player.deck?.remaining??0)+'枚');return n;}
+export function createDeckChoiceView({host,playerId,artNode,onChoose,clock=()=>Date.now()}){
+ let current=null,picks=[],sent=false;
+ function clear(){host.querySelector('.br-deck-choice-screen')?.remove();current=null;picks=[];sent=false;}
+ function render(snapshot){
+  const m=choiceModel(snapshot,playerId),w=snapshot.window;
+  if(!m){clear();return false;}
+  const available=clock()>=(w.selectAt??0)&&clock()<w.deadline;
+  if(current!==m.id){clear();current=m.id;const screen=node('div',null,'br-deck-choice-screen');screen.setAttribute('role','group');screen.append(node('strong',m.kind==='attack'?'攻撃対象を選択':'STANDBY｜サブパイロットを2枚選択','br-deck-choice-heading'),node('small',m.kind==='attack'?'機体またはサブパイロット':'タップした順に能力が発動する。','br-deck-choice-help'));const grid=node('div',null,'br-deck-choice-grid');screen.append(grid);
+   for(const c of m.items){const btn=node('button',null,'br-deck-choice-card');btn.type='button';btn.dataset.key=c.key;btn.append(c.kind==='machine'?artNode(c.player,'machine'):artNode({pilot:c.pilot},'pilot'));if(c.kind==='machine')btn.append(node('small','機体'));if(c.count!=null)btn.append(counter(c.count));btn.onclick=()=>{if(btn.disabled||sent)return;if(m.kind==='attack'){sent=true;onChoose(m.id,'attack',c.key);}else{picks=selectStandby(picks,c.key,m.items.map(x=>x.key));for(const el of grid.children){const order=picks.indexOf(el.dataset.key);el.dataset.order=order<0?'':String(order+1);el.setAttribute('aria-pressed',String(order>=0));}if(picks.length===2){sent=true;onChoose(m.id,'subs',[...picks]);}}};grid.append(btn);}
+   if(m.kind==='subs'){const keep=node('button','そのまま','br-deck-keep');keep.type='button';keep.onclick=()=>{if(keep.disabled||sent)return;sent=true;onChoose(m.id,'subs',null);};screen.append(keep);}host.append(screen);
+  }
+  const screen=host.querySelector('.br-deck-choice-screen');for(const btn of screen.querySelectorAll('button'))btn.disabled=!available||sent;return true;
+ }
+ return {render,clear};
+}
