@@ -104,7 +104,7 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     const previous=p.missionTicket;
     const reclaim=previous?.reservedDay===day&&!previous.result?1:0;
     if(budget.requests+2-reclaim>DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
-    outcome=issueMissionTicket(p,input.mission,now,{christmasEvent,alreadyCleared:input.mission==='mission'&&input.alreadyCleared===true,level:input.level??(levelSelect?Math.min(5,missionClearedLevels(p,input.mission)+1):undefined)});
+    outcome=issueMissionTicket(p,input.mission,now,{christmasEvent,alreadyCleared:input.mission==='mission'&&input.alreadyCleared===true,level:input.mission==='mission'?(input.level??1):input.level??(levelSelect?Math.min(5,missionClearedLevels(p,input.mission)+1):undefined)});
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
     p.missionTicket.reservedDay=day;
     budget.requests+=2-reclaim;await tx.put(MISSION_BUDGET,budget);
