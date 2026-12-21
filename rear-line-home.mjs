@@ -32,10 +32,10 @@ export function rearInfoPage(html,requestUrl){
  if(url.pathname==='/rear-info/novel.html')page=page.replace(/<script id="rearNovelEntry">[\s\S]*?<\/script>/,'').replace('</head>',"<script>(()=>{const marker='#rear-novel-v1=',prefix='zaamd-web.novel-';if(!location.hash.startsWith(marker)||location.hash.length>1024)return;try{const data=JSON.parse(decodeURIComponent(location.hash.slice(marker.length)));const p=data?.position;const put=(key,value)=>{if(localStorage.getItem(prefix+key)===null)localStorage.setItem(prefix+key,value)};if(p&&typeof p.id==='string'&&/^[a-z0-9-]{1,40}$/.test(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<10000)put('progress.v1',JSON.stringify({id:p.id,page:p.page}));if(data?.bgm==='on'||data?.bgm==='off')put('bgm.v1',data.bgm);if(data?.guide==='1')put('guide.v1','1');history.replaceState(history.state,'',location.origin+location.pathname+location.search)}catch{}})();</script>"+'</head>');
  return previewNavigation(accountLinks(infoLinks(page,origin),origin),origin);
 }
-export function rearMissionPage(html,requestUrl,rewards=false,watch=false){
+export function rearMissionPage(html,requestUrl,rewards=false,watch=false,christmasEvent=false){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  const url=new URL(requestUrl),id=url.pathname.split('/').at(-1).replace(/\.html$/,'');
- const page=previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
+ const page=previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id,christmasEvent):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
  // The story and game must remain playable if the optional Pages sound/effects script fails to load.
  const playable=page.replace('<script src="battle-effects.js?v=8"></script>',`<script src="battle-effects.js?v=8"></script><script>(()=>{if(!window.ZaamdBattleSound){let enabled=false;window.ZaamdBattleSound={isEnabled:()=>enabled,setEnabled:v=>{enabled=!!v},unlock:async()=>{},play:()=>{},stopPilotType:()=>{}}}if(!window.ZaamdBattleEffects)window.ZaamdBattleEffects={play:async()=>{}}})();</script>`);
  return withCompactLearning(withMissionBgm(playable),'mission');
