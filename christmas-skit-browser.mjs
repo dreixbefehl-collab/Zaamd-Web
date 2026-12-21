@@ -10,6 +10,7 @@ assert.equal(christmasActive(Date.parse('2026-12-31T23:59:59+09:00')),true);
 assert.equal(christmasActive(Date.parse('2027-01-01T00:00:00+09:00')),false);
 const home=withChristmasSkit(await readFile('index.html','utf8'),'home',{active:true});
 assert.match(home,/id="latestNews"[^>]*data-christmas-open/);
+assert.doesNotMatch(await readFile('friend-worker.js','utf8'),/withRegistrationSupportNotice/,'No pre-skit registration gift banner on any Worker page');
 const source='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><header><!-- LATEST_NEWS_START --><a id="latestNews">old</a><!-- LATEST_NEWS_END --></header><nav aria-label="公開予定のコンテンツ">MENU</nav><dialog id="characterGuide">guide</dialog><audio id="bgm"></audio><script>document.getElementById("characterGuide").showModal()</script></body></html>';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 try{
@@ -20,7 +21,7 @@ try{
  const route=async r=>{const p=new URL(r.request().url()).pathname;if(p==='/rear-home')return r.fulfill({contentType:'text/html; charset=utf-8',body:withChristmasSkit(source,'home',{active:true})});if(p==='/rear-info/news.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:withChristmasSkit('<html><head></head><body><div aria-label="公式ニュース一覧"></div></body></html>','news',{active:true})});if(p==='/account-api/profile')return r.fulfill(signed?{json:{progressOwner:'test-account'}}:{status:401,json:{error:'invalid_credential'}});if(p==='/account-api/christmasComplete'){claims++;const reward=signed&&!claimed?50:0;if(reward)claimed=true;return r.fulfill(signed?{json:{christmasReward:reward}}:{status:401,json:{error:'invalid_credential'}})}if(p==='/battleroyal/asset-index.json')return r.fulfill({json:{paths:{}}});return r.abort()};
  await page.route('**/*',route);
  const goto=async()=>{await page.goto('https://christmas.invalid/rear-home');assert.equal(await page.locator('#christmasNotice').evaluate(x=>x.open),false);await page.evaluate(()=>{document.getElementById('characterGuide').close();window.dispatchEvent(new Event('zaamd-character-guide-close'))})};
- await goto();await page.locator('#christmasNotice').waitFor();await page.locator('#christmasNoticeLater').click();assert.equal(await page.locator('#christmasNotice').evaluate(x=>x.open),false);
+ await goto();await page.locator('#christmasNotice').waitFor();assert.equal(await page.locator('#christmasNotice h2').textContent(),'ゲームのキャラクターたちからお知らせです！');assert.doesNotMatch(await page.locator('#christmasNotice').innerText(),/CHIP|チップ|15|30|45|50/);assert.doesNotMatch(await page.locator('#latestNews').innerText(),/CHIP|チップ|15|30|45|50/);await page.locator('#christmasNoticeLater').click();assert.equal(await page.locator('#christmasNotice').evaluate(x=>x.open),false);
  await goto();await page.locator('#christmasNotice').waitFor();await page.locator('#christmasNoticeOpen').click();
  assert.equal(await page.locator('#christmasText').textContent(),'……。');assert.ok(await page.locator('#christmasPrev').isDisabled());
  await page.waitForFunction(()=>document.querySelector('#christmasAudio').src.includes('Silent%20Christmas.mp3'));
