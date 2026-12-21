@@ -45,9 +45,10 @@ const CSS=`<style>
 #christmasSkit::backdrop{background:#120b0b}
 #christmasStage{position:relative;width:100%;height:100%;max-width:760px;margin:auto;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:4px;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:url('${ROOT}christmas/room.png') center/cover no-repeat}
 #christmasToolbar{display:flex;justify-content:space-between;gap:6px;align-items:center}
-#christmasPortraitArea{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;overflow:hidden}
-#christmasPortrait{display:block;width:96%;height:100%;min-height:0;object-fit:contain;object-position:center;filter:drop-shadow(0 7px 10px #120a0b77)}
-#christmasPortraitArea:has(#christmasCardName:not(:empty)) #christmasPortrait{height:calc(100% - 32px)}
+#christmasPortraitArea{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:0;overflow:hidden;padding-bottom:min(2dvh,12px);box-sizing:border-box}
+#christmasPortrait{display:block;width:min(60%,280px);height:76%;max-height:42dvh;min-height:0;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 7px 10px #120a0b77)}
+#christmasPortraitArea:has(#christmasCardName:not(:empty)) #christmasPortrait{height:calc(76% - 32px);max-height:38dvh}
+@media(orientation:landscape){#christmasPortrait{width:min(45%,260px);height:96%;max-height:48dvh}#christmasPortraitArea:has(#christmasCardName:not(:empty)) #christmasPortrait{height:calc(96% - 32px)}}
 #christmasCardName{font-weight:700;background:#251416e8;color:#ffe5b0;padding:3px 12px;border-radius:6px;flex:none}#christmasCardName:empty{display:none}
 #christmasSpeech{position:relative;box-sizing:border-box;margin:12px 0 0;padding:22px 12px 6px;background:linear-gradient(145deg,#681e2bee,#2b101bf5);border:2px solid #ebc578;border-radius:12px;box-shadow:inset 0 0 0 4px #30121f,inset 0 0 0 5px #b28c4d,0 4px 18px #0008;min-width:0}
 #christmasSpeaker{position:absolute;top:-17px;left:12px;background:#651b29;color:#ffe3a1;border:1px solid #ebc578;border-radius:6px;padding:4px 17px;max-width:80%;font-weight:bold}
