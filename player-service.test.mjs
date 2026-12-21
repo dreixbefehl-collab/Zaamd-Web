@@ -146,5 +146,11 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
  assert.equal(goldenTime(Date.parse('2026-12-21T23:00:00+09:00')),null);
  const expired=Date.parse('2027-01-01T00:00:00+09:00'),p={chips:0};
  assert.equal(registrationGift(p,expired),0);assert.equal(christmasCompletionGift(p,expired),0);assert.equal(firstGoldenGift(p,expired),0);
+ const {recordVisit}=await import('./rear-line-presence.mjs');
+ assert.equal((await recordVisit(storage,newAccount.session,at,'waiting',false,false,null,true)).goldenReward,undefined);
+ assert.equal((await recordVisit(storage,newAccount.session,gt,'waiting',false,false,null,true)).goldenReward,5,'19:00 pulse grants reward even inside presence throttle');
+ assert.equal((await recordVisit(storage,newAccount.session,gt+1,'waiting',false,false,null,true)).goldenReward,undefined);
+ assert.equal((await accountRequest(storage,'profile',{},gt,newAccount.session,opts)).body.player.chips,20);
+ assert.equal((await recordVisit(storage,null,gt,'waiting',false,false,null,true)).status,401);
  console.log('Christmas registration, first Golden Time, surprise, expiration and idempotency passed');
 }
