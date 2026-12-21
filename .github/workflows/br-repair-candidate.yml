@@ -1,0 +1,20 @@
+name: BattleRoyal repair regression
+on:
+  push:
+    branches: [fix/br-pilot-audio-golden]
+permissions:
+  contents: read
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: node --check friend-worker.js && for f in fumblez-battleroyal/*.mjs; do node --check "$f" || exit 1; done
+      - run: node --test fumblez-battleroyal/*.test.mjs
+      - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
+      - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/repair-browser.mjs
