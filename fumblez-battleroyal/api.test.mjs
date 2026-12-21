@@ -8,11 +8,11 @@ import {BR_BROADCAST_KEY} from './spectator-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcast.mjs';
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
-function fixture(broadcastEnabled=false,predictionAdmission=null,christmasEvent=false){
+function fixture(broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,random=()=>0.4){
  const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
  let serial=0;
- const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission,christmasEvent});
+ const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission,christmasEvent});
  return {data,tx,call};
 }
 test('Worker card module agrees with source data',()=>{
@@ -591,4 +591,29 @@ test('earned PvP receipts persist after both acknowledge and match is deleted',a
  assert.equal(data.has(matchKey(mid)),false);
  assert.deepEqual(data.get('players').map(p=>p.chips),[115,5]);
  for(const id of ['a','b'])assert.deepEqual((await call(id,'shop',{mode:'read'},time+10102)).body.goldenNotices,['2026-12-21']);
+});
+
+test('past paid days are not replayed or credited; a newly completed match is rewarded and displayed',async()=>{
+ const {call,data,tx}=fixture(false,null,true),at=Date.parse('2026-12-23T19:00:00+09:00');
+ const ps=await tx.get('players');ps[0].christmasPlayDays2026=['2026-12-21'];await tx.put('players',ps);
+ assert.deepEqual((await call('a','shop',{mode:'read'},at)).body.goldenNotices,[]);
+ assert.equal(data.get('players')[0].chips,100);
+ await call('a','cpu',{mode:'start',draft},at);
+ const m=await tx.get(cpuRunKey('a'));m.match.state.battle.winner='a';m.match.state.window=null;await tx.put(cpuRunKey('a'),m);
+ const result=await call('a','cpu',{mode:'read'},at+1000);
+ assert.equal(result.body.goldenBalance,107);assert.deepEqual(result.body.goldenNotices,['2026-12-23']);
+ assert.deepEqual(data.get('players')[0].christmasPlayDays2026,['2026-12-21','2026-12-23']);
+});
+test('actual deck engine completes CPU match from initial state and pays first daily play regardless of winner',async()=>{
+ let seed=32721;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const {call,data}=fixture(false,null,true,random);
+ const deck=['oath','oath','shield','shield','gil','gil','emperor','emperor','arkin','fan','bull','jake'];
+ let at=Date.parse('2026-12-23T21:00:00+09:00');
+ let r=await call('a','cpu',{mode:'start',draft:{...draft,deck}},at);
+ assert.equal(r.status,200);assert.equal(r.body.match.rulesVersion,2);
+ for(let i=0;r.body.match?.window&&i<2000;i++){at=Math.max(at+1,r.body.match.window.deadline+1);r=await call('a','cpu',{mode:'read'},at);assert.equal(r.status,200);}
+ assert.ok(r.body.match?.winner&&!r.body.match.window,'actual engine reached terminal result');
+ const expected=100+5+(r.body.last.won?2:0);
+ assert.equal(data.get('players')[0].chips,expected);assert.equal(r.body.goldenBalance,expected);assert.deepEqual(r.body.goldenNotices,['2026-12-23']);
+ assert.equal((await call('a','cpu',{mode:'read'},at+1)).body.goldenBalance,expected);
 });
