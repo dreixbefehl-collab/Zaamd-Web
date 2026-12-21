@@ -825,7 +825,7 @@ export default {
       // Mission05 adaptive goals: reconsider each reply, with an explicit environment rollback switch.
       if(env.MISSION05_LEARNING_ENABLED!=='0'&&path==='/rear-mission/mission05.html')try{pageTemplate=withMission05LearningV2(template)}catch{}
       else if(env.MISSION_GROWTH_ENABLED!=='0')try{pageTemplate=withMissionGrowth(template,path.split('/').at(-1).replace(/\.html$/,''))}catch{}
-      const missionPage=(env.LEVEL_SELECT_ENABLED==='1'&&pageTemplate!==template?withMissionLevelSelect(rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)),path.split('/').at(-1).replace(/\.html$/,''),{rewards:missionRewardsEnabled(env)&&Boolean(readSession(request))}):rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env)));
+      const missionPage=(env.LEVEL_SELECT_ENABLED==='1'&&pageTemplate!==template?withMissionLevelSelect(rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env),env.CHRISTMAS_EVENT_ENABLED==='1'),path.split('/').at(-1).replace(/\.html$/,''),{rewards:missionRewardsEnabled(env)&&Boolean(readSession(request))}):rearMissionPage(pageTemplate,url.href,missionRewardsEnabled(env)&&Boolean(readSession(request)),missionWatchEnabled(env),env.CHRISTMAS_EVENT_ENABLED==='1'));
       const guidedPage=path==='/rear-mission/mission03.html'?withCharacterGuide(missionPage,'mission03'):missionPage;
       return presencePage(request,env,guidedPage,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://dreixbefehl-collab.github.io/Zaamd-Web/battle-effects.js; connect-src 'self' wss: ws:; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
@@ -1007,12 +1007,12 @@ export default {
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
         if(action==="register"){const guest=rearGuestToken(request);if(guest&&!cookie)headers.Cookie=rearGuestCookie+"="+guest;}
         if(action==='missionTicket'){
-          if(Object.keys(body).some(k=>!['mission','level'].includes(k))||!missionWinChips(body.mission)||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
+          if(Object.keys(body).some(k=>!['mission','level'].includes(k))||(!missionWinChips(body.mission)&&!(env.CHRISTMAS_EVENT_ENABLED==='1'&&body.mission==='mission'))||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
         }
         if(action==='missionClaim'){
-          if(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
+          if(Object.keys(body).some(k=>k!=='id'&&k!=='won')||(Object.hasOwn(body,'won')&&(env.CHRISTMAS_EVENT_ENABLED!=='1'||body.won!==false))||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
         }
-        if(action==='cpuClear'&&(Object.keys(body).length!==1||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)))return json({error:'invalid_input'},400);
+        if(action==='cpuClear'&&(Object.keys(body).some(k=>k!=='id'&&k!=='won')||(Object.hasOwn(body,'won')&&(env.CHRISTMAS_EVENT_ENABLED!=='1'||typeof body.won!=='boolean'))||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)))return json({error:'invalid_input'},400);
         if(action==='cpuClaim'){
           if(!cookie)return json({error:'invalid_credential'},401);
           if(typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id)||!Array.isArray(body.events)||!body.events.length||body.events.length>5000)return json({error:'invalid_input'},400);
