@@ -71,5 +71,31 @@ test('untouched speed choice expires as keep and consumes no dice randomness',()
 test('guide explains automatic play before teaching manual play and has farewell',()=>{
  const p={window:{kind:'opening'},ring:['me','b'],turn:'me'};
  const opening=practiceLesson(p,null,'me');assert.deepEqual(opening.pages.slice(0,2),GUIDE_WELCOME);
- assert.match(GUIDE_WELCOME.join(''),/全て自動で進むぞ！/);assert.match(GUIDE_FAREWELL,/自動バトルでCPUと戦ってみよう！さらばだ！/);
+ assert.match(GUIDE_WELCOME.join(''),/全て自動で進むぞ！/);assert.match(GUIDE_FAREWELL,/自動バトルでCPUと戦ってみよう！\nさらばだ！$/);
+});
+
+test('SP reroll accumulates critical only on replaced dice, and preserves the attack cap',()=>{
+ const s=combat();
+ const hit=g=>g.events.find(e=>e.kind==='attack-result');
+ const own=beginStanceDuel(s,'b',[1,2],[3],cards,{speedReroll:true});
+ const kept=hit(resolveSpeedReroll(own,'a','keep',null,cards));
+ assert.equal(kept.attack,s.players.a.attack[1]+50);
+ const replaced=hit(resolveSpeedReroll(own,'a','a',[1,3],cards));
+ assert.equal(replaced.attack,kept.attack+50);assert.equal(replaced.carriedCritical,50);
+ const lostFace=hit(resolveSpeedReroll(own,'a','a',[2,3],cards));
+ assert.equal(lostFace.attack,kept.attack);
+ const opposing=hit(resolveSpeedReroll(own,'a','b',[4],cards));
+ assert.equal(opposing.attack,kept.attack);assert.equal(opposing.carriedCritical,undefined);
+ const enemy=beginStanceDuel(s,'b',[2],[1,2],cards,{speedReroll:true});
+ const enemyHit=hit(resolveSpeedReroll(enemy,'a','b',[1,3],cards));
+ assert.equal(enemyHit.id,'b');assert.equal(enemyHit.attack,s.players.b.attack[1]+100);
+ const high=combat();high.players.a.attack[1]=600;
+ const capped=beginStanceDuel(high,'b',[1,1],[3],cards,{speedReroll:true});
+ assert.equal(hit(resolveSpeedReroll(capped,'a','a',[1,1],cards)).attack,650);
+});
+test('first awarded point explains the three-point victory condition',()=>{
+ for(const id of ['me','b']){
+  const p={window:{kind:'result'},ring:['me','b'],events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:[2],targetFaces:[3]},{kind:'ko',killer:id,victim:id==='me'?'b':'me',changes:[{id,delta:1}]}]};
+  const lesson=practiceLesson(p,'ko','me');assert.equal(lesson.key,'first-score');assert.match(lesson.text,/先に3点を取ったプレイヤーの勝ちだ/);
+ }
 });
