@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-      - run: CHROME_BIN="$(command -v google-chrome)" node christmas-skit-browser.mjs
+      - run: if [ -f Zaamd_Christmas_Portraits_10_v3.zip ]; then export CHRISTMAS_PORTRAIT_ARCHIVE=Zaamd_Christmas_Portraits_10_v3.zip; else export CHRISTMAS_PORTRAIT_ARCHIVE=Zaamd_Christmas_Portraits_10_v2.zip; fi; CHROME_BIN="$(command -v google-chrome)" node christmas-skit-browser.mjs
