@@ -14,6 +14,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test fumblez-battleroyal/*.test.mjs player-service.test.mjs
+      - run: node fumblez-battleroyal/difficulty-simulation.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/speed-reroll-browser.mjs
