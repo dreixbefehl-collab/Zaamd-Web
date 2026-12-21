@@ -75,7 +75,7 @@ import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
-import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
+import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards,startGoldenRoom,touchGoldenRoom} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
@@ -487,7 +487,9 @@ export class FriendRoom extends DurableObject {
           if(seat&&r.expiresAt>now)nominateInterruptedCpu(r,seat,input.interruptedCpuTicket);
         }
         const wasGame=rooms[input.code]?.game;
+        if(this.env.CHRISTMAS_EVENT_ENABLED==='1')touchGoldenRoom(rooms[input.code],input.token,action,now);
         result=transition(rooms,action,input,now);
+        if(this.env.CHRISTMAS_EVENT_ENABLED==='1'&&action==='ready'&&result.status===200&&!wasGame)startGoldenRoom(rooms[input.code],now);
         if(action==='ready'&&result.status===200&&!wasGame&&rooms[input.code]?.rearChallenge&&rooms[input.code].game){rooms[input.code].expiresAt=now+MATCH_MS;result.body.expiresAt=now+MATCH_MS;}
         if(result.status===200&&rearActorId&&['create','join'].includes(action)){
           const room=rooms[result.body.code],seat=result.body.seat;
@@ -534,7 +536,7 @@ export class FriendRoom extends DurableObject {
   }
   async save(rooms,previous,now,extra={}){
     if(arenaEnabled(this.env)){const stored=await this.ctx.storage.get(EXPECT_ACTIVE_KEY),next=captureExpectFinish(stored,rooms,previous,now);if(next!==stored){extra[EXPECT_ACTIVE_KEY]=next;const journal=await this.ctx.storage.get(EXPECT_FINISH_KEY),archived=archiveExpectFinish(journal,next);if(archived!==journal)extra[EXPECT_FINISH_KEY]=archived}}
-    const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null);
+    const count=await saveGameState(this.ctx.storage,rooms,previous,now,extra,expectEnabled(this.env)?{nextRoom:currentArenaBroadcast(rooms,now)}:null,this.env.CHRISTMAS_EVENT_ENABLED==='1');
     if(rearPublic(this.env))try{publishWatchBoards(this.ctx,rooms,now)}catch(e){console.warn('rear watch push failed',String(e))}
     if(arenaEnabled(this.env))try{publishArenaBoards(this.ctx,rooms,now);if(extra[ARENA_SLOT_KEY]?.kind==='HUMAN')publishArenaStart(this.ctx,rooms,now,extra[ARENA_SLOT_KEY],null,await this.ctx.storage.get(PLAYER_KEY)??[])}catch(e){console.warn('arena push failed',String(e))}
     const cpuDue=cpuArenaEnabled(this.env)?arenaCpuDue(await this.ctx.storage.get(CPU_MATCH_KEY)):Infinity;
