@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {withGoldenDayNotice} from './rear-line-home.mjs';
 import {withRewardNotice} from './rear-line-presence.mjs';
 import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+const portraitArchive='Zaamd_Christmas_Portraits_10_v2.zip';
+const portraitAssets=new Map([...['knight','fighter','attendant','king','guard','scholar','general','officer'].map(n=>'portraits/'+n+'.webp'),'bull-santa.png','bull-cake.png'].map(n=>[n,execFileSync('unzip',['-p',portraitArchive,'assets/christmas/'+n],{maxBuffer:8*1024*1024})]));
 import {chromium} from 'playwright-core';
 import {CHRISTMAS_LINES,christmasActive,withChristmasSkit} from './christmas-skit.mjs';
 assert.equal(CHRISTMAS_LINES.length,28);
@@ -34,7 +37,7 @@ try{
    }
   }finally{await p.close()}
  }
- // The room remains visible around all portraits, including the featured cards.
+ // Transparent characters retain the original large presentation; nothing extends outside the stage.
  for(const viewport of [{width:320,height:568},{width:360,height:640},{width:384,height:640},{width:853,height:384}]){
   const p=await browser.newPage({viewport});try{
    await p.route('**/*',r=>r.abort());await p.setContent(withChristmasSkit('<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>','news',{active:true}));
@@ -42,7 +45,7 @@ try{
    for(const label of ['', '青色ブル']){
     await p.locator('#christmasCardName').evaluate((el,label)=>el.textContent=label,label);
     const m=await p.evaluate(()=>{const a=document.querySelector('#christmasPortraitArea').getBoundingClientRect(),i=document.querySelector('#christmasPortrait').getBoundingClientRect();return {area:a.width,w:i.width,h:i.height,inside:i.top>=a.top-1&&i.bottom<=a.bottom+1}});
-    assert.ok(m.w<=m.area*.61&&m.h<=viewport.height*.49&&m.inside,JSON.stringify({viewport,label,m}));
+    assert.ok(m.w>=m.area*.95&&m.w<=m.area&&m.inside,JSON.stringify({viewport,label,m}));
    }
   }finally{await p.close()}
  }
@@ -50,12 +53,12 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  let signed=false,claimed=false,claims=0,archive=false;
  await page.addInitScript(()=>{Object.defineProperty(HTMLMediaElement.prototype,'play',{value:function(){this.dataset.played='1';return Promise.resolve()}});Object.defineProperty(HTMLMediaElement.prototype,'pause',{value:function(){this.dataset.played='0'}});});
- const route=async r=>{const p=new URL(r.request().url()).pathname;const portrait=p.match(/\/assets\/christmas\/portraits\/(knight|fighter|attendant|king|guard|scholar|general|officer)\.webp$/);if(portrait)return r.fulfill({contentType:'image/webp',body:await readFile('assets/christmas/portraits/'+portrait[1]+'.webp')});if(p==='/rear-home')return r.fulfill({contentType:'text/html; charset=utf-8',body:withChristmasSkit(source,'home',{active:!archive,now:Date.parse(archive?'2027-01-01T00:00:00+09:00':'2026-12-21T12:00:00+09:00')})});if(p==='/rear-info/news.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:withChristmasSkit('<html><head></head><body><div aria-label="公式ニュース一覧"></div></body></html>','news',{active:!archive,now:Date.parse(archive?'2027-01-01T00:00:00+09:00':'2026-12-21T12:00:00+09:00')})});if(p==='/account-api/profile')return r.fulfill(signed?{json:{progressOwner:'test-account'}}:{status:401,json:{error:'invalid_credential'}});if(p==='/account-api/christmasComplete'){claims++;const reward=signed&&!claimed?50:0;if(reward)claimed=true;return r.fulfill(signed?{json:{christmasReward:reward}}:{status:401,json:{error:'invalid_credential'}})}if(p==='/battleroyal/asset-index.json')return r.fulfill({json:{paths:{}}});return r.abort()};
+ const route=async r=>{const p=new URL(r.request().url()).pathname;const asset=p.split('/assets/christmas/')[1];if(portraitAssets.has(asset))return r.fulfill({contentType:asset.endsWith('.webp')?'image/webp':'image/png',body:portraitAssets.get(asset)});if(asset==='room.png')return r.fulfill({contentType:'image/png',body:await readFile('assets/christmas/room.png')});if(p==='/rear-home')return r.fulfill({contentType:'text/html; charset=utf-8',body:withChristmasSkit(source,'home',{active:!archive,now:Date.parse(archive?'2027-01-01T00:00:00+09:00':'2026-12-21T12:00:00+09:00')})});if(p==='/rear-info/news.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:withChristmasSkit('<html><head></head><body><div aria-label="公式ニュース一覧"></div></body></html>','news',{active:!archive,now:Date.parse(archive?'2027-01-01T00:00:00+09:00':'2026-12-21T12:00:00+09:00')})});if(p==='/account-api/profile')return r.fulfill(signed?{json:{progressOwner:'test-account'}}:{status:401,json:{error:'invalid_credential'}});if(p==='/account-api/christmasComplete'){claims++;const reward=signed&&!claimed?50:0;if(reward)claimed=true;return r.fulfill(signed?{json:{christmasReward:reward}}:{status:401,json:{error:'invalid_credential'}})}if(p==='/battleroyal/asset-index.json')return r.fulfill({json:{paths:{}}});return r.abort()};
  await page.route('**/*',route);
  const goto=async()=>{await page.goto('https://christmas.invalid/rear-home');assert.equal(await page.locator('#christmasNotice').evaluate(x=>x.open),false);await page.evaluate(()=>{document.getElementById('characterGuide').close();window.dispatchEvent(new Event('zaamd-character-guide-close'))})};
  await goto();await page.locator('#christmasNotice').waitFor();assert.equal(await page.locator('#christmasNotice h2').textContent(),'ゲームのキャラクターたちからお知らせです！');assert.doesNotMatch(await page.locator('#christmasNotice').innerText(),/CHIP|チップ|15|30|45|50/);assert.doesNotMatch(await page.locator('#latestNews').innerText(),/CHIP|チップ|15|30|45|50/);await page.locator('#christmasNoticeLater').click();assert.equal(await page.locator('#christmasNotice').evaluate(x=>x.open),false);
  await goto();await page.locator('#christmasNotice').waitFor();await page.locator('#christmasNoticeOpen').click();
- assert.equal(await page.locator('#christmasText').textContent(),'……。');assert.ok(await page.locator('#christmasPrev').isDisabled());
+ assert.ok(await page.locator('#christmasStage').evaluate(el=>el.classList.contains('christmas-intro')));assert.equal(await page.locator('#christmasPortrait').isVisible(),false);assert.equal(await page.locator('#christmasSpeech').isVisible(),false);await page.waitForTimeout(1000);assert.equal(await page.locator('#christmasPortrait').isVisible(),false);await page.locator('#christmasNext').waitFor({state:'visible'});assert.equal(await page.locator('#christmasText').textContent(),'……。');assert.ok(await page.locator('#christmasPrev').isDisabled());
  await page.waitForFunction(()=>document.querySelector('#christmasAudio').src.includes('Silent%20Christmas.mp3'));
  await page.evaluate(()=>document.querySelector('#christmasAudio').dispatchEvent(new Event('ended')));assert.match(await page.locator('#christmasAudio').getAttribute('src'),/Christmas2\.mp3/);
  for(let i=0;i<10;i++)await page.locator('#christmasNext').click();
@@ -64,7 +67,7 @@ try{
  await page.locator('#christmasLater').click();assert.equal(claims,0);
  await goto();await page.locator('#christmasNotice').waitFor();await page.locator('#christmasNoticeOpen').click();
  for(let i=0;i<CHRISTMAS_LINES.length;i++){
-  const portrait=CHRISTMAS_LINES[i][2];if(!portrait.includes('.')&&!portrait.startsWith('card:')){await page.waitForFunction(p=>{const img=document.querySelector('#christmasPortrait');return img.src.endsWith('/christmas/portraits/'+p+'.webp')&&img.complete&&img.naturalWidth>=512&&img.naturalHeight>=512},portrait); }
+  const portrait=CHRISTMAS_LINES[i][2];if(!portrait.startsWith('card:')){await page.locator('#christmasNext').waitFor({state:'visible'});const asset=portrait.endsWith('.png')?portrait:'portraits/'+portrait+'.webp';await page.waitForFunction(p=>{const img=document.querySelector('#christmasPortrait');return new URL(img.src).pathname.endsWith('/christmas/'+p)&&img.complete&&img.naturalWidth===1536&&img.naturalHeight===1536},asset);}
   await page.locator('#christmasNext').click();
  }
  await page.locator('#christmasSkit').waitFor({state:'hidden'});assert.equal(claims,1);await goto();await page.waitForFunction(()=>localStorage.getItem('zaamd-web.christmas-2026.watched')==='1');assert.equal(await page.locator('#christmasNotice').evaluate(x=>x.open),false);
