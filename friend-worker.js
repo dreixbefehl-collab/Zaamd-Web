@@ -51,6 +51,7 @@ import fumblezTemplate from './fumblez/index.html';
 import {fumblezPage} from './fumblez-page.mjs';
 import {fumblezNews,fumblezLatest,fumblezSound} from './fumblez-release-content.mjs';
 import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled} from './fumblez-home.mjs';
+import {withChristmasSkit} from './christmas-skit.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
 import novelTemplate from './novel.html';
@@ -682,6 +683,7 @@ async function presencePage(request,env,html,headers){
  if(arenaEnabled(env)){content=withArenaStartNotice(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace("connect-src 'self';","connect-src 'self' wss: ws:;")}}
  const path=new URL(request.url).pathname;
  if(env.REGISTRATION_SUPPORT_ENABLED==='1'&&['/rear-home','/player'].includes(path))content=withRegistrationSupportNotice(content,path);
+ if(env.CHRISTMAS_EVENT_ENABLED==='1'&&['/rear-home','/rear-info/news.html'].includes(path)){content=withChristmasSkit(content,path==='/rear-home'?'home':'news');headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace('img-src https:','img-src \'self\' https:')};}
  if(enabled&&path==='/rear-home'){
   const session=readSession(request);
   if(session)try{
