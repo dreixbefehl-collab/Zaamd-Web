@@ -8,7 +8,7 @@ for(const [id,n] of Object.entries(MISSION_WIN_CHIPS)){
  if(!n){assert.equal(page,html);continue}
  assert.ok(page.includes('createMissionRewardClient('+JSON.stringify(id)+','+n+')'));
  assert.equal(page.split('missionRewardClient.start();').length,2);
- assert.equal(page.split('void missionRewardClient.finish(w,panel);').length,2);
+ assert.equal(page.split('void missionRewardClient.finish(w,panel,why);').length,2);
  assert.ok(page.includes('async function post(action,body)'));
  assert.ok(!html.includes('missionRewardClient.start();'));
 }
@@ -51,3 +51,5 @@ if(process.env.MISSION_REWARD_BROWSER==='1'){
   console.log('All 8 rewarded mission result styles: one CLEAR, single-line reward status, 4 viewports, zero/positive receipts passed');
  }finally{await browser.close();}
 }
+
+assert.ok(withMissionRewardClient(readFileSync(new URL('./mission.html',import.meta.url),'utf8'),'mission',true).includes('createMissionRewardClient("mission",0)'));
