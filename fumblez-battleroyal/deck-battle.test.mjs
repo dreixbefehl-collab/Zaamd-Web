@@ -15,7 +15,7 @@ function checks(e,cards,assert,throws){
  x.deck.subs.push(x.deck.drawPile.shift());m=e.chooseSubPilots(m,a,['sub-2','sub-1']);assert(e.pilotIds(m,a).join()==='gil,arkin,gil','standby selection');
  const removed=e.removeTargetPilot(m,cards,a,'sub-0');assert(removed.players[a].deck.main===null,'main removed through reserve');assert(removed.players[a].deck.grave.length===3,'all same-name cards removed');throws(()=>e.declareStance(removed,a,'sp'),'SP unavailable without main');assert(removed.ring.join()===ring,'fixed seating');
  let n=make();n=e.drawTurn(n,cards);n=e.chooseOpponent(n,cards,n.ring[1]);n=e.chooseAttackTarget(n);let t=n.turn,u=n.deckTarget;n.players[u].hp=1;const deckBefore=JSON.stringify(n.players[u].deck);n=e.declareStance(n,t,'attack');n=e.declareStance(n,u,'attack');n=e.beginStanceDuel(n,u,[2,3],[2]);assert(n.phase==='ready'&&n.ring.join()===ring&&n.turn===u,'KO skips hunt and proceeds fixed order');assert(JSON.stringify(n.players[u].deck)===deckBefore,'respawn deck persists');assert(n.players[u].hp===n.players[u].initialHp,'HP restored');
- let two=make(2);two=e.drawTurn(two,cards);two=e.chooseOpponent(two,cards,two.ring[1]);two=e.chooseAttackTarget(two);let v=two.turn,w=two.deckTarget;two.players[w].hp=1;two=e.declareStance(two,v,'attack');two=e.declareStance(two,w,'attack');two=e.beginStanceDuel(two,w,[2,3],[2]);assert(two.winner===v,'1v1 knockout ends match');
+ let two=make(2);two=e.drawTurn(two,cards);two=e.chooseOpponent(two,cards,two.ring[1]);two=e.chooseAttackTarget(two);let v=two.turn,w=two.deckTarget;two.players[w].hp=1;two=e.declareStance(two,v,'attack');two=e.declareStance(two,w,'attack');two=e.beginStanceDuel(two,w,[2,3],[2]);assert(two.winner===null&&two.scores[v]===1&&two.players[w].hp===two.players[w].initialHp,'1v1 first KO respawns');
 }
 test('deck combat foundation',()=>checks(engine,cards,(ok,msg)=>assert.ok(ok,msg),(fn,msg)=>assert.throws(fn,undefined,msg)));
 
@@ -74,10 +74,10 @@ function kulChecks(e,cards,check){
  check(s.winner===null,'temporary third point not a win after self KO');
  check(s.players.a.hp===s.players.a.initialHp&&s.players.b.hp===s.players.b.initialHp,'both respawn');
  let t=e.beginStanceDuel(setup(2,100),'b',[1,6,6],[2],cards);
- check(t.winner==='a','first lethal wins sequential 1v1');
+ check(t.winner===null&&t.scores.a===1&&t.scores.b===0,'first lethal wins one round sequential 1v1');
  let u=e.beginStanceDuel(setup(2,50,50,'b'),'b',[1],[6,6],cards);
  // Common 66 damages B first; no healing from zero, first lethal wins.
- check(u.winner==='a','common lethal precedes pilot effects');
+ check(u.scores.a===1&&u.winner===null,'common lethal precedes pilot effects');
  let v=e.beginStanceDuel(setup(3,50,50),'b',[1,6],[2],cards);
  check(v.players.a.hp===50&&v.scores.a===3&&v.winner==='a','one six survives with recovery');
  let w=e.beginStanceDuel(setup(3,50,200),'b',[6],[2],cards);
@@ -88,7 +88,7 @@ function kulChecks(e,cards,check){
  let d=e.beginStanceDuel(setup(3,50,50,'none'),'b',[6,6],[6,6],cards);
  check(d.scores.a===1&&d.scores.b===0&&d.events.some(x=>x.kind==='double-ko'&&!x.ordered),'true simultaneous common fumble unchanged');
  let l=e.beginStanceDuel(setup(2,50,50,'none'),'b',[6,6],[6,6],cards);
- check(l.winner==='b','true simultaneous 1v1 TP loses');
+ check(l.scores.b===1&&l.winner===null,'true simultaneous 1v1 TP loses one round');
  let zero=setup(3,100);zero.scores.a=0;zero=e.beginStanceDuel(zero,'b',[1,6,6],[2],cards);check(zero.scores.a===0,'zero score gains then loses');
  let low=e.beginStanceDuel(setup(3,50,50),'b',[1,6,6],[2],cards);
  check(low.events.find(x=>x.kind==='damage').lethal===true,'166 common damage lethal at HP50');
@@ -119,7 +119,7 @@ function fumbleStopChecks(e,cards,check){
  check(d.events.some(x=>x.kind==='double-ko'&&!x.ordered)&&d.scores.a===0&&d.scores.b===0,'common simultaneous no gains');
  check(!d.events.some(x=>x.kind==='pilot-activation'),'both dead no pilot effects');
  let u=e.beginStanceDuel(setup('shield','kul-master',2,50,100),'b',[1,6,6],[1],cards);
- check(u.winner==='b'&&!u.events.some(x=>x.kind==='pilot-activation'),'1v1 common lethal ends duel');
+ check(u.scores.b===1&&u.winner===null&&!u.events.some(x=>x.kind==='pilot-activation'),'1v1 common lethal ends round');
  let v=e.beginStanceDuel(setup('oath','bull',3,50,100),'b',[1,6,6],[2],cards);
  check(v.events.some(x=>x.kind==='pilot-activation'&&x.preventedSelfDamage===50),'Oath still prevents common fumble before KO check');
  check(v.events.some(x=>x.kind==='heal'&&x.id==='a'&&x.reason==='normal-pilot'),'surviving Oath still heals');
@@ -204,6 +204,18 @@ test('one or two eliminated active subs stay vacant across draws and cannot be t
  let s=engine.beginStanceDuel(setup(3,300),'b',[2,3],[2],cards);assert.equal(s.players.a.hp,400);assert.equal(s.players.b.hp,500);assert.equal(s.events.find(e=>e.kind==='attack-result').rebound,100);assert.equal(s.events.find(e=>e.kind==='damage').reason,'df-rebound');
  let same=engine.beginStanceDuel(setup(3,200),'b',[2,3],[2],cards);assert.equal(same.players.a.hp,500);assert.equal(same.players.b.hp,500);assert.ok(!same.events.some(e=>e.kind==='damage'));
  let ko=engine.beginStanceDuel(setup(3,300,50),'b',[2,3],[2],cards);assert.equal(ko.scores.b,1);assert.equal(ko.events.find(e=>e.kind==='ko').killer,'b');assert.equal(ko.players.a.hp,ko.players.a.initialHp);
- let duel=engine.beginStanceDuel(setup(2,300,50),'b',[2,3],[2],cards);assert.equal(duel.winner,'b');
+ let duel=engine.beginStanceDuel(setup(2,300,50),'b',[2,3],[2],cards);assert.equal(duel.winner,null);assert.equal(duel.scores.b,1);
  let counter=engine.beginStanceDuel(setup(3,300,500,true),'b',[2],[2,3],cards);assert.equal(counter.players.b.hp,400);assert.equal(counter.players.a.hp,500);
  });
+
+test('three-win duel and two-step SP recovery, including SP-turn kills and respawns',()=>{
+ const E=engine,make=(n=2)=>E.newBattle(Array.from({length:n},(_,i)=>({id:['a','b','c'][i],machine:'将',pilot:'bull'})),cards,()=>.9999);
+ function fight(s,mode='attack',winner='a',kill=true,choice={kind:'machine'}){s.turn='a';s=E.drawTurn(s,cards);s=E.chooseOpponent(s,cards,'b');for(const id of ['a','b'])s.players[id].deck.subs=[];s=E.chooseAttackTarget(s,choice);s=E.declareStance(s,'a',mode);s=E.declareStance(s,'b','attack');s.players.a.hp=winner==='b'&&kill?50:650;s.players.b.hp=winner==='a'&&kill?50:650;return E.beginStanceDuel(s,'b',winner==='a'?[2,3]:[2],winner==='a'?[2]:[2,3],cards);}
+ let s=fight(make(),'sp');assert.equal(s.scores.a,1);assert.equal(s.winner,null);assert.equal(s.players.a.spRecovery,1);assert.equal(s.players.a.spUsed,true);assert.equal(E.publicDeckCombat(s).players.a.spRecovery,1);assert.throws(()=>E.declareStance(s,'a','sp'));
+ s=fight(s);assert.equal(s.scores.a,2);assert.equal(s.players.a.spRecovery,0);assert.equal(s.players.a.spUsed,false);assert.ok(E.pilotIds(s,'a').includes('bull'));
+ s=fight(s,'sp');assert.equal(s.winner,'a');assert.equal(s.scores.a,3);assert.equal(s.players.b.hp,0);
+ let t=fight(make(),'sp','b');assert.equal(t.players.a.spRecovery,1);assert.equal(t.scores.b,1);t=fight(t,'attack','b');assert.equal(t.players.a.spRecovery,0);assert.equal(t.scores.b,2);assert.equal(t.winner,null);
+ let u=fight(make(),'sp','b',false);assert.equal(u.players.a.spRecovery,2);assert.equal(u.players.a.spUsed,true);u=fight(u,'attack','a');assert.equal(u.players.a.spRecovery,1);u=fight(u,'attack','b');assert.equal(u.players.a.spRecovery,0);assert.equal(u.scores.a,1);assert.equal(u.scores.b,1);
+ let m=fight(make(3),'sp');assert.equal(m.players.a.spRecovery,1);m=fight(m,'attack','b');assert.equal(m.players.a.spRecovery,0);assert.equal(m.scores.a,0);
+ let legacy=make();delete legacy.rulesVersion;legacy=fight(legacy,'sp');assert.equal(legacy.winner,'a');
+});

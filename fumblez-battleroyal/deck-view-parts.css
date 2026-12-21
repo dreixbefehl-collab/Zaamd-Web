@@ -130,3 +130,6 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game #ring .fighter .art>img.br-deck-clash-machine{z-index:9;animation:br-deck-clash-move 1s var(--clash-delay,0ms) ease-in-out both;filter:drop-shadow(0 0 6px #fff)}
 @keyframes br-deck-clash-move{0%,78%,100%{translate:var(--clash-origin-x,0px) var(--clash-origin-y,0px);scale:1}36%,46%{translate:calc(var(--clash-origin-x,0px) + var(--clash-x)) calc(var(--clash-origin-y,0px) + var(--clash-y));scale:1.06}}
 @media(prefers-reduced-motion:reduce){#game #ring .fighter .art>img.br-deck-clash-machine{animation:none}}
+
+/* SP recovery: horizontal back at two steps, upright back at one. */
+#game .br-deck-stack-card[data-sp-recovery="2"]>img{transform:rotate(90deg) scale(.72);transform-origin:center}

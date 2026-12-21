@@ -249,6 +249,7 @@ function render(p,run){
    $('result').textContent=ids.map(id=>displayName(id)+(stage==='ko'?' 撃破！ HP 0':' 復帰！ HP '+p.players[id].hp)).join(' / ');
    for(const fighter of $('ring').querySelectorAll('.fighter'))if(ids.includes(fighter.dataset.player)){fighter.classList.add(stage==='ko'?'br-ko-showcase':'br-respawn-showcase');fighter.append(node('strong',stage==='ko'?'撃破！':'復帰！','br-life-banner'));}
    if(stage==='ko'&&w.before)showScoreTransfer(p,w);
+    const recovery=p.events.filter(e=>e.kind==='sp-recovery'&&e.reason===(stage==='ko'?'ko':'respawn'));if(recovery.length)$('result').textContent+=' / '+recovery.map(e=>displayName(e.id)+(e.remaining?' SP復活まであと'+e.remaining+'回':' SP復活！')).join(' / ');
   }
  }
  else if(w?.kind==='social-notice'){
