@@ -38,7 +38,7 @@ export const QUEUE_LEASE_MS=20000;
 // Only seasonal rewards use this lease; the match itself continues as before.
 export const GOLDEN_PARTICIPATION_MS=45000;
 function updateGoldenParticipation(m,now,id=null,depart=false){
- const g=m.goldenParticipation;if(!g||m.finishedAt!==null)return false;
+ const g=m.goldenParticipation;if(!g||m.finishedAt!==null||m.state.battle.winner)return false;
  let changed=false;
  for(const pid of Object.keys(g.seen)){if(!g.left[pid]&&now-g.seen[pid]>GOLDEN_PARTICIPATION_MS){g.left[pid]=true;changed=true;}}
  if(id&&Object.hasOwn(g.seen,id)){if(depart&&!g.left[id]){g.left[id]=true;changed=true;}else if(!g.left[id]&&g.seen[id]!==now){g.seen[id]=now;changed=true;}}
