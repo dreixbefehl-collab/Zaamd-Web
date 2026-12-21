@@ -34,6 +34,18 @@ try{
    }
   }finally{await p.close()}
  }
+ // The room remains visible around all portraits, including the featured cards.
+ for(const viewport of [{width:320,height:568},{width:360,height:640},{width:384,height:640},{width:853,height:384}]){
+  const p=await browser.newPage({viewport});try{
+   await p.route('**/*',r=>r.abort());await p.setContent(withChristmasSkit('<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>','news',{active:true}));
+   await p.evaluate(()=>document.querySelector('#christmasSkit').showModal());
+   for(const label of ['', '青色ブル']){
+    await p.locator('#christmasCardName').evaluate((el,label)=>el.textContent=label,label);
+    const m=await p.evaluate(()=>{const a=document.querySelector('#christmasPortraitArea').getBoundingClientRect(),i=document.querySelector('#christmasPortrait').getBoundingClientRect();return {area:a.width,w:i.width,h:i.height,inside:i.top>=a.top-1&&i.bottom<=a.bottom+1}});
+    assert.ok(m.w<=m.area*.61&&m.h<=viewport.height*.49&&m.inside,JSON.stringify({viewport,label,m}));
+   }
+  }finally{await p.close()}
+ }
  const context=await browser.newContext({viewport:{width:360,height:640},isMobile:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  let signed=false,claimed=false,claims=0,archive=false;
