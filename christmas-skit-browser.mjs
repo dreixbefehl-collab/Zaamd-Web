@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {withGoldenDayNotice} from './rear-line-home.mjs';
+import {withRewardNotice} from './rear-line-presence.mjs';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {CHRISTMAS_LINES,christmasActive,withChristmasSkit} from './christmas-skit.mjs';
@@ -19,6 +20,20 @@ const source='<!doctype html><html><head><meta name="viewport" content="width=de
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 try{
  for(const viewport of [{width:320,height:568},{width:360,height:640},{width:384,height:640},{width:853,height:384}]){const testPage=await browser.newPage({viewport});try{for(const day of [21,22]){await testPage.setContent(withGoldenDayNotice(bannerFixture.replace('<head>','<head><meta name="viewport" content="width=device-width, initial-scale=1">'),Date.parse('2026-12-'+day+'T12:00:00+09:00')));await testPage.locator('#goldenDayNotice').click();assert.equal(await testPage.locator('#goldenDayRecommend').isVisible(),day===22);for(const selector of ['#goldenDayAmount','#goldenDayInvite',...(day===22?['#goldenDayRecommend']:[])]){const measure=await testPage.locator(selector).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const rects=Array.from(range.getClientRects()),box=el.getBoundingClientRect();return {lines:rects.length,fits:rects.every(r=>r.left>=box.left-1&&r.right<=box.right+1)}});assert.equal(measure.lines,1,JSON.stringify({viewport,day,measure}));assert.ok(measure.fits,JSON.stringify({viewport,day,measure}));}}}finally{await testPage.close()}}
+ // A seasonal reward must remain readable until the recipient explicitly dismisses it.
+ for(const viewport of [{width:320,height:568},{width:360,height:640},{width:384,height:640},{width:853,height:384}]){
+  const p=await browser.newPage({viewport,hasTouch:true,isMobile:true});try{
+   await p.setContent(withRewardNotice('<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><dialog id="rewardHost">Modal</dialog></body></html>'));
+   for(const modal of [false,true]){
+    await p.evaluate(modal=>{if(modal)document.querySelector('#rewardHost').showModal();window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}))},modal);
+    const notice=p.getByRole('button',{name:/GOLDEN TIME.*5 CHIP 獲得！.*タップして閉じる/});
+    await notice.waitFor();assert.equal(await notice.evaluate(el=>el.parentElement.tagName),modal?'DIALOG':'BODY');
+    const bounds=await notice.boundingBox();assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=viewport.width+1&&bounds.y+bounds.height<=viewport.height+1);
+    if(viewport.width===320&&!modal){await p.waitForTimeout(5200);assert.ok(await notice.isVisible(),'Reward must outlive the former 4.8s timeout')}
+    await notice.tap();assert.equal(await notice.count(),0);if(modal)assert.equal(await p.locator('#rewardHost').evaluate(el=>el.open),true);
+   }
+  }finally{await p.close()}
+ }
  const context=await browser.newContext({viewport:{width:360,height:640},isMobile:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  let signed=false,claimed=false,claims=0,archive=false;
