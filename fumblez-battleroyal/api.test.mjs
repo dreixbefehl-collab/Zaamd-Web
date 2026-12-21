@@ -624,3 +624,17 @@ test('authenticated shop response always identifies only the caller even outside
  assert.equal((await call('b','shop',{mode:'read'})).body.self,'b');
  assert.equal((await call('unknown','shop',{mode:'read'})).status,403);
 });
+
+// No display-name, query string or client-provided feature flag can authorize the preview.
+test('speed flow preview requires the configured authenticated immutable account ID',async()=>{
+ const {tx,data}=fixture();const people=data.get('players');people[0].name='ツァー1';people[1].name='ツァー1';await tx.put('players',people);
+ const d={...draft,deck:cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id)};assert.equal(d.deck.length,12);
+ let serial=0;const call=async(id,input,previewId)=>battleRoyalRequest(tx,'players',await tx.get('players'),{id},{action:'cpu',input},100,{random:()=>.4,newId:()=> 'preview'+ ++serial,speedFlowPreviewId:previewId});
+ const owner=await call('a',{mode:'start',draft:d},'a'),other=await call('b',{mode:'start',draft:d},'a');
+ assert.equal(owner.status,200);assert.equal(other.status,200);
+ assert.equal(owner.body.match.cpuDifficulty,'NORMAL');assert.equal(other.body.match.cpuDifficulty,undefined);
+ assert.equal(data.get(cpuRunKey('a')).match.state.speedReroll,true);assert.equal(data.get(cpuRunKey('b')).match.state.speedReroll,false);
+ assert.equal((await call('b',{mode:'read',speedFlowPreview:true},'a')).status,400);
+ await call('a',{mode:'end'},'a');const disabled=await call('a',{mode:'start',draft:d},null);
+ assert.equal(disabled.status,200);assert.equal(disabled.body.match.cpuDifficulty,undefined);
+});
