@@ -205,7 +205,7 @@ test('CPU recoverable settlement releases only after debt is durable; old debt r
   const m=new Map(),tx={get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v)),delete:async k=>m.delete(k)};
   const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4},chips:10,expect:0}));
   for(const p of players){await tx.put(arenaEntryConsentKey(p.id),{enabled:true});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
-  await tx.put('rear-line-guests-v1',['g1','g2','g3'].map(id=>({id,guest:true,lastActive:now})));
+  await tx.put('rear-line-guests-v1',['g1','g2','g3'].map(id=>({id,guest:true,presenceConfirmed:true,lastActive:now})));
   const started=await tryScheduleArenaCpu(tx,{rooms:{},players,visits:{a:{at:now},b:{at:now}},now,id,seed:1,pressureCap:12,random:()=>0});assert.ok(started.started);
   await tx.put(CPU_MATCH_KEY,{...started.match,finish:{kind:'DECIDED',winner:'white',reason:'王冠3',finishedAt:now+40000}});
   assert.equal(await releaseSettledArenaCpu(tx,id,now,{deferred:true}),false);

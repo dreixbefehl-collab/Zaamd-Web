@@ -113,7 +113,10 @@ try{
  await loginPage.goto(base+'/player');
  const login=await loginPage.evaluate(async()=>{const r=await fetch('/account-api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'検証騎士',password:'test password 123'})});return r.status});
  assert.equal(login,200);
+ // A passive logged-in visitor is confirmed by the initial browser pulse, without a tap.
+ const idlePulse=loginPage.waitForResponse(r=>r.url()===base+'/rear-presence'&&r.status()===200&&r.request().postDataJSON()?.status==='waiting',{timeout:25000});
  await loginPage.goto(base+'/rear-home');
+ const idleData=await (await idlePulse).json();assert.ok(idleData.roster?.some(p=>p.name==='検証騎士'&&p.online===true),'logged-in idle visitor appears online');
  const member=loginPage.frameLocator('#rearLineHomeFrame');
  await member.locator('#backgroundShopOpen').waitFor();
  assert.equal(await member.locator('#rearGuestNotice').count(),0);
