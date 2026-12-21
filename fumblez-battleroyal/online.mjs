@@ -46,10 +46,10 @@ let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,vi
 const errors={connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
 function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
 let noticeStorage=null;try{noticeStorage=sessionStorage}catch{}
-const deliverGolden=()=>{if(document.hidden||!window.zaamdRearNoticeReady||document.querySelector('.rear-golden-notice'))return false;window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));return !!document.querySelector('.rear-golden-notice');};
+const deliverGolden=day=>{if(document.hidden||!window.zaamdRearNoticeReady||document.querySelector('.rear-golden-notice'))return false;window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));const n=document.querySelector('.rear-golden-notice');if(n&&typeof day==='string'){const date=node('span',Number(day.slice(5,7))+'月'+Number(day.slice(8,10))+'日分');date.style.cssText='display:block;font-size:12px;color:#e7d9b4';n.insertBefore(date,n.querySelector('small'));}return !!n;};
 const legacyGolden=createGoldenNoticeQueue({storage:noticeStorage,deliver:deliverGolden});
 const goldenNotice=createDurableGoldenNoticeQueue({deliver:deliverGolden,acknowledge:async day=>{const r=await fetch('/battleroyal-api',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'golden',input:{mode:'ack',day}}),cache:'no-store',signal:AbortSignal.timeout(8000)});return r.ok&&(await r.json()).ok===true;}});
-const acceptGolden=s=>{if(!goldenNotice.accept(s))legacyGolden.accept(s);};
+const acceptGolden=s=>{if(Number.isSafeInteger(s.goldenBalance)&&s.goldenBalance>=0){chips=s.goldenBalance;$('wallet').textContent=chips+' CHIP';}if(!goldenNotice.accept(s))legacyGolden.accept(s);};
 const flushGolden=()=>{goldenNotice.flush();legacyGolden.flush();};
 window.addEventListener('zaamd-golden-notice-closed',()=>{goldenNotice.close();flushGolden();});
 document.addEventListener('visibilitychange',flushGolden);
