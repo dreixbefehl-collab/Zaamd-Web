@@ -26,7 +26,7 @@ test('pausing or freezing after winner is decided preserves earned seasonal elig
  const start=Date.parse('2026-12-23T20:00:00+09:00');
  for(const kind of ['pause','pvp']){
   const {req,data,tx}=fixture(true);await req({mode:'start',draft},start);
-  const key=cpuRunKey('a'),r=data.get(key);r.match.state.battle.winner='a';r.match.state.window={kind:'result',openedAt:start,deadline:start+10000};data.set(key,r);
+  const key=cpuRunKey('a'),r=data.get(key);r.match.state.battle.winner='a';r.match.state.window={kind:'result',openedAt:start,deadline:start+10000,options:{},inputs:{}};data.set(key,r);
   if(kind==='pause'){await req({mode:'pause'},start+1000);await req({mode:'resume'},start+2000);}else{await suspendCpuForPvp(tx,'a',start+1000);}
   assert.equal(data.get(key).match.goldenStartedAt,start);
   await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,7);
