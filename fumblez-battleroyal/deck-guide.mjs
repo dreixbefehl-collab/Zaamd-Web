@@ -20,8 +20,9 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
    'DFモードは守りを固める態勢。攻撃は弱くなるが、受けるダメージを減らせる。DFが相手の攻撃値を上回れば、差分を相手に与える。'+(hasSP?'\nSPモードは攻撃を強くし、一気に決着を狙う態勢だ。':''),
    ...(hasSP?['SPモードを使うとメインパイロットが横向き・裏になる。敵機の撃破か自分の復帰で1段階戻る。2回で能力とSPモードが復活する。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
- case 'duel':return own('dice')?lesson('duel','君と相手はダイスを1〜3個選び、同時に振る。勝った側が攻撃する。','機体カードを見よう。振る個数によって攻撃値が変わる。','片方だけ6が出たら、その側は攻撃できない。ダイスの個数を選んでみよう。'):null;
- case 'result':break;
+ case 'duel':return own('dice')?lesson('duel','君と相手はダイスを1〜3個選び、同時に振る。勝った側が攻撃する。','機体カードを見よう。振る個数によって攻撃値が変わる。','片方だけ6が出たら、その側は攻撃できない。ダイスの個数を選んでみよう。','機体のSPが相手より高いと、能力発動後にどちらかのダイスを同じ個数で一度だけ振り直せる。'):null;
+ case 'speed-reroll':return own('reroll')?lesson('speed-reroll','君の機体は相手よりSPが高い。振り直したい側の金色に光るダイスをタップしよう。','最初の能力で起きたダメージや回復などは残る。振り直す必要がなければ「そのまま」を選ぼう。'):null;
+ case 'result':if(p.speedReroll)return null;break;
  default:return null;
  }
  const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');
