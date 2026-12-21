@@ -42,12 +42,12 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     const prev=p.cpuTicket;
     const reclaim=prev?.version===LIGHT_CPU_VERSION&&prev.reservedDay===day&&!prev.result?1:0;
     if(budget.requests+2-reclaim>DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
-    outcome=issueCpuTicket(p,input.difficulty,now,{light:true,cpuUnit:input.cpuUnit,level:input.level??(levelSelect&&input.difficulty==='GAMER'?Math.min(5,(input.cpuUnit?gamerUnitCleared(p,input.cpuUnit):gamerClearedLevels(p))+1):undefined)});
+    outcome=issueCpuTicket(p,input.difficulty,now,{light:true,christmasEvent,cpuUnit:input.cpuUnit,level:input.level??(levelSelect&&input.difficulty==='GAMER'?Math.min(5,(input.cpuUnit?gamerUnitCleared(p,input.cpuUnit):gamerClearedLevels(p))+1):undefined)});
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
     p.cpuTicket.reservedDay=day;
     budget.requests+=2-reclaim;await tx.put(CPU_BUDGET,budget);
    }else{
-    outcome=claimCpuClear(p,input.id,now);
+    outcome=claimCpuClear(p,input.id,now,{christmasEvent,won:input.won!==false});
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
    }
    sessionPlayer(players,session,now);await tx.put(KEY,players);
@@ -69,9 +69,9 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     if(cpuBudget.requests>=DAILY_CPU_REQUESTS)return fail(429,'cpu_reward_limit');
     cpuBudget.requests++;await tx.put(CPU_BUDGET,cpuBudget);
    }
-   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now):
+   const outcome=action==='cpuTicket'?issueCpuTicket(p,input.difficulty,now,{christmasEvent}):
     action==='cpuProofContext'?reserveCpuProof(p,input.id,now):
-    completeCpuProof(p,input.id,input.lease,input.verdict,now);
+    completeCpuProof(p,input.id,input.lease,input.verdict,now,{christmasEvent});
    if(!outcome.error)sessionPlayer(players,session,now);
    await tx.put(KEY,players);
    if(outcome.error){
@@ -104,12 +104,12 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
     const previous=p.missionTicket;
     const reclaim=previous?.reservedDay===day&&!previous.result?1:0;
     if(budget.requests+2-reclaim>DAILY_MISSION_REQUESTS)return fail(429,'mission_reward_limit');
-    outcome=issueMissionTicket(p,input.mission,now,{level:input.level??(levelSelect?Math.min(5,missionClearedLevels(p,input.mission)+1):undefined)});
+    outcome=issueMissionTicket(p,input.mission,now,{christmasEvent,level:input.level??(levelSelect?Math.min(5,missionClearedLevels(p,input.mission)+1):undefined)});
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
     p.missionTicket.reservedDay=day;
     budget.requests+=2-reclaim;await tx.put(MISSION_BUDGET,budget);
    }else{
-    outcome=claimMissionClear(p,input.id,now);
+    outcome=claimMissionClear(p,input.id,now,{christmasEvent,won:input.won!==false});
     if(outcome.error)return fail(outcome.error==='retry_later'?429:409,outcome.error);
    }
    sessionPlayer(players,session,now);await tx.put(KEY,players);
