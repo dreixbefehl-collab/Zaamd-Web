@@ -3,8 +3,9 @@ import {withGoldenDayNotice} from './rear-line-home.mjs';
 import {withRewardNotice} from './rear-line-presence.mjs';
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-const portraitArchive=process.env.CHRISTMAS_PORTRAIT_ARCHIVE||'Zaamd_Christmas_Portraits_10_v3.zip';
+const portraitArchive=process.env.CHRISTMAS_PORTRAIT_ARCHIVE||'Zaamd_Christmas_Portraits_10_v4.zip';
 const portraitAssets=new Map([...['knight','fighter','attendant','king','guard','scholar','general','officer'].map(n=>'portraits/'+n+'.webp'),'bull-santa.png','bull-cake.png'].map(n=>[n,execFileSync('unzip',['-p',portraitArchive,'assets/christmas/'+n],{maxBuffer:8*1024*1024})]));
+if(portraitArchive.endsWith('_v4.zip')){for(const [name,bytes] of portraitAssets){const before=execFileSync('unzip',['-p','Zaamd_Christmas_Portraits_10_v3.zip','assets/christmas/'+name],{maxBuffer:8*1024*1024});assert.equal(bytes.equals(before),name!=='portraits/officer.webp','Only Gil may change: '+name);}}
 import {chromium} from 'playwright-core';
 import {CHRISTMAS_LINES,christmasActive,withChristmasSkit} from './christmas-skit.mjs';
 assert.equal(CHRISTMAS_LINES.length,28);
@@ -76,6 +77,7 @@ try{
  await goto();await page.locator('#christmasNotice').waitFor();await page.locator('#christmasNoticeOpen').click();
  for(let i=0;i<CHRISTMAS_LINES.length;i++){
   const portrait=CHRISTMAS_LINES[i][2];if(portrait.startsWith('card:')){await page.waitForFunction(id=>{const img=document.querySelector('#christmasPortrait');return new URL(img.src).pathname.endsWith('/christmas/cards/'+id+'.webp')&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0},portrait.slice(5));}else{await page.locator('#christmasNext').waitFor({state:'visible'});const asset=portrait.endsWith('.png')?portrait:'portraits/'+portrait+'.webp';await page.waitForFunction(p=>{const img=document.querySelector('#christmasPortrait');return new URL(img.src).pathname.endsWith('/christmas/'+p)&&img.complete&&img.naturalWidth===1536&&img.naturalHeight===1536},asset);}
+  if(portrait==='officer')assert.equal(new URL(await page.locator('#christmasPortrait').getAttribute('src')).searchParams.get('v'),'transparent-v4');
   assert.equal(await page.locator('#christmasSpeaker').textContent(),CHRISTMAS_LINES[i][0]);assert.equal(await page.locator('#christmasText').textContent(),CHRISTMAS_LINES[i][1]);assert.equal(await page.locator('#christmasCount').textContent(),(i+1)+' / 28');
   await page.locator('#christmasNext').click();
  }
