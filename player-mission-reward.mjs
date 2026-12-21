@@ -1,7 +1,7 @@
 // Lightweight, client-reported mission clear. No server battle simulation.
 // Authenticated ticket + server-defined amount + one atomic receipt.
 // This intentionally trusts the normal browser's CLEAR notification.
-import {goldenTime,goldenPlayGift} from './christmas-rewards.mjs';
+import {christmasActive,goldenTime,goldenPlayGift} from './christmas-rewards.mjs';
 import {randomBytes} from 'node:crypto';
 import {addChips,chipFields} from './player-account.mjs';
 import {missionWinChips,missionGrowthLevel,advanceMissionGrowth,missionClearedLevels,recordMissionLevel} from './mission-reward-config.mjs';
@@ -10,21 +10,24 @@ export const MISSION_MIN_ISSUE_INTERVAL=1000;
 export const MISSION_MIN_CLEAR_MS=3000;
 const validNow=n=>Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER-MISSION_TICKET_TTL;
 const fail=error=>({error});
-export function issueMissionTicket(p,mission,now,{level:requested,christmasEvent=false}={}){
- if(!p?.id||(!missionWinChips(mission)&&!(christmasEvent&&mission==='mission'&&goldenTime(now)?.game==='zaamd'))||!validNow(now))return fail('invalid_ticket');
+export function issueMissionTicket(p,mission,now,{level:requested,christmasEvent=false,alreadyCleared=false}={}){
+ if(!p?.id||(!missionWinChips(mission)&&!(christmasEvent&&mission==='mission'&&christmasActive(now)))||!validNow(now))return fail('invalid_ticket');
  const previous=p.missionTicket;
  if(previous&&(now<previous.issuedAt||now-previous.issuedAt<MISSION_MIN_ISSUE_INTERVAL))return fail('retry_later');
- const selected=requested!==undefined,cleared=missionClearedLevels(p,mission);
+ const firstMission=mission==='mission';
+ if(firstMission&&alreadyCleared)p.christmasMission01Cleared=true;
+ const selected=requested!==undefined,cleared=firstMission?(p.christmasMission01Cleared===true?1:0):missionClearedLevels(p,mission);
  if(selected&&(!Number.isInteger(requested)||requested<1||requested>Math.min(5,cleared+1)))return fail('level_locked');
  const level=selected?requested:missionGrowthLevel(p,mission),amount=selected&&level<=cleared?0:missionWinChips(mission)*level;
  const t={id:randomBytes(16).toString('hex'),playerId:p.id,mission,level,amount,...(selected?{levelSelect:true}:{}),issuedAt:now,expiresAt:now+MISSION_TICKET_TTL};
- if(christmasEvent&&goldenTime(now)?.game==='zaamd')t.golden=true;
+ if(christmasEvent&&goldenTime(now)?.game==='zaamd'&&level>cleared)t.golden=true;
+ if(firstMission)t.recordClear=cleared===0;
  p.missionTicket=t;
- return {ticket:{id:t.id,mission:t.mission,expiresAt:t.expiresAt,level:t.level,amount:t.amount,...(t.golden?{golden:true}:{}),...(t.levelSelect?{cleared:missionClearedLevels(p,t.mission)}:{})}};
+ return {ticket:{id:t.id,mission:t.mission,expiresAt:t.expiresAt,level:t.level,amount:t.amount,...(t.golden?{golden:true}:{}),...(t.recordClear?{recordClear:true}:{}),...(t.levelSelect?{cleared:missionClearedLevels(p,t.mission)}:{})}};
 }
 export function lookupMissionTicket(p,id,now){
  const t=p?.missionTicket;
- if(!t||t.playerId!==p.id||typeof id!=='string'||id!==t.id||!validNow(now)||now<t.issuedAt||now>=t.expiresAt||(!missionWinChips(t.mission)&&!(t.golden&&t.mission==='mission')))return fail('invalid_ticket');
+ if(!t||t.playerId!==p.id||typeof id!=='string'||id!==t.id||!validNow(now)||now<t.issuedAt||now>=t.expiresAt||(!missionWinChips(t.mission)&&t.mission!=='mission'))return fail('invalid_ticket');
  return t.result?{receipt:{...t.result}}:{ticket:{id:t.id,mission:t.mission,expiresAt:t.expiresAt,level:t.level,amount:t.amount}};
 }
 export function claimMissionClear(p,id,now,{christmasEvent=false,won=true}={}){
@@ -33,8 +36,9 @@ export function claimMissionClear(p,id,now,{christmasEvent=false,won=true}={}){
  const t=p.missionTicket;
  if(now-t.issuedAt<MISSION_MIN_CLEAR_MS)return fail('retry_later');
  if(!won&&(!christmasEvent||!t.golden))return fail('reward_disabled');
- const bonus=()=>{const n=christmasEvent&&t.golden?goldenPlayGift(p,'zaamd',t.issuedAt,now):0;if(n){t.result.goldenReward=n;t.result.chips=chipFields(p).chips;}return {receipt:{...t.result}}};
- if(!won||t.mission==='mission'){t.result={mission:t.mission,awarded:0,chips:chipFields(p).chips};return bonus()}
+ const previouslyCleared=t.mission==='mission'?p.christmasMission01Cleared===true:t.level<=missionClearedLevels(p,t.mission);
+ const bonus=()=>{const n=christmasEvent&&t.golden&&!previouslyCleared?goldenPlayGift(p,'zaamd',t.issuedAt,now):0;if(n){t.result.goldenReward=n;t.result.chips=chipFields(p).chips;}return {receipt:{...t.result}}};
+ if(!won||t.mission==='mission'){if(won&&t.mission==='mission')p.christmasMission01Cleared=true;t.result={mission:t.mission,awarded:0,chips:chipFields(p).chips};return bonus()}
  const before=chipFields(p).chips;
  if(t.levelSelect){
   const cleared=missionClearedLevels(p,t.mission),first=t.level>cleared;
