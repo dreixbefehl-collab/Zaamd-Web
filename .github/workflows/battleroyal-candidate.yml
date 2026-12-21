@@ -67,6 +67,8 @@ jobs:
         run: |
           cp fumblez-battleroyal/deck-preview.html fumblez-battleroyal/deck-preview.mjs /tmp/br-staged/
           BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/deck-browser.mjs
+      - name: PLAYER registration and CHIP guide browser regression
+        run: CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
       - name: Existing site guidance browser regression
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
       - name: Novel reader presence browser regression
