@@ -421,8 +421,8 @@ jobs:
           test "$(find site/assets/profile-backgrounds -type f -name '*.webp' | wc -l)" -eq 9
           mkdir -p site/assets/christmas
           cp assets/christmas/room.png assets/christmas/bull-cake.png assets/christmas/bull-santa.png "assets/christmas/Bull's Silent Christmas.mp3" "assets/christmas/Bull's Silent Christmas2.mp3" site/assets/christmas/
-          unzip -tq Zaamd_Christmas_Portraits_10_v2.zip
-          unzip -o Zaamd_Christmas_Portraits_10_v2.zip -d site
+          unzip -tq Zaamd_Christmas_Portraits_10_v3.zip
+          unzip -o Zaamd_Christmas_Portraits_10_v3.zip -d site
           for portrait in knight fighter attendant king guard scholar general officer; do test -s "site/assets/christmas/portraits/$portrait.webp"; done
           mkdir -p site/assets/christmas/cards
           for card in bull-master arkin-master emperor-master; do
