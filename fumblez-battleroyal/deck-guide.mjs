@@ -7,7 +7,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  const own=field=>Array.isArray(w.options?.[field])&&w.options[field].length>0;
  const name=id=>id===me?'君':String(id??'相手').toUpperCase();
  switch(w.kind){
- case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロット。','相手のHPを0にすれば撃破。'+(n===2?'相手を3回撃破すれば勝利だ。':'先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
+ case 'opening':return lesson('opening','「YOU」が君の機体だ。隣のカードはメインパイロット。','相手のHPを0にすれば撃破。'+('先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインパイロットの後ろに重なるカードがサブパイロットだ。','メインパイロットとサブパイロットの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
  case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','今度は試しに相手のサブパイロットを攻撃してみよう。'):!introAttackDone?lesson('machine-target','相手の機体と表に出ているサブパイロットを攻撃できる。まずは機体同士の戦闘を試してみよう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブパイロットが3枚以上になった。能力を使う2枚を選ぼう。','メインパイロットの次に、選んだ順にサブパイロットの能力が発動する。残りのサブパイロットは控えだ。控えは直接攻撃されない。'):null;
@@ -47,7 +47,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
  if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
- if(stage==='ko')return lesson('ko',n===2?'撃破で1勝。倒されても勝ち数は減らない。':'撃破で＋1点。倒されると−1点（最低0点）。');
+ if(stage==='ko')return lesson('ko','撃破で＋1点。倒されると−1点（最低0点）。');
  if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰する。');
  return null;
 }

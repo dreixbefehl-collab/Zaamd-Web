@@ -122,14 +122,6 @@ function settle(s,a,b){
   if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:!simultaneous});
   s.phase='finished';s.pending=null;return s;
  }
- if(s.ring.length===2){
-  // Preserve the existing per-round tie break; only the first lethal counts as a win.
-  const victim=simultaneous?a:kills[0]?.id??defeated[0],killer=victim===a?b:a;
-  s.scores[killer]=(s.scores[killer]??0)+1;s.events.push({kind:'ko',killer,victim,changes:[{id:killer,delta:1}]});progressSp(s,killer,'ko');
-  if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:!simultaneous});
-  if(s.scores[killer]>=3){s.winner=killer;s.phase='finished';s.pending=null;return s;}
-  for(const id of defeated){revive(s.players[id],true);progressSp(s,id,'respawn');}stepTurn(s);return s;
- }
  if(simultaneous){for(const id of defeated)s.scores[id]=Math.max(0,s.scores[id]-1);s.events.push({kind:'double-ko',ids:defeated});}
  else {
   for(const kill of kills){const victim=kill.id,killer=kill.credit;
