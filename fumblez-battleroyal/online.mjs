@@ -61,7 +61,7 @@ const acceptGolden=s=>{if(Number.isSafeInteger(s.goldenBalance)&&s.goldenBalance
 const flushGolden=()=>{goldenNotice.flush();legacyGolden.flush();};
 window.addEventListener('zaamd-golden-notice-closed',()=>{goldenNotice.close();flushGolden();});
 document.addEventListener('visibilitychange',flushGolden);
-const cpu=createRemoteBattle({onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup(s.draft);},onReceipt:acceptGolden,onError:error});
+const cpu=createRemoteBattle({onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
 const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onReceipt:acceptGolden,onError:error});
 const deckEditor=mountDeckEditor({cards,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
