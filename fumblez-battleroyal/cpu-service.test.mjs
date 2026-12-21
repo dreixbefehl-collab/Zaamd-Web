@@ -36,7 +36,7 @@ test('pausing or freezing after winner is decided preserves earned seasonal elig
 import {starterDeck} from './pilot-deck.mjs';
 test('preview CPU difficulty cycles with wins and resets on defeat or a new run',async()=>{
  const {data,tx}=fixture(),draftWithDeck={...draft,deck:starterDeck(cards)},allowedPilots=cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id);let serial=0,now=0;
- const req=(id,input,preview=true)=>cpuRequest(tx,{id},input,++now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'preview'+ ++serial,speedFlowPreview:preview});
+ const req=(id,input,preview=true)=>cpuRequest(tx,{id},input,++now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'preview'+ ++serial,speedFlowEnabled:preview});
  const start=async(id,preview=true)=>{const a=await req(id,{mode:'start',draft:draftWithDeck},preview);assert.equal(a.status,200);return a.body;};
  const settle=async(won)=>{const state=data.get(cpuRunKey('a'));state.match.state.battle.winner=won?'a':state.match.state.battle.ring.find(id=>id!=='a');state.match.state.window=null;data.set(cpuRunKey('a'),state);const a=await req('a',{mode:'read'}),b=await req('a',{mode:'read'});assert.equal(a.body.run.wins,b.body.run.wins);return b.body;};
  let a=await start('a');
