@@ -248,7 +248,7 @@ function choice(g,id,field,rng){
 export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
- if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now);}
+ if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
  if(kind==='opening'){openTurn(g,now,rng);return true;}
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
  if(kind==='draw-target'){openAttackTarget(g,now,rng);return true;}
@@ -283,12 +283,12 @@ function resolveRoll(g,target,a,d,now,rng){
  g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll});
  return openRollResult(g,before,now);
 }
-function openRollResult(g,before,now){
+function openRollResult(g,before,now,skipRolling=false){
  // Give confirmed rolls/damage a separate display interval before the next choice.
  const pilotHit=g.battle.events.find(e=>e.kind==='pilot-attack');const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
- const impactMs=((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
+ const impactMs=g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
  const tail=resultTail(g.battle.events,g.battle.players);
- g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail),before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
+ g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail)-(skipRolling?RESULT_ROLL_MS:0),before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
  return true;
 }
 function advanceCore(g,now,rng){
