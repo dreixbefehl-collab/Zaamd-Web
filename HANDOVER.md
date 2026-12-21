@@ -1,3 +1,5 @@
+- 2026-12-21 【PR94統合済・本番配信確認待ち】ユーザー再確認：カード紹介ではカードに被せない。候補96d8052293813611c9ccf8b567f03ff018b0dd91 CI50799665561成功、main差分3件/behind0確認、PR94統合 main=123ad80e1030bc07b0f20e68b410e1fd65369a05。配信run [{"id":50800054075,"name":"Deploy website","status":"in_progress"}]。人物のみ下端に12〜30px重ねる、カード名ありは重ねない。実機未確認。配信成功確認まで公開済と言わない。追加push不要。
+
 - 2026-12-21 【PR94最新指示：人物下端に会話欄を少し重ねる】候補96d8052293813611c9ccf8b567f03ff018b0dd91、旧f9258850bb8277a46f1938156a68cafdff12e549は統合禁止。縦画面481px以上で下余白12.5dvh、通常人物は会話欄を12〜30px上に重ねる（object-position:center bottom）、カード名ありは重ねない。顔を切り取らないcontain維持、横画面維持。5画面サイズの短文長文・重なり・ボタン・位置検査更新。CI [{"id":50799665561,"status":"in_progress"}]。最新版成功後のみmain差分確認/ready/merge/本番配信確認。実機未確認、画像/BGM/報酬変更なし。
 
 - 2026-12-21 【PR94会話欄位置調整・未公開】ユーザー実機スクショで絨毯直下に会話欄を上げる指示。fix/christmas-speech-position、候補f9258850bb8277a46f1938156a68cafdff12e549、main=693547d95907304085fa5603c4e342d109b974fa。縦画面481px以上でstage下paddingを8.5dvh（safe-area/10px以上）にして約50 CSS px上げる。横画面維持。5画面サイズ短文長文・ボタン/領域/位置検査追加。候補CI [{"id":50799297868,"status":"in_progress"}] 成功後にmain差分確認、ready/merge、FRIEND/Pages配信確認。本人実機未確認。画像/BGM/報酬変更なし。別BR変更なし。
