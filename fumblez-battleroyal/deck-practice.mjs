@@ -1,6 +1,6 @@
 import {orderedPickerCards,appendPickerCategory} from './card-picker.mjs';
 import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,resultStage,RESULT_NORMAL_MS,dicePresentation} from './deck-play.mjs';
-import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS,nextLessonProgress} from './deck-guide.mjs';
+import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS,nextLessonProgress,GUIDE_FAREWELL} from './deck-guide.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
 import {pilotDetails} from './deck-editor.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
@@ -17,9 +17,10 @@ function setGuidePaused(value){$('practiceContinue').disabled=!value;$('practice
 function stopForLesson(lesson){taught.add(lesson.key);lessonPages=lesson.pages??[lesson.text];lessonPage=0;pausedAt=Date.now();$('game').querySelector('.br-deck-choice-screen')?.setAttribute('inert','');showHint(lessonPages[0]);setGuidePaused(true);$('practiceContinue').textContent=lessonPages.length>1?'次へ':'OK';$('clock').textContent='ガイド中';}
 function resumeGuide(){if(pausedAt===null)return;if(lessonPage+1<lessonPages.length){lessonPage++;showHint(lessonPages[lessonPage]);$('practiceContinue').textContent=lessonPage+1<lessonPages.length?'次へ':'OK';return;}lessonPages=[];lessonPage=0;const elapsed=Date.now()-pausedAt;if(match?.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}pausedAt=null;$('game').querySelector('.br-deck-choice-screen')?.removeAttribute('inert');setGuidePaused(false);showHint('');render();}
 $('practiceContinue').onclick=resumeGuide;
-const view=createDeckBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());if(field==='attack'&&value!=='machine')progress.pilotAttempted=true;waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:()=>{finish();$('practiceError').textContent='練習終了。もう一度戦うか、3人戦にも挑戦しよう。';}});
-function finish(){active=false;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;}
+const view=createDeckBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());if(field==='attack'&&value!=='machine')progress.pilotAttempted=true;waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:finish});
+function finish(){active=false;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;$('practiceFarewellText').textContent=GUIDE_FAREWELL;$('practiceFarewell').showModal();}
 $('pause').onclick=finish;
+$('practiceRetry').onclick=()=>$('practiceFarewell').close();
 function pick(kind){
  const dlg=el('dialog');dlg.className='br-card-picker';const head=el('div');head.className='br-picker-head';head.append(el('h2',kind==='machine'?'機体を選ぼう':'パイロットを選ぼう'));const close=el('button','閉じる');close.onclick=()=>dlg.close();head.append(close);
  const grid=el('div');grid.className='br-picker-grid';
