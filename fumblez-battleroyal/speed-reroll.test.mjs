@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {createMatch,choose,advanceMatch,publicMatch} from './deck-play.mjs';
-import {practiceLesson} from './deck-guide.mjs';
+import {practiceLesson,GUIDE_WELCOME,GUIDE_FAREWELL} from './deck-guide.mjs';
 import {newBattle,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,beginStanceDuel,resolveSpeedReroll} from './deck-battle.mjs';
 export function fixture(size=2){
  const g=createMatch(Array.from({length:size},(_,i)=>({id:i===0?'me':'p'+i,machine:i===0?'将':'博',pilot:'bull'})),cards,0,()=>.34,{speedReroll:true,instantChoices:true});
@@ -57,4 +57,19 @@ test('lethal initial effect skips speed choice; equal speed skips speed choice',
  assert.notEqual(dead.phase,'speed-reroll');assert.ok(dead.events.some(e=>e.kind==='ko'));
  const equal=combat();equal.players.b.sp=equal.players.a.sp;
  assert.notEqual(beginStanceDuel(equal,'b',[2],[3],cards,{speedReroll:true}).phase,'speed-reroll');
+});
+
+test('untouched speed choice expires as keep and consumes no dice randomness',()=>{
+ const g=fixture();advanceMatch(g,g.window.deadline,()=>.34);const w=g.window,faces=structuredClone(g.battle.pending.faces);
+ assert.equal(w.kind,'speed-reroll');
+ assert.equal(advanceMatch(g,w.deadline-1,()=>{throw Error('early roll')}),false);
+ advanceMatch(g,w.deadline,()=>{throw Error('timeout must not roll dice')});
+ const roll=g.battle.events.find(e=>e.kind==='normal-roll');
+ assert.deepEqual(roll.turnFaces,faces[roll.turn]);assert.deepEqual(roll.targetFaces,faces[roll.target]);
+ assert.ok(!g.battle.events.some(e=>e.kind==='speed-reroll'));
+});
+test('guide explains automatic play before teaching manual play and has farewell',()=>{
+ const p={window:{kind:'opening'},ring:['me','b'],turn:'me'};
+ const opening=practiceLesson(p,null,'me');assert.deepEqual(opening.pages.slice(0,2),GUIDE_WELCOME);
+ assert.match(GUIDE_WELCOME.join(''),/全て自動で進むぞ！/);assert.match(GUIDE_FAREWELL,/自動バトルでCPUと戦ってみよう！さらばだ！/);
 });
