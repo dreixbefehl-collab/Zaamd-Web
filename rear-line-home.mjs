@@ -57,6 +57,12 @@ export function withTrainingNotice(html){
  const script='<script>(()=>{const notice=document.getElementById("homeTrainingNotice"),start=document.getElementById("trStart"),open=document.getElementById("trOpen"),key="zaamd-web.training-guide.seen.v1";if(!notice||!start||!open)return;let opened=false;const sync=()=>{let seen=opened;for(const name of ["localStorage","sessionStorage"])try{const store=window[name];if(store.getItem(key)==="1"||store.getItem("zaamd-web.progress.v1.training")==="1")seen=true;}catch{}notice.hidden=seen;};const remember=()=>{opened=true;for(const name of ["localStorage","sessionStorage"])try{window[name].setItem(key,"1");}catch{}sync();};start.addEventListener("click",remember);notice.addEventListener("click",()=>{open.click();start.click();});window.addEventListener("pageshow",sync);window.addEventListener("storage",sync);sync();})();</script>';
  return html.replace(nav,nav+notice).replace('</head>',style+'</head>').replace('</body>',script+'</body>');
 }
+// Only invoked after the server has authenticated the operator.
+export function withAnalyticsHomeLink(html,origin){
+ const anchor='<p>登録せずに対戦することもできます。</p>';
+ const link='<a id="ownerAnalyticsLink" class="db-btn" href="'+esc(origin+'/rear-analytics')+'" style="border-color:#bca16b;color:#f4dba4">運営用アクセス分析</a>';
+ return html.includes(anchor)&&!html.includes('id="ownerAnalyticsLink"')?html.replace(anchor,link+anchor):html;
+}
 export function rearHomePage(html,requestUrl,soundHtml){
  const url=new URL(requestUrl),origin=url.origin;
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';

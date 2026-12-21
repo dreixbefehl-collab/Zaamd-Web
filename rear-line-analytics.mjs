@@ -56,17 +56,25 @@ export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,
 }
 const ownerKey='rear-line-preview-owner-v1',existingBefore=Date.parse('2026-12-05T00:00:00+09:00');
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
-export async function readAnalytics(storage,session,now=Date.now()){
- if(!session)return null;
- return storage.transaction(async tx=>{
-  const players=await tx.get('players-v2')??[],actor=sessionPlayer(players,session,now,false);
-  if(!actor)return null;
+async function analyticsOwner(tx,session,now){
+ if(!session)return false;
+ const players=await tx.get('players-v2')??[],actor=sessionPlayer(players,session,now,false);
+ if(!actor)return false;
   const pin=await tx.get(ownerKey);
   // Reuse the existing immutable operator pin. If not yet established, use the
   // same unique pre-release owner rule, never a newly registered matching name.
   const candidates=pin===undefined?players.filter(p=>p.name==='Zar1.'&&validId(p.id)&&Number.isSafeInteger(p.createdAt)&&p.createdAt<existingBefore):[];
   const owner=pin===undefined?(candidates.length===1?candidates[0].id:null):pin?.id;
-  if(!validId(owner)||actor.id!==owner)return null;
+  return validId(owner)&&actor.id===owner;
+}
+export async function canReadAnalytics(storage,session,now=Date.now()){
+ if(!session)return false;
+ return storage.transaction(tx=>analyticsOwner(tx,session,now));
+}
+export async function readAnalytics(storage,session,now=Date.now()){
+ if(!session)return null;
+ return storage.transaction(async tx=>{
+  if(!await analyticsOwner(tx,session,now))return null;
   const raw=await tx.get(ANALYTICS_KEY),day=dayOf(now);
   return {day,visitorSince:raw?.visitorSince??null,days:(raw?.days??[]).filter(d=>Number.isInteger(d.day)&&d.day>day-DAYS&&d.day<=day).sort((a,b)=>b.day-a.day)};
  });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {analyticsPage,recordActivity,ANALYTICS_KEY} from './rear-line-analytics.mjs';
+import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 const now=Date.parse('2026-12-21T00:00:00+09:00'),map=new Map(),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v))};
 const day=Math.floor((now+9*3600000)/86400000);
 for(let i=0;i<6;i++)await recordActivity(tx,now+i,'guest',{page:'novel',actorId:'a'.repeat(32)});
@@ -24,6 +25,9 @@ try{
   await page.setContent(analyticsPage({day,days:[],visitorSince:null}));
   assert.match(await page.locator('.card').nth(1).textContent(),/未計測/);
   assert.ok(await fits(),'empty view overflow');
+  await page.setContent(withAnalyticsHomeLink('<html><head><base href="https://static.invalid/"></head><body><p>登録せずに対戦することもできます。</p></body></html>','https://test.invalid'));
+  assert.equal(await page.locator('#ownerAnalyticsLink').getAttribute('href'),'https://test.invalid/rear-analytics');
+  assert.ok(await page.locator('#ownerAnalyticsLink').isVisible());
   await page.close();
  }
  console.log('Analytics mobile overview, ranking, details and empty state passed');

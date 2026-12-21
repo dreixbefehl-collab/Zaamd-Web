@@ -69,7 +69,8 @@ import mission08 from './mission08.html';
 import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
-import {readAnalytics,analyticsPage} from './rear-line-analytics.mjs';
+import {readAnalytics,analyticsPage,canReadAnalytics} from './rear-line-analytics.mjs';
+import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
@@ -211,6 +212,11 @@ export class FriendRoom extends DurableObject {
         if(Number.isFinite(due)&&(old===null||old>due))await this.ctx.storage.setAlarm(Math.max(now+1,due));
         return json(result.body,result.status);
       });
+    }
+    if(request.method==="GET"&&path==="/rear-analytics-access"){
+      if(!rearPublic(this.env))return json({error:"not_found"},404);
+      const allowed=await canReadAnalytics(this.ctx.storage,readSession(request));
+      return new Response(null,{status:allowed?204:403,headers:{"Cache-Control":"no-store"}});
     }
     if(request.method==="GET"&&path==="/rear-analytics"){
       if(!rearPublic(this.env))return json({error:"not_found"},404);
@@ -674,7 +680,19 @@ async function presencePage(request,env,html,headers){
  const enabled=rearPublic(env),page=enabled&&env.REAR_HOME_PREVIEW==='1'?rearHomeBack(html,request.url):html;
  let content=withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled);
  if(arenaEnabled(env)){content=withArenaStartNotice(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace("connect-src 'self';","connect-src 'self' wss: ws:;")}}
- const path=new URL(request.url).pathname;if(['/rear-home','/test','/practice','/arena','/arena-intro'].includes(path)||path.startsWith('/rear-mission/'))content=withScreenSettings(content);
+ const path=new URL(request.url).pathname;
+ if(enabled&&path==='/rear-home'){
+  const session=readSession(request);
+  if(session)try{
+   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+   if((await env.TEST_LIMIT.limit({key:'rear-analytics-link:'+ip})).success){
+    const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+    const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
+    if(access.status===204)content=withAnalyticsHomeLink(content,new URL(request.url).origin);
+   }
+  }catch{}
+ }
+ if(['/rear-home','/test','/practice','/arena','/arena-intro'].includes(path)||path.startsWith('/rear-mission/'))content=withScreenSettings(content);
  const response=new Response(withRefreshGuard(content),{headers});
  if(!enabled||hasAccountCookie(request))return response;
  try{
