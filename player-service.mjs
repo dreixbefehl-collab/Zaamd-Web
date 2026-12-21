@@ -140,15 +140,15 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(result.error)return fail(result.error==='name_taken'?409:400,result.error);
    const p=sessionPlayer(players,result.session,now,false);
    const guestTransfer=transfer?await applyGuestTransfer(tx,p,transfer,now):null;
-   const support=christmasEvent?registrationGift(p,now)+firstGoldenGift(p,now):0;
+   const registeredGift=christmasEvent?registrationGift(p,now):0,goldenReward=christmasEvent?firstGoldenGift(p,now):0,support=registeredGift+goldenReward;
    budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
-   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(guestTransfer?{guestTransfer}:{})}),session:result.session};
+   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{})}),session:result.session};
   }
   if(action==='login'){
    const p=await authenticate(players,input.name,input.password,now);
    if(!p)return fail(401,'invalid_credential');
-   const support=christmasEvent?firstGoldenGift(p,now):0;const token=issueSession(p,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session:token};
+   const goldenReward=christmasEvent?firstGoldenGift(p,now):0,support=goldenReward;const token=issueSession(p,now);await tx.put(KEY,players);
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session:token};
   }
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
@@ -171,9 +171,9 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(arenaExpect){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
-  const support=christmasEvent?firstGoldenGift(p,now):0;
+  const goldenReward=christmasEvent?firstGoldenGift(p,now):0,support=goldenReward;
   sessionPlayer(players,session,now);await tx.put(KEY,players);
-  return {...ok({...(support?{registrationSupport:support}:{}),player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},levelProgress:playerLevelProgress(p),progressOwner:p.id,...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session};
+  return {...ok({...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},levelProgress:playerLevelProgress(p),progressOwner:p.id,...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session};
  });
 }
 
