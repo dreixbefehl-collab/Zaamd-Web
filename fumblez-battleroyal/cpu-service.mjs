@@ -21,7 +21,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
  const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(await tx.get(cpuMemberKey(id))){
-  if(r.match&&r.suspendedAt===null){r.suspendedAt=now;await tx.put(key,r);}
+  if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
  }
  if(r.suspendedAt!==null){
@@ -29,7 +29,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   r.suspendedAt=null;await tx.put(key,r);
  }
  if(mode==='pause'){
-  if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;await tx.put(key,r);}
+  if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;if(!r.match.reward)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return success(view(r,id));
  }
  if(r.pausedAt!=null){
@@ -83,5 +83,5 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
 // At PvP launch, freeze CPU at the same server timestamp, not the next poll.
 export async function suspendCpuForPvp(tx,id,now){
  const key=cpuRunKey(id),r=await tx.get(key);
- if(r?.match&&r.suspendedAt===null){r.suspendedAt=now;await tx.put(key,r);}
+ if(r?.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward)delete r.match.goldenStartedAt;await tx.put(key,r);}
 }
