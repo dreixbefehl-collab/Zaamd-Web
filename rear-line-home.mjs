@@ -63,6 +63,12 @@ export function withAnalyticsHomeLink(html,origin){
  const link='<a id="ownerAnalyticsLink" class="db-btn" href="'+esc(origin+'/rear-analytics')+'" style="border-color:#bca16b;color:#f4dba4">運営用アクセス分析</a>';
  return html.includes(anchor)&&!html.includes('id="ownerAnalyticsLink"')?html.replace(anchor,link+anchor):html;
 }
+export function withGoldenTime(html){
+ const anchor='<section id="rearLineHome" aria-label="REAR LINE">';if(!html.includes(anchor)||html.includes('id="goldenTimeBonus"'))return html;
+ const panel='<section id="goldenTimeBonus" aria-label="GOLDEN TIME" style="box-sizing:border-box;margin:10px 0;padding:12px;border:1px solid #bca16b;border-radius:8px;background:#202632;color:#f4dba4;text-align:center"><strong style="display:block;letter-spacing:.12em">GOLDEN TIME</strong><span style="display:block;font-size:14px;margin:4px 0">毎日 20:00〜23:00（日本時間）　＋5 CHIP</span><small>登録者限定・1日1回</small><p id="goldenTimeStatus" role="status" style="font-size:13px;margin:5px 0 0">時間内にログインしよう。</p></section>';
+ const script='<script>(()=>{const label=document.getElementById("goldenTimeStatus");window.zaamdGoldenTime=data=>{if(!label)return;if(data?.guest===true){label.textContent="PLAYERで登録・ログインしよう。";return;}const g=data?.goldenTime;if(!g)return;label.textContent=g.claimed?"本日の5 CHIP獲得済み！":g.open?"GOLDEN TIME開催中！":"時間内にログインしよう。";};})();</script>';
+ return html.replace(anchor,panel+anchor).replace('</body>',script+'</body>');
+}
 export function rearHomePage(html,requestUrl,soundHtml){
  const url=new URL(requestUrl),origin=url.origin;
  const slot='<section id="rearLineHome" hidden aria-label="REAR LINE">';
@@ -77,5 +83,5 @@ export function rearHomePage(html,requestUrl,soundHtml){
  // Training progress on the old Pages origin remains untouched. This route is
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
- return withTrainingNotice(previewNavigation(withCompactLearning(withCharacterGuide(withHomeMenuGuide(withRearMusic(page,soundHtml))),'training'),origin)).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+ return withGoldenTime(withTrainingNotice(previewNavigation(withCompactLearning(withCharacterGuide(withHomeMenuGuide(withRearMusic(page,soundHtml))),'training'),origin)).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)"));
 }

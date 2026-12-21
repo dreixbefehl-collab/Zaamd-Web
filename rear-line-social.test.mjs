@@ -232,3 +232,23 @@ console.log('Shared registered/anonymous chat, likes, inbox, PvP protection, and
  assert.equal(second.body.messages.length,1);
  assert.ok(map.get('rear-line-chat-v1').messages.every(m=>m.text!=='リアライン開設！！'&&m.text!=='対戦募集中！'));
  assert.equal(map.get('players-v2').find(p=>p.id===a.id).quoteId,a.quoteId);
+
+ // GOLDEN TIME: authoritative JST boundaries, same account across sessions,
+ // existing open page, no guest reward or client-controlled amount.
+ {
+ const {recordVisit,goldenTime}=await import('./rear-line-presence.mjs');
+ const base=Date.parse('2026-12-21T20:00:00+09:00'),p={id:'c'.repeat(32),name:'夜の騎士',createdAt:base-86400000,lastActive:base-86400000,chips:0,sessions:[]};
+ const s1=issueSession(p,base-1000),s2=issueSession(p,base-1000);
+ const db=new Map([['players-v2',[p]]]);const tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v))};let tail=Promise.resolve();const st={get:tx.get,transaction:fn=>{const next=tail.then(()=>fn(tx));tail=next.catch(()=>{});return next;}};
+ const pulse=(session,t)=>rearSocial(st,session,null,{action:'pulse',status:'waiting'},t,true);
+ assert.equal(goldenTime(base-1).open,false);assert.equal(goldenTime(base).open,true);assert.equal(goldenTime(base+3*3600000-1).open,true);assert.equal(goldenTime(base+3*3600000).open,false);
+ assert.equal((await pulse(s1,base-1)).body.goldenTime.awarded,0);
+ const both=await Promise.all([pulse(s1,base),pulse(s2,base)]);
+ assert.equal(both.reduce((sum,r)=>sum+r.body.goldenTime.awarded,0),5);assert.equal(db.get('players-v2')[0].chips,5);
+ assert.equal((await pulse(s1,base+3*3600000)).body.goldenTime.awarded,0);
+ assert.equal((await pulse(s1,base+86400000)).body.goldenTime.awarded,5);assert.equal(db.get('players-v2')[0].chips,10);
+ const guest=(await rearSocial(st,null,null,{action:'join'},base,true)).guestToken;
+ assert.equal((await rearSocial(st,null,guest,{action:'pulse',status:'waiting'},base,true)).body.goldenTime,undefined);
+ assert.equal((await rearSocial(st,s1,null,{action:'pulse',status:'waiting',amount:500},base,true)).status,400);
+ assert.match(previewHome,/id="goldenTimeBonus"/);assert.match(previewHome,/毎日 20:00〜23:00/);
+ }
