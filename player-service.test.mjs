@@ -154,3 +154,10 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
  assert.equal((await recordVisit(storage,null,gt,'waiting',false,false,null,true)).status,401);
  console.log('Christmas registration, first Golden Time, surprise, expiration and idempotency passed');
 }
+
+{
+ const {goldenPlayGift,GOLDEN_PLAY_MAX_MS}=await import('./christmas-rewards.mjs');const p={id:'golden-test',chips:0};const a=Date.parse('2026-12-21T22:59:59+09:00'),b=Date.parse('2026-12-22T19:00:00+09:00');
+ assert.equal(goldenPlayGift(p,'zaamd',a,a+2000),0);assert.equal(goldenPlayGift(p,'fumblez',a+1000,a+2000),0);assert.equal(goldenPlayGift(p,'fumblez',a,a-1),0);assert.equal(goldenPlayGift(p,'fumblez',a,a+GOLDEN_PLAY_MAX_MS+1),0);
+ assert.equal(goldenPlayGift(p,'zaamd',b,b+1000),5);assert.equal(goldenPlayGift(p,'fumblez',a,a+2000),5);assert.equal(goldenPlayGift(p,'zaamd',b,b+2000),0);assert.equal(goldenPlayGift(p,'fumblez',a,a+3000),0);
+ const last=Date.parse('2026-12-31T22:59:59+09:00');assert.equal(goldenPlayGift(p,'fumblez',last,last+7200000),5);assert.equal(p.chips,15);assert.equal(goldenPlayGift({chips:0},'fumblez',a,a+2000),0);
+}
