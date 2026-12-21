@@ -5,7 +5,7 @@ import {pvpRequest} from './pvp-service.mjs';
 import {spectatorRequest} from './spectator-service.mjs';
 import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
-import {profileFields} from '../player-account.mjs';
+import {profileFields,chipFields} from '../player-account.mjs';
 import {goldenTime} from '../christmas-rewards.mjs';
 import {retryPendingPredictions,predictionReadRequest,predictionStakeRequest} from './prediction.mjs';
 // Account-owned earned days survive match cleanup, lost responses, and device changes.
@@ -13,7 +13,7 @@ import {retryPendingPredictions,predictionReadRequest,predictionStakeRequest} fr
 const fumblezGoldenDay=day=>typeof day==='string'&&/^2026-12-\d{2}$/.test(day)&&goldenTime(Date.parse(day+'T19:00:00+09:00'))?.day===day&&goldenTime(Date.parse(day+'T19:00:00+09:00'))?.game==='fumblez';
 const paidDays=p=>[...new Set((Array.isArray(p?.christmasPlayDays2026)?p.christmasPlayDays2026:[]).filter(fumblezGoldenDay))].sort();
 const noticeDays=p=>paidDays(p).filter(day=>!Array.isArray(p?.christmasFumblezNoticeDays2026)||!p.christmasFumblezNoticeDays2026.includes(day));
-const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p)});
+const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p),goldenBalance:chipFields(p).chips});
 export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false}={}){
  let account=actor&&players.find(p=>p.id===actor.id);
  if(!account)return {status:403,body:{error:'forbidden'}};
@@ -47,7 +47,8 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
- const currentAccount=christmasEvent?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):null;
+ const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack';
+ const currentAccount=christmasEvent?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
  const ring=response.body.match?.ring??[];
  const profiles=Object.fromEntries(ring.map((id,i)=>{
   const p=players.find(x=>x.id===id);
