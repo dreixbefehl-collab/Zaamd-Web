@@ -13,6 +13,7 @@ try{
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true});
   await page.setContent(analyticsPage(data));
   assert.match(await page.locator('.card').nth(0).textContent(),/9回/);
+  assert.match(await page.locator('main').textContent(),/運営者本人のログイン中のアクセスは集計対象外/);
   assert.match(await page.locator('.card').nth(1).textContent(),/約2人/);
   assert.match(await page.locator('.rank li').first().textContent(),/NOVEL.*6回/);
   assert.equal(await page.locator('details[open]').count(),0);
