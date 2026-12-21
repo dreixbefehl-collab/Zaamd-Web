@@ -51,7 +51,6 @@ import fumblezTemplate from './fumblez/index.html';
 import {fumblezPage} from './fumblez-page.mjs';
 import {fumblezNews,fumblezLatest,fumblezSound} from './fumblez-release-content.mjs';
 import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled} from './fumblez-home.mjs';
-import {christmasActive,firstGoldenGift} from './christmas-rewards.mjs';
 import {withChristmasSkit} from './christmas-skit.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
@@ -376,7 +375,7 @@ export class FriendRoom extends DurableObject {
         }
         return json(result.body,result.status);
       });
-      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[],this.env.LEVEL_SELECT_ENABLED==='1');
+      const result=await rearSocial(this.ctx.storage,session,rearGuestToken(request),input,now,true,missionWatchEnabled(this.env)?missionWatchTargets(this.ctx):[],this.env.LEVEL_SELECT_ENABLED==='1',this.env.CHRISTMAS_EVENT_ENABLED==='1');
       if((cpuArenaEnabled(this.env)||fumblezEnabled(this.env))&&session&&input.action==='pulse'&&result.status===200){try{await this.ctx.blockConcurrencyWhile(()=>this.maybeStartArenaBroadcast(Date.now()))}catch(e){console.warn('arena cpu schedule failed',String(e))}}
       const response=json({...result.body,...(input.action==='pulse'&&result.status===200?{pollMs:gate.pollMs}:{})},result.status);
       if(result.guestToken)response.headers.set("Set-Cookie",rearGuestHeader(result.guestToken));
@@ -384,11 +383,11 @@ export class FriendRoom extends DurableObject {
     }
     if(request.method==="POST"&&path==="/rear-presence"){
       const {status}=await request.json(),session=readSession(request);
-      const result=await recordVisit(this.ctx.storage,session,Date.now(),status);
+      const result=await recordVisit(this.ctx.storage,session,Date.now(),status,false,false,null,this.env.CHRISTMAS_EVENT_ENABLED==='1');
       const roster=result.status===200&&status==='waiting'?await previewRoster(this.ctx.storage,session):null;
       const chat=roster===null?null:await previewChat(this.ctx.storage,session,{action:'read'});
       const likes=result.status===200&&status!=='pvp'?await previewLikes(this.ctx.storage,session,{action:'read'}):null;
-      return json({ok:result.status===200,...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{}),...(likes?.status===200?{likes:likes.body}: {})},result.status);
+      return json({ok:result.status===200,...(result.goldenReward?{goldenReward:result.goldenReward}:{}),...(roster===null?{}:{roster}),...(chat?.status===200?{chat:chat.body}:{}),...(likes?.status===200?{likes:likes.body}: {})},result.status);
     }
     if(request.method==="POST"&&path==="/rear-favorites"){
       const session=readSession(request),input=await request.json(),result=await previewFavorites(this.ctx.storage,session,input);
