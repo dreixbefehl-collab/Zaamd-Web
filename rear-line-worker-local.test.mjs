@@ -29,6 +29,7 @@ try{
  assert.equal((await post('/rear-presence',{status:'waiting'},'__Host-zaamd-player=bad')).status,401);
  const joinGuest=async()=>{const res=await fetch(base+'/rear-line');assert.equal(res.status,200,await res.clone().text());const cookie=res.headers.get('set-cookie');assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Strict/);const html=await res.text();assert.match(html,/名無しの騎士として参加中/);return cookie.split(';')[0]};
  // Direct visitors can participate without visiting REAR LINE first.
+ const probe=await fetch(base+'/test?online=1',{headers:{'X-Zaamd-Static-Check':'1'}});assert.equal(probe.status,200);assert.equal(probe.headers.get('set-cookie'),null,'static release probe creates no guest credential');
  const direct=await fetch(base+'/test?online=1');
  assert.equal(direct.status,200);
  const directCookie=direct.headers.get('set-cookie');
@@ -235,6 +236,7 @@ try{
  // preparation, a completed result, and a single CHIP receipt.
  const memberAcc=await good(post('/account-api/register',{name:'対戦検証騎士',password:'local test only 123',agreed:true}));
  const memberCookie=memberAcc.cookie.split(';')[0],guestCookie=await joinGuest(),outsider=await joinGuest();
+ await good(post('/rear-presence',{status:'waiting'},guestCookie));
  const memberRoster=(await good(post('/rear-presence',{status:'waiting'},memberCookie))).body.roster;
  const memberRow=memberRoster.find(x=>x.name==='対戦検証騎士');
  assert.ok(memberRow);

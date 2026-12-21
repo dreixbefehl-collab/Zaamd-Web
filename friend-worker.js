@@ -694,7 +694,8 @@ async function presencePage(request,env,html,headers){
  }
  if(['/rear-home','/test','/practice','/arena','/arena-intro'].includes(path)||path.startsWith('/rear-mission/'))content=withScreenSettings(content);
  const response=new Response(withRefreshGuard(content),{headers});
- if(!enabled||hasAccountCookie(request))return response;
+ // Static release probes opt out of even provisional guest credentials. This header grants no access.
+ if(!enabled||hasAccountCookie(request)||request.headers.get('X-Zaamd-Static-Check')==='1')return response;
  try{
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   if(!(await env.TEST_LIMIT.limit({key:'rear-page:'+ip})).success)return response;
