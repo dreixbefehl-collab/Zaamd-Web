@@ -65,3 +65,5 @@ jobs:
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
       - name: Novel reader presence browser regression
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-novel-browser.mjs
+      - name: Analytics mobile layout regression
+        run: CHROME_BIN="$(command -v google-chrome)" node rear-line-analytics-browser.mjs
