@@ -38,7 +38,7 @@ try{
   }finally{await p.close()}
  }
  // Transparent characters retain the original large presentation; nothing extends outside the stage.
- for(const viewport of [{width:320,height:568},{width:360,height:640},{width:384,height:640},{width:853,height:384}]){
+ for(const viewport of [{width:320,height:568},{width:360,height:640},{width:384,height:640},{width:384,height:711},{width:853,height:384}]){
   const p=await browser.newPage({viewport});try{
    await p.route('**/*',r=>r.abort());await p.setContent(withChristmasSkit('<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>','news',{active:true}));
    await p.evaluate(()=>document.querySelector('#christmasSkit').showModal());
@@ -46,6 +46,14 @@ try{
     await p.locator('#christmasCardName').evaluate((el,label)=>el.textContent=label,label);
     const m=await p.evaluate(()=>{const a=document.querySelector('#christmasPortraitArea').getBoundingClientRect(),i=document.querySelector('#christmasPortrait').getBoundingClientRect();return {area:a.width,w:i.width,h:i.height,inside:i.top>=a.top-1&&i.bottom<=a.bottom+1}});
     assert.ok(m.w>=m.area*.95&&m.w<=m.area&&m.inside,JSON.stringify({viewport,label,m}));
+    for(const copy of ['おい、なんとか言ったらどうなんだ。','アイコンや背景画像以外にも使えるチップなので、他にも欲しいものがあれば使ってみてもいいかもしれませんよ！フフフ！']){
+     await p.locator('#christmasSpeaker').evaluate(el=>el.textContent='オース');
+     await p.locator('#christmasText').evaluate((el,copy)=>el.textContent=copy,copy);
+     const layout=await p.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),stage=rect('christmasStage'),speech=rect('christmasSpeech'),speaker=rect('christmasSpeaker'),nav=rect('christmasNav'),portrait=rect('christmasPortraitArea'),prev=rect('christmasPrev'),next=rect('christmasNext');return {bottom:stage.bottom-speech.bottom,height:stage.height,top:(speech.top-stage.top)/stage.height,inside:speech.top>=stage.top&&speech.bottom<=stage.bottom&&nav.bottom<=speech.bottom&&prev.left>=speech.left&&next.right<=speech.right&&speaker.top>=stage.top,portraitHeight:portrait.height}});
+     assert.ok(layout.inside&&layout.portraitHeight>0,JSON.stringify({viewport,copy,layout}));
+     if(viewport.height>480&&viewport.height>viewport.width)assert.ok(Math.abs(layout.bottom-layout.height*.085)<1.5,JSON.stringify({viewport,layout}));
+     if(viewport.width===384&&viewport.height===711&&copy.startsWith('おい'))assert.ok(layout.top>=.68&&layout.top<=.76,JSON.stringify({viewport,layout}));
+    }
    }
   }finally{await p.close()}
  }

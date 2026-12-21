@@ -1,7 +1,7 @@
 name: Christmas display and audio regression
 on:
   push:
-    branches: [fix/christmas-display-audio]
+    branches: [fix/christmas-display-audio, fix/christmas-speech-position]
 permissions:
   contents: read
 jobs:
