@@ -219,3 +219,10 @@ test('three-win duel and two-step SP recovery, including SP-turn kills and respa
  let m=fight(make(3),'sp');assert.equal(m.players.a.spRecovery,1);m=fight(m,'attack','b');assert.equal(m.players.a.spRecovery,0);assert.equal(m.scores.a,0);
  let legacy=make();delete legacy.rulesVersion;legacy=fight(legacy,'sp');assert.equal(legacy.winner,'a');
 });
+
+test('banished main cannot recover SP even after further machine defeats',()=>{
+ const E=engine;let s=E.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'将',pilot:'bull'}],cards,()=>.9999);
+ s=E.drawTurn(s,cards);s=E.chooseOpponent(s,cards,'b');s.players.a.deck.subs=[{key:'test-bull',pilot:'bull'}];s.players.a.spUsed=true;s.players.a.spRecovery=1;
+ s=E.removeTargetPilot(s,cards,'a','test-bull');assert.equal(s.players.a.deck.main,null);s=E.chooseAttackTarget(s);assert.throws(()=>E.declareStance(s,'a','sp'));
+ s=E.declareStance(s,'a','attack');s=E.declareStance(s,'b','attack');s.players.a.hp=50;s=E.beginStanceDuel(s,'b',[2],[2,3],cards);assert.equal(s.players.a.deck.main,null);assert.ok(!s.events.some(e=>e.kind==='sp-recovery'&&e.id==='a'));assert.throws(()=>E.declareStance(s,'a','sp'));
+});
