@@ -122,3 +122,23 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
  assert.deepEqual(backing.get(predictionKey('br-delete')).deletedAccounts,[id]);
  assert.equal(backing.get('players-v2').length,0);
 }
+
+{
+ const {grantExistingRegistrationSupport}=await import('./player-service.mjs');
+ const at=Date.parse('2026-12-21T15:00:00+09:00'),opts={registrationSupport:true},data={name:'応援試験',password:'test password support',agreed:true};
+ backing.clear();
+ const existing=await accountRequest(storage,'register',data,at);
+ assert.equal(existing.body.player.chips,0);
+ assert.equal(await grantExistingRegistrationSupport(storage,at),1);
+ assert.equal(await grantExistingRegistrationSupport(storage,at),0);
+ assert.equal((await accountRequest(storage,'profile',{},at,existing.session,opts)).body.player.chips,15);
+ const newAccount=await accountRequest(storage,'register',{...data,name:'新規応援'},at,null,opts);
+ assert.equal(newAccount.body.registrationSupport,15);assert.equal(newAccount.body.player.chips,15);
+ assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight'},at,newAccount.session,opts)).body.player.chips,0);
+ assert.equal((await accountRequest(storage,'login',{...data,name:'新規応援'},at,null,opts)).body.player.chips,0);
+ assert.equal(await grantExistingRegistrationSupport(storage,at),0);
+ assert.equal((await accountRequest(storage,'ranking',{},at)).body.monthlyTop.length,0);
+ assert.equal((await accountRequest(storage,'profile',{},at,null,opts)).status,401);
+ const {withRegistrationSupportNotice}=await import('./rear-line-home.mjs');
+ assert.match(withRegistrationSupportNotice('<h2>新規登録</h2>','/player'),/15 CHIP/);
+}

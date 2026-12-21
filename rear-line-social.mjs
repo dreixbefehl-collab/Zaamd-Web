@@ -33,13 +33,13 @@ export async function rearSocial(storage,session,guestToken,input,now=Date.now()
  }
  if(input.action==='pulse'){
   if(Object.keys(input).some(k=>!['action','status','rosterTag','chatTag','pageView'].includes(k))||Object.hasOwn(input,'pageView')&&!validPageView(input.pageView)||!validVisitStatus(input.status)||['rosterTag','chatTag'].some(k=>Object.hasOwn(input,k)&&!validTag(input[k])))return fail(400,'invalid_input');
-  const r=session?await recordVisit(storage,session,now,input.status,['away','waiting'].includes(input.status),levelSelect,input.pageView,true):await touchGuest(storage,guestToken,input.status,now,input.pageView);
+  const r=session?await recordVisit(storage,session,now,input.status,['away','waiting'].includes(input.status),levelSelect,input.pageView):await touchGuest(storage,guestToken,input.status,now,input.pageView);
   if(r.status!==200)return fail(r.status,'presence_unavailable');
   const likes=input.status==='pvp'?null:await previewLikes(storage,session,{action:'read'},now,access);
   const roster=input.status==='waiting'?await previewRoster(storage,session,now,access):null;
   const chat=roster===null?null:await previewChat(storage,session,{action:'read'},now,access);
   const challenges=roster===null?null:await challengeInbox(storage,session,guestToken,now);
-  return {status:200,body:{guest:!session,...(r.missionRewards?{missionRewards:r.missionRewards}:{}),...(r.goldenTime?{goldenTime:r.goldenTime}:{}),...(challenges===null?{}:{challenges}),...(roster===null?{}:await delta('roster',roster,input.rosterTag)),...(chat?.status===200?await delta('chat',chat.body,input.chatTag):{}),...(likes?.status===200?{likes:likes.body}:{})}};
+  return {status:200,body:{guest:!session,...(r.missionRewards?{missionRewards:r.missionRewards}:{}),...(challenges===null?{}:{challenges}),...(roster===null?{}:await delta('roster',roster,input.rosterTag)),...(chat?.status===200?await delta('chat',chat.body,input.chatTag):{}),...(likes?.status===200?{likes:likes.body}:{})}};
  }
  if(input.action==='roster'){
   if(Object.keys(input).length!==1)return fail(400,'invalid_input');

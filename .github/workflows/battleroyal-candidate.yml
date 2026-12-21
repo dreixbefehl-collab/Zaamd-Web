@@ -31,6 +31,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8 playwright-core@1.56.1
       - name: Validate production-shaped bundle without deployment
         run: |
+          node player-service.test.mjs
           node rear-line-release-config.test.mjs
           node rear-line-guests.test.mjs
           node rear-line-challenge.test.mjs

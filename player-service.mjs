@@ -13,6 +13,10 @@ const MISSION_BUDGET='mission-reward-budget-v1';
 export const MAX_PLAYERS=200, DAILY_REGISTRATIONS=30, DAILY_ACCOUNT_REQUESTS=500, DAILY_CPU_REQUESTS=500;
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const KEY='players-v2',BUDGET='account-budget-v2',RANK_BUDGET='ranking-budget-v2',CPU_BUDGET='cpu-reward-budget-v1';
+// A one-time gift, not a competitive monthly earning. Persist the marker and balance together.
+export const REGISTRATION_SUPPORT_CHIPS=15;
+export function grantRegistrationSupport(p){if(p.registrationSupportV1===true)return 0;const balance=chipFields(p).chips;if(balance>Number.MAX_SAFE_INTEGER-REGISTRATION_SUPPORT_CHIPS)return 0;p.chips=balance+REGISTRATION_SUPPORT_CHIPS;p.registrationSupportV1=true;return REGISTRATION_SUPPORT_CHIPS;}
+export async function grantExistingRegistrationSupport(storage,now=Date.now()){return storage.transaction(async tx=>{const players=await tx.get(KEY)??[];let granted=0;for(const p of players)if(now-p.lastActive<180*86400000&&grantRegistrationSupport(p))granted++;if(granted)await tx.put(KEY,players);return granted;});}
 // Intended for an internal alarm only. Never expose this function as a public action.
 export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={}){
  return storage.transaction(async tx=>{
@@ -23,7 +27,7 @@ export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={
 }
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
-export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{lightCpu=false,levelSelect=false,arenaExpect=false,guestToken=null}={}){
+export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{lightCpu=false,levelSelect=false,arenaExpect=false,guestToken=null,registrationSupport=false}={}){
  if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClear','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
@@ -133,14 +137,15 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(result.error)return fail(result.error==='name_taken'?409:400,result.error);
    const p=sessionPlayer(players,result.session,now,false);
    const guestTransfer=transfer?await applyGuestTransfer(tx,p,transfer,now):null;
+   const support=registrationSupport?grantRegistrationSupport(p):0;
    budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
-   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,expect:expectBalance(p)},...(guestTransfer?{guestTransfer}:{})}),session:result.session};
+   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(guestTransfer?{guestTransfer}:{})}),session:result.session};
   }
   if(action==='login'){
    const p=await authenticate(players,input.name,input.password,now);
    if(!p)return fail(401,'invalid_credential');
-   const token=issueSession(p,now);await tx.put(KEY,players);
-   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session:token};
+   const support=registrationSupport?grantRegistrationSupport(p):0;const token=issueSession(p,now);await tx.put(KEY,players);
+   return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session:token};
   }
   const p=sessionPlayer(players,session,now,false);
   if(action==='logout'){if(p){revokeSession(p,session);await tx.put(KEY,players)}return {...ok({done:true}),clearSession:true}}
@@ -163,8 +168,9 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(arenaExpect){await markDeletedExpectAccount(tx,p.id);await deleteArenaEntries(tx,p.id)}
    await tx.put(KEY,players.filter(x=>x.id!==p.id));return {...ok({deleted:true}),clearSession:true};
   }
+  const support=registrationSupport?grantRegistrationSupport(p):0;
   sessionPlayer(players,session,now);await tx.put(KEY,players);
-  return {...ok({player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},levelProgress:playerLevelProgress(p),progressOwner:p.id,...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session};
+  return {...ok({...(support?{registrationSupport:support}:{}),player:{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)},levelProgress:playerLevelProgress(p),progressOwner:p.id,...(p.guestTransfer?{guestTransfer:transferReceipt(p)}:{})}),session};
  });
 }
 
