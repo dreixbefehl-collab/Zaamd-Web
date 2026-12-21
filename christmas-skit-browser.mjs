@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {withGoldenDayNotice} from './rear-line-home.mjs';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {CHRISTMAS_LINES,christmasActive,withChristmasSkit} from './christmas-skit.mjs';
@@ -8,6 +9,9 @@ assert.equal(CHRISTMAS_LINES[10][2],'bull-cake.png');
 assert.deepEqual(CHRISTMAS_LINES.filter(x=>x[2].startsWith('card:')).map(x=>x[3]),['青色ブル','橙色アーキン','赤色皇帝']);
 assert.equal(christmasActive(Date.parse('2026-12-31T23:59:59+09:00')),true);
 assert.equal(christmasActive(Date.parse('2027-01-01T00:00:00+09:00')),false);
+const bannerFixture='<html><head></head><body><header><h1>HOME</h1></header></body></html>';
+for(const [day,name] of [[21,'ファンブルズ'],[22,'ツァームド']]){const html=withGoldenDayNotice(bannerFixture,Date.parse('2026-12-'+day+'T12:00:00+09:00'));assert.ok(html.includes('<header><button id="goldenDayNotice"'));assert.ok(html.includes(name+'の日！'));assert.ok(html.includes(name+'をワンプレイすると5チップ貰える！君もプレイしよう！'));}
+assert.equal(withGoldenDayNotice(bannerFixture,Date.parse('2027-01-01T00:00:00+09:00')),bannerFixture);
 const home=withChristmasSkit(await readFile('index.html','utf8'),'home',{active:true});
 assert.match(home,/id="latestNews"[^>]*data-christmas-open/);
 assert.doesNotMatch(await readFile('friend-worker.js','utf8'),/withRegistrationSupportNotice/,'No pre-skit registration gift banner on any Worker page');
