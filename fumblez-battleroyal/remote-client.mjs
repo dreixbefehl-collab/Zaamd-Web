@@ -34,3 +34,16 @@ export function createRemoteBattle({fetcher=fetch,endpoint='/battleroyal-api',cl
 }
 
 export function validRemoteChoice(options,field,value){if(!Array.isArray(options))return false;if(field==='subs')return value===null||(Array.isArray(value)&&value.length===2&&new Set(value).size===2&&value.every(k=>options.includes(k)));return options.includes(value);}
+
+ // Consume only authoritative receipts, independently of the currently visible board.
+ // Keep pending receipts until the existing Golden Time UI confirms display.
+export function createGoldenNoticeQueue({storage=null,deliver=()=>false}={}){
+ const seen=new Set(),pending=new Set();
+ function flush(){for(const key of pending){if(!deliver())break;pending.delete(key);seen.add(key);try{storage?.setItem(key,'1')}catch{}}}
+ function accept(s){const matchId=s?.action==='cpu'&&s.last?.goldenReward===5?s.last.id:s?.action==='pvp'&&s.finished&&s.goldenReward===5?s.id:null;
+  if(!matchId||!s.self)return;const key='zaamd.golden.notice:'+s.self+':'+matchId;
+  if(seen.has(key))return;try{if(storage?.getItem(key)==='1'){seen.add(key);return}}catch{}
+  pending.add(key);flush();
+ }
+ return {accept,flush};
+}

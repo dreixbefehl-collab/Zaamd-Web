@@ -28,3 +28,15 @@ test('private prediction lookup does not replace current spectator battle snapsh
  const previous=client.snapshot(),result=await client.request('prediction',{mode:'read',id:'broadcast'});
  assert.equal(result.body.receipt.outcome,'CORRECT');assert.equal(client.snapshot(),previous);assert.equal(seen.length,1);
 });
+
+test('Golden receipt is queued until display, survives a next match and denied storage; no duplicate display',async()=>{
+ const {createGoldenNoticeQueue}=await import('./remote-client.mjs');let ready=false,shown=0;const storage={getItem(){throw Error('denied')},setItem(){throw Error('denied')}};
+ const q=createGoldenNoticeQueue({storage,deliver:()=>{if(!ready)return false;shown++;return true}});
+ const old={action:'cpu',self:'a',matchId:'next',last:{id:'previous',goldenReward:5},match:{window:{id:1}}};
+ q.accept(old);assert.equal(shown,0);ready=true;q.flush();q.accept(old);assert.equal(shown,1);
+ q.accept({action:'cpu',self:'a',last:{id:'none',chips:5}});q.accept({action:'pvp',self:'a',id:'p',finished:false,goldenReward:5});assert.equal(shown,1);
+ q.accept({action:'pvp',self:'a',id:'p',finished:true,goldenReward:5});assert.equal(shown,2);
+ const values=new Map(),s={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ createGoldenNoticeQueue({storage:s,deliver:()=>{shown++;return true}}).accept(old);
+ createGoldenNoticeQueue({storage:s,deliver:()=>{shown++;return true}}).accept(old);assert.equal(shown,3);
+});

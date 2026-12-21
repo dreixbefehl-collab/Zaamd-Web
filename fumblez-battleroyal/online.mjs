@@ -1,7 +1,7 @@
 import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker} from './card-picker.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
-import {createRemoteBattle} from './remote-client.mjs';
+import {createRemoteBattle,createGoldenNoticeQueue} from './remote-client.mjs';
 import {createBattleView} from './battle-view.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
 import {mountDeckEditor,pilotDetails} from './deck-editor.mjs';
@@ -45,8 +45,12 @@ let deckReady=false;
 let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false,pauseRequested=false;
 const errors={connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
 function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
-const cpu=createRemoteBattle({onState:s=>{cpuState=s;},onError:error});
-const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onError:error});
+let noticeStorage=null;try{noticeStorage=sessionStorage}catch{}
+const goldenNotice=createGoldenNoticeQueue({storage:noticeStorage,deliver:()=>{if(document.hidden||!window.zaamdRearNoticeReady||document.querySelector('.rear-golden-notice'))return false;window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));return !!document.querySelector('.rear-golden-notice');}});
+window.addEventListener('zaamd-golden-notice-closed',()=>goldenNotice.flush());
+document.addEventListener('visibilitychange',()=>goldenNotice.flush());
+const cpu=createRemoteBattle({onState:s=>{cpuState=s;goldenNotice.accept(s);},onError:error});
+const pvp=createRemoteBattle({onState:s=>{pvpState=s;goldenNotice.accept(s);},onError:error});
 const deckEditor=mountDeckEditor({cards,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
 function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove();}
@@ -147,7 +151,7 @@ function render(){
  }
  if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
  if(retryAt>clock())$('clock').textContent='通信確認';
- if(!s.match.window&&((activeMode==='cpu'&&s.last?.goldenReward===5&&s.last.id===s.matchId)||(activeMode==='pvp'&&s.finished&&s.goldenReward===5))){const key='zaamd.golden.notice:'+s.self+':'+(s.matchId??s.id);try{if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));}}catch{}}
+
  if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won?' ＋'+s.last.chips+' CHIP':'');
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
@@ -261,7 +265,7 @@ await perform(async()=>{
 // Deadline-driven reads rather than frame-rate network polling. Selection writes
 // take priority; the UI clock and animations run locally from server time.
 setInterval(()=>{
- render();if(!ready||!authenticated||working||document.hidden||clock()<retryAt)return;
+ goldenNotice.flush();render();if(!ready||!authenticated||working||document.hidden||clock()<retryAt)return;
  if(pauseRequested){drainPause();return;}
  if(queuedChoice?.length){const q=queuedChoice.shift();if(!menu&&q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
  const s=current(),w=s?.match?.window;
