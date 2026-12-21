@@ -42,7 +42,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
  if(input.action==='shop'){
   const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
-  return response.status===200&&christmasEvent?{...response,body:{...response.body,...noticeView(actor)}}:response;
+  return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
  const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
