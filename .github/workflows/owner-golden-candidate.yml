@@ -1,0 +1,16 @@
+name: Owner Golden Time recovery candidate
+on:
+  push:
+    branches: [fix/owner-golden-dec21]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check friend-worker.js && node --check rear-line-analytics.mjs
+      - run: node rear-line-analytics.test.mjs && node player-service.test.mjs
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node rear-line-golden-owner-browser.mjs
