@@ -59,7 +59,7 @@ const CSS=`<style>
 #christmasStatus{margin:0;color:#ffe1a5;font-size:13px;text-align:center}#christmasStatus:empty{display:none}
 #christmasReward{position:absolute;inset:0;z-index:3;background:#1c0d17df;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;color:#ffe6a2;padding:18px}
 #christmasReward[hidden]{display:none!important}#christmasReward strong{font-size:clamp(32px,11vw,70px);text-shadow:0 0 22px #ecba66}
-.christmas-spark{position:absolute;top:-22px;color:#ffe6a0;text-shadow:0 0 10px #fff;pointer-events:none;animation:christmasFall 3s linear forwards;font-size:22px;z-index:5}@keyframes christmasFall{to{transform:translateY(110vh) rotate(200deg);opacity:0}}
+.christmas-spark{position:fixed;top:-22px;color:#ffe6a0;text-shadow:0 0 10px #fff;pointer-events:none;animation:christmasFall 3s linear forwards;font-size:22px;z-index:5}@keyframes christmasFall{to{transform:translateY(110vh) rotate(200deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.christmas-spark{display:none}}
 @media(max-height:480px){#christmasText{min-height:0;max-height:25dvh;font-size:15px}#christmasSkit button{min-height:38px}#christmasSpeech{padding-top:15px}}
 </style>`;
