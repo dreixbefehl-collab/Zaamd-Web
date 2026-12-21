@@ -78,7 +78,7 @@ export function withChristmasSkit(html,mode,{now=Date.now(),active=christmasActi
  function syncArchive(){if(eventEnded()){active=false;if(lines.length===28)lines.push(['','クリスマスは終了しました。','bull-santa.png']);return true}return false}
  syncArchive();
  const tracks=["Bull's Silent Christmas.mp3","Bull's Silent Christmas2.mp3"].map(x=>root+'christmas/'+encodeURIComponent(x));
- const doneKey='zaamd-web.christmas-2026.watched',accountDoneKey=()=>doneKey+'.account.'+account;
+ const doneKey='zaamd-web.christmas-2026.watched.transparent-v2',accountDoneKey=()=>doneKey+'.account.'+account;
  let i=0,track=0,notified=false,account=null,authKnown=false,authBusy=false,finishing=false,epoch=0,pending=false,hidden=false,wasPlaying=false,introTimer=0,introGeneration=0,finishGeneration=0;
  const read=k=>{try{return localStorage.getItem(k)==='1'}catch{return false}},write=k=>{try{localStorage.setItem(k,'1')}catch{}};
  async function api(action){return fetch(new URL('/account-api/'+action,location.origin),{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:'{}',signal:AbortSignal.timeout(5000)})}
