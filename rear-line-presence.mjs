@@ -16,14 +16,14 @@ export async function recordVisit(storage,session,now=Date.now(),status='away',i
   const result={status:200,...(includeMissionRewards?{missionRewards:Object.fromEntries(Object.entries(MISSION_WIN_CHIPS).filter(([,base])=>base>0).map(([id,base])=>[id,levelSelect?(missionClearedLevels(actor,id)>=5?0:base*(missionClearedLevels(actor,id)+1)):base*missionGrowthLevel(actor,id)]))}:{})};
   let state=await tx.get(VISIT_KEY)??{day:-1,writes:0,visits:{}};
   const prev=readVisit(state.visits[actor.id]);
-  if(Number.isSafeInteger(prev?.at)&&now-prev.at<(prev.status===status?MIN_VISIT_MS:5000)){if(page)await recordActivity(tx,now,'member',{page});return result;}
+  if(Number.isSafeInteger(prev?.at)&&now-prev.at<(prev.status===status?MIN_VISIT_MS:5000)){if(page)await recordActivity(tx,now,'member',{page,actorId:actor.id});return result;}
   const day=Math.floor(now/86400000);
   if(state.day!==day){state.day=day;state.writes=0;}
   if(state.writes>=MAX_DAILY_VISITS)return {status:429};
   const liveIds=new Set(players.filter(p=>now-p.lastActive<DELETE_MS).map(p=>p.id));
   for(const id of Object.keys(state.visits))if(!liveIds.has(id))delete state.visits[id];
   const resumed=onlineSince(prev,now)===null;
-  if(resumed||prev.status!==status||page)await recordActivity(tx,now,'member',{start:resumed,from:resumed?null:prev.status,to:status,page});
+  if(resumed||prev.status!==status||page)await recordActivity(tx,now,'member',{start:resumed,from:resumed?null:prev.status,to:status,page,actorId:actor.id});
   state.visits[actor.id]={at:now,status,since:onlineSince(prev,now)??now};state.writes++;
   await tx.put(VISIT_KEY,state);
   return result;
