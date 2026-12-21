@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {issueSession} from './player-account.mjs';
-import {recordActivity,readAnalytics,analyticsPage,ANALYTICS_KEY,DAILY_LIMIT,pageCategory,validPageView,estimateVisitors,canReadAnalytics} from './rear-line-analytics.mjs';
+import {recordActivity,readAnalytics,analyticsPage,ANALYTICS_KEY,DAILY_LIMIT,pageCategory,validPageView,estimateVisitors,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage} from './rear-line-analytics.mjs';
 import {recordVisit} from './rear-line-presence.mjs';
 import {withAnalyticsHomeLink,rearHomePage} from './rear-line-home.mjs';
 import {readFileSync} from 'node:fs';
@@ -100,3 +100,25 @@ let report=await readAnalytics(migrated,own,now);assert.deepEqual(report.days,[]
 const pending=await joinGuest(migrated,null,now);assert.deepEqual(migratedMap.get(ANALYTICS_KEY).days,[old]);
 await touchGuest(migrated,pending.token,'waiting',now,'home');
 report=await readAnalytics(migrated,own,now);assert.equal(report.days[0].guest.starts,1);assert.equal(report.days[0].guest.pageViews,1);assert.deepEqual(report.prePresenceDays,[old]);assert.match(analyticsPage(report),/活動確認修正前の参考値/);
+
+{
+ const time=Date.parse('2026-12-21T23:10:00+09:00'),p={...owner,chips:20,christmasPlayDays2026:['2026-12-19'],christmasWatchedGift2026:true},q={...other,chips:100};
+ const data=new Map([['players-v2',[p,q]],['rear-line-preview-owner-v1',{id:p.id}]]),t={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))},s={transaction:fn=>fn(t)};
+ assert.equal(await ownerGoldenDec21(s,null,true,time),null);
+ assert.equal(await ownerGoldenDec21(s,member,true,time),null);
+ assert.equal(await ownerGoldenDec21(s,own,true,now),null);
+ assert.deepEqual(await ownerGoldenDec21(s,own,false,time),{paid:false,credited:false});
+ assert.equal(data.get('players-v2')[0].chips,20);
+ assert.deepEqual(await ownerGoldenDec21(s,own,true,time),{paid:true,credited:true});
+ assert.deepEqual(await ownerGoldenDec21(s,own,true,time),{paid:true,credited:false});
+ assert.deepEqual(await ownerGoldenDec21(s,own,false,time),{paid:true,credited:false});
+ assert.equal(data.get('players-v2')[0].chips,25);
+ assert.deepEqual(data.get('players-v2')[0].christmasPlayDays2026,['2026-12-19','2026-12-21']);
+ assert.equal(data.get('players-v2')[0].christmasWatchedGift2026,true);
+ assert.deepEqual(data.get('players-v2')[1],q);
+ assert.match(ownerGoldenPage(true),/獲得演出を再表示/);
+ assert.match(ownerGoldenPage(false),/5 CHIPを受け取る/);
+ const {goldenPlayGift}=await import('./christmas-rewards.mjs');
+ assert.equal(goldenPlayGift(data.get('players-v2')[0],'fumblez',time-3600000,time),0);
+ console.log('Owner-only Dec 21 receipt and idempotent recovery passed');
+}

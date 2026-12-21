@@ -1,5 +1,5 @@
 // Aggregate only. Reuse authenticated presence transitions; never store a visitor identifier here.
-import {sessionPlayer} from './player-account.mjs';
+import {sessionPlayer,chipFields} from './player-account.mjs';
 export const ANALYTICS_KEY='rear-line-analytics-v1',DAYS=30,DAILY_LIMIT=1500;
 const dayMs=86400000,jst=9*3600000;
 const dayOf=now=>Math.floor((now+jst)/dayMs);
@@ -79,6 +79,29 @@ async function analyticsOwner(tx,session,now){
  const players=await tx.get('players-v2')??[],actor=sessionPlayer(players,session,now,false);
  return !!actor&&actor.id===await analyticsOwnerId(tx,players);
 }
+
+const ownerGoldenDay='2026-12-21',ownerGoldenAfter=Date.parse('2026-12-21T23:00:00+09:00');
+// Owner-requested one-day compensation for the reported completed Fumblez match.
+// A receipt already recorded by ordinary settlement always wins; never replay a credit.
+export async function ownerGoldenDec21(storage,session,claim=false,now=Date.now()){
+ if(!session||now<ownerGoldenAfter||now>=Date.parse('2027-01-01T00:00:00+09:00'))return null;
+ return storage.transaction(async tx=>{
+  const players=await tx.get('players-v2')??[],p=sessionPlayer(players,session,now,false);
+  if(!p||p.id!==await analyticsOwnerId(tx,players))return null;
+  const days=Array.isArray(p.christmasPlayDays2026)?p.christmasPlayDays2026:[];
+  if(days.includes(ownerGoldenDay))return {paid:true,credited:false};
+  if(!claim)return {paid:false,credited:false};
+  const chips=chipFields(p).chips;
+  if(!Number.isSafeInteger(chips+5))return {paid:false,credited:false};
+  p.chips=chips+5;p.christmasPlayDays2026=[...days,ownerGoldenDay];
+  await tx.put('players-v2',players);
+  return {paid:true,credited:true};
+ });
+}
+export function ownerGoldenPage(paid){
+ return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>12月21日 GOLDEN TIME</title><style>body{box-sizing:border-box;margin:0;padding:24px 16px;background:#161a24;color:#fff3ce;font:16px/1.6 system-ui,sans-serif}main{max-width:420px;margin:auto}button,a{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:10px;margin:12px 0;border:1px solid #e6c675;border-radius:8px;background:#322b1d;color:#ffe5a0;text-align:center;font:inherit}button:disabled{opacity:.6}</style></head><body><main><h1>12月21日 GOLDEN TIME</h1><p>ファンブルズのプレイ報酬（5 CHIP）</p><p id="status">'+(paid?'受領済み：残高は変わらない。':'未受領：12月21日の報酬を受け取ろう。')+'</p><button id="check" type="button">'+(paid?'獲得演出を再表示':'5 CHIPを受け取る')+'</button><a href="/rear-home">トップへ戻る</a></main><script>(()=>{const b=document.getElementById("check"),s=document.getElementById("status");let paid='+JSON.stringify(!!paid)+';b.onclick=async()=>{if(b.disabled||document.querySelector(".rear-golden-notice"))return;b.disabled=true;try{if(!paid){const r=await fetch(location.origin+"/rear-golden-dec21",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",cache:"no-store"});if(!r.ok||!(await r.json()).paid)throw Error();paid=true;}s.textContent="受領済み：再表示で残高は変わらない。";b.textContent="獲得演出を再表示";window.dispatchEvent(new CustomEvent("zaamd-golden-reward",{detail:5}));}catch{s.textContent="確認できなかった。もう一度試そう。";}finally{b.disabled=false;}};})();</script></body></html>';
+}
+
 export async function canReadAnalytics(storage,session,now=Date.now()){
  if(!session)return false;
  return storage.transaction(tx=>analyticsOwner(tx,session,now));

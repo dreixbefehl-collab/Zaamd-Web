@@ -70,7 +70,7 @@ import mission08 from './mission08.html';
 import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,withRewardNotice,validVisitStatus} from './rear-line-presence.mjs';
-import {readAnalytics,analyticsPage,canReadAnalytics} from './rear-line-analytics.mjs';
+import {readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage} from './rear-line-analytics.mjs';
 import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
@@ -213,6 +213,13 @@ export class FriendRoom extends DurableObject {
         if(Number.isFinite(due)&&(old===null||old>due))await this.ctx.storage.setAlarm(Math.max(now+1,due));
         return json(result.body,result.status);
       });
+    }
+    if(path==="/rear-golden-dec21"&&["GET","POST"].includes(request.method)){
+      if(!rearPublic(this.env)||this.env.CHRISTMAS_EVENT_ENABLED!=='1')return json({error:'not_found'},404);
+      const result=await ownerGoldenDec21(this.ctx.storage,readSession(request),request.method==="POST");
+      if(!result)return json({error:'forbidden'},403);
+      if(request.method==="POST")return Response.json(result,{headers:{"Cache-Control":"no-store"}});
+      return new Response(withRewardNotice(ownerGoldenPage(result.paid)),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/rear-analytics-access"){
       if(!rearPublic(this.env))return json({error:"not_found"},404);
@@ -785,6 +792,17 @@ export default {
         if(!(await env.TEST_LIMIT.limit({key:'mission-watch:'+ (request.headers.get('CF-Connecting-IP')||'unknown')})).success)return json({error:'rate_limit'},429);
         const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
         return await stub.fetch(new Request('https://internal/rear-mission-socket'+url.search,request));
+      }catch{return json({error:'unavailable'},503)}
+    }
+    if(path==="/rear-golden-dec21"&&["GET","POST"].includes(request.method)){
+      if(!rearPublic(env)||env.CHRISTMAS_EVENT_ENABLED!=='1')return json({error:'not_found'},404);
+      const session=readSession(request);if(!session)return json({error:'forbidden'},403);
+      if(request.method==="POST"&&(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")))return json({error:'forbidden'},403);
+      try{
+        const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+        if(!(await env.TEST_LIMIT.limit({key:"rear-golden-dec21:"+ip})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
+        return await stub.fetch("https://internal/rear-golden-dec21",{method:request.method,headers:{Cookie:"__Host-zaamd-player="+session}});
       }catch{return json({error:'unavailable'},503)}
     }
     if(request.method==="GET"&&path==="/rear-analytics"){
