@@ -37,12 +37,8 @@ export function showPilotStrike({ring,event,artNode,backNode,elapsed=0,duration}
  if(!card)return null;
  card.classList.add('br-deck-strike-card');time(card,duration,elapsed);return card;
 }
-export function showPilotRemoval({ring,event,hit,artNode,backNode,elapsed=0,duration=PILOT_REMOVE_MS}){
- if(!event?.removed?.length)return;
- const target=event.removed.find(c=>c.key===hit?.targetKey)??event.removed[0];
- const card=localPilotCard(ring,hit?.defender??event.id,target,artNode,backNode);
- if(!card)return;
- card.classList.add('br-deck-remove-card');time(card,duration,elapsed);return card;
+export function showPilotRemoval({ring,event,artNode,backNode,elapsed=0,duration=PILOT_REMOVE_MS}){
+ if(!event?.removed?.length)return;const wrap=node('div','br-deck-remove-row');time(wrap,duration,elapsed);for(const c of event.removed){const card=faceCard(c,artNode,backNode);card.classList.add('br-deck-remove-card');wrap.append(card);}ring.append(wrap);
 }
 
 // Show the actual triggering card, then return it to its slot before the effect result.

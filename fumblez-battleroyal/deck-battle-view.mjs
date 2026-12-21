@@ -228,7 +228,7 @@ function render(p,run){
    const pilotHit=p.events.find(e=>e.kind==='pilot-attack');if(pilotHit){$('status').textContent='サブパイロット排除！';const removal=p.events.find(e=>e.kind==='pilot-remove');$('result').textContent=(removal?.name??'')+(removal?.removed?.length>1?' ×'+removal.removed.length+'枚排除':'');}
    const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
    const fighters=[...$('ring').querySelectorAll('.fighter')];
-   if(pilotStage==='remove'){showPilotRemoval({ring:$('ring'),event:p.events.find(e=>e.kind==='pilot-remove'),hit:pilotHit,artNode,backNode,elapsed:removeMs-(impactWindow.deadline-clock()),duration:removeMs});}
+   if(pilotStage==='remove'){showPilotRemoval({ring:$('ring'),event:p.events.find(e=>e.kind==='pilot-remove'),artNode,backNode,elapsed:removeMs-(impactWindow.deadline-clock()),duration:removeMs});}
    else if(pilotHit){const strikeWindow={...impactWindow,deadline:impactWindow.deadline-removeMs,impactMs:w.impactMs-removeMs};const elapsed=strikeWindow.impactMs-(strikeWindow.deadline-clock());const card=showPilotStrike({ring:$('ring'),event:pilotHit,artNode,backNode,elapsed,duration:strikeWindow.impactMs});if(card)showAttackFx(visual,fighters,w.before??p,strikeWindow,card);}
    else showAttackFx(visual,fighters,w.before??p,impactWindow);
    board.ring.forEach((id,i)=>{
