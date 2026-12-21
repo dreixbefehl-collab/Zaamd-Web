@@ -7,6 +7,9 @@ import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
+// Separate from run state so ending or losing a streak never resets the cycle.
+export const cpuCycleKey=id=>'br:v1:cpu-cycle:'+id;
+export const cpuDifficulty=completed=>{const n=Number.isSafeInteger(completed)&&completed>=0?completed%20:0;return n<10?'NORMAL':n<15?'HARD':'GAMER';};
 const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
@@ -17,13 +20,14 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent){
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
+ if(m.state.cpuDifficulty){const key=cpuCycleKey(id),previous=await tx.get(key);const completed=Number.isSafeInteger(previous)&&previous>=0?previous:0;await tx.put(key,completed<Number.MAX_SAFE_INTEGER?completed+1:completed%20+1);}
  r.run=nextCpuRun(r.run,won);
  if(won)await recordCpuBest(tx,id,r.run.wins,now);
  let goldenReward=0;
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowPreview=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
@@ -86,7 +90,9 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
-  r.match={id:mid,state:createMatch(entries,cards,now,random,{opening:true}),finishedAt:null,...(christmasEvent?{goldenStartedAt:now}:{})};
+  const preview=speedFlowPreview===true&&Array.isArray(r.draft.deck);
+  const options=preview?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(await tx.get(cpuCycleKey(id)))}:{opening:true};
+  r.match={id:mid,state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
 }
