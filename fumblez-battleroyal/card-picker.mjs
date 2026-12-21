@@ -1,6 +1,25 @@
 // UI-only order: keep card data, CPU random selection and saved IDs untouched.
 const MACHINE_ORDER=['騎','博','将','官','帝','衛','王','士','軍'];
 const PILOT_ORDER=['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts','bull-master','emperor-master','arkin-master','kul-master','inma'];
+// Preferences are local to this browser and the authenticated account, not a match.
+export const DEFAULT_SETUP=Object.freeze({machine:'騎',pilot:'bull',counts:Object.freeze([3,3,3]),formCounts:Object.freeze([3,3,3]),defenseCount:5});
+const validCounts=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isInteger(n)&&n>=0&&n<=9)&&a.reduce((s,n)=>s+n,0)===9;
+const validDefense=n=>Number.isInteger(n)&&n>=0&&n<=10;
+export function normalizeSetup(cards,value,owned=[],fallback=DEFAULT_SETUP){
+ const machine=cards.machines.some(c=>c.name===value?.machine)?value.machine:fallback.machine;
+ const pilot=cards.pilots.find(c=>c.id===value?.pilot&&(!c.chipPrice||owned.includes(c.id)))?.id??fallback.pilot;
+ return {machine,pilot,counts:[...(validCounts(value?.counts)?value.counts:fallback.counts)],formCounts:[...(validCounts(value?.formCounts)?value.formCounts:fallback.formCounts)],defenseCount:validDefense(value?.defenseCount)?value.defenseCount:fallback.defenseCount};
+}
+const setupKey=id=>'zaamd.br.setup.v1:'+id;
+export function loadSetup(storage,id,cards,owned=[]){
+ let saved=null;
+ if(typeof id==='string'&&id)try{saved=JSON.parse(storage?.getItem(setupKey(id))??'null');}catch{}
+ return normalizeSetup(cards,saved,owned);
+}
+export function saveSetup(storage,id,cards,value,owned=[]){
+ if(typeof id!=='string'||!id)return false;
+ try{if(!storage)return false;const key=setupKey(id),raw=JSON.stringify(normalizeSetup(cards,value,owned,loadSetup(storage,id,cards,owned)));if(storage.getItem(key)!==raw)storage.setItem(key,raw);return true;}catch{return false;}
+}
 export function orderedPickerCards(cards,kind){
  const order=kind==='machine'?MACHINE_ORDER:PILOT_ORDER,items=kind==='machine'?cards.machines:cards.pilots;
  const rank=c=>{const i=order.indexOf(c.id??c.name);return i<0?order.length:i;};
@@ -37,7 +56,7 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
  const art=(k,c,form=1)=>artNode(k==='machine'?{machine:c.name,form}:{pilot:c.id},k);
  function refresh(){
   for(const o of selects.pilot.options){const c=get('pilot',o.value);o.disabled=!preview&&!!c?.chipPrice&&!owned().includes(c.id);}
-  if(selects.pilot.selectedOptions[0]?.disabled&&!selects.pilot.disabled)selects.pilot.value=cards.pilots.find(c=>!c.chipPrice).id;
+  if(selects.pilot.selectedOptions[0]?.disabled&&!selects.pilot.disabled)selects.pilot.value=DEFAULT_SETUP.pilot;
   for(const k of ['machine','pilot']){const select=selects[k],b=triggers[k],c=get(k,select.value);b.textContent=(c?label(c):'選ぶ')+'  ›';b.disabled=select.disabled;}
   if(dialog.open&&kind&&kind!=='shop'&&selects[kind].disabled)dialog.close();
  }
