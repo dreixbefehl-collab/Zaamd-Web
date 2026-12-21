@@ -224,7 +224,7 @@ $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{m
 function drainPause(){
  if(!pauseRequested||working)return;
  if(['spectate','prediction-intro'].includes(activeMode)&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
- if(activeMode==='pvp'&&!menu&&!pvpState?.finished){void perform(async()=>{try{const r=await pvp.request('pvp',{mode:'depart',matchId:pvpState.id});if(r.ok){queuedChoice=null;showMenu();}return r;}finally{pauseRequested=false;}});return;}
+ if(activeMode==='pvp'&&!menu&&pvpState?.goldenTracking&&!pvpState.finished){void perform(async()=>{try{const r=await pvp.request('pvp',{mode:'depart',matchId:pvpState.id});if(r.ok){queuedChoice=null;showMenu();}return r;}finally{pauseRequested=false;}});return;}
  if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
  void perform(async()=>{
   try{
