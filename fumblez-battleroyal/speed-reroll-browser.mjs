@@ -43,6 +43,28 @@ try{
    await dice.first().tap();assert.equal((await page.evaluate(()=>window.chosen))[1],'reroll');
    await keep.tap();assert.deepEqual(await page.evaluate(()=>window.chosen),[w.id,'reroll','keep']);
   }
+  // Use the actual guide controller, card art, and exit flow.
+  await page.goto(origin+'/deck-practice.html');
+  await page.locator('.practice-pick').first().tap();
+  await page.locator('dialog[open] [data-card-id="将"]').tap();
+  await page.locator('.practice-pick').nth(1).tap();
+  await page.locator('dialog[open] [data-card-id="bull"]').tap();
+  await page.locator('#practiceStart').tap();
+  await page.waitForFunction(()=>document.querySelector('#practiceGuideText').textContent.includes('このゲームは全て自動で進むぞ！'));
+  const guide=page.locator('#practiceGuideText');
+  assert.match(await guide.innerText(),/自分で決めた編成が戦ってくれる！/);
+  const fits=()=>page.locator('#practiceGuide').evaluate(e=>{const t=e.querySelector('p'),r=e.getBoundingClientRect(),q=t.getBoundingClientRect();return q.top>=r.top&&q.bottom<=r.bottom&&q.left>=r.left&&q.right<=r.right;});
+  assert.ok(await fits(),'first guide page fits');
+  await page.locator('#practiceContinue').tap();
+  assert.match(await guide.innerText(),/今回はその操作の仕方を少しだけ教えよう！/);
+  assert.ok(await fits(),'second guide page fits');
+  await page.locator('#pause').tap();
+  assert.equal(await page.locator('#practiceFarewell[open]').count(),1);
+  assert.equal(await page.locator('#practiceFarewellText').innerText(),'まずはお気に入りの編成とデッキを組み、自動バトルでCPUと戦ってみよう！さらばだ！');
+  assert.equal(await page.locator('#game').isVisible(),false);
+  await page.locator('#practiceRetry').tap();
+  assert.equal(await page.locator('#practiceFarewell[open]').count(),0);
+  assert.equal(await page.locator('#practiceIntro').isVisible(),true);
   assert.deepEqual(errors,[]);await context.close();
  }
 }finally{await browser.close()}
