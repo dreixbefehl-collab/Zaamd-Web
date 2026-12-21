@@ -419,6 +419,9 @@ jobs:
           unzip -o Zaamd_Profile_Backgrounds.zip 'assets/profile-backgrounds/*.webp' -d site
           for bg in wasteland hangar palace moonflowers crystal aurora teddy hotspring vault; do test -s "site/assets/profile-backgrounds/$bg.webp"; done
           test "$(find site/assets/profile-backgrounds -type f -name '*.webp' | wc -l)" -eq 9
+          mkdir -p site/assets/christmas
+          cp assets/christmas/room.png assets/christmas/bull-cake.png assets/christmas/bull-santa.png "assets/christmas/Bull's Silent Christmas.mp3" "assets/christmas/Bull's Silent Christmas2.mp3" site/assets/christmas/
+          test "$(find site/assets/christmas -type f | wc -l)" -eq 5
           mkdir -p site/community-bgm
           unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
           test "$(find site/community-bgm -type f -name '*.mp3' | wc -l)" -eq 4
@@ -430,3 +433,18 @@ jobs:
         run: sleep 30
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Verify published Christmas media
+        run: |
+          for file in room.png bull-cake.png bull-santa.png "Bull's Silent Christmas.mp3" "Bull's Silent Christmas2.mp3"; do
+            encoded=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe=""))' "$file")
+            ready=no
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --max-time 15 "https://dreixbefehl-collab.github.io/Zaamd-Web/assets/christmas/$encoded?v=$GITHUB_SHA" -o /tmp/christmas-media && cmp -s "site/assets/christmas/$file" /tmp/christmas-media; then
+                echo "Verified: $file"
+                ready=yes
+                break
+              fi
+              sleep 5
+            done
+            test "$ready" = yes
+          done
