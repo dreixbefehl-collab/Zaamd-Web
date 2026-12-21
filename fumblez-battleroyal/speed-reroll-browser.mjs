@@ -14,7 +14,7 @@ try{
    const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();
    const path=resolve(root,'.'+u.pathname);if(!path.startsWith(root+'/'))return r.abort();
    try{const bytes=await readFile(path);if(u.pathname==='/online.html')return r.fulfill({contentType:'text/html',body:bytes.toString().replace(/<script type="module" src="\.\/online\.mjs"><\/script>/,'')});
-   return r.fulfill({contentType:{'.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}[extname(path)]||'application/octet-stream',body:bytes});}catch{return r.abort()}
+   return r.fulfill({contentType:{'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}[extname(path)]||'application/octet-stream',body:bytes});}catch{return r.abort()}
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/online.html');
