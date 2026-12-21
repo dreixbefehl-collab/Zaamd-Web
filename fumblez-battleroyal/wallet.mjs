@@ -1,6 +1,7 @@
 // New-version ownership is isolated from the legacy game. Only the authenticated
 // account transaction may mutate the wallet. No client-provided balance or price.
 import {chipFields,spendShopPrice,addChips} from '../player-account.mjs';
+import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {victoryChips} from './session.mjs';
 import {cards} from './cards-data.mjs';
 import {validateDeck,starterDeck} from './pilot-deck.mjs';
@@ -24,7 +25,7 @@ export async function battleRoyalShop(tx,playerKey,players,actor,input){
 // Caller persists match and account mutation in the SAME transaction.
 // A receipt lives on the authoritative match; retries cannot pay again.
 // Missing/deleted account gets a zero receipt, never a payment to someone else.
-export async function settleBattleRoyalReward(tx,playerKey,match,now,mode){
+export async function settleBattleRoyalReward(tx,playerKey,match,now,mode,christmasEvent=false){
  if(match.reward)return match.reward;
  const b=match.state.battle;
  if(!b.winner||match.state.window||match.finishedAt===null||!b.ring.includes(b.winner))throw Error('unsettled_match');
@@ -32,6 +33,9 @@ export async function settleBattleRoyalReward(tx,playerKey,match,now,mode){
  const player=players.find(p=>p.id===b.winner);
  const eligible=player&&!b.players[b.winner].cpu;
  let credited=0;
- if(eligible){const before=chipFields(player).chips;addChips(player,amount,now);credited=chipFields(player).chips-before;await tx.put(playerKey,players);}
+ if(eligible){const before=chipFields(player).chips;addChips(player,amount,now);credited=chipFields(player).chips-before;}
+ let changed=eligible;
+ if(christmasEvent&&mode==='pvp'&&match.goldenParticipation){const g=match.goldenParticipation;match.goldenRewards={};for(const p of players){if(!Object.hasOwn(g.seen,p.id)||g.left[p.id]||!b.ring.includes(p.id)||b.players[p.id]?.cpu!==false)continue;const n=goldenPlayGift(p,'fumblez',match.createdAt,match.finishedAt);if(n){match.goldenRewards[p.id]=n;changed=true;}}}
+ if(changed)await tx.put(playerKey,players);
  return match.reward={winner:b.winner,chips:credited,mode,at:now};
 }
