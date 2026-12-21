@@ -6,3 +6,15 @@ test('fixed deadline, late arrival goes into a new lobby, secret selections',asy
 test('six players start immediately; unauthorized pilot denied',async()=>{const {req}=fixture();assert.equal((await req('x',{mode:'join',draft:{...draft,pilot:'inma'}},0)).status,400);for(let i=0;i<6;i++){const r=await req('p'+i,{mode:'join',draft},i);if(i===5){assert.equal(r.body.kind,'match');assert.equal(r.body.match.ring.length,6);}}});
 
 test('Golden Time PvP pays active winner and loser only, including late settlement',async()=>{const start=Date.parse('2026-12-21T22:59:00+09:00'),data=new Map([['players',['a','b','c','d','e','f'].map(id=>({id,chips:0}))]]),tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};let serial=0;const req=(id,input,now)=>pvpRequest(tx,{id},input,now,{cards,allowedPilots:['bull'],random:()=>0.4,newId:()=> 'g'+ ++serial,playerKey:'players',christmasEvent:true});let result;for(const id of ['a','b','c','d','e','f'])result=await req(id,{mode:'join',draft},start);const mid=result.body.id;await req('c',{mode:'depart',matchId:mid},start+1000);for(const id of ['a','b'])await req(id,{mode:'read'},start+40000);for(const id of ['a','b'])await req(id,{mode:'read'},start+70000);const m=data.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;data.set(matchKey(mid),m);await req('a',{mode:'read'},start+71000);assert.deepEqual(data.get('players').map(p=>p.chips),[35,5,0,0,0,0]);assert.equal((await req('b',{mode:'read'},start+72000)).body.goldenReward,5);assert.equal((await req('c',{mode:'read'},start+72000)).body.goldenReward,undefined);assert.equal(data.get('players')[1].chips,5);});
+
+test('leaving a decided PvP result animation does not invalidate a completed play',async()=>{
+ const start=Date.parse('2026-12-23T21:00:00+09:00'),data=new Map([['players',['a','b'].map(id=>({id,chips:0}))]]),tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ let serial=0;const req=(id,input,now)=>pvpRequest(tx,{id},input,now,{cards,allowedPilots:['bull'],random:()=>0.4,newId:()=> 'g'+ ++serial,playerKey:'players',christmasEvent:true});
+ await req('a',{mode:'join',draft},start);await req('b',{mode:'join',draft},start+1);
+ const mid=(await req('a',{mode:'read'},start+10001)).body.id,m=data.get(matchKey(mid));
+ m.state.battle.winner='a';m.state.window={kind:'result',openedAt:start+10001,deadline:start+20000,options:{},inputs:{}};data.set(matchKey(mid),m);
+ await req('b',{mode:'depart',matchId:mid},start+11000);
+ const settled=data.get(matchKey(mid));assert.equal(settled.goldenParticipation.left.b,undefined);
+ settled.state.window=null;data.set(matchKey(mid),settled);
+ await req('a',{mode:'read'},start+60000);assert.deepEqual(data.get('players').map(p=>p.chips),[15,5]);
+});

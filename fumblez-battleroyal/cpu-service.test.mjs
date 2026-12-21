@@ -12,3 +12,23 @@ test('Golden Time CPU loss pays once, late finish allowed, no payout on abandone
 test('Golden Time interrupted streak match cannot earn bonus after resuming',async()=>{const start=Date.parse('2026-12-21T19:00:00+09:00');for(const interrupt of ['pause','pvp']){const {req,tx,data}=fixture(true);await req({mode:'start',draft},start);if(interrupt==='pause'){await req({mode:'pause'},start+1000);await req({mode:'resume'},start+2000)}else{await suspendCpuForPvp(tx,'a',start+1000);await req({mode:'read'},start+2000)}const r=data.get(cpuRunKey('a'));r.match.state.battle.winner=r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window=null;data.set(cpuRunKey('a'),r);const settled=await req({mode:'read'},start+3000);assert.equal(settled.body.last.goldenReward,undefined);assert.equal(data.get('players')[0].chips,0);}});
 
 test('Golden Time CPU victory pays normal win and exactly five extra once, receipt survives next match',async()=>{const start=Date.parse('2026-12-21T21:00:00+09:00'),{req,data}=fixture(true);const a=await req({mode:'start',draft},start);const r=data.get(cpuRunKey('a'));r.match.state.battle.winner='a';r.match.state.window=null;data.set(cpuRunKey('a'),r);const b=await req({mode:'read'},start+1000);assert.equal(b.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,7);const next=await req({mode:'next',matchId:a.body.matchId},start+2000);assert.equal(next.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,7);});
+
+test('decided CPU battle pays even when end is pressed before final animation finishes',async()=>{
+ const start=Date.parse('2026-12-23T20:00:00+09:00');
+ for(const won of [true,false]){
+  const {req,data}=fixture(true);await req({mode:'start',draft},start);
+  const key=cpuRunKey('a'),r=data.get(key);r.match.state.battle.winner=won?'a':r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window={kind:'result',deadline:start+10000};data.set(key,r);
+  const result=await req({mode:'end'},start+2000);assert.equal(result.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,won?7:5);
+  await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,won?7:5);
+ }
+});
+test('pausing or freezing after winner is decided preserves earned seasonal eligibility',async()=>{
+ const start=Date.parse('2026-12-23T20:00:00+09:00');
+ for(const kind of ['pause','pvp']){
+  const {req,data,tx}=fixture(true);await req({mode:'start',draft},start);
+  const key=cpuRunKey('a'),r=data.get(key);r.match.state.battle.winner='a';r.match.state.window={kind:'result',openedAt:start,deadline:start+10000,options:{},inputs:{}};data.set(key,r);
+  if(kind==='pause'){await req({mode:'pause'},start+1000);await req({mode:'resume'},start+2000);}else{await suspendCpuForPvp(tx,'a',start+1000);}
+  assert.equal(data.get(key).match.goldenStartedAt,start);
+  await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,7);
+ }
+});

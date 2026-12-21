@@ -12,6 +12,17 @@ const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{e
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
 const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
+async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent){
+ const m=r.match;
+ if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
+ m.finishedAt=now;const won=m.state.battle.winner===id;
+ await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
+ r.run=nextCpuRun(r.run,won);
+ if(won)await recordCpuBest(tx,id,r.run.wins,now);
+ let goldenReward=0;
+ if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
+ r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
+}
 export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
@@ -21,7 +32,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
  const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(await tx.get(cpuMemberKey(id))){
-  if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward)delete r.match.goldenStartedAt;await tx.put(key,r);}
+  if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
  }
  if(r.suspendedAt!==null){
@@ -29,7 +40,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   r.suspendedAt=null;await tx.put(key,r);
  }
  if(mode==='pause'){
-  if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;if(!r.match.reward)delete r.match.goldenStartedAt;await tx.put(key,r);}
+  if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return success(view(r,id));
  }
  if(r.pausedAt!=null){
@@ -38,7 +49,12 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(mode==='resume'&&r.match?.state.window){const delta=Math.max(0,now-r.pausedAt);r.match.state.window.openedAt+=delta;r.match.state.window.deadline+=delta;}
   r.pausedAt=null;
  }
- if(mode==='end'){await tx.delete(key);return success({run:createCpuRun(),match:null,last:null});}
+ if(mode==='end'){
+  // The winner has already been decided by the authoritative engine.
+  // Ending the result animation must not discard earned payment.
+  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent);}
+  await tx.delete(key);return success({run:createCpuRun(),match:null,last:r.last??null});
+ }
  if(mode==='start'){
   if(r.match||r.draft)return failure(409,'cpu_run_active');
   if(!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
@@ -50,13 +66,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(!m.reward){
    advanceMatch(m.state,now,random);
    if(m.state.battle.winner&&!m.state.window){
-    m.finishedAt=now;const won=m.state.battle.winner===id;
-    await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
-    r.run=nextCpuRun(r.run,won);
-    if(won)await recordCpuBest(tx,id,r.run.wins,now);
-    let goldenReward=0;
-    if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
-    r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
+    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent);
    }
   }
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
@@ -83,5 +93,5 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
 // At PvP launch, freeze CPU at the same server timestamp, not the next poll.
 export async function suspendCpuForPvp(tx,id,now){
  const key=cpuRunKey(id),r=await tx.get(key);
- if(r?.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward)delete r.match.goldenStartedAt;await tx.put(key,r);}
+ if(r?.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
 }
