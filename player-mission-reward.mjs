@@ -17,7 +17,7 @@ export function issueMissionTicket(p,mission,now,{level:requested,christmasEvent
  const firstMission=mission==='mission';
  if(firstMission&&alreadyCleared)p.christmasMission01Cleared=true;
  const selected=requested!==undefined,cleared=firstMission?(p.christmasMission01Cleared===true?1:0):missionClearedLevels(p,mission);
- if(selected&&(!Number.isInteger(requested)||requested<1||requested>Math.min(5,cleared+1)))return fail('level_locked');
+ if(selected&&(!Number.isInteger(requested)||requested<1||requested>(firstMission?1:Math.min(5,cleared+1))))return fail('level_locked');
  const level=selected?requested:missionGrowthLevel(p,mission),amount=selected&&level<=cleared?0:missionWinChips(mission)*level;
  const t={id:randomBytes(16).toString('hex'),playerId:p.id,mission,level,amount,...(selected?{levelSelect:true}:{}),issuedAt:now,expiresAt:now+MISSION_TICKET_TTL};
  if(christmasEvent&&goldenTime(now)?.game==='zaamd'&&level>cleared)t.golden=true;
