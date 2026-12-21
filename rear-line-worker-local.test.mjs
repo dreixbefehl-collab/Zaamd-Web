@@ -46,6 +46,8 @@ try{
  const rc=acc.cookie.split(';')[0];
  const rp=await fetch(base+'/rear-line',{headers:{Cookie:rc+'; '+ga}});
  assert.equal(rp.status,200);assert.equal(rp.headers.get('set-cookie'),null);assert.ok(!(await rp.text()).includes('id="rearGuestNotice"'));
+ // GET no longer records presence for either kind of visitor; simulate the browser's initial pulse.
+ await good(post('/rear-presence',{status:'waiting'},rc));
  const roster=(await good(post('/rear-presence',{status:'waiting'},ga))).body.roster;
  const target=roster.find(x=>x.name==='検証騎士'),other=(await good(post('/rear-presence',{status:'waiting'},gb))).body.roster.find(x=>x.guest&&!x.canLike),self=roster.find(x=>x.guest&&!x.canLike);
  assert.ok(target&&other&&self);
