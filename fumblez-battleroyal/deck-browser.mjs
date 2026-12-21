@@ -136,24 +136,27 @@ try{
    const reserveHidden=!art.querySelector('.br-deck-reserve,[data-card-key="reserve-1"]');player.deck.subs=player.deck.subs.filter(c=>c.key!=='sub-1');player.deck.activeSubKeys=[null,'sub-2'];cards=draw([]);const vacancy=cards.length===2&&get('sub-2')?.dataset.slot==='2'&&!get('reserve-1');player.deck.activeSubKeys=[null,null];cards=draw([]);const bothVacant=cards.length===1&&!get('reserve-1');f.remove();return {opposite,front,reserveHidden,vacancy,bothVacant};
   });
   assert.ok(fan.opposite&&fan.front&&fan.reserveHidden&&fan.vacancy&&fan.bothVacant,'fan geometry and every active card in front');
-  // Each eliminated pilot stays readable, then disappears from its own bottom edge.
+  // A single selected pilot remains in the defender's own card area and wipes from the bottom.
   const wipe=await page.evaluate(async()=>{
-   const {showPilotRemoval,pilotImpactStage}=await import('./deck-visuals.mjs');
+   const {showPilotStrike,showPilotRemoval,pilotImpactStage}=await import('./deck-visuals.mjs');
    const ring=document.querySelector('#ring'),artNode=()=>document.createElement('img');
-   showPilotRemoval({ring,event:{removed:[{pilot:'gil'},{pilot:'gil'}]},artNode,backNode:artNode,duration:3200});
-   const row=ring.querySelector('.br-deck-remove-row'),cards=[...row.children],animations=cards.map(c=>c.getAnimations()[0]);
-   for(const a of animations){a.pause();a.currentTime=800;}
-   const held=cards.every(c=>getComputedStyle(c).clipPath==='inset(0px)');
-   for(const a of animations)a.currentTime=2000;
-   const midway=cards.map(c=>getComputedStyle(c).clipPath);
-   for(const a of animations)a.currentTime=3200;
-   const gone=cards.every(c=>getComputedStyle(c).clipPath==='inset(0px 0px 100%)');
-   const noRowClip=getComputedStyle(row).clipPath==='none';
-   row.remove();
-   return {held,midway,gone,noRowClip,stages:[pilotImpactStage([{kind:'pilot-attack'}],3201,3200),pilotImpactStage([{kind:'pilot-attack'}],3200,3200)]};
+   const f=document.createElement('div');f.className='fighter';f.dataset.player='test-target';
+   f.style.cssText='position:absolute;left:8px;top:8px;width:130px;height:100px';
+   const stack=document.createElement('span');stack.className='br-deck-stack';stack.style.cssText='position:absolute;left:65px;top:0;width:60px;height:90px';f.append(stack);ring.append(f);
+   const hit={kind:'pilot-attack',defender:'test-target',targetKey:'b',pilot:'gil'},event={id:'test-target',removed:[{key:'a',pilot:'gil'},{key:'b',pilot:'gil'}]};
+   const card=showPilotStrike({ring,event:hit,artNode,backNode:artNode,duration:2300});
+   const rect=el=>el.getBoundingClientRect(),center=el=>{const r=rect(el);return [r.x+r.width/2,r.y+r.height/2]};
+   const at=center(stack),near=center(card).every((v,i)=>Math.abs(v-at[i])<1),front=Number(getComputedStyle(card).zIndex)<12,hidden=getComputedStyle(stack).visibility==='hidden';
+   const single=ring.querySelectorAll(':scope > .br-deck-local-target').length===1;card.remove();
+   const removed=showPilotRemoval({ring,event,hit,artNode,backNode:artNode,duration:3200}),animation=removed.getAnimations()[0];
+   const same=center(removed).every((v,i)=>Math.abs(v-at[i])<1)&&ring.querySelectorAll(':scope > .br-deck-local-target').length===1;
+   animation.pause();animation.currentTime=800;const held=getComputedStyle(removed).clipPath==='inset(0px)';
+   animation.currentTime=2000;const midway=getComputedStyle(removed).clipPath;
+   animation.currentTime=3200;const gone=getComputedStyle(removed).clipPath==='inset(0px 0px 100%)';
+   removed.remove();f.remove();return {near,front,hidden,single,same,held,midway,gone,stages:[pilotImpactStage([{kind:'pilot-attack'}],3201,3200),pilotImpactStage([{kind:'pilot-attack'}],3200,3200)]};
   });
-  assert.ok(wipe.held&&wipe.gone&&wipe.noRowClip,JSON.stringify(wipe));
-  assert.ok(wipe.midway.every(s=>/^inset\(0px 0px [\d.]+%\)$/.test(s)),JSON.stringify(wipe));
+  assert.ok(wipe.near&&wipe.front&&wipe.hidden&&wipe.single&&wipe.same&&wipe.held&&wipe.gone,JSON.stringify(wipe));
+  assert.match(wipe.midway,/^inset\(0px 0px [\d.]+%\)$/);
   assert.deepEqual(wipe.stages,['strike','remove']);
   // Actual shared deck renderer: only the two original machine images move.
   const clashes=await page.evaluate(async()=>{
@@ -182,7 +185,25 @@ try{
     for(const a of anims)a.currentTime=1000;
     const final=images.map(geometry),returned=final.every((g,i)=>distance(g.center,rest[i].center)<1&&Math.abs(g.width-rest[i].width)<1&&Math.abs(g.height-rest[i].height)<1&&g.transform===rest[i].transform&&Math.abs(g.opacity-rest[i].opacity)<.01);
     view.render({...snapshot,window:{...snapshot.window,id:n*2+1,kind:'stance-turn'}},{size:n,wins:0});
-    out.push({n,ready,approach,fixed,returned,clean:!board.querySelector('.br-deck-clash-machine,.br-target-clash'),...(!returned?{rest,final}: {})});
+    const clean=!board.querySelector('.br-deck-clash-machine,.br-target-clash');
+    // Real renderer: target the defender's sub area, even in an SP/DF layout.
+    const hit={kind:'pilot-attack',id:'p0',defender:'p1',targetKey:'sub',pilot:'gil',diceCount:3};
+    const removed={kind:'pilot-remove',id:'p1',name:'ギル',removed:[{key:'sub',pilot:'gil'},{key:'reserve',pilot:'gil'}]};
+    const prior={...snapshot,players:{...players,p0:{...players.p0,stance:'attack',form:1},p1:{...players.p1,deck:{...players.p1.deck,subs:[{key:'sub',pilot:'gil'},{key:'reserve',pilot:'gil'}]}}}};
+    const events=[{kind:'normal-roll',turn:'p0',target:'p1',turnFaces:[2,3,4],targetFaces:[2],winner:'p0'},hit,removed];
+    const result={...prior,players:{...prior.players,p1:{...players.p1,deck:{...players.p1.deck,subs:[]}}},events,window:{id:n*100,kind:'result',target:'p1',deadline:6000,impactMs:5000,pilotRemoveMs:1600,normalMs:1000,effectSequence:2,before:prior,options:{},submitted:{}}};
+    now=1200;view.render(result,{size:n,wins:0});
+    const card=board.querySelector(':scope > .br-deck-strike-card'),flash=board.querySelector('.br-fx-impact'),targetStack=board.querySelector('[data-player="p1"] .br-deck-stack'),machine=board.querySelector('[data-player="p1"] .art>img'),fx=board.querySelector('.br-attack-fx');
+    if(!card||!flash||!fx)throw Error('missing pilot strike in '+n+' player board');
+    const cb=card.getBoundingClientRect(),mb=machine.getBoundingClientRect(),rb=board.getBoundingClientRect();
+    const local=distance(center(card),center(targetStack))<1&&Math.min(cb.right,mb.right)-Math.max(cb.left,mb.left)<2&&cb.left>=rb.left-1&&cb.right<=rb.right+1&&cb.top>=rb.top-1&&cb.bottom<=rb.bottom+1;
+    const contact=distance(center(card),center(flash))<2&&Number(getComputedStyle(fx).zIndex)>Number(getComputedStyle(card).zIndex)&&card.querySelector('[data-test-pilot="gil"]');
+    const at=center(card);
+    now=4600;view.render(result,{size:n,wins:0});const wipe=board.querySelector(':scope > .br-deck-remove-card');
+    const single=!!wipe&&distance(center(wipe),at)<2&&board.querySelectorAll(':scope > .br-deck-local-target').length===1&&!board.querySelector('.br-attack-fx');
+    now=1000;view.render({...snapshot,window:{...snapshot.window,id:n*100+1,kind:'stance-turn'}},{size:n,wins:0});
+    const restored=!board.querySelector('.br-deck-local-target')&&getComputedStyle(board.querySelector('[data-player="p1"] .br-deck-stack')).visibility==='visible';
+    out.push({n,ready,approach,fixed,returned,clean,local,contact:!!contact,single,restored,...(!returned?{rest,final}: {})});
    }
    const ring=['p0','p1'],players=Object.fromEntries(ring.map(id=>[id,{id,machine:'騎',form:2,stance:'attack',spUsed:false,hp:500,maxHp:650,sp:3,df:150,deck:{main:{key:'main',pilot:'bull'},subs:[{key:'blue',pilot:'bull-master'}],remaining:11}}]));
    const w={id:1000,kind:'transform',target:'p1',deadline:3000,options:{},submitted:{},transformation:{id:'p0',owner:'p0',cardKey:'blue',from:1,to:2,abilityMs:1000}},snapshot={ring,players,scores:{p0:0,p1:0},turn:'p0',events:[],window:w};const board=game.querySelector('#ring');
@@ -191,7 +212,7 @@ try{
    now=2000;view.render(snapshot,{size:2,wins:0});if(board.querySelector('.br-deck-ability-card,.pilot-activated')||!board.querySelector('.form-showcase .form-next[data-test-form="2"]')||board.querySelector('[data-player="p0"] .art>img').dataset.testForm!=='2')throw Error('Knight transforms only after Blue Bull leaves');
    wrapper.remove();return out;
   });
-  assert.ok(clashes.every(c=>c.ready&&c.approach&&c.fixed&&c.returned&&c.clean),JSON.stringify(clashes));
+  assert.ok(clashes.every(c=>c.ready&&c.approach&&c.fixed&&c.returned&&c.clean&&c.local&&c.contact&&c.single&&c.restored),JSON.stringify(clashes));
   // Real guide page: opening pause, draw lesson, machine-only first target.
   await page.goto('http://127.0.0.1:'+server.address().port+'/deck-practice.html');
   await page.locator('#practiceCards .practice-pick').first().tap();

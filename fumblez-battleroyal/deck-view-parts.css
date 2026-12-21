@@ -41,10 +41,10 @@
 #game .br-deck-lock-aim i{position:absolute;background:currentColor;color:#54f995;width:18%;height:2px;top:50%;left:-9%}
 #game .br-deck-lock-aim i:nth-child(2){left:auto;right:-9%}#game .br-deck-lock-aim i:nth-child(3){top:-9%;left:50%;height:18%;width:2px}#game .br-deck-lock-aim i:nth-child(4){top:auto;bottom:-9%;left:50%;height:18%;width:2px}
 @keyframes br-deck-lock-aim{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.55)}42%,62%{transform:translate(calc(-50% + var(--to-x)),calc(-50% + var(--to-y))) scale(.55)}72%{transform:translate(-50%,-50%) scale(1.12);border-width:3px;box-shadow:0 0 12px #63ff9f}78%{transform:translate(-50%,-50%) scale(.95);border:4px solid #effff5;box-shadow:0 0 25px white}88%,100%{transform:translate(-50%,-50%) scale(1);border:3px solid #54f995;box-shadow:0 0 12px #54f995}}
-#game .br-deck-strike-card{animation:br-deck-strike var(--deck-fx-ms) var(--deck-fx-delay) both;z-index:18}
-@keyframes br-deck-strike{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.4)}12%,100%{transform:translate(-50%,-50%) scale(1)}}
-#game .br-deck-remove-row{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;z-index:45;pointer-events:none}
-#game .br-deck-remove-row .br-deck-fx-card{position:relative;flex:0 1 28%;width:28%;transform:none;animation:br-deck-remove var(--deck-fx-ms) var(--deck-fx-delay) linear both}
+/* Target is stationary, face up, and behind the attack FX (z-index 12). */
+#game .br-deck-local-target{z-index:11;transform:translate(-50%,-50%)}
+#game .br-deck-strike-card{animation:none}
+#game .br-deck-local-target.br-deck-remove-card{animation:br-deck-remove var(--deck-fx-ms) var(--deck-fx-delay) linear both}
 @keyframes br-deck-remove{0%,30%{clip-path:inset(0 0 0 0)}95%,100%{clip-path:inset(0 0 100% 0)}}
 
 /* Practice lesson must remain above full-screen selection and allow Next. */
@@ -93,9 +93,9 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 }
 
 /* Keep normal board labels behind enlarged cards; retain the actual effect layers. */
-#game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-draw,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-row,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-combat-banner,
+#game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-draw,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-card,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-combat-banner,
 #game #ring.opening-ring>.br-deck-count,
-#game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-row,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-deck-count{visibility:hidden}
+#game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-card,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-deck-count{visibility:hidden}
 #game #ring .fighter.br-pilot-focus .br-sp-bonus,
 #game #ring .fighter.br-pilot-focus .br-deck-main-empty{visibility:hidden}
 #game #ring>.form-showcase{z-index:46}

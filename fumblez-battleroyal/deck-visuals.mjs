@@ -20,12 +20,29 @@ export function showLockOn({ring,event,artNode,backNode,elapsed=0,duration=3500}
  const card=faceCard(event,artNode,backNode);card.classList.add('br-deck-lock-card');pos(card,c.x,c.y);delta(card,'from',dest,c);time(card,duration,elapsed);ring.append(card);
  const aim=node('div','br-deck-lock-aim');for(let i=0;i<4;i++)aim.append(node('i'));pos(aim,c.x,c.y);delta(aim,'from',source,c);delta(aim,'to',dest,c);time(aim,duration,elapsed);ring.append(aim);
 }
-export function showPilotStrike({ring,event,artNode,backNode,elapsed=0,duration}){
- const from=center(targetCard(ring,event.defender,event.targetKey),ring),c=center(null,ring),card=faceCard(event,artNode,backNode);card.classList.add('br-deck-strike-card');pos(card,c.x,c.y);delta(card,'from',from,c);time(card,duration,elapsed);ring.append(card);
- return card;
+// Use the defender's existing pilot area, not the middle of the battlefield.
+function localPilotCard(ring,id,event,artNode,backNode){
+ const stack=fighter(ring,id)?.querySelector('.br-deck-stack');
+ if(!stack||!event?.pilot)return null;
+ const box=stack.getBoundingClientRect(),at=center(stack,ring);
+ if(!box.width||!box.height)return null;
+ const card=faceCard(event,artNode,backNode);
+ card.classList.add('br-deck-local-target');card.dataset.target=id;
+ card.style.width=Math.min(box.width,box.height*.7)+'px';pos(card,at.x,at.y);
+ // Temporarily replace the fan with a single upright target; preserve layout.
+ stack.style.visibility='hidden';ring.append(card);return card;
 }
-export function showPilotRemoval({ring,event,artNode,backNode,elapsed=0,duration=PILOT_REMOVE_MS}){
- if(!event?.removed?.length)return;const wrap=node('div','br-deck-remove-row');time(wrap,duration,elapsed);for(const c of event.removed){const card=faceCard(c,artNode,backNode);card.classList.add('br-deck-remove-card');wrap.append(card);}ring.append(wrap);
+export function showPilotStrike({ring,event,artNode,backNode,elapsed=0,duration}){
+ const card=localPilotCard(ring,event.defender,event,artNode,backNode);
+ if(!card)return null;
+ card.classList.add('br-deck-strike-card');time(card,duration,elapsed);return card;
+}
+export function showPilotRemoval({ring,event,hit,artNode,backNode,elapsed=0,duration=PILOT_REMOVE_MS}){
+ if(!event?.removed?.length)return;
+ const target=event.removed.find(c=>c.key===hit?.targetKey)??event.removed[0];
+ const card=localPilotCard(ring,hit?.defender??event.id,target,artNode,backNode);
+ if(!card)return;
+ card.classList.add('br-deck-remove-card');time(card,duration,elapsed);return card;
 }
 
 // Show the actual triggering card, then return it to its slot before the effect result.
