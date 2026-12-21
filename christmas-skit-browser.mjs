@@ -49,10 +49,10 @@ try{
     for(const copy of ['おい、なんとか言ったらどうなんだ。','アイコンや背景画像以外にも使えるチップなので、他にも欲しいものがあれば使ってみてもいいかもしれませんよ！フフフ！']){
      await p.locator('#christmasSpeaker').evaluate(el=>el.textContent='オース');
      await p.locator('#christmasText').evaluate((el,copy)=>el.textContent=copy,copy);
-     const layout=await p.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),stage=rect('christmasStage'),speech=rect('christmasSpeech'),speaker=rect('christmasSpeaker'),nav=rect('christmasNav'),portrait=rect('christmasPortraitArea'),prev=rect('christmasPrev'),next=rect('christmasNext');return {bottom:stage.bottom-speech.bottom,height:stage.height,top:(speech.top-stage.top)/stage.height,inside:speech.top>=stage.top&&speech.bottom<=stage.bottom&&nav.bottom<=speech.bottom&&prev.left>=speech.left&&next.right<=speech.right&&speaker.top>=stage.top,portraitHeight:portrait.height}});
+     const layout=await p.evaluate(()=>{const rect=id=>document.getElementById(id).getBoundingClientRect(),stage=rect('christmasStage'),speech=rect('christmasSpeech'),speaker=rect('christmasSpeaker'),nav=rect('christmasNav'),portrait=rect('christmasPortraitArea'),prev=rect('christmasPrev'),next=rect('christmasNext');return {bottom:stage.bottom-speech.bottom,height:stage.height,top:(speech.top-stage.top)/stage.height,inside:speech.top>=stage.top&&speech.bottom<=stage.bottom&&nav.bottom<=speech.bottom&&prev.left>=speech.left&&next.right<=speech.right&&speaker.top>=stage.top,portraitHeight:portrait.height,overlap:portrait.bottom-speech.top}});
      assert.ok(layout.inside&&layout.portraitHeight>0,JSON.stringify({viewport,copy,layout}));
-     if(viewport.height>480&&viewport.height>viewport.width)assert.ok(Math.abs(layout.bottom-layout.height*.085)<1.5,JSON.stringify({viewport,layout}));
-     if(viewport.width===384&&viewport.height===711&&copy.startsWith('おい'))assert.ok(layout.top>=.68&&layout.top<=.76,JSON.stringify({viewport,layout}));
+     if(viewport.height>480&&viewport.height>viewport.width){assert.ok(Math.abs(layout.bottom-layout.height*.125)<1.5,JSON.stringify({viewport,layout}));if(label==='')assert.ok(layout.overlap>=12&&layout.overlap<=30,JSON.stringify({viewport,label,layout}));else assert.ok(layout.overlap<=0,JSON.stringify({viewport,label,layout}));}
+     if(viewport.width===384&&viewport.height===711&&copy.startsWith('おい'))assert.ok(layout.top>=.63&&layout.top<=.72,JSON.stringify({viewport,layout}));
     }
    }
   }finally{await p.close()}
