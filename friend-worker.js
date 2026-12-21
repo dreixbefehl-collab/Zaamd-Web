@@ -1007,7 +1007,7 @@ export default {
         if(cookie)headers.Cookie="__Host-zaamd-player="+cookie;
         if(action==="register"){const guest=rearGuestToken(request);if(guest&&!cookie)headers.Cookie=rearGuestCookie+"="+guest;}
         if(action==='missionTicket'){
-          if(Object.keys(body).some(k=>!['mission','level'].includes(k))||(!missionWinChips(body.mission)&&!(env.CHRISTMAS_EVENT_ENABLED==='1'&&body.mission==='mission'))||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
+          if(Object.keys(body).some(k=>!['mission','level','alreadyCleared'].includes(k))||(Object.hasOwn(body,'alreadyCleared')&&(env.CHRISTMAS_EVENT_ENABLED!=='1'||body.mission!=='mission'||body.alreadyCleared!==true))||(!missionWinChips(body.mission)&&!(env.CHRISTMAS_EVENT_ENABLED==='1'&&body.mission==='mission'))||(body.level!==undefined&&(!Number.isInteger(body.level)||body.level<1||body.level>5)))return json({error:'invalid_input'},400);
         }
         if(action==='missionClaim'){
           if(Object.keys(body).some(k=>k!=='id'&&k!=='won')||(Object.hasOwn(body,'won')&&(env.CHRISTMAS_EVENT_ENABLED!=='1'||body.won!==false))||typeof body.id!=='string'||!/^[a-f0-9]{32}$/.test(body.id))return json({error:'invalid_input'},400);
