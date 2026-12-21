@@ -164,7 +164,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
    }
    return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
   }
-  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{}),...(match.goldenRewards?.[id]===5?{goldenReward:5}:{})});
+  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{}),...(christmasEvent&&match.goldenParticipation?{goldenTracking:true}:{}),...(match.goldenRewards?.[id]===5?{goldenReward:5}:{})});
  }
  if(['choose','ack','depart'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){
@@ -174,7 +174,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(!joined.accepted)return bad(409,'lobby_closed');
   if(!q.lobby.players.includes(id))q.drafts[id]=draft;
   q.lobby=joined.lobby;q.seen[id]=now;await tx.put(QUEUE_KEY,q);await launch();
-  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false,...(m.broadcastId?{broadcastId:m.broadcastId}:{})});}
+  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false,...(christmasEvent&&m.goldenParticipation?{goldenTracking:true}:{}),...(m.broadcastId?{broadcastId:m.broadcastId}:{})});}
  }
  if(mode==='leave'){q.lobby=leaveLobby(q.lobby,id,now);delete q.drafts[id];delete q.seen[id];await tx.put(QUEUE_KEY,q);}
  return ok({kind:q.lobby.players.includes(id)?'waiting':'idle',lobby:publicLobby(q.lobby,now)});
