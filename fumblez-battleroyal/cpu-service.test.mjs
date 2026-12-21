@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {cpuRequest,cpuRunKey,suspendCpuForPvp,cpuCycleKey,cpuDifficulty} from './cpu-service.mjs';import {CPU_RANK_KEY,cpuRanking} from './ranking.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {cpuRequest,cpuRunKey,suspendCpuForPvp,cpuDifficulty} from './cpu-service.mjs';import {CPU_RANK_KEY,cpuRanking} from './ranking.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(christmasEvent=false){const data=new Map([['players',[{id:'a',name:'Alice',chips:0},{id:'b',name:'Bob',chips:0}]]]);const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};let serial=0;return {data,tx,req:(input,now)=>cpuRequest(tx,{id:'a'},input,now,{cards,allowedPilots:['bull'],playerKey:'players',random:()=>0.4,newId:()=> 'm'+ ++serial,christmasEvent})};}
@@ -34,19 +34,26 @@ test('pausing or freezing after winner is decided preserves earned seasonal elig
 });
 
 import {starterDeck} from './pilot-deck.mjs';
-test('preview CPU difficulty cycles with completed matches, independent of streak and restart',async()=>{
- const {data,tx}=fixture(),draftWithDeck={...draft,deck:starterDeck(cards)},allowedPilots=cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id);let serial=0;
- const req=(id,input,now,preview=true)=>cpuRequest(tx,{id},input,now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'preview'+ ++serial,speedFlowPreview:preview});
- const start=async(id,now,preview=true)=>{const a=await req(id,{mode:'start',draft:draftWithDeck},now,preview);assert.equal(a.status,200);return a.body;};
+test('preview CPU difficulty cycles with wins and resets on defeat or a new run',async()=>{
+ const {data,tx}=fixture(),draftWithDeck={...draft,deck:starterDeck(cards)},allowedPilots=cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id);let serial=0,now=0;
+ const req=(id,input,preview=true)=>cpuRequest(tx,{id},input,++now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'preview'+ ++serial,speedFlowPreview:preview});
+ const start=async(id,preview=true)=>{const a=await req(id,{mode:'start',draft:draftWithDeck},preview);assert.equal(a.status,200);return a.body;};
+ const settle=async(won)=>{const state=data.get(cpuRunKey('a'));state.match.state.battle.winner=won?'a':state.match.state.battle.ring.find(id=>id!=='a');state.match.state.window=null;data.set(cpuRunKey('a'),state);const a=await req('a',{mode:'read'}),b=await req('a',{mode:'read'});assert.equal(a.body.run.wins,b.body.run.wins);return b.body;};
+ let a=await start('a');
  for(let i=0;i<21;i++){
-  const a=await start('a',i*10),expected=i<10||i===20?'NORMAL':i<15?'HARD':'GAMER';
-  assert.equal(cpuDifficulty(i),expected);assert.equal(a.match.cpuDifficulty,expected);
+  const expected=i<10||i===20?'NORMAL':i<15?'HARD':'GAMER';
+  assert.equal(cpuDifficulty(i),expected);assert.equal(a.match.cpuDifficulty,expected);assert.equal(a.run.wins,i);
   const state=data.get(cpuRunKey('a'));assert.equal(state.match.state.instantChoices,true);assert.equal(state.match.state.speedReroll,true);
-  state.match.state.battle.winner=state.match.state.battle.ring.find(id=>id!=='a');state.match.state.window=null;data.set(cpuRunKey('a'),state);
-  await req('a',{mode:'read'},i*10+1);await req('a',{mode:'read'},i*10+2);
-  assert.equal(data.get(cpuCycleKey('a')),i+1);
-  await req('a',{mode:'end'},i*10+3);assert.equal(data.get(cpuCycleKey('a')),i+1);
+  const b=await settle(true);assert.equal(b.run.wins,i+1);
+  a=(await req('a',{mode:'next',matchId:a.matchId})).body;
  }
- const a=await start('a',220);await req('a',{mode:'end'},221);assert.equal(data.get(cpuCycleKey('a')),21);
- const b=await start('b',222,false);assert.equal(b.match.cpuDifficulty,undefined);assert.equal(data.has(cpuCycleKey('b')),false);
+ assert.equal(a.match.cpuDifficulty,'NORMAL');
+ // Simulate a defeat in each of the three difficulty bands using valid streak states.
+ for(const wins of [0,10,15,19,25]){
+  const r=data.get(cpuRunKey('a'));r.run.wins=wins;r.match.state.cpuDifficulty=cpuDifficulty(wins);data.set(cpuRunKey('a'),r);
+  const b=await settle(false);assert.equal(b.run.wins,0);
+  a=(await req('a',{mode:'next',matchId:a.matchId})).body;assert.equal(a.match.cpuDifficulty,'NORMAL');assert.equal(a.match.ring.length,2);
+ }
+ await req('a',{mode:'end'});assert.equal((await start('a')).match.cpuDifficulty,'NORMAL');
+ const b=await start('b',false);assert.equal(b.match.cpuDifficulty,undefined);
 });
