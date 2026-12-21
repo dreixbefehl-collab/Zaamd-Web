@@ -1,6 +1,6 @@
 import {orderedPickerCards,appendPickerCategory} from './card-picker.mjs';
 import {createMatch,choose,advanceMatch,publicMatch,cpuEntries,resultStage,RESULT_NORMAL_MS,dicePresentation} from './deck-play.mjs';
-import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS,nextLessonProgress} from './deck-guide.mjs';
+import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS,nextLessonProgress,GUIDE_FAREWELL} from './deck-guide.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
 import {pilotDetails} from './deck-editor.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
@@ -13,13 +13,14 @@ const el=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=
 const artNode=(p,k)=>{const n=el('img');const key=k==='machine'?'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png':'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');n.alt=k==='machine'?p.machine:p.pilot;if(art.has(key))n.src=art.get(key);return n;};
 const clock=()=>pausedAt??Date.now();
 function showHint(copy){if(copy===hintText)return;hintText=copy;$('practiceGuideText').textContent=copy;}
-function setGuidePaused(value){$('practiceContinue').disabled=!value;$('practiceGuide').dataset.paused=String(value);$('ring').inert=value;$('choices').inert=value;}
+function setGuidePaused(value){$('practiceContinue').disabled=!value;$('practiceGuide').dataset.paused=String(value);$('ring').inert=value;$('duel').inert=value;$('choices').inert=value;}
 function stopForLesson(lesson){taught.add(lesson.key);lessonPages=lesson.pages??[lesson.text];lessonPage=0;pausedAt=Date.now();$('game').querySelector('.br-deck-choice-screen')?.setAttribute('inert','');showHint(lessonPages[0]);setGuidePaused(true);$('practiceContinue').textContent=lessonPages.length>1?'次へ':'OK';$('clock').textContent='ガイド中';}
 function resumeGuide(){if(pausedAt===null)return;if(lessonPage+1<lessonPages.length){lessonPage++;showHint(lessonPages[lessonPage]);$('practiceContinue').textContent=lessonPage+1<lessonPages.length?'次へ':'OK';return;}lessonPages=[];lessonPage=0;const elapsed=Date.now()-pausedAt;if(match?.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}pausedAt=null;$('game').querySelector('.br-deck-choice-screen')?.removeAttribute('inert');setGuidePaused(false);showHint('');render();}
 $('practiceContinue').onclick=resumeGuide;
-const view=createDeckBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());if(field==='attack'&&value!=='machine')progress.pilotAttempted=true;waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:()=>{finish();$('practiceError').textContent='練習終了。もう一度戦うか、3人戦にも挑戦しよう。';}});
-function finish(){active=false;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;}
+const view=createDeckBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());if(field==='attack'&&value!=='machine')progress.pilotAttempted=true;waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:finish});
+function finish(){active=false;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;$('practiceFarewellText').textContent=GUIDE_FAREWELL;$('practiceFarewell').showModal();}
 $('pause').onclick=finish;
+$('practiceRetry').onclick=()=>$('practiceFarewell').close();
 function pick(kind){
  const dlg=el('dialog');dlg.className='br-card-picker';const head=el('div');head.className='br-picker-head';head.append(el('h2',kind==='machine'?'機体を選ぼう':'パイロットを選ぼう'));const close=el('button','閉じる');close.onclick=()=>dlg.close();head.append(close);
  const grid=el('div');grid.className='br-picker-grid';
@@ -28,7 +29,7 @@ function pick(kind){
  dlg.append(head,grid);document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal();
 }
 function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(const k of ['machine','pilot']){const b=el('button');b.className='practice-pick';if(selected[k])b.append(artNode({machine:selected.machine,pilot:selected.pilot,form:1},k));else b.append(el('span',k==='machine'?'機体カード':'パイロットカード'));b.append(el('strong',(k==='machine'?'機体':'パイロット')+'を選ぶ'));b.onclick=()=>pick(k);wrap.append(b);}for(const id of ['practiceStart','practiceThree'])$(id).disabled=!selected.machine||!selected.pilot;}
-function start(n){if(!selected.machine||!selected.pilot)return;progress={machineDone:false,pilotAttempted:false};taught=new Set();lessonPages=[];lessonPage=0;pausedAt=null;setGuidePaused(false);showHint('');size=n;const now=clock();match=createMatch(cpuEntries(n,{id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards,Math.random,{practice:true}),cards,now,Math.random,{opening:true,practice:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();}
+function start(n){if(!selected.machine||!selected.pilot)return;progress={machineDone:false,pilotAttempted:false};taught=new Set();lessonPages=[];lessonPage=0;pausedAt=null;setGuidePaused(false);showHint('');size=n;const now=clock();match=createMatch(cpuEntries(n,{id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards,Math.random,{practice:true}),cards,now,Math.random,{opening:true,practice:true,speedReroll:true,instantChoices:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();}
 function render(){
  if(!active||pausedAt!==null)return;const w=match.window;
  if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){progress=nextLessonProgress(progress,match.battle.events);w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=(w.normalMs??RESULT_NORMAL_MS)+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}

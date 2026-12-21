@@ -204,7 +204,7 @@ export class FriendRoom extends DurableObject {
           const checkStart=broadcastEnabled&&input.action==='pvp';
           const prior=checkStart?await tx.get(ARENA_SLOT_KEY):null;
           const predictionAdmission=this.env.BATTLEROYAL_PREDICTION_ENABLED==='1'?livePredictionAdmission:null;
-          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1'});
+          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1'});
           if(checkStart){const slot=await tx.get(ARENA_SLOT_KEY);if(slot?.kind==='BATTLEROYAL'&&slot.id!==prior?.id){const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.id===slot.id){const match=await tx.get(brMatchKey(broadcast.matchId));return {...response,arenaStart:{slot,match,players}};}}}
           return response;
         });

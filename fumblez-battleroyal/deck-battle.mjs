@@ -94,7 +94,7 @@ function dealOpponentDamage(s,from,to,amount,reason,order){
  harm(s,to,amount,reason,from);
  if(s.players[from].hp>0)for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50*(slot.multiplicity??1),reason==='attack'?'attack-pilot':'damage-pilot');}
 }
-function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;}
+function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??s.ring[(i+1)%s.ring.length];s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;delete s.speedRerollUsed;}
 function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
@@ -137,32 +137,68 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }
-export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null){
+export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false}={}){
  if(state.phase!=='ready'||target===state.turn||!state.ring.includes(target))throw Error('wrong_phase');
  const s=battleClone(state),a=s.turn,b=target;normalizeInma(s,a);normalizeInma(s,b);const ai=pilotIds(s,a),bi=pilotIds(s,b),order=groupedOrder(pilotOrder(s,a,b)),converted=resolveFaces(rawTurn,rawTarget,order,a,b),af=converted.faces[a],bf=converted.faces[b];
- const win=normalWinner(af,bf),ids=[a,b],faces=[af,bf],pilots=[ai,bi];
+ const win=normalWinner(af,bf),ids=[a,b];
  s.events=[{kind:'normal-roll',turn:a,target:b,rawTurn:[...rawTurn],rawTarget:[...rawTarget],turnFaces:af,targetFaces:bf,winner:win==='a'?a:win==='b'?b:null}];
  for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
  
+ applyNormalEffects(s,a,b,converted.faces,order,ids);
+ if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
+ if(stanceRules&&speedReroll&&s.players[a].sp!==s.players[b].sp&&!s.speedRerollUsed){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:s.players[a].sp>s.players[b].sp?a:b,faces:{[a]:af,[b]:bf}};s.events[0].winner=null;return s;}
+ return resolveNormalAttack(s,a,b,af,bf,stanceRules,cards);
+}
+// Only newly rolled dice trigger their roll-dependent effects. Both pilots may
+// react to a newly rolled opponent die, but an unchanged die cannot pay twice.
+function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
+ const ids=[a,b],converted={faces:rolledFaces};
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
- const commonDamage=Object.fromEntries(ids.map(id=>[id,pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
+ const commonDamage=Object.fromEntries(ids.map(id=>[id,!rolled.includes(id)||pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
  const commonDouble=ids.every(id=>commonDamage[id]>=s.players[id].hp);
- for(const id of ids){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
+ for(const id of rolled){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
  // A defeated player's remaining effects are skipped; the living opponent
  // still resolves their own effects in the established order.
  for(const {user:id,other,owner,pilot,cardKey,multiplicity=1} of order){
   if(s.players[id].hp<=0)continue;
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey,multiplicity};
-  if(pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
-  if(pilot==='jake'||pilot==='oath'){const n=50*faceCount(own,pilot==='jake'?1:6)*multiplicity;if(n>0&&p.hp>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
-  const fires=(pilot==='ray'&&hasRepeatedFace(op))||(pilot==='shield'&&own.includes(6))||(pilot==='cannon'&&op.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&own.includes(1));
+  if(rolled.includes(id)&&pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
+  if(rolled.includes(id)&&(pilot==='jake'||pilot==='oath')){const n=50*faceCount(own,pilot==='jake'?1:6)*multiplicity;if(n>0&&p.hp>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
+  const fires=(rolled.includes(other)&&((pilot==='ray'&&hasRepeatedFace(op))||(pilot==='cannon'&&op.includes(6))))||(rolled.includes(id)&&((pilot==='shield'&&own.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&own.includes(1))));
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50*multiplicity,'normal-pilot',order);}
   // Kul card order: opponent damage, damage-triggered healing, finally self damage.
-  if(pilot==='kul-master'){const n=kulSelfDamage(own)*multiplicity;if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
+  if(rolled.includes(id)&&pilot==='kul-master'){const n=kulSelfDamage(own)*multiplicity;if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
  }
- if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
+}
+// Finish the deferred duel without repeating the first roll's effects.
+export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
+ if(state.phase!=='speed-reroll'||state.pending?.eligible!==actor)throw Error('invalid_speed_reroll');
+ const s=battleClone(state),{a,b,faces}=s.pending;
+ if(selection!=='keep'&&selection!==a&&selection!==b)throw Error('invalid_speed_reroll');
+ if([a,b].some(id=>s.players[id].hp<=0))throw Error('invalid_speed_reroll');
+ const order=groupedOrder(pilotOrder(s,a,b));
+ s.phase='ready';s.pending=null;
+ // Events for the second presentation start from the already-applied HP and counters.
+ s.events=[];
+ if(selection!=='keep'){
+  if(!Array.isArray(newFaces)||newFaces.length!==faces[selection].length||newFaces.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('invalid_speed_reroll_faces');
+  const other=selection===a?b:a;
+  const raw={...faces,[selection]:[...newFaces]};
+  const eligibleOrder=order.filter(slot=>((['arkin','arkin-master'].includes(slot.pilot)&&slot.user===selection)||(slot.pilot==='fan'&&slot.other===selection)));
+  const converted=resolveFaces(raw[a],raw[b],eligibleOrder,a,b);
+  faces[selection]=converted.faces[selection];
+  s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:raw[a],rawTarget:raw[b],turnFaces:faces[a],targetFaces:faces[b],winner:null},{kind:'speed-reroll',actor,selection});
+  for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
+  applyNormalEffects(s,a,b,faces,order,[selection]);
+ }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
+ if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
+ return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards);
+}
+function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards){
+ const win=normalWinner(af,bf),ids=[a,b],faces=[af,bf],pilots=[pilotIds(s,a),pilotIds(s,b)],order=groupedOrder(pilotOrder(s,a,b));
+ const event=s.events.find(e=>e.kind==='normal-roll');if(event)event.winner=win==='a'?a:win==='b'?b:null;
  // Equal dice counts and sums are a tie followed by a reroll.
  // Resolve normal pilot/self effects first; a KO ends the duel as usual.
  if(stanceRules&&win===null&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
@@ -197,9 +233,9 @@ export function declareStance(state,id,stance){
  const s=battleClone(state),q=s.players[id];q.stance=stance;q.stanceDeclared=true;
  return s;
 }
-export function beginStanceDuel(state,target,rawTurn,rawTarget,cards=null){
+export function beginStanceDuel(state,target,rawTurn,rawTarget,cards=null,options={}){
  if(!state.turnDrawn||!state.attackTarget||state.deckTarget!==target||!state.players[state.turn]?.stanceDeclared||!state.players[target]?.stanceDeclared||state.ring.some(id=>id!==state.turn&&id!==target&&state.players[id].stanceDeclared))throw Error('stances_not_ready');
- return beginDuel(state,target,rawTurn,rawTarget,true,cards);
+ return beginDuel(state,target,rawTurn,rawTarget,true,cards,options);
 }
 
 // Deterministic no-critical attack preview for CPU planning; never rolls dice.
