@@ -32,6 +32,10 @@ jobs:
       - name: Validate production-shaped bundle without deployment
         run: |
           node player-service.test.mjs
+          node player-mission-reward.test.mjs
+          node player-cpu-reward.test.mjs
+          node mission-reward-client.test.mjs
+          node player-integration.test.mjs
           node rear-line-release-config.test.mjs
           node rear-line-guests.test.mjs
           node rear-line-challenge.test.mjs
