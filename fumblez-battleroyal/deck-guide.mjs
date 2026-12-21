@@ -28,6 +28,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  default:return null;
  }
  const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');
+ if(stage==='ko'&&events.some(e=>e.kind==='ko'&&e.changes?.some(c=>c.delta>0)))return lesson('first-score','機体を撃破すると1点。\n先に3点を取ったプレイヤーの勝ちだ。\n機体を撃破されると1点減る（最低0点）。');
  if(!roll||![roll.turn,roll.target].includes(me))return null;
  if(stage==='normal'){
   const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),win=roll.winner;
@@ -50,10 +51,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
  if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
- if(stage==='ko'){
-  if(events.some(e=>e.kind==='ko'&&e.changes?.some(c=>c.delta>0)))return lesson('first-score','機体を撃破すると1点。\n先に3点を取ったプレイヤーの勝ちだ。\n機体を撃破されると1点減る（最低0点）。');
-  return lesson('ko','機体を撃破されると1点減る（最低0点）。');
- }
+ if(stage==='ko')return lesson('ko','機体を撃破されると1点減る（最低0点）。');
  if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰する。');
  return null;
 }
