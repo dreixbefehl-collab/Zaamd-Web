@@ -625,16 +625,19 @@ test('authenticated shop response always identifies only the caller even outside
  assert.equal((await call('unknown','shop',{mode:'read'})).status,403);
 });
 
-// No display-name, query string or client-provided feature flag can authorize the preview.
-test('speed flow preview requires the configured authenticated immutable account ID',async()=>{
- const {tx,data}=fixture();const people=data.get('players');people[0].name='ツァー1';people[1].name='ツァー1';await tx.put('players',people);
- const d={...draft,deck:cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id)};assert.equal(d.deck.length,12);
- let serial=0;const call=async(id,input,previewId)=>battleRoyalRequest(tx,'players',await tx.get('players'),{id},{action:'cpu',input},100,{random:()=>.4,newId:()=> 'preview'+ ++serial,speedFlowPreviewId:previewId});
- const owner=await call('a',{mode:'start',draft:d},'a'),other=await call('b',{mode:'start',draft:d},'a');
- assert.equal(owner.status,200);assert.equal(other.status,200);
- assert.equal(owner.body.match.cpuDifficulty,'NORMAL');assert.equal(other.body.match.cpuDifficulty,undefined);
- assert.equal(data.get(cpuRunKey('a')).match.state.speedReroll,true);assert.equal(data.get(cpuRunKey('b')).match.state.speedReroll,false);
- assert.equal((await call('b',{mode:'read',speedFlowPreview:true},'a')).status,400);
- await call('a',{mode:'end'},'a');const disabled=await call('a',{mode:'start',draft:d},null);
- assert.equal(disabled.status,200);assert.equal(disabled.body.match.cpuDifficulty,undefined);
+// Public server flag applies to all new deck matches; saved matches keep their rules.
+test('public speed flow applies to new CPU and PvP deck matches, never client flags',async()=>{
+ const {tx,data}=fixture();const d={...draft,deck:cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id)};assert.equal(d.deck.length,12);
+ let serial=0;const call=async(id,action,input,now,enabled=true)=>battleRoyalRequest(tx,'players',await tx.get('players'),{id},{action,input},now,{random:()=>.4,newId:()=> 'speed'+ ++serial,speedFlowEnabled:enabled});
+ const old=await call('a','cpu',{mode:'start',draft:d},0,false);assert.equal(old.status,200);
+ const oldRead=await call('a','cpu',{mode:'read'},1);assert.equal(oldRead.body.match.cpuDifficulty,undefined);
+ assert.equal(data.get(cpuRunKey('a')).match.state.speedReroll,false);
+ const b=await call('b','cpu',{mode:'start',draft:d},2);assert.equal(b.status,200);assert.equal(b.body.match.cpuDifficulty,'NORMAL');
+ await call('a','cpu',{mode:'end'},3);const a=await call('a','cpu',{mode:'start',draft:d},4);
+ assert.equal(a.body.match.cpuDifficulty,'NORMAL');assert.equal(data.get(cpuRunKey('a')).match.state.speedReroll,true);
+ assert.equal((await call('b','cpu',{mode:'read',speedFlowEnabled:true},5)).status,400);
+ await call('a','pvp',{mode:'join',draft:d},100);await call('b','pvp',{mode:'join',draft:d},101);
+ const p=await call('a','pvp',{mode:'read'},10101);assert.equal(p.body.kind,'match');
+ const m=await tx.get(matchKey(p.body.id));assert.equal(m.state.speedReroll,true);assert.equal(m.state.instantChoices,true);assert.equal(p.body.match.cpuDifficulty,undefined);
+ const same=await call('b','pvp',{mode:'read'},10102,false);assert.equal(same.body.id,p.body.id);assert.equal((await tx.get(matchKey(p.body.id))).state.speedReroll,true);
 });
