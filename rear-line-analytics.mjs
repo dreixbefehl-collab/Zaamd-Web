@@ -9,6 +9,7 @@ export const pages=Object.freeze({home:'TOP MENU',rear:'REAR LINE',trainingGame:
 export const validPageView=page=>typeof page==='string'&&Object.hasOwn(pages,page);
 // Used in the existing presence client. Only categories, never a raw URL, are sent.
 export function pageCategory(path,search=''){
+ if(path==='/rear-line')return new URLSearchParams(search).get('embedded')==='1'?'home':'rear';
  if(path.startsWith('/rear-mission/'))return 'mission';
  if(path==='/test')return new URLSearchParams(search).get('online')==='1'?'online':'friend';
  return ({'/practice':'trainingGame','/rear-info/novel.html':'novel','/rear-info/news.html':'news','/rear-info/sound.html':'sound','/community':'community','/player':'profile','/fumblez':'fumblez','/fumblez-watch':'fumblezWatch','/arena':'arena','/arena-intro':'arenaIntro'})[path]??null;
@@ -41,14 +42,17 @@ export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,
   const day=dayOf(now),raw=await tx.get(ANALYTICS_KEY),current=Number.isSafeInteger(raw?.ownerExcludedSince);
   const recent=rows=>Array.isArray(rows)?rows.filter(d=>Number.isInteger(d.day)&&d.day>day-DAYS&&d.day<=day):[];
   // Do not merge historical owner-inclusive aggregates into the new series.
-  const days=current?recent(raw.days):[],legacyDays=recent(current?raw.legacyDays:raw?.days);
+  const verified=current&&Number.isSafeInteger(raw.presenceVerifiedSince);
+  const days=verified?recent(raw.days):[],legacyDays=recent(current?raw.legacyDays:raw?.days);
+  const prePresenceDays=recent(verified?raw.prePresenceDays:current?raw.days:[]);
+  const presenceVerifiedSince=verified?raw.presenceVerifiedSince:now;
   const ownerExcludedSince=current?raw.ownerExcludedSince:now;
   let row=days.find(d=>d.day===day);
   if(!row){row={day,events:0,guest:blank(),member:blank()};days.push(row)}
   if(row.events>=DAILY_LIMIT)return;
   const group=row[kind];
   if(start)group.starts++;
-  let visitorSince=current?(raw.visitorSince??null):null;
+  let visitorSince=verified?(raw.visitorSince??null):null;
   if(validPageView(page)){group.pageViews=(group.pageViews??0)+1;group.pages??={};add(group.pages,page);if(await markVisitor(group,actorId))visitorSince??=day;}
   if(known(to)&&(start||from!==to)){
    add(group.entries,to);
@@ -56,7 +60,7 @@ export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,
    if(to==='waiting'&&known(from)&&from!=='waiting')add(group.toWaiting,from);
   }
   row.events++;
-  await tx.put(ANALYTICS_KEY,{days,visitorSince,ownerExcludedSince,legacyDays});
+  await tx.put(ANALYTICS_KEY,{days,visitorSince,ownerExcludedSince,legacyDays,prePresenceDays,presenceVerifiedSince});
  }catch{}
 }
 const ownerKey='rear-line-preview-owner-v1',existingBefore=Date.parse('2026-12-05T00:00:00+09:00');
@@ -86,7 +90,8 @@ export async function readAnalytics(storage,session,now=Date.now()){
   const raw=await tx.get(ANALYTICS_KEY),day=dayOf(now);
   const current=Number.isSafeInteger(raw?.ownerExcludedSince);
   const recent=rows=>(Array.isArray(rows)?rows:[]).filter(d=>Number.isInteger(d.day)&&d.day>day-DAYS&&d.day<=day).sort((a,b)=>b.day-a.day);
-  return {day,visitorSince:current?(raw.visitorSince??null):null,ownerExcludedSince:current?raw.ownerExcludedSince:null,days:current?recent(raw.days):[],legacyDays:recent(current?raw.legacyDays:raw?.days)};
+  const verified=current&&Number.isSafeInteger(raw.presenceVerifiedSince);
+  return {day,visitorSince:verified?(raw.visitorSince??null):null,ownerExcludedSince:current?raw.ownerExcludedSince:null,days:verified?recent(raw.days):[],legacyDays:recent(current?raw.legacyDays:raw?.days),prePresenceDays:recent(verified?raw.prePresenceDays:current?raw.days:[]),presenceVerifiedSince:verified?raw.presenceVerifiedSince:null};
  });
 }
 const dateLabel=day=>new Date(day*dayMs).toISOString().slice(0,10);
@@ -112,7 +117,9 @@ export function analyticsPage(data){
  const limited=rows.some(r=>r.day>=data.day-6&&number(r.events)>=DAILY_LIMIT);
  const legacy=data.legacyDays??[];
  const oldSummary=legacy.length?'<details><summary>運営者除外前の参考値</summary><p>旧集計には運営者自身の操作が含まれます。新しい集計には合算しません。</p><p>閲覧 '+fmt(total(legacy,'pageViews'))+'回 ／ 活動開始 '+fmt(total(legacy,'starts'))+'回（直近30日）</p></details>':'';
- const exclusionNote='<p class="hint">運営者本人のログイン中のアクセスは集計対象外'+(Number.isSafeInteger(data.ownerExcludedSince)?' ／ 新集計開始 '+dateLabel(dayOf(data.ownerExcludedSince)):' ／ 新集計開始待ち')+'</p>';
- const note='<details><summary>集計方法と注意点</summary><p>訪問者はページ閲覧を記録できた登録ID・ゲストIDの重複を除いた推計。ゲストの期限切れ、別ブラウザ、登録前後は別人扱いになる場合があります。7日間の人数は日別の合算ではありません。</p><p>'+(data.visitorSince===null?'人数はまだ未計測。':'人数計測開始日：'+dateLabel(data.visitorSince)+'。開始日前の人数は不明。')+'</p><p>活動開始は5分以上活動が途切れた後の開始。実人数・対戦完了数・正確な離脱位置ではありません。運営者の登録アカウントでログイン中の操作は除外します。ログアウト中のゲスト操作は識別できません。1日'+DAILY_LIMIT+'イベントで集計停止。</p><p>閲覧数は既存通信が受理された交流サイト内のページ単位。TOP MENUは埋め込みREAR LINEの読み込み、他は最初の活動通信。更新は別の閲覧として数えます。旧静的サイト、通信失敗・制限時、ガイド進行は対象外。</p><p>個人名・IP・端末識別子・個別閲覧履歴・個別IDやハッシュ値はこの集計に保存しません。</p></details>';
- return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>運営用アクセス分析</title><style>*{box-sizing:border-box}body{margin:0;background:#10141b;color:#eef1f5;font:15px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}a,h1,h2{color:#e6d4a0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}a{font-size:13px;padding:8px 0}h1{font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:0 0 8px}h2 small{font-size:12px;color:#b6c2d2;font-weight:normal;margin-left:6px}.hint,small,.caption{color:#b6c2d2;font-size:12px}.hint{margin:2px 0 8px}.period,.panel,details{margin:12px 0;padding:12px;border:1px solid #374353;border-radius:10px;background:#171e29}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{min-width:0;padding:10px;border:1px solid #514a37;border-radius:8px;background:#202939}.card strong{display:block;font-size:clamp(20px,6vw,30px);line-height:1.2;margin:7px 0;color:#f0d38e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.card strong span{font-size:13px;margin-left:2px}.card small{display:block;overflow-wrap:anywhere;font-size:11px}.activity{font-size:12px;color:#b6c2d2;margin:10px 0 0}.activity b{color:#eee}.rank{list-style:none;margin:0;padding:0}.rank li{margin:10px 0}.rankline{display:flex;justify-content:space-between;gap:8px;font-size:13px}.track{height:7px;border-radius:8px;background:#303c4e;margin-top:4px;overflow:hidden}.fill{height:100%;background:#b99a58;border-radius:8px}.scroll{overflow-x:auto;max-width:100%}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}th,td{padding:7px 3px;border-bottom:1px solid #354052;text-align:right;overflow-wrap:anywhere}th:first-child{text-align:left;width:39%}th{font-weight:500;color:#cbd5e1}summary{font-weight:600;color:#e6d4a0;cursor:pointer;padding:3px 0;overflow-wrap:anywhere}details p,.empty{font-size:13px;color:#b6c2d2}.notice{padding:8px;background:#342b1e;border-radius:6px;color:#efcf87;font-size:12px}@media(max-width:340px){main{padding:8px}.period,.panel,details{padding:9px}.card{padding:8px}.card strong{font-size:20px}table{font-size:11px}}</style></head><body><main><header><a href="/rear-home">← TOP MENU</a><a href="/rear-analytics">更新 ↻</a></header><h1>運営用アクセス分析</h1><p class="hint">日本時間 '+dateLabel(data.day)+' ／ 集計範囲内の数値</p>'+exclusionNote+(limited?'<p class="notice">集計上限に達した日があります。実際の利用数より少なく表示される場合があります。</p>':'')+period('今日',today,data.day)+period('過去7日間',week,data.day-6)+ranking+dayTable+'<h2>詳細データ</h2>'+details('ページ別閲覧数','pages',pages)+details('モードへの移動・開始','entries',modes)+details('待機から移動した先','fromWaiting',modes)+details('待機に戻る直前のモード','toWaiting',modes)+starts+oldSummary+note+'</main></body></html>';
+ const beforeFix=data.prePresenceDays??[];
+ const fixSummary=beforeFix.length?'<details><summary>活動確認修正前の参考値</summary><p>自動公開確認等のアクセスが含まれる可能性があるため、新集計に合算しない。</p><p>閲覧 '+fmt(total(beforeFix,'pageViews'))+'回 ／ 活動開始 '+fmt(total(beforeFix,'starts'))+'回（直近30日）</p></details>':'';
+ const exclusionNote='<p class="hint">運営者本人のログイン中のアクセスは集計対象外'+(Number.isSafeInteger(data.ownerExcludedSince)?' ／ 新集計開始 '+dateLabel(dayOf(data.presenceVerifiedSince??data.ownerExcludedSince)):' ／ 新集計開始待ち')+'</p>';
+ const note='<details><summary>集計方法と注意点</summary><p>訪問者はページ閲覧を記録できた登録ID・ゲストIDの重複を除いた推計。ゲストの期限切れ、別ブラウザ、登録前後は別人扱いになる場合があります。7日間の人数は日別の合算ではありません。</p><p>'+(data.visitorSince===null?'人数はまだ未計測。':'人数計測開始日：'+dateLabel(data.visitorSince)+'。開始日前の人数は不明。')+'</p><p>活動開始は5分以上活動が途切れた後の開始。実人数・対戦完了数・正確な離脱位置ではありません。運営者の登録アカウントでログイン中の操作は除外します。ログアウト中のゲスト操作は識別できません。1日'+DAILY_LIMIT+'イベントで集計停止。</p><p>閲覧数は既存通信が受理された交流サイト内のページ単位。TOP MENUは埋め込みREAR LINEの最初の活動通信、他も最初の活動通信。ページ取得だけでは集計しない。更新は別の閲覧として数えます。旧静的サイト、通信失敗・制限時、ガイド進行は対象外。</p><p>個人名・IP・端末識別子・個別閲覧履歴・個別IDやハッシュ値はこの集計に保存しません。</p></details>';
+ return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>運営用アクセス分析</title><style>*{box-sizing:border-box}body{margin:0;background:#10141b;color:#eef1f5;font:15px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}a,h1,h2{color:#e6d4a0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}a{font-size:13px;padding:8px 0}h1{font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:0 0 8px}h2 small{font-size:12px;color:#b6c2d2;font-weight:normal;margin-left:6px}.hint,small,.caption{color:#b6c2d2;font-size:12px}.hint{margin:2px 0 8px}.period,.panel,details{margin:12px 0;padding:12px;border:1px solid #374353;border-radius:10px;background:#171e29}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{min-width:0;padding:10px;border:1px solid #514a37;border-radius:8px;background:#202939}.card strong{display:block;font-size:clamp(20px,6vw,30px);line-height:1.2;margin:7px 0;color:#f0d38e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.card strong span{font-size:13px;margin-left:2px}.card small{display:block;overflow-wrap:anywhere;font-size:11px}.activity{font-size:12px;color:#b6c2d2;margin:10px 0 0}.activity b{color:#eee}.rank{list-style:none;margin:0;padding:0}.rank li{margin:10px 0}.rankline{display:flex;justify-content:space-between;gap:8px;font-size:13px}.track{height:7px;border-radius:8px;background:#303c4e;margin-top:4px;overflow:hidden}.fill{height:100%;background:#b99a58;border-radius:8px}.scroll{overflow-x:auto;max-width:100%}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}th,td{padding:7px 3px;border-bottom:1px solid #354052;text-align:right;overflow-wrap:anywhere}th:first-child{text-align:left;width:39%}th{font-weight:500;color:#cbd5e1}summary{font-weight:600;color:#e6d4a0;cursor:pointer;padding:3px 0;overflow-wrap:anywhere}details p,.empty{font-size:13px;color:#b6c2d2}.notice{padding:8px;background:#342b1e;border-radius:6px;color:#efcf87;font-size:12px}@media(max-width:340px){main{padding:8px}.period,.panel,details{padding:9px}.card{padding:8px}.card strong{font-size:20px}table{font-size:11px}}</style></head><body><main><header><a href="/rear-home">← TOP MENU</a><a href="/rear-analytics">更新 ↻</a></header><h1>運営用アクセス分析</h1><p class="hint">日本時間 '+dateLabel(data.day)+' ／ 集計範囲内の数値</p>'+exclusionNote+(limited?'<p class="notice">集計上限に達した日があります。実際の利用数より少なく表示される場合があります。</p>':'')+period('今日',today,data.day)+period('過去7日間',week,data.day-6)+ranking+dayTable+'<h2>詳細データ</h2>'+details('ページ別閲覧数','pages',pages)+details('モードへの移動・開始','entries',modes)+details('待機から移動した先','fromWaiting',modes)+details('待機に戻る直前のモード','toWaiting',modes) +starts+fixSummary+oldSummary+note+'</main></body></html>';
 }

@@ -2,7 +2,7 @@
 // Completed battles use the same registered-player result settlement as ONLINE.
 import {MAX_ROOMS,WAIT_MS,budgetError,randomCode,transition} from './friend-room.mjs';
 import {sessionPlayer,DELETE_MS} from './player-account.mjs';
-import {activeGuests,guestActor,GUEST_KEY,GUEST_ACTIVE} from './rear-line-guests.mjs';
+import {activeGuests,guestActor,GUEST_KEY,guestOnline} from './rear-line-guests.mjs';
 import {VISIT_KEY,visitState,activePvpIds} from './rear-line-presence.mjs';
 import {targetKey} from './rear-line-likes.mjs';
 export const CHALLENGE_KEY='rear-line-challenges-v1';
@@ -94,7 +94,7 @@ export async function challengeRequest(storage,session,guestToken,input,now){
   const day=Math.floor(now/86400000),storedBudget=await tx.get('budget'),budget=storedBudget?.day===day?storedBudget:{day,total:0,creates:0,joins:0};
   const visits=(await tx.get(VISIT_KEY))?.visits,pvp=activePvpIds(rooms,now);
   const eligible=[...players.filter(p=>now-p.lastActive<DELETE_MS),...guests];
-  const decorate=p=>p?{id:p.id,name:p.name,guest:p.guest===true,...(p.guest===true?{online:now-p.lastActive<GUEST_ACTIVE,status:pvp.has(p.id)?'pvp':p.status}:visitState(p,visits,now,pvp))}:null;
+  const decorate=p=>p?{id:p.id,name:p.name,guest:p.guest===true,...(p.guest===true?{online:guestOnline(p,now),status:pvp.has(p.id)?'pvp':p.status}:visitState(p,visits,now,pvp))}:null;
   let target=null;
   if(input?.action==='send'&&typeof input.target==='string'&&/^[a-f0-9]{64}$/.test(input.target)){
    for(const p of eligible)if(await targetKey(p.id)===input.target){target=p;break}

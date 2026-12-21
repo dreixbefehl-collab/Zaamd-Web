@@ -41,7 +41,7 @@ console.log('REAR LINE invitation consent, expiry, privacy, existing FRIEND room
 
 import {challengeRequest,challengeInbox,CHALLENGE_KEY} from './rear-line-challenge.mjs';
 import {issueSession} from './player-account.mjs';
-import {joinGuest,GUEST_KEY} from './rear-line-guests.mjs';
+import {joinGuest,GUEST_KEY,touchGuest} from './rear-line-guests.mjs';
 import {recordVisit} from './rear-line-presence.mjs';
 import {targetKey} from './rear-line-likes.mjs';
 const member={id:'a'.repeat(32),name:'騎士',createdAt:now-1000,lastActive:now,sessions:[]};
@@ -50,6 +50,7 @@ const storage={transaction:async fn=>fn({get:async k=>structuredClone(db.get(k))
 await recordVisit(storage,session,now,'waiting');
 const guestResult=await joinGuest(storage,null,now),anonymous=guestResult.token,guestId=db.get(GUEST_KEY)[0].id;
 const third=(await joinGuest(storage,null,now)).token;
+await touchGuest(storage,anonymous,'waiting',now);await touchGuest(storage,third,'waiting',now);
 const request=(s,g,input,t=now)=>challengeRequest(storage,s,g,input,t);
 assert.equal((await request(null,null,{action:'send',target:await targetKey(guestId)})).status,403);
 const sent=await request(session,null,{action:'send',target:await targetKey(guestId)});

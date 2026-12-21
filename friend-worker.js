@@ -844,7 +844,8 @@ export default {
           if(!joined.ok)return new Response('REAR LINE — PLAYERへ戻ってログインを確認してください。',{status:joined.status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
           const data=await joined.json(),setCookie=joined.headers.get('Set-Cookie');
           if(setCookie){const issued=setCookie.split(';')[0];headers.Cookie=[account?'__Host-zaamd-player='+account:'',issued].filter(Boolean).join('; ')}
-          const result=await forward({action:'pulse',status:'waiting',pageView:url.searchParams.get('embedded')==='1'?'home':'rear'});
+          // A GET only supplies the roster and credential. Browser presence performs the first visit.
+          const result=await forward({action:'roster'});
           if(result.status===429){const b=await result.clone().json().catch(()=>null);if(b?.error==='rear_daily_limit')return rearLimitPage(b.resetAt)}
           if(!result.ok)return json({error:"unavailable"},503);
           const state=await result.json();

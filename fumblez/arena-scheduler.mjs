@@ -1,7 +1,7 @@
 // Called from the existing serialized ARENA coordinator, not a new polling service.
 import {activeArenaSlot,ARENA_SLOT_KEY} from '../arena-broadcast.mjs';
 import {visitState} from '../rear-line-presence.mjs';
-import {GUEST_KEY,activeGuests,GUEST_ACTIVE} from '../rear-line-guests.mjs';
+import {GUEST_KEY,activeGuests,guestOnline} from '../rear-line-guests.mjs';
 import {EXPECT_ACTIVE_KEY} from '../arena-expect.mjs';
 import {entryKey,selectFumblezPair,chooseBroadcast} from './arena-entry.mjs';
 import {buildFumblezMatch,reserveFumblezMatch,FUMBLEZ_SCHEDULE_KEY,FUMBLEZ_MATCH_KEY} from './arena-match.mjs';
@@ -17,7 +17,7 @@ export async function tryScheduleFumblez(tx,{rooms,players,visits,now,id,seed,pr
  if(now<(meta.nextCheckAt??0))return {started:false,reason:'cooldown'};
  const online=players.filter(p=>validPlayer(p,now)&&visitState(p,visits,now).online);
  const actors=new Set(online.map(p=>p.id));
- if(actors.size<5)for(const g of activeGuests(await tx.get(GUEST_KEY),now))if(now-g.lastActive<GUEST_ACTIVE)actors.add(g.id);
+ if(actors.size<5)for(const g of activeGuests(await tx.get(GUEST_KEY),now))if(guestOnline(g,now))actors.add(g.id);
  if(actors.size<5||online.length<2)return {started:false,reason:'online_minimum'};
  const entries=Object.fromEntries(await Promise.all(online.map(async p=>[p.id,await tx.get(entryKey(p.id))])));
  const pair=selectFumblezPair(online,visits,entries,now,{seed,rulesVersion});

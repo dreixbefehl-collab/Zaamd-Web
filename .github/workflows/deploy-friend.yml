@@ -203,6 +203,7 @@ jobs:
             // Avoid account writes or live matchmaking; this is only a public static UI smoke.
             await page.route('**/arena-api',r=>r.abort());
             await page.route('**/rear-api',r=>r.abort());
+            await page.route('**/rear-presence',r=>r.abort());
             await page.addInitScript(()=>localStorage.setItem('zaamd-web.bgm.v1','on'));
             // Cloudflare can briefly serve the previous Worker immediately after deploy.
             const liveUrl='https://zaamd-friend.zaamd-support.workers.dev/fumblez';

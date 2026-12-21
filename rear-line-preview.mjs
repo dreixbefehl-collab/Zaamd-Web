@@ -8,7 +8,7 @@ import {VISIT_KEY,visitState,activePvpIds,STATUS_LABELS,onlineSince} from './rea
 import {backgroundFields,backgroundShop,changeBackground,BACKGROUNDS_READY} from './rear-line-background.mjs';
 import {qaEditor,publicQA,saveQA} from './rear-line-qa.mjs';
 import {sendLike,readLikes,ackLikes,likeCount,targetKey,recentLikeAt} from './rear-line-likes.mjs';
-import {GUEST_KEY,activeGuests,guestActor,guestRoster,GUEST_ACTIVE} from './rear-line-guests.mjs';
+import {GUEST_KEY,activeGuests,guestActor,guestRoster,guestOnline} from './rear-line-guests.mjs';
 const OWNER_KEY='rear-line-preview-owner-v1';
 const EXISTING_BEFORE=Date.parse('2026-12-05T00:00:00+09:00');
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -39,7 +39,7 @@ async function persistSocial(tx,players,guests,access){
 function socialPvp(rooms,now,guests){
  const ids=activePvpIds(rooms,now);
  // Guest heartbeat is a conservative fallback until all entry points issue a guest session.
- for(const g of guests)if(g.status==='pvp'&&now-g.lastActive<GUEST_ACTIVE)ids.add(g.id);
+ for(const g of guests)if(g.status==='pvp'&&guestOnline(g,now))ids.add(g.id);
  return ids;
 }
 // Favorites are private to the viewer. Guests may keep favorites for their anonymous session.
@@ -80,7 +80,7 @@ export async function previewLikes(storage,session,input={},now=Date.now(),acces
    return {status:200,body:{ok:true}};
   }
   if(typeof input.target!=='string'||!/^[a-f0-9]{64}$/.test(input.target))return fail(400,'invalid_target');
-  let target=null;for(const p of [...players,...guests.filter(g=>now-g.lastActive<GUEST_ACTIVE)]){if(validId(p.id)&&await targetKey(p.id)===input.target){target=p;break}}
+  let target=null;for(const p of [...players,...guests.filter(g=>guestOnline(g,now))]){if(validId(p.id)&&await targetKey(p.id)===input.target){target=p;break}}
   const result=sendLike(actor,target,now,pvpIds,input.requestId);
   if(result.error)return fail(400,result.error);
   if(!result.duplicate)await persistSocial(tx,players,guests,access);
@@ -135,7 +135,7 @@ export async function previewRoster(storage,session,now=Date.now(),access=null){
   const guestComments=new Map(await Promise.all(guests.filter(g=>latest.has(g.id)).map(async g=>[await targetKey(g.id),latest.get(g.id)])));
   const guestWatch=new Map(await Promise.all(guests.filter(g=>watchFor(g.id)).map(async g=>[await targetKey(g.id),watchFor(g.id)])));
   const guestMission=new Map(await Promise.all(guests.filter(g=>missionFor(g.id)).map(async g=>[await targetKey(g.id),missionFor(g.id)])));
-  const guestPriority=new Map(await Promise.all(guests.map(async g=>[await targetKey(g.id),recentLikeAt(actor,g.id,now,now-g.lastActive<GUEST_ACTIVE?(g.onlineSince??g.lastActive):null)])));
+  const guestPriority=new Map(await Promise.all(guests.map(async g=>[await targetKey(g.id),recentLikeAt(actor,g.id,now,guestOnline(g,now)?(g.onlineSince??g.lastActive):null)])));
   const online=[...registered.filter(p=>p.online),...anonymous.map(p=>({...p,...(guestWatch.has(p.likeTarget)?{watchId:guestWatch.get(p.likeTarget)}:{}),...(guestMission.has(p.likeTarget)?{missionWatch:guestMission.get(p.likeTarget)}:{}),rosterComment:guestComments.get(p.likeTarget)??p.comment,priorityAt:guestPriority.get(p.likeTarget)??0}))];
   online.sort((a,b)=>(b.priorityAt??0)-(a.priorityAt??0)||Number(!!b.favorite)-Number(!!a.favorite));
   const offline=registered.filter(p=>!p.online).sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite));

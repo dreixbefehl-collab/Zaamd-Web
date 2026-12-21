@@ -39,6 +39,8 @@ try{
  assert.equal(continued.status,200);
  assert.equal(continued.headers.get('set-cookie').split(';')[0],dc);
  const ga=await joinGuest(),gb=await joinGuest();assert.notEqual(ga,gb);
+ const beforePulse=(await good(post('/rear-presence',{status:'waiting'},dc))).body.roster;assert.equal(beforePulse.filter(x=>x.guest).length,1,'GET-only guests must not be online');
+ await good(post('/rear-presence',{status:'waiting'},gb));
  const acc=await good(post('/account-api/register',{name:'検証騎士',password:'test password 123',agreed:true}));
  const rc=acc.cookie.split(';')[0];
  const rp=await fetch(base+'/rear-line',{headers:{Cookie:rc+'; '+ga}});

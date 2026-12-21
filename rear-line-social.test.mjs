@@ -99,6 +99,8 @@ const g=(await call(null,null,{action:'join'})).guestToken,h=(await call(null,nu
 assert.ok(g&&h&&g!==h);
 assert.equal((await call('bad',g,{action:'roster'})).status,403);
 assert.equal((await call(null,null,{action:'roster'})).status,403);
+assert.equal((await call(null,g,{action:'roster'})).body.roster.filter(p=>p.guest).length,0);
+await call(null,h,{action:'pulse',status:'waiting'});
 const firstPulse=(await call(null,g,{action:'pulse',status:'waiting'})).body;
 const roster=firstPulse.roster;
 assert.match(firstPulse.rosterTag,/^[a-f0-9]{64}$/);assert.match(firstPulse.chatTag,/^[a-f0-9]{64}$/);

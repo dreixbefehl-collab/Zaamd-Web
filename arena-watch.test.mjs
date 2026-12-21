@@ -122,7 +122,7 @@ test('CPU scheduler reserves shared slot once, honors online eligibility and bud
  const players=['a','b'].map(id=>({id,lastActive:now,gamerUnitClears:{KING:4}})),visits={a:{at:now},b:{at:now}};
  for(const p of players){if(p.id==='a')await tx.put(arenaEntryConsentKey(p.id),{enabled:false});await tx.put(arenaEntryUnitKey(p.id,'KING'),{entry:{version:1,unit:'KING',level:5,evidence:[['h:0000000000000001',1]]}})}
  const input={rooms:{},players,visits,now,id,seed:1,pressureCap:12,random:()=>0};
- const guest=(id,at=now)=>({id,guest:true,lastActive:at});
+ const guest=(id,at=now)=>({id,guest:true,presenceConfirmed:true,lastActive:at});
  assert.equal((await tryScheduleArenaCpu(tx,input)).reason,'online_minimum');
  await tx.put('rear-line-guests-v1',[guest('g1'),guest('g2'),guest('g2'),guest('a'),guest('stale',now-300000),guest('future',now+1)]);
  assert.equal((await tryScheduleArenaCpu(tx,input)).reason,'online_minimum');
