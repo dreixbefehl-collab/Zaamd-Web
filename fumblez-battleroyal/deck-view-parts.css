@@ -165,3 +165,8 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 @media(orientation:landscape){body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-rows:30px 32px minmax(0,1fr) minmax(54px,max-content)}}
 #game #practiceGuide[data-paused="true"]{overflow:auto;max-height:35dvh}
 #game #practiceGuide[data-paused="true"] #practiceGuideText{line-break:strict;overflow-wrap:normal;word-break:normal;text-wrap:pretty}
+
+/* Japanese guide: explicit sentence rows and unbreakable, short semantic phrases. */
+#practiceFarewellText .br-farewell-line{display:block}
+#practiceFarewellText .br-farewell-line>span{display:inline-block;white-space:nowrap;max-width:100%}
+@supports(word-break:auto-phrase){#game #practiceGuide[data-paused="true"] #practiceGuideText{word-break:auto-phrase}}
