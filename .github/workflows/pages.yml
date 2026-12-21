@@ -424,7 +424,12 @@ jobs:
           unzip -tq Zaamd_Christmas_Portraits_10_v2.zip
           unzip -o Zaamd_Christmas_Portraits_10_v2.zip -d site
           for portrait in knight fighter attendant king guard scholar general officer; do test -s "site/assets/christmas/portraits/$portrait.webp"; done
-          test "$(find site/assets/christmas -type f | wc -l)" -eq 13
+          mkdir -p site/assets/christmas/cards
+          for card in bull-master arkin-master emperor-master; do
+            unzip -p fumblez-battleroyal/battleroyal-cards.zip "pilots/$card.jpg" > "site/assets/christmas/cards/$card.webp"
+            python3 -c 'import sys; b=open(sys.argv[1],"rb").read(); assert b[:4]==b"RIFF" and b[8:12]==b"WEBP"' "site/assets/christmas/cards/$card.webp"
+          done
+          test "$(find site/assets/christmas -type f | wc -l)" -eq 16
           mkdir -p site/community-bgm
           unzip -j Zaamd_Community_BGM.zip 'community-0[1-4].mp3' -d site/community-bgm
           test "$(find site/community-bgm -type f -name '*.mp3' | wc -l)" -eq 4
@@ -438,7 +443,7 @@ jobs:
         id: deployment
       - name: Verify published Christmas media
         run: |
-          for file in room.png bull-cake.png bull-santa.png "Bull's Silent Christmas.mp3" "Bull's Silent Christmas2.mp3" portraits/{knight,fighter,attendant,king,guard,scholar,general,officer}.webp; do
+          for file in room.png bull-cake.png bull-santa.png "Bull's Silent Christmas.mp3" "Bull's Silent Christmas2.mp3" portraits/{knight,fighter,attendant,king,guard,scholar,general,officer}.webp cards/{bull-master,arkin-master,emperor-master}.webp; do
             encoded=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$file")
             ready=no
             for attempt in $(seq 1 12); do
