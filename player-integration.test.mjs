@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {registerPlayer,DAY,leaderboard,monthlyChipCount} from './player-account.mjs';
-import {accountIdentity,readSession,sessionCookie,publicSeats,settleResults,saveGameState,PLAYER_KEY,COOKIE,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
+import {accountIdentity,readSession,sessionCookie,publicSeats,settleResults,saveGameState,PLAYER_KEY,COOKIE,nominateInterruptedCpu,seatRewards,startGoldenRoom,touchGoldenRoom} from './player-integration.mjs';
 import {matchTransition} from './friend-match.mjs';
 import {transition} from './friend-room.mjs';
 import {newBattle} from './friend-battle.mjs';
@@ -97,3 +97,9 @@ assert.equal(data.get(PLAYER_KEY)[0].chips,rankedBefore[0].chips+10);
 await saveGameState(storage,{}, {},now+181*DAY);
 assert.equal(data.get(PLAYER_KEY).length,0);
 console.log('Server-bound player identities, guest play, atomic result persistence, expiry and FRIEND exclusion passed');
+
+{
+ const at=Date.parse('2026-12-22T22:59:00+09:00');const make=()=>({autoMatch:true,host:'host-token',guest:'guest-token',playerIds:{host:id,guest:id2},game:{phase:'rps'}});const p=structuredClone(players);for(const x of p){x.chips=0;x.lastActive=at;}
+ const r=make();startGoldenRoom(r,at);touchGoldenRoom(r,r.host,'status',at+45000);touchGoldenRoom(r,r.guest,'status',at+45000);r.game={phase:'battle',white:'host',battle:{result:{winner:'white',reason:'王冠3'}}};assert.equal(settleResults({r},{},p,at+70000,true),true);assert.deepEqual(p.map(x=>x.chips),[15,5]);assert.equal(seatRewards(r,'guest').golden,5);settleResults({r},{},p,at+71000,true);assert.deepEqual(p.map(x=>x.chips),[15,5]);
+ const next=at+2*DAY,q=make();startGoldenRoom(q,next);touchGoldenRoom(q,q.guest,'leave',next+1000);q.game={phase:'battle',white:'host',battle:{result:{winner:'white',reason:'相手退出'}}};settleResults({q},{},p,next+1000,true);assert.deepEqual(p.map(x=>x.chips),[30,5]);assert.equal(seatRewards(q,'guest').golden,undefined);
+}

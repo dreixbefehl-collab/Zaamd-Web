@@ -1,3 +1,4 @@
+import {christmasActive} from './christmas-rewards.mjs';
 import {withMissionWatchClient} from './rear-line-mission-client.mjs';
 import {withMissionRewardClient} from './mission-reward-client.mjs';
 import {withHomeMenuGuide} from './rear-line-menu-guide.mjs';
@@ -31,10 +32,10 @@ export function rearInfoPage(html,requestUrl){
  if(url.pathname==='/rear-info/novel.html')page=page.replace(/<script id="rearNovelEntry">[\s\S]*?<\/script>/,'').replace('</head>',"<script>(()=>{const marker='#rear-novel-v1=',prefix='zaamd-web.novel-';if(!location.hash.startsWith(marker)||location.hash.length>1024)return;try{const data=JSON.parse(decodeURIComponent(location.hash.slice(marker.length)));const p=data?.position;const put=(key,value)=>{if(localStorage.getItem(prefix+key)===null)localStorage.setItem(prefix+key,value)};if(p&&typeof p.id==='string'&&/^[a-z0-9-]{1,40}$/.test(p.id)&&Number.isInteger(p.page)&&p.page>=0&&p.page<10000)put('progress.v1',JSON.stringify({id:p.id,page:p.page}));if(data?.bgm==='on'||data?.bgm==='off')put('bgm.v1',data.bgm);if(data?.guide==='1')put('guide.v1','1');history.replaceState(history.state,'',location.origin+location.pathname+location.search)}catch{}})();</script>"+'</head>');
  return previewNavigation(accountLinks(infoLinks(page,origin),origin),origin);
 }
-export function rearMissionPage(html,requestUrl,rewards=false,watch=false){
+export function rearMissionPage(html,requestUrl,rewards=false,watch=false,christmasEvent=false){
  if(!html.includes('<head>'))throw Error('mission_template_changed');
  const url=new URL(requestUrl),id=url.pathname.split('/').at(-1).replace(/\.html$/,'');
- const page=previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
+ const page=previewNavigation((rewards?withMissionRewardClient(watch?withMissionWatchClient(html,id):html,id,christmasEvent):watch?withMissionWatchClient(html,id):html).replace('<head>','<head><base href="'+STATIC_HOME+'">'),url.origin);
  // The story and game must remain playable if the optional Pages sound/effects script fails to load.
  const playable=page.replace('<script src="battle-effects.js?v=8"></script>',`<script src="battle-effects.js?v=8"></script><script>(()=>{if(!window.ZaamdBattleSound){let enabled=false;window.ZaamdBattleSound={isEnabled:()=>enabled,setEnabled:v=>{enabled=!!v},unlock:async()=>{},play:()=>{},stopPilotType:()=>{}}}if(!window.ZaamdBattleEffects)window.ZaamdBattleEffects={play:async()=>{}}})();</script>`);
  return withCompactLearning(withMissionBgm(playable),'mission');
@@ -78,4 +79,23 @@ export function rearHomePage(html,requestUrl,soundHtml){
  // only a same-origin layout/authentication preview, not a site migration.
  if(url.searchParams.get('recovery')==='1')page=page.replace('</body>',progressReturnScript()+'</body>').replace('</header>','<p style="font-size:12px;text-align:center"><a id="rearClassicReturn" href="'+STATIC_HOME+'?classic=1">従来のサイトへ戻る（クリア情報を引き継ぐ）</a></p></header>');
  return withTrainingNotice(previewNavigation(withCompactLearning(withCharacterGuide(withHomeMenuGuide(withRearMusic(page,soundHtml))),'training'),origin)).replace('</body>',missionRewardPreviewScript+'</body>').replaceAll("history.replaceState(null,'',location.pathname+location.search)","history.replaceState(null,'',location.origin+location.pathname+location.search)");
+}
+
+// One-time registration gift; no separate network request or guest wallet.
+export function withRegistrationSupportNotice(html,path){
+ const anchor=path==='/player'?'<h2>新規登録</h2>':'<section id="rearLineHome" aria-label="REAR LINE">';
+ if(!html.includes(anchor)||html.includes('id="registrationSupportNotice"'))return html;
+ const message='<div id="registrationSupportNotice" style="box-sizing:border-box;margin:8px 0;padding:9px;border:1px solid #bca16b;border-radius:7px;background:#202632;color:#f4dba4;text-align:center"><strong>クリスマスプレゼント！ 新規登録 ＋15 CHIP</strong><div style="font-size:12px">12月31日まで。19:00〜23:00の登録は背景交換用30 CHIPと初回GOLDEN TIME 5 CHIPを追加。</div></div>';
+ return html.replace(anchor,path==='/player'?anchor+message:message+anchor);
+}
+
+// Day label is visible throughout the JST date; eligibility remains server-owned.
+export function withGoldenDayNotice(html,now=Date.now()){
+ if(!christmasActive(now)||!html.includes('<header>')||html.includes('id="goldenDayNotice"'))return html;
+ const jst=new Date(now+9*3600000),name=jst.getUTCDate()%2?'ファンブルズ':'ツァームド';
+ const banner='<button id="goldenDayNotice" type="button" aria-haspopup="dialog">'+name+'の日！</button>';
+ const dialog='<dialog id="goldenDayDialog" aria-labelledby="goldenDayTitle"><h2 id="goldenDayTitle">'+name+'の日！</h2><p>GOLDEN TIME　19:00〜23:00</p><p id="goldenDayMessage"><span id="goldenDayLead">プレイヤー登録後は'+name+'をワンプレイすると</span><span id="goldenDayAmount">5チップ貰える！</span><span id="goldenDayRecommend"'+(name==='ツァームド'?'':' hidden')+'>オススメはミッションだよ！</span><span id="goldenDayInvite">君もプレイしよう！</span></p><button type="button" id="goldenDayClose">閉じる</button></dialog>';
+ const css='<style>#goldenDayNotice{display:block;width:100%;min-height:44px;box-sizing:border-box;margin:0 auto 8px;border:1px solid #e6c675;border-radius:8px;background:#322b1d;color:#ffe5a0;font:700 18px/1.4 system-ui,sans-serif;cursor:pointer;text-align:center}#goldenDayNotice[hidden]{display:none!important}#goldenDayDialog{box-sizing:border-box;width:min(90vw,400px);padding:18px;border:1px solid #e6c675;border-radius:10px;background:#202632;color:#fff3ce;text-align:center}#goldenDayDialog h2{margin:0 0 6px}#goldenDayDialog p{margin:4px 0}#goldenDayMessage{line-break:strict;overflow-wrap:normal;text-wrap:pretty;line-height:1.35;margin:6px 0 10px!important}#goldenDayRecommend[hidden]{display:none!important}#goldenDayAmount,#goldenDayRecommend,#goldenDayInvite{display:inline-block;white-space:nowrap;max-width:100%}#goldenDayDialog::backdrop{background:#0009}#goldenDayDialog button{min-height:44px;padding:6px 18px;border:1px solid #bca16b;border-radius:7px;background:#272532;color:#f4dba4;font:inherit}</style>';
+ const script='<script>(()=>{const b=document.getElementById("goldenDayNotice"),d=document.getElementById("goldenDayDialog"),t=document.getElementById("goldenDayTitle"),m=document.getElementById("goldenDayLead"),start='+now+',base=performance.now();const sync=()=>{const now=start+performance.now()-base,j=new Date(now+32400000);b.hidden=now>=Date.parse("2027-01-01T00:00:00+09:00");if(b.hidden){if(d.open)d.close();return}const n=j.getUTCDate()%2?"ファンブルズ":"ツァームド";b.textContent=t.textContent=n+"の日！";m.textContent="プレイヤー登録後は"+n+"をワンプレイすると";document.getElementById("goldenDayRecommend").hidden=n!=="ツァームド"};b.onclick=()=>{sync();if(!b.hidden)d.showModal()};document.getElementById("goldenDayClose").onclick=()=>d.close();window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);setInterval(sync,30000);sync()})();</script>';
+ return html.replace('<header>','<header>'+banner).replace('</head>',css+'</head>').replace('</body>',dialog+script+'</body>');
 }

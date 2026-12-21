@@ -16,8 +16,9 @@ export function makeGamerPreviewPage({rewards=false,setup=true,levels=setup,aren
  if(rewards){
   one('v.ticket?.difficulty===localDifficulty&&Number.isInteger(v.ticket.seed)','v.ticket?.difficulty===localDifficulty&&v.ticket.version===3&&Number.isInteger(v.ticket.seed)');
   one('rewardTicket=v.ticket;rewardStatus="勝利でチップ獲得"','rewardTicket=v.ticket;rewardStatus=localDifficulty==="GAMER"?"勝利でチップ獲得":"練習戦：勝利CHIPなし"');
-  one('rewardPayload={id:rewardTicket.id,events:events.slice()};rewardTicket=null;void submitReward()','if(localDifficulty!=="GAMER"){rewardTicket=null;$("cpuRewardResult").textContent="練習戦：勝利CHIPなし";return}rewardPayload={id:rewardTicket.id,clear:true};rewardTicket=null;void submitReward()');
-  one('await rewardApi("cpuClaim",rewardPayload,40000)','await rewardApi("cpuClear",{id:rewardPayload.id},4000)');
+  one('if(b.result.winner!==(finalGame.white==="host"?"white":"black"))return;','if(b.result.reason==="投了")return;if(b.result.winner!==(finalGame.white==="host"?"white":"black")&&!rewardTicket?.golden)return;');
+  one('rewardPayload={id:rewardTicket.id,events:events.slice()};rewardTicket=null;void submitReward()','if(localDifficulty!=="GAMER"&&!rewardTicket.golden){rewardTicket=null;$("cpuRewardResult").textContent="練習戦：勝利CHIPなし";return}rewardPayload={id:rewardTicket.id,clear:true,...(rewardTicket.golden?{won:b.result.winner===(finalGame.white==="host"?"white":"black")}:{})};rewardTicket=null;void submitReward()');
+  one('await rewardApi("cpuClaim",rewardPayload,40000)','await rewardApi("cpuClear",{id:rewardPayload.id,...(typeof rewardPayload.won==="boolean"?{won:rewardPayload.won}:{})},4000)');
   one('function record(entry){if(!rewardTicket)return;if(entry[0]>durationLimit||events.length>=eventLimit){invalidateReward();return}events.push(entry)}','function record(entry){if(rewardTicket&&entry[1]==="request"&&entry[2]!=="status")events=[entry]}');
  }
 

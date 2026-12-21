@@ -31,6 +31,11 @@ jobs:
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 ws@8 playwright-core@1.56.1
       - name: Validate production-shaped bundle without deployment
         run: |
+          node player-service.test.mjs
+          node player-mission-reward.test.mjs
+          node player-cpu-reward.test.mjs
+          node mission-reward-client.test.mjs
+          node player-integration.test.mjs
           node rear-line-release-config.test.mjs
           node rear-line-guests.test.mjs
           node rear-line-challenge.test.mjs
@@ -66,6 +71,10 @@ jobs:
         run: |
           cp fumblez-battleroyal/deck-preview.html fumblez-battleroyal/deck-preview.mjs /tmp/br-staged/
           BR_PREVIEW_ROOT=/tmp/br-staged CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/deck-browser.mjs
+      - name: PLAYER registration and CHIP guide browser regression
+        run: CHROME_BIN="$(command -v google-chrome)" node player-ui.test.mjs
+      - name: Christmas skit mobile regression
+        run: CHROME_BIN="$(command -v google-chrome)" node christmas-skit-browser.mjs
       - name: Existing site guidance browser regression
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-profile-ui.test.mjs
       - name: Novel reader presence browser regression

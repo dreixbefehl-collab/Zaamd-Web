@@ -122,3 +122,45 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
  assert.deepEqual(backing.get(predictionKey('br-delete')).deletedAccounts,[id]);
  assert.equal(backing.get('players-v2').length,0);
 }
+
+{
+ const opts={christmasEvent:true},data={name:'応援試験',password:'test password support',agreed:true},at=Date.parse('2026-12-21T18:59:59+09:00'),gt=at+1000;
+ backing.clear();
+ const existing=await accountRequest(storage,'register',data,at);
+ assert.equal(existing.body.player.chips,0);
+ const before=await accountRequest(storage,'profile',{},at,existing.session,opts);assert.equal(before.body.player.chips,0);
+ const newAccount=await accountRequest(storage,'register',{...data,name:'新規応援'},at,null,opts);
+ assert.equal(newAccount.body.registrationSupport,15);assert.equal(newAccount.body.player.chips,15);
+ const golden=await accountRequest(storage,'register',{...data,name:'黄金応援'},gt,null,opts);
+ assert.equal(golden.body.registrationSupport,50);assert.equal(golden.body.player.chips,50);
+ assert.equal((await accountRequest(storage,'profile',{},gt,golden.session,opts)).body.player.chips,50);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,golden.session,opts)).body.christmasReward,0);
+ assert.equal((await accountRequest(storage,'profile',{},gt,existing.session,opts)).body.player.chips,5);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,existing.session,opts)).body.christmasReward,50);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,existing.session,opts)).body.christmasReward,0);
+ assert.equal((await accountRequest(storage,'profile',{},gt,existing.session,opts)).body.player.chips,55);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,null,opts)).status,401);
+ assert.equal((await accountRequest(storage,'ranking',{},gt)).body.monthlyTop.length,0);
+ const {goldenTime,christmasCompletionGift,registrationGift,firstGoldenGift}=await import('./christmas-rewards.mjs');
+ assert.equal(goldenTime(at),null);assert.equal(goldenTime(gt).game,'fumblez');assert.equal(goldenTime(gt+86400000).game,'zaamd');
+ assert.equal(goldenTime(Date.parse('2026-12-21T23:00:00+09:00')),null);
+ const expired=Date.parse('2027-01-01T00:00:00+09:00'),p={chips:0};
+ assert.equal(registrationGift(p,expired),0);assert.equal(christmasCompletionGift(p,expired),0);assert.equal(firstGoldenGift(p,expired),0);
+ const {recordVisit}=await import('./rear-line-presence.mjs');
+ assert.equal((await recordVisit(storage,newAccount.session,at,'waiting',false,false,null,true)).goldenReward,undefined);
+ assert.equal((await recordVisit(storage,newAccount.session,gt,'waiting',false,false,null,true)).goldenReward,5,'19:00 pulse grants reward even inside presence throttle');
+ assert.equal((await recordVisit(storage,newAccount.session,gt+1,'waiting',false,false,null,true)).goldenReward,undefined);
+ assert.equal((await accountRequest(storage,'profile',{},gt,newAccount.session,opts)).body.player.chips,20);
+ assert.equal((await recordVisit(storage,null,gt,'waiting',false,false,null,true)).status,401);
+ console.log('Christmas registration, first Golden Time, surprise, expiration and idempotency passed');
+}
+
+{
+ const {goldenPlayGift,GOLDEN_PLAY_MAX_MS}=await import('./christmas-rewards.mjs');const p={id:'golden-test',chips:0};const a=Date.parse('2026-12-21T22:59:59+09:00'),b=Date.parse('2026-12-22T19:00:00+09:00');
+ assert.equal(goldenPlayGift(p,'zaamd',a,a+2000),0);assert.equal(goldenPlayGift(p,'fumblez',a+1000,a+2000),0);assert.equal(goldenPlayGift(p,'fumblez',a,a-1),0);assert.equal(goldenPlayGift(p,'fumblez',a,a+GOLDEN_PLAY_MAX_MS+1),0);
+ assert.equal(goldenPlayGift(p,'zaamd',b,b+1000),5);assert.equal(goldenPlayGift(p,'fumblez',a,a+2000),5);assert.equal(goldenPlayGift(p,'zaamd',b,b+2000),0);assert.equal(goldenPlayGift(p,'fumblez',a,a+3000),0);
+ const last=Date.parse('2026-12-31T22:59:59+09:00');assert.equal(goldenPlayGift(p,'fumblez',last,last+7200000),5);assert.equal(p.chips,15);assert.equal(goldenPlayGift({chips:0},'fumblez',a,a+2000),0);
+}
+
+// Real account transaction, shared per-day limit across CPU and MISSION, no guest or replay payout.
+{backing.clear();const at=Date.parse('2026-12-22T18:59:59+09:00'),gt=at+1000,opts={christmasEvent:true,lightCpu:true,levelSelect:true};const a=await accountRequest(storage,'register',{name:'日替わり検証',password,agreed:true},at);assert.equal(a.status,200);const call=(action,input,time)=>accountRequest(storage,action,input,time,a.session,opts);const first=await call('profile',{},gt);assert.equal(first.body.goldenReward,5);assert.equal((await call('profile',{},gt+1)).body.goldenReward,undefined);const t=(await call('missionTicket',{mission:'mission02',level:1},gt+1000)).body.ticket;assert.equal(t.golden,true);const loss=await call('missionClaim',{id:t.id,won:false},gt+6000);assert.equal(loss.body.receipt.goldenReward,5);assert.equal(loss.body.receipt.awarded,0);assert.deepEqual((await call('missionClaim',{id:t.id,won:false},gt+6001)).body,loss.body);const cpu=(await call('cpuTicket',{difficulty:'NORMAL'},gt+7000)).body.ticket;const c=await call('cpuClear',{id:cpu.id,won:false},gt+12000);assert.equal(c.body.receipt.goldenReward,undefined);assert.equal(c.body.receipt.awarded,0);const day2=gt+2*86400000;const m=(await call('missionTicket',{mission:'mission02',level:1},day2)).body.ticket;const win=await call('missionClaim',{id:m.id},day2+5000);assert.equal(win.body.receipt.goldenReward,5);assert.equal(win.body.receipt.awarded,4);const replay=(await call('missionTicket',{mission:'mission02',level:1},day2+2*86400000)).body.ticket;assert.equal(replay.golden,undefined);assert.equal((await call('missionClaim',{id:replay.id},day2+2*86400000+5000)).body.receipt.awarded,0);assert.equal((await call('profile',{},day2+2*86400000+6000)).body.player.chips,19);}

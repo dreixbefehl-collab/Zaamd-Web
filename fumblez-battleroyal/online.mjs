@@ -147,6 +147,7 @@ function render(){
  }
  if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
  if(retryAt>clock())$('clock').textContent='通信確認';
+ if(!s.match.window&&((activeMode==='cpu'&&s.last?.goldenReward===5&&s.last.id===s.matchId)||(activeMode==='pvp'&&s.finished&&s.goldenReward===5))){const key='zaamd.golden.notice:'+s.self+':'+(s.matchId??s.id);try{if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));}}catch{}}
  if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won?' ＋'+s.last.chips+' CHIP':'');
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
@@ -223,6 +224,7 @@ $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{m
 function drainPause(){
  if(!pauseRequested||working)return;
  if(['spectate','prediction-intro'].includes(activeMode)&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
+ if(activeMode==='pvp'&&!menu&&pvpState?.goldenTracking&&!pvpState.finished){void perform(async()=>{try{const r=await pvp.request('pvp',{mode:'depart',matchId:pvpState.id});if(r.ok){queuedChoice=null;showMenu();}return r;}finally{pauseRequested=false;}});return;}
  if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
  void perform(async()=>{
   try{

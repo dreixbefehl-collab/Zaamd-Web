@@ -1,3 +1,4 @@
+import {goldenTime,goldenPlayGift} from './christmas-rewards.mjs';
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {markDeletedPredictionAccount} from './fumblez-battleroyal/prediction.mjs';
 import {sessionPlayer,titledPlayer,titleHolders,recordOnlineResult,prunePlayers,DAY,addChips,chipFields,CPU_INTERRUPTION_CHIPS,ONLINE_WIN_CHIPS} from './player-account.mjs';
@@ -20,10 +21,36 @@ export function publicSeats(room,players,now=Date.now()){
 }
 // Include references to rooms removed by leave() in the same transition.
 // All modified records and room markers are committed in one transaction.
-export function settleResults(rooms,previous,players,now){
+// The room is server-owned; no client start time, seat or reward amount.
+export function startGoldenRoom(room,now){
+ if(!room||(!room.autoMatch&&!room.rearChallenge)||!room.game||!room.playerIds||room.goldenPlay||goldenTime(now)?.game!=='zaamd')return;
+ room.goldenPlay={startedAt:now,seen:{host:now,guest:now},left:{}};
+}
+export function touchGoldenRoom(room,token,action,now){
+ const g=room?.goldenPlay;if(!g||room.game?.battle?.result||typeof token!=='string')return;
+ const seat=token===room.host?'host':token===room.guest?'guest':null;if(!seat||room.left?.[seat])return;
+ if(action==='leave'){g.left[seat]=true;return;}
+ if(!['status','ready','hand','unit','side','place','confirm','battle'].includes(action))return;
+ if(now-g.seen[seat]>60000)g.left[seat]=true;
+ if(now-g.seen[seat]>=10000)g.seen[seat]=now;
+}
+function settleGoldenRoom(room,players,now){
+ const g=room.goldenPlay,b=room.game?.battle,r=b?.result;if(!g||!r||room.goldenRewards||!['white','black'].includes(r.winner)||!['host','guest'].includes(room.game.white))return false;
+ const ids=room.playerIds??{};room.goldenRewards={};
+ if(ids.host&&ids.host===ids.guest)return false;
+ const winner=r.winner==='white'?room.game.white:(room.game.white==='host'?'guest':'host');
+ for(const seat of ['host','guest']){
+  if(g.left[seat]||now-g.seen[seat]>60000||room.left?.[seat]||(seat!==winner&&['相手退出','投了'].includes(r.reason)))continue;
+  const p=players.find(p=>p.id===ids[seat]);if(!p)continue;
+  const amount=goldenPlayGift(p,'zaamd',g.startedAt,now);if(amount)room.goldenRewards[seat]=amount;
+ }
+ return Object.keys(room.goldenRewards).length>0;
+}
+export function settleResults(rooms,previous,players,now,christmasEvent=false){
  let changed=false;
  for(const room of new Set([...Object.values(previous),...Object.values(rooms)])){
   if((!room.autoMatch&&room.rearChallenge!==true)||!room.playerIds||room.statsRecorded)continue;
+  if(christmasEvent&&settleGoldenRoom(room,players,now))changed=true;
   if(recordOnlineResult(room,players,now)){
    changed=true;
    for(const id of Object.values(room.playerIds)){const p=players.find(x=>x.id===id);if(p)p.lastActive=now;}
@@ -55,7 +82,7 @@ export function settleInterruptions(rooms,players,now){
  return changed;
 }
 export function seatRewards(room,seat){
- return {interruption:room?.interruptionRewards?.[seat]??0,win:room?.winRewardSeat===seat?ONLINE_WIN_CHIPS:0};
+ return {interruption:room?.interruptionRewards?.[seat]??0,win:room?.winRewardSeat===seat?ONLINE_WIN_CHIPS:0,...(room?.goldenRewards?.[seat]===5?{golden:5,goldenStartedAt:room.goldenPlay.startedAt}:{})};
 }
 export function nextPurge(now){return (Math.floor(now/DAY)+1)*DAY}
 // Freeze the opening track once, on the server, using only authenticated player IDs.
@@ -69,12 +96,12 @@ export function assignOpeningMusic(rooms,players,now){
  }
  return flags;
 }
-export async function saveGameState(storage,rooms,previous,now,extra={},expectTest=null){
+export async function saveGameState(storage,rooms,previous,now,extra={},expectTest=null,christmasEvent=false){
  const result=await storage.transaction(async tx=>{
   const copy=structuredClone({rooms,previous});
   const stored=await tx.get(PLAYER_KEY)??[],before=JSON.stringify(stored);let players=prunePlayers(stored,now);
   const interrupted=settleInterruptions(copy.rooms,players,now);
-  const recorded=settleResults(copy.rooms,copy.previous,players,now);
+  const recorded=settleResults(copy.rooms,copy.previous,players,now,christmasEvent);
   const flags=assignOpeningMusic(copy.rooms,players,now);
   for(const [k,v] of Object.entries(extra))await tx.put(k,v);
   if(players.length!==stored.length){const retained=new Set(players.map(p=>p.id));for(const p of stored)if(!retained.has(p.id))await markDeletedPredictionAccount(tx,p.id);}
@@ -93,7 +120,7 @@ export async function saveGameState(storage,rooms,previous,now,extra={},expectTe
   const playerChanged=before!==JSON.stringify(players)||recorded||interrupted;
   if(playerChanged)await tx.put(PLAYER_KEY,players);
   if(Object.keys(copy.rooms).length)await tx.put('rooms',copy.rooms);else await tx.delete('rooms');
-  return {count:players.length,flags,rewardRooms:Object.fromEntries(Object.entries(copy.rooms).map(([code,r])=>[code,{interruptionsRecorded:r.interruptionsRecorded,interruptionRewards:r.interruptionRewards,winRewardSeat:r.winRewardSeat}]))};
+  return {count:players.length,flags,rewardRooms:Object.fromEntries(Object.entries(copy.rooms).map(([code,r])=>[code,{interruptionsRecorded:r.interruptionsRecorded,interruptionRewards:r.interruptionRewards,winRewardSeat:r.winRewardSeat,goldenRewards:r.goldenRewards}]))};
  });
  for(const [code,flag] of Object.entries(result.flags))if(rooms[code]?.game?.battle)rooms[code].game.battle.specialBgm=flag;
  for(const [code,rewards] of Object.entries(result.rewardRooms))if(rooms[code])for(const [k,v] of Object.entries(rewards))if(v!==undefined)rooms[code][k]=v;

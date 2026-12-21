@@ -53,7 +53,7 @@ try{
  await page.locator('#showRegisterPassword').uncheck();assert.equal(await page.locator('#password').getAttribute('type'),'password');assert.equal(await page.locator('#passwordConfirm').getAttribute('type'),'password');
  await page.locator('#passwordConfirm').fill(password);assert.equal(await page.locator('#passwordError').isVisible(),false);
  await page.locator('#showRegisterPassword').check();await page.locator('#register button').click();
- await page.locator('#profile').waitFor({state:'visible'});assert.equal(registerCalls,1);assert.equal(await page.locator('#password').inputValue(),'');assert.equal(await page.locator('#passwordConfirm').inputValue(),'');assert.equal(await page.locator('#password').getAttribute('type'),'password');
+ await page.locator('#profile').waitFor({state:'visible'});assert.equal(registerCalls,1);assert.equal(await page.locator('#chipUseGuide').evaluate(e=>e.open),true);assert.match(await page.locator('#chipUseGuide').textContent(),/君自身でサイトを散策してみよう/);assert.equal(await page.locator('#chipGuideBackground').getAttribute('href'),'/rear-line');assert.equal(await page.locator('#password').inputValue(),'');assert.equal(await page.locator('#passwordConfirm').inputValue(),'');assert.equal(await page.locator('#password').getAttribute('type'),'password');
  assert.equal(await page.locator('#net').innerText(),'+2');
  assert.equal(await page.locator('#rate').innerText(),'75%');
  assert.equal(await page.locator('#profileComment option').count(),83);
