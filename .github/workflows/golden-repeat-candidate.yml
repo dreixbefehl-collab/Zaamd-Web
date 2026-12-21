@@ -1,0 +1,16 @@
+name: Golden login gift regression
+on:
+  push:
+    branches: [fix/golden-login-repeat]
+permissions:
+  contents: read
+jobs:
+  account-rewards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node player-service.test.mjs
