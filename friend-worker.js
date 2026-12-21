@@ -69,7 +69,7 @@ import mission07 from './mission07.html';
 import mission08 from './mission08.html';
 import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
-import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mjs';
+import {recordVisit,withPresence,withRewardNotice,validVisitStatus} from './rear-line-presence.mjs';
 import {readAnalytics,analyticsPage,canReadAnalytics} from './rear-line-analytics.mjs';
 import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
@@ -722,6 +722,7 @@ export default {
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
+      if(file==='online.html'&&request.method==='GET'&&asset.ok&&env.CHRISTMAS_EVENT_ENABLED==='1')return new Response(withRewardNotice(await asset.text()),{status:asset.status,headers});
       return new Response(asset.body,{status:asset.status,headers});
     }
     if(path==='/battleroyal-api'){
