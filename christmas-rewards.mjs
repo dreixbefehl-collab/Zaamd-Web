@@ -24,5 +24,5 @@ export function goldenPlayGift(p,game,startedAt,finishedAt){
  const window=goldenTime(startedAt);if(!window||window.game!==game)return 0;
  const days=Array.isArray(p.christmasPlayDays2026)?p.christmasPlayDays2026:[];
  if(days.includes(window.day))return 0;
- const amount=gift(p,5);if(amount)p.christmasPlayDays2026=[...days,window.day];return amount;
+ const amount=gift(p,5);if(amount){p.christmasPlayDays2026=[...days,window.day];if(game==='fumblez'){const notices=Array.isArray(p.christmasFumblezEarnedNoticeDays2026)?p.christmasFumblezEarnedNoticeDays2026:[];p.christmasFumblezEarnedNoticeDays2026=[...new Set([...notices,window.day])];}}return amount;
 }
