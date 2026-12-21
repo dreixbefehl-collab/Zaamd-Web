@@ -1,6 +1,7 @@
 import {withSharedBgmPreference} from './shared-bgm.mjs';
-export const CHRISTMAS_END=Date.parse('2027-01-01T00:00:00+09:00');
-export const christmasActive=(now=Date.now())=>now<CHRISTMAS_END;
+import {christmasActive as activeAt,CHRISTMAS_END} from './christmas-rewards.mjs';
+export {CHRISTMAS_END};
+export const christmasActive=(now=Date.now())=>activeAt(now);
 export const CHRISTMAS_LINES=Object.freeze([
  ['ブル','……。','knight'],
  ['アーツ','……どうした？','fighter'],

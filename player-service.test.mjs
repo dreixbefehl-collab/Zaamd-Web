@@ -124,21 +124,27 @@ console.log('Confirmed legacy KING clear restoration only, unique account, no ex
 }
 
 {
- const {grantExistingRegistrationSupport}=await import('./player-service.mjs');
- const at=Date.parse('2026-12-21T15:00:00+09:00'),opts={registrationSupport:true},data={name:'応援試験',password:'test password support',agreed:true};
+ const opts={christmasEvent:true},data={name:'応援試験',password:'test password support',agreed:true},at=Date.parse('2026-12-21T18:59:59+09:00'),gt=at+1000;
  backing.clear();
  const existing=await accountRequest(storage,'register',data,at);
  assert.equal(existing.body.player.chips,0);
- assert.equal(await grantExistingRegistrationSupport(storage,at),1);
- assert.equal(await grantExistingRegistrationSupport(storage,at),0);
- assert.equal((await accountRequest(storage,'profile',{},at,existing.session,opts)).body.player.chips,15);
+ const before=await accountRequest(storage,'profile',{},at,existing.session,opts);assert.equal(before.body.player.chips,0);
  const newAccount=await accountRequest(storage,'register',{...data,name:'新規応援'},at,null,opts);
  assert.equal(newAccount.body.registrationSupport,15);assert.equal(newAccount.body.player.chips,15);
- assert.equal((await accountRequest(storage,'exchangeIcon',{icon:'knight'},at,newAccount.session,opts)).body.player.chips,0);
- assert.equal((await accountRequest(storage,'login',{...data,name:'新規応援'},at,null,opts)).body.player.chips,0);
- assert.equal(await grantExistingRegistrationSupport(storage,at),0);
- assert.equal((await accountRequest(storage,'ranking',{},at)).body.monthlyTop.length,0);
- assert.equal((await accountRequest(storage,'profile',{},at,null,opts)).status,401);
- const {withRegistrationSupportNotice}=await import('./rear-line-home.mjs');
- assert.match(withRegistrationSupportNotice('<h2>新規登録</h2>','/player'),/15 CHIP/);
+ const golden=await accountRequest(storage,'register',{...data,name:'黄金応援'},gt,null,opts);
+ assert.equal(golden.body.registrationSupport,50);assert.equal(golden.body.player.chips,50);
+ assert.equal((await accountRequest(storage,'profile',{},gt,golden.session,opts)).body.player.chips,50);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,golden.session,opts)).body.christmasReward,0);
+ assert.equal((await accountRequest(storage,'profile',{},gt,existing.session,opts)).body.player.chips,5);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,existing.session,opts)).body.christmasReward,50);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,existing.session,opts)).body.christmasReward,0);
+ assert.equal((await accountRequest(storage,'profile',{},gt,existing.session,opts)).body.player.chips,55);
+ assert.equal((await accountRequest(storage,'christmasComplete',{},gt,null,opts)).status,401);
+ assert.equal((await accountRequest(storage,'ranking',{},gt)).body.monthlyTop.length,0);
+ const {goldenTime,christmasCompletionGift,registrationGift,firstGoldenGift}=await import('./christmas-rewards.mjs');
+ assert.equal(goldenTime(at),null);assert.equal(goldenTime(gt).game,'fumblez');assert.equal(goldenTime(gt+86400000).game,'zaamd');
+ assert.equal(goldenTime(Date.parse('2026-12-21T23:00:00+09:00')),null);
+ const expired=Date.parse('2027-01-01T00:00:00+09:00'),p={chips:0};
+ assert.equal(registrationGift(p,expired),0);assert.equal(christmasCompletionGift(p,expired),0);assert.equal(firstGoldenGift(p,expired),0);
+ console.log('Christmas registration, first Golden Time, surprise, expiration and idempotency passed');
 }

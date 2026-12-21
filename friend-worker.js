@@ -51,6 +51,7 @@ import fumblezTemplate from './fumblez/index.html';
 import {fumblezPage} from './fumblez-page.mjs';
 import {fumblezNews,fumblezLatest,fumblezSound} from './fumblez-release-content.mjs';
 import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled} from './fumblez-home.mjs';
+import {christmasActive,firstGoldenGift} from './christmas-rewards.mjs';
 import {withChristmasSkit} from './christmas-skit.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
@@ -73,14 +74,14 @@ import {recordVisit,withPresence,validVisitStatus} from './rear-line-presence.mj
 import {readAnalytics,analyticsPage,canReadAnalytics} from './rear-line-analytics.mjs';
 import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
-import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear,grantExistingRegistrationSupport} from './player-service.mjs';
+import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
 import {sessionPlayer,reservedGuestName} from './player-account.mjs';
 import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publicSeats,nextPurge,saveGameState,nominateInterruptedCpu,seatRewards} from './player-integration.mjs';
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
-const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim','logout','delete']);
+const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim','logout','delete','christmasComplete']);
 const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
 const RELEASE="friend-lobby-v17";
 const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
@@ -118,7 +119,7 @@ const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
-    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);if(this.env.REGISTRATION_SUPPORT_ENABLED==='1')await grantExistingRegistrationSupport(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore,...(fumblezLegacyClosing(this.env)?{legacyFumblezSettled:(await this.ctx.storage.transaction(tx=>legacySettlementStatus(tx))).ready}:{})});}
+    if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore,...(fumblezLegacyClosing(this.env)?{legacyFumblezSettled:(await this.ctx.storage.transaction(tx=>legacySettlementStatus(tx))).ready}:{})});}
     if(request.method==='GET'&&path==='/arena-notice-socket'){
       if(!arenaEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
       const session=readSession(request),guest=rearGuestToken(request),now=Date.now();
@@ -435,7 +436,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectEnabled(this.env),guestToken:rearGuestToken(request),registrationSupport:this.env.REGISTRATION_SUPPORT_ENABLED==='1'});
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectEnabled(this.env),guestToken:rearGuestToken(request),christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1'});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
@@ -682,7 +683,7 @@ async function presencePage(request,env,html,headers){
  let content=withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled);
  if(arenaEnabled(env)){content=withArenaStartNotice(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace("connect-src 'self';","connect-src 'self' wss: ws:;")}}
  const path=new URL(request.url).pathname;
- if(env.REGISTRATION_SUPPORT_ENABLED==='1'&&['/rear-home','/player'].includes(path))content=withRegistrationSupportNotice(content,path);
+ if(env.CHRISTMAS_EVENT_ENABLED==='1'&&christmasActive(Date.now())&&['/rear-home','/player'].includes(path))content=withRegistrationSupportNotice(content,path);
  if(env.CHRISTMAS_EVENT_ENABLED==='1'&&['/rear-home','/rear-info/news.html'].includes(path)){content=withChristmasSkit(content,path==='/rear-home'?'home':'news');headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace('img-src https:','img-src \'self\' https:')};}
  if(enabled&&path==='/rear-home'){
   const session=readSession(request);
@@ -989,6 +990,7 @@ export default {
     if(request.method==="POST"&&path.startsWith("/account-api/")){
       const action=path.slice(13);
       if(!accountActions.has(action))return json({error:"not_found"},404);
+      if(action==='christmasComplete'&&env.CHRISTMAS_EVENT_ENABLED!=='1')return json({error:'not_found'},404);
       if(['missionTicket','missionClaim'].includes(action)&&!missionRewardsEnabled(env))return json({error:'not_found'},404);
       if(request.headers.get("Origin")!==url.origin||!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))return json({error:"forbidden"},403);
       try{

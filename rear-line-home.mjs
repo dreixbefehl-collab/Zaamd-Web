@@ -84,6 +84,6 @@ export function rearHomePage(html,requestUrl,soundHtml){
 export function withRegistrationSupportNotice(html,path){
  const anchor=path==='/player'?'<h2>新規登録</h2>':'<section id="rearLineHome" aria-label="REAR LINE">';
  if(!html.includes(anchor)||html.includes('id="registrationSupportNotice"'))return html;
- const message='<div id="registrationSupportNotice" style="box-sizing:border-box;margin:8px 0;padding:9px;border:1px solid #bca16b;border-radius:7px;background:#202632;color:#f4dba4;text-align:center"><strong>プレイヤー登録応援　＋15 CHIP</strong><div style="font-size:12px">新規・既存登録者ともに1回限定。好きなアイコンの交換にも使える。</div></div>';
+ const message='<div id="registrationSupportNotice" style="box-sizing:border-box;margin:8px 0;padding:9px;border:1px solid #bca16b;border-radius:7px;background:#202632;color:#f4dba4;text-align:center"><strong>クリスマスプレゼント！ 新規登録 ＋15 CHIP</strong><div style="font-size:12px">12月31日まで。19:00〜23:00の登録は背景交換用30 CHIPと初回GOLDEN TIME 5 CHIPを追加。</div></div>';
  return html.replace(anchor,path==='/player'?anchor+message:message+anchor);
 }
