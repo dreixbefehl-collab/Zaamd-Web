@@ -6,6 +6,7 @@ import {createMatch,advanceMatch,choose,publicMatch} from './versioned-play.mjs'
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {profileFields} from '../player-account.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
+import {goldenTime} from '../christmas-rewards.mjs';
 import {settleMatchPrediction} from './prediction.mjs';
 import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot} from '../arena-broadcast.mjs';
@@ -34,6 +35,15 @@ export const memberKey=id=>'br:v1:member:'+id;
 export const matchKey=id=>'br:v1:match:'+id;
 const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
 export const QUEUE_LEASE_MS=20000;
+// Only seasonal rewards use this lease; the match itself continues as before.
+export const GOLDEN_PARTICIPATION_MS=45000;
+function updateGoldenParticipation(m,now,id=null,depart=false){
+ const g=m.goldenParticipation;if(!g||m.finishedAt!==null)return false;
+ let changed=false;
+ for(const pid of Object.keys(g.seen)){if(!g.left[pid]&&now-g.seen[pid]>GOLDEN_PARTICIPATION_MS){g.left[pid]=true;changed=true;}}
+ if(id&&Object.hasOwn(g.seen,id)){if(depart&&!g.left[id]){g.left[id]=true;changed=true;}else if(!g.left[id]&&g.seen[id]!==now){g.seen[id]=now;changed=true;}}
+ return changed;
+}
 // Provisional retention for already settled, unacknowledged results.
 export const FINISHED_RETENTION_MS=24*60*60*1000;
 export const PVP_DUE_KEY='br:v1:pvp-due';
@@ -65,16 +75,17 @@ async function removeSettledMatch(tx,m){
 }
 // Authoritative deadline processing, even if every participant is offline.
 // Bounded work per alarm, no client input, no public presence flag.
-export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random){
+export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random,christmasEvent=false){
  const index=await tx.get(PVP_DUE_KEY)??{};
  const due=Object.entries(index).filter(([,at])=>at<=now).sort((a,b)=>a[1]-b[1]).slice(0,8);
  for(const [id] of due){
   const m=await tx.get(matchKey(id));
   if(!m){await setMatchDue(tx,id,Infinity);continue;}
   if(m.reward&&!m.state.window&&now>=m.finishedAt+FINISHED_RETENTION_MS){await finalizePrediction(tx,playerKey,m);await removeSettledMatch(tx,m);continue;}
+  if(christmasEvent)updateGoldenParticipation(m,now);
   advanceMatch(m.state,now,random);
   if(m.state.battle.winner&&!m.state.window&&m.finishedAt===null){m.finishedAt=now;await releaseBroadcast(tx,m);}
-  if(m.finishedAt!==null&&!m.reward)await settleBattleRoyalReward(tx,playerKey,m,now,'pvp');
+  if(m.finishedAt!==null&&!m.reward)await settleBattleRoyalReward(tx,playerKey,m,now,'pvp',christmasEvent);
   await finalizePrediction(tx,playerKey,m);
   await tx.put(matchKey(id),m);await setMatchDue(tx,id,dueFor(m));
  }
@@ -83,11 +94,11 @@ export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random)
 const emptyQueue=()=>({lobby:newLobby(),drafts:{},seen:{}});
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 const validDraft=validateBattleDraft;
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],join:['mode','draft'],leave:['mode'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
+ const keys={read:['mode'],join:['mode','draft'],leave:['mode'],depart:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
  let q=await tx.get(QUEUE_KEY)??emptyQueue();
  // A closed tab must not be matched indefinitely. A valid waiting read renews
@@ -108,6 +119,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const state=createMatch(entries,cards,now,random,{opening:true});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
   if(playerKey!==null){const players=await tx.get(playerKey)??[];m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));}
+  if(christmasEvent&&goldenTime(now)?.game==='fumblez')m.goldenParticipation={seen:Object.fromEntries(locked.players.map(pid=>[pid,now])),left:{}};
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
@@ -126,11 +138,12 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  }
  if(mid){
   if(!match||!match.state.battle.ring.includes(id))throw Error('membership_corrupt');
-  if(['choose','ack'].includes(mode)&&input.matchId!==mid)return bad(409,'match_changed');
+  if(['choose','ack','depart'].includes(mode)&&input.matchId!==mid)return bad(409,'match_changed');
   // Resolve at most one expired phase per request, ensuring time for the next one.
-  let changed=advanceMatch(match.state,now,random);
+  let changed=christmasEvent?updateGoldenParticipation(match,now,id,mode==='depart'||mode==='leave'):false;
+  changed=advanceMatch(match.state,now,random)||changed;
   if(match.state.battle.winner&&!match.state.window&&match.finishedAt===null){match.finishedAt=now;await releaseBroadcast(tx,match);changed=true;}
-  if(playerKey!==null&&match.finishedAt!==null&&!match.reward){await settleBattleRoyalReward(tx,playerKey,match,now,'pvp');changed=true;}
+  if(playerKey!==null&&match.finishedAt!==null&&!match.reward){await settleBattleRoyalReward(tx,playerKey,match,now,'pvp',christmasEvent);changed=true;}
   if(await finalizePrediction(tx,playerKey,match))changed=true;
   if(mode==='choose'){
    try{choose(match.state,id,input.windowId,input.field,input.value,now);changed=true;}
@@ -151,9 +164,9 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
    }
    return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
   }
-  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{})});
+  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{}),...(match.goldenRewards?.[id]===5?{goldenReward:5}:{})});
  }
- if(['choose','ack'].includes(mode))return bad(409,'match_missing');
+ if(['choose','ack','depart'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){
   const cpu=await tx.get(cpuRunKey(id));const draft=cpu?.draft??input.draft;
   if(!validDraft(draft,cards,allowedPilots))return bad(400,'invalid_draft');
