@@ -153,3 +153,9 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 @keyframes br-speed-gold{from{box-shadow:0 0 5px #ffca52aa,inset 0 0 5px #ffca5233}to{box-shadow:0 0 13px #ffe59acc,inset 0 0 10px #ffca5277}}
 @media(prefers-reduced-motion:reduce){#game .br-speed-reroll-banner{animation:br-speed-banner-still 1.25s linear both}#game .br-speed-reroll-dice{animation:none}}
 @keyframes br-speed-banner-still{0%,75%{opacity:1}100%{opacity:0}}
+
+/* Closing the guide stops the battle first, then displays the instructor's farewell. */
+#practiceFarewell{width:min(92%,420px);max-width:100%;padding:18px;border:2px solid #c4a46a;border-radius:10px;background:#222a37;color:#fff3d5;box-shadow:0 10px 35px #000b;text-align:center}
+#practiceFarewell::backdrop{background:#10131ac9}
+#practiceFarewellText{font-size:clamp(16px,4.5vw,20px);font-weight:700;line-height:1.5;margin:0 0 16px;line-break:strict;word-break:normal;text-wrap:pretty}
+.br-guide-exit-actions{display:grid;gap:8px}.br-guide-exit-actions a,.br-guide-exit-actions button{display:block;padding:10px;color:#ffe7af;border:1px solid #bba476;border-radius:6px;background:#343c48;text-decoration:none;font-weight:700}
