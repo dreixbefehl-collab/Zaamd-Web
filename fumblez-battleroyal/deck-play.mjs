@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {newBattle,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
@@ -103,6 +103,7 @@ export function cpuAttackTarget(b,id,enemy,cards){
 
 function optionTable(g,kind){
  const b=g.battle;
+ if(kind==='speed-reroll'){const {a,b:enemy,eligible}=b.pending;return {[eligible]:{reroll:['keep',a,enemy]}};}
  if(kind==='form'||kind==='form-turn')return {[b.turn]:{form:[1,2,3]}};
  if(kind==='form-target')return {[g.target]:{form:[1,2,3]}};
  if(kind==='attack-target')return {[b.turn]:{attack:attackOptions(b).map(c=>c.kind==='machine'?'machine':c.key)}};
@@ -159,17 +160,18 @@ function openWindow(g,kind,now,rng){
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
-   else if(field==='target')fixed[id][field]=cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
-   else if(field==='attack')fixed[id][field]=g.practice?'machine':cpuAttackTarget(b,id,g.target,g.cards);
-   else if(field==='subs')fixed[id][field]=g.practice?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
+   else if(field==='reroll'){const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
+   else if(field==='target')fixed[id][field]=g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=g.cpuDifficulty==='NORMAL'?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='attack')fixed[id][field]=g.practice||g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
+   else if(field==='subs')fixed[id][field]=g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD'?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
    else fixed[id][field]=false;
   }
  }
- const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human?3000:0;
+ const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human&&!g.instantChoices?3000:0;
  // Only automatic choices are shortened. A CPU choosing an attack target has no human decision to await.
  const cpuMs=CPU_DUEL_SELECTION_MS;
- g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,attentionMs,deadline:now+attentionMs+(human?(kind.startsWith('standby-')?STANDBY_MS:SELECTION_MS):cpuMs)};
+ g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,attentionMs,deadline:now+attentionMs+(human?((kind.startsWith('standby-')?STANDBY_MS:SELECTION_MS)+(g.instantChoices?3000:0)):cpuMs)};
 }
 function openShowcase(g,kind,now,duration,showcase){
  g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};
@@ -213,8 +215,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false}={}){
- const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null}={}){
+ const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }
@@ -234,6 +236,7 @@ function choice(g,id,field,rng){
   return w.fixed[id][field];
  }
  if(Object.hasOwn(w.inputs[id]??{},field))return w.inputs[id][field];
+ if(field==='reroll')return 'keep';
  if(field==='target')return neighbours(g.battle.ring,id).left;
  if(field==='attack')return 'machine';
  if(field==='subs')return null;
@@ -245,6 +248,7 @@ function choice(g,id,field,rng){
 export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
+ if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now);}
  if(kind==='opening'){openTurn(g,now,rng);return true;}
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
  if(kind==='draw-target'){openAttackTarget(g,now,rng);return true;}
@@ -276,7 +280,10 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards);
+ g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll});
+ return openRollResult(g,before,now);
+}
+function openRollResult(g,before,now){
  // Give confirmed rolls/damage a separate display interval before the next choice.
  const pilotHit=g.battle.events.find(e=>e.kind==='pilot-attack');const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
  const impactMs=((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
@@ -287,6 +294,7 @@ function resolveRoll(g,target,a,d,now,rng){
 function advanceCore(g,now,rng){
  if(g.window?.kind==='result'){
   if(now<g.window.deadline)return false;
+  if(g.battle.phase==='speed-reroll'){openWindow(g,'speed-reroll',now,rng);return true;}
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
   if(reroll){g.target=reroll.target;openStandby(g,now,rng);return true;}
   if(g.battle.winner)g.window=null;
@@ -318,7 +326,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...publicBoard(b),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.pilotShowcase?{pilotShowcase:true}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...publicBoard(b),...(g.cpuDifficulty?{cpuDifficulty:g.cpuDifficulty}:{}),...(b.phase==='speed-reroll'?{speedReroll:{eligible:b.pending.eligible,faces:copyPlay(b.pending.faces)}}:{}),events:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.pilotShowcase?{pilotShowcase:true}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
