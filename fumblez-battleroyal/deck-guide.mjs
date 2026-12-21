@@ -1,7 +1,7 @@
 // One short explanation at a time, only when the player needs it.
 export const GUIDE_DICE_VIEW_MS=2000;
 export const GUIDE_WELCOME=Object.freeze(['このゲームは全て自動で進むぞ！\n見ているだけで、自分で決めた編成が戦ってくれる！','でも慣れてきたら、見ながら操作することもできるんだ。\n今回はその操作の仕方を少しだけ教えよう！']);
-export const GUIDE_FAREWELL='まずはお気に入りの編成とデッキを組み、自動バトルでCPUと戦ってみよう！さらばだ！';
+export const GUIDE_FAREWELL='まずはお気に入りの編成とデッキを組み、\n自動バトルでCPUと戦ってみよう！\nさらばだ！';
 const lesson=(key,...pages)=>({key,text:pages[0],pages});
 export function practiceLesson(p,stage,me='me',introAttackDone=false){
  const w=p.window,n=p.ring?.length??2,mine=p.players?.[me];
@@ -23,7 +23,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
    ...(hasSP?['SPモードを使うとメインパイロットが横向き・裏になる。敵機の撃破か自分の復帰で1段階戻る。2回で能力とSPモードが復活する。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
  case 'duel':return own('dice')?lesson('duel','君と相手はダイスを1〜3個選び、同時に振る。勝った側が攻撃する。','機体カードを見よう。振る個数によって攻撃値が変わる。','片方だけ6が出たら、その側は攻撃できない。ダイスの個数を選んでみよう。','機体のSPが相手より高いと、能力発動後にどちらかのダイスを同じ個数で一度だけ振り直せる。'):null;
- case 'speed-reroll':return own('reroll')?lesson('speed-reroll','君の機体は相手よりSPが高い。振り直したい側の金色に光るダイスをタップしよう。','最初の能力で起きたダメージや回復などは残る。振り直す必要がなければ「そのまま」を選ぼう。'):null;
+ case 'speed-reroll':return own('reroll')?lesson('speed-reroll','君の機体は相手よりSPが高い。振り直したい側の金色に光るダイスをタップしよう。','最初のクリティカルによる攻撃値の加算や、ダメージ・回復は残る。振り直す必要がなければ「そのまま」を選ぼう。'):null;
  case 'result':if(p.speedReroll)return null;break;
  default:return null;
  }
@@ -45,12 +45,15 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   if(removed)return lesson('pilot-remove','サブパイロットへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost?'メインパイロットも失ったため、復帰してもSPモードは使えない。':''));
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
-  if(faces.includes(1))return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
+  if(faces.includes(1)||hit.carriedCritical)return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
   if(hit.rebound)return lesson('defense','DFが攻撃値を上回ると、攻撃した機体が差分のダメージを受ける。今回はDF'+hit.defense+' − 攻撃値'+hit.attack+' ＝ '+hit.rebound+'ダメージだ。');
   if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
  if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
- if(stage==='ko')return lesson('ko','撃破で＋1点。倒されると−1点（最低0点）。');
+ if(stage==='ko'){
+  if(events.some(e=>e.kind==='ko'&&e.changes?.some(c=>c.delta>0)))return lesson('first-score','機体を撃破すると1点。\n先に3点を取ったプレイヤーの勝ちだ。\n機体を撃破されると1点減る（最低0点）。');
+  return lesson('ko','機体を撃破されると1点減る（最低0点）。');
+ }
  if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰する。');
  return null;
 }
