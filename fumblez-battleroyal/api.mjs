@@ -6,13 +6,30 @@ import {spectatorRequest} from './spectator-service.mjs';
 import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
 import {profileFields} from '../player-account.mjs';
+import {goldenTime} from '../christmas-rewards.mjs';
 import {retryPendingPredictions,predictionReadRequest,predictionStakeRequest} from './prediction.mjs';
+// Account-owned earned days survive match cleanup, lost responses, and device changes.
+// No notice operation can mint CHIP or mark an unearned day as paid.
+const fumblezGoldenDay=day=>typeof day==='string'&&/^2026-12-\d{2}$/.test(day)&&goldenTime(Date.parse(day+'T19:00:00+09:00'))?.day===day&&goldenTime(Date.parse(day+'T19:00:00+09:00'))?.game==='fumblez';
+const paidDays=p=>[...new Set((Array.isArray(p?.christmasPlayDays2026)?p.christmasPlayDays2026:[]).filter(fumblezGoldenDay))].sort();
+const noticeDays=p=>paidDays(p).filter(day=>!Array.isArray(p?.christmasFumblezNoticeDays2026)||!p.christmasFumblezNoticeDays2026.includes(day));
+const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p)});
 export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false}={}){
  let account=actor&&players.find(p=>p.id===actor.id);
  if(!account)return {status:403,body:{error:'forbidden'}};
  // Resolve ownership from the transaction's account, not a stale caller snapshot.
  actor=account;
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(input.action==='golden'){
+  if(!christmasEvent)return {status:404,body:{error:'not_found'}};
+  const q=input.input;
+  if(q.mode!=='ack'||Object.keys(q).sort().join(',')!=='day,mode'||!paidDays(actor).includes(q.day))return {status:400,body:{error:'invalid_input'}};
+  if(noticeDays(actor).includes(q.day)){
+   actor.christmasFumblezNoticeDays2026=[...new Set([...(Array.isArray(actor.christmasFumblezNoticeDays2026)?actor.christmasFumblezNoticeDays2026:[]).filter(fumblezGoldenDay),q.day])];
+   await tx.put(playerKey,players);
+  }
+  return {status:200,body:{ok:true}};
+ }
  // Retry only on authenticated, structurally valid requests. Refresh the
  // account array if credits changed, so a later shop save cannot erase them.
  if(await retryPendingPredictions(tx,playerKey,now)){
@@ -23,14 +40,18 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  if(input.action==='prediction')return input.input.mode==='stake'?predictionStakeRequest(tx,playerKey,actor,input.input,now,predictionAdmission):predictionReadRequest(tx,actor,input.input,now,predictionAdmission);
  if(input.action==='spectate')return spectatorRequest(tx,players,actor,input.input,now);
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
- if(input.action==='shop')return battleRoyalShop(tx,playerKey,players,actor,input.input);
+ if(input.action==='shop'){
+  const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
+  return response.status===200&&christmasEvent?{...response,body:{...response.body,...noticeView(actor)}}:response;
+ }
  const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
+ const currentAccount=christmasEvent?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):null;
  const ring=response.body.match?.ring??[];
  const profiles=Object.fromEntries(ring.map((id,i)=>{
   const p=players.find(x=>x.id===id);
   return [id,p?{name:p.name,icon:profileFields(p).icon,comment:profileFields(p).comment}:{name:'CPU '+(i+1),icon:'guest',comment:''}];
  }));
- return {status:200,body:{...response.body,self:actor.id,serverNow:now,...(ring.length?{profiles}:{})}};
+ return {status:200,body:{...response.body,self:actor.id,serverNow:now,...(currentAccount?noticeView(currentAccount):{}),...(ring.length?{profiles}:{})}};
 }
