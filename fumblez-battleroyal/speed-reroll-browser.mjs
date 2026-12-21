@@ -60,7 +60,9 @@ try{
   assert.ok(await fits(),'second guide page fits');
   await page.locator('#pause').tap();
   assert.equal(await page.locator('#practiceFarewell[open]').count(),1);
-  assert.equal(await page.locator('#practiceFarewellText').innerText(),'まずはお気に入りの編成とデッキを組み、自動バトルでCPUと戦ってみよう！さらばだ！');
+  const farewell=page.locator('#practiceFarewellText');
+  assert.equal(await farewell.textContent(),'まずはお気に入りの編成とデッキを組み、自動バトルでCPUと戦ってみよう！さらばだ！');
+  assert.ok(await farewell.evaluate(e=>{const rows=[...e.querySelectorAll('.br-farewell-line')],last=rows.at(-1),r=last.getBoundingClientRect(),p=rows.at(-2).getBoundingClientRect(),dialog=e.closest('dialog').getBoundingClientRect();return rows.length===3&&last.innerText==='さらばだ！'&&r.top>=p.bottom-1&&last.querySelector('span').getClientRects().length===1&&[...e.querySelectorAll('.br-farewell-line>span')].every(s=>{const q=s.getBoundingClientRect();return q.left>=dialog.left&&q.right<=dialog.right&&q.top>=dialog.top&&q.bottom<=dialog.bottom;});}),'farewell is a separate intact line, phrases fit');
   assert.equal(await page.locator('#game').isVisible(),false);
   await page.locator('#practiceRetry').tap();
   assert.equal(await page.locator('#practiceFarewell[open]').count(),0);
