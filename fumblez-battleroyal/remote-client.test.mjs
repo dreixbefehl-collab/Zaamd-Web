@@ -40,3 +40,20 @@ test('Golden receipt is queued until display, survives a next match and denied s
  createGoldenNoticeQueue({storage:s,deliver:()=>{shown++;return true}}).accept(old);
  createGoldenNoticeQueue({storage:s,deliver:()=>{shown++;return true}}).accept(old);assert.equal(shown,3);
 });
+
+test('account receipt survives browser restart until actual notice close and retries failed ack',async()=>{
+ const {createDurableGoldenNoticeQueue}=await import('./remote-client.mjs');let now=0,shown=[],acked=[],ok=false,visible=true;
+ const setup=()=>createDurableGoldenNoticeQueue({clock:()=>now,deliver:day=>{if(!visible)return false;shown.push(day);return true},acknowledge:async day=>{acked.push(day);return ok}});
+ const receipt={self:'a',goldenNotices:['2026-12-21']};
+ let q=setup();q.accept(receipt);q.accept(receipt);assert.deepEqual(shown,['2026-12-21']);assert.equal(acked.length,0);
+ q=setup();visible=false;q.accept(receipt);assert.equal(shown.length,1);visible=true;q.flush();assert.equal(shown.length,2);
+ q.close();await new Promise(r=>setImmediate(r));assert.deepEqual(acked,['2026-12-21']);
+ q.accept(receipt);assert.equal(shown.length,2);assert.equal(acked.length,1);
+ now=10001;ok=true;q.accept(receipt);await new Promise(r=>setImmediate(r));assert.equal(acked.length,2);assert.equal(shown.length,2);
+ q.accept({self:'a',goldenNotices:[]});assert.equal(shown.length,2);
+});
+test('shop and match receipts are observed without changing battle state',async()=>{
+ const receipts=[],states=[],client=createRemoteBattle({onReceipt:s=>receipts.push(s),onState:s=>states.push(s),fetcher:async(url,o)=>({ok:true,json:async()=>({self:'a',goldenNotices:['2026-12-21'],chips:5})})});
+ await client.request('shop',{mode:'read'});assert.equal(states.length,0);assert.equal(receipts.length,1);
+ await client.read('cpu');assert.equal(states.length,1);assert.equal(receipts.length,2);
+});

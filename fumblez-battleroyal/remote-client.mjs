@@ -1,6 +1,6 @@
 // Network controller for the shared renderer. No local result, wallet or RNG authority.
 // Transport scheduling is intentionally external: do not start uncontrolled polling.
-export function createRemoteBattle({fetcher=fetch,endpoint='/battleroyal-api',clock=()=>Date.now(),onState=()=>{},onError=()=>{}}={}){
+export function createRemoteBattle({fetcher=fetch,endpoint='/battleroyal-api',clock=()=>Date.now(),onState=()=>{},onError=()=>{},onReceipt=()=>{}}={}){
  let state=null,offset=0,pending=false;
  const now=()=>clock()+offset;
  const snapshot=()=>state;
@@ -13,7 +13,8 @@ export function createRemoteBattle({fetcher=fetch,endpoint='/battleroyal-api',cl
    const body=await res.json();
    if(!res.ok){const error=body.error??'unavailable';onError(error,res.status);return {ok:false,error};}
    if(Number.isSafeInteger(body.serverNow))offset=body.serverNow-(started+clock())/2;
-   if(action!=='shop'&&action!=='prediction'&&input.mode!=='ranking'){
+   if(['cpu','pvp','shop'].includes(action))onReceipt({action,...body});
+   if(action!=='shop'&&action!=='prediction'&&action!=='golden'&&input.mode!=='ranking'){
     state={action,...body};onState(state);
    }
    return {ok:true,body};
@@ -46,4 +47,27 @@ export function createGoldenNoticeQueue({storage=null,deliver=()=>false}={}){
   pending.add(key);flush();
  }
  return {accept,flush};
+}
+
+// Acknowledgement means the player tapped the actual notice, not merely that
+// an HTTP response arrived. The server keeps unpaid acknowledgements across reloads.
+export function createDurableGoldenNoticeQueue({deliver=()=>false,acknowledge=async()=>false,clock=()=>Date.now()}={}){
+ let owner=null,active=null,pending=new Set(),closed=new Set(),attempts=new Map(),inFlight=new Set();
+ function flush(){
+  if(active!==null)return;
+  for(const day of pending){if(closed.has(day)){pending.delete(day);continue;}if(!deliver(day))return;active=day;pending.delete(day);return;}
+ }
+ function ack(day){
+  if(!owner||inFlight.has(day)||clock()-(attempts.get(day)??-Infinity)<10000)return;
+  const id=owner;attempts.set(day,clock());inFlight.add(day);
+  Promise.resolve().then(()=>acknowledge(day)).then(ok=>{if(ok&&owner===id)pending.delete(day);}).catch(()=>{}).finally(()=>{if(owner===id)inFlight.delete(day);});
+ }
+ function accept(s){
+  if(typeof s?.self!=='string'||!Array.isArray(s.goldenNotices))return false;
+  if(owner!==s.self){owner=s.self;active=null;pending=new Set();closed=new Set();attempts=new Map();inFlight=new Set();}
+  for(const day of s.goldenNotices){if(typeof day!=='string'||!/^2026-12-\d{2}$/.test(day))continue;if(closed.has(day)){ack(day);continue;}if(day!==active)pending.add(day);}
+  flush();return true;
+ }
+ function close(){if(active===null)return;const day=active;active=null;closed.add(day);ack(day);flush();}
+ return {accept,flush,close};
 }

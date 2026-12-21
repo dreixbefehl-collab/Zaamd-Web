@@ -8,11 +8,11 @@ import {BR_BROADCAST_KEY} from './spectator-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcast.mjs';
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
-function fixture(broadcastEnabled=false,predictionAdmission=null){
+function fixture(broadcastEnabled=false,predictionAdmission=null,christmasEvent=false){
  const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
  let serial=0;
- const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission});
+ const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random:()=>0.4,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission,christmasEvent});
  return {data,tx,call};
 }
 test('Worker card module agrees with source data',()=>{
@@ -565,4 +565,30 @@ test('old CPU run preserves active battle and migrates at rewarded next boundary
  assert.deepEqual(next.body.draft.deck,ids);assert.equal(next.body.draft.machine,draft.machine);assert.equal(next.body.draft.pilot,draft.pilot);
  assert.equal((await tx.get('players'))[0].chips,100);
  assert.equal((await call('a','cpu',{mode:'next',matchId:started.body.matchId},202)).status,409);
+});
+
+test('earned CPU receipt survives lost result, end, reload, cross-account and repeat acknowledgement',async()=>{
+ const {call,data,tx}=fixture(false,null,true),time=Date.parse('2026-12-21T22:59:00+09:00');
+ const a=await call('a','cpu',{mode:'start',draft},time),m=await tx.get(cpuRunKey('a'));m.match.state.battle.winner='a';m.match.state.window=null;await tx.put(cpuRunKey('a'),m);
+ const paid=await call('a','cpu',{mode:'read'},time+120000);
+ assert.deepEqual(paid.body.goldenNotices,['2026-12-21']);assert.equal(data.get('players')[0].chips,107);
+ await call('a','cpu',{mode:'end'},time+120001);
+ assert.equal(data.has(cpuRunKey('a')),false);
+ assert.deepEqual((await call('a','shop',{mode:'read'},time+120002)).body.goldenNotices,['2026-12-21']);
+ assert.deepEqual((await call('b','shop',{mode:'read'},time+120002)).body.goldenNotices,[]);
+ assert.equal((await call('b','golden',{mode:'ack',day:'2026-12-21'},time+120003)).status,400);
+ assert.equal((await call('a','golden',{mode:'ack',day:'2026-12-23'},time+120003)).status,400);
+ assert.equal((await call('a','golden',{mode:'ack',day:'2026-12-21',amount:5},time+120003)).status,400);
+ for(let i=0;i<2;i++)assert.equal((await call('a','golden',{mode:'ack',day:'2026-12-21'},time+120004+i)).status,200);
+ assert.deepEqual((await call('a','shop',{mode:'read'},time+120006)).body.goldenNotices,[]);
+ assert.equal(data.get('players')[0].chips,107);assert.equal(data.get('players')[1].chips,0);
+});
+test('earned PvP receipts persist after both acknowledge and match is deleted',async()=>{
+ const {call,data,tx}=fixture(false,null,true),time=Date.parse('2026-12-21T21:00:00+09:00');
+ await call('a','pvp',{mode:'join',draft},time);await call('b','pvp',{mode:'join',draft},time+100);
+ const a=await call('a','pvp',{mode:'read'},time+10100),mid=a.body.id,m=await tx.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;await tx.put(matchKey(mid),m);
+ for(const id of ['a','b'])assert.deepEqual((await call(id,'pvp',{mode:'ack',matchId:mid},time+10101)).body.goldenNotices,['2026-12-21']);
+ assert.equal(data.has(matchKey(mid)),false);
+ assert.deepEqual(data.get('players').map(p=>p.chips),[115,5]);
+ for(const id of ['a','b'])assert.deepEqual((await call(id,'shop',{mode:'read'},time+10102)).body.goldenNotices,['2026-12-21']);
 });
