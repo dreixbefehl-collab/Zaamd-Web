@@ -45,7 +45,7 @@ import {watchPage,liveWatchPage,missionWatchPage,withWatchAudio} from './rear-li
 import {connectMissionHost,connectMissionViewer,relayMissionBoard,endMissionSocket,missionWatchTargets} from './rear-line-mission-relay.mjs';
 import {reserveRearRequest,rearResetAt} from './rear-line-budget.mjs';
 import {GUEST_KEY,guestActor} from './rear-line-guests.mjs';
-import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage} from './rear-line-home.mjs';
+import {rearHomePage,rearMissionPage,MISSION_FILES,rearHomeBack,rearInfoPage,withGoldenDayNotice} from './rear-line-home.mjs';
 import homeTemplate from './index.html';
 import fumblezTemplate from './fumblez/index.html';
 import {fumblezPage} from './fumblez-page.mjs';
@@ -684,6 +684,7 @@ async function presencePage(request,env,html,headers){
  let content=withPresence(enabled&&env.REAR_HOME_PREVIEW==='1'?withMenuGuide(page,request.url):page,enabled);
  if(arenaEnabled(env)){content=withArenaStartNotice(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace("connect-src 'self';","connect-src 'self' wss: ws:;")}}
  const path=new URL(request.url).pathname;
+ if(env.CHRISTMAS_EVENT_ENABLED==='1'&&path==='/rear-home')content=withGoldenDayNotice(content);
  if(env.CHRISTMAS_EVENT_ENABLED==='1'&&['/rear-home','/rear-info/news.html'].includes(path)){content=withChristmasSkit(content,path==='/rear-home'?'home':'news');headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace('img-src https:','img-src \'self\' https:')};}
  if(enabled&&path==='/rear-home'){
   const session=readSession(request);
