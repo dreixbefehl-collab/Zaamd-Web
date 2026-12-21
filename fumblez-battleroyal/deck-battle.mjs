@@ -175,7 +175,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
   s.events.push({kind:'pilot-attack',id:a,defender:b,targetKey:key,diceCount:faces[i].length,pilot:s.attackTarget.pilot});
   s.events.push({...r.event,id:b});spendInma(s,a);return settle(s,a,b);
  }
- if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}return settle(s,a,b);}
+ if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense),rebound=Math.max(0,defense-attack);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage,...(rebound?{rebound}: {})});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}else if(rebound>0){dealOpponentDamage(s,defender,attacker,rebound,'df-rebound',order);}return settle(s,a,b);}
  const speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
  s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s,attacker,pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
 }

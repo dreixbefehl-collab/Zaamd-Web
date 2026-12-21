@@ -116,7 +116,7 @@ function optionTable(g,kind){
 export const FORM_ABILITY_MS=1000;
 // Saved legacy windows have no abilityMs and retain their original 1s deadline.
 export function transformationStage(w,now){return w?.kind==='transform'?(w.transformation.abilityMs>0&&now<w.deadline-FORM_SHOWCASE_MS?'ability':'form'):null;}
-export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, LOCK_ON_MS=3500, STANDBY_MS=8000;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000;
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=2000, RESULT_IMPACT_MS=1500;
@@ -129,7 +129,7 @@ const LEGACY_PILOT_EFFECT_MS=1000;
 // Presentation only: replay the already-resolved event stream, never reroll or recalculate combat.
 export function presentationEffects(events){const seen=new Set();return events.filter(e=>{if(e.kind==='pilot-conversion')return true;if(e.kind!=='pilot-activation')return false;const key=JSON.stringify([e.owner,e.user,e.pilot,e.cardKey??null]);if(seen.has(key))return false;seen.add(key);return true;});}
 // Keep HP events with the actual activation that immediately precedes them. Attack damage is separate.
-export function effectPlan(events){const normal=[],post=[],impact=[];let afterAttack=false,current=null;for(const e of events){if(e.kind==='attack-result'||e.kind==='pilot-attack'){afterAttack=true;current=null;continue;}const frames=afterAttack?post:normal;if(e.kind==='pilot-conversion'||e.kind==='pilot-activation'){const frame={call:e,changes:[]};frames.push(frame);current=e.kind==='pilot-activation'&&!e.preventedSelfDamage?frame:null;}else if(e.kind==='damage'||e.kind==='heal'){if(afterAttack&&e.reason==='attack'){impact.push(e);current=null;}else if(current){current.changes.push(e);}else{frames.push({call:null,changes:[e]});current=null;}}else if(e.kind!=='normal-roll'){current=null;}}return {normal,post,impact};}
+export function effectPlan(events){const normal=[],post=[],impact=[];let afterAttack=false,current=null;for(const e of events){if(e.kind==='attack-result'||e.kind==='pilot-attack'){afterAttack=true;current=null;continue;}const frames=afterAttack?post:normal;if(e.kind==='pilot-conversion'||e.kind==='pilot-activation'){const frame={call:e,changes:[]};frames.push(frame);current=e.kind==='pilot-activation'&&!e.preventedSelfDamage?frame:null;}else if(e.kind==='damage'||e.kind==='heal'){if(afterAttack&&['attack','df-rebound'].includes(e.reason)){impact.push(e);current=null;}else if(current){current.changes.push(e);}else{frames.push({call:null,changes:[e]});current=null;}}else if(e.kind!=='normal-roll'){current=null;}}return {normal,post,impact};}
 export function normalPresentationMs(events,effectMs=PILOT_EFFECT_MS){const n=effectPlan(events).normal.length;return RESULT_NORMAL_MS+(n?RAW_DICE_MS+n*effectMs:0);}
 export function postPresentationMs(events,effectMs=PILOT_EFFECT_MS){return effectPlan(events).post.length*effectMs;}
 export function applyPresentationBoard(before,frames,changes=[]){const players=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,{...p}]));for(const frame of [...frames,{changes}]){const c=frame.call;if(c?.countAfter!==undefined&&players[c.owner]){const p=players[c.owner];p.pilotCounters={...p.pilotCounters,[c.cardKey]:c.countAfter};}for(const e of frame.changes??[]){const p=players[e.id];if(p)p.hp=Math.min(p.maxHp,Math.max(0,p.hp+(e.kind==='heal'?e.amount:-e.amount)));}}return {...before,players};}
@@ -180,7 +180,7 @@ function openTarget(g,now,rng){
 function afterOpponent(g,id,now,rng){
  g.target=id;const before=g.battle.events.length;g.battle=chooseOpponent(g.battle,g.cards,id);
  const draw=g.battle.events.slice(before).find(e=>e.kind==='pilot-draw');
- if(draw)openShowcase(g,'draw-target',now,DRAW_SHOWCASE_MS,draw);else openAttackTarget(g,now,rng);
+ if(draw)openShowcase(g,'draw-target',now,draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openAttackTarget(g,now,rng);
 }
 function openAttackTarget(g,now,rng){
  if(attackOptions(g.battle).length===1)commitAttack(g,'machine',now,rng);else openWindow(g,'attack-target',now,rng);
@@ -193,7 +193,7 @@ function commitAttack(g,key,now,rng){
 function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
  g.target=null;g.battle=drawTurn(g.battle,g.cards);const draw=g.battle.events.find(e=>e.kind==='pilot-draw');
- if(draw)openShowcase(g,'draw-turn',now,DRAW_SHOWCASE_MS,draw);else openTarget(g,now,rng);
+ if(draw)openShowcase(g,'draw-turn',now,draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
 }
 // No choice is needed with at most two cards, but vacancies are filled only here.
 function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}

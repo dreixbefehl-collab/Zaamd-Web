@@ -138,22 +138,27 @@ try{
   assert.ok(fan.opposite&&fan.front&&fan.reserveHidden&&fan.vacancy&&fan.bothVacant,'fan geometry and every active card in front');
   // Each eliminated pilot stays readable, then disappears from its own bottom edge.
   const wipe=await page.evaluate(async()=>{
-   const {showPilotRemoval,pilotImpactStage}=await import('./deck-visuals.mjs');
+   const {showPilotRemoval,showDraw,pilotImpactStage}=await import('./deck-visuals.mjs');
    const ring=document.querySelector('#ring'),artNode=()=>document.createElement('img');
    showPilotRemoval({ring,event:{removed:[{pilot:'gil'},{pilot:'gil'}]},artNode,backNode:artNode,duration:3200});
    const row=ring.querySelector('.br-deck-remove-row'),cards=[...row.children],animations=cards.map(c=>c.getAnimations()[0]);
    for(const a of animations){a.pause();a.currentTime=800;}
-   const held=cards.every(c=>getComputedStyle(c).clipPath==='inset(0px)');
+   const held=cards.every(c=>getComputedStyle(c).maskPosition==='0px 0px'||getComputedStyle(c).maskPosition==='0px 0%');
    for(const a of animations)a.currentTime=2000;
-   const midway=cards.map(c=>getComputedStyle(c).clipPath);
+   const midway=cards.map(c=>parseFloat(getComputedStyle(c).maskPosition.split(' ')[1]));
    for(const a of animations)a.currentTime=3200;
-   const gone=cards.every(c=>getComputedStyle(c).clipPath==='inset(0px 0px 100%)');
-   const noRowClip=getComputedStyle(row).clipPath==='none';
-   row.remove();
-   return {held,midway,gone,noRowClip,stages:[pilotImpactStage([{kind:'pilot-attack'}],3201,3200),pilotImpactStage([{kind:'pilot-attack'}],3200,3200)]};
+   const gone=cards.every(c=>Number(getComputedStyle(c).opacity)===0&&getComputedStyle(c).maskPosition.endsWith('100%'));
+   const noRowClip=getComputedStyle(row).maskImage==='none';
+   const mask=getComputedStyle(cards[0]).maskImage;row.remove();
+   showDraw({ring,event:{id:'test',card:{key:'banished',pilot:'gil'},discarded:true},artNode,backNode:artNode,duration:3200});
+   const draw=ring.querySelector('.br-deck-draw-discard'),anims=draw.getAnimations(),fade=anims.find(a=>a.animationName==='br-deck-remove');
+   for(const a of anims){a.pause();a.currentTime=1000;}
+   const box=draw.getBoundingClientRect(),rb=ring.getBoundingClientRect(),centered=Math.abs(box.left+box.width/2-rb.left-rb.width/2)<2&&Math.abs(box.top+box.height/2-rb.top-rb.height/2)<2;
+   const shared=!!fade&&getComputedStyle(draw).maskImage===mask;fade.currentTime=2000;const drawMid=parseFloat(getComputedStyle(draw).maskPosition.split(' ')[1]);fade.currentTime=3200;const drawGone=Number(getComputedStyle(draw).opacity)===0;draw.remove();
+   return {held,midway,gone,noRowClip,centered,shared,drawMid,drawGone,stages:[pilotImpactStage([{kind:'pilot-attack'}],3201,3200),pilotImpactStage([{kind:'pilot-attack'}],3200,3200)]};
   });
-  assert.ok(wipe.held&&wipe.gone&&wipe.noRowClip,JSON.stringify(wipe));
-  assert.ok(wipe.midway.every(s=>/^inset\(0px 0px [\d.]+%\)$/.test(s)),JSON.stringify(wipe));
+  assert.ok(wipe.held&&wipe.gone&&wipe.noRowClip&&wipe.centered&&wipe.shared&&wipe.drawGone,JSON.stringify(wipe));
+  assert.ok(wipe.midway.every(n=>n>0&&n<100)&&wipe.drawMid>0&&wipe.drawMid<100,JSON.stringify(wipe));
   assert.deepEqual(wipe.stages,['strike','remove']);
   // Actual shared deck renderer: only the two original machine images move.
   const clashes=await page.evaluate(async()=>{

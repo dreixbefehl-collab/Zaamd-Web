@@ -55,7 +55,7 @@ function resultText(p){
  if(kos.length)lines.push(kos.join(' / '));
  const spent=p.events.filter(e=>e.kind==='sp-spent');if(spent.length)lines.push(spent.map(e=>label(e.id)).join('・')+' SP使用済');
  if(p.events.some(e=>e.kind==='reroll'))lines.push('あいこ！ 振り直し');
- const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push('攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
+ const hit=p.events.find(e=>e.kind==='attack-result');if(hit)lines.push(hit.rebound?'DF '+hit.defense+' − 攻撃 '+hit.attack+' ＝ '+hit.rebound+' 反動ダメージ':'攻撃 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage);
  return lines.join('\n');
 }
 const pilotLabels={arkin:'アーキン',ray:'レイ',jake:'ジェイク',arts:'アーツ',bull:'ブル',fan:'ファン',gil:'ギル',oath:'オース',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲','kul-master':'クル','emperor-master':'皇帝','arkin-master':'アーキン','bull-master':'ブル',inma:'INMA'};
@@ -126,9 +126,9 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
  const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
- source.style.setProperty('--fx-elapsed',-elapsed+'ms');if(!pilotCard)target.classList.add('br-attack-impact');const hp=pilotCard?null:target.querySelector('.br-hp-value');if(hp&&before.players[visual.target])hp.dataset.beforeHp='HP '+before.players[visual.target].hp;target.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
+ source.style.setProperty('--fx-elapsed',-elapsed+'ms');const victim=visual.rebound?source:target;if(!pilotCard)victim.classList.add('br-attack-impact');const hp=pilotCard?null:victim.querySelector('.br-hp-value');if(hp&&before.players[victim.dataset.player])hp.dataset.beforeHp='HP '+before.players[victim.dataset.player].hp;victim.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
- if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');if(!pilotCard)return;}
+ if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');if(!pilotCard&&!visual.rebound)return;}
  const fx=node('div',undefined,'br-attack-fx');fx.dataset.effect=style;fx.setAttribute('aria-hidden','true');
  fx.style.setProperty('--fx-elapsed',-elapsed+'ms');fx.style.setProperty('--fx-travel-x',dx+'px');fx.style.setProperty('--fx-travel-y',dy+'px');fx.style.setProperty('--fx-angle',angle+'deg');fx.style.setProperty('--fx-length',len+'px');
  const at=(cls,cx,cy)=>{const n=node('span',undefined,cls);n.style.left=cx+'px';n.style.top=cy+'px';fx.append(n);return n;};
@@ -157,7 +157,7 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
    if(style==='scatter'){const hole=at('br-card-hole',px,py);hole.style.setProperty('--pellet-delay',(i%3)*25+'ms');}
   }
  }
- const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');
+ const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');if(visual.rebound){const shock=at('br-fx-impact br-df-rebound-flash',x,y);shock.style.setProperty('--fx-contact',hitMs+'ms');}
  ring.append(fx);
 }
 function showScoreTransfer(p,w){
@@ -226,11 +226,11 @@ function render(p,run){
   if(stage==='impact'){
    $('result').textContent=resultText(ordered?{...p,events:[...changes,...p.events.filter(e=>['attack-result','reroll'].includes(e.kind))]}:p);
    const pilotHit=p.events.find(e=>e.kind==='pilot-attack');if(pilotHit){$('status').textContent='サブパイロット排除！';const removal=p.events.find(e=>e.kind==='pilot-remove');$('result').textContent=(removal?.name??'')+(removal?.removed?.length>1?' ×'+removal.removed.length+'枚排除':'');}
-   const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
+   const hit=p.events.find(e=>e.kind==='attack-result');if(hit){$('status').textContent=hit.rebound?'DF反動！ '+displayName(hit.id)+' に '+hit.rebound+'ダメージ':displayName(hit.id)+' 攻撃値 '+hit.attack+' − DF '+hit.defense;}
    const fighters=[...$('ring').querySelectorAll('.fighter')];
    if(pilotStage==='remove'){showPilotRemoval({ring:$('ring'),event:p.events.find(e=>e.kind==='pilot-remove'),artNode,backNode,elapsed:removeMs-(impactWindow.deadline-clock()),duration:removeMs});}
    else if(pilotHit){const strikeWindow={...impactWindow,deadline:impactWindow.deadline-removeMs,impactMs:w.impactMs-removeMs};const elapsed=strikeWindow.impactMs-(strikeWindow.deadline-clock());const card=showPilotStrike({ring:$('ring'),event:pilotHit,artNode,backNode,elapsed,duration:strikeWindow.impactMs});if(card)showAttackFx(visual,fighters,w.before??p,strikeWindow,card);}
-   else showAttackFx(visual,fighters,w.before??p,impactWindow);
+   else showAttackFx(visual&&hit?.rebound?{...visual,rebound:hit.rebound}:visual,fighters,w.before??p,impactWindow);
    board.ring.forEach((id,i)=>{
     const impactEvents=ordered?presentation.changes:p.events;
     const hits=impactEvents.some(e=>e.kind==='damage'&&e.id===id&&e.amount>0);
@@ -266,7 +266,7 @@ function render(p,run){
   $('status').textContent=displayName(board.turn)+' → '+displayName(w.target)+'　攻撃対象決定！';
   $('result').textContent=displayName(w.target)+' が攻撃対象！';showTargetClash(w,board);
  }
- else if(w?.kind==='draw-turn'||w?.kind==='draw-target'){ $('status').textContent=displayName(w.showcase.id)+' ドロー！';$('result').textContent=w.showcase.discarded?'同名カードを墓地へ':'サブパイロットを引いた';showDraw({ring:$('ring'),event:w.showcase,artNode,backNode,duration:DRAW_SHOWCASE_MS,elapsed:DRAW_SHOWCASE_MS-(w.deadline-clock())}); }
+ else if(w?.kind==='draw-turn'||w?.kind==='draw-target'){ $('status').textContent=displayName(w.showcase.id)+' ドロー！';$('result').textContent=w.showcase.discarded?'同名カードを墓地へ':'サブパイロットを引いた';showDraw({ring:$('ring'),event:w.showcase,artNode,backNode,duration:w.showcase.duration??DRAW_SHOWCASE_MS,elapsed:(w.showcase.duration??DRAW_SHOWCASE_MS)-(w.deadline-clock())}); }
  else if(w?.kind==='lock-on'){ $('status').textContent='LOCK ON！';$('result').textContent=displayName(w.target)+' のサブパイロットを攻撃';showLockOn({ring:$('ring'),event:w.showcase,artNode,backNode,duration:LOCK_ON_MS,elapsed:LOCK_ON_MS-(w.deadline-clock())}); }
  else if(w?.kind==='stance-showcase'){
   $('status').textContent=displayName(w.showcase.id)+'：'+stanceNames[w.showcase.stance]+'モード確定';
