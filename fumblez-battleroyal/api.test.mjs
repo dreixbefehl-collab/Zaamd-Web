@@ -617,3 +617,10 @@ test('actual deck engine completes CPU match from initial state and pays first d
  assert.equal(data.get('players')[0].chips,expected);assert.equal(r.body.goldenBalance,expected);assert.deepEqual(r.body.goldenNotices,['2026-12-23']);
  assert.equal((await call('a','cpu',{mode:'read'},at+1)).body.goldenBalance,expected);
 });
+
+test('authenticated shop response always identifies only the caller even outside seasonal event',async()=>{
+ const {call}=fixture();
+ assert.equal((await call('a','shop',{mode:'read'})).body.self,'a');
+ assert.equal((await call('b','shop',{mode:'read'})).body.self,'b');
+ assert.equal((await call('unknown','shop',{mode:'read'})).status,403);
+});
