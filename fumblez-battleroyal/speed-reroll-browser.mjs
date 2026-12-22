@@ -87,6 +87,15 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('.sp-rule-back')].every(i=>i.complete&&i.naturalWidth>0));
   assert.ok(await diagram.evaluate(d=>{const [a,b]=[...d.querySelectorAll('img')].map(i=>i.getBoundingClientRect()),r=d.getBoundingClientRect(),figs=[...d.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());return a.width>a.height&&b.height>b.width&&a.left>=figs[0].left-1&&a.right<=figs[0].right+1&&b.left>=figs[1].left-1&&b.right<=figs[1].right+1&&r.right<=innerWidth+1;}));
   assert.match(await page.locator('#turn').innerText(),/合計2回あるまで/);
+  await page.waitForFunction(()=>document.querySelectorAll('#pilotRules .rule-pilot').length===17&&[...document.querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0));
+  assert.equal(await page.locator('.gil-example img').count(),3);
+  assert.equal(await page.locator('.gil-example img').evaluateAll(a=>new Set(a.map(i=>i.src)).size),1);
+  assert.match(await page.locator('.gil-example').innerText(),/メインパイロット/);
+  assert.match(await page.locator('.rule-total').innerText(),/DF＋150/);
+  assert.doesNotMatch(await page.locator('main').innerText(),/(?:メイン|サブ)(?!パイロット)/);
+  assert.doesNotMatch(await page.locator('main').innerText(),/だ。|しよう。/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.rule-card-row figure,.rule-pilot')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1;})),JSON.stringify(viewport));
+
   // Use the actual guide controller, card art, and exit flow.
   await page.goto(origin+'/deck-practice.html');
   await page.locator('.practice-pick').first().tap();
