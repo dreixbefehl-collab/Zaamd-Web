@@ -1,3 +1,5 @@
+- 2026-12-22 【PR110 RULE復帰説明・配分順・BGM修正候補】ユーザー実機2画面指摘：復帰説明から「・排除された名前」を削除、配分図3列の個数を上・回数を下（1個/3回等）、RULEにも編成online.mjsと同一mountBattleRoyalMusicを導入。既存選曲/ON-OFF/非表示停止を共通化、実曲は変更なし。候補f9e996b8ee5fdb1c46bb434c0c67b2ab4f679321 fix/br-rule-polish-bgm draft PR110、CI50975091034。3画面幅で文言・順序・選曲URL・CI用PCM実再生・停止・復帰・設定保持の検査追加。実曲聴取・Android実機未確認、一般公開前、今回の公開承認未取得。戦闘/報酬変更なし。前回の誤ったツール利用不可報告を訂正し実際にGitHubへ登録済み。
+
 - 2026-12-22 【PR109一般公開完了】main=ccadeca9f1a3fc0b97ed8fb9b801758fb1c85aae、候補CI50972368386全工程成功、FRIEND50972659405 deploy/account-smoke両成功、Pages50972659409 deploy成功を直接確認。オース固有説明を第3章共通説明から第7章個別能力欄へ移動し一般公開完了。戦闘/性能/報酬変更なし。Android実機未確認。追加push不要。
 
 - 2026-12-22 【PR109公開作業・本番統合完了】ユーザー「OKつづけて」を直前に案内した再検査・公開作業の継続承認として扱い、候補d6fc8b04b3b3537deba5e8db2506bb083cd65590 CI50972368386全工程成功、main差分3件/behind0を確認後squash統合。main=ccadeca9f1a3fc0b97ed8fb9b801758fb1c85aae、再取得=ccadeca9f1a3fc0b97ed8fb9b801758fb1c85aae。配信runs=[{"id":50972659405,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50972659409,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功確認まで一般公開前と報告。オース説明の移動のみ、戦闘/性能/報酬変更なし。Android実機未確認。追加push不要。
