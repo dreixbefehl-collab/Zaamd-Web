@@ -1,3 +1,4 @@
+import {FOUR_PREVIEW_PREFIX,fourPreviewOwner,fourPreviewFetch} from './four-preview-gate.mjs';
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezLegacyClosing,legacyFumblezModeAllowed,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezPatchesEnabled,fumblezCpuCustomizationEnabled,fumblezRulesVersion} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
@@ -118,6 +119,11 @@ const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(path==='/four-preview-owner-access'&&request.method==='GET'){
+      if(this.env.FOUR_PREVIEW_ENABLED!=='1')return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
+      const allowed=await fourPreviewOwner(this.ctx.storage,readSession(request));
+      return new Response(null,{status:allowed?204:403,headers:{'Cache-Control':'no-store'}});
+    }
     if(path==="/health"&&request.method==="GET"){if(!this.launchCorrectionChecked){await this.ctx.blockConcurrencyWhile(async()=>{if(!this.launchCorrectionChecked){await correctLaunchTestLoss(this.ctx.storage);this.ownerBalanceCorrection=await correctOwnerTestChipBalance(this.ctx.storage);this.ownerKingRestore=await restoreOwnerKingClear(this.ctx.storage);this.launchCorrectionChecked=true;}});}return json({roomBackend:"ready",release:RELEASE,accountApi:true,ownerBalanceCorrection:this.ownerBalanceCorrection,ownerKingRestore:this.ownerKingRestore,...(fumblezLegacyClosing(this.env)?{legacyFumblezSettled:(await this.ctx.storage.transaction(tx=>legacySettlementStatus(tx))).ready}:{})});}
     if(request.method==='GET'&&path==='/arena-notice-socket'){
       if(!arenaEnabled(this.env)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'not_found'},404);
@@ -721,6 +727,14 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(path==='/fumblez-preview'||path.startsWith(FOUR_PREVIEW_PREFIX)){
+      return fourPreviewFetch(request,env,async()=>{
+        const session=readSession(request);if(!session)return false;
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        const response=await stub.fetch('https://internal/four-preview-owner-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
+        return response.status===204;
+      });
+    }
     if(path==='/battleroyal'||path.startsWith('/battleroyal/')){
       if(env.BATTLEROYAL_ENABLED!=='1'||!env.BR_ASSETS)return json({error:'not_found'},404);
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
