@@ -161,3 +161,21 @@ test('nine-count allocations are enforced and old trial drafts are migrated with
  assert.doesNotThrow(()=>createTeam(next,'white'));assert.deepEqual(migrateDraftToNine(next),next);
  assert.throws(()=>createTeam(sample.map((s,i)=>i===0?{...s,dice:[2,2,2]}:s),'white'),/invalid_allocation/);
 });
+
+test('borrowed blue Bull loss immediately reverts knight and preserves form-I allocation only',()=>{
+ const white=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma',forms:[4,2,3],formDice:[[0,0,9],[9,0,0],[0,9,0]]},{machine:'scholar',pilot:'oath'},{machine:'army',pilot:'gil'}];
+ const black=[{machine:'general',pilot:'jake'},{machine:'general',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'emperor'}];
+ black[1].machine='emperor';
+ const teams={white:createTeam(white,'white'),black:createTeam(black,'black')};
+ const [blue,borrower]=teams.white,enemy=teams.black[0];
+ borrower.form=3;borrower.bags.dice1=[3,3];borrower.bags.forms=[2,3];
+ blue.hp=50;blue.bags.forms=[1];blue.bags.dice1=[1];enemy.bags.dice1=[1];
+ let seq=[6,2],i=0;const events=duel(teams,blue,enemy,()=>((seq[i++]??2)-0.5)/6);
+ assert.equal(blue.hp,0);assert.equal(borrower.form,1);
+ assert.ok(events.some(e=>e.kind==='form'&&e.id===borrower.id&&e.form===1&&e.reason==='transformation_lost'));
+ assert.deepEqual(borrower.bags.dice1,[3,3]);assert.deepEqual(borrower.bags.forms,[2,3]);
+ enemy.bags.dice1=[1];seq=[2,2,2,3];i=0;
+ const after=duel(teams,borrower,enemy,()=>((seq[i++]??2)-0.5)/6);
+ assert.equal(after.find(e=>e.kind==='roll'&&!e.additional).raw[0].length,3);
+ assert.equal(borrower.form,1);assert.deepEqual(borrower.bags.forms,[2,3]);
+});
