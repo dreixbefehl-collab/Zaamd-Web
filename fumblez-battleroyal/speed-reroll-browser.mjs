@@ -114,6 +114,7 @@ try{
   assert.match(await page.locator('#win').innerText(),/山札・サブパイロット・墓地は維持されます。/);
   const allocation=page.locator('#build .rule-scene').filter({hasText:'自動ダイス配分の例（合計9回）'});
   assert.deepEqual(await allocation.locator('.rule-unit').evaluateAll(es=>es.map(e=>[...e.children].slice(1).map(x=>x.textContent))),[['1個','3回'],['2個','3回'],['3個','3回']]);
+  assert.ok(await allocation.locator('.rule-unit').evaluateAll(es=>es.every(e=>{const label=e.querySelector('.rule-label'),metric=e.querySelector('.rule-metric');return label.textContent.endsWith('個')&&metric.textContent==='3回'&&parseFloat(getComputedStyle(metric).fontSize)>parseFloat(getComputedStyle(label).fontSize)&&metric.getBoundingClientRect().top>label.getBoundingClientRect().top;})),'dice count above and smaller than frequency');
   const diagram=page.locator('.sp-rule-diagram');
   await diagram.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>[...document.querySelectorAll('.sp-rule-back')].every(i=>i.complete&&i.naturalWidth>0));
