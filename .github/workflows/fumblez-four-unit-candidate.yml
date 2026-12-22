@@ -13,3 +13,17 @@ jobs:
         with:
           node-version: 22
       - run: node --test fumblez-four-unit/rules.test.mjs
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: |
+          mkdir -p /tmp/four-staged/fumblez
+          cp -r fumblez-four-unit /tmp/four-staged/
+          cp fumblez/engine.mjs fumblez/playback.mjs /tmp/four-staged/fumblez/
+          python3 fumblez-battleroyal/stage.py /tmp/four-staged/fumblez-battleroyal
+          cp fumblez-battleroyal/cards-data.mjs /tmp/four-staged/fumblez-battleroyal/
+      - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-four-unit/browser.test-run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: four-unit-mobile-screens
+          path: /tmp/four-screens/
+          if-no-files-found: ignore
