@@ -10,6 +10,7 @@ const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r
 const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
 const art=new Map();
 let owned=[],chips=0,authenticated=false,setupAccount=null;
+const trialCards=cards.pilots.map(p=>p.id);
 let setupStorage=null;try{setupStorage=localStorage}catch{}
 const clock=()=>Date.now();
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -41,10 +42,10 @@ const numberValue=x=>x.value.trim()===''?NaN:Number(x.value);
 const counts=id=>[...$(id).querySelectorAll('input')].map(numberValue);
 function applySetup(d){$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});$('defenseCount').value=d.defenseCount??5;}
 function currentSetup(){return {machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:numberValue($('defenseCount'))};}
-function rememberSetup(d=currentSetup()){if(authenticated&&setupAccount)saveSetup(setupStorage,setupAccount,cards,d,owned);}
+function rememberSetup(d=currentSetup()){if(authenticated&&setupAccount)saveSetup(setupStorage,setupAccount,cards,d,trialCards);}
 applySetup(DEFAULT_SETUP);
-const picker=mountCardPicker({cards,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>authenticated&&!working,onExchange:async id=>{if(!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
-function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=(pilotDetails[pilot.id]?.join(' ')??pilot.effect)+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=true;}
+const picker=mountCardPicker({cards,artNode,preview:true,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>authenticated&&!working,onExchange:async id=>{if(!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
+function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=(pilotDetails[pilot.id]?.join(' ')??pilot.effect)+(pilot.chipPrice&&!owned.includes(pilot.id)?'（CPU戦で試用可・対人戦は購入が必要）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=true;}
 $('machine').onchange=$('pilot').onchange=()=>{updateSetup();rememberSetup();};
 for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount')){input.addEventListener('input',()=>rememberSetup());input.addEventListener('change',()=>rememberSetup());}
 updateSetup();loadArt().catch(error=>{$('setup').dataset.cardAssets='error';console.warn('Card assets unavailable',error);});
@@ -63,7 +64,7 @@ window.addEventListener('zaamd-golden-notice-closed',()=>{goldenNotice.close();f
 document.addEventListener('visibilitychange',flushGolden);
 const cpu=createRemoteBattle({onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
 const pvp=createRemoteBattle({onState:s=>{pvpState=s;},onReceipt:acceptGolden,onError:error});
-const deckEditor=mountDeckEditor({cards,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
+const deckEditor=mountDeckEditor({cards,artNode,owned:()=>trialCards,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
 function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove();}
 function showReceiptError(message){
@@ -189,7 +190,7 @@ function draft(){
  const d={...currentSetup(),deck:deckEditor.value()};
  if(!Number.isInteger(d.defenseCount)||d.defenseCount<0||d.defenseCount>10)throw Error('防御配分は0〜10回の範囲で設定しよう。');
  if([d.counts,d.formCounts].some(a=>a.some(n=>!Number.isInteger(n)||n<0||n>9)||a.reduce((s,n)=>s+n,0)!==9))throw Error('各配分は0〜9回、合計9回になるように設定しよう。');
- const p=cards.pilots.find(x=>x.id===d.pilot);if(p.chipPrice&&!owned.includes(p.id))throw Error('このパイロットを使うには、先にCHIPで交換しよう。');return d;
+ return d;
 }
 async function perform(fn){
  if(working)return false;working=true;syncMenu();if(activeMode==='spectate'){for(const id of ['spectatorNice','spectatorReceipt'])if($(id))$(id).disabled=true;}
@@ -198,7 +199,7 @@ async function perform(fn){
 }
 async function refreshWallet(){
  const r=await cpu.request('shop',{mode:'read'});
- if(r.ok){authenticated=true;owned=r.body.owned;chips=r.body.chips;$('wallet').textContent=chips+' CHIP';$('accountLink').hidden=true;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,id,cards,owned));}updateSetup();}
+ if(r.ok){authenticated=true;owned=r.body.owned;chips=r.body.chips;$('wallet').textContent=chips+' CHIP';$('accountLink').hidden=true;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,id,cards,trialCards));}updateSetup();}
  return r;
 }
 async function refreshRanking(){
@@ -221,7 +222,7 @@ async function nextMatch(){
  else await perform(async()=>{const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
 function enterCpu(withMatching){
- try{const d=draft();void perform(async()=>{
+ try{const d=draft();if(withMatching&&[d.pilot,...(d.deck??[])].some(id=>cards.pilots.find(p=>p.id===id)?.chipPrice&&!owned.includes(id)))throw Error('未購入カードがある編成はCPU戦専用だ。対人戦では購入済みカードを使おう。');void perform(async()=>{
   // Resolve existing membership first, including a lobby that just launched.
   const q=await pvp.read('pvp');if(!q.ok||q.body.kind==='match')return q;
   if(!withMatching&&q.body.kind==='waiting'){
