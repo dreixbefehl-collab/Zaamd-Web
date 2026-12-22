@@ -55,8 +55,7 @@ export function mountPilotMarks(){
  let storage=null;try{storage=window.localStorage;}catch{}
  let enabled=marksEnabled(storage);
  const root=document.documentElement;
- const toggles=[...document.querySelectorAll('[data-br-marks-choice]')];
- function sync(){root.dataset.brAbilityMarks=enabled?'on':'off';for(const b of toggles)b.setAttribute('aria-pressed',String(b.dataset.brMarksChoice===(enabled?'on':'off')));}
+ function sync(){root.dataset.brAbilityMarks=enabled?'on':'off';for(const b of document.querySelectorAll('[data-br-marks-choice]'))b.setAttribute('aria-pressed',String(b.dataset.brMarksChoice===(enabled?'on':'off')));}
  function refresh(img){
   if(!(img instanceof HTMLImageElement))return;
   const src=img.src,original=img.dataset.brAbilityOriginal;
@@ -76,7 +75,7 @@ export function mountPilotMarks(){
  }
  function refreshAll(){for(const img of document.images)refresh(img);}
  function set(value){enabled=value;saveMarks(storage,value);sync();refreshAll();}
- for(const b of toggles)b.addEventListener('click',()=>set(b.dataset.brMarksChoice==='on'));
+ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-br-marks-choice]');if(b)set(b.dataset.brMarksChoice==='on');});
  document.addEventListener('load',e=>refresh(e.target),true);
  const observer=new MutationObserver(records=>{
   const images=new Set();
@@ -85,6 +84,7 @@ export function mountPilotMarks(){
    for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches('img'))images.add(n);for(const img of n.querySelectorAll('img'))images.add(img);}
   }
   for(const img of images)if(img.isConnected)refresh(img);
+  if(records.some(r=>r.type==='childList'&&[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('[data-br-marks-choice]')||n.querySelector('[data-br-marks-choice]')))))sync();
  });
  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
  window.addEventListener('storage',e=>{if(e.key===MARK_SETTING||e.key===null){enabled=marksEnabled(storage);sync();refreshAll();}});
