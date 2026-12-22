@@ -58,6 +58,22 @@ try{
   await page.locator('#practiceContinue').tap();
   assert.match(await guide.innerText(),/今回はその操作の仕方を少しだけ教えよう！/);
   assert.ok(await fits(),'second guide page fits');
+  // Check every revised lesson page in the actual practice guide container.
+  // The engine/lesson trigger ordering is separately verified by node tests.
+  const lessonCases=await page.evaluate(async()=>{
+   const {practiceLesson}=await import('/deck-guide.mjs');
+   const duel={window:{kind:'duel',options:{dice:[1,2,3]}},players:{me:{machine:'将',form:1}},ring:['me','b']};
+   const speedReroll={eligible:'me',faces:{me:[1,6],b:[6,2,3]}};
+   const high={window:{kind:'speed-reroll',options:{reroll:['keep','me','b']}},speedReroll};
+   const low={window:{kind:'speed-reroll',options:{}},speedReroll:{...speedReroll,eligible:'b'}};
+   const double={window:{kind:'result'},events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:[6],targetFaces:[6,2],winner:'me'}]};
+   return [[duel,null],[high,null],[low,null],[double,'normal']].flatMap(([p,stage])=>practiceLesson(p,stage,'me').pages);
+  });
+  for(const copy of lessonCases){
+   await guide.evaluate((el,text)=>el.textContent=text,copy);
+   assert.ok(await fits(),JSON.stringify({viewport,copy,reason:'guide text outside container'}));
+   assert.ok(await page.locator('#practiceGuide').evaluate(e=>{const p=e.querySelector('p'),b=e.querySelector('button'),r=p.getBoundingClientRect(),q=b.getBoundingClientRect();return e.scrollHeight<=e.clientHeight+2&&p.scrollWidth<=p.clientWidth+2&&r.right<=q.left+1;}),JSON.stringify({viewport,copy,reason:'guide overflow or button overlap'}));
+  }
   await page.locator('#pause').tap();
   assert.equal(await page.locator('#practiceFarewell[open]').count(),1);
   const farewell=page.locator('#practiceFarewellText');
