@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PILOT_MARKS,MARK_SETTING,marksEnabled,saveMarks} from './pilot-marks.mjs';
 test('pilot marks use one category except Kul, variants share the original category',()=>{
  assert.equal(Object.keys(PILOT_MARKS).length,17);
- assert.deepEqual(PILOT_MARKS['kul-master'],['attack','damage','heal']);
+ assert.deepEqual(PILOT_MARKS['kul-master'],['attack','drain']);
  for(const [id,marks] of Object.entries(PILOT_MARKS))if(id!=='kul-master')assert.equal(marks.length,1,id);
  for(const id of ['bull','arkin','emperor'])assert.deepEqual(PILOT_MARKS[id+'-master'],PILOT_MARKS[id]);
  assert.deepEqual(PILOT_MARKS.inma,['stack']);
