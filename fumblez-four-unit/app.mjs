@@ -7,7 +7,7 @@ import {candidateFrames} from './playback-adapter.mjs';
 import {initialView,applyView} from './view-state.mjs';
 import {createLocalStreak} from './streak.mjs';
 import {mountReference,guideIntro,guideLesson} from './reference.mjs';
-import {mountBoard} from './board.mjs';
+import {mountBoard,FORM_SHOWCASE_MS} from './board.mjs';
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
 const key='zaamd-web.four-unit.candidate.team.v1',assetBase='../fumblez-battleroyal/cards/';
 const defaults=[{machine:'knight',pilot:'bull-master'},{machine:'soldier',pilot:'inma'},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}];
@@ -17,6 +17,7 @@ const header=document.querySelector('header'),bgmToggle=header.querySelector('.b
 header.style.position='relative';Object.assign(bgmToggle.style,{position:'absolute',right:'0',top:'0',fontSize:'10px',minHeight:'26px',padding:'3px 5px'});
 function soundFrame(frame,previous,state){
  if(frame.kind==='intro'){battleSe.play(frame.cue??'battle-start');return;}
+ if(frame.event?.type==='form'&&frame.event.reason==='transformation_lost'){battleSe.play('form-break');return;}
  if(frame.event?.type==='attack'){const visual=attackPresentation(frame.event,state.units[frame.event.from]);const style=visual?.style; battleSe.play(style?.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):style==='lunge'?'attack':style??'attack');return;}
  frameSounds(frame,previous).forEach(cue=>battleSe.play(cue));
 }
@@ -57,6 +58,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fxWait(ms,run){let left=ms;while(left>0&&run===token){if(paused){await sleep(30);continue;}const tick=Math.min(left,30);await sleep(tick);if(!paused)left-=tick;}}
 async function play(){if(mode==='single'&&!validate())return;save();const match=mode==='streak'?streak.next():null;const run=++token;paused=false;finished=false;$('pause').hidden=false;$('pause').disabled=false;$('pause').textContent='一時停止';$('back').textContent='編成へ戻る';syncRecord();$('editor').hidden=true;$('battle').hidden=false;music.setScene('battle');const result=[...battle(mode==='guide'?defaults:match?.team??team,randomTeam())];let state=initialView(result[0]),fxTail=0,previous=null;render.clearFx();$('board').dataset.paused='false';render(state);for(const frame of candidateFrames(result[0],result.slice(1,-1),result.at(-1),{version:1,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches})){while(paused&&run===token)await sleep(50);if(run!==token)return;state=applyView(state,frame);render(state);soundFrame(frame,previous,state);previous=frame;
  if(mode==='guide'&&guideEnabled&&frame.kind!=='finish'){const lesson=guideLesson(frame,guideSeen);if(lesson){guideSeen.add(lesson[0]);battleSe.stop();await guideNote(lesson[1],lesson[2]);if(run!==token)return;}}const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(frame.event?.type==='form'&&state.formChange?.from!==state.formChange?.to){await fxWait(motion?FORM_SHOWCASE_MS:160,run);continue;}
  if(motion&&frame.event?.type==='attack'){const a=frame.event,visual=attackPresentation(a,state.units[a.from]);if(visual){await fxWait(visual.hit?visual.contact:visual.duration,run);fxTail=visual.hit?visual.duration-visual.contact:0;continue;}}
  if(fxTail&&frame.event?.type==='damage'){await fxWait(fxTail,run);fxTail=0;render.clearFx();}
  if(frame.duration)await fxWait(frame.duration/speed,run);}
