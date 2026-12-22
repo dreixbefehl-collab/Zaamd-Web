@@ -24,6 +24,10 @@ try {
    console.log('RULE_CARD_JPEG:'+card.toString('base64'));
    const dice=await page.locator('#dice .rule-scene').nth(3).screenshot({type:'jpeg',quality:75});
    console.log('RULE_DICE_JPEG:'+dice.toString('base64'));
+   for(const id of ['fan','arkin','arkin-master','gil','emperor']){
+    const shot=await page.locator('#pilotRules [data-pilot-id="'+id+'"]').screenshot({type:'jpeg',quality:85,animations:'disabled'});
+    console.log('RULE_CONVERSION_'+id+'_JPEG:'+shot.toString('base64'));
+   }
    for(const [id,label] of [['rule-df-damage','DAMAGE'],['rule-df-recoil','RECOIL']]){
     const detail=await page.locator('#'+id).screenshot({type:'jpeg',quality:85,animations:'disabled'});
     console.log('RULE_'+label+'_JPEG:'+detail.toString('base64'));
