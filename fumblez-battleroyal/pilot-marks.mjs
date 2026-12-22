@@ -18,6 +18,15 @@ const shapes={
  convert:'M3 8 L3 4 L17 4 L17 1 L23 7 L17 13 L17 10 L5 10 Z M21 16 L21 20 L7 20 L7 23 L1 17 L7 11 L7 14 L19 14 Z',
  stack:'M12 1 L23 7 L12 13 L1 7 Z M1 11 L12 17 L23 11 L23 14 L12 20 L1 14 Z M1 17 L12 23 L23 17 L23 20 L12 26 L1 20 Z'
 };
+// Normalize each silhouette to the same visual height and center it in its tile.
+const glyphBounds={
+ drain:[3,1,21,25],attack:[2,2,22,23],damage:[3,1,21,23],
+ defense:[3,1,21,23],heal:[1,2,23,22],convert:[1,1,23,23],stack:[1,1,23,26]
+};
+export function glyphPlacement(kind){
+ const [l,t,r,b]=glyphBounds[kind],scale=22/(b-t);
+ return {scale,x:16-(l+r)*scale/2,y:16-(t+b)*scale/2};
+}
 const cache=new Map();
 function pilotId(url,origin){try{const u=new URL(url);if(u.origin!==origin)return null;const id=u.pathname.match(/\/cards\/pilots\/([a-z0-9-]+)\.(?:png|jpg|webp)$/)?.[1];return Object.hasOwn(PILOT_MARKS,id)?id:null;}catch{return null;}}
 function composite(img,id){
@@ -30,7 +39,7 @@ function composite(img,id){
   ctx.save();ctx.translate(left+i*(size+gap),top);ctx.scale(size/32,size/32);
   ctx.fillStyle='rgba(12,15,22,0.87)';ctx.beginPath();ctx.roundRect(0,0,32,32,6);ctx.fill();
   ctx.strokeStyle=colors[kind];ctx.lineWidth=1.3;ctx.stroke();
-  ctx.translate(4,kind==='stack'?3:4);ctx.scale(kind==='stack'?.92:1,kind==='stack'?.92:1);
+  const glyph=glyphPlacement(kind);ctx.translate(glyph.x,glyph.y);ctx.scale(glyph.scale,glyph.scale);
   ctx.fillStyle=colors[kind];ctx.fill(new Path2D(shapes[kind]),'evenodd');ctx.restore();
  });
  return canvas.toDataURL('image/png');
