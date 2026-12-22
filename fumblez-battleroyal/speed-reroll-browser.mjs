@@ -37,7 +37,7 @@ try{
     ctx.clearRect(0,0,w,h);ctx.drawImage(marked,0,0);const b=ctx.getImageData(0,0,w,h).data;
     // Count differences outside the bottom-right mark band; allow rounding of translucent pixels.
     let outside=0,inside=0;const count=PILOT_MARKS[marked.dataset.brAbilityPilot].length;
-    const size=w*.29,right=w*.79,bottom=h*.69,left=right-count*size-(count-1)*w*.015,top=bottom-size;
+    const size=w*.29,right=w*.79,bottom=h*.69,left=right-count*size-(count-1)*w*.012,top=bottom-size;
     const edge=Math.ceil(size*0.65/32)+2; // half of the 1.3-unit scaled border, plus antialiasing
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]),Math.abs(a[i+3]-b[i+3]))<=3)continue;if(x<left-edge||x>right+edge||y<top-edge||y>bottom+edge)outside++;else inside++;}
     return {id:marked.dataset.brAbilityPilot,inside,outside,dimensions:marked.naturalWidth===w&&marked.naturalHeight===h};
