@@ -9,7 +9,7 @@ import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcas
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,random=()=>0.4){
- const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
+ const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0},{id:'c',name:'Carol',chips:0}]]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
  let serial=0;
  const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission,christmasEvent});
@@ -36,21 +36,23 @@ test('purchase retry, canonical ownership, independent CPU runs',async()=>{
  assert.equal((await call('b','cpu',{mode:'start',draft:{...draft,pilot:'inma'}})).status,400);
  assert.equal((await call('b','cpu',{mode:'read'})).body.match,null);
 });
-test('PvP launches after ten seconds, freezes CPU, settles winner once and resumes',async()=>{
+test('PvP waits for three humans, freezes CPU, settles winner once and resumes',async()=>{
  const {call,data,tx}=fixture();
  const cpu=await call('a','cpu',{mode:'start',draft},0);
  await call('a','pvp',{mode:'join',draft},0);
  await call('b','pvp',{mode:'join',draft},100);
  const before=await call('a','pvp',{mode:'read'},10099);
  assert.equal(before.body.kind,'waiting');
+ const waiting=await call('a','pvp',{mode:'read'},10100);assert.equal(waiting.body.kind,'waiting');assert.equal(waiting.body.lobby.count,2);assert.equal((await call('a','cpu',{mode:'read'},10100)).body.suspended,false);
+ const joined=await call('c','pvp',{mode:'join',draft},10100);assert.equal(joined.body.kind,'match');
  const a=await call('a','pvp',{mode:'read'},10100);
- assert.equal(a.body.kind,'match');
+ assert.equal(a.body.kind,'match');assert.equal(a.body.match.ring.length,3);
  assert.equal((await call('a','cpu',{mode:'read'},10101)).body.suspended,true);
  const m=await tx.get(matchKey(a.body.id));
  m.state.battle.winner='a';m.state.window=null;
  await tx.put(matchKey(a.body.id),m);
- for(const id of ['a','b','a'])assert.equal((await call(id,'pvp',{mode:'read'},10102)).body.reward.chips,10);
- assert.equal(data.get('players')[0].chips,110);
+ for(const id of ['a','b','c','a'])assert.equal((await call(id,'pvp',{mode:'read'},10102)).body.reward.chips,15);
+ assert.equal(data.get('players')[0].chips,115);
  assert.equal(data.get('players')[1].chips,0);
  assert.equal((await call('a','pvp',{mode:'ack',matchId:a.body.id},10103)).status,200);
  const resumed=await call('a','cpu',{mode:'read'},10104);
@@ -65,7 +67,7 @@ test('network snapshots expose only participant display names, icon, configured 
  const r=await call('a','cpu',{mode:'start',draft},1234);
  assert.equal(r.body.self,'a');assert.equal(r.body.serverNow,1234);
  assert.deepEqual(r.body.profiles.a,{name:'Alice',icon:'guest',comment:'逃げきれん。'});
- assert.equal(Object.keys(r.body.profiles).length,2);
+ assert.equal(Object.keys(r.body.profiles).length,3);
  assert.equal(r.body.profiles.b,undefined);
  for(const p of Object.values(r.body.profiles))assert.deepEqual(Object.keys(p).sort(),['comment','icon','name']);
 });
@@ -108,8 +110,11 @@ test('expired matchmaking leases cannot create ghost opponents or suspend CPU',a
  assert.equal((await call('a','pvp',{mode:'read'},20003)).body.kind,'idle');
  await call('a','pvp',{mode:'join',draft},20004);
  await call('b','pvp',{mode:'read'},25000);
- const matched=await call('a','pvp',{mode:'read'},30004);
- assert.equal(matched.body.kind,'match');
+ const stillWaiting=await call('a','pvp',{mode:'read'},30004);
+ assert.equal(stillWaiting.body.kind,'waiting');assert.equal(stillWaiting.body.lobby.count,2);
+ await call('c','pvp',{mode:'join',draft},30005);
+ const matched=await call('a','pvp',{mode:'read'},30005);
+ assert.equal(matched.body.kind,'match');assert.equal(matched.body.match.ring.length,3);
 });
 
 test('finished PvP result survives first acknowledgement and cleans up after last without repeating reward',async()=>{
