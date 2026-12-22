@@ -9,8 +9,13 @@ const opponents={
  endurance:[{machine:'guard',pilot:'gil'},{machine:'scholar',pilot:'oath'},{machine:'guard',pilot:'emperor'},{machine:'army',pilot:'shield'}]
 };
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+// Akane's exact nine-count allocations: each knight form uses a fixed dice count.
+const knight=pilot=>({machine:'knight',pilot,forms:[4,2,3],formDice:[[0,0,9],[9,0,0],[0,9,0]]});
+const scholar={machine:'scholar',pilot:'oath',dice:[2,3,4]};
+const akane1=[knight('bull-master'),knight('inma'),scholar,{machine:'army',pilot:'gil',dice:[3,2,4]}];
+const akane2=[{machine:'emperor',pilot:'emperor-master',dice:[4,3,2]},knight('bull-master'),knight('inma'),scholar];
 const rows=[];
-for(const [enemyName,enemy] of Object.entries(opponents))for(const [name,team] of Object.entries({center:slow,edge,noInma})){
+for(const [enemyName,enemy] of Object.entries(opponents))for(const [name,team] of Object.entries({center:slow,edge,noInma,akane1,akane2})){
  const stats={name,enemy:enemyName,matches:600,wins:0,losses:0,draws:0,rounds:0,lastObservedCharge:0,spent:0,extraMisses:0};
  for(let i=0;i<stats.matches;i++){
   // Equal number of matches on each side to reduce tie-order advantage.
