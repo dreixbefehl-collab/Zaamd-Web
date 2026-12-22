@@ -1,3 +1,5 @@
+- 2026-12-22 【全画面スクロール不要の追加検査】ユーザー質問に対応しCSS固定100dvh・body overflow hidden・盤面縮小確認。ただし見切れの有無は別。PR105で選択画面3画面幅検査済み。追加の検査専用ブランチtest/br-viewport-audit head=318fac4b03a8c8f132ae597adabc5fce541b6d2a、runs=[{"id":50948042788,"status":"queued","conclusion":null}]。320x480〜430x850縦と568x320/740x384横の7サイズ、2〜6人の実エンジン状態を用い盤面・HP/DF/SP/点・操作ボタンの境界を検査。テスト専用でmain変更なし。結果未確認、失敗なら原因を検証する。PR105本番配信は独立して進行中。
+
 - 2026-12-22 【PR105一般公開承認・本番統合完了】ユーザー「一般公開でいいよ」で今回一般公開承認。候補a328c021ea48abf58818d0ef42e6aa3272c96e95 CI50946864378全工程成功、PR105 squash統合main=4e2579d8d138d6c2ac00ade9160c1d01e281d6e5 再取得一致。配信runs=[{"id":50947779809,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50947779831,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功確認まで公開完了と言わない。Android実機・音声未確認。ユーザー追加質問：他のスマホ画面サイズでも戦闘中スクロール不要か、検査範囲を確認する。配信を妨げる追加push不要。
 
 - 2026-12-22 【PR105候補検査全合格】候補a328c021ea48abf58818d0ef42e6aa3272c96e95 CI50946864378 verify全工程成功を再取得確認。単体/難易度シミュレーション、実素材3画面幅でSTANDBY3〜12枚・攻撃対象1〜3枚の配置と操作、RULEの実裏面カード図解、既存保存/報酬ブラウザ検査成功。一般公開未承認・未実施、Android実機/音声未確認。PR105 draftのまま。ユーザーの前回一般公開許可を流用しない。
