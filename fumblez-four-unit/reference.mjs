@@ -30,12 +30,12 @@ export const pilotText={
  'bull-master':'攻撃値＋50。騎は変形配分に従って変形できる。',
  inma:'このカードの能力を使う機体が6を出すたびに蓄積（上限6）。攻撃値＋50×蓄積数。攻撃成功で使った蓄積を消費。カードの機体が撃破されると消失。'
 };
-export const guideIntro=['全て自動で進むぞ！','君が決めた4機の編成が戦ってくれる。まずは戦いを見ながら、何が起きているのか覚えよう！'];
+export const guideIntro=['全て自動で進むぞ！','編成を決めたら、4機が自動で戦ってくれる。まずは用意した編成で戦いを見てみよう！'];
 export function guideLesson(frame,seen){
  const e=frame.event;
  if(frame.kind==='finish')return ['finish','編成を強くしよう！','ここからは君のお気に入りの編成で戦ってみよう。分からないことがあればRULEを見たり、コミュニティやREAR LINEで質問しよう！'];
  if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','SPが高い機体から行動する。まずは正面の敵と交戦するぞ。'];
- if(frame.kind==='dice'&&frame.locked.every(r=>!r||r.every(Boolean))){
+ if(frame.kind==='dice'&&frame.locked?.every(r=>!r||r.every(Boolean))){
   if(frame.additional&&!seen.has('extra'))return ['extra','追加ダイス','通常ダイスで勝っても、相手のSPが高ければその差だけ追加で振る。6が残ると今回は双方とも通常攻撃できないぞ。'];
   if(!frame.additional&&!seen.has('dice'))return ['dice','ダイスロール','両機が同時にダイスを振り、どちらが攻撃するかを決める。1は攻撃値＋50。6はファンブルだ。'];
  }
