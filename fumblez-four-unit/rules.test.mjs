@@ -17,3 +17,26 @@ test('any additional six cancels both attacks; no reversal',()=>{
  assert.deepEqual(resolveAdditionalRolls(3,8,size=>Array(size).fill(1)),{attackAllowed:true,counterattack:false,rolls:[[1,1,1],[1,1]]});
  assert.deepEqual(resolveAdditionalRolls(8,3,()=>{throw Error('unexpected roll');}),{attackAllowed:true,counterattack:false,rolls:[]});
 });
+
+
+import {createTeam,sources,frontTarget,battle} from './combat.mjs';
+const sample=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma'},{machine:'knight',pilot:'gil'},{machine:'general',pilot:'oath'}];
+test('four units, current cards, limits, fixed printed SP and adjacent sources',()=>{
+ const team=createTeam(sample,'white');
+ assert.deepEqual(team.map(u=>u.sp),[3,3,3,8]);
+ assert.deepEqual(sources(team,team[1]).map(u=>u.pilot),['inma','bull-master','gil']);
+ assert.throws(()=>createTeam(sample.map(s=>({...s,machine:'knight'})),'white'),/card_limit/);
+ assert.throws(()=>createTeam(sample.map((s,i)=>i? s:{...s,patch:'reboot'}),'white'),/invalid_card/);
+ team[1].hp=0;assert.equal(frontTarget(team,{slot:1}).slot,0);
+ assert.equal(sources(team,team[2]).some(u=>u.pilot==='inma'),false);
+});
+test('automated four-unit matches terminate or safely stop at explicit test cap',()=>{
+ const enemy=[{machine:'general',pilot:'fan'},{machine:'king',pilot:'arkin-master'},{machine:'emperor',pilot:'kul-master'},{machine:'guard',pilot:'jake'}];
+ let seed=12345,random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<30;i++){
+  const events=[...battle(sample,enemy,random)];
+  assert.equal(events[0].kind,'start');assert.equal(events.at(-1).kind,'end');
+  assert.ok(['white','black',null].includes(events.at(-1).winner));
+  for(const e of events.filter(e=>e.kind==='duel'))for(const u of [...e.teams.white,...e.teams.black])assert.ok(u.hp>=0&&u.hp<=u.maxHp&&u.count>=0&&u.count<=6);
+ }
+});
