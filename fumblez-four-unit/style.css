@@ -65,3 +65,5 @@ body:has(#battle:not([hidden])) header{padding:0}
 @keyframes br-finisher-ring{0%{opacity:0;scale:.2}12%{opacity:1;scale:.7}100%{opacity:0;scale:1.8}}
 @keyframes br-finisher-flash{0%{opacity:.32}100%{opacity:0}}
 #board .four-machine{position:relative} #board[data-paused=true] *,#board[data-paused=true] *::before{animation-play-state:paused!important}
+
+#reference{max-width:min(96vw,540px)}#reference section{padding:8px;border-bottom:1px solid #46566c}#reference h2,#reference h3{margin:8px 0;font-size:16px}#reference p,#battle-guide p{line-height:1.65;text-align:left;overflow-wrap:anywhere}#reference img{display:block;width:min(100%,320px);height:auto;margin:8px auto}#reference .rule-dice{text-align:center;font-size:20px;color:#f6dca2}#battle-guide{max-width:min(96vw,430px)}#battle-guide button{margin:4px}
