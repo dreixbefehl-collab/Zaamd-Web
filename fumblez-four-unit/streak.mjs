@@ -1,6 +1,6 @@
 // Local-only trial records. Never grant CHIP or write to existing rankings.
 import {createTeam} from './combat.mjs';
-export const STREAK_KEY='zaamd-web.four-unit.candidate.streak.v1';
+export const STREAK_KEY='zaamd-web.four-unit.candidate.streak.v2';
 const copy=team=>structuredClone(team);
 export function createLocalStreak(storage){
  let best=0,bestTeam=null,current=0,team=null,pending=null,serial=0;
