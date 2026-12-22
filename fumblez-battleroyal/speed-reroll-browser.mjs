@@ -121,6 +121,17 @@ try{
   assert.ok(await diagram.evaluate(d=>{const [a,b]=[...d.querySelectorAll('img')].map(i=>i.getBoundingClientRect()),r=d.getBoundingClientRect(),figs=[...d.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());return a.width>a.height&&b.height>b.width&&a.left>=figs[0].left-1&&a.right<=figs[0].right+1&&b.left>=figs[1].left-1&&b.right<=figs[1].right+1&&r.right<=innerWidth+1;}));
   assert.match(await page.locator('#turn').innerText(),/合計2回あるまで/);
   await page.waitForFunction(()=>document.querySelectorAll('#pilotRules .rule-pilot').length===17&&[...document.querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0));
+  // Damage illustrations match DF mode, and show every Gil card contributing DF.
+  for(const [id,expected] of [['#rule-df-damage',[['general',false],['knight',true]]],['#rule-df-recoil',[['general',true],['knight',true]]]]){
+   const scene=page.locator(id);
+   const cards=await scene.locator('img[data-rule-asset^="machines/"]').evaluateAll(es=>es.map(img=>{const r=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return [img.dataset.ruleAsset.split('/').at(-1).split('.')[0],r.width>r.height,img.naturalWidth>0&&r.left>=p.left-2&&r.right<=p.right+2&&r.top>=p.top-2&&r.bottom<=p.bottom+2]}));
+   assert.deepEqual(cards,expected.map(([name,horizontal])=>[name,horizontal,true]));
+   assert.ok(await scene.locator('.rule-unit').evaluateAll(es=>es.every(e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll('img')].every(img=>{const b=img.getBoundingClientRect();return b.left>=r.left-2&&b.right<=r.right+2&&b.top>=r.top-2&&b.bottom<=r.bottom+2;});})));
+  }
+  assert.equal(await page.locator('#rule-df-recoil .rule-damage-gil img[data-rule-asset="pilots/gil.png"]').count(),3);
+  assert.match(await page.locator('#rule-df-recoil').innerText(),/ギル3枚でDF＋150/);
+  assert.match(await page.locator('#dice').innerText(),/DFの反動で機体を撃破した場合も、防御したプレイヤーが勝ち点を得ます。/);
+  assert.doesNotMatch(await page.locator('#dice').innerText(),/反動は機体への通常攻撃/);
   assert.equal(await page.locator('.gil-example img').count(),3);
   assert.equal(await page.locator('.gil-example img').evaluateAll(a=>new Set(a.map(i=>i.src)).size),1);
   assert.match(await page.locator('.gil-example').innerText(),/メインパイロット/);
