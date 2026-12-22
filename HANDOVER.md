@@ -1,3 +1,5 @@
+- 2026-12-22 【PR113一般公開完了】main=ed6d67538dc2c820d589834d6d978d7674a3c28d、候補CI50985602228全成功（単体220/220・剣2枚の両側振り直し検査）、FRIEND50986064705 deploy/account-smoke両成功、Pages50986064500 deploy成功を直接確認。剣は同個数で自分/相手どちらの振り直しでも再発動、一般公開完了。限定実機テスト省略・Android実機未確認。追加push不要。
+
 - 2026-12-22 【PR113公開作業・本番統合完了】既存の剣能力の不整合修正、ユーザー継続指示により候補84d9b0e086efb728febff07e75816c14e4cca758 CI50985602228全成功（単体220/220、剣2枚の初回100・両側再ロール100検査成功、ブラウザ検査成功）。差分5件/behind0、squash統合main=ed6d67538dc2c820d589834d6d978d7674a3c28d、再取得=ed6d67538dc2c820d589834d6d978d7674a3c28d。配信runs=[{"id":50986064705,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50986064500,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功まで一般公開前。限定実機テスト未実施、Android実機未確認。追加push不要。
 
 - 2026-12-22 【PR113初回CI全成功・剣2枚追加検査】候補078a91ce80ccdb85a8faaf88f8435cc7d593b80b CI50985154949全工程成功（単体219/219、ブラウザ3幅）。ユーザー指摘の高SPへの抑止を回帰検査化：低SP側の剣2枚で初回100、自分/相手側どちらの再ロールでも100を1回の演出で付与。追加テストのみの最新候補84d9b0e086efb728febff07e75816c14e4cca758。最新CI合格前に統合しない。一般公開前、Android実機未確認、限定実機テスト環境未配信。既存機能修正であり新規イベント等は含まない。
