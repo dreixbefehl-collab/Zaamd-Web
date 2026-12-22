@@ -57,6 +57,19 @@ try{
   await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
   await page.waitForFunction(menu=>document.querySelector('audio').src===menu,menuTrack);
   await bgm.tap();await page.waitForFunction(()=>document.querySelector('audio').paused);assert.equal(await bgm.getAttribute('aria-pressed'),'false');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#start-streak').tap();
+  await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
+  const canContinue=await page.locator('#pause').isEnabled();
+  if(canContinue){
+   assert.equal(await page.locator('#pause').textContent(),'続ける');
+   assert.match(await page.locator('header small').textContent(),/1連勝/);
+   assert.match(await page.locator('#streak-record').textContent(),/自己最高 1 連勝/);
+  }else assert.match(await page.locator('header small').textContent(),/0連勝/);
+  assert.equal(await page.locator('#back').textContent(),'終了');
+  await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
+  assert.match(await page.locator('#streak-record').textContent(),canContinue?/自己最高 1 連勝/:/自己最高 0 連勝/);
   assert.deepEqual(errors,[]);
   await context.close();
  }
