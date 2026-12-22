@@ -175,6 +175,7 @@ try{
   await bgm.tap();await page.waitForFunction(()=>document.querySelector('audio').paused);assert.equal(await bgm.getAttribute('aria-pressed'),'false');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#start-streak').tap();
+  await page.waitForFunction(()=>!document.getElementById('battle').hidden&&document.querySelector('header small')?.textContent?.startsWith('連勝モード'));
   await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
   const canContinue=await page.locator('#pause').isEnabled();
   if(canContinue){
