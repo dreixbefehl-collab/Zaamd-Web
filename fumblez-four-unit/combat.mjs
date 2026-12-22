@@ -6,7 +6,14 @@ const count=(a,v)=>a.filter(x=>x===v).length;
 const identity=id=>id.replace(/-master$/,'');
 const alive=u=>u.hp>0;
 const limit=id=>['knight','emperor','king','guard','soldier'].includes(id)?3:1;
-function allocation(a){if(a==null)return [3,4,3];if(!Array.isArray(a)||a.length!==3||a.some(x=>!Number.isInteger(x)||x<0)||a.reduce((s,x)=>s+x,0)!==10)throw Error('invalid_allocation');return [...a];}
+export const ALLOCATION_TOTAL=9;
+function allocation(a){if(a==null)return [3,3,3];if(!Array.isArray(a)||a.length!==3||a.some(x=>!Number.isInteger(x)||x<0)||a.reduce((s,x)=>s+x,0)!==ALLOCATION_TOTAL)throw Error('invalid_allocation');return [...a];}
+// Migrate a saved trial draft, not a battle record. Preserve the old proportions
+// as closely as possible by removing one occurrence of a most frequent choice.
+export function migrateDraftToNine(slots){
+ const convert=a=>{if(!Array.isArray(a)||a.length!==3||a.some(n=>!Number.isInteger(n)||n<0)||a.reduce((s,n)=>s+n,0)!==10)return a;const next=[...a];next[next.indexOf(Math.max(...next))]--;return next;};
+ return structuredClone(slots).map(s=>({...s,...(s.dice?{dice:convert(s.dice)}:{}),...(s.forms?{forms:convert(s.forms)}:{}),...(s.formDice?{formDice:s.formDice.map(convert)}:{})}));
+}
 export function createTeam(slots,side){
  if(!Array.isArray(slots)||slots.length!==4)throw Error('four_units_required');
  const machines={},pilots={};
