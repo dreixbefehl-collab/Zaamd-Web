@@ -41,7 +41,7 @@ export function pilotOrder(s,a,b){
 // Legacy pilot trigger uses repeated ORIGINAL faces, not an all-identical roll.
 // Keep the BattleRoyal-specific source priority and lock each converted die.
 export function resolveFaces(rawTurn,rawTarget,order,a,b){
- const eligible={[a]:hasRepeatedFace(rawTurn),[b]:hasRepeatedFace(rawTarget)};
+ const eligible={[a]:rawTurn.length>0&&hasRepeatedFace(rawTurn),[b]:rawTarget.length>0&&hasRepeatedFace(rawTarget)};
  const faces={[a]:[...rawTurn],[b]:[...rawTarget]},locked=new Set(),changes=[];
  for(const slot of order){
   const arkin=['arkin','arkin-master'].includes(slot.pilot),fan=slot.pilot==='fan';
