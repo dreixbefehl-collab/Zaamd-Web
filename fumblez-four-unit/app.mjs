@@ -34,11 +34,13 @@ function art(kind,id,form=1){const img=node('img');img.src=assetBase+cardAssetPa
 const nav=node('div');nav.className='controls';$('editor').querySelector('h2').after(nav);
 const refDialog=node('dialog'),refBody=node('div'),refClose=node('button','閉じる');
 refDialog.id='reference';refBody.id='reference-content';refClose.onclick=()=>refDialog.close();refDialog.append(refClose,refBody);document.querySelector('main').append(refDialog);
+function addMarkControls(host){const group=$('marks').cloneNode(true);group.removeAttribute('id');group.className='controls four-dialog-marks';host.prepend(group);}
+addMarkControls($('picker'));addMarkControls(refDialog);
 let showReference;
 for(const [label,key] of [['RULE','rules'],['CARD LIST','cards']]){const b=node('button',label);b.id='open-'+key;b.disabled=true;b.onclick=()=>{showReference(key);refDialog.showModal();};nav.append(b);}
 const guideButton=node('button','初心者ガイド');guideButton.id='open-guide';guideButton.disabled=true;nav.append(guideButton);
 const guideDialog=node('dialog'),guideTitle=node('h2'),guideCopy=node('p'),guideNext=node('button','つづける'),guideSkip=node('button','説明を終了');
-guideDialog.id='battle-guide';guideDialog.append(guideTitle,guideCopy,guideNext,guideSkip);document.querySelector('main').append(guideDialog);
+guideDialog.id='battle-guide';guideDialog.append(guideTitle,guideCopy,guideNext,guideSkip);document.querySelector('main').append(guideDialog);addMarkControls(guideDialog);
 let guideSeen=new Set(),guideEnabled=false;
 function guideNote(title,body,final=false){return new Promise(resolve=>{
  guideTitle.textContent=title;guideCopy.textContent=body;guideNext.textContent=final?'編成へ戻る':'つづける';guideSkip.hidden=final;
