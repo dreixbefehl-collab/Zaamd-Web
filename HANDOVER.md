@@ -1,3 +1,5 @@
+- 2026-12-22 【PR117本番統合完了・配信確認待ち】ユーザー一般公開承認済み。候補8b3388b850545c4081ff83f6a4ddd9d9c45d870b CI51005307305全工程成功、main差分4件/behind0、PR117 squash統合main=b528dc4fca7d45802a59c8a573f84029ba85cbc6、再取得一致。配信run=[{"id":51007107348,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":51007107343,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。FRIEND deploy/account-smoke、Pages deploy、必要gateの成功確認後に一般公開完了とする。現状一般公開前。攻撃対象選択は旧固定列（縦4・横6、同幅、左詰め）、機体ラベル高さ確保、能力マーク・STANDBY・戦闘ルール変更なし。Android実機未確認。追加push不要。
+
 - 2026-12-22 【PR117攻撃対象固定列のはみ出し修正】CI51004866690スマホ検査で攻撃対象グリッドのスクロール範囲超過を検出。機体ラベルの高さを確保するため攻撃選択カード画像のみheight:0;flex:1 1 0;min-height:0を追加。固定列幅・一列・STANDBY・マーク・戦闘仕様維持。新候補8b3388b850545c4081ff83f6a4ddd9d9c45d870b、draft PR117、CI [{"id":51005307305,"status":"queued","conclusion":null}]。ユーザー一般公開承認済み、全検査成功・差分再確認後統合・配信確認。一般公開前、Android実機未確認。
 
 - 2026-12-22 【PR117一般公開承認】ユーザー明示の「一般公開ね！」により今回限定テスト不要。候補ac809f6c4bc6f92d6425b2a144cdd0bba209d2b8、CI51004866690 単体・難易度・実素材ステージ・RULE撮影まで成功、スマホ操作検査実行中。main差分4件/behind0確認。全検査成功後、最新head一致・main差分再確認し本番統合、FRIEND/Pages配信と必要検査成功後に一般公開完了を報告。現状一般公開前。Android実機未確認。追加仕様変更なし。
