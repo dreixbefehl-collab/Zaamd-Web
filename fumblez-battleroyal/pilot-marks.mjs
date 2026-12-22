@@ -27,14 +27,19 @@ export function glyphPlacement(kind){
  const [l,t,r,b]=glyphBounds[kind],scale=22/(b-t);
  return {scale,x:16-(l+r)*scale/2,y:16-(t+b)*scale/2};
 }
+// All 17 released card faces share the portrait rectangle (x≈.19–.80, y≈.28–.70).
+// Use the portrait's lower right, not the card's description area.
+export function markPlacement(w,h,count){
+ const size=w*(count===2?.29:.32),gap=w*.015,right=w*.79,bottom=h*.69;
+ return {size,gap,right,bottom,left:right-count*size-(count-1)*gap,top:bottom-size};
+}
 const cache=new Map();
 function pilotId(url,origin){try{const u=new URL(url);if(u.origin!==origin)return null;const id=u.pathname.match(/\/cards\/pilots\/([a-z0-9-]+)\.(?:png|jpg|webp)$/)?.[1];return Object.hasOwn(PILOT_MARKS,id)?id:null;}catch{return null;}}
 function composite(img,id){
  const w=img.naturalWidth,h=img.naturalHeight,marks=PILOT_MARKS[id];
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,w,h);
- const size=w*(.32),gap=w*.015,margin=w*.035;
- const left=w-margin-marks.length*size-(marks.length-1)*gap,top=h-margin-size;
+ const {size,gap,left,top}=markPlacement(w,h,marks.length);
  marks.forEach((kind,i)=>{
   ctx.save();ctx.translate(left+i*(size+gap),top);ctx.scale(size/32,size/32);
   ctx.fillStyle='rgba(12,15,22,0.87)';ctx.beginPath();ctx.roundRect(0,0,32,32,6);ctx.fill();
