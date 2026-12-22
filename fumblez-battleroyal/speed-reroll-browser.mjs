@@ -92,6 +92,11 @@ try{
   assert.equal(await page.locator('.gil-example img').evaluateAll(a=>new Set(a.map(i=>i.src)).size),1);
   assert.match(await page.locator('.gil-example').innerText(),/メインパイロット/);
   assert.match(await page.locator('.rule-total').innerText(),/DF＋150/);
+  assert.doesNotMatch(await page.locator('#dice').innerText(),/オース/);
+  const oathRule=page.locator('#pilotRules .rule-pilot').filter({has:page.locator('.rule-pilot-copy strong').filter({hasText:/オース|OATH/i})});
+  assert.equal(await oathRule.count(),1);
+  assert.match(await oathRule.innerText(),/共通ファンブルダメージを無効化/);
+  assert.match(await oathRule.innerText(),/この無効化はファンブルダメージの処理前に適用されます。/);
   assert.doesNotMatch(await page.locator('main').innerText(),/(?:メイン|サブ)(?!パイロット)/);
   assert.doesNotMatch(await page.locator('main').innerText(),/だ。|しよう。/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.rule-card-row figure,.rule-pilot')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1;})),JSON.stringify(viewport));
