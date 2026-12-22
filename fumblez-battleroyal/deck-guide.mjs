@@ -20,7 +20,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   return lesson('stance',
    '通常の攻撃モードは縦。\n防御態勢のDFモードは横。'+(hasSP?'\n速攻決着のSPモードは逆さ。':''),
    'DFモードは守りを固める態勢。攻撃は弱くなるが、受けるダメージを減らせる。DFが相手の攻撃値を上回れば、差分を相手に与える。'+(hasSP?'\nSPモードは攻撃を強くし、一気に決着を狙う態勢だ。':''),
-   ...(hasSP?['SPモードを使うとメインパイロットが横向き・裏になる。敵機の撃破か自分の復帰で1段階戻る。2回で能力とSPモードが復活する。']:[]));
+   ...(hasSP?['SPモードを使うとしばらくの間メインパイロットとSPモードが使えなくなる。いざという時に使うんだ。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
  case 'duel':return own('dice')?lesson('duel',
   '君と相手はダイスを1〜3個選び、同時に振る。\n振るダイスの個数でジャンケンをするぞ。',
