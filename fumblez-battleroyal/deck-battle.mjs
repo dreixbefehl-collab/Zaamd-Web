@@ -68,10 +68,10 @@ function normalizeInma(s,id,previous=null){const p=s.players[id],slots=activeSlo
 function groupedOrder(order){const groups=new Map();for(const slot of order){const key=JSON.stringify([slot.user,slot.pilot]);if(groups.has(key))groups.get(key).multiplicity++;else groups.set(key,{...slot,multiplicity:1});}return [...groups.values()];}
 function inmaCount(s,slot){return Math.min(6,s.players[slot.owner].pilotCounters[slot.cardKey]??0);}
 function spendInma(s,id){for(const slot of inmaSlots(s,id)){const p=s.players[slot.owner],before=inmaCount(s,slot);p.pilotCounters[slot.cardKey]=0;if(before)s.events.push({kind:'pilot-counter-reset',id:slot.owner,cardKey:slot.cardKey,pilot:slot.pilot,reason:'attack',countBefore:before,countAfter:0});}}
-function attackValue(s,id,ids,faces,stanceRules=false){
+function attackValue(s,id,ids,faces,stanceRules=false,carriedCritical=0){
  const p=s.players[id];
  const n=faces.length,base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][n-1]:p.attack[n-1];
- let value=base+normalCritical(faces)+artsAttackBonus(faces)*copies(ids,'arts')+50*copies(ids,'bull','bull-master','kul-master');
+ let value=base+normalCritical(faces)+carriedCritical+artsAttackBonus(faces)*copies(ids,'arts')+50*copies(ids,'bull','bull-master','kul-master');
  if(p.machine==='帝'&&base===250)value+=100*copies(ids,'emperor-master');
  if(p.machine==='王'&&base===350)value+=100*copies(ids,'arkin-master');
  value+=50*inmaSlots(s,id).reduce((sum,slot)=>sum+inmaCount(s,slot),0);
@@ -179,6 +179,8 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
  if(selection!=='keep'&&selection!==a&&selection!==b)throw Error('invalid_speed_reroll');
  if([a,b].some(id=>s.players[id].hp<=0))throw Error('invalid_speed_reroll');
  const order=groupedOrder(pilotOrder(s,a,b));
+ // Carry only the replaced group's already-resolved critical bonus; unchanged dice still count once.
+ const carriedCritical=selection==='keep'?{}:{[selection]:normalCritical(faces[selection])};
  s.phase='ready';s.pending=null;
  // Events for the second presentation start from the already-applied HP and counters.
  s.events=[];
@@ -194,9 +196,9 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
   applyNormalEffects(s,a,b,faces,order,[selection]);
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
- return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards);
+ return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards,carriedCritical);
 }
-function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards){
+function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards,carriedCritical={}){
  const win=normalWinner(af,bf),ids=[a,b],faces=[af,bf],pilots=[pilotIds(s,a),pilotIds(s,b)],order=groupedOrder(pilotOrder(s,a,b));
  const event=s.events.find(e=>e.kind==='normal-roll');if(event)event.winner=win==='a'?a:win==='b'?b:null;
  // Equal dice counts and sums are a tie followed by a reroll.
@@ -213,7 +215,7 @@ function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards){
   s.events.push({kind:'pilot-attack',id:a,defender:b,targetKey:key,diceCount:faces[i].length,pilot:s.attackTarget.pilot});
   s.events.push({...r.event,id:b});spendInma(s,a);return settle(s,a,b);
  }
- if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const attack=attackValue(s,attacker,pilots[i],faces[i],true),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense),rebound=Math.max(0,defense-attack);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage,...(rebound?{rebound}: {})});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}else if(rebound>0){dealOpponentDamage(s,defender,attacker,rebound,'df-rebound',order);}return settle(s,a,b);}
+ if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const priorCritical=carriedCritical[attacker]??0,attack=attackValue(s,attacker,pilots[i],faces[i],true,priorCritical),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense),rebound=Math.max(0,defense-attack);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage,...(priorCritical?{carriedCritical:priorCritical}:{}),...(rebound?{rebound}: {})});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}else if(rebound>0){dealOpponentDamage(s,defender,attacker,rebound,'df-rebound',order);}return settle(s,a,b);}
  const speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
  s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s,attacker,pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
 }
