@@ -134,3 +134,20 @@ test('three slow units share one INMA counter, extra fumbles charge it, successf
  // Removing the central carrier removes the shared ability.
  card.hp=0;assert.ok(!sources(teams.white,a).includes(card));assert.ok(!sources(teams.white,c).includes(card));
 });
+
+test('low-SP normal winner rolls the full SP difference even when high-SP opponent fumbles',()=>{
+ const low=[{machine:'knight',pilot:'jake'},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'emperor'},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'oath'}];
+ for(const opponentFace of [6,3])for(const extraFace of [2,6]){
+  const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
+  const a=teams.white[0],b=teams.black[0];a.bags.dice1=[1];b.bags.dice1=[1];
+  const seq=[2,opponentFace,2,2,2,2,extraFace];let i=0;
+  const events=duel(teams,a,b,()=>((seq[i++]??2)-0.5)/6);
+  assert.equal(events.find(e=>e.kind==='judge').winner,a.id);
+  assert.deepEqual(events.filter(e=>e.kind==='roll'&&e.additional).map(e=>e.values[0].length),[3,2]);
+  if(extraFace===6){
+   assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
+   assert.ok(!events.some(e=>e.kind==='attack'));
+  }else assert.equal(events.find(e=>e.kind==='attack').from,a.id);
+ }
+});
