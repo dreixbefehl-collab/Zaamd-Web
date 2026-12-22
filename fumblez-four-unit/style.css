@@ -87,3 +87,5 @@ body:has(#battle:not([hidden])) main{position:relative}body:has(#battle:not([hid
 
 /* Center the opposed teams rather than separating their small cards in landscape. */
 @media(orientation:landscape){#board{max-width:min(100%,380px);margin-inline:auto}.four-unit{column-gap:3px}#battle .controls{max-width:380px;margin-inline:auto}}
+
+#shared-shop{max-width:480px}#shared-shop p{line-height:1.5}#shared-shop .shared-shop-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shared-shop-card{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #46566c;padding:5px;min-width:0}.shared-shop-card img{width:min(100%,140px);height:auto;object-fit:contain}.shared-shop-card span{font-size:12px;text-align:center}.shared-shop-card button{width:100%;font-size:12px}
