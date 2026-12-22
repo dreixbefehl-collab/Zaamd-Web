@@ -12,7 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test fumblez-four-unit/rules.test.mjs
+      - run: node --test fumblez-four-unit/rules.test.mjs four-preview-gate.test.mjs
+      - run: node --check friend-worker.js
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: |
           mkdir -p /tmp/four-staged/fumblez
