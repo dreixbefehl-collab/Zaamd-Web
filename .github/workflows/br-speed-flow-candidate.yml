@@ -1,7 +1,7 @@
 name: BattleRoyal SP reroll and mobile UI candidate
 on:
   push:
-    branches: [feature/br-speed-difficulty-flow, fix/br-critical-guide-wrap, fix/br-guide-teaching-order, fix/br-sp-rule-card-layout, fix/br-compact-landscape, fix/br-rule-readable-cards, fix/br-rule-final-clarity, fix/br-rule-oath-clarity, fix/br-rule-polish-bgm]
+    branches: [feature/br-speed-difficulty-flow, fix/br-critical-guide-wrap, fix/br-guide-teaching-order, fix/br-sp-rule-card-layout, fix/br-compact-landscape, fix/br-rule-readable-cards, fix/br-rule-final-clarity, fix/br-rule-oath-clarity, fix/br-rule-polish-bgm, fix/br-rule-defense-art]
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,11 @@ jobs:
       - run: node --test fumblez-battleroyal/*.test.mjs player-service.test.mjs
       - run: node fumblez-battleroyal/difficulty-simulation.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - name: Install Japanese fonts for readable mobile screenshots
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          fc-list :lang=ja | grep -m1 'Noto Sans CJK'
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/rule-screenshot-browser.mjs
       - uses: actions/upload-artifact@v4
