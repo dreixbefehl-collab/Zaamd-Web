@@ -43,8 +43,8 @@ test('automated four-unit matches terminate or safely stop at explicit test cap'
 
 import {duel} from './combat.mjs';
 test('normal tie retries within duel and extra fumble never reverses attack',()=>{
- const low=[{machine:'knight',pilot:'jake',dice:[10,0,0]},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
- const high=[{machine:'general',pilot:'emperor',dice:[10,0,0]},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'oath'}];
+ const low=[{machine:'knight',pilot:'jake',dice:[9,0,0]},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'emperor',dice:[9,0,0]},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'oath'}];
  const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
  const a=teams.white[0],b=teams.black[0];a.bags.dice1=[1];b.bags.dice1=[1];
  const seq=[2,2,1,3,2,2,6];let i=0;
@@ -150,4 +150,14 @@ test('low-SP normal winner rolls the full SP difference even when high-SP oppone
    assert.ok(!events.some(e=>e.kind==='attack'));
   }else assert.equal(events.find(e=>e.kind==='attack').from,a.id);
  }
+});
+
+import {migrateDraftToNine,ALLOCATION_TOTAL} from './combat.mjs';
+test('nine-count allocations are enforced and old trial drafts are migrated without mutation',()=>{
+ assert.equal(ALLOCATION_TOTAL,9);
+ const old=structuredClone(sample);old[0].forms=[4,2,4];old[0].formDice=[[0,0,10],[10,0,0],[0,10,0]];old[1].dice=[3,4,3];
+ assert.throws(()=>createTeam(old,'white'),/invalid_allocation/);
+ const next=migrateDraftToNine(old);assert.deepEqual(next[0].forms,[3,2,4]);assert.deepEqual(next[0].formDice,[[0,0,9],[9,0,0],[0,9,0]]);assert.deepEqual(next[1].dice,[3,3,3]);assert.deepEqual(old[0].forms,[4,2,4]);
+ assert.doesNotThrow(()=>createTeam(next,'white'));assert.deepEqual(migrateDraftToNine(next),next);
+ assert.throws(()=>createTeam(sample.map((s,i)=>i===0?{...s,dice:[2,2,2]}:s),'white'),/invalid_allocation/);
 });
