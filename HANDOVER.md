@@ -1,3 +1,5 @@
+- 2026-12-22 【DFモード図解・ギル修正候補】ユーザー実機指摘3点：通常ダメージ例の騎、反動例の将と騎をDFモードの横向きに。反動例の騎にギルの実カード3枚・DF＋150を表示。反動の適用範囲補足文のみ削除、勝ち点説明維持。カード視認性のため比較2列、ダメージ結果を下段に配置。候補18bd41fb8ff2d6b9a62bbf044c3273718645ac00、fix/br-rule-defense-art、draft PR111、CI=[{"id":50977877314,"status":"in_progress","conclusion":null}]。3画面幅の画像/向き/枠内配置/文言検査追加。戦闘仕様変更なし、一般公開前、Android実機未確認。
+
 - 2026-12-22 【PR110一般公開完了】main=41b8c53ccf5f3625c3dfabc5d5c74397410b6051、候補CI50975334961全成功、FRIEND50975559665 deploy/account-smoke両成功、Pages50975559640 deploy成功を直接確認。復帰説明の不要文言削除、配分図は個数小・回数大、編成BGM共通化を一般公開完了。戦闘/性能/報酬変更なし。実曲聴取とAndroid実機未確認。追加push不要。
 
 - 2026-12-22 【PR110公開作業・本番統合完了】ユーザー「はい。…つづけて！いつになったらゲームができるのかしらー」を公開作業継続承認として扱い、候補35c2c0bc537bb24c5cc0a0ad715616749061c238 CI50975334961全成功、差分3件/behind0、squash統合main=41b8c53ccf5f3625c3dfabc5d5c74397410b6051、再取得=41b8c53ccf5f3625c3dfabc5d5c74397410b6051。配信runs=[{"id":50975559665,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50975559640,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功まで一般公開前。復帰説明、配分の回数強調、編成BGM共通化のみ。実曲聴取とAndroid実機未確認。追加push不要。
