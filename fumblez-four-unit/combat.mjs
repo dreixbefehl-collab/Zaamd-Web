@@ -57,10 +57,18 @@ export function duel(teams,a,b,rng=Math.random){
   }
   return f;
  }
- const f=rollEffect(sizes.map(n=>faces(n,rng)));
- if(!units.every(alive))return events;
- const result=normalWinner(...f);emit('judge',{winner:result==='a'?a.id:result==='b'?b.id:null});
- if(result===null)return events;
+ let result=null;
+ // A tied normal roll stays in this duel. Keep the configured dice counts
+ // for the retry; only the eventual winning roll supplies attack bonuses.
+ for(let retry=0;retry<100;retry++){
+  critical.fill(0);arts.fill(0);
+  const f=rollEffect(sizes.map(n=>faces(n,rng)));
+  if(!units.every(alive))return events;
+  result=normalWinner(...f);emit('judge',{winner:result==='a'?a.id:result==='b'?b.id:null});
+  if(result!==null)break;
+  emit('reroll',{units:units.map(u=>u.id),sizes:[...sizes]});
+ }
+ if(result===null){emit('duel-limit',{reason:'candidate_retry_limit'});return events;}
  const w=result==='a'?0:1,u=units[w],v=units[1-w];
  for(const n of additionalDiceGroups(u.sp,v.sp)){
   const raw=[null,null];raw[w]=faces(n,rng);const r=rollEffect(raw,true);
