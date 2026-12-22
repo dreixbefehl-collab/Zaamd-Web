@@ -10,12 +10,13 @@ try{
  await mkdir('/tmp/four-screens',{recursive:true});
  for(const viewport of [{width:320,height:568},{width:384,height:740},{width:740,height:384}]){
   const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-  let shopOwned=['bull-master'],shopChips=100,exchangeRequests=0;
+  let shopOwned=[],shopChips=100,exchangeRequests=0,walletUnavailable=false;
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url()),file=resolve(root,'.'+url.pathname);
    if(url.origin===origin&&url.pathname==='/battleroyal-api'){
     const request=route.request().postDataJSON();
     assert.equal(request.action,'shop');
+    if(walletUnavailable)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'forbidden'})});
     if(request.input.mode==='exchange'){exchangeRequests++;if(!shopOwned.includes(request.input.card)){shopOwned.push(request.input.card);shopChips-=50;}}
     return route.fulfill({contentType:'application/json',body:JSON.stringify({owned:shopOwned,chips:shopChips,price:50})});
    }
@@ -27,10 +28,19 @@ try{
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
+  await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
+  for(const id of ['bull-master','inma','emperor-master','arkin-master','kul-master'])assert.equal(await page.locator('#choices [data-card="'+id+'"]').isDisabled(),true);
+  assert.equal(await page.locator('#choices [data-card="bull"]').isEnabled(),true);
+  await page.locator('#close').tap();
+  await page.locator('#random').tap();
+  const chosen=await page.locator('.editor-slot [data-kind="pilot"] img').evaluateAll(es=>es.map(e=>e.dataset.brAbilityOriginal??e.src));
+  assert.ok(chosen.every(url=>!/\/(?:bull-master|inma|emperor-master|arkin-master|kul-master)\.(?:png|jpg|webp)/.test(url)));
+  shopOwned.push('bull-master');
   const weights=()=>page.locator('.allocation label').evaluateAll(labels=>labels.map(label=>[...label.querySelectorAll('input')].map(i=>({value:Number(i.value),max:Number(i.max)}))));
   assert.ok((await weights()).every(a=>a.length===3&&a.reduce((sum,x)=>sum+x.value,0)===9&&a.every(x=>x.max===9)));
   await page.evaluate(()=>{const key='zaamd-web.four-unit.candidate.team.v1';localStorage.setItem(key,JSON.stringify([{machine:'knight',pilot:'bull-master',forms:[4,2,4],formDice:[[0,0,10],[10,0,0],[0,10,0]]},{machine:'soldier',pilot:'inma',dice:[3,4,3]},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}]));});
-  await page.reload();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.reload();await page.waitForFunction(()=>document.getElementById('error').textContent.includes('未購入カード'));
+  assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('#start-streak').isDisabled(),true);
   assert.ok((await weights()).every(a=>a.reduce((sum,x)=>sum+x.value,0)===9));
   assert.deepEqual((await weights()).slice(0,4).map(a=>a.map(x=>x.value)),[[3,2,4],[0,0,9],[9,0,0],[0,9,0]]);
   const marks=async (host,on)=>{await page.locator(host+' [data-br-marks-choice="'+(on?'on':'off')+'"]').tap();await page.waitForFunction(value=>document.documentElement.dataset.brAbilityMarks===value,on?'on':'off');};
@@ -47,12 +57,17 @@ try{
   await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');
   assert.equal(exchangeRequests,1);assert.equal(shopChips,50);
   await page.locator('#shared-shop > button').tap();
+  await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.locator('[data-kind="pilot"][data-slot="1"]').tap();assert.equal(await page.locator('#choices [data-card="inma"]').isEnabled(),true);await page.locator('#close').tap();
   // Simulate ownership from the other mode; opening SHOP reads it again.
   shopOwned.push('emperor-master');
   await page.locator('#open-shop').tap();
   await page.waitForFunction(()=>document.querySelector('[data-purchase="emperor-master"]')?.textContent==='購入済み');
   assert.equal(await page.locator('[data-purchase="emperor-master"]').isDisabled(),true);
   await page.locator('#shared-shop > button').tap();
+  walletUnavailable=true;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('#shared-shop [role="status"]').textContent.includes('取得できなかった'));
+  await page.locator('#shared-shop > button').tap();assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('#start-streak').isDisabled(),true);
+  walletUnavailable=false;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');await page.locator('#shared-shop > button').tap();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   await page.locator('#open-rules').tap();
   assert.equal(await page.locator('#reference').isVisible(),true);
   assert.equal(await page.locator('#reference .rule-dice').count(),4);
