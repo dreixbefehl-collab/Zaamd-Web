@@ -1,3 +1,5 @@
+import {mountBattleRoyalMusic} from '../fumblez-battleroyal/bgm.mjs';
+import {mountBattleSe,battleSe,frameSounds} from '../fumblez-battleroyal/se.mjs';
 import {attackPresentation} from './attack-fx.mjs';
 import {machineCatalog,pilotCatalog,cardAssetPath} from './card-catalog.mjs';
 import {battle,createTeam} from './combat.mjs';
@@ -7,6 +9,15 @@ import {mountBoard} from './board.mjs';
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
 const key='zaamd-web.four-unit.candidate.team.v1',assetBase='../fumblez-battleroyal/cards/';
 const defaults=[{machine:'knight',pilot:'bull-master'},{machine:'soldier',pilot:'inma'},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}];
+const music=mountBattleRoyalMusic();mountBattleSe();
+// Keep the existing compact battle header and the shared SOUND preference.
+const header=document.querySelector('header'),bgmToggle=header.querySelector('.br-bgm-toggle');
+header.style.position='relative';Object.assign(bgmToggle.style,{position:'absolute',right:'0',top:'0',fontSize:'10px',minHeight:'26px',padding:'3px 5px'});
+function soundFrame(frame,previous,state){
+ if(frame.kind==='intro'){battleSe.play(frame.cue??'battle-start');return;}
+ if(frame.event?.type==='attack'){const visual=attackPresentation(frame.event,state.units[frame.event.from]);const style=visual?.style; battleSe.play(style?.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):style==='lunge'?'attack':style??'attack');return;}
+ frameSounds(frame,previous).forEach(cue=>battleSe.play(cue));
+}
 let team=structuredClone(defaults),index,render,token=0,paused=false,speed=2;
 try{const stored=JSON.parse(localStorage.getItem(key));createTeam(stored,'white');team=stored;}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(team));}catch{}}
@@ -18,9 +29,9 @@ function weights(s,prop,caption,parent,j=null){const line=node('label');line.app
 function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));b.onclick=()=>picker(i,kind);row.append(b);}const a=node('div');a.className='allocation';a.append(node('strong','POSITION '+(i+1)),node('span','1・2・3個の配分'));if(s.machine==='knight'){weights(s,'forms','変形',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j],a,j);}else weights(s,'dice','ダイス',a);row.append(a);$('team').append(row);});validate();}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fxWait(ms,run){let left=ms;while(left>0&&run===token){if(paused){await sleep(30);continue;}const tick=Math.min(left,30);await sleep(tick);if(!paused)left-=tick;}}
-async function play(){if(!validate())return;save();const run=++token;paused=false;$('pause').textContent='一時停止';$('editor').hidden=true;$('battle').hidden=false;const result=[...battle(team,randomTeam())];let state=initialView(result[0]),fxTail=0;render.clearFx();$('board').dataset.paused='false';render(state);for(const frame of candidateFrames(result[0],result.slice(1,-1),result.at(-1),{version:1,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches})){while(paused&&run===token)await sleep(50);if(run!==token)return;state=applyView(state,frame);render(state);const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+async function play(){if(!validate())return;save();const run=++token;paused=false;$('pause').textContent='一時停止';$('editor').hidden=true;$('battle').hidden=false;music.setScene('battle');const result=[...battle(team,randomTeam())];let state=initialView(result[0]),fxTail=0,previous=null;render.clearFx();$('board').dataset.paused='false';render(state);for(const frame of candidateFrames(result[0],result.slice(1,-1),result.at(-1),{version:1,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches})){while(paused&&run===token)await sleep(50);if(run!==token)return;state=applyView(state,frame);render(state);soundFrame(frame,previous,state);previous=frame;const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(motion&&frame.event?.type==='attack'){const a=frame.event,visual=attackPresentation(a,state.units[a.from]);if(visual){await fxWait(visual.hit?visual.contact:visual.duration,run);fxTail=visual.hit?visual.duration-visual.contact:0;continue;}}
  if(fxTail&&frame.event?.type==='damage'){await fxWait(fxTail,run);fxTail=0;render.clearFx();}
- if(frame.duration)await sleep(frame.duration/speed);}}
-$('start').onclick=()=>play().catch(e=>{token++;$('battle').hidden=true;$('editor').hidden=false;$('error').textContent='試作エラー：'+e.message;});$('random').onclick=()=>{team=randomTeam();save();editor();};$('close').onclick=()=>$('picker').close();$('back').onclick=()=>{token++;paused=false;render?.clearFx();$('board').dataset.paused='false';$('battle').hidden=true;$('editor').hidden=false;};$('pause').onclick=()=>{paused=!paused;$('board').dataset.paused=String(paused);$('pause').textContent=paused?'再開':'一時停止';};$('speed').onclick=()=>{speed=speed===2?4:speed===4?1:2;$('speed').textContent=speed+'倍速';};
+ if(frame.duration)await fxWait(frame.duration/speed,run);}}
+$('start').onclick=()=>play().catch(e=>{token++;battleSe.stop();music.setScene('menu');$('battle').hidden=true;$('editor').hidden=false;$('error').textContent='試作エラー：'+e.message;});$('random').onclick=()=>{team=randomTeam();save();editor();};$('close').onclick=()=>$('picker').close();$('back').onclick=()=>{token++;paused=false;battleSe.stop();music.setScene('menu');render?.clearFx();$('board').dataset.paused='false';$('battle').hidden=true;$('editor').hidden=false;};$('pause').onclick=()=>{paused=!paused;if(paused)battleSe.stop();$('board').dataset.paused=String(paused);$('pause').textContent=paused?'再開':'一時停止';};$('speed').onclick=()=>{speed=speed===2?4:speed===4?1:2;$('speed').textContent=speed+'倍速';};
 try{const response=await fetch('../fumblez-battleroyal/asset-index.json');if(!response.ok)throw Error('card assets');index=await response.json();render=mountBoard($('board'),index,assetBase);editor();}catch(e){$('error').textContent='カードの読み込みに失敗した。';}
