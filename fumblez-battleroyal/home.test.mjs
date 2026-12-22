@@ -7,6 +7,6 @@ test('home cutover requires all release gates and explicit legacy stop',()=>{
 });
 test('new home link is isolated and idempotent, leaves old entry alone',()=>{
  const html='<nav aria-label="公開予定のコンテンツ"></nav><!-- LATEST_NEWS_START -->',origin='https://example.com/rear-home';
- const next=battleRoyalHomeLink(html,origin);assert.match(next,/href="https:\/\/example.com\/battleroyal"/);assert.match(next,/2〜6人対戦/);assert.ok(!next.includes('homePartyGuideNotice'));assert.equal(battleRoyalHomeLink(next,origin),next);
+ const next=battleRoyalHomeLink(html,origin);assert.match(next,/href="https:\/\/example.com\/battleroyal"/);assert.match(next,/3人対戦/);assert.ok(!next.includes('homePartyGuideNotice'));assert.equal(battleRoyalHomeLink(next,origin),next);
  const old=fumblezHomeLink(html,origin);assert.equal(battleRoyalHomeLink(old,origin),old);
 });

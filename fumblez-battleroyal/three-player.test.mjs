@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newLobby,threeReady,joinThree,leaveThree,publicThree} from './lobby.mjs';
+test('three-seat queue waits for the third human without a two-seat timeout',()=>{let q=newLobby();q=joinThree(q,'a',0).lobby;q=joinThree(q,'b',1).lobby;assert.equal(threeReady(q,50000),false);assert.equal(publicThree(q,50000).max,3);q=leaveThree(q,'b',50001);assert.equal(q.players.length,1);q=joinThree(q,'c',50002).lobby;q=joinThree(q,'d',50003).lobby;assert.equal(threeReady(q,50003),true);assert.equal(joinThree(q,'e',50004).accepted,false);});

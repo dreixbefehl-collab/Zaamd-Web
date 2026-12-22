@@ -19,7 +19,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent){
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
- r.run=nextCpuRun(r.run,won);
+ r.run={...nextCpuRun(r.run,won),size:3};
  if(won)await recordCpuBest(tx,id,r.run.wins,now);
  let goldenReward=0;
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
@@ -32,7 +32,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
- const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
+ const key=cpuRunKey(id),r=await tx.get(key)??{run:{...createCpuRun(),size:3},draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(await tx.get(cpuMemberKey(id))){
   if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
@@ -55,7 +55,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   // The winner has already been decided by the authoritative engine.
   // Ending the result animation must not discard earned payment.
   if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent);}
-  await tx.delete(key);return success({run:createCpuRun(),match:null,last:r.last??null});
+  await tx.delete(key);return success({run:{...createCpuRun(),size:3},match:null,last:r.last??null});
  }
  if(mode==='start'){
   if(r.match||r.draft)return failure(409,'cpu_run_active');
@@ -75,7 +75,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(mode==='next'){
    if(!m.reward){await tx.put(key,r);return failure(409,'match_active');}
    // Finish the old match and settle its reward before adopting the new rules.
-   // Preserve the run size, streak, machine and main pilot. Only add a legal deck.
+   // Preserve the streak, machine and main pilot; next match uses three seats. Only add a legal deck.
    if(r.draft&&!Array.isArray(r.draft.deck)){
     const account=(await tx.get(playerKey)??[]).find(p=>p.id===id);
     let deck;try{deck=validateDeck(cards,account?.battleRoyalDeck??starterDeck(cards),allowedPilots);}catch{deck=starterDeck(cards);}
@@ -87,6 +87,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if((mode==='start'||mode==='next')&&!r.match&&r.draft){
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
+  r.run={...r.run,size:3};
   const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=speedFlowEnabled===true&&Array.isArray(r.draft.deck);
   const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:{opening:true};

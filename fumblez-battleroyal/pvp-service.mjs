@@ -1,7 +1,7 @@
 // Transactional PvP candidate. Not routed from the live worker yet.
 // The caller must authenticate actor, authorize the draft, provide server time,
 // and invoke inside one durable storage transaction. No client seed or outcome.
-import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from './lobby.mjs';
+import {newLobby,joinThree as joinLobby,leaveThree as leaveLobby,threeReady as lobbyReady,publicThree as publicLobby,THREE_PLAYERS} from './lobby.mjs';
 import {createMatch,advanceMatch,choose,publicMatch} from './versioned-play.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {profileFields} from '../player-account.mjs';
@@ -107,13 +107,13 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  for(const pid of [...q.lobby.players])if(!Number.isSafeInteger(q.seen[pid])||now-q.seen[pid]>=QUEUE_LEASE_MS){
   q.lobby.players=q.lobby.players.filter(x=>x!==pid);delete q.drafts[pid];delete q.seen[pid];dirty=true;
  }
- if(q.lobby.players.length<2)q.lobby.deadline=null;
+ if(q.lobby.deadline!==null){q.lobby.deadline=null;dirty=true;}
  if(q.lobby.players.includes(id)&&['read','join'].includes(mode)){q.seen[id]=now;dirty=true;}
  if(dirty)await tx.put(QUEUE_KEY,q);
  // Freeze expired lobby before admitting newcomers. All membership changes are atomic.
  async function launch(){
   if(!lobbyReady(q.lobby,now))return;
-  const locked=startLobby(q.lobby,now),mid=newId();
+  const locked={players:q.lobby.players.slice(0,THREE_PLAYERS)},mid=newId();
   if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random,{opening:true,...(speedFlowEnabled===true?{speedReroll:true,instantChoices:true}:{})});
@@ -123,9 +123,10 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
-  q=emptyQueue();await tx.put(QUEUE_KEY,q);
+  // Older queued groups may contain more than three: retain unlaunched humans and drafts.
+  const rest=q.lobby.players.slice(THREE_PLAYERS);q={lobby:{...newLobby(),players:rest},drafts:Object.fromEntries(rest.map(pid=>[pid,q.drafts[pid]])),seen:Object.fromEntries(rest.map(pid=>[pid,q.seen[pid]]))};await tx.put(QUEUE_KEY,q);
  }
- await launch();
+ while(lobbyReady(q.lobby,now))await launch();
  let mid=await tx.get(memberKey(id));
  let match=mid?await tx.get(matchKey(mid)):null;
  // Only expire a finished match whose reward transaction has already settled.

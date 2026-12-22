@@ -2,24 +2,24 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(christmasEvent=false){const data=new Map([['players',[{id:'a',name:'Alice',chips:0},{id:'b',name:'Bob',chips:0}]]]);const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};let serial=0;return {data,tx,req:(input,now)=>cpuRequest(tx,{id:'a'},input,now,{cards,allowedPilots:['bull'],playerKey:'players',random:()=>0.4,newId:()=> 'm'+ ++serial,christmasEvent})};}
-test('server result advances run, records rank and pays once',async()=>{const {req,data,tx}=fixture();await req({mode:'start',draft},0);const r=data.get(cpuRunKey('a'));r.match.state.battle.winner='a';r.match.state.window=null;data.set(cpuRunKey('a'),r);for(let i=0;i<3;i++)assert.equal((await req({mode:'read'},i+1)).body.run.wins,1);assert.equal(data.get('players')[0].chips,2);assert.equal(data.get(CPU_RANK_KEY).a.wins,1);assert.equal((await cpuRanking(tx,data.get('players'),'a')).top[0].name,'Alice');});
+test('server result advances run, records rank and pays once',async()=>{const {req,data,tx}=fixture();await req({mode:'start',draft},0);const r=data.get(cpuRunKey('a'));r.match.state.battle.winner='a';r.match.state.window=null;data.set(cpuRunKey('a'),r);for(let i=0;i<3;i++)assert.equal((await req({mode:'read'},i+1)).body.run.wins,1);assert.equal(data.get('players')[0].chips,3);assert.equal(data.get(CPU_RANK_KEY).a.wins,1);assert.equal((await cpuRanking(tx,data.get('players'),'a')).top[0].name,'Alice');});
 test('PvP membership freezes CPU deadline and resumes same match',async()=>{const {req,tx,data}=fixture();const a=await req({mode:'start',draft},0);await suspendCpuForPvp(tx,'a',1000);await tx.put('br:v1:member:a','pvp1');assert.equal((await req({mode:'read'},5000)).body.suspended,true);await tx.delete('br:v1:member:a');const b=await req({mode:'read'},10000);assert.equal(b.body.matchId,a.body.matchId);assert.equal(b.body.match.window.deadline,a.body.match.window.deadline+9000);assert.equal(data.get(cpuRunKey('a')).suspendedAt,null);});
 
-test('loss can retry at two players or end without a paused run',async()=>{const {req,data}=fixture();let start=await req({mode:'start',draft},0);const loss=async(now)=>{const r=data.get(cpuRunKey('a'));r.match.state.battle.winner=r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window=null;data.set(cpuRunKey('a'),r);return (await req({mode:'read'},now)).body;};let lost=await loss(1);assert.equal(lost.last.won,false);assert.equal(lost.paused,false);const retry=await req({mode:'next',matchId:start.body.matchId},2);assert.equal(retry.body.match.ring.length,2);assert.ok(retry.body.match.window);lost=await loss(3);assert.equal(lost.last.won,false);const end=await req({mode:'end'},4);assert.equal(end.body.match,null);assert.equal(data.has(cpuRunKey('a')),false);assert.equal((await req({mode:'read'},5)).body.match,null);assert.equal(data.get('players')[0].chips,0);});
+test('loss can retry at three players or end without a paused run',async()=>{const {req,data}=fixture();let start=await req({mode:'start',draft},0);const loss=async(now)=>{const r=data.get(cpuRunKey('a'));r.match.state.battle.winner=r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window=null;data.set(cpuRunKey('a'),r);return (await req({mode:'read'},now)).body;};let lost=await loss(1);assert.equal(lost.last.won,false);assert.equal(lost.paused,false);const retry=await req({mode:'next',matchId:start.body.matchId},2);assert.equal(retry.body.match.ring.length,3);assert.ok(retry.body.match.window);lost=await loss(3);assert.equal(lost.last.won,false);const end=await req({mode:'end'},4);assert.equal(end.body.match,null);assert.equal(data.has(cpuRunKey('a')),false);assert.equal((await req({mode:'read'},5)).body.match,null);assert.equal(data.get('players')[0].chips,0);});
 
 test('Golden Time CPU loss pays once, late finish allowed, no payout on abandoned run or disabled flag',async()=>{const start=Date.parse('2026-12-21T22:59:00+09:00');for(const enabled of [true,false]){const {req,data}=fixture(enabled);await req({mode:'start',draft},start);const key=cpuRunKey('a');let r=data.get(key);r.match.state.battle.winner=r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window=null;data.set(key,r);const settled=await req({mode:'read'},start+120000);assert.equal(settled.body.last.won,false);assert.equal(settled.body.last.goldenReward,enabled?5:undefined);assert.equal(data.get('players')[0].chips,enabled?5:0);await req({mode:'read'},start+120001);assert.equal(data.get('players')[0].chips,enabled?5:0);}const {req,data}=fixture(true);await req({mode:'start',draft},start);await req({mode:'end'},start+1000);assert.equal(data.get('players')[0].chips,0);});
 
 test('Golden Time interrupted streak match cannot earn bonus after resuming',async()=>{const start=Date.parse('2026-12-21T19:00:00+09:00');for(const interrupt of ['pause','pvp']){const {req,tx,data}=fixture(true);await req({mode:'start',draft},start);if(interrupt==='pause'){await req({mode:'pause'},start+1000);await req({mode:'resume'},start+2000)}else{await suspendCpuForPvp(tx,'a',start+1000);await req({mode:'read'},start+2000)}const r=data.get(cpuRunKey('a'));r.match.state.battle.winner=r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window=null;data.set(cpuRunKey('a'),r);const settled=await req({mode:'read'},start+3000);assert.equal(settled.body.last.goldenReward,undefined);assert.equal(data.get('players')[0].chips,0);}});
 
-test('Golden Time CPU victory pays normal win and exactly five extra once, receipt survives next match',async()=>{const start=Date.parse('2026-12-21T21:00:00+09:00'),{req,data}=fixture(true);const a=await req({mode:'start',draft},start);const r=data.get(cpuRunKey('a'));r.match.state.battle.winner='a';r.match.state.window=null;data.set(cpuRunKey('a'),r);const b=await req({mode:'read'},start+1000);assert.equal(b.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,7);const next=await req({mode:'next',matchId:a.body.matchId},start+2000);assert.equal(next.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,7);});
+test('Golden Time CPU victory pays normal win and exactly five extra once, receipt survives next match',async()=>{const start=Date.parse('2026-12-21T21:00:00+09:00'),{req,data}=fixture(true);const a=await req({mode:'start',draft},start);const r=data.get(cpuRunKey('a'));r.match.state.battle.winner='a';r.match.state.window=null;data.set(cpuRunKey('a'),r);const b=await req({mode:'read'},start+1000);assert.equal(b.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,8);const next=await req({mode:'next',matchId:a.body.matchId},start+2000);assert.equal(next.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,8);});
 
 test('decided CPU battle pays even when end is pressed before final animation finishes',async()=>{
  const start=Date.parse('2026-12-23T20:00:00+09:00');
  for(const won of [true,false]){
   const {req,data}=fixture(true);await req({mode:'start',draft},start);
   const key=cpuRunKey('a'),r=data.get(key);r.match.state.battle.winner=won?'a':r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window={kind:'result',deadline:start+10000};data.set(key,r);
-  const result=await req({mode:'end'},start+2000);assert.equal(result.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,won?7:5);
-  await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,won?7:5);
+  const result=await req({mode:'end'},start+2000);assert.equal(result.body.last.goldenReward,5);assert.equal(data.get('players')[0].chips,won?8:5);
+  await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,won?8:5);
  }
 });
 test('pausing or freezing after winner is decided preserves earned seasonal eligibility',async()=>{
@@ -29,7 +29,7 @@ test('pausing or freezing after winner is decided preserves earned seasonal elig
   const key=cpuRunKey('a'),r=data.get(key);r.match.state.battle.winner='a';r.match.state.window={kind:'result',openedAt:start,deadline:start+10000,options:{},inputs:{}};data.set(key,r);
   if(kind==='pause'){await req({mode:'pause'},start+1000);await req({mode:'resume'},start+2000);}else{await suspendCpuForPvp(tx,'a',start+1000);}
   assert.equal(data.get(key).match.goldenStartedAt,start);
-  await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,7);
+  await req({mode:'end'},start+3000);assert.equal(data.get('players')[0].chips,8);
  }
 });
 
@@ -52,7 +52,7 @@ test('preview CPU difficulty cycles with wins and resets on defeat or a new run'
  for(const wins of [0,10,15,19,25]){
   const r=data.get(cpuRunKey('a'));r.run.wins=wins;r.match.state.cpuDifficulty=cpuDifficulty(wins);data.set(cpuRunKey('a'),r);
   const b=await settle(false);assert.equal(b.run.wins,0);
-  a=(await req('a',{mode:'next',matchId:a.matchId})).body;assert.equal(a.match.cpuDifficulty,'NORMAL');assert.equal(a.match.ring.length,2);
+  a=(await req('a',{mode:'next',matchId:a.matchId})).body;assert.equal(a.match.cpuDifficulty,'NORMAL');assert.equal(a.match.ring.length,3);
  }
  await req('a',{mode:'end'});assert.equal((await start('a')).match.cpuDifficulty,'NORMAL');
  const b=await start('b',false);assert.equal(b.match.cpuDifficulty,undefined);
