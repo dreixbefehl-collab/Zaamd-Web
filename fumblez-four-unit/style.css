@@ -86,4 +86,4 @@ body:has(#battle:not([hidden])) main{position:relative}body:has(#battle:not([hid
 @media(prefers-reduced-motion:reduce){#board .four-form-prior{display:none}#board .four-form-next{animation:none}}
 
 /* Center the opposed teams rather than separating their small cards in landscape. */
-@media(orientation:landscape){#board{max-width:min(100%,520px);margin-inline:auto}.four-unit{column-gap:3px}.four-black .four-machine{object-position:right center}.four-white .four-machine{object-position:left center}.four-black .four-pilot{object-position:right center}.four-white .four-pilot{object-position:left center}#battle .controls{max-width:520px;margin-inline:auto}}
+@media(orientation:landscape){#board{max-width:min(100%,380px);margin-inline:auto}.four-unit{column-gap:3px}#battle .controls{max-width:380px;margin-inline:auto}}
