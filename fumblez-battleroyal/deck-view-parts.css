@@ -170,3 +170,12 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #practiceFarewellText .br-farewell-line{display:block}
 #practiceFarewellText .br-farewell-line>span{display:inline-block;white-space:nowrap;max-width:100%}
 @supports(word-break:auto-phrase){#game #practiceGuide[data-paused="true"] #practiceGuideText{word-break:auto-phrase}}
+
+/* Compact landscape: keep all three combat values in their seats, even at 568px. */
+@media(orientation:landscape) and (max-width:640px) and (max-height:400px){
+ #game #ring:not([data-size="2"]) .fighter{padding-inline:2px;column-gap:1px}
+ #game #ring:not([data-size="2"]) .fighter .br-vitals{gap:1px}
+ #game #ring:not([data-size="2"]) .fighter .br-vitals .br-hp-value{min-width:0;font-size:11px}
+ #game #ring:not([data-size="2"]) .fighter .br-df-value{font-size:11px}
+ #game #ring:not([data-size="2"]) .fighter .br-score{font-size:11px;padding-inline:1px}
+}
