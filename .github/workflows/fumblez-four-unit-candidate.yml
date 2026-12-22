@@ -48,6 +48,8 @@ jobs:
           }
           assert.equal(images,28);assert.equal(modules,18);
           JS
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - run: fc-match -s :lang=ja | head -n 5
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-four-unit/browser.test-run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
