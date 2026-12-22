@@ -90,6 +90,36 @@ try{
   await page.emulateMedia({reducedMotion:'no-preference'});
   const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
   assert.deepEqual(fx,{style:'beam-blue-heavy',ray:true,waves:true,animation:'br-finisher-fire',cleared:true});
+  // Exercise the actual renderer with a forced return from form III, including
+  // both card assets, pause, viewport bounds, and cleanup on the next event.
+  await page.evaluate(async()=>{
+   const {mountBoard}=await import('/fumblez-four-unit/board.mjs');
+   const {initialView,applyView}=await import('/fumblez-four-unit/view-state.mjs');
+   const {createTeam}=await import('/fumblez-four-unit/combat.mjs');
+   const index=await (await fetch('/fumblez-battleroyal/asset-index.json')).json();
+   const draft=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma'},{machine:'scholar',pilot:'oath'},{machine:'army',pilot:'gil'}];
+   const start={teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}};
+   start.teams.white[1].form=3;
+   let state=initialView(start);const board=document.querySelector('#board'),render=mountBoard(board,index,'/fumblez-battleroyal/cards/');
+   render(state);
+   state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
+   state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
+   window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));delete window.__finishFormFixture;};
+  });
+  const panel=page.locator('.four-form-showcase');
+  await page.waitForFunction(()=>[...document.querySelectorAll('.four-form-showcase img')].length===2&&[...document.querySelectorAll('.four-form-showcase img')].every(i=>i.complete&&i.naturalWidth));
+  assert.equal(await panel.getAttribute('data-unit'),'white:1');assert.equal(await panel.getAttribute('data-lost'),'true');
+  assert.match(await panel.textContent(),/変形能力喪失.*参式 → 壱式へ戻る/);
+  assert.equal(await panel.locator('.four-form-prior').getAttribute('alt'),'騎・参式');
+  assert.equal(await panel.locator('.four-form-next').getAttribute('alt'),'騎・壱式');
+  await page.locator('#board').evaluate(b=>{b.dataset.paused='true';});
+  assert.equal(await panel.locator('.four-form-next').evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+  await page.locator('#board').evaluate(b=>{b.dataset.paused='false';});
+  await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.four-form-next')).opacity)>.95);
+  const bounds=await panel.evaluate(p=>{const b=p.getBoundingClientRect(),c=p.querySelector('.four-form-cards').getBoundingClientRect(),t=p.querySelector('.four-form-title').getBoundingClientRect(),f=p.querySelector('.four-form-caption').getBoundingClientRect(),small=document.querySelector('.four-white .four-unit:nth-child(2) .four-machine').getBoundingClientRect();return {inside:t.top>=b.top-1&&f.bottom<=b.bottom+1&&c.left>=0&&c.right<=innerWidth+1&&c.top>=0&&c.bottom<=innerHeight+1,larger:c.height>small.height,board:b.height,card:c.height};});
+  assert.ok(bounds.inside&&bounds.larger,JSON.stringify(bounds));
+  await page.screenshot({path:'/tmp/four-screens/form-loss-'+viewport.width+'.png'});
+  await page.evaluate(()=>window.__finishFormFixture());assert.equal(await panel.count(),0);
   await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
   await page.waitForFunction(menu=>document.querySelector('audio').src===menu,menuTrack);
   await bgm.tap();await page.waitForFunction(()=>document.querySelector('audio').paused);assert.equal(await bgm.getAttribute('aria-pressed'),'false');
