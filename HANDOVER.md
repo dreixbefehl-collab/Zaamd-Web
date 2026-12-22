@@ -1,3 +1,5 @@
+- 2026-12-22 【PR110一般公開完了】main=41b8c53ccf5f3625c3dfabc5d5c74397410b6051、候補CI50975334961全成功、FRIEND50975559665 deploy/account-smoke両成功、Pages50975559640 deploy成功を直接確認。復帰説明の不要文言削除、配分図は個数小・回数大、編成BGM共通化を一般公開完了。戦闘/性能/報酬変更なし。実曲聴取とAndroid実機未確認。追加push不要。
+
 - 2026-12-22 【PR110公開作業・本番統合完了】ユーザー「はい。…つづけて！いつになったらゲームができるのかしらー」を公開作業継続承認として扱い、候補35c2c0bc537bb24c5cc0a0ad715616749061c238 CI50975334961全成功、差分3件/behind0、squash統合main=41b8c53ccf5f3625c3dfabc5d5c74397410b6051、再取得=41b8c53ccf5f3625c3dfabc5d5c74397410b6051。配信runs=[{"id":50975559665,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50975559640,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功まで一般公開前。復帰説明、配分の回数強調、編成BGM共通化のみ。実曲聴取とAndroid実機未確認。追加push不要。
 
 - 2026-12-22 【PR110配分図の強調修正】ユーザー指摘：個数より配分回数を強調。ダイス画像→小さい白文字の個数→大きい金色の回数の順に修正。既存のrule-label/rule-metricを正しく配置。3画面幅で順序と回数の文字サイズが個数より大きいことを追加検査。前候補CI50975091034全成功だが最新候補35c2c0bc537bb24c5cc0a0ad715616749061c238、再検査runs=[{"id":50975334961,"status":"in_progress","conclusion":null}]。他の2修正維持、一般公開前、実曲聴取とAndroid実機未確認。
