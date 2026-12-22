@@ -1,15 +1,17 @@
 // Reuse the legacy dice/impact animation timeline, without legacy combat stats.
 import {frames,openingFrames} from '../fumblez/playback.mjs';
-const id=x=>x==null?null:x.replace(/^(white|black)(\d)$/,'$1:$2');
+const id=x=>typeof x!=='string'?x:x.replace(/^(white|black)(\d)$/,'$1:$2');
 export function playbackMatch(start,duels,end){
  const configs=Object.fromEntries(['white','black'].map(side=>[side,start.teams[side].map(u=>({machine:u.machine,pilot:u.pilot}))]));
  const events=[];
  for(const d of duels){
   events.push({type:'duel',attacker:id(d.attacker),defender:id(d.target)});
+  const pendingConversions=[];
   for(const e of d.events){
+   if(e.kind==='conversion'){pendingConversions.push(e);continue;}
    const unit=id(e.id),from=id(e.from),to=id(e.to),units=e.units?.map(id);
    switch(e.kind){
-    case 'roll':events.push({type:'roll',units,raw:e.raw,values:e.values,additional:e.additional});break;
+    case 'roll':events.push({type:'roll',units,raw:e.raw,values:e.values,additional:e.additional});for(const c of pendingConversions.splice(0))events.push({...c,type:'conversion',unit:id(c.id),card:id(c.card)});break;
     case 'form':events.push({type:'form',unit,form:e.form});break;
     case 'judge':events.push({type:'judge',units:[id(d.attacker),id(d.target)],winner:e.winner==null?null:e.winner===d.attacker?0:1});break;
     case 'damage':events.push({type:'damage',from,to:unit,amount:e.amount,hp:e.hp,kind:e.reason});break;
