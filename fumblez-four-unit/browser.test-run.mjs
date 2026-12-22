@@ -100,11 +100,11 @@ try{
    const draft=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma'},{machine:'scholar',pilot:'oath'},{machine:'army',pilot:'gil'}];
    const start={teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}};
    start.teams.white[1].form=3;
-   let state=initialView(start);const board=document.querySelector('#board'),render=mountBoard(board,index,'/fumblez-battleroyal/cards/');
+   let state=initialView(start);const board=document.querySelector('#board'),original=[...board.childNodes],render=mountBoard(board,index,'/fumblez-battleroyal/cards/');
    render(state);
    state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
    state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
-   window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));delete window.__finishFormFixture;};
+   window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));board.replaceChildren(...original);delete window.__finishFormFixture;};
   });
   const panel=page.locator('.four-form-showcase');
   await page.waitForFunction(()=>[...document.querySelectorAll('.four-form-showcase img')].length===2&&[...document.querySelectorAll('.four-form-showcase img')].every(i=>i.complete&&i.naturalWidth));
