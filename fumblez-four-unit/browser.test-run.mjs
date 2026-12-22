@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-const root=resolve('/tmp/four-staged'),origin='http://four-candidate.invalid';
+const root=resolve('/tmp/four-worker-staged'),origin='http://four-candidate.invalid';
 // Real browser decoding/playback of an isolated PCM fixture (not a listening test of the production tracks).
 const pcm=Buffer.alloc(44+16000*4);pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16);pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(16000,24);pcm.writeUInt32LE(32000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40);
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
@@ -24,7 +24,7 @@ try{
    try{return route.fulfill({contentType:{'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream',body:await readFile(file)});}catch{return route.abort();}
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/fumblez-four-unit/index.html');
+  await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
   const weights=()=>page.locator('.allocation label').evaluateAll(labels=>labels.map(label=>[...label.querySelectorAll('input')].map(i=>({value:Number(i.value),max:Number(i.max)}))));
@@ -123,19 +123,19 @@ try{
   await page.screenshot({path:'/tmp/four-screens/battle-'+viewport.width+'.png'});
   // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
   await page.emulateMedia({reducedMotion:'no-preference'});
-  const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
+  const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
   assert.deepEqual(fx,{style:'beam-blue-heavy',ray:true,waves:true,animation:'br-finisher-fire',cleared:true});
   // Exercise the actual renderer with a forced return from form III, including
   // both card assets, pause, viewport bounds, and cleanup on the next event.
   await page.evaluate(async()=>{
-   const {mountBoard}=await import('/fumblez-four-unit/board.mjs');
-   const {initialView,applyView}=await import('/fumblez-four-unit/view-state.mjs');
-   const {createTeam}=await import('/fumblez-four-unit/combat.mjs');
-   const index=await (await fetch('/fumblez-battleroyal/asset-index.json')).json();
+   const {mountBoard}=await import('/fumblez-preview/fumblez-four-unit/board.mjs');
+   const {initialView,applyView}=await import('/fumblez-preview/fumblez-four-unit/view-state.mjs');
+   const {createTeam}=await import('/fumblez-preview/fumblez-four-unit/combat.mjs');
+   const index=await (await fetch('/fumblez-preview/fumblez-battleroyal/asset-index.json')).json();
    const draft=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma'},{machine:'scholar',pilot:'oath'},{machine:'army',pilot:'gil'}];
    const start={teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}};
    start.teams.white[1].form=3;
-   let state=initialView(start);const board=document.querySelector('#board'),original=[...board.childNodes],render=mountBoard(board,index,'/fumblez-battleroyal/cards/');
+   let state=initialView(start);const board=document.querySelector('#board'),original=[...board.childNodes],render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
    render(state);
    state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
    state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
