@@ -5,6 +5,7 @@ import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 import {fixture} from './speed-reroll.test.mjs';
 import {advanceMatch,publicMatch} from './deck-play.mjs';
+import {transformFaces} from './deck-battle.mjs';
 const root=resolve('/tmp/br-staged'),origin='http://br-speed.invalid';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
@@ -137,6 +138,19 @@ try{
   assert.match(await page.locator('.gil-example').innerText(),/メインパイロット/);
   assert.match(await page.locator('.rule-total').innerText(),/DF＋150/);
   assert.doesNotMatch(await page.locator('#dice').innerText(),/オース/);
+  // The illustrated singleton conversion must agree with the actual battle engine.
+  for(const id of ['fan','arkin','arkin-master']){
+   const fan=id==='fan',before=fan?[2,2,1]:[2,2,6],expected=fan?[2,2,6]:[2,2,1];
+   const row=page.locator('#pilotRules .rule-pilot[data-pilot-id="'+id+'"]');
+   assert.match(await row.locator('.rule-pilot-copy p').innerText(),fan?/相手が同じ出目を2個以上出した時、相手の1をすべて6に変える。/:/自分が同じ出目を2個以上出した時、自分の6をすべて1に変える。/);
+   const illustrated=await row.locator('.rule-scene').first().locator('.rule-dice').evaluateAll(es=>es.map(e=>[...e.querySelectorAll('.rule-die')].map(d=>Number(d.dataset.face))));
+   assert.deepEqual(illustrated,[before,expected]);
+   assert.deepEqual(illustrated[1],transformFaces(illustrated[0],fan?[]:[id],fan?[id]:[]));
+   assert.deepEqual(transformFaces([1,2,3],fan?[]:[id],fan?[id]:[]),[1,2,3]);
+   assert.deepEqual(transformFaces([2,3,6],fan?[]:[id],fan?[id]:[]),[2,3,6]);
+   assert.deepEqual(transformFaces(fan?[1,1]:[6,6],fan?[]:[id],fan?[id]:[]),fan?[6,6]:[1,1]);
+   assert.doesNotMatch(await row.innerText(),/ゾロ目に含まれる/);
+  }
   const oathRule=page.locator('#pilotRules .rule-pilot').filter({has:page.locator('.rule-pilot-copy strong').filter({hasText:/オース|OATH/i})});
   assert.equal(await oathRule.count(),1);
   assert.match(await oathRule.innerText(),/共通ファンブルダメージを無効化/);
