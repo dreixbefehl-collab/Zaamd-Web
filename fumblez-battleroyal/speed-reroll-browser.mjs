@@ -93,7 +93,7 @@ try{
   assert.match(await page.locator('.gil-example').innerText(),/メインパイロット/);
   assert.match(await page.locator('.rule-total').innerText(),/DF＋150/);
   assert.doesNotMatch(await page.locator('#dice').innerText(),/オース/);
-  const oathRule=page.locator('#pilotRules .rule-pilot').filter({has:page.locator('img[alt="オースのパイロットカード"]')});
+  const oathRule=page.locator('#pilotRules .rule-pilot').filter({has:page.locator('.rule-pilot-copy strong').filter({hasText:/オース|OATH/i})});
   assert.equal(await oathRule.count(),1);
   assert.match(await oathRule.innerText(),/共通ファンブルダメージを無効化/);
   assert.match(await oathRule.innerText(),/この無効化はファンブルダメージの処理前に適用されます。/);
