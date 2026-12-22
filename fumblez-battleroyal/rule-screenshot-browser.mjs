@@ -20,11 +20,7 @@ try {
    await page.locator('#'+id).screenshot({path:out+'/'+key+'-'+id+'.png',animations:'disabled'});
   }
   if(viewport.width===384){
-   const focus=page.locator('.focus-stats').first();await focus.screenshot({path:out+'/focus-stats.png'});
-   for(const selector of ['.focus-attack1','.focus-attack2','.focus-attack3','.focus-df','.focus-sp']){
-    await page.locator(selector).first().screenshot({path:out+'/'+selector.slice(1)+'.png'});
-   }
-   const card=await page.locator('.focus-attack1').first().screenshot({type:'jpeg',quality:80});
+   const card=await page.locator('#turn .flow>div').nth(10).screenshot({type:'jpeg',quality:80});
    console.log('RULE_CARD_JPEG:'+card.toString('base64'));
    const dice=await page.locator('#dice .rule-scene').nth(3).screenshot({type:'jpeg',quality:75});
    console.log('RULE_DICE_JPEG:'+dice.toString('base64'));

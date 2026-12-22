@@ -105,7 +105,19 @@ try{
    const overflow=[...document.querySelectorAll('.rule-scene,.rule-scene-items,.rule-unit,.rule-ability-example,.rule-pilot-copy')].filter(e=>{const r=e.getBoundingClientRect();return r.left< -1||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2}).map(e=>({class:e.className,copy:e.innerText?.slice(0,70),width:e.clientWidth,scroll:e.scrollWidth}));
    return {sections,diceCount:dice.length,pipsCorrect:dice.every(e=>e.querySelectorAll('circle').length===Number(e.dataset.face)),frames:frames.length,framesFit:frames.every(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=p.left&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom}),examples:examples.length,examplesComplete:examples.every(e=>e.querySelector('.rule-ability-example .rule-scene')&&e.querySelector('img')?.naturalWidth>0),overflow,steps:document.querySelectorAll('#turn .flow>div>.rule-scene').length};
   });
-  assert.ok(visualAudit.sections.length===7&&visualAudit.sections.every(x=>x.visuals>0)&&visualAudit.steps===10&&visualAudit.examples===17&&visualAudit.examplesComplete&&visualAudit.diceCount>40&&visualAudit.pipsCorrect&&visualAudit.frames>=8&&visualAudit.framesFit&&!visualAudit.overflow.length,JSON.stringify({viewport,visualAudit}));
+  assert.ok(visualAudit.sections.length===7&&visualAudit.sections.every(x=>x.visuals>0)&&visualAudit.steps===11&&visualAudit.examples===17&&visualAudit.examplesComplete&&visualAudit.diceCount>40&&visualAudit.pipsCorrect&&visualAudit.frames===0&&!visualAudit.overflow.length,JSON.stringify({viewport,visualAudit}));
+  const flow=page.locator('#turn .flow>div');
+  assert.equal(await flow.count(),11);
+  assert.doesNotMatch(await page.locator('#cards').innerText(),/INMA/);
+  assert.doesNotMatch(await flow.nth(5).innerText(),/2枚以下|補充/);
+  assert.doesNotMatch(await flow.nth(8).innerText(),/SP|振り直し/);
+  assert.match(await flow.nth(9).innerText(),/⑩ SPによる振り直し/);
+  assert.equal(await flow.nth(9).locator('img').count(),2);
+  const fighters=await flow.nth(10).locator('.rule-unit').evaluateAll(es=>es.map(e=>({card:e.querySelector('img')?.dataset.ruleAsset,dice:e.querySelectorAll('svg.rule-die').length,label:e.querySelector('.rule-label')?.textContent})));
+  assert.deepEqual(fighters,[{card:'machines/knight.png',dice:3,label:'勝ち・攻撃する機体'},{card:'machines/general.png',dice:2,label:'負け・攻撃を受ける機体'}]);
+  for(const n of [250,200,650])assert.match(await page.locator('#turn').innerText(),new RegExp('攻撃値'+n));
+  assert.match(await page.locator('#target').innerText(),/攻撃する相手を選んだ後/);
+  assert.match(await page.locator('#target').innerText(),/ダイスロールの出目によって発動するパイロットから機体への効果ダメージは/);
   console.log('RULE illustration audit '+JSON.stringify({viewport,visualAudit}));
 
   // Use the actual guide controller, card art, and exit flow.
