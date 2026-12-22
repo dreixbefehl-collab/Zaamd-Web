@@ -8,6 +8,28 @@ export function boardModel(state,index){
   return {id,side,slot,...printedStats(u),count:u.count??0,destroyed:u.hp===0,active:state.duel?.includes(id)??false,highlight:state.highlight===id,machineImage:cardAssetPath(index,'machine',u.machine,u.form),pilotImage:cardAssetPath(index,'pilot',u.pilot)};
  }));
 }
+export const FORM_SHOWCASE_MS=1200;
+const formNames=['壱式','弐式','参式'];
+export function clearFormShowcase(root){root.querySelector('.four-form-showcase')?.remove();}
+export function showFormShowcase(root,index,assetBase,change){
+ clearFormShowcase(root);
+ if(!change||change.from===change.to||![1,2,3].includes(change.from)||![1,2,3].includes(change.to))return;
+ const doc=root.ownerDocument,base=new URL(assetBase,doc.baseURI);
+ const make=(tag,cls,parent,text)=>{const n=doc.createElement(tag);n.className=cls;if(text)n.textContent=text;parent.append(n);return n;};
+ const panel=make('div','four-form-showcase',root);
+ panel.dataset.unit=change.unit;panel.dataset.lost=String(change.lost);panel.style.setProperty('--form-time',FORM_SHOWCASE_MS+'ms');
+ panel.setAttribute('role','status');
+ const [side,slot]=change.unit.split(':');
+ make('small','four-form-seat',panel,(side==='white'?'WHITE':'BLACK')+' / POSITION '+(Number(slot)+1));
+ make('strong','four-form-title',panel,change.lost?'変形能力喪失':'変形');
+ const cards=make('div','four-form-cards',panel);
+ for(const [kind,form] of [['prior',change.from],['next',change.to]]){
+  const img=make('img','four-form-'+kind,cards);
+  img.src=new URL(cardAssetPath(index,'machine','knight',form),base).href;
+  img.alt='騎・'+formNames[form-1];
+ }
+ make('strong','four-form-caption',panel,formNames[change.from-1]+' → '+formNames[change.to-1]+(change.lost?'へ戻る':''));
+}
 export function mountBoard(root,index,assetBase){
  const doc=root.ownerDocument,base=new URL(assetBase,doc.baseURI),nodes=new Map();
  function element(tag,cls,parent){const n=doc.createElement(tag);n.className=cls;parent.append(n);return n;}
@@ -29,10 +51,11 @@ export function mountBoard(root,index,assetBase){
    n.stats.textContent='HP '+u.hp+'/'+u.maxHp+'  SP '+u.sp+'  DF '+u.df;
    n.counter.textContent=u.count?'INMA '+u.count:'';
   }
+  if(state.phase==='form')showFormShowcase(root,index,base,state.formChange);else clearFormShowcase(root);
   if(state.phase!=='attack'&&state.phase!=='damage')clearAttackFx(root);
   if(state.phase==='attack'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=state.lastAttack,visual=attackPresentation(a,state.units[a?.from]);showAttackFx(root,visual,nodes.get(a?.from)?.cell,nodes.get(a?.to)?.cell);}
   status.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';
   dice.replaceChildren();for(const side of ['black','white']){const group=element('div','four-dice-group',dice);const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1;for(const n of state.dice?.faces?.[i]??[]){const die=element('span','four-die',group);die.textContent=n==null?'·':'⚀⚁⚂⚃⚄⚅'[n-1];die.dataset.face=String(n??0);}}
  };
- render.clearFx=()=>clearAttackFx(root);return render;
+ render.clearFx=()=>{clearAttackFx(root);clearFormShowcase(root);};return render;
 }
