@@ -20,6 +20,11 @@ try{
   await page.goto(origin+'/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
+  const marks=async (host,on)=>{await page.locator(host+' [data-br-marks-choice="'+(on?'on':'off')+'"]').tap();await page.waitForFunction(value=>document.documentElement.dataset.brAbilityMarks===value,on?'on':'off');};
+  const markImages=async (selector,count,on)=>page.waitForFunction(({selector,count,on})=>{const imgs=[...document.querySelectorAll(selector)];return imgs.length===count&&imgs.every(i=>i.complete&&i.naturalWidth&&(on?!!i.dataset.brAbilityOriginal&&i.src.startsWith('data:image/'):!i.dataset.brAbilityOriginal&&!i.src.startsWith('data:image/')));},{selector,count,on});
+  await markImages('.editor-slot [data-kind="pilot"] img',4,true);
+  await marks('#marks',false);await markImages('.editor-slot [data-kind="pilot"] img',4,false);
+  await marks('#marks',true);await markImages('.editor-slot [data-kind="pilot"] img',4,true);
   await page.locator('#open-rules').tap();
   assert.equal(await page.locator('#reference').isVisible(),true);
   assert.equal(await page.locator('#reference .rule-dice').count(),4);
@@ -28,12 +33,16 @@ try{
   await page.locator('#open-cards').tap();
   assert.equal(await page.locator('#reference img').count(),28);
   await page.waitForFunction(()=>[...document.querySelectorAll('#reference img')].every(i=>i.complete&&i.naturalWidth));
+  await markImages('#reference img[data-br-ability-pilot]',17,true);
+  await marks('#reference',false);await markImages('#reference img[src*="/cards/pilots/"]',17,false);
+  await marks('#reference',true);await markImages('#reference img[data-br-ability-pilot]',17,true);
   await page.locator('#reference > button').tap();
   await page.locator('#open-guide').tap();
   assert.equal(await page.locator('#battle-guide h2').textContent(),'全て自動で進むぞ！');
-  await page.locator('#battle-guide button').first().tap();
+  await page.locator('#battle-guide > button').first().tap();
   await page.waitForFunction(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='交戦');
-  await page.locator('#battle-guide button').last().tap();
+  await marks('#battle-guide',false);
+  await page.locator('#battle-guide > button').last().tap();
   await page.waitForFunction(()=>!document.getElementById('editor').hidden);
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
   await bgm.tap();assert.equal(await bgm.getAttribute('aria-pressed'),'false');
@@ -42,12 +51,15 @@ try{
   await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
   assert.equal(await page.locator('#choices button').count(),17);
   await page.waitForFunction(()=>[...document.querySelectorAll('#choices img')].every(i=>i.complete&&i.naturalWidth));
+  await markImages('#choices img',17,false);
+  await marks('#picker',true);await markImages('#choices img',17,true);
   await page.locator('#choices [data-card="bull"]').tap();
   await page.locator('[data-kind="machine"][data-slot="0"]').tap();
   assert.equal(await page.locator('#choices button').count(),9);
   await page.locator('#choices [data-card="knight"]').tap();
   await page.reload();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('[data-kind="pilot"][data-slot="0"] img').getAttribute('alt'),'ブル・キル');
+  await markImages('.editor-slot [data-kind="pilot"] img',4,true);
   await page.screenshot({path:'/tmp/four-screens/editor-'+viewport.width+'.png',fullPage:true});
   await page.locator('#start').tap();
   await page.waitForFunction(menu=>{const a=document.querySelector('audio');return a?.src!==menu&&!a.paused&&a.currentTime>0;},menuTrack);
@@ -57,6 +69,9 @@ try{
   await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
   assert.equal(await page.locator('.four-unit').count(),8);
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
+  await markImages('#board .four-pilot',8,true);
+  await marks('#marks',false);await markImages('#board .four-pilot',8,false);
+  await marks('#marks',true);await markImages('#board .four-pilot',8,true);
   const layout=await page.locator('#board').evaluate(b=>{
    const row=side=>[...b.querySelectorAll('.four-'+side+' .four-unit')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
    return {white:row('white'),black:row('black'),width:document.documentElement.scrollWidth,viewport:innerWidth,height:document.documentElement.scrollHeight,screen:innerHeight};
