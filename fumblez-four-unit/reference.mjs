@@ -50,6 +50,6 @@ export function mountReference(host,art){
  if(title==='どちらが攻撃するか'){for(const [a,b] of [[[2],[2,3,4]],[[2,3],[4]],[[2,3,4],[2,3]],[[2,2],[3,4]]]){const row=n('p',a.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  対  '+b.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  ／ '+(normalWinner(a,b)==='a'?'左が勝利':'右が勝利'));row.className='rule-dice';s.append(row);}}
  rules.append(s);}
  const catalog=n('div');catalog.append(n('h2','機体カード'));for(const [id,c] of Object.entries(machineCatalog)){for(const [i,f] of (id==='knight'?knightForms:[c]).entries()){const s=n('section');s.append(art('machine',id,i+1),n('h3',id==='knight'?c.name+'・'+f.name:c.name),n('p','HP '+c.hp+' ／ SP '+c.sp+' ／ DF '+c.df),n('p','攻撃値（1・2・3個） '+f.attack.join(' ／ ')));catalog.append(s);}}
- catalog.append(n('h2','パイロットカード'));for(const [id,c] of Object.entries(pilotCatalog)){const s=n('section');s.append(art('pilot',id),n('h3',c.name),n('p',pilotText[id]));catalog.append(s);}
+ catalog.append(n('h2','パイロットカード'));for(const [id,c] of Object.entries(pilotCatalog)){const s=n('section');s.append(art('pilot',id),n('h3',c.name+(c.grade==='normal'?'':' ／ '+c.grade)),n('p',pilotText[id]));catalog.append(s);}
  return mode=>host.replaceChildren(mode==='cards'?catalog:rules);
 }
