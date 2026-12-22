@@ -1,3 +1,5 @@
+- 2026-12-22 【PR103一般公開承認・本番統合完了】ユーザー「一般公開でお願い つづけて」により今回の限定テスト省略。候補fed4e321c86431117ad36e73de964ec74a20d830 CI50930391260全工程成功、差分8ファイル/behind0、PR103 squash統合main=a5bf6ae45953bf818f53bdcd0f2d66f20480c726 再取得一致。配信runs=[{"id":50930982516,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50930982692,"name":"Deploy website","status":"in_progress","conclusion":null}]。FRIEND deploy/account-smokeとPages deployの成功確認まで公開完了と言わない。Android実機と音声未確認。追加push不要。
+
 - 2026-12-22 【PR103最新候補CI全合格・公開承認待ち】head=fed4e321c86431117ad36e73de964ec74a20d830、CI50930391260全工程成功（全単体、難易度シミュレーション、実素材3画面幅で独立改行・文節の収まり、編成保持、報酬回帰）。main差分8ファイル・behind0、main=5fc41cc84dd873e0a60bdbad997e54b437b93c71。現状draft PR103、未公開。本人限定テスト環境はまだ配信されていない。今回の修正について一般公開承認があれば統合・配信検査へ、なければ認証限定テストを先行する。Android実機・音声未確認。
 
 - 2026-12-22 【PR103文言確定】ユーザー指定「その側は」→「そのプレイヤーは」をガイド・RULE双方で置換、他の文章は維持。最新候補fed4e321c86431117ad36e73de964ec74a20d830 fix/br-critical-guide-wrap draft PR103。旧修正文待ちを解除。クリティカル累積・さらばだ独立行・初得点説明も同候補に含む。最新CI合格、本人限定テスト・承認前に一般公開しない。main未変更。
