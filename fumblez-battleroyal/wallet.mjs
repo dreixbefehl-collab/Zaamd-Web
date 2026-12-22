@@ -13,8 +13,8 @@ const walletFail=(status,error)=>({status,body:{error}});
 export async function battleRoyalShop(tx,playerKey,players,actor,input){
  const player=players.find(p=>p.id===actor?.id);
  if(!player)return walletFail(403,'forbidden');
- if(input?.mode==='deck-read'&&Object.keys(input).length===1){let deck;try{deck=validateDeck(cards,player.battleRoyalDeck??starterDeck(cards),ownedBattleRoyalPilots(player));}catch{deck=starterDeck(cards);}return {status:200,body:{deck}};}
- if(input?.mode==='deck-save'&&Object.keys(input).sort().join(',')==='deck,mode'){let deck;try{deck=validateDeck(cards,input.deck,ownedBattleRoyalPilots(player));}catch{return walletFail(400,'invalid_draft');}player.battleRoyalDeck=deck;await tx.put(playerKey,players);return {status:200,body:{deck:[...deck]}};}
+ if(input?.mode==='deck-read'&&Object.keys(input).length===1){let deck;try{deck=validateDeck(cards,player.battleRoyalDeck??starterDeck(cards),paidPilots);}catch{deck=starterDeck(cards);}return {status:200,body:{deck}};}
+ if(input?.mode==='deck-save'&&Object.keys(input).sort().join(',')==='deck,mode'){let deck;try{deck=validateDeck(cards,input.deck,paidPilots);}catch{return walletFail(400,'invalid_draft');}player.battleRoyalDeck=deck;await tx.put(playerKey,players);return {status:200,body:{deck:[...deck]}};}
  if(input?.mode==='read'&&Object.keys(input).length===1)return {status:200,body:walletView(player)};
  if(input?.mode!=='exchange'||Object.keys(input).length!==2||!paidPilots.includes(input.card))return walletFail(400,'invalid_card');
  if(ownedBattleRoyalPilots(player).includes(input.card))return {status:200,body:walletView(player)};
