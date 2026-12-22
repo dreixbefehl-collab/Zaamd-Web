@@ -66,3 +66,15 @@ test('legacy animation timeline accepts candidate events without changing combat
  assert.equal(timeline.at(-1).kind,'finish');
  assert.equal(JSON.stringify(result),before);
 });
+
+import {initialView,applyView,printedStats} from './view-state.mjs';
+test('candidate display uses current printed stats and authoritative HP',()=>{
+ const start=[...battle(sample,sample,()=>0.4,{maxRounds:1})][0];
+ let v=initialView(start);assert.equal(printedStats(v.units['white:0']).maxHp,500);assert.equal(printedStats(v.units['white:3']).sp,8);
+ v=applyView(v,{kind:'event',event:{type:'form',unit:'white:0',form:2}});
+ assert.deepEqual(printedStats(v.units['white:0']).attack,[350,300,250]);
+ v=applyView(v,{kind:'event',event:{type:'damage',to:'white:0',hp:150}});
+ assert.equal(v.units['white:0'].hp,150);assert.equal(start.teams.white[0].hp,500);
+ v=applyView(v,{kind:'event',event:{type:'counter',card:'white:1',count:5}});
+ assert.equal(v.units['white:1'].count,5);
+});
