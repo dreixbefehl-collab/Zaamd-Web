@@ -80,8 +80,40 @@ try{
    assert.ok(await grid.evaluate(g=>g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2));
    await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[n,'attack',n===0?'machine':'sub-'+(n-1)]);
   }
+  // RULE uses the same menu music controller and shared preferences as the editor.
+  // Serve a deterministic local PCM fixture for the selected existing music URL;
+  // this tests real browser playback without downloading production music in CI.
+  const musicUrl='https://dreixbefehl-collab.github.io/Zaamd-Web/Fumblez2.mp3';
+  const sampleRate=8000,frames=sampleRate*3,wav=Buffer.alloc(44+frames*2);
+  wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(sampleRate,24);wav.writeUInt32LE(sampleRate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
+  wav.write('data',36);wav.writeUInt32LE(frames*2,40);
+  await context.route(musicUrl,r=>r.fulfill({status:200,contentType:'audio/wav',headers:{'access-control-allow-origin':'*'},body:wav}));
+  await page.evaluate(()=>{localStorage.setItem('zaamd-web.rear-music.v1',JSON.stringify({file:'Fumblez2.mp3',mode:'repeat'}));localStorage.setItem('zaamd-web.bgm.v1','off');});
   // Actual back art, rotated and upright, no horizontal overflow in RULE.
   await page.goto(origin+'/deck-rules.html');
+  const bgmToggle=page.locator('header .br-bgm-toggle');
+  await bgmToggle.waitFor();
+  assert.equal(await bgmToggle.innerText(),'BGM OFF');
+  assert.equal(await page.locator('audio').count(),1);
+  await bgmToggle.tap();
+  assert.equal(await bgmToggle.innerText(),'BGM ON');
+  await page.waitForFunction(url=>{const a=document.querySelector('audio');return a.src===url&&!a.paused&&a.currentTime>0;},musicUrl,{timeout:10000});
+  assert.equal(await page.locator('audio').evaluate(a=>a.loop),true);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  assert.equal(await page.locator('audio').evaluate(a=>a.paused),true);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await page.waitForFunction(()=>!document.querySelector('audio').paused);
+  await bgmToggle.tap();
+  assert.equal(await page.locator('audio').evaluate(a=>a.paused),true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd-web.bgm.v1')),'off');
+  await page.evaluate(()=>{localStorage.removeItem('zaamd-web.rear-music.v1');localStorage.removeItem('zaamd-web.bgm.v1');});
+  await context.unroute(musicUrl);
+  assert.doesNotMatch(await page.locator('#win').innerText(),/排除された名前/);
+  assert.match(await page.locator('#win').innerText(),/山札・サブパイロット・墓地は維持されます。/);
+  const allocation=page.locator('#build .rule-scene').filter({hasText:'自動ダイス配分の例（合計9回）'});
+  assert.deepEqual(await allocation.locator('.rule-unit').evaluateAll(es=>es.map(e=>[...e.children].slice(1).map(x=>x.textContent))),[['1個','3回'],['2個','3回'],['3個','3回']]);
   const diagram=page.locator('.sp-rule-diagram');
   await diagram.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>[...document.querySelectorAll('.sp-rule-back')].every(i=>i.complete&&i.naturalWidth>0));
