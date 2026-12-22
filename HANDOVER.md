@@ -1,3 +1,5 @@
+- 2026-12-22 【剣のSP振り直し修正候補】ユーザー「そう直して」確定：同じダイス個数なら自分・相手どちらの振り直しでも剣再発動。両者が所持する場合は両者発動、初回は各1回、個数不一致・そのままは追加発動なし。他能力の条件維持、共通能力説明も更新。候補078a91ce80ccdb85a8faaf88f8435cc7d593b80b、fix/br-sword-reroll、draft PR113、CI=[{"id":50985154949,"status":"in_progress","conclusion":null}]。一般公開前、実機未確認。戦闘能力変更のため検査と限定確認を経て公開。
+
 - 2026-12-22 【PR112一般公開完了】main=7caa12bde0c5c5b888f7b5d847a299a699e82157、候補CI50982513888全成功、日本語実画像5枚目視確認記録あり、FRIEND50982891656 deploy/account-smoke両成功、Pages50982891661 deploy成功を直接確認。パイロットカード拡大・縦配置、出目変換説明、ギル横向き、皇帝図解/不要補足削除を一般公開完了。戦闘処理変更なし、Android実機未確認。追加push不要。
 
 - 2026-12-22 【PR112公開作業・本番統合完了】ユーザー継続承認、候補f48b566698f9295164c2a5116786a7964ffae2c6 CI50982513888全成功。日本語実画像5枚（ファン・通常/橙アーキン・ギル・皇帝）を目視確認し、カード本文読める大きさ、直下説明、221→226/226→221、ギルの横向き、通常皇帝の図解/不要補足削除を確認。差分5件/behind0、squash統合main=7caa12bde0c5c5b888f7b5d847a299a699e82157、再取得=7caa12bde0c5c5b888f7b5d847a299a699e82157。配信runs=[{"id":50982891656,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50982891661,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功まで一般公開前。Android実機未確認。戦闘処理変更なし。追加push不要。
