@@ -21,6 +21,32 @@ jobs:
           cp fumblez/engine.mjs fumblez/playback.mjs /tmp/four-staged/fumblez/
           python3 fumblez-battleroyal/stage.py /tmp/four-staged/fumblez-battleroyal
           cp fumblez-battleroyal/cards-data.mjs /tmp/four-staged/fumblez-battleroyal/
+      - run: python3 fumblez-four-unit/stage.py /tmp/four-worker-staged
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readdir,readFile} from 'node:fs/promises';
+          import {join} from 'node:path';
+          import {fourPreviewAsset} from './four-preview-gate.mjs';
+          const root='/tmp/four-worker-staged';
+          const files=await readdir(root+'/fumblez-preview',{recursive:true,withFileTypes:true});
+          let images=0,modules=0;
+          for(const e of files.filter(e=>e.isFile())){
+            const file=join(e.parentPath??e.path,e.name),path=file.slice(root.length);
+            assert.ok(fourPreviewAsset(path),path);
+            if(/\/cards\//.test(path))images++;
+            if(path.endsWith('.mjs'))modules++;
+            if(path.endsWith('.mjs')){
+              const source=await readFile(file,'utf8');
+              for(const m of source.matchAll(/from\s+['"](\.[^'"]+)['"]/g)){
+                const dest=new URL(m[1],'file://'+file);
+                assert.ok(dest.pathname.startsWith(root+'/fumblez-preview/'),dest.pathname);
+                await readFile(dest);
+              }
+            }
+          }
+          assert.equal(images,28);assert.equal(modules,19);
+          JS
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-four-unit/browser.test-run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
