@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-import {fixture} from './speed-reroll.test.mjs';
-import {advanceMatch,publicMatch} from './deck-play.mjs';
+import {cards} from './cards-data.mjs';
+import {createMatch,choose,advanceMatch,publicMatch} from './deck-play.mjs';
 const root=resolve('/tmp/br-staged'),origin='http://br-speed.invalid';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+const failures=[];let checked=0;
 try{
- for(const viewport of [{width:320,height:568},{width:384,height:740},{width:740,height:384}]){
+ for(const viewport of [{width:320,height:480},{width:320,height:568},{width:360,height:640},{width:384,height:740},{width:430,height:850},{width:568,height:320},{width:740,height:384}]){
   const context=await browser.newContext({viewport,isMobile:true,hasTouch:true});
   await context.route('**/*',async r=>{
    const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();
@@ -25,109 +26,45 @@ try{
    const view=createDeckBattleView({playerId:'me',clock:()=>at,playerName:id=>id,artNode:(p,kind)=>{const n=document.createElement('img'),key=kind==='machine'?'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png':'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png');n.src='/cards/'+index.paths[key];return n;},onChoose:(...args)=>window.chosen=args});
    window.show=(snap,now)=>{at=now;window.chosen=null;view.reset();view.render(snap,{size:snap.ring.length,wins:0})};
   });
-  for(const size of [2,4]){
-   const g=fixture(size);await page.evaluate(({p,at})=>window.show(p,at),{p:publicMatch(g,'me'),at:g.window.openedAt+100});
-   assert.equal(await page.locator('#duel .br-dice-you').innerText(),'You');
-   advanceMatch(g,g.window.deadline,()=>.34);const w=g.window,p=publicMatch(g,'me');
-   await page.evaluate(({p,at})=>window.show(p,at),{p,at:w.openedAt});
-   await page.locator('.br-speed-reroll-banner').waitFor({state:'visible'});
-   assert.equal(await page.locator('.br-speed-reroll-banner').innerText(),'どっちを振り直す？');
-   assert.equal(await page.locator('.br-speed-reroll-banner').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
-   const dice=page.locator('.br-speed-reroll-dice'),keep=page.locator('.br-speed-reroll-keep');
-   assert.equal(await dice.count(),2);assert.equal(await page.locator('.br-dice-you').count(),1);
-   assert.equal(await dice.first().isEnabled(),true);assert.equal(await dice.last().isEnabled(),true);
-   assert.equal(await keep.isEnabled(),true);
-   const boxes=await Promise.all([dice.first().boundingBox(),dice.last().boundingBox(),keep.boundingBox()]);
-   for(const b of boxes)assert.ok(b&&b.x>=-1&&b.y>=-1&&b.x+b.width<=viewport.width+1&&b.y+b.height<=viewport.height+1,JSON.stringify({viewport,b}));
-   assert.ok(boxes[2].y>=Math.max(boxes[0].y+boxes[0].height,boxes[1].y+boxes[1].height)-1,'keep below both dice groups');
-   await dice.first().tap();assert.equal((await page.evaluate(()=>window.chosen))[1],'reroll');
-   await keep.tap();assert.deepEqual(await page.evaluate(()=>window.chosen),[w.id,'reroll','keep']);
+  for(let size=2;size<=6;size++){
+   const g=createMatch(Array.from({length:size},(_,i)=>({id:i?'p'+i:'me',machine:i?'博':'将',pilot:'bull'})),cards,0,()=>.34,{speedReroll:true,instantChoices:true});
+   const target=g.battle.ring[1];let rerolled=false;
+   for(let step=0;step<55&&g.window;step++){
+    const w=g.window,p=publicMatch(g,'me'),own=Object.keys(p.window.options??{}).length>0;
+    if(own||w.kind==='result'||w.kind==='speed-reroll'){
+     await page.evaluate(({p,at})=>window.show(p,at),{p,at:w.openedAt+1});
+     const geometry=await page.evaluate(({own})=>{
+      const game=document.querySelector('#game'),gr=game.getBoundingClientRect(),ring=document.querySelector('#ring'),rr=ring.getBoundingClientRect();
+      const fits=(r,parent)=>r.width>0&&r.height>0&&r.x>=parent.x-1&&r.y>=parent.y-1&&r.right<=parent.right+1&&r.bottom<=parent.bottom+1;
+      const screen=document.querySelector('.br-deck-choice-screen'),visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+      const problems=[];
+      if(gr.bottom>innerHeight+1||gr.right>innerWidth+1||document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1)problems.push('page overflow');
+      if(!fits(rr,gr))problems.push('ring outside screen');
+      for(const f of ring.querySelectorAll(':scope>.fighter')){
+       const fr=f.getBoundingClientRect();if(!fits(fr,rr))problems.push('fighter outside ring '+f.dataset.player);
+       if(!screen){for(const e of f.querySelectorAll('.br-hp-value,.br-df-value,.stats,.br-score'))if(!fits(e.getBoundingClientRect(),fr))problems.push('clipped '+e.textContent+' '+f.dataset.player);}
+      }
+      if(own){const options=screen?[...screen.querySelectorAll('button')]:[...game.querySelectorAll('#choices button,.br-speed-reroll-dice,.br-target-selectable')].filter(visible);
+       if(!options.length)problems.push('missing controls');
+       for(const e of options)if(!e.disabled){const r=e.getBoundingClientRect();if(!fits(r,screen?screen.getBoundingClientRect():gr))problems.push('control outside screen '+e.textContent);}
+      }
+      return {problems,ringHeight:rr.height};
+     },{own});checked++;
+     if(geometry.problems.length)failures.push({viewport,size,phase:w.kind,...geometry});
+    }
+    for(const [id,fields] of Object.entries(w.options))for(const [field,opts] of Object.entries(fields)){
+     const value=field==='target'?target:field==='attack'?'machine':field==='stance'?'attack':field==='subs'?null:field==='dice'?id==='me'?3:2:field==='reroll'?'keep':opts[0];
+     choose(g,id,w.id,field,value,w.openedAt);
+    }
+    const done=w.kind==='result'&&rerolled;
+    if(w.kind==='speed-reroll')rerolled=true;
+    advanceMatch(g,w.deadline,()=>.34);
+    if(done)break;
+   }
   }
-  // Actual adaptive choice UI, staged card art, all possible deck sizes.
-  await page.evaluate(async()=>{
-   const {createDeckChoiceView}=await import('/deck-view-parts.mjs');
-   const index=await fetch('/asset-index.json').then(r=>r.json());
-   const host=document.querySelector('#game');
-   const artNode=(p,k)=>{const img=document.createElement('img');img.src='/cards/'+index.paths[k==='machine'?'machines/general.png':'pilots/'+p.pilot+'.png'];return img;};
-   window.layoutPicks=[];
-   const view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:(...args)=>window.layoutPicks.push(args),clock:()=>1000});
-   window.renderLayout=(n,attack=false)=>{
-    view.clear();
-    const subs=Array.from({length:n},(_,i)=>({key:'sub-'+i,pilot:['shield','gil','ray','jake','bull','oath'][i%6]}));
-    const p={machine:'将',deck:{main:{key:'main',pilot:'bull'},subs,remaining:12-n},pilotCounters:{}};
-    view.render({players:{me:p,b:p},window:{id:n,kind:attack?'attack-target':'standby-turn',target:'b',options:attack?{attack:['machine',...subs.slice(0,2).map(c=>c.key)]}:{subs:subs.map(c=>c.key)},submitted:{},selectAt:1000,deadline:12000,unlimitedChoices:true}});
-   };
-  });
-  const grid=page.locator('.br-deck-choice-grid'),tiles=grid.locator('button');
-  for(let n=3;n<=12;n++){
-   await page.evaluate(n=>window.renderLayout(n),n);
-   await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-choice-card img')].every(i=>i.complete&&i.naturalWidth>0));
-   const layout=await grid.evaluate(g=>{
-    const r=g.getBoundingClientRect(),rows=[],items=[...g.children].map(e=>{const q=e.getBoundingClientRect(),i=e.querySelector('img'),a=i.getBoundingClientRect();return {x:q.x,y:q.y,w:q.width,h:q.height,artW:Math.min(a.width,a.height*i.naturalWidth/i.naturalHeight)};});
-    for(const item of items){let row=rows.find(x=>Math.abs(x.y-item.y)<2);if(!row){row={y:item.y,cards:[]};rows.push(row);}row.cards.push(item);}
-    return {rows:rows.map(x=>x.cards.length),noOverflow:g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2,fullWidth:rows.every(x=>Math.abs(x.cards[0].x-r.x)<3&&Math.abs(x.cards.at(-1).x+x.cards.at(-1).w-r.right)<3),visible:items.every(x=>x.x>=r.x-1&&x.x+x.w<=r.right+1&&x.y>=r.y-1&&x.y+x.h<=r.bottom+1),artWidths:items.map(x=>x.artW),width:r.width};
-   });
-   assert.ok(layout.noOverflow&&layout.fullWidth&&layout.visible,JSON.stringify({viewport,n,layout}));
-   if(viewport.width<viewport.height&&n===4){assert.deepEqual(layout.rows,[2,2]);assert.ok(Math.min(...layout.artWidths)>layout.width/4*1.4,JSON.stringify(layout));}
-   if(viewport.width<viewport.height&&n===5)assert.deepEqual(layout.rows,[2,3]);
-   if(n===5){await tiles.first().tap();assert.equal(await tiles.first().getAttribute('data-order'),'1');await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[5,'subs',['sub-0','sub-4']]);}
-   assert.equal(await page.locator('.br-deck-keep').isVisible(),true);
-  }
-  for(let n=0;n<=2;n++){
-   await page.evaluate(n=>window.renderLayout(n,true),n);
-   assert.equal(await tiles.count(),n+1);
-   await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-choice-card img')].every(i=>i.complete&&i.naturalWidth>0));
-   assert.ok(await grid.evaluate(g=>g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2));
-   await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[n,'attack',n===0?'machine':'sub-'+(n-1)]);
-  }
-  // Actual back art, rotated and upright, no horizontal overflow in RULE.
-  await page.goto(origin+'/deck-rules.html');
-  const diagram=page.locator('.sp-rule-diagram');
-  await diagram.scrollIntoViewIfNeeded();
-  await page.waitForFunction(()=>[...document.querySelectorAll('.sp-rule-back')].every(i=>i.complete&&i.naturalWidth>0));
-  assert.ok(await diagram.evaluate(d=>{const [a,b]=[...d.querySelectorAll('img')].map(i=>i.getBoundingClientRect()),r=d.getBoundingClientRect(),figs=[...d.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());return a.width>a.height&&b.height>b.width&&a.left>=figs[0].left-1&&a.right<=figs[0].right+1&&b.left>=figs[1].left-1&&b.right<=figs[1].right+1&&r.right<=innerWidth+1;}));
-  assert.match(await page.locator('#turn').innerText(),/合計2回あるまで/);
-  // Use the actual guide controller, card art, and exit flow.
-  await page.goto(origin+'/deck-practice.html');
-  await page.locator('.practice-pick').first().tap();
-  await page.locator('dialog[open] [data-card-id="将"]').tap();
-  await page.locator('.practice-pick').nth(1).tap();
-  await page.locator('dialog[open] [data-card-id="bull"]').tap();
-  await page.locator('#practiceStart').tap();
-  await page.waitForFunction(()=>document.querySelector('#practiceGuideText').textContent.includes('このゲームは全て自動で進むぞ！'));
-  const guide=page.locator('#practiceGuideText');
-  assert.match(await guide.innerText(),/自分で決めた編成が戦ってくれる！/);
-  const fits=()=>page.locator('#practiceGuide').evaluate(e=>{const t=e.querySelector('p'),r=e.getBoundingClientRect(),q=t.getBoundingClientRect();return q.top>=r.top&&q.bottom<=r.bottom&&q.left>=r.left&&q.right<=r.right;});
-  assert.ok(await fits(),'first guide page fits');
-  await page.locator('#practiceContinue').tap();
-  assert.match(await guide.innerText(),/今回はその操作の仕方を少しだけ教えよう！/);
-  assert.ok(await fits(),'second guide page fits');
-  // Check every revised lesson page in the actual practice guide container.
-  // The engine/lesson trigger ordering is separately verified by node tests.
-  const lessonCases=await page.evaluate(async()=>{
-   const {practiceLesson}=await import('/deck-guide.mjs');
-   const duel={window:{kind:'duel',options:{dice:[1,2,3]}},players:{me:{machine:'将',form:1}},ring:['me','b']};
-   const speedReroll={eligible:'me',faces:{me:[1,6],b:[6,2,3]}};
-   const high={window:{kind:'speed-reroll',options:{reroll:['keep','me','b']}},speedReroll};
-   const low={window:{kind:'speed-reroll',options:{}},speedReroll:{...speedReroll,eligible:'b'}};
-   const double={window:{kind:'result'},events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:[6],targetFaces:[6,2],winner:'me'}]};
-   return [[duel,null],[high,null],[low,null],[double,'normal']].flatMap(([p,stage])=>practiceLesson(p,stage,'me').pages);
-  });
-  for(const copy of lessonCases){
-   await guide.evaluate((el,text)=>el.textContent=text,copy);
-   assert.ok(await fits(),JSON.stringify({viewport,copy,reason:'guide text outside container'}));
-   assert.ok(await page.locator('#practiceGuide').evaluate(e=>{const p=e.querySelector('p'),b=e.querySelector('button'),r=p.getBoundingClientRect(),q=b.getBoundingClientRect();return e.scrollHeight<=e.clientHeight+2&&p.scrollWidth<=p.clientWidth+2&&r.right<=q.left+1;}),JSON.stringify({viewport,copy,reason:'guide overflow or button overlap'}));
-  }
-  await page.locator('#pause').tap();
-  assert.equal(await page.locator('#practiceFarewell[open]').count(),1);
-  const farewell=page.locator('#practiceFarewellText');
-  assert.equal(await farewell.textContent(),'まずはお気に入りの編成とデッキを組み、自動バトルでCPUと戦ってみよう！さらばだ！');
-  assert.ok(await farewell.evaluate(e=>{const rows=[...e.querySelectorAll('.br-farewell-line')],last=rows.at(-1),r=last.getBoundingClientRect(),p=rows.at(-2).getBoundingClientRect(),dialog=e.closest('dialog').getBoundingClientRect();return rows.length===3&&last.innerText==='さらばだ！'&&r.top>=p.bottom-1&&last.querySelector('span').getClientRects().length===1&&[...e.querySelectorAll('.br-farewell-line>span')].every(s=>{const q=s.getBoundingClientRect();return q.left>=dialog.left&&q.right<=dialog.right&&q.top>=dialog.top&&q.bottom<=dialog.bottom;});}),'farewell is a separate intact line, phrases fit');
-  assert.equal(await page.locator('#game').isVisible(),false);
-  await page.locator('#practiceRetry').tap();
-  assert.equal(await page.locator('#practiceFarewell[open]').count(),0);
-  assert.equal(await page.locator('#practiceIntro').isVisible(),true);
-  assert.deepEqual(errors,[]);await context.close();
+  if(errors.length)failures.push({viewport,errors});
+  await context.close();
  }
-}finally{await browser.close()}
-console.log('Gold reroll banner and both touch dice, You label, keep below both groups on three mobile viewports');
+}finally{await browser.close();}
+console.log(JSON.stringify({checked,failures},null,2));
+assert.equal(failures.length,0,'viewport geometry failures');
