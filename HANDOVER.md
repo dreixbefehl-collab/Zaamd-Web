@@ -1,3 +1,5 @@
+- 2026-12-22 【PR106一般公開承認・本番統合完了】ユーザー「OKよ！そのままつづけて！」で今回一般公開承認。候補cf7fb8e401a9c4cbb922bb57b55bd108f96cdb78 CI50949106493全工程成功、PR106 squash統合main=78566c2c6cf83c8bcb34e9f490e99bfb1a5f4514 再取得一致。配信runs=[{"id":50949551419,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50949551411,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功確認まで公開完了と言わない。小型横画面限定CSS、通常画面と機体性能変更なし。Android実機・音声未確認。追加push不要。
+
 - 2026-12-22 【PR106候補最終検査全合格】head=cf7fb8e401a9c4cbb922bb57b55bd108f96cdb78 CI50949106493 verify全工程成功を直接確認。既存単体・難易度シミュレーション・SP/カード選択/ガイド・保存/報酬ブラウザ検査と、7画面サイズ238場面の追加viewport検査成功。小型横画面限定CSS修正、機体性能変更なし。一般公開未承認・未実施、Android実機/音声未確認。PR106 draft維持。
 
 - 2026-12-22 【小型横画面修正の公開候補】ユーザー「おっけいつづけて」につき検査済みCSSのみをmainから分岐したfix/br-compact-landscapeへ移植、元のspeed-reroll-browser検査を保持しviewport-audit-browser.mjsを別ファイル追加。head=cf7fb8e401a9c4cbb922bb57b55bd108f96cdb78 draft PR106、CI=[{"id":50949106493,"status":"in_progress","conclusion":null}]。画面7種類238場面で合格した検査専用版のCSSと完全一致。新候補では既存検査も合わせて実施。通常画面/戦闘/機体性能変更なし。将SP8の強さをユーザー実感、連勝モードで試す予定。バランス調整は未依頼のため行わない。今回一般公開承認未取得、Android実機/音声未確認。
