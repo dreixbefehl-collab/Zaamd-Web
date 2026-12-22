@@ -36,6 +36,20 @@ export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
  wrap.append(slot);return wrap;
 }
 export function deckPileNode(backNode){const n=node('span',null,'br-deck-count');n.setAttribute('role','img');n.setAttribute('aria-label','山札');for(let i=2;i>=0;i--){const card=backNode();card.classList.add('br-deck-pile-card');card.dataset.layer=String(i);card.setAttribute('aria-hidden','true');card.alt='';n.append(card);}return n;}
+// Distribute choices over full-width rows; retain the original card order.
+export function choiceRows(count,landscape=false){
+ if(!Number.isInteger(count)||count<1)return [];
+ if(landscape){const rows=Math.ceil(count/6),base=Math.floor(count/rows),extra=count%rows;return Array.from({length:rows},(_,i)=>base+(i>=rows-extra?1:0));}
+ const patterns=[[],[1],[2],[1,2],[2,2],[2,3],[3,3],[2,2,3],[2,3,3],[3,3,3],[3,3,4],[3,4,4],[4,4,4]];
+ if(count<=12)return patterns[count];
+ const rows=Math.ceil(count/4),base=Math.floor(count/rows),extra=count%rows;return Array.from({length:rows},(_,i)=>base+(i>=rows-extra?1:0));
+}
+function setChoiceLayout(grid,count){
+ for(const [mode,landscape] of [['portrait',false],['landscape',true]]){
+  const rows=choiceRows(count,landscape);grid.style.setProperty('--'+mode+'-rows',String(Math.max(1,rows.length)));
+  let index=0;for(const cols of rows)for(let j=0;j<cols;j++)grid.children[index++].style.setProperty('--'+mode+'-cols',String(cols));
+ }
+}
 export function createDeckChoiceView({host,playerId,artNode,onChoose,clock=()=>Date.now()}){
  let current=null,picks=[],sent=false;
  function clear(){host.querySelector('.br-deck-choice-screen')?.remove();current=null;picks=[];sent=false;}
@@ -45,6 +59,7 @@ export function createDeckChoiceView({host,playerId,artNode,onChoose,clock=()=>D
   const available=clock()>=(w.selectAt??0)&&clock()<w.deadline;
   if(current!==m.id){clear();current=m.id;const screen=node('div',null,'br-deck-choice-screen');screen.setAttribute('role','group');screen.append(node('strong',m.kind==='attack'?'攻撃対象を選択':'STANDBY｜サブパイロットを2枚選択','br-deck-choice-heading'),node('small',m.kind==='attack'?(m.items.every(c=>c.kind==='machine')?'機体を選択':m.items.every(c=>c.kind==='pilot')?'サブパイロットを選択':'機体またはサブパイロット'):'タップした順に能力が発動する。','br-deck-choice-help'));const grid=node('div',null,'br-deck-choice-grid');const timer=node('strong','','br-deck-choice-timer');timer.setAttribute('aria-live','off');screen.append(timer,grid);
    for(const c of m.items){const btn=node('button',null,'br-deck-choice-card');btn.type='button';btn.dataset.key=c.key;btn.append(c.kind==='machine'?artNode(c.player,'machine'):artNode({pilot:c.pilot},'pilot'));if(c.kind==='machine')btn.append(node('small','機体'));if(c.count!=null)btn.append(counter(c.count));btn.onclick=()=>{if(btn.disabled||sent)return;if(m.kind==='attack'){sent=true;onChoose(m.id,'attack',c.key);}else{picks=selectStandby(picks,c.key,m.items.map(x=>x.key));for(const el of grid.children){const order=picks.indexOf(el.dataset.key);el.dataset.order=order<0?'':String(order+1);el.setAttribute('aria-pressed',String(order>=0));}if(picks.length===2){sent=true;onChoose(m.id,'subs',[...picks]);}}};grid.append(btn);}
+   setChoiceLayout(grid,m.items.length);
    if(m.kind==='subs'){const keep=node('button','そのまま','br-deck-keep');keep.type='button';keep.onclick=()=>{if(keep.disabled||sent)return;sent=true;onChoose(m.id,'subs',null);};screen.append(keep);}host.append(screen);
   }
   const screen=host.querySelector('.br-deck-choice-screen');screen.querySelector('.br-deck-choice-timer').textContent=w.unlimitedChoices?'時間制限なし':clock()<(w.selectAt??0)?'準備':Math.max(0,Math.ceil((w.deadline-clock())/1000))+'秒';for(const btn of screen.querySelectorAll('button'))btn.disabled=!available||sent;return true;
