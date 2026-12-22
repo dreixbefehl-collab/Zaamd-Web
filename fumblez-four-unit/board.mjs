@@ -21,7 +21,7 @@ export function mountBoard(root,index,assetBase){
  }
  const status=element('div','four-status',root);status.setAttribute('aria-live','polite');
  const dice=element('div','four-dice',root);
- function image(node,path){const url=new URL(path,base).href;if(node.src!==url)node.src=url;}
+ function image(node,path){const url=new URL(path,base).href;if((node.dataset.brAbilityOriginal??node.src)!==url)node.src=url;}
  const render=state=>{
   for(const row of boardModel(state,index))for(const u of row){
    const n=nodes.get(u.id);image(n.machine,u.machineImage);image(n.pilot,u.pilotImage);
