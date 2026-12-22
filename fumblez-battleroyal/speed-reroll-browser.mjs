@@ -115,7 +115,17 @@ try{
    assert.equal(await tiles.count(),n+1);
    await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-choice-card img')].every(i=>i.complete&&i.naturalWidth>0));
    assert.ok(await grid.evaluate(g=>g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2));
-   await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[n,'attack',n===0?'machine':'sub-'+(n-1)]);
+   const attackLayout=await grid.evaluate(g=>{const r=g.getBoundingClientRect(),cards=[...g.children].map(e=>{const q=e.getBoundingClientRect();return {x:q.x,y:q.y,w:q.width,h:q.height};});return {width:r.width,x:r.x,cards};});
+   const columns=viewport.width<viewport.height?4:6,expectedWidth=(attackLayout.width-(columns-1)*4)/columns;
+   for(const [i,c] of attackLayout.cards.entries()){
+    assert.ok(Math.abs(c.w-expectedWidth)<2,'attack uses original fixed columns');
+    assert.ok(Math.abs(c.y-attackLayout.cards[0].y)<2,'all attack choices share one row');
+    assert.ok(Math.abs(c.x-(attackLayout.x+i*(expectedWidth+4)))<2,'attack cards are ordered from left');
+   }
+   for(let i=0;i<=n;i++){
+    if(i>0)await page.evaluate(n=>window.renderLayout(n,true),n);
+    await tiles.nth(i).tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[n,'attack',i===0?'machine':'sub-'+(i-1)]);
+   }
   }
   // RULE uses the same menu music controller and shared preferences as the editor.
   // Serve a deterministic local PCM fixture for the selected existing music URL;
