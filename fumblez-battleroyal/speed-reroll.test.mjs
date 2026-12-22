@@ -148,3 +148,16 @@ test('Sword fires once per matching-count roll for either side of a speed reroll
   for(const g of [unequal,resolveSpeedReroll(unequal,'a','a',[3],cards),resolveSpeedReroll(unequal,'a','b',[3,4],cards)]){assert.deepEqual(hit(g,'a'),[]);assert.deepEqual(hit(g,'b'),[]);}
  }
 });
+
+test('Two active Sword cards deal 100 per roll including opponent reroll',()=>{
+ const s=combat('bull','sword');
+ s.players.b.deck.subs=[{key:'test-sword',pilot:'sword'}];
+ const first=beginStanceDuel(s,'b',[2,2],[3,3],cards,{speedReroll:true});
+ assert.equal(first.phase,'speed-reroll');
+ assert.equal(first.players.a.hp,s.players.a.hp-100);
+ for(const [target,faces] of [['a',[2,3]],['b',[3,4]]]){
+  const result=resolveSpeedReroll(first,'a',target,faces,cards);
+  assert.deepEqual(result.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot').map(e=>e.amount),[100]);
+  assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
+ }
+});
