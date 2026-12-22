@@ -52,7 +52,7 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
  const get=(k,id)=>k==='machine'?cards.machines.find(c=>c.name===id):cards.pilots.find(c=>c.id===id);
  const label=c=>c.name+(c.grade&&c.grade!=='normal'?' / '+c.grade:'');
  const summary=(k,c)=>k==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp+'\n攻撃 '+c.attack.join(' / '):pilotSummary(c);
- const status=(k,c)=>k==='pilot'&&c.chipPrice&&!owned().includes(c.id)?(preview?'CPU試用可・対人は購入が必要':'未所持・'+c.chipPrice+' CHIP'):'';
+ const status=(k,c)=>k==='pilot'&&c.chipPrice&&!owned().includes(c.id)?(preview?'限定カード':'未所持・'+c.chipPrice+' CHIP'):'';
  const art=(k,c,form=1)=>artNode(k==='machine'?{machine:c.name,form}:{pilot:c.id},k);
  function refresh(){
   for(const o of selects.pilot.options){const c=get('pilot',o.value);o.disabled=!preview&&!!c?.chipPrice&&!owned().includes(c.id);}
