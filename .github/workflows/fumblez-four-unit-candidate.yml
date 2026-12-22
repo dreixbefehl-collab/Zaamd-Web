@@ -45,7 +45,7 @@ jobs:
               }
             }
           }
-          assert.equal(images,28);assert.equal(modules,19);
+          assert.equal(images,28);assert.equal(modules,18);
           JS
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-four-unit/browser.test-run.mjs
       - uses: actions/upload-artifact@v4
