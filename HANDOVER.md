@@ -1,3 +1,5 @@
+- 2026-12-22 【PR109オース説明の個別欄移動】ユーザー実機指摘：共通ファンブルダメージ説明から「オースによるファンブルダメージの無効化は先に適用します。」を削除し、7章オース個別図解に「この無効化はファンブルダメージの処理前に適用されます。」を移動。候補c5bdd4de40d8072d569d887a28b80e15489eabe7 fix/br-rule-oath-clarity draft PR109、CI50972176247 queued。共通欄からオース名が消え、個別欄に無効化と適用順が残るブラウザ検査を追加。戦闘仕様/性能/報酬変更なし。一般公開前、今回の一般公開承認未取得、実機未確認。
+
 - 2026-12-22 【PR108一般公開完了】main=79fbaa971b7ee9ec16cb6cccdf7c390d8b831f12、候補CI50967847902成功確認済み、FRIEND50968281404 deploy/account-smoke両成功、Pages50968281298 deploy成功を直接確認。指定10箇所のRULE修正を一般公開完了。戦闘/機体性能/報酬変更なし。Android実機・全章の日本語目視は未確認。追加push不要。
 
 - 2026-12-22 【PR108一般公開承認・本番統合完了】ユーザー「OK👌(((o(*ﾟ▽ﾟ*)o)))すすめてくれ」で一般公開承認。候補73d30df3e0ae5be5dacf9f12d65a43d98a85e71b CI50967847902全工程成功、PR108 squash統合main=79fbaa971b7ee9ec16cb6cccdf7c390d8b831f12 再取得一致。配信runs=[{"id":50968281404,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50968281298,"name":"Deploy website","status":"in_progress","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功確認まで「一般公開前」と報告する。指定10箇所のRULE修正のみ、戦闘仕様変更なし。Android実機・全章の日本語目視未確認。追加push不要。
