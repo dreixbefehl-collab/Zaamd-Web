@@ -6,6 +6,7 @@ import {battle,createTeam} from './combat.mjs';
 import {candidateFrames} from './playback-adapter.mjs';
 import {initialView,applyView} from './view-state.mjs';
 import {createLocalStreak} from './streak.mjs';
+import {mountReference,guideIntro,guideLesson} from './reference.mjs';
 import {mountBoard} from './board.mjs';
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
 const key='zaamd-web.four-unit.candidate.team.v1',assetBase='../fumblez-battleroyal/cards/';
@@ -29,7 +30,22 @@ const subtitle=header.querySelector('small');let mode='single',finished=false;
 function syncRecord(){const s=streak.state();record.textContent='自己最高 '+s.best+' 連勝（試遊記録）';subtitle.textContent=mode==='streak'?'連勝モード・'+s.current+'連勝':'4機編成・開発用試作';}
 syncRecord();
 function save(){try{localStorage.setItem(key,JSON.stringify(team));}catch{}}
-function art(kind,id){const img=node('img');img.src=assetBase+cardAssetPath(index,kind,id);img.alt=(kind==='machine'?machineCatalog:pilotCatalog)[id].name;return img;}
+function art(kind,id,form=1){const img=node('img');img.src=assetBase+cardAssetPath(index,kind,id,form);img.alt=(kind==='machine'?machineCatalog:pilotCatalog)[id].name;return img;}
+const nav=node('div');nav.className='controls';$('editor').querySelector('h2').after(nav);
+const refDialog=node('dialog'),refBody=node('div'),refClose=node('button','閉じる');
+refDialog.id='reference';refBody.id='reference-content';refClose.onclick=()=>refDialog.close();refDialog.append(refClose,refBody);document.querySelector('main').append(refDialog);
+let showReference;
+for(const [label,key] of [['RULE','rules'],['CARD LIST','cards']]){const b=node('button',label);b.id='open-'+key;b.disabled=true;b.onclick=()=>{showReference(key);refDialog.showModal();};nav.append(b);}
+const guideButton=node('button','初心者ガイド');guideButton.id='open-guide';guideButton.disabled=true;nav.append(guideButton);
+const guideDialog=node('dialog'),guideTitle=node('h2'),guideCopy=node('p'),guideNext=node('button','つづける'),guideSkip=node('button','説明を終了');
+guideDialog.id='battle-guide';guideDialog.append(guideTitle,guideCopy,guideNext,guideSkip);document.querySelector('main').append(guideDialog);
+let guideSeen=new Set(),guideEnabled=false;
+function guideNote(title,body,final=false){return new Promise(resolve=>{
+ guideTitle.textContent=title;guideCopy.textContent=body;guideNext.textContent=final?'編成へ戻る':'つづける';guideSkip.hidden=final;
+ const close=skip=>{guideDialog.close();if(skip)guideEnabled=false;resolve();};
+ guideNext.onclick=()=>close(false);guideSkip.onclick=()=>close(true);guideDialog.oncancel=e=>{e.preventDefault();close(!final);};guideDialog.showModal();
+});}
+guideButton.onclick=async()=>{mode='guide';guideSeen=new Set();guideEnabled=true;await guideNote(...guideIntro);runBattle();};
 function randomTeam(){const m=Object.keys(machineCatalog),p=Object.keys(pilotCatalog),out=[];while(out.length<4){const slot={machine:m[Math.floor(Math.random()*m.length)],pilot:p[Math.floor(Math.random()*p.length)]};if(out.some(s=>s.pilot.replace(/-master$/,'')===slot.pilot.replace(/-master$/,'')))continue;const cap=['knight','emperor','king','guard','soldier'].includes(slot.machine)?3:1;if(out.filter(s=>s.machine===slot.machine).length>=cap)continue;out.push(slot);}return out;}
 function validate(){try{createTeam(team,'white');$('error').textContent='';$('start').disabled=false;startStreak.disabled=false;return true;}catch(e){$('error').textContent=e.message==='card_limit'?'同じカードの編成上限を確認しよう。':'ダイス・変形配分は合計10にしよう。';$('start').disabled=true;startStreak.disabled=true;return false;}}
 function picker(i,kind){const cards=kind==='machine'?machineCatalog:pilotCatalog;$('picker-title').textContent=kind==='machine'?'機体を選択':'パイロットを選択';$('choices').replaceChildren();for(const [id,c] of Object.entries(cards)){const b=node('button');b.type='button';b.dataset.card=id;b.append(art(kind,id),node('span',c.name));b.onclick=()=>{team[i][kind]=id;$('picker').close();save();editor();};$('choices').append(b);}$('picker').showModal();}
@@ -37,15 +53,17 @@ function weights(s,prop,caption,parent,j=null){const line=node('label');line.app
 function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));b.onclick=()=>picker(i,kind);row.append(b);}const a=node('div');a.className='allocation';a.append(node('strong','POSITION '+(i+1)),node('span','1・2・3個の配分'));if(s.machine==='knight'){weights(s,'forms','変形',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j],a,j);}else weights(s,'dice','ダイス',a);row.append(a);$('team').append(row);});validate();}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fxWait(ms,run){let left=ms;while(left>0&&run===token){if(paused){await sleep(30);continue;}const tick=Math.min(left,30);await sleep(tick);if(!paused)left-=tick;}}
-async function play(){if(mode==='single'&&!validate())return;save();const match=mode==='streak'?streak.next():null;const run=++token;paused=false;finished=false;$('pause').hidden=false;$('pause').disabled=false;$('pause').textContent='一時停止';$('back').textContent='編成へ戻る';syncRecord();$('editor').hidden=true;$('battle').hidden=false;music.setScene('battle');const result=[...battle(match?.team??team,randomTeam())];let state=initialView(result[0]),fxTail=0,previous=null;render.clearFx();$('board').dataset.paused='false';render(state);for(const frame of candidateFrames(result[0],result.slice(1,-1),result.at(-1),{version:1,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches})){while(paused&&run===token)await sleep(50);if(run!==token)return;state=applyView(state,frame);render(state);soundFrame(frame,previous,state);previous=frame;const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+async function play(){if(mode==='single'&&!validate())return;save();const match=mode==='streak'?streak.next():null;const run=++token;paused=false;finished=false;$('pause').hidden=false;$('pause').disabled=false;$('pause').textContent='一時停止';$('back').textContent='編成へ戻る';syncRecord();$('editor').hidden=true;$('battle').hidden=false;music.setScene('battle');const result=[...battle(mode==='guide'?defaults:match?.team??team,randomTeam())];let state=initialView(result[0]),fxTail=0,previous=null;render.clearFx();$('board').dataset.paused='false';render(state);for(const frame of candidateFrames(result[0],result.slice(1,-1),result.at(-1),{version:1,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches})){while(paused&&run===token)await sleep(50);if(run!==token)return;state=applyView(state,frame);render(state);soundFrame(frame,previous,state);previous=frame;
+ if(mode==='guide'&&guideEnabled&&frame.kind!=='finish'){const lesson=guideLesson(frame,guideSeen);if(lesson){guideSeen.add(lesson[0]);battleSe.stop();await guideNote(lesson[1],lesson[2]);if(run!==token)return;}}const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(motion&&frame.event?.type==='attack'){const a=frame.event,visual=attackPresentation(a,state.units[a.from]);if(visual){await fxWait(visual.hit?visual.contact:visual.duration,run);fxTail=visual.hit?visual.duration-visual.contact:0;continue;}}
  if(fxTail&&frame.event?.type==='damage'){await fxWait(fxTail,run);fxTail=0;render.clearFx();}
  if(frame.duration)await fxWait(frame.duration/speed,run);}
  if(run!==token)return;finished=true;const winner=result.at(-1).winner;
  if(match)streak.finish(match.id,winner);syncRecord();
+ if(mode==='guide'){if(guideEnabled){const lesson=guideLesson({kind:'finish'},guideSeen);await guideNote(lesson[1],lesson[2],true);}if(run===token)returnToEditor();return;}
  $('pause').textContent='続ける';$('pause').disabled=!(match&&winner==='white');$('pause').hidden=$('pause').disabled;$('back').textContent='終了';
 }
 function returnToEditor(){token++;paused=false;finished=false;streak.end();mode='single';battleSe.stop();music.setScene('menu');render?.clearFx();$('board').dataset.paused='false';$('battle').hidden=true;$('editor').hidden=false;syncRecord();}
 const runBattle=()=>play().catch(e=>{returnToEditor();$('error').textContent='試作エラー：'+e.message;});
 $('start').onclick=()=>{mode='single';runBattle();};startStreak.onclick=()=>{if(!validate())return;streak.start(team);mode='streak';runBattle();};$('random').onclick=()=>{team=randomTeam();save();editor();};$('close').onclick=()=>$('picker').close();$('back').onclick=returnToEditor;$('pause').onclick=()=>{if(finished){if(mode==='streak'&&streak.state().active)runBattle();return;}paused=!paused;if(paused)battleSe.stop();$('board').dataset.paused=String(paused);$('pause').textContent=paused?'再開':'一時停止';};$('speed').onclick=()=>{speed=speed===2?4:speed===4?1:2;$('speed').textContent=speed+'倍速';};
-try{const response=await fetch('../fumblez-battleroyal/asset-index.json');if(!response.ok)throw Error('card assets');index=await response.json();render=mountBoard($('board'),index,assetBase);editor();}catch(e){$('error').textContent='カードの読み込みに失敗した。';}
+try{const response=await fetch('../fumblez-battleroyal/asset-index.json');if(!response.ok)throw Error('card assets');index=await response.json();render=mountBoard($('board'),index,assetBase);showReference=mountReference(refBody,art);for(const b of nav.querySelectorAll('button'))b.disabled=false;editor();}catch(e){$('error').textContent='カードの読み込みに失敗した。';}
