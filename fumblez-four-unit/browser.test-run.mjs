@@ -20,6 +20,12 @@ try{
   await page.goto(origin+'/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
+  const weights=()=>page.locator('.allocation label').evaluateAll(labels=>labels.map(label=>[...label.querySelectorAll('input')].map(i=>({value:Number(i.value),max:Number(i.max)}))));
+  assert.ok((await weights()).every(a=>a.length===3&&a.reduce((sum,x)=>sum+x.value,0)===9&&a.every(x=>x.max===9)));
+  await page.evaluate(()=>{const key='zaamd-web.four-unit.candidate.team.v1';localStorage.setItem(key,JSON.stringify([{machine:'knight',pilot:'bull-master',forms:[4,2,4],formDice:[[0,0,10],[10,0,0],[0,10,0]]},{machine:'soldier',pilot:'inma',dice:[3,4,3]},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}]));});
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  assert.ok((await weights()).every(a=>a.reduce((sum,x)=>sum+x.value,0)===9));
+  assert.deepEqual((await weights()).slice(0,4).map(a=>a.map(x=>x.value)),[[3,2,4],[0,0,9],[9,0,0],[0,9,0]]);
   const marks=async (host,on)=>{await page.locator(host+' [data-br-marks-choice="'+(on?'on':'off')+'"]').tap();await page.waitForFunction(value=>document.documentElement.dataset.brAbilityMarks===value,on?'on':'off');};
   const markImages=async (selector,count,on)=>page.waitForFunction(({selector,count,on})=>{const imgs=[...document.querySelectorAll(selector)];return imgs.length===count&&imgs.every(i=>i.complete&&i.naturalWidth&&(on?!!i.dataset.brAbilityOriginal&&i.src.startsWith('data:image/'):!i.dataset.brAbilityOriginal&&!i.src.startsWith('data:image/')));},{selector,count,on});
   await markImages('.editor-slot [data-kind="pilot"] img',4,true);
