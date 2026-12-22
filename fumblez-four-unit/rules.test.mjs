@@ -89,3 +89,13 @@ test('board uses current asset index and printed values for all eight slots',()=
  assert.equal(rows.flat().length,8);assert.equal(rows[1][0].sp,3);assert.equal(rows[1][0].active,true);
  assert.equal(rows[1][0].pilotImage,'pilots/bull-master.jpg');
 });
+
+import {attackPresentation} from './attack-fx.mjs';
+import {attackStyle} from '../fumblez-battleroyal/layout.mjs';
+import {machineNames} from './card-catalog.mjs';
+test('four-unit attack visual matches BR for every current machine/form/count, including defender wins and rebound',()=>{
+ for(const [machine,name] of Object.entries(machineNames))for(const form of machine==='knight'?[1,2,3]:[1])for(const diceCount of [1,2,3]){
+  const event={type:'attack',from:'black:2',to:'white:0',diceCount,attack:100,df:150};const v=attackPresentation(event,{machine,form});assert.equal(v.style,attackStyle(name,form,diceCount));assert.equal(v.source,'black:2');assert.equal(v.rebound,true);assert.ok(v.duration>=v.contact);
+ }
+ assert.equal(attackPresentation({type:'miss'},{machine:'knight',form:1}),null);
+});

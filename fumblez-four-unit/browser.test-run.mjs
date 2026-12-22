@@ -39,6 +39,10 @@ try{
   assert.ok(layout.white.every((w,i)=>Math.abs(w.y-layout.black[i].y)<2&&w.x>layout.black[i].x),JSON.stringify(layout));
   assert.ok(layout.height<=layout.screen+2,JSON.stringify(layout));
   await page.screenshot({path:'/tmp/four-screens/battle-'+viewport.width+'.png'});
+  // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
+  assert.deepEqual(fx,{style:'beam-blue-heavy',ray:true,waves:true,animation:'br-finisher-fire',cleared:true});
   await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
   assert.deepEqual(errors,[]);
   await context.close();

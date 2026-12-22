@@ -2,3 +2,66 @@
 /* The battle stays in one viewport; display preferences remain in the editor. */
 body:has(#battle:not([hidden])) #marks{display:none}
 body:has(#battle:not([hidden])) header{padding:0}
+
+/* BattleRoyal attack CSS, scoped to the four-unit board. */
+#board{position:relative;isolation:isolate}
+/* Original Fumblez attack motion, adapted to the fixed BattleRoyal seats. */
+#board .four-unit.br-attack-lunge{z-index:5;overflow:visible}
+#board .four-unit.br-attack-lunge .four-machine{animation:br-card-lunge .65s cubic-bezier(.2,.7,.3,1) both;z-index:5;filter:drop-shadow(0 0 8px #74f0a0)}
+@keyframes br-card-lunge{0%{translate:0 0;scale:1}20%{translate:calc(var(--lunge-x) * -.22) calc(var(--lunge-y) * -.22);scale:1.015}49%{translate:var(--lunge-x) var(--lunge-y);scale:1.09}72%,100%{translate:0 0;scale:1}}
+#board .four-unit.br-attack-impact.impact-hit .four-machine{animation:br-impact-shake .48s .25s ease-out both}
+@keyframes br-impact-shake{0%,100%{translate:0 0}25%{translate:4px 0;filter:brightness(1.6)}50%{translate:-4px 0}75%{translate:2px 0}}
+@media(prefers-reduced-motion:reduce){#board .four-unit.br-attack-lunge .four-machine,#board .four-unit.br-attack-impact.impact-hit .four-machine{animation:none}}
+
+/* Machine-specific effects, composited above the stable board. */
+#board .br-attack-fx{position:absolute;inset:0;z-index:12;pointer-events:none;overflow:visible;--beam-color:#f3f3ff;--beam-glow:#afcfff}
+#board .br-attack-fx[data-color=blue]{--beam-color:#a8ecff;--beam-glow:#168cff}
+#board .br-attack-fx[data-color=green]{--beam-color:#d3ffba;--beam-glow:#2bff65}
+#board .br-attack-fx[data-color=red]{--beam-color:#ffd1c9;--beam-glow:#ff293e}
+#board .br-attack-fx[data-color=black]{--beam-color:#07030c;--beam-glow:#c2a1ff}
+#board .br-attack-fx[data-color=gold]{--beam-color:#fff1bc;--beam-glow:#ffc64b}
+#board .br-attack-fx>span,#board .br-ram-card{position:absolute}
+#board .br-ram-card{object-fit:contain;filter:drop-shadow(0 0 9px #ffcfa7);animation:br-ram-flight .88s var(--fx-elapsed) cubic-bezier(.25,.8,.3,1) both}
+#board .br-ram-source .four-machine{animation:br-ram-hide .88s ease both}
+@keyframes br-ram-flight{0%{transform:none;opacity:1}15%{transform:translate(calc(var(--fx-travel-x)*-.055),calc(var(--fx-travel-y)*-.055)) scale(.97)}53%{transform:translate(var(--fx-travel-x),var(--fx-travel-y)) scale(1.10);opacity:1}65%{transform:translate(calc(var(--fx-travel-x)*.89),calc(var(--fx-travel-y)*.89))}99%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes br-ram-hide{0%,98%{opacity:0}100%{opacity:1}}
+#board .br-beam-charge{width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,var(--beam-color) 0 20%,var(--beam-glow) 38%,transparent 72%);box-shadow:0 0 13px var(--beam-glow);animation:br-charge .40s var(--fx-elapsed) both}
+#board .br-heavy-beam .br-beam-charge{width:64px;height:64px;animation:br-charge .58s var(--fx-elapsed) both}
+@keyframes br-charge{0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}35%{opacity:1;transform:translate(-50%,-50%) scale(.6)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+#board .br-beam-track{width:var(--fx-length);height:8px;transform:translateY(-50%) rotate(var(--fx-angle));transform-origin:left center}
+#board .br-beam-ray{display:block;width:100%;height:100%;border-radius:100% 20% 20% 100%;background:var(--beam-color);box-shadow:0 0 5px 2px var(--beam-glow),0 0 14px var(--beam-glow);transform-origin:left center;animation:br-beam-travel .60s calc(var(--fx-elapsed) + 130ms) ease-out both}
+#board .br-heavy-beam .br-beam-track{height:clamp(19px,7vw,38px)}
+#board .br-heavy-beam .br-beam-ray{border:2px solid var(--beam-glow);box-shadow:0 0 12px 4px var(--beam-glow),0 0 25px var(--beam-glow);animation:br-heavy-travel 1.10s calc(var(--fx-elapsed) + 490ms) linear both}
+@keyframes br-beam-travel{0%{transform:scaleX(0) scaleY(.3);opacity:0}36%{transform:scaleX(1) scaleY(1);opacity:1}70%{opacity:1;transform:scaleX(1) scaleY(.9)}100%{transform:scaleX(1) scaleY(.12);opacity:0}}
+@keyframes br-heavy-travel{0%{transform:scaleX(0) scaleY(.55);opacity:0}6%{opacity:1}46%{transform:scaleX(1) scaleY(1);opacity:1}73%{transform:scaleX(1) scaleY(1);opacity:1}100%{transform:scaleX(1) scaleY(.15);opacity:0}}
+#board .br-slash-marks{width:0;height:0}
+#board .br-slash-marks i{position:absolute;width:clamp(45px,15vw,82px);height:5px;left:0;top:0;background:linear-gradient(90deg,transparent,#ffac88,#fff,transparent);box-shadow:0 0 8px #ff8149;transform:translate(-50%,-50%) rotate(var(--slash-angle));animation:br-slash .48s calc(var(--fx-elapsed) + var(--slash-delay)) both}
+@keyframes br-slash{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--slash-angle)) scaleX(.02)}28%{opacity:1;transform:translate(-50%,-50%) rotate(var(--slash-angle)) scaleX(1.2)}70%{opacity:1}100%{opacity:0}}
+#board .br-projectile{width:14px;height:4px;border-radius:100%;background:#fff7dc;box-shadow:0 0 8px #ffbf56;transform:translate(-50%,-50%) rotate(var(--fx-angle));animation:br-projectile-flight .28s calc(var(--fx-elapsed) + var(--pellet-delay)) linear both}
+@keyframes br-projectile-flight{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle))}10%{opacity:1}88%{opacity:1;transform:translate(calc(var(--px) - 50%),calc(var(--py) - 50%)) rotate(var(--fx-angle))}100%{opacity:0;transform:translate(calc(var(--px) - 50%),calc(var(--py) - 50%)) rotate(var(--fx-angle))}}
+#board .br-card-hole{width:8px;height:8px;border:1px solid #ffc38a;border-radius:50%;background:#100d0d;box-shadow:0 0 4px #f79542;transform:translate(-50%,-50%);animation:br-hole .65s calc(var(--fx-elapsed) + 280ms + var(--pellet-delay)) both}
+@keyframes br-hole{0%{opacity:0;scale:0}15%{opacity:1;scale:1.3}75%{opacity:1;scale:1}100%{opacity:0}}
+#board .br-fx-impact{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff1a5 14%,#ff8c42 25%,transparent 68%);transform:translate(-50%,-50%);animation:br-contact .35s calc(var(--fx-elapsed) + var(--fx-contact)) both}
+@keyframes br-contact{0%{opacity:0;scale:.3}20%{opacity:1;scale:1.3}100%{opacity:0;scale:2}}
+#board .four-unit.br-attack-impact.impact-hit .four-machine{animation:br-impact-shake .48s var(--fx-hit,250ms) ease-out both}
+#board .four-unit.br-attack-impact .br-hp-changes{animation:br-show-hp .12s var(--fx-hit,250ms) both}
+@keyframes br-show-hp{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#board .br-attack-fx{display:none}#board .br-ram-source .four-machine,#board .four-unit.br-attack-impact .br-hp-changes{animation:none}}
+
+#board .four-unit.br-attack-lunge .four-machine,#board .br-ram-source .four-machine{animation-delay:var(--fx-elapsed,0ms)}
+#board .br-heavy-beam .br-beam-charge{width:70px;height:70px;animation:br-charge .83s var(--fx-elapsed) both}
+#board .br-heavy-beam .br-beam-track{height:clamp(24px,8vw,44px)}
+#board .br-heavy-beam .br-beam-ray{position:relative;overflow:visible;border:0;border-radius:999px;background:var(--beam-glow);box-shadow:0 0 14px 7px var(--beam-glow),0 0 28px 8px var(--beam-glow);animation:br-finisher-fire 1.47s calc(var(--fx-elapsed) + 830ms) ease-out both}
+#board .br-heavy-beam .br-beam-ray::before{content:'';position:absolute;inset:29% 0;border-radius:999px;background:#fff;box-shadow:0 0 9px 3px #fff8}
+#board .br-beam-waves{position:absolute;inset:-28% 0;width:100%;height:156%;overflow:visible;filter:drop-shadow(0 0 4px var(--beam-glow))}
+#board .br-beam-waves path{animation:br-wave .21s var(--wave-delay) ease-in-out infinite alternate;transform-origin:center}
+#board .br-beam-muzzle{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#fff 0 24%,var(--beam-glow) 38%,transparent 74%);animation:br-finisher-burst 1.47s calc(var(--fx-elapsed) + 830ms) both;transform:translate(-50%,-50%)}
+#board .br-beam-impact-ring{width:65px;height:65px;border-radius:50%;border:4px solid white;box-shadow:0 0 16px var(--beam-glow),inset 0 0 15px var(--beam-glow);animation:br-finisher-ring 1.30s calc(var(--fx-elapsed) + 1000ms) both;transform:translate(-50%,-50%)}
+#board .br-beam-screen-flash{width:100%;height:100%;background:white;transform:translate(-50%,-50%);animation:br-finisher-flash .14s calc(var(--fx-elapsed) + 830ms) both}
+#board .br-heavy-beam .br-fx-impact{width:55px;height:55px;background:radial-gradient(circle,white 0 20%,var(--beam-glow) 40%,transparent 70%)}
+@keyframes br-finisher-fire{0%{opacity:0;transform:scaleX(0) scaleY(.65)}12%{opacity:1;transform:scaleX(1) scaleY(1)}28%,54%,72%{opacity:1;transform:scaleX(1) scaleY(.9)}40%,65%,82%{opacity:1;transform:scaleX(1) scaleY(1.05)}100%{opacity:0;transform:scaleX(1) scaleY(.18)}}
+@keyframes br-wave{from{transform:scaleY(.68);opacity:.65}to{transform:scaleY(1.2);opacity:1}}
+@keyframes br-finisher-burst{0%{opacity:0;scale:.3}12%,75%{opacity:1;scale:1}100%{opacity:0;scale:.6}}
+@keyframes br-finisher-ring{0%{opacity:0;scale:.2}12%{opacity:1;scale:.7}100%{opacity:0;scale:1.8}}
+@keyframes br-finisher-flash{0%{opacity:.32}100%{opacity:0}}
+#board .four-machine{position:relative} #board[data-paused=true] *,#board[data-paused=true] *::before{animation-play-state:paused!important}

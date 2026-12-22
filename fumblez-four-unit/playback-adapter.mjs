@@ -17,7 +17,7 @@ export function playbackMatch(start,duels,end){
     case 'damage':events.push({type:'damage',from,to:unit,amount:e.amount,hp:e.hp,kind:e.reason});break;
     case 'defeat':events.push({type:'destroy',unit});break;
     case 'heal':events.push({type:'heal',unit,source:id(e.card),amount:e.amount,hp:e.hp});break;
-    case 'attack':events.push({type:'attack',from,to,amount:e.amount,attack:e.attack,df:e.df});break;
+    case 'attack':events.push({type:'attack',from,to,amount:e.amount,attack:e.attack,df:e.df,diceCount:e.diceCount});break;
     default:events.push({...e,type:e.kind,unit,card:id(e.card)});
    }
   }

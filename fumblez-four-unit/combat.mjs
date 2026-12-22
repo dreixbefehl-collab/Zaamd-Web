@@ -77,7 +77,7 @@ export function duel(teams,a,b,rng=Math.random){
  const cards=ss(u),base=u.machine==='knight'?knightForms[u.form-1].attack[sizes[w]-1]:machineCatalog[u.machine].attack[sizes[w]-1];
  const attack=base+critical[w]+arts[w]+50*cards.filter(c=>['bull','bull-master','kul-master'].includes(c.pilot)).length+100*cards.filter(c=>c.pilot==='emperor-master'&&u.machine==='emperor'&&base===250||c.pilot==='arkin-master'&&u.machine==='king'&&base===350).length+50*cards.filter(c=>c.pilot==='inma').reduce((n,c)=>n+c.count,0);
  const df=v.df+50*ss(v).filter(c=>c.pilot==='gil').length;
- emit('attack',{from:u.id,to:v.id,attack,df,amount:Math.abs(attack-df)});
+ emit('attack',{from:u.id,to:v.id,attack,df,amount:Math.abs(attack-df),diceCount:sizes[w]});
  if(attack>df){harm(v,attack-df,u,'attack');for(const c of cards)if(c.pilot==='inma'){c.count=0;emit('counter',{card:c.id,count:0});}}
  else if(attack<df)harm(u,df-attack,null,'reflection');
  return events;
