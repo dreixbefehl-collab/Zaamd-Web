@@ -8,6 +8,7 @@ import {initialView,applyView} from './view-state.mjs';
 import {createLocalStreak} from './streak.mjs';
 import {mountReference,guideIntro,guideLesson} from './reference.mjs';
 import {mountBoard,FORM_SHOWCASE_MS} from './board.mjs';
+import {paidCards,readSharedWallet,exchangeSharedCard} from './shared-shop.mjs';
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
 const key='zaamd-web.four-unit.candidate.team.v1',assetBase='../fumblez-battleroyal/cards/';
 const defaults=[{machine:'knight',pilot:'bull-master'},{machine:'soldier',pilot:'inma'},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}];
@@ -37,6 +38,29 @@ const refDialog=node('dialog'),refBody=node('div'),refClose=node('button','閉�
 refDialog.id='reference';refBody.id='reference-content';refClose.onclick=()=>refDialog.close();refDialog.append(refClose,refBody);document.querySelector('main').append(refDialog);
 function addMarkControls(host){const group=$('marks').cloneNode(true);group.removeAttribute('id');group.className='controls four-dialog-marks';host.prepend(group);}
 addMarkControls($('picker'));addMarkControls(refDialog);
+// Preview CPU battles remain free to try. The shared account shop alone owns
+// purchase receipts; neither local trial records nor the editor grant ownership.
+const shopButton=node('button','SHOP');shopButton.id='open-shop';shopButton.disabled=true;nav.append(shopButton);
+const shopDialog=node('dialog'),shopBalance=node('p'),shopCards=node('div'),shopStatus=node('p'),shopClose=node('button','閉じる');
+shopDialog.id='shared-shop';shopCards.className='shared-shop-cards';shopStatus.setAttribute('role','status');
+shopDialog.append(shopClose,node('h2','共通SHOP'),node('p','購入したカードはファンブルズとBattleRoyalで共通。試遊CPU戦では未購入カードも試せる。'),shopBalance,shopStatus,shopCards);
+document.querySelector('main').append(shopDialog);addMarkControls(shopDialog);
+let wallet=null,shopBusy=false;
+shopClose.onclick=()=>shopDialog.close();
+function paintShop(){
+ shopBalance.textContent=wallet?wallet.chips+' CHIP':'残高確認中';
+ shopCards.replaceChildren();
+ for(const id of paidCards){const c=pilotCatalog[id],owned=wallet?.owned.includes(id),entry=node('div'),b=node('button',owned?'購入済み':c.chipPrice+' CHIPで購入');
+ entry.className='shared-shop-card';b.dataset.purchase=id;b.disabled=shopBusy||!wallet||owned||wallet.chips<c.chipPrice;
+ entry.append(art('pilot',id),node('span',c.name+' ／ '+c.grade),b);shopCards.append(entry);
+ b.onclick=async()=>{if(shopBusy||!wallet||wallet.owned.includes(id)||!confirm(c.name+'（'+c.grade+'）を50 CHIPで購入する？ 両モード共通で使える。'))return;
+ shopBusy=true;paintShop();try{wallet=await exchangeSharedCard(id);shopStatus.textContent='購入済み。両モードで利用できる。';}catch{shopStatus.textContent='購入結果を確認できなかった。残高と購入済みカードを再確認しよう。';wallet=null;try{wallet=await readSharedWallet();}catch{}}finally{shopBusy=false;paintShop();}
+ };
+ }
+}
+async function refreshShop(){if(shopBusy)return;shopBusy=true;wallet=null;shopStatus.textContent='';paintShop();try{wallet=await readSharedWallet();}catch{shopStatus.textContent='購入記録を取得できなかった。ログイン状態を確認しよう。';}finally{shopBusy=false;paintShop();}}
+shopButton.onclick=()=>{shopDialog.showModal();refreshShop();};
+window.addEventListener('focus',()=>{if(shopDialog.open)refreshShop();});
 let showReference;
 for(const [label,key] of [['RULE','rules'],['CARD LIST','cards']]){const b=node('button',label);b.id='open-'+key;b.disabled=true;b.onclick=()=>{showReference(key);refDialog.showModal();};nav.append(b);}
 const guideButton=node('button','初心者ガイド');guideButton.id='open-guide';guideButton.disabled=true;nav.append(guideButton);
