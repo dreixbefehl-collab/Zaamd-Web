@@ -37,7 +37,7 @@ try{
     ctx.clearRect(0,0,w,h);ctx.drawImage(marked,0,0);const b=ctx.getImageData(0,0,w,h).data;
     // Count differences outside the bottom-right mark band; allow rounding of translucent pixels.
     let outside=0,inside=0;const count=PILOT_MARKS[marked.dataset.brAbilityPilot].length;
-    const size=w*(count===3?.25:.32),margin=w*.035,left=w-margin-count*size-(count-1)*w*.015,top=h-margin-size;
+    const size=w*(.32),margin=w*.035,left=w-margin-count*size-(count-1)*w*.015,top=h-margin-size;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.max(...[0,1,2,3].map(k=>Math.abs(a[i+k]-b[i+k])))<=3)continue;if(x<left-2||x>w-margin+2||y<top-2||y>h-margin+2)outside++;else inside++;}
     return {id:marked.dataset.brAbilityPilot,inside,outside,dimensions:marked.naturalWidth===w&&marked.naturalHeight===h};
    }));
