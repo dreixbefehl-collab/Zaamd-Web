@@ -78,3 +78,14 @@ test('candidate display uses current printed stats and authoritative HP',()=>{
  v=applyView(v,{kind:'event',event:{type:'counter',card:'white:1',count:5}});
  assert.equal(v.units['white:1'].count,5);
 });
+
+
+import {boardModel} from './board.mjs';
+test('board uses current asset index and printed values for all eight slots',()=>{
+ const start=[...battle(sample,sample,()=>0.4,{maxRounds:1})][0];
+ const units=Object.fromEntries(Object.values(start.teams).flat().map(u=>[u.side+':'+u.slot,u]));
+ const paths={};for(const u of Object.values(units))for(const kind of ['machine','pilot']){const k=cardAssetKey(kind,u[kind]);paths[k]=k;}
+ const rows=boardModel({units,duel:['white:0','black:0']},{paths});
+ assert.equal(rows.flat().length,8);assert.equal(rows[1][0].sp,3);assert.equal(rows[1][0].active,true);
+ assert.equal(rows[1][0].pilotImage,'pilots/bull-master.jpg');
+});
