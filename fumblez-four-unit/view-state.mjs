@@ -6,11 +6,12 @@ export function initialView(start){
 }
 export function applyView(state,frame){
  if(frame.kind==='intro')return {...state,phase:'intro',label:frame.label};
- if(frame.kind==='dice')return {...state,phase:'roll',dice:frame};
- if(frame.kind==='finish')return {...state,phase:'finish',winner:frame.winner,unresolved:frame.unresolved};
+ if(frame.kind==='dice')return {...state,phase:'roll',label:frame.additional?'追加ダイスロール':'ダイスロール',dice:frame,highlight:null};
+ if(frame.kind==='finish')return {...state,phase:'finish',highlight:null,duel:null,winner:frame.winner,unresolved:frame.unresolved};
  const e=frame.event;if(!e)return state;
  if(frame.kind==='impact')return {...state,phase:'impact',highlight:e.to};
- const next={...state,phase:e.type,highlight:e.unit??e.to??null};
+ const labels={duel:'交戦',form:'変形',judge:e.winner===null?'あいこ':'ダイス判定',miss:'FUMBLE｜攻撃なし',attack:'攻撃 '+(e.attack??'')+' − DF '+(e.df??''),damage:e.amount+' ダメージ',heal:'HP ＋'+e.amount,destroy:'撃破',counter:'INMA '+e.count,conversion:'出目変換',reroll:'振り直し'};
+ const next={...state,phase:e.type,label:labels[e.type]??state.label,highlight:e.type==='conversion'?e.card:e.unit??e.to??e.card??null};
  const update=(id,changes)=>{if(state.units[id])next.units={...state.units,[id]:{...state.units[id],...changes}};};
  switch(e.type){
  case 'duel':return {...next,duel:[e.attacker,e.defender],dice:null,lastAttack:null};
