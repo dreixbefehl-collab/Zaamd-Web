@@ -1,3 +1,5 @@
+- 2026-12-22 【PR108一般公開完了】main=79fbaa971b7ee9ec16cb6cccdf7c390d8b831f12、候補CI50967847902成功確認済み、FRIEND50968281404 deploy/account-smoke両成功、Pages50968281298 deploy成功を直接確認。指定10箇所のRULE修正を一般公開完了。戦闘/機体性能/報酬変更なし。Android実機・全章の日本語目視は未確認。追加push不要。
+
 - 2026-12-22 【PR108一般公開承認・本番統合完了】ユーザー「OK👌(((o(*ﾟ▽ﾟ*)o)))すすめてくれ」で一般公開承認。候補73d30df3e0ae5be5dacf9f12d65a43d98a85e71b CI50967847902全工程成功、PR108 squash統合main=79fbaa971b7ee9ec16cb6cccdf7c390d8b831f12 再取得一致。配信runs=[{"id":50968281404,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":50968281298,"name":"Deploy website","status":"in_progress","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功確認まで「一般公開前」と報告する。指定10箇所のRULE修正のみ、戦闘仕様変更なし。Android実機・全章の日本語目視未確認。追加push不要。
 
 - 2026-12-22 【PR108候補検査全合格】head=73d30df3e0ae5be5dacf9f12d65a43d98a85e71b CI50967847902全工程成功。3画面幅すべてで7章・11手順・17能力例、ダイス127個の目一致、黄色囲み0、横溢れ0、指定10件の文言/配置検査合格。撮影ログで⑪の左騎＋3個、右将＋2個、右向き矢印を確認。CI日本語フォント不足で文章の目視は限定的、Android実機未確認。戦闘仕様変更なし。一般公開承認未取得、draft維持。
