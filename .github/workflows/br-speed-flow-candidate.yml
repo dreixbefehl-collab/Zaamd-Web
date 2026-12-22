@@ -1,7 +1,7 @@
 name: BattleRoyal SP reroll and mobile UI candidate
 on:
   push:
-    branches: [feature/br-speed-difficulty-flow, fix/br-critical-guide-wrap, fix/br-guide-teaching-order, fix/br-sp-rule-card-layout, fix/br-compact-landscape]
+    branches: [feature/br-speed-difficulty-flow, fix/br-critical-guide-wrap, fix/br-guide-teaching-order, fix/br-sp-rule-card-layout, fix/br-compact-landscape, fix/br-rule-readable-cards]
 permissions:
   contents: read
 jobs:
