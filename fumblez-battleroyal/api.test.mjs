@@ -9,7 +9,7 @@ import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcas
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,random=()=>0.4){
- const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0},{id:'c',name:'Carol',chips:0}]]]);
+ const data=new Map([['players',[{id:'a',name:'Alice',chips:100,ownedFumblezCards:['old']},{id:'b',name:'Bob',chips:0}]]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};
  let serial=0;
  const call=async(actor,action,input,now=0)=>battleRoyalRequest(tx,'players',await tx.get('players'),typeof actor==='string'?{id:actor}:actor,{action,input},now,{random,newId:()=> 'm'+ ++serial,broadcastEnabled,predictionAdmission,christmasEvent});
@@ -37,7 +37,7 @@ test('purchase retry, canonical ownership, independent CPU runs',async()=>{
  assert.equal((await call('b','cpu',{mode:'read'})).body.match,null);
 });
 test('PvP waits for three humans, freezes CPU, settles winner once and resumes',async()=>{
- const {call,data,tx}=fixture();
+ const {call,data,tx}=fixture();data.get('players').push({id:'c',name:'Carol',chips:0});
  const cpu=await call('a','cpu',{mode:'start',draft},0);
  await call('a','pvp',{mode:'join',draft},0);
  await call('b','pvp',{mode:'join',draft},100);
@@ -100,7 +100,7 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
 });
 
 test('expired matchmaking leases cannot create ghost opponents or suspend CPU',async()=>{
- const {call,data}=fixture();
+ const {call,data}=fixture();data.get('players').push({id:'c',name:'Carol',chips:0});
  const cpu=await call('a','cpu',{mode:'start',draft},0);
  await call('a','pvp',{mode:'join',draft},0);
  const b=await call('b','pvp',{mode:'join',draft},20001);
