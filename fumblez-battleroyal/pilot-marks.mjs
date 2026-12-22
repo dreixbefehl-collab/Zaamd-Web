@@ -23,7 +23,7 @@ function composite(img,id){
  const w=img.naturalWidth,h=img.naturalHeight,marks=PILOT_MARKS[id];
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,w,h);
- const size=w*(marks.length===3?.19:.25),gap=w*.015,margin=w*.035;
+ const size=w*(marks.length===3?.25:.32),gap=w*.015,margin=w*.035;
  const left=w-margin-marks.length*size-(marks.length-1)*gap,top=h-margin-size;
  marks.forEach((kind,i)=>{
   ctx.save();ctx.translate(left+i*(size+gap),top);ctx.scale(size/32,size/32);
