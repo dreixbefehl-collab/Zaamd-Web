@@ -1,9 +1,9 @@
 // Client-only memory aids. Original card files are never modified.
 export const PILOT_MARKS=Object.freeze({
  arkin:['convert'],ray:['damage'],jake:['heal'],arts:['attack'],bull:['attack'],
- fan:['convert'],gil:['defense'],oath:['heal'],emperor:['heal'],shield:['damage'],
+ fan:['convert'],gil:['defense'],oath:['heal'],emperor:['drain'],shield:['damage'],
  sword:['damage'],cannon:['damage'],'kul-master':['attack','drain'],
- 'emperor-master':['heal'],'arkin-master':['convert'],'bull-master':['attack'],inma:['stack']
+ 'emperor-master':['drain'],'arkin-master':['convert'],'bull-master':['attack'],inma:['stack']
 });
 export const MARK_SETTING='zaamd-web.br.ability-marks.v1';
 export function marksEnabled(storage){try{return storage?.getItem(MARK_SETTING)!=='off';}catch{return true;}}
