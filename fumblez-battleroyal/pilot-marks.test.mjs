@@ -6,6 +6,8 @@ test('pilot marks use one category except Kul, variants share the original categ
  assert.deepEqual(PILOT_MARKS['kul-master'],['attack','drain']);
  for(const [id,marks] of Object.entries(PILOT_MARKS))if(id!=='kul-master')assert.equal(marks.length,1,id);
  for(const id of ['bull','arkin','emperor'])assert.deepEqual(PILOT_MARKS[id+'-master'],PILOT_MARKS[id]);
+ assert.deepEqual(PILOT_MARKS.emperor,['drain']);
+ assert.deepEqual(PILOT_MARKS['emperor-master'],['drain']);
  assert.deepEqual(PILOT_MARKS.inma,['stack']);
 });
 test('mark setting defaults to ON and can be restored',()=>{
