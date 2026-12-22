@@ -43,6 +43,50 @@ try{
    await dice.first().tap();assert.equal((await page.evaluate(()=>window.chosen))[1],'reroll');
    await keep.tap();assert.deepEqual(await page.evaluate(()=>window.chosen),[w.id,'reroll','keep']);
   }
+  // Actual adaptive choice UI, staged card art, all possible deck sizes.
+  await page.evaluate(async()=>{
+   const {createDeckChoiceView}=await import('/deck-view-parts.mjs');
+   const index=await fetch('/asset-index.json').then(r=>r.json());
+   const host=document.querySelector('#game');
+   const artNode=(p,k)=>{const img=document.createElement('img');img.src='/cards/'+index.paths[k==='machine'?'machines/general.png':'pilots/'+p.pilot+'.png'];return img;};
+   window.layoutPicks=[];
+   const view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:(...args)=>window.layoutPicks.push(args),clock:()=>1000});
+   window.renderLayout=(n,attack=false)=>{
+    view.clear();
+    const subs=Array.from({length:n},(_,i)=>({key:'sub-'+i,pilot:['shield','gil','ray','jake','bull','oath'][i%6]}));
+    const p={machine:'将',deck:{main:{key:'main',pilot:'bull'},subs,remaining:12-n},pilotCounters:{}};
+    view.render({players:{me:p,b:p},window:{id:n,kind:attack?'attack-target':'standby-turn',target:'b',options:attack?{attack:['machine',...subs.slice(0,2).map(c=>c.key)]}:{subs:subs.map(c=>c.key)},submitted:{},selectAt:1000,deadline:12000,unlimitedChoices:true}});
+   };
+  });
+  const grid=page.locator('.br-deck-choice-grid'),tiles=grid.locator('button');
+  for(let n=3;n<=12;n++){
+   await page.evaluate(n=>window.renderLayout(n),n);
+   await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-choice-card img')].every(i=>i.complete&&i.naturalWidth>0));
+   const layout=await grid.evaluate(g=>{
+    const r=g.getBoundingClientRect(),rows=[],items=[...g.children].map(e=>{const q=e.getBoundingClientRect(),i=e.querySelector('img'),a=i.getBoundingClientRect();return {x:q.x,y:q.y,w:q.width,h:q.height,artW:Math.min(a.width,a.height*i.naturalWidth/i.naturalHeight)};});
+    for(const item of items){let row=rows.find(x=>Math.abs(x.y-item.y)<2);if(!row){row={y:item.y,cards:[]};rows.push(row);}row.cards.push(item);}
+    return {rows:rows.map(x=>x.cards.length),noOverflow:g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2,fullWidth:rows.every(x=>Math.abs(x.cards[0].x-r.x)<3&&Math.abs(x.cards.at(-1).x+x.cards.at(-1).w-r.right)<3),visible:items.every(x=>x.x>=r.x-1&&x.x+x.w<=r.right+1&&x.y>=r.y-1&&x.y+x.h<=r.bottom+1),artWidths:items.map(x=>x.artW),width:r.width};
+   });
+   assert.ok(layout.noOverflow&&layout.fullWidth&&layout.visible,JSON.stringify({viewport,n,layout}));
+   if(viewport.width<viewport.height&&n===4){assert.deepEqual(layout.rows,[2,2]);assert.ok(Math.min(...layout.artWidths)>layout.width/4*1.4,JSON.stringify(layout));}
+   if(viewport.width<viewport.height&&n===5)assert.deepEqual(layout.rows,[2,3]);
+   if(n===5){await tiles.first().tap();assert.equal(await tiles.first().getAttribute('data-order'),'1');await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[5,'subs',['sub-0','sub-4']]);}
+   assert.equal(await page.locator('.br-deck-keep').isVisible(),true);
+  }
+  for(let n=0;n<=2;n++){
+   await page.evaluate(n=>window.renderLayout(n,true),n);
+   assert.equal(await tiles.count(),n+1);
+   await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-choice-card img')].every(i=>i.complete&&i.naturalWidth>0));
+   assert.ok(await grid.evaluate(g=>g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2));
+   await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[n,'attack',n===0?'machine':'sub-'+(n-1)]);
+  }
+  // Actual back art, rotated and upright, no horizontal overflow in RULE.
+  await page.goto(origin+'/deck-rules.html');
+  const diagram=page.locator('.sp-rule-diagram');
+  await diagram.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.sp-rule-back')].every(i=>i.complete&&i.naturalWidth>0));
+  assert.ok(await diagram.evaluate(d=>{const [a,b]=[...d.querySelectorAll('img')].map(i=>i.getBoundingClientRect()),r=d.getBoundingClientRect(),figs=[...d.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());return a.width>a.height&&b.height>b.width&&a.left>=figs[0].left-1&&a.right<=figs[0].right+1&&b.left>=figs[1].left-1&&b.right<=figs[1].right+1&&r.right<=innerWidth+1;}));
+  assert.match(await page.locator('#turn').innerText(),/合計2回あるまで/);
   // Use the actual guide controller, card art, and exit flow.
   await page.goto(origin+'/deck-practice.html');
   await page.locator('.practice-pick').first().tap();
