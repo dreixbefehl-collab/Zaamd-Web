@@ -46,7 +46,7 @@ jobs:
               }
             }
           }
-          assert.equal(images,28);assert.equal(modules,18);
+          assert.equal(images,28);assert.equal(modules,19);
           JS
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - run: fc-match -s :lang=ja | head -n 5
