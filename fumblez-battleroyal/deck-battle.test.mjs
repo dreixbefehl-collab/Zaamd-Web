@@ -33,13 +33,13 @@ function inmaChecks(e,cards,check,throws){
  const start=cards.pilots.filter(x=>x.chipPrice===0).map(x=>x.id),deck=['inma','inma',...start.slice(0,10)],machine=cards.machines[0].name;
  function setup(pilot='inma'){let s=e.newBattle([{id:'a',machine,pilot,deck,unlocked:['inma']},{id:'b',machine,pilot:'bull'}],cards,()=>0.9999);s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');s.players.a.deck.subs.push(s.players.a.deck.drawPile.shift(),s.players.a.deck.drawPile.shift());return s;}
  function declare(s,choice){s=e.chooseAttackTarget(s,choice);s=e.declareStance(s,'a','attack');return e.declareStance(s,'b','attack');}
- let s=declare(setup());s=e.beginStanceDuel(s,'b',[6],[6],cards);check(s.events.some(x=>x.kind==='reroll'),'INMA tie');check(s.players.a.pilotCounters.main===1&&s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0,'one shared count from one six');
+ let s=declare(setup());s=e.beginStanceDuel(s,'b',[6],[6],cards);check(s.events.some(x=>x.kind==='reroll'),'INMA tie');check(s.players.a.pilotCounters.main===3&&s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0,'three active INMA stack one six into one shared count of three');
  check(Object.keys(e.publicDeckCombat(s).players.a.pilotCounters).join()==='main','only top counter visible');
- s=e.chooseSubPilots(s,'a',['sub-1','sub-2']);check(s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0&&s.players.a.pilotCounters.main===1,'top counter remains');
+ s=e.chooseSubPilots(s,'a',['sub-1','sub-2']);check(s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0&&s.players.a.pilotCounters.main===3,'top counter remains');
  s=e.chooseSubPilots(s,'a',['sub-0','sub-1']);check(e.publicDeckCombat(s).players.a.pilotCounters['sub-0']===undefined,'reactivated starts zero');
  let t=declare(setup());const base=t.players.a.attack[1];t=e.beginStanceDuel(t,'b',[6,2],[6],cards);const attack=t.events.find(x=>x.kind==='attack-result');
- check(attack?.attack===Math.min(650,base+50),'new six adds 50 on same successful attack');
- check(t.events.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.bonus===50).length===1,'one current-roll attack bonus event');
+ check(attack?.attack===Math.min(650,base+150),'three active INMA add 150 on same successful attack');
+ check(t.events.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.bonus===150).length===1,'one current-roll attack bonus event');
  check(['main','sub-0','sub-1'].every(k=>t.players.a.pilotCounters[k]===0),'consume all three counters');
  let u=declare(setup(),{kind:'pilot',key:'sub-0'});u=e.beginStanceDuel(u,'b',[6,2],[6],cards);check(u.events.some(x=>x.kind==='pilot-attack'),'pilot attack success');
  check(['main','sub-0','sub-1'].every(k=>u.players.a.pilotCounters[k]===0),'consume on successful pilot attack');
@@ -191,7 +191,7 @@ function ownFaceChecks(e,cards,check){
  const opSix=events('inma','bull',[2],[6],['inma','inma']);
  check(!opSix.some(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter!==undefined),'opponent six adds no INMA count');
  const ownSix=events('inma','bull',[6,6,2],[2],['inma','inma']);
- check(ownSix.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter===2).length===1,'two own sixes count only once');
+ check(ownSix.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter===6).length===1,'two own sixes with three INMA reach shared cap of six in one event');
 }
 test('Kul and INMA use only their own final dice faces',()=>ownFaceChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
 
