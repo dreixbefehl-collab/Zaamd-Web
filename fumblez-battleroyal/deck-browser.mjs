@@ -247,7 +247,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
   await visibleCopy(/通常の攻撃モードは縦。[\s\S]*防御態勢のDFモードは横。[\s\S]*速攻決着のSPモードは逆さ。/);await next.tap();
   await visibleCopy(/DFモードは守りを固める態勢/);await next.tap();
-  await visibleCopy(/SPモードを使うとメインパイロットが横向き・裏になる。敵機の撃破か自分の復帰で1段階戻る。2回で能力とSPモードが復活する。/);await next.tap();
+  await visibleCopy(/SPモードを使うとしばらくの間メインパイロットとSPモードが使えなくなる。いざという時に使うんだ。/);await next.tap();
   assert.equal(await page.locator('#ring').getAttribute('inert'),null);
   await page.locator('#choices .stance-choice[data-stance="defense"]').tap();
   const showcase=page.locator('#ring > .stance-showcase');
