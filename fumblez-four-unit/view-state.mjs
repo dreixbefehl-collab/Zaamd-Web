@@ -18,7 +18,7 @@ export function applyView(state,frame){
  case 'damage':update(e.to,{hp:e.hp});break;
  case 'heal':update(e.unit,{hp:e.hp});break;
  case 'destroy':update(e.unit,{hp:0,destroyed:true,count:0});break;
- case 'form':update(e.unit,{form:e.form});break;
+ case 'form':next.formChange={unit:e.unit,from:state.units[e.unit]?.form,to:e.form,lost:e.reason==='transformation_lost'};update(e.unit,{form:e.form});break;
  case 'counter':update(e.card,{count:e.count});break;
  case 'attack':next.lastAttack=e;break;
  case 'conversion':if(state.dice){const i=state.dice.units.indexOf(e.unit);if(i>=0){const faces=state.dice.faces.map(r=>r?.slice()??null);if(faces[i])faces[i][e.index]=e.to;next.dice={...state.dice,faces};}}break;
