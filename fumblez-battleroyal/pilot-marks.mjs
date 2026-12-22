@@ -2,14 +2,15 @@
 export const PILOT_MARKS=Object.freeze({
  arkin:['convert'],ray:['damage'],jake:['heal'],arts:['attack'],bull:['attack'],
  fan:['convert'],gil:['defense'],oath:['heal'],emperor:['heal'],shield:['damage'],
- sword:['damage'],cannon:['damage'],'kul-master':['attack','damage','heal'],
+ sword:['damage'],cannon:['damage'],'kul-master':['attack','drain'],
  'emperor-master':['heal'],'arkin-master':['convert'],'bull-master':['attack'],inma:['stack']
 });
 export const MARK_SETTING='zaamd-web.br.ability-marks.v1';
 export function marksEnabled(storage){try{return storage?.getItem(MARK_SETTING)!=='off';}catch{return true;}}
 export function saveMarks(storage,enabled){try{storage?.setItem(MARK_SETTING,enabled?'on':'off');}catch{}}
-const colors={attack:'#ff6060',damage:'#ffab49',defense:'#69b4ff',heal:'#65e58e',convert:'#d3a0ff',stack:'#ff6060'};
+const colors={attack:'#ff6060',damage:'#ffab49',defense:'#69b4ff',heal:'#65e58e',convert:'#d3a0ff',stack:'#ff6060',drain:'#ff4545'};
 const shapes={
+ drain:'M12 1 C10 6 3 13 3 16 A9 9 0 0 0 21 16 C21 13 14 6 12 1 Z',
  attack:'M3 2 L8 4 L15 11 L13 13 L6 6 Z M21 2 L16 4 L9 11 L11 13 L18 6 Z M6 12 L12 18 L10 20 L4 14 Z M18 12 L12 18 L14 20 L20 14 Z M4 18 L7 21 L5 23 L2 20 Z M20 18 L17 21 L19 23 L22 20 Z',
  damage:'M12 1 C14 8 21 10 21 16 C21 21 17 23 12 23 C6 23 3 19 3 15 C3 10 7 7 9 5 C8 10 11 11 12 12 C14 8 13 5 12 1 Z M12 15 C8 19 10 21 12 21 C15 21 16 19 12 15 Z',
  defense:'M12 1 L21 5 L20 13 Q19 19 12 23 Q5 19 4 13 L3 5 Z',
@@ -23,7 +24,7 @@ function composite(img,id){
  const w=img.naturalWidth,h=img.naturalHeight,marks=PILOT_MARKS[id];
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,w,h);
- const size=w*(marks.length===3?.25:.32),gap=w*.015,margin=w*.035;
+ const size=w*(.32),gap=w*.015,margin=w*.035;
  const left=w-margin-marks.length*size-(marks.length-1)*gap,top=h-margin-size;
  marks.forEach((kind,i)=>{
   ctx.save();ctx.translate(left+i*(size+gap),top);ctx.scale(size/32,size/32);
