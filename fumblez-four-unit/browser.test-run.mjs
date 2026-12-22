@@ -47,8 +47,21 @@ try{
   assert.equal(await page.locator('#battle-guide h2').textContent(),'全て自動で進むぞ！');
   await page.locator('#battle-guide > button').first().tap();
   await page.waitForFunction(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='交戦');
-  await marks('#battle-guide',false);
-  await page.locator('#battle-guide > button').last().tap();
+  if(viewport.width===384){
+   const lessons=['交戦'];
+   for(let i=0;i<8;i++){
+    await page.locator('#battle-guide > button').first().tap();
+    await page.waitForFunction(previous=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent!==previous,lessons.at(-1));
+    lessons.push(await page.locator('#battle-guide h2').textContent());
+    if(lessons.at(-1)==='編成を強くしよう！')break;
+   }
+   for(const title of ['ダイスロール','ダイス判定','追加ダイス','攻撃とDF','編成を強くしよう！'])assert.ok(lessons.includes(title),JSON.stringify(lessons));
+   await marks('#battle-guide',false);
+   await page.locator('#battle-guide > button').first().tap();
+  }else{
+   await marks('#battle-guide',false);
+   await page.locator('#battle-guide > button').last().tap();
+  }
   await page.waitForFunction(()=>!document.getElementById('editor').hidden);
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
   await bgm.tap();assert.equal(await bgm.getAttribute('aria-pressed'),'false');
