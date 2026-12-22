@@ -1,3 +1,5 @@
+- 2026-12-22 【PR114一般公開完了】main=2d1956b0a67e7fec90a4c7684ee97519b1e39485、候補CI50988149389全成功、FRIEND50988408374 deploy/account-smoke両成功、Pages50988408121 deploy全step成功を直接確認。INMAは自分の6の目1個につき発動中の枚数分加算、最初の1枚に集約、合計上限6＝攻撃値＋300、SP振り直し対応、他能力・既存リセット維持。一般公開完了、Android実機未確認。追加push不要。今後、重複表示の集約と重複加算の廃止を混同しない。指示された変更点以外の既存仕様を維持する。
+
 - 2026-12-22 【PR114 INMA本番統合完了・配信確認待ち】ユーザー再度急ぎ指示。候補0cc351a0bc8cd0b6d37e283dfb27f19dcf8f456b CI50988149389全step成功（単体・SP再ロール・難易度・RULE・モバイルブラウザ）。main差分8件/behind0確認、PR114 squash統合main=2d1956b0a67e7fec90a4c7684ee97519b1e39485、再取得一致。配信runs FRIEND50988408374、Pages50988408121 queued。FRIEND deploy/account-smokeとPages deploy成功確認まで一般公開前、追加push不要。既存修正のみ、Android実機未確認。INMA発動枚数分加算・上限6・最初の1枚集約・攻撃値加算上限300。他能力維持。
 
 - 2026-12-22 【PR114 INMA再検査・最優先】ユーザー「INMAはやくなおして！」により継続・公開作業承認。初回CI50987743210は221/222成功、SP再ロール追加テストが終局復帰後の消去済み副カウンターを0と比較し失敗。戦闘コードは維持し、生存した同値振り直しでメイン4→6・副0・再ロールを検証する修正を登録。最新候補0cc351a0bc8cd0b6d37e283dfb27f19dcf8f456b、fix/br-inma-stack-count、draft PR114、CI50988149389 queued。旧候補統合禁止。新CI全成功・main差分再確認後にready/squash統合しFRIEND deploy/account-smokeとPages deploy成功まで追う。既存不具合修正のみ、Android実機未確認、一般公開前。INMAは自分の6一個につき発動枚数分を加算、最初の1枚に集約、合計上限6、攻撃値加算上限300。他仕様維持。
