@@ -138,6 +138,15 @@ try{
   assert.match(await page.locator('.gil-example').innerText(),/メインパイロット/);
   assert.match(await page.locator('.rule-total').innerText(),/DF＋150/);
   assert.doesNotMatch(await page.locator('#dice').innerText(),/オース/);
+  // A phone-first card explanation: readable card above its own text, no forced diagram.
+  assert.ok(await page.locator('#pilotRules .rule-pilot').evaluateAll(es=>es.every(e=>{const img=e.querySelector(':scope>img'),copy=e.querySelector('.rule-pilot-copy'),r=img.getBoundingClientRect(),c=copy.getBoundingClientRect();return img.naturalWidth>0&&r.width>=Math.min(320,e.clientWidth)-1&&c.top>=r.bottom&&Math.abs((r.left+r.right)/2-(c.left+c.right)/2)<2&&r.left>=0&&r.right<=innerWidth+1;})),'large card above explanation');
+  const emperor=page.locator('[data-pilot-id="emperor"].rule-pilot');
+  assert.equal(await emperor.locator('.rule-scene').count(),0);
+  assert.equal(await emperor.locator('.rule-pilot-copy p').innerText(),'相手の機体にダメージを与えるとHP50回復。');
+  assert.doesNotMatch(await emperor.innerText(),/サブパイロットの排除そのもの/);
+  const gil=page.locator('[data-pilot-id="gil"].rule-pilot .rule-df-art img');
+  assert.equal(await gil.count(),1);
+  assert.ok(await gil.evaluate(img=>{const r=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return r.width>r.height&&r.left>=p.left-2&&r.right<=p.right+2&&r.top>=p.top-2&&r.bottom<=p.bottom+2;}));
   // The illustrated singleton conversion must agree with the actual battle engine.
   for(const id of ['fan','arkin','arkin-master']){
    const fan=id==='fan',before=fan?[2,2,1]:[2,2,6],expected=fan?[2,2,6]:[2,2,1];
@@ -166,7 +175,7 @@ try{
    const frames=[...document.querySelectorAll('.rule-focus')];
    const examples=[...document.querySelectorAll('#pilotRules .rule-pilot')];
    const overflow=[...document.querySelectorAll('.rule-scene,.rule-scene-items,.rule-unit,.rule-ability-example,.rule-pilot-copy')].filter(e=>{const r=e.getBoundingClientRect();return r.left< -1||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2}).map(e=>({class:e.className,copy:e.innerText?.slice(0,70),width:e.clientWidth,scroll:e.scrollWidth}));
-   return {sections,diceCount:dice.length,pipsCorrect:dice.every(e=>e.querySelectorAll('circle').length===Number(e.dataset.face)),frames:frames.length,framesFit:frames.every(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=p.left&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom}),examples:examples.length,examplesComplete:examples.every(e=>e.querySelector('.rule-ability-example .rule-scene')&&e.querySelector('img')?.naturalWidth>0),overflow,steps:document.querySelectorAll('#turn .flow>div>.rule-scene').length};
+   return {sections,diceCount:dice.length,pipsCorrect:dice.every(e=>e.querySelectorAll('circle').length===Number(e.dataset.face)),frames:frames.length,framesFit:frames.every(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=p.left&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom}),examples:examples.length,examplesComplete:examples.every(e=>e.querySelector('img')?.naturalWidth>0&&(e.dataset.pilotId==='emperor'?!e.querySelector('.rule-ability-example .rule-scene'):!!e.querySelector('.rule-ability-example .rule-scene'))),overflow,steps:document.querySelectorAll('#turn .flow>div>.rule-scene').length};
   });
   assert.ok(visualAudit.sections.length===7&&visualAudit.sections.every(x=>x.visuals>0)&&visualAudit.steps===11&&visualAudit.examples===17&&visualAudit.examplesComplete&&visualAudit.diceCount>40&&visualAudit.pipsCorrect&&visualAudit.frames===0&&!visualAudit.overflow.length,JSON.stringify({viewport,visualAudit}));
   const flow=page.locator('#turn .flow>div');
