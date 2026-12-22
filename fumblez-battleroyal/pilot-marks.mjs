@@ -30,7 +30,7 @@ export function glyphPlacement(kind){
 // All 17 released card faces share the portrait rectangle (x≈.19–.80, y≈.28–.70).
 // Use the portrait's lower right, not the card's description area.
 export function markPlacement(w,h,count){
- const size=w*(count===2?.29:.32),gap=w*.015,right=w*.79,bottom=h*.69;
+ const size=w*.29,gap=w*.015,right=w*.79,bottom=h*.69;
  return {size,gap,right,bottom,left:right-count*size-(count-1)*gap,top:bottom-size};
 }
 const cache=new Map();
