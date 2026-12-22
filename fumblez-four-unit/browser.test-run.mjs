@@ -10,8 +10,15 @@ try{
  await mkdir('/tmp/four-screens',{recursive:true});
  for(const viewport of [{width:320,height:568},{width:384,height:740},{width:740,height:384}]){
   const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  let shopOwned=['bull-master'],shopChips=100,exchangeRequests=0;
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url()),file=resolve(root,'.'+url.pathname);
+   if(url.origin===origin&&url.pathname==='/battleroyal-api'){
+    const request=route.request().postDataJSON();
+    assert.equal(request.action,'shop');
+    if(request.input.mode==='exchange'){exchangeRequests++;if(!shopOwned.includes(request.input.card)){shopOwned.push(request.input.card);shopChips-=50;}}
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({owned:shopOwned,chips:shopChips,price:50})});
+   }
    if(url.origin==='https://dreixbefehl-collab.github.io'&&url.pathname.startsWith('/Zaamd-Web/')&&/\.(mp3|m4a)$/i.test(url.pathname))return route.fulfill({contentType:'audio/wav',body:pcm});
    if(url.origin!==origin||!file.startsWith(root+'/'))return route.abort();
    try{return route.fulfill({contentType:{'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream',body:await readFile(file)});}catch{return route.abort();}
@@ -31,6 +38,21 @@ try{
   await markImages('.editor-slot [data-kind="pilot"] img',4,true);
   await marks('#marks',false);await markImages('.editor-slot [data-kind="pilot"] img',4,false);
   await marks('#marks',true);await markImages('.editor-slot [data-kind="pilot"] img',4,true);
+  await page.locator('#open-shop').tap();
+  await page.waitForFunction(()=>document.querySelector('#shared-shop [data-purchase="bull-master"]')?.textContent==='購入済み');
+  assert.equal(await page.locator('#shared-shop [data-purchase="bull-master"]').isDisabled(),true);
+  page.once('dialog',d=>d.dismiss());await page.locator('[data-purchase="inma"]').tap();
+  assert.equal(exchangeRequests,0);
+  page.once('dialog',d=>d.accept());await page.locator('[data-purchase="inma"]').tap();
+  await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');
+  assert.equal(exchangeRequests,1);assert.equal(shopChips,50);
+  await page.locator('#shared-shop > button').tap();
+  // Simulate ownership from the other mode; opening SHOP reads it again.
+  shopOwned.push('emperor-master');
+  await page.locator('#open-shop').tap();
+  await page.waitForFunction(()=>document.querySelector('[data-purchase="emperor-master"]')?.textContent==='購入済み');
+  assert.equal(await page.locator('[data-purchase="emperor-master"]').isDisabled(),true);
+  await page.locator('#shared-shop > button').tap();
   await page.locator('#open-rules').tap();
   assert.equal(await page.locator('#reference').isVisible(),true);
   assert.equal(await page.locator('#reference .rule-dice').count(),4);
