@@ -19,7 +19,7 @@ export const pilotDetails={
  'emperor-master':['相手の機体にダメージを与えるとHP50回復。','帝の元の攻撃値250の攻撃は＋100。同名の皇帝と合わせて山札2枚まで。'],
  'arkin-master':['自分のゾロ目で6を1に変える。','王の元の攻撃値350の攻撃は＋100。同名のアーキンと合わせて山札2枚まで。'],
  'bull-master':['攻撃値＋50。騎の変形が可能になる。','発動中なら騎はダイスを振る前に壱式・弐式・参式を選べる。能力を失うと壱式に戻る。通常ブルと合わせて山札2枚まで。'],
- inma:['自分の6につきカウント＋1。攻撃値＋50×カウント。','複数枚あっても発動順が最初のINMAだけにカウントを乗せる。上限6（攻撃値＋300）。今回の6も即時加算する。攻撃成功（機体・サブ）、カウンターを持つカードが控えに戻る時、復帰時に0にする。']
+ inma:['自分の6につきカウント＋1。攻撃値＋50×カウント。','複数枚あっても発動順が最初のINMAだけにカウントを乗せる。上限6（攻撃値＋300）。今回の6も即時加算する。攻撃成功（機体・サブパイロット）、カウンターを持つカードが控えに戻る時、復帰時に0にする。']
 };
 export function deckPoolSlots(cards){return pilotPickerSlots(orderedPickerCards(cards,'pilot'));}
 export function createEditor(cards,ids=null,unlocked=[]){return {ids:validateDeck(cards,ids??starterDeck(cards),unlocked,false),selected:null,error:''};}

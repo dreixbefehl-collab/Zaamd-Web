@@ -1,7 +1,7 @@
 name: BattleRoyal SP reroll and mobile UI candidate
 on:
   push:
-    branches: [feature/br-speed-difficulty-flow, fix/br-critical-guide-wrap, fix/br-guide-teaching-order, fix/br-sp-rule-card-layout, fix/br-compact-landscape]
+    branches: [feature/br-speed-difficulty-flow, fix/br-critical-guide-wrap, fix/br-guide-teaching-order, fix/br-sp-rule-card-layout, fix/br-compact-landscape, fix/br-rule-readable-cards]
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,14 @@ jobs:
       - run: node fumblez-battleroyal/difficulty-simulation.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
+      - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/rule-screenshot-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rule-mobile-screenshots
+          path: /tmp/br-rule-screens/
+          if-no-files-found: error
+          retention-days: 7
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/speed-reroll-browser.mjs
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/setup-memory-browser.mjs
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/golden-receipt-browser.mjs
