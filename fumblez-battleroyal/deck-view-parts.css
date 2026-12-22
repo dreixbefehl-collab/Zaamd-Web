@@ -184,3 +184,10 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
  #game #ring:not([data-size="2"]) .fighter .br-df-value{font-size:11px}
  #game #ring:not([data-size="2"]) .fighter .br-score{font-size:11px;padding-inline:1px}
 }
+
+/* Optional pilot marks do not change card layout, selection order or counters. */
+.br-marks-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;color:#e8edf5;font-size:14px}
+.br-marks-options{display:flex;gap:4px;flex:none}
+#setup .br-marks-options button{min-width:48px;min-height:40px;padding:4px 9px;margin:0;font-weight:700}
+#setup .br-marks-options button[aria-pressed="true"]{border-color:#8ee0b3;background:#235c49;color:#f4fff7}
+.br-deck-choice-card:has(img[data-br-ability-pilot="inma"]) .br-deck-counter,.br-deck-stack-card:has(img[data-br-ability-pilot="inma"]) .br-deck-counter{right:auto;left:2px}
