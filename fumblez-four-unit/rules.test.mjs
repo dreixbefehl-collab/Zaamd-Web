@@ -99,3 +99,17 @@ test('four-unit attack visual matches BR for every current machine/form/count, i
  }
  assert.equal(attackPresentation({type:'miss'},{machine:'knight',form:1}),null);
 });
+
+import {createLocalStreak,STREAK_KEY} from './streak.mjs';
+test('trial streak freezes team, settles only once, saves best team and stops on loss',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+ const s=createLocalStreak(storage),draft=structuredClone(sample);s.start(draft);draft[0].pilot='fan';
+ const a=s.next();assert.equal(a.team[0].pilot,'bull-master');assert.throws(()=>s.next(),/streak_unavailable/);
+ assert.equal(s.finish(a.id,'white'),true);assert.equal(s.finish(a.id,'white'),false);
+ const b=s.next();assert.equal(s.finish(b.id,'white'),true);assert.equal(s.state().current,2);
+ const c=s.next();assert.equal(s.finish(c.id,'black'),true);assert.equal(s.state().active,false);
+ assert.throws(()=>s.next(),/streak_unavailable/);assert.equal(s.state().current,2);
+ const restored=createLocalStreak(storage);assert.equal(restored.state().best,2);assert.deepEqual(restored.state().bestTeam,sample);
+ restored.start(sample);const d=restored.next();restored.end();assert.equal(restored.finish(d.id,'white'),false);assert.equal(restored.state().best,2);
+ assert.deepEqual([...map.keys()],[STREAK_KEY]);
+});
