@@ -16,12 +16,6 @@ jobs:
       - run: node --check friend-worker.js
       - run: node fumblez-four-unit/inma-balance.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-      - run: |
-          mkdir -p /tmp/four-staged/fumblez
-          cp -r fumblez-four-unit /tmp/four-staged/
-          cp fumblez/engine.mjs fumblez/playback.mjs /tmp/four-staged/fumblez/
-          python3 fumblez-battleroyal/stage.py /tmp/four-staged/fumblez-battleroyal
-          cp fumblez-battleroyal/cards-data.mjs /tmp/four-staged/fumblez-battleroyal/
       - run: python3 fumblez-four-unit/stage.py /tmp/four-worker-staged
       - run: |
           node --input-type=module <<'JS'
