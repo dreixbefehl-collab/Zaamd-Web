@@ -140,6 +140,7 @@ try{
   assert.doesNotMatch(await page.locator('#dice').innerText(),/オース/);
   // A phone-first card explanation: readable card above its own text, no forced diagram.
   assert.ok(await page.locator('#pilotRules .rule-pilot').evaluateAll(es=>es.every(e=>{const img=e.querySelector(':scope>img'),copy=e.querySelector('.rule-pilot-copy'),r=img.getBoundingClientRect(),c=copy.getBoundingClientRect();return img.naturalWidth>0&&r.width>=Math.min(320,e.clientWidth)-1&&c.top>=r.bottom&&Math.abs((r.left+r.right)/2-(c.left+c.right)/2)<2&&r.left>=0&&r.right<=innerWidth+1;})),'large card above explanation');
+  assert.match(await page.locator('[data-pilot-id="sword"].rule-pilot').innerText(),/どちらのダイスを振り直しても再発動する。/);
   const emperor=page.locator('[data-pilot-id="emperor"].rule-pilot');
   assert.equal(await emperor.locator('.rule-scene').count(),0);
   assert.equal(await emperor.locator('.rule-pilot-copy p').innerText(),'相手の機体にダメージを与えるとHP50回復。');

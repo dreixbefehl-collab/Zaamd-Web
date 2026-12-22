@@ -36,8 +36,8 @@ test('speed selection starts immediately after ability presentation, not before'
  assert.ok(!g.battle.events.some(e=>e.kind==='speed-reroll'));
  assert.equal(g.window.kind,'result');
 });
-function combat(){
- let s=newBattle([{id:'a',machine:'将',pilot:'inma',unlocked:['inma']},{id:'b',machine:'博',pilot:'shield'}],cards,()=>.9999);
+function combat(pilotA='inma',pilotB='shield'){
+ let s=newBattle([{id:'a',machine:'将',pilot:pilotA,unlocked:['inma']},{id:'b',machine:'博',pilot:pilotB}],cards,()=>.9999);
  s=drawTurn(s,cards);s=chooseOpponent(s,cards,'b');s=chooseAttackTarget(s);
  for(const id of ['a','b']){s.players[id].deck.subs=[];s=declareStance(s,id,'attack');}
  return s;
@@ -130,4 +130,34 @@ test('both fumbles get an explanation only when they occur; same-count verdict s
  assert.match(practiceLesson(p([6],[6],null),'normal','me').pages[1],/合計も同じ/);
  assert.notEqual(practiceLesson(p([2],[3],'me'),'normal','me').key,'double-fumble');
  assert.equal(practiceLesson({...p([6],[6,2],null),speedReroll:{eligible:'me'}},'normal','me'),null);
+});
+
+// Sword compares both dice groups rather than belonging to either group alone.
+test('Sword fires once per matching-count roll for either side of a speed reroll',()=>{
+ const hit=(g,id)=>g.events.filter(e=>e.kind==='damage'&&e.id===id&&e.reason==='normal-pilot').map(e=>e.amount);
+ for(const [pa,pb] of [['sword','bull'],['bull','sword'],['sword','sword']]){
+  const first=beginStanceDuel(combat(pa,pb),'b',[2,2],[3,3],cards,{speedReroll:true});
+  assert.equal(first.phase,'speed-reroll');
+  const check=g=>{assert.deepEqual(hit(g,'a'),pb==='sword'?[50]:[]);assert.deepEqual(hit(g,'b'),pa==='sword'?[50]:[]);};
+  check(first);
+  check(resolveSpeedReroll(first,'a','a',[2,3],cards));
+  check(resolveSpeedReroll(first,'a','b',[3,4],cards));
+  const kept=resolveSpeedReroll(first,'a','keep',null,cards);
+  assert.deepEqual(hit(kept,'a'),[]);assert.deepEqual(hit(kept,'b'),[]);
+  const unequal=beginStanceDuel(combat(pa,pb),'b',[2],[3,3],cards,{speedReroll:true});
+  for(const g of [unequal,resolveSpeedReroll(unequal,'a','a',[3],cards),resolveSpeedReroll(unequal,'a','b',[3,4],cards)]){assert.deepEqual(hit(g,'a'),[]);assert.deepEqual(hit(g,'b'),[]);}
+ }
+});
+
+test('Two active Sword cards deal 100 per roll including opponent reroll',()=>{
+ const s=combat('bull','sword');
+ s.players.b.deck.subs=[{key:'test-sword',pilot:'sword'}];
+ const first=beginStanceDuel(s,'b',[2,2],[3,3],cards,{speedReroll:true});
+ assert.equal(first.phase,'speed-reroll');
+ assert.equal(first.players.a.hp,s.players.a.hp-100);
+ for(const [target,faces] of [['a',[2,3]],['b',[3,4]]]){
+  const result=resolveSpeedReroll(first,'a',target,faces,cards);
+  assert.deepEqual(result.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot').map(e=>e.amount),[100]);
+  assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
+ }
 });
