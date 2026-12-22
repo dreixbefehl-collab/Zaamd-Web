@@ -161,3 +161,11 @@ test('Two active Sword cards deal 100 per roll including opponent reroll',()=>{
   assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
  }
 });
+
+test('Two INMA stack their own sixes on the first card, including rerolls, without exceeding six',()=>{
+ const s=combat('inma','bull');s.players.a.deck.subs=[{key:'test-inma',pilot:'inma'}];
+ const first=beginStanceDuel(s,'b',[6,6],[2,2],cards,{speedReroll:true});
+ assert.equal(first.phase,'speed-reroll');assert.equal(first.players.a.pilotCounters.main,4);assert.equal(first.players.a.pilotCounters['test-inma'],0);
+ const opposing=resolveSpeedReroll(first,'a','b',[6,2],cards);assert.ok(!opposing.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countAfter!==undefined));
+ const own=resolveSpeedReroll(first,'a','a',[6,6],cards);assert.ok(own.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countBefore===4&&e.countAfter===6));assert.equal(own.players.a.pilotCounters['test-inma'],0);
+});
