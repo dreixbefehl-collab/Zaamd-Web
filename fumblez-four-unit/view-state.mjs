@@ -1,0 +1,29 @@
+// Candidate-only display state; never consult legacy machineStats.
+import {machineCatalog,knightForms} from './card-catalog.mjs';
+export function initialView(start){
+ const units={};for(const side of ['white','black'])for(const u of start.teams[side])units[side+':'+u.slot]={...u,id:side+':'+u.slot};
+ return {units,phase:'ready',dice:null,duel:null};
+}
+export function applyView(state,frame){
+ if(frame.kind==='intro')return {...state,phase:'intro',label:frame.label};
+ if(frame.kind==='dice')return {...state,phase:'roll',dice:frame};
+ if(frame.kind==='finish')return {...state,phase:'finish',winner:frame.winner,unresolved:frame.unresolved};
+ const e=frame.event;if(!e)return state;
+ if(frame.kind==='impact')return {...state,phase:'impact',highlight:e.to};
+ const next={...state,phase:e.type,highlight:e.unit??e.to??null};
+ const update=(id,changes)=>{if(state.units[id])next.units={...state.units,[id]:{...state.units[id],...changes}};};
+ switch(e.type){
+ case 'duel':return {...next,duel:[e.attacker,e.defender],dice:null,lastAttack:null};
+ case 'damage':update(e.to,{hp:e.hp});break;
+ case 'heal':update(e.unit,{hp:e.hp});break;
+ case 'destroy':update(e.unit,{hp:0,destroyed:true,count:0});break;
+ case 'form':update(e.unit,{form:e.form});break;
+ case 'counter':update(e.card,{count:e.count});break;
+ case 'attack':next.lastAttack=e;break;
+ case 'conversion':if(state.dice){const i=state.dice.units.indexOf(e.unit);if(i>=0){const faces=state.dice.faces.map(r=>r?.slice()??null);if(faces[i])faces[i][e.index]=e.to;next.dice={...state.dice,faces};}}break;
+ }
+ return next;
+}
+export function printedStats(unit){
+ const m=machineCatalog[unit.machine];return {hp:unit.hp,maxHp:m.hp,sp:m.sp,df:m.df,attack:unit.machine==='knight'?knightForms[unit.form-1].attack:m.attack};
+}
