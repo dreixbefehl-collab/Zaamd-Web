@@ -10,7 +10,7 @@ export function applyView(state,frame){
  if(frame.kind==='finish')return {...state,phase:'finish',highlight:null,duel:null,winner:frame.winner,unresolved:frame.unresolved};
  const e=frame.event;if(!e)return state;
  if(frame.kind==='impact')return {...state,phase:'impact',highlight:e.to};
- const labels={duel:'交戦',form:'変形',judge:e.winner===null?'あいこ':'ダイス判定',miss:'FUMBLE｜攻撃なし',attack:'攻撃 '+(e.attack??'')+' − DF '+(e.df??''),damage:e.amount+' ダメージ',heal:'HP ＋'+e.amount,destroy:'撃破',counter:'INMA '+e.count,conversion:'出目変換',reroll:'振り直し'};
+ const labels={duel:'交戦',form:e.reason==='transformation_lost'?'変形能力喪失・壱式へ':'変形',judge:e.winner===null?'あいこ':'ダイス判定',miss:'FUMBLE｜攻撃なし',attack:'攻撃 '+(e.attack??'')+' − DF '+(e.df??''),damage:e.amount+' ダメージ',heal:'HP ＋'+e.amount,destroy:'撃破',counter:'INMA '+e.count,conversion:'出目変換',reroll:'振り直し'};
  const next={...state,phase:e.type,label:labels[e.type]??state.label,highlight:e.type==='conversion'?e.card:e.unit??e.to??e.card??null};
  const update=(id,changes)=>{if(state.units[id])next.units={...state.units,[id]:{...state.units[id],...changes}};};
  switch(e.type){
