@@ -11,7 +11,7 @@ const opponents={
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 const rows=[];
 for(const [enemyName,enemy] of Object.entries(opponents))for(const [name,team] of Object.entries({center:slow,edge,noInma})){
- const stats={name,enemy:enemyName,matches:600,wins:0,losses:0,draws:0,rounds:0,charged:0,spent:0,extraMisses:0};
+ const stats={name,enemy:enemyName,matches:600,wins:0,losses:0,draws:0,rounds:0,lastObservedCharge:0,spent:0,extraMisses:0};
  for(let i=0;i<stats.matches;i++){
   // Equal number of matches on each side to reduce tie-order advantage.
   const side=i%2?'black':'white',random=rng((Math.imul(i+1,2654435761))>>>0);
@@ -23,7 +23,7 @@ for(const [enemyName,enemy] of Object.entries(opponents))for(const [name,team] o
    }}
    if(frame.kind==='end'){if(frame.winner===side)stats.wins++;else if(frame.winner===null)stats.draws++;else stats.losses++;}
   }
-  stats.rounds+=round;stats.charged+=charge;stats.spent+=spent;stats.extraMisses+=miss;
+  stats.rounds+=round;stats.lastObservedCharge+=charge;stats.spent+=spent;stats.extraMisses+=miss;
  }
  rows.push(stats);
 }
