@@ -25,10 +25,10 @@ export function mountBoard(root,index,assetBase){
   for(const row of boardModel(state,index))for(const u of row){
    const n=nodes.get(u.id);image(n.machine,u.machineImage);image(n.pilot,u.pilotImage);
    n.cell.dataset.destroyed=String(u.destroyed);n.cell.dataset.active=String(u.active);n.cell.dataset.highlight=String(u.highlight);
-   n.stats.textContent='HP '+u.hp+'/'+u.maxHp+' · SP '+u.sp+' · DF '+u.df+' · ATK '+u.attack.join('/');
+   n.stats.textContent='HP '+u.hp+'/'+u.maxHp+'  SP '+u.sp+'  DF '+u.df;
    n.counter.textContent=u.count?'INMA '+u.count:'';
   }
   status.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';
-  dice.textContent=state.dice?.faces?.map(row=>row?.map(n=>'⚀⚁⚂⚃⚄⚅'[n-1]).join(' ')??'').join('  /  ')??'';
+  dice.replaceChildren();for(const side of ['black','white']){const group=element('div','four-dice-group',dice);const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1;for(const n of state.dice?.faces?.[i]??[]){const die=element('span','four-die',group);die.textContent=n==null?'·':'⚀⚁⚂⚃⚄⚅'[n-1];die.dataset.face=String(n??0);}}
  };
 }
