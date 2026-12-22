@@ -7,6 +7,7 @@ export function createLocalStreak(storage){
  try{const s=JSON.parse(storage?.getItem(STREAK_KEY));if(Number.isSafeInteger(s?.best)&&s.best>0){createTeam(s.bestTeam,'white');best=s.best;bestTeam=copy(s.bestTeam);}}catch{}
  const save=()=>{try{storage?.setItem(STREAK_KEY,JSON.stringify({best,bestTeam}));}catch{}};
  return {
+  draft:()=>team&&copy(team),
   state:()=>({best,bestTeam:bestTeam&&copy(bestTeam),current,active:!!team,pending:pending!==null}),
   start(draft){if(team)throw Error('streak_active');createTeam(draft,'white');team=copy(draft);current=0;},
   next(){if(!team||pending!==null)throw Error('streak_unavailable');pending=++serial;return {id:pending,team:copy(team)};},
