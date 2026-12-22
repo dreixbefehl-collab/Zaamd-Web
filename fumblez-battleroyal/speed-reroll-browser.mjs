@@ -68,9 +68,12 @@ try{
     for(const item of items){let row=rows.find(x=>Math.abs(x.y-item.y)<2);if(!row){row={y:item.y,cards:[]};rows.push(row);}row.cards.push(item);}
     return {rows:rows.map(x=>x.cards.length),noOverflow:g.scrollWidth<=g.clientWidth+2&&g.scrollHeight<=g.clientHeight+2,fullWidth:rows.every(x=>Math.abs(x.cards[0].x-r.x)<3&&Math.abs(x.cards.at(-1).x+x.cards.at(-1).w-r.right)<3),visible:items.every(x=>x.x>=r.x-1&&x.x+x.w<=r.right+1&&x.y>=r.y-1&&x.y+x.h<=r.bottom+1),artWidths:items.map(x=>x.artW),width:r.width};
    });
-   assert.ok(layout.noOverflow&&layout.fullWidth&&layout.visible,JSON.stringify({viewport,n,layout}));
-   if(viewport.width<viewport.height&&n===4){assert.deepEqual(layout.rows,[2,2]);assert.ok(Math.min(...layout.artWidths)>layout.width/4*1.4,JSON.stringify(layout));}
-   if(viewport.width<viewport.height&&n===5)assert.deepEqual(layout.rows,[2,3]);
+   const columns=viewport.width<viewport.height?4:6;
+   const expectedRows=Array.from({length:Math.ceil(n/columns)},(_,i)=>Math.min(columns,n-i*columns));
+   assert.ok(layout.noOverflow&&layout.visible,JSON.stringify({viewport,n,layout}));
+   assert.deepEqual(layout.rows,expectedRows);
+   assert.ok(await grid.evaluate(g=>{const widths=[...g.children].map(e=>e.getBoundingClientRect().width);return Math.max(...widths)-Math.min(...widths)<=1;}),'standby keeps equal-width columns');
+   if(n%columns===0)assert.ok(layout.fullWidth);
    if(n===5){await tiles.first().tap();assert.equal(await tiles.first().getAttribute('data-order'),'1');await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.layoutPicks.at(-1)),[5,'subs',['sub-0','sub-4']]);}
    assert.equal(await page.locator('.br-deck-keep').isVisible(),true);
   }

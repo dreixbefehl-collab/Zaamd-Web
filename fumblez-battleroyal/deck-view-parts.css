@@ -21,6 +21,11 @@
 .br-deck-choice-card[data-order="1"]::before,.br-deck-choice-card[data-order="2"]::before{content:attr(data-order);position:absolute;top:2px;left:2px;border-radius:50%;background:#205d38;color:white;width:22px;height:22px;line-height:22px;z-index:2}
 .br-deck-keep{min-height:44px;flex:none}
 @media(orientation:landscape){.br-deck-choice-grid{--rows:var(--landscape-rows,1)}.br-deck-choice-card{--cols:var(--landscape-cols,1)}}
+/* Restore the original fixed-column standby layout only. */
+.br-deck-choice-grid[data-choice-kind="subs"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(54px,1fr);justify-content:normal}
+.br-deck-choice-grid[data-choice-kind="subs"]>.br-deck-choice-card{height:auto;flex:none}
+.br-deck-choice-grid[data-choice-kind="subs"]>.br-deck-choice-card img{flex:none}
+@media(orientation:landscape){.br-deck-choice-grid[data-choice-kind="subs"]{grid-template-columns:repeat(6,minmax(0,1fr))}}
 
 /* Card effects use absolute overlays, not seat reflow. */
 #game .br-deck-fx-card{position:absolute;width:clamp(55px,24%,130px);aspect-ratio:0.7;transform:translate(-50%,-50%);z-index:40;pointer-events:none;perspective:600px;filter:drop-shadow(0 3px 7px #000b)}
