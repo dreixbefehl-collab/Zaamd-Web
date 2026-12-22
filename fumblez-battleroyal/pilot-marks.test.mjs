@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PILOT_MARKS,MARK_SETTING,marksEnabled,saveMarks,glyphPlacement} from './pilot-marks.mjs';
+import {PILOT_MARKS,MARK_SETTING,marksEnabled,saveMarks,glyphPlacement,markPlacement} from './pilot-marks.mjs';
 test('pilot marks use one category except Kul, variants share the original category',()=>{
  assert.equal(Object.keys(PILOT_MARKS).length,17);
  assert.deepEqual(PILOT_MARKS['kul-master'],['attack','drain']);
@@ -20,5 +20,13 @@ test('ability marks share a 22-unit silhouette height and vertical center',()=>{
   const {scale,y}=glyphPlacement(kind);
   assert.ok(Math.abs(y+top*scale-5)<1e-9,kind);
   assert.ok(Math.abs(y+bottom*scale-27)<1e-9,kind);
+ }
+});
+
+test('both Kul marks and all single marks fit the portrait, aligned at identical height',()=>{
+ for(const [w,h] of [[320,453],[1000,1414],[1280,1812]]){
+  const a=markPlacement(w,h,1),b=markPlacement(w,h,2);
+  assert.equal(a.size,b.size);assert.equal(a.top,b.top);assert.equal(a.bottom,b.bottom);
+  for(const p of [a,b]){const edge=p.size*.65/32;assert.ok(p.left-edge>=w*.19);assert.ok(p.right+edge<=w*.80);assert.ok(p.top-edge>=h*.28);assert.ok(p.bottom+edge<=h*.70);}
  }
 });
