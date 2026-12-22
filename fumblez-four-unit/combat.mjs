@@ -37,7 +37,14 @@ export function duel(teams,a,b,rng=Math.random){
  function harm(u,n,from=null,reason='pilot'){
   const amount=Math.min(u.hp,Math.max(0,n));if(!amount)return;
   u.hp-=amount;emit('damage',{id:u.id,from:from?.id??null,amount,hp:u.hp,reason});
-  if(!alive(u)){u.count=0;emit('defeat',{id:u.id});}
+  if(!alive(u)){
+   u.count=0;emit('defeat',{id:u.id});
+   // A surviving knight loses the borrowed transformation ability as soon
+   // as its blue Bull carrier is defeated. Its form-I dice bag is preserved.
+   for(const k of teams[u.side])if(alive(k)&&k.machine==='knight'&&k.form!==1&&!has(ss(k),'bull-master')){
+    k.form=1;emit('form',{id:k.id,form:1,reason:'transformation_lost'});
+   }
+  }
   if(from&&alive(from))for(const c of ss(from))if(['emperor','emperor-master','kul-master'].includes(c.pilot))heal(from,50,c);
  }
  function heal(u,n,card){if(!alive(u))return;const amount=Math.min(u.maxHp-u.hp,n);if(amount>0){u.hp+=amount;emit('heal',{id:u.id,card:card.id,amount,hp:u.hp});}}
