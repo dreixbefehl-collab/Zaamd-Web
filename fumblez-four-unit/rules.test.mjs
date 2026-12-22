@@ -40,3 +40,17 @@ test('automated four-unit matches terminate or safely stop at explicit test cap'
   for(const e of events.filter(e=>e.kind==='duel'))for(const u of [...e.teams.white,...e.teams.black])assert.ok(u.hp>=0&&u.hp<=u.maxHp&&u.count>=0&&u.count<=6);
  }
 });
+
+import {duel} from './combat.mjs';
+test('normal tie retries within duel and extra fumble never reverses attack',()=>{
+ const low=[{machine:'knight',pilot:'jake',dice:[10,0,0]},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'emperor',dice:[10,0,0]},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'oath'}];
+ const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
+ const a=teams.white[0],b=teams.black[0];a.bags.dice1=[1];b.bags.dice1=[1];
+ const seq=[2,2,1,3,2,2,6];let i=0;
+ const events=duel(teams,a,b,()=>((seq[i++]??2)-0.5)/6);
+ assert.equal(events.filter(e=>e.kind==='reroll').length,1);
+ assert.equal(events.filter(e=>e.kind==='roll'&&e.additional).length,1);
+ assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
+ assert.ok(!events.some(e=>e.kind==='attack'));
+});
