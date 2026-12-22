@@ -28,7 +28,8 @@ test('speed selection starts immediately after ability presentation, not before'
  assert.equal(w.kind,'speed-reroll');assert.equal(w.deadline-w.openedAt,8000);assert.equal(p.window.selectAt,w.openedAt);
  assert.deepEqual(p.window.options.reroll,['keep','me',g.target]);
  assert.deepEqual(publicMatch(g,g.target).window.options,{});
- assert.match(practiceLesson(p,null,'me').pages[0],/金色/);
+ assert.match(practiceLesson(p,null,'me').pages[1],/金色/);
+ assert.match(practiceLesson(publicMatch(g,g.target),null,g.target).pages[0],/SPが低い/);
  assert.throws(()=>choose(g,g.target,w.id,'reroll','me',w.openedAt));
  choose(g,'me',w.id,'reroll','keep',w.openedAt);
  assert.equal(w.deadline,w.openedAt);advanceMatch(g,w.deadline,()=>.34);
@@ -98,4 +99,35 @@ test('first awarded point explains the three-point victory condition',()=>{
   const p={window:{kind:'result'},ring:['me','b'],events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:[2],targetFaces:[3]},{kind:'ko',killer:id,victim:id==='me'?'b':'me',changes:[{id,delta:1}]}]};
   const lesson=practiceLesson(p,'ko','me');assert.equal(lesson.key,'first-score');assert.match(lesson.text,/先に3点を取ったプレイヤーの勝ちだ/);
  }
+});
+
+test('dice guide teaches win cycle first and delays SP until its actual choice',()=>{
+ const p={window:{kind:'duel',options:{dice:[1,2,3]}},players:{me:{machine:'将',form:1}},ring:['me','b']};
+ const pages=practiceLesson(p,null,'me').pages;
+ assert.match(pages[0],/同時に振る/);
+ assert.equal(pages[1],'1個より2個が強い。\n2個より3個が強い。\n3個より1個が強い。');
+ assert.match(pages[2],/勝った方が攻撃をしかける/);
+ assert.equal(pages[3],'振るダイスが多いほど攻撃力は高くなるぞ。');
+ assert.match(pages[4],/6の目が出たらダイスロール失敗。\nファンブルだ。/);
+ assert.doesNotMatch(pages.join(''),/SP|振り直|機体カード|片方だけ/);
+ const knight=practiceLesson({...p,players:{me:{machine:'騎',form:2}}},null,'me');
+ assert.match(knight.pages[3],/形態によって攻撃力が変わる/);
+ const speed={eligible:'me',faces:{me:[1],b:[6,3]}},w={kind:'speed-reroll',options:{reroll:['keep','me','b']}};
+ const high=practiceLesson({window:w,speedReroll:speed},null,'me');
+ assert.match(high.pages[0],/相手よりSPが高い/);
+ assert.match(high.pages[1],/振り直す必要がなければ「そのまま」を選ぼう/);
+ assert.doesNotMatch(high.pages.join(''),/クリティカル|能力発動後|加算|回復/);
+ const low=practiceLesson({window:{...w,options:{}},speedReroll:{...speed,eligible:'b'}},null,'me');
+ assert.equal(low.key,'speed-reroll-low');assert.match(low.pages.join(''),/SPが低い.*相手はどちらかのダイスを振り直させる/s);
+ assert.equal(practiceLesson({window:w,speedReroll:speed},null,'c'),null);
+});
+test('both fumbles get an explanation only when they occur; same-count verdict stays correct',()=>{
+ const p=(a,b,winner)=>({window:{kind:'result'},events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:a,targetFaces:b,winner}]});
+ assert.equal(practiceLesson(p([6],[2,3],'b'),'normal','me').key,'fumble');
+ const both=practiceLesson(p([6],[6,2],'b'),'normal','me');
+ assert.equal(both.key,'double-fumble');assert.match(both.pages[0],/お互いファンブルなら、通常通りジャンケン/);
+ assert.match(practiceLesson(p([6,2],[6,3],'me'),'normal','me').pages[1],/出目の合計が小さい/);
+ assert.match(practiceLesson(p([6],[6],null),'normal','me').pages[1],/合計も同じ/);
+ assert.notEqual(practiceLesson(p([2],[3],'me'),'normal','me').key,'double-fumble');
+ assert.equal(practiceLesson({...p([6],[6,2],null),speedReroll:{eligible:'me'}},'normal','me'),null);
 });
