@@ -1,0 +1,55 @@
+// Adapted from the legacy four-unit RULE and battle-guide structure.
+// Text follows the isolated candidate engine, not historical expansion rules.
+import {machineCatalog,pilotCatalog,knightForms} from './card-catalog.mjs';
+import {normalWinner} from '../fumblez-battleroyal/dice.mjs';
+export const sections=[
+ ['編成と勝利条件','機体4機とパイロット4枚を組み合わせ、上下4段に配置します。戦闘は全自動。相手の4機をすべて撃破すれば勝利です。'],
+ ['パイロット能力の共有','自分のパイロットと、上下に隣接する生存機体のパイロット能力を使えます。中央は最大3人分、端は最大2人分。撃破された機体の能力は共有できなくなります。'],
+ ['行動順と攻撃対象','SPが高い機体から行動します。同じSPなら上段、同じ段なら白が先です。正面の敵を優先し、正面が空いていれば最も近い生存機体を狙います。距離が同じなら上段を優先します。'],
+ ['ダイスの配分','1個・2個・3個振りの回数を合計10回に設定します。10回分をランダムな順序で使い、使い切ると再びシャッフルします。通常の攻撃値は振った個数で決まります。'],
+ ['どちらが攻撃するか','両機が同時に通常ダイスを振ります。片方だけ6を出した場合、その機体は負けます。両方とも6を出した場合、または両方とも6を出していない場合は個数で判定します。1個は3個に、2個は1個に、3個は2個に勝ちます。同じ個数なら合計が小さい方が勝ち、合計も同じなら同じ個数で振り直します。'],
+ ['CriticalとFumble','1の目1つにつき攻撃値＋50。通常ロールでは6が2つなら自分に50、3つなら100ダメージ。オースはこの共通自傷を無効にします。出目変換を先に処理してから判定します。'],
+ ['SPと追加ダイス','通常ダイスに勝った機体のSPが相手より低い場合、SP差と同じ数の追加ダイスを振ります。一度に最大3個です。例えばSP3対SP8なら3個、次に2個。追加でも1とパイロット能力が有効です。変換後に6が残ると双方の通常攻撃はありません。追加ロールによる共通自傷はありません。'],
+ ['DFとダメージ','攻撃値から相手のDFを引いた数だけ相手にダメージ。攻撃値がDFを下回ると差の分だけ攻撃した機体がダメージを受けます。同値なら双方ダメージなし。DFは常時有効で、ギルの能力も加算します。'],
+ ['騎の変形','青ブル本人または隣接する生存機体に青ブルがいる騎は、事前の変形配分に従って変形します。壱式・弐式・参式ごとにダイス配分を設定できます。変形能力を失うと壱式に戻ります。'],
+ ['編成上限','騎・帝・王・衛・士は各3機まで、その他の機体は各1機まで。パイロットは同名・色違いを合わせて各1枚まで（試遊時の暫定上限）。'],
+ ['連勝モード','編成を変えずにランダムなCPUと連戦します。負け、引き分け、または終了で連勝を終えます。試遊版では最高連勝数と編成を端末に保存します。']
+];
+export const pilotText={
+ arkin:'自分の元の出目に同じ目が2つ以上あると、自分の6をすべて1に変える。',
+ ray:'相手の変換後の出目に同じ目が2つ以上あると、相手に50ダメージ。',
+ jake:'自分の1の数×50 HP回復。',arts:'自分の1の数×50を通常のCriticalに追加。',
+ bull:'攻撃値＋50。',fan:'相手の元の出目に同じ目が2つ以上あると、相手の1をすべて6に変える。',
+ gil:'DF＋50。',oath:'自分の6の数×50 HP回復。通常ロールの共通自傷を無効化。',
+ emperor:'相手にダメージを与えるたびにHP50回復。',
+ shield:'自分が6を出すと相手に50ダメージ。',sword:'双方が同じ個数の通常ダイスを振ると相手に50ダメージ。',
+ cannon:'相手が6を出すと相手に50ダメージ。',
+ 'kul-master':'攻撃値＋50。自分が1を出すと相手に50ダメージ。相手にダメージを与えるたびHP50回復。自分の6の数×50ダメージを受ける。',
+ 'emperor-master':'相手にダメージを与えるたびHP50回復。帝の基礎攻撃値250を350にする。',
+ 'arkin-master':'自分の元の出目に同じ目が2つ以上あると、自分の6をすべて1に変える。王の基礎攻撃値350を450にする。',
+ 'bull-master':'攻撃値＋50。騎は変形配分に従って変形できる。',
+ inma:'このカードの能力を使う機体が6を出すたびに蓄積（上限6）。攻撃値＋50×蓄積数。攻撃成功で使った蓄積を消費。カードの機体が撃破されると消失。'
+};
+export const guideIntro=['全て自動で進むぞ！','君が決めた4機の編成が戦ってくれる。まずは戦いを見ながら、何が起きているのか覚えよう！'];
+export function guideLesson(frame,seen){
+ const e=frame.event;
+ if(frame.kind==='finish')return ['finish','編成を強くしよう！','ここからは君のお気に入りの編成で戦ってみよう。分からないことがあればRULEを見たり、コミュニティやREAR LINEで質問しよう！'];
+ if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','SPが高い機体から行動する。まずは正面の敵と交戦するぞ。'];
+ if(frame.kind==='dice'&&frame.locked.every(r=>!r||r.every(Boolean))){
+  if(frame.additional&&!seen.has('extra'))return ['extra','追加ダイス','通常ダイスで勝っても、相手のSPが高ければその差だけ追加で振る。6が残ると今回は双方とも通常攻撃できないぞ。'];
+  if(!frame.additional&&!seen.has('dice'))return ['dice','ダイスロール','両機が同時にダイスを振り、どちらが攻撃するかを決める。1は攻撃値＋50。6はファンブルだ。'];
+ }
+ if(e?.type==='judge'&&!seen.has('judge'))return ['judge','ダイス判定','片方だけ6を出せばその機体は負けだ。それ以外は1個は3個、2個は1個、3個は2個に勝つ。同じ個数なら合計の小さい方が勝つぞ。'];
+ if(e?.type==='attack'&&!seen.has('attack'))return ['attack','攻撃とDF','攻撃値から相手のDFを引いた分がダメージになる。攻撃値がDFより低いと、攻撃した機体が反動ダメージを受けるぞ。'];
+ return null;
+}
+export function mountReference(host,art){
+ const n=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e;};
+ const section=(title,body)=>{const s=n('section');s.append(n('h2',title),n('p',body));return s;};
+ const rules=n('div');for(const [title,body] of sections){const s=section(title,body);
+ if(title==='どちらが攻撃するか'){for(const [a,b] of [[[2],[2,3,4]],[[2,3],[4]],[[2,3,4],[2,3]],[[2,2],[3,4]]]){const row=n('p',a.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  対  '+b.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  ／ '+(normalWinner(a,b)==='a'?'左が勝利':'右が勝利'));row.className='rule-dice';s.append(row);}}
+ rules.append(s);}
+ const catalog=n('div');catalog.append(n('h2','機体カード'));for(const [id,c] of Object.entries(machineCatalog)){for(const [i,f] of (id==='knight'?knightForms:[c]).entries()){const s=n('section');s.append(art('machine',id,i+1),n('h3',id==='knight'?c.name+'・'+f.name:c.name),n('p','HP '+c.hp+' ／ SP '+c.sp+' ／ DF '+c.df),n('p','攻撃値（1・2・3個） '+f.attack.join(' ／ ')));catalog.append(s);}}
+ catalog.append(n('h2','パイロットカード'));for(const [id,c] of Object.entries(pilotCatalog)){const s=n('section');s.append(art('pilot',id),n('h3',c.name),n('p',pilotText[id]));catalog.append(s);}
+ return mode=>host.replaceChildren(mode==='cards'?catalog:rules);
+}
