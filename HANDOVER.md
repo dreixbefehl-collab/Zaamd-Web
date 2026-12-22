@@ -1,3 +1,5 @@
+- 2026-12-22 【INMA重複カウント仕様訂正・修正候補】ユーザー「INMAはカウント重複させる、3枚あっても6カウントが最大」明示。旧コードは枚数倍率を加算に適用せず誤実装。正：自分の6の目1個につき発動中INMA枚数分（1/2/3）加算、最初の1枚に集約、合計上限6＝攻撃値＋300（攻撃値自体の枚数乗算なし）。リセット・他能力維持。共通説明・図解の1枚例明示・単体/3枚/2枚SP振り直し検査修正。候補c37544bb4e023c00c86b661a0358c5660ed145a9、fix/br-inma-stack-count、draft PR114、CI=[{"id":50987743210,"status":"in_progress","conclusion":null}]。一般公開前、Android実機未確認。CI成功確認後に公開作業へ。
+
 - 2026-12-22 【PR113一般公開完了】main=ed6d67538dc2c820d589834d6d978d7674a3c28d、候補CI50985602228全成功（単体220/220・剣2枚の両側振り直し検査）、FRIEND50986064705 deploy/account-smoke両成功、Pages50986064500 deploy成功を直接確認。剣は同個数で自分/相手どちらの振り直しでも再発動、一般公開完了。限定実機テスト省略・Android実機未確認。追加push不要。
 
 - 2026-12-22 【PR113公開作業・本番統合完了】既存の剣能力の不整合修正、ユーザー継続指示により候補84d9b0e086efb728febff07e75816c14e4cca758 CI50985602228全成功（単体220/220、剣2枚の初回100・両側再ロール100検査成功、ブラウザ検査成功）。差分5件/behind0、squash統合main=ed6d67538dc2c820d589834d6d978d7674a3c28d、再取得=ed6d67538dc2c820d589834d6d978d7674a3c28d。配信runs=[{"id":50986064705,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":50986064500,"name":"Deploy website","status":"queued","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功まで一般公開前。限定実機テスト未実施、Android実機未確認。追加push不要。
