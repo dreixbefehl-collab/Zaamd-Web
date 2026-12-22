@@ -1,3 +1,5 @@
+- 2026-12-22 【PR106本番公開完了】main=78566c2c6cf83c8bcb34e9f490e99bfb1a5f4514 再取得一致。候補CI50949106493全工程成功、FRIEND50949551411 deploy/account-smoke両成功、Pages50949551419 deploy成功を直接確認。小型横画面3〜6人戦のHP/DF/勝ち点表示修正を一般公開。通常画面・機体性能変更なし。Android実機・音声未確認。追加push不要。ユーザーは将の2個振りと高SP振り直しの相性が強いと指摘、現時点ではバランス変更なし。
+
 - 2026-12-22 【PR106一般公開承認・本番統合完了】ユーザー「OKよ！そのままつづけて！」で今回一般公開承認。候補cf7fb8e401a9c4cbb922bb57b55bd108f96cdb78 CI50949106493全工程成功、PR106 squash統合main=78566c2c6cf83c8bcb34e9f490e99bfb1a5f4514 再取得一致。配信runs=[{"id":50949551419,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":50949551411,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null}]。FRIEND deploy/account-smokeとPages deploy成功確認まで公開完了と言わない。小型横画面限定CSS、通常画面と機体性能変更なし。Android実機・音声未確認。追加push不要。
 
 - 2026-12-22 【PR106候補最終検査全合格】head=cf7fb8e401a9c4cbb922bb57b55bd108f96cdb78 CI50949106493 verify全工程成功を直接確認。既存単体・難易度シミュレーション・SP/カード選択/ガイド・保存/報酬ブラウザ検査と、7画面サイズ238場面の追加viewport検査成功。小型横画面限定CSS修正、機体性能変更なし。一般公開未承認・未実施、Android実機/音声未確認。PR106 draft維持。
