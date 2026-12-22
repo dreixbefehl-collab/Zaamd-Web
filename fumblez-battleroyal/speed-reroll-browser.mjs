@@ -96,6 +96,18 @@ try{
   assert.doesNotMatch(await page.locator('main').innerText(),/だ。|しよう。/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.rule-card-row figure,.rule-pilot')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1;})),JSON.stringify(viewport));
 
+  // Every core chapter has a visual; each pilot includes its actual face and a trigger/result example.
+  const visualAudit=await page.evaluate(()=>{
+   const sections=[...document.querySelectorAll('main>section')].map(e=>({id:e.id,visuals:e.querySelectorAll('.rule-scene,.rule-card-row,.sp-rule-diagram').length}));
+   const dice=[...document.querySelectorAll('.rule-die')];
+   const frames=[...document.querySelectorAll('.rule-focus')];
+   const examples=[...document.querySelectorAll('#pilotRules .rule-pilot')];
+   const overflow=[...document.querySelectorAll('.rule-scene,.rule-scene-items,.rule-unit,.rule-ability-example,.rule-pilot-copy')].filter(e=>{const r=e.getBoundingClientRect();return r.left< -1||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+2}).map(e=>({class:e.className,copy:e.innerText?.slice(0,70),width:e.clientWidth,scroll:e.scrollWidth}));
+   return {sections,diceCount:dice.length,pipsCorrect:dice.every(e=>e.querySelectorAll('circle').length===Number(e.dataset.face)),frames:frames.length,framesFit:frames.every(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=p.left&&r.top>=p.top&&r.right<=p.right&&r.bottom<=p.bottom}),examples:examples.length,examplesComplete:examples.every(e=>e.querySelector('.rule-ability-example .rule-scene')&&e.querySelector('img')?.naturalWidth>0),overflow,steps:document.querySelectorAll('#turn .flow>.rule-scene').length};
+  });
+  assert.ok(visualAudit.sections.length===7&&visualAudit.sections.every(x=>x.visuals>0)&&visualAudit.steps===10&&visualAudit.examples===17&&visualAudit.examplesComplete&&visualAudit.diceCount>40&&visualAudit.pipsCorrect&&visualAudit.frames>=8&&visualAudit.framesFit&&!visualAudit.overflow.length,JSON.stringify({viewport,visualAudit}));
+  console.log('RULE illustration audit '+JSON.stringify({viewport,visualAudit}));
+
   // Use the actual guide controller, card art, and exit flow.
   await page.goto(origin+'/deck-practice.html');
   await page.locator('.practice-pick').first().tap();
