@@ -19,6 +19,38 @@ try{
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/online.html');
+  // Every pilot has the expected visual aid, attached to the bitmap itself.
+  await page.evaluate(async()=>{
+   const index=await fetch('/asset-index.json').then(r=>r.json()),holder=document.createElement('div');
+   holder.id='mark-fixture';document.body.append(holder);
+   for(const path of index.files.filter(x=>x.startsWith('pilots/'))){const img=document.createElement('img');img.src='/cards/'+index.paths[path];holder.append(img);}
+   const machine=document.createElement('img');machine.src='/cards/'+index.paths['machines/general.png'];holder.append(machine);
+  });
+  await page.waitForFunction(()=>document.querySelectorAll('#mark-fixture img[data-br-ability-pilot]').length===17&&[...document.querySelectorAll('#mark-fixture img')].every(i=>i.complete&&i.naturalWidth>0));
+  const marks=await page.evaluate(async()=>{
+   const {PILOT_MARKS}=await import('/pilot-marks.mjs');
+   const originals=[...document.querySelectorAll('#mark-fixture img[data-br-ability-pilot]')];
+   const checks=await Promise.all(originals.map(async marked=>{
+    const base=new Image();base.src=marked.dataset.brAbilityOriginal;await base.decode();
+    const w=base.naturalWidth,h=base.naturalHeight,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');
+    ctx.drawImage(base,0,0);const a=ctx.getImageData(0,0,w,h).data;
+    ctx.clearRect(0,0,w,h);ctx.drawImage(marked,0,0);const b=ctx.getImageData(0,0,w,h).data;
+    // Count differences outside the bottom-right mark band; allow rounding of translucent pixels.
+    let outside=0,inside=0;const count=PILOT_MARKS[marked.dataset.brAbilityPilot].length;
+    const size=w*(count===3?.25:.32),margin=w*.035,left=w-margin-count*size-(count-1)*w*.015,top=h-margin-size;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.max(...[0,1,2,3].map(k=>Math.abs(a[i+k]-b[i+k])))<=3)continue;if(x<left-2||x>w-margin+2||y<top-2||y>h-margin+2)outside++;else inside++;}
+    return {id:marked.dataset.brAbilityPilot,inside,outside,dimensions:marked.naturalWidth===w&&marked.naturalHeight===h};
+   }));
+   return {checks,machine:!document.querySelector('#mark-fixture img:last-child').dataset.brAbilityOriginal};
+  });
+  assert.ok(marks.machine&&marks.checks.every(c=>c.inside>0&&c.outside<20&&c.dimensions),JSON.stringify(marks));
+  await page.locator('[data-br-marks-choice="off"]').tap();
+  await page.waitForFunction(()=>document.querySelectorAll('#mark-fixture img[data-br-ability-original]').length===0&&document.documentElement.dataset.brAbilityMarks==='off');
+  assert.ok(await page.locator('#mark-fixture img').evaluateAll(es=>es.every(i=>!i.src.startsWith('data:'))));
+  await page.reload();assert.equal(await page.locator('[data-br-marks-choice="off"]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-br-marks-choice="on"]').tap();
+  assert.equal(await page.locator('[data-br-marks-choice="on"]').getAttribute('aria-pressed'),'true');
+
   await page.evaluate(async()=>{
    const {createDeckBattleView}=await import('/deck-battle-view.mjs'),index=await fetch('/asset-index.json').then(r=>r.json()),names={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
    document.querySelector('#setup').hidden=true;document.querySelector('#game').hidden=false;document.body.classList.add('in-battle');
@@ -124,7 +156,7 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('.sp-rule-back')].every(i=>i.complete&&i.naturalWidth>0));
   assert.ok(await diagram.evaluate(d=>{const [a,b]=[...d.querySelectorAll('img')].map(i=>i.getBoundingClientRect()),r=d.getBoundingClientRect(),figs=[...d.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());return a.width>a.height&&b.height>b.width&&a.left>=figs[0].left-1&&a.right<=figs[0].right+1&&b.left>=figs[1].left-1&&b.right<=figs[1].right+1&&r.right<=innerWidth+1;}));
   assert.match(await page.locator('#turn').innerText(),/合計2回あるまで/);
-  await page.waitForFunction(()=>document.querySelectorAll('#pilotRules .rule-pilot').length===17&&[...document.querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0));
+  await page.waitForFunction(()=>document.querySelectorAll('#pilotRules .rule-pilot').length===17&&document.querySelectorAll('#pilotRules .rule-pilot>img[data-br-ability-pilot]').length===17&&[...document.querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0));
   // Damage illustrations match DF mode, and show every Gil card contributing DF.
   for(const [id,expected] of [['#rule-df-damage',[['general',false],['knight',true]]],['#rule-df-recoil',[['general',true],['knight',true]]]]){
    const scene=page.locator(id);
