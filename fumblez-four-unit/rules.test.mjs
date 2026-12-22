@@ -54,3 +54,15 @@ test('normal tie retries within duel and extra fumble never reverses attack',()=
  assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
  assert.ok(!events.some(e=>e.kind==='attack'));
 });
+
+import {playbackMatch,candidateFrames} from './playback-adapter.mjs';
+test('legacy animation timeline accepts candidate events without changing combat',()=>{
+ const result=[...battle(sample,sample,Math.random,{maxRounds:2})];
+ const start=result[0],end=result.at(-1),duels=result.slice(1,-1),before=JSON.stringify(result);
+ const match=playbackMatch(start,duels,end);
+ assert.ok(match.events.some(e=>e.type==='roll'));
+ const timeline=[...candidateFrames(start,duels,end,{reducedMotion:true})];
+ assert.ok(timeline.some(e=>e.kind==='dice'));
+ assert.equal(timeline.at(-1).kind,'finish');
+ assert.equal(JSON.stringify(result),before);
+});
