@@ -150,7 +150,8 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  return resolveNormalAttack(s,a,b,af,bf,stanceRules,cards);
 }
 // Only newly rolled dice trigger their roll-dependent effects. Both pilots may
-// react to a newly rolled opponent die, but an unchanged die cannot pay twice.
+// react to a newly rolled opponent die. Sword compares both dice counts and
+// fires once whenever either side rolls, including a one-sided speed reroll.
 function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
  const ids=[a,b],converted={faces:rolledFaces};
  // Same normal-roll timing: execute each pilot in the agreed order.
@@ -166,7 +167,7 @@ function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
   const slot={user:id,owner,pilot,cardKey,multiplicity};
   if(rolled.includes(id)&&pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
   if(rolled.includes(id)&&(pilot==='jake'||pilot==='oath')){const n=50*faceCount(own,pilot==='jake'?1:6)*multiplicity;if(n>0&&p.hp>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
-  const fires=(rolled.includes(other)&&((pilot==='ray'&&hasRepeatedFace(op))||(pilot==='cannon'&&op.includes(6))))||(rolled.includes(id)&&((pilot==='shield'&&own.includes(6))||(pilot==='sword'&&own.length===op.length)||(pilot==='kul-master'&&own.includes(1))));
+  const fires=(pilot==='sword'&&own.length===op.length&&(rolled.includes(id)||rolled.includes(other)))||(rolled.includes(other)&&((pilot==='ray'&&hasRepeatedFace(op))||(pilot==='cannon'&&op.includes(6))))||(rolled.includes(id)&&((pilot==='shield'&&own.includes(6))||(pilot==='kul-master'&&own.includes(1))));
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50*multiplicity,'normal-pilot',order);}
   // Kul card order: opponent damage, damage-triggered healing, finally self damage.
   if(rolled.includes(id)&&pilot==='kul-master'){const n=kulSelfDamage(own)*multiplicity;if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
