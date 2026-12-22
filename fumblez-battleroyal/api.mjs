@@ -44,7 +44,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
- const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent,speedFlowEnabled:speedFlowEnabled===true};
+ const opts={cards,allowedPilots:input.action==='cpu'?cards.pilots.map(p=>p.id):allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent,speedFlowEnabled:speedFlowEnabled===true};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
