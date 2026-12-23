@@ -194,6 +194,10 @@ try{
     assert.equal(await page.locator('#battle-guide > button').first().textContent(),i===endingPages.length-1?'読み終えた':'つづける');
     await page.locator('#battle-guide > button').first().tap();
    }
+   await advanceUntil(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='15 CHIP 獲得！','explicit preview reward');
+   assert.match(await page.locator('#battle-guide p').textContent(),/試遊報酬：15 CHIP/);
+   await page.screenshot({path:'/tmp/four-screens/guide-reward-'+viewport.width+'.png'});
+   await page.locator('#battle-guide > button').first().tap();
    await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
    assert.equal(await claimed(),'1');
   }
