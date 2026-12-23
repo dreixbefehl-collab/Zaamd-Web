@@ -681,3 +681,20 @@ test('public speed flow applies to new CPU and PvP deck matches, never client fl
  const m=await tx.get(matchKey(p.body.id));assert.equal(m.state.speedReroll,true);assert.equal(m.state.instantChoices,true);assert.equal(p.body.match.cpuDifficulty,undefined);
  const same=await call('b','pvp',{mode:'read'},10102,false);assert.equal(same.body.id,p.body.id);assert.equal((await tx.get(matchKey(p.body.id))).state.speedReroll,true);
 });
+
+test('unified CPU candidate requires a trusted server option; existing matches and balances remain unchanged',async()=>{
+ const d={...draft,deck:cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id)};
+ const {tx,data}=fixture();let serial=0;
+ const call=(actor,input,enabled=false,now=0)=>battleRoyalRequest(tx,'players',data.get('players'),{id:actor},{action:'cpu',input},now,{random:()=>.4,newId:()=> 'candidate'+ ++serial,unifiedCpuCandidate:enabled});
+ assert.equal((await call('a',{mode:'start',draft:{...d,unifiedCombat:true}})).status,400);
+ const old=await call('a',{mode:'start',draft:d});
+ assert.equal(old.status,200);assert.equal(old.body.match.unifiedCombat,undefined);
+ const continued=await call('a',{mode:'read'},true,1);
+ assert.equal(continued.body.matchId,old.body.matchId);assert.equal(continued.body.match.unifiedCombat,undefined);
+ const candidate=await call('b',{mode:'start',draft:d},true);
+ assert.equal(candidate.status,200);assert.equal(candidate.body.match.ring.length,3);assert.equal(candidate.body.match.unifiedCombat,true);
+ assert.equal(data.get(cpuRunKey('b')).match.state.speedReroll,false);
+ const resumed=await call('b',{mode:'read'},false,1);
+ assert.equal(resumed.body.matchId,candidate.body.matchId);assert.equal(resumed.body.match.unifiedCombat,true);
+ assert.deepEqual(data.get('players').map(p=>p.chips),[100,0]);
+});
