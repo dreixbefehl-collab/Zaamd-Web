@@ -262,15 +262,20 @@ try{
   assert.equal(await showcase.locator('.form-announcement .br-df-showcase-value').count(),1);
   assert.equal(await page.locator('#ring > .br-combat-banner').evaluate(e=>getComputedStyle(e).visibility),'hidden');
   assert.equal(await page.locator('#ring > .br-deck-count').evaluate(e=>getComputedStyle(e).visibility),'hidden');
-  // Verify the actual horizontal machine and stacked pilot position in a duel.
+  // Three-player portrait board: DF machine and pilot fan must be separate;
+  // the draw pile belongs in the empty top-right quarter, not below a duel.
   const player=page.locator('#ring .fighter.me');
   await page.waitForFunction(()=>document.querySelector('#ring .fighter.me .art.br-machine-sideways'),{},{timeout:30000});
   const geometry=await player.evaluate(f=>{
-   const m=f.querySelector('.art>img'),p=f.querySelector('.br-deck-stack'),a=f.querySelector('.art'),d=f.parentElement.querySelector(':scope > .br-deck-count');
-   const r=m.getBoundingClientRect(),s=p.getBoundingClientRect(),ar=a.getBoundingClientRect(),dr=d.getBoundingClientRect();
-   return {machineZ:+getComputedStyle(m).zIndex,pilotZ:+getComputedStyle(p).zIndex,distinct:r.right<=s.left+1||s.right<=r.left+1,pileBelow:dr.top>=ar.bottom-1};
+   const ring=f.parentElement,m=f.querySelector('.art>img'),p=f.querySelector('.br-deck-stack'),d=ring.querySelector(':scope > .br-deck-count');
+   const r=m.getBoundingClientRect(),s=p.getBoundingClientRect(),dr=d.getBoundingClientRect(),rr=ring.getBoundingClientRect();
+   const separate=(a,b)=>a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
+   const fighters=[...ring.querySelectorAll(':scope > .fighter')];
+   return {seats:ring.dataset.size,fighters:fighters.length,machineZ:+getComputedStyle(m).zIndex,pilotZ:+getComputedStyle(p).zIndex,distinct:r.right<=s.left+1||s.right<=r.left+1,pileInTopRight:dr.width>0&&dr.height>0&&dr.left>=rr.left+rr.width*.75-1&&dr.right<=rr.right+1&&dr.top>=rr.top-1&&dr.bottom<=rr.top+rr.height/2+1,pileClear:fighters.every(card=>separate(dr,card.getBoundingClientRect()))};
   });
-  assert.ok(geometry.machineZ>geometry.pilotZ&&geometry.distinct&&geometry.pileBelow,JSON.stringify(geometry));
+  assert.equal(geometry.seats,'3',JSON.stringify(geometry));
+  assert.equal(geometry.fighters,3,JSON.stringify(geometry));
+  assert.ok(geometry.machineZ>geometry.pilotZ&&geometry.distinct&&geometry.pileInTopRight&&geometry.pileClear,JSON.stringify(geometry));
   await page.locator('#pause').tap();
   assert.equal(await page.locator('#practiceIntro').isVisible(),true);
   assert.deepEqual(errors,[]);
