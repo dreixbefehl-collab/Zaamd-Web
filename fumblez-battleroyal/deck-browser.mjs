@@ -355,6 +355,19 @@ try{
    assert.equal(serial,2);
    assert.equal(db.get(runKey).receipt.token,token);
    assert.ok((await prepareGuestBattleRoyalGuide(tx,token)).receipt);
+   await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled);
+   const copyBefore=await page.locator('#practiceGuideText').textContent();
+   await page.locator('#suspend-guide').tap();
+   await page.locator('#practiceIntro').waitFor({state:'visible'});
+   const savedLocal=await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd.br.guide.local.v1')));
+   assert.equal(savedLocal.stage,1);assert.equal(savedLocal.guestReplay,true);
+   await page.reload();await page.locator('#resume-guide').waitFor({state:'visible'});
+   await page.locator('#resume-guide').tap();
+   await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled);
+   assert.equal(await page.locator('#practiceGuideText').textContent(),copyBefore);
+   assert.equal(await saved(),token);
+   await page.locator('#pause').tap();
+   await page.locator('#practiceIntro').waitFor({state:'visible'});
 
   }
  }
