@@ -101,6 +101,7 @@ try{
   assert.equal(await choice.locator('[data-key="sub-2"]').count(),0);
   assert.equal(await choice.locator('[data-key="sub-3"]').count(),0);
   assert.equal(await choice.locator('.br-deck-choice-timer').innerText(),'5秒');
+  const attackGeometry=await tiles.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),i=n.querySelector('img').getBoundingClientRect();return {height:r.height,image:i.height,width:i.width};}));assert.ok(attackGeometry.every(x=>x.image>0&&x.height<=x.image+35),JSON.stringify(attackGeometry));
   await choice.locator('[data-key="sub-1"]').tap();
   assert.deepEqual(await page.evaluate(()=>window.deckTest.picked),[{id:1,field:'attack',value:'sub-1'}]);
   await page.evaluate(()=>window.deckTest.render('standby-turn'));
