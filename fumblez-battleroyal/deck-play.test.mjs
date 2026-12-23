@@ -288,6 +288,16 @@ test('registered guided stages count only actual wins, settle once and reset tea
  assert.equal((await req({mode:'finish',matchId:first.matchId})).body.chips,15);
  const second=(await req({mode:'stage-start',matchId:first.matchId})).body;
  assert.equal(second.stage,2);assert.equal(second.wins,0);assert.equal(second.match.players[id].machine,'士');assert.equal(second.match.players[id].pilot,'ray');
+ const beforeStatus=structuredClone(db.get(key));
+ const status=(await req({mode:'stage-status'},now+10000)).body;
+ assert.equal(status.matchId,second.matchId);assert.equal(status.stage,2);assert.deepEqual(status.draft,{machine:'士',pilot:'ray'});
+ assert.deepEqual(db.get(key),beforeStatus);
+ assert.deepEqual((await battleRoyalGuideRequest(tx,{id:'b'.repeat(32)}, {mode:'stage-status'},now,ctx)).body,{error:'forbidden'});
+ const pause={mode:'stage-pause',matchId:second.matchId,windowId:second.match.window.id};
+ const paused=(await req(pause,now+1)).body;assert.ok(paused.pausedAt!=null);
+ assert.equal((await req({mode:'stage-status'},now+5000)).body.pausedAt,paused.pausedAt);
+ assert.equal((await req({mode:'stage-resume',matchId:second.matchId,windowId:second.match.window.id},now+5000)).body.pausedAt,null);
+
  assert.equal((await req({mode:'stage-start',matchId:first.matchId})).body.matchId,second.matchId);
  assert.equal((await req({mode:'stage-start',matchId:second.matchId})).status,409);
  assert.equal((await req({mode:'stage-read',winner:id})).status,400);
