@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {newBattle,declareStance,beginStanceDuel,beginUnifiedDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
@@ -126,16 +126,18 @@ export const KO_SHOW_MS=2100, RESPAWN_SHOW_MS=1100;
 export function knockedOutIds(events){return [...new Set(events.flatMap(e=>e.kind==='ko'?[e.victim]:e.kind==='double-ko'?e.ids:[]))];}
 export function resultTail(events,players){const ids=knockedOutIds(events);return {koMs:ids.length?KO_SHOW_MS:0,respawnMs:ids.some(id=>players[id]?.hp>0)?RESPAWN_SHOW_MS:0};}
 export const RAW_DICE_MS=700, PILOT_EFFECT_MS=2000, CPU_DUEL_SELECTION_MS=1000;
+export const HIT_ROLL_MS=240,HIT_READ_MS=2000,HIT_INTRO_MS=1500;
+export function normalFrameMs(frame,effectMs=PILOT_EFFECT_MS){return frame?.extra?.kind==='extra-roll'?HIT_INTRO_MS+HIT_ROLL_MS+HIT_READ_MS:effectMs;}
 const LEGACY_PILOT_EFFECT_MS=1000;
 // Presentation only: replay the already-resolved event stream, never reroll or recalculate combat.
 export function presentationEffects(events){const seen=new Set();return events.filter(e=>{if(e.kind==='pilot-conversion')return true;if(e.kind!=='pilot-activation')return false;const key=JSON.stringify([e.owner,e.user,e.pilot,e.cardKey??null]);if(seen.has(key))return false;seen.add(key);return true;});}
 // Keep HP events with the actual activation that immediately precedes them. Attack damage is separate.
-export function effectPlan(events){const normal=[],post=[],impact=[];let afterAttack=false,current=null;for(const e of events){if(e.kind==='attack-result'||e.kind==='pilot-attack'){afterAttack=true;current=null;continue;}const frames=afterAttack?post:normal;if(e.kind==='pilot-conversion'||e.kind==='pilot-activation'){const frame={call:e,changes:[]};frames.push(frame);current=e.kind==='pilot-activation'&&!e.preventedSelfDamage?frame:null;}else if(e.kind==='damage'||e.kind==='heal'){if(afterAttack&&['attack','df-rebound'].includes(e.reason)){impact.push(e);current=null;}else if(current){current.changes.push(e);}else{frames.push({call:null,changes:[e]});current=null;}}else if(e.kind!=='normal-roll'){current=null;}}return {normal,post,impact};}
-export function normalPresentationMs(events,effectMs=PILOT_EFFECT_MS){const n=effectPlan(events).normal.length;return RESULT_NORMAL_MS+(n?RAW_DICE_MS+n*effectMs:0);}
+export function effectPlan(events){const normal=[],post=[],impact=[];let afterAttack=false,current=null;for(const e of events){if(e.kind==='attack-result'||e.kind==='pilot-attack'){afterAttack=true;current=null;continue;}const frames=afterAttack?post:normal;if(e.kind==='extra-roll'||e.kind==='extra-miss'){frames.push({extra:e,changes:[]});current=null;}else if(e.kind==='pilot-conversion'||e.kind==='pilot-activation'){const frame={call:e,changes:[]};frames.push(frame);current=e.kind==='pilot-activation'&&!e.preventedSelfDamage?frame:null;}else if(e.kind==='damage'||e.kind==='heal'){if(afterAttack&&['attack','df-rebound'].includes(e.reason)){impact.push(e);current=null;}else if(current){current.changes.push(e);}else{frames.push({call:null,changes:[e]});current=null;}}else if(e.kind!=='normal-roll'){current=null;}}return {normal,post,impact};}
+export function normalPresentationMs(events,effectMs=PILOT_EFFECT_MS){const frames=effectPlan(events).normal;return RESULT_NORMAL_MS+(frames.length?RAW_DICE_MS+frames.reduce((sum,f)=>sum+normalFrameMs(f,effectMs),0):0);}
 export function postPresentationMs(events,effectMs=PILOT_EFFECT_MS){return effectPlan(events).post.length*effectMs;}
 export function applyPresentationBoard(before,frames,changes=[]){const players=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,{...p}]));for(const frame of [...frames,{changes}]){const c=frame.call;if(c?.countAfter!==undefined&&players[c.owner]){const p=players[c.owner];p.pilotCounters={...p.pilotCounters,[c.cardKey]:c.countAfter};}for(const e of frame.changes??[]){const p=players[e.id];if(p)p.hp=Math.min(p.maxHp,Math.max(0,p.hp+(e.kind==='heal'?e.amount:-e.amount)));}}return {...before,players};}
 function legacyDicePresentation(events,w,now){const roll=events.find(e=>e.kind==='normal-roll');const effects=presentationEffects(events);if(!roll||!w?.effectSequence||!effects.length)return {key:'verdict',roll,calls:w?.effectSequence?[]:effects,changed:null};const elapsed=w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+(w.koMs??0)+(w.respawnMs??0)-(w.deadline-now);const index=Math.floor((elapsed-RAW_DICE_MS)/LEGACY_PILOT_EFFECT_MS);if(index>=effects.length)return {key:'verdict',roll,calls:[],changed:null};const a=[...(roll.rawTurn??roll.turnFaces)],b=[...(roll.rawTarget??roll.targetFaces)];for(const e of effects.slice(0,Math.max(0,index+1)))if(e.kind==='pilot-conversion'){const faces=e.id===roll.turn?a:b;for(const i of e.indices)faces[i]=e.to;}const call=effects[index];return {key:index<0?'raw':'effect-'+index,roll:{...roll,turnFaces:a,targetFaces:b,winner:null},calls:call?[call]:[],changed:call?.kind==='pilot-conversion'?call:null};}
-export function dicePresentation(events,w,now,stage='normal'){if(w?.effectSequence!==2)return legacyDicePresentation(events,w,now);const roll=events.find(e=>e.kind==='normal-roll'),plan=effectPlan(events),left=w.deadline-now-(w.koMs??0)-(w.respawnMs??0),postMs=w.postMs??0,effectMs=w.pilotEffectMs??LEGACY_PILOT_EFFECT_MS;let key='verdict',frame=null,frames=[],frameElapsed=0;if(stage==='post'){const i=Math.max(0,Math.min(plan.post.length-1,Math.floor((postMs-left)/effectMs)));frame=plan.post[i];frames=[...plan.normal,{changes:plan.impact},...plan.post.slice(0,i+1)];key='post-'+i;frameElapsed=Math.max(0,postMs-left-i*effectMs);}else if(stage==='impact'){frames=[...plan.normal,{changes:plan.impact}];key='impact';}else if(stage==='normal'){const i=Math.floor((w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+postMs-left-RAW_DICE_MS)/effectMs);frames=plan.normal.slice(0,Math.max(0,i+1));if(plan.normal.length&&i<plan.normal.length){key=i<0?'raw':'effect-'+i;frame=plan.normal[i];frameElapsed=Math.max(0,w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+postMs-left-RAW_DICE_MS-i*effectMs);}}const showcase=!!(w.pilotShowcase&&frame?.call&&frameElapsed<effectMs-1000);if(showcase)frames=frames.slice(0,-1);const a=[...(roll?.rawTurn??roll?.turnFaces??[])],b=[...(roll?.rawTarget??roll?.targetFaces??[])];for(const f of frames){const c=f.call;if(c?.kind==='pilot-conversion'){const faces=c.id===roll.turn?a:b;for(const j of c.indices)faces[j]=c.to;}}return {key:showcase?key+'-card':key,showcase,frameElapsed,effectMs,roll:key==='raw'||key.startsWith('effect-')?{...roll,turnFaces:a,targetFaces:b,winner:null}:roll,calls:frame?.call?[frame.call]:[],changed:!showcase&&frame?.call?.kind==='pilot-conversion'?frame.call:null,frames,changes:showcase?[]:stage==='impact'?plan.impact:frame?.changes??[],hasEffects:plan.normal.length>0};}
+export function dicePresentation(events,w,now,stage='normal'){if(w?.effectSequence!==2)return legacyDicePresentation(events,w,now);const roll=events.find(e=>e.kind==='normal-roll'),plan=effectPlan(events),left=w.deadline-now-(w.koMs??0)-(w.respawnMs??0),postMs=w.postMs??0,effectMs=w.pilotEffectMs??LEGACY_PILOT_EFFECT_MS;let key='verdict',frame=null,frames=[],frameElapsed=0;if(stage==='post'){const i=Math.max(0,Math.min(plan.post.length-1,Math.floor((postMs-left)/effectMs)));frame=plan.post[i];frames=[...plan.normal,{changes:plan.impact},...plan.post.slice(0,i+1)];key='post-'+i;frameElapsed=Math.max(0,postMs-left-i*effectMs);}else if(stage==='impact'){frames=[...plan.normal,{changes:plan.impact}];key='impact';}else if(stage==='normal'){let elapsed=w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+postMs-left-RAW_DICE_MS,i=elapsed<0?-1:0;while(i>=0&&i<plan.normal.length&&elapsed>=normalFrameMs(plan.normal[i],effectMs)){elapsed-=normalFrameMs(plan.normal[i],effectMs);i++;}frames=plan.normal.slice(0,Math.max(0,i+1));if(plan.normal.length&&i<plan.normal.length){key=i<0?'raw':'effect-'+i;frame=plan.normal[i];frameElapsed=Math.max(0,elapsed);}}const showcase=!!(w.pilotShowcase&&frame?.call&&frameElapsed<effectMs-1000);if(showcase)frames=frames.slice(0,-1);const a=[...(roll?.rawTurn??roll?.turnFaces??[])],b=[...(roll?.rawTarget??roll?.targetFaces??[])];let extra=null;for(const f of frames){if(f.extra?.kind==='extra-roll'){extra={...f.extra,shown:[...f.extra.raw]};continue;}const c=f.call;if(c?.kind==='pilot-conversion'){const faces=extra?(c.id===extra.id?extra.shown:null):c.id===roll.turn?a:b;if(faces)for(const j of c.indices)faces[j]=c.to;}}const failed=events.some(e=>e.kind==='extra-miss');const extraIntro=stage==='normal'&&frame?.extra?.kind==='extra-roll'&&frameElapsed<HIT_INTRO_MS;const extraCount=frames.filter(f=>f.extra?.kind==='extra-roll').length;const firstHitIntro=extraIntro&&extraCount===1;const extraVisible=extra&&!extraIntro&&(stage==='normal'&&(key.startsWith('effect-')||key==='verdict')||stage==='impact'&&failed);const displayed=extraVisible?{...roll,turnFaces:extra.id===roll.turn?extra.shown:[],targetFaces:extra.id===roll.target?extra.shown:[],winner:null}:key==='raw'||key.startsWith('effect-')?{...roll,turnFaces:a,targetFaces:b,winner:null}:roll;const extraRolling=!!(extraVisible&&frame?.extra?.kind==='extra-roll'&&frameElapsed>=HIT_INTRO_MS&&frameElapsed<HIT_INTRO_MS+HIT_ROLL_MS);return {key:extraIntro?key+'-intro':extraRolling?key+'-rolling':showcase?key+'-card':key,showcase,frameElapsed,effectMs,roll:firstHitIntro?roll:extraIntro?{...roll,turnFaces:[],targetFaces:[],winner:null}:displayed,extraIntro,firstHitIntro,extra:extraVisible?extra:null,extraRolling,extraMarker:frame?.extra??null,calls:frame?.call?[frame.call]:[],changed:!showcase&&frame?.call?.kind==='pilot-conversion'?frame.call:null,frames,changes:showcase?[]:stage==='impact'?plan.impact:frame?.changes??[],hasEffects:plan.normal.length>0};}
 export function resultDuration(events,impactMs=RESULT_IMPACT_MS,{koMs=0,respawnMs=0}={}){
  return RESULT_ROLL_MS+normalPresentationMs(events)+impactMs+postPresentationMs(events)+koMs+respawnMs;
 }
@@ -215,8 +217,9 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null}={}){
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,unifiedCombat=false}={}){
  const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+ if(unifiedCombat===true){g.unifiedCombat=true;g.battle.unifiedCombat=true;g.speedReroll=false;}
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }
@@ -253,7 +256,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
  if(kind==='draw-target'){openAttackTarget(g,now,rng);return true;}
  if(kind==='attack-target'){const key=choice(g,b.turn,'attack',rng);commitAttack(g,attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key)?key:'machine',now,rng);return true;}
- if(kind==='lock-on'){openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='lock-on'){if(g.unifiedCombat)openStandby(g,now,rng);else openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='standby-turn'||kind==='standby-target'){const id=kind==='standby-turn'?b.turn:g.target;g.battle=chooseSubPilots(b,id,choice(g,id,'subs',rng));if(kind==='standby-turn')openStandbyTarget(g,now,rng);else openCombatForms(g,now,rng);return true;}
  if(['form','form-turn','form-target'].includes(kind)){
   const side=kind==='form-turn'?'turn':kind==='form-target'?'target':'legacy',id=side==='target'?g.target:b.turn;
@@ -265,7 +268,7 @@ export function tickMatch(g,now,rng=Math.random){
  }
  if(kind==='transform'){afterForm(g,g.window.formSide??'legacy',now,rng);return true;}
  if(kind==='target'){afterOpponent(g,choice(g,b.turn,'target',rng),now,rng);return true;}
- if(kind==='target-showcase'){openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='target-showcase'){if(g.unifiedCombat)openStandby(g,now,rng);else openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='stance-showcase'){if(g.window.showcase.side==='turn')openWindow(g,'stance-target',now,rng);else openStandby(g,now,rng);return true;}
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
@@ -280,7 +283,8 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll});
+ const af=rollFaces(a,rng),df=rollFaces(d,rng);
+ g.battle=g.unifiedCombat?beginUnifiedDuel(g.battle,target,af,df,g.cards,n=>rollFaces(n,rng)):beginStanceDuel(g.battle,target,af,df,g.cards,{speedReroll:g.speedReroll});
  return openRollResult(g,before,now);
 }
 function openRollResult(g,before,now,skipRolling=false){
@@ -346,3 +350,4 @@ export function cpuEntries(size,player,cards,rng=Math.random,{practice=false}={}
  const pick=xs=>xs[Math.floor(rng()*xs.length)];
  return [{...player,cpu:false},...Array.from({length:size-1},(_,i)=>({id:'cpu'+(i+1),cpu:true,machine:pick(cards.machines).name,pilot:pick(cards.pilots).id,deck:practice?starterDeck(cards):cpuDeck(cards,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])}))];
 }
+
