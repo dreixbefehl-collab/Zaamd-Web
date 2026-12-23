@@ -26,6 +26,17 @@ try{
    try{return route.fulfill({contentType:{'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream',body:await readFile(file)});}catch{return route.abort();}
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Playwright's virtual clock advances the unmodified candidate's real
+  // reading-time holds. This tests resume without rushing real players.
+  await page.clock.install();
+  const finishBattle=async()=>{
+   for(let i=0;i<80;i++){
+    if(await page.locator('.four-status').textContent().then(s=>/WIN|DRAW/.test(s??'')))return;
+    await page.clock.runFor(30000);
+   }
+   throw Error('battle did not finish after simulated time');
+  };
+
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
@@ -130,7 +141,7 @@ try{
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
   await page.waitForFunction(()=>document.querySelector('audio').paused);
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
-  await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
+  await finishBattle();
   assert.equal(await page.locator('.four-unit').count(),8);
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
   await markImages('#board .four-pilot[data-revealed="true"]',await page.locator('#board .four-pilot[data-revealed="true"]').count(),true);
@@ -343,6 +354,7 @@ try{
   await page.locator('#start-streak').tap();
   await page.waitForFunction(()=>!document.getElementById('battle').hidden&&document.querySelector('header small')?.textContent?.startsWith('連勝モード'));
   assert.match(await page.locator('header small').textContent(),/1面/);
+  await page.locator('#pause').tap();
   await page.locator('#suspend').tap();
   assert.equal(await page.locator('#editor').isVisible(),true);
   assert.equal(await page.locator('#start-streak').textContent(),'連勝を再開');
@@ -354,7 +366,7 @@ try{
   const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.four-unit.candidate.streak.v2')).pending);
   assert.equal(after.id,before.id);assert.equal(after.seed,before.seed);assert.ok(after.cursor>=before.cursor);
 
-  await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
+  await finishBattle();
   const canContinue=await page.locator('#pause').isEnabled();
   if(canContinue){
    assert.equal(await page.locator('#pause').textContent(),'続ける');
