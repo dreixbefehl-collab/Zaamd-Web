@@ -21,7 +21,7 @@ header.style.position='relative';Object.assign(bgmToggle.style,{position:'absolu
 function soundFrame(frame,previous,state){
  if(frame.kind==='intro'){battleSe.play(frame.cue??'battle-start');return;}
  if(frame.event?.type==='form'&&frame.event.reason==='transformation_lost'){battleSe.play('form-break');return;}
- if(frame.event?.type==='attack'){const visual=attackPresentation(frame.event,state.units[frame.event.from]);const style=visual?.style; battleSe.play(style?.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):style==='lunge'?'attack':style??'attack');return;}
+ if(frame.event?.type==='attack'){const visual=attackPresentation(frame.event,state.units[frame.event.from]);const style=visual?.style;if(style?.startsWith('missile-')){battleSe.play(style==='missile-heavy'?'missile-heavy':'missile');return;} battleSe.play(style?.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):style==='lunge'?'attack':style??'attack');return;}
  frameSounds(frame,previous).forEach(cue=>battleSe.play(cue));
 }
 let team=structuredClone(defaults),index,render,token=0,paused=false,speed=2;
@@ -92,7 +92,7 @@ async function play(){if(mode!=='guide'){if(starting)return;starting=true;try{if
  if(frame.event?.type==='form'&&state.formChange?.from!==state.formChange?.to){await fxWait(motion?FORM_SHOWCASE_MS:160,run);continue;}
  if(motion&&frame.event?.type==='attack'){const a=frame.event,visual=attackPresentation(a,state.units[a.from]);if(visual){await fxWait(visual.hit?visual.contact:visual.duration,run);fxTail=visual.hit?visual.duration-visual.contact:0;continue;}}
  if(fxTail&&frame.event?.type==='damage'){await fxWait(fxTail,run);fxTail=0;render.clearFx();}
- if(frame.duration)await fxWait(frame.hitCheck?frame.duration:frame.duration/speed,run);}
+ if(frame.duration)await fxWait(frame.event?.type==='duel'?frame.duration/speed:frame.duration,run);}
  if(run!==token)return;finished=true;const winner=result.at(-1).winner;
  if(match)streak.finish(match.id,winner);syncRecord();
  if(mode==='guide'){if(guideEnabled){const lesson=guideLesson({kind:'finish'},guideSeen);await guideNote(lesson[1],lesson[2],true);}if(run===token)returnToEditor();return;}
