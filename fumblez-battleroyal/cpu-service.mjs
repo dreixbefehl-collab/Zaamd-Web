@@ -1,23 +1,27 @@
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
+import {stagedCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
+export const originalPreviewRunKey=id=>'br:original-three-player-preview:v1:cpu:'+id;
+const newPreviewRun=()=>({...createCpuRun(),size:3});
 // Count wins in the current streak, not lifetime plays. Losing restarts NORMAL.
 export const cpuDifficulty=wins=>{const n=Number.isSafeInteger(wins)&&wins>=0?wins%20:0;return n<10?'NORMAL':n<15?'HARD':'GAMER';};
 const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
-const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
-async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent){
+const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
+async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false){
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
+ if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  r.run=nextCpuRun(r.run,won);
  if(won)await recordCpuBest(tx,id,r.run.wins,now);
@@ -25,15 +29,16 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent){
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
  const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
+ if(mode==='ranking'&&isolatedPreview)return failure(404,'not_found');
  if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
- const key=cpuRunKey(id),r=await tx.get(key)??{run:createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
- if(await tx.get(cpuMemberKey(id))){
+ const key=isolatedPreview?originalPreviewRunKey(id):cpuRunKey(id),r=await tx.get(key)??{run:isolatedPreview?newPreviewRun():createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
+ if(!isolatedPreview&&await tx.get(cpuMemberKey(id))){
   if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
  }
@@ -54,12 +59,12 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(mode==='end'){
   // The winner has already been decided by the authoritative engine.
   // Ending the result animation must not discard earned payment.
-  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent);}
-  await tx.delete(key);return success({run:createCpuRun(),match:null,last:r.last??null});
+  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview);}
+  await tx.delete(key);return success({run:isolatedPreview?newPreviewRun():createCpuRun(),match:null,last:r.last??null});
  }
  if(mode==='start'){
   if(r.match||r.draft)return failure(409,'cpu_run_active');
-  if(!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
+  if((isolatedPreview&&!Array.isArray(input.draft?.deck))||!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
   r.draft=input.draft;
  }
  if(['next','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
@@ -68,7 +73,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(!m.reward){
    advanceMatch(m.state,now,random);
    if(m.state.battle.winner&&!m.state.window){
-    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent);
+    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview);
    }
   }
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
@@ -87,10 +92,11 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if((mode==='start'||mode==='next')&&!r.match&&r.draft){
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
-  const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
-  const enabled=speedFlowEnabled===true&&Array.isArray(r.draft.deck);
+  const stage=isolatedPreview?r.run.wins+1:null;
+  const entries=(isolatedPreview?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  const enabled=(isolatedPreview||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
   const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:{opening:true};
-  r.match={id:mid,state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent?{goldenStartedAt:now}:{})};
+  r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
 }
@@ -98,4 +104,13 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
 export async function suspendCpuForPvp(tx,id,now){
  const key=cpuRunKey(id),r=await tx.get(key);
  if(r?.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
+}
+
+// Only a verified owner route may call this function. All writes are scoped to a NEW preview namespace.
+export async function originalOwnerCpuPreviewRequest(tx,actor,input,now,opts={}){
+ const pin=await tx.get('rear-line-preview-owner-v1');
+ if(typeof pin?.id!=='string'||!/^[a-f0-9]{32}$/.test(pin.id)||actor?.id!==pin.id)return failure(403,'forbidden');
+ const key=originalPreviewRunKey(actor.id);
+ const scoped={get:async k=>{if(k!==key)throw Error('preview_read_outside_scope');return tx.get(k);},put:async(k,v)=>{if(k!==key)throw Error('preview_write_outside_scope');return tx.put(k,v);},delete:async k=>{if(k!==key)throw Error('preview_delete_outside_scope');return tx.delete(k);}};
+ return cpuRequest(scoped,actor,input,now,{...opts,christmasEvent:false,speedFlowEnabled:true,isolatedPreview:true});
 }
