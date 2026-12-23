@@ -17,6 +17,16 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
  if(actor?.guest!==true||!valid(actor.id))return fail(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0)throw Error('server_context_required');
  const key=guestGuideKey(actor.id),run=await tx.get(key);
+ // Only the authenticated guest can recover its own completed receipt.
+ // Keep the original reward run intact for all subsequent practice.
+ if(input?.mode==='read'&&keys(input,'mode')){
+  let receipt=null;
+  if(run?.completed&&tokenOk(run.token)&&digest(run.token)===run.hash){
+   const saved=await tx.get(guestGuideReceiptKey(run.token));
+   if(saved?.guestId===actor.id&&saved.owner===null)receipt={pending:GUIDE_COMPLETION_CHIPS,token:run.token};
+  }
+  return ok({guest:true,completed:run?.completed===true,receipt});
+ }
  if(input?.mode==='start'&&keys(input,'mode,team')){
   if(run)return fail(409,run.completed?'guide_completed':'guide_active');
   try{createTeam(input.team,'white');if(input.team.some(s=>pilotCatalog[s.pilot].chipPrice))return fail(403,'pilot_locked');}catch{return fail(400,'invalid_team');}
@@ -38,7 +48,7 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
  const receiptKey=guestGuideReceiptKey(input.token);
  if(await tx.get(receiptKey))throw Error('duplicate_guide_token');
  await tx.put(receiptKey,{guestId:actor.id,completedAt:now,owner:null});
- await tx.put(key,{...run,completed:true});
+ await tx.put(key,{...run,completed:true,token:input.token});
  return ok({pending:GUIDE_COMPLETION_CHIPS,token:input.token,replayed:false});
 }
 // Validate before account creation; no client-provided amount or completion flag.
