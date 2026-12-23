@@ -42,7 +42,7 @@ export const guideIntroPages=[
 ];
 export const guideIntro=guideIntroPages[0];
 // Basic opponents only: no paid or alternate-color pilots in beginner practice.
-export const guideOpponent=Object.freeze([{machine:'general',pilot:'jake'},{machine:'knight',pilot:'bull'},{machine:'king',pilot:'arkin'},{machine:'army',pilot:'shield'}].map(Object.freeze));
+export const guideOpponent=Object.freeze([{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}].map(Object.freeze));
 // Draft guide copy: explain the actual scene, once, at its completed boundary.
 export function guideLesson(frame,seen,state){
  const e=frame.event;

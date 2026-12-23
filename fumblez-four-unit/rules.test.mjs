@@ -284,7 +284,7 @@ import {guideLesson,guideOpponent} from './reference.mjs';
 test('beginner opponent uses only normal free pilots',()=>{
  assert.equal(guideOpponent.length,4);
  assert.ok(guideOpponent.every(s=>pilotCatalog[s.pilot].grade==='normal'&&pilotCatalog[s.pilot].chipPrice===0));
- assert.deepEqual(guideOpponent.map(s=>s.pilot),['jake','bull','arkin','shield']);
+ assert.deepEqual(guideOpponent.map(s=>[s.machine,s.pilot]),[['king','arkin'],['soldier','ray'],['soldier','jake'],['soldier','arts']]);
  assert.equal(createTeam(guideOpponent,'black').length,4);
 });
 test('guide ending preserves the approved win/loss wording and handles draws separately',()=>{
