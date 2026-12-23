@@ -184,7 +184,7 @@ function syncMenu(){
  $('sharedRun').textContent=inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦（どちらからでも再開）'+(cpuState.match.rulesVersion===1?'。旧ルールの対戦終了後、次の連戦から新デッキを使用する。':''):'ONLINEとCPU連勝のどちらからでも、連勝の続きから再開できる。';
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
- for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!authenticated||working;
+ for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
  $('start').disabled||=!deckReady&&!inCpu;$('join').disabled||=ownerPreview||!deckReady&&!inCpu;if(ownerPreview)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';deckEditor.refresh();
 }
 function draft(){
