@@ -110,6 +110,8 @@ try{
  // Use a separate, stable board with the actual production result renderer.
  await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
  await page.screenshot({path:out+'/06-guide-ready.png'});
+ // Same grid and seat measurements with or without the practice class.
+ const geometry=await page.evaluate(()=>{const read=()=>({grid:getComputedStyle(document.querySelector('#game')).gridTemplateRows,ring:document.querySelector('#ring').getBoundingClientRect().toJSON(),seats:[...document.querySelectorAll('#ring .fighter')].map(e=>e.getBoundingClientRect().toJSON())});const guide=read();document.body.classList.remove('in-practice');const streak=read();document.body.classList.add('in-practice');return {guide,streak};});assert.deepEqual(geometry.guide,geometry.streak);
  // Exercise the real terminal renderer and dialogue/reward click handlers with a fixed terminal state.
  const guideKey='zaamd-web.br.original-three-player.preview.guide-completion.v1';
  const farewell=page.locator('#practiceFarewell'),next=page.locator('#practiceFarewellNext'),copy=page.locator('#practiceFarewellText');
@@ -162,10 +164,12 @@ try{
    view.render(p,{size:3,wins:6,threePlayerOnly:true});for(const anim of document.getAnimations())anim.pause();
   };
  });
- for(const [machine,form,dice,style,elapsed,selector,count] of [['騎',3,2,'knight-gatling',650,'.br-knight-hole',12],['騎',2,1,'knight-cross',680,'.br-knight-scar',2],['将',1,2,'missile-spread',660,'.br-missile',6],['王',1,3,'king-double',450,'.br-king-shot',2]]){
+ for(const [machine,form,dice,style,elapsed,selector,count] of [['騎',3,2,'knight-gatling',650,'.br-knight-hole',12],['騎',2,1,'knight-cross',980,'.br-knight-scar',2],['将',1,2,'missile-spread',660,'.br-missile',6],['王',1,3,'king-double',450,'.br-king-shot',2]]){
   await page.evaluate(([machine,form,dice,elapsed])=>window.originalFxTest(machine,form,dice,elapsed),[machine,form,dice,elapsed]);await page.waitForFunction(()=>[...document.querySelectorAll('#ring .fighter .art>img')].every(i=>i.complete&&i.naturalWidth>0));
   const layer=page.locator('.br-attack-fx[data-effect="'+style+'"]');assert.equal(await layer.count(),1,style);assert.equal(await layer.locator(selector).count(),count,style);assert.equal(await page.locator('#ring .fighter').count(),3);
   await page.screenshot({path:out+'/07-'+style+'.png'});
+  if(style==='knight-cross'){const card=layer.locator('.br-knight-approach');assert.equal(await card.count(),1);const frames=await card.evaluate(e=>e.getAnimations()[0].effect.getKeyframes());assert.equal(frames.length,11);assert.equal(frames[2].transform,frames[3].transform);assert.equal(frames[2].transform,frames[5].transform);assert.equal(frames[4].transform,frames[6].transform);assert.notEqual(frames[2].transform,frames[4].transform);}
+
  }
 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
