@@ -53,6 +53,7 @@ def main():
     br_api = extract(candidate, "    if(path==='/battleroyal-api'||path==='/battleroyal-preview-api')", "    if(request.method==='GET'&&path==='/arena-notice-socket')")
     br_api = replace_once(br_api, "if(path==='/battleroyal-api'||path==='/battleroyal-preview-api')", "if(path==='/battleroyal-preview-api')")
     imports = """import {FOUR_PREVIEW_PREFIX,fourPreviewOwner,fourPreviewFetch} from './four-preview-gate.mjs';
+import {withOwnerPreviewHome} from './fumblez-preview-home.mjs';
 import {ownerCpuPreviewRequest} from './fumblez-preview-server/cpu-service.mjs';
 import {cards as brPreviewCards} from './fumblez-preview-server/cards-data.mjs';
 import {allowedBattleRoyalPilots,battleRoyalShop} from './fumblez-preview-server/wallet.mjs';
@@ -61,7 +62,9 @@ import {allowedBattleRoyalPilots,battleRoyalShop} from './fumblez-preview-server
     # The first health route is unique at the full statement prefix.
     do_anchor = '    if(path==="/health"&&request.method==="GET")'
     public_anchor = "    if(path==='/battleroyal'||path.startsWith('/battleroyal/'))"
-    additions = [(do_anchor, four_do + br_do), (public_anchor, four_assets + br_assets + br_api)]
+    home_anchor = " if(['/rear-home','/test','/practice','/arena','/arena-intro'].includes(path)"
+    home_addition = " if(path==='/rear-home')content=await withOwnerPreviewHome(content,request,env,readSession(request));\n"
+    additions = [(do_anchor, four_do + br_do), (public_anchor, four_assets + br_assets + br_api), (home_anchor, home_addition)]
     source = baseline
     for anchor, addition in additions:
         source = insert_before(source, anchor, addition)
@@ -81,6 +84,7 @@ import {allowedBattleRoyalPilots,battleRoyalShop} from './fumblez-preview-server
         if not file.name.endswith('.test.mjs'):
             shutil.copyfile(file, dest / file.name)
     shutil.copyfile(ROOT / 'four-preview-gate.mjs', old / 'four-preview-gate.mjs')
+    shutil.copyfile(ROOT / 'fumblez-preview-home.mjs', old / 'fumblez-preview-home.mjs')
     (old / 'friend-worker.js').write_text(source)
     # Separate temporary config only: the checked-in live config remains intact.
     config = json.loads((old / 'wrangler-live.jsonc').read_text())
