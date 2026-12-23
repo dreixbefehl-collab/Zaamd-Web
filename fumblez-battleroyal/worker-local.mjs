@@ -141,7 +141,7 @@ try{
   const url=base+'/battleroyal-preview/'+file;
   assert.equal((await fetch(url)).status,401);
   assert.equal((await fetch(url,{headers:{Cookie:b}})).status,403);
-  const ownerAsset=await fetch(url,{headers:{Cookie:a}});assert.equal(ownerAsset.status,200,file);assert.match(ownerAsset.headers.get('cache-control'),/private, no-store/);assert.match(ownerAsset.headers.get('x-robots-tag'),/noindex/);
+  const ownerAsset=await fetch(url,{headers:{Cookie:a}});assert.equal(ownerAsset.status,200,file);assert.deepEqual(Buffer.from(await ownerAsset.arrayBuffer()),await readFile('/tmp/br-worker-staged/battleroyal-preview/'+file),'candidate bytes '+file);assert.match(ownerAsset.headers.get('cache-control'),/private, no-store/);assert.match(ownerAsset.headers.get('x-robots-tag'),/noindex/);
  }
  assert.equal((await fetch(base+'/__br-preview-asset-disabled',{headers:{Cookie:a}})).status,404);
  assert.equal((await fetch(base+'/battleroyal-preview',{redirect:'manual',headers:{Cookie:b}})).status,403);
