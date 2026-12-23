@@ -325,7 +325,8 @@ function resolveRoll(g,target,a,d,now,rng){
 function openRollResult(g,before,now,skipRolling=false){
  // Give confirmed rolls/damage a separate display interval before the next choice.
  const pilotHit=g.battle.events.find(e=>e.kind==='pilot-attack');const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
- const impactMs=g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
+ const attackStyleNow=style??attackVisual(g.battle.events,before)?.style;
+ const impactMs=g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
  const tail=resultTail(g.battle.events,g.battle.players);
  g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,tail)-(skipRolling?RESULT_ROLL_MS:0),before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),normalMs:normalPresentationMs(g.battle.events),postMs:postPresentationMs(g.battle.events),pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
  return true;
