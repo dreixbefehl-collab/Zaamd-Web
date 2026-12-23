@@ -312,3 +312,29 @@ test('first completed guide grants fifteen once regardless of win, loss or draw'
  }
  assert.equal(claimGuidePreviewCompletion(null,'white'),0);
 });
+
+import {guideRewardRequest,guideRunKey} from './guide-reward.mjs';
+test('server guide reward checks ownership, completion and account identity and pays once',async()=>{
+ const id='a'.repeat(32),other='b'.repeat(32),actor={id},team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
+ const db=new Map([['players',[{id,chips:15},{id:other,chips:15}]]]);
+ const tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)};
+ let serial=0;const ctx={playerKey:'players',newId:()=>('guide-match-'+String(++serial).padStart(8,'0'))},now=1766400000000;
+ const request=(a,input,t=now)=>guideRewardRequest(tx,a,input,t,ctx);
+ assert.equal((await request({}, {mode:'start',team})).status,403);
+ assert.equal((await request(actor,{mode:'start',team:sample})).status,403);
+ const first=(await request(actor,{mode:'start',team})).body.id;
+ assert.equal((await request(actor,{mode:'finish',id:first})).body.error,'guide_incomplete');
+ assert.equal((await request({id:other},{mode:'finish',id:first},now+99999999)).body.error,'guide_changed');
+ assert.equal((await request(actor,{mode:'finish',id:first,winner:'white'},now+99999999)).status,400);
+ assert.equal((await request(actor,{mode:'cancel',id:first})).body.cancelled,true);
+ assert.equal(db.get('players')[0].chips,15);
+ const second=(await request(actor,{mode:'start',team})).body.id;
+ const ready=db.get(guideRunKey(id)).readyAt;
+ const receipt=(await request(actor,{mode:'finish',id:second},ready)).body;
+ assert.equal(receipt.chips,15);assert.equal(receipt.balance,30);
+ assert.equal((await request(actor,{mode:'finish',id:second},ready)).body.replayed,true);
+ assert.equal(db.get('players')[0].chips,30);
+ const third=(await request(actor,{mode:'start',team},ready)).body.id;
+ assert.equal((await request(actor,{mode:'finish',id:third},db.get(guideRunKey(id)).readyAt)).body.chips,0);
+ assert.equal(db.get('players')[0].chips,30);assert.equal(db.get('players')[1].chips,15);
+});
