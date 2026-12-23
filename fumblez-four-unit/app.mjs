@@ -1,7 +1,7 @@
 import {mountBattleRoyalMusic} from '../fumblez-battleroyal/bgm.mjs';
 import {mountBattleSe,battleSe,frameSounds} from '../fumblez-battleroyal/se.mjs';
 import {attackPresentation} from './attack-fx.mjs';
-import {machineCatalog,pilotCatalog,cardAssetPath} from './card-catalog.mjs';
+import {machineCatalog,pilotCatalog,knightForms,cardAssetPath} from './card-catalog.mjs';
 import {battle,createTeam,migrateDraftToNine,ALLOCATION_TOTAL} from './combat.mjs';
 import {candidateFrames} from './playback-adapter.mjs';
 import {initialView,applyView} from './view-state.mjs';
@@ -79,9 +79,44 @@ function guideNote(title,body,final=false){return new Promise(resolve=>{
 guideButton.onclick=async()=>{mode='guide';guideSeen=new Set();guideEnabled=true;await guideNote(...guideIntro);runBattle();};
 function randomTeam(player=false){const m=Object.keys(machineCatalog),p=Object.keys(pilotCatalog).filter(id=>!player||canUsePilot(id)),out=[];while(out.length<4){const slot={machine:m[Math.floor(Math.random()*m.length)],pilot:p[Math.floor(Math.random()*p.length)]};if(out.some(s=>s.pilot.replace(/-master$/,'')===slot.pilot.replace(/-master$/,'')))continue;const cap=['knight','emperor','king','guard','soldier'].includes(slot.machine)?3:1;if(out.filter(s=>s.machine===slot.machine).length>=cap)continue;out.push(slot);}return out;}
 function validate(){try{if(!wallet||shopBusy)throw Error('ownership_unavailable');if(!allowedTeam(team))throw Error('pilot_locked');createTeam(team,'white');$('error').textContent='';$('start').disabled=false;startStreak.disabled=false;return true;}catch(e){$('error').textContent=e.message==='ownership_unavailable'?'カードの所持状況を確認しよう。SHOPから再確認できる。':e.message==='pilot_locked'?'未購入カードがある。SHOPで購入するか、所持カードに変更しよう。':e.message==='card_limit'?'同じカードの編成上限を確認しよう。':'ダイス・変形配分は合計9にしよう。';$('start').disabled=true;startStreak.disabled=true;return false;}}
-function picker(i,kind){const cards=kind==='machine'?machineCatalog:pilotCatalog;$('picker-title').textContent=kind==='machine'?'機体を選択':'パイロットを選択';$('choices').replaceChildren();for(const [id,c] of Object.entries(cards)){const b=node('button');b.type='button';b.dataset.card=id;b.append(art(kind,id),node('span',c.name));if(kind==='pilot'&&!canUsePilot(id)){b.disabled=true;b.append(node('small','未購入'));}b.onclick=()=>{if(kind==='pilot'&&!canUsePilot(id))return;team[i][kind]=id;$('picker').close();save();editor();};$('choices').append(b);}$('picker').showModal();}
+// Restore legacy picker flow: list → full card detail → confirm, or return to list.
+const pickerDialog=$('picker'),pickerList=$('choices'),pickerDetail=node('div'),pickerActions=node('div'),pickerBack=node('button','一覧へ戻る'),pickerConfirm=node('button','これを選ぶ');
+pickerDetail.id='teamPickerDetail';pickerDetail.className='picker-scroll';pickerActions.className='picker-actions';pickerActions.append(pickerBack,pickerConfirm);pickerDialog.append(pickerDetail,pickerActions);
+pickerConfirm.id='teamPickerConfirm';pickerConfirm.className='gold';pickerBack.id='teamPickerBack';
+let pickerScroll=0;
+function pickerListView(){pickerDetail.hidden=true;pickerActions.hidden=true;pickerList.hidden=false;pickerList.scrollTop=pickerScroll;}
+pickerBack.onclick=pickerListView;
+function picker(i,kind){
+ const cards=kind==='machine'?machineCatalog:pilotCatalog;
+ $('picker-title').textContent='POSITION '+(i+1)+'｜'+(kind==='machine'?'機体':'パイロット')+'を選ぶ';
+ pickerList.replaceChildren();pickerScroll=0;pickerListView();
+ for(const [id,c] of Object.entries(cards)){
+  const b=node('button');b.type='button';b.dataset.card=id;b.className='catalog-card picker-card';b.setAttribute('aria-pressed',String(team[i][kind]===id));
+  b.append(art(kind,id),node('strong',c.name));
+  const locked=kind==='pilot'&&!canUsePilot(id);
+  const same=team.filter((x,j)=>j!==i&&(kind==='pilot'?x.pilot.replace(/-master$/,'')===id.replace(/-master$/,''):x.machine===id)).length;
+  const cap=kind==='machine'&&['knight','emperor','king','guard','soldier'].includes(id)?3:1;
+  const limited=same>=cap;
+  b.disabled=locked||limited;
+  b.append(node('small',locked?'未購入':limited?'編成上限':team[i][kind]===id?'選択中':'カードを確認する ›'));
+  b.onclick=()=>{
+   pickerScroll=pickerList.scrollTop;pickerDetail.replaceChildren();
+   const forms=kind==='machine'&&id==='knight'?[1,2,3]:[1];
+   for(const form of forms){
+    const info=kind==='machine'?(id==='knight'?knightForms[form-1]:c):c;
+    const heading=node('h3',c.name+(forms.length>1?'・'+['壱式','弐式','参式'][form-1]:''));
+    const img=art(kind,id,form);img.className='picker-detail-img';pickerDetail.append(heading,img);
+    if(kind==='machine')pickerDetail.append(node('p','HP '+c.hp+' ／ DF '+c.df+' ／ SP '+c.sp+' ／ 攻撃 '+info.attack.join('・')));
+   }
+   pickerList.hidden=true;pickerDetail.hidden=false;pickerActions.hidden=false;pickerDetail.scrollTop=0;
+   pickerConfirm.onclick=()=>{if(b.disabled)return;team[i][kind]=id;pickerDialog.close();save();editor();document.querySelector('[data-kind="'+kind+'"][data-slot="'+i+'"]')?.focus({preventScroll:true});};
+  };
+  pickerList.append(b);
+ }
+ pickerDialog.showModal();
+}
 function weights(s,prop,caption,parent,j=null){const line=node('label');line.append(node('span',caption));const arr=j==null?(s[prop]??=[3,3,3]):((s[prop]??=[[3,3,3],[3,3,3],[3,3,3]])[j]);for(let i=0;i<3;i++){const input=node('input');input.type='number';input.min=0;input.max=ALLOCATION_TOTAL;input.step=1;input.value=arr[i];input.setAttribute('aria-label',caption+' '+(i+1));input.oninput=()=>{arr[i]=input.value===''?-1:Number(input.value);save();validate();};line.append(input);}parent.append(line);}
-function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));if(kind==='pilot'&&!canUsePilot(s[kind]))b.append(node('small','未購入'));b.onclick=()=>picker(i,kind);row.append(b);}const a=node('div');a.className='allocation';a.append(node('strong','POSITION '+(i+1)),node('span','1・2・3個の配分（計9）'));if(s.machine==='knight'){weights(s,'forms','変形',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j],a,j);a.append(node('span','変形不能時は壱式の配分を使用'));}else weights(s,'dice','ダイス',a);row.append(a);$('team').append(row);});validate();}
+function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));if(kind==='pilot'&&!canUsePilot(s[kind]))b.append(node('small','未購入'));b.onclick=()=>picker(i,kind);row.append(b);}const heading=node('h3','POSITION '+(i+1));row.prepend(heading);const a=node('details');a.className='allocation';a.append(node('summary','戦闘設定'),node('span','ダイス・変形配分（各合計9）'));if(s.machine==='knight'){weights(s,'forms','変形',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j],a,j);a.append(node('span','変形不能時は壱式の配分を使用'));}else weights(s,'dice','ダイス',a);row.append(a);$('team').append(row);});validate();}
 // Fixed demo opponents and seed: the guide is repeatable, not a random CPU match.
 const guideOpponent=[{machine:'general',pilot:'jake'},{machine:'knight',pilot:'bull-master'},{machine:'king',pilot:'arkin-master'},{machine:'army',pilot:'shield'}];
 function guideRandom(){let seed=12345;return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
