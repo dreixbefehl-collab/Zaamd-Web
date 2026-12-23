@@ -34,9 +34,6 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   if(speed.eligible===me&&own('reroll'))return lesson('speed-reroll',
    '君の機体は相手よりSPが高いので相手より有利に立ち回れる。\nどちらかのダイスを振り直させることができるぞ。',
    '金色に光るダイスをタップしよう。\n振り直す必要がなければ「そのまま」を選ぼう。');
-  if(speed.eligible!==me)return lesson('speed-reroll-low',
-   '君の機体は相手よりSPが低いので命中判定において不利なんだ。',
-   'この場合相手はどちらかのダイスを振り直させることができるぞ。');
   return null;
  }
  case 'result':if(p.speedReroll)return null;break;

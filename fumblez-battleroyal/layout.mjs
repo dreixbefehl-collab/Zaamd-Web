@@ -91,7 +91,7 @@ export function appendKingFx(fx,machine,{x,y,tx,ty,elapsed=0}){
 }
 
 export const KNIGHT_GATLING_COUNT=12,KNIGHT_GATLING_INTERVAL=45,KNIGHT_GATLING_FLIGHT=150,KNIGHT_GATLING_CONTACT=645,KNIGHT_GATLING_DURATION=1050;
-export const KNIGHT_CROSS_CONTACT=410,KNIGHT_CROSS_DURATION=900;
+export const KNIGHT_CROSS_CONTACT=850,KNIGHT_CROSS_DURATION=1350;
 function knightAnim(el,frames,timing,elapsed){
  const a=el.animate(frames,timing);a.id='br-knight-fx';a.currentTime=Math.max(0,elapsed);return a;
 }
@@ -129,9 +129,19 @@ export function appendKnightFx(fx,style,machine,target,{x,y,tx,ty,elapsed=0}){
    show(spark,delay+KNIGHT_GATLING_FLIGHT,85,[{transform:'translate(-50%,-50%) scale(.5)',opacity:1},{transform:'translate(-50%,-50%) scale(1.4)',opacity:0}]);
   }
  }else{
+  // Close in, halt short of the target, then make two forward cutting motions.
+  const distance=Math.hypot(tx-x,ty-y)||1,ux=(tx-x)/distance,uy=(ty-y)/distance;
+  const mr=machine.getBoundingClientRect(),mw=machine.offsetWidth||mr.width,mh=machine.offsetHeight||mr.height;
+  const stop=Math.max(0,distance-Math.min(distance*.45,(Math.min(mw,mh)+size)*.46)),thrust=Math.min(18,distance-stop);
+  const card=doc.createElement('img');card.className='br-knight-approach';card.src=machine.currentSrc||machine.src;card.alt='';
+  Object.assign(card.style,{position:'absolute',left:x+'px',top:y+'px',width:mw+'px',height:mh+'px',objectFit:'contain',pointerEvents:'none',zIndex:'2',opacity:'0'});
+  fx.append(card);const originalAngle=machine.classList.contains('stance-defense')?90:machine.classList.contains('stance-sp')?180:0;
+  const frame=(ms,d,rotation=0)=>({offset:ms/KNIGHT_CROSS_DURATION,transform:'translate(-50%,-50%) translate('+ux*d+'px,'+uy*d+'px) rotate('+rotation+'deg)',opacity:1});
+  show(card,0,KNIGHT_CROSS_DURATION,[frame(0,0,originalAngle),frame(160,0),frame(430,stop),frame(510,stop),frame(620,stop+thrust),frame(700,stop),frame(850,stop+thrust),frame(970,stop),frame(1050,stop),frame(1350,0,originalAngle)]);
+  show(machine,0,KNIGHT_CROSS_DURATION,[{opacity:0,offset:0},{opacity:0,offset:.995},{opacity:1,offset:1}]);
   const length=Math.hypot(w*.82,h*.82),angle=Math.atan2(h,w)*180/Math.PI;
   for(let i=0;i<2;i++){
-   const delay=i?300:70,contact=i?410:180,theta=i?angle:180-angle;
+   const contact=i?850:620,theta=i?angle:180-angle;
    const scar=make('br-knight-scar',{left:'50%',top:'50%',width:length+'px',height:Math.max(3,size*.075)+'px',transform:'translate(-50%,-50%) rotate('+theta+'deg)',clipPath:'polygon(0 51%,14% 21%,38% 35%,57% 10%,80% 30%,100% 48%,82% 64%,52% 91%,31% 65%,12% 80%)',background:'linear-gradient(180deg,#a9a0a0,#15151a 24%,#05070b 55%,#483a32 80%,transparent)',opacity:'0'},marks);
    show(scar,contact,70,[{opacity:0},{opacity:1}], 'forwards');
    const rad=theta*Math.PI/180,L=length*1.15;

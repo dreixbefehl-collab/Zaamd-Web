@@ -7,11 +7,11 @@ import {neighbours} from './core.mjs';
 import {KNIGHT_FORM_ATTACKS} from './deck-battle.mjs';
 import {showInmaDialogue,showInmaWarp} from './inma-dialogue.mjs';
 import {seatPositions,diceLayout,attackVisual,attackStyle,attackContactMs,appendMissileFx,appendKingFx,appendKnightFx,hpTone} from './layout.mjs';
-export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[]}){
+export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[],pilotSummary=null}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const backNode=()=>{const img=node('img');img.src=new URL('./card-back.webp',import.meta.url).href;img.alt='裏向きのパイロットカード';img.addEventListener('error',()=>{img.src=new URL('../fumblez/card-back.webp',import.meta.url).href;},{once:true});return img;};
- const deckChoices=createDeckChoiceView({host:$('game'),playerId,artNode,onChoose,clock});
+ const deckChoices=createDeckChoiceView({host:$('game'),playerId,artNode,onChoose,clock,pilotSummary});
  const displayName=id=>id===playerId?'YOU':String(playerName(id)??'PLAYER').slice(0,8);
  let lastKey='',lastNotice=0,lastCue='',lastTurn=null,lastUrgent='',lastSpeedBanner=null;
  if(!$('game').querySelector('.br-choice-prompt')){const promptBar=node('div',undefined,'br-choice-prompt');promptBar.hidden=true;promptBar.append(node('strong',''),node('small',''));$('game').insertBefore(promptBar,$('ring'));}

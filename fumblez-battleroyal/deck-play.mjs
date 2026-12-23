@@ -332,7 +332,7 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll});
+ g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(!g.practice||(!g.battle.players[g.battle.turn].cpu&&g.battle.players[g.battle.turn].sp>g.battle.players[target].sp)||(!g.battle.players[target].cpu&&g.battle.players[target].sp>g.battle.players[g.battle.turn].sp))});
  return openRollResult(g,before,now);
 }
 function openRollResult(g,before,now,skipRolling=false){
