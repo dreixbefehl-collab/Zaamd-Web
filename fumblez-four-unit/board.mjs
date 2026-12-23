@@ -54,7 +54,18 @@ export function mountBoard(root,index,assetBase){
  const render=state=>{
   for(const row of boardModel(state,index))for(const u of row){
    const n=nodes.get(u.id);const shown=kind=>!u.destroyed&&(state.revealed==null||state.revealed.includes(u.id+':'+kind));
-   const reveal=(img,kind,path)=>{const visible=shown(kind),fresh=visible&&img.dataset.revealed==='false',defeat=u.destroyed&&img.dataset.revealed==='true';image(img,visible?path:'../card-back.webp');img.dataset.revealed=String(visible);img.dataset.defeated=String(u.destroyed);if(fresh||defeat){img.classList.remove('four-reveal','four-defeat-turn');void img.offsetWidth;img.classList.add(defeat?'four-defeat-turn':'four-reveal');}};
+   const reveal=(img,kind,path)=>{
+    const visible=shown(kind),fresh=visible&&img.dataset.revealed==='false',defeat=u.destroyed&&img.dataset.revealed==='true';
+    if(defeat&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     const r=img.getBoundingClientRect(),p=n.cell.getBoundingClientRect(),front=img.cloneNode(false);
+     // Keep the original face visible while it sinks, then uncover the real back.
+     front.className='four-defeat-front';front.removeAttribute('data-br-ability-original');front.removeAttribute('data-br-ability-pilot');front.setAttribute('aria-hidden','true');
+     Object.assign(front.style,{left:r.left-p.left-n.cell.clientLeft+'px',top:r.top-p.top-n.cell.clientTop+'px',width:r.width+'px',height:r.height+'px'});
+     n.cell.append(front);front.addEventListener('animationend',()=>front.remove(),{once:true});
+    }
+    image(img,visible?path:'../card-back.webp');img.dataset.revealed=String(visible);img.dataset.defeated=String(u.destroyed);
+    if(fresh||defeat){img.classList.remove('four-reveal','four-defeat-turn');void img.offsetWidth;img.classList.add(defeat?'four-defeat-turn':'four-reveal');}
+   };
    reveal(n.machine,'machine',u.machineImage);reveal(n.pilot,'pilot',u.pilotImage);
    n.cell.dataset.destroyed=String(u.destroyed);n.cell.dataset.active=String(u.active);n.cell.dataset.highlight=String(u.highlight);
    const focus=new Set([...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
@@ -91,7 +102,7 @@ export function mountBoard(root,index,assetBase){
   const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss'].includes(state.phase);
   const rolling=hit&&state.phase==='roll'&&state.dice.active!=null;
   const banner=root.querySelector('.four-hit-banner');
-  if(hit&&state.phase==='roll'&&state.dice.hitCheckStart){banner?.remove();element('strong','four-hit-banner',root).textContent='命中判定ダイス！！';}
+  if(state.phase==='hit-intro'){banner?.remove();}
   if(!hit)banner?.remove();
   for(const side of ['black','white']){
    const id=state.duel?.find(id=>id.startsWith(side+':'));
