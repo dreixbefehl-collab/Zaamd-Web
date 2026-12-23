@@ -244,3 +244,35 @@ test('trial resume restores frozen team, exact seed and cursor across reload wit
  const next=createLocalStreak(storage);assert.equal(next.state().current,1);assert.equal(next.state().active,true);assert.equal(next.resume(),null);assert.equal(next.state().best,1);
  next.end();assert.equal(createLocalStreak(storage).state().active,false);
 });
+
+test('additional dice trigger conversion, Arts, critical and real source IDs before hit result',()=>{
+ const low=[{machine:'knight',pilot:'arkin'},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'emperor'},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'jake'}];
+ const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
+ const a=teams.white[0],b=teams.black[0];a.bags.dice1=[1];b.bags.dice1=[1];
+ const seq=[2,3,6,6,2,2,2];let i=0;
+ const events=duel(teams,a,b,()=>((seq[i++]??2)-.5)/6);
+ const extra=events.filter(e=>e.kind==='roll'&&e.additional);
+ assert.deepEqual(extra.map(e=>e.values[0]),[[1,1,2],[2,2]]);
+ assert.equal(events.filter(e=>e.kind==='conversion'&&e.card==='white0').length,2);
+ const arts=events.find(e=>e.kind==='ability'&&e.additional);
+ assert.deepEqual({source:arts.card,amount:arts.amount,id:arts.id},{source:'white1',amount:100,id:'white0'});
+ assert.equal(events.find(e=>e.kind==='attack').attack,knightForms[0].attack[0]+200);
+ assert.deepEqual(events.filter(e=>e.kind==='hit-result').map(e=>e.success),[true,true]);
+ const start={teams:{white:createTeam(low,'white'),black:createTeam(high,'black')}};
+ const match=playbackMatch(start,[{attacker:a.id,target:b.id,events}],{winner:null});
+ assert.ok(match.events.some(e=>e.type==='ability'&&e.card==='white:1'&&e.unit==='white:0'));
+});
+test('additional fumble triggers both sides applicable pilot abilities and then cancels normal attack',()=>{
+ const low=[{machine:'knight',pilot:'oath'},{machine:'soldier',pilot:'shield'},{machine:'king',pilot:'arts'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'cannon'},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'jake'}];
+ const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
+ const a=teams.white[0],b=teams.black[0];a.hp=250;a.bags.dice1=[1];b.bags.dice1=[1];
+ const seq=[2,3,6,2,2];let i=0;
+ const events=duel(teams,a,b,()=>((seq[i++]??2)-.5)/6);
+ assert.ok(events.some(e=>e.kind==='heal'&&e.card==='white0'&&e.amount===50));
+ assert.ok(events.some(e=>e.kind==='damage'&&e.card==='white1'&&e.id==='black0'&&e.amount===50));
+ assert.ok(events.some(e=>e.kind==='damage'&&e.card==='black0'&&e.id==='white0'&&e.amount===50));
+ assert.ok(events.some(e=>e.kind==='hit-result'&&e.success===false));
+ assert.ok(!events.some(e=>e.kind==='attack'));
+});
