@@ -528,6 +528,38 @@ try{
   await page.locator('#four-ranking button').tap();
   await page.waitForFunction(()=>!document.querySelector('#four-ranking button').disabled);
   assert.ok(rankingRequests>beforeRefresh);
+  // Guest continuation uses free cards and the real remote adapter, not a
+  // registered wallet or local trial reward. This fixture isolates navigation.
+  if(viewport.width===384){
+   const guestToken='e'.repeat(64),guestTeam=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
+   const guestCalls=[];let guestRun=null;
+   await context.route(origin+'/fumblez-guide-api',async route=>{
+    const {game,input}=route.request().postDataJSON();assert.equal(game,'four');guestCalls.push(input);
+    let body;
+    if(input.mode==='read')body={guest:true,completed:true,receipt:{pending:15,token:guestToken}};
+    else if(input.mode==='streak-read')body={run:guestRun};
+    else if(input.mode==='streak-start'){assert.deepEqual(input,{mode:'streak-start'});guestRun={team:guestTeam,guided:true,wins:0,stage:2,match:{id:'guest-stage-000001',seed:123,receipt:null}};body={run:guestRun};}
+    else throw Error('unexpected guest fixture '+input.mode);
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
+   });
+   await page.evaluate(({team,token})=>{localStorage.clear();localStorage.setItem('zaamd.four.guide.continue.v1',JSON.stringify({team,seen:[],enabled:true,guideId:token}));localStorage.setItem('zaamd-web.four-unit.candidate.team.v1',JSON.stringify(team));},{team:guestTeam,token:guestToken});
+   walletUnavailable=true;
+   await page.reload();await page.waitForFunction(()=>!document.querySelector('#continue-guide').disabled&&!document.querySelector('#continue-guide').hidden);
+   assert.equal(await page.locator('#four-ranking').isVisible(),false);
+   await page.locator('#open-shop').tap();assert.ok(await page.locator('#shared-shop [data-purchase]').evaluateAll(bs=>bs.every(b=>b.disabled)));
+   await page.locator('#shared-shop > button').tap();
+   await page.locator('#continue-guide').tap();
+   await page.waitForFunction(()=>!document.querySelector('#battle').hidden);
+   assert.match(await page.locator('header small').textContent(),/2面/);
+   await page.locator('#suspend').tap();await page.locator('#editor').waitFor({state:'visible'});
+   await page.reload();await page.waitForFunction(()=>document.querySelector('#start-streak').textContent==='ガイド付きバトルを再開');
+   await page.locator('#open-guide').tap();await page.locator('#guide-entry-resume').tap();
+   await page.waitForFunction(()=>!document.querySelector('#battle').hidden);
+   assert.match(await page.locator('header small').textContent(),/2面/);
+   assert.equal(guestCalls.filter(x=>x.mode==='streak-start').length,1);
+   assert.equal(guestCalls.some(x=>x.mode==='streak-ranking'),false);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('zaamd.guest.guide.four.v1')),guestToken);
+  }
   assert.deepEqual(errors,[]);
   await context.close();
  }
