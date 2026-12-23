@@ -67,6 +67,9 @@ def stage(destination):
     (dest/'asset-index.json').write_text(json.dumps({'files':sorted(expected),'sha256':hashes,'paths':paths},sort_keys=True),encoding='utf-8')
     print('BattleRoyal staged: 28 validated individual card images, explicit client files, no ZIP or server handlers.')
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        raise SystemExit('usage: python3 stage.py OUTPUT_DIRECTORY')
-    stage(sys.argv[1])
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != '--owner-preview'):
+        raise SystemExit('usage: python3 stage.py OUTPUT_DIRECTORY [--owner-preview]')
+    destination = Path(sys.argv[1])
+    if len(sys.argv) == 3:
+        destination = destination / 'battleroyal-preview'
+    stage(destination)
