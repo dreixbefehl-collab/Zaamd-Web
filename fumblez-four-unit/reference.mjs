@@ -45,7 +45,7 @@ export const guideIntro=guideIntroPages[0];
 export function guideLesson(frame,seen,state){
  const e=frame.event;
  if(frame.kind==='finish'){
-  if(frame.winner==='white')return ['finish',"君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"];
+  if(frame.winner==='white')return ['finish',"君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nだがこの世界のどこかにまだ見ぬ強敵が待ち構えている。\nこれからも頑張ってくれたまえ。\nさらばだ！"];
   if(frame.winner==='black')return ['finish',"惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"];
   return ['finish','編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
  }

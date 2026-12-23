@@ -282,7 +282,7 @@ test('additional fumble triggers both sides applicable pilot abilities and then 
 
 import {guideLesson} from './reference.mjs';
 test('guide ending preserves the approved win/loss wording and handles draws separately',()=>{
- assert.deepEqual(guideLesson({kind:'finish',winner:'white'},new Set()),['finish',"君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"]);
+ assert.deepEqual(guideLesson({kind:'finish',winner:'white'},new Set()),['finish',"君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nだがこの世界のどこかにまだ見ぬ強敵が待ち構えている。\nこれからも頑張ってくれたまえ。\nさらばだ！"]);
  assert.deepEqual(guideLesson({kind:'finish',winner:'black'},new Set()),['finish',"惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]);
  assert.equal(guideLesson({kind:'finish',winner:null},new Set())[1],'編成を強くしよう！');
 });

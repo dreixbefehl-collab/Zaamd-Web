@@ -143,8 +143,9 @@ try{
    await page.screenshot({path:'/tmp/four-screens/guide-'+lesson+'-'+viewport.width+'.png'});
    await page.locator('.four-guide-action').last().tap();
   }
-  const winner=await page.locator('#board .victory-banner > b').textContent();
-  const expectedEnding=winner==='VICTORY!'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='LOSE'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
+  const winner=await page.locator('#board .victory-banner > strong').textContent();
+  assert.equal(await page.locator('#board .victory-banner > b').textContent(),winner==='DRAW'?'未決着':'VICTORY');
+  const expectedEnding=winner==='YOU'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nだがこの世界のどこかにまだ見ぬ強敵が待ち構えている。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='CPU'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
   assert.equal(await page.locator('#battle-guide h2').textContent(),expectedEnding[0]);
   assert.equal(await page.locator('#battle-guide p').textContent(),expectedEnding[1]);
   const holds=await page.evaluate(()=>window.__guideFinishFrames);const first=holds.find(f=>!f.dialog),last=holds.find(f=>f.dialog);assert.ok(first&&last&&last.at-first.at>=1900,JSON.stringify(holds));

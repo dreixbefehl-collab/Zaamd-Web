@@ -313,5 +313,4 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 
 #battle-guide p{white-space:pre-line}
 
-#board .four-victory[data-outcome=defeat] .victory-banner{color:#ffc4c4;border-color:#b75c62;background:linear-gradient(90deg,#171218df,#391b23f5,#171218df)}
 #board .four-victory[data-outcome=draw] .victory-banner{color:#e5e7eb;border-color:#929baa;background:linear-gradient(90deg,#171a20df,#252a33f5,#171a20df)}
