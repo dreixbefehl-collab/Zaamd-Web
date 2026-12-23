@@ -52,6 +52,16 @@ jobs:
           }
           assert.equal(images,28);assert.equal(modules,20);
           JS
+      - name: Check out pinned existing public baseline
+        uses: actions/checkout@v4
+        with:
+          ref: b528dc4fca7d45802a59c8a573f84029ba85cbc6
+          path: public-baseline
+          persist-credentials: false
+      - name: Verify isolated old public and new owner-only asset trees
+        run: |
+          python3 fumblez-stage-isolated.py public-baseline b528dc4fca7d45802a59c8a573f84029ba85cbc6 /tmp/fumblez-isolated-staged /tmp/fumblez-isolated-fingerprint.json
+          rm -rf public-baseline
       - name: Verify combined release-shaped assets and Worker bundle (no deployment)
         run: |
           python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
