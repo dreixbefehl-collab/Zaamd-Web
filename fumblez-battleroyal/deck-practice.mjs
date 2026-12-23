@@ -57,7 +57,7 @@ $('practiceFarewell').addEventListener('close',async()=>{if(!candidate||!complet
  const go=()=>{if(returnAfterFarewell)location.href='./online.html';};
  if(!farewellRead||!farewellProgress?.eligible()){completedWinner=null;if(remote){try{await remoteCall({mode:'cancel',matchId:remoteState.matchId});}catch{}}go();return;}
  settling=true;let label='';
- if(remote){try{const receipt=await guideApi.finish(remoteState.matchId);rankedContinuation=receipt.pending===0;label=receipt.pending===15?'15 CHIPの受け取り権を獲得！ プレイヤー登録時に受け取ろう。':receipt.chips?receipt.chips+' CHIP 獲得！':'';}catch{$('practiceError').textContent='報酬を確認できなかった。もう一度報酬を確認しよう。';settling=false;farewellNext.textContent='報酬を再確認';$('practiceFarewell').showModal();return;}}
+ if(remote){try{const receipt=await guideApi.finish(remoteState.matchId);rankedContinuation=receipt.pending===0||receipt.pending===15;label=receipt.pending===15?'15 CHIPの受け取り権を獲得！ プレイヤー登録時に受け取ろう。':receipt.chips?receipt.chips+' CHIP 獲得！':'';}catch{$('practiceError').textContent='報酬を確認できなかった。もう一度報酬を確認しよう。';settling=false;farewellNext.textContent='報酬を再確認';$('practiceFarewell').showModal();return;}}
  else if(ownerPreview&&!guestReplay) {const chips=claimBattleRoyalGuidePreview(guideStorage,completedWinner);if(chips)label='試遊報酬 '+chips+' CHIP';}
  settling=false;completedWinner=null;canContinue=true;continueBattle.hidden=false;saveContinueOffer();if(label){const d=el('dialog'),p=el('p',label),b=el('button','閉じる');b.onclick=()=>d.close();d.append(p,b);d.addEventListener('close',()=>{d.remove();go();},{once:true});document.body.append(d);d.showModal();}else go();});
 if(candidate){const note=$('practiceStart').nextElementSibling;if(note)note.hidden=true;const link=$('practiceFarewell').querySelector('a');link.onclick=e=>{if(!completedWinner)return;e.preventDefault();if(settling)return;returnAfterFarewell=true;farewellProgress?.abort();farewellRead=false;$('practiceFarewell').close();};}
@@ -104,7 +104,7 @@ function renderRemote(){
  const snapshot=remoteState.match,w=snapshot.window;
  if(w&&w.id!==seen){seen=w.id;if(w.kind==='result')progress=nextLessonProgress(progress,snapshot.events);saveCheckpoint();}
  if(w)w.unlimitedChoices=true;
- view.render(snapshot,{size:3,wins:remoteState.wins??0,label:guidedStage>1?guidedStage+'面・ガイド付き練習':'ガイド付き練習',rewardChips:guidedStage>1?remoteState.receipt?.chips:undefined,unlimitedChoices:true});if(autoFarewell(snapshot))return;
+ view.render(snapshot,{size:3,wins:remoteState.wins??0,label:guidedStage>1?guidedStage+'面・ガイド付き練習':'ガイド付き練習',rewardChips:guidedStage>1?remoteState.receipt?.chips:undefined,pendingChips:guidedStage>1?remoteState.receipt?.pending:undefined,unlimitedChoices:true});if(autoFarewell(snapshot))return;
  if(Object.keys(w?.options??{}).length)$('clock').textContent='時間制限なし';
  const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
  const lesson=practiceLesson(snapshot,stage==='normal'&&dicePresentation(snapshot.events,w,clock()).key!=='verdict'?'rolling':stage,me,progress.machineDone);
