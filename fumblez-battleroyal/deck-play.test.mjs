@@ -118,7 +118,7 @@ test('consecutive hit-check introductions and settled results remain readable',(
   const start=api.RAW_DICE_MS+i*duration,at=t=>api.dicePresentation(events,w,start+t,'normal');
   assert.equal(at(0).extraIntro,true);assert.equal(at(api.HIT_INTRO_MS).extraRolling,true);
   assert.equal(at(api.HIT_INTRO_MS+api.HIT_ROLL_MS).extraRolling,false);
-  assert.deepEqual(at(api.HIT_ROLL_MS).extra.shown,events[i+1].faces);
+  assert.deepEqual(at(api.HIT_INTRO_MS+api.HIT_ROLL_MS).extra.shown,events[i+1].faces);
   assert.deepEqual(at(duration-1).extra.shown,events[i+1].faces);
   assert.equal(at(duration-1).extraRolling,false);
   if(i<2)assert.equal(at(duration).extraIntro,true);
