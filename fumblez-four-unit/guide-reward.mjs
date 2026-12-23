@@ -2,11 +2,11 @@
 // Caller must pass an authenticated actor and a single atomic storage transaction.
 // Client never supplies a winner, seed, reward, or account identifier.
 import {battle,createTeam} from './combat.mjs';
-import {machineCatalog,pilotCatalog} from './card-catalog.mjs';
+import {pilotCatalog} from './card-catalog.mjs';
 import {guideOpponent,guideLesson} from './reference.mjs';
 import {seededMatchRandom} from './streak.mjs';
 import {candidateFrames} from './playback-adapter.mjs';
-import {stageEnemy,stageReward} from './stages.mjs';
+import {stageEnemy,stageReward,randomStageTeam} from './stages.mjs';
 import {addChips,chipFields,profileFields} from '../player-account.mjs';
 import {ownedBattleRoyalPilots} from '../fumblez-battleroyal/wallet.mjs';
 
@@ -39,14 +39,6 @@ export function acknowledgeFourFarewell(run,page,now){
 // is independent of actual wins. No client-selected seed, outcome or amount.
 export const FOUR_RANK_KEY='four:v1:cpu-rank';
 export const fourStreakKey=id=>'four:v1:cpu:'+id;
-export function randomStageTeam(rng){
- const machines=Object.keys(machineCatalog),pilots=Object.keys(pilotCatalog),out=[];
- for(let i=0;i<4;i++){
-  const ms=machines.filter(m=>out.filter(s=>s.machine===m).length<(['knight','emperor','king','guard','soldier'].includes(m)?3:1));
-  const ps=pilots.filter(p=>!out.some(s=>s.pilot.replace(/-master$/,'')===p.replace(/-master$/,'')));
-  out.push({machine:ms[Math.floor(rng()*ms.length)],pilot:ps[Math.floor(rng()*ps.length)]});
- }return out;
-}
 export function fourStageBattle(team,stage,seed){
  const rng=seededMatchRandom(seed),enemy=stageEnemy(stage,()=>randomStageTeam(rng),rng);
  const events=[...battle(team,enemy,rng)],end=events.at(-1);let duration=0;
