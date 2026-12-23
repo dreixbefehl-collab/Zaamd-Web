@@ -85,7 +85,7 @@ suspendBattle.onclick=async()=>{if(!active||!candidate||remoteBusy||(remote?remo
 function render(){
  if(remote){renderRemote();return;}
  if(!active||pausedAt!==null)return;const w=match.window;
- if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){progress=nextLessonProgress(progress,match.battle.events);w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=(w.normalMs??RESULT_NORMAL_MS)+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
+ if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){progress=nextLessonProgress(progress,match.battle.events,me);w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=(w.normalMs??RESULT_NORMAL_MS)+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
  const snapshot=publicMatch(match,me);if(ownerPreview||guestReplay||guidedStage>1)snapshot.unifiedCombat=true;if(snapshot.window)snapshot.window.unlimitedChoices=true;if(w?.kind==='result')snapshot.window.normalMs=w.normalMs;view.render(snapshot,{size,wins:0,label:guidedStage>1?guidedStage+'面・ガイド付き練習':'ガイド付き練習',unlimitedChoices:true});if(autoFarewell(snapshot))return;
  if(waiting!==null)$('clock').textContent='時間制限なし';
  const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
@@ -102,7 +102,7 @@ function remoteError(){remoteFailed=true;$('practiceError').textContent='通信�
 function renderRemote(){
  if(!active||pausedAt!==null||remoteBusy||remoteFailed||!remoteState?.match)return;
  const snapshot=remoteState.match,w=snapshot.window;
- if(w&&w.id!==seen){seen=w.id;if(w.kind==='result')progress=nextLessonProgress(progress,snapshot.events);saveCheckpoint();}
+ if(w&&w.id!==seen){seen=w.id;if(w.kind==='result')progress=nextLessonProgress(progress,snapshot.events,me);saveCheckpoint();}
  if(w)w.unlimitedChoices=true;
  view.render(snapshot,{size:3,wins:remoteState.wins??0,label:guidedStage>1?guidedStage+'面・ガイド付き練習':'ガイド付き練習',rewardChips:guidedStage>1?remoteState.receipt?.chips:undefined,pendingChips:guidedStage>1?remoteState.receipt?.pending:undefined,unlimitedChoices:true});if(autoFarewell(snapshot))return;
  if(Object.keys(w?.options??{}).length)$('clock').textContent='時間制限なし';
