@@ -13,6 +13,7 @@ try{
   let shopOwned=[],shopChips=100,exchangeRequests=0,walletUnavailable=false;
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url()),file=resolve(root,'.'+url.pathname);
+   if(url.origin===origin&&url.pathname==='/rear-home')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>HOME</title><h1>HOME</h1>'});
    if(url.origin===origin&&url.pathname==='/battleroyal-api'){
     const request=route.request().postDataJSON();
     assert.equal(request.action,'shop');
@@ -28,6 +29,10 @@ try{
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
+  const home=page.locator('#backHome');assert.equal(await home.getAttribute('href'),'/rear-home');
+  const assertHomeInViewport=async()=>{const b=await home.boundingBox();assert.ok(b&&b.y>=0&&b.x>=0&&b.y+b.height<=viewport.height&&b.x+b.width<=viewport.width&&b.height>=44,'HOME must stay visible in editor');};
+  await assertHomeInViewport();await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await assertHomeInViewport();
+  await home.tap();await page.waitForURL(origin+'/rear-home');await page.goBack();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
   for(const id of ['bull-master','inma','emperor-master','arkin-master','kul-master'])assert.equal(await page.locator('#choices [data-card="'+id+'"]').isDisabled(),true);
   assert.equal(await page.locator('#choices [data-card="bull"]').isEnabled(),true);
