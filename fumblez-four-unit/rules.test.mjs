@@ -286,3 +286,8 @@ test('guide ending preserves the approved win/loss wording and handles draws sep
  assert.deepEqual(guideLesson({kind:'finish',winner:'black'},new Set()),['finish',"惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]);
  assert.equal(guideLesson({kind:'finish',winner:null},new Set())[1],'編成を強くしよう！');
 });
+
+test('guide result remains readable before the ending dialogue',()=>{
+ const start={teams:{white:createTeam(sample,'white'),black:createTeam(sample,'black')}};
+ for(const winner of ['white','black',null]){const frames=[...candidateFrames(start,[],{winner})];assert.deepEqual([frames.at(-1).kind,frames.at(-1).winner,frames.at(-1).duration,frames.at(-1).readable],['finish',winner,2000,true]);}
+});

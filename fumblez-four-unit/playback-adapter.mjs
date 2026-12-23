@@ -35,6 +35,7 @@ export function* candidateFrames(start,duels,end,options={}){
   if(frame.kind==='dice'&&frame.active===null&&frame.locked.every(row=>!row||row.every(Boolean))){
    yield {...frame,duration:frame.additional?2000:1800,readable:true};continue;
   }
+  if(frame.kind==='finish'){yield {...frame,duration:2000,readable:true};continue;}
   const type=frame.event?.type;
   const holds={duel:1300,judge:1700,'hit-result':1600,miss:1500,ability:1600,counter:1400,conversion:1800,heal:1500,damage:1200,destroy:1700};
   if(frame.kind==='event'&&Object.hasOwn(holds,type)){yield {...frame,duration:holds[type],readable:true};continue;}

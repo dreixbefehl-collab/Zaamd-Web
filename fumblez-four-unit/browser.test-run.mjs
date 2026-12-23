@@ -130,6 +130,8 @@ try{
   }
   assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
   const lessons=[];
+  // Inspect the real victory banner before the final guide dialog can cover it.
+  await page.evaluate(()=>{window.__guideFinishFrames=[];const o=new MutationObserver(()=>{const v=document.querySelector('.four-victory'),d=document.querySelector('#battle-guide');if(v&&!v.hidden)window.__guideFinishFrames.push({at:performance.now(),outcome:v.dataset.outcome,dialog:d.open});});o.observe(document.querySelector('#board'),{subtree:true,attributes:true,attributeFilter:['hidden','data-outcome']});o.observe(document.querySelector('#battle-guide'),{attributes:true,attributeFilter:['open']});});
   for(let i=0;i<6;i++){
    await advanceUntil(()=>document.querySelector('#four-live-guide:not([hidden])')||document.querySelector('#battle-guide')?.open,'next guided boundary');
    if(await page.locator('#battle-guide').evaluate(d=>d.open))break;
@@ -141,10 +143,11 @@ try{
    await page.screenshot({path:'/tmp/four-screens/guide-'+lesson+'-'+viewport.width+'.png'});
    await page.locator('.four-guide-action').last().tap();
   }
-  const winner=await page.locator('#board .victory-banner > strong').textContent();
-  const expectedEnding=winner==='YOU'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='CPU'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
+  const winner=await page.locator('#board .victory-banner > b').textContent();
+  const expectedEnding=winner==='VICTORY!'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='LOSE'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
   assert.equal(await page.locator('#battle-guide h2').textContent(),expectedEnding[0]);
   assert.equal(await page.locator('#battle-guide p').textContent(),expectedEnding[1]);
+  const holds=await page.evaluate(()=>window.__guideFinishFrames);const first=holds.find(f=>!f.dialog),last=holds.find(f=>f.dialog);assert.ok(first&&last&&last.at-first.at>=1900,JSON.stringify(holds));
   await page.screenshot({path:'/tmp/four-screens/guide-ending-'+viewport.width+'.png'});
   for(const lesson of ['duel','judge','extra','attack'])assert.ok(lessons.includes(lesson),JSON.stringify(lessons));
   assert.equal(new Set(lessons).size,lessons.length);
