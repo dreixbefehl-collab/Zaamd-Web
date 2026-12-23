@@ -43,41 +43,18 @@ export function attackContactMs(visual){if(!visual)return 0;const style=visual.s
 // Remaining HP ratio determines the persistent health colour.
 export function hpTone(hp,maxHp){const ratio=hp/Math.max(1,maxHp);return ratio<=.25?'critical':ratio<=.5?'low':ratio<1?'damaged':'full';}
 
-export const MISSILE_COUNT=6,MISSILE_INTERVAL=75,MISSILE_FLIGHT=650,MISSILE_DURATION=1250;
+export const MISSILE_COUNT=6,MISSILE_INTERVAL=75,MISSILE_FLIGHT=900,MISSILE_DURATION=1500;
 export function missileFlight(style,x,y,tx,ty,i,width,height){
- const clamp=(v,max)=>Math.max(8,Math.min(max-8,v)),dx=tx-x,dy=ty-y,spread=(i-2.5)*3,side=i%2===0?-1:1;
- const P=(a,b)=>[clamp(a,width),clamp(b,height)];
- const start=[x,y],end=P(tx+spread,ty);
- if(style==='missile-paired'){const offset=(i<3?-1:1)*Math.min(22,width*.07),lane=(i%3-1)*3;return [P(x+offset+lane,y),P(tx+(i<3?-1:1)*5+lane,ty)];}
- if(style==='missile-spread'){const fan=[-14,-9,-3,3,9,14][i],rise=[-5,4,-2,5,-4,2][i];return [start,P(tx+fan,ty+rise)];}
- const top=Math.max(10,Math.min(y,ty)-Math.min(70,height*.19));
- if(style==='missile-vertical')return [start,P(x+spread,y-18),P(x+spread,top),P(tx+spread,top),end];
- if(style==='missile-flank')return [start,P(x+side*width*.2,y+dy*.12),P((x+tx)/2+side*width*.26,(y+ty)/2),P(tx+side*width*.13,ty+dy*.12),end];
- if(style==='missile-arc')return [start,P(x+dx*.25,y-30),P(x+dx*.62,top),P(tx+spread,ty-20),end];
- if(style==='missile-heavy')return [start,P(x+dx*.12,y+dy*.12),P(x+dx*.46,y+dy*.35-40),P(tx+spread,top),end];
- return [start,end];
+ const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,px=-dy/len,py=dx/len;
+ const lane=(i-2.5)*2.6;
+ // All six classes fire straight, parallel missiles. Never turn or dive.
+ return [[x+px*lane,y+py*lane],[tx+px*lane*.8,ty+py*lane*.8]];
 }
-// The existing six paths remain unchanged. First drift out, then ignite and
-// cover the remaining distance quickly; offsets are based on path length.
-export const MISSILE_IGNITION_MS=180;
+export const MISSILE_IGNITION_MS=260;
 export function missileMotion(points){
- const lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
- const total=lengths.reduce((a,b)=>a+b,0)||1;
- const launch=Math.min(7,total*.14),ignite=MISSILE_IGNITION_MS/MISSILE_FLIGHT;
- let distance=0;
- const frames=[{point:points[0],offset:0}];
- for(let i=0;i<lengths.length;i++){
-  const len=lengths[i];if(!len)continue;
-  if(distance<launch&&distance+len>=launch){
-   const t=(launch-distance)/len;
-   frames.push({point:[points[i][0]+(points[i+1][0]-points[i][0])*t,points[i][1]+(points[i+1][1]-points[i][1])*t],offset:ignite});
-  }
-  distance+=len;
-  if(Math.abs(distance-launch)<1e-6)continue;
-  const offset=distance<launch?ignite*distance/launch:ignite+(1-ignite)*(distance-launch)/(total-launch);
-  frames.push({point:points[i+1],offset:Math.min(1,offset)});
- }
- return frames.length>1?frames:[{point:points[0],offset:0},{point:points.at(-1),offset:1}];
+ const [a,b]=points,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+ const drift=Math.min(6,len*.10)/len,ignite=MISSILE_IGNITION_MS/MISSILE_FLIGHT;
+ return [{point:a,offset:0},{point:[a[0]+dx*drift,a[1]+dy*drift],offset:ignite},{point:b,offset:1}];
 }
 // Stylized game-only projectiles; six visual impacts, one authoritative attack.
 export function appendMissileFx(fx,style,{x,y,tx,ty,width,height,elapsed=0}){
@@ -85,13 +62,13 @@ export function appendMissileFx(fx,style,{x,y,tx,ty,width,height,elapsed=0}){
  for(let i=0;i<MISSILE_COUNT;i++){
   const delay=i*MISSILE_INTERVAL,points=missileFlight(style,x,y,tx,ty,i,width,height),last=points.at(-1);
   const shell=doc.createElement('span');shell.className='br-missile';shell.dataset.missile=String(i+1);
-  Object.assign(shell.style,{position:'absolute',left:'0',top:'0',width:heavy?'13px':'10px',height:heavy?'5px':'4px',pointerEvents:'none',opacity:'0',transformOrigin:'center'});
-  const body=doc.createElement('span');Object.assign(body.style,{position:'absolute',inset:'0',background:'linear-gradient(180deg,#48515d 0%,#a5b6c7 23%,#eef4fa 38%,#788695 58%,#2b3543 100%)',clipPath:'polygon(0 5%,23% 5%,42% 31%,76% 31%,100% 50%,76% 69%,42% 69%,23% 95%,0 95%,13% 69%,0 69%,0 31%,13% 31%)'});shell.append(body);
-  const exhaust=doc.createElement('span');Object.assign(exhaust.style,{position:'absolute',right:'94%',top:'31%',width:heavy?'12px':'9px',height:'44%',opacity:'0',transformOrigin:'right center',background:'linear-gradient(90deg,transparent,#eb652d 38%,#ffb44d 70%,#fffad6)',clipPath:'polygon(0 50%,100% 0,100% 100%)',filter:'drop-shadow(0 0 2px #ff913e)'});shell.append(exhaust);
+  Object.assign(shell.style,{position:'absolute',left:'0',top:'0',width:heavy?'12px':'10px',height:heavy?'4px':'3px',pointerEvents:'none',opacity:'0',transformOrigin:'center'});
+  const body=doc.createElement('span');Object.assign(body.style,{position:'absolute',inset:'0',background:'linear-gradient(90deg,#bf6e25 0 12%,#666f77 12% 24%,#dce6ee 24% 70%,#8d969e 70% 84%,#dce6ee 84%)',clipPath:'polygon(0 0,20% 0,35% 27%,76% 27%,100% 50%,76% 73%,35% 73%,20% 100%,0 100%,10% 73%,10% 27%)'});shell.append(body);
+  const exhaust=doc.createElement('span');Object.assign(exhaust.style,{position:'absolute',right:'94%',top:'31%',width:heavy?'14px':'12px',height:'44%',opacity:'0',transformOrigin:'right center',background:'linear-gradient(90deg,transparent,#eb652d 38%,#ffb44d 70%,#fffad6)',clipPath:'polygon(0 50%,100% 0,100% 100%)',filter:'drop-shadow(0 0 2px #ff913e)'});shell.append(exhaust);
   const motion=missileMotion(points),keyframes=motion.map(({point:[px,py],offset},j)=>{const prev=motion[Math.max(0,j-1)].point,next=motion[Math.min(motion.length-1,j+1)].point,angle=Math.atan2(next[1]-prev[1],next[0]-prev[0])*180/Math.PI;return {transform:'translate('+px+'px,'+py+'px) translate(-50%,-50%) rotate('+angle+'deg)',offset,opacity:1};});
   fx.append(shell);const anim=shell.animate(keyframes,{duration:MISSILE_FLIGHT,delay,fill:'none',easing:'linear'});anim.currentTime=Math.max(0,elapsed);
   exhaust.className='br-missile-exhaust';
-  const ignition=exhaust.animate([{opacity:0,transform:'scaleX(.15)',offset:0},{opacity:0,transform:'scaleX(.15)',offset:MISSILE_IGNITION_MS/MISSILE_FLIGHT-.001},{opacity:1,transform:'scaleX(1.35)',offset:MISSILE_IGNITION_MS/MISSILE_FLIGHT},{opacity:.9,transform:'scaleX(.75)',offset:.40},{opacity:1,transform:'scaleX(1)',offset:1}],{duration:MISSILE_FLIGHT,delay,fill:'none'});ignition.currentTime=Math.max(0,elapsed);
+  const ignition=exhaust.animate([{opacity:0,transform:'scaleX(.15)',offset:0},{opacity:0,transform:'scaleX(.15)',offset:MISSILE_IGNITION_MS/MISSILE_FLIGHT-.001},{opacity:1,transform:'scaleX(1.35)',offset:MISSILE_IGNITION_MS/MISSILE_FLIGHT},{opacity:.9,transform:'scaleX(.75)',offset:.42},{opacity:1,transform:'scaleX(1)',offset:1}],{duration:MISSILE_FLIGHT,delay,fill:'none'});ignition.currentTime=Math.max(0,elapsed);
   const burst=doc.createElement('span');burst.className='br-missile-burst';Object.assign(burst.style,{position:'absolute',left:last[0]+'px',top:last[1]+'px',width:heavy?'24px':'18px',height:heavy?'24px':'18px',borderRadius:'50%',background:'radial-gradient(circle,#fff 0%,#ffe5a0 24%,#ff893b 44%,transparent 72%)',pointerEvents:'none',opacity:'0'});fx.append(burst);
   const boom=burst.animate([{transform:'translate(-50%,-50%) scale(.35)',opacity:1},{transform:'translate(-50%,-50%) scale(1.3)',opacity:0}],{duration:200,delay:delay+MISSILE_FLIGHT,fill:'none'});boom.currentTime=Math.max(0,elapsed);
  }
