@@ -224,11 +224,12 @@ test('four-unit hit checks keep each neutral group visible for one full second',
   {kind:'miss',id:'white0',noCounterattack:true}]}];
  const timeline=[...candidateFrames(start,duels,{winner:null})],hit=timeline.filter(f=>f.hitCheck);
  assert.equal(hit.length,10);assert.equal(hit.filter(f=>f.hitCheckStart).length,2);
- assert.deepEqual(hit.filter(f=>f.active===null).map(f=>[f.faces[0],f.duration]),[[[2,4,5],1000],[[1,6],1000]]);
+ assert.deepEqual(hit.filter(f=>f.active===null).map(f=>[f.faces[0],f.duration]),[[[2,4,5],2000],[[1,6],2000]]);
  assert.equal(hit.filter(f=>f.active!==null).reduce((n,f)=>n+f.duration,0),480);
  let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'騎、攻撃失敗！');}
  const reduced=[...candidateFrames(start,duels,{winner:null},{reducedMotion:true})].filter(f=>f.hitCheck);
- assert.deepEqual(reduced.map(f=>f.duration),[1000,1000]);
+ assert.deepEqual(reduced.map(f=>f.duration),[0,0]);
+ assert.deepEqual(timeline.filter(f=>f.kind==='hit-intro').map(f=>f.duration),[1200,1200]);
 });
 
 test('trial resume restores frozen team, exact seed and cursor across reload without awarding twice',()=>{
