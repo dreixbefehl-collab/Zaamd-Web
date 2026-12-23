@@ -45,7 +45,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.match(await page.locator('#run').innerText(),/対人戦/);
    const first=responses.find(x=>x.request.action==='pvp'&&x.body.id===participantMatchId);
    assert.ok(first);assert.equal(first.body.match.rulesVersion,2);
-   assert.equal(await page.locator('#ring .br-deck-stack').count(),2);
+   assert.equal(await page.locator('#ring .br-deck-stack').count(),3);
    await page.locator('#pause').tap();await page.locator('#setup').waitFor({state:'visible'});
    if(testPrediction){
     await page.waitForFunction(()=>document.querySelector('#wallet').textContent==='50 CHIP');
@@ -61,9 +61,9 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
     assert.equal(await page.locator('#ring .fighter').count(),0);
     assert.ok(!responses.some(x=>x.request.action==='spectate'));
     const form=page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
-    const seats=form.locator('.br-prediction-seat');assert.equal(await seats.count(),2);
-    assert.deepEqual(await seats.evaluateAll(es=>es.map(e=>[e.style.gridRow,e.style.gridColumn])),[['1','1'],['1','2']]);
-    assert.equal(await form.locator('button[type=submit]').isDisabled(),true);assert.equal(await seats.locator('img').count(),2);
+    const seats=form.locator('.br-prediction-seat');assert.equal(await seats.count(),3);
+    assert.deepEqual(await seats.evaluateAll(es=>es.map(e=>[e.style.gridRow,e.style.gridColumn])),[['1','2'],['3','3'],['3','1']]);
+    assert.equal(await form.locator('button[type=submit]').isDisabled(),true);assert.equal(await seats.locator('img').count(),3);
     const selected=await seats.nth(1).getAttribute('data-seat');await seats.nth(1).tap();await form.locator('input').fill('5');
     const submitted=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='stake');
     await form.locator('button[type=submit]').tap();const stake=await submitted;assert.equal(stake.status(),200,await stake.text());
@@ -73,7 +73,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    }
    await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
    assert.equal(await page.locator('#ring .fighter.me').count(),0);
-   assert.equal(await page.locator('#ring .br-deck-stack').count(),2);
+   assert.equal(await page.locator('#ring .br-deck-stack').count(),3);
    assert.equal(await page.locator('.br-deck-choice-screen').count(),0);
    assert.equal(await page.locator('#choices button:not(#spectatorNice):not(#spectatorReceipt)').count(),0);
    const receipt=page.locator('#spectatorReceipt');await receipt.evaluate(e=>{window.__brReceiptNode=e;});
@@ -131,7 +131,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    const promise=page.waitForResponse(r=>r.url()===origin+'/battleroyal-api'&&r.request().postDataJSON()?.action===action&&r.request().postDataJSON()?.input.mode===mode);
    await button.tap();const r=await promise;assert.equal(r.status(),200);return r.json();
   };
-  assert.equal(await page.locator('#ring .fighter > .who .fighter-profile-icon').count(),2);
+  assert.equal(await page.locator('#ring .fighter > .who .fighter-profile-icon').count(),3);
   assert.ok(await page.locator('#ring .fighter.me .fighter-profile-name').innerText()!=='YOU');
   const paused=await call('cpu','pause',page.locator('#pause'));
   await page.locator('#setup').waitFor({state:'visible'});assert.ok(paused.paused);assert.equal(paused.match.rulesVersion,2);assert.deepEqual(paused.draft.deck,savedDeck);
