@@ -69,6 +69,10 @@ jobs:
           cd public-baseline
           WRANGLER_SEND_METRICS=false ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/fumblez-isolated-worker
           cd ..
+          cp fumblez-battleroyal/worker-local.mjs fumblez-battleroyal/online-browser.mjs public-baseline/fumblez-battleroyal/
+          cd public-baseline
+          BR_ISOLATED_PUBLIC=1 BR_WORKER_STAGED=/tmp/fumblez-isolated-staged BR_WRANGLER=../node_modules/.bin/wrangler CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/worker-local.mjs
+          cd ..
           rm -rf public-baseline
       - name: Verify combined release-shaped assets and Worker bundle (no deployment)
         run: |
