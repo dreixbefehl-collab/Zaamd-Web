@@ -196,3 +196,8 @@ body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-row
 
 /* Keep the hit-check introduction legible for its complete presentation interval. */
 #game .br-hit-banner{animation:none;transform:translate(-50%,-50%);opacity:1;pointer-events:none}
+
+/* Selection tiles follow the card's proportions, not the viewport height. */
+.br-deck-choice-grid[data-choice-kind="attack"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;align-items:start;align-content:center;gap:5px}
+.br-deck-choice-grid[data-choice-kind="attack"]>.br-deck-choice-card{height:auto;min-height:0;align-self:start;padding:3px;justify-content:flex-start}
+.br-deck-choice-grid[data-choice-kind="attack"]>.br-deck-choice-card img{width:100%;height:auto;aspect-ratio:720/1019;flex:none;max-height:32dvh;object-fit:contain}
