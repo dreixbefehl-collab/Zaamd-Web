@@ -44,7 +44,11 @@ export const guideIntro=guideIntroPages[0];
 // Draft guide copy: explain the actual scene, once, at its completed boundary.
 export function guideLesson(frame,seen,state){
  const e=frame.event;
- if(frame.kind==='finish')return ['finish','編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
+ if(frame.kind==='finish'){
+  if(frame.winner==='white')return ['finish',"君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"];
+  if(frame.winner==='black')return ['finish',"惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"];
+  return ['finish','編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
+ }
  if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','光っている2機が、同時にダイスを振る。勝った機体が攻撃するぞ。'];
  if(e?.type==='judge'&&e.winner!=null&&!seen.has('judge')&&state?.dice){
   const id=e.units[e.winner],other=e.units[1-e.winner],a=state.dice.faces[state.dice.units.indexOf(id)],b=state.dice.faces[state.dice.units.indexOf(other)];

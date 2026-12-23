@@ -310,3 +310,5 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #battle-guide .guide-select-pair strong{font-size:30px;color:#e8d1a0}
 #battle-guide .guide-select-pair span{font-size:13px}
 #picker.guide-picking .four-dialog-marks{display:none!important}
+
+#battle-guide p{white-space:pre-line}

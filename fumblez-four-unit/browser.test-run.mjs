@@ -141,7 +141,11 @@ try{
    await page.screenshot({path:'/tmp/four-screens/guide-'+lesson+'-'+viewport.width+'.png'});
    await page.locator('.four-guide-action').last().tap();
   }
-  assert.equal(await page.locator('#battle-guide h2').textContent(),'編成を強くしよう！');
+  const winner=await page.locator('#board .victory-banner > strong').textContent();
+  const expectedEnding=winner==='YOU'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='CPU'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
+  assert.equal(await page.locator('#battle-guide h2').textContent(),expectedEnding[0]);
+  assert.equal(await page.locator('#battle-guide p').textContent(),expectedEnding[1]);
+  await page.screenshot({path:'/tmp/four-screens/guide-ending-'+viewport.width+'.png'});
   for(const lesson of ['duel','judge','extra','attack'])assert.ok(lessons.includes(lesson),JSON.stringify(lessons));
   assert.equal(new Set(lessons).size,lessons.length);
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);

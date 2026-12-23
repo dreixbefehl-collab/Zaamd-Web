@@ -177,7 +177,7 @@ async function play(){if(mode!=='guide'){if(starting)return;starting=true;try{if
  }
  if(run!==token)return;finished=true;const winner=result.at(-1).winner;
  if(match)streak.finish(match.id,winner);suspend.hidden=!match||winner!=='white';syncRecord();
- if(mode==='guide'){if(guideEnabled){const lesson=guideLesson({kind:'finish'},new Set());await guideNote(lesson[1],lesson[2]);}if(run===token){team=structuredClone(guideTeam);save();editor();returnToEditor();}return;}
+ if(mode==='guide'){if(guideEnabled){const lesson=guideLesson({kind:'finish',winner},new Set());await guideNote(lesson[1],lesson[2]);}if(run===token){team=structuredClone(guideTeam);save();editor();returnToEditor();}return;}
  $('pause').textContent='続ける';$('pause').disabled=!(match&&winner==='white');$('pause').hidden=$('pause').disabled;$('back').textContent='終了';
 }
 function returnToEditor(end=true){token++;if(guidePending)closeLiveGuide(true);paused=false;finished=false;if(end&&mode==='streak')streak.end();suspend.hidden=true;mode='single';activeStage=null;battleSe.stop();music.setScene('menu');render?.clearFx();$('board').dataset.paused='false';$('battle').hidden=true;$('editor').hidden=false;syncRecord();validate();}
