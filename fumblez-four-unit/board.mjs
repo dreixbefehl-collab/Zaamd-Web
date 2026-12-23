@@ -49,7 +49,7 @@ export function mountBoard(root,index,assetBase){
  const callouts=element('div','dice-callouts',root);for(const side of ['black','white']){const call=element('div','dice-callout',callouts);call.dataset.side=side;call.hidden=true;calls[side]=call;}
  const announcement=element('div','battle-announcement',root);announcement.hidden=true;
  const victory=element('div','four-victory',root);victory.hidden=true;const victoryBanner=element('div','victory-banner',victory);element('small','',victoryBanner).textContent='F U M B L E Z';const victoryName=element('strong','',victoryBanner),victoryTitle=element('b','',victoryBanner),survivors=element('span','',victoryBanner);
- for(const side of ['black','white']){const group=element('div','four-dice-group',dice);group.dataset.side=side;const win=element('strong','four-dice-win',group),row=element('div','four-dice-row',group),owner=element('span','four-dice-owner',group);win.textContent='Win';win.hidden=true;owner.textContent=side==='white'?'You':'CPU';owner.hidden=true;groups[side]={group,row,win,owner};}
+ for(const side of ['black','white']){const group=element('div','four-dice-group',dice);group.dataset.side=side;const win=element('strong','four-dice-win',group),row=element('div','four-dice-row',group),owner=element('span','four-dice-owner',group);win.textContent='Win';win.hidden=true;owner.textContent=side==='white'?'You':'';owner.hidden=true;groups[side]={group,row,win,owner};}
  function image(node,path){const url=new URL(path,base).href;if((node.dataset.brAbilityOriginal??node.src)!==url)node.src=url;}
  const render=state=>{
   for(const row of boardModel(state,index))for(const u of row){
@@ -117,7 +117,7 @@ export function mountBoard(root,index,assetBase){
   dice.dataset.hit=String(hit);
   for(const side of ['black','white']){
    const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1,row=state.dice?.faces?.[i];
-   const {group:panel,row:group,win,owner}=groups[side];const hasDice=!!row&&state.phase!=='hit-intro';const won=hasDice&&!state.dice?.additional&&state.phase==='judge'&&state.effect?.winner!=null&&state.effect.units?.[state.effect.winner]?.startsWith(side+':');panel.hidden=hit&&!row;panel.classList.toggle('dice-winner',!!won);win.hidden=!won;owner.hidden=!hasDice;const callout=calls[side];if(state.phase!=='roll'&&state.phase!=='conversion')callout.hidden=true;
+   const {group:panel,row:group,win,owner}=groups[side];const hasDice=!!row&&state.phase!=='hit-intro';const won=hasDice&&!state.dice?.additional&&state.phase==='judge'&&state.effect?.winner!=null&&state.effect.units?.[state.effect.winner]?.startsWith(side+':');panel.hidden=hit&&!row;panel.classList.toggle('dice-winner',!!won);win.hidden=!won;owner.hidden=!hasDice||side!=='white';const callout=calls[side];if(state.phase!=='roll'&&state.phase!=='conversion')callout.hidden=true;
    if(!row||state.phase==='hit-intro'){group.replaceChildren();continue;}
   // Keep each DOM die through successive frames so the impact animation
   // runs once on lock instead of restarting every animation tick.
