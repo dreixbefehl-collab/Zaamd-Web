@@ -359,3 +359,14 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #reference .rule-figure span{padding:4px;color:#f6dca2;font-size:13px;font-weight:700}
 #reference .rule-figure .rule-result{flex-basis:100%;text-align:center;color:#f6dca2}
 #reference .rule-dice{font-size:16px;margin:5px 0}
+
+/* The instructional row needs room for the entire explanation. */
+#battle.guide-explaining #board{grid-template-rows:repeat(4,minmax(0,1fr)) minmax(42px,auto) 26px minmax(54px,auto)}
+#reference[open]{display:flex;flex-direction:column;overflow:hidden;max-height:90dvh}
+#reference > .four-dialog-marks,#reference > button{flex:none}
+#reference > button{align-self:flex-end}
+#reference-content{overflow:auto;min-height:0;overscroll-behavior:contain}
+#reference .rule-dice-face{width:24px;height:24px;position:relative;display:inline-block;background:#f7efd8;border:1px solid #ab9e80;border-radius:5px;vertical-align:middle;flex:none}
+#reference .rule-dice-face i{position:absolute;width:4px;height:4px;background:#272329;border-radius:50%;transform:translate(-50%,-50%)}
+#reference .rule-dice-face[data-face="6"] i{background:#b8393d}
+#reference .rule-dice-face[data-face="1"] i{background:#208b50}
