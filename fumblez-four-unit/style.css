@@ -248,3 +248,14 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #battle-guide .guide-visual .guide-dice-example{display:grid;gap:5px;text-align:center;font-size:15px}
 #battle-guide .guide-visual .guide-dice-example b{font-size:20px;color:#f6dfac}
 #battle-guide>button{min-height:44px}
+
+/* Preserve the old card-back finish and BR-style sinking loss. */
+#board .four-unit[data-destroyed=true]{opacity:1;filter:none;border-color:transparent}
+#board .four-unit[data-destroyed=true] .four-stats{color:#b6a99a;background:#191820}
+#board .four-unit .four-defeat-front{position:absolute;z-index:29;object-fit:contain;pointer-events:none;animation:four-defeat-sink .95s ease-in-out both}
+#board .four-unit .four-defeat-turn{animation:four-defeat-back .95s ease-in-out both}
+@keyframes four-defeat-sink{0%{transform:translateY(0) scaleX(1);filter:brightness(1.7);opacity:1;clip-path:inset(0)}25%{filter:brightness(.8) saturate(.4)}65%{transform:translateY(13%) scaleX(.08);opacity:1;clip-path:inset(0 0 22% 0)}66%,100%{transform:translateY(15%) scaleX(.05);opacity:0;clip-path:inset(0 0 100% 0)}}
+@keyframes four-defeat-back{0%,65%{opacity:0;transform:scaleX(.05) translateY(12%)}66%{opacity:1;transform:scaleX(.05) translateY(12%)}100%{opacity:1;transform:scaleX(1) translateY(0)}}
+#board .battle-announcement[data-kind=hit-intro],#board .battle-announcement[data-kind=hit-result]{top:auto;bottom:125px;font-size:clamp(19px,5.5vw,30px);border-block:1px solid #dfb567}
+#board .battle-announcement[data-kind=ability],#board .battle-announcement[data-kind=counter],#board .battle-announcement[data-kind=conversion],#board .battle-announcement[data-kind=heal]{top:auto;bottom:125px;font-size:clamp(15px,4.8vw,24px);border-block:1px solid #bf9def}
+@media(prefers-reduced-motion:reduce){#board .four-unit .four-defeat-turn{animation:none}}
