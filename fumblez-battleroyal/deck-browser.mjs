@@ -391,9 +391,9 @@ try{
  assert.match(await page.locator('#run').textContent(),/3面/);
  assert.equal(db.get('br:guide:v1:account:'+actor.id).continuation.id,savedStage);
  assert.equal(db.get('players')[0].chips,20);
- await page.locator('#pause').tap();
+ await Promise.all([page.waitForResponse(res=>res.url().endsWith('/fumblez-guide-api')&&res.request().postDataJSON().input.mode==='stage-cancel'),page.locator('#pause').tap()]);
  await page.locator('#practiceIntro').waitFor({state:'visible'});
- await page.waitForFunction(()=>!document.querySelector('#game').hidden===false);
+ await page.waitForFunction(()=>document.querySelector('#game').hidden);
  await page.locator('#practiceStart').tap();
  await page.getByText('このゲームは全て自動で進むぞ！',{exact:false}).waitFor({state:'visible'});
  assert.equal(await page.locator('#continue-guide').isVisible(),false);
