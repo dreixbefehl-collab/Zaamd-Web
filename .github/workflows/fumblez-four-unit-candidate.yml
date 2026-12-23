@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test fumblez-four-unit/rules.test.mjs four-preview-gate.test.mjs fumblez-preview-preflight.test.mjs fumblez-preview-deployment-state.test.mjs
+      - run: node --test fumblez-four-unit/rules.test.mjs four-preview-gate.test.mjs fumblez-preview-preflight.test.mjs fumblez-preview-deployment-state.test.mjs fumblez-preview-home.test.mjs
       - run: node --check friend-worker.js
       - name: Parse owner deployment workflow
         run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/deploy-fumblez-owner-preview.yml")'
