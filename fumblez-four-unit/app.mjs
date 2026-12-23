@@ -6,7 +6,7 @@ import {battle,createTeam,migrateDraftToNine,ALLOCATION_TOTAL} from './combat.mj
 import {candidateFrames} from './playback-adapter.mjs';
 import {initialView,applyView} from './view-state.mjs';
 import {createLocalStreak,seededMatchRandom} from './streak.mjs';
-import {mountReference,guideIntro,guideLesson} from './reference.mjs';
+import {mountReference,guideIntroPages,guideLesson,pilotText} from './reference.mjs';
 import {mountBoard,FORM_SHOWCASE_MS} from './board.mjs';
 import {stageInfo,stageEnemy} from './stages.mjs';
 import {paidCards,readSharedWallet,exchangeSharedCard} from './shared-shop.mjs';
@@ -74,20 +74,26 @@ window.addEventListener('focus',()=>{if(index&&!$('editor').hidden&&!starting)re
 let showReference;
 for(const [label,key] of [['RULE','rules'],['CARD LIST','cards']]){const b=node('button',label);b.id='open-'+key;b.disabled=true;b.onclick=()=>{showReference(key);refDialog.showModal();};nav.append(b);}
 const guideButton=node('button','初心者ガイド');guideButton.id='open-guide';guideButton.disabled=true;nav.append(guideButton);
-const guideDialog=node('dialog'),guideTitle=node('h2'),guideCopy=node('p'),guideNext=node('button','つづける'),guideSkip=node('button','説明を終了');
-guideDialog.id='battle-guide';guideDialog.append(guideTitle,guideCopy,guideNext,guideSkip);document.querySelector('main').append(guideDialog);addMarkControls(guideDialog);
+const guideDialog=node('dialog'),guideTitle=node('h2'),guideVisual=node('div'),guideProgress=node('small'),guideCopy=node('p'),guideNext=node('button','つづける'),guideSkip=node('button','説明を終了');
+guideDialog.id='battle-guide';guideProgress.className='guide-progress';guideVisual.className='guide-visual';guideDialog.append(guideProgress,guideTitle,guideVisual,guideCopy,guideNext,guideSkip);document.querySelector('main').append(guideDialog);addMarkControls(guideDialog);
 let guideSeen=new Set(),guideEnabled=false;
-function guideNote(title,body,final=false){return new Promise(resolve=>{
- guideTitle.textContent=title;guideCopy.textContent=body;guideNext.textContent=final?'編成へ戻る':'つづける';guideSkip.hidden=final;
+function guideNote(title,body,final=false,visual='',progress=''){return new Promise(resolve=>{
+ guideTitle.textContent=title;guideCopy.textContent=body;guideProgress.textContent=progress||'戦闘ガイド';guideVisual.replaceChildren();guideVisual.hidden=!visual;
+ if(visual==='pair')guideVisual.append(art('machine','knight'),node('b','＋'),art('pilot','bull'));
+ if(visual==='pilot')guideVisual.append(art('pilot','bull'),node('b','攻撃値 ＋50'));
+ if(visual==='dice'){guideVisual.append(art('machine','knight'));const values=node('div');values.className='guide-dice-example';for(const [i,v] of knightForms[0].attack.entries())values.append(node('b','⚁'.repeat(i+1)+' '+(i+1)+'個 → '+v));guideVisual.append(values);}
+ if(visual==='fumble'){const values=node('div');values.className='guide-dice-example';values.append(node('b','⚅ Fumble'),node('span','1個：失敗しにくい'),node('span','3個：失敗しやすい'));guideVisual.append(values);}
+ if(visual==='judge'){const values=node('div');values.className='guide-dice-example';for(const [a,b] of [[1,3],[2,1],[3,2]])values.append(node('b','⚁'.repeat(a)+' ＞ '+'⚁'.repeat(b)));guideVisual.append(values);}
+ if(visual==='four')for(const id of ['knight','soldier','guard','general'])guideVisual.append(art('machine',id));guideNext.textContent=final?'編成へ戻る':'つづける';guideSkip.hidden=final;
  const close=skip=>{guideDialog.close();if(skip)guideEnabled=false;resolve();};
  guideNext.onclick=()=>close(false);guideSkip.onclick=()=>close(true);guideDialog.oncancel=e=>{e.preventDefault();close(!final);};guideDialog.showModal();
 });}
-guideButton.onclick=async()=>{mode='guide';guideSeen=new Set();guideEnabled=true;await guideNote(...guideIntro);runBattle();};
+guideButton.onclick=async()=>{mode='guide';guideSeen=new Set();guideEnabled=true;for(const [i,[title,body,visual]] of guideIntroPages.entries()){await guideNote(title,body,false,visual,'はじめてのFUMBLEZ '+(i+1)+' / '+guideIntroPages.length);if(!guideEnabled){mode='single';return;}}runBattle();};
 function randomTeam(player=false,rng=Math.random){const m=Object.keys(machineCatalog),p=Object.keys(pilotCatalog).filter(id=>!player||canUsePilot(id)),out=[];while(out.length<4){const slot={machine:m[Math.floor(rng()*m.length)],pilot:p[Math.floor(rng()*p.length)]};if(out.some(s=>s.pilot.replace(/-master$/,'')===slot.pilot.replace(/-master$/,'')))continue;const cap=['knight','emperor','king','guard','soldier'].includes(slot.machine)?3:1;if(out.filter(s=>s.machine===slot.machine).length>=cap)continue;out.push(slot);}return out;}
 function validate(){try{if(!wallet||shopBusy)throw Error('ownership_unavailable');if(!allowedTeam(team))throw Error('pilot_locked');createTeam(team,'white');$('error').textContent='';$('start').disabled=false;startStreak.disabled=false;return true;}catch(e){$('error').textContent=e.message==='ownership_unavailable'?'カードの所持状況を確認しよう。SHOPから再確認できる。':e.message==='pilot_locked'?'未購入カードがある。SHOPで購入するか、所持カードに変更しよう。':e.message==='card_limit'?'同じカードの編成上限を確認しよう。':'ダイス・変形配分は合計9にしよう。';$('start').disabled=true;startStreak.disabled=!(streak.state().active&&wallet&&!shopBusy&&allowedTeam(streak.draft()));return false;}}
 // Restore legacy picker flow: list → full card detail → confirm, or return to list.
 const pickerDialog=$('picker'),pickerList=$('choices'),pickerDetail=node('div'),pickerActions=node('div'),pickerBack=node('button','一覧へ戻る'),pickerConfirm=node('button','これを選ぶ');
-pickerDetail.id='teamPickerDetail';pickerDetail.className='picker-scroll';pickerActions.className='picker-actions';pickerActions.append(pickerBack,pickerConfirm);pickerDialog.append(pickerDetail,pickerActions);
+pickerDialog.classList.add('br-card-picker');pickerList.classList.add('br-picker-grid');pickerDetail.id='teamPickerDetail';pickerDetail.className='picker-scroll';pickerActions.className='picker-actions';pickerActions.append(pickerBack,pickerConfirm);pickerDialog.append(pickerDetail,pickerActions);
 pickerConfirm.id='teamPickerConfirm';pickerConfirm.className='gold';pickerBack.id='teamPickerBack';
 let pickerScroll=0;
 function pickerListView(){pickerDetail.hidden=true;pickerActions.hidden=true;pickerList.hidden=false;pickerList.scrollTop=pickerScroll;}
@@ -96,9 +102,13 @@ function picker(i,kind){
  const cards=kind==='machine'?machineCatalog:pilotCatalog;
  $('picker-title').textContent='POSITION '+(i+1)+'｜'+(kind==='machine'?'機体':'パイロット')+'を選ぶ';
  pickerList.replaceChildren();pickerScroll=0;pickerListView();
- for(const [id,c] of Object.entries(cards)){
-  const b=node('button');b.type='button';b.dataset.card=id;b.className='catalog-card picker-card';b.setAttribute('aria-pressed',String(team[i][kind]===id));
-  b.append(art(kind,id),node('strong',c.name));
+ let category=null;
+ const order=kind==='machine'?['knight','scholar','general','officer','emperor','guard','king','soldier','army']:['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts','bull-master','emperor-master','arkin-master','kul-master','inma'];
+ for(const id of order.filter(id=>cards[id])){
+  const c=cards[id];
+  if(kind==='pilot'){const next=c.grade==='normal'?'通常パイロット':'CHIP交換パイロット';if(next!==category){const heading=node('strong',next);heading.className='br-picker-category';pickerList.append(heading);category=next;}}
+  const b=node('button');b.type='button';b.dataset.card=id;b.className='catalog-card picker-card br-picker-card';b.setAttribute('aria-pressed',String(team[i][kind]===id));
+  b.append(art(kind,id),node('strong',c.name));const summary=node('span',kind==='machine'?'HP '+c.hp+' / DF '+c.df+' / SP '+c.sp:pilotText[id]);summary.className='br-card-summary';b.append(summary);
   const locked=kind==='pilot'&&!canUsePilot(id);
   const same=team.filter((x,j)=>j!==i&&(kind==='pilot'?x.pilot.replace(/-master$/,'')===id.replace(/-master$/,''):x.machine===id)).length;
   const cap=kind==='machine'&&['knight','emperor','king','guard','soldier'].includes(id)?3:1;
@@ -112,7 +122,7 @@ function picker(i,kind){
     const info=kind==='machine'?(id==='knight'?knightForms[form-1]:c):c;
     const heading=node('h3',c.name+(forms.length>1?'・'+['壱式','弐式','参式'][form-1]:''));
     const img=art(kind,id,form);img.className='picker-detail-img';pickerDetail.append(heading,img);
-    if(kind==='machine')pickerDetail.append(node('p','HP '+c.hp+' ／ DF '+c.df+' ／ SP '+c.sp+' ／ 攻撃 '+info.attack.join('・')));
+    if(kind==='machine')pickerDetail.append(node('p','HP '+c.hp+' ／ DF '+c.df+' ／ SP '+c.sp+' ／ 攻撃 '+info.attack.join('・')));else pickerDetail.append(node('p',pilotText[id]));
    }
    pickerList.hidden=true;pickerDetail.hidden=false;pickerActions.hidden=false;pickerDetail.scrollTop=0;
    pickerConfirm.onclick=()=>{if(b.disabled)return;team[i][kind]=id;pickerDialog.close();save();editor();document.querySelector('[data-kind="'+kind+'"][data-slot="'+i+'"]')?.focus({preventScroll:true});};
