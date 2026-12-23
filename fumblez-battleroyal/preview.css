@@ -732,3 +732,16 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 
 
 
+
+/* Identical card-list layout in both modes: intrinsic row heights, normal scrolling. */
+.br-card-picker{width:min(96vw,560px);height:min(90dvh,800px);max-height:90dvh;max-width:none;padding:10px;border:1px solid #bba375;border-radius:10px;background:#151b25;color:#f4f4f4;overflow:hidden}
+.br-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;align-items:start;flex:1;min-height:0;gap:8px;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.br-picker-card{display:block;position:relative;align-self:start;min-width:0;width:100%;height:auto;max-height:none;padding:6px;border:1px solid #657084;border-radius:6px;background:#202735;color:#f4f4f4;text-align:left;overflow:hidden}
+.br-picker-card img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:720/1019;object-fit:contain;margin:0 auto 5px}
+.br-picker-card strong,.br-picker-card small,.br-card-summary{display:block;white-space:normal;overflow-wrap:anywhere}
+.br-picker-card strong{text-align:center;font-size:14px;color:#f4f4f4}
+.br-card-summary{white-space:pre-line;font-size:13px;line-height:1.4;margin-top:4px}
+.br-picker-card[aria-pressed=true]{border-color:#e2c588;box-shadow:inset 0 0 0 1px #e2c588}
+.br-picker-card:disabled{opacity:1;background:#171b22;color:#aaa}
+.br-picker-card:disabled img{opacity:.48}
+.br-picker-category{grid-column:1/-1;color:#f0d39a;font-size:14px}
