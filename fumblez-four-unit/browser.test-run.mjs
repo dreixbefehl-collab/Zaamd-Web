@@ -112,6 +112,7 @@ try{
   await page.locator('#open-guide').tap();
   assert.equal(await page.locator('#battle-guide h2').textContent(),'お気に入りを選ぼう！');
   assert.match(await page.locator('#battle-guide p').textContent(),/最初は見た目で選んでみよう！/);
+  assert.doesNotMatch(await page.locator('#battle-guide').innerText(),/報酬|CHIP|チップ/);
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
   assert.equal(await page.locator('#battle-guide > button').first().isDisabled(),true);
   await page.screenshot({path:'/tmp/four-screens/guide-intro-'+viewport.width+'.png'});
@@ -167,6 +168,7 @@ try{
   }else{
    for(const [i,copy] of endingPages.entries()){
     assert.equal(await claimed(),null);
+    assert.doesNotMatch(await page.locator('#battle-guide').innerText(),/報酬|CHIP|チップ/);
     assert.equal(await page.locator('#battle-guide p').textContent(),copy);
     assert.equal(await page.locator('#battle-guide > button').first().textContent(),i===endingPages.length-1?'読み終えた':'つづける');
     await page.locator('#battle-guide > button').first().tap();

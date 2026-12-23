@@ -305,6 +305,7 @@ try{
  await page.locator('.br-picker-card[data-card-id="士"]').tap();
  await page.locator('#practiceCards .practice-pick').nth(1).tap();
  await page.locator('.br-picker-card[data-card-id="ray"]').tap();
+ assert.doesNotMatch(await page.locator('#practiceIntro').innerText(),/報酬|CHIP|チップ/);
  const key='zaamd.guest.guide.br.v1',saved=()=>page.evaluate(k=>localStorage.getItem(k),key);
  for(const [attempt,winner] of ['guide-cpu-0',actor.id].entries()){
   await page.locator('#practiceStart').tap();
@@ -315,7 +316,7 @@ try{
   await page.locator('#practiceFarewell[open]').waitFor({state:'visible'});
   assert.equal(await page.locator('#pause').isDisabled(),false);
   const pages=guideFarewell(winner,actor.id).split('\n'),next=page.locator('#practiceFarewell > button');
-  assert.equal(await saved(),null);
+  assert.equal(await saved(),null);assert.doesNotMatch(await page.locator('#practiceFarewell').innerText(),/報酬|CHIP|チップ/);
   if(attempt===0){
    assert.equal(await page.locator('#practiceFarewellText').textContent(),pages[0]);
    await next.tap();await page.waitForFunction(copy=>document.querySelector('#practiceFarewellText').textContent===copy,pages[1]);
