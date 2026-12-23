@@ -193,3 +193,6 @@ body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-row
 @keyframes br-hit-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.22)}}
 @keyframes br-hit-pilot{0%,100%{transform:translateY(0) scale(1) rotateY(0)}45%{transform:translateY(-5px) scale(1.16) rotateY(25deg)}}
 @media(prefers-reduced-motion:reduce){#game #duel[data-stage=normal] .br-hit-dice .br-hit-die-pulse,#game .br-deck-stack-card.br-hit-pilot-lift>img{animation:none}}
+
+/* Keep the hit-check introduction legible for its complete presentation interval. */
+#game .br-hit-banner{animation:none;transform:translate(-50%,-50%);opacity:1;pointer-events:none}
