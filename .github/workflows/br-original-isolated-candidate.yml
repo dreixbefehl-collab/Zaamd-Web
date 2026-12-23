@@ -36,6 +36,11 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
           cd public-baseline
           WRANGLER_SEND_METRICS=false ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/br-original-dry-run
+      - name: Install Japanese fonts for portrait screenshot review
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-list :lang=ja | grep -q 'Noto Sans CJK'
       - name: Real owner gates and portrait INMA cinematic
         run: |
           cp br-original-preview-browser.mjs public-baseline/
