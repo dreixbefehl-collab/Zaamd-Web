@@ -13,8 +13,8 @@ export function saveGuideToken(storage,key,receipt){
 export function consumeGuideTokens(storage,keys,sent,response){
  let awarded=0;
  for(const [field,result] of [['guestGuideToken','guestGuideReward'],['guestBrGuideToken','guestBrGuideReward']]){
-  if(!sent[field]||response?.[result]?.awarded!==15)continue;
-  awarded+=15;
+  const amount=response?.[result]?.awarded;if(!sent[field]||!Number.isSafeInteger(amount)||amount<15)continue;
+  awarded+=amount;
   try{if(storage.getItem(keys[field])===sent[field])storage.removeItem(keys[field]);}catch{}
  }
  return awarded;
