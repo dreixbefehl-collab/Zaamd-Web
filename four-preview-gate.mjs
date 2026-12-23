@@ -15,7 +15,7 @@ export async function fourPreviewOwner(storage,session,now=Date.now()){
 export function fourPreviewAsset(path){
  const file=path.slice(FOUR_PREVIEW_PREFIX.length);
  if(!path.startsWith(FOUR_PREVIEW_PREFIX))return null;
- const allowed=/^(?:fumblez-four-unit\/(?:index\.html|style\.css|(?:app|attack-fx|board|card-catalog|combat|playback-adapter|reference|shared-shop|sp-check|stages|streak|view-state)\.mjs)|fumblez\/(?:engine|playback)\.mjs|fumblez-battleroyal\/(?:asset-index\.json|card-back\.webp|(?:bgm|se|cards-data|dice|layout|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp)))$/;
+ const allowed=/^(?:fumblez-four-unit\/(?:index\.html|style\.css|(?:app|attack-fx|board|card-catalog|combat|playback-adapter|reference|guide-api-client|guide-registration-client|shared-shop|sp-check|stages|streak|view-state)\.mjs)|fumblez\/(?:engine|playback)\.mjs|fumblez-battleroyal\/(?:asset-index\.json|card-back\.webp|(?:bgm|se|cards-data|dice|layout|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp)))$/;
  return allowed.test(file)?file:null;
 }
 export async function fourPreviewFetch(request,env,authorize){

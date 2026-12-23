@@ -7,7 +7,7 @@ from importlib.util import spec_from_file_location, module_from_spec
 
 ROOT = Path(__file__).resolve().parent.parent
 PREFIX = 'fumblez-preview'
-FOUR = ('index.html','style.css','app.mjs','attack-fx.mjs','board.mjs','card-catalog.mjs','combat.mjs','playback-adapter.mjs','reference.mjs','shared-shop.mjs','sp-check.mjs','stages.mjs','streak.mjs','view-state.mjs')
+FOUR = ('index.html','style.css','app.mjs','attack-fx.mjs','board.mjs','card-catalog.mjs','combat.mjs','playback-adapter.mjs','reference.mjs','guide-api-client.mjs','guide-registration-client.mjs','shared-shop.mjs','sp-check.mjs','stages.mjs','streak.mjs','view-state.mjs')
 BR = ('bgm.mjs','se.mjs','dice.mjs','layout.mjs','pilot-marks.mjs')
 def stage(destination):
     root = Path(destination).resolve()

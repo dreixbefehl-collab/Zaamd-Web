@@ -408,3 +408,13 @@ test('registration bridge carries both guide receipts without altering the defau
  const html=accountPageWithGuideRewards(true);assert.ok(html.includes('id="guestGuidePreview"'));assert.ok(html.includes('...guideTokens'));
  for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script);
 });
+
+import {createFourGuideClient} from './guide-api-client.mjs';
+test('four guide client retries exact finish, persists only verified deferred reward and recovers after reload',async()=>{
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)},token='8'.repeat(64),calls=[];let fail=true;
+ const fetcher=async(url,options)=>{const {game,input}=JSON.parse(options.body);assert.equal(game,'four');calls.push(input);if(input.mode==='start')return Response.json({token});if(input.mode==='finish'&&fail)throw Error('network');return Response.json({pending:15,token});};
+ let c=createFourGuideClient(storage,fetcher);const r=await c.start(sample);assert.equal(readGuideTokens(storage,GUIDE_RECEIPT_KEYS).guestGuideToken,undefined);
+ await assert.rejects(()=>c.complete(r),/network/);assert.equal(calls.filter(x=>x.mode==='finish').length,2);
+ fail=false;c=createFourGuideClient(storage,fetcher);assert.equal((await c.recover()).pending,15);
+ assert.equal(readGuideTokens(storage,GUIDE_RECEIPT_KEYS).guestGuideToken,token);assert.equal(await c.recover(),null);
+});
