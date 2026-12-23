@@ -119,9 +119,10 @@ export function appendKnightFx(fx,style,machine,target,{x,y,tx,ty,elapsed=0}){
    const delay=i?300:70,contact=i?410:180,theta=i?angle:180-angle;
    const scar=make('br-knight-scar',{left:'50%',top:'50%',width:length+'px',height:Math.max(3,size*.075)+'px',transform:'translate(-50%,-50%) rotate('+theta+'deg)',borderRadius:'50%',background:'linear-gradient(180deg,#15151a,#05070b 50%,#a9a0a0 80%,transparent)',boxShadow:'0 1px 2px #000',opacity:'0'},marks);
    show(scar,contact,70,[{opacity:0},{opacity:1}], 'forwards');
-   const streak=make('br-knight-cut',{left:tx+'px',top:ty+'px',width:length*1.15+'px',height:Math.max(5,size*.12)+'px',borderRadius:'50%',background:'linear-gradient(180deg,transparent,#b7c8da,#fff,#f2f6ff,transparent)',boxShadow:'0 0 10px 2px #dcecff',opacity:'0',transformOrigin:'center'});
-   show(streak,delay,150,[{transform:'translate(-50%,-50%) rotate('+theta+'deg) scaleX(.05)',opacity:.4},{transform:'translate(-50%,-50%) rotate('+theta+'deg) scaleX(1)',opacity:1,offset:.7},{transform:'translate(-50%,-50%) rotate('+theta+'deg) scaleX(1.05)',opacity:0}]);
-   shake(target,contact,i?5:2, i?230:100);
+   const rad=theta*Math.PI/180,L=length*1.15;
+   const streak=make('br-knight-cut',{left:(tx-Math.cos(rad)*L/2)+'px',top:(ty-Math.sin(rad)*L/2)+'px',width:L+'px',height:Math.max(5,size*.12)+'px',borderRadius:'50%',background:'linear-gradient(180deg,transparent,#b7c8da,#fff,#f2f6ff,transparent)',boxShadow:'0 0 10px 2px #dcecff',opacity:'0',transformOrigin:'0 50%'});
+   show(streak,delay,150,[{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(.05)',opacity:.4},{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(1)',opacity:1,offset:.7},{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(1.05)',opacity:0}]);
+   shake(target,contact,i?5:2,i?230:100);shake(marks,contact,i?5:2,i?230:100);
   }
  }
 }
