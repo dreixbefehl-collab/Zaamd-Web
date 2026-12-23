@@ -33,3 +33,48 @@ export function createFourGuideClient(storage,fetcher=fetch){
   async cancel(r){const current=read();if(!current||current.id!==r.id||current.completed)return false;await call(input(current,'cancel'));clear();return true;}
  };
 }
+
+// Server is authoritative; only playback cursor and lesson display preferences
+// live on the device. A lost network response is recovered from the server.
+export function createFourRemoteStreak(api,storage){
+ let run=null,best=0,local={id:null,cursor:0,reduced:false,seen:[],enabled:false};
+ const key='zaamd.four.remote.playback.v1';
+ const save=()=>{try{storage?.setItem(key,JSON.stringify(local));}catch{}};
+ const adopt=(next,keep=false,reduced=false)=>{
+  if(!next){run=null;return;}
+  if(next.match.id!==local.id){
+   let cached=null;try{cached=JSON.parse(storage?.getItem(key)||'null');}catch{}
+   const old=local;
+   local=cached?.id===next.match.id?{id:cached.id,cursor:Number.isSafeInteger(cached.cursor)&&cached.cursor>=0?cached.cursor:0,reduced:!!cached.reduced,seen:Array.isArray(cached.seen)?cached.seen.filter(x=>typeof x==='string').slice(0,100):[],enabled:cached.enabled!==false}:{id:next.match.id,cursor:0,reduced:!!reduced,seen:keep?[...old.seen]:[],enabled:next.guided&&(keep?old.enabled:true)};
+  }
+  run=next;save();
+ };
+ const refreshRank=async()=>{const rank=await api.streakRequest('ranking');best=rank.own?.streak??0;return rank;};
+ const active=()=>!!run&&run.match.receipt?.won!==false;
+ const match=()=>active()&&!run.match.receipt?{id:run.match.id,seed:run.match.seed,team:structuredClone(run.team),cursor:local.cursor,reduced:local.reduced}:null;
+ return {
+  remote:true,
+  async load(){adopt((await api.streakRequest('read')).run);await refreshRank();},
+  ranking:refreshRank,
+  draft:()=>active()?structuredClone(run.team):null,
+  state:()=>({best,current:run?.wins??0,active:active(),pending:!!match()}),
+  stage:()=>run?.stage??1,
+  guide:()=>({guided:!!run?.guided,enabled:!!run?.guided&&local.enabled,seen:[...local.seen]}),
+  rememberGuide(seen,enabled){if(!run?.guided)return;local.seen=[...new Set(seen)];local.enabled=!!enabled;save();},
+  async start(team,{fromGuide=false,guideId,seen=[],enabled=true}={}){
+   if(active())throw Error('streak_active');
+   if(run){await api.streakRequest('end',{id:run.match.id});run=null;}
+   if(fromGuide&&!guideId)throw Error('guide_incomplete');
+   const next=(await api.streakRequest('start',fromGuide?{guideId}:{team})).run;adopt(next);
+   local.seen=fromGuide?[...new Set(seen)]:[];local.enabled=fromGuide&&enabled;save();
+  },
+  resume:match,
+  async next(reduced=false){
+   if(!active()||run.match.receipt?.won!==true)throw Error('streak_unavailable');
+   adopt((await api.streakRequest('next',{id:run.match.id})).run,true,reduced);return match();
+  },
+  checkpoint(id,cursor){if(run?.match.id!==id||!Number.isSafeInteger(cursor)||cursor<local.cursor)return false;local.cursor=cursor;save();return true;},
+  async finish(id,winner){const next=(await api.streakRequest('finish',{id})).run;if(next.match.receipt?.winner!==winner)throw Error('battle_result_mismatch');adopt(next);await refreshRank();return next.match.receipt;},
+  async end(){if(run)await api.streakRequest('end',{id:run.match.id});run=null;local={id:null,cursor:0,reduced:false,seen:[],enabled:false};save();}
+ };
+}
