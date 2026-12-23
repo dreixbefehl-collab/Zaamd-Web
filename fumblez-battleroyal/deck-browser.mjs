@@ -351,22 +351,21 @@ try{
    await page.locator('#practiceStart').tap();
    await page.locator('#game').waitFor({state:'visible'});
    assert.equal(await saved(),token);
-   assert.deepEqual(calls.slice(before),[{mode:'read'},{mode:'finish',matchId:token}]);
-   assert.equal(firstStarts,2);assert.equal(serial,3);
-   assert.equal(db.get(runKey).receipt.token,token);
+   assert.ok(calls.slice(before).some(x=>x.mode==='replay-start'));
+   assert.equal(firstStarts,2);assert.equal(serial,4);
+   assert.equal(db.get(runKey).claimToken,token);
    assert.ok((await prepareGuestBattleRoyalGuide(tx,token)).receipt);
    await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled);
    const copyBefore=await page.locator('#practiceGuideText').textContent();
    await page.locator('#suspend-guide').tap();
    await page.locator('#practiceIntro').waitFor({state:'visible'});
-   const savedLocal=await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd.br.guide.local.v1')));
-   assert.equal(savedLocal.stage,1);assert.equal(savedLocal.guestReplay,true);
+   const savedId=db.get(runKey).id;assert.ok(db.get(runKey).pausedAt!=null);
    await page.reload();await page.locator('#resume-guide').waitFor({state:'visible'});
    await page.locator('#resume-guide').tap();
    await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled);
    assert.equal(await page.locator('#practiceGuideText').textContent(),copyBefore);
-   assert.equal(await saved(),token);
-   await page.locator('#pause').tap();
+   assert.equal(await saved(),token);assert.equal(db.get(runKey).id,savedId);
+   await Promise.all([page.waitForResponse(res=>res.url().endsWith('/fumblez-guide-api')&&res.request().postDataJSON().input.mode==='cancel'),page.locator('#pause').tap()]);
    await page.locator('#practiceIntro').waitFor({state:'visible'});
 
   }
