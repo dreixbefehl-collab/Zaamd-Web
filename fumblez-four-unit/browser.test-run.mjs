@@ -113,6 +113,8 @@ try{
   await marks('#reference',true);await markImages('#reference img[data-br-ability-pilot]',17,true);
   await page.locator('#reference > button').tap();
   await page.locator('#open-guide').tap();
+  assert.equal(await page.locator('#guide-entry-resume').isDisabled(),true);
+  await page.locator('#guide-entry-start').tap();
   assert.equal(await page.locator('#battle-guide h2').textContent(),'お気に入りを選ぼう！');
   assert.match(await page.locator('#battle-guide p').textContent(),/最初は見た目で選んでみよう！/);
   assert.doesNotMatch(await page.locator('#battle-guide').innerText(),/報酬|CHIP|チップ/);
