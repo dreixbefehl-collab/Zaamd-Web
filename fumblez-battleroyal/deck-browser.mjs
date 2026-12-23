@@ -307,6 +307,8 @@ try{
  await page.locator('#practiceCards .practice-pick').nth(1).tap();
  await page.locator('.br-picker-card[data-card-id="ray"]').tap();
  assert.doesNotMatch(await page.locator('#practiceIntro').innerText(),/報酬|CHIP|チップ/);
+ assert.equal(await page.locator('#resume-guide').isVisible(),false);
+ assert.equal(await page.locator('#practiceStart').textContent(),'3人戦を練習する！');
  const key='zaamd.guest.guide.br.v1',saved=()=>page.evaluate(k=>localStorage.getItem(k),key);
  for(const [attempt,winner] of ['guide-cpu-0',actor.id].entries()){
   await page.locator('#practiceStart').tap();
@@ -396,6 +398,8 @@ try{
  await Promise.all([page.waitForResponse(res=>res.url().endsWith('/fumblez-guide-api')&&res.request().postDataJSON().input.mode==='stage-cancel'),page.locator('#pause').tap()]);
  await page.locator('#practiceIntro').waitFor({state:'visible'});
  await page.waitForFunction(()=>document.querySelector('#game').hidden);
+ assert.equal(await page.locator('#resume-guide').isVisible(),false);
+ assert.equal(await page.locator('#practiceStart').textContent(),'3人戦を練習する！');
  await page.locator('#practiceStart').tap();
  await page.getByText('このゲームは全て自動で進むぞ！',{exact:false}).waitFor({state:'visible'});
  assert.equal(await page.locator('#continue-guide').isVisible(),false);
