@@ -31,13 +31,22 @@ export const pilotText={
  'bull-master':'攻撃値＋50。騎は変形配分に従って変形できる。',
  inma:'このカードの能力を使う機体が6を出すたびに蓄積（上限6）。攻撃値＋50×蓄積数。攻撃成功で使った蓄積を消費。カードの機体が撃破されると消失。'
 };
-export const guideIntro=['全て自動で進むぞ！','編成を決めたら、4機が自動で戦ってくれる。まずは用意した編成で戦いを見てみよう！'];
+// The original six visual lessons precede the actual battle; rules follow current Fumblez.
+export const guideIntroPages=[
+ ['パイロットと機体を組み合わせよう！','機体1枚とパイロット1枚で1組だ。君は4組の部隊を編成する。','pair'],
+ ['パイロットの能力','例えばブルは機体の攻撃値を50増やす。上下に隣接する味方の能力も使えるぞ。','pilot'],
+ ['攻撃する側を決めるダイスロール！','お互いに同時に1〜3個振る。多く振るほど攻撃値は高くなるぞ。','dice'],
+ ['6には気をつけよう！','片方だけ6を出せば、その機体は負けだ。多く振るほど6が出やすくなるぞ。','fumble'],
+ ['ダイスで勝負だ！','片方だけ6を出した場合を除き、振った個数で勝敗を決める。同じ個数なら出目の合計が小さい方が勝ちだ。','judge'],
+ ['4機部隊で戦おう！','相手の4機を撃破すれば勝利だ。編成を決めれば戦闘は自動で進む。まずは用意した部隊で戦いを見てみよう。','four']
+];
+export const guideIntro=guideIntroPages[0];
 export function guideLesson(frame,seen){
  const e=frame.event;
  if(frame.kind==='finish')return ['finish','編成を強くしよう！','ここからは君のお気に入りの編成で戦ってみよう。分からないことがあればRULEを見たり、コミュニティやREAR LINEで質問しよう！'];
- if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','SPが高い機体から行動する。まずは正面の敵と交戦するぞ。'];
+ if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','SPは機体の行動順を決める数値だ。SPが高い機体から正面の敵と交戦するぞ。'];
  if(frame.kind==='dice'&&frame.locked?.every(r=>!r||r.every(Boolean))){
-  if(frame.additional&&!seen.has('extra'))return ['extra','追加ダイス','通常ダイスで勝っても、相手のSPが高ければその差だけ追加で振る。6が残ると今回は双方とも通常攻撃できないぞ。'];
+  if(frame.additional&&!seen.has('extra'))return ['extra','追加ダイス','通常ダイスに勝った機体のSPが相手より低ければ、その差だけ追加ダイスを振る。ここでも1の攻撃値加算やパイロット能力が発動する。変換後に6が残ると、どちらも通常攻撃できないぞ。'];
   if(!frame.additional&&!seen.has('dice'))return ['dice','ダイスロール','両機が同時にダイスを振り、どちらが攻撃するかを決める。1は攻撃値＋50。6はファンブルだ。'];
  }
  if(e?.type==='judge'&&!seen.has('judge'))return ['judge','ダイス判定','片方だけ6を出せばその機体は負けだ。それ以外は1個は3個、2個は1個、3個は2個に勝つ。同じ個数なら合計の小さい方が勝つぞ。'];
