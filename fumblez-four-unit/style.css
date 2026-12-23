@@ -204,3 +204,6 @@ header small{display:block;margin-right:100px}
 #board .victory-banner span{font-weight:bold;font-size:17px}
 @keyframes victory-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#board .four-reveal,#board .victory-banner,#board .announce-in{animation:none}}
+
+/* The HOME control owns a bottom strip; editor contents scroll above it. */
+body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;padding-bottom:6px!important}
