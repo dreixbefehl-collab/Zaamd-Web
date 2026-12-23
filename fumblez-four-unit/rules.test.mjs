@@ -422,7 +422,7 @@ test('registration bridge carries both guide receipts without altering the defau
  for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script);
 });
 
-import {createFourGuideClient} from './guide-api-client.mjs';
+import {createFourGuideClient,createFourRemoteStreak} from './guide-api-client.mjs';
 test('four guide client retries exact finish, persists only verified deferred reward and recovers after reload',async()=>{
  const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)},token='8'.repeat(64),calls=[];let fail=true;
  const fetcher=async(url,options)=>{const {game,input}=JSON.parse(options.body);assert.equal(game,'four');calls.push(input);if(input.mode==='start')return Response.json({token});if(input.mode==='finish'&&fail)throw Error('network');return Response.json({pending:15,token});};
@@ -489,4 +489,21 @@ test('four-unit ordinary and guided stages settle authoritative battles once and
  await req({mode:'streak-end',id:third.match.id},at+4);
  const ordinary=(await req({mode:'streak-start',team},at+5)).body.run;
  assert.equal(ordinary.stage,1);assert.equal(ordinary.wins,0);assert.equal(db.get(FOUR_RANK_KEY)[id].wins,1);
+});
+
+test('remote streak adapter uses server seed, restores guidance and never invents rewards',async()=>{
+ const team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}],m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
+ let run=null,best=0;const calls=[];
+ const api={async streakRequest(mode,fields={}){calls.push({mode,...fields});if(mode==='ranking')return {own:best?{streak:best}:null};
+  if(mode==='start')run={team,guided:true,wins:0,stage:2,match:{id:'server-match-0001',seed:123,receipt:null}};
+  if(mode==='finish'){run.wins=best=1;run.match.receipt={winner:'white',won:true,chips:5};}
+  if(mode==='next')run={...run,stage:3,match:{id:'server-match-0002',seed:456,receipt:null}};
+  if(mode==='end')run=null;return {run:structuredClone(run)};}};
+ let s=createFourRemoteStreak(api,storage);await s.load();await s.start(team,{fromGuide:true,guideId:'first-guide-id',seen:['attack']});
+ assert.equal(s.stage(),2);assert.equal(s.state().current,0);assert.equal(s.resume().seed,123);assert.equal(s.checkpoint(s.resume().id,12),true);
+ s=createFourRemoteStreak(api,storage);await s.load();assert.equal(s.resume().cursor,12);assert.deepEqual(s.guide().seen,['attack']);
+ const r=await s.finish(s.resume().id,'white');assert.equal(r.chips,5);assert.equal(s.state().best,1);
+ const next=await s.next();assert.equal(next.seed,456);assert.equal(next.cursor,0);assert.deepEqual(s.guide().seen,['attack']);
+ await s.end();assert.equal(s.state().active,false);
+ assert.deepEqual(calls.find(c=>c.mode==='start'),{mode:'start',guideId:'first-guide-id'});
 });
