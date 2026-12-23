@@ -334,6 +334,15 @@ try{
    // A completed guest can replay the same unified guide without starting
    // a second reward run; even a lost local receipt is recovered first.
    await page.locator('dialog[open]').getByRole('button',{name:'閉じる',exact:true}).tap();
+   const beforeContinue=calls.length;
+   await page.locator('#continue-guide').tap();
+   await page.locator('#game').waitFor({state:'visible'});
+   assert.match(await page.locator('#run').textContent(),/2面/);
+   assert.equal(calls.length,beforeContinue);
+   assert.equal(await saved(),token);
+   await page.locator('#pause').tap();
+   await page.locator('#practiceIntro').waitFor({state:'visible'});
+   assert.equal(await page.locator('#continue-guide').isVisible(),false);
    await page.evaluate(k=>localStorage.removeItem(k),key);
    const before=calls.length;
    await page.locator('#practiceStart').tap();
