@@ -272,11 +272,14 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #board .four-phase-detail{display:block;font-size:clamp(10px,3vw,13px);color:#c9d5e4;font-weight:500}
 
 /* Owner-approved dice result: retain the settled faces, emphasize only the winner. */
-#board .four-dice-group{position:relative;display:grid;grid-template-rows:15px auto 15px;justify-items:center;align-items:center;gap:1px;min-width:0}
+#board .four-dice-group{position:relative;display:grid;grid-template-rows:15px calc(max(min(14vw,46px),min(13.2vw,47px)) + 13px) 15px;justify-items:center;align-items:center;gap:1px;min-width:0}
 #board .four-dice-group[hidden]{display:none}
 #board .four-dice-row{display:flex;justify-content:center;gap:3px;min-width:0}
 #board .four-dice-win,#board .four-dice-owner{font-size:12px;line-height:15px;font-weight:800;text-align:center}
 #board .four-dice-win{color:#ffde87;font-size:14px;font-style:italic;text-shadow:0 0 6px #ac793a}
-#board .four-dice-win[hidden],#board .four-dice-owner[hidden]{visibility:hidden;display:block}
+#board .four-dice-win{grid-row:1;grid-column:1}
+#board .four-dice-row{grid-row:2;grid-column:1}
+#board .four-dice-owner{grid-row:3;grid-column:1}
+#board .four-dice{min-height:calc(max(min(14vw,46px),min(13.2vw,47px)) + 61px)}
 #board .four-dice-group.dice-winner .die-wrap .die{width:min(13.2vw,47px)}
 @media(prefers-reduced-motion:no-preference){#board .four-dice-group.dice-winner .die-wrap .die{animation:four-winner-die .24s ease-out both}@keyframes four-winner-die{from{transform:scale(.91)}to{transform:scale(1)}}}

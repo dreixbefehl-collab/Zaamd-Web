@@ -191,15 +191,27 @@ try{
    const d=board.querySelector('.die.critical'),r=d.getBoundingClientRect();
    const result={backs,revealed,pips:d.querySelectorAll('i').length,dieWidth:r.width,critical:board.querySelector('.critical-text').textContent,dim:board.querySelectorAll('.four-unit.dimmed').length,active:board.querySelectorAll('.four-unit.engaged').length,power:board.querySelectorAll('.power-number').length};
    window.__fourReviewJudge=()=>{event({type:'judge',units:['white:0','black:0'],winner:0});const w=board.querySelector('.four-dice-group[data-side=white]'),b=board.querySelector('.four-dice-group[data-side=black]');return {winner:w.classList.contains('dice-winner'),loser:b.classList.contains('dice-winner'),win:w.querySelector('.four-dice-win').textContent,winVisible:!w.querySelector('.four-dice-win').hidden,loseVisible:!b.querySelector('.four-dice-win').hidden,you:w.querySelector('.four-dice-owner').textContent,enemyLabel:b.querySelector('.four-dice-owner').textContent,enemyHidden:b.querySelector('.four-dice-owner').hidden,youVisible:!w.querySelector('.four-dice-owner').hidden,larger:parseFloat(getComputedStyle(w.querySelector('.die')).width)>parseFloat(getComputedStyle(b.querySelector('.die')).width),status:board.querySelector('.four-status').textContent,announcement:!board.querySelector('.battle-announcement').hidden};};
+   window.__fourReviewBothSides=()=>{
+    const rect=n=>n.getBoundingClientRect();const w=board.querySelector('.four-dice-group[data-side=white]'),b=board.querySelector('.four-dice-group[data-side=black]');
+    const roll=faces=>{state=applyView(state,{kind:'dice',units:['white:0','black:0'],faces,locked:[[true,true,true],[true,true,true]],active:null});render(state);};
+    const row=g=>g.querySelector('.four-dice-row'),win=g=>g.querySelector('.four-dice-win'),owner=g=>g.querySelector('.four-dice-owner');
+    roll([[4,4,4],[2,2,2]]);const before=rect(row(w)),boardBefore=rect(board.querySelector('.four-unit'));
+    event({type:'judge',units:['white:0','black:0'],winner:1});const after=rect(row(w)),boardAfter=rect(board.querySelector('.four-unit'));
+    const enemyWin={onlyEnemy:!win(b).hidden&&win(w).hidden&&b.classList.contains('dice-winner')&&!w.classList.contains('dice-winner'),onlyYou:!owner(w).hidden&&owner(w).textContent==='You'&&owner(b).hidden&&!owner(b).textContent,winAbove:rect(win(b)).bottom<=rect(row(b)).top+1,youBelow:rect(owner(w)).top>=rect(row(w)).bottom-1,separate:rect(row(b)).right<=rect(row(w)).left,stable:Math.abs(before.top-after.top)<=1&&Math.abs(boardBefore.height-boardAfter.height)<=1};
+    roll([[2,2,2],[2,2,2]]);event({type:'judge',units:['white:0','black:0'],winner:null});const tie=win(w).hidden&&win(b).hidden&&!w.classList.contains('dice-winner')&&!b.classList.contains('dice-winner');
+    roll([[1,2,3],[6,2,3]]);event({type:'judge',units:['white:0','black:0'],winner:0});
+    return {enemyWin,tie};
+   };
    window.__fourReviewHit=()=>{state=applyView(state,{kind:'hit-intro',units:['white:0','black:0'],faces:[[null,null],null],locked:[[false,false],null]});render(state);return {text:board.querySelector('.battle-announcement').textContent,visible:!board.querySelector('.battle-announcement').hidden,win:board.querySelectorAll('.dice-winner').length};};
    window.__fourReviewDamage=()=>{event({type:'damage',to:'black:0',from:'white:0',amount:100,hp:100});return {damage:board.querySelector('.hp-change:not([hidden])')?.textContent,hp:board.querySelector('.four-black .four-stats').textContent};};
-   window.__fourReviewRestore=()=>{board.replaceChildren(...prior);delete window.__fourReviewDamage;delete window.__fourReviewJudge;delete window.__fourReviewHit;delete window.__fourReviewRestore;};return result;
+   window.__fourReviewRestore=()=>{board.replaceChildren(...prior);delete window.__fourReviewDamage;delete window.__fourReviewJudge;delete window.__fourReviewBothSides;delete window.__fourReviewHit;delete window.__fourReviewRestore;};return result;
   });
   assert.deepEqual([readable.backs,readable.revealed,readable.pips,readable.dim,readable.active,readable.power],[16,1,1,6,2,2]);
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
   await page.screenshot({path:'/tmp/four-screens/duel-dice-'+viewport.width+'.png'});
   const judged=await page.evaluate(()=>window.__fourReviewJudge());assert.deepEqual(judged,{winner:true,loser:false,win:'Win',winVisible:true,loseVisible:false,you:'You',enemyLabel:'',enemyHidden:true,youVisible:true,larger:true,status:'',announcement:false});
   await page.screenshot({path:'/tmp/four-screens/dice-win-'+viewport.width+'.png'});
+  assert.deepEqual(await page.evaluate(()=>window.__fourReviewBothSides()),{enemyWin:{onlyEnemy:true,onlyYou:true,winAbove:true,youBelow:true,separate:true,stable:true},tie:true});
   assert.deepEqual(await page.evaluate(()=>window.__fourReviewHit()),{text:'命中判定ダイス！！',visible:true,win:0});
   await page.screenshot({path:'/tmp/four-screens/hit-intro-'+viewport.width+'.png'});
   const damage=await page.evaluate(()=>window.__fourReviewDamage());assert.deepEqual(damage,{damage:'−100',hp:'HP 100'});
