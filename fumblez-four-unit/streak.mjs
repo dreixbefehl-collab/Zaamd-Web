@@ -3,7 +3,7 @@ import {createTeam} from './combat.mjs';
 export const STREAK_KEY='zaamd-web.four-unit.candidate.streak.v2';
 const copy=team=>structuredClone(team);
 const integer=(x,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=0&&x<=max;
-export const CHECKPOINT_VERSION=1;
+export const CHECKPOINT_VERSION=2;
 export function seededMatchRandom(seed){
  let n=seed>>>0;
  return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
