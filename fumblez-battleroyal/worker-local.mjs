@@ -68,7 +68,7 @@ export default {async fetch(request,env){
  if(path==='/__br-cpu-loss-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-cpu-loss-fixture',{method:'POST',headers:{Cookie:request.headers.get('Cookie')??''}});
  if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
- if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url)),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}
+ if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url),{headers:request.headers}),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}
  if(path==='/__br-old-cutover')return worker.fetch(new Request(new URL('/fumblez?guide=party',request.url)),{...env,FUMBLEZ_RELEASE_ENABLED:'0',BATTLEROYAL_HOME_ENABLED:'1'});
  if(path==='/__br-preview-asset-disabled')return worker.fetch(new Request(new URL('/battleroyal-preview/online.html',request.url),request),{...env,BATTLEROYAL_OWNER_PREVIEW_ENABLED:'0'});
  if(path==='/__br-preview-disabled')return worker.fetch(new Request(new URL('/battleroyal-preview-api',request.url),request),{...env,BATTLEROYAL_OWNER_PREVIEW_ENABLED:'0'});
@@ -162,7 +162,7 @@ try{
  if(isolatedPublic){
   // The regular top page must present real preview entrances only to the pinned account.
   for(const [cookie,allowed] of [['',false],[b,false],[third,false],[a,true]]){
-   const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});
+   const response=await fetch(base+'/__br-home-new',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});
    assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);
    const html=await response.text();
    assert.equal(html.includes('id="ownerFumblezPreview"'),allowed);
