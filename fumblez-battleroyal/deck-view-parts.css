@@ -188,3 +188,14 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #setup .br-marks-options button{min-width:48px;min-height:40px;padding:4px 9px;margin:0;font-weight:700}
 #setup .br-marks-options button[aria-pressed="true"]{border-color:#8ee0b3;background:#235c49;color:#f4fff7}
 .br-deck-choice-card:has(img[data-br-ability-pilot="inma"]) .br-deck-counter,.br-deck-stack-card:has(img[data-br-ability-pilot="inma"]) .br-deck-counter{right:auto;left:2px}
+
+/* Unified hit checks reuse the previous gold speed-reroll styling. */
+#game .br-hit-banner{font-size:clamp(25px,8.2vw,48px);animation-duration:.85s}
+#game #duel .br-hit-dice{flex:0 1 auto;width:max-content;max-width:100%;min-width:0;padding:5px 12px;animation:none;pointer-events:none}
+#game #duel .br-hit-dice .br-pip-die.br-critical{border-color:#57df8b;box-shadow:0 0 13px #55e98b,inset 0 0 6px #55e98b}
+#game #duel[data-stage=normal] .br-hit-dice .br-hit-die-pulse{animation:br-hit-pop .32s ease-out both}
+#game .br-deck-stack-card.br-hit-pilot-lift{z-index:35}
+#game .br-deck-stack-card.br-hit-pilot-lift>img{animation:br-hit-pilot .52s ease-out both;filter:drop-shadow(0 0 7px #ffe4a0)}
+@keyframes br-hit-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.22)}}
+@keyframes br-hit-pilot{0%,100%{transform:translateY(0) scale(1) rotateY(0)}45%{transform:translateY(-5px) scale(1.16) rotateY(25deg)}}
+@media(prefers-reduced-motion:reduce){#game #duel[data-stage=normal] .br-hit-dice .br-hit-die-pulse,#game .br-deck-stack-card.br-hit-pilot-lift>img{animation:none}}
