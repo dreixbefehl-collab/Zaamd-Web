@@ -100,7 +100,7 @@ test('four-unit attack visual matches BR for every current machine/form/count, i
  assert.equal(attackPresentation({type:'miss'},{machine:'knight',form:1}),null);
 });
 
-import {createLocalStreak,STREAK_KEY} from './streak.mjs';
+import {createLocalStreak,STREAK_KEY,seededMatchRandom} from './streak.mjs';
 test('trial streak freezes team, settles only once, saves best team and stops on loss',()=>{
  const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
  const s=createLocalStreak(storage),draft=structuredClone(sample);s.start(draft);draft[0].pilot='fan';
@@ -229,4 +229,17 @@ test('four-unit hit checks keep each neutral group visible for one full second',
  let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'騎、攻撃失敗！');}
  const reduced=[...candidateFrames(start,duels,{winner:null},{reducedMotion:true})].filter(f=>f.hitCheck);
  assert.deepEqual(reduced.map(f=>f.duration),[1000,1000]);
+});
+
+test('trial resume restores frozen team, exact seed and cursor across reload without awarding twice',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+ const original=createLocalStreak(storage);original.start(sample);const match=original.next(true);
+ assert.equal(original.checkpoint(match.id,17),true);
+ const restored=createLocalStreak(storage);const resumed=restored.resume();
+ assert.equal(resumed.id,match.id);assert.equal(resumed.seed,match.seed);assert.equal(resumed.cursor,17);assert.equal(resumed.reduced,true);assert.deepEqual(resumed.team,sample);
+ const a=seededMatchRandom(match.seed),b=seededMatchRandom(resumed.seed);assert.deepEqual(Array.from({length:20},a),Array.from({length:20},b));
+ assert.equal(restored.checkpoint(match.id,16),false);
+ assert.equal(restored.finish(match.id,'white'),true);assert.equal(restored.finish(match.id,'white'),false);
+ const next=createLocalStreak(storage);assert.equal(next.state().current,1);assert.equal(next.state().active,true);assert.equal(next.resume(),null);assert.equal(next.state().best,1);
+ next.end();assert.equal(createLocalStreak(storage).state().active,false);
 });
