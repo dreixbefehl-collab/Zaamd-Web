@@ -92,8 +92,10 @@ body:has(#battle:not([hidden])) main{position:relative}body:has(#battle:not([hid
 
 /* Hit-check presentation, matching BattleRoyal's gold frame. */
 #board .four-hit-banner{position:absolute;z-index:160;left:50%;top:50%;width:max-content;max-width:94%;pointer-events:none;transform:translate(-50%,-50%) rotate(-9deg);font-size:clamp(25px,8vw,48px);font-weight:1000;white-space:nowrap;color:#ffe496;text-shadow:0 2px 0 #784809,0 4px 4px #000,0 0 16px #ffc64f;animation:four-hit-title .85s ease-out both}
-#board .four-dice[data-hit="true"]{grid-template-columns:1fr;justify-items:center}
-#board .four-dice[data-hit="true"] .four-dice-group{padding:2px 12px;border:2px solid #ffda72;border-radius:8px;background:#403019;box-shadow:0 0 9px #ffc955aa,inset 0 0 9px #ffc95555}
+#board .four-dice[data-hit="true"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#board .four-dice-group[data-side=black]{grid-column:1;grid-row:1}
+#board .four-dice-group[data-side=white]{grid-column:2;grid-row:1}
+#board .four-dice[data-hit="true"] .four-dice-group{padding:2px 3px;border:2px solid #ffda72;border-radius:8px;background:#403019;box-shadow:0 0 9px #ffc955aa,inset 0 0 9px #ffc95555}
 #board .four-dice[data-hit="true"] .four-die[data-locked="true"][data-face="1"]{color:#92ffa9;text-shadow:0 0 9px #55e98b}
 #board .four-dice[data-hit="true"] .four-die[data-locked="false"]{color:#f5efdc;text-shadow:none}
 #board .four-hit-pulse{animation:four-hit-pop .32s ease-out both}
@@ -141,7 +143,7 @@ body:has(#battle:not([hidden])) header{flex:none;min-height:42px}
 #board .power-readout{grid-column:1/-1;grid-row:6;color:#fff1ca}
 #board .four-dice{grid-row:7;align-items:center;background:#1e1b22;border:1px solid #6f5b37;border-radius:6px;padding:3px;min-height:54px}
 #board .die-wrap .die{width:min(12vw,43px);font-size:initial;line-height:normal}
-#board .four-dice[data-hit=true] .die-wrap .die{width:min(14vw,46px)}
+#board .four-dice[data-hit=true] .die-wrap .die{width:min(12vw,43px)}
 #board .hp-change{position:absolute;z-index:25;grid-row:1;align-self:center;justify-self:center;color:#ff6767;font-size:clamp(20px,6.5vw,36px);font-weight:950;text-shadow:0 2px 2px #000,0 0 5px #000;pointer-events:none}
 #board .hp-change.healing{color:#70ffab}
 #board .four-pilot-effect{position:absolute;z-index:26;top:30%;left:2px;right:2px;text-align:center;font-size:clamp(13px,4vw,19px);color:#fff1cf;text-shadow:0 2px 4px #000;background:#191320df;pointer-events:none}

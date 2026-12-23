@@ -111,24 +111,17 @@ try{
   await page.locator('#reference > button').tap();
   await page.locator('#open-guide').tap();
   assert.equal(await page.locator('#battle-guide h2').textContent(),'パイロットと機体を組み合わせよう！');
+  assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
+  await page.screenshot({path:'/tmp/four-screens/guide-intro-'+viewport.width+'.png'});
   for(let i=0;i<6;i++)await page.locator('#battle-guide > button').first().tap();
-  await advanceUntil(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='交戦','first battle lesson');
-  if(viewport.width===384){
-   const lessons=['交戦'];
-   for(let i=0;i<8;i++){
-    await page.locator('#battle-guide > button').first().tap();
-    await advanceUntil(previous=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent!==previous,'next guide lesson',lessons.at(-1));
-    lessons.push(await page.locator('#battle-guide h2').textContent());
-    if(lessons.at(-1)==='編成を強くしよう！')break;
-   }
-   for(const title of ['ダイスロール','ダイス判定','追加ダイス','攻撃とDF','編成を強くしよう！'])assert.ok(lessons.includes(title),JSON.stringify(lessons));
-   await marks('#battle-guide',false);
-   await page.locator('#battle-guide > button').first().tap();
-  }else{
-   await marks('#battle-guide',false);
-   await page.locator('#battle-guide > button').last().tap();
-  }
+  assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
+  // A demo must play uninterrupted: the only subsequent modal is the final page.
+  await advanceUntil(()=>document.querySelector('#battle-guide')?.open,'uninterrupted demo conclusion');
+  assert.equal(await page.locator('#battle-guide h2').textContent(),'編成を強くしよう！');
+  assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
+  await page.locator('#battle-guide > button').first().tap();
   await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
+  await marks('#marks',false);
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
   const se=page.locator('#seToggle');assert.equal(await se.getAttribute('aria-pressed'),'true');await se.tap();assert.equal(await se.getAttribute('aria-pressed'),'false');assert.equal(await page.evaluate(()=>localStorage.getItem('fumblez.se')),'off');await se.tap();
   await bgm.tap();assert.equal(await bgm.getAttribute('aria-pressed'),'false');
@@ -203,8 +196,9 @@ try{
     return {enemyWin,tie};
    };
    window.__fourReviewHit=()=>{state=applyView(state,{kind:'hit-intro',units:['white:0','black:0'],faces:[[null,null],null],locked:[[false,false],null]});render(state);return {text:board.querySelector('.battle-announcement').textContent,visible:!board.querySelector('.battle-announcement').hidden,win:board.querySelectorAll('.dice-winner').length};};
+   window.__fourReviewHitSides=()=>{const r=board.querySelector('.four-dice').getBoundingClientRect(),mid=(r.left+r.right)/2;return ['black','white'].map(side=>{const i=side==='black'?0:1,units=['black:0','white:0'],faces=units.map((_,j)=>i===j?[2,3,4]:null),locked=units.map((_,j)=>i===j?[true,true,true]:null);state=applyView(state,{kind:'dice',units,faces,locked,active:null,additional:true,hitCheck:true});render(state);const g=board.querySelector('.four-dice-group[data-side='+side+']'),other=board.querySelector('.four-dice-group[data-side='+ (side==='black'?'white':'black')+']'),box=g.getBoundingClientRect();return {side,correct:side==='black'?box.right<=mid:box.left>=mid,otherHidden:other.hidden,inside:box.left>=r.left&&box.right<=r.right,owner:!g.querySelector('.four-dice-owner').hidden};});};
    window.__fourReviewDamage=()=>{event({type:'damage',to:'black:0',from:'white:0',amount:100,hp:100});return {damage:board.querySelector('.hp-change:not([hidden])')?.textContent,hp:board.querySelector('.four-black .four-stats').textContent};};
-   window.__fourReviewRestore=()=>{board.replaceChildren(...prior);delete window.__fourReviewDamage;delete window.__fourReviewJudge;delete window.__fourReviewBothSides;delete window.__fourReviewHit;delete window.__fourReviewRestore;};return result;
+   window.__fourReviewRestore=()=>{board.replaceChildren(...prior);delete window.__fourReviewDamage;delete window.__fourReviewJudge;delete window.__fourReviewBothSides;delete window.__fourReviewHit;delete window.__fourReviewHitSides;delete window.__fourReviewRestore;};return result;
   });
   assert.deepEqual([readable.backs,readable.revealed,readable.pips,readable.dim,readable.active,readable.power],[16,1,1,6,2,2]);
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
@@ -214,6 +208,8 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.__fourReviewBothSides()),{enemyWin:{onlyEnemy:true,onlyYou:true,winAbove:true,youBelow:true,separate:true,stable:true},tie:true});
   assert.deepEqual(await page.evaluate(()=>window.__fourReviewHit()),{text:'命中判定ダイス！！',visible:true,win:0});
   await page.screenshot({path:'/tmp/four-screens/hit-intro-'+viewport.width+'.png'});
+  assert.deepEqual(await page.evaluate(()=>window.__fourReviewHitSides()),[{side:'black',correct:true,otherHidden:true,inside:true,owner:false},{side:'white',correct:true,otherHidden:true,inside:true,owner:true}]);
+  await page.screenshot({path:'/tmp/four-screens/hit-right-'+viewport.width+'.png'});
   const damage=await page.evaluate(()=>window.__fourReviewDamage());assert.deepEqual(damage,{damage:'−100',hp:'HP 100'});
   await page.screenshot({path:'/tmp/four-screens/duel-damage-'+viewport.width+'.png'});
   assert.ok(readable.dieWidth>=36&&readable.critical.includes('Critical'),JSON.stringify(readable));

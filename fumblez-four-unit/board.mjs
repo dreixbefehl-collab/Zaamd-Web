@@ -117,7 +117,7 @@ export function mountBoard(root,index,assetBase){
   dice.dataset.hit=String(hit);
   for(const side of ['black','white']){
    const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1,row=state.dice?.faces?.[i];
-   const {group:panel,row:group,win,owner}=groups[side];const hasDice=!!row&&state.phase!=='hit-intro';const won=hasDice&&!state.dice?.additional&&state.phase==='judge'&&state.effect?.winner!=null&&state.effect.units?.[state.effect.winner]?.startsWith(side+':');panel.hidden=hit&&!row;panel.classList.toggle('dice-winner',!!won);win.hidden=!won;owner.hidden=!hasDice||side!=='white';const callout=calls[side];if(state.phase!=='roll'&&state.phase!=='conversion')callout.hidden=true;
+   const {group:panel,row:group,win,owner}=groups[side];const hasDice=!!row&&state.phase!=='hit-intro';const won=hasDice&&!state.dice?.additional&&state.phase==='judge'&&state.effect?.winner!=null&&state.effect.units?.[state.effect.winner]?.startsWith(side+':');panel.hidden=hit&&(!row||state.phase==='hit-intro');panel.classList.toggle('dice-winner',!!won);win.hidden=!won;owner.hidden=!hasDice||side!=='white';const callout=calls[side];if(state.phase!=='roll'&&state.phase!=='conversion')callout.hidden=true;
    if(!row||state.phase==='hit-intro'){group.replaceChildren();continue;}
   // Keep each DOM die through successive frames so the impact animation
   // runs once on lock instead of restarting every animation tick.
