@@ -4,7 +4,7 @@ export const INMA_LINES=Object.freeze({
  win:Object.freeze(['負けた人間に言葉などない。行け……！！']),
  loss:Object.freeze(['君には、これからも走り続けてもらいたいもんだな。良い勝負だった。ありがとう。'])
 });
-export const INMA_CHAR_MS=38, INMA_READ_MS=2200, INMA_WARP_MS=850;
+export const INMA_CHAR_MS=65, INMA_READ_MS=2200, INMA_WARP_MS=850;
 export function inmaDialogue(id,scene,page=0){
  const text=INMA_LINES[scene]?.[page];if(!text)return null;
  return {id,scene,page,text,duration:Array.from(text).length*INMA_CHAR_MS+INMA_READ_MS};
