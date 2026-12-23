@@ -4,7 +4,8 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {createTeam} from './combat.mjs';
 import {pilotCatalog} from './card-catalog.mjs';
-import {guideResult,GUIDE_COMPLETION_CHIPS,fourFarewellCount,acknowledgeFourFarewell} from './guide-reward.mjs';
+import {guideResult,GUIDE_COMPLETION_CHIPS,fourFarewellCount,acknowledgeFourFarewell,fourStageBattle,FOUR_RANK_KEY} from './guide-reward.mjs';
+import {stageReward} from './stages.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const tokenOk=t=>typeof t==='string'&&/^[a-f0-9]{64}$/.test(t);
@@ -13,10 +14,40 @@ export const guestGuideKey=id=>'four:v1:guest-guide:'+id;
 export const guestGuideReceiptKey=token=>'four:v1:guest-guide-receipt:'+digest(token);
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const keys=(input,expected)=>input&&typeof input==='object'&&Object.keys(input).sort().join(',')===expected;
-export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomBytes(32).toString('hex')}={}){
+export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomBytes(32).toString('hex'),random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296}={}){
  if(actor?.guest!==true||!valid(actor.id))return fail(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0)throw Error('server_context_required');
  const key=guestGuideKey(actor.id),run=await tx.get(key);
+ if(typeof input?.mode==='string'&&input.mode.startsWith('streak-')){
+  if(!run?.completed||!tokenOk(run.token))return fail(409,'guide_incomplete');
+  const rk=guestGuideReceiptKey(run.token),receipt=await tx.get(rk);
+  if(!receipt||receipt.guestId!==actor.id||receipt.owner!==null)return fail(409,'guest_guide_unavailable');
+  let c=run.continuation;
+  const view=()=>ok({run:c?{team:run.team,guided:true,stage:c.stage,wins:c.wins,match:{id:c.match.id,seed:c.match.seed,receipt:c.match.receipt}}:null});
+  const save=async()=>{run.continuation=c;await tx.put(key,run);return view();};
+  const create=stage=>{const id=newToken(),seed=Math.floor(random()*4294967296);if(!tokenOk(id)||id===run.token||id===c?.match?.id||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid_match');const result=fourStageBattle(run.team,stage,seed);return {id,seed,winner:result.winner,readyAt:now+result.minMs,receipt:null};};
+  const mode=input.mode;
+  if(mode==='streak-read'&&keys(input,'mode'))return view();
+  if(mode==='streak-start'&&keys(input,'mode')){
+   if(c)return view();
+   if(receipt.continuationEnded||!run.team)return fail(409,'streak_ended');
+   c={stage:2,wins:0,match:create(2)};return save();
+  }
+  if(!c)return fail(409,'streak_changed');
+  if(mode==='streak-next'&&keys(input,'id,mode')){
+   if(c.previousId===input.id)return view();
+   if(c.match.id!==input.id||!c.match.receipt?.won)return fail(409,'streak_changed');
+   const previousId=c.match.id,stage=c.stage+1;c={...c,previousId,stage,match:create(stage)};return save();
+  }
+  if(mode==='streak-end'&&keys(input,'id,mode')&&input.id===c.match.id){receipt.continuationEnded=true;await tx.put(rk,receipt);c=null;return save();}
+  if(mode!=='streak-finish'||!keys(input,'id,mode')||input.id!==c.match.id)return fail(400,'invalid_input');
+  if(c.match.receipt)return view();
+  if(now<c.match.readyAt)return fail(409,'streak_incomplete');
+  const won=c.match.winner==='white',pending=won?stageReward(c.stage):0;
+  if(won){c.wins++;receipt.stageChips=(receipt.stageChips??0)+pending;receipt.bestWins=Math.max(receipt.bestWins??0,c.wins);if(!Number.isSafeInteger(receipt.stageChips))throw Error('reward_overflow');}
+  else receipt.continuationEnded=true;
+  await tx.put(rk,receipt);c.match.receipt={winner:c.match.winner,won,chips:0,pending};return save();
+ }
  // Only the authenticated guest can recover its own completed receipt.
  // Keep the original reward run intact for all subsequent practice.
  if(input?.mode==='read'&&keys(input,'mode')){
@@ -32,7 +63,7 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
   try{createTeam(input.team,'white');if(input.team.some(s=>pilotCatalog[s.pilot].chipPrice))return fail(403,'pilot_locked');}catch{return fail(400,'invalid_team');}
   const token=newToken();if(!tokenOk(token)||await tx.get(guestGuideReceiptKey(token)))throw Error('invalid_token');
   const result=guideResult(input.team);
-  await tx.put(key,{hash:digest(token),readyAt:now+result.minMs,winner:result.winner,completed:false});
+  await tx.put(key,{team:structuredClone(input.team),hash:digest(token),readyAt:now+result.minMs,winner:result.winner,completed:false});
   return ok({token});
  }
  if(input?.mode==='farewell'&&keys(input,'mode,page,token')&&tokenOk(input.token)){
@@ -63,7 +94,8 @@ export async function applyGuestGuideReward(tx,player,prepared,now){
  if(!current||current.owner!==null||current.guestId!==prepared.receipt.guestId)throw Error('guest_guide_unavailable');
  if(player.fourGuideCompletionV1===true)throw Error('guide_already_claimed');
  const before=chipFields(player).chips;
- addChips(player,GUIDE_COMPLETION_CHIPS,now);
+ addChips(player,GUIDE_COMPLETION_CHIPS+(current.stageChips??0),now);
+ if((current.bestWins??0)>0){const ranks=await tx.get(FOUR_RANK_KEY)??{};if(current.bestWins>(ranks[player.id]?.wins??0)){ranks[player.id]={wins:current.bestWins,at:now};await tx.put(FOUR_RANK_KEY,ranks);}}
  player.fourGuideCompletionV1=true;
  const awarded=chipFields(player).chips-before;
  await tx.put(prepared.key,{...current,owner:player.id,claimedAt:now});
