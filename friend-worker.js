@@ -821,22 +821,6 @@ export default {
       if(!preview&&file==='online.html'&&request.method==='GET'&&asset.ok&&env.CHRISTMAS_EVENT_ENABLED==='1')return new Response(withRewardNotice(await asset.text()),{status:asset.status,headers});
       return new Response(asset.body,{status:asset.status,headers});
     }
-    if(path==='/fumblez-guide-api'){
-      if(!guideRewardsEnabled(env))return json({error:'not_found'},404);
-      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
-      const session=readSession(request),guest=rearGuestToken(request);
-      if(!session&&(hasAccountCookie(request)||!guest))return json({error:'invalid_credential'},401);
-      try{
-        const body=await smallBody(request,4096);if(!body)return json({error:'invalid_input'},400);
-        const ip=request.headers.get('CF-Connecting-IP')||'unknown';
-        if(!(await env.BR_IP_LIMIT.limit({key:'guide-ip:'+ip})).success)return json({error:'rate_limit'},429);
-        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session??guest));
-        const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
-        if(!(await env.BR_SESSION_LIMIT.limit({key:'guide-session:'+key})).success)return json({error:'rate_limit'},429);
-        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
-        return await stub.fetch('https://internal/fumblez-guide-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify(body)});
-      }catch{return json({error:'unavailable'},503);}
-    }
     if(path==='/battleroyal-api'||path==='/battleroyal-preview-api'){
       const preview=path==='/battleroyal-preview-api';
       if(preview?env.BATTLEROYAL_OWNER_PREVIEW_ENABLED!=='1':env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
@@ -1109,6 +1093,22 @@ export default {
         if(r.ok)response.headers.set("Cache-Control","public, max-age=60");
         return response;
       }catch{return json({error:"unavailable"},503)}
+    }
+    if(path==='/fumblez-guide-api'){
+      if(!guideRewardsEnabled(env))return json({error:'not_found'},404);
+      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
+      const session=readSession(request),guest=rearGuestToken(request);
+      if(!session&&(hasAccountCookie(request)||!guest))return json({error:'invalid_credential'},401);
+      try{
+        const body=await smallBody(request,4096);if(!body)return json({error:'invalid_input'},400);
+        const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+        if(!(await env.BR_IP_LIMIT.limit({key:'guide-ip:'+ip})).success)return json({error:'rate_limit'},429);
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session??guest));
+        const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+        if(!(await env.BR_SESSION_LIMIT.limit({key:'guide-session:'+key})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch('https://internal/fumblez-guide-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify(body)});
+      }catch{return json({error:'unavailable'},503);}
     }
     if(request.method==="POST"&&path.startsWith("/account-api/")){
       const action=path.slice(13);
