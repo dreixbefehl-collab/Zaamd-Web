@@ -331,6 +331,19 @@ try{
    }
    await page.getByText('15 CHIPの受け取り権を獲得！ プレイヤー登録時に受け取ろう。',{exact:true}).waitFor({state:'visible'});
    const token=await saved();assert.match(token,/^[a-f0-9]{64}$/);assert.ok((await prepareGuestBattleRoyalGuide(tx,token)).receipt);
+   // A completed guest can replay the same unified guide without starting
+   // a second reward run; even a lost local receipt is recovered first.
+   await page.locator('dialog[open]').getByRole('button',{name:'閉じる',exact:true}).tap();
+   await page.evaluate(k=>localStorage.removeItem(k),key);
+   const before=calls.length;
+   await page.locator('#practiceStart').tap();
+   await page.locator('#game').waitFor({state:'visible'});
+   assert.equal(await saved(),token);
+   assert.deepEqual(calls.slice(before),[{mode:'read'},{mode:'finish',matchId:token}]);
+   assert.equal(serial,2);
+   assert.equal(db.get(runKey).receipt.token,token);
+   assert.ok((await prepareGuestBattleRoyalGuide(tx,token)).receipt);
+
   }
  }
  assert.deepEqual(errors,[]);await ctx.close();console.log('Candidate guide: result lock, abort, ordered farewell, deferred reward pass');
