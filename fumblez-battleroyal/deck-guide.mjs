@@ -11,7 +11,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  switch(w.kind){
  case 'opening':return lesson('opening',...GUIDE_WELCOME,'「YOU」が君の機体だ。隣のカードはメインパイロット。','相手のHPを0にすれば撃破。'+('先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインパイロットの後ろに重なるカードがサブパイロットだ。','メインパイロットとサブパイロットの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
- case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','今度は試しに相手のサブパイロットを攻撃してみよう。'):!introAttackDone?lesson('machine-target','相手の機体と表に出ているサブパイロットを攻撃できる。まずは機体同士の戦闘を試してみよう。'):null):null;
+ case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','相手のサブパイロットも攻撃できるぞ。試しに攻撃してみよう。'):!introAttackDone?lesson('machine-target','相手の機体と表に出ているサブパイロットを攻撃できる。まずは機体同士の戦闘を試してみよう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブパイロットが3枚以上になった。能力を使う2枚を選ぼう。','メインパイロットの次に、選んだ順にサブパイロットの能力が発動する。残りのサブパイロットは控えだ。控えは直接攻撃されない。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
@@ -50,7 +50,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   if(events.some(e=>e.kind==='damage'&&e.lethal)&&!events.some(e=>e.kind==='attack-result'||e.kind==='pilot-attack'))return lesson('ability-ko','機体が撃破された。その機体の残りのパイロット能力は発動しない。生存した相手の能力だけ処理し、通常攻撃は行わない。');
   if(p.unifiedCombat&&events.some(e=>e.kind==='extra-roll')){
    const miss=events.some(e=>e.kind==='extra-miss'),lethal=events.some(e=>e.kind==='damage'&&e.lethal);
-   return lesson('additional-roll','攻撃する機体のSPが相手より低いと、SPの差と同じ数のダイスを追加で振る。1回に振るのは最大3個だ。','追加ダイスに6が出ると攻撃は失敗。相手からの反撃もない。'+(miss&&!lethal?'今回は攻撃が失敗した。':''));
+   return lesson('additional-roll','攻撃する機体のSPが相手より低いと、SPの差と同じ数の命中判定ダイスを振る。1回に振るのは最大3個だ。','命中判定ダイスに6が残ると攻撃は失敗。相手からの反撃もない。'+(miss&&!lethal?'今回は攻撃が失敗した。':''));
   }
   if(sixA!==sixB)return lesson('fumble','6が出なかったプレイヤーが攻撃をしかける。');
   if(sixA&&sixB){const pages=['お互いファンブルなら、通常通りジャンケンで勝敗が決まるぞ。'];if(a.length===b.length)pages.push(win?'同じ個数なら、出目の合計が小さいプレイヤーが攻撃する。':'出目の合計も同じだ。撃破がなければ振り直す。');else pages.push(name(win)+'が攻撃をしかける。');return lesson('double-fumble',...pages);}
@@ -90,7 +90,7 @@ export function guideReady(w,stage,now){
 
 // Practice uses exactly the same legal attack choices as normal matches.
 export function lessonAttackOptions(options){return options;}
-export function nextLessonProgress(progress,events){const p={...progress};if(events.some(e=>e.kind==='attack-result'))p.machineDone=true;if(events.some(e=>e.kind==='pilot-attack'))p.pilotAttempted=true;return p;}
+export function nextLessonProgress(progress,events,me='me'){const p={...progress};if(events.some(e=>e.kind==='attack-result'&&e.id===me))p.machineDone=true;if(events.some(e=>e.kind==='pilot-attack'&&e.id===me))p.pilotAttempted=true;return p;}
 
 export const GUIDE_WIN_FAREWELL="おお、勝ったか！\nこのゲームで初戦を勝利で飾るとは、もしやきみはBlez(ブルズ)なのか？あ、いや、なんでもない。\nともかく、とても凄いことだ。君はセンスがある。これからは、自分好みのデッキを構築し、さらなる強敵に挑んでくれたまえ。\nさらばだ！";
 export const GUIDE_LOSS_FAREWELL="負けたのか。ふっ、落ち込むことはない。このゲームの難易度は「100」だ。勝つ奴が凄すぎるんだ。\nだが君もこれからその凄い奴になって行く。\nさらなるデッキの強化を図り、そして戦場を支配して行くんだ。\n私には見える。その姿が。\n幸運を祈る！さらばだ！";
