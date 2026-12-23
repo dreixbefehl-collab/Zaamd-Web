@@ -92,7 +92,7 @@ async function play(){if(mode!=='guide'){if(starting)return;starting=true;try{if
  if(frame.event?.type==='form'&&state.formChange?.from!==state.formChange?.to){await fxWait(motion?FORM_SHOWCASE_MS:160,run);continue;}
  if(motion&&frame.event?.type==='attack'){const a=frame.event,visual=attackPresentation(a,state.units[a.from]);if(visual){await fxWait(visual.hit?visual.contact:visual.duration,run);fxTail=visual.hit?visual.duration-visual.contact:0;continue;}}
  if(fxTail&&frame.event?.type==='damage'){await fxWait(fxTail,run);fxTail=0;render.clearFx();}
- if(frame.duration)await fxWait(frame.duration/speed,run);}
+ if(frame.duration)await fxWait(frame.hitCheck?frame.duration:frame.duration/speed,run);}
  if(run!==token)return;finished=true;const winner=result.at(-1).winner;
  if(match)streak.finish(match.id,winner);syncRecord();
  if(mode==='guide'){if(guideEnabled){const lesson=guideLesson({kind:'finish'},guideSeen);await guideNote(lesson[1],lesson[2],true);}if(run===token)returnToEditor();return;}
