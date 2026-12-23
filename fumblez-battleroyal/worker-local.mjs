@@ -164,7 +164,10 @@ try{
  assert.equal((await fetch(base+'/battleroyal-preview',{redirect:'manual',headers:{Cookie:b}})).status,403);
  const root=await fetch(base+'/battleroyal-preview?broadcast=ignored',{redirect:'manual',headers:{Cookie:a}});assert.equal(root.status,302);assert.equal(root.headers.get('location'),base+'/battleroyal-preview/online.html');
  assert.equal((await fetch(base+'/battleroyal-preview/deck-practice.html',{headers:{Cookie:a}})).status,200);
- for(const file of ['deck-rules.html','wallet.mjs','api.mjs'])assert.equal((await fetch(base+'/battleroyal-preview/'+file,{headers:{Cookie:a}})).status,404);
+ assert.equal((await fetch(base+'/battleroyal-preview/deck-rules.html',{headers:{Cookie:a}})).status,200);
+ assert.equal((await fetch(base+'/battleroyal-preview/deck-rules.html')).status,401);
+ assert.equal((await fetch(base+'/battleroyal-preview/deck-rules.html',{headers:{Cookie:b}})).status,403);
+ for(const file of ['wallet.mjs','api.mjs'])assert.equal((await fetch(base+'/battleroyal-preview/'+file,{headers:{Cookie:a}})).status,404);
  const pw=await good(preview(a,'shop',{mode:'read'}));assert.equal(pw.body.preview,true);assert.equal(pw.body.chips,50);assert.ok(pw.body.owned.includes('inma'));
  const ps=await good(preview(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma',deck:starter}}));
  assert.equal(ps.body.preview,true);assert.equal(ps.body.match.unifiedCombat,true);assert.equal(ps.body.match.ring.length,3);assert.notEqual(ps.body.matchId,start.body.matchId);
