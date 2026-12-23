@@ -110,11 +110,11 @@ let guideEndingLocked=false;
 function setEndingLock(value){guideEndingLocked=value;$('back').disabled=value;$('pause').disabled=value;}
 function readFarewell(title,body){
  return new Promise(resolve=>{
-  const pages=body.split('\n').filter(Boolean);let page=0,settled=false;
+  const pages=body.split('\n').filter(Boolean);let acknowledged=0,settled=false;
   guideTitle.textContent=title;guideVisual.replaceChildren();guideVisual.hidden=true;guideSkip.hidden=false;guideSkip.textContent='編成へ戻る';
   const settle=completed=>{if(settled)return;settled=true;guideDialog.close();guideSkip.textContent='説明を終了';resolve(completed);};
-  const draw=()=>{guideCopy.textContent=pages[page];guideProgress.textContent=(page+1)+' / '+pages.length;guideNext.disabled=false;guideNext.textContent=page===pages.length-1?'読み終えた':'つづける';};
-  let busy=false;guideNext.onclick=async()=>{if(busy||settled)return;if(guideApi&&guideTicket){busy=true;guideNext.disabled=true;try{await guideApi.acknowledge(guideTicket,page);}catch{guideNext.textContent='再確認';return;}finally{busy=false;guideNext.disabled=false;}}if(settled)return;if(page===pages.length-1)settle(true);else{page++;draw();}};
+  const draw=()=>{guideCopy.textContent=body;guideProgress.textContent='';guideNext.disabled=false;guideNext.textContent='読み終えた';};
+  let busy=false;guideNext.onclick=async()=>{if(busy||settled)return;if(guideApi&&guideTicket){busy=true;guideNext.disabled=true;try{while(acknowledged<pages.length&&!settled){await guideApi.acknowledge(guideTicket,acknowledged);acknowledged++;}}catch{guideNext.textContent='再確認';return;}finally{busy=false;guideNext.disabled=false;}}if(!settled)settle(true);};
   guideSkip.onclick=()=>settle(false);guideDialog.oncancel=e=>{e.preventDefault();settle(false);};
   draw();guideDialog.showModal();setEndingLock(false);
  });
