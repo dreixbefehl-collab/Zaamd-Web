@@ -386,6 +386,8 @@ try{
  await page.locator('#practiceIntro').waitFor({state:'visible'});
  await page.reload();
  await page.locator('#resume-guide').waitFor({state:'visible'});
+ assert.equal(await page.locator('#resume-guide').textContent(),'続きから始める');
+ assert.equal(await page.locator('#practiceStart').textContent(),'最初から始める');
  await page.locator('#resume-guide').tap();
  await page.locator('#game').waitFor({state:'visible'});
  assert.match(await page.locator('#run').textContent(),/3面/);
