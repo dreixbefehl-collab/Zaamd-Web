@@ -22,7 +22,7 @@
 .br-deck-choice-card[data-order="1"],.br-deck-choice-card[data-order="2"]{border:2px solid #68ef9d}
 .br-deck-choice-card[data-order="1"]::before,.br-deck-choice-card[data-order="2"]::before{content:attr(data-order);position:absolute;top:2px;left:2px;border-radius:50%;background:#205d38;color:white;width:22px;height:22px;line-height:22px;z-index:2}
 .br-deck-keep{min-height:44px;flex:none}
-@media(orientation:landscape){.br-deck-choice-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
 
 /* Card effects use absolute overlays, not seat reflow. */
 #game .br-deck-fx-card{position:absolute;width:clamp(55px,24%,130px);aspect-ratio:0.7;transform:translate(-50%,-50%);z-index:40;pointer-events:none;perspective:600px;filter:drop-shadow(0 3px 7px #000b)}
@@ -88,7 +88,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game #ring>.br-deck-count img[data-layer="0"]{left:0;top:0;z-index:3}
 #game #ring>.br-deck-count img[data-layer="1"]{left:var(--pile-step);top:var(--pile-step);z-index:2;filter:brightness(.88)}
 #game #ring>.br-deck-count img[data-layer="2"]{left:calc(2 * var(--pile-step));top:calc(2 * var(--pile-step));z-index:1;filter:brightness(.72)}
-@media(orientation:landscape) and (max-height:560px),(orientation:portrait) and (max-height:740px){
+@media(orientation:portrait) and (max-height:740px){
  #game #ring:has(>.br-deck-count){--pile-w:33px;--pile-h:46px;--pile-step:3px;padding-bottom:58px}
  #game #ring>.br-deck-count{bottom:3px}
 }
@@ -164,7 +164,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 
 /* Keep longer introductory pages readable on narrow phones without hiding the exit. */
 @media(orientation:portrait){body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-rows:32px 36px minmax(0,1fr) auto minmax(76px,max-content)}}
-@media(orientation:landscape){body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-rows:30px 32px minmax(0,1fr) minmax(54px,max-content)}}
+
 #game #practiceGuide[data-paused="true"]{overflow:auto;max-height:35dvh}
 #game #practiceGuide[data-paused="true"] #practiceGuideText{line-break:strict;overflow-wrap:normal;word-break:normal;text-wrap:pretty}
 
@@ -173,14 +173,8 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #practiceFarewellText .br-farewell-line>span{display:inline-block;white-space:nowrap;max-width:100%}
 @supports(word-break:auto-phrase){#game #practiceGuide[data-paused="true"] #practiceGuideText{word-break:auto-phrase}}
 
-/* Compact landscape: keep all three combat values in their seats, even at 568px. */
-@media(orientation:landscape) and (max-width:640px) and (max-height:400px){
- #game #ring:not([data-size="2"]) .fighter{padding-inline:2px;column-gap:1px}
- #game #ring:not([data-size="2"]) .fighter .br-vitals{gap:1px}
- #game #ring:not([data-size="2"]) .fighter .br-vitals .br-hp-value{min-width:0;font-size:11px}
- #game #ring:not([data-size="2"]) .fighter .br-df-value{font-size:11px}
- #game #ring:not([data-size="2"]) .fighter .br-score{font-size:11px;padding-inline:1px}
-}
+
+
 
 /* Optional pilot marks do not change card layout, selection order or counters. */
 .br-marks-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;color:#e8edf5;font-size:14px}
