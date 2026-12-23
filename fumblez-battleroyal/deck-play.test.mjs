@@ -254,3 +254,12 @@ test('authoritative guide plays a real three-player match through to deferred re
  const prepared=await prepareGuestBattleRoyalGuide(tx,receipt.token),p={id:'f'.repeat(32),chips:0};
  assert.equal((await applyGuestBattleRoyalGuide(tx,p,prepared,now+86400000)).awarded,15);assert.equal(p.chips,15);
 });
+
+import {practiceLesson} from './deck-guide.mjs';
+test('unified guide explains the actual additional hit roll without promising an attack after a miss',()=>{
+ const p={unifiedCombat:true,ring:['me','cpu1','cpu2'],players:{me:{machine:'士'}},window:{kind:'result'},events:[{kind:'normal-roll',turn:'me',target:'cpu1',turnFaces:[2],targetFaces:[3,4,5],winner:'me'},{kind:'extra-roll',id:'me',faces:[6]},{kind:'extra-miss',id:'me',defender:'cpu1',noCounterattack:true}]};
+ const l=practiceLesson(p,'normal');assert.equal(l.key,'additional-roll');assert.match(l.pages[0],/SPの差と同じ数/);assert.match(l.pages[1],/反撃もない/);assert.match(l.pages[1],/今回は攻撃が失敗した/);
+ p.unifiedCombat=false;assert.notEqual(practiceLesson(p,'normal').key,'additional-roll');
+ p.unifiedCombat=true;p.events.pop();assert.doesNotMatch(practiceLesson(p,'normal').pages[1],/今回は攻撃が失敗した/);
+ const start=practiceLesson({...p,turn:'guide-cpu-0',window:{kind:'opening'}},null);assert.match(start.pages.at(-1),/CPU 1/);
+});

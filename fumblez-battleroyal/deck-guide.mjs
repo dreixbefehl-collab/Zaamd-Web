@@ -7,7 +7,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  const w=p.window,n=p.ring?.length??2,mine=p.players?.[me];
  if(!w)return null;
  const own=field=>Array.isArray(w.options?.[field])&&w.options[field].length>0;
- const name=id=>id===me?'君':String(id??'相手').toUpperCase();
+ const name=id=>id===me?'君':id==='guide-cpu-0'?'CPU 1':id==='guide-cpu-1'?'CPU 2':String(id??'相手').toUpperCase();
  switch(w.kind){
  case 'opening':return lesson('opening',...GUIDE_WELCOME,'「YOU」が君の機体だ。隣のカードはメインパイロット。','相手のHPを0にすれば撃破。'+('先に3点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
  case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','12枚の山札から1枚引いた。メインパイロットの後ろに重なるカードがサブパイロットだ。','メインパイロットとサブパイロットの能力は君の機体を助ける。君の手番と、相手に狙われた時に1枚ずつ引く。'):null;
@@ -25,7 +25,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  case 'duel':return own('dice')?lesson('duel',
   '君と相手はダイスを1〜3個選び、同時に振る。\n振るダイスの個数でジャンケンをするぞ。',
   '1個より2個が強い。\n2個より3個が強い。\n3個より1個が強い。',
-  'このダイスジャンケンで勝った方が攻撃をしかける。',
+  p.unifiedCombat?'このダイスジャンケンで勝った方が攻撃をしかける。相手のSPが高ければ、さらに命中判定が必要だ。':'このダイスジャンケンで勝った方が攻撃をしかける。',
   mine?.machine==='騎'&&mine.form>1?'騎は形態によって攻撃力が変わるぞ。':'振るダイスが多いほど攻撃力は高くなるぞ。',
   'ダイスロールで6の目が出たらダイスロール失敗。\nファンブルだ。'):null;
  case 'speed-reroll':{
@@ -48,6 +48,10 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  if(stage==='normal'){
   const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),win=roll.winner;
   if(events.some(e=>e.kind==='damage'&&e.lethal)&&!events.some(e=>e.kind==='attack-result'||e.kind==='pilot-attack'))return lesson('ability-ko','機体が撃破された。その機体の残りのパイロット能力は発動しない。生存した相手の能力だけ処理し、通常攻撃は行わない。');
+  if(p.unifiedCombat&&events.some(e=>e.kind==='extra-roll')){
+   const miss=events.some(e=>e.kind==='extra-miss'),lethal=events.some(e=>e.kind==='damage'&&e.lethal);
+   return lesson('additional-roll','攻撃する機体のSPが相手より低いと、SPの差と同じ数のダイスを追加で振る。1回に振るのは最大3個だ。','追加ダイスに6が出ると攻撃は失敗。相手からの反撃もない。'+(miss&&!lethal?'今回は攻撃が失敗した。':''));
+  }
   if(sixA!==sixB)return lesson('fumble','6が出なかったプレイヤーが攻撃をしかける。');
   if(sixA&&sixB){const pages=['お互いファンブルなら、通常通りジャンケンで勝敗が決まるぞ。'];if(a.length===b.length)pages.push(win?'同じ個数なら、出目の合計が小さいプレイヤーが攻撃する。':'出目の合計も同じだ。撃破がなければ振り直す。');else pages.push(name(win)+'が攻撃をしかける。');return lesson('double-fumble',...pages);}
   if(a.length!==b.length){
