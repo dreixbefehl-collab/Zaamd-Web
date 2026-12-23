@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {battleRoyalRequest} from './api.mjs';
 import {cards} from './cards-data.mjs';
-import {cpuRunKey} from './cpu-service.mjs';
+import {cpuRunKey,previewCpuRunKey,ownerCpuPreviewRequest} from './cpu-service.mjs';
 import {BR_BROADCAST_KEY} from './spectator-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot,advanceArenaSlot} from '../arena-broadcast.mjs';
 import {matchKey,FINISHED_RETENTION_MS,nextBattleRoyalDue,advanceDueBattleRoyal} from './pvp-service.mjs';
@@ -697,4 +697,28 @@ test('unified CPU candidate requires a trusted server option; existing matches a
  const resumed=await call('b',{mode:'read'},false,1);
  assert.equal(resumed.body.matchId,candidate.body.matchId);assert.equal(resumed.body.match.unifiedCombat,true);
  assert.deepEqual(data.get('players').map(p=>p.chips),[100,0]);
+});
+
+test('owner preview CPU is pinned and isolated from live runs, membership, wallet and ranking',async()=>{
+ const {tx,data}=fixture();const id='a'.repeat(32),other='b'.repeat(32);
+ const live={sentinel:'live CPU'},member={sentinel:'live PvP'};
+ data.set('rear-line-preview-owner-v1',{id});data.set(cpuRunKey(id),live);data.set('br:v1:member:'+id,member);
+ const players=structuredClone(data.get('players'));const snapshot=structuredClone(data);
+ const d={...draft,deck:cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id)};
+ let serial=0;const call=(actor,input,now=0)=>ownerCpuPreviewRequest(tx,actor,input,now,{cards,allowedPilots:d.deck,playerKey:'players',random:()=>.4,newId:()=> 'preview'+ ++serial,christmasEvent:true});
+ for(const actor of [null,{id:other}])assert.equal((await call(actor,{mode:'read'})).status,403);
+ assert.equal((await call({id},{mode:'ranking'})).status,404);
+ assert.equal((await call({id},{mode:'start',draft})).status,400);
+ const start=await call({id},{mode:'start',draft:d});
+ assert.equal(start.status,200);assert.equal(start.body.match.unifiedCombat,true);assert.equal(start.body.match.ring.length,3);
+ const key=previewCpuRunKey(id),r=await tx.get(key);
+ assert.equal(r.match.goldenStartedAt,undefined);
+ r.match.state.battle.winner=id;r.match.state.window=null;await tx.put(key,r);
+ const end=await call({id},{mode:'read'},100);
+ assert.equal(end.status,200);assert.equal(end.body.last.won,true);assert.equal(end.body.last.chips,0);assert.equal(end.body.run.wins,1);
+ assert.equal((await call({id},{mode:'read'},101)).body.run.wins,1);
+ const next=await call({id},{mode:'next',matchId:start.body.matchId},102);
+ assert.equal(next.status,200);assert.equal(next.body.run.wins,1);assert.notEqual(next.body.matchId,start.body.matchId);
+ assert.equal((await call({id},{mode:'end'},103)).status,200);assert.equal(data.has(key),false);
+ assert.deepEqual(data.get('players'),players);assert.deepEqual(data,snapshot);
 });
