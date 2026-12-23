@@ -410,3 +410,10 @@ body:has(#battle:not([hidden])) #marks button{min-height:25px;padding:2px 6px}
 #board .four-dice-win,#board .four-dice-owner{line-height:15px}
 #board .four-dice-row{align-self:center}
 #board .four-unit>.four-pilot-effect[hidden],#board .hp-change[hidden]{display:none!important}
+
+/* A pilot lead must dim even the currently engaged opponent, not just spectators. */
+#board[data-phase=pilot-lead] .four-unit.dimmed:not([data-destroyed=true]){opacity:.28;filter:saturate(.45);box-shadow:none;border-color:#77654c}
+#board[data-phase=damage] .four-unit.dimmed:not([data-destroyed=true]),#board[data-phase=heal] .four-unit.dimmed:not([data-destroyed=true]){opacity:.35;filter:saturate(.45);box-shadow:none}
+#board .four-dice-group{grid-template-rows:16px max-content 16px;align-content:center;gap:2px}
+#board .four-dice-row{min-height:calc(max(min(14vw,46px),min(13.2vw,47px)) + 13px)}
+#board .four-dice{min-height:calc(max(min(14vw,46px),min(13.2vw,47px)) + 53px)}
