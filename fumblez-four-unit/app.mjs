@@ -87,7 +87,7 @@ function guideNote(title,body){return new Promise(resolve=>{
  const close=()=>{guideDialog.close();resolve();};guideNext.onclick=close;guideDialog.oncancel=e=>{e.preventDefault();close();};guideDialog.showModal();
 });}
 function paintGuideTeam(){
- const slot=guideTeam[guideStep];guideProgress.textContent=(guideStep+1)+' / 4';guideTitle.textContent='機体とパイロットを選ぼう！';guideCopy.textContent=guideStep===0?'機体1枚とパイロット1枚で1組だ。':'';
+ const slot=guideTeam[guideStep];guideProgress.textContent=(guideStep+1)+' / 4';guideTitle.textContent=guideStep===0?'お気に入りを選ぼう！':(guideStep+1)+'機目を選ぼう！';guideCopy.textContent=guideStep===0?'機体とパイロットを1枚ずつ選ぼう。最初は見た目で選んでみよう！':'';
  guideVisual.hidden=false;guideVisual.replaceChildren();guideVisual.classList.add('guide-select-pair');
  for(const kind of ['machine','pilot']){
   const button=node('button');button.type='button';button.dataset.guideKind=kind;const id=slot[kind],label=kind==='machine'?'機体':'パイロット';
