@@ -136,6 +136,21 @@ try{
    await page.locator('#battle-guide > button').first().tap();
   }
   assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
+  // Suspend at the first explanation, reload, then resume the same first stage.
+  await advanceUntil(()=>document.querySelector('#four-live-guide:not([hidden])'),'first guided boundary');
+  const originalLesson=await page.locator('#four-live-guide').getAttribute('data-lesson');
+  await page.locator('#suspend').tap();
+  await page.locator('#editor').waitFor({state:'visible'});
+  const guideSave=await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd.four.first-guide.playback.v1')));
+  assert.ok(guideSave&&Number.isSafeInteger(guideSave.cursor));
+  assert.equal(guideSave.seen.includes(originalLesson),false);
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('open-guide').disabled);
+  await page.locator('#open-guide').tap();
+  assert.equal(await page.locator('#guide-entry').evaluate(d=>d.open),true);
+  assert.match(await page.locator('#guide-entry p').textContent(),/1面/);
+  await page.locator('#guide-entry-resume').tap();
+  await advanceUntil(()=>document.querySelector('#four-live-guide:not([hidden])'),'resumed guided boundary');
+  assert.equal(await page.locator('#four-live-guide').getAttribute('data-lesson'),originalLesson);
   const lessons=[];
   // Inspect the real victory banner before the final guide dialog can cover it.
   await page.evaluate(()=>{window.__guideFinishFrames=[];const o=new MutationObserver(()=>{const v=document.querySelector('.four-victory'),d=document.querySelector('#battle-guide');if(v&&!v.hidden)window.__guideFinishFrames.push({at:performance.now(),outcome:v.dataset.outcome,dialog:d.open,backDisabled:document.querySelector('#back').disabled,pauseDisabled:document.querySelector('#pause').disabled});});o.observe(document.querySelector('#board'),{subtree:true,attributes:true,attributeFilter:['hidden','data-outcome']});o.observe(document.querySelector('#battle-guide'),{attributes:true,attributeFilter:['open']});});
