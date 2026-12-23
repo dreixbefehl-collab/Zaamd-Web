@@ -1,13 +1,13 @@
 // Presentation-only adaptation of BattleRoyal deck-battle-view.mjs showAttackFx.
 // The shared layout module remains the source of all machine/form/dice attack styles.
-import {attackStyle,attackContactMs,appendMissileFx,MISSILE_DURATION} from '../fumblez-battleroyal/layout.mjs';
+import {attackStyle,attackContactMs,appendMissileFx,MISSILE_DURATION,appendKingFx,KING_DURATION_MS} from '../fumblez-battleroyal/layout.mjs';
 import {machineNames} from './card-catalog.mjs';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 export function attackPresentation(event,unit){
  if(event?.type!=='attack'||!unit||![1,2,3].includes(event.diceCount))return null;
  const style=attackStyle(machineNames[unit.machine],unit.form,event.diceCount);
  const visual={source:event.from,target:event.to,style,heavy:style.endsWith('-heavy'),rebound:event.attack<event.df,hit:event.attack!==event.df};
- return {...visual,contact:attackContactMs(visual),duration:style.startsWith('missile-')?MISSILE_DURATION:visual.heavy?2300:style==='ram'?950:style==='scatter'?1000:850};
+ return {...visual,contact:attackContactMs(visual),duration:style==='king-double'?KING_DURATION_MS:style.startsWith('missile-')?MISSILE_DURATION:visual.heavy?2300:style==='ram'?950:style==='scatter'?1000:850};
 }
 export function clearAttackFx(ring){
  ring.querySelectorAll('.br-attack-fx').forEach(n=>n.remove());
@@ -46,6 +46,8 @@ export function showAttackFx(ring,visual,source,target){
  }else if(style==='slash'){
   const marks=at('br-slash-marks',tx,ty);
   for(let i=0;i<3;i++){const n=node('i');n.style.setProperty('--slash-angle',(-45+i*42)+'deg');n.style.setProperty('--slash-delay',(i*90)+'ms');marks.append(n);}
+ }else if(style==='king-double'){
+  appendKingFx(fx,machine,{x,y,tx,ty,elapsed});
  }else if(style.startsWith('missile-')){
   appendMissileFx(fx,style,{x,y,tx,ty,width:r.width,height:r.height,elapsed});
  }else if(style==='scatter'||style==='bullet'){
