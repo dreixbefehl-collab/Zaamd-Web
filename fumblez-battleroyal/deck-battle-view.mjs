@@ -299,7 +299,7 @@ function render(p,run){
   const comment=playerComment(p.winner);if(typeof comment==='string'&&comment.trim())banner.append(node('span',comment,'br-victory-comment'));
   banner.append(node('small','WINNER / '+(p.scores[p.winner]??0)+'点'));
   overlay.append(banner);$('ring').append(overlay);
-  $('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
+  $('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'2人戦から再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null&&!run.guideEnding)$('choices').append(next);}
 }
  return {render,reset(){deckChoices.clear();lastKey='';lastCue='';lastTurn=null;lastUrgent='';lastSpeedBanner=null;root.querySelector('.br-speed-reroll-banner')?.remove();root.querySelector('.br-personal-alert')?.remove();root.querySelector('.br-social-notice')?.remove();}};
 }

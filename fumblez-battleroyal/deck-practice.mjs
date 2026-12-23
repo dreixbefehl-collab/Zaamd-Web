@@ -1,6 +1,6 @@
 import {orderedPickerCards,appendPickerCategory} from './card-picker.mjs';
 import {createMatch,choose,advanceMatch,publicMatch,resultStage,RESULT_NORMAL_MS,dicePresentation} from './deck-play.mjs';
-import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS,nextLessonProgress,GUIDE_FAREWELL} from './deck-guide.mjs';
+import {practiceLesson,guideReady,GUIDE_DICE_VIEW_MS,nextLessonProgress,guideFarewell,createFarewellProgress,claimBattleRoyalGuidePreview} from './deck-guide.mjs';
 import {guideCpuEntries} from './three-player-stages.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
 import {pilotDetails} from './deck-editor.mjs';
@@ -18,10 +18,23 @@ function setGuidePaused(value){$('practiceContinue').disabled=!value;$('practice
 function stopForLesson(lesson){taught.add(lesson.key);lessonPages=lesson.pages??[lesson.text];lessonPage=0;pausedAt=Date.now();$('game').querySelector('.br-deck-choice-screen')?.setAttribute('inert','');showHint(lessonPages[0]);setGuidePaused(true);$('practiceContinue').textContent=lessonPages.length>1?'次へ':'OK';$('clock').textContent='ガイド中';}
 function resumeGuide(){if(pausedAt===null)return;if(lessonPage+1<lessonPages.length){lessonPage++;showHint(lessonPages[lessonPage]);$('practiceContinue').textContent=lessonPage+1<lessonPages.length?'次へ':'OK';return;}lessonPages=[];lessonPage=0;const elapsed=Date.now()-pausedAt;if(match?.window){match.window.openedAt+=elapsed;match.window.deadline+=elapsed;}pausedAt=null;$('game').querySelector('.br-deck-choice-screen')?.removeAttribute('inert');setGuidePaused(false);showHint('');render();}
 $('practiceContinue').onclick=resumeGuide;
-const view=createDeckBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());if(field==='attack'&&value!=='machine')progress.pilotAttempted=true;waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:finish});
-function finish(){active=false;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;const farewell=$('practiceFarewellText');farewell.replaceChildren();for(const [i,line] of GUIDE_FAREWELL.split('\n').entries()){const row=el('span');row.className='br-farewell-line';const phrases=i===0?['まずはお気に入りの','編成とデッキを組み、']:i===1?['自動バトルでCPUと','戦ってみよう！']:[line];for(const phrase of phrases)row.append(el('span',phrase));farewell.append(row);}$('practiceFarewell').showModal();}
-$('pause').onclick=finish;
-$('practiceRetry').onclick=()=>$('practiceFarewell').close();
+const view=createDeckBattleView({playerId:me,clock,artNode,assetVersion:()=>art.size,playerName:id=>id==='me'?'YOU':id.toUpperCase(),onChoose:(id,field,value)=>{if(!active||!match.window||pausedAt!==null)return;try{choose(match,me,id,field,value,clock());if(field==='attack'&&value!=='machine')progress.pilotAttempted=true;waiting=null;match.window.deadline=clock()+350;render();}catch{}},onNext:()=>{}});
+let endingAt=null,completedWinner=null,farewellProgress=null;
+function stopBattle(){
+ active=false;endingAt=null;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;$('pause').disabled=false;
+}
+function drawFarewell(){const p=farewellProgress.page();$('practiceFarewellText').textContent=p.text;$('practiceFarewellNext').textContent=p.last?'読み終えた':'つづける';}
+function finish(){if(!active||match?.window||!match?.battle?.winner)return;completedWinner=match.battle.winner;stopBattle();farewellProgress=createFarewellProgress(guideFarewell(completedWinner,me));drawFarewell();$('practiceFarewell').showModal();}
+$('pause').onclick=()=>{if(!match?.battle?.winner)stopBattle();};
+$('practiceFarewellNext').onclick=()=>{
+ if(!farewellProgress)return;
+ if(!farewellProgress.advance()){drawFarewell();return;}
+ if(!farewellProgress.eligible())return;
+ let chips=0;try{chips=claimBattleRoyalGuidePreview(localStorage,completedWinner);}catch{}
+ farewellProgress=null;completedWinner=null;
+ if(chips){$('practiceFarewellText').textContent='試遊報酬 15 CHIP';$('practiceFarewellNext').textContent='メニューへ戻る';$('practiceFarewellNext').onclick=()=>location.assign('./online.html');}else location.assign('./online.html');
+};
+$('practiceFarewell').addEventListener('cancel',()=>{farewellProgress?.abort();farewellProgress=null;completedWinner=null;});
 function pick(kind){
  const dlg=el('dialog');dlg.className='br-card-picker';const head=el('div');head.className='br-picker-head';head.append(el('h2',kind==='machine'?'機体を選ぼう':'パイロットを選ぼう'));const close=el('button','閉じる');close.onclick=()=>dlg.close();head.append(close);
  const grid=el('div');grid.className='br-picker-grid';
@@ -34,7 +47,8 @@ function start(){if(!selected.machine||!selected.pilot)return;progress={machineD
 function render(){
  if(!active||pausedAt!==null)return;const w=match.window;
  if(w&&w.id!==seen){seen=w.id;if(w.kind==='result'){progress=nextLessonProgress(progress,match.battle.events);w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs=(w.normalMs??RESULT_NORMAL_MS)+GUIDE_DICE_VIEW_MS;}waiting=Object.keys(w.options[me]??{}).length?w.id:null;if(waiting!==null){w.attentionMs=0;w.deadline=clock()+86400000;}}
- const snapshot=publicMatch(match,me);if(snapshot.window)snapshot.window.unlimitedChoices=true;if(w?.kind==='result')snapshot.window.normalMs=w.normalMs;view.render(snapshot,{size,wins:0,label:'ガイド付き練習',unlimitedChoices:true});
+ const snapshot=publicMatch(match,me);if(snapshot.window)snapshot.window.unlimitedChoices=true;if(w?.kind==='result')snapshot.window.normalMs=w.normalMs;view.render(snapshot,{size,wins:0,label:'ガイド付き練習',unlimitedChoices:true,guideEnding:true});
+ if(snapshot.winner){$('pause').disabled=true;if(!w){if(endingAt===null)endingAt=Date.now()+2000;if(Date.now()>=endingAt)finish();return;}}
  if(waiting!==null)$('clock').textContent='時間制限なし';
  const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
  const lesson=practiceLesson(snapshot,stage==='normal'&&dicePresentation(snapshot.events,w,clock()).key!=='verdict'?'rolling':stage,me,progress.machineDone);

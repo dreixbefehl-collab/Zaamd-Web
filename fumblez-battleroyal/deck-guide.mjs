@@ -69,3 +69,15 @@ export function guideReady(w,stage,now){
 // Practice uses exactly the same legal attack choices as normal matches.
 export function lessonAttackOptions(options){return options;}
 export function nextLessonProgress(progress,events){const p={...progress};if(events.some(e=>e.kind==='attack-result'))p.machineDone=true;if(events.some(e=>e.kind==='pilot-attack'))p.pilotAttempted=true;return p;}
+
+export const GUIDE_WIN_FAREWELL="おお、勝ったか！\nこのゲームで初戦を勝利で飾るとは、もしやきみはBlez(ブルズ)なのか？あ、いや、なんでもない。\nともかく、とても凄いことだ。君はセンスがある。これからは、自分好みのデッキを構築し、さらなる強敵に挑んでくれたまえ。\nさらばだ！";
+export const GUIDE_LOSS_FAREWELL="負けたのか。ふっ、落ち込むことはない。このゲームの難易度は「100」だ。勝つ奴が凄すぎるんだ。\nだが君もこれからその凄い奴になって行く。\nさらなるデッキの強化を図り、そして戦場を支配して行くんだ。\n私には見える。その姿が。\n幸運を祈る！さらばだ！";
+export function guideFarewell(winner,me='me'){return winner==null?null:winner===me?GUIDE_WIN_FAREWELL:GUIDE_LOSS_FAREWELL;}
+export const BR_GUIDE_PREVIEW_KEY='zaamd-web.br.original-three-player.preview.guide-completion.v1';
+export function claimBattleRoyalGuidePreview(storage,winner){if(winner==null||!storage)return 0;try{if(storage.getItem(BR_GUIDE_PREVIEW_KEY)==='1')return 0;storage.setItem(BR_GUIDE_PREVIEW_KEY,'1');return 15;}catch{return 0;}}
+
+
+export function createFarewellProgress(copy){
+ const pages=String(copy).split('\n').filter(Boolean);let index=0,completed=false,aborted=false;
+ return {page:()=>({text:pages[index]??'',index,total:pages.length,last:index===pages.length-1}),advance(){if(aborted||completed)return false;if(index<pages.length-1){index++;return false;}completed=pages.length>0;return completed;},abort(){aborted=true;},eligible:()=>completed&&!aborted};
+}

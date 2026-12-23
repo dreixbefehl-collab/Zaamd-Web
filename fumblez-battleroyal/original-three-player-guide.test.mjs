@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {practiceLesson,guideFarewell,createFarewellProgress,claimBattleRoyalGuidePreview} from './deck-guide.mjs';
+const read=n=>readFileSync(new URL(n,import.meta.url),'utf8');
+test('only a three-player guide is exposed',()=>{assert.doesNotMatch(read('./deck-practice.html'),/2人戦|practiceThree/);assert.match(read('./deck-practice.mjs'),/createMatch\(guideCpuEntries\(/);assert.match(read('./deck-practice.mjs'),/unifiedCombat:true/);assert.equal(practiceLesson({window:{kind:'stance-turn',options:{stance:['sp']}}},null),null);assert.equal(practiceLesson({window:{kind:'speed-reroll'}},null),null);});
+test('unaffected original guide phrases are retained',()=>{const g=read('./deck-guide.mjs');for(const p of ['攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。','1個より2個が強い。','このダイスジャンケンで勝った方が攻撃をしかける。','機体を撃破されると1点減る（最低0点）。'])assert.ok(g.includes(p));});
+test('farewell completion and isolated one-time reward',()=>{const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};for(const winner of ['me','cpu1']){const f=createFarewellProgress(guideFarewell(winner));assert.equal(f.eligible(),false);while(!f.page().last){assert.equal(f.advance(),false);assert.equal(f.eligible(),false);}assert.equal(f.advance(),true);assert.equal(f.eligible(),true);}const skipped=createFarewellProgress(guideFarewell('me'));skipped.abort();assert.equal(skipped.advance(),false);assert.equal(skipped.eligible(),false);assert.equal(claimBattleRoyalGuidePreview(storage,null),0);assert.equal(claimBattleRoyalGuidePreview(storage,'cpu1'),15);assert.equal(claimBattleRoyalGuidePreview(storage,'me'),0);});
