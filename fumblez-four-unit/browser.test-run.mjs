@@ -177,7 +177,7 @@ try{
   for(const lesson of ['duel','judge','extra','attack'])assert.ok(lessons.includes(lesson),JSON.stringify(lessons));
   assert.equal(new Set(lessons).size,lessons.length);
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
-  const rewardKey='zaamd-web.four-unit.candidate.guide-first-win.v1';
+  const rewardKey='zaamd-web.four-unit.candidate.guide-first-win.v2';
   const claimed=()=>page.evaluate(k=>localStorage.getItem(k),rewardKey);
   assert.equal(await claimed(),null);
   // Use one independent portrait context to verify the exit path, the
@@ -255,6 +255,8 @@ try{
   assert.ok(layout.width<=layout.viewport+1,JSON.stringify(layout));
   assert.ok(layout.white.every((w,i)=>Math.abs(w.y-layout.black[i].y)<2&&w.x>layout.black[i].x),JSON.stringify(layout));
   assert.ok(layout.height<=layout.screen+2,JSON.stringify(layout));
+  const cardGeometry=await page.locator('#board').evaluate(b=>[...b.querySelectorAll('.four-unit')].map(c=>{const m=c.querySelector('.four-machine').getBoundingClientRect(),p=c.querySelector('.four-pilot').getBoundingClientRect();return {overlap:Math.min(m.right,p.right)-Math.max(m.left,p.left),width:m.width};}));
+  assert.ok(cardGeometry.every(c=>c.overlap>0&&c.overlap<=c.width*.20+1),JSON.stringify(cardGeometry));
   assert.equal(await page.locator('.four-victory').isVisible(),true);
   assert.equal(await page.locator('.four-die').count(),0);
   await page.screenshot({path:'/tmp/four-screens/battle-'+viewport.width+'.png'});
