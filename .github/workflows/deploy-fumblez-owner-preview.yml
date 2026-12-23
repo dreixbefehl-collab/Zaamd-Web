@@ -47,7 +47,12 @@ jobs:
             curl --fail --silent --show-error --max-time 20 "$origin/battleroyal/$file" -o "/tmp/public-before-$file"
             cmp "/tmp/public-before-$file" "/tmp/fumblez-isolated-staged/$file"
           done
+      - name: Install verified BGM duration reader
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          ffprobe -version
       - name: Recheck immutable candidate and deploy owner-only routes
+        id: owner_deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
@@ -60,9 +65,11 @@ jobs:
           ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/fumblez-owner-deploy-dry-run
           cd ..
           node fumblez-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+          node fumblez-preview-deployment-state.mjs > /tmp/fumblez-before-deployment.json
           cd public-baseline
-          ../node_modules/.bin/wrangler deploy --config wrangler-preview-dry-run.json
+          ../node_modules/.bin/wrangler deploy --config wrangler-preview-dry-run.json --message "owner-preview $CANDIDATE_SHA $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - name: Verify deployed owner gates and unchanged public client
+        id: owner_verify
         run: |
           origin=https://zaamd-friend.zaamd-support.workers.dev
           for attempt in $(seq 1 12); do
@@ -78,6 +85,19 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: Restore exact previous Worker version if this deployment fails verification
+        if: failure() && steps.owner_verify.outcome == 'failure' && steps.owner_deploy.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
+        run: |
+          node fumblez-preview-deployment-state.mjs > /tmp/fumblez-current-deployment.json
+          previous="$(node --input-type=module -e 'import {readFileSync} from "node:fs";import {rollbackTarget} from "./fumblez-preview-deployment-state.mjs";const read=p=>JSON.parse(readFileSync(p,"utf8"));console.log(rollbackTarget(read("/tmp/fumblez-before-deployment.json"),read("/tmp/fumblez-current-deployment.json"),"owner-preview "+process.env.CANDIDATE_SHA+" "+process.env.GITHUB_RUN_ID+"-"+process.env.GITHUB_RUN_ATTEMPT));')"
+          cd public-baseline
+          ../node_modules/.bin/wrangler rollback "$previous" --config wrangler-preview-dry-run.json --message "Restore previous Worker after failed owner-preview verification"
+          cd ..
+          node fumblez-preview-deployment-state.mjs > /tmp/fumblez-restored-deployment.json
+          node -e 'const fs=require("node:fs");const read=p=>JSON.parse(fs.readFileSync(p,"utf8"));if(read("/tmp/fumblez-before-deployment.json").version!==read("/tmp/fumblez-restored-deployment.json").version)process.exit(1)'
       - uses: actions/upload-artifact@v4
         if: success()
         with:
