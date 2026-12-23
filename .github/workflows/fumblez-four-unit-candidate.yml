@@ -23,13 +23,22 @@ jobs:
           import assert from 'node:assert/strict';
           import {readdir,readFile} from 'node:fs/promises';
           import {join} from 'node:path';
-          import {fourPreviewAsset} from './four-preview-gate.mjs';
+          import {fourPreviewAsset,fourPreviewFetch} from './four-preview-gate.mjs';
           const root='/tmp/four-worker-staged';
           const files=await readdir(root+'/fumblez-preview',{recursive:true,withFileTypes:true});
-          let images=0,modules=0;
+          let images=0,modules=0,assetReads=0;
+          const env={FOUR_PREVIEW_ENABLED:'1',BR_ASSETS:{fetch:async req=>{assetReads++;return new Response(await readFile(root+new URL(req.url).pathname));}}};
           for(const e of files.filter(e=>e.isFile())){
             const file=join(e.parentPath??e.path,e.name),path=file.slice(root.length);
             assert.ok(fourPreviewAsset(path),path);
+            const req=new Request('https://preview.example'+path);
+            const before=assetReads;
+            assert.equal((await fourPreviewFetch(req,env,async()=>false)).status,403,path);
+            assert.equal(assetReads,before,path);
+            const allowed=await fourPreviewFetch(req,env,async()=>true);
+            assert.equal(allowed.status,200,path);
+            assert.match(allowed.headers.get('Cache-Control'),/no-store/);
+            assert.deepEqual(Buffer.from(await allowed.arrayBuffer()),await readFile(file),path);
             if(/\/cards\//.test(path))images++;
             if(path.endsWith('.mjs'))modules++;
             if(path.endsWith('.mjs')){
@@ -43,6 +52,13 @@ jobs:
           }
           assert.equal(images,28);assert.equal(modules,20);
           JS
+      - name: Verify combined release-shaped assets and Worker bundle (no deployment)
+        run: |
+          python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
+          python3 fumblez-four-unit/stage.py /tmp/br-live-staged
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+          node rear-line-release-config.test.mjs
+          WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/four-release-dry-run
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - run: fc-match -s :lang=ja | head -n 5
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-four-unit/browser.test-run.mjs
