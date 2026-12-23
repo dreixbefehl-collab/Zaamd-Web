@@ -1,4 +1,4 @@
-import {attackPresentation,showAttackFx,clearAttackFx} from './attack-fx.mjs';
+import {attackPresentation,showAttackFx,clearAttackFx,pauseAttackFx} from './attack-fx.mjs';
 // Isolated DOM bridge. No live routes, persistence, or account mutations.
 import {printedStats} from './view-state.mjs';
 import {cardAssetPath} from './card-catalog.mjs';
