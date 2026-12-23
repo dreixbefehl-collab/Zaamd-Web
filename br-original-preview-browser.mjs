@@ -94,9 +94,31 @@ try{
  await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();assert.equal(await page.locator('#practiceStart').textContent(),'3人戦を練習する');assert.equal(await page.locator('#practiceThree').count(),0);
  await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.waitForFunction(()=>document.querySelectorAll('#ring .fighter').length===3&&[...document.querySelectorAll('#ring .fighter img')].every(i=>i.complete&&i.naturalWidth>0));
  assert.equal(await page.locator('#ring img[alt="ray"]').count(),1);assert.equal(await page.locator('#ring img[alt="jake"]').count(),1);await page.screenshot({path:out+'/06-guide.png'});
- // Test the exact production effect helpers with actual three-seat board card images.
- await page.evaluate(async()=>{const fx=await import('./layout.mjs');const ring=document.querySelector('#ring');const nodes=[...ring.querySelectorAll('.fighter .art>img')];if(nodes.length!==3)throw Error('missing card art');const r=ring.getBoundingClientRect(),a=nodes[0].getBoundingClientRect(),b=nodes[1].getBoundingClientRect();const pos={x:a.left+a.width/2-r.left,y:a.top+a.height/2-r.top,tx:b.left+b.width/2-r.left,ty:b.top+b.height/2-r.top,width:r.width,height:r.height};window.originalFxTest=(style,elapsed)=>{ring.querySelector('.br-test-fx')?.remove();const layer=document.createElement('div');layer.className='br-test-fx';layer.style.cssText='position:absolute;inset:0;z-index:80;pointer-events:none';ring.append(layer);const args={...pos,elapsed};if(style.startsWith('knight-'))fx.appendKnightFx(layer,style,nodes[0],nodes[1],args);else if(style==='king-double')fx.appendKingFx(layer,nodes[0],args);else fx.appendMissileFx(layer,style,args);};});
- for(const [style,elapsed,selector,count] of [['knight-gatling',650,'.br-knight-hole',12],['knight-cross',680,'.br-knight-scar',2],['missile-spread',660,'.br-missile',6],['king-double',450,'.br-king-shot',2]]){await page.evaluate(([style,elapsed])=>window.originalFxTest(style,elapsed),[style,elapsed]);assert.equal(await page.locator('.br-test-fx '+selector).count(),count,style);await page.screenshot({path:out+'/07-'+style+'.png'});}
+ // Use a separate, stable board with the actual production result renderer.
+ await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
+ await page.screenshot({path:out+'/06-guide-ready.png'});
+ await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();
+ await page.evaluate(async()=>{
+  const {createDeckBattleView}=await import('./deck-battle-view.mjs'),{createMatch,publicMatch}=await import('./deck-play.mjs');
+  const cards=await fetch('./cards.json').then(r=>r.json()),index=await fetch('./asset-index.json').then(r=>r.json());
+  const names={'騎':'knight','王':'king','将':'general','士':'soldier'},artNode=(p,t)=>{const img=document.createElement('img');const key=t==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';img.src='./cards/'+index.paths[key];return img;};
+  document.querySelector('#setup').hidden=true;document.querySelector('#game').hidden=false;document.body.classList.add('in-battle');
+  let clock=1000;const view=createDeckBattleView({playerId:'me',clock:()=>clock,artNode,assetVersion:()=>28});
+  window.originalFxTest=(machine,form,count,elapsed)=>{
+   view.reset();const g=createMatch([{id:'me',machine,pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
+   g.battle.players.me.form=form;const p=publicMatch(g,'me');p.turn='me';p.players.me.form=form;
+   const before=structuredClone(p);delete before.window;delete before.events;
+   const faces=Array(count).fill(2);p.events=[{kind:'normal-roll',turn:'me',target:'target',turnFaces:faces,targetFaces:[3],winner:'me'},{kind:'attack-result',id:'me',defender:'target',attack:250,defense:0,damage:250,rebound:0},{kind:'damage',id:'target',amount:250}];
+   p.players.target.hp=Math.max(1,p.players.target.hp-250);
+   p.window={id:123,kind:'result',target:'target',options:{},submitted:{},before,impactMs:2000,normalMs:900,deadline:clock+2000-elapsed};
+   view.render(p,{size:3,wins:6,threePlayerOnly:true});for(const anim of document.getAnimations())anim.pause();
+  };
+ });
+ for(const [machine,form,dice,style,elapsed,selector,count] of [['騎',3,2,'knight-gatling',650,'.br-knight-hole',12],['騎',2,1,'knight-cross',680,'.br-knight-scar',2],['将',1,2,'missile-spread',660,'.br-missile',6],['王',1,3,'king-double',450,'.br-king-shot',2]]){
+  await page.evaluate(([machine,form,dice,elapsed])=>window.originalFxTest(machine,form,dice,elapsed),[machine,form,dice,elapsed]);await page.waitForFunction(()=>[...document.querySelectorAll('#ring .fighter .art>img')].every(i=>i.complete&&i.naturalWidth>0));
+  const layer=page.locator('.br-attack-fx[data-effect="'+style+'"]');assert.equal(await layer.count(),1,style);assert.equal(await layer.locator(selector).count(),count,style);assert.equal(await page.locator('#ring .fighter').count(),3);
+  await page.screenshot({path:out+'/07-'+style+'.png'});
+ }
 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
