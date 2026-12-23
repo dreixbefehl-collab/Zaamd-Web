@@ -133,7 +133,7 @@ const guideEntry=node('dialog'),guideEntryStart=node('button','最初から始�
 guideEntry.id='guide-entry';guideEntryStart.id='guide-entry-start';guideEntryResume.id='guide-entry-resume';guideEntry.append(node('h2','初心者ガイド'),guideEntryNote,guideEntryStart,guideEntryResume,guideEntryClose);document.querySelector('main').append(guideEntry);
 const hasGuidedRun=()=>streak.state().active&&streak.guide().guided;
 const canResumeGuide=()=>streakReady&&(hasGuidedRun()||!!continuation&&!streak.state().active);
-guideButton.onclick=()=>{if(starting)return;guideEntryResume.disabled=!canResumeGuide();guideEntryNote.textContent=hasGuidedRun()?streak.stage()+'面の続きから始められる。':continuation?'2面の続きから始められる。':'保存されたガイド戦はない。';guideEntry.showModal();};
+guideButton.onclick=()=>{if(starting)return;if(!canResumeGuide()){void guideEntryStart.onclick();return;}guideEntryResume.disabled=false;guideEntryNote.textContent=hasGuidedRun()?streak.stage()+'面の続きから始められる。':'2面の続きから始められる。';guideEntry.showModal();};
 guideEntryClose.onclick=()=>guideEntry.close();
 guideEntryStart.onclick=async()=>{if(starting)return;if(hasGuidedRun()){if(!confirm('ガイド戦を最初から始める？ 現在のガイド戦は終了する。最高記録は残る。'))return;starting=true;try{await streak.end();}catch{$('error').textContent='連勝の終了を確認できなかった。';return;}finally{starting=false;}}guideEntry.close();continuation=null;continueGuide.hidden=true;mode='guide';guideSeen=new Set();guideEnabled=true;guideTeam=Array.from({length:4},()=>({}));guideStep=0;paintGuideTeam();guideDialog.showModal();};
 guideEntryResume.onclick=()=>{if(starting||!canResumeGuide())return;guideEntry.close();if(hasGuidedRun()){mode='streak';runBattle();}else continueGuide.click();};
