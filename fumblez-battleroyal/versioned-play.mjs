@@ -11,6 +11,6 @@ export function createMatch(entries,cards,now,rng=Math.random,options={}){
 }
 export function advanceMatch(g,...args){return engine(g).advanceMatch(g,...args);}
 export function choose(g,...args){return engine(g).choose(g,...args);}
-export function publicMatch(g,...args){return {...engine(g).publicMatch(g,...args),rulesVersion:isDeckMatch(g)?2:1};}
+export function publicMatch(g,...args){return {...engine(g).publicMatch(g,...args),rulesVersion:isDeckMatch(g)?2:1,...(isDeckMatch(g)&&g.unifiedCombat===true?{unifiedCombat:true}:{})};}
 export const createCpuRun=legacy.createCpuRun,nextCpuRun=legacy.nextCpuRun;
 export function cpuEntries(size,player,cards,rng=Math.random){return (Array.isArray(player.deck)?deck:legacy).cpuEntries(size,player,cards,rng);}
