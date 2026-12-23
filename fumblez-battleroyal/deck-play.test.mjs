@@ -102,7 +102,7 @@ test('additional dice replay is ordered and never overwrites ordinary dice',()=>
  const events=[{kind:'normal-roll',turn:'a',target:'b',rawTurn:[2,3],rawTarget:[2],turnFaces:[2,3],targetFaces:[2],winner:'a'},{kind:'extra-roll',id:'a',raw:[6,6,2],faces:[1,1,2],remaining:1},{kind:'pilot-conversion',id:'a',owner:'a',pilot:'arkin',indices:[0,1],from:6,to:1},{kind:'extra-roll',id:'a',raw:[6],faces:[6],remaining:0},{kind:'extra-miss',id:'a',defender:'b',noCounterattack:true}];
  const normalMs=api.normalPresentationMs(events),impactMs=1500,w={deadline:normalMs+impactMs,normalMs,impactMs,effectSequence:2,pilotEffectMs:api.PILOT_EFFECT_MS,pilotShowcase:true};
  const at=(n,offset=0)=>api.dicePresentation(events,w,api.RAW_DICE_MS+n*api.PILOT_EFFECT_MS+offset,'normal');
- assert.deepEqual(at(0).roll.turnFaces,[6,6,2]);assert.deepEqual(at(0).roll.targetFaces,[]);
+ assert.deepEqual(at(0).roll.turnFaces,[6,6,2]);assert.deepEqual(at(0).roll.targetFaces,[]);assert.equal(at(0).extraRolling,true);assert.equal(at(0,239).extraRolling,true);assert.equal(at(0,240).extraRolling,false);assert.notEqual(at(0).key,at(0,240).key);assert.equal(at(2).extraRolling,true);
  assert.deepEqual(at(1,1500).roll.turnFaces,[1,1,2]);
  assert.deepEqual(at(2).roll.turnFaces,[6]);assert.equal(at(3).extraMarker.kind,'extra-miss');
  assert.deepEqual(at(4).roll.turnFaces,[2,3]);assert.deepEqual(at(4).roll.targetFaces,[2]);assert.equal(at(4).extra,null);
