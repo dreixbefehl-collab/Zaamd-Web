@@ -29,13 +29,14 @@ try{
   // Playwright's virtual clock advances the unmodified candidate's real
   // reading-time holds. This tests resume without rushing real players.
   await page.clock.install();
-  const finishBattle=async()=>{
-   for(let i=0;i<80;i++){
-    if(await page.locator('.four-status').textContent().then(s=>/WIN|DRAW/.test(s??'')))return;
-    await page.clock.runFor(30000);
+  const advanceUntil=async(predicate,label,arg)=>{
+   for(let i=0;i<240;i++){
+    if(await page.evaluate(predicate,arg))return;
+    await page.clock.runFor(10000);
    }
-   throw Error('battle did not finish after simulated time');
+   throw Error('simulated time exceeded: '+label);
   };
+  const finishBattle=()=>advanceUntil(()=>/WIN|DRAW/.test(document.querySelector('.four-status')?.textContent??''),'finish battle');
 
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
@@ -101,12 +102,12 @@ try{
   await page.locator('#open-guide').tap();
   assert.equal(await page.locator('#battle-guide h2').textContent(),'パイロットと機体を組み合わせよう！');
   for(let i=0;i<6;i++)await page.locator('#battle-guide > button').first().tap();
-  await page.waitForFunction(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='交戦');
+  await advanceUntil(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='交戦','first battle lesson');
   if(viewport.width===384){
    const lessons=['交戦'];
    for(let i=0;i<8;i++){
     await page.locator('#battle-guide > button').first().tap();
-    await page.waitForFunction(previous=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent!==previous,lessons.at(-1));
+    await advanceUntil(previous=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent!==previous,'next guide lesson',lessons.at(-1));
     lessons.push(await page.locator('#battle-guide h2').textContent());
     if(lessons.at(-1)==='編成を強くしよう！')break;
    }
@@ -117,7 +118,7 @@ try{
    await marks('#battle-guide',false);
    await page.locator('#battle-guide > button').last().tap();
   }
-  await page.waitForFunction(()=>!document.getElementById('editor').hidden);
+  await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
   const se=page.locator('#seToggle');assert.equal(await se.getAttribute('aria-pressed'),'true');await se.tap();assert.equal(await se.getAttribute('aria-pressed'),'false');assert.equal(await page.evaluate(()=>localStorage.getItem('fumblez.se')),'off');await se.tap();
   await bgm.tap();assert.equal(await bgm.getAttribute('aria-pressed'),'false');
