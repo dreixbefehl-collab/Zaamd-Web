@@ -81,7 +81,7 @@ try{
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  assert.equal(await page.locator('#defenseCount').isVisible(),true);assert.equal(await page.locator('#join').isVisible(),false);
  assert.equal(await page.locator('#inmaTest').count(),1);assert.equal(await page.locator('#inmaTest').isEnabled(),true);assert.match(await page.locator('#start').textContent(),/再開/);
- await page.screenshot({path:out+'/01-setup.png'});await page.locator('#inmaTest').click();
+ await page.screenshot({path:out+'/01-setup.png'});await page.locator('#inmaTest').scrollIntoViewIfNeeded();await page.screenshot({path:out+'/01-inma-test-button.png'});await page.locator('#inmaTest').click();
  await page.locator('.br-inma-dialogue').waitFor({timeout:15000});
  assert.equal(await page.locator('.br-inma-next').isVisible(),false);
  await page.locator('.br-inma-next').waitFor();assert.match(await page.locator('.br-inma-copy p').textContent(),/ここまでこれたか。凄いな。だがここからは一筋縄では行かん。/);
