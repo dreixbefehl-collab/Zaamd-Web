@@ -18,6 +18,25 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
  if(actor?.guest!==true||!valid(actor.id))return fail(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0)throw Error('server_context_required');
  const key=guestGuideKey(actor.id),run=await tx.get(key);
+ if(input?.mode==='replay-start'&&keys(input,'mode,team')){
+  if(!run?.completed||!tokenOk(run.token))return fail(409,'guide_incomplete');
+  const receipt=await tx.get(guestGuideReceiptKey(run.token));if(!receipt||receipt.owner!==null||receipt.guestId!==actor.id)return fail(409,'guest_guide_unavailable');
+  if(run.replay&&!run.replay.completed)return fail(409,'guide_active');
+  try{createTeam(input.team,'white');if(input.team.some(s=>pilotCatalog[s.pilot].chipPrice))return fail(403,'pilot_locked');}catch{return fail(400,'invalid_team');}
+  const token=newToken();if(!tokenOk(token)||token===run.token||digest(token)===run.replay?.hash)throw Error('invalid_token');
+  const result=guideResult(input.team);run.continuation=null;run.replay={hash:digest(token),team:structuredClone(input.team),readyAt:now+result.minMs,winner:result.winner,completed:false};receipt.continuationEnded=true;await tx.put(guestGuideReceiptKey(run.token),receipt);await tx.put(key,run);return ok({token,replay:true});
+ }
+ if(run?.replay&&tokenOk(input?.token)&&run.replay.hash===digest(input.token)){
+  const replay=run.replay,rk=guestGuideReceiptKey(run.token),receipt=await tx.get(rk);
+  if(!receipt||receipt.owner!==null||receipt.guestId!==actor.id)return fail(409,'guest_guide_unavailable');
+  if(input.mode==='cancel'&&keys(input,'mode,token')){if(!replay.completed){delete run.replay;await tx.put(key,run);}return ok({cancelled:!replay.completed});}
+  if(input.mode==='farewell'&&keys(input,'mode,page,token')){const result=acknowledgeFourFarewell(replay,input.page,now);if(result.status===200&&!replay.completed)await tx.put(key,run);return result;}
+  if(input.mode!=='finish'||!keys(input,'mode,token'))return fail(400,'invalid_input');
+  if(replay.completed)return ok({pending:0,token:run.token,replayed:true});
+  if(now<replay.readyAt)return fail(409,'guide_incomplete');
+  if((replay.farewellNext??0)!==fourFarewellCount(replay.winner))return fail(409,'guide_farewell_incomplete');
+  replay.completed=true;run.team=replay.team;receipt.continuationEnded=false;await tx.put(rk,receipt);await tx.put(key,run);return ok({pending:0,token:run.token,replayed:false});
+ }
  if(typeof input?.mode==='string'&&input.mode.startsWith('streak-')){
   if(!run?.completed||!tokenOk(run.token))return fail(409,'guide_incomplete');
   const rk=guestGuideReceiptKey(run.token),receipt=await tx.get(rk);
@@ -56,7 +75,7 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
    const saved=await tx.get(guestGuideReceiptKey(run.token));
    if(saved?.guestId===actor.id&&saved.owner===null)receipt={pending:GUIDE_COMPLETION_CHIPS,token:run.token};
   }
-  return ok({guest:true,completed:run?.completed===true,receipt});
+  return ok({guest:true,completed:run?.completed===true,receipt,...(run?.replay&&!run.replay.completed?{replayActive:true}:{})});
  }
  if(input?.mode==='start'&&keys(input,'mode,team')){
   if(run)return fail(409,run.completed?'guide_completed':'guide_active');
