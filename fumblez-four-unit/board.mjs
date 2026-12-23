@@ -84,7 +84,7 @@ export function mountBoard(root,index,assetBase){
    const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1;
    const count=state.normalCounts?.[id]??(!state.dice?.additional?state.dice?.faces?.[i]?.length:0);
    const unit=state.units[id];
-   const value=state.lastAttack?.from===id?state.lastAttack.attack:unit&&count?printedStats(unit).attack[count-1]:null;
+   const value=state.lastAttack&&state.lastAttack.from===id?state.lastAttack.attack:unit&&count?printedStats(unit).attack[count-1]:null;
    powerCells[side].textContent=value??'—';
   }
   dice.dataset.hit=String(hit);
