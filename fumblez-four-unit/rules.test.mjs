@@ -390,3 +390,21 @@ test('registration receives both independent completed guide rewards in one tran
  const input={agreed:true,name:'BothTest',password:'test-pass-123',guestGuideToken:fourToken,guestBrGuideToken:brToken};
  const created=await accountRequest(storage,'register',input,ready,null,{guestGuideRewards:true});assert.equal(created.status,200);assert.equal(created.body.guestGuideReward.awarded,15);assert.equal(created.body.guestBrGuideReward.awarded,15);assert.equal(created.body.player.chips,30);assert.equal(db.get('players-v2')[0].brGuideCompletionV1,true);
 });
+
+import {GUIDE_RECEIPT_KEYS,readGuideTokens,saveGuideToken,consumeGuideTokens} from './guide-registration-client.mjs';
+import {accountPage,accountPageWithGuideRewards} from '../player-page.mjs';
+test('registration bridge carries both guide receipts without altering the default PLAYER page',()=>{
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)},a='a'.repeat(64),b='b'.repeat(64);
+ assert.equal(saveGuideToken(storage,GUIDE_RECEIPT_KEYS.guestGuideToken,{pending:0,token:a}),false);
+ assert.equal(saveGuideToken(storage,GUIDE_RECEIPT_KEYS.guestGuideToken,{pending:15,token:a}),true);
+ assert.equal(saveGuideToken(storage,GUIDE_RECEIPT_KEYS.guestBrGuideToken,{pending:15,token:b}),true);
+ const sent=readGuideTokens(storage,GUIDE_RECEIPT_KEYS);
+ assert.deepEqual(sent,{guestGuideToken:a,guestBrGuideToken:b});
+ assert.equal(consumeGuideTokens(storage,GUIDE_RECEIPT_KEYS,sent,{}),0);
+ assert.deepEqual(readGuideTokens(storage,GUIDE_RECEIPT_KEYS),sent);
+ assert.equal(consumeGuideTokens(storage,GUIDE_RECEIPT_KEYS,sent,{guestGuideReward:{awarded:15},guestBrGuideReward:{awarded:15}}),30);
+ assert.deepEqual(readGuideTokens(storage,GUIDE_RECEIPT_KEYS),{});
+ assert.ok(!accountPage.includes('id="guestGuidePreview"'));
+ const html=accountPageWithGuideRewards(true);assert.ok(html.includes('id="guestGuidePreview"'));assert.ok(html.includes('...guideTokens'));
+ for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(script);
+});

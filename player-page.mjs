@@ -2,6 +2,7 @@ import {PROFILE_QUOTES,ICON_PRICE,CPU_WIN_CHIPS} from './player-account.mjs';
 import {MISSION_WIN_CHIPS,GAMER_UNITS} from './mission-reward-config.mjs';
 import {TRANSFER_MISSIONS,readGuestTransfer,finishGuestTransfer,guestTransferAmounts} from './player-guest-transfer.mjs';
 import {createLevelProgress,levelEvidenceKey} from './level-progress.mjs';
+import {GUIDE_RECEIPT_KEYS,readGuideTokens,consumeGuideTokens} from './fumblez-four-unit/guide-registration-client.mjs';
 // PLAYER account UI.
 export const accountPage = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PLAYER | Z_Armed</title>
@@ -56,4 +57,18 @@ task(async()=>{try{const r=await api('profile');completeTransfer(r);render(r.pla
 // Use the existing REAR LINE shop rather than a second purchase implementation.
 export function accountPageWithBackground(enabled=false){
  return enabled?accountPage.replace('</form><p class="note">ONLINEの勝利でチップを集め、','</form><a id="profileBackgroundShop" href="/rear-line#background-shop" style="display:block;text-align:center;border:1px solid #9c8858;border-radius:5px;margin:12px 0;padding:10px">プロフィール背景の交換・変更</a><p class="note">ONLINEの勝利でチップを集め、'):accountPage;
+}
+
+// Opt-in only; the pinned public PLAYER page stays unchanged by default.
+export function accountPageWithGuideRewards(background=false){
+ let html=accountPageWithBackground(background);
+ const add=(before,after)=>{if(!html.includes(before))throw Error('guide_registration_anchor');html=html.replace(before,after)};
+ add('<label for="name">', '<p id="guestGuidePreview" hidden style="color:#f5dc97">Fumblezガイド報酬：<strong id="guestGuideAmount"></strong> CHIP（登録時に獲得）</p><label for="name">');
+ add('<div id="guestTransferResult"', '<p id="guestGuideResult" role="status" hidden style="color:#f5dc97;font-weight:bold"></p><div id="guestTransferResult"');
+ add('function guestProgress(){', 'const guideKeys='+JSON.stringify(GUIDE_RECEIPT_KEYS)+',readGuideTokens=('+readGuideTokens.toString()+'),consumeGuideTokens=('+consumeGuideTokens.toString()+');function guestGuideTokens(){try{return readGuideTokens(localStorage,guideKeys)}catch{return {}}}function showGuidePreview(){const n=Object.keys(guestGuideTokens()).length*15;$(\'guestGuidePreview\').hidden=!n;$(\'guestGuideAmount\').textContent=n;}function guestProgress(){');
+ add("function showTransferPreview(){", "function showTransferPreview(){showGuidePreview();$('guestGuideResult').hidden=true;");
+ add("const progress=$('skipGuestTransfer').checked?null:guestProgress();const r=await api('register',", "const progress=$('skipGuestTransfer').checked?null:guestProgress(),guideTokens=guestGuideTokens();const r=await api('register',");
+ add("...(progress?{guestProgress:progress}:{})});completeTransfer(r,true);", "...(progress?{guestProgress:progress}:{}),...guideTokens});completeTransfer(r,true);");
+ add("render(r.player);showChipGuide(r,true);status('登録しました。')", "render(r.player);showChipGuide(r,true);let guideAward=0;try{guideAward=consumeGuideTokens(localStorage,guideKeys,guideTokens,r)}catch{}if(guideAward){$('guestGuideResult').hidden=false;$('guestGuideResult').textContent='ガイド報酬 ＋'+guideAward+' CHIP 獲得！';}status('登録しました。')");
+ return html;
 }
