@@ -754,3 +754,9 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 
 /* Transform must cover every fighter, including the raised glowing Master Bull source. */
 #game #ring>.form-showcase:not(.stance-showcase){z-index:16}
+
+/* Reserve the lift's visual space inside the legacy two-seat art cell on short
+   landscape screens; do not crop the activated card or alter its animation. */
+@media(orientation:landscape) and (max-height:560px){
+ #game[data-phase="transform"] #ring[data-size="2"] .fighter .art>img.pilot-activated{width:calc((100% - 2px)*.41);max-width:calc((100% - 2px)*.41);height:82%;max-height:82%;flex-shrink:0}
+}
