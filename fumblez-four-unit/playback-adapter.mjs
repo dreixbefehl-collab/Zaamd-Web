@@ -26,5 +26,5 @@ export function playbackMatch(start,duels,end){
 }
 export function* candidateFrames(start,duels,end,options={}){
  yield* openingFrames(options);
- yield* frames(playbackMatch(start,duels,end),options);
+ yield* frames(playbackMatch(start,duels,end),{...options,hitCheckTiming:true});
 }
