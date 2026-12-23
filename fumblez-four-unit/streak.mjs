@@ -3,7 +3,7 @@ import {createTeam} from './combat.mjs';
 export const STREAK_KEY='zaamd-web.four-unit.candidate.streak.v2';
 const copy=team=>structuredClone(team);
 const integer=(x,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=0&&x<=max;
-export const CHECKPOINT_VERSION=4;
+export const CHECKPOINT_VERSION=5;
 export function seededMatchRandom(seed){
  let n=seed>>>0;
  return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
@@ -18,7 +18,7 @@ export function createLocalStreak(storage){
    createTeam(s.team,'white');team=copy(s.team);current=s.current;guided=s.guided===true;guidance=guided&&s.guidance!==false;lessons=guided&&Array.isArray(s.lessons)?s.lessons.filter(x=>typeof x==='string').slice(0,100):[];
    const p=s.pending;
    if(p&&p.version===CHECKPOINT_VERSION&&integer(p.id)&&p.id>0&&p.id===serial&&integer(p.seed,4294967295)&&integer(p.cursor,1000000)&&typeof p.reduced==='boolean')pending=copy(p);
-   else if(p&&[2,3].includes(p.version)&&integer(p.id)&&p.id===serial&&integer(p.seed,4294967295)&&typeof p.reduced==='boolean'){pending={...copy(p),version:CHECKPOINT_VERSION,cursor:0};}else if(p){team=null;current=0;}
+   else if(p&&[2,3,4].includes(p.version)&&integer(p.id)&&p.id===serial&&integer(p.seed,4294967295)&&typeof p.reduced==='boolean'){pending={...copy(p),version:CHECKPOINT_VERSION,cursor:0};}else if(p){team=null;current=0;}
   }
  }catch{team=null;current=0;pending=null;}
  const save=()=>{try{if(!storage)return false;storage.setItem(STREAK_KEY,JSON.stringify({best,bestTeam,current,team,pending,serial,guided,lessons,guidance}));return true;}catch{return false;}};
