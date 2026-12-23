@@ -61,7 +61,7 @@ export function mountBoard(root,index,assetBase){
  }
  const status=element('div','four-status',root);status.setAttribute('aria-live','polite');const phaseLabel=element('strong','four-phase-label',status),phaseDetail=element('small','four-phase-detail',status);
  const power=element('div','power-readout',root),powerCells={};
- for(const side of ['black','white']){const box=element('div','power-side '+side,power),label=element('span','power-label',box),value=element('strong','power-number',box);label.textContent='攻撃値';value.textContent='—';powerCells[side]=value;}
+ for(const side of ['black','white']){const box=element('div','power-side '+side,power),label=element('span','power-label',box),value=element('strong','power-number',box);label.textContent='基礎攻撃値';value.textContent='—';powerCells[side]=value;}
  const dice=element('div','four-dice',root),groups={},calls={};
  const callouts=element('div','dice-callouts',root);for(const side of ['black','white']){const call=element('div','dice-callout',callouts);call.dataset.side=side;call.hidden=true;calls[side]=call;}
  const announcement=element('div','battle-announcement',root);announcement.hidden=true;
@@ -123,7 +123,7 @@ export function mountBoard(root,index,assetBase){
   const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':state.phase==='hit-intro'?state.label:'';announcement.dataset.kind=state.phase;
   if(title&&announcement.textContent!==title){announcement.textContent=title;announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');}
   announcement.hidden=!title;if(!title)announcement.textContent='';
-  const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss'].includes(state.phase);
+  const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss','pilot-lead'].includes(state.phase);
   const rolling=hit&&state.phase==='roll'&&state.dice.active!=null;
   const banner=root.querySelector('.four-hit-banner');
   if(state.phase==='hit-intro'){banner?.remove();}
@@ -134,7 +134,7 @@ export function mountBoard(root,index,assetBase){
    const count=state.normalCounts?.[id]??(!state.dice?.additional?state.dice?.faces?.[i]?.length:0);
    const unit=state.units[id];
    const value=state.lastAttack&&state.lastAttack.from===id?state.lastAttack.attack:unit&&count?printedStats(unit).attack[count-1]:null;
-   powerCells[side].textContent=value??'—';
+   powerCells[side].textContent=value??'—';powerCells[side].previousElementSibling.textContent=state.lastAttack?.from===id&&id?'攻撃値':'基礎攻撃値';
   }
   dice.dataset.hit=String(hit);dice.dataset.rolling=String(state.phase==='roll'&&state.dice?.active!=null);
   for(const side of ['black','white']){
