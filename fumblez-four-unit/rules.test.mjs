@@ -493,16 +493,16 @@ test('four-unit ordinary and guided stages settle authoritative battles once and
 
 test('remote streak adapter uses server seed, restores guidance and never invents rewards',async()=>{
  const team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}],m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
- let run=null,best=0;const calls=[];
- const api={async streakRequest(mode,fields={}){calls.push({mode,...fields});if(mode==='ranking')return {own:best?{streak:best}:null};
+ let run=null,best=0,rankingOffline=false;const calls=[];
+ const api={async streakRequest(mode,fields={}){calls.push({mode,...fields});if(mode==='ranking'){if(rankingOffline)throw Error('offline');return {own:best?{streak:best}:null};}
   if(mode==='start')run={team,guided:true,wins:0,stage:2,match:{id:'server-match-0001',seed:123,receipt:null}};
-  if(mode==='finish'){run.wins=best=1;run.match.receipt={winner:'white',won:true,chips:5};}
+  if(mode==='finish'){run.wins=best=1;run.match.receipt={winner:'white',won:true,chips:5};rankingOffline=true;throw Error('response_lost');}
   if(mode==='next')run={...run,stage:3,match:{id:'server-match-0002',seed:456,receipt:null}};
   if(mode==='end')run=null;return {run:structuredClone(run)};}};
  let s=createFourRemoteStreak(api,storage);await s.load();await s.start(team,{fromGuide:true,guideId:'first-guide-id',seen:['attack']});
  assert.equal(s.stage(),2);assert.equal(s.state().current,0);assert.equal(s.resume().seed,123);assert.equal(s.checkpoint(s.resume().id,12),true);
  s=createFourRemoteStreak(api,storage);await s.load();assert.equal(s.resume().cursor,12);assert.deepEqual(s.guide().seen,['attack']);
- const r=await s.finish(s.resume().id,'white');assert.equal(r.chips,5);assert.equal(s.state().best,1);
+ const r=await s.finish(s.resume().id,'white');assert.equal(r.chips,5);assert.equal(s.state().best,1);assert.ok(calls.some((c,i)=>c.mode==='finish'&&calls[i+1]?.mode==='read'));
  const next=await s.next();assert.equal(next.seed,456);assert.equal(next.cursor,0);assert.deepEqual(s.guide().seen,['attack']);
  await s.end();assert.equal(s.state().active,false);
  assert.deepEqual(calls.find(c=>c.mode==='start'),{mode:'start',guideId:'first-guide-id'});
