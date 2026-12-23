@@ -36,7 +36,7 @@ try{
    }
    throw Error('simulated time exceeded: '+label);
   };
-  const finishBattle=()=>advanceUntil(()=>/WIN|DRAW/.test(document.querySelector('.four-status')?.textContent??''),'finish battle');
+  const finishBattle=()=>advanceUntil(()=>/WIN|DRAW/.test(document.querySelector('.four-status')?.textContent??'')&&document.querySelector('#back')?.textContent==='終了'&&(document.querySelector('#pause')?.hidden||document.querySelector('#pause')?.textContent==='続ける'),'finish battle');
 
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
