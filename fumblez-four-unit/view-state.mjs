@@ -10,11 +10,11 @@ export function applyView(state,frame){
  if(frame.kind==='dice')return {...state,phase:'roll',label:'',detail:'',dice:frame,highlight:null,effect:null,normalCounts:frame.additional?state.normalCounts:Object.fromEntries(frame.units.map((id,i)=>[id,frame.faces[i]?.length??0]))};
  if(frame.kind==='finish')return {...state,phase:'finish',highlight:null,duel:null,effect:null,lastAttack:null,dice:null,revealed:null,winner:frame.winner,unresolved:frame.unresolved};
  const e=frame.event;if(!e)return state;
- if(frame.kind==='impact')return {...state,phase:'impact',label:'被弾！',detail:'',highlight:e.to};
+ if(frame.kind==='impact')return {...state,phase:'impact',label:'',detail:'',highlight:e.to};
  const name=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'YOU':'CPU')+'・'+machineCatalog[u.machine].name:'';};
  const source=e.source??e.card,pilot=pilotCatalog[state.units[source]?.pilot]?.name??'パイロット';
- const labels={duel:name(e.attacker)+' VS '+name(e.defender),form:e.reason==='transformation_lost'?'変形能力喪失・壱式へ':'変形',judge:e.winner===null?'あいこ！ 振り直し':'',miss:(machineCatalog[state.units[e.unit]?.machine]?.name??'機体')+'、攻撃失敗！',attack:name(e.from)+' 攻撃 '+e.attack+' − DF '+e.df+' ＝ '+(e.attack-e.df),damage:name(e.to)+' '+e.amount+' ダメージ',heal:name(e.unit)+' HP ＋'+e.amount,destroy:name(e.unit)+' 撃破',counter:'INMA 蓄積 '+e.count,conversion:pilot+'：'+e.from+' → '+e.to,ability:pilot+'：攻撃値 ＋'+e.amount,'hit-result':e.success?'命中判定 成功！':e.defeated?'撃破により攻撃終了':'命中判定 失敗！',reroll:'振り直し'};
- const next={...state,revealed:null,phase:e.type,effect:e,detail:e.type==='attack'?'攻撃値 '+e.attack+' − DF '+e.df:e.type==='conversion'?name(e.unit)+' の出目を変更':e.type==='ability'?name(e.unit)+' の攻撃値に加算':e.type==='damage'&&source?pilot+' の能力':e.type==='heal'?pilot+' の能力':'',label:labels[e.type]??state.label,highlight:source??e.unit??e.to??null};
+ const labels={duel:name(e.attacker)+' VS '+name(e.defender),form:e.reason==='transformation_lost'?'変形能力喪失・壱式へ':'変形',judge:e.winner===null?'あいこ！ 振り直し':'',miss:'',attack:e.attack+' − DF '+e.df+' ＝ '+(e.attack-e.df),damage:'',heal:'',destroy:'',counter:'',conversion:'',ability:'','hit-result':'',reroll:''};
+ const next={...state,revealed:null,phase:e.type,effect:e,detail:'',label:labels[e.type]??state.label,highlight:source??e.unit??e.to??null};
  const update=(id,changes)=>{if(state.units[id])next.units={...state.units,[id]:{...state.units[id],...changes}};};
  switch(e.type){
  case 'duel':return {...next,duel:[e.attacker,e.defender],duelWinner:null,dice:null,lastAttack:null,normalCounts:{}};
