@@ -203,6 +203,18 @@ try{
   const knight=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');return [[2,1],[3,2]].map(([form,diceCount])=>{const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount,attack:400,df:100},{machine:'knight',form});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx');const marks=[...layer.querySelectorAll('.br-knight-scar,.br-knight-hole')];for(const n of marks){const a=n.getAnimations()[0];a.pause();a.currentTime=800;}const result={style:v.style,duration:v.duration,contact:v.contact,marks:marks.length,retained:marks.every(n=>getComputedStyle(n).opacity==='1'),shots:layer.querySelectorAll('.br-knight-lightshot').length,cuts:layer.querySelectorAll('.br-knight-cut').length};clearAttackFx(board);return {...result,clean:!board.querySelector('.br-knight-marks')&&!board.getAnimations({subtree:true}).some(a=>a.id==='br-knight-fx')};});});
   assert.deepEqual(knight,[{style:'knight-cross',duration:900,contact:410,marks:2,retained:true,shots:0,cuts:2,clean:true},{style:'knight-gatling',duration:1050,contact:645,marks:12,retained:true,shots:12,cuts:0,clean:true}]);
 
+  const recoil=await page.evaluate(async()=>{
+   const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');
+   const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit'),machine=source.querySelector('.four-machine');
+   showAttackFx(board,attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine:'knight',form:3}),source,target);
+   const animation=machine.getAnimations().find(a=>a.id==='br-knight-fx');animation.pause();
+   const position=ms=>{animation.currentTime=ms;const m=new DOMMatrix(getComputedStyle(machine).transform);return Math.hypot(m.m41,m.m42);};
+   const pulses=Array.from({length:12},(_,i)=>position(i*45+8)),rests=Array.from({length:12},(_,i)=>position(i*45+44));
+   const duration=animation.effect.getTiming().duration;clearAttackFx(board);
+   return {pulses,rests,duration,clean:!machine.getAnimations().some(a=>a.id==='br-knight-fx')};
+  });
+  assert.ok(recoil.pulses.every(n=>n>1.5&&n<2.1)&&recoil.rests.every(n=>n<.1)&&recoil.duration===540&&recoil.clean,JSON.stringify(recoil));
+
   const pauseFx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation,pauseAttackFx}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');showAttackFx(board,attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine:'soldier',form:1}),source,target);const a=board.querySelector('.br-missile').getAnimations()[0];await a.ready;pauseAttackFx(board,true);await a.ready;const t=a.currentTime;await new Promise(r=>setTimeout(r,70));const stopped=a.playState==='paused'&&a.currentTime===t;pauseAttackFx(board,false);await a.ready;const running=a.playState==='running';clearAttackFx(board);return {stopped,running};});
   assert.deepEqual(pauseFx,{stopped:true,running:true});
 
