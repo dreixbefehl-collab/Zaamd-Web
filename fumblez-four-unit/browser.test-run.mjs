@@ -147,13 +147,19 @@ try{
   assert.equal(await page.locator('#board .victory-banner > b').textContent(),winner==='DRAW'?'未決着':'VICTORY');
   const expectedEnding=winner==='YOU'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nだがこの世界のどこかにまだ見ぬ強敵が待ち構えている。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='CPU'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
   assert.equal(await page.locator('#battle-guide h2').textContent(),expectedEnding[0]);
-  assert.equal(await page.locator('#battle-guide p').textContent(),expectedEnding[1]);
+  const endingPages=expectedEnding[1].split('\n');
+  assert.equal(await page.locator('#battle-guide p').textContent(),endingPages[0]);
+  assert.equal(await page.locator('#back').isDisabled(),false);
   const holds=await page.evaluate(()=>window.__guideFinishFrames);const first=holds.find(f=>!f.dialog),last=holds.find(f=>f.dialog);assert.ok(first&&last&&last.at-first.at>=1900,JSON.stringify(holds));
   await page.screenshot({path:'/tmp/four-screens/guide-ending-'+viewport.width+'.png'});
   for(const lesson of ['duel','judge','extra','attack'])assert.ok(lessons.includes(lesson),JSON.stringify(lessons));
   assert.equal(new Set(lessons).size,lessons.length);
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
-  await page.locator('#battle-guide > button').first().tap();
+  for(const [i,copy] of endingPages.entries()){
+   assert.equal(await page.locator('#battle-guide p').textContent(),copy);
+   assert.equal(await page.locator('#battle-guide > button').first().textContent(),i===endingPages.length-1?'読み終えた':'つづける');
+   await page.locator('#battle-guide > button').first().tap();
+  }
   await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
   await marks('#marks',false);
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
