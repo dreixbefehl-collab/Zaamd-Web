@@ -16,13 +16,13 @@ const attackStyles={
  '騎:1':['lunge','beam-blue-thin','beam-blue-heavy'],
  '騎:2':['slash','beam-blue-thin','lunge'],
  '騎:3':['lunge','scatter','beam-blue-thin'],
- '官':['lunge','beam-white-thin','ram'],
- '博':['lunge','beam-green-thin','beam-green-heavy'],
- '将':['lunge','slash','scatter'],
+ '官':['lunge','missile-arc','ram'],
+ '博':['lunge','missile-flank','beam-green-heavy'],
+ '将':['lunge','missile-straight','scatter'],
  '王':['lunge','ram','scatter'],
  '士':['lunge','ram','bullet'],
- '帝':['slash','scatter','beam-red-heavy'],
- '衛':['lunge','bullet','beam-black-heavy'],
+ '帝':['slash','missile-heavy','beam-red-heavy'],
+ '衛':['lunge','missile-vertical','beam-black-heavy'],
  '軍':['lunge','slash','bullet']
 };
 export function attackStyle(machine,form,count){
@@ -38,7 +38,33 @@ export function attackVisual(events,before){
  return {style,source:hit.id,target:hit.defender,count:faces.length,heavy:style.endsWith('-heavy')};
 }
 
-export function attackContactMs(visual){if(!visual)return 0;const style=visual.style;return visual.heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;}
+export function attackContactMs(visual){if(!visual)return 0;const style=visual.style;return style.startsWith('missile-')?MISSILE_FLIGHT+5*MISSILE_INTERVAL:visual.heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;}
 
 // Remaining HP ratio determines the persistent health colour.
 export function hpTone(hp,maxHp){const ratio=hp/Math.max(1,maxHp);return ratio<=.25?'critical':ratio<=.5?'low':ratio<1?'damaged':'full';}
+
+export const MISSILE_COUNT=6,MISSILE_INTERVAL=75,MISSILE_FLIGHT=650,MISSILE_DURATION=1250;
+export function missileFlight(style,x,y,tx,ty,i,width,height){
+ const clamp=(v,max)=>Math.max(8,Math.min(max-8,v)),dx=tx-x,dy=ty-y,spread=(i-2.5)*3,side=i%2===0?-1:1;
+ const P=(a,b)=>[clamp(a,width),clamp(b,height)];
+ const start=[x,y],end=P(tx+spread,ty);
+ const top=Math.max(10,Math.min(y,ty)-Math.min(70,height*.19));
+ if(style==='missile-vertical')return [start,P(x+spread,y-18),P(x+spread,top),P(tx+spread,top),end];
+ if(style==='missile-flank')return [start,P(x+side*width*.2,y+dy*.12),P((x+tx)/2+side*width*.26,(y+ty)/2),P(tx+side*width*.13,ty+dy*.12),end];
+ if(style==='missile-arc')return [start,P(x+dx*.25,y-30),P(x+dx*.62,top),P(tx+spread,ty-20),end];
+ if(style==='missile-heavy')return [start,P(x+dx*.12,y+dy*.12),P(x+dx*.46,y+dy*.35-40),P(tx+spread,top),end];
+ return [start,end];
+}
+// Stylized game-only projectiles; six visual impacts, one authoritative attack.
+export function appendMissileFx(fx,style,{x,y,tx,ty,width,height,elapsed=0}){
+ const doc=fx.ownerDocument,heavy=style==='missile-heavy';
+ for(let i=0;i<MISSILE_COUNT;i++){
+  const delay=i*MISSILE_INTERVAL,points=missileFlight(style,x,y,tx,ty,i,width,height),last=points.at(-1);
+  const shell=doc.createElement('span');shell.className='br-missile';shell.dataset.missile=String(i+1);
+  Object.assign(shell.style,{position:'absolute',left:'0',top:'0',width:heavy?'23px':'17px',height:heavy?'8px':'5px',borderRadius:'2px 70% 70% 2px',background:'linear-gradient(0deg,#657080,#fff 60%,#b8c1cb)',boxShadow:'-7px 0 5px 1px #ffbc56, -13px 0 7px #ed703e88',pointerEvents:'none',opacity:'0',transformOrigin:'center'});
+  const keyframes=points.map(([px,py],j)=>{const prev=points[Math.max(0,j-1)],next=points[Math.min(points.length-1,j+1)],angle=Math.atan2(next[1]-prev[1],next[0]-prev[0])*180/Math.PI;return {transform:'translate('+px+'px,'+py+'px) translate(-50%,-50%) rotate('+angle+'deg)',offset:heavy&&points.length===5?[0,.32,.54,.73,1][j]:j/(points.length-1),opacity:1};});
+  fx.append(shell);const anim=shell.animate(keyframes,{duration:MISSILE_FLIGHT,delay,fill:'none',easing:heavy?'cubic-bezier(.45,.04,.65,.95)':'linear'});anim.currentTime=Math.max(0,elapsed);
+  const burst=doc.createElement('span');burst.className='br-missile-burst';Object.assign(burst.style,{position:'absolute',left:last[0]+'px',top:last[1]+'px',width:heavy?'32px':'23px',height:heavy?'32px':'23px',borderRadius:'50%',background:'radial-gradient(circle,#fff 0%,#ffe5a0 24%,#ff893b 44%,transparent 72%)',pointerEvents:'none',opacity:'0'});fx.append(burst);
+  const boom=burst.animate([{transform:'translate(-50%,-50%) scale(.35)',opacity:1},{transform:'translate(-50%,-50%) scale(1.3)',opacity:0}],{duration:200,delay:delay+MISSILE_FLIGHT,fill:'none'});boom.currentTime=Math.max(0,elapsed);
+ }
+}
