@@ -121,8 +121,21 @@ function picker(i,kind){
  }
  pickerDialog.showModal();
 }
-function weights(s,prop,caption,parent,j=null){const line=node('label');line.append(node('span',caption));const arr=j==null?(s[prop]??=[3,3,3]):((s[prop]??=[[3,3,3],[3,3,3],[3,3,3]])[j]);for(let i=0;i<3;i++){const input=node('input');input.type='number';input.min=0;input.max=ALLOCATION_TOTAL;input.step=1;input.value=arr[i];input.setAttribute('aria-label',caption+' '+(i+1));input.oninput=()=>{arr[i]=input.value===''?-1:Number(input.value);save();validate();};line.append(input);}parent.append(line);}
-function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));if(kind==='pilot'&&!canUsePilot(s[kind]))b.append(node('small','未購入'));b.onclick=()=>picker(i,kind);row.append(b);}const heading=node('h3','POSITION '+(i+1));row.prepend(heading);const a=node('details');a.className='allocation';a.append(node('summary','戦闘設定'),node('span','ダイス・変形配分（各合計9）'));if(s.machine==='knight'){weights(s,'forms','変形',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j],a,j);a.append(node('span','変形不能時は壱式の配分を使用'));}else weights(s,'dice','ダイス',a);row.append(a);$('team').append(row);});validate();}
+function weights(s,prop,caption,parent,j=null){
+ const line=node('div');line.className='allocation-group';line.append(node('strong',caption));
+ const arr=j==null?(s[prop]??=[3,3,3]):((s[prop]??=[[3,3,3],[3,3,3],[3,3,3]])[j]);
+ const cells=node('div');cells.className='allocation-cells';
+ const total=node('small');total.className='allocation-total';
+ const update=()=>{const sum=arr.reduce((a,b)=>a+b,0);total.textContent='合計 '+sum+' / '+ALLOCATION_TOTAL;total.dataset.valid=String(sum===ALLOCATION_TOTAL&&arr.every(n=>Number.isInteger(n)&&n>=0&&n<=ALLOCATION_TOTAL));};
+ for(let i=0;i<3;i++){
+  const label=node('label'),name=prop==='forms'?['壱式','弐式','参式'][i]:'ダイス'+(i+1)+'個';
+  const input=node('input');input.type='number';input.min=0;input.max=ALLOCATION_TOTAL;input.step=1;input.value=arr[i];input.setAttribute('aria-label',caption+' '+name+'の使用回数');
+  input.oninput=()=>{arr[i]=input.value===''?-1:Number(input.value);update();save();validate();};
+  label.append(node('span',name),input,node('small','回'));cells.append(label);
+ }
+ line.append(cells,total);update();parent.append(line);
+}
+function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));if(kind==='pilot'&&!canUsePilot(s[kind]))b.append(node('small','未購入'));b.onclick=()=>picker(i,kind);row.append(b);}const heading=node('h3','POSITION '+(i+1));row.prepend(heading);const a=node('details');a.className='allocation';a.append(node('summary','戦闘設定'),node('p','9回のうち、ダイスを何個振るかの回数を決めよう。合計は9回。順番は自動で決まる。'));if(s.machine==='knight'){a.append(node('p','変形も9回分の使用回数を決める。各形態のダイス配分は別々に設定する。'));weights(s,'forms','変形配分',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j]+'のダイス配分',a,j);a.append(node('span','変形不能時は壱式の配分を使用'));}else weights(s,'dice','ダイス配分',a);row.append(a);$('team').append(row);});validate();}
 // Fixed demo opponents and seed: the guide is repeatable, not a random CPU match.
 const guideOpponent=[{machine:'general',pilot:'jake'},{machine:'knight',pilot:'bull-master'},{machine:'king',pilot:'arkin-master'},{machine:'army',pilot:'shield'}];
 function guideRandom(){let seed=12345;return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
