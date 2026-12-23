@@ -32,7 +32,7 @@ export function showAttackFx(ring,visual,source,target){
  const x=a.x+a.width/2-r.x-ring.clientLeft,y=a.y+a.height/2-r.y-ring.clientTop,tx=b.x+b.width/2-r.x-ring.clientLeft,ty=b.y+b.height/2-r.y-ring.clientTop;
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
- source.style.setProperty('--fx-elapsed',-elapsed+'ms');const victim=visual.rebound?source:target;if(visual.hit)victim.classList.add('br-attack-impact','impact-hit');victim.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
+ source.style.setProperty('--fx-elapsed',-elapsed+'ms');const victim=visual.rebound?source:target;if(visual.hit&&(visual.rebound||!style.startsWith('knight-')))victim.classList.add('br-attack-impact','impact-hit');victim.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');if(!visual.rebound)return;}
  const fx=node('div',undefined,'br-attack-fx');fx.dataset.effect=style;fx.setAttribute('aria-hidden','true');
@@ -69,6 +69,6 @@ export function showAttackFx(ring,visual,source,target){
    if(style==='scatter'){const hole=at('br-card-hole',px,py);hole.style.setProperty('--pellet-delay',(i%3)*25+'ms');}
   }
  }
- const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');if(visual.rebound){const shock=at('br-fx-impact br-df-rebound-flash',x,y);shock.style.setProperty('--fx-contact',hitMs+'ms');}
+ if(!style.startsWith('knight-')){const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');}if(visual.rebound){const shock=at('br-fx-impact br-df-rebound-flash',x,y);shock.style.setProperty('--fx-contact',hitMs+'ms');}
  ring.append(fx);
 }
