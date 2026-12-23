@@ -166,6 +166,7 @@ try{
    assert.equal((await fetch(url)).status,403);assert.equal((await fetch(url,{headers:{Cookie:b}})).status,403);
    const r=await fetch(url,{headers:{Cookie:a}});assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),await readFile(join(staged,'fumblez-preview',file)));
   }
+  if(process.env.CHROME_BIN){const {checkOnlineBrowser}=await import('./online-browser.mjs');await checkOnlineBrowser({workerOrigin:base,cookie:a,fourPreview:true});assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);assert.deepEqual((await good(req(a,'shop',{mode:'deck-read'}))).body.deck,starter);assert.equal((await good(req(a,'cpu',{mode:'read'}))).body.matchId,start.body.matchId);}
   const first=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(first.body.kind,'waiting');assert.equal(first.body.lobby.max,6);
   const second=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(second.body.kind,'waiting');assert.equal(second.body.lobby.max,6);assert.ok(second.body.lobby.remainingMs>0);
   await pause(second.body.lobby.remainingMs+250);
