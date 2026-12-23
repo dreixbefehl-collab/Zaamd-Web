@@ -27,7 +27,7 @@ function extendGuideWindow(r,id){
 // Candidate continuation: actual wins only, separate stage offset, same leaderboard.
 // All settlement happens in the caller's durable transaction.
 async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random,guest=false}){
- const rk=guest&&r?.receipt?receiptKey(r.id):null,claim=rk?await tx.get(rk):null;
+ const rk=guest&&r?.receipt?receiptKey(r.claimToken??r.id):null,claim=rk?await tx.get(rk):null;
  if(guest&&(!claim||claim.guestId!==id||claim.owner!==null))return input.mode==='stage-status'?ok({match:null}):fail(409,'guest_br_guide_unavailable');
  if(input.mode==='stage-status'&&exact(input,'mode')){const c=r?.continuation;if(!r?.receipt||!c||c.cancelled||c.receipt?.won===false)return ok({match:null});return ok({...view(c,id,now),stage:c.stage,wins:c.wins,draft:r.draft??null});}
  if(!r?.receipt)return fail(409,'guide_incomplete');
@@ -81,20 +81,20 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  const mode=input?.mode;
  if(mode==='first-status'&&exact(input,'mode')){if(!r||r.receipt||r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS)return ok({match:null});return ok({...view(r,id,now),stage:1,draft:r.draft??null});}
  if(typeof mode==='string'&&mode.startsWith('stage-'))return guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random,guest});
- if(mode==='start'&&exact(input,'machine,mode,pilot')){
+ if((mode==='start'||mode==='replay-start')&&exact(input,'machine,mode,pilot')){
   if(r&&!r.receipt)return fail(409,'guide_active');
-  if(guest&&r?.receipt)return fail(409,'guide_completed');
+  let claimToken=null;if(mode==='replay-start'){if(!guest||!r?.receipt)return fail(409,'guide_incomplete');claimToken=r.claimToken??r.id;const claim=await tx.get(receiptKey(claimToken));if(!claim||claim.owner!==null||claim.guestId!==id)return fail(409,'guest_br_guide_unavailable');}else if(guest&&r?.receipt)return fail(409,'guide_completed');
   if(!cards.machines.some(m=>m.name===input.machine)||!cards.pilots.some(c=>c.id===input.pilot&&c.chipPrice===0))return fail(400,'invalid_card');
   const token=newToken();if(!tokenOk(token)||await tx.get(receiptKey(token))||r?.id===token)throw Error('invalid_token');
   const deck=starterDeck(cards);
   const entries=guideCpuEntries({id,machine:input.machine,pilot:input.pilot,deck,counts:[3,3,3],formCounts:[3,3,3]},cards,random).map((entry,i)=>i?{...entry,id:'guide-cpu-'+(i-1)}:entry);
-  r={id:token,draft:{machine:input.machine,pilot:input.pilot},game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
+  r={id:token,...(claimToken?{claimToken,previousGuide:{id:claimToken,receipt:{...r.receipt,pending:15,token:claimToken},draft:r.draft,game:r.game}}:{}),draft:{machine:input.machine,pilot:input.pilot},game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
   extendGuideWindow(r,id);await tx.put(storageKey,r);return ok(view(r,id,now));
  }
  if(mode==='read'&&exact(input,'mode')&&!r)return ok({match:null,matchId:null,receipt:null});
  if(!r)return fail(409,'guide_changed');
- if(r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS){if(!r.receipt)await tx.delete(storageKey);return fail(409,'guide_expired');}
- if(mode==='cancel'&&exact(input,'matchId,mode')&&input.matchId===r.id){if(!r.receipt)await tx.delete(storageKey);return ok({cancelled:!r.receipt});}
+ if(r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS){if(!r.receipt){if(r.previousGuide)await tx.put(storageKey,r.previousGuide);else await tx.delete(storageKey);}return fail(409,'guide_expired');}
+ if(mode==='cancel'&&exact(input,'matchId,mode')&&input.matchId===r.id){if(!r.receipt){if(r.previousGuide)await tx.put(storageKey,r.previousGuide);else await tx.delete(storageKey);}return ok({cancelled:!r.receipt});}
  if(mode==='farewell'&&exact(input,'matchId,mode,page')&&input.matchId===r.id){
   if(r.game.window||!r.game.battle.winner)return fail(409,'guide_incomplete');
   const total=guideFarewell(r.game.battle.winner,id).split('\n').filter(Boolean).length;
@@ -108,9 +108,9 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
   if(r.game.window||!r.game.battle.winner)return fail(409,'guide_incomplete');
   if((r.farewellNext??0)!==guideFarewell(r.game.battle.winner,id).split('\n').filter(Boolean).length)return fail(409,'guide_farewell_incomplete');
   let chips=0,pending=0;
-  if(guest){const k=receiptKey(r.id);if(await tx.get(k))throw Error('duplicate_guide_token');await tx.put(k,{guestId:id,completedAt:now,owner:null});pending=15;}
+  if(guest){const k=receiptKey(r.claimToken??r.id);if(r.claimToken){const claim=await tx.get(k);if(!claim||claim.owner!==null||claim.guestId!==id)return fail(409,'guest_br_guide_unavailable');delete r.previousGuide;}else{if(await tx.get(k))throw Error('duplicate_guide_token');await tx.put(k,{guestId:id,completedAt:now,owner:null});pending=15;}}
   else if(p.brGuideCompletionV1!==true){const before=chipFields(p).chips;addChips(p,15,now);chips=chipFields(p).chips-before;p.brGuideCompletionV1=true;await tx.put(playerKey,players);}
-  r.receipt={winner:r.game.battle.winner,chips,pending,...(guest?{token:r.id}:{balance:chipFields(p).chips})};await tx.put(storageKey,r);return ok({...r.receipt,replayed:false});
+  r.receipt={winner:r.game.battle.winner,chips,pending,...(guest?{token:r.claimToken??r.id}:{balance:chipFields(p).chips})};await tx.put(storageKey,r);return ok({...r.receipt,replayed:false});
  }
  if(['pause','resume'].includes(mode)&&exact(input,'matchId,mode,windowId')&&input.matchId===r.id){
   const w=r.game.window;
