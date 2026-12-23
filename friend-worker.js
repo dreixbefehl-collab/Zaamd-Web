@@ -792,7 +792,7 @@ export default {
         }catch{return json({error:'unavailable'},503);}
       }
       if(root)return new Response(null,{status:302,headers:{Location:new URL(prefix+'/online.html'+(preview?'':url.search),url).href,...(preview?{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow, noarchive'}:{})}});
-      const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
+      const assetUrl=new URL((preview?'/battleroyal-preview/':'/')+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
