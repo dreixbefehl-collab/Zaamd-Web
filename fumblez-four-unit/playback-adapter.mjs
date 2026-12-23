@@ -14,7 +14,7 @@ export function playbackMatch(start,duels,end){
     case 'roll':events.push({type:'roll',units,raw:e.raw,values:e.values,additional:e.additional});for(const c of pendingConversions.splice(0))events.push({...c,type:'conversion',unit:id(c.id),card:id(c.card)});break;
     case 'form':events.push({type:'form',unit,form:e.form,...(e.reason?{reason:e.reason}:{})});break;
     case 'judge':events.push({type:'judge',units:[id(d.attacker),id(d.target)],winner:e.winner==null?null:e.winner===d.attacker?0:1});break;
-    case 'damage':events.push({type:'damage',from,to:unit,amount:e.amount,hp:e.hp,kind:e.reason});break;
+    case 'damage':events.push({type:'damage',from,to:unit,amount:e.amount,hp:e.hp,kind:e.reason,source:id(e.card)});break;
     case 'defeat':events.push({type:'destroy',unit});break;
     case 'heal':events.push({type:'heal',unit,source:id(e.card),amount:e.amount,hp:e.hp});break;
     case 'attack':events.push({type:'attack',from,to,amount:e.amount,attack:e.attack,df:e.df,diceCount:e.diceCount});break;
@@ -26,5 +26,18 @@ export function playbackMatch(start,duels,end){
 }
 export function* candidateFrames(start,duels,end,options={}){
  yield* openingFrames(options);
- yield* frames(playbackMatch(start,duels,end),{...options,hitCheckTiming:true});
+ // Candidate-only timing; public broadcasts and other modes are untouched.
+ const reduced=!!options.reducedMotion;
+ for(const frame of frames(playbackMatch(start,duels,end),{...options,hitCheckTiming:true})){
+  if(frame.kind==='dice'&&frame.additional&&frame.hitCheckStart){
+   yield {kind:'hit-intro',units:frame.units,faces:frame.faces,locked:frame.locked,duration:reduced?0:1200};
+  }
+  if(frame.kind==='dice'&&frame.active===null&&frame.locked.every(row=>!row||row.every(Boolean))){
+   yield {...frame,duration:reduced?0:frame.additional?2000:1800,readable:true};continue;
+  }
+  const type=frame.event?.type;
+  const holds={duel:1300,judge:1700,'hit-result':1600,miss:1500,ability:1600,counter:1400,conversion:1800,heal:1500,damage:1200,destroy:1700};
+  if(frame.kind==='event'&&Object.hasOwn(holds,type)){yield {...frame,duration:reduced?0:holds[type],readable:true};continue;}
+  yield frame;
+ }
 }
