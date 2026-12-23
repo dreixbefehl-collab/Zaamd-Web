@@ -25,6 +25,7 @@ seToggle.onclick=()=>{seEnabled=!seEnabled;try{localStorage.setItem('fumblez.se'
 header.after($('marks'));
 function soundFrame(frame,previous,state){
  if(frame.kind==='intro'){battleSe.play(frame.cue??'battle-start');return;}
+ if(frame.event?.type==='duel'){battleSe.play('reveal-team');return;}
  if(frame.event?.type==='form'&&frame.event.reason==='transformation_lost'){battleSe.play('form-break');return;}
  if(frame.event?.type==='attack'){const visual=attackPresentation(frame.event,state.units[frame.event.from]);const style=visual?.style;if(style?.startsWith('missile-')){battleSe.play(style==='missile-heavy'?'missile-heavy':'missile');return;} battleSe.play(style?.startsWith('beam-')?(visual.heavy?'beam-heavy':'beam-thin'):style==='lunge'?'attack':style??'attack');return;}
  frameSounds(frame,previous).forEach(cue=>battleSe.play(cue));

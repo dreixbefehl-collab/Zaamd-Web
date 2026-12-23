@@ -64,7 +64,7 @@ export function duel(teams,a,b,rng=Math.random){
   for(const {u,card} of order()){
    if(!alive(u)||!alive(card))continue;
    const i=units.indexOf(u),v=other(u),own=f[i],op=f[1-i],p=card.pilot;
-   if(rolled[i]&&p==='inma'){card.count=Math.min(6,card.count+count(own,6));emit('counter',{card:card.id,count:card.count});}
+   if(rolled[i]&&p==='inma'){const before=card.count,after=Math.min(6,before+count(own,6));if(after!==before){card.count=after;emit('counter',{card:card.id,id:u.id,count:after,before});}}
    if(rolled[i]&&['jake','oath'].includes(p))heal(u,50*count(own,p==='jake'?1:6),card);
    if((p==='sword'&&rolled.every(Boolean)&&own.length===op.length)||(rolled[1-i]&&((p==='ray'&&hasRepeatedFace(op))||(p==='cannon'&&op.includes(6))))||(rolled[i]&&((p==='shield'&&own.includes(6))||(p==='kul-master'&&own.includes(1)))))harm(v,50,u,'pilot',card);
    if(rolled[i]&&p==='kul-master')harm(u,50*count(own,6),null,'kul-self',card);
@@ -92,7 +92,7 @@ export function duel(teams,a,b,rng=Math.random){
  const attack=base+critical[w]+arts[w]+50*cards.filter(c=>['bull','bull-master','kul-master'].includes(c.pilot)).length+100*cards.filter(c=>c.pilot==='emperor-master'&&u.machine==='emperor'&&base===250||c.pilot==='arkin-master'&&u.machine==='king'&&base===350).length+50*cards.filter(c=>c.pilot==='inma').reduce((n,c)=>n+c.count,0);
  const df=v.df+50*ss(v).filter(c=>c.pilot==='gil').length;
  emit('attack',{from:u.id,to:v.id,attack,df,amount:Math.abs(attack-df),diceCount:sizes[w]});
- if(attack>df){harm(v,attack-df,u,'attack');for(const c of cards)if(c.pilot==='inma'){c.count=0;emit('counter',{card:c.id,count:0});}}
+ if(attack>df){harm(v,attack-df,u,'attack');for(const c of cards)if(c.pilot==='inma'&&c.count>0){const before=c.count;c.count=0;emit('counter',{card:c.id,id:u.id,count:0,before});}}
  else if(attack<df)harm(u,df-attack,null,'reflection');
  return events;
 }

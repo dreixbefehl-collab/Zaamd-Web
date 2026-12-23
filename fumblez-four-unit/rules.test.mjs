@@ -122,14 +122,17 @@ test('three slow units share one INMA counter, extra fumbles charge it, successf
  function fight(u,v,faces){u.bags.dice1=[1];v.bags.dice1=[1];let i=0;return duel(teams,u,v,()=>((faces[i++]??2)-0.5)/6);}
  assert.ok(sources(teams.white,a).includes(card)&&sources(teams.white,c).includes(card));
  assert.ok(!sources(teams.white,outside).includes(card));
- for(const u of [a,card,c]){
+ for(const [i,u] of [a,card,c].entries()){
   const events=fight(u,b,[2,3,6,6,6]);
+  assert.deepEqual(events.filter(e=>e.kind==='counter').map(e=>[e.before,e.count]),i===0?[[0,3]]:i===1?[[3,6]]:[]);
   assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
   assert.ok(!events.some(e=>e.kind==='attack'));
  }
  assert.equal(card.count,6);assert.equal(a.count,0);assert.equal(c.count,0);
  const hit=fight(c,b,[2,3,2,2,2,2,2,2]);
  assert.equal(hit.find(e=>e.kind==='attack').attack,550);
+ assert.deepEqual(hit.filter(e=>e.kind==='counter').map(e=>[e.before,e.count]),[[6,0]]);
+ const noCharge=fight(c,b,[2,3,2,2,2,2,2,2]);assert.equal(noCharge.filter(e=>e.kind==='counter').length,0);
  assert.equal(card.count,0);
  // Removing the central carrier removes the shared ability.
  card.hp=0;assert.ok(!sources(teams.white,a).includes(card));assert.ok(!sources(teams.white,c).includes(card));

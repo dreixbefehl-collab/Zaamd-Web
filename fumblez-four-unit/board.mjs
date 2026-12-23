@@ -31,6 +31,21 @@ export function showFormShowcase(root,index,assetBase,change){
  }
  make('strong','four-form-caption',panel,formNames[change.from-1]+' → '+formNames[change.to-1]+(change.lost?'へ戻る':''));
 }
+// BR target showcase: move the two real machine cards toward their common
+// contact point, flash, and return; do not create a second set of cards.
+export function clearTargetClash(root){
+ root.querySelector('.br-target-clash')?.remove();
+ for(const n of root.querySelectorAll('.four-clash-machine'))n.classList.remove('four-clash-machine');
+ for(const n of root.querySelectorAll('.four-clash-unit'))n.classList.remove('four-clash-unit');
+}
+export function showTargetClash(root,originals){
+ clearTargetClash(root);if(originals.length!==2||originals.some(n=>!n)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const rect=root.getBoundingClientRect(),boxes=originals.map(n=>n.getBoundingClientRect());
+ const centers=boxes.map(b=>({x:b.left+b.width/2,y:b.top+b.height/2}));
+ const cx=(centers[0].x+centers[1].x)/2,cy=(centers[0].y+centers[1].y)/2,dx=centers[1].x-centers[0].x,dy=centers[1].y-centers[0].y,length=Math.hypot(dx,dy)||1;
+ for(let i=0;i<2;i++){const n=originals[i],p=centers[i],offset=Math.min(length*.22,Math.min(n.offsetWidth,n.offsetHeight)*.35)*(i===0?-1:1);n.style.setProperty('--clash-x',(cx+dx/length*offset-p.x)+'px');n.style.setProperty('--clash-y',(cy+dy/length*offset-p.y)+'px');n.closest('.four-unit').classList.add('four-clash-unit');n.classList.add('four-clash-machine');}
+ const layer=root.ownerDocument.createElement('div'),flash=root.ownerDocument.createElement('span');layer.className='br-target-clash';layer.setAttribute('aria-hidden','true');flash.className='br-clash-contact';flash.style.left=(cx-rect.left-root.clientLeft)+'px';flash.style.top=(cy-rect.top-root.clientTop)+'px';layer.append(flash);root.append(layer);
+}
 export function mountBoard(root,index,assetBase){
  const doc=root.ownerDocument,base=new URL(assetBase,doc.baseURI),nodes=new Map();
  function element(tag,cls,parent){const n=doc.createElement(tag);n.className=cls;parent.append(n);return n;}
@@ -51,7 +66,9 @@ export function mountBoard(root,index,assetBase){
  const victory=element('div','four-victory',root);victory.hidden=true;const victoryBanner=element('div','victory-banner',victory);element('small','',victoryBanner).textContent='F U M B L E Z';const victoryName=element('strong','',victoryBanner),victoryTitle=element('b','',victoryBanner),survivors=element('span','',victoryBanner);
  for(const side of ['black','white']){const group=element('div','four-dice-group',dice);group.dataset.side=side;const win=element('strong','four-dice-win',group),row=element('div','four-dice-row',group),owner=element('span','four-dice-owner',group);win.textContent='Win';win.hidden=true;owner.textContent=side==='white'?'You':'';owner.hidden=true;groups[side]={group,row,win,owner};}
  function image(node,path){const url=new URL(path,base).href;if((node.dataset.brAbilityOriginal??node.src)!==url)node.src=url;}
+ let clashEvent=null;
  const render=state=>{
+  if(state.phase!=='duel'){clearTargetClash(root);clashEvent=null;}
   for(const row of boardModel(state,index))for(const u of row){
    const n=nodes.get(u.id);const shown=kind=>!u.destroyed&&(state.revealed==null||state.revealed.includes(u.id+':'+kind));
    const reveal=(img,kind,path)=>{
@@ -71,13 +88,13 @@ export function mountBoard(root,index,assetBase){
    const focus=new Set([...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.effect?.unit,state.effect?.to,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
    n.cell.classList.toggle('dimmed',focus.size>0&&!focus.has(u.id)&&!u.destroyed);
    n.cell.classList.toggle('engaged',u.active&&!u.destroyed);
-   const roles=state.lastAttack?[state.lastAttack.from,state.lastAttack.to]:state.duel??[];
+   const roles=state.lastAttack?[state.lastAttack.from,state.lastAttack.to]:state.duelWinner?[state.duelWinner,state.duel?.find(id=>id!==state.duelWinner)]:[];
    n.cell.classList.toggle('attacker',roles[0]===u.id&&!u.destroyed);
    n.cell.classList.toggle('targeted',roles[1]===u.id&&!u.destroyed);
    n.cell.classList.toggle('victorious',state.phase==='finish'&&u.side===state.winner&&!u.destroyed);
    const source=state.effect?.source??state.effect?.card;
    const e=state.effect;
-   const activate=!u.destroyed&&source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type);
+   const activate=!u.destroyed&&source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type)&&(e.type!=='counter'||e.before===undefined||e.before!==e.count);
    n.pilot.classList.toggle('pilot-active',activate);
    if(activate&&n.lastPilotEvent!==e){n.pilot.classList.remove('four-pilot-burst');void n.pilot.offsetWidth;n.pilot.classList.add('four-pilot-burst');}else if(!activate)n.pilot.classList.remove('four-pilot-burst');n.lastPilotEvent=activate?e:null;
    n.ability.hidden=!activate;
@@ -94,11 +111,12 @@ export function mountBoard(root,index,assetBase){
   if(state.phase==='form')showFormShowcase(root,index,base,state.formChange);else clearFormShowcase(root);
   if(!['attack','impact','damage'].includes(state.phase))clearAttackFx(root);
   root.dataset.phase=state.phase;
+  if(state.phase==='duel'&&clashEvent!==state.effect){clashEvent=state.effect;showTargetClash(root,(state.duel??[]).map(id=>nodes.get(id)?.machine));}
   if(state.phase==='attack'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=state.lastAttack,visual=attackPresentation(a,state.units[a?.from]);showAttackFx(root,visual,nodes.get(a?.from)?.cell,nodes.get(a?.to)?.cell);}
   phaseLabel.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.phase==='hit-intro'?'':state.label??'';phaseDetail.textContent=state.phase==='finish'?'':state.detail??'';phaseDetail.hidden=!phaseDetail.textContent;
   const isFinish=state.phase==='finish';victory.hidden=!isFinish;
   if(isFinish){victoryName.textContent=state.winner==='white'?'YOU':state.winner==='black'?'CPU':'DRAW';victoryTitle.textContent=state.winner?'VICTORY':'未決着';survivors.textContent=state.winner?'残存機体 '+Object.values(state.units).filter(u=>u.side===state.winner&&u.hp>0).length+'機':'';}
-  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['duel','hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)||state.phase==='judge'&&state.effect?.winner===null||state.phase==='damage'&&state.effect?.source?state.label:'';announcement.dataset.kind=state.phase;
+  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)||state.phase==='judge'&&state.effect?.winner===null||state.phase==='damage'&&state.effect?.source?state.label:'';announcement.dataset.kind=state.phase;
   if(title&&announcement.textContent!==title){announcement.textContent=title;announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');}
   announcement.hidden=!title;if(!title)announcement.textContent='';
   const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss'].includes(state.phase);
@@ -114,7 +132,7 @@ export function mountBoard(root,index,assetBase){
    const value=state.lastAttack&&state.lastAttack.from===id?state.lastAttack.attack:unit&&count?printedStats(unit).attack[count-1]:null;
    powerCells[side].textContent=value??'—';
   }
-  dice.dataset.hit=String(hit);
+  dice.dataset.hit=String(hit);dice.dataset.rolling=String(state.phase==='roll'&&state.dice?.active!=null);
   for(const side of ['black','white']){
    const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1,row=state.dice?.faces?.[i];
    const {group:panel,row:group,win,owner}=groups[side];const hasDice=!!row&&state.phase!=='hit-intro';const won=hasDice&&!state.dice?.additional&&state.phase==='judge'&&state.effect?.winner!=null&&state.effect.units?.[state.effect.winner]?.startsWith(side+':');panel.hidden=hit&&(!row||state.phase==='hit-intro');panel.classList.toggle('dice-winner',!!won);win.hidden=!won;owner.hidden=!hasDice||side!=='white';const callout=calls[side];if(state.phase!=='roll'&&state.phase!=='conversion')callout.hidden=true;
@@ -147,5 +165,5 @@ export function mountBoard(root,index,assetBase){
   if(!rolling&&banner&&state.phase!=='roll')banner.remove();
  };
  render.setPaused=paused=>pauseAttackFx(root,paused);
- render.clearFx=()=>{clearAttackFx(root);clearFormShowcase(root);root.querySelector('.four-hit-banner')?.remove();};return render;
+ render.clearFx=()=>{clearTargetClash(root);clashEvent=null;clearAttackFx(root);clearFormShowcase(root);root.querySelector('.four-hit-banner')?.remove();};return render;
 }

@@ -17,7 +17,8 @@ export function applyView(state,frame){
  const next={...state,revealed:null,phase:e.type,effect:e,detail:e.type==='attack'?'攻撃値 '+e.attack+' − DF '+e.df:e.type==='conversion'?name(e.unit)+' の出目を変更':e.type==='ability'?name(e.unit)+' の攻撃値に加算':e.type==='damage'&&source?pilot+' の能力':e.type==='heal'?pilot+' の能力':'',label:labels[e.type]??state.label,highlight:source??e.unit??e.to??null};
  const update=(id,changes)=>{if(state.units[id])next.units={...state.units,[id]:{...state.units[id],...changes}};};
  switch(e.type){
- case 'duel':return {...next,duel:[e.attacker,e.defender],dice:null,lastAttack:null,normalCounts:{}};
+ case 'duel':return {...next,duel:[e.attacker,e.defender],duelWinner:null,dice:null,lastAttack:null,normalCounts:{}};
+ case 'judge':return {...next,duelWinner:e.winner==null?null:e.units[e.winner]};
  case 'damage':update(e.to,{hp:e.hp});break;
  case 'heal':update(e.unit,{hp:e.hp});break;
  case 'destroy':update(e.unit,{hp:0,destroyed:true,count:0});break;

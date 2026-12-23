@@ -227,6 +227,17 @@ try{
   assert.ok(readable.dieWidth>=36&&readable.critical.includes('Critical'),JSON.stringify(readable));
   // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
   await page.emulateMedia({reducedMotion:'no-preference'});
+  const clash=await page.evaluate(async()=>{
+   const {showTargetClash,clearTargetClash}=await import('/fumblez-preview/fumblez-four-unit/board.mjs');
+   const board=document.querySelector('#board'),cards=['black','white'].map(side=>board.querySelector('.four-'+side+' .four-machine'));
+   showTargetClash(board,cards);const layer=board.querySelector('.br-target-clash'),flash=layer?.querySelector('.br-clash-contact');
+   const animations=[...cards,flash].flatMap(n=>n?.getAnimations()??[]);for(const a of animations){a.pause();a.currentTime=400;}
+   const result={machines:board.querySelectorAll('.four-clash-machine').length,pilots:board.querySelectorAll('.four-pilot.four-clash-machine').length,flash:!!flash&&Number(getComputedStyle(flash).opacity)>.9,leftMovesRight:parseFloat(cards[0].style.getPropertyValue('--clash-x'))>0,rightMovesLeft:parseFloat(cards[1].style.getPropertyValue('--clash-x'))<0};
+   window.__fourClearClash=()=>{clearTargetClash(board);delete window.__fourClearClash;};return result;
+  });
+  assert.deepEqual(clash,{machines:2,pilots:0,flash:true,leftMovesRight:true,rightMovesLeft:true});
+  await page.screenshot({path:'/tmp/four-screens/clash-'+viewport.width+'.png'});
+  await page.evaluate(()=>window.__fourClearClash());
   const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
   assert.deepEqual(fx,{style:'beam-blue-heavy',ray:true,waves:true,animation:'br-finisher-fire',cleared:true});
   const missiles=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');return ['guard','scholar','officer','general','emperor','soldier'].map(machine=>{const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine,form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),shells=[...layer.querySelectorAll('.br-missile')],result={style:v.style,contact:v.contact,duration:v.duration,missiles:shells.length,bursts:layer.querySelectorAll('.br-missile-burst').length,delays:shells.map(n=>n.getAnimations()[0]?.effect.getTiming().delay)};clearAttackFx(board);return result;});});
