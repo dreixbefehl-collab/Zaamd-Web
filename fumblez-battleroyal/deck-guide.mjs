@@ -14,13 +14,6 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','今度は試しに相手のサブパイロットを攻撃してみよう。'):!introAttackDone?lesson('machine-target','相手の機体と表に出ているサブパイロットを攻撃できる。まずは機体同士の戦闘を試してみよう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブパイロットが3枚以上になった。能力を使う2枚を選ぼう。','メインパイロットの次に、選んだ順にサブパイロットの能力が発動する。残りのサブパイロットは控えだ。控えは直接攻撃されない。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
- case 'stance-turn':case 'stance-target':
-  if(!own('stance'))return null;
-  const hasSP=w.options.stance.includes('sp');
-  return lesson('stance',
-   '通常の攻撃モードは縦。\n防御態勢のDFモードは横。'+(hasSP?'\n速攻決着のSPモードは逆さ。':''),
-   'DFモードは守りを固める態勢。攻撃は弱くなるが、受けるダメージを減らせる。DFが相手の攻撃値を上回れば、差分を相手に与える。'+(hasSP?'\nSPモードは攻撃を強くし、一気に決着を狙う態勢だ。':''),
-   ...(hasSP?['SPモードを使うとしばらくの間メインパイロットとSPモードが使えなくなる。いざという時に使うんだ。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
  case 'duel':return own('dice')?lesson('duel',
   '君と相手はダイスを1〜3個選び、同時に振る。\n振るダイスの個数でジャンケンをするぞ。',
@@ -28,18 +21,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   'このダイスジャンケンで勝った方が攻撃をしかける。',
   mine?.machine==='騎'&&mine.form>1?'騎は形態によって攻撃力が変わるぞ。':'振るダイスが多いほど攻撃力は高くなるぞ。',
   'ダイスロールで6の目が出たらダイスロール失敗。\nファンブルだ。'):null;
- case 'speed-reroll':{
-  const speed=p.speedReroll;
-  if(!speed||!Object.hasOwn(speed.faces??{},me))return null;
-  if(speed.eligible===me&&own('reroll'))return lesson('speed-reroll',
-   '君の機体は相手よりSPが高いので相手より有利に立ち回れる。\nどちらかのダイスを振り直させることができるぞ。',
-   '金色に光るダイスをタップしよう。\n振り直す必要がなければ「そのまま」を選ぼう。');
-  if(speed.eligible!==me)return lesson('speed-reroll-low',
-   '君の機体は相手よりSPが低いので命中判定において不利なんだ。',
-   'この場合相手はどちらかのダイスを振り直させることができるぞ。');
-  return null;
- }
- case 'result':if(p.speedReroll)return null;break;
+ case 'result':break;
  default:return null;
  }
  const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');
@@ -59,14 +41,14 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  }
  if(stage==='impact'){
   const removed=events.find(e=>e.kind==='pilot-remove');
-  if(removed)return lesson('pilot-remove','サブパイロットへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost?'メインパイロットも失ったため、復帰してもSPモードは使えない。':''));
+  if(removed)return lesson('pilot-remove','サブパイロットへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。');
+  if(events.some(e=>e.kind==='extra-roll')){const miss=events.some(e=>e.kind==='extra-miss'),lethal=events.some(e=>e.kind==='damage'&&e.lethal);return lesson(miss?'additional-miss':'additional-clear','攻撃する機体のSPが低いと、SPの差だけ命中判定ダイスを振る。1回に最大3個だ。'+(miss&&!lethal?' 今回は6が残ったので攻撃失敗。反撃もない。':!miss&&!lethal?' 今回は命中判定を通過したぞ。':''));}
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
   if(faces.includes(1)||hit.carriedCritical)return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
   if(hit.rebound)return lesson('defense','DFが攻撃値を上回ると、攻撃した機体が差分のダメージを受ける。今回はDF'+hit.defense+' − 攻撃値'+hit.attack+' ＝ '+hit.rebound+'ダメージだ。');
-  if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
+  if(hit.defense>0)return lesson('defense','相手のDFを攻撃値から引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
- if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
  if(stage==='ko')return lesson('ko','機体を撃破されると1点減る（最低0点）。');
  if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰する。');
  return null;
