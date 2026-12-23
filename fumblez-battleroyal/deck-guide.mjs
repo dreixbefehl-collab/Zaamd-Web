@@ -63,9 +63,8 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
   if(faces.includes(1)||hit.carriedCritical)return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
-  if(p.unifiedCombat&&hit.defense>0)return lesson('defense','攻撃値から相手のDFを引いた分がダメージになる。');
   if(hit.rebound)return lesson('defense','DFが攻撃値を上回ると、攻撃した機体が差分のダメージを受ける。今回はDF'+hit.defense+' − 攻撃値'+hit.attack+' ＝ '+hit.rebound+'ダメージだ。');
-  if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
+  if(hit.defense>0)return lesson('defense',(p.unifiedCombat?'相手のDFを攻撃値から引く。':'相手が防御モードなら、攻撃値からDFを引く。')+'今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
  if(!p.unifiedCombat&&stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
  if(stage==='ko')return lesson('ko','機体を撃破されると1点減る（最低0点）。');
