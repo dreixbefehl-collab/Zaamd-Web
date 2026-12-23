@@ -126,7 +126,7 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI;
  const style=visual.style,heavy=visual.heavy,hitMs=attackContactMs(visual);
  const elapsed=Math.max(0,(w.impactMs??1500)-(w.deadline-clock()));
- source.style.setProperty('--fx-elapsed',-elapsed+'ms');const victim=visual.rebound?source:target;if(!pilotCard)victim.classList.add('br-attack-impact');const hp=pilotCard?null:victim.querySelector('.br-hp-value');if(hp&&before.players[victim.dataset.player])hp.dataset.beforeHp='HP '+before.players[victim.dataset.player].hp;victim.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
+ source.style.setProperty('--fx-elapsed',-elapsed+'ms');const victim=visual.rebound?source:target;if(!pilotCard&&(visual.rebound||!style.startsWith('knight-')))victim.classList.add('br-attack-impact');const hp=pilotCard?null:victim.querySelector('.br-hp-value');if(hp&&before.players[victim.dataset.player])hp.dataset.beforeHp='HP '+before.players[victim.dataset.player].hp;victim.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  ring.dataset.attackStyle=style;ring.style.setProperty('--fx-hit',Math.max(0,hitMs-elapsed)+'ms');
  if(style==='lunge'){source.style.setProperty('--lunge-x',Math.round(dx/len*17)+'px');source.style.setProperty('--lunge-y',Math.round(dy/len*17)+'px');source.classList.add('br-attack-lunge');if(!pilotCard&&!visual.rebound)return;}
  const fx=node('div',undefined,'br-attack-fx');fx.dataset.effect=style;fx.setAttribute('aria-hidden','true');
@@ -163,7 +163,7 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
    if(style==='scatter'){const hole=at('br-card-hole',px,py);hole.style.setProperty('--pellet-delay',(i%3)*25+'ms');}
   }
  }
- const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');if(visual.rebound){const shock=at('br-fx-impact br-df-rebound-flash',x,y);shock.style.setProperty('--fx-contact',hitMs+'ms');}
+ if(!style.startsWith('knight-')){const flash=at('br-fx-impact',tx,ty);flash.style.setProperty('--fx-contact',hitMs+'ms');}if(visual.rebound){const shock=at('br-fx-impact br-df-rebound-flash',x,y);shock.style.setProperty('--fx-contact',hitMs+'ms');}
  ring.append(fx);
 }
 function showScoreTransfer(p,w){
