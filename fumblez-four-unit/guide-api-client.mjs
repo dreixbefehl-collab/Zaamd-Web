@@ -18,6 +18,8 @@ export function createFourGuideClient(storage,fetcher=fetch){
   clear();return receipt;
  }
  return {
+  async registered(){const state=await call({mode:'read'});return state?.guest!==true;},
+  async streakRequest(mode,fields={}){return call({mode:'streak-'+mode,...fields});},
   async prepareReplay(){
    const state=await call({mode:'read'});
    if(state?.guest!==true||state.completed!==true)return false;
