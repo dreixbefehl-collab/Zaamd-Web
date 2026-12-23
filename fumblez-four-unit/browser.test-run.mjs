@@ -102,7 +102,7 @@ try{
   walletUnavailable=false;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');await page.locator('#shared-shop > button').tap();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   await page.locator('#open-rules').tap();
   assert.equal(await page.locator('#reference').isVisible(),true);
-  assert.equal(await page.locator('#reference .rule-dice').count(),4);
+  assert.equal(await page.locator('#reference .rule-dice').count(),4);assert.ok(await page.locator('#reference .rule-figure').count()>=10);assert.match(await page.locator('#reference-content').textContent(),/20面周期/);assert.match(await page.locator('#reference-content').textContent(),/Fumbleダメージ/);
   assert.match(await page.locator('#reference-content').textContent(),/SP3対SP8なら3個、次に2個/);
   await page.locator('#reference > button').tap();
   await page.locator('#open-cards').tap();
@@ -169,7 +169,7 @@ try{
   assert.equal(await page.locator('#board .victory-banner > b').textContent(),winner==='DRAW'?'未決着':'VICTORY');
   const expectedEnding=winner==='YOU'?["君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nだがこの世界のどこかにまだ見ぬ強敵が待ち構えている。\nこれからも頑張ってくれたまえ。\nさらばだ！"]:winner==='CPU'?["惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]:['編成を強くしよう！','君の部隊をもっと強くしていこう。分からないことはRULEやREAR LINEで確認しよう！'];
   assert.equal(await page.locator('#battle-guide h2').textContent(),expectedEnding[0]);
-  const endingPages=expectedEnding[1].split('\n');
+  const endingPages=[expectedEnding[1]];
   assert.equal(await page.locator('#battle-guide p').textContent(),endingPages[0]);
   assert.equal(await page.locator('#back').isDisabled(),false);
   const holds=await page.evaluate(()=>window.__guideFinishFrames);const first=holds.find(f=>!f.dialog),last=holds.find(f=>f.dialog);assert.ok(first&&last&&last.at-first.at>=1900,JSON.stringify(holds));assert.ok(first.backDisabled&&first.pauseDisabled,JSON.stringify(first));
@@ -299,7 +299,7 @@ try{
   await page.screenshot({path:'/tmp/four-screens/hit-intro-'+viewport.width+'.png'});
   assert.deepEqual(await page.evaluate(()=>window.__fourReviewHitSides()),[{side:'black',correct:true,otherHidden:true,inside:true,owner:false},{side:'white',correct:true,otherHidden:true,inside:true,owner:true}]);
   await page.screenshot({path:'/tmp/four-screens/hit-right-'+viewport.width+'.png'});
-  const damage=await page.evaluate(()=>window.__fourReviewDamage());assert.deepEqual(damage,{damage:'−100',hp:'HP 100'});
+  const damage=await page.evaluate(()=>window.__fourReviewDamage());assert.equal(damage.damage,'−100');assert.match(damage.hp,/^HP 100  DF \d+  SP \d+$/);
   await page.screenshot({path:'/tmp/four-screens/duel-damage-'+viewport.width+'.png'});
   assert.ok(readable.dieWidth>=36&&readable.critical.includes('Critical'),JSON.stringify(readable));
   // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
