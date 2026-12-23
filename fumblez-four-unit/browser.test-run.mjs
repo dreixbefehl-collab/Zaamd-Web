@@ -31,7 +31,9 @@ try{
   assert.equal(await page.locator('.editor-slot').count(),4);
   const home=page.locator('#backHome');assert.equal(await home.getAttribute('href'),'/rear-home');
   const assertHomeInViewport=async()=>{const b=await home.boundingBox();assert.ok(b&&b.y>=0&&b.x>=0&&b.y+b.height<=viewport.height&&b.x+b.width<=viewport.width&&b.height>=44,'HOME must stay visible in editor');};
-  await assertHomeInViewport();await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await assertHomeInViewport();
+  await assertHomeInViewport();await page.evaluate(()=>document.querySelector('main').scrollTo(0,document.querySelector('main').scrollHeight));await assertHomeInViewport();
+  const separation=await page.evaluate(()=>document.querySelector('main').getBoundingClientRect().bottom<=document.querySelector('#backHome').getBoundingClientRect().top);
+  assert.ok(separation,'HOME strip must not overlap editor scroll area');
   await home.tap();await page.waitForURL(origin+'/rear-home');await page.goBack();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
   for(const id of ['bull-master','inma','emperor-master','arkin-master','kul-master'])assert.equal(await page.locator('#choices [data-card="'+id+'"]').isDisabled(),true);
@@ -106,6 +108,7 @@ try{
   }
   await page.waitForFunction(()=>!document.getElementById('editor').hidden);
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
+  const se=page.locator('#seToggle');assert.equal(await se.getAttribute('aria-pressed'),'true');await se.tap();assert.equal(await se.getAttribute('aria-pressed'),'false');assert.equal(await page.evaluate(()=>localStorage.getItem('fumblez.se')),'off');await se.tap();
   await bgm.tap();assert.equal(await bgm.getAttribute('aria-pressed'),'false');
   await bgm.tap();await page.waitForFunction(()=>{const a=document.querySelector('audio');return a&&!a.paused&&a.currentTime>0;});
   const menuTrack=await page.locator('audio').getAttribute('src');
@@ -140,6 +143,8 @@ try{
   assert.ok(layout.width<=layout.viewport+1,JSON.stringify(layout));
   assert.ok(layout.white.every((w,i)=>Math.abs(w.y-layout.black[i].y)<2&&w.x>layout.black[i].x),JSON.stringify(layout));
   assert.ok(layout.height<=layout.screen+2,JSON.stringify(layout));
+  assert.equal(await page.locator('.four-victory').isVisible(),true);
+  assert.equal(await page.locator('.four-die').count(),0);
   await page.screenshot({path:'/tmp/four-screens/battle-'+viewport.width+'.png'});
   // Deterministic portrait phase snapshots: require actual pip dice, a distinct
   // engaged pair, readable attack power and on-card HP change, not just a WIN.
@@ -152,16 +157,22 @@ try{
    const board=document.querySelector('#board'),prior=[...board.childNodes],render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
    let state=initialView({teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}});
    const event=e=>{state=applyView(state,{kind:'event',event:e});render(state);};
+   render(state);const backs=board.querySelectorAll('img[data-revealed="false"]').length;
+   state=applyView(state,{kind:'intro',keys:['white:0:machine'],label:'WHITE TEAM'});render(state);
+   const revealed=board.querySelectorAll('img[data-revealed="true"]').length;
    event({type:'duel',attacker:'white:0',defender:'black:0'});
    state=applyView(state,{kind:'dice',units:['white:0','black:0'],faces:[[1,2],[6]],locked:[[true,true],[true]],active:null});render(state);
    const d=board.querySelector('.die.critical'),r=d.getBoundingClientRect();
-   const result={pips:d.querySelectorAll('i').length,dieWidth:r.width,critical:board.querySelector('.critical-text').textContent,dim:board.querySelectorAll('.four-unit.dimmed').length,active:board.querySelectorAll('.four-unit.engaged').length,power:board.querySelectorAll('.power-number').length};
-   event({type:'damage',to:'black:0',from:'white:0',amount:100,hp:100});
-   result.damage=board.querySelector('.hp-change:not([hidden])')?.textContent;
-   result.hp=board.querySelector('.four-black .four-stats').textContent;
-   board.replaceChildren(...prior);return result;
+   const result={backs,revealed,pips:d.querySelectorAll('i').length,dieWidth:r.width,critical:board.querySelector('.critical-text').textContent,dim:board.querySelectorAll('.four-unit.dimmed').length,active:board.querySelectorAll('.four-unit.engaged').length,power:board.querySelectorAll('.power-number').length};
+   window.__fourReviewDamage=()=>{event({type:'damage',to:'black:0',from:'white:0',amount:100,hp:100});return {damage:board.querySelector('.hp-change:not([hidden])')?.textContent,hp:board.querySelector('.four-black .four-stats').textContent};};
+   window.__fourReviewRestore=()=>{board.replaceChildren(...prior);delete window.__fourReviewDamage;delete window.__fourReviewRestore;};return result;
   });
-  assert.deepEqual([readable.pips,readable.dim,readable.active,readable.power,readable.damage,readable.hp],[1,6,2,2,'−100','HP 100']);
+  assert.deepEqual([readable.backs,readable.revealed,readable.pips,readable.dim,readable.active,readable.power],[16,1,1,6,2,2]);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
+  await page.screenshot({path:'/tmp/four-screens/duel-dice-'+viewport.width+'.png'});
+  const damage=await page.evaluate(()=>window.__fourReviewDamage());assert.deepEqual(damage,{damage:'−100',hp:'HP 100'});
+  await page.screenshot({path:'/tmp/four-screens/duel-damage-'+viewport.width+'.png'});
+  await page.evaluate(()=>window.__fourReviewRestore());
   assert.ok(readable.dieWidth>=36&&readable.critical.includes('Critical'),JSON.stringify(readable));
   // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
   await page.emulateMedia({reducedMotion:'no-preference'});
