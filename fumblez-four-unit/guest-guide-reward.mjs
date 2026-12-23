@@ -4,7 +4,7 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {createTeam} from './combat.mjs';
 import {pilotCatalog} from './card-catalog.mjs';
-import {guideResult,GUIDE_COMPLETION_CHIPS} from './guide-reward.mjs';
+import {guideResult,GUIDE_COMPLETION_CHIPS,fourFarewellCount,acknowledgeFourFarewell} from './guide-reward.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const tokenOk=t=>typeof t==='string'&&/^[a-f0-9]{64}$/.test(t);
@@ -22,14 +22,19 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
   try{createTeam(input.team,'white');if(input.team.some(s=>pilotCatalog[s.pilot].chipPrice))return fail(403,'pilot_locked');}catch{return fail(400,'invalid_team');}
   const token=newToken();if(!tokenOk(token)||await tx.get(guestGuideReceiptKey(token)))throw Error('invalid_token');
   const result=guideResult(input.team);
-  await tx.put(key,{hash:digest(token),readyAt:now+result.minMs,completed:false});
+  await tx.put(key,{hash:digest(token),readyAt:now+result.minMs,winner:result.winner,completed:false});
   return ok({token});
+ }
+ if(input?.mode==='farewell'&&keys(input,'mode,page,token')&&tokenOk(input.token)){
+  if(!run||run.hash!==digest(input.token))return fail(409,'guide_changed');
+  const r=acknowledgeFourFarewell(run,input.page,now);if(r.status===200&&!run.completed)await tx.put(key,run);return r;
  }
  if(!['finish','cancel'].includes(input?.mode)||!keys(input,'mode,token')||!tokenOk(input.token))return fail(400,'invalid_input');
  if(!run||run.hash!==digest(input.token))return fail(409,'guide_changed');
  if(input.mode==='cancel'){if(!run.completed)await tx.delete(key);return ok({cancelled:!run.completed});}
  if(run.completed)return ok({pending:GUIDE_COMPLETION_CHIPS,token:input.token,replayed:true});
  if(now<run.readyAt)return fail(409,'guide_incomplete');
+ if((run.farewellNext??0)!==fourFarewellCount(run.winner))return fail(409,'guide_farewell_incomplete');
  const receiptKey=guestGuideReceiptKey(input.token);
  if(await tx.get(receiptKey))throw Error('duplicate_guide_token');
  await tx.put(receiptKey,{guestId:actor.id,completedAt:now,owner:null});

@@ -313,7 +313,7 @@ test('first completed guide grants fifteen once regardless of win, loss or draw'
  assert.equal(claimGuidePreviewCompletion(null,'white'),0);
 });
 
-import {guideRewardRequest,guideRunKey} from './guide-reward.mjs';
+import {guideRewardRequest,guideRunKey,fourFarewellCount} from './guide-reward.mjs';
 test('server guide reward checks ownership, completion and account identity and pays once',async()=>{
  const id='a'.repeat(32),other='b'.repeat(32),actor={id},team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
  const db=new Map([['players',[{id,chips:15},{id:other,chips:15}]]]);
@@ -330,12 +330,16 @@ test('server guide reward checks ownership, completion and account identity and 
  assert.equal(db.get('players')[0].chips,15);
  const second=(await request(actor,{mode:'start',team})).body.id;
  const ready=db.get(guideRunKey(id)).readyAt;
+ assert.equal((await request(actor,{mode:'finish',id:second},ready)).body.error,'guide_farewell_incomplete');
+ assert.equal((await request(actor,{mode:'farewell',id:second,page:1},ready)).body.error,'guide_page_order');
+ for(let page=0;page<fourFarewellCount(db.get(guideRunKey(id)).winner);page++){const ack={mode:'farewell',id:second,page};assert.equal((await request(actor,ack,ready)).body.next,page+1);assert.equal((await request(actor,ack,ready)).body.next,page+1);}
  const receipt=(await request(actor,{mode:'finish',id:second},ready)).body;
  assert.equal(receipt.chips,15);assert.equal(receipt.balance,30);
  assert.equal((await request(actor,{mode:'finish',id:second},ready)).body.replayed,true);
  assert.equal(db.get('players')[0].chips,30);
  const third=(await request(actor,{mode:'start',team},ready)).body.id;
- assert.equal((await request(actor,{mode:'finish',id:third},db.get(guideRunKey(id)).readyAt)).body.chips,0);
+ const thirdRun=db.get(guideRunKey(id));for(let page=0;page<fourFarewellCount(thirdRun.winner);page++)await request(actor,{mode:'farewell',id:third,page},thirdRun.readyAt);
+ assert.equal((await request(actor,{mode:'finish',id:third},thirdRun.readyAt)).body.chips,0);
  assert.equal(db.get('players')[0].chips,30);assert.equal(db.get('players')[1].chips,15);
 });
 
@@ -351,6 +355,9 @@ test('guest guide completion survives later registration, cannot be forged or cl
  assert.equal((await request(actor,{mode:'finish',token})).body.error,'guide_incomplete');
  assert.equal((await request(other,{mode:'finish',token},now+99999999)).body.error,'guide_changed');
  const ready=db.get(guestGuideKey(actor.id)).readyAt;
+ assert.equal((await request(actor,{mode:'finish',token},ready)).body.error,'guide_farewell_incomplete');
+ assert.equal((await request(actor,{mode:'farewell',token,page:0},ready-1)).body.error,'guide_incomplete');
+ for(let page=0;page<fourFarewellCount(db.get(guestGuideKey(actor.id)).winner);page++)assert.equal((await request(actor,{mode:'farewell',token,page},ready)).body.next,page+1);
  assert.deepEqual((await request(actor,{mode:'finish',token},ready)).body,{pending:15,token,replayed:false});
  assert.deepEqual((await request(actor,{mode:'finish',token},ready)).body,{pending:15,token,replayed:true});
  assert.equal((await request(actor,{mode:'start',team},ready)).body.error,'guide_completed');
@@ -367,6 +374,7 @@ test('register consumes completed guest guide and rejects reused or forged token
  const db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},storage={transaction:fn=>fn(tx)};
  await guestGuideRequest(tx,actor,{mode:'start',team},now,{newToken:()=>token});
  const ready=db.get(guestGuideKey(actor.id)).readyAt;
+ for(let page=0;page<fourFarewellCount(db.get(guestGuideKey(actor.id)).winner);page++)await guestGuideRequest(tx,actor,{mode:'farewell',token,page},ready);
  await guestGuideRequest(tx,actor,{mode:'finish',token},ready);
  const input={agreed:true,name:'GuideOne',password:'test-pass-123',guestGuideToken:token};
  assert.equal((await accountRequest(storage,'register',input,ready,null)).status,409);
@@ -382,7 +390,7 @@ import {cards as brGuideCards} from '../fumblez-battleroyal/cards-data.mjs';
 test('registration receives both independent completed guide rewards in one transaction',async()=>{
  const actor={id:'3'.repeat(32),guest:true},fourToken='4'.repeat(64),brToken='5'.repeat(64),team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}],now=1766400000000;
  const db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},storage={transaction:fn=>fn(tx)};
- await guestGuideRequest(tx,actor,{mode:'start',team},now,{newToken:()=>fourToken});const ready=db.get(guestGuideKey(actor.id)).readyAt;await guestGuideRequest(tx,actor,{mode:'finish',token:fourToken},ready);
+ await guestGuideRequest(tx,actor,{mode:'start',team},now,{newToken:()=>fourToken});const ready=db.get(guestGuideKey(actor.id)).readyAt;for(let page=0;page<fourFarewellCount(db.get(guestGuideKey(actor.id)).winner);page++)await guestGuideRequest(tx,actor,{mode:'farewell',token:fourToken,page},ready);await guestGuideRequest(tx,actor,{mode:'finish',token:fourToken},ready);
  const ctx={cards:brGuideCards,playerKey:'players-v2',newToken:()=>brToken,random:()=>0.31};
  assert.equal((await battleRoyalGuideRequest(tx,actor,{mode:'start',machine:brGuideCards.machines[0].name,pilot:'gil'},ready,ctx)).status,200);
  const k='br:guide:v1:guest:'+actor.id,run=db.get(k);run.game.window=null;run.game.battle.winner='guide-cpu-0';db.set(k,run);

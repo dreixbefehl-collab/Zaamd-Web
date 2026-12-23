@@ -20,6 +20,7 @@ export function createFourGuideClient(storage,fetcher=fetch){
  return {
   async recover(){const r=read();if(!r)return null;if(r.completed)return finish(r);await call(input(r,'cancel'));clear();return null;},
   async start(team){if(read())throw Error('guide_recovery_required');const b=await call({mode:'start',team});const guest=typeof b.token==='string',id=guest?b.token:b.id;if(typeof id!=='string'||!(guest?/^[a-f0-9]{64}$/:/^[a-zA-Z0-9_-]{16,100}$/).test(id))throw Error('invalid_ticket');const r={guest,id,completed:false};if(!write(r)){await call(input(r,'cancel'));throw Error('guide_storage_unavailable');}return r;},
+  async acknowledge(r,page){const current=read();if(!current||current.id!==r.id||current.guest!==r.guest||current.completed)throw Error('guide_changed');const response=await call({...input(current,'farewell'),page});if(!Number.isSafeInteger(response.next)||response.next<page+1||response.next>response.total)throw Error('invalid_ack');return response;},
   async complete(r){const current=read();if(!current||current.id!==r.id||current.guest!==r.guest)throw Error('guide_changed');const completed={...current,completed:true};if(!write(completed))throw Error('guide_storage_unavailable');return finish(completed);},
   async cancel(r){const current=read();if(!current||current.id!==r.id||current.completed)return false;await call(input(current,'cancel'));clear();return true;}
  };

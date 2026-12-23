@@ -94,7 +94,7 @@ function readFarewell(title,body){
   guideTitle.textContent=title;guideVisual.replaceChildren();guideVisual.hidden=true;guideSkip.hidden=false;guideSkip.textContent='編成へ戻る';
   const settle=completed=>{if(settled)return;settled=true;guideDialog.close();guideSkip.textContent='説明を終了';resolve(completed);};
   const draw=()=>{guideCopy.textContent=pages[page];guideProgress.textContent=(page+1)+' / '+pages.length;guideNext.disabled=false;guideNext.textContent=page===pages.length-1?'読み終えた':'つづける';};
-  guideNext.onclick=()=>{if(page===pages.length-1)settle(true);else{page++;draw();}};
+  let busy=false;guideNext.onclick=async()=>{if(busy||settled)return;if(guideApi&&guideTicket){busy=true;guideNext.disabled=true;try{await guideApi.acknowledge(guideTicket,page);}catch{guideNext.textContent='再確認';return;}finally{busy=false;guideNext.disabled=false;}}if(settled)return;if(page===pages.length-1)settle(true);else{page++;draw();}};
   guideSkip.onclick=()=>settle(false);guideDialog.oncancel=e=>{e.preventDefault();settle(false);};
   draw();guideDialog.showModal();setEndingLock(false);
  });
