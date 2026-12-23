@@ -208,7 +208,20 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('#choices img')].every(i=>i.complete&&i.naturalWidth));
   await markImages('#choices img',17,false);
   await marks('#picker',true);await markImages('#choices img',17,true);
-  await page.locator('#choices [data-card="bull"]').tap();await page.locator('#teamPickerBack').tap();await page.locator('#choices [data-card="bull"]').tap();await page.locator('#teamPickerConfirm').tap();
+  const markRow=await page.locator('#picker .four-dialog-marks').evaluate(row=>{
+   const nodes=[...row.children].map(e=>e.getBoundingClientRect()),box=row.getBoundingClientRect();
+   return nodes.every(n=>n.left>=box.left-1&&n.right<=box.right+1&&Math.abs((n.top+n.bottom)/2-(nodes[0].top+nodes[0].bottom)/2)<2);
+  });assert.ok(markRow,'ability label and both switches must fit on one row');
+  await page.locator('#choices [data-card="bull"]').tap();
+  await markImages('#teamPickerDetail img',1,true);
+  const detailGeometry=await page.locator('#picker').evaluate(dialog=>{
+   const r=dialog.getBoundingClientRect(),img=dialog.querySelector('#teamPickerDetail img').getBoundingClientRect(),body=dialog.querySelector('#teamPickerDetail').getBoundingClientRect(),buttons=[...dialog.querySelectorAll('.picker-actions button')].map(e=>e.getBoundingClientRect());
+   return {imageFits:img.left>=body.left-1&&img.right<=body.right+1&&img.top>=body.top-1&&img.bottom<=body.bottom+1&&img.height<=Math.max(140,Math.min(innerHeight*.34,280))+1,actionsFit:buttons.every(b=>b.left>=r.left&&b.right<=r.right&&b.bottom<=Math.min(r.bottom,innerHeight)&&b.height>=44),horizontalOverflow:dialog.querySelector('#teamPickerDetail').scrollWidth>dialog.querySelector('#teamPickerDetail').clientWidth+1};
+  });assert.deepEqual(detailGeometry,{imageFits:true,actionsFit:true,horizontalOverflow:false});
+  await page.screenshot({path:'/tmp/four-screens/picker-pilot-detail-'+viewport.width+'.png'});
+  await marks('#picker',false);await markImages('#teamPickerDetail img',1,false);
+  await marks('#picker',true);await markImages('#teamPickerDetail img',1,true);
+  await page.locator('#teamPickerBack').tap();await page.locator('#choices [data-card="bull"]').tap();await page.locator('#teamPickerConfirm').tap();
   await page.locator('[data-kind="machine"][data-slot="0"]').tap();
   assert.equal(await page.locator('#choices button').count(),9);await checkPicker('machine');
   await page.locator('#choices [data-card="knight"]').tap();assert.equal(await page.locator('#teamPickerDetail img').count(),3);await page.locator('#teamPickerConfirm').tap();
