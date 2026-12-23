@@ -3,7 +3,9 @@
 // function inside one storage transaction. Never trust a client result.
 import {createHash,randomBytes} from 'node:crypto';
 import {GUIDE_DICE_VIEW_MS,guideFarewell} from './deck-guide.mjs';
-import {createMatch,advanceMatch,choose,publicMatch,guideCpuEntries} from './deck-play.mjs';
+import {createMatch,advanceMatch,choose,publicMatch,guideCpuEntries,stagedCpuEntries} from './deck-play.mjs';
+import {candidateVictoryChips} from './session.mjs';
+import {recordCpuBest} from './ranking.mjs';
 import {starterDeck} from './pilot-deck.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -22,6 +24,50 @@ function extendGuideWindow(r,id){
  if(w.kind==='result'){w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs+=GUIDE_DICE_VIEW_MS;}
  if(Object.keys(w.options[id]??{}).length){w.attentionMs=0;w.deadline=w.openedAt+GUIDE_WAIT_MS;}
 }
+// Candidate continuation: actual wins only, separate stage offset, same leaderboard.
+// All settlement happens in the caller's durable transaction.
+async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random}){
+ if(!r?.receipt)return fail(409,'guide_incomplete');
+ let c=r.continuation;
+ const mode=input.mode;
+ const reply=()=>ok({...view(c,id,now),stage:c.stage,wins:c.wins});
+ const persist=async()=>{await tx.put(storageKey,r);return reply();};
+ if(mode==='stage-start'&&exact(input,'matchId,mode')){
+  if(c&&c.previousId===input.matchId)return reply();
+  if(!c&&input.matchId!==r.id||c&&(input.matchId!==c.id||c.receipt?.won!==true))return fail(409,'guide_changed');
+  const old=r.game.battle.players[id],token=newToken();
+  if(!old||!tokenOk(token)||token===r.id||token===c?.id)throw Error('invalid_token');
+  const stage=c?c.stage+1:2,wins=c?.wins??0;
+  const draft={id,machine:old.machine,pilot:old.pilot,deck:starterDeck(cards),counts:[3,3,3],formCounts:[3,3,3]};
+  const game=createMatch(stagedCpuEntries(draft,cards,stage,random).map((e,i)=>i?{...e,id:'guide-cpu-'+(i-1)}:e),cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true});
+  c=r.continuation={id:token,previousId:input.matchId,stage,wins,game,receipt:null};
+  extendGuideWindow(c,id);return persist();
+ }
+ if(!c)return fail(409,'guide_changed');
+ if(mode==='stage-cancel'&&exact(input,'matchId,mode')&&input.matchId===c.id){
+  if(c.game.battle.winner&&!c.receipt)return fail(409,'guide_incomplete');
+  c.cancelled=true;return persist();
+ }
+ if(c.cancelled)return fail(409,'guide_changed');
+ if(['stage-pause','stage-resume'].includes(mode)&&exact(input,'matchId,mode,windowId')&&input.matchId===c.id){
+  const w=c.game.window;if(c.receipt||!w||w.id!==input.windowId)return fail(409,'guide_changed');
+  if(mode==='stage-pause'&&c.pausedAt==null){if(now>=w.deadline+GUIDE_PAUSE_GRACE_MS)return fail(409,'selection_closed');c.pausedAt=Math.min(now,Math.max(w.openedAt,w.deadline-GUIDE_RESUME_MIN_MS));}
+  if(mode==='stage-resume'&&c.pausedAt!=null){const elapsed=now-c.pausedAt;w.openedAt+=elapsed;w.deadline+=elapsed;c.pausedAt=null;}
+  return persist();
+ }
+ if(!(mode==='stage-read'&&exact(input,'mode'))&&!(mode==='stage-choose'&&exact(input,'field,matchId,mode,value,windowId')&&input.matchId===c.id))return fail(400,'invalid_input');
+ if(c.pausedAt!=null)return mode==='stage-choose'?fail(409,'guide_paused'):reply();
+ if(!c.receipt&&c.game.window){
+  if(mode==='stage-choose'){try{choose(c.game,id,input.windowId,input.field,input.value,now);}catch{return fail(409,'selection_closed');}}
+  advanceMatch(c.game,now,random);extendGuideWindow(c,id);
+ }
+ if(!c.receipt&&!c.game.window&&c.game.battle.winner){
+  const won=c.game.battle.winner===id;let chips=0;
+  if(won){const before=chipFields(p).chips;addChips(p,candidateVictoryChips('cpu',c.stage),now);chips=chipFields(p).chips-before;c.wins++;await tx.put(playerKey,players);await recordCpuBest(tx,id,c.wins,now);}
+  c.receipt={won,chips,balance:chipFields(p).chips};
+ }
+ return persist();
+}
 export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKey,newToken=()=>randomBytes(32).toString('hex'),random=Math.random}={}){
  if(!validId(actor?.id))return fail(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof playerKey!=='string')throw Error('server_context_required');
@@ -29,6 +75,7 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  if(!guest&&!p)return fail(403,'forbidden');
  const storageKey=key(id,guest);let r=await tx.get(storageKey);
  const mode=input?.mode;
+ if(typeof mode==='string'&&mode.startsWith('stage-'))return guest?fail(403,'forbidden'):guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random});
  if(mode==='start'&&exact(input,'machine,mode,pilot')){
   if(r&&!r.receipt)return fail(409,'guide_active');
   if(guest&&r?.receipt)return fail(409,'guide_completed');
