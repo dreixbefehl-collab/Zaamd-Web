@@ -1,0 +1,116 @@
+name: Deploy original BattleRoyal owner preview only
+on:
+  push:
+    branches: [release/br-original-owner-preview]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zaamd-friend-worker
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/release/br-original-owner-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_SHA: f38a5097ec0ea076df22d48e2467227dc342980c
+      BASELINE_SHA: b528dc4fca7d45802a59c8a573f84029ba85cbc6
+      PREVIOUS_SHA: 5700cc043c8feca10d25c4cbee57df6154f912fe
+      WRANGLER_SEND_METRICS: "false"
+      ORIGIN: https://zaamd-friend.zaamd-support.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Admit only the exact tested candidate
+        run: node br-original-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASELINE_SHA }}
+          path: public-baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PREVIOUS_SHA }}
+          path: previous-preview
+          persist-credentials: false
+      - name: Reproduce immutable public and private namespaces
+        run: |
+          python3 br-original-preview-build.py public-baseline previous-preview /tmp/br-original-staged /tmp/br-original-manifest.json
+          node --check public-baseline/friend-worker.js
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
+      - name: Confirm existing live public assets
+        run: |
+          curl --fail --silent --show-error --max-time 20 "$ORIGIN/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.accountApi!==true||v.legacyFumblezSettled!==true)process.exit(1)})'
+          for file in online.mjs asset-index.json preview.css deck-play.mjs deck-guide.mjs deck-battle-view.mjs; do
+            curl --fail --silent --show-error --max-time 20 "$ORIGIN/battleroyal/$file" -o "/tmp/public-before-$file"
+            cmp "/tmp/public-before-$file" "/tmp/br-original-staged/$file"
+          done
+      - name: Install verified BGM duration reader
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          ffprobe -version
+      - name: Recheck exact candidate and previous active deployment
+        id: owner_deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node br-original-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+          python3 -c 'import hashlib,json,pathlib; root=pathlib.Path("/tmp/br-original-staged"); m=json.load(open("/tmp/br-original-manifest.json")); assert {p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*") if p.is_file()}==m["files"]'
+          cd public-baseline
+          node friend-bgm-build.mjs
+          ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/br-original-deploy-dry-run
+          cd ..
+          node br-original-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+          node previous-preview/fumblez-preview-deployment-state.mjs > /tmp/br-original-before.json
+          node -e 'const v=require("/tmp/br-original-before.json");if(v.message!=="owner-preview "+process.env.PREVIOUS_SHA+" 51329633879-1"){console.error("Unexpected active deployment message: "+v.message);process.exit(1)}'
+          cd public-baseline
+          ../node_modules/.bin/wrangler deploy --config wrangler-preview-dry-run.json --message "original-owner-preview $CANDIDATE_SHA $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Verify new gate, disabled old gates and unchanged public assets
+        id: owner_verify
+        run: |
+          for attempt in $(seq 1 12); do
+            ok=1
+            for file in online.html online.mjs deck-practice.html; do
+              test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$ORIGIN/battleroyal-original-preview/$file")" = 401 || ok=0
+            done
+            test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' -X POST -H "Origin: $ORIGIN" -H 'Content-Type: application/json' --data '{"action":"inma-test","input":{"mode":"read"}}' "$ORIGIN/battleroyal-original-preview-api")" = 401 || ok=0
+            test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$ORIGIN/battleroyal-preview/online.html")" = 404 || ok=0
+            test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$ORIGIN/fumblez-preview/fumblez-four-unit/index.html")" = 404 || ok=0
+            for file in online.mjs asset-index.json preview.css deck-play.mjs deck-guide.mjs deck-battle-view.mjs; do
+              curl --fail --silent --show-error --max-time 10 "$ORIGIN/battleroyal/$file" -o "/tmp/public-after-$file" && cmp "/tmp/public-before-$file" "/tmp/public-after-$file" || ok=0
+            done
+            curl --fail --silent --show-error --max-time 10 "$ORIGIN/rear-home" -o /tmp/br-guest-home.html || ok=0
+            if grep -Eq 'id="(originalRoyalPreviewEntrance|royalPreviewEntrance|fourPreviewEntrance)"' /tmp/br-guest-home.html; then ok=0; fi
+            curl --fail --silent --show-error --max-time 10 "$ORIGIN/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.accountApi!==true||v.legacyFumblezSettled!==true)process.exit(1)})' || ok=0
+            if test "$ok" = 1; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Restore exact previous Worker if post-deploy verification fails
+        if: failure() && steps.owner_verify.outcome == 'failure' && steps.owner_deploy.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
+        run: |
+          node previous-preview/fumblez-preview-deployment-state.mjs > /tmp/br-original-current.json
+          previous="$(node --input-type=module -e 'import {readFileSync} from "node:fs";import {rollbackTarget} from "./previous-preview/fumblez-preview-deployment-state.mjs";const read=p=>JSON.parse(readFileSync(p,"utf8"));console.log(rollbackTarget(read("/tmp/br-original-before.json"),read("/tmp/br-original-current.json"),"original-owner-preview "+process.env.CANDIDATE_SHA+" "+process.env.GITHUB_RUN_ID+"-"+process.env.GITHUB_RUN_ATTEMPT));')"
+          cd public-baseline
+          ../node_modules/.bin/wrangler rollback "$previous" --config wrangler-preview-dry-run.json --message "Restore previous Worker after failed original owner-preview verification"
+          cd ..
+          node previous-preview/fumblez-preview-deployment-state.mjs > /tmp/br-original-restored.json
+          node -e 'const read=p=>require(p);if(read("/tmp/br-original-before.json").version!==read("/tmp/br-original-restored.json").version)process.exit(1)'
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: deployed-original-owner-preview-fingerprint
+          path: /tmp/br-original-manifest.json
+          if-no-files-found: error
