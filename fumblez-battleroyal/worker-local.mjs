@@ -273,12 +273,12 @@ try{
  assert.equal((await good(guide('br',{mode:'finish',matchId:brToken}))).body.pending,15);
  await good(guide('br',{mode:'stage-start',matchId:brToken}));await fixture('br',2);
  for(let i=0;i<2;i++)assert.equal((await good(guide('br',{mode:'stage-read'}))).body.receipt.pending,5);
- const input={name:'GuideTransfer',password:'isolated guide 123',agreed:true,guestGuideToken:fourToken,guestBrGuideToken:brToken};
+ const input={name:'GuideA',password:'isolated guide 123',agreed:true,guestGuideToken:fourToken,guestBrGuideToken:brToken};
  const registered=await good(post('/account-api/register',input,guest));
  assert.equal(registered.body.guestGuideReward.awarded,20);assert.equal(registered.body.guestBrGuideReward.awarded,20);
  const account=registered.cookie.split(';')[0];assert.ok(registered.body.player.chips>=40);
  assert.equal((await good(guide('four',{mode:'streak-ranking'},account))).body.own.streak,1);
- assert.equal((await post('/account-api/register',{...input,name:'GuideDuplicate'},guest)).status,409);
+ assert.equal((await post('/account-api/register',{...input,name:'GuideB'},guest)).status,409);
  assert.equal((await guide('four',{mode:'streak-read'})).status,409);
  assert.equal((await guide('br',{mode:'stage-read'})).status,409);
  console.log('Guide registration: authenticated guest, both completion and stage receipts, cumulative reward, ranking, duplicate rejection and feature gate passed in local Worker.');
