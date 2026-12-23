@@ -4,6 +4,8 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
+import {battleRoyalGuideRequest,prepareGuestBattleRoyalGuide} from './guide-reward.mjs';
+import {guideFarewell} from './deck-guide.mjs';
 const root=resolve(process.env.BR_PREVIEW_ROOT||'/tmp/br-staged');
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
 const server=createServer(async(req,res)=>{try{const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!file.startsWith(root+'/'))throw Error('path');res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream'}).end(await readFile(file));}catch{if(!res.headersSent)res.writeHead(404);res.end();}});
@@ -281,4 +283,54 @@ try{
   assert.deepEqual(errors,[]);
   await ctx.close();console.log('Deck preview '+viewport.width+'x'+viewport.height+': editor, save, reload, stack, draw, resume pass');
  }
+ // Candidate-only remote guide finale: exercise actual browser UI and server
+ // acknowledgement/receipt logic. The ending fixture isolates navigation
+ // from the separate naturally completed full-engine regression.
+ const ctx=await browser.newContext({viewport:{width:384,height:853},isMobile:true,hasTouch:true});
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const origin='http://127.0.0.1:'+server.address().port,cards=JSON.parse(await readFile(root+'/cards.json','utf8'));
+ const actor={id:'a'.repeat(32),guest:true},runKey='br:guide:v1:guest:'+actor.id,db=new Map(),calls=[];
+ const tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)};
+ let serial=0;
+ const opts={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31};
+ await ctx.route(origin+'/deck-practice.html',async route=>route.fulfill({contentType:'text/html',body:(await readFile(root+'/deck-practice.html','utf8')).replace('<html lang="ja">','<html lang="ja" data-guide-rewards="on">')}));
+ await ctx.route(origin+'/fumblez-guide-api',async route=>{
+  const {game,input}=route.request().postDataJSON();assert.equal(game,'br');calls.push(input);
+  const now=Date.now();let result=await battleRoyalGuideRequest(tx,actor,input,now,opts);
+  if(input.mode==='start'&&result.status===200){const run=db.get(runKey);run.game.window=null;run.game.battle.winner=serial===1?'guide-cpu-0':actor.id;db.set(runKey,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'read'},now,opts);}
+  return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
+ });
+ await page.goto(origin+'/deck-practice.html');
+ await page.locator('#practiceCards .practice-pick').first().tap();
+ await page.locator('.br-picker-card[data-card-id="士"]').tap();
+ await page.locator('#practiceCards .practice-pick').nth(1).tap();
+ await page.locator('.br-picker-card[data-card-id="ray"]').tap();
+ const key='zaamd.guest.guide.br.v1',saved=()=>page.evaluate(k=>localStorage.getItem(k),key);
+ for(const [attempt,winner] of ['guide-cpu-0',actor.id].entries()){
+  await page.locator('#practiceStart').tap();
+  await page.locator('.br-victory').waitFor({state:'visible'});
+  assert.equal(await page.locator('#pause').isDisabled(),true);
+  assert.equal(await page.locator('#choices button').count(),0);
+  assert.doesNotMatch(await page.locator('#game').innerText(),/操作不可|2秒間は/);
+  await page.locator('#practiceFarewell[open]').waitFor({state:'visible'});
+  assert.equal(await page.locator('#pause').isDisabled(),false);
+  const pages=guideFarewell(winner,actor.id).split('\n'),next=page.locator('#practiceFarewell > button');
+  assert.equal(await saved(),null);
+  if(attempt===0){
+   assert.equal(await page.locator('#practiceFarewellText').textContent(),pages[0]);
+   await next.tap();await page.waitForFunction(copy=>document.querySelector('#practiceFarewellText').textContent===copy,pages[1]);
+   await page.locator('#practiceRetry').tap();
+   await page.waitForFunction(()=>!document.querySelector('#practiceFarewell').open);
+   for(let i=0;i<100&&db.has(runKey);i++)await new Promise(r=>setTimeout(r,20));
+   assert.equal(db.has(runKey),false);assert.equal(await saved(),null);assert.equal(calls.some(x=>x.mode==='finish'),false);
+  }else{
+   for(const [i,copy] of pages.entries()){
+    await page.waitForFunction(copy=>document.querySelector('#practiceFarewellText').textContent===copy,copy);
+    assert.equal(await saved(),null);assert.equal(await next.textContent(),i===pages.length-1?'読み終えた':'つづける');await next.tap();
+   }
+   await page.getByText('15 CHIPの受け取り権を獲得！ プレイヤー登録時に受け取ろう。',{exact:true}).waitFor({state:'visible'});
+   const token=await saved();assert.match(token,/^[a-f0-9]{64}$/);assert.ok((await prepareGuestBattleRoyalGuide(tx,token)).receipt);
+  }
+ }
+ assert.deepEqual(errors,[]);await ctx.close();console.log('Candidate guide: result lock, abort, ordered farewell, deferred reward pass');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
