@@ -361,9 +361,13 @@ test('guest guide completion survives later registration, cannot be forged or cl
  assert.deepEqual((await request(actor,{mode:'finish',token},ready)).body,{pending:15,token,replayed:false});
  assert.deepEqual((await request(actor,{mode:'finish',token},ready)).body,{pending:15,token,replayed:true});
  assert.equal((await request(actor,{mode:'start',team},ready)).body.error,'guide_completed');
+ assert.deepEqual((await request(actor,{mode:'read'},ready)).body,{guest:true,completed:true,receipt:{pending:15,token}});
+ assert.deepEqual((await request(other,{mode:'read'},ready)).body,{guest:true,completed:false,receipt:null});
+ assert.equal((await request({id:actor.id},{mode:'read'},ready)).status,403);
  const prepared=await prepareGuestGuideReward(tx,token),p={id:'f'.repeat(32),chips:15};
  assert.equal((await applyGuestGuideReward(tx,p,prepared,ready+7*86400000)).awarded,15);
  assert.equal(p.chips,30);assert.equal(p.fourGuideCompletionV1,true);
+ assert.deepEqual((await request(actor,{mode:'read'},ready+7*86400000)).body,{guest:true,completed:true,receipt:null});
  assert.equal((await prepareGuestGuideReward(tx,token)).error,'guest_guide_unavailable');
  await assert.rejects(()=>applyGuestGuideReward(tx,{id:'a'.repeat(32),chips:15},prepared,ready),/guest_guide_unavailable/);
 });
@@ -426,4 +430,18 @@ test('four guide client retries exact finish, persists only verified deferred re
  await assert.rejects(()=>c.complete(r),/network/);assert.equal(calls.filter(x=>x.mode==='finish').length,2);
  fail=false;c=createFourGuideClient(storage,fetcher);assert.equal((await c.recover()).pending,15);
  assert.equal(readGuideTokens(storage,GUIDE_RECEIPT_KEYS).guestGuideToken,token);assert.equal(await c.recover(),null);
+});
+
+test('four guide replay recovers only its completed receipt without starting another reward run',async()=>{
+ const token='9'.repeat(64),m=new Map(),calls=[],storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ let state={guest:true,completed:true,receipt:{pending:15,token}};
+ const client=createFourGuideClient(storage,async(url,options)=>{const {game,input}=JSON.parse(options.body);assert.equal(game,'four');calls.push(input);return Response.json(state);});
+ assert.equal(await client.prepareReplay(),true);
+ assert.equal(readGuideTokens(storage,GUIDE_RECEIPT_KEYS).guestGuideToken,token);
+ assert.deepEqual(calls,[{mode:'read'}]);
+ state={guest:true,completed:false,receipt:null};assert.equal(await client.prepareReplay(),false);
+ state={claimed:true,run:null};assert.equal(await client.prepareReplay(),false);
+ state={guest:true,completed:true,receipt:null};assert.equal(await client.prepareReplay(),true);
+ state={guest:true,completed:true,receipt:{pending:15,token:'0'.repeat(64)}};await assert.rejects(()=>client.prepareReplay(),/guide_receipt_not_saved/);
+ assert.equal(readGuideTokens(storage,GUIDE_RECEIPT_KEYS).guestGuideToken,token);
 });
