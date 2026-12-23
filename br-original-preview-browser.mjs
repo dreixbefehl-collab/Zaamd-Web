@@ -91,12 +91,38 @@ try{
  await page.locator('.br-inma-warp-card').waitFor({timeout:10000});await page.screenshot({path:out+'/04-inma-warp.png'});
  await page.waitForFunction(()=>{const a=document.querySelector('audio');return a&&!a.paused&&decodeURIComponent(a.currentSrc).includes('STREET FLOWER2.mp3')&&a.currentTime>0;},{},{timeout:15000});
  assert.equal(await page.locator('#ring .fighter').count(),3);await page.screenshot({path:out+'/05-battle.png'});
+ // Inject only a terminal-state fixture into the disposable browser response, not into deployed assets.
+ await page.route('**/deck-practice.mjs',async route=>{
+  const response=await route.fetch();
+  const body=await response.text();
+  await route.fulfill({response,body:body+`\nwindow.__originalGuideFinish=(winner)=>{if(!active||!match)throw Error('guide inactive');pausedAt=null;waiting=null;setGuidePaused(false);match.battle.winner=winner;match.battle.phase='finished';match.battle.scores[winner]=3;match.window=null;render();};\n`});
+ });
  await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();assert.equal(await page.locator('#practiceStart').textContent(),'3人戦を練習する');assert.equal(await page.locator('#practiceThree').count(),0);
  await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.waitForFunction(()=>document.querySelectorAll('#ring .fighter').length===3&&[...document.querySelectorAll('#ring .fighter img')].every(i=>i.complete&&i.naturalWidth>0));
  assert.equal(await page.locator('#ring img[alt="ray"]').count(),1);assert.equal(await page.locator('#ring img[alt="jake"]').count(),1);await page.screenshot({path:out+'/06-guide.png'});
  // Use a separate, stable board with the actual production result renderer.
  await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
  await page.screenshot({path:out+'/06-guide-ready.png'});
+ // Exercise the real terminal renderer and dialogue/reward click handlers with a fixed terminal state.
+ const guideKey='zaamd-web.br.original-three-player.preview.guide-completion.v1';
+ const farewell=page.locator('#practiceFarewell'),next=page.locator('#practiceFarewellNext'),copy=page.locator('#practiceFarewellText');
+ await page.evaluate(()=>window.__originalGuideFinish('me'));
+ assert.equal(await page.locator('#pause').isDisabled(),true);
+ assert.equal(await farewell.isVisible(),false);
+ await page.screenshot({path:out+'/08-guide-victory.png'});
+ await pause(1000);assert.equal(await farewell.isVisible(),false);
+ await farewell.waitFor({timeout:5000});assert.match(await copy.textContent(),/おお、勝ったか/);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),null);
+ await page.screenshot({path:out+'/09-guide-farewell.png'});
+ for(let i=0;i<8&&await next.textContent()!=='読み終えた';i++){
+  await next.click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),null);
+ }
+ assert.equal(await next.textContent(),'読み終えた');assert.match(await copy.textContent(),/さらばだ！/);
+ await next.click();assert.match(await copy.textContent(),/試遊報酬 15 CHIP/);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),'1');
+ await page.screenshot({path:out+'/10-guide-preview-reward.png'});
+ await next.click();await page.waitForURL('**/online.html');
+
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();
  await page.evaluate(async()=>{
   const {createDeckBattleView}=await import('./deck-battle-view.mjs'),{createMatch,publicMatch}=await import('./deck-play.mjs');
