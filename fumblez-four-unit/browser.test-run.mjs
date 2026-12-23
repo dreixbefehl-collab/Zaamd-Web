@@ -313,17 +313,18 @@ try{
     const render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
     let state=initialView({teams});
     state=applyView(state,{kind:'event',event:{type:'duel',attacker:'white:'+slot,defender:'black:'+slot}});render(state);
-    const source=board.querySelectorAll('.four-white .four-unit')[slot],target=board.querySelectorAll('.four-black .four-unit')[slot];
+    // Complete the opening card flips before exercising the actual attack event.
+    for(const n of board.querySelectorAll('.four-reveal'))for(const a of n.getAnimations())a.finish();
     const event={type:'attack',from:'white:'+slot,to:'black:'+slot,diceCount:kind==='cross'?1:2,attack:400,df:100};
-    showAttackFx(board,attackPresentation(event,teams.white[slot]),source,target);
+    state=applyView(state,{kind:'event',event});render(state);
     for(const anim of board.getAnimations({subtree:true})){anim.pause();anim.currentTime=ms;}
-    return {style:board.dataset.attackStyle,victory:!board.querySelector('.four-victory').hidden};
+    return {style:board.dataset.attackStyle,victory:!board.querySelector('.four-victory').hidden,announcement:!board.querySelector('.battle-announcement').hidden};
    };
    window.__reviewAttackEnd=()=>{clearAttackFx(board);delete window.__reviewAttack;delete window.__reviewAttackEnd;};
   });
   for(const [kind,phase,ms] of [['missile','launch',130],['missile','ignition',260],['missile','flight',450],['gatling','firing',278],['gatling','holes',850],['cross','first',195],['cross','second',425],['cross','scar',800]]){
    const stage=await page.evaluate(([kind,ms])=>window.__reviewAttack(kind,ms),[kind,ms]);
-   assert.equal(stage.victory,false);
+   assert.equal(stage.victory,false);assert.equal(stage.announcement,false);
    assert.equal(stage.style,kind==='missile'?'missile-paired':kind==='gatling'?'knight-gatling':'knight-cross');
    await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
    await page.screenshot({path:'/tmp/four-screens/'+kind+'-'+phase+'-'+viewport.width+'.png'});
@@ -348,6 +349,8 @@ try{
    board.dataset.paused='true';
    render(state);
    state=applyView(state,{kind:'event',event:{type:'duel',attacker:'white:0',defender:'black:0'}});render(state);
+   // The duel is already in progress: all face-up cards must have finished opening.
+   for(const n of board.querySelectorAll('.four-reveal'))for(const a of n.getAnimations())a.finish();
    state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
    window.__formAfterDefeat=()=>{state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);delete window.__formAfterDefeat;};
    window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));board.replaceChildren(...original);delete window.__finishFormFixture;};
@@ -357,6 +360,9 @@ try{
   assert.ok(await defeated.locator('.four-machine').getAttribute('src').then(s=>s.endsWith('/card-back.webp')));
   assert.ok(await defeated.locator('.four-pilot').getAttribute('src').then(s=>s.endsWith('/card-back.webp')));
   assert.equal(await defeated.locator('.four-defeat-front').count(),2);
+  const frontSizes=await defeated.locator('.four-defeat-front').evaluateAll(nodes=>nodes.map(n=>Number.parseFloat(n.style.width)));
+  assert.ok(frontSizes.every(w=>w>24),JSON.stringify(frontSizes));
+  assert.ok(await page.locator('#board .four-unit:not([data-destroyed=true]) img[data-revealed=true]').evaluateAll(nodes=>nodes.length===14&&nodes.every(n=>n.getBoundingClientRect().width>=n.offsetWidth*.95)));
   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
   await page.evaluate(()=>{for(const e of document.querySelectorAll('.four-defeat-front,.four-defeat-turn'))for(const a of e.getAnimations()){a.pause();a.currentTime=420;}});
   await page.screenshot({path:'/tmp/four-screens/defeat-sink-'+viewport.width+'.png'});
