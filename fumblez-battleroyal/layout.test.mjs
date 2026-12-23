@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {seatPositions,diceLayout,attackStyle,attackVisual,hpTone} from './layout.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {seatPositions,diceLayout,attackStyle,attackVisual,hpTone,missileFlight,attackContactMs,MISSILE_DURATION} from './layout.mjs';
 test('six-seat examples preserve the actual board positions',()=>{const ring=['top','upper-right','lower-right','bottom','lower-left','upper-left'];
  assert.deepEqual(diceLayout(ring,'top','bottom'),{direction:'vertical',groups:[{id:'top',color:'green'},{id:'bottom',color:'red'}]});
  assert.deepEqual(diceLayout(ring,'bottom','top'),{direction:'vertical',groups:[{id:'top',color:'red'},{id:'bottom',color:'green'}]});
@@ -12,7 +12,7 @@ test('1VS1 is left versus right in both turn directions',()=>{const ring=['left'
 test('four seats keep the diamond clockwise order',()=>{assert.deepEqual(seatPositions(4),[[1,2],[2,3],[4,2],[2,1]]);});
 
 test('all nine machines and all knight forms use the requested three attacks',()=>{
- const table=[['騎',1,'lunge','beam-blue-thin','beam-blue-heavy'],['騎',2,'slash','beam-blue-thin','lunge'],['騎',3,'lunge','scatter','beam-blue-thin'],['官',1,'lunge','beam-white-thin','ram'],['博',1,'lunge','beam-green-thin','beam-green-heavy'],['将',1,'lunge','slash','scatter'],['王',1,'lunge','ram','scatter'],['士',1,'lunge','ram','bullet'],['帝',1,'slash','scatter','beam-red-heavy'],['衛',1,'lunge','bullet','beam-black-heavy'],['軍',1,'lunge','slash','bullet']];
+ const table=[['騎',1,'lunge','beam-blue-thin','beam-blue-heavy'],['騎',2,'slash','beam-blue-thin','lunge'],['騎',3,'lunge','scatter','beam-blue-thin'],['官',1,'lunge','missile-arc','ram'],['博',1,'lunge','missile-flank','beam-green-heavy'],['将',1,'lunge','missile-straight','scatter'],['王',1,'lunge','ram','scatter'],['士',1,'lunge','ram','bullet'],['帝',1,'slash','missile-heavy','beam-red-heavy'],['衛',1,'lunge','missile-vertical','beam-black-heavy'],['軍',1,'lunge','slash','bullet']];
  for(const [machine,form,...expected] of table)assert.deepEqual([1,2,3].map(count=>attackStyle(machine,form,count)),expected);
  const events=[{kind:'normal-roll',turn:'a',target:'b',turnFaces:[1],targetFaces:[2,3,4]},{kind:'attack-result',id:'b',defender:'a'}];
  assert.deepEqual(attackVisual(events,{players:{a:{machine:'将'},b:{machine:'騎',form:1}}}),{style:'beam-blue-heavy',source:'b',target:'a',count:3,heavy:true});
@@ -21,3 +21,5 @@ test('all nine machines and all knight forms use the requested three attacks',()
 });
 
 test('HP colours follow remaining health, not damage events',()=>{assert.deepEqual([500,450,250,125,0].map(hp=>hpTone(hp,500)),['full','damaged','low','critical','critical']);assert.equal(hpTone(300,600),'low');});
+
+test('five missile paths differ, each ends at target and contact fits fixed duration',()=>{const styles=['衛','博','官','将','帝'].map(m=>attackStyle(m,1,2));assert.equal(new Set(styles).size,5);for(const style of styles){for(let i=0;i<6;i++){const p=missileFlight(style,160,220,160,60,i,320,300);assert.deepEqual(p[0],[160,220]);assert.equal(p.at(-1)[1],60);assert.ok(p.every(([x,y])=>x>=0&&x<=320&&y>=0&&y<=300));}assert.ok(attackContactMs({style})<MISSILE_DURATION);}});
