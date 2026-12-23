@@ -11,10 +11,8 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
- // Portrait is the supported smartphone play orientation. Landscape is an
- // opt-in diagnostic, not a release gate; keep the full portrait assertions.
+ // Fumblez is portrait-only. Keep all portrait layout and interaction assertions.
  const viewports=[[320,568],[384,640],[430,740]];
- if(process.env.BR_CHECK_LANDSCAPE==='1')viewports.push([853,384]);
  for(const [width,height] of viewports){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const page=await context.newPage();
