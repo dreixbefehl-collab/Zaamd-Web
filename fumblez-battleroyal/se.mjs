@@ -24,6 +24,7 @@ const patterns={
  'your-turn':[[260,660,.18,.28,'triangle'],[660,1040,.22,.24,'triangle',.18]],
  'target-alert':[[920,440,.19,.26,'sawtooth'],[720,320,.23,.22,'triangle',.20]],
  'ui-click':[[680,440,.07,.15,'triangle']],
+ 'inma-tap':[[860,520,.025,.065,'triangle']],
  'select-target':[[660,880,.09,.16,'triangle'],[880,1120,.10,.12,'triangle',.10]],
  'select-stance':[[440,680,.13,.15,'triangle'],[680,880,.10,.12,'sine',.13]],
  'select-defense':[[780,420,.14,.16,'triangle'],[520,800,.10,.12,'triangle',.15]],
