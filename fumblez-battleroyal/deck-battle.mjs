@@ -33,7 +33,7 @@ export function chooseSubPilots(state,id,keys){if(state.phase!=='ready'||!state.
 export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
 function resetUnavailableForms(s){for(const p of Object.values(s.players))if(p.machine==='騎'&&p.form!==1&&!knightFormOwner(s,p.id)){const from=p.form;p.form=1;s.events.push({kind:'form-return',id:p.id,from,to:1});}}
 export function stats(s,id){const p=s.players[id];return {sp:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:HP_CAP};}
-export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||!knightFormOwner(state,id)||(id!==state.turn&&(state.unifiedCombat===true?id!==state.deckTarget:(!p.stanceDeclared||!state.players[state.turn].stanceDeclared))))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
+export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||!knightFormOwner(state,id)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
 // Within each timing window: TP main, TP sub 1/2, then opponent main, sub 1/2.
 export function pilotOrder(s,a,b){
  return [a,b].flatMap((id,i)=>activeSlots(s,id).map(slot=>({user:id,other:i===0?b:a,...slot})));
@@ -41,7 +41,7 @@ export function pilotOrder(s,a,b){
 // Legacy pilot trigger uses repeated ORIGINAL faces, not an all-identical roll.
 // Keep the BattleRoyal-specific source priority and lock each converted die.
 export function resolveFaces(rawTurn,rawTarget,order,a,b){
- const eligible={[a]:rawTurn.length>0&&hasRepeatedFace(rawTurn),[b]:rawTarget.length>0&&hasRepeatedFace(rawTarget)};
+ const eligible={[a]:hasRepeatedFace(rawTurn),[b]:hasRepeatedFace(rawTarget)};
  const faces={[a]:[...rawTurn],[b]:[...rawTarget]},locked=new Set(),changes=[];
  for(const slot of order){
   const arkin=['arkin','arkin-master'].includes(slot.pilot),fan=slot.pilot==='fan';
@@ -78,11 +78,11 @@ function attackValue(s,id,ids,faces,stanceRules=false,carriedCritical=0){
  if(stanceRules){if(p.stance==='defense')value-=50;if(p.stance==='sp')value+=50*p.sp;return Math.min(650,Math.max(0,value));}return value;
 }
 function pilotActivation(s,slot,detail={}){s.events.push({kind:'pilot-activation',owner:slot.owner,user:slot.user,pilot:slot.pilot,cardKey:slot.cardKey,...detail});}
-function attackActivations(s,attacker,defender,faces,order,alwaysDf=false){
+function attackActivations(s,attacker,defender,faces,order){
  const p=s.players[attacker],base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][faces.length-1]:p.attack[faces.length-1];
  for(const slot of order){const {user,pilot,owner}=slot;
   if(user===attacker){let bonus=['bull','bull-master','kul-master'].includes(pilot)?50:pilot==='arts'?artsAttackBonus(faces):pilot==='inma'?50*inmaCount(s,slot):pilot==='emperor-master'&&p.machine==='帝'&&base===250||pilot==='arkin-master'&&p.machine==='王'&&base===350?100:0;if(bonus)pilotActivation(s,slot,{bonus:bonus*(pilot==='inma'?1:slot.multiplicity??1),bonusKind:'attack'});}
-  if(user===defender&&pilot==='gil'&&(alwaysDf||s.players[defender].stance==='defense'))pilotActivation(s,slot,{bonus:50*(slot.multiplicity??1),bonusKind:'df'});
+  if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot,{bonus:50*(slot.multiplicity??1),bonusKind:'df'});
  }
 }
 function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
@@ -137,7 +137,7 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }
-export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false,unifiedRoll=null}={}){
+export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false}={}){
  if(state.phase!=='ready'||target===state.turn||!state.ring.includes(target))throw Error('wrong_phase');
  const s=battleClone(state),a=s.turn,b=target;normalizeInma(s,a);normalizeInma(s,b);const ai=pilotIds(s,a),bi=pilotIds(s,b),order=groupedOrder(pilotOrder(s,a,b)),converted=resolveFaces(rawTurn,rawTarget,order,a,b),af=converted.faces[a],bf=converted.faces[b];
  const win=normalWinner(af,bf),ids=[a,b];
@@ -147,30 +147,27 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  applyNormalEffects(s,a,b,converted.faces,order,ids);
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  if(stanceRules&&speedReroll&&s.players[a].sp!==s.players[b].sp&&!s.speedRerollUsed){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:s.players[a].sp>s.players[b].sp?a:b,faces:{[a]:af,[b]:bf}};s.events[0].winner=null;return s;}
- if(unifiedRoll)return resolveUnifiedAttack(s,a,b,af,bf,cards,unifiedRoll);
  return resolveNormalAttack(s,a,b,af,bf,stanceRules,cards);
 }
 // Only newly rolled dice trigger their roll-dependent effects. Both pilots may
 // react to a newly rolled opponent die. Sword compares both dice counts and
 // fires once whenever either side rolls, including a one-sided speed reroll.
-function applyNormalEffects(s,a,b,rolledFaces,order,rolled,{additional=false}={}){
+function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
  const ids=[a,b],converted={faces:rolledFaces};
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
- const commonDamage=Object.fromEntries(ids.map(id=>[id,additional||!rolled.includes(id)||pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
+ const commonDamage=Object.fromEntries(ids.map(id=>[id,!rolled.includes(id)||pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
  const commonDouble=ids.every(id=>commonDamage[id]>=s.players[id].hp);
- if(!additional)for(const id of rolled){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
+ for(const id of rolled){const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
  // A defeated player's remaining effects are skipped; the living opponent
  // still resolves their own effects in the established order.
  for(const {user:id,other,owner,pilot,cardKey,multiplicity=1} of order){
   if(s.players[id].hp<=0)continue;
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey,multiplicity};
-  // The extra Arts bonus is already carried into attackValue; this is presentation only.
-  if(additional&&rolled.includes(id)&&pilot==='arts'){const bonus=artsAttackBonus(own)*multiplicity;if(bonus)pilotActivation(s,slot,{bonus,bonusKind:'attack',additional:true});}
   if(rolled.includes(id)&&pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=inmaNormalCount(before,own,multiplicity);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
   if(rolled.includes(id)&&(pilot==='jake'||pilot==='oath')){const n=50*faceCount(own,pilot==='jake'?1:6)*multiplicity;if(n>0&&p.hp>0&&p.hp<p.maxHp)pilotActivation(s,slot);heal(s,id,n,'normal-pilot');}
-  const fires=(!additional&&pilot==='sword'&&own.length===op.length&&(rolled.includes(id)||rolled.includes(other)))||(rolled.includes(other)&&((pilot==='ray'&&hasRepeatedFace(op))||(pilot==='cannon'&&op.includes(6))))||(rolled.includes(id)&&((pilot==='shield'&&own.includes(6))||(pilot==='kul-master'&&own.includes(1))));
+  const fires=(pilot==='sword'&&own.length===op.length&&(rolled.includes(id)||rolled.includes(other)))||(rolled.includes(other)&&((pilot==='ray'&&hasRepeatedFace(op))||(pilot==='cannon'&&op.includes(6))))||(rolled.includes(id)&&((pilot==='shield'&&own.includes(6))||(pilot==='kul-master'&&own.includes(1))));
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50*multiplicity,'normal-pilot',order);}
   // Kul card order: opponent damage, damage-triggered healing, finally self damage.
   if(rolled.includes(id)&&pilot==='kul-master'){const n=kulSelfDamage(own)*multiplicity;if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
@@ -252,40 +249,3 @@ export function stanceAttackPreview(state,id,stance){
 // Removal is intentionally separate from damage resolution until the pilot-attack
 // success condition and phase integration have been checked. Caller must authorize a resolved hit.
 export function removeTargetPilot(state,cards,id,key){if(!state.players[id])throw Error('unknown_player');const s=battleClone(state),p=s.players[id],r=removePilotName(cards,p.deck,key);p.deck=r.state;for(const c of r.event.removed)delete p.pilotCounters[c.key];s.events.push({...r.event,id});resetUnavailableForms(s);return s;}
-
-// Opt-in isolated three-seat rules candidate. No old save or live caller uses
-// this entry point until the result timeline and selection UI are connected.
-export function beginUnifiedDuel(state,target,rawTurn,rawTarget,cards,roll){
- if(typeof roll!=='function'||!state.turnDrawn||!state.attackTarget||state.deckTarget!==target)throw Error('unified_duel_not_ready');
- return beginDuel(state,target,rawTurn,rawTarget,false,cards,{unifiedRoll:roll});
-}
-function resolveUnifiedAttack(s,a,b,af,bf,cards,roll){
- const win=normalWinner(af,bf);
- if(win===null){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
- // Only a successful TP strike at a selected sub pilot bypasses machine stats.
- // A defender's normal dice victory is still a machine counterattack.
- if(win==='a'&&s.attackTarget?.kind==='pilot'){
-  const key=s.attackTarget.key,r=removePilotName(cards,s.players[b].deck,key);s.players[b].deck=r.state;
-  for(const card of r.event.removed)delete s.players[b].pilotCounters[card.key];
-  s.events.push({kind:'pilot-attack',id:a,defender:b,targetKey:key,diceCount:af.length,pilot:s.attackTarget.pilot},{...r.event,id:b});spendInma(s,a);return settle(s,a,b);
- }
- const attacker=win==='a'?a:b,defender=win==='a'?b:a,faces=win==='a'?af:bf;
- const order=groupedOrder(pilotOrder(s,a,b));
- let critical=0,arts=0;
- for(let gap=Math.max(0,s.players[defender].sp-s.players[attacker].sp);gap>0;gap-=3){
-  const size=Math.min(3,gap),raw=roll(size);
-  if(!Array.isArray(raw)||raw.length!==size||raw.some(n=>!Number.isInteger(n)||n<1||n>6))throw Error('invalid_additional_roll');
-  const converted=resolveFaces(attacker===a?raw:[],attacker===b?raw:[],order,a,b),values=converted.faces[attacker];
-  s.events.push({kind:'extra-roll',id:attacker,raw:[...raw],faces:[...values],remaining:Math.max(0,gap-size)});
-  for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
-  critical+=normalCritical(values);arts+=artsAttackBonus(values)*copies(pilotIds(s,attacker),'arts');
-  applyNormalEffects(s,a,b,converted.faces,order,[attacker],{additional:true});
-  if([a,b].some(id=>s.players[id].hp===0)||values.includes(6)){s.events.push({kind:'extra-miss',id:attacker,defender,noCounterattack:true});return settle(s,a,b);}
- }
- attackActivations(s,attacker,defender,faces,order,true);
- const attack=attackValue(s,attacker,pilotIds(s,attacker),faces,false,critical+arts),defense=stats(s,defender).df,damage=Math.max(0,attack-defense),rebound=Math.max(0,defense-attack);
- s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage,...(rebound?{rebound}:{}),diceCount:faces.length});
- if(damage){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}
- else if(rebound)dealOpponentDamage(s,defender,attacker,rebound,'df-rebound',order);
- return settle(s,a,b);
-}
