@@ -297,7 +297,8 @@ try{
  await ctx.route(origin+'/fumblez-guide-api',async route=>{
   const {game,input}=route.request().postDataJSON();assert.equal(game,'br');calls.push(input);
   const now=Date.now();let result=await battleRoyalGuideRequest(tx,actor,input,now,opts);
-  if(input.mode==='start'&&result.status===200){const run=db.get(runKey);run.game.window=null;run.game.battle.winner=serial===1?'guide-cpu-0':actor.id;db.set(runKey,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'read'},now,opts);}
+  if(input.mode==='start'&&result.status===200&&serial<=3){const k=actor.guest?runKey:'br:guide:v1:account:'+actor.id;const run=db.get(k);run.game.window=null;run.game.battle.winner=serial===1||!actor.guest?'guide-cpu-0':actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'read'},now,opts);}
+  if(!actor.guest&&input.mode==='stage-start'&&result.status===200){const k='br:guide:v1:account:'+actor.id,run=db.get(k);run.continuation.game.window=null;run.continuation.game.battle.winner=actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'stage-read'},now,opts);}
   return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
  });
  await page.goto(origin+'/deck-practice.html');
@@ -355,5 +356,31 @@ try{
 
   }
  }
+ // Registered continuation uses server settlement even after losing the first guide.
+ actor.guest=false;db.set('players',[{id:actor.id,chips:0}]);
+ await page.goto(origin+'/deck-practice.html');
+ await page.locator('#practiceCards .practice-pick').first().tap();
+ await page.locator('.br-picker-card[data-card-id="士"]').tap();
+ await page.locator('#practiceCards .practice-pick').nth(1).tap();
+ await page.locator('.br-picker-card[data-card-id="ray"]').tap();
+ await page.locator('#practiceStart').tap();
+ await page.locator('#practiceFarewell[open]').waitFor({state:'visible'});
+ for(const copy of guideFarewell('guide-cpu-0',actor.id).split('\n')){
+  await page.waitForFunction(copy=>document.querySelector('#practiceFarewellText').textContent===copy,copy);
+  await page.locator('#practiceFarewell > button').tap();
+ }
+ await page.getByText('15 CHIP 獲得！',{exact:true}).waitFor({state:'visible'});
+ await page.locator('dialog[open]').getByRole('button',{name:'閉じる',exact:true}).tap();
+ await page.locator('#continue-guide').tap();
+ await page.locator('.br-victory').waitFor({state:'visible'});
+ assert.match(await page.locator('#run').textContent(),/2面/);
+ assert.equal(await page.locator('.br-victory-reward').textContent(),'5 CHIP 獲得！');
+ assert.equal(db.get('players')[0].chips,20);
+ assert.equal(db.get('br:v1:cpu-rank')[actor.id].wins,1);
+ await page.locator('#practiceIntro').waitFor({state:'visible'});
+ await page.locator('#practiceStart').tap();
+ await page.getByText('このゲームは全て自動で進むぞ！',{exact:false}).waitFor({state:'visible'});
+ assert.equal(await page.locator('#continue-guide').isVisible(),false);
+ assert.equal(db.get('players')[0].chips,20);
  assert.deepEqual(errors,[]);await ctx.close();console.log('Candidate guide: result lock, abort, ordered farewell, deferred reward pass');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
