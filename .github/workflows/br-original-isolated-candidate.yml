@@ -12,4 +12,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test fumblez-battleroyal/three-player-stages.test.mjs fumblez-battleroyal/deck-play.test.mjs fumblez-battleroyal/deck-battle.test.mjs fumblez-battleroyal/original-three-player-guide.test.mjs
+      - run: node --test fumblez-battleroyal/three-player-stages.test.mjs fumblez-battleroyal/deck-play.test.mjs fumblez-battleroyal/deck-battle.test.mjs fumblez-battleroyal/original-three-player-guide.test.mjs fumblez-battleroyal/three-player-boss.test.mjs

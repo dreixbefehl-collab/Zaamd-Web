@@ -23,3 +23,5 @@ test('preserve agreed rewards through two complete stage cycles',()=>{
  assert.equal(threePlayerVictoryChips('pvp'),20);
  for(const i of [0,-1,1.5,null,NaN])assert.throws(()=>threePlayerVictoryChips('cpu',i));
 });
+
+test('only featured CPU in boss stages gets stronger decision flag',()=>{for(let stage=1;stage<=40;stage++){const e=stagedCpuEntries(player,cards,stage,rng);assert.equal(e.filter(p=>p.boss===true).length,cpuStageInfo(stage).boss?1:0);assert.equal(e[2].boss,undefined);assert.equal(e[0].boss,undefined);}assert.ok(guideCpuEntries(player,cards,rng).every(p=>!p.boss));});

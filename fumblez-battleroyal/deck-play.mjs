@@ -4,6 +4,7 @@
 import {newBattle,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
+import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
 import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
@@ -72,7 +73,7 @@ export function cpuStandby(b,id,enemy){
 
 // Prefer scoring a machine KO; otherwise disrupt a visible high-value name.
 // No information about future rolls, hidden piles or submitted choices.
-export function cpuAttackTarget(b,id,enemy,cards){
+export function cpuAttackTarget(b,id,enemy,cards,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy];
  if(!p||!q||p.hp<=150||q.hp<=100||!q.deck.subs.length)return 'machine';
  const damage=Math.max(...stanceAttackPreview(b,id,'attack'));
@@ -91,7 +92,7 @@ export function cpuAttackTarget(b,id,enemy,cards){
  case 'arkin':case 'arkin-master':return 55;
  default:return 30;
  }};
- const threshold=b.ring.length===2?175:220;
+ const threshold=boss?140:b.ring.length===2?175:220;
  for(const sub of activeSubCards(q.deck)){
   const name=pilotName(cards,sub.pilot),matches=visible.filter(c=>pilotName(cards,c.pilot)===name);
   const main=matches.some(c=>c.key==='main');
@@ -99,6 +100,42 @@ export function cpuAttackTarget(b,id,enemy,cards){
   if(value>=threshold&&value>bestValue){bestValue=value;best=sub.key;}
  }
  return best;
+}
+
+
+// Boss-only decisions. All options are evaluated from already visible state.
+// Future random rolls are not sampled or read from the battle RNG.
+export function bossReroll(b,id){
+ const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a,p=b.players[id],q=b.players[other];
+ const score=(own,opp)=>{const w=normalWinner(own,opp);const winValue=w==='a'?100:w==='b'?-100:0;
+  const crit=w==='a'?normalCritical(own)*.16:w==='b'?-normalCritical(opp)*.16:0;
+  const self=pilotIds(b,id).includes('oath')?0:deckFumbleDamage(own),enemy=pilotIds(b,other).includes('oath')?0:deckFumbleDamage(opp);
+  return winValue+crit+(enemy-self)*.25-(self>=p.hp?120:0)+(enemy>=q.hp?100:0);
+ };
+ let best='keep',value=score(f[id],f[other]);
+ // Evaluate every possible result (at most 216 each), using the same odds as the human.
+ for(const choice of [id,other]){let sum=0,count=0;const n=f[choice].length;
+  const walk=xs=>{if(xs.length===n){sum+=choice===id?score(xs,f[other]):score(f[id],xs);count++;return;}for(let i=1;i<=6;i++)walk([...xs,i]);};walk([]);
+  const expected=sum/count;if(expected>value+5){value=expected;best=choice;}
+ }
+ return best;
+}
+export function bossTarget(b,id){
+ const normal=Math.max(...stanceAttackPreview(b,id,'attack')),p=b.players[id];
+ const burst=p.spUsed||!p.deck.main?normal:Math.max(...stanceAttackPreview(b,id,'sp'));
+ const value=enemy=>{const q=b.players[enemy],effective=q.hp+stats(b,enemy).df;
+  return (effective<=normal?250:effective<=burst?150:0)+(650-q.hp)*.45+(b.scores[enemy]??0)*25-stats(b,enemy).df*.15;};
+ return b.ring.filter(x=>x!==id).sort((a,c)=>value(c)-value(a))[0];
+}
+export function bossStance(b,id,enemy,automatic){
+ const p=b.players[id],q=b.players[enemy];if(!p||!q||p.stanceDeclared)return automatic;
+ const original=cpuStance(b,id,enemy,automatic);if(original==='sp')return original;
+ if(p.spUsed||!p.deck.main)return original;
+ const shield=q.stanceDeclared?(q.stance==='defense'?stats(b,enemy).df:0):stats(b,enemy).df*.5;
+ const ordinary=stanceAttackPreview(b,id,automatic),burst=stanceAttackPreview(b,id,'sp');
+ const gain=burst.reduce((sum,v,i)=>sum+((v>=q.hp+shield?1:0)-(ordinary[i]>=q.hp+shield?1:0))*p.counts[i],0);
+ // More willing than ordinary CPU to finish a dangerous enemy or save a weakened machine.
+ return gain>=2&&(q.hp<=300||p.hp<=250||(b.scores[enemy]??0)>=2)?'sp':original;
 }
 
 function optionTable(g,kind){
@@ -157,13 +194,14 @@ function openWindow(g,kind,now,rng){
  const b=g.battle,options=optionTable(g,kind),fixed={},updates={},inputs={};
  for(const [id,fields] of Object.entries(options)){
   const p=b.players[id];if(!p.cpu)continue;
+  const boss=g.bossIds?.includes(id)===true;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
-   else if(field==='reroll'){const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
-   else if(field==='target')fixed[id][field]=g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=g.cpuDifficulty==='NORMAL'?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
-   else if(field==='attack')fixed[id][field]=g.practice||g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
+   else if(field==='reroll'){const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=boss?bossReroll(b,id):g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
+   else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=boss?bossStance(b,id,enemy,r.value):g.cpuDifficulty==='NORMAL'?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs')fixed[id][field]=g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD'?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
    else fixed[id][field]=false;
   }
@@ -217,6 +255,7 @@ export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
 export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null}={}){
  const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+ const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }

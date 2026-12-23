@@ -22,10 +22,10 @@ export function stageCpuDeck(cards,main,stage,rng=Math.random){
  return validateDeck(cards,ids,cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id));
 }
 export function stagedCpuEntries(player,cards,stage,rng=Math.random){
- const {phase,random}=cpuStageInfo(stage),pick=xs=>xs[Math.floor(rng()*xs.length)],boss=featured[phase];
+ const {phase,random,boss:bossStage}=cpuStageInfo(stage),pick=xs=>xs[Math.floor(rng()*xs.length)],boss=featured[phase];
  const ordinary=(random?cards.pilots:stagePool(cards,phase).filter(gradeNormal)).filter(p=>p.id!==boss);
  const first=boss??pick(ordinary).id,second=pick(ordinary.filter(p=>p.id!==first)).id;
- return [{...player,cpu:false},...[first,second].map((pilot,i)=>stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)))];
+ return [{...player,cpu:false},...[first,second].map((pilot,i)=>({...stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)),...(bossStage&&i===0?{boss:true}:{})}))];
 }
 
 // Shared CPU construction for the streak and the fixed beginner guide.
