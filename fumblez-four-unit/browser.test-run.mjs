@@ -8,7 +8,7 @@ const pcm=Buffer.alloc(44+16000*4);pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.len
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
 try{
  await mkdir('/tmp/four-screens',{recursive:true});
- for(const viewport of [{width:320,height:568},{width:384,height:740},{width:740,height:384}]){
+ for(const viewport of [{width:320,height:568},{width:384,height:740},{width:430,height:740}]){
   const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   let shopOwned=[],shopChips=100,exchangeRequests=0,walletUnavailable=false;
   await context.route('**/*',async route=>{
