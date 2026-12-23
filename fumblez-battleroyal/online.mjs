@@ -276,7 +276,7 @@ $('end').onclick=()=>{if(confirm('この連勝を終了しますか？'))void pe
 if(ownerPreview){
  document.querySelector('header small').textContent='本人限定試遊 ｜ CPU 3人戦';
  $('ranking').previousElementSibling.hidden=true;$('ranking').hidden=true;
- $('openGuide').hidden=true;document.querySelector('a[href="./deck-rules.html"]').hidden=true;
+ $('openGuide').hidden=false;document.querySelector('a[href="./deck-rules.html"]').hidden=true;
  $('openShop').hidden=true;$('join').hidden=true;$('defenseCount').value=0;
  $('defenseCount').parentElement.previousElementSibling.hidden=true;$('defenseCount').parentElement.hidden=true;
 }

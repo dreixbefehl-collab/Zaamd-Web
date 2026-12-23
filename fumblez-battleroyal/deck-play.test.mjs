@@ -152,3 +152,9 @@ test('candidate reward schedule repeats every twenty stages and PvP is twenty CH
  for(let n=1;n<=80;n++){const p=(n-1)%20+1;assert.equal(candidateVictoryChips('cpu',n),p===7||p===8?10:p>=9&&p<=11?15:5);}
  assert.equal(candidateVictoryChips('pvp'),20);for(const n of [0,-1,1.5,null])assert.throws(()=>candidateVictoryChips('cpu',n),/invalid_reward_config/);
 });
+
+import {guideFarewell,claimBattleRoyalGuidePreview} from './deck-guide.mjs';
+test('BattleRoyal guide has exact outcome dialogue and a separate first completion reward',()=>{
+ assert.equal(guideFarewell('me'),"おお、勝ったか！\nこのゲームで初戦を勝利で飾るとは、もしやきみはBlez(ブルズ)なのか？あ、いや、なんでもない。\nともかく、とても凄いことだ。君はセンスがある。これからは、自分好みのデッキを構築し、さらなる強敵に挑んでくれたまえ。\nさらばだ！");assert.equal(guideFarewell('cpu1'),"負けたのか。ふっ、落ち込むことはない。このゲームの難易度は「100」だ。勝つ奴が凄すぎるんだ。\nだが君もこれからその凄い奴になって行く。\nさらなるデッキの強化を図り、そして戦場を支配して行くんだ。\n私には見える。その姿が。\n幸運を祈る！さらばだ！");assert.equal(guideFarewell(null),null);
+ for(const winner of ['me','cpu1','cpu2']){const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};assert.equal(claimBattleRoyalGuidePreview(storage,null),0);assert.equal(claimBattleRoyalGuidePreview(storage,winner),15);assert.equal(claimBattleRoyalGuidePreview(storage,'me'),0);}
+});

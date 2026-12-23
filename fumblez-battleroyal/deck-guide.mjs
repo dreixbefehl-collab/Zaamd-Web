@@ -59,14 +59,15 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  }
  if(stage==='impact'){
   const removed=events.find(e=>e.kind==='pilot-remove');
-  if(removed)return lesson('pilot-remove','サブパイロットへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost?'メインパイロットも失ったため、復帰してもSPモードは使えない。':''));
+  if(removed)return lesson('pilot-remove','サブパイロットへの攻撃に成功した。同じ名前の相手のカードは、色違いも含め全て墓地へ送られる。'+(removed.mainLost&&!p.unifiedCombat?'メインパイロットも失ったため、復帰してもSPモードは使えない。':''));
   const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
   if(faces.includes(1)||hit.carriedCritical)return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
+  if(p.unifiedCombat&&hit.defense>0)return lesson('defense','攻撃値から相手のDFを引いた分がダメージになる。');
   if(hit.rebound)return lesson('defense','DFが攻撃値を上回ると、攻撃した機体が差分のダメージを受ける。今回はDF'+hit.defense+' − 攻撃値'+hit.attack+' ＝ '+hit.rebound+'ダメージだ。');
   if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
- if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
+ if(!p.unifiedCombat&&stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
  if(stage==='ko')return lesson('ko','機体を撃破されると1点減る（最低0点）。');
  if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰する。');
  return null;
@@ -87,3 +88,9 @@ export function guideReady(w,stage,now){
 // Practice uses exactly the same legal attack choices as normal matches.
 export function lessonAttackOptions(options){return options;}
 export function nextLessonProgress(progress,events){const p={...progress};if(events.some(e=>e.kind==='attack-result'))p.machineDone=true;if(events.some(e=>e.kind==='pilot-attack'))p.pilotAttempted=true;return p;}
+
+export const GUIDE_WIN_FAREWELL="おお、勝ったか！\nこのゲームで初戦を勝利で飾るとは、もしやきみはBlez(ブルズ)なのか？あ、いや、なんでもない。\nともかく、とても凄いことだ。君はセンスがある。これからは、自分好みのデッキを構築し、さらなる強敵に挑んでくれたまえ。\nさらばだ！";
+export const GUIDE_LOSS_FAREWELL="負けたのか。ふっ、落ち込むことはない。このゲームの難易度は「100」だ。勝つ奴が凄すぎるんだ。\nだが君もこれからその凄い奴になって行く。\nさらなるデッキの強化を図り、そして戦場を支配して行くんだ。\n私には見える。その姿が。\n幸運を祈る！さらばだ！";
+export function guideFarewell(winner,me='me'){return winner==null?null:winner===me?GUIDE_WIN_FAREWELL:GUIDE_LOSS_FAREWELL;}
+export const BR_GUIDE_PREVIEW_KEY='zaamd-web.br.candidate.guide-completion.v1';
+export function claimBattleRoyalGuidePreview(storage,winner){if(winner==null||!storage)return 0;try{if(storage.getItem(BR_GUIDE_PREVIEW_KEY)==='1')return 0;storage.setItem(BR_GUIDE_PREVIEW_KEY,'1');return 15;}catch{return 0;}}

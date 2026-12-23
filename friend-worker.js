@@ -780,7 +780,7 @@ export default {
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
       const root=path===prefix||path===prefix+'/';
       const file=root?'online.html':path.slice(prefix.length+1);
-      if(preview&&file.endsWith('.html')&&file!=='online.html')return json({error:'not_found'},404);
+      if(preview&&file.endsWith('.html')&&!['online.html','deck-practice.html'].includes(file))return json({error:'not_found'},404);
       // Only the staged public client files and validated card images.
       if(!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|deck-guide|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
       if(preview){
