@@ -763,3 +763,7 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game .br-inma-copy p{font-size:clamp(15px,4.4vw,19px);line-height:1.65;margin:6px 0 0;text-align:left;overflow-wrap:anywhere;}
 #game .br-inma-warp-card{position:absolute;z-index:30;object-fit:contain;pointer-events:none;transform:translate(-50%,-50%);}
 #game[data-phase=inma-dialogue] .br-choice-prompt,#game[data-phase=inma-warp] .br-choice-prompt{visibility:hidden;}
+
+#game .br-inma-copy{position:relative;padding-right:52px;}
+#game .br-inma-next{position:absolute;bottom:10px;right:8px;min-width:44px;min-height:44px;padding:4px;color:#f4d28d;border:1px solid #b69759;background:#201b22;font-size:19px;}
+#game .br-inma-next[hidden]{display:none;}

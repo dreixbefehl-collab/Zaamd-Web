@@ -196,7 +196,7 @@ function render(p,run){
  const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='target'?null:w?.target??null;
  const combat=b?displayName(a)+' → '+displayName(b):displayName(a)+' のターン';
  if(w&&!['opening','inma-dialogue','inma-warp','inma-ready'].includes(w.kind)&&a!==lastTurn){lastTurn=a;battleSe.play('reveal-team');}
- const canChoose=!!w&&Object.keys(w.options??{}).some(k=>!Object.hasOwn(w.submitted??{},k));const involved=playerId===a||playerId===b,role=playerId===a?'攻撃側':playerId===b?'攻撃対象':'他のプレイヤーの対戦';
+ const canChoose=!!w&&w.kind!=='inma-dialogue'&&Object.keys(w.options??{}).some(k=>!Object.hasOwn(w.submitted??{},k));const involved=playerId===a||playerId===b,role=playerId===a?'攻撃側':playerId===b?'攻撃対象':'他のプレイヤーの対戦';
  const cueKey=String(w?.id??'end')+':'+stage+':'+(pilotStage??'')+':'+(presentation?.key??'')+':'+(formStage??''),attention=canChoose&&clock()<(w.selectAt??0),seconds=attention?5:Math.max(0,Math.ceil(((w?.deadline??clock())-clock())/1000));
  const speedChoice=w?.kind==='speed-reroll'&&canChoose&&w.options.reroll;
  if(speedChoice&&lastSpeedBanner!==w.id){lastSpeedBanner=w.id;root.querySelector('.br-speed-reroll-banner')?.remove();const banner=node('div','どっちを振り直す？','br-speed-reroll-banner');banner.setAttribute('role','status');$('game').append(banner);}else if(!speedChoice)root.querySelector('.br-speed-reroll-banner')?.remove();
@@ -275,7 +275,7 @@ function render(p,run){
   $('status').textContent='観戦通知';
  }
  else if(w?.kind==='inma-dialogue'){
-  $('status').textContent='';$('result').textContent='';showInmaDialogue({ring:$('ring'),showcase:w.showcase,deadline:w.deadline,clock,artNode,playTap:()=>battleSe.play('inma-tap')});
+  $('status').textContent='';$('result').textContent='';showInmaDialogue({ring:$('ring'),showcase:w.showcase,deadline:w.deadline,selectAt:w.selectAt,clock,artNode,playTap:()=>battleSe.play('inma-tap'),onAdvance:w.options?.dialogue&&!w.submitted?.dialogue?()=>onChoose(w.id,'dialogue','next'):null});
  }
  else if(w?.kind==='inma-warp'){$('status').textContent='';$('result').textContent='';showInmaWarp({ring:$('ring'),id:w.showcase.id,artNode,deadline:w.deadline,clock});}
  else if(w?.kind==='opening'&&w.showcase?.inmaIntro){$('status').textContent='出撃準備';$('result').textContent='';}

@@ -7,7 +7,7 @@ import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
 import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
-import {inmaDialogue,inmaEnding,INMA_WARP_MS} from './inma-dialogue.mjs';
+import {inmaDialogue,inmaEnding,INMA_WARP_MS,INMA_CHAR_MS} from './inma-dialogue.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
 const rollFaces=(n,rng)=>Array.from({length:n},()=>1+Math.floor(rng()*6));
 const selectAuto=(p,form,rng)=>selectRoll(form?p.formCounts:p.counts,form?p.formBag:p.bag,null,rng);
@@ -215,6 +215,14 @@ function openWindow(g,kind,now,rng){
 function openShowcase(g,kind,now,duration,showcase){
  g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};
 }
+function openInmaLine(g,scene,now){
+ openShowcase(g,'inma-dialogue',now,scene.duration,scene);
+ if(scene.scene==='intro'){
+  const w=g.window;w.options={[g.inmaPlayer]:{dialogue:['next']}};
+  w.attentionMs=Array.from(scene.text).length*INMA_CHAR_MS;
+  w.deadline=Number.MAX_SAFE_INTEGER-1000000000000;
+ }
+}
 function openTarget(g,now,rng){
  if(g.battle.ring.length===2)afterOpponent(g,neighbours(g.battle.ring,g.battle.turn).left,now,rng);else openWindow(g,'target',now,rng);
 }
@@ -290,8 +298,8 @@ export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
- if(kind==='opening'){if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openShowcase(g,'inma-dialogue',now,scene.duration,scene);}else openTurn(g,now,rng);return true;}
- if(kind==='inma-dialogue'){const scene=g.window.showcase,next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openShowcase(g,'inma-dialogue',now,next.duration,next);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
+ if(kind==='opening'){if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
+ if(kind==='inma-dialogue'){const scene=g.window.showcase;if(scene.scene==='intro'&&g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
  if(kind==='inma-warp'){openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:g.inmaId});return true;}
  if(kind==='inma-ready'){openTurn(g,now,rng);return true;}
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}

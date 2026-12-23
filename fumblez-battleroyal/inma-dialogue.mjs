@@ -10,18 +10,22 @@ export function inmaDialogue(id,scene,page=0){
  return {id,scene,page,text,duration:Array.from(text).length*INMA_CHAR_MS+INMA_READ_MS};
 }
 export function inmaEnding(winner,inmaId,playerId){return winner===inmaId?'loss':winner===playerId?'win':null;}
-export function showInmaDialogue({ring,showcase,deadline,clock,artNode,playTap}){
+export function showInmaDialogue({ring,showcase,deadline,selectAt,clock,artNode,playTap,onAdvance}){
  const d=ring.ownerDocument,wrap=d.createElement('div');wrap.className='br-inma-dialogue';wrap.setAttribute('role','status');
  const card=artNode({pilot:'inma'},'pilot');card.classList.add('br-inma-speaker-card');const panel=d.createElement('div');panel.className='br-inma-copy';
  const name=d.createElement('strong');name.textContent='INMA';const text=d.createElement('p');text.setAttribute('aria-label',showcase.text);panel.append(name,text);wrap.append(card,panel);ring.append(wrap);
- const chars=Array.from(showcase.text);let count=Math.min(chars.length,Math.max(0,Math.floor((showcase.duration-(deadline-clock()))/INMA_CHAR_MS)));text.textContent=chars.slice(0,count).join('');
- const frame=()=>{if(!wrap.isConnected)return;const next=Math.min(chars.length,Math.max(0,Math.floor((showcase.duration-(deadline-clock()))/INMA_CHAR_MS)));if(next>count){text.textContent=chars.slice(0,next).join('');playTap();count=next;}if(next<chars.length)requestAnimationFrame(frame);};
+ const chars=Array.from(showcase.text),manual=showcase.scene==='intro',startAt=manual?selectAt-chars.length*INMA_CHAR_MS:deadline-showcase.duration;
+ const countAt=()=>Math.min(chars.length,Math.max(0,Math.floor((clock()-startAt)/INMA_CHAR_MS)));
+ const nextButton=d.createElement('button');nextButton.type='button';nextButton.className='br-inma-next';nextButton.textContent='▶';nextButton.setAttribute('aria-label','つづける');nextButton.hidden=true;
+ if(onAdvance){panel.append(nextButton);nextButton.onclick=()=>{if(countAt()<chars.length)return;nextButton.disabled=true;onAdvance();};}
+ let count=countAt();text.textContent=chars.slice(0,count).join('');if(onAdvance&&count===chars.length)nextButton.hidden=false;
+ const frame=()=>{if(!wrap.isConnected)return;const next=countAt();if(next>count){text.textContent=chars.slice(0,next).join('');for(let i=count;i<next;i++)playTap();count=next;}if(count===chars.length){if(onAdvance)nextButton.hidden=false;}else requestAnimationFrame(frame);};
  if(count<chars.length)requestAnimationFrame(frame);
  return wrap;
 }
 export function showInmaWarp({ring,id,artNode,deadline,clock}){
  const fighter=[...ring.querySelectorAll('.fighter')].find(e=>e.dataset.player===id);
- const art=fighter?.querySelector('.art'),target=art?.querySelector('img:not(:first-child)')??art?.querySelector('.art img')??art;
+ const art=fighter?.querySelector('.art'),target=art?.querySelector('[data-slot="main"] img')??art?.querySelector('.br-deck-stack')??art;
  if(!target)return;
  const bounds=ring.getBoundingClientRect(),dest=target.getBoundingClientRect(),card=artNode({pilot:'inma'},'pilot');card.classList.add('br-inma-warp-card');ring.append(card);
  const w=Math.min(bounds.width*.56,200),h=w*1.42,x=bounds.width/2,y=bounds.height*.37,tx=dest.left-bounds.left+dest.width/2,ty=dest.top-bounds.top+dest.height/2,scale=Math.min(1,dest.width/w,dest.height/h);
