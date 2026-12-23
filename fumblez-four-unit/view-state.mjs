@@ -10,6 +10,7 @@ export function applyView(state,frame){
  if(frame.kind==='dice')return {...state,phase:'roll',label:'',detail:'',dice:frame,highlight:null,effect:null,normalCounts:frame.additional?state.normalCounts:Object.fromEntries(frame.units.map((id,i)=>[id,frame.faces[i]?.length??0]))};
  if(frame.kind==='finish')return {...state,phase:'finish',highlight:null,duel:null,effect:null,lastAttack:null,dice:null,revealed:null,winner:frame.winner,unresolved:frame.unresolved};
  const e=frame.event;if(!e)return state;
+ if(frame.kind==='pilot-lead')return {...state,phase:'pilot-lead',effect:e,highlight:e.source,label:'',detail:''};
  if(frame.kind==='impact')return {...state,phase:'impact',label:'',detail:'',highlight:e.to};
  const name=id=>{const u=state.units[id];return u?(id.startsWith('white:')?'YOU':'CPU')+'・'+machineCatalog[u.machine].name:'';};
  const source=e.source??e.card,pilot=pilotCatalog[state.units[source]?.pilot]?.name??'パイロット';
