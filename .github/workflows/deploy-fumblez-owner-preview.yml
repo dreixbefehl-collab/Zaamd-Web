@@ -1,0 +1,86 @@
+name: Deploy Fumblez owner preview only
+on:
+  push:
+    branches: [release/fumblez-owner-preview]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zaamd-friend-worker
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/release/fumblez-owner-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_SHA: ${{ github.sha }}
+      BASELINE_SHA: b528dc4fca7d45802a59c8a573f84029ba85cbc6
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Admit only the exact fully tested candidate
+        run: node fumblez-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+      - uses: actions/checkout@v4
+        with:
+          ref: b528dc4fca7d45802a59c8a573f84029ba85cbc6
+          path: public-baseline
+          persist-credentials: false
+      - name: Reproduce old public assets plus private candidate
+        run: |
+          python3 fumblez-stage-isolated.py public-baseline "$BASELINE_SHA" /tmp/fumblez-isolated-staged /tmp/fumblez-preview-fingerprint.json
+          python3 fumblez-build-preview-worker.py public-baseline /tmp/fumblez-isolated-staged
+          python3 fumblez-candidate-manifest.py verify /tmp/fumblez-isolated-staged /tmp/fumblez-preview-fingerprint.json
+          node --check public-baseline/friend-worker.js
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
+      - name: Confirm existing public assets and service before deployment
+        run: |
+          origin=https://zaamd-friend.zaamd-support.workers.dev
+          curl --fail --silent --show-error --max-time 20 "$origin/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.accountApi!==true||v.legacyFumblezSettled!==true)process.exit(1)})'
+          for file in online.mjs asset-index.json; do
+            curl --fail --silent --show-error --max-time 20 "$origin/battleroyal/$file" -o "/tmp/public-before-$file"
+            cmp "/tmp/public-before-$file" "/tmp/fumblez-isolated-staged/$file"
+          done
+      - name: Recheck immutable candidate and deploy owner-only routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "ba9f7ea27e108fbc184b55d11bb638a2"
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node fumblez-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+          python3 fumblez-candidate-manifest.py verify /tmp/fumblez-isolated-staged /tmp/fumblez-preview-fingerprint.json
+          cd public-baseline
+          node friend-bgm-build.mjs
+          ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/fumblez-owner-deploy-dry-run
+          cd ..
+          node fumblez-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
+          cd public-baseline
+          ../node_modules/.bin/wrangler deploy --config wrangler-preview-dry-run.json
+      - name: Verify deployed owner gates and unchanged public client
+        run: |
+          origin=https://zaamd-friend.zaamd-support.workers.dev
+          for attempt in $(seq 1 12); do
+            if test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/battleroyal-preview/online.html")" = 401 &&
+               test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/battleroyal-preview/online.mjs")" = 401 &&
+               test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/fumblez-preview/fumblez-four-unit/index.html")" = 403 &&
+               test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/fumblez-preview/fumblez-four-unit/app.mjs")" = 403 &&
+               curl --fail --silent --show-error --max-time 10 "$origin/battleroyal/online.mjs" -o /tmp/public-after-online.mjs &&
+               cmp /tmp/public-before-online.mjs /tmp/public-after-online.mjs &&
+               curl --fail --silent --show-error --max-time 10 "$origin/battleroyal/asset-index.json" -o /tmp/public-after-asset-index.json &&
+               cmp /tmp/public-before-asset-index.json /tmp/public-after-asset-index.json &&
+               curl --fail --silent --show-error --max-time 10 "$origin/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.accountApi!==true||v.legacyFumblezSettled!==true)process.exit(1)})'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: deployed-owner-preview-fingerprint
+          path: /tmp/fumblez-preview-fingerprint.json
+          if-no-files-found: error
