@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {newBattle,declareStance,beginStanceDuel,beginUnifiedDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {attackVisual,attackStyle} from './layout.mjs';
@@ -215,8 +215,9 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null}={}){
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,unifiedCombat=false}={}){
  const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+ if(unifiedCombat===true){g.unifiedCombat=true;g.battle.unifiedCombat=true;g.speedReroll=false;}
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }
@@ -253,7 +254,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
  if(kind==='draw-target'){openAttackTarget(g,now,rng);return true;}
  if(kind==='attack-target'){const key=choice(g,b.turn,'attack',rng);commitAttack(g,attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key)?key:'machine',now,rng);return true;}
- if(kind==='lock-on'){openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='lock-on'){if(g.unifiedCombat)openStandby(g,now,rng);else openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='standby-turn'||kind==='standby-target'){const id=kind==='standby-turn'?b.turn:g.target;g.battle=chooseSubPilots(b,id,choice(g,id,'subs',rng));if(kind==='standby-turn')openStandbyTarget(g,now,rng);else openCombatForms(g,now,rng);return true;}
  if(['form','form-turn','form-target'].includes(kind)){
   const side=kind==='form-turn'?'turn':kind==='form-target'?'target':'legacy',id=side==='target'?g.target:b.turn;
@@ -265,7 +266,7 @@ export function tickMatch(g,now,rng=Math.random){
  }
  if(kind==='transform'){afterForm(g,g.window.formSide??'legacy',now,rng);return true;}
  if(kind==='target'){afterOpponent(g,choice(g,b.turn,'target',rng),now,rng);return true;}
- if(kind==='target-showcase'){openWindow(g,'stance-turn',now,rng);return true;}
+ if(kind==='target-showcase'){if(g.unifiedCombat)openStandby(g,now,rng);else openWindow(g,'stance-turn',now,rng);return true;}
  if(kind==='stance-showcase'){if(g.window.showcase.side==='turn')openWindow(g,'stance-target',now,rng);else openStandby(g,now,rng);return true;}
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
@@ -280,7 +281,8 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll});
+ const af=rollFaces(a,rng),df=rollFaces(d,rng);
+ g.battle=g.unifiedCombat?beginUnifiedDuel(g.battle,target,af,df,g.cards,n=>rollFaces(n,rng)):beginStanceDuel(g.battle,target,af,df,g.cards,{speedReroll:g.speedReroll});
  return openRollResult(g,before,now);
 }
 function openRollResult(g,before,now,skipRolling=false){
