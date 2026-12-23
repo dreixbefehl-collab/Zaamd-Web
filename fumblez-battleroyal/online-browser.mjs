@@ -72,7 +72,11 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   await page.goto(origin+(ownerPreview?'/battleroyal-preview/online.html':'/online.html'),{waitUntil:'domcontentloaded'});
   if(ownerPreview){
    await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready'&&document.querySelector('#machineArt').naturalWidth>0);
-   for(const id of ['join','ranking','openShop','openGuide','defenseCount'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+   for(const id of ['join','ranking','openShop','defenseCount'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+   assert.equal(await page.locator('#openGuide').isVisible(),true);
+   assert.equal(await page.locator('#openGuide').getAttribute('href'),'./deck-practice.html');
+   await page.locator('#openGuide').tap();await page.locator('#practiceCards .practice-pick').first().waitFor({state:'visible'});
+   await page.locator('#practiceIntro a').tap();await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready');
    assert.match(await page.locator('#wallet').innerText(),/参照のみ.*50 CHIP/);
    assert.match(await page.locator('#sharedRun').innerText(),/試遊専用/);
    await page.locator('#deckEdit').tap();const editor=page.locator('.br-deck-editor'),list=editor.locator('[data-token^="deck:"]');
