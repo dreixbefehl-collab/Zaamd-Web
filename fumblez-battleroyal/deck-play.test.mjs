@@ -263,3 +263,17 @@ test('unified guide explains the actual additional hit roll without promising an
  p.unifiedCombat=true;p.events.pop();assert.doesNotMatch(practiceLesson(p,'normal').pages[1],/今回は攻撃が失敗した/);
  const start=practiceLesson({...p,turn:'guide-cpu-0',window:{kind:'opening'}},null);assert.match(start.pages.at(-1),/CPU 1/);
 });
+
+test('late guide pause tolerates ordinary network delay only for the unchanged window',async()=>{
+ const actor={id:'a'.repeat(32)},db=new Map([['players',[{id:actor.id,chips:0}]]]),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000,ctx={cards,playerKey:'players',newToken:()=> 'a'.repeat(64),random:()=>0.31};
+ const req=(input,t)=>battleRoyalGuideRequest(tx,actor,input,t,ctx);
+ const initial=(await req({mode:'start',machine:'士',pilot:'ray'},now)).body,matchId=initial.matchId,windowId=initial.match.window.id,deadline=initial.match.window.deadline;
+ const pause={mode:'pause',matchId,windowId};
+ assert.equal((await req(pause,deadline+2000)).body.error,'selection_closed');
+ const paused=(await req(pause,deadline+180)).body;assert.equal(paused.pausedAt,deadline-300);
+ assert.equal((await req({mode:'read'},deadline+4000)).body.match.window.id,windowId);
+ const resumed=(await req({mode:'resume',matchId,windowId},deadline+5000)).body;
+ assert.equal(resumed.match.window.deadline,deadline+5300);
+ const advanced=(await req({mode:'read'},deadline+5300)).body;assert.notEqual(advanced.match.window.id,windowId);
+ assert.equal((await req(pause,deadline+5400)).body.error,'guide_changed');
+});

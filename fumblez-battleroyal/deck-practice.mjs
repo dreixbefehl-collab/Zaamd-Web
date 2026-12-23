@@ -85,6 +85,6 @@ function renderRemote(){
  if(Object.keys(w?.options??{}).length)$('clock').textContent='時間制限なし';
  const stage=w?.kind==='result'?resultStage(snapshot.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null;
  const lesson=practiceLesson(snapshot,stage==='normal'&&dicePresentation(snapshot.events,w,clock()).key!=='verdict'?'rolling':stage,me,progress.machineDone);
- if(w&&lesson&&!taught.has(lesson.key)&&guideReady(w,stage,clock())){void remoteCall({mode:'pause',matchId:remoteState.matchId,windowId:w.id}).then(r=>{if(active){stopForLesson(lesson);pausedAt=r.pausedAt;}}).catch(remoteError);}else showHint('');
+ if(w&&lesson&&!taught.has(lesson.key)&&guideReady(w,stage,clock())){void remoteCall({mode:'pause',matchId:remoteState.matchId,windowId:w.id}).then(r=>{if(active){stopForLesson(lesson);pausedAt=r.pausedAt;}}).catch(e=>{if(e.message==='selection_closed'||e.message==='guide_changed'){void remoteCall({mode:'read'}).then(render).catch(remoteError);}else remoteError();});}else showHint('');
 }
 try{cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error();return r.json();});const index=await fetch('./asset-index.json').then(r=>{if(!r.ok)throw Error();return r.json();});for(const file of index.files)art.set(file,'./cards/'+index.paths[file]);drawCards();$('practiceStart').onclick=()=>start(3);}catch{$('practiceError').textContent='カードの読み込みに失敗した。再読み込みしよう。';}

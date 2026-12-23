@@ -13,7 +13,7 @@ const key=(id,guest)=>'br:guide:v1:'+(guest?'guest:':'account:')+id;
 const receiptKey=token=>'br:guide:v1:receipt:'+digest(token);
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const exact=(input,keys)=>input&&typeof input==='object'&&Object.keys(input).sort().join(',')===keys;
-const GUIDE_WAIT_MS=86400000;
+const GUIDE_WAIT_MS=86400000, GUIDE_PAUSE_GRACE_MS=2000, GUIDE_RESUME_MIN_MS=300;
 const view=(r,id,now)=>({matchId:r.id,self:id,serverNow:now,pausedAt:r.pausedAt??null,match:{...publicMatch(r.game,id),unifiedCombat:true},receipt:r.receipt??null});
 function extendGuideWindow(r,id){
  const w=r.game.window;
@@ -63,7 +63,12 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  if(['pause','resume'].includes(mode)&&exact(input,'matchId,mode,windowId')&&input.matchId===r.id){
   const w=r.game.window;
   if(r.receipt||!w||w.id!==input.windowId)return fail(409,'guide_changed');
-  if(mode==='pause'&&r.pausedAt==null){if(now>=w.deadline)return fail(409,'selection_closed');r.pausedAt=now;await tx.put(storageKey,r);}
+  if(mode==='pause'&&r.pausedAt==null){
+   // A guide pause is serialized with read/choose. A delayed request may
+   // freeze the same, not-yet-advanced window, never rewind another window.
+   if(now>=w.deadline+GUIDE_PAUSE_GRACE_MS)return fail(409,'selection_closed');
+   r.pausedAt=Math.min(now,Math.max(w.openedAt,w.deadline-GUIDE_RESUME_MIN_MS));await tx.put(storageKey,r);
+  }
   if(mode==='resume'&&r.pausedAt!=null){const elapsed=now-r.pausedAt;w.openedAt+=elapsed;w.deadline+=elapsed;r.pausedAt=null;await tx.put(storageKey,r);}
   return ok(view(r,id,now));
  }
