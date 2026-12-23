@@ -228,7 +228,7 @@ test('four-unit hit checks keep each neutral group visible for one full second',
  assert.equal(hit.filter(f=>f.active!==null).reduce((n,f)=>n+f.duration,0),480);
  let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'騎、攻撃失敗！');}
  const reduced=[...candidateFrames(start,duels,{winner:null},{reducedMotion:true})].filter(f=>f.hitCheck);
- assert.deepEqual(reduced.map(f=>f.duration),[0,0]);
+ assert.deepEqual(reduced.map(f=>f.duration),[2000,2000]);
  assert.deepEqual(timeline.filter(f=>f.kind==='hit-intro').map(f=>f.duration),[1200,1200]);
 });
 
