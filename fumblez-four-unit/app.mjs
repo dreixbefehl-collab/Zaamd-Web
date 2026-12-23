@@ -156,7 +156,8 @@ pickerBack.onclick=pickerListView;
 function picker(i,kind,draft=team,onPick=null){
  pickerDialog.classList.toggle('guide-picking',!!onPick);
  const cards=kind==='machine'?machineCatalog:pilotCatalog;
- $('picker-title').textContent='POSITION '+(i+1)+'｜'+(kind==='machine'?'機体':'パイロット')+'を選ぶ';
+ const pickerTitle=$('picker-title'),positionLabel=node('span','POSITION '+(i+1)+'｜'),actionLabel=node('span',(kind==='machine'?'機体':'パイロット')+'を選ぶ');
+ positionLabel.style.whiteSpace=actionLabel.style.whiteSpace='nowrap';pickerTitle.replaceChildren(positionLabel,document.createElement('wbr'),actionLabel);
  pickerList.replaceChildren();pickerScroll=0;pickerListView();
  let category=null;
  const order=kind==='machine'?['knight','scholar','general','officer','emperor','guard','king','soldier','army']:['bull','oath','fan','gil','emperor','cannon','sword','shield','arkin','ray','jake','arts','bull-master','emperor-master','arkin-master','kul-master','inma'];
