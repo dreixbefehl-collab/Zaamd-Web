@@ -148,7 +148,7 @@ function render(){
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
  if(key!==viewKey){view?.reset();viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=(s.match.rulesVersion===2?createDeckBattleView:createBattleView)({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
- if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won?s.last.chips:activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
+ if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won&&!ownerPreview?s.last.chips:activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
  view.render(s.match,r);syncPause();
  if(activeMode==='spectate'){
   let nice=$('spectatorNice');
@@ -168,7 +168,7 @@ function render(){
  if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
  if(retryAt>clock())$('clock').textContent='通信確認';
 
- if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won&&!ownerPreview?' ＋'+s.last.chips+' CHIP':'');
+ if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won?(ownerPreview&&s.last.previewChips?' ／ 試遊報酬 '+s.last.previewChips+' CHIP':!ownerPreview?' ＋'+s.last.chips+' CHIP':''):'');
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
 function cpuDefeated(){const m=cpuState?.match;return activeMode==='cpu'&&!!m?.winner&&!m.window&&m.winner!==cpuState.self;}

@@ -185,7 +185,7 @@ test('borrowed blue Bull loss immediately reverts knight and preserves form-I al
 
 import {stageInfo,stageEnemy} from './stages.mjs';
 import {createBattleBgm} from '../fumblez-battleroyal/bgm.mjs';
-test('exact fixed enemy order and repeated sixteen-stage cycle',()=>{
+test('exact fixed enemy order and repeated twenty-stage cycle',()=>{
  const expected=[
   ['king:arkin','soldier:ray','soldier:jake','soldier:arts'],
   ['knight:bull','scholar:oath','general:fan','officer:gil'],
@@ -196,16 +196,16 @@ test('exact fixed enemy order and repeated sixteen-stage cycle',()=>{
   ['army:gil','knight:bull-master','knight:inma','scholar:oath']
  ];
  for(let cycle=0;cycle<4;cycle++){
-  for(let phase=1;phase<=7;phase++){const n=cycle*16+phase,enemy=stageEnemy(n,()=>{throw Error('unexpected random');});assert.deepEqual(enemy.map(s=>s.machine+':'+s.pilot),expected[phase-1]);assert.equal(stageInfo(n).boss,phase===7);assert.doesNotThrow(()=>createTeam(enemy,'black'));}
-  for(let phase=9;phase<=16;phase++){const n=cycle*16+phase;assert.deepEqual(stageInfo(n),{stage:n,phase,boss:false,random:true});assert.equal(stageEnemy(n,()=>sample),sample);}
+  for(let phase=1;phase<=7;phase++){const n=cycle*20+phase,enemy=stageEnemy(n,()=>{throw Error('unexpected random');});assert.deepEqual(enemy.map(s=>s.machine+':'+s.pilot),expected[phase-1]);assert.equal(stageInfo(n).boss,phase===7);assert.doesNotThrow(()=>createTeam(enemy,'black'));}
+  for(let phase=9;phase<=20;phase++){const n=cycle*20+phase;assert.deepEqual(stageInfo(n),{stage:n,phase,boss:false,random:true});assert.equal(stageEnemy(n,()=>sample),sample);}
  }
- const x=stageEnemy(1,()=>sample);x[0].pilot='inma';assert.equal(stageEnemy(17,()=>sample)[0].pilot,'arkin');
+ const x=stageEnemy(1,()=>sample);x[0].pilot='inma';assert.equal(stageEnemy(21,()=>sample)[0].pilot,'arkin');
  for(const bad of [0,-1,1.5,NaN])assert.throws(()=>stageInfo(bad),/invalid_stage/);
 });
 test('boss pool chooses four distinct valid units and shuffles their seats every eighth phase',()=>{
  const possible=new Set(['knight:inma','knight:kul-master','knight:bull-master','king:arkin-master','emperor:emperor-master']),omitted=new Set(),layouts=new Set();
  let seed=77;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let i=0;i<500;i++){const stage=8+(i%4)*16;assert.equal(stageInfo(stage).boss,true);const team=stageEnemy(stage,()=>{throw Error('unexpected random');},random);const keys=team.map(s=>s.machine+':'+s.pilot);assert.equal(new Set(keys).size,4);assert.ok(keys.every(k=>possible.has(k)));for(const k of possible)if(!keys.includes(k))omitted.add(k);layouts.add(keys.join('|'));createTeam(team,'black');}
+ for(let i=0;i<500;i++){const stage=8+(i%4)*20;assert.equal(stageInfo(stage).boss,true);const team=stageEnemy(stage,()=>{throw Error('unexpected random');},random);const keys=team.map(s=>s.machine+':'+s.pilot);assert.equal(new Set(keys).size,4);assert.ok(keys.every(k=>possible.has(k)));for(const k of possible)if(!keys.includes(k))omitted.add(k);layouts.add(keys.join('|'));createTeam(team,'black');}
  assert.equal(omitted.size,5);assert.ok(layouts.size>20);
 });
 test('boss music uses existing STREET FLOWER exclusively in boss scene and restores normal music after',()=>{
@@ -300,4 +300,4 @@ test('guide result remains readable before the ending dialogue',()=>{
 });
 
 import {stageReward} from './stages.mjs';
-test('four unit stage reward repeats with the sixteen-stage cycle',()=>{for(let n=1;n<=64;n++){const p=(n-1)%16+1;assert.equal(stageReward(n),p===7?10:p===8?15:5);}});
+test('four unit stage reward repeats with the twenty-stage cycle',()=>{for(let n=1;n<=80;n++){const p=(n-1)%20+1;assert.equal(stageReward(n),p===7?10:p===8?15:5);}});

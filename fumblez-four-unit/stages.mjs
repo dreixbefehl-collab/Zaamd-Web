@@ -11,7 +11,7 @@ const fixed=[
 const boss=[['knight','inma'],['knight','kul-master'],['knight','bull-master'],['king','arkin-master'],['emperor','emperor-master']];
 export function stageInfo(stage){
  if(!Number.isSafeInteger(stage)||stage<1)throw Error('invalid_stage');
- const phase=(stage-1)%16+1;
+ const phase=(stage-1)%20+1;
  return {stage,phase,boss:phase===7||phase===8,random:phase>=9};
 }
 export function stageEnemy(stage,randomTeam,rng=Math.random){

@@ -146,3 +146,9 @@ test('owner CPU stage progression and faction decks stay legal in all twenty pha
   assert.equal(api.cpuStageInfo(stage).boss,phase>=7&&phase<=11);
  }
 });
+
+import {candidateVictoryChips} from './session.mjs';
+test('candidate reward schedule repeats every twenty stages and PvP is twenty CHIP',()=>{
+ for(let n=1;n<=80;n++){const p=(n-1)%20+1;assert.equal(candidateVictoryChips('cpu',n),p===7||p===8?10:p>=9&&p<=11?15:5);}
+ assert.equal(candidateVictoryChips('pvp'),20);for(const n of [0,-1,1.5,null])assert.throws(()=>candidateVictoryChips('cpu',n),/invalid_reward_config/);
+});

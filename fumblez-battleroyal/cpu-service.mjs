@@ -4,6 +4,7 @@ import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,next
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
+import {candidateVictoryChips} from './session.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
@@ -19,7 +20,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
- if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0};return;}
+ if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won&&m.stage?candidateVictoryChips('cpu',m.stage):0};return;}
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  r.run={...nextCpuRun(r.run,won),size:3};
  if(won)await recordCpuBest(tx,id,r.run.wins,now);

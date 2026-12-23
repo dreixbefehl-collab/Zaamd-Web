@@ -54,3 +54,11 @@ export function victoryChips(mode,players){
  if(!Number.isInteger(players)||players<2||players>6||!['cpu','pvp'].includes(mode))throw Error('invalid_reward_config');
  return players*(mode==='pvp'?5:1);
 }
+
+// New three-player candidate, separate from the legacy public reward schedule.
+export function candidateVictoryChips(mode,stage=null){
+ if(mode==='pvp')return 20;
+ if(mode!=='cpu'||!Number.isSafeInteger(stage)||stage<1)throw Error('invalid_reward_config');
+ const phase=(stage-1)%20+1;
+ return phase===7||phase===8?10:phase>=9&&phase<=11?15:5;
+}
