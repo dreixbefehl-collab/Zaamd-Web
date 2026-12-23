@@ -38,14 +38,7 @@ body.in-battle header{display:none}
  #game .fighter .who{font-size:10px;line-height:11px}
  #game .hp{height:3px}
 }
-@media(orientation:landscape) and (max-height:560px){
- #game{width:100%;max-width:900px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:30px minmax(0,1fr)}
- #game .topline{grid-column:1/-1}
- #game #ring{grid-column:1;grid-row:2}
- .battle-controls{grid-column:2;grid-row:2;grid-template-rows:28px minmax(58px,1fr) 42px 82px 23px}
- #game .stats{font-size:10px;line-height:11px}
- #game .fighter .who{font-size:10px;line-height:12px}
-}
+
 
 /* Same cinematic idea as legacy Fumblez: overlay only, never reflow the board. */
 #game #ring{position:relative}
@@ -391,12 +384,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-choice-prompt small{font-size:16px;color:#ffdf8b;white-space:nowrap}
 #game .fighter.br-target-choice{border-color:#ffd77d;box-shadow:inset 0 0 0 1px #ffd77d}
 #game .fighter.br-target-choice .art{filter:none;opacity:1}
-@media(orientation:landscape) and (max-height:560px){
- #game,#game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr)}
- #game .br-choice-prompt{grid-column:1/-1;grid-row:2}
- #game #ring{grid-column:1;grid-row:3}
- #game .battle-controls{grid-column:2;grid-row:3}
-}
+
 
 #game .topline{grid-row:1}#game .br-choice-prompt{grid-row:2}
 
@@ -407,7 +395,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .br-hp-value[data-hp-tone=critical]{color:#ff636d}
 #game .fighter.impact-hit .br-hp-value{text-shadow:0 0 5px #ff6a6a}
 
-/* Landscape cards overlap only inside their own seat; keep the machine face in front. */
+
 #game .fighter .art.br-overlap{display:flex;isolation:isolate}
 #game .art.br-overlap>img:first-child{position:absolute;left:0;top:0;width:58%;height:100%;max-width:none;max-height:none;z-index:2}
 #game .art.br-overlap>img:nth-child(2),#game .art.br-overlap>.hunted-pilot{position:absolute;right:3%;bottom:3%;left:auto;top:auto;width:52%;height:82%;max-width:none;max-height:none;z-index:1}
@@ -587,21 +575,8 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 /* Reserve space for the previous HP text during the impact animation. */
 #game .br-vitals .br-hp-value{min-width:6.4ch}
 
-/* Short landscape screens use the same two-line metadata layout as portrait.
-   Avoid overflowing the 167px seats with viewport-width-scaled numbers. */
-@media(orientation:landscape) and (max-height:560px){
- #game .fighter{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 12px 17px;align-items:center;justify-content:stretch;column-gap:2px;row-gap:1px;padding-inline:5px}
- #game .fighter .art{grid-area:1/1/2/3;height:100%;max-height:none}
- #game .fighter .who{grid-area:2/1;justify-content:flex-start}
- #game .fighter .br-fighter-meta{display:contents}
- #game .fighter .br-fighter-meta .stats{grid-area:2/2;font-size:10px;line-height:12px;justify-self:end}
- #game .fighter .br-vitals{grid-area:3/1;gap:1px}
- #game .fighter .br-vitals .br-hp-value{font-size:14px;min-width:6ch;line-height:1}
- #game .fighter .br-df-value{font-size:14px;line-height:1}
- #game .fighter[data-stance=defense] .br-df-value{padding:1px 0}
- #game .fighter .br-score{grid-area:3/2;justify-self:end;font-size:13px;padding:1px 2px}
- #game .br-sp-bonus{font-size:14px}
-}
+
+
 
 /* Read SP in steady, full-size text for the first two seconds; only then charge and convert. */
 #game .br-sp-transform-value[data-state=sp]{animation:br-sp-readable 2.5s var(--stance-delay,0ms) both}
@@ -634,7 +609,7 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #practiceGuideText{flex:1;min-width:0;margin:0;white-space:pre-line;color:#ffe4aa;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
 #game #practiceContinue{flex:0 0 56px;min-height:42px;padding:4px;color:#ffe4aa;border-color:#e2c588;font-weight:700}
 #game #practiceContinue:disabled{visibility:hidden}
-@media(orientation:landscape){body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr) 54px}#game #practiceGuide{grid-row:4}#practiceGuideText{font-size:12px}}
+
 
 /* Battle frames: only the turn player's green outline. */
 #game .fighter[data-stance]::after{display:none}
@@ -648,7 +623,7 @@ body.in-practice #game .fighter.me .fighter-profile-name{font-size:20px;font-wei
 body.in-practice #game .fighter.me .who{line-height:24px;min-height:24px}
 body.in-practice #game .fighter.me .fighter-profile-placeholder{display:none}
 @media(orientation:portrait){body.in-practice #game .fighter.me{grid-template-rows:minmax(0,1fr) 24px 20px}}
-@media(orientation:landscape) and (max-height:560px){body.in-practice #game .fighter.me{grid-template-rows:minmax(0,1fr) 24px 17px}}
+
 body.in-practice #game:has(#practiceGuide[data-paused="true"]) .br-choice-prompt{background:#222e3b;border-color:#61748a;color:#f5e7c4}
 body.in-practice #game:has(#practiceGuide[data-paused="true"]) .opening-ring .br-deploy-title{visibility:hidden}
 body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template-rows:32px 36px minmax(0,1fr) auto 76px}
@@ -656,7 +631,7 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game #practiceGuide[data-paused="true"] #practiceGuideText{font-size:14px;line-height:1.25;font-weight:750;color:#fff}
 #game #practiceGuide[data-paused="true"] #practiceContinue{background:#ece8df;color:#211e24;border-color:#fff;font-weight:900}
 @keyframes br-guide-attention{0%,100%{box-shadow:0 0 8px #ffffff55}50%{box-shadow:0 0 13px #ffffffcc}}
-@media(orientation:landscape){body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template-rows:30px 32px minmax(0,1fr) 54px}#game #practiceGuide[data-paused="true"] #practiceGuideText{font-size:13px}}
+
 @media(prefers-reduced-motion:reduce){#game #practiceGuide[data-paused="true"]{animation:none}}
 
 /* Single green role accent. Selection and results retain text and motion. */
@@ -749,14 +724,11 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 #game .br-clash-contact{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0%,#ffe2a2 25%,transparent 70%);animation:br-clash-contact 1s var(--clash-delay,0ms) ease-out both}
 @keyframes br-clash-contact{0%,32%,100%{opacity:0}40%{opacity:1}62%{opacity:0}}
 #game .br-victory-banner>.br-victory-reward{font-size:clamp(17px,5vw,24px);font-weight:800;line-height:1.3;letter-spacing:normal;color:#ffd76a;white-space:nowrap;text-shadow:none}
-@media(orientation:landscape) and (max-height:560px){#game .br-victory-banner:has(.br-victory-reward){padding:4px;gap:2px}#game .br-victory-banner>.br-victory-reward{font-size:17px}}
+
 @media(prefers-reduced-motion:reduce){#game .br-target-clash{display:none}#game .art .pilot-activated{animation:none;filter:brightness(1.2) drop-shadow(0 0 9px #ffe4a0)}#game .br-target-machine{animation:none;filter:brightness(1.35) drop-shadow(0 0 9px #fff)}}
 
 /* Transform must cover every fighter, including the raised glowing Master Bull source. */
 #game #ring>.form-showcase:not(.stance-showcase){z-index:16}
 
-/* Reserve the lift's visual space inside the legacy two-seat art cell on short
-   landscape screens; do not crop the activated card or alter its animation. */
-@media(orientation:landscape) and (max-height:560px){
- #game[data-phase="transform"] #ring[data-size="2"] .fighter .art>img.pilot-activated{width:calc((100% - 2px)*.41);max-width:calc((100% - 2px)*.41);height:82%;max-height:82%;flex-shrink:0}
-}
+
+
