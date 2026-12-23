@@ -93,3 +93,19 @@ export const GUIDE_LOSS_FAREWELL="負けたのか。ふっ、落ち込むこと�
 export function guideFarewell(winner,me='me'){return winner==null?null:winner===me?GUIDE_WIN_FAREWELL:GUIDE_LOSS_FAREWELL;}
 export const BR_GUIDE_PREVIEW_KEY='zaamd-web.br.candidate.guide-completion.v1';
 export function claimBattleRoyalGuidePreview(storage,winner){if(winner==null||!storage)return 0;try{if(storage.getItem(BR_GUIDE_PREVIEW_KEY)==='1')return 0;storage.setItem(BR_GUIDE_PREVIEW_KEY,'1');return 15;}catch{return 0;}}
+
+export function createBattleRoyalGuideClient(fetcher=fetch,storage=null){
+ const receiptKey='zaamd.guest.guide.br.v1';
+ async function request(input){
+  const response=await fetcher('/fumblez-guide-api',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'br',input}),signal:AbortSignal.timeout(8000)});
+  const body=await response.json();if(!response.ok)throw Error(body.error??'guide_unavailable');return body;
+ }
+ async function finish(matchId){
+  let r;try{r=await request({mode:'finish',matchId});}catch{r=await request({mode:'finish',matchId});}
+  if(r.pending===15){if(r.token!==matchId||!storage||!(/^[a-f0-9]{64}$/).test(r.token))throw Error('invalid_receipt');
+   const old=storage.getItem(receiptKey);if(old&&old!==r.token)throw Error('guide_receipt_exists');storage.setItem(receiptKey,r.token);
+  }else if(!Number.isSafeInteger(r.chips)||r.chips<0||r.chips>15)throw Error('invalid_receipt');
+  return r;
+ }
+ return {request,finish};
+}

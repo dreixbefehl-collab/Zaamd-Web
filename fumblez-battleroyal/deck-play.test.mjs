@@ -204,3 +204,10 @@ test('server guide pause freezes the same window and prevents stale or paused ch
  assert.equal(resumed.pausedAt,null);assert.equal(resumed.match.window.deadline,deadline+9900);
  assert.equal((await request(resume,now+11000)).body.match.window.deadline,deadline+9900);
 });
+
+import {createBattleRoyalGuideClient} from './deck-guide.mjs';
+test('remote guide finish retries exact match ID and stores only server deferred receipt',async()=>{
+ const token='7'.repeat(64),m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)},calls=[];let fail=true;
+ const client=createBattleRoyalGuideClient(async(url,options)=>{const {game,input}=JSON.parse(options.body);assert.equal(game,'br');calls.push(input);if(fail){fail=false;throw Error('network');}return Response.json({pending:15,token});},storage);
+ assert.equal((await client.finish(token)).pending,15);assert.deepEqual(calls,[{mode:'finish',matchId:token},{mode:'finish',matchId:token}]);assert.equal(m.get('zaamd.guest.guide.br.v1'),token);
+});

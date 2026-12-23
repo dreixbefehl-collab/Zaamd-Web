@@ -2,6 +2,7 @@
 // The caller resolves the account or guest from a session and runs this
 // function inside one storage transaction. Never trust a client result.
 import {createHash,randomBytes} from 'node:crypto';
+import {GUIDE_DICE_VIEW_MS} from './deck-guide.mjs';
 import {createMatch,advanceMatch,choose,publicMatch,guideCpuEntries} from './deck-play.mjs';
 import {starterDeck} from './pilot-deck.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
@@ -18,6 +19,7 @@ function extendGuideWindow(r,id){
  const w=r.game.window;
  if(!w||r.extendedWindow===w.id)return;
  r.extendedWindow=w.id;
+ if(w.kind==='result'){w.deadline+=GUIDE_DICE_VIEW_MS;w.normalMs+=GUIDE_DICE_VIEW_MS;}
  if(Object.keys(w.options[id]??{}).length){w.attentionMs=0;w.deadline=w.openedAt+GUIDE_WAIT_MS;}
 }
 export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKey,newToken=()=>randomBytes(32).toString('hex'),random=Math.random}={}){
@@ -29,6 +31,7 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  const mode=input?.mode;
  if(mode==='start'&&exact(input,'machine,mode,pilot')){
   if(r&&!r.receipt)return fail(409,'guide_active');
+  if(guest&&r?.receipt)return fail(409,'guide_completed');
   if(!cards.machines.some(m=>m.name===input.machine)||!cards.pilots.some(c=>c.id===input.pilot&&c.chipPrice===0))return fail(400,'invalid_card');
   const token=newToken();if(!tokenOk(token)||await tx.get(receiptKey(token))||r?.id===token)throw Error('invalid_token');
   const deck=starterDeck(cards);
