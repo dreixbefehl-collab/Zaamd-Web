@@ -507,3 +507,25 @@ test('remote streak adapter uses server seed, restores guidance and never invent
  await s.end();assert.equal(s.state().active,false);
  assert.deepEqual(calls.find(c=>c.mode==='start'),{mode:'start',guideId:'first-guide-id'});
 });
+
+test('guest four-unit stage rewards transfer once with the actual win record',async()=>{
+ const actor={id:'c'.repeat(32),guest:true},team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}],db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000;
+ let serial=0,seed=0;while(seed<100&&fourStageBattle(team,2,seed).winner!=='white')seed++;assert.ok(seed<100);
+ const ctx={newToken:()=>String(++serial).padStart(64,'0'),random:()=>seed/4294967296};
+ const req=(input,t=now)=>guestGuideRequest(tx,actor,input,t,ctx);
+ const {token}=(await req({mode:'start',team})).body;
+ const first=db.get(guestGuideKey(actor.id));
+ for(let page=0;page<fourFarewellCount(first.winner);page++)await req({mode:'farewell',token,page},first.readyAt);
+ await req({mode:'finish',token},first.readyAt);
+ const second=(await req({mode:'streak-start'},first.readyAt)).body.run;assert.equal(second.stage,2);assert.equal(second.wins,0);
+ assert.equal((await req({mode:'streak-finish',id:second.match.id},first.readyAt)).status,409);
+ const at=db.get(guestGuideKey(actor.id)).continuation.match.readyAt;
+ const finish={mode:'streak-finish',id:second.match.id};
+ assert.equal((await req(finish,at)).body.run.match.receipt.pending,5);
+ assert.equal((await req(finish,at+1)).body.run.wins,1);
+ const prepared=await prepareGuestGuideReward(tx,token),p={id:'d'.repeat(32),chips:0};
+ assert.equal((await applyGuestGuideReward(tx,p,prepared,at+2)).awarded,20);
+ assert.equal(db.get(FOUR_RANK_KEY)[p.id].wins,1);
+ assert.equal((await req({mode:'streak-read'},at+3)).status,409);
+ await assert.rejects(()=>applyGuestGuideReward(tx,p,prepared,at+4));
+});
