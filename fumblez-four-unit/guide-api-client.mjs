@@ -19,6 +19,12 @@ export function createFourGuideClient(storage,fetcher=fetch){
  }
  return {
   async registered(){const state=await call({mode:'read'});return state?.guest!==true;},
+  async resume(ticket){
+   const current=read();if(!ticket||!current||current.id!==ticket.id||current.guest!==ticket.guest||current.completed)throw Error('guide_changed');
+   const state=await call({mode:'read'});
+   if(current.guest?state.guest!==true||state.completed===true:state.guest===true||state.run?.id!==current.id||state.run.receipt)throw Error('guide_changed');
+   return current;
+  },
   async streakRequest(mode,fields={}){return call({mode:'streak-'+mode,...fields});},
   async prepareReplay(){
    const state=await call({mode:'read'});
