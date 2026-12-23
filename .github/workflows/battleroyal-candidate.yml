@@ -50,7 +50,9 @@ jobs:
           if grep -q '"BATTLEROYAL_ENABLED": "1"' wrangler-live.jsonc; then
             curl --fail --silent --show-error --max-time 15 https://zaamd-friend.zaamd-support.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.roomBackend!=="ready"||v.legacyFumblezSettled!==true)process.exit(1);console.log("Legacy settlement verified true")})'
           fi
-      - run: python3 fumblez-battleroyal/stage.py /tmp/br-worker-staged
+      - run: |
+          python3 fumblez-battleroyal/stage.py /tmp/br-worker-staged
+          python3 fumblez-battleroyal/stage.py /tmp/br-worker-staged --owner-preview
       - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/worker-local.mjs
       - name: Public REAR LINE real Worker and browser regression
         run: CHROME_BIN="$(command -v google-chrome)" node rear-line-worker-local.test.mjs
