@@ -157,7 +157,7 @@ async function play(){if(mode!=='guide'){if(starting)return;starting=true;try{if
  if(motion&&frame.event?.type==='attack'){const a=frame.event,visual=attackPresentation(a,state.units[a.from]);if(visual){await fxWait(visual.hit?visual.contact:visual.duration,run);fxTail=visual.hit?visual.duration-visual.contact:0;continue;}}
  if(fxTail&&frame.event?.type==='damage'){await fxWait(fxTail,run);fxTail=0;render.clearFx();}
  if(frame.kind==='impact'&&fxTail)continue;
- if(frame.duration)await fxWait(['form','ability','conversion','damage','heal','destroy'].includes(frame.event?.type)?frame.duration:frame.duration/speed,run);}
+ if(frame.duration)await fxWait((frame.readable||frame.kind==='hit-intro'||['form','ability','conversion','damage','heal','destroy'].includes(frame.event?.type))?frame.duration:frame.duration/speed,run);}
  if(run!==token)return;finished=true;const winner=result.at(-1).winner;
  if(match)streak.finish(match.id,winner);suspend.hidden=!match||winner!=='white';syncRecord();
  if(mode==='guide'){if(guideEnabled){const lesson=guideLesson({kind:'finish'},guideSeen);await guideNote(lesson[1],lesson[2],true);}if(run===token)returnToEditor();return;}
