@@ -360,3 +360,19 @@ test('guest guide completion survives later registration, cannot be forged or cl
  assert.equal((await prepareGuestGuideReward(tx,token)).error,'guest_guide_unavailable');
  await assert.rejects(()=>applyGuestGuideReward(tx,{id:'a'.repeat(32),chips:15},prepared,ready),/guest_guide_unavailable/);
 });
+
+import {accountRequest} from '../player-service.mjs';
+test('register consumes completed guest guide and rejects reused or forged token',async()=>{
+ const actor={id:'1'.repeat(32),guest:true},token='2'.repeat(64),team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}],now=1766400000000;
+ const db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},storage={transaction:fn=>fn(tx)};
+ await guestGuideRequest(tx,actor,{mode:'start',team},now,{newToken:()=>token});
+ const ready=db.get(guestGuideKey(actor.id)).readyAt;
+ await guestGuideRequest(tx,actor,{mode:'finish',token},ready);
+ const input={agreed:true,name:'GuideTestOne',password:'test-pass-123',guestGuideToken:token};
+ assert.equal((await accountRequest(storage,'register',input,ready,null)).status,409);
+ const created=await accountRequest(storage,'register',input,ready,null,{guestGuideRewards:true});
+ assert.equal(created.status,200);assert.equal(created.body.guestGuideReward.awarded,15);
+ assert.equal(db.get('players-v2')[0].fourGuideCompletionV1,true);
+ assert.equal((await accountRequest(storage,'register',{...input,name:'GuideTestTwo'},ready+1,null,{guestGuideRewards:true})).status,409);
+ assert.equal(db.get('players-v2').length,1);
+});
