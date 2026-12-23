@@ -27,17 +27,17 @@ export function playbackMatch(start,duels,end){
 export function* candidateFrames(start,duels,end,options={}){
  yield* openingFrames(options);
  // Candidate-only timing; public broadcasts and other modes are untouched.
- const reduced=!!options.reducedMotion;
+ // Reduced motion suppresses movement, not reading time.
  for(const frame of frames(playbackMatch(start,duels,end),{...options,hitCheckTiming:true})){
   if(frame.kind==='dice'&&frame.additional&&frame.hitCheckStart){
-   yield {kind:'hit-intro',units:frame.units,faces:frame.faces,locked:frame.locked,duration:reduced?0:1200};
+   yield {kind:'hit-intro',units:frame.units,faces:frame.faces,locked:frame.locked,duration:1200};
   }
   if(frame.kind==='dice'&&frame.active===null&&frame.locked.every(row=>!row||row.every(Boolean))){
-   yield {...frame,duration:reduced?0:frame.additional?2000:1800,readable:true};continue;
+   yield {...frame,duration:frame.additional?2000:1800,readable:true};continue;
   }
   const type=frame.event?.type;
   const holds={duel:1300,judge:1700,'hit-result':1600,miss:1500,ability:1600,counter:1400,conversion:1800,heal:1500,damage:1200,destroy:1700};
-  if(frame.kind==='event'&&Object.hasOwn(holds,type)){yield {...frame,duration:reduced?0:holds[type],readable:true};continue;}
+  if(frame.kind==='event'&&Object.hasOwn(holds,type)){yield {...frame,duration:holds[type],readable:true};continue;}
   yield frame;
  }
 }
