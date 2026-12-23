@@ -494,6 +494,9 @@ try{
   await page.screenshot({path:'/tmp/four-screens/form-loss-'+viewport.width+'.png'});
   await page.evaluate(()=>window.__finishFormFixture());assert.equal(await panel.count(),0);
   await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
+  await page.waitForFunction(()=>!document.querySelector('#start-streak').disabled);
+  await page.evaluate(()=>{localStorage.removeItem('zaamd-web.four-unit.candidate.streak.v2');});
+  await page.reload();await page.waitForFunction(()=>!document.querySelector('#start-streak').disabled);
   await page.waitForFunction(menu=>document.querySelector('audio').src===menu,menuTrack);
   await bgm.tap();await page.waitForFunction(()=>document.querySelector('audio').paused);assert.equal(await bgm.getAttribute('aria-pressed'),'false');
   await page.emulateMedia({reducedMotion:'reduce'});
