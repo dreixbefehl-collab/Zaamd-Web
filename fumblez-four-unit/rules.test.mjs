@@ -523,9 +523,20 @@ test('guest four-unit stage rewards transfer once with the actual win record',as
  const finish={mode:'streak-finish',id:second.match.id};
  assert.equal((await req(finish,at)).body.run.match.receipt.pending,5);
  assert.equal((await req(finish,at+1)).body.run.wins,1);
+ // Replay first stage using a new ticket; the previous win remains deferred.
+ await req({mode:'streak-end',id:second.match.id},at+2);
+ const replay=(await req({mode:'replay-start',team},at+3)).body;assert.equal(replay.replay,true);assert.notEqual(replay.token,token);
+ assert.equal((await req({mode:'streak-start'},at+3)).status,409);
+ const savedReplay=db.get(guestGuideKey(actor.id)).replay;
+ assert.equal((await req({mode:'finish',token:replay.token},savedReplay.readyAt)).status,409);
+ for(let page=0;page<fourFarewellCount(savedReplay.winner);page++)await req({mode:'farewell',token:replay.token,page},savedReplay.readyAt);
+ const receipt=(await req({mode:'finish',token:replay.token},savedReplay.readyAt)).body;assert.equal(receipt.pending,0);assert.equal(receipt.token,token);
+ const again=(await req({mode:'streak-start'},savedReplay.readyAt)).body.run;assert.equal(again.stage,2);assert.equal(again.wins,0);
+ const ready2=db.get(guestGuideKey(actor.id)).continuation.match.readyAt;
+ assert.equal((await req({mode:'streak-finish',id:again.match.id},ready2)).body.run.match.receipt.pending,5);
  const prepared=await prepareGuestGuideReward(tx,token),p={id:'d'.repeat(32),chips:0};
- assert.equal((await applyGuestGuideReward(tx,p,prepared,at+2)).awarded,20);
+ assert.equal((await applyGuestGuideReward(tx,p,prepared,ready2+2)).awarded,25);
  assert.equal(db.get(FOUR_RANK_KEY)[p.id].wins,1);
- assert.equal((await req({mode:'streak-read'},at+3)).status,409);
- await assert.rejects(()=>applyGuestGuideReward(tx,p,prepared,at+4));
+ assert.equal((await req({mode:'streak-read'},ready2+3)).status,409);
+ await assert.rejects(()=>applyGuestGuideReward(tx,p,prepared,ready2+4));
 });
