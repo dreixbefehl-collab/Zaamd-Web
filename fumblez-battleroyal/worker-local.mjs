@@ -37,7 +37,7 @@ export class FriendRoom extends BaseRoom {
     const key='br:v1:match:'+matchId,m=await tx.get(key);if(!m)throw Error('missing match');
     if(!m.state.window||m.finishedAt!==null)throw Error('fixture match already finished');
     // Hold this browser-only fixture while Chromium starts and loads its assets.
-    // Real deadline progression is exercised separately by the six-player test.
+    // Real deadline progression is exercised separately by the three-player test.
     m.state.window.deadline=Date.now()+90000;
     const due=await tx.get('br:v1:pvp-due')??{};due[matchId]=m.state.window.deadline;await tx.put('br:v1:pvp-due',due);
     m.broadcastId='test-broadcast';await tx.put(key,m);
@@ -107,7 +107,7 @@ try{
  for(const name of ['deck-preview.html','deck-preview.mjs','deck-editor-preview.html','deck-battle.test.mjs','server-deck-draft.mjs','wallet.mjs'])assert.equal((await fetch(base+'/battleroyal/'+name)).status,404,'private asset '+name);
  assert.equal((await req('','shop',{mode:'read'})).status,401);
  const register=async name=>(await good(post('/account-api/register',{name,password:'isolated BR test 123',agreed:true}))).cookie.split(';')[0];
- const a=await register('BR検証A'),b=await register('BR検証B');
+ const a=await register('BR検証A'),b=await register('BR検証B'),third=await register('BR検証第三者');
  await good(post('/__br-fixture',{}));
  assert.equal((await post('/battleroyal-api',{action:'shop',input:{mode:'read'}},a,'https://wrong.invalid')).status,403);
  assert.equal((await post('/battleroyal-api',{action:'shop',input:{mode:'read'}},a,base,'text/plain')).status,403);
@@ -126,7 +126,10 @@ try{
  const j1=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(j1.body.kind,'waiting');
  const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
  await pause(10200);
- const m=await good(req(a,'pvp',{mode:'read'}));assert.equal(m.body.kind,'match');assert.equal(m.body.match.ring.length,2);assert.equal(m.body.match.rulesVersion,2);
+ const stillWaiting=await good(req(a,'pvp',{mode:'read'}));assert.equal(stillWaiting.body.kind,'waiting');
+ const stillCpu=await good(req(a,'cpu',{mode:'read'}));assert.notEqual(stillCpu.body.suspended,true);assert.equal(stillCpu.body.matchId,start.body.matchId);
+ const j3=await good(req(third,'pvp',{mode:'join',draft}));assert.equal(j3.body.kind,'match');
+ const m=await good(req(a,'pvp',{mode:'read'}));assert.equal(m.body.kind,'match');assert.equal(m.body.match.ring.length,3);assert.equal(j3.body.id,m.body.id);assert.equal(m.body.match.rulesVersion,2);
  const suspended=await good(req(a,'cpu',{mode:'read'}));assert.equal(suspended.body.suspended,true);assert.equal(suspended.body.matchId,start.body.matchId);
  const other=await good(req(b,'pvp',{mode:'read'}));assert.equal(other.body.id,m.body.id);assert.equal(other.body.match.window.fixed,undefined);
  assert.equal((await req(a,'pvp',{mode:'ack',matchId:m.body.id})).status,409);
@@ -138,33 +141,33 @@ try{
   assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,45);
   const c=await register('BR検証C');await checkOnlineBrowser({workerOrigin:base,cookie:c,broadcastId:'test-broadcast'});
  }
- // Six independently authenticated humans, through the real local Worker
+ // Three independently authenticated humans, through the real local Worker
  // and SQLite DO (not the mock storage and not a CPU-filled match).
- const six=[];for(let i=0;i<6;i++)six.push(await register('BR六人'+(i+1)));
- const joins=await Promise.all(six.map(cookie=>good(req(cookie,'pvp',{mode:'join',draft}))));
- assert.equal(joins.filter(x=>x.body.kind==='waiting').length,5);
+ const three=[];for(let i=0;i<3;i++)three.push(await register('BR三人'+(i+1)));
+ const joins=await Promise.all(three.map(cookie=>good(req(cookie,'pvp',{mode:'join',draft}))));
+ assert.equal(joins.filter(x=>x.body.kind==='waiting').length,2);
  assert.equal(joins.filter(x=>x.body.kind==='match').length,1);
- const all=async()=>Promise.all(six.map(cookie=>good(req(cookie,'pvp',{mode:'read'})).then(x=>x.body)));
+ const all=async()=>Promise.all(three.map(cookie=>good(req(cookie,'pvp',{mode:'read'})).then(x=>x.body)));
  const first=await all(),mid=first[0].id,ring=first[0].match.ring;
- assert.equal(new Set(first.map(x=>x.self)).size,6);
- assert.equal(ring.length,6);assert.notEqual(mid,m.body.id);
- for(const v of first){assert.equal(v.id,mid);assert.deepEqual(v.match.ring,ring);assert.ok(ring.every(id=>v.match.players[id].cpu===false));assert.equal(Object.keys(v.profiles).length,6);assert.equal(v.match.window.fixed,undefined);}
+ assert.equal(new Set(first.map(x=>x.self)).size,3);
+ assert.equal(ring.length,3);assert.notEqual(mid,m.body.id);
+ for(const v of first){assert.equal(v.id,mid);assert.deepEqual(v.match.ring,ring);assert.ok(ring.every(id=>v.match.players[id].cpu===false));assert.equal(Object.keys(v.profiles).length,3);assert.equal(v.match.window.fixed,undefined);}
  const afterWindow=async v=>{await pause(Math.max(0,v.match.window.deadline-Date.now())+75);return all();};
  const targetPhase=await afterWindow(first[0]),turn=targetPhase[0].match.turn,turnIndex=targetPhase.findIndex(v=>v.self===turn),target=ring.find(id=>id!==turn),otherIndex=targetPhase.findIndex(v=>v.self===target);
- for(const v of targetPhase){assert.equal(v.match.window.kind,'target');assert.equal(v.match.window.options.target?.length??0,v.self===turn?5:0);}
+ for(const v of targetPhase){assert.equal(v.match.window.kind,'target');assert.equal(v.match.window.options.target?.length??0,v.self===turn?2:0);}
  await pause(Math.max(0,targetPhase[turnIndex].match.window.selectAt-Date.now())+75);
  const windowId=targetPhase[turnIndex].match.window.id,choice={mode:'choose',matchId:mid,windowId,field:'target',value:target};
- assert.equal((await req(six[otherIndex],'pvp',choice)).status,409);
- assert.equal((await good(req(six[turnIndex],'pvp',choice))).body.match.window.submitted.target,target);
+ assert.equal((await req(three[otherIndex],'pvp',choice)).status,409);
+ assert.equal((await good(req(three[turnIndex],'pvp',choice))).body.match.window.submitted.target,target);
  const hidden=await all();for(const v of hidden)if(v.self!==turn)assert.deepEqual(v.match.window.submitted,{});
  const shown=await afterWindow(hidden[turnIndex]);for(const v of shown){assert.equal(v.match.window.kind,'target-showcase');assert.equal(v.match.window.target,target);}
  const stance=await afterWindow(shown[0]);for(const v of stance){assert.equal(v.match.window.kind,'stance-turn');assert.equal(v.match.window.options.stance?.length??0,v.self===turn?3:0);}
- console.log('BattleRoyal real local Worker: six separate human sessions, immediate matching, identical ring, private target submission and sequential stance ownership passed.');
+ console.log('BattleRoyal real local Worker: three separate human sessions, immediate matching, identical ring, private target submission and sequential stance ownership passed.');
  const status=await fetch(base+'/health');assert.equal(status.status,200);assert.equal((await status.json()).legacyFumblezSettled,true);
  assert.equal((await post('/battleroyal-migration-audit',{},a)).status,404);
  assert.equal((await post('/battleroyal-migration-refund',{},a)).status,404);
  console.log('BattleRoyal cutover: settlement readiness only; no audit or refund route.');
- console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, ten-second lobby and CPU suspension passed.');
+ console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, two-player waiting, third-player matching and CPU suspension passed.');
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
  for(const p of [cfg,community,harness])await rm(p,{force:true});await rm(dir,{recursive:true,force:true,maxRetries:3});
