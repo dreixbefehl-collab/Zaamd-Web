@@ -76,6 +76,7 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  if(!guest&&!p)return fail(403,'forbidden');
  const storageKey=key(id,guest);let r=await tx.get(storageKey);
  const mode=input?.mode;
+ if(mode==='first-status'&&exact(input,'mode')){if(!r||r.receipt||r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS)return ok({match:null});return ok({...view(r,id,now),stage:1,draft:r.draft??null});}
  if(typeof mode==='string'&&mode.startsWith('stage-'))return guest?fail(403,'forbidden'):guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random});
  if(mode==='start'&&exact(input,'machine,mode,pilot')){
   if(r&&!r.receipt)return fail(409,'guide_active');
