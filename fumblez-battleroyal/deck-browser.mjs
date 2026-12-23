@@ -298,7 +298,7 @@ try{
   const {game,input}=route.request().postDataJSON();assert.equal(game,'br');calls.push(input);
   const now=Date.now();let result=await battleRoyalGuideRequest(tx,actor,input,now,opts);
   if(input.mode==='start'&&result.status===200&&serial<=3){const k=actor.guest?runKey:'br:guide:v1:account:'+actor.id;const run=db.get(k);run.game.window=null;run.game.battle.winner=serial===1||!actor.guest?'guide-cpu-0':actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'read'},now,opts);}
-  if(!actor.guest&&input.mode==='stage-start'&&result.status===200){const k='br:guide:v1:account:'+actor.id,run=db.get(k);run.continuation.game.window=null;run.continuation.game.battle.winner=actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'stage-read'},now,opts);}
+  if(!actor.guest&&input.mode==='stage-start'&&result.status===200&&result.body.stage===2){const k='br:guide:v1:account:'+actor.id,run=db.get(k);run.continuation.game.window=null;run.continuation.game.battle.winner=actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'stage-read'},now,opts);}
   return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
  });
  await page.goto(origin+'/deck-practice.html');
@@ -378,6 +378,22 @@ try{
  assert.equal(db.get('players')[0].chips,20);
  assert.equal(db.get('br:v1:cpu-rank')[actor.id].wins,1);
  await page.locator('#practiceIntro').waitFor({state:'visible'});
+ await page.locator('#continue-guide').tap();
+ await page.locator('#game').waitFor({state:'visible'});
+ assert.match(await page.locator('#run').textContent(),/3面/);
+ const savedStage=db.get('br:guide:v1:account:'+actor.id).continuation.id;
+ await page.locator('#suspend-guide').tap();
+ await page.locator('#practiceIntro').waitFor({state:'visible'});
+ await page.reload();
+ await page.locator('#resume-guide').waitFor({state:'visible'});
+ await page.locator('#resume-guide').tap();
+ await page.locator('#game').waitFor({state:'visible'});
+ assert.match(await page.locator('#run').textContent(),/3面/);
+ assert.equal(db.get('br:guide:v1:account:'+actor.id).continuation.id,savedStage);
+ assert.equal(db.get('players')[0].chips,20);
+ await page.locator('#pause').tap();
+ await page.locator('#practiceIntro').waitFor({state:'visible'});
+ await page.waitForFunction(()=>!document.querySelector('#game').hidden===false);
  await page.locator('#practiceStart').tap();
  await page.getByText('このゲームは全て自動で進むぞ！',{exact:false}).waitFor({state:'visible'});
  assert.equal(await page.locator('#continue-guide').isVisible(),false);
