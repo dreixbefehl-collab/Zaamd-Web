@@ -77,3 +77,23 @@ test('blue Bull activation precedes Knight transformation; legacy saved windows 
 
  test('DF rebound is synchronized with attack impact',()=>{const event={kind:'damage',id:'a',amount:100,reason:'df-rebound'};const plan=api.effectPlan([{kind:'attack-result',id:'a',defender:'b',damage:0,rebound:100},event]);assert.deepEqual(plan.impact,[event]);assert.deepEqual(plan.post,[]);});
  test('banished draws retain a separate visible 3.2-second window',()=>{const machine=cards.machines[0].name,g=api.createMatch([{id:'a',machine,pilot:'gil'},{id:'b',machine,pilot:'gil'}],cards,0,()=>.9999);const p=g.battle.players.b;p.deck.banishedNames=[cards.pilots.find(c=>c.id===p.deck.drawPile[0].pilot).name];api.advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.window.kind,'draw-target');assert.equal(g.window.showcase.discarded,true);assert.equal(g.window.deadline-g.window.openedAt,3200);assert.equal(api.publicMatch(g,'a').window.showcase.duration,3200);});
+
+test('opt-in unified three-player match skips stances and resolves additional machine dice',()=>{
+ const entries=['a','b','c'].map(id=>({id,machine:'将',pilot:'bull'}));
+ const g=api.createMatch(entries,cards,0,()=>.9999,{unifiedCombat:true,speedReroll:true});
+ const old=api.createMatch(entries,cards,0,()=>.9999,{speedReroll:true});
+ assert.equal(g.speedReroll,false);assert.equal(old.speedReroll,true);assert.equal(old.unifiedCombat,undefined);
+ const a=g.battle.turn,b=g.battle.ring[1],adv=()=>api.advanceMatch(g,g.window.deadline,()=>.3);
+ const choose=(id,field,value)=>api.choose(g,id,g.window.id,field,value,g.window.openedAt+(g.window.attentionMs??0));
+ adv();assert.equal(g.window.kind,'target');choose(a,'target',b);adv();adv();
+ assert.equal(g.window.kind,'attack-target');choose(a,'attack','machine');adv();assert.equal(g.window.kind,'target-showcase');adv();
+ assert.equal(g.window.kind,'duel');assert.equal(g.battle.players[a].stanceDeclared,false);assert.equal(g.battle.players[b].stanceDeclared,false);
+ g.battle.players[a].sp=1;g.battle.players[b].sp=5;g.battle.players[b].df=100;
+ choose(a,'dice',2);choose(b,'dice',1);
+ const values=[.2,.4,.2,.2,.2,.2,.2];let i=0;
+ api.advanceMatch(g,g.window.deadline,()=>values[i++]??.2);
+ assert.equal(g.window.kind,'result');
+ assert.deepEqual(g.battle.events.filter(e=>e.kind==='extra-roll').map(e=>e.faces.length),[3,1]);
+ assert.ok(g.battle.events.some(e=>e.kind==='attack-result'));
+ assert.equal(g.battle.events.some(e=>e.kind==='sp-spent'),false);
+});
