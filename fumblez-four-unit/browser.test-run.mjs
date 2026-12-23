@@ -483,6 +483,28 @@ try{
   await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
   await page.reload();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
   assert.match(await page.locator('#streak-record').textContent(),canContinue?/自己最高 1 連勝/:/自己最高 0 連勝/);
+  // Registered candidate ranking: fixture exercises the real portrait layout
+  // independently of the authoritative settlement tests.
+  let rankingRequests=0;
+  await context.route(origin+'/fumblez-guide-api',async route=>{
+   const {game,input}=route.request().postDataJSON();assert.equal(game,'four');
+   let body;
+   if(input.mode==='read')body={claimed:true,run:null};
+   else if(input.mode==='streak-read')body={run:null};
+   else if(input.mode==='streak-ranking'){rankingRequests++;body={top:Array.from({length:10},(_,i)=>({rank:i+1,name:i===0?'長いプレイヤー名ABCDEFGHIJKLMN':'CPU'+i,icon:'guest',streak:30-i})),own:{rank:12,name:'自分の記録',icon:'guest',streak:3}};}
+   else throw Error('unexpected ranking fixture request '+input.mode);
+   return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
+  });
+  await context.route(origin+'/fumblez-preview/fumblez-four-unit/index.html',async route=>route.fulfill({contentType:'text/html',body:(await readFile(root+'/fumblez-preview/fumblez-four-unit/index.html','utf8')).replace('<html lang="ja">','<html lang="ja" data-guide-rewards="on">')}));
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelectorAll('#four-ranking .four-rank-row').length===11);
+  assert.match(await page.locator('#four-ranking-list').innerText(),/12位.*自分の記録.*3連勝/s);
+  assert.match(await page.locator('#streak-record').textContent(),/自己最高 3 連勝/);
+  assert.ok(await page.locator('#four-ranking').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const beforeRefresh=rankingRequests;
+  await page.locator('#four-ranking button').tap();
+  await page.waitForFunction(()=>!document.querySelector('#four-ranking button').disabled);
+  assert.ok(rankingRequests>beforeRefresh);
   assert.deepEqual(errors,[]);
   await context.close();
  }
