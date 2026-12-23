@@ -40,7 +40,10 @@ import {makeArenaPage,arenaHomeLink} from './arena-lobby.mjs';
 import {makeGamerPreviewPage} from "./friend-gamer-preview-page.mjs";
 import {gamerWorkerSource} from "./friend-gamer-worker-source.mjs";
 import {matchTransition,pruneQueue} from "./friend-match.mjs";
-import {accountPageWithBackground} from './player-page.mjs';
+import {accountPageWithBackground,accountPageWithGuideRewards} from './player-page.mjs';
+import {guideRewardRequest} from './fumblez-four-unit/guide-reward.mjs';
+import {guestGuideRequest} from './fumblez-four-unit/guest-guide-reward.mjs';
+import {battleRoyalGuideRequest} from './fumblez-battleroyal/guide-reward.mjs';
 import {previewRoster,rearLinePreviewPage,previewBackground,previewChat,previewQA,previewLikes,previewFavorites} from './rear-line-preview.mjs';
 import {rearSocial} from './rear-line-social.mjs';
 import {challengeRequest} from './rear-line-challenge.mjs';
@@ -83,6 +86,7 @@ import {PLAYER_KEY,ACCOUNT_ORIGIN,readSession,sessionCookie,accountIdentity,publ
 import {verifyCpuReplay} from './friend-cpu-replay.mjs';
 import {missionWinChips} from './mission-reward-config.mjs';
 const missionRewardsEnabled=env=>env.MISSION_REWARDS_ENABLED==='1';
+const guideRewardsEnabled=env=>env.FUMBLEZ_GUIDE_REWARDS_ENABLED==='1';
 import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
 const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim','logout','delete','christmasComplete']);
 const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
@@ -122,6 +126,23 @@ const socialPaths=new Map([['/rear-presence','pulse'],['/rear-likes','likes'],['
 export class FriendRoom extends DurableObject {
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(path==='/fumblez-guide-api'&&request.method==='POST'){
+      if(!guideRewardsEnabled(this.env))return json({error:'not_found'},404);
+      const session=readSession(request),guest=rearGuestToken(request);
+      if(!session&&(hasAccountCookie(request)||!guest))return json({error:'invalid_credential'},401);
+      const body=await smallBody(request,4096);
+      if(!body||Object.keys(body).sort().join(',')!=='game,input'||!['four','br'].includes(body.game)||!body.input||typeof body.input!=='object'||Array.isArray(body.input))return json({error:'invalid_input'},400);
+      const now=Date.now();
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const result=await this.ctx.storage.transaction(async tx=>{
+          const actor=session?sessionPlayer(await tx.get(PLAYER_KEY)??[],session,now,false):await guestActor(await tx.get(GUEST_KEY),guest,now);
+          if(!actor)return {status:401,body:{error:'invalid_credential'}};
+          if(body.game==='four')return actor.guest===true?guestGuideRequest(tx,actor,body.input,now):guideRewardRequest(tx,actor,body.input,now,{playerKey:PLAYER_KEY,newId:()=>crypto.randomUUID()});
+          return battleRoyalGuideRequest(tx,actor,body.input,now,{cards:brPreviewCards,playerKey:PLAYER_KEY});
+        });
+        return json(result.body,result.status);
+      });
+    }
     if(path==='/four-preview-owner-access'&&request.method==='GET'){
       if(this.env.FOUR_PREVIEW_ENABLED!=='1')return new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
       const allowed=await fourPreviewOwner(this.ctx.storage,readSession(request));
@@ -486,7 +507,7 @@ export class FriendRoom extends DurableObject {
       if(!internalAccountActions.has(action)&&action!=="ranking")return json({error:"not_found"},404);
       let input;try{input=await request.json()}catch{return json({error:"invalid_input"},400)}
       return this.ctx.blockConcurrencyWhile(async()=>{
-        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectEnabled(this.env),guestToken:rearGuestToken(request),christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1'});
+        const now=Date.now(),result=await accountRequest(this.ctx.storage,action,input,now,readSession(request),{lightCpu:this.env.GAMER_SAFEFOCUS_ENABLED==='1',levelSelect:this.env.LEVEL_SELECT_ENABLED==='1',arenaExpect:expectEnabled(this.env),guestToken:rearGuestToken(request),christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',guestGuideRewards:guideRewardsEnabled(this.env)});
         if(action==="register"&&result.status===200)await this.schedulePurge(now);
         const response=json(result.body,result.status);
         if(result.session)response.headers.set("Set-Cookie",sessionCookie(result.session));
@@ -800,6 +821,22 @@ export default {
       if(!preview&&file==='online.html'&&request.method==='GET'&&asset.ok&&env.CHRISTMAS_EVENT_ENABLED==='1')return new Response(withRewardNotice(await asset.text()),{status:asset.status,headers});
       return new Response(asset.body,{status:asset.status,headers});
     }
+    if(path==='/fumblez-guide-api'){
+      if(!guideRewardsEnabled(env))return json({error:'not_found'},404);
+      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
+      const session=readSession(request),guest=rearGuestToken(request);
+      if(!session&&(hasAccountCookie(request)||!guest))return json({error:'invalid_credential'},401);
+      try{
+        const body=await smallBody(request,4096);if(!body)return json({error:'invalid_input'},400);
+        const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+        if(!(await env.BR_IP_LIMIT.limit({key:'guide-ip:'+ip})).success)return json({error:'rate_limit'},429);
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session??guest));
+        const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+        if(!(await env.BR_SESSION_LIMIT.limit({key:'guide-session:'+key})).success)return json({error:'rate_limit'},429);
+        const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+        return await stub.fetch('https://internal/fumblez-guide-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify(body)});
+      }catch{return json({error:'unavailable'},503);}
+    }
     if(path==='/battleroyal-api'||path==='/battleroyal-preview-api'){
       const preview=path==='/battleroyal-preview-api';
       if(preview?env.BATTLEROYAL_OWNER_PREVIEW_ENABLED!=='1':env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
@@ -1060,7 +1097,7 @@ export default {
         const response=json(r.body,r.status);if(refreshCookie)response.headers.set("Set-Cookie",refreshCookie);return response;
       }catch{return json({error:"unavailable"},503)}
     }
-    if(request.method==="GET"&&path==="/player")return presencePage(request,env,accountPageWithBackground(rearPublic(env)),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
+    if(request.method==="GET"&&path==="/player")return presencePage(request,env,(guideRewardsEnabled(env)?accountPageWithGuideRewards(rearPublic(env)):accountPageWithBackground(rearPublic(env))),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'self'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(request.method==="GET"&&path==="/account-ranking"){
       try{
         const ip=request.headers.get("CF-Connecting-IP")||"unknown";

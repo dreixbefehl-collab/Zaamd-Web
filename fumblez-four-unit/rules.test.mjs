@@ -351,8 +351,8 @@ test('guest guide completion survives later registration, cannot be forged or cl
  assert.equal((await request(actor,{mode:'finish',token})).body.error,'guide_incomplete');
  assert.equal((await request(other,{mode:'finish',token},now+99999999)).body.error,'guide_changed');
  const ready=db.get(guestGuideKey(actor.id)).readyAt;
- assert.equal((await request(actor,{mode:'finish',token},ready)).body.pending,15);
- assert.equal((await request(actor,{mode:'finish',token},ready)).body.replayed,true);
+ assert.deepEqual((await request(actor,{mode:'finish',token},ready)).body,{pending:15,token,replayed:false});
+ assert.deepEqual((await request(actor,{mode:'finish',token},ready)).body,{pending:15,token,replayed:true});
  assert.equal((await request(actor,{mode:'start',team},ready)).body.error,'guide_completed');
  const prepared=await prepareGuestGuideReward(tx,token),p={id:'f'.repeat(32),chips:15};
  assert.equal((await applyGuestGuideReward(tx,p,prepared,ready+7*86400000)).awarded,15);

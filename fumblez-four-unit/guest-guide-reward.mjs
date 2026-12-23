@@ -28,13 +28,13 @@ export async function guestGuideRequest(tx,actor,input,now,{newToken=()=>randomB
  if(!['finish','cancel'].includes(input?.mode)||!keys(input,'mode,token')||!tokenOk(input.token))return fail(400,'invalid_input');
  if(!run||run.hash!==digest(input.token))return fail(409,'guide_changed');
  if(input.mode==='cancel'){if(!run.completed)await tx.delete(key);return ok({cancelled:!run.completed});}
- if(run.completed)return ok({pending:GUIDE_COMPLETION_CHIPS,replayed:true});
+ if(run.completed)return ok({pending:GUIDE_COMPLETION_CHIPS,token:input.token,replayed:true});
  if(now<run.readyAt)return fail(409,'guide_incomplete');
  const receiptKey=guestGuideReceiptKey(input.token);
  if(await tx.get(receiptKey))throw Error('duplicate_guide_token');
  await tx.put(receiptKey,{guestId:actor.id,completedAt:now,owner:null});
  await tx.put(key,{...run,completed:true});
- return ok({pending:GUIDE_COMPLETION_CHIPS,replayed:false});
+ return ok({pending:GUIDE_COMPLETION_CHIPS,token:input.token,replayed:false});
 }
 // Validate before account creation; no client-provided amount or completion flag.
 export async function prepareGuestGuideReward(tx,token){
