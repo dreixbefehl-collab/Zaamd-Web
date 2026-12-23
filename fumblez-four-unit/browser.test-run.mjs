@@ -55,6 +55,16 @@ try{
   const chosen=await page.locator('.editor-slot [data-kind="pilot"] img').evaluateAll(es=>es.map(e=>e.dataset.brAbilityOriginal??e.src));
   assert.ok(chosen.every(url=>!/\/(?:bull-master|inma|emperor-master|arkin-master|kul-master)\.(?:png|jpg|webp)/.test(url)));
   shopOwned.push('bull-master');
+  const checkPicker=async(kind)=>{
+   await page.waitForFunction(()=>[...document.querySelectorAll('#choices img')].every(i=>i.complete&&i.naturalWidth));
+   const geometry=await page.locator('#choices').evaluate(grid=>{
+    const cards=[...grid.querySelectorAll('button')],rect=e=>e.getBoundingClientRect();
+    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    return {count:cards.length,overlap:cards.some((a,i)=>cards.slice(i+1).some(b=>overlap(rect(a),rect(b)))),imageFits:cards.every(b=>{const r=rect(b),im=rect(b.querySelector('img'));return im.top>=r.top-1&&im.bottom<=r.bottom+1&&im.left>=r.left-1&&im.right<=r.right+1;}),horizontalOverflow:grid.scrollWidth>grid.clientWidth+1};
+   });
+   assert.deepEqual(geometry,{count:kind==='pilot'?17:9,overlap:false,imageFits:true,horizontalOverflow:false});
+   await page.screenshot({path:'/tmp/four-screens/picker-'+kind+'-'+viewport.width+'.png'});
+  };
   const weights=()=>page.locator('.allocation-cells').evaluateAll(labels=>labels.map(label=>[...label.querySelectorAll('input')].map(i=>({value:Number(i.value),max:Number(i.max)}))));
   assert.ok((await weights()).every(a=>a.length===3&&a.reduce((sum,x)=>sum+x.value,0)===9&&a.every(x=>x.max===9)));
   await page.evaluate(()=>{const key='zaamd-web.four-unit.candidate.team.v1';localStorage.setItem(key,JSON.stringify([{machine:'knight',pilot:'bull-master',forms:[4,2,4],formDice:[[0,0,10],[10,0,0],[0,10,0]]},{machine:'soldier',pilot:'inma',dice:[3,4,3]},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}]));});
@@ -125,18 +135,22 @@ try{
   await bgm.tap();await page.waitForFunction(()=>{const a=document.querySelector('audio');return a&&!a.paused&&a.currentTime>0;});
   const menuTrack=await page.locator('audio').getAttribute('src');
   await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
-  assert.equal(await page.locator('#choices button').count(),17);
+  assert.equal(await page.locator('#choices button').count(),17);await checkPicker('pilot');
   await page.waitForFunction(()=>[...document.querySelectorAll('#choices img')].every(i=>i.complete&&i.naturalWidth));
   await markImages('#choices img',17,false);
   await marks('#picker',true);await markImages('#choices img',17,true);
   await page.locator('#choices [data-card="bull"]').tap();await page.locator('#teamPickerBack').tap();await page.locator('#choices [data-card="bull"]').tap();await page.locator('#teamPickerConfirm').tap();
   await page.locator('[data-kind="machine"][data-slot="0"]').tap();
-  assert.equal(await page.locator('#choices button').count(),9);
+  assert.equal(await page.locator('#choices button').count(),9);await checkPicker('machine');
   await page.locator('#choices [data-card="knight"]').tap();assert.equal(await page.locator('#teamPickerDetail img').count(),3);await page.locator('#teamPickerConfirm').tap();
   await page.reload();await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('[data-kind="pilot"][data-slot="0"] img').getAttribute('alt'),'ブル・キル');
   await markImages('.editor-slot [data-kind="pilot"] img',4,true);
   await page.screenshot({path:'/tmp/four-screens/editor-'+viewport.width+'.png',fullPage:true});
+  await page.locator('.editor-slot').first().locator('summary').tap();
+  assert.ok(await page.locator('.editor-slot').first().locator('.allocation-cells label span').allTextContents().then(a=>a.includes('ダイス1個')&&a.includes('ダイス2個')&&a.includes('ダイス3個')));
+  await page.screenshot({path:'/tmp/four-screens/allocation-'+viewport.width+'.png'});
+  await page.locator('.editor-slot').first().locator('summary').tap();
   await page.locator('#start').tap();
   await page.waitForFunction(menu=>{const a=document.querySelector('audio');return a?.src!==menu&&!a.paused&&a.currentTime>0;},menuTrack);
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
