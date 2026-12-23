@@ -141,6 +141,28 @@ try{
   assert.ok(layout.white.every((w,i)=>Math.abs(w.y-layout.black[i].y)<2&&w.x>layout.black[i].x),JSON.stringify(layout));
   assert.ok(layout.height<=layout.screen+2,JSON.stringify(layout));
   await page.screenshot({path:'/tmp/four-screens/battle-'+viewport.width+'.png'});
+  // Deterministic portrait phase snapshots: require actual pip dice, a distinct
+  // engaged pair, readable attack power and on-card HP change, not just a WIN.
+  const readable=await page.evaluate(async()=>{
+   const {mountBoard}=await import('/fumblez-preview/fumblez-four-unit/board.mjs');
+   const {initialView,applyView}=await import('/fumblez-preview/fumblez-four-unit/view-state.mjs');
+   const {createTeam}=await import('/fumblez-preview/fumblez-four-unit/combat.mjs');
+   const index=await (await fetch('/fumblez-preview/fumblez-battleroyal/asset-index.json')).json();
+   const draft=[{machine:'knight',pilot:'bull'},{machine:'soldier',pilot:'jake'},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}];
+   const board=document.querySelector('#board'),prior=[...board.childNodes],render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
+   let state=initialView({teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}});
+   const event=e=>{state=applyView(state,{kind:'event',event:e});render(state);};
+   event({type:'duel',attacker:'white:0',defender:'black:0'});
+   state=applyView(state,{kind:'dice',units:['white:0','black:0'],faces:[[1,2],[6]],locked:[[true,true],[true]],active:null});render(state);
+   const d=board.querySelector('.die.critical'),r=d.getBoundingClientRect();
+   const result={pips:d.querySelectorAll('i').length,dieWidth:r.width,critical:board.querySelector('.critical-text').textContent,dim:board.querySelectorAll('.four-unit.dimmed').length,active:board.querySelectorAll('.four-unit.engaged').length,power:board.querySelectorAll('.power-number').length};
+   event({type:'damage',to:'black:0',from:'white:0',amount:100,hp:100});
+   result.damage=board.querySelector('.hp-change:not([hidden])')?.textContent;
+   result.hp=board.querySelector('.four-black .four-stats').textContent;
+   board.replaceChildren(...prior);return result;
+  });
+  assert.deepEqual([readable.pips,readable.dim,readable.active,readable.power,readable.damage,readable.hp],[1,6,2,2,'−100','HP 100']);
+  assert.ok(readable.dieWidth>=36&&readable.critical.includes('Critical'),JSON.stringify(readable));
   // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
   await page.emulateMedia({reducedMotion:'no-preference'});
   const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
