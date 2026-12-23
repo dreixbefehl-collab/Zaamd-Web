@@ -101,10 +101,28 @@ test('opt-in unified three-player match skips stances and resolves additional ma
 test('additional dice replay is ordered and never overwrites ordinary dice',()=>{
  const events=[{kind:'normal-roll',turn:'a',target:'b',rawTurn:[2,3],rawTarget:[2],turnFaces:[2,3],targetFaces:[2],winner:'a'},{kind:'extra-roll',id:'a',raw:[6,6,2],faces:[1,1,2],remaining:1},{kind:'pilot-conversion',id:'a',owner:'a',pilot:'arkin',indices:[0,1],from:6,to:1},{kind:'extra-roll',id:'a',raw:[6],faces:[6],remaining:0},{kind:'extra-miss',id:'a',defender:'b',noCounterattack:true}];
  const normalMs=api.normalPresentationMs(events),impactMs=1500,w={deadline:normalMs+impactMs,normalMs,impactMs,effectSequence:2,pilotEffectMs:api.PILOT_EFFECT_MS,pilotShowcase:true};
- const at=(n,offset=0)=>api.dicePresentation(events,w,api.RAW_DICE_MS+n*api.PILOT_EFFECT_MS+offset,'normal');
+ const at=(n,offset=0)=>api.dicePresentation(events,w,api.RAW_DICE_MS+api.effectPlan(events).normal.slice(0,n).reduce((sum,f)=>sum+api.normalFrameMs(f),0)+offset,'normal');
  assert.deepEqual(at(0).roll.turnFaces,[6,6,2]);assert.deepEqual(at(0).roll.targetFaces,[]);assert.equal(at(0).extraRolling,true);assert.equal(at(0,239).extraRolling,true);assert.equal(at(0,240).extraRolling,false);assert.notEqual(at(0).key,at(0,240).key);assert.equal(at(2).extraRolling,true);
  assert.deepEqual(at(1,1500).roll.turnFaces,[1,1,2]);
  assert.deepEqual(at(2).roll.turnFaces,[6]);assert.equal(at(3).extraMarker.kind,'extra-miss');
  assert.deepEqual(at(4).roll.turnFaces,[2,3]);assert.deepEqual(at(4).roll.targetFaces,[2]);assert.equal(at(4).extra,null);
  assert.equal(api.resultDuration(events,impactMs),api.RESULT_ROLL_MS+normalMs+impactMs);
+});
+
+test('consecutive ordinary hit-check results remain readable for a full second each',()=>{
+ const events=[{kind:'normal-roll',turn:'a',target:'b',rawTurn:[2,3],rawTarget:[2],turnFaces:[2,3],targetFaces:[2],winner:'a'},...[[2,4,5],[3,5,2],[4]].map((faces,i)=>({kind:'extra-roll',id:'a',raw:faces,faces,remaining:[4,1,0][i]}))];
+ const normalMs=api.normalPresentationMs(events),impactMs=1500,w={deadline:normalMs+impactMs,normalMs,impactMs,effectSequence:2,pilotEffectMs:api.PILOT_EFFECT_MS,pilotShowcase:true};
+ const duration=api.HIT_ROLL_MS+api.HIT_READ_MS;
+ assert.equal(api.HIT_READ_MS,1000);
+ for(let i=0;i<3;i++){
+  const start=api.RAW_DICE_MS+i*duration,at=t=>api.dicePresentation(events,w,start+t,'normal');
+  assert.equal(at(0).extraRolling,true);
+  assert.equal(at(api.HIT_ROLL_MS).extraRolling,false);
+  assert.deepEqual(at(api.HIT_ROLL_MS).extra.shown,events[i+1].faces);
+  assert.deepEqual(at(duration-1).extra.shown,events[i+1].faces);
+  assert.equal(at(duration-1).extraRolling,false);
+  if(i<2)assert.equal(at(duration).extraRolling,true);
+  else assert.equal(at(duration).extra,null);
+ }
+ assert.equal(normalMs,api.RESULT_NORMAL_MS+api.RAW_DICE_MS+3*duration);
 });
