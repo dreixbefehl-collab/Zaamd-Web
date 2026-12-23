@@ -61,6 +61,14 @@ jobs:
       - name: Verify isolated old public and new owner-only asset trees
         run: |
           python3 fumblez-stage-isolated.py public-baseline b528dc4fca7d45802a59c8a573f84029ba85cbc6 /tmp/fumblez-isolated-staged /tmp/fumblez-isolated-fingerprint.json
+      - name: Build owner preview over the exact old public server (no deployment)
+        run: |
+          python3 fumblez-build-preview-worker.py public-baseline /tmp/fumblez-isolated-staged
+          node --check public-baseline/friend-worker.js
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+          cd public-baseline
+          WRANGLER_SEND_METRICS=false ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/fumblez-isolated-worker
+          cd ..
           rm -rf public-baseline
       - name: Verify combined release-shaped assets and Worker bundle (no deployment)
         run: |
