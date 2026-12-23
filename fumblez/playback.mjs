@@ -50,8 +50,8 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1,hit
   const raw=event.raw;
   // Opt-in only for the four-unit candidate. Archived and public legacy replays stay unchanged.
   if(hitCheckTiming&&event.additional){
-   if(!reducedMotion)for(let elapsed=0;elapsed<240;elapsed+=60)yield {kind:'dice',units:event.units,additional:true,hitCheck:true,locked:raw.map(row=>row?.map(()=>false)??null),faces:raw.map(row=>row?.map(()=>1+Math.floor(rng()*6))??null),active:raw.findIndex(Boolean),duration:60};
-   yield {kind:'dice',units:event.units,additional:true,hitCheck:true,active:null,locked:raw.map(row=>row?.map(()=>true)??null),faces:raw.map(row=>row?.slice()??null),duration:1000};continue;
+   if(!reducedMotion)for(let elapsed=0;elapsed<240;elapsed+=60)yield {kind:'dice',units:event.units,additional:true,hitCheck:true,hitCheckStart:elapsed===0,locked:raw.map(row=>row?.map(()=>false)??null),faces:raw.map(row=>row?.map(()=>1+Math.floor(rng()*6))??null),active:raw.findIndex(Boolean),duration:60};
+   yield {kind:'dice',units:event.units,additional:true,hitCheck:true,hitCheckStart:reducedMotion,active:null,locked:raw.map(row=>row?.map(()=>true)??null),faces:raw.map(row=>row?.slice()??null),duration:1000};continue;
   }
   const participants=event.units.map(id=>{
    const [side,slot]=id.split(':');
