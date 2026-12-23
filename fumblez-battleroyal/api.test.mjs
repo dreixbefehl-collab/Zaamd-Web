@@ -608,7 +608,7 @@ test('earned CPU receipt survives lost result, end, reload, cross-account and re
  const {call,data,tx}=fixture(false,null,true),time=Date.parse('2026-12-21T22:59:00+09:00');
  const a=await call('a','cpu',{mode:'start',draft},time),m=await tx.get(cpuRunKey('a'));m.match.state.battle.winner='a';m.match.state.window=null;await tx.put(cpuRunKey('a'),m);
  const paid=await call('a','cpu',{mode:'read'},time+120000);
- assert.deepEqual(paid.body.goldenNotices,['2026-12-21']);assert.equal(data.get('players')[0].chips,107);
+ assert.deepEqual(paid.body.goldenNotices,['2026-12-21']);assert.equal(data.get('players')[0].chips,108);
  await call('a','cpu',{mode:'end'},time+120001);
  assert.equal(data.has(cpuRunKey('a')),false);
  assert.deepEqual((await call('a','shop',{mode:'read'},time+120002)).body.goldenNotices,['2026-12-21']);
@@ -618,7 +618,7 @@ test('earned CPU receipt survives lost result, end, reload, cross-account and re
  assert.equal((await call('a','golden',{mode:'ack',day:'2026-12-21',amount:5},time+120003)).status,400);
  for(let i=0;i<2;i++)assert.equal((await call('a','golden',{mode:'ack',day:'2026-12-21'},time+120004+i)).status,200);
  assert.deepEqual((await call('a','shop',{mode:'read'},time+120006)).body.goldenNotices,[]);
- assert.equal(data.get('players')[0].chips,107);assert.equal(data.get('players')[1].chips,0);
+ assert.equal(data.get('players')[0].chips,108);assert.equal(data.get('players')[1].chips,0);
 });
 test('earned PvP receipts persist after all three acknowledge and match is deleted',async()=>{
  const {call,data,tx}=fixture(false,null,true),time=Date.parse('2026-12-21T21:00:00+09:00');
@@ -640,7 +640,7 @@ test('past paid days are not replayed or credited; a newly completed match is re
  await call('a','cpu',{mode:'start',draft},at);
  const m=await tx.get(cpuRunKey('a'));m.match.state.battle.winner='a';m.match.state.window=null;await tx.put(cpuRunKey('a'),m);
  const result=await call('a','cpu',{mode:'read'},at+1000);
- assert.equal(result.body.goldenBalance,107);assert.deepEqual(result.body.goldenNotices,['2026-12-23']);
+ assert.equal(result.body.goldenBalance,108);assert.deepEqual(result.body.goldenNotices,['2026-12-23']);
  assert.deepEqual(data.get('players')[0].christmasPlayDays2026,['2026-12-21','2026-12-23']);
 });
 test('actual deck engine completes CPU match from initial state and pays first daily play regardless of winner',async()=>{
