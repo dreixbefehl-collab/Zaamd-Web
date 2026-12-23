@@ -25,7 +25,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent){
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,unifiedCpuCandidate=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
@@ -90,7 +90,9 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   r.run={...r.run,size:3};
   const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=speedFlowEnabled===true&&Array.isArray(r.draft.deck);
-  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:{opening:true};
+  // Server-only candidate switch; never accepts a client-supplied rules flag.
+  const unified=unifiedCpuCandidate===true&&Array.isArray(r.draft.deck);
+  const options=unified?{opening:true,unifiedCombat:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:{opening:true};
   r.match={id:mid,state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
