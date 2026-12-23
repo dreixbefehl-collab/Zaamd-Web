@@ -63,9 +63,9 @@ export function accountPageWithBackground(enabled=false){
 export function accountPageWithGuideRewards(background=false){
  let html=accountPageWithBackground(background);
  const add=(before,after)=>{if(!html.includes(before))throw Error('guide_registration_anchor');html=html.replace(before,after)};
- add('<label for="name">', '<p id="guestGuidePreview" hidden style="color:#f5dc97">Fumblezガイド報酬：<strong id="guestGuideAmount"></strong> CHIP（登録時に獲得）</p><label for="name">');
+ add('<label for="name">', '<p id="guestGuidePreview" hidden style="color:#f5dc97">Fumblezガイド報酬は登録時に受け取れる。</p><label for="name">');
  add('<div id="guestTransferResult"', '<p id="guestGuideResult" role="status" hidden style="color:#f5dc97;font-weight:bold"></p><div id="guestTransferResult"');
- add('function guestProgress(){', 'const guideKeys='+JSON.stringify(GUIDE_RECEIPT_KEYS)+',readGuideTokens=('+readGuideTokens.toString()+'),consumeGuideTokens=('+consumeGuideTokens.toString()+');function guestGuideTokens(){try{return readGuideTokens(localStorage,guideKeys)}catch{return {}}}function showGuidePreview(){const n=Object.keys(guestGuideTokens()).length*15;$(\'guestGuidePreview\').hidden=!n;$(\'guestGuideAmount\').textContent=n;}function guestProgress(){');
+ add('function guestProgress(){', 'const guideKeys='+JSON.stringify(GUIDE_RECEIPT_KEYS)+',readGuideTokens=('+readGuideTokens.toString()+'),consumeGuideTokens=('+consumeGuideTokens.toString()+');function guestGuideTokens(){try{return readGuideTokens(localStorage,guideKeys)}catch{return {}}}function showGuidePreview(){$(\'guestGuidePreview\').hidden=!Object.keys(guestGuideTokens()).length;}function guestProgress(){');
  add("function showTransferPreview(){", "function showTransferPreview(){showGuidePreview();$('guestGuideResult').hidden=true;");
  add("const progress=$('skipGuestTransfer').checked?null:guestProgress();const r=await api('register',", "const progress=$('skipGuestTransfer').checked?null:guestProgress(),guideTokens=guestGuideTokens();const r=await api('register',");
  add("...(progress?{guestProgress:progress}:{})});completeTransfer(r,true);", "...(progress?{guestProgress:progress}:{}),...guideTokens});completeTransfer(r,true);");
