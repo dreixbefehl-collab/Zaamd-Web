@@ -5,7 +5,7 @@ import {resultStage,knockedOutIds,FORM_SHOWCASE_MS,transformationStage,stanceSho
 import {renderPilotStack,deckPileNode,createDeckChoiceView} from './deck-view-parts.mjs';
 import {neighbours} from './core.mjs';
 import {KNIGHT_FORM_ATTACKS} from './deck-battle.mjs';
-import {seatPositions,diceLayout,attackVisual,attackStyle,attackContactMs,appendMissileFx,MISSILE_DURATION,appendKingFx,KING_DURATION_MS,hpTone} from './layout.mjs';
+import {seatPositions,diceLayout,attackVisual,attackStyle,attackContactMs,appendMissileFx,MISSILE_DURATION,appendKingFx,KING_DURATION_MS,appendKnightFx,KNIGHT_CROSS_DURATION,KNIGHT_GATLING_DURATION,hpTone} from './layout.mjs';
 export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[]}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -149,6 +149,8 @@ function showAttackFx(visual,fighters,before,w,pilotCard=null){
  }else if(style==='slash'){
   const marks=at('br-slash-marks',tx,ty);
   for(let i=0;i<3;i++){const n=node('i');n.style.setProperty('--slash-angle',(-45+i*42)+'deg');n.style.setProperty('--slash-delay',(i*90)+'ms');marks.append(n);}
+ }else if(style==='knight-cross'||style==='knight-gatling'){
+  appendKnightFx(fx,style,machine,other,{x,y,tx,ty,elapsed});
  }else if(style==='king-double'){
   appendKingFx(fx,machine,{x,y,tx,ty,elapsed});
  }else if(style.startsWith('missile-')){
