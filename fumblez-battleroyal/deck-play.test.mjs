@@ -116,13 +116,13 @@ test('consecutive hit-check introductions and settled results remain readable',(
  assert.equal(api.HIT_READ_MS,2000);assert.equal(api.HIT_INTRO_MS,1500);
  for(let i=0;i<3;i++){
   const start=api.RAW_DICE_MS+i*duration,at=t=>api.dicePresentation(events,w,start+t,'normal');
-  assert.equal(at(0).extraIntro,true);assert.equal(at(api.HIT_INTRO_MS).extraRolling,true);
+  assert.equal(at(0).extraIntro,true);assert.equal(at(0).firstHitIntro,i===0);assert.deepEqual(at(0).roll.turnFaces,i===0?[2,3]:[]);assert.equal(at(api.HIT_INTRO_MS).extraRolling,true);
   assert.equal(at(api.HIT_INTRO_MS+api.HIT_ROLL_MS).extraRolling,false);
   assert.deepEqual(at(api.HIT_INTRO_MS+api.HIT_ROLL_MS).extra.shown,events[i+1].faces);
   assert.deepEqual(at(duration-1).extra.shown,events[i+1].faces);
   assert.equal(at(duration-1).extraRolling,false);
   if(i<2)assert.equal(at(duration).extraIntro,true);
-  else assert.equal(at(duration).extra,null);
+  else {assert.deepEqual(at(duration).extra.shown,events[i+1].faces);assert.equal(at(duration).key,'verdict');}
  }
  assert.equal(normalMs,api.RESULT_NORMAL_MS+api.RAW_DICE_MS+3*duration);
 });
