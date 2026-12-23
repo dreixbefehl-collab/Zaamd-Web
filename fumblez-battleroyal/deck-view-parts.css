@@ -88,7 +88,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game #ring>.br-deck-count img[data-layer="0"]{left:0;top:0;z-index:3}
 #game #ring>.br-deck-count img[data-layer="1"]{left:var(--pile-step);top:var(--pile-step);z-index:2;filter:brightness(.88)}
 #game #ring>.br-deck-count img[data-layer="2"]{left:calc(2 * var(--pile-step));top:calc(2 * var(--pile-step));z-index:1;filter:brightness(.72)}
-@media(orientation:portrait) and (max-height:740px){
+@media(max-height:740px){
  #game #ring:has(>.br-deck-count){--pile-w:33px;--pile-h:46px;--pile-step:3px;padding-bottom:58px}
  #game #ring>.br-deck-count{bottom:3px}
 }
@@ -96,9 +96,9 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
    quarter keeps the larger deck clear of fighter cards and HP labels. */
 #game #ring:not([data-size="2"]):has(>.br-deck-count){padding-bottom:3px}
 #game #ring:not([data-size="2"])>.br-deck-count{top:50%;bottom:auto;left:50%;translate:-50% -50%}
-@media(orientation:portrait){
+
  #game #ring:not([data-size="2"])>.br-deck-count{top:4px;left:87.5%;bottom:auto;translate:-50% 0}
-}
+
 
 /* Keep normal board labels behind enlarged cards; retain the actual effect layers. */
 #game #ring:has(>.form-showcase,>.br-target-clash,>.br-deck-draw,>.br-deck-lock-card,>.br-deck-strike-card,>.br-deck-remove-row,>.br-attack-fx .br-ram-card,>.fighter.br-pilot-focus)>.br-combat-banner,
@@ -163,7 +163,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 .br-guide-exit-actions{display:grid;gap:8px}.br-guide-exit-actions a,.br-guide-exit-actions button{display:block;padding:10px;color:#ffe7af;border:1px solid #bba476;border-radius:6px;background:#343c48;text-decoration:none;font-weight:700}
 
 /* Keep longer introductory pages readable on narrow phones without hiding the exit. */
-@media(orientation:portrait){body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-rows:32px 36px minmax(0,1fr) auto minmax(76px,max-content)}}
+body.in-practice #game:has(#practiceGuide[data-paused="true"]){grid-template-rows:32px 36px minmax(0,1fr) auto minmax(76px,max-content)}
 
 #game #practiceGuide[data-paused="true"]{overflow:auto;max-height:35dvh}
 #game #practiceGuide[data-paused="true"] #practiceGuideText{line-break:strict;overflow-wrap:normal;word-break:normal;text-wrap:pretty}
