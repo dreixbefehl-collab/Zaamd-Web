@@ -14,7 +14,7 @@ test('only the authenticated pinned immutable owner, not name or expired cookie'
 });
 test('owner gate covers every allowed asset, not just HTML',async()=>{
  const base='https://preview.example',prefix='/fumblez-preview/';
- const files=['fumblez-four-unit/index.html','fumblez-four-unit/app.mjs','fumblez-four-unit/style.css','fumblez/engine.mjs','fumblez-battleroyal/cards/pilots/bull-master.jpg'];
+ const files=['fumblez-four-unit/index.html','fumblez-four-unit/app.mjs','fumblez-four-unit/style.css','fumblez/engine.mjs','fumblez-battleroyal/card-back.webp','fumblez-battleroyal/cards/pilots/bull-master.jpg'];
  let reads=0;const env={FOUR_PREVIEW_ENABLED:'1',BR_ASSETS:{fetch:async req=>{reads++;assert.ok(new URL(req.url).pathname.startsWith(prefix));return new Response('asset',{headers:{ETag:'cacheable'}});}}};
  for(const file of files){
   assert.equal(fourPreviewAsset(prefix+file),file);
