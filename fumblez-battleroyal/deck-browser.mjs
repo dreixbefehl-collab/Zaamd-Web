@@ -231,6 +231,8 @@ try{
    assert.ok(await hint.evaluate(e=>e.scrollHeight<=e.clientHeight+1&&e.getBoundingClientRect().bottom<=e.parentElement.getBoundingClientRect().bottom+1),'guide text must not be clipped');
    assert.equal(await page.locator('#ring').getAttribute('inert'),'');
   };
+  await visibleCopy(/このゲームは全て自動で進むぞ！/);await next.tap();
+  await visibleCopy(/今回はその操作の仕方を少しだけ教えよう！/);await next.tap();
   await visibleCopy(/メインパイロット/);await next.tap();
   await visibleCopy(/HPを0/);await next.tap();
   await visibleCopy(/手番/);await next.tap();
