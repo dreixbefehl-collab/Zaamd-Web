@@ -1,7 +1,8 @@
 import {attackPresentation,showAttackFx,clearAttackFx,pauseAttackFx} from './attack-fx.mjs';
 // Isolated DOM bridge. No live routes, persistence, or account mutations.
+import {PIPS} from '../fumblez/playback.mjs';
 import {printedStats} from './view-state.mjs';
-import {cardAssetPath} from './card-catalog.mjs';
+import {cardAssetPath,machineCatalog,pilotCatalog} from './card-catalog.mjs';
 export function boardModel(state,index){
  return ['black','white'].map(side=>Array.from({length:4},(_,slot)=>{
   const id=side+':'+slot,u=state.units[id];if(!u)throw Error('missing_unit');
@@ -37,18 +38,36 @@ export function mountBoard(root,index,assetBase){
  for(const side of ['black','white']){
   const row=element('div','four-team four-'+side,root);
   for(let slot=0;slot<4;slot++){
-   const cell=element('div','four-unit',row),machine=element('img','four-machine',cell),pilot=element('img','four-pilot',cell),stats=element('div','four-stats',cell),counter=element('div','four-counter',cell);
-   machine.alt='機体カード';pilot.alt='パイロットカード';nodes.set(side+':'+slot,{cell,machine,pilot,stats,counter});
+   const cell=element('div','four-unit',row),machine=element('img','four-machine',cell),pilot=element('img','four-pilot',cell),stats=element('div','four-stats',cell),counter=element('div','four-counter',cell),change=element('strong','hp-change',cell),ability=element('strong','four-pilot-effect',cell);change.hidden=true;ability.hidden=true;
+   machine.alt='機体カード';pilot.alt='パイロットカード';nodes.set(side+':'+slot,{cell,machine,pilot,stats,counter,change,ability});
   }
  }
  const status=element('div','four-status',root);status.setAttribute('aria-live','polite');
- const dice=element('div','four-dice',root);
+ const power=element('div','power-readout',root),powerCells={};
+ for(const side of ['black','white']){const box=element('div','power-side '+side,power),label=element('span','power-label',box),value=element('strong','power-number',box);label.textContent='攻撃値';value.textContent='—';powerCells[side]=value;}
+ const dice=element('div','four-dice',root),groups={};
+ for(const side of ['black','white']){const group=element('div','four-dice-group',dice);group.dataset.side=side;groups[side]=group;}
  function image(node,path){const url=new URL(path,base).href;if((node.dataset.brAbilityOriginal??node.src)!==url)node.src=url;}
  const render=state=>{
   for(const row of boardModel(state,index))for(const u of row){
    const n=nodes.get(u.id);image(n.machine,u.machineImage);image(n.pilot,u.pilotImage);
    n.cell.dataset.destroyed=String(u.destroyed);n.cell.dataset.active=String(u.active);n.cell.dataset.highlight=String(u.highlight);
-   n.stats.textContent='HP '+u.hp+'/'+u.maxHp+'  SP '+u.sp+'  DF '+u.df;
+   const focus=new Set([...(state.duel??[]),state.highlight,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
+   n.cell.classList.toggle('dimmed',focus.size>0&&!focus.has(u.id)&&!u.destroyed);
+   n.cell.classList.toggle('engaged',u.active&&!u.destroyed);
+   const source=state.effect?.source??state.effect?.card;
+   const e=state.effect;
+   const activate=source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type);
+   n.pilot.classList.toggle('pilot-active',activate);
+   n.ability.hidden=!activate;
+   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'直接ダメージ':'能力発動'):'';
+   n.stats.textContent='HP '+u.hp;
+   n.stats.style.setProperty('--hp-ratio',Math.max(0,Math.min(100,100*u.hp/u.maxHp))+'%');
+   const hpChange=(e?.type==='damage'&&e.to===u.id)||(e?.type==='heal'&&e.unit===u.id);
+   n.change.hidden=!hpChange;
+   n.change.classList.toggle('healing',e?.type==='heal');
+   n.change.textContent=hpChange?(e.type==='heal'?'＋':'−')+e.amount:'';
+   n.change.style.gridColumn=u.side==='black'?'2':'1';
    n.counter.textContent=u.count?'INMA '+u.count:'';
   }
   if(state.phase==='form')showFormShowcase(root,index,base,state.formChange);else clearFormShowcase(root);
@@ -60,16 +79,41 @@ export function mountBoard(root,index,assetBase){
   const banner=root.querySelector('.four-hit-banner');
   if(hit&&state.phase==='roll'&&state.dice.hitCheckStart){banner?.remove();element('strong','four-hit-banner',root).textContent='命中判定ダイス！！';}
   if(!hit)banner?.remove();
-  dice.dataset.hit=String(hit);dice.replaceChildren();
+  for(const side of ['black','white']){
+   const id=state.duel?.find(id=>id.startsWith(side+':'));
+   const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1;
+   const count=state.normalCounts?.[id]??(!state.dice?.additional?state.dice?.faces?.[i]?.length:0);
+   const unit=state.units[id];
+   const value=state.lastAttack?.from===id?state.lastAttack.attack:unit&&count?printedStats(unit).attack[count-1]:null;
+   powerCells[side].textContent=value??'—';
+  }
+  dice.dataset.hit=String(hit);
   for(const side of ['black','white']){
    const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1,row=state.dice?.faces?.[i];
-   if(hit&&!row)continue;
-   const group=element('div','four-dice-group',dice);
-   for(const [j,n] of (row??[]).entries()){
-    const die=element('span','four-die',group),locked=!!state.dice.locked?.[i]?.[j];
-    die.textContent=n==null?'·':'⚀⚁⚂⚃⚄⚅'[n-1];die.dataset.face=String(n??0);die.dataset.locked=String(locked);
-    if(hit&&locked&&(state.phase==='roll'&&n===1||state.phase==='conversion'&&state.dice.pulse?.unit===state.dice.units[i]&&state.dice.pulse.indices.includes(j)))die.classList.add('four-hit-pulse');
-   }
+   const group=groups[side];group.hidden=hit&&!row;
+   if(!row){group.replaceChildren();continue;}
+  // Keep each DOM die through successive frames so the impact animation
+  // runs once on lock instead of restarting every animation tick.
+  while(group.children.length>row.length)group.lastChild.remove();
+  const specials=[];
+  row.forEach((n,j)=>{
+   let wrap=group.children[j];
+   if(!wrap){wrap=doc.createElement('span');wrap.className='die-wrap';const die=doc.createElement('span'),label=doc.createElement('span');die.className='die four-die';label.className='die-call';wrap.append(die,label);group.append(wrap);}
+   const die=wrap.firstChild,label=wrap.lastChild,locked=!!state.dice.locked?.[i]?.[j];
+   const fresh=locked&&die.dataset.locked!=='true';
+   const converted=locked&&die.dataset.locked==='true'&&die.dataset.face!==String(n);
+   const call=locked?(n===1?'Critical！！':n===6?'Fumble！！':''):'';
+   die.classList.toggle('critical',locked&&n===1);
+   die.classList.toggle('fumble',locked&&n===6);
+   die.classList.toggle('waiting',n===null);
+   die.classList.toggle('rolling',!locked&&n!==null);
+   if(!locked)die.classList.remove('settle-flash');
+   if(fresh||converted){die.classList.remove('settle-flash');void die.offsetWidth;die.classList.add('settle-flash');if(n===1||n===6)specials.push(n);}
+   die.setAttribute('aria-label',n===null?'順番待ち':String(n)+(locked?' 確定':' 回転中')+(call?' '+call:''));
+   if(die.dataset.face!==String(n)){die.replaceChildren();for(const [x,y] of PIPS[n]??[]){const pip=doc.createElement('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}}
+   die.dataset.face=String(n);die.dataset.locked=String(locked);
+   label.className='die-call'+(n===1?' critical-text':n===6?' fumble-text':'');label.textContent=call;
+  });
   }
   if(hit&&state.phase==='conversion'&&state.highlight){const card=nodes.get(state.highlight)?.pilot;if(card){card.classList.remove('four-hit-pilot');void card.offsetWidth;card.classList.add('four-hit-pilot');}}
   if(!rolling&&banner&&state.phase!=='roll')banner.remove();
