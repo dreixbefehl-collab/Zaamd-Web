@@ -34,9 +34,9 @@ export function duel(teams,a,b,rng=Math.random){
  const units=[a,b],events=[],ss=u=>sources(teams[u.side],u),other=u=>u===a?b:a;
  const emit=(kind,data)=>events.push({kind,...data});
  const order=()=>units.flatMap(u=>ss(u).map(card=>({u,card})));
- function harm(u,n,from=null,reason='pilot'){
+ function harm(u,n,from=null,reason='pilot',card=null){
   const amount=Math.min(u.hp,Math.max(0,n));if(!amount)return;
-  u.hp-=amount;emit('damage',{id:u.id,from:from?.id??null,amount,hp:u.hp,reason});
+  u.hp-=amount;emit('damage',{id:u.id,from:from?.id??null,amount,hp:u.hp,reason,card:card?.id});
   if(!alive(u)){
    u.count=0;emit('defeat',{id:u.id});
    // A surviving knight loses the borrowed transformation ability as soon
@@ -59,15 +59,15 @@ export function duel(teams,a,b,rng=Math.random){
    f[j]=f[j].map((v,k)=>{if(v!==from||locked[j].has(k))return v;locked[j].add(k);emit('conversion',{card:card.id,id:units[j].id,index:k,from,to});return to;});
   }
   emit('roll',{units:units.map(u=>u.id),raw,values:f,additional});
-  for(let i=0;i<2;i++)if(rolled[i]){critical[i]+=normalCritical(f[i]);arts[i]+=50*count(f[i],1)*ss(units[i]).filter(c=>c.pilot==='arts').length;}
+  for(let i=0;i<2;i++)if(rolled[i]){critical[i]+=normalCritical(f[i]);for(const card of ss(units[i]).filter(c=>c.pilot==='arts')){const amount=50*count(f[i],1);arts[i]+=amount;if(amount)emit('ability',{id:units[i].id,card:card.id,pilot:card.pilot,amount,effect:'attack-bonus',additional});}}
   if(!additional)for(let i=0;i<2;i++)if(!has(ss(units[i]),'oath'))harm(units[i],deckFumbleDamage(f[i]),null,'fumble');
   for(const {u,card} of order()){
    if(!alive(u)||!alive(card))continue;
    const i=units.indexOf(u),v=other(u),own=f[i],op=f[1-i],p=card.pilot;
    if(rolled[i]&&p==='inma'){card.count=Math.min(6,card.count+count(own,6));emit('counter',{card:card.id,count:card.count});}
    if(rolled[i]&&['jake','oath'].includes(p))heal(u,50*count(own,p==='jake'?1:6),card);
-   if((p==='sword'&&rolled.every(Boolean)&&own.length===op.length)||(rolled[1-i]&&((p==='ray'&&hasRepeatedFace(op))||(p==='cannon'&&op.includes(6))))||(rolled[i]&&((p==='shield'&&own.includes(6))||(p==='kul-master'&&own.includes(1)))))harm(v,50,u);
-   if(rolled[i]&&p==='kul-master')harm(u,50*count(own,6),null,'kul-self');
+   if((p==='sword'&&rolled.every(Boolean)&&own.length===op.length)||(rolled[1-i]&&((p==='ray'&&hasRepeatedFace(op))||(p==='cannon'&&op.includes(6))))||(rolled[i]&&((p==='shield'&&own.includes(6))||(p==='kul-master'&&own.includes(1)))))harm(v,50,u,'pilot',card);
+   if(rolled[i]&&p==='kul-master')harm(u,50*count(own,6),null,'kul-self',card);
   }
   return f;
  }
@@ -86,7 +86,7 @@ export function duel(teams,a,b,rng=Math.random){
  const w=result==='a'?0:1,u=units[w],v=units[1-w];
  for(const n of additionalDiceGroups(u.sp,v.sp)){
   const raw=[null,null];raw[w]=faces(n,rng);const r=rollEffect(raw,true);
-  if(!units.every(alive)||r[w].includes(6)){emit('miss',{id:u.id,noCounterattack:true});return events;}
+  if(!units.every(alive)||r[w].includes(6)){emit('hit-result',{id:u.id,success:false,defeated:!units.every(alive)});emit('miss',{id:u.id,noCounterattack:true});return events;}emit('hit-result',{id:u.id,success:true});
  }
  const cards=ss(u),base=u.machine==='knight'?knightForms[u.form-1].attack[sizes[w]-1]:machineCatalog[u.machine].attack[sizes[w]-1];
  const attack=base+critical[w]+arts[w]+50*cards.filter(c=>['bull','bull-master','kul-master'].includes(c.pilot)).length+100*cards.filter(c=>c.pilot==='emperor-master'&&u.machine==='emperor'&&base===250||c.pilot==='arkin-master'&&u.machine==='king'&&base===350).length+50*cards.filter(c=>c.pilot==='inma').reduce((n,c)=>n+c.count,0);
