@@ -445,3 +445,16 @@ test('four guide replay recovers only its completed receipt without starting ano
  state={guest:true,completed:true,receipt:{pending:15,token:'0'.repeat(64)}};await assert.rejects(()=>client.prepareReplay(),/guide_receipt_not_saved/);
  assert.equal(readGuideTokens(storage,GUIDE_RECEIPT_KEYS).guestGuideToken,token);
 });
+
+test('guided continuation skips stage one without granting a win or replacing the ordinary record',()=>{
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)},s=createLocalStreak(storage);
+ s.start(sample);s.finish(s.next().id,'white');s.end();assert.equal(s.state().best,1);
+ s.start(sample,{fromGuide:true,seen:['opening','attack']});
+ assert.equal(s.stage(),2);assert.equal(s.state().current,0);assert.equal(s.state().best,1);
+ assert.throws(()=>s.start(sample,{fromGuide:true}),/streak_active/);
+ s.finish(s.next().id,'white');s.finish(s.next().id,'white');
+ assert.equal(s.stage(),4);assert.equal(s.state().current,2);assert.equal(s.state().best,1);
+ s.rememberGuide(['opening','attack','extra'],false);
+ const restored=createLocalStreak(storage);assert.equal(restored.stage(),4);assert.deepEqual(restored.guide(),{guided:true,enabled:false,seen:['opening','attack','extra']});
+ restored.finish(restored.next().id,'black');assert.equal(restored.state().active,false);restored.start(sample);assert.equal(restored.stage(),1);assert.equal(restored.guide().enabled,false);
+});
