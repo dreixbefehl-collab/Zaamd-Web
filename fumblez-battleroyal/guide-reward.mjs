@@ -33,12 +33,12 @@ async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,
  const reply=()=>ok({...view(c,id,now),stage:c.stage,wins:c.wins});
  const persist=async()=>{await tx.put(storageKey,r);return reply();};
  if(mode==='stage-start'&&exact(input,'matchId,mode')){
-  if(c&&c.previousId===input.matchId)return reply();
-  if(!c&&input.matchId!==r.id||c&&(input.matchId!==c.id||c.receipt?.won!==true))return fail(409,'guide_changed');
-  const old=r.game.battle.players[id],token=newToken();
+  if(c&&!c.cancelled&&c.previousId===input.matchId)return reply();
+  if(!c&&input.matchId!==r.id||c&&(c.cancelled||input.matchId!==c.id||c.receipt?.won!==true))return fail(409,'guide_changed');
+  const old=r.draft??r.game.battle.players[id],token=newToken();
   if(!old||!tokenOk(token)||token===r.id||token===c?.id)throw Error('invalid_token');
   const stage=c?c.stage+1:2,wins=c?.wins??0;
-  const draft={id,machine:old.machine,pilot:old.pilot,deck:starterDeck(cards),counts:[3,3,3],formCounts:[3,3,3]};
+  const draft={id,machine:old.machine,pilot:old.pilot??old.deck?.main?.pilot,deck:starterDeck(cards),counts:[3,3,3],formCounts:[3,3,3]};
   const game=createMatch(stagedCpuEntries(draft,cards,stage,random).map((e,i)=>i?{...e,id:'guide-cpu-'+(i-1)}:e),cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true});
   c=r.continuation={id:token,previousId:input.matchId,stage,wins,game,receipt:null};
   extendGuideWindow(c,id);return persist();
@@ -83,7 +83,7 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
   const token=newToken();if(!tokenOk(token)||await tx.get(receiptKey(token))||r?.id===token)throw Error('invalid_token');
   const deck=starterDeck(cards);
   const entries=guideCpuEntries({id,machine:input.machine,pilot:input.pilot,deck,counts:[3,3,3],formCounts:[3,3,3]},cards,random).map((entry,i)=>i?{...entry,id:'guide-cpu-'+(i-1)}:entry);
-  r={id:token,game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
+  r={id:token,draft:{machine:input.machine,pilot:input.pilot},game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
   extendGuideWindow(r,id);await tx.put(storageKey,r);return ok(view(r,id,now));
  }
  if(mode==='read'&&exact(input,'mode')&&!r)return ok({match:null,matchId:null,receipt:null});
