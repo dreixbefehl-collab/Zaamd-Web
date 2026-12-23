@@ -133,10 +133,10 @@ async function exitWatch(){
 function clearWatch(){
  broadcastId=null;receiptView=null;closeReceipt();const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
 }
-function showBattle(mode){music.setScene('battle');
+function showBattle(mode){
  activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':mode==='cpu'?'中断・保存':'メニューへ';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
 }
-function showMenu(){battleSe.stop();music.setScene('menu');
+function showMenu(){battleSe.stop();music.setScene('menu');music.setDialogue(false);
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 function render(){
@@ -145,6 +145,9 @@ function render(){
  if(key!==viewKey){view?.reset();viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=(s.match.rulesVersion===2?createDeckBattleView:createBattleView)({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??'CPU',playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
  if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won?s.last.chips:activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
+ const phase=activeMode==='cpu'&&Number.isSafeInteger(s.stage)?(s.stage-1)%20+1:s.match.inmaId?7:0;
+ const silent=!!s.match.inmaId&&(['opening','inma-dialogue','inma-warp'].includes(s.match.window?.kind)||(!s.match.window&&[s.self,s.match.inmaId].includes(s.match.winner)));
+ if(silent)music.setDialogue(true);music.setScene(phase>=7&&phase<=11?'boss':'battle',phase>=7&&phase<=11?s.matchId:null);if(!silent)music.setDialogue(false);
  view.render(s.match,r);syncPause();
  if(activeMode==='spectate'){
   let nice=$('spectatorNice');
