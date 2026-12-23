@@ -2,11 +2,12 @@
 // Caller must pass an authenticated actor and a single atomic storage transaction.
 // Client never supplies a winner, seed, reward, or account identifier.
 import {battle,createTeam} from './combat.mjs';
-import {pilotCatalog} from './card-catalog.mjs';
+import {machineCatalog,pilotCatalog} from './card-catalog.mjs';
 import {guideOpponent,guideLesson} from './reference.mjs';
 import {seededMatchRandom} from './streak.mjs';
 import {candidateFrames} from './playback-adapter.mjs';
-import {addChips,chipFields} from '../player-account.mjs';
+import {stageEnemy,stageReward} from './stages.mjs';
+import {addChips,chipFields,profileFields} from '../player-account.mjs';
 import {ownedBattleRoyalPilots} from '../fumblez-battleroyal/wallet.mjs';
 
 export const GUIDE_COMPLETION_CHIPS=15;
@@ -34,12 +35,73 @@ export function acknowledgeFourFarewell(run,page,now){
  if(page===next)run.farewellNext=next+1;
  return ok({next:run.farewellNext,total});
 }
-export async function guideRewardRequest(tx,actor,input,now,{playerKey,newId}={}){
+// Ordinary and guided streaks share an account-owned rank. The stage offset
+// is independent of actual wins. No client-selected seed, outcome or amount.
+export const FOUR_RANK_KEY='four:v1:cpu-rank';
+export const fourStreakKey=id=>'four:v1:cpu:'+id;
+export function randomStageTeam(rng){
+ const machines=Object.keys(machineCatalog),pilots=Object.keys(pilotCatalog),out=[];
+ for(let i=0;i<4;i++){
+  const ms=machines.filter(m=>out.filter(s=>s.machine===m).length<(['knight','emperor','king','guard','soldier'].includes(m)?3:1));
+  const ps=pilots.filter(p=>!out.some(s=>s.pilot.replace(/-master$/,'')===p.replace(/-master$/,'')));
+  out.push({machine:ms[Math.floor(rng()*ms.length)],pilot:ps[Math.floor(rng()*ps.length)]});
+ }return out;
+}
+export function fourStageBattle(team,stage,seed){
+ const rng=seededMatchRandom(seed),enemy=stageEnemy(stage,()=>randomStageTeam(rng),rng);
+ const events=[...battle(team,enemy,rng)],end=events.at(-1);let duration=0;
+ for(const f of candidateFrames(events[0],events.slice(1,-1),end,{version:3,reducedMotion:true}))if(f.duration)duration+=f.readable||f.kind==='hit-intro'?f.duration:f.duration/4;
+ return {events,winner:end.winner,minMs:Math.max(2000,Math.floor(duration))};
+}
+async function fourStreakRequest(tx,p,players,guide,input,now,{playerKey,newId,random}){
+ const id=p.id,key=fourStreakKey(id),mode=input.mode;let r=await tx.get(key);
+ const view=()=>ok({run:r?{team:r.team,guided:r.guided,wins:r.wins,stage:r.stage,match:{id:r.match.id,seed:r.match.seed,receipt:r.match.receipt??null}}:null});
+ const save=async()=>{await tx.put(key,r);return view();};
+ if(mode==='streak-ranking'&&keys(input,'mode')){
+  const ranks=await tx.get(FOUR_RANK_KEY)??{};
+  const rows=players.filter(p=>Number.isSafeInteger(ranks[p.id]?.wins)&&ranks[p.id].wins>0).sort((a,b)=>ranks[b.id].wins-ranks[a.id].wins||ranks[a.id].at-ranks[b.id].at||a.id.localeCompare(b.id));
+  const row=(p,i)=>({rank:i+1,name:p.name,icon:profileFields(p).icon,streak:ranks[p.id].wins});
+  const own=rows.findIndex(p=>p.id===id);return ok({top:rows.slice(0,10).map(row),own:own<0?null:row(rows[own],own)});
+ }
+ if(mode==='streak-read'&&keys(input,'mode'))return view();
+ const createMatch=()=>{
+  const mid=newId(),seed=Math.floor(random()*4294967296);
+  if(!validMatchId(mid)||mid===r.match?.id||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid_match');
+  const result=fourStageBattle(r.team,r.stage,seed);r.match={id:mid,seed,winner:result.winner,readyAt:now+result.minMs,receipt:null};
+ };
+ if(mode==='streak-start'&&(keys(input,'mode,team')||keys(input,'guideId,mode'))){
+  if(r)return fail(409,'streak_active');
+  const guided=Object.hasOwn(input,'guideId');
+  if(guided&&(!guide?.receipt||guide.id!==input.guideId))return fail(409,'guide_incomplete');
+  const team=guided?guide.team:input.team;
+  try{createTeam(team,'white');const owned=ownedBattleRoyalPilots(p);if(team.some(s=>pilotCatalog[s.pilot].chipPrice&&!owned.includes(s.pilot)))return fail(403,'pilot_locked');}catch{return fail(400,'invalid_team');}
+  r={team:structuredClone(team),guided,wins:0,stage:guided?2:1,match:null};createMatch();return save();
+ }
+ if(!r)return fail(409,'streak_changed');
+ if(mode==='streak-end'&&keys(input,'id,mode')&&input.id===r.match.id){await tx.delete(key);r=null;return view();}
+ if(mode==='streak-next'&&keys(input,'id,mode')){
+  if(r.previousId===input.id)return view();
+  if(input.id!==r.match.id||r.match.receipt?.won!==true)return fail(409,'streak_changed');
+  r.previousId=r.match.id;r.stage++;createMatch();return save();
+ }
+ if(mode!=='streak-finish'||!keys(input,'id,mode')||input.id!==r.match.id)return fail(400,'invalid_input');
+ if(r.match.receipt)return view();
+ if(now<r.match.readyAt)return fail(409,'streak_incomplete');
+ const won=r.match.winner==='white';let chips=0;
+ if(won){
+  const before=chipFields(p).chips;addChips(p,stageReward(r.stage),now);chips=chipFields(p).chips-before;r.wins++;
+  await tx.put(playerKey,players);
+  const ranks=await tx.get(FOUR_RANK_KEY)??{};if(r.wins>(ranks[id]?.wins??0)){ranks[id]={wins:r.wins,at:now};await tx.put(FOUR_RANK_KEY,ranks);}
+ }
+ r.match.receipt={winner:r.match.winner,won,chips,balance:chipFields(p).chips};return save();
+}
+export async function guideRewardRequest(tx,actor,input,now,{playerKey,newId,random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296}={}){
  if(!validId(actor?.id))return fail(403,'forbidden');
  if(typeof playerKey!=='string'||!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const players=await tx.get(playerKey)??[],p=players.find(p=>p.id===actor.id);
  if(!p)return fail(403,'forbidden');
  const key=guideRunKey(actor.id),run=await tx.get(key);
+ if(typeof input?.mode==='string'&&input.mode.startsWith('streak-'))return fourStreakRequest(tx,p,players,run,input,now,{playerKey,newId,random});
  if(input?.mode==='read'&&keys(input,'mode'))return ok({claimed:p.fourGuideCompletionV1===true,run:run?{id:run.id,team:run.team,receipt:run.receipt??null}:null});
  if(input?.mode==='start'&&keys(input,'mode,team')){
   if(run&&!run.receipt)return fail(409,'guide_active');
