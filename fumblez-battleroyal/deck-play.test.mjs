@@ -302,4 +302,13 @@ test('registered guided stages count only actual wins, settle once and reset tea
  const again=(await req({mode:'start',machine:'士',pilot:'ray'},now+5)).body;
  assert.notEqual(again.matchId,first.matchId);assert.equal(again.match.window.kind,'opening');assert.equal(db.get(key).continuation,undefined);
  assert.equal(db.get('br:v1:cpu-rank')[id].wins,1);
+ // Replaying the first stage always permits the complete farewell, even when
+ // the account has already received its one-time reward.
+ r=db.get(key);r.game.window=null;r.game.battle.winner=id;db.set(key,r);
+ assert.equal((await req({mode:'finish',matchId:again.matchId},now+6)).body.error,'guide_farewell_incomplete');
+ const pages=guideFarewell(id,id).split('\n');
+ assert.equal(pages.at(-1),'さらばだ！');
+ for(let page=0;page<pages.length;page++)assert.equal((await req({mode:'farewell',matchId:again.matchId,page},now+6)).body.next,page+1);
+ assert.equal((await req({mode:'finish',matchId:again.matchId},now+6)).body.chips,0);
+ assert.equal(db.get('players')[0].chips,20);
 });
