@@ -230,7 +230,7 @@ test('four-unit hit checks keep each neutral group visible for one full second',
  assert.equal(hit.length,10);assert.equal(hit.filter(f=>f.hitCheckStart).length,2);
  assert.deepEqual(hit.filter(f=>f.active===null).map(f=>[f.faces[0],f.duration]),[[[2,4,5],2000],[[1,6],2000]]);
  assert.equal(hit.filter(f=>f.active!==null).reduce((n,f)=>n+f.duration,0),480);
- let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'騎、攻撃失敗！');}
+ let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'');}
  const reduced=[...candidateFrames(start,duels,{winner:null},{reducedMotion:true})].filter(f=>f.hitCheck);
  assert.deepEqual(reduced.map(f=>f.duration),[2000,2000]);
  assert.deepEqual(timeline.filter(f=>f.kind==='hit-intro').map(f=>f.duration),[1200,1200]);
@@ -539,4 +539,15 @@ test('guest four-unit stage rewards transfer once with the actual win record',as
  assert.equal(db.get(FOUR_RANK_KEY)[p.id].wins,1);
  assert.equal((await req({mode:'streak-read'},ready2+3)).status,409);
  await assert.rejects(()=>applyGuestGuideReward(tx,p,prepared,ready2+4));
+});
+
+test('pilot source leads damage and healing without premature HP change',()=>{
+ const team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
+ const start={teams:{white:createTeam(team,'white'),black:createTeam(team,'black')}};
+ for(const type of ['damage','heal']){
+  const state=initialView(start),id='black:0',hp=state.units[id].hp;
+  const event={type,source:'white:1',to:id,unit:id,amount:50,hp:hp+(type==='damage'?-50:50)};
+  const lead=applyView(state,{kind:'pilot-lead',event});assert.equal(lead.units[id].hp,hp);assert.equal(lead.highlight,'white:1');
+  const effect=applyView(lead,{kind:'event',event});assert.equal(effect.units[id].hp,event.hp);
+ }
 });
