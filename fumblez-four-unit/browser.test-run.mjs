@@ -216,6 +216,41 @@ try{
 
   const pauseFx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation,pauseAttackFx}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');showAttackFx(board,attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine:'soldier',form:1}),source,target);const a=board.querySelector('.br-missile').getAnimations()[0];await a.ready;pauseAttackFx(board,true);await a.ready;const t=a.currentTime;await new Promise(r=>setTimeout(r,70));const stopped=a.playState==='paused'&&a.currentTime===t;pauseAttackFx(board,false);await a.ready;const running=a.playState==='running';clearAttackFx(board);return {stopped,running};});
   assert.deepEqual(pauseFx,{stopped:true,running:true});
+  // Render the actual shared Web Audio SE in Chromium, independently of
+  // speaker availability. Inspect the scheduled source onsets and PCM peak.
+  if(viewport.width===384){
+   const sounds=await page.evaluate(async()=>{
+    const {createBattleSe}=await import('/fumblez-preview/fumblez-battleroyal/se.mjs');
+    const result={};
+    for(const cue of ['missile','missile-heavy','knight-gatling','knight-cross']){
+     const offline=new OfflineAudioContext(1,48000*2,48000),onsets=[];
+     class OfflineAdapter{
+      get state(){return 'running';}get currentTime(){return offline.currentTime;}
+      get sampleRate(){return offline.sampleRate;}get destination(){return offline.destination;}
+      createGain(){return offline.createGain();}
+      createBuffer(...args){return offline.createBuffer(...args);}
+      createBiquadFilter(){return offline.createBiquadFilter();}
+      track(n,type){const start=n.start.bind(n);n.start=(t=0,...args)=>{onsets.push({type,ms:Math.round(t*1000)});return start(t,...args);};return n;}
+      createOscillator(){return this.track(offline.createOscillator(),'tone');}
+      createBufferSource(){return this.track(offline.createBufferSource(),'noise');}
+     }
+     const se=createBattleSe({Context:OfflineAdapter});se.unlock();se.play(cue);
+     const buffer=await offline.startRendering(),samples=buffer.getChannelData(0);let peak=0,square=0,clipped=0;
+     for(const v of samples){peak=Math.max(peak,Math.abs(v));square+=v*v;if(Math.abs(v)>=.999)clipped++;}
+     result[cue]={onsets,peak,rms:Math.sqrt(square/samples.length),clipped};
+    }
+    return result;
+   });
+   for(const [cue,sound] of Object.entries(sounds)){
+    assert.ok(sound.peak>.015&&sound.peak<.999&&sound.rms>.002&&sound.clipped===0,JSON.stringify({cue,sound}));
+   }
+   const noise=cue=>sounds[cue].onsets.filter(n=>n.type==='noise').map(n=>n.ms);
+   assert.deepEqual(noise('knight-gatling'),Array.from({length:12},(_,i)=>i*45));
+   assert.deepEqual(noise('knight-cross'),[125,180,355,410]);
+   for(const cue of ['missile','missile-heavy'])assert.deepEqual(noise(cue),[0,180,650,725,800,875,950,1025]);
+   console.log('Actual offline SE render (not a listening test):',JSON.stringify(sounds));
+  }
+
   // Review each attack on its actual source card and an active target, with
   // no victory overlay or unrelated animations running. Freeze all effect
   // animations at the same clock, including delayed shots and exhaust.
