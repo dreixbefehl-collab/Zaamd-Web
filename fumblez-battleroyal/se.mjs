@@ -66,17 +66,17 @@ const patterns={
 };
 // Filtered impact texture, layered with the original oscillator-based cues.
 // [duration, gain, filter frequency, delay, filter type].
-patterns['knight-gatling']=Array.from({length:12},(_,i)=>[1100,470,.045,.065,'triangle',i*.045]);
-patterns['knight-cross']=[[850,180,.12,.11,'triangle',.07],[1100,220,.16,.15,'triangle',.30]];
+patterns['knight-gatling']=[[115,220,.48,.065,'triangle',0],[165,45,.15,.10,'sine',.645]];
+patterns['knight-cross']=[[165,65,.09,.12,'triangle',.18],[210,48,.13,.17,'triangle',.41]];
 patterns['king-double']=[[420,720,.20,.08,'sine'],[950,150,.12,.13,'triangle',.23],[950,150,.12,.13,'triangle',.31]];
-patterns.missile=Array.from({length:6},(_,i)=>[500,170,.12,.08,'triangle',i*.075]);
-patterns['missile-heavy']=Array.from({length:6},(_,i)=>[210,65,.15,.11,'triangle',i*.075]);
+patterns.missile=[[95,170,.42,.10,'triangle',0],[135,45,.22,.15,'sine',.65]];
+patterns['missile-heavy']=[[65,120,.5,.12,'triangle',0],[95,30,.28,.20,'sine',.65]];
 const attackNoise={attack:[[.16,.16,900,.025,'lowpass']],ram:[[.24,.12,480,0,'lowpass'],[.32,.22,800,.45,'lowpass']],slash:[[.19,.16,1750,0,'bandpass'],[.15,.13,2200,.1,'bandpass'],[.18,.17,1000,.27,'lowpass']],scatter:[[.095,.18,1800,0,'lowpass'],[.095,.18,1800,.08,'lowpass'],[.15,.20,1300,.16,'lowpass']],bullet:[[.075,.23,2100,0,'lowpass'],[.15,.13,800,.21,'lowpass']],'beam-thin':[[.40,.12,1800,.13,'bandpass']],'beam-heavy':[[.65,.09,650,.10,'bandpass'],[.95,.20,1350,.83,'lowpass']],damage:[[.16,.12,1000,0,'lowpass']],'pilot-remove':[[.35,.10,700,0,'lowpass']]};
-attackNoise['knight-gatling']=Array.from({length:12},(_,i)=>[.055,.075,2100,.15+i*.045,'bandpass']);
-attackNoise['knight-cross']=[[.12,.14,2600,.07,'bandpass'],[.10,.13,1100,.18,'lowpass'],[.17,.19,2800,.30,'bandpass'],[.16,.18,950,.41,'lowpass']];
+attackNoise['knight-gatling']=Array.from({length:12},(_,i)=>[.042,.18,1150+(i%3)*180,i*.045,'lowpass']);
+attackNoise['knight-cross']=[[.085,.21,3100,.125,'bandpass'],[.10,.17,850,.18,'lowpass'],[.095,.27,3400,.355,'bandpass'],[.18,.24,700,.41,'lowpass']];
 attackNoise['king-double']=[[.20,.13,1300,.40,'lowpass'],[.23,.15,1100,.48,'lowpass']];
-attackNoise.missile=Array.from({length:6},(_,i)=>[.13,.10,1400,.65+i*.075,'lowpass']);
-attackNoise['missile-heavy']=Array.from({length:6},(_,i)=>[.18,.14,600,.65+i*.075,'lowpass']);
+attackNoise.missile=[[.35,.09,1250,0,'bandpass'],...Array.from({length:6},(_,i)=>[.16,.15,850,.65+i*.075,'lowpass'])];
+attackNoise['missile-heavy']=[[.48,.12,750,0,'bandpass'],...Array.from({length:6},(_,i)=>[.20,.19,520,.65+i*.075,'lowpass'])];
 export function createBattleSe({Context=globalThis.AudioContext??globalThis.webkitAudioContext}={}){
  let ctx=null,master=null,noiseBuffer=null,enabled=true,foreground=true;
  const voices=new Set();
