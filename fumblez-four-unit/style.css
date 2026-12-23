@@ -259,3 +259,9 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #board .battle-announcement[data-kind=hit-intro],#board .battle-announcement[data-kind=hit-result]{top:auto;bottom:125px;font-size:clamp(19px,5.5vw,30px);border-block:1px solid #dfb567}
 #board .battle-announcement[data-kind=ability],#board .battle-announcement[data-kind=counter],#board .battle-announcement[data-kind=conversion],#board .battle-announcement[data-kind=heal]{top:auto;bottom:125px;font-size:clamp(15px,4.8vw,24px);border-block:1px solid #bf9def}
 @media(prefers-reduced-motion:reduce){#board .four-unit .four-defeat-turn{animation:none}}
+
+/* Reuse the legacy pilot burst without obscuring the settled dice. */
+#board .four-pilot.four-pilot-burst{animation:four-pilot-burst .8s ease-out both;transform-origin:center;position:relative;z-index:27}
+@keyframes four-pilot-burst{0%{transform:scale(1);filter:brightness(1.9) drop-shadow(0 0 9px #fff3dd)}25%{transform:translateY(-3px) scale(1.15) rotateY(18deg);filter:brightness(1.5) drop-shadow(0 0 13px #e9caff)}65%{transform:scale(1.06);filter:drop-shadow(0 0 8px #e9caff)}100%{transform:none;filter:drop-shadow(0 0 7px #e9caff)}}
+#board .battle-announcement[data-kind=damage]{top:auto;bottom:125px;font-size:clamp(15px,4.8vw,24px);border-block:1px solid #ff7777}
+@media(prefers-reduced-motion:reduce){#board .four-pilot.four-pilot-burst{animation:none}}
