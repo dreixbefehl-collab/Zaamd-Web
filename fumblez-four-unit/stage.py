@@ -29,7 +29,7 @@ def stage(destination):
             shutil.copyfile(ROOT/'fumblez-four-unit'/name,target/'fumblez-four-unit'/name)
         for name in ('engine.mjs','playback.mjs'):
             shutil.copyfile(ROOT/'fumblez'/name,target/'fumblez'/name)
-        for name in (*BR,'asset-index.json'):
+        for name in (*BR,'asset-index.json','card-back.webp'):
             shutil.copyfile(source/name,target/'fumblez-battleroyal'/name)
         shutil.copyfile(ROOT/'fumblez-battleroyal'/'cards-data.mjs',target/'fumblez-battleroyal'/'cards-data.mjs')
         shutil.copytree(source/'cards',target/'fumblez-battleroyal'/'cards')
