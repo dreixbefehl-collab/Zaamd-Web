@@ -158,3 +158,24 @@ test('BattleRoyal guide has exact outcome dialogue and a separate first completi
  assert.equal(guideFarewell('me'),"おお、勝ったか！\nこのゲームで初戦を勝利で飾るとは、もしやきみはBlez(ブルズ)なのか？あ、いや、なんでもない。\nともかく、とても凄いことだ。君はセンスがある。これからは、自分好みのデッキを構築し、さらなる強敵に挑んでくれたまえ。\nさらばだ！");assert.equal(guideFarewell('cpu1'),"負けたのか。ふっ、落ち込むことはない。このゲームの難易度は「100」だ。勝つ奴が凄すぎるんだ。\nだが君もこれからその凄い奴になって行く。\nさらなるデッキの強化を図り、そして戦場を支配して行くんだ。\n私には見える。その姿が。\n幸運を祈る！さらばだ！");assert.equal(guideFarewell(null),null);
  for(const winner of ['me','cpu1','cpu2']){const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};assert.equal(claimBattleRoyalGuidePreview(storage,null),0);assert.equal(claimBattleRoyalGuidePreview(storage,winner),15);assert.equal(claimBattleRoyalGuidePreview(storage,'me'),0);}
 });
+
+import {battleRoyalGuideRequest,prepareGuestBattleRoyalGuide,applyGuestBattleRoyalGuide} from './guide-reward.mjs';
+test('server guide rejects unfinished and client-forged result, independent account and guest receipts',async()=>{
+ const id='a'.repeat(32),guestId='b'.repeat(32),db=new Map([['players',[{id,chips:30,fourGuideCompletionV1:true}]]]),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)};
+ let serial=0;const ctx={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31},now=1766400000000;
+ for(const actor of [{id},{id:guestId,guest:true}]){
+  const start=await battleRoyalGuideRequest(tx,actor,{mode:'start',machine:cards.machines[0].name,pilot:'gil'},now,ctx);
+  assert.equal(start.status,200);assert.equal(start.body.match.ring.length,3);
+  const matchId=start.body.matchId,finish={mode:'finish',matchId};
+  assert.equal((await battleRoyalGuideRequest(tx,actor,finish,now,ctx)).body.error,'guide_incomplete');
+  assert.equal((await battleRoyalGuideRequest(tx,actor,{...finish,winner:id},now,ctx)).status,400);
+  // Unit-test settlement fixture only: production state is advanced by engine.
+  const k=[...db.keys()].find(k=>k.endsWith(actor.id)),run=db.get(k);
+  run.game.window=null;run.game.battle.winner='guide-cpu-0';db.set(k,run);
+  const first=(await battleRoyalGuideRequest(tx,actor,finish,now+1000,ctx)).body;
+  assert.equal(first.chips,actor.guest?0:15);assert.equal(first.pending,actor.guest?15:0);
+  assert.equal((await battleRoyalGuideRequest(tx,actor,finish,now+1000,ctx)).body.replayed,true);
+  if(actor.guest){const prepared=await prepareGuestBattleRoyalGuide(tx,first.token),p={id:'c'.repeat(32),chips:15,fourGuideCompletionV1:true};assert.equal((await applyGuestBattleRoyalGuide(tx,p,prepared,now+86400000)).awarded,15);assert.equal(p.chips,30);assert.equal((await prepareGuestBattleRoyalGuide(tx,first.token)).error,'guest_br_guide_unavailable');}
+ }
+ assert.equal(db.get('players')[0].chips,45);assert.equal(db.get('players')[0].brGuideCompletionV1,true);
+});
