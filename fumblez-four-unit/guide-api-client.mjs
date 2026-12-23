@@ -74,7 +74,7 @@ export function createFourRemoteStreak(api,storage){
    adopt((await api.streakRequest('next',{id:run.match.id})).run,true,reduced);return match();
   },
   checkpoint(id,cursor){if(run?.match.id!==id||!Number.isSafeInteger(cursor)||cursor<local.cursor)return false;local.cursor=cursor;save();return true;},
-  async finish(id,winner){const next=(await api.streakRequest('finish',{id})).run;if(next.match.receipt?.winner!==winner)throw Error('battle_result_mismatch');adopt(next);await refreshRank();return next.match.receipt;},
+  async finish(id,winner){let next;try{next=(await api.streakRequest('finish',{id})).run;}catch(error){const recovered=(await api.streakRequest('read')).run;if(recovered?.match?.id!==id||!recovered.match.receipt)throw error;next=recovered;}if(next.match.id!==id||next.match.receipt?.winner!==winner)throw Error('battle_result_mismatch');adopt(next);best=Math.max(best,next.wins);try{await refreshRank();}catch{}return next.match.receipt;},
   async end(){if(run)await api.streakRequest('end',{id:run.match.id});run=null;local={id:null,cursor:0,reduced:false,seen:[],enabled:false};save();}
  };
 }
