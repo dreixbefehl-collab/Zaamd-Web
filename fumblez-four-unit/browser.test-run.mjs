@@ -164,6 +164,8 @@ try{
    const start={teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}};
    start.teams.white[1].form=3;
    let state=initialView(start);const board=document.querySelector('#board'),original=[...board.childNodes],render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
+   // Freeze before inserting the animation: asset decoding must not consume its pause test.
+   board.dataset.paused='true';
    render(state);
    state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
    state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
@@ -175,10 +177,18 @@ try{
   assert.match(await panel.textContent(),/変形能力喪失.*参式 → 壱式へ戻る/);
   assert.equal(await panel.locator('.four-form-prior').getAttribute('alt'),'騎・参式');
   assert.equal(await panel.locator('.four-form-next').getAttribute('alt'),'騎・壱式');
-  await page.locator('#board').evaluate(b=>{b.dataset.paused='true';});
-  assert.equal(await panel.locator('.four-form-next').evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+  const formPause=await panel.locator('.four-form-next').evaluate(async e=>{
+   const a=e.getAnimations().find(a=>a.animationName==='four-form-next');if(!a)throw Error('missing transformation animation');
+   await a.ready;const t=a.currentTime;await new Promise(r=>setTimeout(r,80));
+   return {paused:getComputedStyle(e).animationPlayState==='paused'&&a.playState==='paused',stationary:a.currentTime===t};
+  });
+  assert.deepEqual(formPause,{paused:true,stationary:true});
   await page.locator('#board').evaluate(b=>{b.dataset.paused='false';});
-  await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.four-form-next')).opacity)>.95);
+  try{
+   await page.waitForFunction(()=>{const e=document.querySelector('.four-form-next');return e&&getComputedStyle(e).animationPlayState==='running'&&Number(getComputedStyle(e).opacity)>.95;});
+  }catch(error){
+   console.error('Transformation resume diagnostics',await page.evaluate(()=>{const e=document.querySelector('.four-form-next');return {hidden:document.hidden,paused:document.querySelector('#board').dataset.paused,exists:!!e,opacity:e&&getComputedStyle(e).opacity,animations:e?.getAnimations().map(a=>({name:a.animationName,state:a.playState,time:a.currentTime,timing:a.effect?.getComputedTiming()}))};}));throw error;
+  }
   const bounds=await panel.evaluate(p=>{const b=p.getBoundingClientRect(),c=p.querySelector('.four-form-cards').getBoundingClientRect(),t=p.querySelector('.four-form-title').getBoundingClientRect(),f=p.querySelector('.four-form-caption').getBoundingClientRect(),small=document.querySelector('.four-white .four-unit:nth-child(2) .four-machine').getBoundingClientRect();return {inside:t.top>=b.top-1&&f.bottom<=b.bottom+1&&c.left>=0&&c.right<=innerWidth+1&&c.top>=0&&c.bottom<=innerHeight+1,larger:c.height>small.height,board:b.height,card:c.height};});
   assert.ok(bounds.inside&&bounds.larger,JSON.stringify(bounds));
   await page.screenshot({path:'/tmp/four-screens/form-loss-'+viewport.width+'.png'});
