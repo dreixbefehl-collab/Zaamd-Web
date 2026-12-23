@@ -307,7 +307,7 @@ function render(p,run){
   const overlay=node('div',undefined,'br-victory');overlay.dataset.outcome=won?'victory':'defeat';overlay.setAttribute('role','status');
   const banner=node('div',undefined,'br-victory-banner');
   const icon=node('img',undefined,'br-victory-icon'),code=playerIcon(p.winner);icon.alt='';icon.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(code??'')?code:'guest')+'.webp';
-  banner.append(node('strong',won?'VICTORY':p.inmaId&&p.winner===p.inmaId?'CPU VICTORY':'DEFEAT'));if(playerId!==null&&p.winner===playerId&&Number.isSafeInteger(run.rewardChips)&&run.rewardChips>0){const reward=node('small',run.rewardChips+' CHIP 獲得！','br-victory-reward');reward.setAttribute('role','status');banner.append(reward);}banner.append(icon,node('b',profileName(p.winner)));
+  banner.append(node('strong',won?'VICTORY':p.inmaId&&p.winner===p.inmaId?'CPU VICTORY':'DEFEAT'));if(playerId!==null&&p.winner===playerId&&Number.isSafeInteger(run.rewardChips)&&run.rewardChips>0){const reward=node('small',run.rewardChips+' CHIP GET！','br-victory-reward');reward.setAttribute('role','status');banner.append(reward);}banner.append(icon,node('b',profileName(p.winner)));
   const comment=playerComment(p.winner);if(typeof comment==='string'&&comment.trim())banner.append(node('span',comment,'br-victory-comment'));
   banner.append(node('small','WINNER / '+(p.scores[p.winner]??0)+'点'));
   overlay.append(banner);$('ring').append(overlay);

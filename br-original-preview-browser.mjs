@@ -21,7 +21,9 @@ export class FriendRoom extends Base {
     const players=await tx.get('players-v2')??[],p=players.find(p=>p.name==='BR原本検証A');
     if(!p)throw Error('missing owner');await tx.put('rear-line-preview-owner-v1',{id:p.id});
     const key='br:original-three-player-preview:v1:cpu:'+p.id;
-    if((await request.json()).stage7)await tx.put(key,{run:{size:3,wins:6,complete:false},draft:null,match:null,last:null,suspendedAt:null,pausedAt:null});
+    const input=await request.json();
+    if(input.finishStage){const r=await tx.get(key);if(!r?.match)throw Error('missing test match');r.match.stage=input.finishStage;r.match.state.battle.winner=input.won===false?r.match.state.battle.ring.find(id=>id!==p.id):p.id;r.match.state.battle.phase='finished';r.match.state.battle.scores[r.match.state.battle.winner]=3;r.match.state.window=null;r.match.reward=null;r.pausedAt=null;await tx.put(key,r);}
+    if(input.stage7)await tx.put(key,{run:{size:3,wins:6,complete:false},draft:null,match:null,last:null,suspendedAt:null,pausedAt:null});
     return Response.json({ok:true,id:p.id});
    });
   }return super.fetch(request);
@@ -98,6 +100,19 @@ try{
  await page.locator('#pause').click();await page.locator('#setup').waitFor();assert.equal((await good(req(a,'inma-test',{mode:'read'}))).body.match,null);
  const normalAfter=(await good(req(a,'cpu',{mode:'read'}))).body;assert.equal(normalAfter.matchId,normalSaved.matchId);assert.deepEqual(normalAfter.run,normalSaved.run);assert.equal(normalAfter.paused,true);
  await page.locator('#inmaTest').click();await page.locator('.br-inma-dialogue').waitFor({timeout:15000});await page.locator('#pause').click();await page.locator('#setup').waitFor();
+ // Exercise real CPU settlement and the production online renderer, not a mocked reward.
+ for(const [stage,amount,won] of [[1,5,true],[7,10,true],[9,15,true],[10,0,false]]){
+  await good(post('/__original_fixture',{finishStage:stage,won}));
+  const settled=(await good(req(a,'cpu',{mode:'read'}))).body;
+  assert.equal(settled.last.previewChips,amount);assert.equal(settled.last.chips,0);
+  await page.reload();await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);await page.locator('#start').click();
+  await page.locator('.br-victory-banner').waitFor({timeout:15000});
+  const reward=page.locator('.br-victory-reward');
+  if(won){assert.equal(await reward.textContent(),amount+' CHIP GET！');assert.equal(await reward.evaluate(e=>e.previousElementSibling.textContent),'VICTORY');assert.ok(await reward.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=17));assert.doesNotMatch(await page.locator('#status').textContent(),/試遊報酬/);}
+  else assert.equal(await reward.count(),0);
+  await page.screenshot({path:out+'/victory-reward-'+amount+'.png'});
+  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
+ }
  // Inject only a terminal-state fixture into the disposable browser response, not into deployed assets.
  await page.route('**/deck-practice.mjs',async route=>{
   const response=await route.fetch();
