@@ -75,6 +75,16 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    for(const id of ['join','ranking','openShop','defenseCount'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
    assert.equal(await page.locator('#openGuide').isVisible(),true);
    assert.equal(await page.locator('#openGuide').getAttribute('href'),'./deck-practice.html');
+   const ruleLink=page.locator('a[href="./deck-rules.html"]');
+   assert.equal(await ruleLink.isVisible(),true);
+   await ruleLink.tap();
+   await page.waitForFunction(()=>document.querySelectorAll('#pilotRules .rule-pilot').length===17&&[...document.querySelectorAll('img[data-rule-asset],#pilotRules img')].every(i=>i.complete&&i.naturalWidth>0));
+   assert.equal(await page.locator('main > section').count(),7);
+   assert.ok(await page.locator('main figure').count()>=60);
+   assert.match(await page.locator('#dice').innerText(),/命中判定ダイス/);
+   assert.doesNotMatch(await page.locator('main').innerText(),/DFモード|SPモード|SPによる振り直し|自動防御配分/);
+   await page.locator('a[href="./online.html"]').last().tap();
+   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready');
    await page.locator('#openGuide').tap();await page.locator('#practiceCards .practice-pick').first().waitFor({state:'visible'});
    await page.locator('#practiceIntro a').tap();await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready');
    assert.match(await page.locator('#wallet').innerText(),/参照のみ.*50 CHIP/);
