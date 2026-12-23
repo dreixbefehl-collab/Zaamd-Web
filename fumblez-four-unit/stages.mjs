@@ -1,0 +1,24 @@
+// Fixed stage cycle. No player ownership or reward mutation.
+const fixed=[
+ [['king','arkin'],['soldier','ray'],['soldier','jake'],['soldier','arts']],
+ [['knight','bull'],['scholar','oath'],['general','fan'],['officer','gil']],
+ [['emperor','emperor'],['guard','cannon'],['guard','sword'],['guard','shield']],
+ [['soldier','arts'],['king','arkin-master'],['soldier','jake'],['soldier','ray']],
+ [['scholar','oath'],['knight','bull-master'],['army','gil'],['general','fan']],
+ [['guard','cannon'],['emperor','emperor-master'],['guard','sword'],['guard','shield']],
+ [['army','gil'],['knight','bull-master'],['knight','inma'],['scholar','oath']]
+];
+const boss=[['knight','inma'],['knight','kul-master'],['knight','bull-master'],['king','arkin-master'],['emperor','emperor-master']];
+export function stageInfo(stage){
+ if(!Number.isSafeInteger(stage)||stage<1)throw Error('invalid_stage');
+ const phase=(stage-1)%16+1;
+ return {stage,phase,boss:phase===7||phase===8,random:phase>=9};
+}
+export function stageEnemy(stage,randomTeam,rng=Math.random){
+ const info=stageInfo(stage);
+ if(info.random)return randomTeam();
+ let pairs;
+ if(info.phase===8){pairs=boss.slice();for(let i=pairs.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[pairs[i],pairs[j]]=[pairs[j],pairs[i]];}pairs=pairs.slice(0,4);}
+ else pairs=fixed[info.phase-1];
+ return pairs.map(([machine,pilot])=>({machine,pilot}));
+}

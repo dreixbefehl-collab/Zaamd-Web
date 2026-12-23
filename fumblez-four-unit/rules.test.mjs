@@ -1,0 +1,232 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {additionalDiceGroups,resolveAdditionalRolls} from './sp-check.mjs';
+import {machineCatalog,pilotCatalog,knightForms,cardAssetKey} from './card-catalog.mjs';
+test('current card pool only',()=>{
+ assert.equal(Object.keys(machineCatalog).length,9);assert.equal(Object.keys(pilotCatalog).length,17);assert.equal(knightForms.length,3);
+ assert.equal(cardAssetKey('pilot','bull_alt'),'pilots/bull-master.jpg');
+ assert.equal(cardAssetKey('machine','knight',3),'machines/knight-3.png');
+});
+test('exact SP difference, at most three dice per roll',()=>{
+ for(let gap=0;gap<=12;gap++){const groups=additionalDiceGroups(1,1+gap);assert.equal(groups.reduce((a,b)=>a+b,0),gap);assert.ok(groups.every(n=>n>=1&&n<=3));}
+ assert.deepEqual(additionalDiceGroups(3,8),[3,2]);assert.deepEqual(additionalDiceGroups(8,3),[]);
+});
+test('any additional six cancels both attacks; no reversal',()=>{
+ let n=0;const result=resolveAdditionalRolls(3,8,size=>{n++;return Array(size).fill(n===2?6:2);});
+ assert.deepEqual(result,{attackAllowed:false,counterattack:false,rolls:[[2,2,2],[6,6]]});
+ assert.deepEqual(resolveAdditionalRolls(3,8,size=>Array(size).fill(1)),{attackAllowed:true,counterattack:false,rolls:[[1,1,1],[1,1]]});
+ assert.deepEqual(resolveAdditionalRolls(8,3,()=>{throw Error('unexpected roll');}),{attackAllowed:true,counterattack:false,rolls:[]});
+});
+
+
+import {createTeam,sources,frontTarget,battle} from './combat.mjs';
+const sample=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma'},{machine:'knight',pilot:'gil'},{machine:'general',pilot:'oath'}];
+test('four units, current cards, limits, fixed printed SP and adjacent sources',()=>{
+ const team=createTeam(sample,'white');
+ assert.deepEqual(team.map(u=>u.sp),[3,3,3,8]);
+ assert.deepEqual(sources(team,team[1]).map(u=>u.pilot),['inma','bull-master','gil']);
+ assert.throws(()=>createTeam(sample.map(s=>({...s,machine:'knight'})),'white'),/card_limit/);
+ assert.throws(()=>createTeam(sample.map((s,i)=>i? s:{...s,patch:'reboot'}),'white'),/invalid_card/);
+ team[1].hp=0;assert.equal(frontTarget(team,{slot:1}).slot,0);
+ assert.equal(sources(team,team[2]).some(u=>u.pilot==='inma'),false);
+});
+test('automated four-unit matches terminate or safely stop at explicit test cap',()=>{
+ const enemy=[{machine:'general',pilot:'fan'},{machine:'king',pilot:'arkin-master'},{machine:'emperor',pilot:'kul-master'},{machine:'guard',pilot:'jake'}];
+ let seed=12345,random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<30;i++){
+  const events=[...battle(sample,enemy,random)];
+  assert.equal(events[0].kind,'start');assert.equal(events.at(-1).kind,'end');
+  assert.ok(['white','black',null].includes(events.at(-1).winner));
+  for(const e of events.filter(e=>e.kind==='duel'))for(const u of [...e.teams.white,...e.teams.black])assert.ok(u.hp>=0&&u.hp<=u.maxHp&&u.count>=0&&u.count<=6);
+ }
+});
+
+import {duel} from './combat.mjs';
+test('normal tie retries within duel and extra fumble never reverses attack',()=>{
+ const low=[{machine:'knight',pilot:'jake',dice:[9,0,0]},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'emperor',dice:[9,0,0]},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'oath'}];
+ const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
+ const a=teams.white[0],b=teams.black[0];a.bags.dice1=[1];b.bags.dice1=[1];
+ const seq=[2,2,1,3,2,2,6];let i=0;
+ const events=duel(teams,a,b,()=>((seq[i++]??2)-0.5)/6);
+ assert.equal(events.filter(e=>e.kind==='reroll').length,1);
+ assert.equal(events.filter(e=>e.kind==='roll'&&e.additional).length,1);
+ assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
+ assert.ok(!events.some(e=>e.kind==='attack'));
+});
+
+import {playbackMatch,candidateFrames} from './playback-adapter.mjs';
+test('legacy animation timeline accepts candidate events without changing combat',()=>{
+ const result=[...battle(sample,sample,Math.random,{maxRounds:2})];
+ const start=result[0],end=result.at(-1),duels=result.slice(1,-1),before=JSON.stringify(result);
+ const match=playbackMatch(start,duels,end);
+ assert.ok(match.events.some(e=>e.type==='roll'));
+ const timeline=[...candidateFrames(start,duels,end,{reducedMotion:true})];
+ assert.ok(timeline.some(e=>e.kind==='dice'));
+ assert.equal(timeline.at(-1).kind,'finish');
+ assert.equal(JSON.stringify(result),before);
+});
+
+import {initialView,applyView,printedStats} from './view-state.mjs';
+test('candidate display uses current printed stats and authoritative HP',()=>{
+ const start=[...battle(sample,sample,()=>0.4,{maxRounds:1})][0];
+ let v=initialView(start);assert.equal(printedStats(v.units['white:0']).maxHp,500);assert.equal(printedStats(v.units['white:3']).sp,8);
+ v=applyView(v,{kind:'event',event:{type:'form',unit:'white:0',form:2}});
+ assert.deepEqual(printedStats(v.units['white:0']).attack,[350,300,250]);
+ v=applyView(v,{kind:'event',event:{type:'damage',to:'white:0',hp:150}});
+ assert.equal(v.units['white:0'].hp,150);assert.equal(start.teams.white[0].hp,500);
+ v=applyView(v,{kind:'event',event:{type:'counter',card:'white:1',count:5}});
+ assert.equal(v.units['white:1'].count,5);
+});
+
+
+import {boardModel} from './board.mjs';
+test('board uses current asset index and printed values for all eight slots',()=>{
+ const start=[...battle(sample,sample,()=>0.4,{maxRounds:1})][0];
+ const units=Object.fromEntries(Object.values(start.teams).flat().map(u=>[u.side+':'+u.slot,u]));
+ const paths={};for(const u of Object.values(units))for(const kind of ['machine','pilot']){const k=cardAssetKey(kind,u[kind]);paths[k]=k;}
+ const rows=boardModel({units,duel:['white:0','black:0']},{paths});
+ assert.equal(rows.flat().length,8);assert.equal(rows[1][0].sp,3);assert.equal(rows[1][0].active,true);
+ assert.equal(rows[1][0].pilotImage,'pilots/bull-master.jpg');
+});
+
+import {attackPresentation} from './attack-fx.mjs';
+import {attackStyle} from '../fumblez-battleroyal/layout.mjs';
+import {machineNames} from './card-catalog.mjs';
+test('four-unit attack visual matches BR for every current machine/form/count, including defender wins and rebound',()=>{
+ for(const [machine,name] of Object.entries(machineNames))for(const form of machine==='knight'?[1,2,3]:[1])for(const diceCount of [1,2,3]){
+  const event={type:'attack',from:'black:2',to:'white:0',diceCount,attack:100,df:150};const v=attackPresentation(event,{machine,form});assert.equal(v.style,attackStyle(name,form,diceCount));assert.equal(v.source,'black:2');assert.equal(v.rebound,true);assert.ok(v.duration>=v.contact);
+ }
+ assert.equal(attackPresentation({type:'miss'},{machine:'knight',form:1}),null);
+});
+
+import {createLocalStreak,STREAK_KEY} from './streak.mjs';
+test('trial streak freezes team, settles only once, saves best team and stops on loss',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+ const s=createLocalStreak(storage),draft=structuredClone(sample);s.start(draft);draft[0].pilot='fan';
+ const a=s.next();assert.equal(a.team[0].pilot,'bull-master');assert.throws(()=>s.next(),/streak_unavailable/);
+ assert.equal(s.finish(a.id,'white'),true);assert.equal(s.finish(a.id,'white'),false);
+ const b=s.next();assert.equal(s.finish(b.id,'white'),true);assert.equal(s.state().current,2);
+ const c=s.next();assert.equal(s.finish(c.id,'black'),true);assert.equal(s.state().active,false);
+ assert.throws(()=>s.next(),/streak_unavailable/);assert.equal(s.state().current,2);
+ const restored=createLocalStreak(storage);assert.equal(restored.state().best,2);assert.deepEqual(restored.state().bestTeam,sample);
+ restored.start(sample);const d=restored.next();restored.end();assert.equal(restored.finish(d.id,'white'),false);assert.equal(restored.state().best,2);
+ assert.deepEqual([...map.keys()],[STREAK_KEY]);
+});
+
+test('three slow units share one INMA counter, extra fumbles charge it, successful ally spends it',()=>{
+ const slow=[{machine:'guard',pilot:'gil'},{machine:'scholar',pilot:'inma'},{machine:'army',pilot:'oath'},{machine:'soldier',pilot:'jake'}];
+ const fast=[{machine:'general',pilot:'emperor'},{machine:'emperor',pilot:'shield'},{machine:'king',pilot:'jake'},{machine:'guard',pilot:'gil'}];
+ const teams={white:createTeam(slow,'white'),black:createTeam(fast,'black')};
+ const [a,card,c,outside]=teams.white,b=teams.black[0];
+ function fight(u,v,faces){u.bags.dice1=[1];v.bags.dice1=[1];let i=0;return duel(teams,u,v,()=>((faces[i++]??2)-0.5)/6);}
+ assert.ok(sources(teams.white,a).includes(card)&&sources(teams.white,c).includes(card));
+ assert.ok(!sources(teams.white,outside).includes(card));
+ for(const u of [a,card,c]){
+  const events=fight(u,b,[2,3,6,6,6]);
+  assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
+  assert.ok(!events.some(e=>e.kind==='attack'));
+ }
+ assert.equal(card.count,6);assert.equal(a.count,0);assert.equal(c.count,0);
+ const hit=fight(c,b,[2,3,2,2,2,2,2,2]);
+ assert.equal(hit.find(e=>e.kind==='attack').attack,550);
+ assert.equal(card.count,0);
+ // Removing the central carrier removes the shared ability.
+ card.hp=0;assert.ok(!sources(teams.white,a).includes(card));assert.ok(!sources(teams.white,c).includes(card));
+});
+
+test('low-SP normal winner rolls the full SP difference even when high-SP opponent fumbles',()=>{
+ const low=[{machine:'knight',pilot:'jake'},{machine:'soldier',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'inma'}];
+ const high=[{machine:'general',pilot:'emperor'},{machine:'soldier',pilot:'arts'},{machine:'king',pilot:'bull'},{machine:'guard',pilot:'oath'}];
+ for(const opponentFace of [6,3])for(const extraFace of [2,6]){
+  const teams={white:createTeam(low,'white'),black:createTeam(high,'black')};
+  const a=teams.white[0],b=teams.black[0];a.bags.dice1=[1];b.bags.dice1=[1];
+  const seq=[2,opponentFace,2,2,2,2,extraFace];let i=0;
+  const events=duel(teams,a,b,()=>((seq[i++]??2)-0.5)/6);
+  assert.equal(events.find(e=>e.kind==='judge').winner,a.id);
+  assert.deepEqual(events.filter(e=>e.kind==='roll'&&e.additional).map(e=>e.values[0].length),[3,2]);
+  if(extraFace===6){
+   assert.ok(events.some(e=>e.kind==='miss'&&e.noCounterattack));
+   assert.ok(!events.some(e=>e.kind==='attack'));
+  }else assert.equal(events.find(e=>e.kind==='attack').from,a.id);
+ }
+});
+
+import {migrateDraftToNine,ALLOCATION_TOTAL} from './combat.mjs';
+test('nine-count allocations are enforced and old trial drafts are migrated without mutation',()=>{
+ assert.equal(ALLOCATION_TOTAL,9);
+ const old=structuredClone(sample);old[0].forms=[4,2,4];old[0].formDice=[[0,0,10],[10,0,0],[0,10,0]];old[1].dice=[3,4,3];
+ assert.throws(()=>createTeam(old,'white'),/invalid_allocation/);
+ const next=migrateDraftToNine(old);assert.deepEqual(next[0].forms,[3,2,4]);assert.deepEqual(next[0].formDice,[[0,0,9],[9,0,0],[0,9,0]]);assert.deepEqual(next[1].dice,[3,3,3]);assert.deepEqual(old[0].forms,[4,2,4]);
+ assert.doesNotThrow(()=>createTeam(next,'white'));assert.deepEqual(migrateDraftToNine(next),next);
+ assert.throws(()=>createTeam(sample.map((s,i)=>i===0?{...s,dice:[2,2,2]}:s),'white'),/invalid_allocation/);
+});
+
+test('borrowed blue Bull loss immediately reverts knight and preserves form-I allocation only',()=>{
+ const white=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma',forms:[4,2,3],formDice:[[0,0,9],[9,0,0],[0,9,0]]},{machine:'scholar',pilot:'oath'},{machine:'army',pilot:'gil'}];
+ const black=[{machine:'general',pilot:'jake'},{machine:'general',pilot:'gil'},{machine:'king',pilot:'oath'},{machine:'guard',pilot:'emperor'}];
+ black[1].machine='emperor';
+ const teams={white:createTeam(white,'white'),black:createTeam(black,'black')};
+ const [blue,borrower]=teams.white,enemy=teams.black[0];
+ borrower.form=3;borrower.bags.dice1=[3,3];borrower.bags.forms=[2,3];
+ blue.hp=50;blue.bags.forms=[1];blue.bags.dice1=[1];enemy.bags.dice1=[1];
+ let seq=[6,2],i=0;const events=duel(teams,blue,enemy,()=>((seq[i++]??2)-0.5)/6);
+ assert.equal(blue.hp,0);assert.equal(borrower.form,1);
+ assert.ok(events.some(e=>e.kind==='form'&&e.id===borrower.id&&e.form===1&&e.reason==='transformation_lost'));
+ assert.deepEqual(borrower.bags.dice1,[3,3]);assert.deepEqual(borrower.bags.forms,[2,3]);
+ enemy.bags.dice1=[1];seq=[2,2,2,3];i=0;
+ const after=duel(teams,borrower,enemy,()=>((seq[i++]??2)-0.5)/6);
+ assert.equal(after.find(e=>e.kind==='roll'&&!e.additional).raw[0].length,3);
+ assert.equal(borrower.form,1);assert.deepEqual(borrower.bags.forms,[2,3]);
+});
+
+import {stageInfo,stageEnemy} from './stages.mjs';
+import {createBattleBgm} from '../fumblez-battleroyal/bgm.mjs';
+test('exact fixed enemy order and repeated sixteen-stage cycle',()=>{
+ const expected=[
+  ['king:arkin','soldier:ray','soldier:jake','soldier:arts'],
+  ['knight:bull','scholar:oath','general:fan','officer:gil'],
+  ['emperor:emperor','guard:cannon','guard:sword','guard:shield'],
+  ['soldier:arts','king:arkin-master','soldier:jake','soldier:ray'],
+  ['scholar:oath','knight:bull-master','army:gil','general:fan'],
+  ['guard:cannon','emperor:emperor-master','guard:sword','guard:shield'],
+  ['army:gil','knight:bull-master','knight:inma','scholar:oath']
+ ];
+ for(let cycle=0;cycle<4;cycle++){
+  for(let phase=1;phase<=7;phase++){const n=cycle*16+phase,enemy=stageEnemy(n,()=>{throw Error('unexpected random');});assert.deepEqual(enemy.map(s=>s.machine+':'+s.pilot),expected[phase-1]);assert.equal(stageInfo(n).boss,phase===7);assert.doesNotThrow(()=>createTeam(enemy,'black'));}
+  for(let phase=9;phase<=16;phase++){const n=cycle*16+phase;assert.deepEqual(stageInfo(n),{stage:n,phase,boss:false,random:true});assert.equal(stageEnemy(n,()=>sample),sample);}
+ }
+ const x=stageEnemy(1,()=>sample);x[0].pilot='inma';assert.equal(stageEnemy(17,()=>sample)[0].pilot,'arkin');
+ for(const bad of [0,-1,1.5,NaN])assert.throws(()=>stageInfo(bad),/invalid_stage/);
+});
+test('boss pool chooses four distinct valid units and shuffles their seats every eighth phase',()=>{
+ const possible=new Set(['knight:inma','knight:kul-master','knight:bull-master','king:arkin-master','emperor:emperor-master']),omitted=new Set(),layouts=new Set();
+ let seed=77;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<500;i++){const stage=8+(i%4)*16;assert.equal(stageInfo(stage).boss,true);const team=stageEnemy(stage,()=>{throw Error('unexpected random');},random);const keys=team.map(s=>s.machine+':'+s.pilot);assert.equal(new Set(keys).size,4);assert.ok(keys.every(k=>possible.has(k)));for(const k of possible)if(!keys.includes(k))omitted.add(k);layouts.add(keys.join('|'));createTeam(team,'black');}
+ assert.equal(omitted.size,5);assert.ok(layouts.size>20);
+});
+test('boss music uses existing STREET FLOWER exclusively in boss scene and restores normal music after',()=>{
+ const audio=new EventTarget();Object.assign(audio,{paused:true,loop:false,currentTime:0,readyState:1,src:'',play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;},getAttribute(key){return this[key]||null;},removeAttribute(key){this[key]='';},load(){}});
+ const bgm=createBattleBgm(audio,()=>{},()=>0.5);
+ bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);assert.equal(audio.loop,true);
+ bgm.setForeground(false);assert.equal(audio.paused,true);
+ bgm.setEnabled(false);bgm.start('STREET FLOWER2.mp3');assert.equal(audio.src,'');assert.equal(audio.loop,false);
+ bgm.setForeground(true);bgm.setEnabled(true);assert.ok(audio.src);assert.doesNotMatch(audio.src,/STREET%20FLOWER/);
+ bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);
+ bgm.startMenu({file:'Fumblez1.mp3',title:'Fumblez1',mode:'repeat'},0);assert.match(audio.src,/Fumblez1\.mp3$/);
+});
+
+test('four-unit hit checks keep each neutral group visible for one full second',()=>{
+ const start={teams:{white:createTeam(sample,'white'),black:createTeam(sample,'black')}};
+ const duels=[{attacker:'white0',target:'black0',events:[
+  {kind:'roll',units:['white0','black0'],raw:[[2,4,5],null],values:[[2,4,5],[]],additional:true},
+  {kind:'roll',units:['white0','black0'],raw:[[1,6],null],values:[[1,6],[]],additional:true},
+  {kind:'miss',id:'white0',noCounterattack:true}]}];
+ const timeline=[...candidateFrames(start,duels,{winner:null})],hit=timeline.filter(f=>f.hitCheck);
+ assert.equal(hit.length,10);assert.equal(hit.filter(f=>f.hitCheckStart).length,2);
+ assert.deepEqual(hit.filter(f=>f.active===null).map(f=>[f.faces[0],f.duration]),[[[2,4,5],1000],[[1,6],1000]]);
+ assert.equal(hit.filter(f=>f.active!==null).reduce((n,f)=>n+f.duration,0),480);
+ let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'騎、攻撃失敗！');}
+ const reduced=[...candidateFrames(start,duels,{winner:null},{reducedMotion:true})].filter(f=>f.hitCheck);
+ assert.deepEqual(reduced.map(f=>f.duration),[1000,1000]);
+});

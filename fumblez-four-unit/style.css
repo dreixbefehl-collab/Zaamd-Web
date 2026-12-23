@@ -1,0 +1,104 @@
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#0b1018;color:#e9edf4;font-family:system-ui,'Noto Sans CJK JP','Noto Sans JP',sans-serif;font-size:14px}main{width:min(100%,720px);margin:auto;padding:6px}header{text-align:center;padding:4px}h1{font-size:22px;letter-spacing:.16em;margin:0;color:#e5d5ad}h2{font-size:16px;margin:5px 0}button{font:inherit;color:inherit;background:#222d3c;border:1px solid #46566c;border-radius:5px;padding:7px;min-height:36px;cursor:pointer}button:disabled{opacity:.45}button.gold{background:#62502e;border-color:#cfaf69}button[aria-pressed=true]{border-color:#cfaf69;color:#f4db9f}.controls{display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}.controls button{flex:1}.editor-slot{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:4px;align-items:center;border-bottom:1px solid #384350;padding:4px 0}.editor-slot button{padding:2px;min-width:0;display:grid;justify-items:center;gap:2px}.editor-slot img{height:clamp(75px,15dvh,135px);max-width:100%;object-fit:contain}.allocation{font-size:11px;display:grid;gap:3px;min-width:0}.allocation label{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.allocation input{width:29px;min-width:0;font:inherit;padding:2px}.allocation strong{font-size:12px}.allocation span{font-size:10px;color:#b8c4d0}dialog{width:min(96%,650px);max-height:90dvh;padding:6px;background:#111b2a;border:1px solid #54667a}dialog::backdrop{background:#000b}#choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#choices button{min-width:0;padding:2px;font-size:10px;overflow-wrap:anywhere}#choices img{width:100%;display:block;aspect-ratio:2/3;object-fit:contain}.four-team{display:contents}#board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;align-items:stretch}.four-unit{position:relative;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;gap:2px;border:1px solid transparent;padding:1px;border-radius:4px;height:clamp(70px,16dvh,150px)}.four-black>.four-unit{grid-column:1}.four-white>.four-unit{grid-column:2}.four-unit:nth-child(1){grid-row:1}.four-unit:nth-child(2){grid-row:2}.four-unit:nth-child(3){grid-row:3}.four-unit:nth-child(4){grid-row:4}.four-unit img{width:100%;height:100%;min-height:0;object-fit:contain;grid-row:1}.four-black .four-pilot{grid-column:1}.four-black .four-machine{grid-column:2}.four-white .four-machine{grid-column:1}.four-white .four-pilot{grid-column:2}.four-stats{grid-column:1/-1;font-size:clamp(9px,2.5vw,12px);white-space:nowrap;text-align:center}.four-counter{position:absolute;bottom:17px;right:3px;color:#fff;background:#942d33;font-size:11px;padding:0 3px}.four-counter:empty{display:none}.four-unit[data-active=true]{border-color:#d3b977}.four-unit[data-highlight=true]{border-color:#fbf0b9;background:#514624}.four-unit[data-destroyed=true]{opacity:.23}.four-status,.four-dice{grid-column:1/-1;text-align:center}.four-status{min-height:25px;font-weight:bold;color:#f6dca2}.four-dice{display:grid;grid-template-columns:1fr 1fr;min-height:37px}.four-dice-group{display:flex;justify-content:center;gap:3px}.four-die{font-size:30px;line-height:1.15}.four-die[data-face="1"]{color:#ffce67}.four-die[data-face="6"]{color:#ff6565}#error{color:#ff9393;margin:3px 0} [hidden]{display:none!important}
+/* The battle stays in one viewport; compact display preferences stay in reach. */
+body:has(#battle:not([hidden])) #marks{position:absolute;left:0;top:0;margin:0;gap:2px;flex-wrap:nowrap}
+body:has(#battle:not([hidden])) header{padding:0}
+
+/* BattleRoyal attack CSS, scoped to the four-unit board. */
+#board{position:relative;isolation:isolate}
+/* Original Fumblez attack motion, adapted to the fixed BattleRoyal seats. */
+#board .four-unit.br-attack-lunge{z-index:5;overflow:visible}
+#board .four-unit.br-attack-lunge .four-machine{animation:br-card-lunge .65s cubic-bezier(.2,.7,.3,1) both;z-index:5;filter:drop-shadow(0 0 8px #74f0a0)}
+@keyframes br-card-lunge{0%{translate:0 0;scale:1}20%{translate:calc(var(--lunge-x) * -.22) calc(var(--lunge-y) * -.22);scale:1.015}49%{translate:var(--lunge-x) var(--lunge-y);scale:1.09}72%,100%{translate:0 0;scale:1}}
+#board .four-unit.br-attack-impact.impact-hit .four-machine{animation:br-impact-shake .48s .25s ease-out both}
+@keyframes br-impact-shake{0%,100%{translate:0 0}25%{translate:4px 0;filter:brightness(1.6)}50%{translate:-4px 0}75%{translate:2px 0}}
+@media(prefers-reduced-motion:reduce){#board .four-unit.br-attack-lunge .four-machine,#board .four-unit.br-attack-impact.impact-hit .four-machine{animation:none}}
+
+/* Machine-specific effects, composited above the stable board. */
+#board .br-attack-fx{position:absolute;inset:0;z-index:12;pointer-events:none;overflow:visible;--beam-color:#f3f3ff;--beam-glow:#afcfff}
+#board .br-attack-fx[data-color=blue]{--beam-color:#a8ecff;--beam-glow:#168cff}
+#board .br-attack-fx[data-color=green]{--beam-color:#d3ffba;--beam-glow:#2bff65}
+#board .br-attack-fx[data-color=red]{--beam-color:#ffd1c9;--beam-glow:#ff293e}
+#board .br-attack-fx[data-color=black]{--beam-color:#07030c;--beam-glow:#c2a1ff}
+#board .br-attack-fx[data-color=gold]{--beam-color:#fff1bc;--beam-glow:#ffc64b}
+#board .br-attack-fx>span,#board .br-ram-card{position:absolute}
+#board .br-ram-card{object-fit:contain;filter:drop-shadow(0 0 9px #ffcfa7);animation:br-ram-flight .88s var(--fx-elapsed) cubic-bezier(.25,.8,.3,1) both}
+#board .br-ram-source .four-machine{animation:br-ram-hide .88s ease both}
+@keyframes br-ram-flight{0%{transform:none;opacity:1}15%{transform:translate(calc(var(--fx-travel-x)*-.055),calc(var(--fx-travel-y)*-.055)) scale(.97)}53%{transform:translate(var(--fx-travel-x),var(--fx-travel-y)) scale(1.10);opacity:1}65%{transform:translate(calc(var(--fx-travel-x)*.89),calc(var(--fx-travel-y)*.89))}99%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes br-ram-hide{0%,98%{opacity:0}100%{opacity:1}}
+#board .br-beam-charge{width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,var(--beam-color) 0 20%,var(--beam-glow) 38%,transparent 72%);box-shadow:0 0 13px var(--beam-glow);animation:br-charge .40s var(--fx-elapsed) both}
+#board .br-heavy-beam .br-beam-charge{width:64px;height:64px;animation:br-charge .58s var(--fx-elapsed) both}
+@keyframes br-charge{0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}35%{opacity:1;transform:translate(-50%,-50%) scale(.6)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+#board .br-beam-track{width:var(--fx-length);height:8px;transform:translateY(-50%) rotate(var(--fx-angle));transform-origin:left center}
+#board .br-beam-ray{display:block;width:100%;height:100%;border-radius:100% 20% 20% 100%;background:var(--beam-color);box-shadow:0 0 5px 2px var(--beam-glow),0 0 14px var(--beam-glow);transform-origin:left center;animation:br-beam-travel .60s calc(var(--fx-elapsed) + 130ms) ease-out both}
+#board .br-heavy-beam .br-beam-track{height:clamp(19px,7vw,38px)}
+#board .br-heavy-beam .br-beam-ray{border:2px solid var(--beam-glow);box-shadow:0 0 12px 4px var(--beam-glow),0 0 25px var(--beam-glow);animation:br-heavy-travel 1.10s calc(var(--fx-elapsed) + 490ms) linear both}
+@keyframes br-beam-travel{0%{transform:scaleX(0) scaleY(.3);opacity:0}36%{transform:scaleX(1) scaleY(1);opacity:1}70%{opacity:1;transform:scaleX(1) scaleY(.9)}100%{transform:scaleX(1) scaleY(.12);opacity:0}}
+@keyframes br-heavy-travel{0%{transform:scaleX(0) scaleY(.55);opacity:0}6%{opacity:1}46%{transform:scaleX(1) scaleY(1);opacity:1}73%{transform:scaleX(1) scaleY(1);opacity:1}100%{transform:scaleX(1) scaleY(.15);opacity:0}}
+#board .br-slash-marks{width:0;height:0}
+#board .br-slash-marks i{position:absolute;width:clamp(45px,15vw,82px);height:5px;left:0;top:0;background:linear-gradient(90deg,transparent,#ffac88,#fff,transparent);box-shadow:0 0 8px #ff8149;transform:translate(-50%,-50%) rotate(var(--slash-angle));animation:br-slash .48s calc(var(--fx-elapsed) + var(--slash-delay)) both}
+@keyframes br-slash{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--slash-angle)) scaleX(.02)}28%{opacity:1;transform:translate(-50%,-50%) rotate(var(--slash-angle)) scaleX(1.2)}70%{opacity:1}100%{opacity:0}}
+#board .br-projectile{width:14px;height:4px;border-radius:100%;background:#fff7dc;box-shadow:0 0 8px #ffbf56;transform:translate(-50%,-50%) rotate(var(--fx-angle));animation:br-projectile-flight .28s calc(var(--fx-elapsed) + var(--pellet-delay)) linear both}
+@keyframes br-projectile-flight{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle))}10%{opacity:1}88%{opacity:1;transform:translate(calc(var(--px) - 50%),calc(var(--py) - 50%)) rotate(var(--fx-angle))}100%{opacity:0;transform:translate(calc(var(--px) - 50%),calc(var(--py) - 50%)) rotate(var(--fx-angle))}}
+#board .br-card-hole{width:8px;height:8px;border:1px solid #ffc38a;border-radius:50%;background:#100d0d;box-shadow:0 0 4px #f79542;transform:translate(-50%,-50%);animation:br-hole .65s calc(var(--fx-elapsed) + 280ms + var(--pellet-delay)) both}
+@keyframes br-hole{0%{opacity:0;scale:0}15%{opacity:1;scale:1.3}75%{opacity:1;scale:1}100%{opacity:0}}
+#board .br-fx-impact{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#fff1a5 14%,#ff8c42 25%,transparent 68%);transform:translate(-50%,-50%);animation:br-contact .35s calc(var(--fx-elapsed) + var(--fx-contact)) both}
+@keyframes br-contact{0%{opacity:0;scale:.3}20%{opacity:1;scale:1.3}100%{opacity:0;scale:2}}
+#board .four-unit.br-attack-impact.impact-hit .four-machine{animation:br-impact-shake .48s var(--fx-hit,250ms) ease-out both}
+#board .four-unit.br-attack-impact .br-hp-changes{animation:br-show-hp .12s var(--fx-hit,250ms) both}
+@keyframes br-show-hp{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#board .br-attack-fx{display:none}#board .br-ram-source .four-machine,#board .four-unit.br-attack-impact .br-hp-changes{animation:none}}
+
+#board .four-unit.br-attack-lunge .four-machine,#board .br-ram-source .four-machine{animation-delay:var(--fx-elapsed,0ms)}
+#board .br-heavy-beam .br-beam-charge{width:70px;height:70px;animation:br-charge .83s var(--fx-elapsed) both}
+#board .br-heavy-beam .br-beam-track{height:clamp(24px,8vw,44px)}
+#board .br-heavy-beam .br-beam-ray{position:relative;overflow:visible;border:0;border-radius:999px;background:var(--beam-glow);box-shadow:0 0 14px 7px var(--beam-glow),0 0 28px 8px var(--beam-glow);animation:br-finisher-fire 1.47s calc(var(--fx-elapsed) + 830ms) ease-out both}
+#board .br-heavy-beam .br-beam-ray::before{content:'';position:absolute;inset:29% 0;border-radius:999px;background:#fff;box-shadow:0 0 9px 3px #fff8}
+#board .br-beam-waves{position:absolute;inset:-28% 0;width:100%;height:156%;overflow:visible;filter:drop-shadow(0 0 4px var(--beam-glow))}
+#board .br-beam-waves path{animation:br-wave .21s var(--wave-delay) ease-in-out infinite alternate;transform-origin:center}
+#board .br-beam-muzzle{width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#fff 0 24%,var(--beam-glow) 38%,transparent 74%);animation:br-finisher-burst 1.47s calc(var(--fx-elapsed) + 830ms) both;transform:translate(-50%,-50%)}
+#board .br-beam-impact-ring{width:65px;height:65px;border-radius:50%;border:4px solid white;box-shadow:0 0 16px var(--beam-glow),inset 0 0 15px var(--beam-glow);animation:br-finisher-ring 1.30s calc(var(--fx-elapsed) + 1000ms) both;transform:translate(-50%,-50%)}
+#board .br-beam-screen-flash{width:100%;height:100%;background:white;transform:translate(-50%,-50%);animation:br-finisher-flash .14s calc(var(--fx-elapsed) + 830ms) both}
+#board .br-heavy-beam .br-fx-impact{width:55px;height:55px;background:radial-gradient(circle,white 0 20%,var(--beam-glow) 40%,transparent 70%)}
+@keyframes br-finisher-fire{0%{opacity:0;transform:scaleX(0) scaleY(.65)}12%{opacity:1;transform:scaleX(1) scaleY(1)}28%,54%,72%{opacity:1;transform:scaleX(1) scaleY(.9)}40%,65%,82%{opacity:1;transform:scaleX(1) scaleY(1.05)}100%{opacity:0;transform:scaleX(1) scaleY(.18)}}
+@keyframes br-wave{from{transform:scaleY(.68);opacity:.65}to{transform:scaleY(1.2);opacity:1}}
+@keyframes br-finisher-burst{0%{opacity:0;scale:.3}12%,75%{opacity:1;scale:1}100%{opacity:0;scale:.6}}
+@keyframes br-finisher-ring{0%{opacity:0;scale:.2}12%{opacity:1;scale:.7}100%{opacity:0;scale:1.8}}
+@keyframes br-finisher-flash{0%{opacity:.32}100%{opacity:0}}
+#board .four-machine{position:relative} #board[data-paused=true] *,#board[data-paused=true] *::before{animation-play-state:paused!important}
+
+#reference{max-width:min(96vw,540px)}#reference section{padding:8px;border-bottom:1px solid #46566c}#reference h2,#reference h3{margin:8px 0;font-size:16px}#reference p,#battle-guide p{line-height:1.65;text-align:left;overflow-wrap:anywhere}#reference img{display:block;width:min(100%,320px);height:auto;margin:8px auto}#reference .rule-dice{text-align:center;font-size:20px;color:#f6dca2}#battle-guide{max-width:min(96vw,430px)}#battle-guide button{margin:4px}
+
+body:has(#battle:not([hidden])) main{position:relative}body:has(#battle:not([hidden])) #marks small{font-size:9px;max-width:28px;line-height:1.1;text-align:center}body:has(#battle:not([hidden])) #marks button{font-size:10px;padding:2px 4px;min-height:26px;flex:none}.four-dialog-marks{justify-content:flex-end}.four-dialog-marks button{flex:0 0 auto;min-width:44px}
+
+/* Shared enlarged knight transformation presentation. No board reflow. */
+#board .four-form-showcase{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(5,9,16,.88);border-radius:6px;pointer-events:none;text-align:center;color:#f6dca2;overflow:hidden}
+#board .four-form-seat{font-size:clamp(10px,2.8vw,12px);letter-spacing:.08em;color:#d4dbe5}
+#board .four-form-title{font-size:clamp(18px,5vw,24px);line-height:1.2}
+#board .four-form-showcase[data-lost=true] .four-form-title{color:#ff9b91}
+#board .four-form-cards{position:relative;flex:none;width:min(48vw,200px);height:min(54dvh,290px);perspective:650px}
+#board .four-form-cards img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backface-visibility:hidden;filter:drop-shadow(0 0 10px #e9c87966)}
+#board .four-form-prior{animation:four-form-prior var(--form-time) ease-in-out both}
+#board .four-form-next{animation:four-form-next var(--form-time) ease-in-out both}
+#board .four-form-caption{font-size:clamp(14px,4vw,18px);line-height:1.2}
+@keyframes four-form-prior{0%{transform:scale(.65) rotateY(0);opacity:.5}12%,25%{transform:scale(1) rotateY(0);opacity:1}42%{transform:scale(1) rotateY(90deg);opacity:0}43%,100%{opacity:0;visibility:hidden}}
+@keyframes four-form-next{0%,42%{opacity:0;transform:scale(1) rotateY(-90deg)}56%,88%{opacity:1;transform:scale(1) rotateY(0)}100%{opacity:1;transform:scale(.88) rotateY(0)}}
+
+@media(prefers-reduced-motion:reduce){#board .four-form-prior{display:none}#board .four-form-next{animation:none}}
+
+
+
+
+#shared-shop{max-width:480px}#shared-shop p{line-height:1.5}#shared-shop .shared-shop-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shared-shop-card{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #46566c;padding:5px;min-width:0}.shared-shop-card img{width:min(100%,140px);height:auto;object-fit:contain}.shared-shop-card span{font-size:12px;text-align:center}.shared-shop-card button{width:100%;font-size:12px}
+
+/* Hit-check presentation, matching BattleRoyal's gold frame. */
+#board .four-hit-banner{position:absolute;z-index:160;left:50%;top:50%;width:max-content;max-width:94%;pointer-events:none;transform:translate(-50%,-50%) rotate(-9deg);font-size:clamp(25px,8vw,48px);font-weight:1000;white-space:nowrap;color:#ffe496;text-shadow:0 2px 0 #784809,0 4px 4px #000,0 0 16px #ffc64f;animation:four-hit-title .85s ease-out both}
+#board .four-dice[data-hit="true"]{grid-template-columns:1fr;justify-items:center}
+#board .four-dice[data-hit="true"] .four-dice-group{padding:2px 12px;border:2px solid #ffda72;border-radius:8px;background:#403019;box-shadow:0 0 9px #ffc955aa,inset 0 0 9px #ffc95555}
+#board .four-dice[data-hit="true"] .four-die[data-locked="true"][data-face="1"]{color:#92ffa9;text-shadow:0 0 9px #55e98b}
+#board .four-dice[data-hit="true"] .four-die[data-locked="false"]{color:#f5efdc;text-shadow:none}
+#board .four-hit-pulse{animation:four-hit-pop .32s ease-out both}
+#board .four-hit-pilot{position:relative;z-index:35;animation:four-hit-lift .52s ease-out both;filter:drop-shadow(0 0 7px #ffe4a0)}
+@keyframes four-hit-title{0%{opacity:0;transform:translate(-50%,-50%) rotate(-9deg) scale(.75)}20%,65%{opacity:1;transform:translate(-50%,-50%) rotate(-9deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(-9deg) scale(1.05)}}
+@keyframes four-hit-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.22)}}
+@keyframes four-hit-lift{0%,100%{transform:none}45%{transform:translateY(-5px) scale(1.16) rotateY(25deg)}}
+@media(prefers-reduced-motion:reduce){#board .four-hit-banner{animation:four-hit-title .85s linear both}#board .four-hit-pulse,#board .four-hit-pilot{animation:none}}

@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import {readFile,mkdir} from 'node:fs/promises';
+import {resolve,extname} from 'node:path';
+import {chromium} from 'playwright-core';
+const root=resolve('/tmp/four-worker-staged'),origin='http://four-candidate.invalid';
+// Real browser decoding/playback of an isolated PCM fixture (not a listening test of the production tracks).
+const pcm=Buffer.alloc(44+16000*4);pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16);pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(16000,24);pcm.writeUInt32LE(32000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40);
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+try{
+ await mkdir('/tmp/four-screens',{recursive:true});
+ for(const viewport of [{width:320,height:568},{width:384,height:740},{width:430,height:740}]){
+  const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  let shopOwned=[],shopChips=100,exchangeRequests=0,walletUnavailable=false;
+  await context.route('**/*',async route=>{
+   const url=new URL(route.request().url()),file=resolve(root,'.'+url.pathname);
+   if(url.origin===origin&&url.pathname==='/battleroyal-api'){
+    const request=route.request().postDataJSON();
+    assert.equal(request.action,'shop');
+    if(walletUnavailable)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'forbidden'})});
+    if(request.input.mode==='exchange'){exchangeRequests++;if(!shopOwned.includes(request.input.card)){shopOwned.push(request.input.card);shopChips-=50;}}
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({owned:shopOwned,chips:shopChips,price:50})});
+   }
+   if(url.origin==='https://dreixbefehl-collab.github.io'&&url.pathname.startsWith('/Zaamd-Web/')&&/\.(mp3|m4a)$/i.test(url.pathname))return route.fulfill({contentType:'audio/wav',body:pcm});
+   if(url.origin!==origin||!file.startsWith(root+'/'))return route.abort();
+   try{return route.fulfill({contentType:{'.html':'text/html','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}[extname(file)]||'application/octet-stream',body:await readFile(file)});}catch{return route.abort();}
+  });
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
+  await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  assert.equal(await page.locator('.editor-slot').count(),4);
+  await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
+  for(const id of ['bull-master','inma','emperor-master','arkin-master','kul-master'])assert.equal(await page.locator('#choices [data-card="'+id+'"]').isDisabled(),true);
+  assert.equal(await page.locator('#choices [data-card="bull"]').isEnabled(),true);
+  await page.locator('#close').tap();
+  await page.locator('#random').tap();
+  const chosen=await page.locator('.editor-slot [data-kind="pilot"] img').evaluateAll(es=>es.map(e=>e.dataset.brAbilityOriginal??e.src));
+  assert.ok(chosen.every(url=>!/\/(?:bull-master|inma|emperor-master|arkin-master|kul-master)\.(?:png|jpg|webp)/.test(url)));
+  shopOwned.push('bull-master');
+  const weights=()=>page.locator('.allocation label').evaluateAll(labels=>labels.map(label=>[...label.querySelectorAll('input')].map(i=>({value:Number(i.value),max:Number(i.max)}))));
+  assert.ok((await weights()).every(a=>a.length===3&&a.reduce((sum,x)=>sum+x.value,0)===9&&a.every(x=>x.max===9)));
+  await page.evaluate(()=>{const key='zaamd-web.four-unit.candidate.team.v1';localStorage.setItem(key,JSON.stringify([{machine:'knight',pilot:'bull-master',forms:[4,2,4],formDice:[[0,0,10],[10,0,0],[0,10,0]]},{machine:'soldier',pilot:'inma',dice:[3,4,3]},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}]));});
+  await page.reload();await page.waitForFunction(()=>document.getElementById('error').textContent.includes('未購入カード'));
+  assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('#start-streak').isDisabled(),true);
+  assert.ok((await weights()).every(a=>a.reduce((sum,x)=>sum+x.value,0)===9));
+  assert.deepEqual((await weights()).slice(0,4).map(a=>a.map(x=>x.value)),[[3,2,4],[0,0,9],[9,0,0],[0,9,0]]);
+  const marks=async (host,on)=>{await page.locator(host+' [data-br-marks-choice="'+(on?'on':'off')+'"]').tap();await page.waitForFunction(value=>document.documentElement.dataset.brAbilityMarks===value,on?'on':'off');};
+  const markImages=async (selector,count,on)=>page.waitForFunction(({selector,count,on})=>{const imgs=[...document.querySelectorAll(selector)];return imgs.length===count&&imgs.every(i=>i.complete&&i.naturalWidth&&(on?!!i.dataset.brAbilityOriginal&&i.src.startsWith('data:image/'):!i.dataset.brAbilityOriginal&&!i.src.startsWith('data:image/')));},{selector,count,on});
+  await markImages('.editor-slot [data-kind="pilot"] img',4,true);
+  await marks('#marks',false);await markImages('.editor-slot [data-kind="pilot"] img',4,false);
+  await marks('#marks',true);await markImages('.editor-slot [data-kind="pilot"] img',4,true);
+  await page.locator('#open-shop').tap();
+  await page.waitForFunction(()=>document.querySelector('#shared-shop [data-purchase="bull-master"]')?.textContent==='購入済み');
+  assert.equal(await page.locator('#shared-shop [data-purchase="bull-master"]').isDisabled(),true);
+  page.once('dialog',d=>d.dismiss());await page.locator('[data-purchase="inma"]').tap();
+  assert.equal(exchangeRequests,0);
+  page.once('dialog',d=>d.accept());await page.locator('[data-purchase="inma"]').tap();
+  await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');
+  assert.equal(exchangeRequests,1);assert.equal(shopChips,50);
+  await page.locator('#shared-shop > button').tap();
+  await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.locator('[data-kind="pilot"][data-slot="1"]').tap();assert.equal(await page.locator('#choices [data-card="inma"]').isEnabled(),true);await page.locator('#close').tap();
+  // Simulate ownership from the other mode; opening SHOP reads it again.
+  shopOwned.push('emperor-master');
+  await page.locator('#open-shop').tap();
+  await page.waitForFunction(()=>document.querySelector('[data-purchase="emperor-master"]')?.textContent==='購入済み');
+  assert.equal(await page.locator('[data-purchase="emperor-master"]').isDisabled(),true);
+  await page.locator('#shared-shop > button').tap();
+  walletUnavailable=true;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('#shared-shop [role="status"]').textContent.includes('取得できなかった'));
+  await page.locator('#shared-shop > button').tap();assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('#start-streak').isDisabled(),true);
+  walletUnavailable=false;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');await page.locator('#shared-shop > button').tap();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.locator('#open-rules').tap();
+  assert.equal(await page.locator('#reference').isVisible(),true);
+  assert.equal(await page.locator('#reference .rule-dice').count(),4);
+  assert.match(await page.locator('#reference-content').textContent(),/SP3対SP8なら3個、次に2個/);
+  await page.locator('#reference > button').tap();
+  await page.locator('#open-cards').tap();
+  assert.equal(await page.locator('#reference img').count(),28);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#reference img')].every(i=>i.complete&&i.naturalWidth));
+  await markImages('#reference img[data-br-ability-pilot]',17,true);
+  await marks('#reference',false);await markImages('#reference img[src*="/cards/pilots/"]',17,false);
+  await marks('#reference',true);await markImages('#reference img[data-br-ability-pilot]',17,true);
+  await page.locator('#reference > button').tap();
+  await page.locator('#open-guide').tap();
+  assert.equal(await page.locator('#battle-guide h2').textContent(),'全て自動で進むぞ！');
+  await page.locator('#battle-guide > button').first().tap();
+  await page.waitForFunction(()=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent==='交戦');
+  if(viewport.width===384){
+   const lessons=['交戦'];
+   for(let i=0;i<8;i++){
+    await page.locator('#battle-guide > button').first().tap();
+    await page.waitForFunction(previous=>document.querySelector('#battle-guide')?.open&&document.querySelector('#battle-guide h2')?.textContent!==previous,lessons.at(-1));
+    lessons.push(await page.locator('#battle-guide h2').textContent());
+    if(lessons.at(-1)==='編成を強くしよう！')break;
+   }
+   for(const title of ['ダイスロール','ダイス判定','追加ダイス','攻撃とDF','編成を強くしよう！'])assert.ok(lessons.includes(title),JSON.stringify(lessons));
+   await marks('#battle-guide',false);
+   await page.locator('#battle-guide > button').first().tap();
+  }else{
+   await marks('#battle-guide',false);
+   await page.locator('#battle-guide > button').last().tap();
+  }
+  await page.waitForFunction(()=>!document.getElementById('editor').hidden);
+  const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
+  await bgm.tap();assert.equal(await bgm.getAttribute('aria-pressed'),'false');
+  await bgm.tap();await page.waitForFunction(()=>{const a=document.querySelector('audio');return a&&!a.paused&&a.currentTime>0;});
+  const menuTrack=await page.locator('audio').getAttribute('src');
+  await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
+  assert.equal(await page.locator('#choices button').count(),17);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#choices img')].every(i=>i.complete&&i.naturalWidth));
+  await markImages('#choices img',17,false);
+  await marks('#picker',true);await markImages('#choices img',17,true);
+  await page.locator('#choices [data-card="bull"]').tap();
+  await page.locator('[data-kind="machine"][data-slot="0"]').tap();
+  assert.equal(await page.locator('#choices button').count(),9);
+  await page.locator('#choices [data-card="knight"]').tap();
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  assert.equal(await page.locator('[data-kind="pilot"][data-slot="0"] img').getAttribute('alt'),'ブル・キル');
+  await markImages('.editor-slot [data-kind="pilot"] img',4,true);
+  await page.screenshot({path:'/tmp/four-screens/editor-'+viewport.width+'.png',fullPage:true});
+  await page.locator('#start').tap();
+  await page.waitForFunction(menu=>{const a=document.querySelector('audio');return a?.src!==menu&&!a.paused&&a.currentTime>0;},menuTrack);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await page.waitForFunction(()=>document.querySelector('audio').paused);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
+  assert.equal(await page.locator('.four-unit').count(),8);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
+  await markImages('#board .four-pilot',8,true);
+  await marks('#marks',false);await markImages('#board .four-pilot',8,false);
+  await marks('#marks',true);await markImages('#board .four-pilot',8,true);
+  const layout=await page.locator('#board').evaluate(b=>{
+   const row=side=>[...b.querySelectorAll('.four-'+side+' .four-unit')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
+   return {white:row('white'),black:row('black'),width:document.documentElement.scrollWidth,viewport:innerWidth,height:document.documentElement.scrollHeight,screen:innerHeight};
+  });
+  assert.ok(layout.width<=layout.viewport+1,JSON.stringify(layout));
+  assert.ok(layout.white.every((w,i)=>Math.abs(w.y-layout.black[i].y)<2&&w.x>layout.black[i].x),JSON.stringify(layout));
+  assert.ok(layout.height<=layout.screen+2,JSON.stringify(layout));
+  await page.screenshot({path:'/tmp/four-screens/battle-'+viewport.width+'.png'});
+  // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const fx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'knight',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:layer?.dataset.effect,ray:!!layer?.querySelector('.br-beam-ray'),waves:!!layer?.querySelector('.br-beam-waves'),animation:getComputedStyle(layer.querySelector('.br-beam-ray')).animationName};clearAttackFx(board);return {...result,cleared:!board.querySelector('.br-attack-fx')};});
+  assert.deepEqual(fx,{style:'beam-blue-heavy',ray:true,waves:true,animation:'br-finisher-fire',cleared:true});
+  const missiles=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');return ['guard','scholar','officer','general','emperor','soldier'].map(machine=>{const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine,form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),shells=[...layer.querySelectorAll('.br-missile')],result={style:v.style,contact:v.contact,duration:v.duration,missiles:shells.length,bursts:layer.querySelectorAll('.br-missile-burst').length,delays:shells.map(n=>n.getAnimations()[0]?.effect.getTiming().delay)};clearAttackFx(board);return result;});});
+  assert.deepEqual(missiles.map(m=>m.style),['missile-vertical','missile-flank','missile-arc','missile-spread','missile-heavy','missile-paired']);
+  assert.ok(missiles.every(m=>m.missiles===6&&m.bursts===6&&m.contact===1025&&m.duration===1250&&m.delays.join(',')==='0,75,150,225,300,375'),JSON.stringify(missiles));
+  const king=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit'),v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'king',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:v.style,contact:v.contact,duration:v.duration,glow:layer.querySelectorAll('.br-king-glow').length,shots:layer.querySelectorAll('.br-king-shot').length,impacts:layer.querySelectorAll('.br-king-impact').length};clearAttackFx(board);return result;});
+  assert.deepEqual(king,{style:'king-double',contact:480,duration:850,glow:1,shots:2,impacts:2});
+  const knight=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');return [[2,1],[3,2]].map(([form,diceCount])=>{const v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount,attack:400,df:100},{machine:'knight',form});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx');const marks=[...layer.querySelectorAll('.br-knight-scar,.br-knight-hole')];for(const n of marks){const a=n.getAnimations()[0];a.pause();a.currentTime=800;}const result={style:v.style,duration:v.duration,contact:v.contact,marks:marks.length,retained:marks.every(n=>getComputedStyle(n).opacity==='1'),shots:layer.querySelectorAll('.br-knight-lightshot').length,cuts:layer.querySelectorAll('.br-knight-cut').length};clearAttackFx(board);return {...result,clean:!board.querySelector('.br-knight-marks')&&!board.getAnimations({subtree:true}).some(a=>a.id==='br-knight-fx')};});});
+  assert.deepEqual(knight,[{style:'knight-cross',duration:900,contact:410,marks:2,retained:true,shots:0,cuts:2,clean:true},{style:'knight-gatling',duration:1050,contact:645,marks:12,retained:true,shots:12,cuts:0,clean:true}]);
+
+  const pauseFx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation,pauseAttackFx}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');showAttackFx(board,attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine:'soldier',form:1}),source,target);const a=board.querySelector('.br-missile').getAnimations()[0];await a.ready;pauseAttackFx(board,true);await a.ready;const t=a.currentTime;await new Promise(r=>setTimeout(r,70));const stopped=a.playState==='paused'&&a.currentTime===t;pauseAttackFx(board,false);await a.ready;const running=a.playState==='running';clearAttackFx(board);return {stopped,running};});
+  assert.deepEqual(pauseFx,{stopped:true,running:true});
+
+
+
+  // Exercise the actual renderer with a forced return from form III, including
+  // both card assets, pause, viewport bounds, and cleanup on the next event.
+  await page.evaluate(async()=>{
+   const {mountBoard}=await import('/fumblez-preview/fumblez-four-unit/board.mjs');
+   const {initialView,applyView}=await import('/fumblez-preview/fumblez-four-unit/view-state.mjs');
+   const {createTeam}=await import('/fumblez-preview/fumblez-four-unit/combat.mjs');
+   const index=await (await fetch('/fumblez-preview/fumblez-battleroyal/asset-index.json')).json();
+   const draft=[{machine:'knight',pilot:'bull-master'},{machine:'knight',pilot:'inma'},{machine:'scholar',pilot:'oath'},{machine:'army',pilot:'gil'}];
+   const start={teams:{white:createTeam(draft,'white'),black:createTeam(draft,'black')}};
+   start.teams.white[1].form=3;
+   let state=initialView(start);const board=document.querySelector('#board'),original=[...board.childNodes],render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
+   render(state);
+   state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
+   state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
+   window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));board.replaceChildren(...original);delete window.__finishFormFixture;};
+  });
+  const panel=page.locator('.four-form-showcase');
+  await page.waitForFunction(()=>[...document.querySelectorAll('.four-form-showcase img')].length===2&&[...document.querySelectorAll('.four-form-showcase img')].every(i=>i.complete&&i.naturalWidth));
+  assert.equal(await panel.getAttribute('data-unit'),'white:1');assert.equal(await panel.getAttribute('data-lost'),'true');
+  assert.match(await panel.textContent(),/変形能力喪失.*参式 → 壱式へ戻る/);
+  assert.equal(await panel.locator('.four-form-prior').getAttribute('alt'),'騎・参式');
+  assert.equal(await panel.locator('.four-form-next').getAttribute('alt'),'騎・壱式');
+  await page.locator('#board').evaluate(b=>{b.dataset.paused='true';});
+  assert.equal(await panel.locator('.four-form-next').evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+  await page.locator('#board').evaluate(b=>{b.dataset.paused='false';});
+  await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.four-form-next')).opacity)>.95);
+  const bounds=await panel.evaluate(p=>{const b=p.getBoundingClientRect(),c=p.querySelector('.four-form-cards').getBoundingClientRect(),t=p.querySelector('.four-form-title').getBoundingClientRect(),f=p.querySelector('.four-form-caption').getBoundingClientRect(),small=document.querySelector('.four-white .four-unit:nth-child(2) .four-machine').getBoundingClientRect();return {inside:t.top>=b.top-1&&f.bottom<=b.bottom+1&&c.left>=0&&c.right<=innerWidth+1&&c.top>=0&&c.bottom<=innerHeight+1,larger:c.height>small.height,board:b.height,card:c.height};});
+  assert.ok(bounds.inside&&bounds.larger,JSON.stringify(bounds));
+  await page.screenshot({path:'/tmp/four-screens/form-loss-'+viewport.width+'.png'});
+  await page.evaluate(()=>window.__finishFormFixture());assert.equal(await panel.count(),0);
+  await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
+  await page.waitForFunction(menu=>document.querySelector('audio').src===menu,menuTrack);
+  await bgm.tap();await page.waitForFunction(()=>document.querySelector('audio').paused);assert.equal(await bgm.getAttribute('aria-pressed'),'false');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#start-streak').tap();
+  await page.waitForFunction(()=>!document.getElementById('battle').hidden&&document.querySelector('header small')?.textContent?.startsWith('連勝モード'));
+  assert.match(await page.locator('header small').textContent(),/1面/);
+  await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
+  const canContinue=await page.locator('#pause').isEnabled();
+  if(canContinue){
+   assert.equal(await page.locator('#pause').textContent(),'続ける');
+   assert.match(await page.locator('header small').textContent(),/1連勝/);
+   assert.match(await page.locator('#streak-record').textContent(),/自己最高 1 連勝/);
+  }else assert.match(await page.locator('header small').textContent(),/0連勝/);
+  assert.equal(await page.locator('#back').textContent(),'終了');
+  await page.locator('#back').tap();assert.equal(await page.locator('#editor').isVisible(),true);
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
+  assert.match(await page.locator('#streak-record').textContent(),canContinue?/自己最高 1 連勝/:/自己最高 0 連勝/);
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }
+}finally{await browser.close();}

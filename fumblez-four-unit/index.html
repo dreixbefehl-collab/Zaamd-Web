@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fumblez — 4機編成 試作</title><link rel="stylesheet" href="./style.css"></head>
+<body><main><header><h1>FUMBLEZ</h1><small>4機編成・開発用試作</small></header>
+<section id="editor"><h2>部隊編成</h2><div id="team"></div><p id="error" role="alert"></p><div class="controls"><button id="random">おまかせ編成</button><button id="start" class="gold" disabled>戦闘開始</button></div></section>
+<section id="battle" hidden><div id="board"></div><div class="controls"><button id="pause">一時停止</button><button id="speed">2倍速</button><button id="back">編成へ戻る</button></div></section>
+<dialog id="picker"><div class="controls"><strong id="picker-title">カードを選択</strong><button id="close">閉じる</button></div><div id="choices"></div></dialog>
+<div class="controls" id="marks"><small>能力マーク</small><button data-br-marks-choice="on">ON</button><button data-br-marks-choice="off">OFF</button></div>
+</main><script type="module" src="./app.mjs"></script><script type="module" src="../fumblez-battleroyal/pilot-marks.mjs"></script></body></html>
