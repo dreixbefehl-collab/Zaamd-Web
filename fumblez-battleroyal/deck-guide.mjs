@@ -106,7 +106,7 @@ export function createBattleRoyalGuideClient(fetcher=fetch,storage=null){
  }
  async function finish(matchId){
   let r;try{r=await request({mode:'finish',matchId});}catch{r=await request({mode:'finish',matchId});}
-  if(r.pending===15){if(r.token!==matchId||!storage||!(/^[a-f0-9]{64}$/).test(r.token))throw Error('invalid_receipt');
+  if(r.pending===15||r.pending===0&&r.token){if(r.pending===15&&r.token!==matchId||!storage||!(/^[a-f0-9]{64}$/).test(r.token))throw Error('invalid_receipt');
    const old=storage.getItem(receiptKey);if(old&&old!==r.token)throw Error('guide_receipt_exists');storage.setItem(receiptKey,r.token);
   }else if(!Number.isSafeInteger(r.chips)||r.chips<0||r.chips>15)throw Error('invalid_receipt');
   return r;
