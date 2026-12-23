@@ -224,7 +224,7 @@ function render(p,run){
    const conversions=p.events.filter(e=>e.kind==='pilot-conversion').map(e=>names[e.pilot]??'能力');
    const winner=resultRoll.winner?displayName(resultRoll.winner)+' ダイス勝利':p.events.some(e=>e.kind==='reroll')?'あいこ・振り直し':'あいこ';
    $('status').textContent=p.events.some(e=>e.kind==='extra-miss')?'追加ロール失敗・通常攻撃なし':pendingSpeed?'SPによる振り直し判定':winner;
-   $('result').textContent=p.events.some(e=>e.kind==='extra-miss')?'追加ロールで6：双方の通常攻撃なし':pendingSpeed?'パイロット効果適用済み':(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+diceReason(resultRoll);
+   $('result').textContent=p.events.some(e=>e.kind==='extra-miss')?'追加ロール失敗：双方の通常攻撃なし':pendingSpeed?'パイロット効果適用済み':(conversions.length?[...new Set(conversions)].join('・')+' 発動！\n':'')+diceReason(resultRoll);
 
   }
   if(stage==='impact'){
