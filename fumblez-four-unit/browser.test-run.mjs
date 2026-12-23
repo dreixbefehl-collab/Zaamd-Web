@@ -303,6 +303,7 @@ try{
    // Freeze before inserting the animation: asset decoding must not consume its pause test.
    board.dataset.paused='true';
    render(state);
+   state=applyView(state,{kind:'event',event:{type:'duel',attacker:'white:0',defender:'black:0'}});render(state);
    state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
    state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
    window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));board.replaceChildren(...original);delete window.__finishFormFixture;};
