@@ -42,7 +42,7 @@ export function mountBoard(root,index,assetBase){
    machine.alt='機体カード';pilot.alt='パイロットカード';nodes.set(side+':'+slot,{cell,machine,pilot,stats,counter,change,ability});
   }
  }
- const status=element('div','four-status',root);status.setAttribute('aria-live','polite');
+ const status=element('div','four-status',root);status.setAttribute('aria-live','polite');const phaseLabel=element('strong','four-phase-label',status),phaseDetail=element('small','four-phase-detail',status);
  const power=element('div','power-readout',root),powerCells={};
  for(const side of ['black','white']){const box=element('div','power-side '+side,power),label=element('span','power-label',box),value=element('strong','power-number',box);label.textContent='攻撃値';value.textContent='—';powerCells[side]=value;}
  const dice=element('div','four-dice',root),groups={},calls={};
@@ -95,7 +95,7 @@ export function mountBoard(root,index,assetBase){
   if(!['attack','impact','damage'].includes(state.phase))clearAttackFx(root);
   root.dataset.phase=state.phase;
   if(state.phase==='attack'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=state.lastAttack,visual=attackPresentation(a,state.units[a?.from]);showAttackFx(root,visual,nodes.get(a?.from)?.cell,nodes.get(a?.to)?.cell);}
-  status.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';
+  phaseLabel.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';phaseDetail.textContent=state.phase==='finish'?'':state.detail??'';phaseDetail.hidden=!phaseDetail.textContent;
   const isFinish=state.phase==='finish';victory.hidden=!isFinish;
   if(isFinish){victoryName.textContent=state.winner==='white'?'YOU':state.winner==='black'?'CPU':'DRAW';victoryTitle.textContent=state.winner?'VICTORY':'未決着';survivors.textContent=state.winner?'残存機体 '+Object.values(state.units).filter(u=>u.side===state.winner&&u.hp>0).length+'機':'';}
   const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['duel','judge','hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)||state.phase==='damage'&&state.effect?.source?state.label:'';announcement.dataset.kind=state.phase;
