@@ -376,3 +376,31 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #board .four-white .four-pilot-effect{grid-column:2}
 #board[data-phase=pilot-lead] .four-unit.dimmed{opacity:.28}
 #board .four-pilot.pilot-active{z-index:27}
+
+/* Legacy-style overlapping pairs; reserve the central lane for attack FX.
+   A 15% overlap leaves the portrait marks (x=.20-.79) uncovered on either side. */
+body:has(#battle:not([hidden])) main{padding:2px 3px max(3px,env(safe-area-inset-bottom))}
+body:has(#battle:not([hidden])) header{min-height:30px;padding:1px}
+body:has(#battle:not([hidden])) header h1{font-size:19px}
+body:has(#battle:not([hidden])) #marks{margin:1px 0;gap:3px}
+body:has(#battle:not([hidden])) #marks button{min-height:25px;padding:2px 6px}
+#board{column-gap:8px;row-gap:2px}
+#board .four-unit{container-type:size;--card-w:min(53cqw,calc((100cqh - 29px)*.706));--card-offset:calc(var(--card-w)*.425);grid-template-rows:minmax(0,1fr) 12px 16px;gap:0;isolation:isolate}
+#board .four-unit>.four-machine,#board .four-unit>.four-pilot{grid-area:1/1/2/-1;position:relative;width:var(--card-w);height:100%;max-width:none;justify-self:center;align-self:center;object-fit:contain;margin:0;z-index:2}
+#board .four-black .four-machine,#board .four-white .four-pilot{left:var(--card-offset)}
+#board .four-black .four-pilot,#board .four-white .four-machine{left:calc(-1*var(--card-offset))}
+#board .four-unit>.four-pilot{z-index:1}
+#board .four-unit>.four-pilot.pilot-active{z-index:27}
+#board .four-unit>.four-machine.four-clash-machine,#board .four-unit.br-attack-lunge>.four-machine{z-index:18}
+#board .four-names{grid-area:2/1/3/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;font-size:clamp(8px,2.45vw,11px);line-height:12px;text-align:center;white-space:nowrap}
+#board .four-names[hidden]{display:none}
+#board .four-names span{min-width:0;letter-spacing:-.025em}
+#board .four-black .four-machine-name{grid-column:2;grid-row:1}
+#board .four-black .four-pilot-name{grid-column:1;grid-row:1}
+#board .four-stats{grid-row:3;line-height:16px;font-size:clamp(9px,2.7vw,12px)}
+#board .hp-change{grid-area:1/1/2/-1;justify-self:center;margin:0 0 0 calc(var(--card-offset)*2)}
+#board .four-white .hp-change{margin:0 calc(var(--card-offset)*2) 0 0}
+#board .four-pilot-effect{grid-area:1/1/2/-1;justify-self:center;width:var(--card-w);margin:0 calc(var(--card-offset)*2) 0 0}
+#board .four-white .four-pilot-effect{grid-column:1/-1;margin:0 0 0 calc(var(--card-offset)*2)}
+#board .four-counter{bottom:29px;z-index:5}
+#board .four-black .four-counter{left:3px;right:auto}
