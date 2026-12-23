@@ -27,6 +27,7 @@ function extendGuideWindow(r,id){
 // Candidate continuation: actual wins only, separate stage offset, same leaderboard.
 // All settlement happens in the caller's durable transaction.
 async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random}){
+ if(input.mode==='stage-status'&&exact(input,'mode')){const c=r?.continuation;if(!r?.receipt||!c||c.cancelled||c.receipt?.won===false)return ok({match:null});return ok({...view(c,id,now),stage:c.stage,wins:c.wins,draft:r.draft??null});}
  if(!r?.receipt)return fail(409,'guide_incomplete');
  let c=r.continuation;
  const mode=input.mode;
