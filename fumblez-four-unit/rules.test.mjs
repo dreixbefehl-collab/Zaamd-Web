@@ -376,3 +376,17 @@ test('register consumes completed guest guide and rejects reused or forged token
  assert.equal((await accountRequest(storage,'register',{...input,name:'GuideTwo'},ready+1,null,{guestGuideRewards:true})).status,409);
  assert.equal(db.get('players-v2').length,1);
 });
+
+import {battleRoyalGuideRequest} from '../fumblez-battleroyal/guide-reward.mjs';
+import {cards as brGuideCards} from '../fumblez-battleroyal/cards-data.mjs';
+test('registration receives both independent completed guide rewards in one transaction',async()=>{
+ const actor={id:'3'.repeat(32),guest:true},fourToken='4'.repeat(64),brToken='5'.repeat(64),team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}],now=1766400000000;
+ const db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},storage={transaction:fn=>fn(tx)};
+ await guestGuideRequest(tx,actor,{mode:'start',team},now,{newToken:()=>fourToken});const ready=db.get(guestGuideKey(actor.id)).readyAt;await guestGuideRequest(tx,actor,{mode:'finish',token:fourToken},ready);
+ const ctx={cards:brGuideCards,playerKey:'players-v2',newToken:()=>brToken,random:()=>0.31};
+ assert.equal((await battleRoyalGuideRequest(tx,actor,{mode:'start',machine:brGuideCards.machines[0].name,pilot:'gil'},ready,ctx)).status,200);
+ const k='br:guide:v1:guest:'+actor.id,run=db.get(k);run.game.window=null;run.game.battle.winner='guide-cpu-0';db.set(k,run);
+ await battleRoyalGuideRequest(tx,actor,{mode:'finish',matchId:brToken},ready,ctx);
+ const input={agreed:true,name:'BothTest',password:'test-pass-123',guestGuideToken:fourToken,guestBrGuideToken:brToken};
+ const created=await accountRequest(storage,'register',input,ready,null,{guestGuideRewards:true});assert.equal(created.status,200);assert.equal(created.body.guestGuideReward.awarded,15);assert.equal(created.body.guestBrGuideReward.awarded,15);assert.equal(created.body.player.chips,30);assert.equal(db.get('players-v2')[0].brGuideCompletionV1,true);
+});

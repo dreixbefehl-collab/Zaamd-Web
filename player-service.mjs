@@ -2,6 +2,7 @@ import {christmasActive,registrationGift,firstGoldenGift,christmasCompletionGift
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {prepareGuestTransfer,applyGuestTransfer,transferReceipt} from './player-guest-transfer.mjs';
 import {prepareGuestGuideReward,applyGuestGuideReward} from './fumblez-four-unit/guest-guide-reward.mjs';
+import {prepareGuestBattleRoyalGuide,applyGuestBattleRoyalGuide} from './fumblez-battleroyal/guide-reward.mjs';
 import {markDeletedExpectAccount} from './arena-expect.mjs';
 import {markDeletedPredictionAccount} from './fumblez-battleroyal/prediction.mjs';
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon,expectBalance} from './player-account.mjs';
@@ -131,6 +132,12 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   if(action==='register'){
    if(input.agreed!==true)return fail(400,'agreement_required');
    if(players.length>=MAX_PLAYERS||budget.registrations>=DAILY_REGISTRATIONS)return fail(429,'registration_limit');
+   let brGuideTransfer=null;
+   if(input.guestBrGuideToken!==undefined){
+    if(!guestGuideRewards||sessionPlayer(players,session,now,false))return fail(409,'guest_br_guide_unavailable');
+    brGuideTransfer=await prepareGuestBattleRoyalGuide(tx,input.guestBrGuideToken);
+    if(brGuideTransfer.error)return fail(brGuideTransfer.error==='invalid_guest_br_guide'?400:409,brGuideTransfer.error);
+   }
    let guideTransfer=null;
    if(input.guestGuideToken!==undefined){
     if(!guestGuideRewards||sessionPlayer(players,session,now,false))return fail(409,'guest_guide_unavailable');
@@ -148,9 +155,10 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    const p=sessionPlayer(players,result.session,now,false);
    const guestTransfer=transfer?await applyGuestTransfer(tx,p,transfer,now):null;
    const guestGuideReward=guideTransfer?await applyGuestGuideReward(tx,p,guideTransfer,now):null;
+   const guestBrGuideReward=brGuideTransfer?await applyGuestBattleRoyalGuide(tx,p,brGuideTransfer,now):null;
    const registeredGift=christmasEvent?registrationGift(p,now):0,goldenReward=christmasEvent?firstGoldenGift(p,now):0,support=registeredGift+goldenReward;
    budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
-   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{}),...(guestGuideReward?{guestGuideReward}:{})}),session:result.session};
+   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{}),...(guestGuideReward?{guestGuideReward}:{}),...(guestBrGuideReward?{guestBrGuideReward}:{})}),session:result.session};
   }
   if(action==='login'){
    const p=await authenticate(players,input.name,input.password,now);
