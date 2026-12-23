@@ -163,7 +163,6 @@ export function mountBoard(root,index,assetBase){
    die.dataset.face=String(n);die.dataset.locked=String(locked);
    label.className='die-call'+(n===1?' critical-text':n===6?' fumble-text':'');label.textContent=call;
   });
-   if(specials.length){const same=specials.every(n=>n===specials[0]);callout.textContent=same?(specials[0]===1?'Critical！':'Fumble！')+(specials.length>1?' ×'+specials.length:''):'Critical！ / Fumble！';callout.dataset.kind=same?(specials[0]===1?'critical':'fumble'):'mixed';callout.hidden=false;callout.classList.remove('dice-callout-pop');void callout.offsetWidth;callout.classList.add('dice-callout-pop');}
   }
   if(hit&&state.phase==='conversion'&&state.highlight){const card=nodes.get(state.highlight)?.pilot;if(card){card.classList.remove('four-hit-pilot');void card.offsetWidth;card.classList.add('four-hit-pilot');}}
   if(!rolling&&banner&&state.phase!=='roll')banner.remove();
