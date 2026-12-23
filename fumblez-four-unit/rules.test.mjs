@@ -386,6 +386,7 @@ test('registration receives both independent completed guide rewards in one tran
  const ctx={cards:brGuideCards,playerKey:'players-v2',newToken:()=>brToken,random:()=>0.31};
  assert.equal((await battleRoyalGuideRequest(tx,actor,{mode:'start',machine:brGuideCards.machines[0].name,pilot:'gil'},ready,ctx)).status,200);
  const k='br:guide:v1:guest:'+actor.id,run=db.get(k);run.game.window=null;run.game.battle.winner='guide-cpu-0';db.set(k,run);
+ for(let page=0;page<5;page++)await battleRoyalGuideRequest(tx,actor,{mode:'farewell',matchId:brToken,page},ready,ctx);
  await battleRoyalGuideRequest(tx,actor,{mode:'finish',matchId:brToken},ready,ctx);
  const input={agreed:true,name:'BothTest',password:'test-pass-123',guestGuideToken:fourToken,guestBrGuideToken:brToken};
  const created=await accountRequest(storage,'register',input,ready,null,{guestGuideRewards:true});assert.equal(created.status,200);assert.equal(created.body.guestGuideReward.awarded,15);assert.equal(created.body.guestBrGuideReward.awarded,15);assert.equal(created.body.player.chips,30);assert.equal(db.get('players-v2')[0].brGuideCompletionV1,true);

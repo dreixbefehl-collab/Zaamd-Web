@@ -172,6 +172,9 @@ test('server guide rejects unfinished and client-forged result, independent acco
   // Unit-test settlement fixture only: production state is advanced by engine.
   const k=[...db.keys()].find(k=>k.endsWith(actor.id)),run=db.get(k);
   run.game.window=null;run.game.battle.winner='guide-cpu-0';db.set(k,run);
+  assert.equal((await battleRoyalGuideRequest(tx,actor,finish,now+1000,ctx)).body.error,'guide_farewell_incomplete');
+  assert.equal((await battleRoyalGuideRequest(tx,actor,{mode:'farewell',matchId,page:1},now+1000,ctx)).body.error,'guide_page_order');
+  for(let page=0;page<5;page++){const ack={mode:'farewell',matchId,page};assert.equal((await battleRoyalGuideRequest(tx,actor,ack,now+1000,ctx)).body.next,page+1);assert.equal((await battleRoyalGuideRequest(tx,actor,ack,now+1000,ctx)).body.next,page+1);if(page<4)assert.equal((await battleRoyalGuideRequest(tx,actor,finish,now+1000,ctx)).body.error,'guide_farewell_incomplete');}
   const first=(await battleRoyalGuideRequest(tx,actor,finish,now+1000,ctx)).body;
   assert.equal(first.chips,actor.guest?0:15);assert.equal(first.pending,actor.guest?15:0);
   assert.equal((await battleRoyalGuideRequest(tx,actor,finish,now+1000,ctx)).body.replayed,true);

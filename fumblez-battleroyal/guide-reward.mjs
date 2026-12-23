@@ -2,7 +2,7 @@
 // The caller resolves the account or guest from a session and runs this
 // function inside one storage transaction. Never trust a client result.
 import {createHash,randomBytes} from 'node:crypto';
-import {GUIDE_DICE_VIEW_MS} from './deck-guide.mjs';
+import {GUIDE_DICE_VIEW_MS,guideFarewell} from './deck-guide.mjs';
 import {createMatch,advanceMatch,choose,publicMatch,guideCpuEntries} from './deck-play.mjs';
 import {starterDeck} from './pilot-deck.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
@@ -43,9 +43,18 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  if(!r)return fail(409,'guide_changed');
  if(r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS){if(!r.receipt)await tx.delete(storageKey);return fail(409,'guide_expired');}
  if(mode==='cancel'&&exact(input,'matchId,mode')&&input.matchId===r.id){if(!r.receipt)await tx.delete(storageKey);return ok({cancelled:!r.receipt});}
+ if(mode==='farewell'&&exact(input,'matchId,mode,page')&&input.matchId===r.id){
+  if(r.game.window||!r.game.battle.winner)return fail(409,'guide_incomplete');
+  const total=guideFarewell(r.game.battle.winner,id).split('\n').filter(Boolean).length;
+  const next=r.farewellNext??0;
+  if(!Number.isSafeInteger(input.page)||input.page<0||input.page>=total||input.page>next)return fail(409,'guide_page_order');
+  if(input.page===next){r.farewellNext=next+1;await tx.put(storageKey,r);}
+  return ok({next:r.farewellNext??0,total});
+ }
  if(mode==='finish'&&exact(input,'matchId,mode')&&input.matchId===r.id){
   if(r.receipt)return ok({...r.receipt,replayed:true});
   if(r.game.window||!r.game.battle.winner)return fail(409,'guide_incomplete');
+  if((r.farewellNext??0)!==guideFarewell(r.game.battle.winner,id).split('\n').filter(Boolean).length)return fail(409,'guide_farewell_incomplete');
   let chips=0,pending=0;
   if(guest){const k=receiptKey(r.id);if(await tx.get(k))throw Error('duplicate_guide_token');await tx.put(k,{guestId:id,completedAt:now,owner:null});pending=15;}
   else if(p.brGuideCompletionV1!==true){const before=chipFields(p).chips;addChips(p,15,now);chips=chipFields(p).chips-before;p.brGuideCompletionV1=true;await tx.put(playerKey,players);}
