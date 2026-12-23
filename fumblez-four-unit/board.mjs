@@ -60,7 +60,7 @@ export function mountBoard(root,index,assetBase){
      const r=img.getBoundingClientRect(),p=n.cell.getBoundingClientRect(),front=img.cloneNode(false);
      // Keep the original face visible while it sinks, then uncover the real back.
      front.className='four-defeat-front';front.removeAttribute('data-br-ability-original');front.removeAttribute('data-br-ability-pilot');front.setAttribute('aria-hidden','true');
-     Object.assign(front.style,{left:r.left-p.left-n.cell.clientLeft+'px',top:r.top-p.top-n.cell.clientTop+'px',width:r.width+'px',height:r.height+'px'});
+     Object.assign(front.style,{left:r.left-p.left-n.cell.clientLeft+'px',top:r.top-p.top-n.cell.clientTop+'px',width:r.width+'px',height:r.height+'px',gridArea:'auto'});
      n.cell.append(front);front.addEventListener('animationend',()=>front.remove(),{once:true});
     }
     image(img,visible?path:'../card-back.webp');img.dataset.revealed=String(visible);img.dataset.defeated=String(u.destroyed);
