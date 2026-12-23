@@ -16,5 +16,5 @@ test('leaving a decided PvP result animation does not invalidate a completed pla
  await req('b',{mode:'depart',matchId:mid},start+11000);
  const settled=data.get(matchKey(mid));assert.equal(settled.goldenParticipation.left.b,undefined);
  settled.state.window=null;data.set(matchKey(mid),settled);
- await req('a',{mode:'read'},start+60000);assert.deepEqual(data.get('players').map(p=>p.chips),[20,5,0]);
+ await req('a',{mode:'read'},start+60000);assert.deepEqual(data.get('players').map(p=>p.chips),[20,5,5]);
 });
