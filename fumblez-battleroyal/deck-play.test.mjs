@@ -277,3 +277,29 @@ test('late guide pause tolerates ordinary network delay only for the unchanged w
  const advanced=(await req({mode:'read'},deadline+5300)).body;assert.notEqual(advanced.match.window.id,windowId);
  assert.equal((await req(pause,deadline+5400)).body.error,'guide_changed');
 });
+
+test('registered guided stages count only actual wins, settle once and reset teaching on a new first guide',async()=>{
+ const id='a'.repeat(32),actor={id},db=new Map([['players',[{id,chips:0}]]]),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000;
+ let serial=0;const ctx={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31};
+ const req=(input,t=now)=>battleRoyalGuideRequest(tx,actor,input,t,ctx),key='br:guide:v1:account:'+id;
+ const first=(await req({mode:'start',machine:'士',pilot:'ray'})).body;
+ assert.equal((await req({mode:'stage-start',matchId:first.matchId})).body.error,'guide_incomplete');
+ let r=db.get(key);r.game.window=null;r.game.battle.winner='guide-cpu-0';r.farewellNext=5;db.set(key,r);
+ assert.equal((await req({mode:'finish',matchId:first.matchId})).body.chips,15);
+ const second=(await req({mode:'stage-start',matchId:first.matchId})).body;
+ assert.equal(second.stage,2);assert.equal(second.wins,0);assert.equal(second.match.players[id].machine,'士');assert.equal(second.match.players[id].pilot,'ray');
+ assert.equal((await req({mode:'stage-start',matchId:first.matchId})).body.matchId,second.matchId);
+ assert.equal((await req({mode:'stage-start',matchId:second.matchId})).status,409);
+ assert.equal((await req({mode:'stage-read',winner:id})).status,400);
+ r=db.get(key);r.continuation.game.window=null;r.continuation.game.battle.winner=id;db.set(key,r);
+ const win=(await req({mode:'stage-read'},now+1)).body;
+ assert.equal(win.wins,1);assert.equal(win.receipt.chips,5);assert.equal(db.get('players')[0].chips,20);assert.equal(db.get('br:v1:cpu-rank')[id].wins,1);
+ assert.equal((await req({mode:'stage-read'},now+2)).body.wins,1);assert.equal(db.get('players')[0].chips,20);
+ const third=(await req({mode:'stage-start',matchId:second.matchId},now+3)).body;assert.equal(third.stage,3);assert.equal(third.wins,1);
+ r=db.get(key);r.continuation.game.window=null;r.continuation.game.battle.winner='guide-cpu-0';db.set(key,r);
+ const loss=(await req({mode:'stage-read'},now+4)).body;assert.equal(loss.receipt.chips,0);assert.equal(db.get('players')[0].chips,20);
+ assert.equal((await req({mode:'stage-start',matchId:third.matchId})).status,409);
+ const again=(await req({mode:'start',machine:'士',pilot:'ray'},now+5)).body;
+ assert.notEqual(again.matchId,first.matchId);assert.equal(again.match.window.kind,'opening');assert.equal(db.get(key).continuation,undefined);
+ assert.equal(db.get('br:v1:cpu-rank')[id].wins,1);
+});
