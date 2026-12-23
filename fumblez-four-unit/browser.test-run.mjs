@@ -39,7 +39,7 @@ try{
   const finishBattle=()=>advanceUntil(()=>/WIN|DRAW/.test(document.querySelector('.four-status')?.textContent??'')&&document.querySelector('#back')?.textContent==='終了'&&(document.querySelector('#pause')?.hidden||document.querySelector('#pause')?.textContent==='続ける'),'finish battle');
 
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
-  await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
   assert.equal(await page.locator('#four-ranking').isVisible(),false);
   for(const id of ['open-shop','open-rules','open-cards','open-guide'])assert.equal(await page.locator('#'+id).isVisible(),true,id);
@@ -49,7 +49,7 @@ try{
   await assertHomeInViewport();await page.evaluate(()=>document.querySelector('main').scrollTo(0,document.querySelector('main').scrollHeight));await assertHomeInViewport();
   const separation=await page.evaluate(()=>document.querySelector('main').getBoundingClientRect().bottom<=document.querySelector('#backHome').getBoundingClientRect().top);
   assert.ok(separation,'HOME strip must not overlap editor scroll area');
-  await home.tap();await page.waitForURL(origin+'/rear-home');await page.goBack();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await home.tap();await page.waitForURL(origin+'/rear-home');await page.goBack();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
   await page.locator('[data-kind="pilot"][data-slot="0"]').tap();
   for(const id of ['bull-master','inma','emperor-master','arkin-master','kul-master'])assert.equal(await page.locator('#choices [data-card="'+id+'"]').isDisabled(),true);
   assert.equal(await page.locator('#choices [data-card="bull"]').isEnabled(),true);
@@ -72,7 +72,7 @@ try{
   assert.ok((await weights()).every(a=>a.length===3&&a.reduce((sum,x)=>sum+x.value,0)===9&&a.every(x=>x.max===9)));
   await page.evaluate(()=>{const key='zaamd-web.four-unit.candidate.team.v1';localStorage.setItem(key,JSON.stringify([{machine:'knight',pilot:'bull-master',forms:[4,2,4],formDice:[[0,0,10],[10,0,0],[0,10,0]]},{machine:'soldier',pilot:'inma',dice:[3,4,3]},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}]));});
   await page.reload();await page.waitForFunction(()=>document.getElementById('error').textContent.includes('未購入カード'));
-  assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('#start-streak').isDisabled(),true);
+  assert.equal(await page.locator('#start').count(),0);assert.equal(await page.locator('#start-streak').isDisabled(),true);
   assert.ok((await weights()).every(a=>a.reduce((sum,x)=>sum+x.value,0)===9));
   assert.deepEqual((await weights()).slice(0,4).map(a=>a.map(x=>x.value)),[[3,2,4],[0,0,9],[9,0,0],[0,9,0]]);
   const marks=async (host,on)=>{await page.locator(host+' [data-br-marks-choice="'+(on?'on':'off')+'"]').tap();await page.waitForFunction(value=>document.documentElement.dataset.brAbilityMarks===value,on?'on':'off');};
@@ -89,7 +89,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');
   assert.equal(exchangeRequests,1);assert.equal(shopChips,50);
   await page.locator('#shared-shop > button').tap();
-  await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
   await page.locator('[data-kind="pilot"][data-slot="1"]').tap();assert.equal(await page.locator('#choices [data-card="inma"]').isEnabled(),true);await page.locator('#close').tap();
   // Simulate ownership from the other mode; opening SHOP reads it again.
   shopOwned.push('emperor-master');
@@ -98,8 +98,8 @@ try{
   assert.equal(await page.locator('[data-purchase="emperor-master"]').isDisabled(),true);
   await page.locator('#shared-shop > button').tap();
   walletUnavailable=true;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('#shared-shop [role="status"]').textContent.includes('取得できなかった'));
-  await page.locator('#shared-shop > button').tap();assert.equal(await page.locator('#start').isDisabled(),true);assert.equal(await page.locator('#start-streak').isDisabled(),true);
-  walletUnavailable=false;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');await page.locator('#shared-shop > button').tap();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.locator('#shared-shop > button').tap();assert.equal(await page.locator('#start').count(),0);assert.equal(await page.locator('#start-streak').isDisabled(),true);
+  walletUnavailable=false;await page.locator('#open-shop').tap();await page.waitForFunction(()=>document.querySelector('[data-purchase="inma"]')?.textContent==='購入済み');await page.locator('#shared-shop > button').tap();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
   await page.locator('#open-rules').tap();
   assert.equal(await page.locator('#reference').isVisible(),true);
   assert.equal(await page.locator('#reference .rule-dice').count(),4);assert.ok(await page.locator('#reference .rule-figure').count()>=10);assert.match(await page.locator('#reference-content').textContent(),/20面周期/);assert.match(await page.locator('#reference-content').textContent(),/Fumbleダメージ/);
@@ -229,7 +229,7 @@ try{
   await page.locator('[data-kind="machine"][data-slot="0"]').tap();
   assert.equal(await page.locator('#choices button').count(),9);await checkPicker('machine');
   await page.locator('#choices [data-card="knight"]').tap();assert.equal(await page.locator('#teamPickerDetail img').count(),3);await page.locator('#teamPickerConfirm').tap();
-  await page.reload();await page.waitForFunction(()=>!document.getElementById('start').disabled);
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
   assert.equal(await page.locator('[data-kind="pilot"][data-slot="0"] img').getAttribute('alt'),'ブル・キル');
   await markImages('.editor-slot [data-kind="pilot"] img',4,true);
   await page.screenshot({path:'/tmp/four-screens/editor-'+viewport.width+'.png',fullPage:true});
@@ -237,7 +237,7 @@ try{
   assert.ok(await page.locator('.editor-slot').first().locator('.allocation-cells label span').allTextContents().then(a=>a.includes('ダイス1個')&&a.includes('ダイス2個')&&a.includes('ダイス3個')));
   await page.screenshot({path:'/tmp/four-screens/allocation-'+viewport.width+'.png'});
   await page.locator('.editor-slot').first().locator('summary').tap();
-  await page.locator('#start').tap();
+  await page.locator('#start-streak').tap();
   await page.waitForFunction(menu=>{const a=document.querySelector('audio');return a?.src!==menu&&!a.paused&&a.currentTime>0;},menuTrack);
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
   await page.waitForFunction(()=>document.querySelector('audio').paused);
