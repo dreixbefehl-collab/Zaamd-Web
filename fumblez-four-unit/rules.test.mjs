@@ -301,3 +301,11 @@ test('guide result remains readable before the ending dialogue',()=>{
 
 import {stageReward} from './stages.mjs';
 test('four unit stage reward repeats with the twenty-stage cycle',()=>{for(let n=1;n<=80;n++){const p=(n-1)%20+1;assert.equal(stageReward(n),p===7?10:p===8?15:5);}});
+
+import {claimGuidePreviewWin} from './stages.mjs';
+test('guide preview first victory is five only once and losses do not consume it',()=>{
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ assert.equal(claimGuidePreviewWin(storage,'black'),0);assert.equal(claimGuidePreviewWin(storage,null),0);
+ assert.equal(claimGuidePreviewWin(storage,'white'),5);assert.equal(claimGuidePreviewWin(storage,'white'),0);
+ assert.equal(claimGuidePreviewWin(null,'white'),0);
+});
