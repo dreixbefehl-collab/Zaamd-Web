@@ -338,3 +338,25 @@ test('server guide reward checks ownership, completion and account identity and 
  assert.equal((await request(actor,{mode:'finish',id:third},db.get(guideRunKey(id)).readyAt)).body.chips,0);
  assert.equal(db.get('players')[0].chips,30);assert.equal(db.get('players')[1].chips,15);
 });
+
+import {guestGuideRequest,guestGuideKey,prepareGuestGuideReward,applyGuestGuideReward} from './guest-guide-reward.mjs';
+test('guest guide completion survives later registration, cannot be forged or claimed twice',async()=>{
+ const actor={id:'c'.repeat(32),guest:true},other={id:'d'.repeat(32),guest:true},team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
+ const db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000,token='e'.repeat(64);
+ const request=(a,input,t=now)=>guestGuideRequest(tx,a,input,t,{newToken:()=>token});
+ assert.equal((await request({id:actor.id},{mode:'start',team})).status,403);
+ assert.equal((await request(actor,{mode:'start',team:sample})).status,403);
+ assert.equal((await request(actor,{mode:'start',team})).body.token,token);
+ assert.equal((await prepareGuestGuideReward(tx,token)).error,'guest_guide_unavailable');
+ assert.equal((await request(actor,{mode:'finish',token})).body.error,'guide_incomplete');
+ assert.equal((await request(other,{mode:'finish',token},now+99999999)).body.error,'guide_changed');
+ const ready=db.get(guestGuideKey(actor.id)).readyAt;
+ assert.equal((await request(actor,{mode:'finish',token},ready)).body.pending,15);
+ assert.equal((await request(actor,{mode:'finish',token},ready)).body.replayed,true);
+ assert.equal((await request(actor,{mode:'start',team},ready)).body.error,'guide_completed');
+ const prepared=await prepareGuestGuideReward(tx,token),p={id:'f'.repeat(32),chips:15};
+ assert.equal((await applyGuestGuideReward(tx,p,prepared,ready+7*86400000)).awarded,15);
+ assert.equal(p.chips,30);assert.equal(p.fourGuideCompletionV1,true);
+ assert.equal((await prepareGuestGuideReward(tx,token)).error,'guest_guide_unavailable');
+ await assert.rejects(()=>applyGuestGuideReward(tx,{id:'a'.repeat(32),chips:15},prepared,ready),/guest_guide_unavailable/);
+});

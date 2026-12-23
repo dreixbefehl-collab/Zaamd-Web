@@ -15,7 +15,7 @@ const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const validMatchId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{16,100}$/.test(id);
 const keys=(input,expected)=>input&&typeof input==='object'&&Object.keys(input).sort().join(',')===expected;
-function guideResult(team){
+export function guideResult(team){
  const events=[...battle(team,guideOpponent,seededMatchRandom(12345))];
  const end=events.at(-1);
  // Conservative lower bound at 4x playback, with reduced motion. It prevents

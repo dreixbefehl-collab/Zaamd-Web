@@ -1,6 +1,7 @@
 import {christmasActive,registrationGift,firstGoldenGift,christmasCompletionGift} from './christmas-rewards.mjs';
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {prepareGuestTransfer,applyGuestTransfer,transferReceipt} from './player-guest-transfer.mjs';
+import {prepareGuestGuideReward,applyGuestGuideReward} from './fumblez-four-unit/guest-guide-reward.mjs';
 import {markDeletedExpectAccount} from './arena-expect.mjs';
 import {markDeletedPredictionAccount} from './fumblez-battleroyal/prediction.mjs';
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon,expectBalance} from './player-account.mjs';
@@ -24,7 +25,7 @@ export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={
 }
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
-export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{lightCpu=false,levelSelect=false,arenaExpect=false,guestToken=null,christmasEvent=false}={}){
+export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{lightCpu=false,levelSelect=false,arenaExpect=false,guestToken=null,christmasEvent=false,guestGuideRewards=false}={}){
  if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClear','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout','christmasComplete'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);
@@ -130,6 +131,12 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
   if(action==='register'){
    if(input.agreed!==true)return fail(400,'agreement_required');
    if(players.length>=MAX_PLAYERS||budget.registrations>=DAILY_REGISTRATIONS)return fail(429,'registration_limit');
+   let guideTransfer=null;
+   if(input.guestGuideToken!==undefined){
+    if(!guestGuideRewards||sessionPlayer(players,session,now,false))return fail(409,'guest_guide_unavailable');
+    guideTransfer=await prepareGuestGuideReward(tx,input.guestGuideToken);
+    if(guideTransfer.error)return fail(guideTransfer.error==='invalid_guest_guide'?400:409,guideTransfer.error);
+   }
    let transfer=null;
    if(input.guestProgress!==undefined){
     if(!levelSelect||sessionPlayer(players,session,now,false))return fail(409,'guest_transfer_unavailable');
@@ -140,9 +147,10 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(result.error)return fail(result.error==='name_taken'?409:400,result.error);
    const p=sessionPlayer(players,result.session,now,false);
    const guestTransfer=transfer?await applyGuestTransfer(tx,p,transfer,now):null;
+   const guestGuideReward=guideTransfer?await applyGuestGuideReward(tx,p,guideTransfer,now):null;
    const registeredGift=christmasEvent?registrationGift(p,now):0,goldenReward=christmasEvent?firstGoldenGift(p,now):0,support=registeredGift+goldenReward;
    budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
-   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{})}),session:result.session};
+   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{}),...(guestGuideReward?{guestGuideReward}:{})}),session:result.session};
   }
   if(action==='login'){
    const p=await authenticate(players,input.name,input.password,now);
