@@ -190,6 +190,16 @@ export class FriendRoom extends DurableObject {
         return new Response(null,{status:101,webSocket:client});
       });
     }
+    if(request.method==='GET'&&path==='/battleroyal-preview-access'){
+      if(this.env.BATTLEROYAL_OWNER_PREVIEW_ENABLED!=='1')return json({error:'not_found'},404);
+      const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
+      const now=Date.now();
+      const allowed=await this.ctx.storage.transaction(async tx=>{
+        const pin=await tx.get('rear-line-preview-owner-v1'),players=await tx.get(PLAYER_KEY)??[];
+        return typeof pin?.id==='string'&&/^[a-f0-9]{32}$/.test(pin.id)&&sessionPlayer(players,session,now,false)?.id===pin.id;
+      });
+      return allowed?new Response(null,{status:204,headers:{'Cache-Control':'private, no-store'}}):json({error:'forbidden'},403);
+    }
     if(request.method==='POST'&&path==='/battleroyal-preview-api'){
       if(this.env.BATTLEROYAL_OWNER_PREVIEW_ENABLED!=='1')return json({error:'not_found'},404);
       const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
@@ -749,18 +759,31 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
-    if(path==='/battleroyal'||path.startsWith('/battleroyal/')){
-      if(env.BATTLEROYAL_ENABLED!=='1'||!env.BR_ASSETS)return json({error:'not_found'},404);
+    if(path==='/battleroyal'||path.startsWith('/battleroyal/')||path==='/battleroyal-preview'||path.startsWith('/battleroyal-preview/')){
+      const preview=path==='/battleroyal-preview'||path.startsWith('/battleroyal-preview/');
+      const prefix=preview?'/battleroyal-preview':'/battleroyal';
+      if((preview?env.BATTLEROYAL_OWNER_PREVIEW_ENABLED!=='1':env.BATTLEROYAL_ENABLED!=='1')||!env.BR_ASSETS)return json({error:'not_found'},404);
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
-      if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
-      const file=path.slice('/battleroyal/'.length);
+      const root=path===prefix||path===prefix+'/';
+      const file=root?'online.html':path.slice(prefix.length+1);
+      if(preview&&file.endsWith('.html')&&file!=='online.html')return json({error:'not_found'},404);
       // Only the staged public client files and validated card images.
       if(!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|deck-guide|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
+      if(preview){
+        const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
+        try{
+          const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+          const access=await stub.fetch('https://internal/battleroyal-preview-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
+          if(access.status!==204)return json({error:'forbidden'},403);
+        }catch{return json({error:'unavailable'},503);}
+      }
+      if(root)return new Response(null,{status:302,headers:{Location:new URL(prefix+'/online.html'+(preview?'':url.search),url).href,...(preview?{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow, noarchive'}:{})}});
       const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
-      if(file==='online.html'&&request.method==='GET'&&asset.ok&&env.CHRISTMAS_EVENT_ENABLED==='1')return new Response(withRewardNotice(await asset.text()),{status:asset.status,headers});
+      if(preview){headers.set('Cache-Control','private, no-store');headers.set('X-Robots-Tag','noindex, nofollow, noarchive');headers.delete('ETag');headers.delete('Last-Modified');}
+      if(!preview&&file==='online.html'&&request.method==='GET'&&asset.ok&&env.CHRISTMAS_EVENT_ENABLED==='1')return new Response(withRewardNotice(await asset.text()),{status:asset.status,headers});
       return new Response(asset.body,{status:asset.status,headers});
     }
     if(path==='/battleroyal-api'||path==='/battleroyal-preview-api'){
