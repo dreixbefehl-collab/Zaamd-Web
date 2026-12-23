@@ -38,7 +38,7 @@ export function* openingFrames({reducedMotion=false,version=1}={}){
  }
  yield {kind:'intro',keys:[],label:'BATTLE START',duration:hold(slow?1300:500)};
 }
-export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}) {
+export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1,hitCheckTiming=false}={}) {
  const rng=seededRandom(visualSeed),slow=cinematicVersion(version),hold=n=>reducedMotion?0:n;
  const positions=new Map();
  for(const event of match.events){
@@ -48,6 +48,11 @@ export function* frames(match,{visualSeed=8743,reducedMotion=false,version=1}={}
    yield {kind:'event',event,impactPlayed:slow&&event.type==='damage'&&!reducedMotion,duration:hold((slow?cinematic:legacy)[event.type]??0)};continue;
   }
   const raw=event.raw;
+  // Opt-in only for the four-unit candidate. Archived and public legacy replays stay unchanged.
+  if(hitCheckTiming&&event.additional){
+   if(!reducedMotion)for(let elapsed=0;elapsed<240;elapsed+=60)yield {kind:'dice',units:event.units,additional:true,hitCheck:true,locked:raw.map(row=>row?.map(()=>false)??null),faces:raw.map(row=>row?.map(()=>1+Math.floor(rng()*6))??null),active:raw.findIndex(Boolean),duration:60};
+   yield {kind:'dice',units:event.units,additional:true,hitCheck:true,active:null,locked:raw.map(row=>row?.map(()=>true)??null),faces:raw.map(row=>row?.slice()??null),duration:1000};continue;
+  }
   const participants=event.units.map(id=>{
    const [side,slot]=id.split(':');
    return {...match.configs[side][Number(slot)],side,slot:positions.get(id)??Number(slot)};
