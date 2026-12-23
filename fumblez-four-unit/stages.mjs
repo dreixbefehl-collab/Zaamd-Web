@@ -27,7 +27,7 @@ export function stageEnemy(stage,randomTeam,rng=Math.random){
 export function stageReward(stage){const {phase}=stageInfo(stage);return phase===7?10:phase===8?15:5;}
 
 // Owner trial display only. Actual entitlement must be stored by authenticated server account.
-export const GUIDE_PREVIEW_COMPLETION_KEY='zaamd-web.four-unit.candidate.guide-first-win.v1';
+export const GUIDE_PREVIEW_COMPLETION_KEY='zaamd-web.four-unit.candidate.guide-first-win.v2';
 export function claimGuidePreviewCompletion(storage,winner){
  if(!['white','black',null].includes(winner)||!storage)return 0;
  try{if(storage.getItem(GUIDE_PREVIEW_COMPLETION_KEY)==='1')return 0;storage.setItem(GUIDE_PREVIEW_COMPLETION_KEY,'1');return 15;}catch{return 0;}
