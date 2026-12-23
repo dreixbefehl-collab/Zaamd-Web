@@ -15,3 +15,11 @@ test('all stages use exactly three players and preserve specified main-pilot deb
 test('guide uses the exact two starter opponents and their first-stage deck construction',()=>{
  const entries=guideCpuEntries(player,cards,rng);assert.deepEqual(entries.slice(1).map(p=>[p.machine,p.pilot]),[['士','ray'],['士','jake']]);assert.ok(entries.slice(1).every(p=>p.deck.every(id=>(debut[id]??1)<=1)));
 });
+
+import {threePlayerVictoryChips} from './three-player-stages.mjs';
+test('preserve agreed rewards through two complete stage cycles',()=>{
+ const expected=[5,5,5,5,5,5,10,10,15,15,15,5,5,5,5,5,5,5,5,5];
+ for(let i=1;i<=40;i++)assert.equal(threePlayerVictoryChips('cpu',i),expected[(i-1)%20]);
+ assert.equal(threePlayerVictoryChips('pvp'),20);
+ for(const i of [0,-1,1.5,null,NaN])assert.throws(()=>threePlayerVictoryChips('cpu',i));
+});

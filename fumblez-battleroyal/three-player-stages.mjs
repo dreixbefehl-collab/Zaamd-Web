@@ -37,3 +37,10 @@ function stageCpuEntry(cards,pilot,stage,rng,id){
 export function guideCpuEntries(player,cards,rng=Math.random){
  return [{...player,cpu:false},...['ray','jake'].map((pilot,i)=>stageCpuEntry(cards,pilot,1,rng,'cpu'+(i+1)))];
 }
+// New three-player candidate, separate from the legacy public reward schedule.
+export function threePlayerVictoryChips(mode,stage=null){
+ if(mode==='pvp')return 20;
+ if(mode!=='cpu'||!Number.isSafeInteger(stage)||stage<1)throw Error('invalid_reward_config');
+ const phase=(stage-1)%20+1;
+ return phase===7||phase===8?10:phase>=9&&phase<=11?15:5;
+}
