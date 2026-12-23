@@ -11,16 +11,27 @@ const staged=process.env.BR_WORKER_STAGED||'/tmp/br-worker-staged';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 config.assets={directory:staged,binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
-config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',FOUR_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
+config.vars={...config.vars,FUMBLEZ_GUIDE_REWARDS_ENABLED:'1',BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',FOUR_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
 import {readSession,PLAYER_KEY} from './player-integration.mjs';
 import {sessionPlayer} from './player-account.mjs';
+import {GUEST_KEY,guestActor,joinGuest} from './rear-line-guests.mjs';
+import {guestGuideKey} from './fumblez-four-unit/guest-guide-reward.mjs';
+import {fourStageBattle} from './fumblez-four-unit/guide-reward.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends BaseRoom {
  async fetch(request){
+  if(new URL(request.url).pathname==='/__guide-guest-test'){const joined=await joinGuest(this.ctx.storage,null);return Response.json(joined);}
+  if(new URL(request.url).pathname==='/__guide-end-fixture'){
+   const {token,game,stage}=await request.json();return this.ctx.storage.transaction(async tx=>{
+    const actor=await guestActor(await tx.get(GUEST_KEY),token,Date.now());if(!actor)throw Error('missing fixture guest');
+    if(game==='four'){const key=guestGuideKey(actor.id),r=await tx.get(key);if(!r)throw Error('missing four guide');if(stage===1){r.readyAt=Date.now()-1;}else{const c=r.continuation;if(!c||c.match.receipt)throw Error('missing stage');let seed=0,result;for(;seed<100;seed++){result=fourStageBattle(r.team,c.stage,seed);if(result.winner==='white')break;}if(seed===100)throw Error('missing natural victory');Object.assign(c.match,{seed,winner:result.winner,readyAt:Date.now()-1});}await tx.put(key,r);return Response.json({winner:stage===1?r.winner:r.continuation.match.winner});}
+    const key='br:guide:v1:guest:'+actor.id,r=await tx.get(key);if(!r)throw Error('missing BR guide');const c=stage===1?r:r.continuation;if(!c||c.receipt)throw Error('missing BR stage');c.game.window=null;c.game.battle.winner=stage===1?'guide-cpu-0':actor.id;await tx.put(key,r);return Response.json({winner:c.game.battle.winner});
+   });
+  }
   if(new URL(request.url).pathname==='/__br-prediction-test'){
    const input=await request.json(),session=readSession(request),now=Date.now();
    return this.ctx.blockConcurrencyWhile(async()=>this.ctx.storage.transaction(async tx=>{
@@ -64,6 +75,8 @@ export class FriendRoom extends BaseRoom {
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
+ if(path==='/__guide-guest-test'||path==='/__guide-end-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:await request.text()});
+ if(path==='/__guide-disabled')return worker.fetch(new Request(new URL('/fumblez-guide-api',request.url),request),{...env,FUMBLEZ_GUIDE_REWARDS_ENABLED:'0'});
  if(path==='/__br-prediction-test')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-prediction-test',{method:'POST',headers:{'Content-Type':'application/json',Cookie:request.headers.get('Cookie')??''},body:await request.text()});
  if(path==='/__br-cpu-loss-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-cpu-loss-fixture',{method:'POST',headers:{Cookie:request.headers.get('Cookie')??''}});
  if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
@@ -233,6 +246,39 @@ try{
  console.log('BattleRoyal cutover: settlement readiness only; no audit or refund route.');
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, two-player waiting, third-player matching and CPU suspension passed.');
  }
+ // Isolated actual Worker/SQLite registration transfer. Only terminal timing
+ // and outcome fixtures bypass animation; HTTP auth, ack, settlement and registration are real.
+ const {token}= (await good(post('/__guide-guest-test',{}))).body;
+ const guest='__Host-zaamd-rear-guest='+token;
+ const guide=(game,input,cookie=guest)=>post('/fumblez-guide-api',{game,input},cookie);
+ assert.equal((await post('/__guide-disabled',{game:'four',input:{mode:'read'}},guest)).status,404);
+ assert.equal((await guide('four',{mode:'read'},'')).status,401);
+ assert.equal((await post('/fumblez-guide-api',{game:'four',input:{mode:'read'}},guest,'https://example.invalid')).status,403);
+ const team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
+ const fourToken=(await good(guide('four',{mode:'start',team}))).body.token;
+ const fixture=(game,stage)=>good(post('/__guide-end-fixture',{token,game,stage}));
+ await fixture('four',1);
+ assert.equal((await guide('four',{mode:'finish',token:fourToken})).status,409);
+ let page=0,total=1;while(page<total){const r=(await good(guide('four',{mode:'farewell',token:fourToken,page}))).body;total=r.total;page=r.next;assert.ok(page<=10);}
+ assert.equal((await good(guide('four',{mode:'finish',token:fourToken}))).body.pending,15);
+ const fourStage=(await good(guide('four',{mode:'streak-start'}))).body.run;
+ await fixture('four',2);
+ for(let i=0;i<2;i++)assert.equal((await good(guide('four',{mode:'streak-finish',id:fourStage.match.id}))).body.run.match.receipt.pending,5);
+ const brToken=(await good(guide('br',{mode:'start',machine:'士',pilot:'ray'}))).body.matchId;
+ await fixture('br',1);page=0;total=1;
+ while(page<total){const r=(await good(guide('br',{mode:'farewell',matchId:brToken,page}))).body;page=r.next;total=r.total;assert.ok(page<=10);}
+ assert.equal((await good(guide('br',{mode:'finish',matchId:brToken}))).body.pending,15);
+ await good(guide('br',{mode:'stage-start',matchId:brToken}));await fixture('br',2);
+ for(let i=0;i<2;i++)assert.equal((await good(guide('br',{mode:'stage-read'}))).body.receipt.pending,5);
+ const input={name:'GuideTransfer',password:'isolated guide 123',agreed:true,guestGuideToken:fourToken,guestBrGuideToken:brToken};
+ const registered=await good(post('/account-api/register',input,guest));
+ assert.equal(registered.body.guestGuideReward.awarded,20);assert.equal(registered.body.guestBrGuideReward.awarded,20);
+ const account=registered.cookie.split(';')[0];assert.ok(registered.body.player.chips>=40);
+ assert.equal((await good(guide('four',{mode:'streak-ranking'},account))).body.own.streak,1);
+ assert.equal((await post('/account-api/register',{...input,name:'GuideDuplicate'},guest)).status,409);
+ assert.equal((await guide('four',{mode:'streak-read'})).status,409);
+ assert.equal((await guide('br',{mode:'stage-read'})).status,409);
+ console.log('Guide registration: authenticated guest, both completion and stage receipts, cumulative reward, ranking, duplicate rejection and feature gate passed in local Worker.');
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
  for(const p of [cfg,community,harness])await rm(p,{force:true});await rm(dir,{recursive:true,force:true,maxRetries:3});
