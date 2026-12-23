@@ -324,3 +324,14 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 .four-rank-row span:nth-child(3){overflow-wrap:anywhere;min-width:0}
 .four-rank-row strong{white-space:nowrap;color:#f4db9f}
 #four-ranking>button{display:block;margin:6px 0 0 auto;min-height:40px}
+
+/* Compact portrait card selection, aligned with BattleRoyal. */
+#picker > .four-dialog-marks{display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:6px}
+#picker > .four-dialog-marks small{margin-right:auto;white-space:nowrap}
+#picker > .four-dialog-marks button{flex:0 0 auto;min-width:44px;min-height:36px;padding:5px 10px}
+#picker .catalog-card.br-picker-card img{width:76%;max-width:200px;height:auto;max-height:23dvh;aspect-ratio:720/1019;object-fit:contain}
+#picker #choices.br-picker-grid{align-items:stretch}
+#picker .catalog-card.br-picker-card{align-self:stretch}
+#picker .picker-detail-img{width:auto;max-width:100%;height:clamp(140px,34dvh,280px);max-height:none;object-fit:contain}
+#picker .picker-scroll h3{margin:4px 0 8px;font-size:16px}
+#picker .picker-scroll p{margin:8px 0;white-space:pre-line;text-align:left;font-size:14px;line-height:1.5}
