@@ -2,6 +2,7 @@
 // Text follows the isolated candidate engine, not historical expansion rules.
 import {machineCatalog,pilotCatalog,knightForms} from './card-catalog.mjs';
 import {normalWinner} from '../fumblez-battleroyal/dice.mjs';
+import {PIPS} from '../fumblez/playback.mjs';
 export const sections=[
  ['編成と勝利条件','機体4機とパイロット4枚を組み合わせ、上下4段に配置します。戦闘は全自動。相手の4機をすべて撃破すれば勝利です。'],
  ['パイロット能力の共有','自分のパイロットと、上下に隣接する生存機体のパイロット能力を使えます。中央は最大3人分、端は最大2人分。撃破された機体の能力は共有できなくなります。'],
@@ -73,7 +74,8 @@ export function guideLesson(frame,seen,state){
 export function mountReference(host,art){
  const n=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e;};
  const section=(title,body)=>{const s=n('section');s.append(n('h2',title),n('p',body));return s;};
- const figure=(s,items,result)=>{const row=n('div');row.className='rule-figure';for(const item of items){if(Array.isArray(item))row.append(art(...item));else row.append(n('span',item));}const caption=n('strong',result);caption.className='rule-result';row.append(caption);s.append(row);};
+ const drawText=(host,value)=>{for(const token of String(value).split(/([⚀⚁⚂⚃⚄⚅])/u)){if(!token)continue;const face='⚀⚁⚂⚃⚄⚅'.indexOf(token)+1;if(!face){host.append(document.createTextNode(token));continue;}const die=n('span');die.className='rule-dice-face';die.dataset.face=String(face);die.setAttribute('aria-label',String(face));for(const [x,y] of PIPS[face]){const pip=n('i');pip.style.left=x+'%';pip.style.top=y+'%';die.append(pip);}host.append(die);}};
+ const figure=(s,items,result)=>{const row=n('div');row.className='rule-figure';for(const item of items){if(Array.isArray(item))row.append(art(...item));else{const label=n('span');drawText(label,item);row.append(label);}}const caption=n('strong',result);caption.className='rule-result';row.append(caption);s.append(row);};
  const rules=n('div');for(const [title,body] of sections){const s=section(title,body);
  if(title==='編成と勝利条件'){figure(s,[['machine','knight'],['pilot','bull'],'×4組'],'機体＋パイロットを4組編成');}
  if(title==='パイロット能力の共有'){figure(s,[['pilot','bull'],'＋',['pilot','gil'],'＋',['pilot','oath']],'中央の機体は上下の味方を含む3人分の能力を使える');}
@@ -87,7 +89,7 @@ export function mountReference(host,art){
  if(title==='共通SHOP'){figure(s,[['pilot','bull-master'],'→ Formation / BattleRoyal'],'購入したパイロットは両モードで使用可能');}
  if(title==='連勝モード'){figure(s,['1〜7面 →','8面 →','9〜20面 →','1面相当'],'20面周期');}
 
- if(title==='どちらが攻撃するか'){for(const [a,b] of [[[2],[2,3,4]],[[2,3],[4]],[[2,3,4],[2,3]],[[2,2],[3,4]]]){const row=n('p',a.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  対  '+b.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  ／ '+(normalWinner(a,b)==='a'?'左が勝利':'右が勝利'));row.className='rule-dice';s.append(row);}}
+ if(title==='どちらが攻撃するか'){for(const [a,b] of [[[2],[2,3,4]],[[2,3],[4]],[[2,3,4],[2,3]],[[2,2],[3,4]]]){const row=n('p');drawText(row,a.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  対  '+b.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' ')+'  ／ '+(normalWinner(a,b)==='a'?'左が勝利':'右が勝利'));row.className='rule-dice';s.append(row);}}
  rules.append(s);}
  const catalog=n('div');catalog.append(n('h2','機体カード'));for(const [id,c] of Object.entries(machineCatalog)){for(const [i,f] of (id==='knight'?knightForms:[c]).entries()){const s=n('section');s.append(art('machine',id,i+1),n('h3',id==='knight'?c.name+'・'+f.name:c.name),n('p','HP '+c.hp+' ／ SP '+c.sp+' ／ DF '+c.df),n('p','攻撃値（1・2・3個） '+f.attack.join(' ／ ')));catalog.append(s);}}
  catalog.append(n('h2','パイロットカード'));for(const [id,c] of Object.entries(pilotCatalog)){const s=n('section');s.append(art('pilot',id),n('h3',c.name+(c.grade==='normal'?'':' ／ '+c.grade)),n('p',pilotText[id]));catalog.append(s);}
