@@ -66,6 +66,10 @@ const flushGolden=()=>{goldenNotice.flush();legacyGolden.flush();};
 window.addEventListener('zaamd-golden-notice-closed',()=>{goldenNotice.close();flushGolden();});
 document.addEventListener('visibilitychange',flushGolden);
 const cpu=createRemoteBattle({endpoint,onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
+let inmaActive=false,inmaState=null;
+const inmaButton=ownerPreview?node('button','INMA戦を試遊する'):null;
+if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;$('start').closest('.mode-entry').after(inmaButton);}
+const inmaClient=ownerPreview?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:'inma-test'})});},onState:s=>{inmaState=s;},onError:error}):null;
 const pvp=createRemoteBattle({endpoint,onState:s=>{pvpState=s;},onReceipt:acceptGolden,onError:error});
 const deckEditor=mountDeckEditor({cards,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{if(ownerPreview){try{if(!setupAccount||!setupStorage)return false;setupStorage.setItem(previewDeckKey(),JSON.stringify(ids));return true;}catch{return false;}}const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
@@ -104,8 +108,8 @@ async function readWatchReceipt(){
 const spectator=createRemoteBattle({endpoint,onState:s=>{spectatorState=s;},onError:error});
 const initialBroadcast=ownerPreview?null:new URL(location.href).searchParams.get('broadcast');
 let broadcastId=initialBroadcast&&/^[a-zA-Z0-9_-]{1,100}$/.test(initialBroadcast)?initialBroadcast:null;
-const client=()=>activeMode==='spectate'?spectator:activeMode==='pvp'?pvp:cpu;
-const current=()=>activeMode==='spectate'?spectatorState:activeMode==='pvp'?pvpState:cpuState;
+const client=()=>activeMode==='spectate'?spectator:activeMode==='pvp'?pvp:inmaActive?inmaClient:cpu;
+const current=()=>activeMode==='spectate'?spectatorState:activeMode==='pvp'?pvpState:inmaActive?inmaState:cpuState;
 async function watchRequest(mode){
  lastWatchPoll=clock();
  const r=await spectator.request('spectate',{mode,id:broadcastId});
@@ -171,12 +175,13 @@ function render(){
  if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
  if(retryAt>clock())$('clock').textContent='通信確認';
 
- if(ownerPreview&&Number.isSafeInteger(s.stage))$('run').textContent=s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';
+ if(ownerPreview&&Number.isSafeInteger(s.stage))$('run').textContent=inmaActive?'INMA戦 ｜ 試遊':s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';
  if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won?(ownerPreview&&s.last.previewChips?' ／ 試遊報酬 '+s.last.previewChips+' CHIP':!ownerPreview?' ＋'+s.last.chips+' CHIP':''):'');
+ if(inmaActive&&!s.match.window&&s.match.winner){const next=$('choices').querySelector('button');if(next)next.textContent='メニューへ戻る';}
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP':'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
-function cpuDefeated(){const m=cpuState?.match;return activeMode==='cpu'&&!!m?.winner&&!m.window&&m.winner!==cpuState.self;}
-function syncPause(){const lost=cpuDefeated(),button=$('pause');button.disabled=pauseRequested;button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost?'終了':'中断・保存'):'メニューへ';}
+function cpuDefeated(){if(inmaActive)return false;const m=cpuState?.match;return activeMode==='cpu'&&!!m?.winner&&!m.window&&m.winner!==cpuState.self;}
+function syncPause(){const lost=cpuDefeated(),button=$('pause');button.disabled=pauseRequested;if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost?'終了':'中断・保存'):'メニューへ';}
 function syncMenu(){
  if(menu&&cpuState?.draft){applySetup(cpuState.draft);updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match;
@@ -189,7 +194,7 @@ function syncMenu(){
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
  for(const id of ['start','join','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
- $('start').disabled||=!deckReady&&!inCpu;$('join').disabled||=ownerPreview||!deckReady&&!inCpu;if(ownerPreview)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';deckEditor.refresh();
+ $('start').disabled||=!deckReady&&!inCpu;$('join').disabled||=ownerPreview||!deckReady&&!inCpu;if(ownerPreview)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
@@ -224,8 +229,10 @@ function enqueueChoice(windowId,field,value){
  if(queuedChoice?.some(q=>q.key===key))return;
  (queuedChoice??=[]).push({key,mode:activeMode,windowId,field,value});
 }
+async function exitInma(){const r=await inmaClient.request('cpu',{mode:'end'});if(r.ok){inmaActive=false;queuedChoice=null;activeMode=null;showMenu();}return r;}
 async function nextMatch(){
  if(working)return;
+ if(inmaActive){await perform(exitInma);return;}
  if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
  else await perform(async()=>{const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
@@ -244,11 +251,13 @@ function enterCpu(withMatching){
   showBattle('cpu');return r;
  });}catch(e){$('setupError').textContent=e.message;}
 }
+if(inmaButton)inmaButton.onclick=()=>{try{const d=draft();void perform(async()=>{const r=await inmaClient.start(d);if(r.ok){inmaActive=true;queuedChoice=null;wantsMatching=false;showBattle('cpu');}return r;});}catch(e){$('setupError').textContent=e.message;}};
 $('start').onclick=()=>enterCpu(false);
 $('join').onclick=()=>enterCpu(true);
 $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{mode:'leave'});if(r.ok)wantsMatching=false;return r;});
 function drainPause(){
  if(!pauseRequested||working)return;
+ if(inmaActive){void perform(async()=>{try{return await exitInma();}finally{pauseRequested=false;}});return;}
  if(['spectate','prediction-intro'].includes(activeMode)&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
  if(activeMode==='pvp'&&!menu&&pvpState?.goldenTracking&&!pvpState.finished){void perform(async()=>{try{const r=await pvp.request('pvp',{mode:'depart',matchId:pvpState.id});if(r.ok){queuedChoice=null;showMenu();}return r;}finally{pauseRequested=false;}});return;}
  if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
