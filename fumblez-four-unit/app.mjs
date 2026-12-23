@@ -60,7 +60,7 @@ function syncRecord(){const s=streak.state();record.textContent='自己最高 '+
 syncRecord();
 function save(){try{localStorage.setItem(key,JSON.stringify(team));}catch{}}
 function art(kind,id,form=1){const img=node('img');img.src=assetBase+cardAssetPath(index,kind,id,form);img.alt=(kind==='machine'?machineCatalog:pilotCatalog)[id].name;return img;}
-const nav=node('div');nav.className='controls';$('editor').querySelector('h2').after(nav);
+const nav=node('div');nav.className='controls';$('editor').querySelector(':scope > h2').after(nav);
 const refDialog=node('dialog'),refBody=node('div'),refClose=node('button','閉じる');
 refDialog.id='reference';refBody.id='reference-content';refClose.onclick=()=>refDialog.close();refDialog.append(refClose,refBody);document.querySelector('main').append(refDialog);
 function addMarkControls(host){const group=$('marks').cloneNode(true);group.removeAttribute('id');group.className='controls four-dialog-marks';host.prepend(group);}
