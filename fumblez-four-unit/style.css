@@ -207,3 +207,13 @@ header small{display:block;margin-right:100px}
 
 /* The HOME control owns a bottom strip; editor contents scroll above it. */
 body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;padding-bottom:6px!important}
+
+/* Explicit intrinsic rows and non-shrinking card media: prevent overlap in Android Chrome's short visual viewport. */
+#picker #choices{display:grid;grid-auto-rows:max-content;align-items:start;align-content:start;min-width:0;padding:0 1px 8px;overflow-x:hidden}
+#picker .catalog-card{display:block;position:relative;height:auto;min-height:0;max-height:none;align-self:start;width:100%;overflow:hidden;padding:6px;text-align:center;line-height:1.35}
+#picker .catalog-card img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:720/1019;object-fit:contain;margin:0 auto 5px}
+#picker .catalog-card strong,#picker .catalog-card small{display:block;white-space:normal;overflow-wrap:anywhere}
+#picker .catalog-card:disabled{opacity:1;color:#aaa;background:#161a20}
+#picker .catalog-card:disabled img{opacity:.48}
+#picker> .controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+#picker> .controls button{min-width:66px;flex:none;white-space:nowrap}
