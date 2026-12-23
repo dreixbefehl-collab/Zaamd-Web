@@ -63,7 +63,9 @@ export function appendMissileFx(fx,style,{x,y,tx,ty,width,height,elapsed=0}){
  for(let i=0;i<MISSILE_COUNT;i++){
   const delay=i*MISSILE_INTERVAL,points=missileFlight(style,x,y,tx,ty,i,width,height),last=points.at(-1);
   const shell=doc.createElement('span');shell.className='br-missile';shell.dataset.missile=String(i+1);
-  Object.assign(shell.style,{position:'absolute',left:'0',top:'0',width:heavy?'23px':'17px',height:heavy?'8px':'5px',borderRadius:'2px 70% 70% 2px',background:'linear-gradient(0deg,#657080,#fff 60%,#b8c1cb)',boxShadow:'-7px 0 5px 1px #ffbc56, -13px 0 7px #ed703e88',pointerEvents:'none',opacity:'0',transformOrigin:'center'});
+  Object.assign(shell.style,{position:'absolute',left:'0',top:'0',width:heavy?'29px':'24px',height:heavy?'12px':'10px',pointerEvents:'none',opacity:'0',transformOrigin:'center'});
+  const body=doc.createElement('span');Object.assign(body.style,{position:'absolute',inset:'0',background:'linear-gradient(180deg,#48515d 0%,#a5b6c7 23%,#eef4fa 38%,#788695 58%,#2b3543 100%)',clipPath:'polygon(0 5%,23% 5%,42% 31%,76% 31%,100% 50%,76% 69%,42% 69%,23% 95%,0 95%,13% 69%,0 69%,0 31%,13% 31%)'});shell.append(body);
+  const exhaust=doc.createElement('span');Object.assign(exhaust.style,{position:'absolute',right:'94%',top:'31%',width:heavy?'28px':'20px',height:'38%',background:'linear-gradient(90deg,transparent,#eb652d 38%,#ffb44d 70%,#fffad6)',clipPath:'polygon(0 50%,100% 0,100% 100%)',filter:'drop-shadow(0 0 3px #ff913e)'});shell.append(exhaust);
   const keyframes=points.map(([px,py],j)=>{const prev=points[Math.max(0,j-1)],next=points[Math.min(points.length-1,j+1)],angle=Math.atan2(next[1]-prev[1],next[0]-prev[0])*180/Math.PI;return {transform:'translate('+px+'px,'+py+'px) translate(-50%,-50%) rotate('+angle+'deg)',offset:heavy&&points.length===5?[0,.32,.54,.73,1][j]:j/(points.length-1),opacity:1};});
   fx.append(shell);const anim=shell.animate(keyframes,{duration:MISSILE_FLIGHT,delay,fill:'none',easing:heavy?'cubic-bezier(.45,.04,.65,.95)':'linear'});anim.currentTime=Math.max(0,elapsed);
   const burst=doc.createElement('span');burst.className='br-missile-burst';Object.assign(burst.style,{position:'absolute',left:last[0]+'px',top:last[1]+'px',width:heavy?'32px':'23px',height:heavy?'32px':'23px',borderRadius:'50%',background:'radial-gradient(circle,#fff 0%,#ffe5a0 24%,#ff893b 44%,transparent 72%)',pointerEvents:'none',opacity:'0'});fx.append(burst);
@@ -100,14 +102,13 @@ export function appendKnightFx(fx,style,machine,target,{x,y,tx,ty,elapsed=0}){
  const shake=(el,delay,amount,duration)=>show(el,delay,duration,[{transform:'translateX(0)'},{transform:'translateX('+amount+'px)'},{transform:'translateX('+(-amount)+'px)'},{transform:'translateX('+amount*.5+'px)'},{transform:'translateX(0)'}]);
  const marks=make('br-knight-marks',{left:(tx-w/2)+'px',top:(ty-h/2)+'px',width:w+'px',height:h+'px',overflow:'hidden',borderRadius:'3px'});
  if(style==='knight-gatling'){
-  const angle=Math.atan2(ty-y,tx-x)*180/Math.PI;
-  show(machine,0,540,Array.from({length:25},(_,i)=>({transform:'translate('+((i===0||i===24)?0:i%2?1.6:-1.6)+'px,'+((i===0||i===24)?0:i%2?-1:1)+'px)'})));
-  const offsets=[[-.22,-.22],[.12,.07],[-.04,.25],[.25,-.14],[-.25,.13],[.03,-.09],[.18,.26],[-.11,-.32],[.26,.05],[-.14,.04],[.05,.34],[.12,-.29]];
+    show(machine,0,540,Array.from({length:25},(_,i)=>({transform:'translate('+((i===0||i===24)?0:i%2?1.6:-1.6)+'px,'+((i===0||i===24)?0:i%2?-1:1)+'px)'})));
+  const offsets=[[-.07,-.05],[.04,.02],[-.02,.08],[.09,-.04],[-.09,.04],[.01,-.03],[.06,.07],[-.04,-.09],[.08,.01],[-.06,.02],[.02,.10],[.04,-.08]];
   for(let i=0;i<KNIGHT_GATLING_COUNT;i++){
-   const delay=i*KNIGHT_GATLING_INTERVAL,[ox,oy]=offsets[i],px=tx+ox*w,py=ty+oy*h;
-   const shot=make('br-knight-lightshot',{left:'0',top:'0',width:'23px',height:'3px',borderRadius:'50%',background:'#efffff',boxShadow:'0 0 7px 2px #65dfff',opacity:'0'});
+   const delay=i*KNIGHT_GATLING_INTERVAL,[ox,oy]=offsets[i],px=tx+ox*w,py=ty+oy*h,angle=Math.atan2(py-y,px-x)*180/Math.PI;
+   const shot=make('br-knight-lightshot',{left:'0',top:'0',width:'28px',height:'3px',borderRadius:'1px',background:'linear-gradient(90deg,transparent,#65dfff 26%,#fff 72%)',boxShadow:'0 0 5px #65dfff',opacity:'0'});
    show(shot,delay,KNIGHT_GATLING_FLIGHT,[{transform:'translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+angle+'deg)',opacity:1},{transform:'translate('+px+'px,'+py+'px) translate(-50%,-50%) rotate('+angle+'deg)',opacity:1}]);
-   const d=Math.max(3,Math.min(7,size*.11));
+   const d=Math.max(2,Math.min(4,size*.065));
    const hole=make('br-knight-hole',{left:(50+ox*100)+'%',top:(50+oy*100)+'%',width:d+'px',height:d+'px',transform:'translate(-50%,-50%)',borderRadius:'50%',background:'radial-gradient(circle,#05060a 0 45%,#30333a 53%,#c3a27b 68%,transparent 78%)',boxShadow:'0 0 1px #000',opacity:'0'},marks);
    show(hole,delay+KNIGHT_GATLING_FLIGHT,90,[{opacity:0},{opacity:1}], 'forwards');
    const spark=make('br-knight-spark',{left:px+'px',top:py+'px',width:'14px',height:'14px',background:'radial-gradient(circle,#fff 0%,#a1f1ff 28%,transparent 68%)',opacity:'0'});
@@ -117,11 +118,12 @@ export function appendKnightFx(fx,style,machine,target,{x,y,tx,ty,elapsed=0}){
   const length=Math.hypot(w*.82,h*.82),angle=Math.atan2(h,w)*180/Math.PI;
   for(let i=0;i<2;i++){
    const delay=i?300:70,contact=i?410:180,theta=i?angle:180-angle;
-   const scar=make('br-knight-scar',{left:'50%',top:'50%',width:length+'px',height:Math.max(3,size*.075)+'px',transform:'translate(-50%,-50%) rotate('+theta+'deg)',borderRadius:'50%',background:'linear-gradient(180deg,#15151a,#05070b 50%,#a9a0a0 80%,transparent)',boxShadow:'0 1px 2px #000',opacity:'0'},marks);
+   const scar=make('br-knight-scar',{left:'50%',top:'50%',width:length+'px',height:Math.max(3,size*.075)+'px',transform:'translate(-50%,-50%) rotate('+theta+'deg)',clipPath:'polygon(0 51%,14% 21%,38% 35%,57% 10%,80% 30%,100% 48%,82% 64%,52% 91%,31% 65%,12% 80%)',background:'linear-gradient(180deg,#a9a0a0,#15151a 24%,#05070b 55%,#483a32 80%,transparent)',opacity:'0'},marks);
    show(scar,contact,70,[{opacity:0},{opacity:1}], 'forwards');
    const rad=theta*Math.PI/180,L=length*1.15;
-   const streak=make('br-knight-cut',{left:(tx-Math.cos(rad)*L/2)+'px',top:(ty-Math.sin(rad)*L/2)+'px',width:L+'px',height:Math.max(5,size*.12)+'px',borderRadius:'50%',background:'linear-gradient(180deg,transparent,#b7c8da,#fff,#f2f6ff,transparent)',boxShadow:'0 0 10px 2px #dcecff',opacity:'0',transformOrigin:'0 50%'});
-   show(streak,delay,150,[{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(.05)',opacity:.4},{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(1)',opacity:1,offset:.7},{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(1.05)',opacity:0}]);
+   const streak=make('br-knight-cut',{left:(tx-Math.cos(rad)*L/2)+'px',top:(ty-Math.sin(rad)*L/2)+'px',width:L+'px',height:Math.max(5,size*.12)+'px',clipPath:'polygon(0 65%,30% 27%,78% 9%,100% 50%,78% 58%,25% 79%)',background:'linear-gradient(180deg,#8bb2e0,#fff 45%,#d4edff 60%,transparent)',filter:'drop-shadow(0 0 5px #dcecff)',opacity:'0',transformOrigin:'0 50%'});
+   show(streak,contact-55,110,[{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(.10)',opacity:.6},{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(1)',opacity:1,offset:.5},{transform:'translateY(-50%) rotate('+theta+'deg) scaleX(1.04)',opacity:0}]);
+   const flash=make('br-knight-slash-flash',{left:(tx-w/2)+'px',top:(ty-h/2)+'px',width:w+'px',height:h+'px',background:'white',opacity:'0'});show(flash,contact,70,[{opacity:i?.48:.30},{opacity:0}]);
    shake(target,contact,i?5:2,i?230:100);shake(marks,contact,i?5:2,i?230:100);
   }
  }
