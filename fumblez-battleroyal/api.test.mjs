@@ -118,55 +118,60 @@ test('expired matchmaking leases cannot create ghost opponents or suspend CPU',a
 });
 
 test('finished PvP result survives first acknowledgement and cleans up after last without repeating reward',async()=>{
- const {call,data,tx}=fixture();
+ const {call,data,tx}=fixture();data.get('players').push({id:'c',name:'Carol',chips:0});
  await call('a','pvp',{mode:'join',draft},0);
  await call('b','pvp',{mode:'join',draft},100);
+ await call('c','pvp',{mode:'join',draft},10100);
  const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,key=matchKey(mid);
  assert.equal((await call('a','pvp',{mode:'ack',matchId:mid},10101)).status,409);
  assert.equal(data.has(key),true);
  const m=await tx.get(key);m.state.battle.winner='a';m.state.window=null;await tx.put(key,m);
  assert.equal((await call('a','pvp',{mode:'ack',matchId:mid},10102)).status,200);
- assert.equal(data.has(key),true);assert.equal(data.get('players')[0].chips,110);
+ assert.equal(data.has(key),true);assert.equal(data.get('players')[0].chips,115);
  assert.equal((await call('a','pvp',{mode:'ack',matchId:mid},10103)).status,409);
  // A has already entered another lobby, while B is still reading the result.
  assert.equal((await call('a','pvp',{mode:'join',draft},10104)).body.kind,'waiting');
- const b=await call('b','pvp',{mode:'read'},10105);assert.equal(b.body.match.winner,'a');assert.equal(b.body.reward.chips,10);
+ const b=await call('b','pvp',{mode:'read'},10105);assert.equal(b.body.match.winner,'a');assert.equal(b.body.reward.chips,15);
  assert.equal((await call('b','pvp',{mode:'ack',matchId:mid},10106)).status,200);
- assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);
+ assert.equal(data.has(key),true); // C still has an unacknowledged result.
+ assert.equal((await call('c','pvp',{mode:'ack',matchId:mid},10106)).status,200);
+ assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);assert.equal(data.has('br:v1:member:c'),false);
  assert.equal((await call('a','pvp',{mode:'read'},10107)).body.kind,'waiting');
  assert.equal((await call('b','pvp',{mode:'ack',matchId:mid},10108)).status,409);
- assert.equal(data.get('players')[0].chips,110);assert.equal(data.get('players')[1].chips,0);
+ assert.equal(data.get('players')[0].chips,115);assert.equal(data.get('players')[1].chips,0);
 });
 
 test('expired settled PvP result releases stale membership and restores frozen CPU without a second reward',async()=>{
- const {call,data,tx}=fixture();
+ const {call,data,tx}=fixture();data.get('players').push({id:'c',name:'Carol',chips:0});
  await call('a','cpu',{mode:'start',draft},0);
  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
  // Advance the CPU selection shortly before PvP launches, as the real UI does.
  // An already expired window would legitimately advance immediately on resume.
  const cpu=await call('a','cpu',{mode:'read'},10000);
  assert.ok(cpu.body.match.window.deadline>10100);
+ await call('c','pvp',{mode:'join',draft},10100);
  const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,key=matchKey(mid);
  const m=await tx.get(key);m.state.battle.winner='a';m.state.window=null;await tx.put(key,m);
  const finished=10101;
  await call('a','pvp',{mode:'read'},finished);
- assert.equal(data.get('players')[0].chips,110);
+ assert.equal(data.get('players')[0].chips,115);
  assert.equal((await call('b','pvp',{mode:'read'},finished+FINISHED_RETENTION_MS-1)).body.kind,'match');
  assert.equal(data.has(key),true);
  const idle=await call('a','pvp',{mode:'read'},finished+FINISHED_RETENTION_MS);
  assert.equal(idle.body.kind,'idle');assert.equal(data.has(key),false);
- assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);
+ assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);assert.equal(data.has('br:v1:member:c'),false);
  const resumed=await call('a','cpu',{mode:'read'},finished+FINISHED_RETENTION_MS+1);
  assert.equal(resumed.body.matchId,cpu.body.matchId);assert.equal(resumed.body.suspended,false);
  assert.deepEqual(resumed.body.match.players,cpu.body.match.players);
  assert.equal(resumed.body.match.window.id,cpu.body.match.window.id);
  assert.equal(resumed.body.match.window.deadline-(finished+FINISHED_RETENTION_MS+1),cpu.body.match.window.deadline-10100);
- assert.equal(data.get('players')[0].chips,110);
+ assert.equal(data.get('players')[0].chips,115);
  assert.equal((await call('b','pvp',{mode:'ack',matchId:mid},finished+FINISHED_RETENTION_MS+2)).status,409);
 });
 test('finished expiry does not remove newer membership of a former participant or expire active matches',async()=>{
- const {call,data,tx}=fixture();
+ const {call,data,tx}=fixture();data.get('players').push({id:'c',name:'Carol',chips:0});
  await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ await call('c','pvp',{mode:'join',draft},10100);
  const a=await call('a','pvp',{mode:'read'},10100),mid=a.body.id,key=matchKey(mid);
  const late=10100+FINISHED_RETENTION_MS+1;
  const active=await call('a','pvp',{mode:'read'},late);
@@ -177,8 +182,8 @@ test('finished expiry does not remove newer membership of a former participant o
  await tx.put('br:v1:member:a','newer');
  const result=await call('b','pvp',{mode:'read'},late+1+FINISHED_RETENTION_MS);
  assert.equal(result.body.kind,'idle');assert.equal(data.has(key),false);
- assert.equal(data.get('br:v1:member:a'),'newer');assert.equal(data.has('br:v1:member:b'),false);
- assert.equal(data.get('players')[0].chips,110);
+ assert.equal(data.get('br:v1:member:a'),'newer');assert.equal(data.has('br:v1:member:b'),false);assert.equal(data.has('br:v1:member:c'),false);
+ assert.equal(data.get('players')[0].chips,115);
 });
 
 test('PvP reconnect processes at most one expired window and grants full next selection or reveal duration',async()=>{
