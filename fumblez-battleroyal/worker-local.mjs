@@ -160,6 +160,18 @@ try{
  console.log('Owner-only isolated CPU preview: disabled flag, session, foreign origin, other account, read-only shop, independent CPU and unchanged live balance passed.');
  if(process.env.CHROME_BIN){const {checkOnlineBrowser}=await import('./online-browser.mjs');await checkOnlineBrowser({workerOrigin:base,cookie:a,ownerPreview:true});assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);assert.deepEqual((await good(req(a,'shop',{mode:'deck-read'}))).body.deck,starter);assert.equal((await good(req(a,'cpu',{mode:'read'}))).body.matchId,start.body.matchId);}
  if(isolatedPublic){
+  // The regular top page must present real preview entrances only to the pinned account.
+  for(const [cookie,allowed] of [['',false],[b,false],[third,false],[a,true]]){
+   const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});
+   assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);
+   const html=await response.text();
+   assert.equal(html.includes('id="ownerFumblezPreview"'),allowed);
+   assert.equal(html.includes('id="fourPreviewEntrance"'),allowed);
+   assert.equal(html.includes('id="royalPreviewEntrance"'),allowed);
+   assert.equal(html.includes(base+'/fumblez-preview/'),allowed);
+   assert.equal(html.includes(base+'/battleroyal-preview/'),allowed);
+   assert.ok(html.includes('id="battleRoyalEntrance"'));
+  }
   const root=await fetch(base+'/fumblez-preview',{redirect:'manual',headers:{Cookie:a}});assert.equal(root.status,302);
   for(const file of ['fumblez-four-unit/index.html','fumblez-four-unit/app.mjs','fumblez-battleroyal/asset-index.json']){
    const url=base+'/fumblez-preview/'+file;
