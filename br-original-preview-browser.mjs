@@ -78,7 +78,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
  const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  const musicBase='https://dreixbefehl-collab.github.io/Zaamd-Web/';
- await context.route(musicBase+'**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(!file.endsWith('.mp3')||file.includes('..'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(join(root,file))});}catch{return route.abort();}});
+ await context.route(musicBase+'**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(root,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(join(root,file))});}catch{return route.abort();}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  assert.equal(await page.locator('#defenseCount').isVisible(),true);assert.equal(await page.locator('#join').isVisible(),false);
@@ -110,7 +110,7 @@ try{
   const reward=page.locator('.br-victory-reward');
   if(won){assert.equal(await reward.textContent(),amount+' CHIP GET！');assert.equal(await reward.evaluate(e=>e.previousElementSibling.textContent),'VICTORY');assert.ok(await reward.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=17));assert.doesNotMatch(await page.locator('#status').textContent(),/試遊報酬/);}
   else assert.equal(await reward.count(),0);
-  await page.screenshot({path:out+'/victory-reward-'+amount+'.png'});
+  await page.screenshot({path:out+'/victory-reward-'+amount+'.png',animations:'disabled'});
   assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
  }
  // Inject only a terminal-state fixture into the disposable browser response, not into deployed assets.
