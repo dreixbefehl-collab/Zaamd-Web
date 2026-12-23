@@ -18,9 +18,9 @@ const attackStyles={
  '騎:3':['lunge','scatter','beam-blue-thin'],
  '官':['lunge','missile-arc','ram'],
  '博':['lunge','missile-flank','beam-green-heavy'],
- '将':['lunge','missile-straight','scatter'],
- '王':['lunge','ram','scatter'],
- '士':['lunge','ram','bullet'],
+ '将':['lunge','missile-spread','scatter'],
+ '王':['lunge','ram','king-double'],
+ '士':['lunge','missile-paired','bullet'],
  '帝':['slash','missile-heavy','beam-red-heavy'],
  '衛':['lunge','missile-vertical','beam-black-heavy'],
  '軍':['lunge','slash','bullet']
@@ -38,7 +38,7 @@ export function attackVisual(events,before){
  return {style,source:hit.id,target:hit.defender,count:faces.length,heavy:style.endsWith('-heavy')};
 }
 
-export function attackContactMs(visual){if(!visual)return 0;const style=visual.style;return style.startsWith('missile-')?MISSILE_FLIGHT+5*MISSILE_INTERVAL:visual.heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;}
+export function attackContactMs(visual){if(!visual)return 0;const style=visual.style;return style==='king-double'?KING_CONTACT_MS:style.startsWith('missile-')?MISSILE_FLIGHT+5*MISSILE_INTERVAL:visual.heavy?1000:style==='ram'?470:style==='lunge'?320:style==='slash'?380:style==='scatter'?360:style==='bullet'?230:350;}
 
 // Remaining HP ratio determines the persistent health colour.
 export function hpTone(hp,maxHp){const ratio=hp/Math.max(1,maxHp);return ratio<=.25?'critical':ratio<=.5?'low':ratio<1?'damaged':'full';}
@@ -48,6 +48,8 @@ export function missileFlight(style,x,y,tx,ty,i,width,height){
  const clamp=(v,max)=>Math.max(8,Math.min(max-8,v)),dx=tx-x,dy=ty-y,spread=(i-2.5)*3,side=i%2===0?-1:1;
  const P=(a,b)=>[clamp(a,width),clamp(b,height)];
  const start=[x,y],end=P(tx+spread,ty);
+ if(style==='missile-paired'){const offset=(i<3?-1:1)*Math.min(22,width*.07),lane=(i%3-1)*3;return [P(x+offset+lane,y),P(tx+(i<3?-1:1)*5+lane,ty)];}
+ if(style==='missile-spread'){const fan=[-14,-9,-3,3,9,14][i],rise=[-5,4,-2,5,-4,2][i];return [start,P(tx+fan,ty+rise)];}
  const top=Math.max(10,Math.min(y,ty)-Math.min(70,height*.19));
  if(style==='missile-vertical')return [start,P(x+spread,y-18),P(x+spread,top),P(tx+spread,top),end];
  if(style==='missile-flank')return [start,P(x+side*width*.2,y+dy*.12),P((x+tx)/2+side*width*.26,(y+ty)/2),P(tx+side*width*.13,ty+dy*.12),end];
@@ -66,5 +68,21 @@ export function appendMissileFx(fx,style,{x,y,tx,ty,width,height,elapsed=0}){
   fx.append(shell);const anim=shell.animate(keyframes,{duration:MISSILE_FLIGHT,delay,fill:'none',easing:heavy?'cubic-bezier(.45,.04,.65,.95)':'linear'});anim.currentTime=Math.max(0,elapsed);
   const burst=doc.createElement('span');burst.className='br-missile-burst';Object.assign(burst.style,{position:'absolute',left:last[0]+'px',top:last[1]+'px',width:heavy?'32px':'23px',height:heavy?'32px':'23px',borderRadius:'50%',background:'radial-gradient(circle,#fff 0%,#ffe5a0 24%,#ff893b 44%,transparent 72%)',pointerEvents:'none',opacity:'0'});fx.append(burst);
   const boom=burst.animate([{transform:'translate(-50%,-50%) scale(.35)',opacity:1},{transform:'translate(-50%,-50%) scale(1.3)',opacity:0}],{duration:200,delay:delay+MISSILE_FLIGHT,fill:'none'});boom.currentTime=Math.max(0,elapsed);
+ }
+}
+
+export const KING_CONTACT_MS=480,KING_DURATION_MS=850;
+export function appendKingFx(fx,machine,{x,y,tx,ty,elapsed=0}){
+ const doc=fx.ownerDocument,angle=Math.atan2(ty-y,tx-x)*180/Math.PI;
+ const glow=doc.createElement('span');glow.className='br-king-glow';
+ const w=machine.getBoundingClientRect().width,h=machine.getBoundingClientRect().height;
+ Object.assign(glow.style,{position:'absolute',left:x+'px',top:y+'px',width:w+'px',height:h+'px',borderRadius:'5px',background:'#fff8cb55',boxShadow:'0 0 14px 5px #fff1a8, inset 0 0 18px #fff',pointerEvents:'none',opacity:'0'});fx.append(glow);
+ const g=glow.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:0},{transform:'translate(-50%,-50%) scale(1.06)',opacity:1,offset:.28},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:310,fill:'none'});g.currentTime=elapsed;
+ for(let i=0;i<2;i++){
+  const delay=230+i*80,off=i?5:-5,px=tx+off,py=ty;
+  const shot=doc.createElement('span');shot.className='br-king-shot';Object.assign(shot.style,{position:'absolute',left:'0',top:'0',width:'27px',height:'6px',borderRadius:'50%',background:'linear-gradient(90deg,#eab449,#fff)',boxShadow:'-9px 0 8px #ffce59,0 0 5px #fff',opacity:'0'});fx.append(shot);
+  const k=shot.animate([{transform:'translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+angle+'deg)',opacity:1},{transform:'translate('+px+'px,'+py+'px) translate(-50%,-50%) rotate('+angle+'deg)',opacity:1}],{duration:170,delay,fill:'none'});k.currentTime=elapsed;
+  const burst=doc.createElement('span');burst.className='br-king-impact';Object.assign(burst.style,{position:'absolute',left:px+'px',top:py+'px',width:'40px',height:'40px',borderRadius:'50%',background:'radial-gradient(circle,#fff 0%,#fff1b5 20%,#ffb64a 38%,transparent 68%)',boxShadow:'inset 0 0 4px #ffdc80',opacity:'0'});fx.append(burst);
+  const b=burst.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:1},{transform:'translate(-50%,-50%) scale(1.25)',opacity:0}],{duration:270,delay:delay+170,fill:'none'});b.currentTime=elapsed;
  }
 }
