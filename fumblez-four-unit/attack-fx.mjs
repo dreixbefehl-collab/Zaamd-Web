@@ -12,7 +12,7 @@ export function attackPresentation(event,unit){
 // CSS animations already respect the board's paused state. Explicitly pause
 // the Web Animations API projectiles as well, without restarting finished shots.
 export function pauseAttackFx(ring,paused){
- for(const a of ring.getAnimations({subtree:true}).filter(a=>a.id==='br-knight-fx'||a.effect?.target?.matches?.('.br-missile,.br-missile-burst,.br-king-glow,.br-king-shot,.br-king-impact'))){
+ for(const a of ring.getAnimations({subtree:true}).filter(a=>a.id==='br-knight-fx'||a.effect?.target?.matches?.('.br-missile,.br-missile-exhaust,.br-missile-burst,.br-king-glow,.br-king-shot,.br-king-impact'))){
   if(paused&&a.playState==='running'){a.pause();a._fourPaused=true;}
   else if(!paused&&a._fourPaused){delete a._fourPaused;a.play();}
  }
