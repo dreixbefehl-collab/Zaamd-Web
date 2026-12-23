@@ -154,9 +154,9 @@ try{
   const names={'騎':'knight','王':'king','将':'general','士':'soldier'},artNode=(p,t)=>{const img=document.createElement('img');const key=t==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';img.src='./cards/'+index.paths[key];return img;};
   document.querySelector('#setup').hidden=true;document.querySelector('#game').hidden=false;document.body.classList.add('in-battle');
   let clock=1000;const view=createDeckBattleView({playerId:'me',clock:()=>clock,artNode,assetVersion:()=>28});
-  window.originalFxTest=(machine,form,count,elapsed)=>{
+  window.originalFxTest=(machine,form,count,elapsed,stance='attack')=>{
    view.reset();const g=createMatch([{id:'me',machine,pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
-   g.battle.players.me.form=form;const p=publicMatch(g,'me');p.turn='me';p.players.me.form=form;
+   g.battle.players.me.form=form;g.battle.players.me.stance=stance;const p=publicMatch(g,'me');p.turn='me';p.players.me.form=form;
    const before=structuredClone(p);delete before.window;delete before.events;
    const faces=Array(count).fill(2);p.events=[{kind:'normal-roll',turn:'me',target:'target',turnFaces:faces,targetFaces:[3],winner:'me'},{kind:'attack-result',id:'me',defender:'target',attack:250,defense:0,damage:250,rebound:0},{kind:'damage',id:'target',amount:250}];
    p.players.target.hp=Math.max(1,p.players.target.hp-250);
@@ -168,7 +168,9 @@ try{
   await page.evaluate(([machine,form,dice,elapsed])=>window.originalFxTest(machine,form,dice,elapsed),[machine,form,dice,elapsed]);await page.waitForFunction(()=>[...document.querySelectorAll('#ring .fighter .art>img')].every(i=>i.complete&&i.naturalWidth>0));
   const layer=page.locator('.br-attack-fx[data-effect="'+style+'"]');assert.equal(await layer.count(),1,style);assert.equal(await layer.locator(selector).count(),count,style);assert.equal(await page.locator('#ring .fighter').count(),3);
   await page.screenshot({path:out+'/07-'+style+'.png'});
-  if(style==='knight-cross'){const card=layer.locator('.br-knight-approach');assert.equal(await card.count(),1);const frames=await card.evaluate(e=>e.getAnimations()[0].effect.getKeyframes());assert.equal(frames.length,11);assert.equal(frames[2].transform,frames[3].transform);assert.equal(frames[2].transform,frames[5].transform);assert.equal(frames[4].transform,frames[6].transform);assert.notEqual(frames[2].transform,frames[4].transform);}
+  if(style==='knight-cross'){const card=layer.locator('.br-knight-approach');assert.equal(await card.count(),1);const frames=await card.evaluate(e=>e.getAnimations()[0].effect.getKeyframes());assert.equal(frames.length,10);assert.equal(frames[2].transform,frames[3].transform);assert.equal(frames[2].transform,frames[5].transform);assert.equal(frames[4].transform,frames[6].transform);assert.notEqual(frames[2].transform,frames[4].transform);
+   await page.evaluate(()=>window.originalFxTest('騎',2,1,500,'defense'));const df=page.locator('.br-knight-approach');const dfFrames=await df.evaluate(e=>e.getAnimations()[0].effect.getKeyframes());assert.match(dfFrames[0].transform,/rotate\(90deg\)/);assert.match(dfFrames[2].transform,/rotate\(0deg\)/);assert.match(dfFrames.at(-1).transform,/rotate\(90deg\)/);await page.screenshot({path:out+'/07-knight-cross-df-approach.png'});
+  }
 
  }
 
