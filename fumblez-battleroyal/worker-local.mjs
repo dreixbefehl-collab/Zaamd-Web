@@ -6,10 +6,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const dir=await mkdtemp(join(tmpdir(),'br-local-'));
 const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.jsonc',harness='br-worker.local-test-harness.mjs';
+const isolatedPublic=process.env.BR_ISOLATED_PUBLIC==='1';
+const staged=process.env.BR_WORKER_STAGED||'/tmp/br-worker-staged';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
-config.assets={directory:'/tmp/br-worker-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
-config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
+config.assets={directory:staged,binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
+config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',FOUR_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
@@ -75,7 +77,7 @@ export default {async fetch(request,env){
 }};`);
 await writeFile(cfg,JSON.stringify(config));await writeFile(community,await readFile('wrangler-community.jsonc','utf8'));
 const base='http://127.0.0.1:8797';
-const proc=spawn('./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8797','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+const proc=spawn(process.env.BR_WRANGLER||'./node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8797','--persist-to',dir,'--config',cfg,'--config',community],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 let logs='';for(const stream of [proc.stdout,proc.stderr])stream.on('data',x=>logs=(logs+x.toString()).slice(-18000));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function post(path,body,cookie='',origin=base,type='application/json'){
@@ -99,11 +101,11 @@ try{
  assert.equal((await fetch(base+'/battleroyal/api.mjs')).status,404);
  assert.equal((await fetch(base+'/battleroyal/asset-index.json')).status,200);
  // Exercise the real Worker public gate, not just the staged-directory proxy.
- for(const name of await readdir('/tmp/br-worker-staged')){
+ for(const name of await readdir(staged)){
   if(!/\.(?:mjs|html|css|json|webp)$/.test(name)||name.startsWith('preview')&&name!=='preview.css')continue;
   const response=await fetch(base+'/battleroyal/'+name);
   assert.equal(response.status,200,'public asset '+name);
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile('/tmp/br-worker-staged/'+name),'public bytes '+name);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(join(staged,name)),'public bytes '+name);
   if(name.endsWith('.html'))assert.ok(response.headers.get('content-security-policy'),'CSP '+name);
  }
  for(const name of ['deck-preview.html','deck-preview.mjs','deck-editor-preview.html','deck-battle.test.mjs','server-deck-draft.mjs','wallet.mjs'])assert.equal((await fetch(base+'/battleroyal/'+name)).status,404,'private asset '+name);
@@ -141,7 +143,7 @@ try{
   const url=base+'/battleroyal-preview/'+file;
   assert.equal((await fetch(url)).status,401);
   assert.equal((await fetch(url,{headers:{Cookie:b}})).status,403);
-  const ownerAsset=await fetch(url,{headers:{Cookie:a}});assert.equal(ownerAsset.status,200,file);assert.deepEqual(Buffer.from(await ownerAsset.arrayBuffer()),await readFile('/tmp/br-worker-staged/battleroyal-preview/'+file),'candidate bytes '+file);assert.match(ownerAsset.headers.get('cache-control'),/private, no-store/);assert.match(ownerAsset.headers.get('x-robots-tag'),/noindex/);
+  const ownerAsset=await fetch(url,{headers:{Cookie:a}});assert.equal(ownerAsset.status,200,file);assert.deepEqual(Buffer.from(await ownerAsset.arrayBuffer()),await readFile(join(staged,'battleroyal-preview',file)),'candidate bytes '+file);assert.match(ownerAsset.headers.get('cache-control'),/private, no-store/);assert.match(ownerAsset.headers.get('x-robots-tag'),/noindex/);
  }
  assert.equal((await fetch(base+'/__br-preview-asset-disabled',{headers:{Cookie:a}})).status,404);
  assert.equal((await fetch(base+'/battleroyal-preview',{redirect:'manual',headers:{Cookie:b}})).status,403);
@@ -157,6 +159,20 @@ try{
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);
  console.log('Owner-only isolated CPU preview: disabled flag, session, foreign origin, other account, read-only shop, independent CPU and unchanged live balance passed.');
  if(process.env.CHROME_BIN){const {checkOnlineBrowser}=await import('./online-browser.mjs');await checkOnlineBrowser({workerOrigin:base,cookie:a,ownerPreview:true});assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);assert.deepEqual((await good(req(a,'shop',{mode:'deck-read'}))).body.deck,starter);assert.equal((await good(req(a,'cpu',{mode:'read'}))).body.matchId,start.body.matchId);}
+ if(isolatedPublic){
+  const root=await fetch(base+'/fumblez-preview',{redirect:'manual',headers:{Cookie:a}});assert.equal(root.status,302);
+  for(const file of ['fumblez-four-unit/index.html','fumblez-four-unit/app.mjs','fumblez-battleroyal/asset-index.json']){
+   const url=base+'/fumblez-preview/'+file;
+   assert.equal((await fetch(url)).status,403);assert.equal((await fetch(url,{headers:{Cookie:b}})).status,403);
+   const r=await fetch(url,{headers:{Cookie:a}});assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),await readFile(join(staged,'fumblez-preview',file)));
+  }
+  const first=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(first.body.kind,'waiting');assert.equal(first.body.lobby.max,6);
+  const second=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(second.body.kind,'waiting');assert.equal(second.body.lobby.max,6);assert.ok(second.body.lobby.remainingMs>0);
+  await pause(second.body.lobby.remainingMs+250);
+  const match=await good(req(a,'pvp',{mode:'read'}));assert.equal(match.body.kind,'match');assert.equal(match.body.match.ring.length,2);assert.notEqual(match.body.match.unifiedCombat,true);
+  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);
+  console.log('Isolated release-shaped Worker: both owner gates, candidate CPU and old public 2–6-player matchmaking preserved.');
+ }else{
  const j1=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(j1.body.kind,'waiting');
  const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
  await pause(10200);
@@ -202,6 +218,7 @@ try{
  assert.equal((await post('/battleroyal-migration-refund',{},a)).status,404);
  console.log('BattleRoyal cutover: settlement readiness only; no audit or refund route.');
  console.log('BattleRoyal local Worker: feature gate, origin, JSON, size, session, concurrent purchase, independent accounts, two-player waiting, third-player matching and CPU suspension passed.');
+ }
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
  for(const p of [cfg,community,harness])await rm(p,{force:true});await rm(dir,{recursive:true,force:true,maxRetries:3});
