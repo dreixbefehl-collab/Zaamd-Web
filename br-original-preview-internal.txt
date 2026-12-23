@@ -1,0 +1,35 @@
+    if(request.method==='GET'&&path==='/battleroyal-original-preview-access'){
+      if(this.env.BR_ORIGINAL_PREVIEW_ENABLED!=='1')return json({error:'not_found'},404);
+      const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
+      const now=Date.now();
+      const allowed=await this.ctx.storage.transaction(async tx=>{
+        const pin=await tx.get('rear-line-preview-owner-v1'),players=await tx.get(PLAYER_KEY)??[];
+        return typeof pin?.id==='string'&&/^[a-f0-9]{32}$/.test(pin.id)&&sessionPlayer(players,session,now,false)?.id===pin.id;
+      });
+      return allowed?new Response(null,{status:204,headers:{'Cache-Control':'private, no-store'}}):json({error:'forbidden'},403);
+    }
+    if(request.method==='POST'&&path==='/battleroyal-original-preview-api'){
+      if(this.env.BR_ORIGINAL_PREVIEW_ENABLED!=='1')return json({error:'not_found'},404);
+      const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
+      const input=await smallBody(request,2048);
+      if(!input||Object.keys(input).sort().join(',')!=='action,input'||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return json({error:'invalid_input'},400);
+      return this.ctx.blockConcurrencyWhile(async()=>{
+        const now=Date.now();
+        const result=await this.ctx.storage.transaction(async tx=>{
+          const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false),pin=await tx.get('rear-line-preview-owner-v1');
+          if(!actor||typeof pin?.id!=='string'||!/^[a-f0-9]{32}$/.test(pin.id)||actor.id!==pin.id)return {status:403,body:{error:'forbidden'}};
+          if(input.action==='shop'){
+            if(!['read','deck-read'].includes(input.input.mode)||Object.keys(input.input).length!==1)return {status:403,body:{error:'preview_read_only'}};
+            // Direct read-only shop projection; no pending prediction settlement.
+            const r=await originalReadShop(tx,PLAYER_KEY,players,actor,input.input);
+            return r.status===200?{...r,body:{...r.body,self:actor.id,preview:true}}:r;
+          }
+          if(input.action!=='cpu')return {status:403,body:{error:'preview_cpu_only'}};
+          const r=await originalOwnerCpuPreviewRequest(tx,actor,input.input,now,{cards:brOriginalCards,allowedPilots:originalAllowedPilots(actor,brOriginalCards),playerKey:PLAYER_KEY,newId:()=>crypto.randomUUID()});
+          if(r.status!==200)return r;
+          const profiles=Object.fromEntries((r.body.match?.ring??[]).map((id,i)=>[id,{name:id===actor.id?actor.name:'CPU '+(i+1),icon:'guest',comment:''}]));
+          return {status:200,body:{...r.body,self:actor.id,serverNow:now,preview:true,profiles}};
+        });
+        return json(result.body,result.status);
+      });
+    }
