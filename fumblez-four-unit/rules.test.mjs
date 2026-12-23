@@ -215,3 +215,18 @@ test('boss music uses existing STREET FLOWER exclusively in boss scene and resto
  bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);
  bgm.startMenu({file:'Fumblez1.mp3',title:'Fumblez1',mode:'repeat'},0);assert.match(audio.src,/Fumblez1\.mp3$/);
 });
+
+test('four-unit hit checks keep each neutral group visible for one full second',()=>{
+ const start={teams:{white:createTeam(sample,'white'),black:createTeam(sample,'black')}};
+ const duels=[{attacker:'white0',target:'black0',events:[
+  {kind:'roll',units:['white0','black0'],raw:[[2,4,5],null],values:[[2,4,5],[]],additional:true},
+  {kind:'roll',units:['white0','black0'],raw:[[1,6],null],values:[[1,6],[]],additional:true},
+  {kind:'miss',id:'white0',noCounterattack:true}]}];
+ const timeline=[...candidateFrames(start,duels,{winner:null})],hit=timeline.filter(f=>f.hitCheck);
+ assert.equal(hit.length,10);assert.equal(hit.filter(f=>f.hitCheckStart).length,2);
+ assert.deepEqual(hit.filter(f=>f.active===null).map(f=>[f.faces[0],f.duration]),[[[2,4,5],1000],[[1,6],1000]]);
+ assert.equal(hit.filter(f=>f.active!==null).reduce((n,f)=>n+f.duration,0),480);
+ let state=initialView(start);for(const frame of timeline){state=applyView(state,frame);if(frame.event?.type==='miss')assert.equal(state.label,'騎、攻撃失敗！');}
+ const reduced=[...candidateFrames(start,duels,{winner:null},{reducedMotion:true})].filter(f=>f.hitCheck);
+ assert.deepEqual(reduced.map(f=>f.duration),[1000,1000]);
+});
