@@ -368,11 +368,11 @@ test('register consumes completed guest guide and rejects reused or forged token
  await guestGuideRequest(tx,actor,{mode:'start',team},now,{newToken:()=>token});
  const ready=db.get(guestGuideKey(actor.id)).readyAt;
  await guestGuideRequest(tx,actor,{mode:'finish',token},ready);
- const input={agreed:true,name:'GuideTestOne',password:'test-pass-123',guestGuideToken:token};
+ const input={agreed:true,name:'GuideOne',password:'test-pass-123',guestGuideToken:token};
  assert.equal((await accountRequest(storage,'register',input,ready,null)).status,409);
  const created=await accountRequest(storage,'register',input,ready,null,{guestGuideRewards:true});
  assert.equal(created.status,200);assert.equal(created.body.guestGuideReward.awarded,15);
  assert.equal(db.get('players-v2')[0].fourGuideCompletionV1,true);
- assert.equal((await accountRequest(storage,'register',{...input,name:'GuideTestTwo'},ready+1,null,{guestGuideRewards:true})).status,409);
+ assert.equal((await accountRequest(storage,'register',{...input,name:'GuideTwo'},ready+1,null,{guestGuideRewards:true})).status,409);
  assert.equal(db.get('players-v2').length,1);
 });
