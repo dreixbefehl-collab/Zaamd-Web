@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test fumblez-battleroyal/three-player-stages.test.mjs fumblez-battleroyal/deck-play.test.mjs fumblez-battleroyal/deck-battle.test.mjs fumblez-battleroyal/original-three-player-guide.test.mjs fumblez-battleroyal/three-player-boss.test.mjs fumblez-battleroyal/inma-dialogue.test.mjs fumblez-battleroyal/bgm.test.mjs fumblez-battleroyal/cpu-service.test.mjs fumblez-battleroyal/original-preview-service.test.mjs
+      - run: node --test br-original-preview-home.test.mjs fumblez-battleroyal/three-player-stages.test.mjs fumblez-battleroyal/deck-play.test.mjs fumblez-battleroyal/deck-battle.test.mjs fumblez-battleroyal/original-three-player-guide.test.mjs fumblez-battleroyal/three-player-boss.test.mjs fumblez-battleroyal/inma-dialogue.test.mjs fumblez-battleroyal/bgm.test.mjs fumblez-battleroyal/cpu-service.test.mjs fumblez-battleroyal/original-preview-service.test.mjs
   isolated-worker:
     runs-on: ubuntu-latest
     timeout-minutes: 12

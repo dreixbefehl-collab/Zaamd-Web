@@ -34,6 +34,8 @@ def main():
     shutil.copyfile(ROOT/'br-original-preview-home.mjs',public/'fumblez-preview-home.mjs')
     cfg=public/'wrangler-preview-dry-run.json'
     config=json.loads(cfg.read_text())
+    config['vars']['BATTLEROYAL_OWNER_PREVIEW_ENABLED']='0'
+    config['vars']['FOUR_PREVIEW_ENABLED']='0'
     config['vars']['BR_ORIGINAL_PREVIEW_ENABLED']='1'
     cfg.write_text(json.dumps(config,indent=2))
     manifest.write_text(json.dumps({'commit':head(ROOT),'previous':PIN,'public':BASE,'files':hashes(assets)},sort_keys=True))
