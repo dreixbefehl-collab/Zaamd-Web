@@ -313,7 +313,7 @@ test('first completed guide grants fifteen once regardless of win, loss or draw'
  assert.equal(claimGuidePreviewCompletion(null,'white'),0);
 });
 
-import {guideRewardRequest,guideRunKey,fourFarewellCount} from './guide-reward.mjs';
+import {guideRewardRequest,guideRunKey,fourFarewellCount,fourStreakKey,FOUR_RANK_KEY,fourStageBattle} from './guide-reward.mjs';
 test('server guide reward checks ownership, completion and account identity and pays once',async()=>{
  const id='a'.repeat(32),other='b'.repeat(32),actor={id},team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
  const db=new Map([['players',[{id,chips:15},{id:other,chips:15}]]]);
@@ -457,4 +457,36 @@ test('guided continuation counts actual wins toward the shared record without a 
  s.rememberGuide(['opening','attack','extra'],false);
  const restored=createLocalStreak(storage);assert.equal(restored.stage(),4);assert.deepEqual(restored.guide(),{guided:true,enabled:false,seen:['opening','attack','extra']});
  restored.finish(restored.next().id,'black');assert.equal(restored.state().active,false);restored.start(sample);assert.equal(restored.stage(),1);assert.equal(restored.guide().enabled,false);
+});
+
+test('four-unit ordinary and guided stages settle authoritative battles once and share real-win rankings',async()=>{
+ const id='a'.repeat(32),other='b'.repeat(32),actor={id},team=[{machine:'king',pilot:'arkin'},{machine:'soldier',pilot:'ray'},{machine:'soldier',pilot:'jake'},{machine:'soldier',pilot:'arts'}];
+ const db=new Map([['players',[{id,name:'A',chips:0},{id:other,name:'B',chips:0}]]]),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000;
+ let serial=0,seed=0;while(seed<100&&fourStageBattle(team,2,seed).winner!=='white')seed++;
+ assert.ok(seed<100,'find a natural stage two victory');
+ const ctx={playerKey:'players',newId:()=>('four-match-'+String(++serial).padStart(8,'0')),random:()=>seed/4294967296};
+ const req=(input,t=now,a=actor)=>guideRewardRequest(tx,a,input,t,ctx);
+ assert.equal((await req({mode:'streak-start',guideId:'unknown'})).body.error,'guide_incomplete');
+ const first=(await req({mode:'start',team})).body.id;
+ const g=db.get(guideRunKey(id));
+ for(let page=0;page<fourFarewellCount(g.winner);page++)await req({mode:'farewell',id:first,page},g.readyAt);
+ assert.equal((await req({mode:'finish',id:first},g.readyAt)).body.chips,15);
+ const second=(await req({mode:'streak-start',guideId:first},g.readyAt)).body.run;
+ assert.equal(second.stage,2);assert.equal(second.wins,0);assert.equal(second.match.seed,seed);
+ assert.equal((await req({mode:'streak-start',team},g.readyAt)).body.error,'streak_active');
+ assert.equal((await req({mode:'streak-finish',id:second.match.id},g.readyAt)).body.error,'streak_incomplete');
+ assert.equal((await req({mode:'streak-finish',id:second.match.id,winner:'white'},g.readyAt)).status,400);
+ assert.equal((await req({mode:'streak-read'},g.readyAt,{id:other})).body.run,null);
+ const at=db.get(fourStreakKey(id)).match.readyAt;
+ const result=(await req({mode:'streak-finish',id:second.match.id},at)).body.run;
+ assert.equal(result.match.receipt.winner,'white');assert.equal(result.match.receipt.chips,5);assert.equal(result.wins,1);
+ assert.equal((await req({mode:'streak-finish',id:second.match.id},at+1)).body.run.wins,1);
+ assert.equal(db.get('players')[0].chips,20);assert.equal(db.get(FOUR_RANK_KEY)[id].wins,1);
+ assert.equal((await req({mode:'streak-ranking'},at)).body.own.streak,1);
+ const third=(await req({mode:'streak-next',id:second.match.id},at+2)).body.run;
+ assert.equal(third.stage,3);assert.equal(third.wins,1);
+ assert.equal((await req({mode:'streak-next',id:second.match.id},at+3)).body.run.match.id,third.match.id);
+ await req({mode:'streak-end',id:third.match.id},at+4);
+ const ordinary=(await req({mode:'streak-start',team},at+5)).body.run;
+ assert.equal(ordinary.stage,1);assert.equal(ordinary.wins,0);assert.equal(db.get(FOUR_RANK_KEY)[id].wins,1);
 });
