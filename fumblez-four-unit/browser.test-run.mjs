@@ -131,7 +131,7 @@ try{
   assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
   const lessons=[];
   // Inspect the real victory banner before the final guide dialog can cover it.
-  await page.evaluate(()=>{window.__guideFinishFrames=[];const o=new MutationObserver(()=>{const v=document.querySelector('.four-victory'),d=document.querySelector('#battle-guide');if(v&&!v.hidden)window.__guideFinishFrames.push({at:performance.now(),outcome:v.dataset.outcome,dialog:d.open});});o.observe(document.querySelector('#board'),{subtree:true,attributes:true,attributeFilter:['hidden','data-outcome']});o.observe(document.querySelector('#battle-guide'),{attributes:true,attributeFilter:['open']});});
+  await page.evaluate(()=>{window.__guideFinishFrames=[];const o=new MutationObserver(()=>{const v=document.querySelector('.four-victory'),d=document.querySelector('#battle-guide');if(v&&!v.hidden)window.__guideFinishFrames.push({at:performance.now(),outcome:v.dataset.outcome,dialog:d.open,backDisabled:document.querySelector('#back').disabled,pauseDisabled:document.querySelector('#pause').disabled});});o.observe(document.querySelector('#board'),{subtree:true,attributes:true,attributeFilter:['hidden','data-outcome']});o.observe(document.querySelector('#battle-guide'),{attributes:true,attributeFilter:['open']});});
   for(let i=0;i<6;i++){
    await advanceUntil(()=>document.querySelector('#four-live-guide:not([hidden])')||document.querySelector('#battle-guide')?.open,'next guided boundary');
    if(await page.locator('#battle-guide').evaluate(d=>d.open))break;
@@ -150,17 +150,30 @@ try{
   const endingPages=expectedEnding[1].split('\n');
   assert.equal(await page.locator('#battle-guide p').textContent(),endingPages[0]);
   assert.equal(await page.locator('#back').isDisabled(),false);
-  const holds=await page.evaluate(()=>window.__guideFinishFrames);const first=holds.find(f=>!f.dialog),last=holds.find(f=>f.dialog);assert.ok(first&&last&&last.at-first.at>=1900,JSON.stringify(holds));
+  const holds=await page.evaluate(()=>window.__guideFinishFrames);const first=holds.find(f=>!f.dialog),last=holds.find(f=>f.dialog);assert.ok(first&&last&&last.at-first.at>=1900,JSON.stringify(holds));assert.ok(first.backDisabled&&first.pauseDisabled,JSON.stringify(first));
   await page.screenshot({path:'/tmp/four-screens/guide-ending-'+viewport.width+'.png'});
   for(const lesson of ['duel','judge','extra','attack'])assert.ok(lessons.includes(lesson),JSON.stringify(lessons));
   assert.equal(new Set(lessons).size,lessons.length);
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
-  for(const [i,copy] of endingPages.entries()){
-   assert.equal(await page.locator('#battle-guide p').textContent(),copy);
-   assert.equal(await page.locator('#battle-guide > button').first().textContent(),i===endingPages.length-1?'読み終えた':'つづける');
-   await page.locator('#battle-guide > button').first().tap();
+  const rewardKey='zaamd-web.four-unit.candidate.guide-first-win.v1';
+  const claimed=()=>page.evaluate(k=>localStorage.getItem(k),rewardKey);
+  assert.equal(await claimed(),null);
+  // Use one independent portrait context to verify the exit path, the
+  // other two to verify actual completion and the first reward.
+  if(viewport.width===320){
+   await page.locator('#battle-guide > button').last().tap();
+   await advanceUntil(()=>!document.getElementById('editor').hidden,'leave farewell early');
+   assert.equal(await claimed(),null);
+  }else{
+   for(const [i,copy] of endingPages.entries()){
+    assert.equal(await claimed(),null);
+    assert.equal(await page.locator('#battle-guide p').textContent(),copy);
+    assert.equal(await page.locator('#battle-guide > button').first().textContent(),i===endingPages.length-1?'読み終えた':'つづける');
+    await page.locator('#battle-guide > button').first().tap();
+   }
+   await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
+   assert.equal(await claimed(),'1');
   }
-  await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
   await marks('#marks',false);
   const bgm=page.locator('.br-bgm-toggle');assert.equal(await bgm.count(),1);
   const se=page.locator('#seToggle');assert.equal(await se.getAttribute('aria-pressed'),'true');await se.tap();assert.equal(await se.getAttribute('aria-pressed'),'false');assert.equal(await page.evaluate(()=>localStorage.getItem('fumblez.se')),'off');await se.tap();

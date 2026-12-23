@@ -220,3 +220,12 @@ test('farewell reward eligibility requires explicit acknowledgement of the final
  const p=createFarewellProgress('first\nsecond\nさらばだ！');assert.equal(p.eligible(),false);assert.equal(p.advance(),false);assert.equal(p.advance(),false);assert.equal(p.page().last,true);assert.equal(p.eligible(),false);assert.equal(p.advance(),true);assert.equal(p.eligible(),true);
  const q=createFarewellProgress('first\nlast');q.advance();q.abort();assert.equal(q.advance(),false);assert.equal(q.eligible(),false);
 });
+
+test('winning guide needs exactly four farewell acknowledgements and abort never pays',async()=>{
+ const id='a'.repeat(32),actor={id},db=new Map([['players',[{id,chips:0}]]]),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)};
+ let serial=0;const now=1766400000000,ctx={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31};
+ const request=input=>battleRoyalGuideRequest(tx,actor,input,now,ctx);
+ const start=async()=>{const r=await request({mode:'start',machine:'士',pilot:'ray'});assert.equal(r.status,200);const k='br:guide:v1:account:'+id,state=db.get(k);state.game.window=null;state.game.battle.winner=id;db.set(k,state);return r.body.matchId;};
+ let matchId=await start();await request({mode:'farewell',matchId,page:0});assert.equal((await request({mode:'cancel',matchId})).body.cancelled,true);assert.equal((await request({mode:'finish',matchId})).status,409);assert.equal(db.get('players')[0].chips,0);
+ matchId=await start();for(let page=0;page<4;page++){assert.equal((await request({mode:'finish',matchId})).body.error,'guide_farewell_incomplete');assert.deepEqual((await request({mode:'farewell',matchId,page})).body,{next:page+1,total:4});}assert.equal((await request({mode:'farewell',matchId,page:4})).status,409);assert.equal((await request({mode:'finish',matchId})).body.chips,15);assert.equal(db.get('players')[0].chips,15);
+});
