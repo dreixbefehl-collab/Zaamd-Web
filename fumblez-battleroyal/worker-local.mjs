@@ -11,20 +11,20 @@ const staged=process.env.BR_WORKER_STAGED||'/tmp/br-worker-staged';
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 config.assets={directory:staged,binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
-config.vars={...config.vars,FUMBLEZ_GUIDE_REWARDS_ENABLED:'1',BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',FOUR_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
+config.vars={...config.vars,FUMBLEZ_GUIDE_REWARDS_ENABLED:isolatedPublic?'0':'1',BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',FOUR_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
 import {battleRoyalRequest} from './fumblez-battleroyal/api.mjs';
 import {readSession,PLAYER_KEY} from './player-integration.mjs';
 import {sessionPlayer} from './player-account.mjs';
-import {GUEST_KEY,guestActor,joinGuest} from './rear-line-guests.mjs';
+${isolatedPublic?'':`import {GUEST_KEY,guestActor,joinGuest} from './rear-line-guests.mjs';
 import {guestGuideKey} from './fumblez-four-unit/guest-guide-reward.mjs';
-import {fourStageBattle} from './fumblez-four-unit/guide-reward.mjs';
+import {fourStageBattle} from './fumblez-four-unit/guide-reward.mjs';`}
 export {CpuReplayVerifier};
 export class FriendRoom extends BaseRoom {
  async fetch(request){
-  if(new URL(request.url).pathname==='/__guide-guest-test'){const joined=await joinGuest(this.ctx.storage,null);return Response.json(joined);}
+  ${isolatedPublic?'':`if(new URL(request.url).pathname==='/__guide-guest-test'){const joined=await joinGuest(this.ctx.storage,null);return Response.json(joined);}
   if(new URL(request.url).pathname==='/__guide-end-fixture'){
    const {token,game,stage}=await request.json();return this.ctx.storage.transaction(async tx=>{
     const actor=await guestActor(await tx.get(GUEST_KEY),token,Date.now());if(!actor)throw Error('missing fixture guest');
@@ -32,6 +32,7 @@ export class FriendRoom extends BaseRoom {
     const key='br:guide:v1:guest:'+actor.id,r=await tx.get(key);if(!r)throw Error('missing BR guide');const c=stage===1?r:r.continuation;if(!c||c.receipt)throw Error('missing BR stage');c.game.window=null;c.game.battle.winner=stage===1?'guide-cpu-0':actor.id;await tx.put(key,r);return Response.json({winner:c.game.battle.winner});
    });
   }
+  `}
   if(new URL(request.url).pathname==='/__br-prediction-test'){
    const input=await request.json(),session=readSession(request),now=Date.now();
    return this.ctx.blockConcurrencyWhile(async()=>this.ctx.storage.transaction(async tx=>{
@@ -75,8 +76,9 @@ export class FriendRoom extends BaseRoom {
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
- if(path==='/__guide-guest-test'||path==='/__guide-end-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:await request.text()});
+ ${isolatedPublic?'':`if(path==='/__guide-guest-test'||path==='/__guide-end-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:await request.text()});
  if(path==='/__guide-disabled')return worker.fetch(new Request(new URL('/fumblez-guide-api',request.url),request),{...env,FUMBLEZ_GUIDE_REWARDS_ENABLED:'0'});
+ `}
  if(path==='/__br-prediction-test')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-prediction-test',{method:'POST',headers:{'Content-Type':'application/json',Cookie:request.headers.get('Cookie')??''},body:await request.text()});
  if(path==='/__br-cpu-loss-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-cpu-loss-fixture',{method:'POST',headers:{Cookie:request.headers.get('Cookie')??''}});
  if(path==='/__br-broadcast-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-broadcast-fixture',{method:'POST',body:await request.text()});
@@ -248,6 +250,7 @@ try{
  }
  // Isolated actual Worker/SQLite registration transfer. Only terminal timing
  // and outcome fixtures bypass animation; HTTP auth, ack, settlement and registration are real.
+ if(!isolatedPublic){
  const {token}= (await good(post('/__guide-guest-test',{}))).body;
  const guest='__Host-zaamd-rear-guest='+token;
  const guide=(game,input,cookie=guest)=>post('/fumblez-guide-api',{game,input},cookie);
@@ -279,6 +282,7 @@ try{
  assert.equal((await guide('four',{mode:'streak-read'})).status,409);
  assert.equal((await guide('br',{mode:'stage-read'})).status,409);
  console.log('Guide registration: authenticated guest, both completion and stage receipts, cumulative reward, ranking, duplicate rejection and feature gate passed in local Worker.');
+ }
 }catch(e){console.error(logs);throw e;}finally{
  proc.kill('SIGTERM');await Promise.race([new Promise(r=>proc.once('exit',r)),pause(3000)]);if(proc.exitCode===null)proc.kill('SIGKILL');
  for(const p of [cfg,community,harness])await rm(p,{force:true});await rm(dir,{recursive:true,force:true,maxRetries:3});
