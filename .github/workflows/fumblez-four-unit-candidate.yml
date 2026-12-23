@@ -52,7 +52,7 @@ jobs:
               }
             }
           }
-          assert.equal(images,28);assert.equal(modules,20);
+          assert.equal(images,28);assert.equal(modules,22);
           JS
       - name: Check out pinned existing public baseline
         uses: actions/checkout@v4
