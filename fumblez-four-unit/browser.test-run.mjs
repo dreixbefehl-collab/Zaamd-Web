@@ -172,7 +172,6 @@ try{
   await page.screenshot({path:'/tmp/four-screens/duel-dice-'+viewport.width+'.png'});
   const damage=await page.evaluate(()=>window.__fourReviewDamage());assert.deepEqual(damage,{damage:'−100',hp:'HP 100'});
   await page.screenshot({path:'/tmp/four-screens/duel-damage-'+viewport.width+'.png'});
-  await page.evaluate(()=>window.__fourReviewRestore());
   assert.ok(readable.dieWidth>=36&&readable.critical.includes('Critical'),JSON.stringify(readable));
   // Explicitly exercise the transplanted real DOM effect, even with reduced motion for fast battle simulation.
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -195,8 +194,8 @@ try{
    return {w,h,before,after,initialFlame:a.flame,ignited:b.flame};
   });
   assert.equal(launch.w,10);assert.equal(launch.h,4);assert.equal(launch.initialFlame,0);assert.ok(launch.ignited>.9&&launch.after>launch.before*2,JSON.stringify(launch));
-  await page.evaluate(()=>window.__missileReview(130));await page.screenshot({path:'/tmp/four-screens/missile-launch-'+viewport.width+'.png'});
-  await page.evaluate(()=>window.__missileReview(230));await page.screenshot({path:'/tmp/four-screens/missile-ignition-'+viewport.width+'.png'});
+  await page.evaluate(()=>window.__missileReview(130));
+  await page.evaluate(()=>window.__missileReview(230));
   await page.evaluate(()=>window.__missileReviewClear());
   const king=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit'),v=attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:3,attack:400,df:100},{machine:'king',form:1});showAttackFx(board,v,source,target);const layer=board.querySelector('.br-attack-fx'),result={style:v.style,contact:v.contact,duration:v.duration,glow:layer.querySelectorAll('.br-king-glow').length,shots:layer.querySelectorAll('.br-king-shot').length,impacts:layer.querySelectorAll('.br-king-impact').length};clearAttackFx(board);return result;});
   assert.deepEqual(king,{style:'king-double',contact:480,duration:850,glow:1,shots:2,impacts:2});
@@ -217,6 +216,41 @@ try{
 
   const pauseFx=await page.evaluate(async()=>{const {showAttackFx,clearAttackFx,attackPresentation,pauseAttackFx}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');const board=document.querySelector('#board'),source=board.querySelector('.four-white .four-unit'),target=board.querySelector('.four-black .four-unit');showAttackFx(board,attackPresentation({type:'attack',from:'white:0',to:'black:0',diceCount:2,attack:400,df:100},{machine:'soldier',form:1}),source,target);const a=board.querySelector('.br-missile').getAnimations()[0];await a.ready;pauseAttackFx(board,true);await a.ready;const t=a.currentTime;await new Promise(r=>setTimeout(r,70));const stopped=a.playState==='paused'&&a.currentTime===t;pauseAttackFx(board,false);await a.ready;const running=a.playState==='running';clearAttackFx(board);return {stopped,running};});
   assert.deepEqual(pauseFx,{stopped:true,running:true});
+  // Review each attack on its actual source card and an active target, with
+  // no victory overlay or unrelated animations running. Freeze all effect
+  // animations at the same clock, including delayed shots and exhaust.
+  await page.evaluate(async()=>{
+   const {mountBoard}=await import('/fumblez-preview/fumblez-four-unit/board.mjs');
+   const {initialView,applyView}=await import('/fumblez-preview/fumblez-four-unit/view-state.mjs');
+   const {createTeam}=await import('/fumblez-preview/fumblez-four-unit/combat.mjs');
+   const {showAttackFx,clearAttackFx,attackPresentation}=await import('/fumblez-preview/fumblez-four-unit/attack-fx.mjs');
+   const index=await (await fetch('/fumblez-preview/fumblez-battleroyal/asset-index.json')).json();
+   const board=document.querySelector('#board'),draft=[{machine:'knight',pilot:'bull-master'},{machine:'soldier',pilot:'jake'},{machine:'guard',pilot:'gil'},{machine:'general',pilot:'oath'}];
+   window.__reviewAttack=(kind,ms)=>{
+    clearAttackFx(board);
+    const teams={white:createTeam(draft,'white'),black:createTeam(draft,'black')};
+    const slot=kind==='missile'?1:0,form=kind==='cross'?2:kind==='gatling'?3:1;
+    teams.white[slot].form=form;
+    const render=mountBoard(board,index,'/fumblez-preview/fumblez-battleroyal/cards/');
+    let state=initialView({teams});
+    state=applyView(state,{kind:'event',event:{type:'duel',attacker:'white:'+slot,defender:'black:'+slot}});render(state);
+    const source=board.querySelectorAll('.four-white .four-unit')[slot],target=board.querySelectorAll('.four-black .four-unit')[slot];
+    const event={type:'attack',from:'white:'+slot,to:'black:'+slot,diceCount:kind==='cross'?1:2,attack:400,df:100};
+    showAttackFx(board,attackPresentation(event,teams.white[slot]),source,target);
+    for(const anim of board.getAnimations({subtree:true})){anim.pause();anim.currentTime=ms;}
+    return {style:board.dataset.attackStyle,victory:!board.querySelector('.four-victory').hidden};
+   };
+   window.__reviewAttackEnd=()=>{clearAttackFx(board);delete window.__reviewAttack;delete window.__reviewAttackEnd;};
+  });
+  for(const [kind,phase,ms] of [['missile','launch',130],['missile','ignition',260],['missile','flight',450],['gatling','firing',278],['gatling','holes',850],['cross','first',195],['cross','second',425],['cross','scar',800]]){
+   const stage=await page.evaluate(([kind,ms])=>window.__reviewAttack(kind,ms),[kind,ms]);
+   assert.equal(stage.victory,false);
+   assert.equal(stage.style,kind==='missile'?'missile-paired':kind==='gatling'?'knight-gatling':'knight-cross');
+   await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
+   await page.screenshot({path:'/tmp/four-screens/'+kind+'-'+phase+'-'+viewport.width+'.png'});
+  }
+  await page.evaluate(()=>{window.__reviewAttackEnd();window.__fourReviewRestore();});
+
 
 
 
