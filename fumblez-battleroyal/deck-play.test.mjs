@@ -211,3 +211,9 @@ test('remote guide finish retries exact match ID and stores only server deferred
  const client=createBattleRoyalGuideClient(async(url,options)=>{const {game,input}=JSON.parse(options.body);assert.equal(game,'br');calls.push(input);if(fail){fail=false;throw Error('network');}return Response.json({pending:15,token});},storage);
  assert.equal((await client.finish(token)).pending,15);assert.deepEqual(calls,[{mode:'finish',matchId:token},{mode:'finish',matchId:token}]);assert.equal(m.get('zaamd.guest.guide.br.v1'),token);
 });
+
+import {createFarewellProgress} from './deck-guide.mjs';
+test('farewell reward eligibility requires explicit acknowledgement of the final page',()=>{
+ const p=createFarewellProgress('first\nsecond\nさらばだ！');assert.equal(p.eligible(),false);assert.equal(p.advance(),false);assert.equal(p.advance(),false);assert.equal(p.page().last,true);assert.equal(p.eligible(),false);assert.equal(p.advance(),true);assert.equal(p.eligible(),true);
+ const q=createFarewellProgress('first\nlast');q.advance();q.abort();assert.equal(q.advance(),false);assert.equal(q.eligible(),false);
+});

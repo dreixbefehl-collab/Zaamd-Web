@@ -6,7 +6,7 @@ import {renderPilotStack,deckPileNode,createDeckChoiceView} from './deck-view-pa
 import {neighbours} from './core.mjs';
 import {KNIGHT_FORM_ATTACKS} from './deck-battle.mjs';
 import {seatPositions,diceLayout,attackVisual,attackStyle,attackContactMs,appendMissileFx,MISSILE_DURATION,appendKingFx,KING_DURATION_MS,appendKnightFx,KNIGHT_CROSS_DURATION,KNIGHT_GATLING_DURATION,hpTone} from './layout.mjs';
-export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[]}){
+export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[],autoGuideFarewell=false}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const backNode=()=>{const img=node('img');img.src=new URL('./card-back.webp',import.meta.url).href;img.alt='裏向きのパイロットカード';img.addEventListener('error',()=>{img.src=new URL('../fumblez/card-back.webp',import.meta.url).href;},{once:true});return img;};
@@ -307,7 +307,7 @@ function render(p,run){
   const comment=playerComment(p.winner);if(typeof comment==='string'&&comment.trim())banner.append(node('span',comment,'br-victory-comment'));
   banner.append(node('small','WINNER / '+(p.scores[p.winner]??0)+'点'));
   overlay.append(banner);$('ring').append(overlay);
-  $('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null)$('choices').append(next);}
+  $('status').textContent=playerId===null?displayName(p.winner)+' WIN！':p.winner===playerId?'WIN！':'LOSE';const next=node('button',p.winner===playerId?'次の対戦へ':'再挑戦');next.onclick=()=>{onNext(p.winner===playerId)};if(playerId!==null&&!autoGuideFarewell)$('choices').append(next);}
 }
  return {render,reset(){deckChoices.clear();lastKey='';lastCue='';lastTurn=null;lastUrgent='';lastSpeedBanner=null;for(const banner of root.querySelectorAll('.br-speed-reroll-banner'))banner.remove();root.querySelector('.br-personal-alert')?.remove();root.querySelector('.br-social-notice')?.remove();}};
 }

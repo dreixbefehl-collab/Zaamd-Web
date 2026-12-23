@@ -109,3 +109,8 @@ export function createBattleRoyalGuideClient(fetcher=fetch,storage=null){
  }
  return {request,finish};
 }
+
+export function createFarewellProgress(copy){
+ const pages=String(copy).split('\n').filter(Boolean);let index=0,completed=false,aborted=false;
+ return {page:()=>({text:pages[index]??'',index,total:pages.length,last:index===pages.length-1}),advance(){if(aborted||completed)return false;if(index<pages.length-1){index++;return false;}completed=pages.length>0;return completed;},abort(){aborted=true;},eligible:()=>completed&&!aborted};
+}
