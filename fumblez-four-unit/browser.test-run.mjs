@@ -110,10 +110,22 @@ try{
   await marks('#reference',true);await markImages('#reference img[data-br-ability-pilot]',17,true);
   await page.locator('#reference > button').tap();
   await page.locator('#open-guide').tap();
-  assert.equal(await page.locator('#battle-guide h2').textContent(),'パイロットと機体を組み合わせよう！');
+  assert.equal(await page.locator('#battle-guide h2').textContent(),'機体とパイロットを選ぼう！');
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
+  assert.equal(await page.locator('#battle-guide > button').first().isDisabled(),true);
   await page.screenshot({path:'/tmp/four-screens/guide-intro-'+viewport.width+'.png'});
-  for(let i=0;i<6;i++)await page.locator('#battle-guide > button').first().tap();
+  const chosenGuide=[['knight','bull-master'],['soldier','inma'],['guard','gil'],['general','oath']];
+  for(const [i,pair] of chosenGuide.entries()){
+   for(const [j,kind] of ['machine','pilot'].entries()){
+    await page.locator('[data-guide-kind="'+kind+'"]').tap();
+    assert.equal(await page.locator('#picker .four-dialog-marks').isVisible(),false);
+    await page.locator('#choices [data-card="'+pair[j]+'"]').tap();
+    await page.locator('#teamPickerConfirm').tap();
+   }
+   assert.equal(await page.locator('#battle-guide .guide-select-pair img').count(),2);
+   if(i===0)await page.screenshot({path:'/tmp/four-screens/guide-selected-'+viewport.width+'.png'});
+   await page.locator('#battle-guide > button').first().tap();
+  }
   assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
   const lessons=[];
   for(let i=0;i<6;i++){

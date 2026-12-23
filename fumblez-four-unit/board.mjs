@@ -40,6 +40,8 @@ export function clearTargetClash(root){
 }
 export function showTargetClash(root,originals){
  clearTargetClash(root);if(originals.length!==2||originals.some(n=>!n)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ // Finish and remove opening animation before switching animation-name; otherwise it restarts when the clash is removed.
+ for(const n of root.querySelectorAll('.four-reveal')){for(const a of n.getAnimations())a.finish();n.classList.remove('four-reveal');}
  const rect=root.getBoundingClientRect(),boxes=originals.map(n=>n.getBoundingClientRect());
  const centers=boxes.map(b=>({x:b.left+b.width/2,y:b.top+b.height/2}));
  const cx=(centers[0].x+centers[1].x)/2,cy=(centers[0].y+centers[1].y)/2,dx=centers[1].x-centers[0].x,dy=centers[1].y-centers[0].y,length=Math.hypot(dx,dy)||1;
