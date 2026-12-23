@@ -331,7 +331,7 @@ try{
    render(state);
    state=applyView(state,{kind:'event',event:{type:'duel',attacker:'white:0',defender:'black:0'}});render(state);
    state=applyView(state,{kind:'event',event:{type:'destroy',unit:'white:0'}});render(state);
-   state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);
+   window.__formAfterDefeat=()=>{state=applyView(state,{kind:'event',event:{type:'form',unit:'white:1',form:1,reason:'transformation_lost'}});render(state);delete window.__formAfterDefeat;};
    window.__finishFormFixture=()=>{render(applyView(state,{kind:'event',event:{type:'duel',attacker:'white:1',defender:'black:1'}}));board.replaceChildren(...original);delete window.__finishFormFixture;};
   });
   const defeated=page.locator('#board .four-white .four-unit').first();
@@ -339,7 +339,12 @@ try{
   assert.ok(await defeated.locator('.four-machine').getAttribute('src').then(s=>s.endsWith('/card-back.webp')));
   assert.ok(await defeated.locator('.four-pilot').getAttribute('src').then(s=>s.endsWith('/card-back.webp')));
   assert.equal(await defeated.locator('.four-defeat-front').count(),2);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#board img')].every(i=>i.complete&&i.naturalWidth));
+  await page.evaluate(()=>{for(const e of document.querySelectorAll('.four-defeat-front,.four-defeat-turn'))for(const a of e.getAnimations()){a.pause();a.currentTime=420;}});
   await page.screenshot({path:'/tmp/four-screens/defeat-sink-'+viewport.width+'.png'});
+  await page.evaluate(()=>{for(const e of document.querySelectorAll('.four-defeat-front,.four-defeat-turn'))for(const a of e.getAnimations())a.finish();});
+  await page.screenshot({path:'/tmp/four-screens/defeat-back-'+viewport.width+'.png'});
+  await page.evaluate(()=>window.__formAfterDefeat());
   const panel=page.locator('.four-form-showcase');
   await page.waitForFunction(()=>[...document.querySelectorAll('.four-form-showcase img')].length===2&&[...document.querySelectorAll('.four-form-showcase img')].every(i=>i.complete&&i.naturalWidth));
   assert.equal(await panel.getAttribute('data-unit'),'white:1');assert.equal(await panel.getAttribute('data-lost'),'true');
