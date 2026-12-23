@@ -87,7 +87,7 @@ export function mountBoard(root,index,assetBase){
    };
    reveal(n.machine,'machine',u.machineImage);reveal(n.pilot,'pilot',u.pilotImage);
    n.cell.dataset.destroyed=String(u.destroyed);n.cell.dataset.active=String(u.active);n.cell.dataset.highlight=String(u.highlight);
-   const focus=new Set([...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.effect?.unit,state.effect?.to,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
+   const focus=new Set((state.phase==='pilot-lead'?[state.effect?.source]:state.effect?.source&&['damage','heal'].includes(state.phase)?[state.effect.source,state.effect.to??state.effect.unit]:[...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.effect?.unit,state.effect?.to,state.lastAttack?.from,state.lastAttack?.to]).filter(Boolean));
    n.cell.classList.toggle('dimmed',focus.size>0&&!focus.has(u.id)&&!u.destroyed);
    n.cell.classList.toggle('engaged',u.active&&!u.destroyed);
    const roles=state.lastAttack?[state.lastAttack.from,state.lastAttack.to]:state.duelWinner?[state.duelWinner,state.duel?.find(id=>id!==state.duelWinner)]:[];
@@ -99,12 +99,12 @@ export function mountBoard(root,index,assetBase){
    const activate=!u.destroyed&&source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type)&&(e.type!=='counter'||e.before===undefined||e.before!==e.count);
    n.pilot.classList.toggle('pilot-active',activate);
    if(activate&&n.lastPilotEvent!==e){n.pilot.classList.remove('four-pilot-burst');void n.pilot.offsetWidth;n.pilot.classList.add('four-pilot-burst');}else if(!activate)n.pilot.classList.remove('four-pilot-burst');n.lastPilotEvent=activate?e:null;
-   n.ability.hidden=!activate||e.type==='damage'||e.type==='heal';
-   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'':e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
+   n.ability.hidden=!activate||state.phase==='pilot-lead';
+   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'ダメージ '+e.amount:e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
    const effectiveDf=u.df+50*Object.values(state.units).filter(c=>c.side===u.side&&c.hp>0&&!c.destroyed&&Math.abs(c.slot-u.slot)<=1&&c.pilot==='gil').length;
    n.stats.textContent=u.destroyed?'撃破':shown('machine')?'HP '+u.hp+'  DF '+effectiveDf+'  SP '+u.sp:'　';
    n.stats.style.setProperty('--hp-ratio',Math.max(0,Math.min(100,100*u.hp/u.maxHp))+'%');
-   const hpChange=(e?.type==='damage'&&e.to===u.id)||(e?.type==='heal'&&e.unit===u.id);
+   const hpChange=state.phase!=='pilot-lead'&&((e?.type==='damage'&&e.to===u.id)||(e?.type==='heal'&&e.unit===u.id));
    n.change.hidden=!hpChange;
    n.change.classList.toggle('healing',e?.type==='heal');
    n.change.textContent=hpChange?(e.type==='heal'?'＋':'−')+e.amount:'';
