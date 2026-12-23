@@ -68,7 +68,7 @@ export function mountBoard(root,index,assetBase){
    };
    reveal(n.machine,'machine',u.machineImage);reveal(n.pilot,'pilot',u.pilotImage);
    n.cell.dataset.destroyed=String(u.destroyed);n.cell.dataset.active=String(u.active);n.cell.dataset.highlight=String(u.highlight);
-   const focus=new Set([...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
+   const focus=new Set([...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.effect?.unit,state.effect?.to,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
    n.cell.classList.toggle('dimmed',focus.size>0&&!focus.has(u.id)&&!u.destroyed);
    n.cell.classList.toggle('engaged',u.active&&!u.destroyed);
    const roles=state.lastAttack?[state.lastAttack.from,state.lastAttack.to]:state.duel??[];
@@ -79,6 +79,7 @@ export function mountBoard(root,index,assetBase){
    const e=state.effect;
    const activate=!u.destroyed&&source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type);
    n.pilot.classList.toggle('pilot-active',activate);
+   if(activate&&n.lastPilotEvent!==e){n.pilot.classList.remove('four-pilot-burst');void n.pilot.offsetWidth;n.pilot.classList.add('four-pilot-burst');}else if(!activate)n.pilot.classList.remove('four-pilot-burst');n.lastPilotEvent=activate?e:null;
    n.ability.hidden=!activate;
    n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'直接ダメージ '+e.amount:e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
    n.stats.textContent=u.destroyed?'撃破':shown('machine')?'HP '+u.hp:'　';
@@ -92,11 +93,12 @@ export function mountBoard(root,index,assetBase){
   }
   if(state.phase==='form')showFormShowcase(root,index,base,state.formChange);else clearFormShowcase(root);
   if(!['attack','impact','damage'].includes(state.phase))clearAttackFx(root);
+  root.dataset.phase=state.phase;
   if(state.phase==='attack'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=state.lastAttack,visual=attackPresentation(a,state.units[a?.from]);showAttackFx(root,visual,nodes.get(a?.from)?.cell,nodes.get(a?.to)?.cell);}
   status.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';
   const isFinish=state.phase==='finish';victory.hidden=!isFinish;
   if(isFinish){victoryName.textContent=state.winner==='white'?'YOU':state.winner==='black'?'CPU':'DRAW';victoryTitle.textContent=state.winner?'VICTORY':'未決着';survivors.textContent=state.winner?'残存機体 '+Object.values(state.units).filter(u=>u.side===state.winner&&u.hp>0).length+'機':'';}
-  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['duel','judge','hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)?state.label:'';announcement.dataset.kind=state.phase;
+  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['duel','judge','hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)||state.phase==='damage'&&state.effect?.source?state.label:'';announcement.dataset.kind=state.phase;
   if(title&&announcement.textContent!==title){announcement.textContent=title;announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');}
   announcement.hidden=!title;if(!title)announcement.textContent='';
   const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss'].includes(state.phase);
