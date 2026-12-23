@@ -118,17 +118,32 @@ try{
  assert.equal(await farewell.isVisible(),false);
  await page.screenshot({path:out+'/08-guide-victory.png'});
  await pause(1000);assert.equal(await farewell.isVisible(),false);
- await farewell.waitFor({timeout:5000});assert.match(await copy.textContent(),/おお、勝ったか/);
+ await farewell.waitFor({timeout:5000});assert.equal(await copy.textContent(),'おお、\n勝ったか！');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),null);
  await page.screenshot({path:out+'/09-guide-farewell.png'});
- for(let i=0;i<8&&await next.textContent()!=='読み終えた';i++){
-  await next.click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),null);
+ const winPages=["おお、\n勝ったか！","このゲームで\n初戦を勝利で飾るとは、","もしやきみは\nBlez(ブルズ)なのか？","あ、いや、\nなんでもない。","ともかく、\nとても凄いことだ。\n君はセンスがある。","これからは、\n自分好みの\nデッキを構築し、","さらなる強敵に\n挑んでくれたまえ。\n\nさらばだ！"],lossPages=["負けたのか。\nふっ、\n落ち込むことはない。","このゲームの\n難易度は「100」だ。\n勝つ奴が\n凄すぎるんだ。","だが君もこれから\nその凄い奴に\nなって行く。","さらなる\nデッキの強化を図り、\nそして戦場を\n支配して行くんだ。","私には見える。\nその姿が。","幸運を祈る！\n\nさらばだ！"];
+ async function verifyFarewellPages(expected,prefixName){
+  for(const [i,expectedText] of expected.entries()){
+   assert.equal(await copy.textContent(),expectedText);
+   assert.equal(await next.textContent(),i===expected.length-1?'↵':'▶︎');
+   for(const width of [320,360,384,412]){
+    await page.setViewportSize({width,height:740});
+    const metrics=await copy.evaluate(e=>{const c=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.font=c.fontWeight+' '+c.fontSize+' '+c.fontFamily;return {available:e.clientWidth,widths:e.textContent.split('\n').map(line=>ctx.measureText(line).width),align:c.textAlign,whiteSpace:c.whiteSpace,height:e.getBoundingClientRect().height,lineHeight:parseFloat(c.lineHeight),lines:e.textContent.split('\n').length};});
+    assert.equal(metrics.align,'left');assert.equal(metrics.whiteSpace,'pre-wrap');assert.ok(metrics.widths.every(x=>x<=metrics.available),JSON.stringify({width,expectedText,metrics}));assert.ok(Math.abs(metrics.height-metrics.lines*metrics.lineHeight)<2,JSON.stringify({width,expectedText,metrics}));
+   }
+   await page.setViewportSize({width:384,height:740});await page.screenshot({path:out+'/'+prefixName+'-'+(i+1)+'.png'});
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),null);
+   await next.click();
+  }
  }
- assert.equal(await next.textContent(),'読み終えた');assert.match(await copy.textContent(),/さらばだ！/);
- await next.click();assert.match(await copy.textContent(),/試遊報酬 15 CHIP/);
+ await verifyFarewellPages(winPages,'guide-win');assert.equal(await copy.textContent(),'15 CHIP GET！！');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),'1');
  await page.screenshot({path:out+'/10-guide-preview-reward.png'});
  await next.click();await page.waitForURL('**/online.html');
+ await page.evaluate(k=>localStorage.removeItem(k),guideKey);
+ await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();
+ await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
+ await page.evaluate(()=>window.__originalGuideFinish('cpu1'));await farewell.waitFor({timeout:5000});await verifyFarewellPages(lossPages,'guide-loss');assert.equal(await copy.textContent(),'15 CHIP GET！！');await next.click();await page.waitForURL('**/online.html');
 
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();
  await page.evaluate(async()=>{

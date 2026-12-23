@@ -23,7 +23,7 @@ let endingAt=null,completedWinner=null,farewellProgress=null;
 function stopBattle(){
  active=false;endingAt=null;pausedAt=null;setGuidePaused(false);showHint('');waiting=null;view.reset();battleSe.stop();music.setScene('menu');document.body.classList.remove('in-battle','in-practice');$('game').hidden=true;$('practiceIntro').hidden=false;$('pause').disabled=false;
 }
-function drawFarewell(){const p=farewellProgress.page();$('practiceFarewellText').textContent=p.text;$('practiceFarewellNext').textContent=p.last?'読み終えた':'つづける';}
+function drawFarewell(){const p=farewellProgress.page();$('practiceFarewellText').textContent=p.text;$('practiceFarewell').classList.remove('reward');$('practiceFarewellNext').textContent=p.last?'↵':'▶︎';$('practiceFarewellNext').setAttribute('aria-label',p.last?'閉じる':'次のセリフ');}
 function finish(){if(!active||match?.window||!match?.battle?.winner)return;completedWinner=match.battle.winner;stopBattle();farewellProgress=createFarewellProgress(guideFarewell(completedWinner,me));drawFarewell();$('practiceFarewell').showModal();}
 $('pause').onclick=()=>{if(!match?.battle?.winner)stopBattle();};
 $('practiceFarewellNext').onclick=()=>{
@@ -32,7 +32,7 @@ $('practiceFarewellNext').onclick=()=>{
  if(!farewellProgress.eligible())return;
  let chips=0;try{chips=claimBattleRoyalGuidePreview(localStorage,completedWinner);}catch{}
  farewellProgress=null;completedWinner=null;
- if(chips){$('practiceFarewellText').textContent='試遊報酬 15 CHIP';$('practiceFarewellNext').textContent='メニューへ戻る';$('practiceFarewellNext').onclick=()=>location.assign('./online.html');}else location.assign('./online.html');
+ if(chips){$('practiceFarewell').classList.add('reward');$('practiceFarewellText').textContent='15 CHIP GET！！';$('practiceFarewellNext').textContent='↵';$('practiceFarewellNext').setAttribute('aria-label','メニューへ戻る');$('practiceFarewellNext').onclick=()=>location.assign('./online.html');}else location.assign('./online.html');
 };
 $('practiceFarewell').addEventListener('cancel',()=>{farewellProgress?.abort();farewellProgress=null;completedWinner=null;});
 function pick(kind){

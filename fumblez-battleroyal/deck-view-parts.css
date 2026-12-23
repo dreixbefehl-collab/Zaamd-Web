@@ -188,3 +188,8 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #setup .br-marks-options button{min-width:48px;min-height:40px;padding:4px 9px;margin:0;font-weight:700}
 #setup .br-marks-options button[aria-pressed="true"]{border-color:#8ee0b3;background:#235c49;color:#f4fff7}
 .br-deck-choice-card:has(img[data-br-ability-pilot="inma"]) .br-deck-counter,.br-deck-stack-card:has(img[data-br-ability-pilot="inma"]) .br-deck-counter{right:auto;left:2px}
+
+/* Preserve the authored page breaks, line breaks and blank lines. */
+#practiceFarewellText{white-space:pre-wrap;text-wrap:wrap;text-align:left;line-height:1.5;font-size:clamp(16px,4.5vw,20px)}
+#practiceFarewell.reward #practiceFarewellText{text-align:center}
+#practiceFarewellNext{min-width:48px;min-height:44px;font-size:22px}
