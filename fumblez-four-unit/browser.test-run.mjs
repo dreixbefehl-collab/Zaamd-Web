@@ -176,6 +176,7 @@ try{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#start-streak').tap();
   await page.waitForFunction(()=>!document.getElementById('battle').hidden&&document.querySelector('header small')?.textContent?.startsWith('連勝モード'));
+  assert.match(await page.locator('header small').textContent(),/1面/);
   await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
   const canContinue=await page.locator('#pause').isEnabled();
   if(canContinue){
