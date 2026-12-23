@@ -280,7 +280,13 @@ test('additional fumble triggers both sides applicable pilot abilities and then 
  assert.ok(!events.some(e=>e.kind==='attack'));
 });
 
-import {guideLesson} from './reference.mjs';
+import {guideLesson,guideOpponent} from './reference.mjs';
+test('beginner opponent uses only normal free pilots',()=>{
+ assert.equal(guideOpponent.length,4);
+ assert.ok(guideOpponent.every(s=>pilotCatalog[s.pilot].grade==='normal'&&pilotCatalog[s.pilot].chipPrice===0));
+ assert.deepEqual(guideOpponent.map(s=>s.pilot),['jake','bull','arkin','shield']);
+ assert.equal(createTeam(guideOpponent,'black').length,4);
+});
 test('guide ending preserves the approved win/loss wording and handles draws separately',()=>{
  assert.deepEqual(guideLesson({kind:'finish',winner:'white'},new Set()),['finish',"君の見立ては正しかったようだな！","君の選んだ編成は見事勝利した。\nだがこの世界のどこかにまだ見ぬ強敵が待ち構えている。\nこれからも頑張ってくれたまえ。\nさらばだ！"]);
  assert.deepEqual(guideLesson({kind:'finish',winner:'black'},new Set()),['finish',"惜しかったな。","だがこれからはその気に入った機体やパイロットでどうやったら勝てるのか、君自身の手で見つけていくんだ。\nこれからが君の戦いの始まりなんだ。\n幸運を祈る！"]);

@@ -6,7 +6,7 @@ import {battle,createTeam,migrateDraftToNine,ALLOCATION_TOTAL} from './combat.mj
 import {candidateFrames} from './playback-adapter.mjs';
 import {initialView,applyView} from './view-state.mjs';
 import {createLocalStreak,seededMatchRandom} from './streak.mjs';
-import {mountReference,guideLesson,pilotText} from './reference.mjs';
+import {mountReference,guideLesson,pilotText,guideOpponent} from './reference.mjs';
 import {mountBoard,FORM_SHOWCASE_MS} from './board.mjs';
 import {stageInfo,stageEnemy} from './stages.mjs';
 import {paidCards,readSharedWallet,exchangeSharedCard} from './shared-shop.mjs';
@@ -158,7 +158,7 @@ function weights(s,prop,caption,parent,j=null){
 }
 function editor(){$('team').replaceChildren();team.forEach((s,i)=>{const row=node('div');row.className='editor-slot';for(const kind of ['machine','pilot']){const b=node('button');b.dataset.kind=kind;b.dataset.slot=i;b.append(art(kind,s[kind]),node('span',(kind==='machine'?machineCatalog:pilotCatalog)[s[kind]].name));if(kind==='pilot'&&!canUsePilot(s[kind]))b.append(node('small','未購入'));b.onclick=()=>picker(i,kind);row.append(b);}const heading=node('h3','POSITION '+(i+1));row.prepend(heading);const a=node('details');a.className='allocation';a.append(node('summary','戦闘設定'),node('p','9回のうち、ダイスを何個振るかの回数を決めよう。合計は9回。順番は自動で決まる。'));if(s.machine==='knight'){a.append(node('p','変形も9回分の使用回数を決める。各形態のダイス配分は別々に設定する。'));weights(s,'forms','変形配分',a);for(let j=0;j<3;j++)weights(s,'formDice',['壱式','弐式','参式'][j]+'のダイス配分',a,j);a.append(node('span','変形不能時は壱式の配分を使用'));}else weights(s,'dice','ダイス配分',a);row.append(a);$('team').append(row);});validate();}
 // Fixed demo opponents and seed: the guide is repeatable, not a random CPU match.
-const guideOpponent=[{machine:'general',pilot:'jake'},{machine:'knight',pilot:'bull-master'},{machine:'king',pilot:'arkin-master'},{machine:'army',pilot:'shield'}];
+
 function guideRandom(){let seed=12345;return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fxWait(ms,run){let left=ms;while(left>0&&run===token){if(paused){await sleep(30);continue;}const tick=Math.min(left,30);await sleep(tick);if(!paused)left-=tick;}}

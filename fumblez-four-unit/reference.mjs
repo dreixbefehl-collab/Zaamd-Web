@@ -41,6 +41,8 @@ export const guideIntroPages=[
  ['4機部隊で戦おう！','相手の4機を撃破すれば勝利だ。まずは用意した部隊で戦いを見てみよう。','four']
 ];
 export const guideIntro=guideIntroPages[0];
+// Basic opponents only: no paid or alternate-color pilots in beginner practice.
+export const guideOpponent=Object.freeze([{machine:'general',pilot:'jake'},{machine:'knight',pilot:'bull'},{machine:'king',pilot:'arkin'},{machine:'army',pilot:'shield'}].map(Object.freeze));
 // Draft guide copy: explain the actual scene, once, at its completed boundary.
 export function guideLesson(frame,seen,state){
  const e=frame.event;
