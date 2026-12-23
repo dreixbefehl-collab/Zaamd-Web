@@ -6,7 +6,7 @@ import {cardAssetPath,machineCatalog,pilotCatalog} from './card-catalog.mjs';
 export function boardModel(state,index){
  return ['black','white'].map(side=>Array.from({length:4},(_,slot)=>{
   const id=side+':'+slot,u=state.units[id];if(!u)throw Error('missing_unit');
-  return {id,side,slot,...printedStats(u),count:u.count??0,destroyed:!!u.destroyed,active:state.duel?.includes(id)??false,highlight:state.highlight===id,machineImage:cardAssetPath(index,'machine',u.machine,u.form),pilotImage:cardAssetPath(index,'pilot',u.pilot)};
+  return {id,side,slot,...printedStats(u),machineName:machineCatalog[u.machine].name,pilotName:pilotCatalog[u.pilot].name,count:u.count??0,destroyed:!!u.destroyed,active:state.duel?.includes(id)??false,highlight:state.highlight===id,machineImage:cardAssetPath(index,'machine',u.machine,u.form),pilotImage:cardAssetPath(index,'pilot',u.pilot)};
  }));
 }
 export const FORM_SHOWCASE_MS=1200;
@@ -55,8 +55,8 @@ export function mountBoard(root,index,assetBase){
  for(const side of ['black','white']){
   const row=element('div','four-team four-'+side,root);
   for(let slot=0;slot<4;slot++){
-   const cell=element('div','four-unit',row),machine=element('img','four-machine',cell),pilot=element('img','four-pilot',cell),stats=element('div','four-stats',cell),counter=element('div','four-counter',cell),change=element('strong','hp-change',cell),ability=element('strong','four-pilot-effect',cell);change.hidden=true;ability.hidden=true;
-   machine.alt='機体カード';pilot.alt='パイロットカード';nodes.set(side+':'+slot,{cell,machine,pilot,stats,counter,change,ability});
+   const cell=element('div','four-unit',row),machine=element('img','four-machine',cell),pilot=element('img','four-pilot',cell),names=element('div','four-names',cell),machineName=element('span','four-machine-name',names),pilotName=element('span','four-pilot-name',names),stats=element('div','four-stats',cell),counter=element('div','four-counter',cell),change=element('strong','hp-change',cell),ability=element('strong','four-pilot-effect',cell);change.hidden=true;ability.hidden=true;
+   machine.alt='機体カード';pilot.alt='パイロットカード';nodes.set(side+':'+slot,{cell,machine,pilot,names,machineName,pilotName,stats,counter,change,ability});
   }
  }
  const status=element('div','four-status',root);status.setAttribute('aria-live','polite');const phaseLabel=element('strong','four-phase-label',status),phaseDetail=element('small','four-phase-detail',status);
@@ -101,6 +101,7 @@ export function mountBoard(root,index,assetBase){
    if(activate&&n.lastPilotEvent!==e){n.pilot.classList.remove('four-pilot-burst');void n.pilot.offsetWidth;n.pilot.classList.add('four-pilot-burst');}else if(!activate)n.pilot.classList.remove('four-pilot-burst');n.lastPilotEvent=activate?e:null;
    n.ability.hidden=!activate||state.phase==='pilot-lead';
    n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'ダメージ '+e.amount:e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
+   n.machineName.textContent=shown('machine')?u.machineName:'';n.pilotName.textContent=shown('pilot')?u.pilotName:'';n.names.hidden=u.destroyed;
    const effectiveDf=u.df+50*Object.values(state.units).filter(c=>c.side===u.side&&c.hp>0&&!c.destroyed&&Math.abs(c.slot-u.slot)<=1&&c.pilot==='gil').length;
    n.stats.textContent=u.destroyed?'撃破':shown('machine')?'HP '+u.hp+'  DF '+effectiveDf+'  SP '+u.sp:'　';
    n.stats.style.setProperty('--hp-ratio',Math.max(0,Math.min(100,100*u.hp/u.maxHp))+'%');
@@ -108,7 +109,7 @@ export function mountBoard(root,index,assetBase){
    n.change.hidden=!hpChange;
    n.change.classList.toggle('healing',e?.type==='heal');
    n.change.textContent=hpChange?(e.type==='heal'?'＋':'−')+e.amount:'';
-   n.change.style.gridColumn=u.side==='black'?'2':'1';
+   n.change.style.gridColumn='1 / -1';
    n.counter.textContent=u.count?'INMA '+u.count:'';
   }
   if(state.phase==='form')showFormShowcase(root,index,base,state.formChange);else clearFormShowcase(root);
