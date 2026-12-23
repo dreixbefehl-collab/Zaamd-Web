@@ -89,3 +89,16 @@ body:has(#battle:not([hidden])) main{position:relative}body:has(#battle:not([hid
 
 
 #shared-shop{max-width:480px}#shared-shop p{line-height:1.5}#shared-shop .shared-shop-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shared-shop-card{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #46566c;padding:5px;min-width:0}.shared-shop-card img{width:min(100%,140px);height:auto;object-fit:contain}.shared-shop-card span{font-size:12px;text-align:center}.shared-shop-card button{width:100%;font-size:12px}
+
+/* Hit-check presentation, matching BattleRoyal's gold frame. */
+#board .four-hit-banner{position:absolute;z-index:160;left:50%;top:50%;width:max-content;max-width:94%;pointer-events:none;transform:translate(-50%,-50%) rotate(-9deg);font-size:clamp(25px,8vw,48px);font-weight:1000;white-space:nowrap;color:#ffe496;text-shadow:0 2px 0 #784809,0 4px 4px #000,0 0 16px #ffc64f;animation:four-hit-title .85s ease-out both}
+#board .four-dice[data-hit="true"]{grid-template-columns:1fr;justify-items:center}
+#board .four-dice[data-hit="true"] .four-dice-group{padding:2px 12px;border:2px solid #ffda72;border-radius:8px;background:#403019;box-shadow:0 0 9px #ffc955aa,inset 0 0 9px #ffc95555}
+#board .four-dice[data-hit="true"] .four-die[data-locked="true"][data-face="1"]{color:#92ffa9;text-shadow:0 0 9px #55e98b}
+#board .four-dice[data-hit="true"] .four-die[data-locked="false"]{color:#f5efdc;text-shadow:none}
+#board .four-hit-pulse{animation:four-hit-pop .32s ease-out both}
+#board .four-hit-pilot{position:relative;z-index:35;animation:four-hit-lift .52s ease-out both;filter:drop-shadow(0 0 7px #ffe4a0)}
+@keyframes four-hit-title{0%{opacity:0;transform:translate(-50%,-50%) rotate(-9deg) scale(.75)}20%,65%{opacity:1;transform:translate(-50%,-50%) rotate(-9deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(-9deg) scale(1.05)}}
+@keyframes four-hit-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.22)}}
+@keyframes four-hit-lift{0%,100%{transform:none}45%{transform:translateY(-5px) scale(1.16) rotateY(25deg)}}
+@media(prefers-reduced-motion:reduce){#board .four-hit-banner{animation:four-hit-title .85s linear both}#board .four-hit-pulse,#board .four-hit-pilot{animation:none}}
