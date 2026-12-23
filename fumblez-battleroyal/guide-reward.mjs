@@ -26,7 +26,9 @@ function extendGuideWindow(r,id){
 }
 // Candidate continuation: actual wins only, separate stage offset, same leaderboard.
 // All settlement happens in the caller's durable transaction.
-async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random}){
+async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random,guest=false}){
+ const rk=guest&&r?.receipt?receiptKey(r.id):null,claim=rk?await tx.get(rk):null;
+ if(guest&&(!claim||claim.guestId!==id||claim.owner!==null))return input.mode==='stage-status'?ok({match:null}):fail(409,'guest_br_guide_unavailable');
  if(input.mode==='stage-status'&&exact(input,'mode')){const c=r?.continuation;if(!r?.receipt||!c||c.cancelled||c.receipt?.won===false)return ok({match:null});return ok({...view(c,id,now),stage:c.stage,wins:c.wins,draft:r.draft??null});}
  if(!r?.receipt)return fail(409,'guide_incomplete');
  let c=r.continuation;
@@ -64,8 +66,9 @@ async function guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,
  }
  if(!c.receipt&&!c.game.window&&c.game.battle.winner){
   const won=c.game.battle.winner===id;let chips=0;
-  if(won){const before=chipFields(p).chips;addChips(p,candidateVictoryChips('cpu',c.stage),now);chips=chipFields(p).chips-before;c.wins++;await tx.put(playerKey,players);await recordCpuBest(tx,id,c.wins,now);}
-  c.receipt={won,chips,balance:chipFields(p).chips};
+  let pending=0;
+  if(won){c.wins++;const amount=candidateVictoryChips('cpu',c.stage);if(guest){pending=amount;claim.stageChips=(claim.stageChips??0)+amount;claim.bestWins=Math.max(claim.bestWins??0,c.wins);if(!Number.isSafeInteger(claim.stageChips))throw Error('reward_overflow');await tx.put(rk,claim);}else{const before=chipFields(p).chips;addChips(p,amount,now);chips=chipFields(p).chips-before;await tx.put(playerKey,players);await recordCpuBest(tx,id,c.wins,now);}}
+  c.receipt={won,chips,...(guest?{pending}:{balance:chipFields(p).chips})};
  }
  return persist();
 }
@@ -77,7 +80,7 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
  const storageKey=key(id,guest);let r=await tx.get(storageKey);
  const mode=input?.mode;
  if(mode==='first-status'&&exact(input,'mode')){if(!r||r.receipt||r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS)return ok({match:null});return ok({...view(r,id,now),stage:1,draft:r.draft??null});}
- if(typeof mode==='string'&&mode.startsWith('stage-'))return guest?fail(403,'forbidden'):guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random});
+ if(typeof mode==='string'&&mode.startsWith('stage-'))return guidedStageRequest(tx,storageKey,r,id,p,players,input,now,{cards,playerKey,newToken,random,guest});
  if(mode==='start'&&exact(input,'machine,mode,pilot')){
   if(r&&!r.receipt)return fail(409,'guide_active');
   if(guest&&r?.receipt)return fail(409,'guide_completed');
@@ -137,6 +140,6 @@ export async function prepareGuestBattleRoyalGuide(tx,token){
 }
 export async function applyGuestBattleRoyalGuide(tx,p,prepared,now){
  const r=await tx.get(prepared.key);if(!r||r.owner!==null||r.guestId!==prepared.receipt.guestId||p.brGuideCompletionV1===true)throw Error('guest_br_guide_unavailable');
- const before=chipFields(p).chips;addChips(p,15,now);p.brGuideCompletionV1=true;
+ const before=chipFields(p).chips;addChips(p,15+(r.stageChips??0),now);p.brGuideCompletionV1=true;if((r.bestWins??0)>0)await recordCpuBest(tx,p.id,r.bestWins,now);
  await tx.put(prepared.key,{...r,owner:p.id,claimedAt:now});return {awarded:chipFields(p).chips-before};
 }
