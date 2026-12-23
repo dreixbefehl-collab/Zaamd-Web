@@ -33,7 +33,7 @@ export function createLocalStreak(storage){
   next(reduced=false){if(!team||pending!==null)throw Error('streak_unavailable');pending={id:++serial,seed:Math.floor(Math.random()*4294967296),cursor:0,reduced:!!reduced,version:CHECKPOINT_VERSION};save();return match();},
   resume:()=>match(),
   checkpoint(id,cursor){if(!pending||pending.id!==id||!integer(cursor,1000000)||cursor<pending.cursor)return false;pending.cursor=cursor;return save();},
-  finish(id,winner){if(!team||pending===null||id!==pending.id)return false;pending=null;if(winner==='white'){current++;if(!guided&&current>best){best=current;bestTeam=copy(team);}}else team=null;save();return true;},
+  finish(id,winner){if(!team||pending===null||id!==pending.id)return false;pending=null;if(winner==='white'){current++;if(current>best){best=current;bestTeam=copy(team);}}else team=null;save();return true;},
   end(){team=null;pending=null;current=0;guided=false;lessons=[];guidance=false;save();}
  };
 }
