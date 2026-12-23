@@ -147,3 +147,28 @@ body:has(#battle:not([hidden])) header{flex:none;min-height:42px}
 #board .four-pilot-effect{position:absolute;z-index:26;top:30%;left:2px;right:2px;text-align:center;font-size:clamp(13px,4vw,19px);color:#fff1cf;text-shadow:0 2px 4px #000;background:#191320df;pointer-events:none}
 #board .four-pilot.pilot-active{filter:drop-shadow(0 0 7px #e9caff);outline:2px solid #f1d3ff;z-index:4}
 @media(prefers-reduced-motion:reduce){#board .die.settle-flash{animation:none}}
+
+/* Legacy four-unit editor: two-column positions, expandable battle settings,
+   original list/detail/confirm card picker with current BattleRoyal images. */
+#team{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#team .editor-slot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;align-items:start;gap:5px;padding:6px;border:1px solid #6f5b37;border-radius:7px;background:#211f25}
+#team .editor-slot h3{grid-column:1/-1;color:#d8b36b;font-size:14px;margin:0 0 3px}
+#team .editor-slot button{min-width:0;width:100%;font-size:12px;overflow-wrap:anywhere}
+#team .editor-slot img{width:100%;height:auto;aspect-ratio:720/1019;object-fit:contain}
+#team .allocation{grid-column:1/-1;display:block;font-size:12px}
+#team .allocation summary{color:#d8b36b;cursor:pointer;padding:7px 0;font-weight:700}
+#team .allocation label{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:4px 0}
+#team .allocation label span{grid-column:1/-1;font-size:11px}
+#team .allocation input{width:100%;min-height:34px;text-align:center;font-size:14px}
+#picker{width:min(96vw,740px);height:min(94dvh,960px);max-width:none;max-height:none;padding:8px;margin:auto;border:1px solid #d8b36b;border-radius:9px;background:#151419;color:#f5efdc;overflow:hidden}
+#picker[open]{display:flex;flex-direction:column;gap:7px}
+#picker> .controls{flex:none;margin:0}
+#picker #choices{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+#picker .catalog-card{display:flex;flex-direction:column;text-align:left;gap:5px;padding:7px;min-width:0;border:1px solid #6f5b37;background:#211f25;border-radius:7px;font-size:12px}
+#picker .catalog-card[aria-pressed=true]{border:2px solid #e5c77f}
+#picker .catalog-card strong{color:#d8b36b;font-size:13px}
+#picker .catalog-card small{font-size:11px;color:#e5c77f}
+#picker .picker-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:center}
+#picker .picker-detail-img{display:block;width:min(100%,420px);margin:0 auto;object-fit:contain}
+#picker .picker-actions{flex:none;display:flex;gap:6px}
+#picker .picker-actions button{flex:1;min-height:44px}
