@@ -33,6 +33,17 @@ jobs:
           python3 br-original-preview-build.py public-baseline previous-preview /tmp/br-original-staged /tmp/br-original-manifest.json
           node --check public-baseline/friend-worker.js
           for file in fumblez-battleroyal/*.mjs; do node --check "$file"; done
-          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
           cd public-baseline
           WRANGLER_SEND_METRICS=false ../node_modules/.bin/wrangler deploy --dry-run --config wrangler-preview-dry-run.json --outdir /tmp/br-original-dry-run
+      - name: Real owner gates and portrait INMA cinematic
+        run: |
+          cp br-original-preview-browser.mjs public-baseline/
+          cd public-baseline
+          CHROME_BIN="$(command -v google-chrome)" node br-original-preview-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: br-original-mobile
+          path: /tmp/br-original-mobile
+          if-no-files-found: warn
