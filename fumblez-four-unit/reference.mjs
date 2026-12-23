@@ -41,16 +41,27 @@ export const guideIntroPages=[
  ['4機部隊で戦おう！','相手の4機を撃破すれば勝利だ。まずは用意した部隊で戦いを見てみよう。','four']
 ];
 export const guideIntro=guideIntroPages[0];
-export function guideLesson(frame,seen){
+// Draft guide copy: explain the actual scene, once, at its completed boundary.
+export function guideLesson(frame,seen,state){
  const e=frame.event;
  if(frame.kind==='finish')return ['finish','編成を強くしよう！','ここからは君のお気に入りの編成で戦ってみよう。分からないことがあればRULEを見たり、コミュニティやREAR LINEで質問しよう！'];
- if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','SPは機体の行動順を決める数値だ。SPが高い機体から正面の敵と交戦するぞ。'];
- if(frame.kind==='dice'&&frame.locked?.every(r=>!r||r.every(Boolean))){
-  if(frame.additional&&!seen.has('extra'))return ['extra','追加ダイス','通常ダイスに勝った機体のSPが相手より低ければ、その差だけ追加ダイスを振る。ここでも1の攻撃値加算やパイロット能力が発動する。変換後に6が残ると、どちらも通常攻撃できないぞ。'];
-  if(!frame.additional&&!seen.has('dice'))return ['dice','ダイスロール','両機が同時にダイスを振り、どちらが攻撃するかを決める。1は攻撃値＋50。6はファンブルだ。'];
+ if(e?.type==='duel'&&!seen.has('duel'))return ['duel','交戦','光っている2機が、同時にダイスを振る。勝った機体が攻撃するぞ。'];
+ if(e?.type==='judge'&&e.winner!=null&&!seen.has('judge')&&state?.dice){
+  const id=e.units[e.winner],other=e.units[1-e.winner],a=state.dice.faces[state.dice.units.indexOf(id)],b=state.dice.faces[state.dice.units.indexOf(other)];
+  if(!a?.length||!b?.length)return null;
+  const side=id.startsWith('white:')?'右':'左',loser=side==='右'?'左':'右',sum=r=>r.reduce((x,y)=>x+y,0);
+  const why=a.includes(6)!==b.includes(6)?loser+'だけ6が出たので、'+side+'が勝ちだ。':a.length!==b.length?side+'の'+a.length+'個は、'+loser+'の'+b.length+'個に勝つぞ。':side+'の合計'+sum(a)+'は、'+loser+'の'+sum(b)+'より小さい。';
+  return ['judge','ダイス判定',why];
  }
- if(e?.type==='judge'&&!seen.has('judge'))return ['judge','ダイス判定','片方だけ6を出せばその機体は負けだ。それ以外は1個は3個、2個は1個、3個は2個に勝つ。同じ個数なら合計の小さい方が勝つぞ。'];
- if(e?.type==='attack'&&!seen.has('attack'))return ['attack','攻撃とDF','攻撃値から相手のDFを引いた分がダメージになる。攻撃値がDFより低いと、攻撃した機体が反動ダメージを受けるぞ。'];
+ if(frame.kind==='hit-intro'&&!seen.has('extra')){
+  const i=frame.faces.findIndex(r=>r?.length),id=frame.units[i],other=frame.units[1-i],a=state?.units[id]?.sp,b=state?.units[other]?.sp;
+  if(i<0||!Number.isFinite(a)||!Number.isFinite(b))return null;
+  return ['extra','命中判定ダイス！！','SP '+b+' − '+a+' ＝ '+(b-a)+'。その差だけ振る。6が残ると攻撃できないぞ。'];
+ }
+ if(frame.kind==='attack-review'&&!seen.has('attack')&&e){
+  const side=e.attack>=e.df?e.to:e.from,who=side.startsWith('white:')?'右':'左';
+  return ['attack','攻撃とDF',e.attack+' − '+e.df+' ＝ '+(e.attack-e.df)+'。'+(e.attack===e.df?'双方ともダメージなし。':who+'のHPが'+e.amount+'減ったぞ。')];
+ }
  return null;
 }
 export function mountReference(host,art){

@@ -285,3 +285,10 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #board .four-dice{min-height:calc(max(min(14vw,46px),min(13.2vw,47px)) + 61px)}
 #board .four-dice-group.dice-winner .die-wrap .die{width:min(13.2vw,47px)}
 @media(prefers-reduced-motion:no-preference){#board .four-dice-group.dice-winner .die-wrap .die{animation:four-winner-die .24s ease-out both}@keyframes four-winner-die{from{transform:scale(.91)}to{transform:scale(1)}}}
+
+/* Keep the actual cards and dice visible. Reuse the existing status/power and control rows. */
+#board #four-live-guide{grid-column:1/-1;grid-row:5/7;align-self:stretch;z-index:32;min-width:0;display:flex;flex-direction:column;justify-content:center;background:#171d29;border:1px solid #bba375;border-radius:5px;padding:3px 7px;gap:2px;text-align:left;overflow:auto}
+#four-live-guide strong{font-size:12px;color:#f6dca2;line-height:1.2}
+#four-live-guide p{font-size:12px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+#battle.guide-explaining #board .four-status,#battle.guide-explaining #board .power-readout,#battle.guide-explaining #board .battle-announcement{visibility:hidden}
+#battle.guide-explaining>.controls>button:not(.four-guide-action){display:none!important}

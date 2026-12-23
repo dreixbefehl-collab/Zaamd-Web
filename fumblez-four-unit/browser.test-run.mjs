@@ -115,9 +115,21 @@ try{
   await page.screenshot({path:'/tmp/four-screens/guide-intro-'+viewport.width+'.png'});
   for(let i=0;i<6;i++)await page.locator('#battle-guide > button').first().tap();
   assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
-  // A demo must play uninterrupted: the only subsequent modal is the final page.
-  await advanceUntil(()=>document.querySelector('#battle-guide')?.open,'uninterrupted demo conclusion');
+  const lessons=[];
+  for(let i=0;i<6;i++){
+   await advanceUntil(()=>document.querySelector('#four-live-guide:not([hidden])')||document.querySelector('#battle-guide')?.open,'next guided boundary');
+   if(await page.locator('#battle-guide').evaluate(d=>d.open))break;
+   const panel=page.locator('#four-live-guide');const lesson=await panel.getAttribute('data-lesson');lessons.push(lesson);
+   assert.equal(await page.locator('#battle-guide').evaluate(d=>d.open),false);
+   assert.equal(await panel.locator('[data-br-marks-choice]').count(),0);
+   const geometry=await panel.evaluate(n=>{const r=n.getBoundingClientRect(),d=document.querySelector('.four-dice').getBoundingClientRect(),cards=[...document.querySelectorAll('.four-unit')].map(x=>x.getBoundingClientRect());return {fits:r.bottom<=d.top+1&&cards.every(c=>c.bottom<=r.top+1),scroll:n.scrollHeight>n.clientHeight+1};});
+   assert.deepEqual(geometry,{fits:true,scroll:false});
+   await page.screenshot({path:'/tmp/four-screens/guide-'+lesson+'-'+viewport.width+'.png'});
+   await page.locator('.four-guide-action').last().tap();
+  }
   assert.equal(await page.locator('#battle-guide h2').textContent(),'編成を強くしよう！');
+  for(const lesson of ['duel','judge','extra','attack'])assert.ok(lessons.includes(lesson),JSON.stringify(lessons));
+  assert.equal(new Set(lessons).size,lessons.length);
   assert.equal(await page.locator('#battle-guide [data-br-marks-choice]').count(),0);
   await page.locator('#battle-guide > button').first().tap();
   await advanceUntil(()=>!document.getElementById('editor').hidden,'return from guide');
