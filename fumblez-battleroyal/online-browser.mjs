@@ -52,7 +52,13 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    await editor.getByRole('button',{name:'保存',exact:true}).tap();await editor.waitFor({state:'hidden'});
    const localDeck=await page.evaluate(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('zaamd.br.owner-preview.deck.v1:'));return JSON.parse(localStorage.getItem(key));});
    assert.equal(localDeck.filter(x=>x==='shield').length,2);
-   await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
+   // Simulate a slow script load after reload. The initial HTML must not permit a dead tap.
+   let releaseScript;const scriptGate=new Promise(r=>{releaseScript=r;});
+   const scriptUrl=origin+'/battleroyal-preview/online.mjs';
+   await page.route(scriptUrl,async route=>{await scriptGate;await route.continue();});
+   try{await page.reload({waitUntil:'commit'});await page.locator('#start').waitFor({state:'visible'});assert.equal(await page.locator('#start').isDisabled(),true);}finally{releaseScript();}
+   await page.unroute(scriptUrl);
+   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready'&&document.querySelector('#sharedRun').textContent.includes('試遊専用'));
    const call=async(mode,button)=>{const pending=page.waitForResponse(r=>r.url()===origin+'/battleroyal-preview-api'&&r.request().postDataJSON()?.action==='cpu'&&r.request().postDataJSON()?.input.mode===mode);await button.tap();const r=await pending;assert.equal(r.status(),200,await r.text());return r.json();};
    const started=await call('start',page.locator('#start'));assert.equal(started.match.unifiedCombat,true);assert.equal(started.match.ring.length,3);assert.deepEqual(started.draft.deck,localDeck);
    await page.locator('#game').waitFor({state:'visible'});assert.equal(await page.locator('#ring .fighter').count(),3);
