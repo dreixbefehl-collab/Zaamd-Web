@@ -74,5 +74,6 @@ export function mountBoard(root,index,assetBase){
   if(hit&&state.phase==='conversion'&&state.highlight){const card=nodes.get(state.highlight)?.pilot;if(card){card.classList.remove('four-hit-pilot');void card.offsetWidth;card.classList.add('four-hit-pilot');}}
   if(!rolling&&banner&&state.phase!=='roll')banner.remove();
  };
+ render.setPaused=paused=>pauseAttackFx(root,paused);
  render.clearFx=()=>{clearAttackFx(root);clearFormShowcase(root);root.querySelector('.four-hit-banner')?.remove();};return render;
 }
