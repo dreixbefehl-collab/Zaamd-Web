@@ -188,3 +188,19 @@ test('guide opponents are soldier Ray and soldier Jake using the opening streak 
  const rng=seeded();
  for(const bot of entries.slice(1)){assert.deepEqual(bot.deck,api.stageCpuDeck(cards,bot.pilot,1,rng));rng();rng();assert.equal(bot.deck.length,12);assert.ok(bot.deck.every(id=>!['arkin','bull','emperor','cannon','sword','shield'].includes(id)));assert.ok(bot.deck.every(id=>cards.pilots.find(p=>p.id===id).grade==='normal'));}
 });
+
+test('server guide pause freezes the same window and prevents stale or paused choices',async()=>{
+ const id='a'.repeat(32),db=new Map([['players',[{id,chips:0}]]]),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000,ctx={cards,playerKey:'players',newToken:()=> '9'.repeat(64),random:()=>0.31},actor={id};
+ const request=(input,t)=>battleRoyalGuideRequest(tx,actor,input,t,ctx);
+ const start=(await request({mode:'start',machine:'士',pilot:'ray'},now)).body;
+ const matchId=start.matchId,windowId=start.match.window.id,deadline=start.match.window.deadline;
+ const pause={mode:'pause',matchId,windowId},resume={mode:'resume',matchId,windowId};
+ assert.equal((await request({...pause,windowId:999},now+100)).status,409);
+ assert.equal((await request(pause,now+100)).body.pausedAt,now+100);
+ assert.equal((await request(pause,now+200)).body.pausedAt,now+100);
+ assert.equal((await request({mode:'read'},deadline+5000)).body.match.window.id,windowId);
+ assert.equal((await request({mode:'choose',matchId,windowId,field:'dice',value:1},deadline+5000)).body.error,'guide_paused');
+ const resumed=(await request(resume,now+10000)).body;
+ assert.equal(resumed.pausedAt,null);assert.equal(resumed.match.window.deadline,deadline+9900);
+ assert.equal((await request(resume,now+11000)).body.match.window.deadline,deadline+9900);
+});

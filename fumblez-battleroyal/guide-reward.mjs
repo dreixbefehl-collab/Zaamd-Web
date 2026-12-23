@@ -12,7 +12,14 @@ const key=(id,guest)=>'br:guide:v1:'+(guest?'guest:':'account:')+id;
 const receiptKey=token=>'br:guide:v1:receipt:'+digest(token);
 const ok=body=>({status:200,body}),fail=(status,error)=>({status,body:{error}});
 const exact=(input,keys)=>input&&typeof input==='object'&&Object.keys(input).sort().join(',')===keys;
-const view=(r,id)=>({matchId:r.id,match:publicMatch(r.game,id),receipt:r.receipt??null});
+const GUIDE_WAIT_MS=86400000;
+const view=(r,id,now)=>({matchId:r.id,self:id,serverNow:now,pausedAt:r.pausedAt??null,match:{...publicMatch(r.game,id),unifiedCombat:true},receipt:r.receipt??null});
+function extendGuideWindow(r,id){
+ const w=r.game.window;
+ if(!w||r.extendedWindow===w.id)return;
+ r.extendedWindow=w.id;
+ if(Object.keys(w.options[id]??{}).length){w.attentionMs=0;w.deadline=w.openedAt+GUIDE_WAIT_MS;}
+}
 export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKey,newToken=()=>randomBytes(32).toString('hex'),random=Math.random}={}){
  if(!validId(actor?.id))return fail(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof playerKey!=='string')throw Error('server_context_required');
@@ -27,10 +34,11 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
   const deck=starterDeck(cards);
   const entries=guideCpuEntries({id,machine:input.machine,pilot:input.pilot,deck,counts:[3,3,3],formCounts:[3,3,3]},cards,random).map((entry,i)=>i?{...entry,id:'guide-cpu-'+(i-1)}:entry);
   r={id:token,game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
-  await tx.put(storageKey,r);return ok(view(r,id));
+  extendGuideWindow(r,id);await tx.put(storageKey,r);return ok(view(r,id,now));
  }
  if(mode==='read'&&exact(input,'mode')&&!r)return ok({match:null,matchId:null,receipt:null});
  if(!r)return fail(409,'guide_changed');
+ if(r.pausedAt!=null&&now-r.pausedAt>GUIDE_WAIT_MS){if(!r.receipt)await tx.delete(storageKey);return fail(409,'guide_expired');}
  if(mode==='cancel'&&exact(input,'matchId,mode')&&input.matchId===r.id){if(!r.receipt)await tx.delete(storageKey);return ok({cancelled:!r.receipt});}
  if(mode==='finish'&&exact(input,'matchId,mode')&&input.matchId===r.id){
   if(r.receipt)return ok({...r.receipt,replayed:true});
@@ -40,12 +48,20 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
   else if(p.brGuideCompletionV1!==true){const before=chipFields(p).chips;addChips(p,15,now);chips=chipFields(p).chips-before;p.brGuideCompletionV1=true;await tx.put(playerKey,players);}
   r.receipt={winner:r.game.battle.winner,chips,pending,...(guest?{token:r.id}:{balance:chipFields(p).chips})};await tx.put(storageKey,r);return ok({...r.receipt,replayed:false});
  }
+ if(['pause','resume'].includes(mode)&&exact(input,'matchId,mode,windowId')&&input.matchId===r.id){
+  const w=r.game.window;
+  if(r.receipt||!w||w.id!==input.windowId)return fail(409,'guide_changed');
+  if(mode==='pause'&&r.pausedAt==null){if(now>=w.deadline)return fail(409,'selection_closed');r.pausedAt=now;await tx.put(storageKey,r);}
+  if(mode==='resume'&&r.pausedAt!=null){const elapsed=now-r.pausedAt;w.openedAt+=elapsed;w.deadline+=elapsed;r.pausedAt=null;await tx.put(storageKey,r);}
+  return ok(view(r,id,now));
+ }
  if(!(mode==='read'&&exact(input,'mode'))&&!(mode==='choose'&&exact(input,'field,matchId,mode,value,windowId')&&input.matchId===r.id))return fail(400,'invalid_input');
+ if(r.pausedAt!=null){if(mode==='choose')return fail(409,'guide_paused');return ok(view(r,id,now));}
  if(!r.receipt&&r.game.window){
   if(mode==='choose'){try{choose(r.game,id,input.windowId,input.field,input.value,now);}catch{return fail(409,'selection_closed');}}
-  advanceMatch(r.game,now,random);await tx.put(storageKey,r);
+  advanceMatch(r.game,now,random);extendGuideWindow(r,id);await tx.put(storageKey,r);
  }
- return ok(view(r,id));
+ return ok(view(r,id,now));
 }
 export async function prepareGuestBattleRoyalGuide(tx,token){
  if(!tokenOk(token))return {error:'invalid_guest_br_guide'};
