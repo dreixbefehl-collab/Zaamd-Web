@@ -5,15 +5,16 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null,testPrediction=false}){
+export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null,testPrediction=false,ownerPreview=false}){
  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
  // HTTP loopback cannot reliably install __Host secure cookies in CDP.
  // Use a test-only alias, forwarding the actual issued session to Wrangler.
  const alias='br-test-session=local-browser-fixture';
- let predictionTestActive=false;
+ let predictionTestActive=false;const posts=[];
  const server=createServer(async(req,res)=>{
   try{
-   if(['/battleroyal-api','/arena-api'].includes(req.url)&&req.method==='POST'){
+   if(['/battleroyal-api','/arena-api','/battleroyal-preview-api'].includes(req.url)&&req.method==='POST'){
+    posts.push(req.url);if(ownerPreview&&req.url!=='/battleroyal-preview-api'){res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({error:'live_api_forbidden'}));return;}
     if(!(req.headers.cookie??'').split(';').map(x=>x.trim()).includes(alias)){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'unauthorized'}));return;}
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     const body=Buffer.concat(chunks),action=JSON.parse(body.toString()).action;
@@ -23,7 +24,7 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    }
    // Serve public assets through the real Worker gate. The proxy only adapts test cookies.
    const pathname=new URL(req.url,'http://localhost').pathname;
-   const asset=await fetch(workerOrigin+'/battleroyal'+pathname,{method:req.method});
+   const asset=await fetch(workerOrigin+(ownerPreview?pathname:'/battleroyal'+pathname),{method:req.method,headers:ownerPreview?{Cookie:cookie}:{}});
    const headers={'Content-Type':asset.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
    for(const k of ['content-security-policy','x-content-type-options','referrer-policy'])if(asset.headers.has(k))headers[k]=asset.headers.get(k);
    res.writeHead(asset.status,headers).end(Buffer.from(await asset.arrayBuffer()));
@@ -39,7 +40,30 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   const page=await context.newPage(),errors=[],responses=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
-  await page.goto(origin+'/online.html',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+(ownerPreview?'/battleroyal-preview/online.html':'/online.html'),{waitUntil:'domcontentloaded'});
+  if(ownerPreview){
+   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready'&&document.querySelector('#machineArt').naturalWidth>0);
+   for(const id of ['join','ranking','openShop','openGuide','defenseCount'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+   assert.match(await page.locator('#wallet').innerText(),/参照のみ.*50 CHIP/);
+   assert.match(await page.locator('#sharedRun').innerText(),/試遊専用/);
+   await page.locator('#deckEdit').tap();const editor=page.locator('.br-deck-editor'),list=editor.locator('[data-token^="deck:"]');
+   assert.equal(await list.count(),12);await list.first().tap();await list.first().tap();assert.equal(await list.count(),11);
+   const add=editor.locator('[data-token="pool:shield"]');await add.tap();await add.tap();assert.equal(await list.count(),12);
+   await editor.getByRole('button',{name:'保存',exact:true}).tap();await editor.waitFor({state:'hidden'});
+   const localDeck=await page.evaluate(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('zaamd.br.owner-preview.deck.v1:'));return JSON.parse(localStorage.getItem(key));});
+   assert.equal(localDeck.filter(x=>x==='shield').length,2);
+   await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
+   const call=async(mode,button)=>{const pending=page.waitForResponse(r=>r.url()===origin+'/battleroyal-preview-api'&&r.request().postDataJSON()?.action==='cpu'&&r.request().postDataJSON()?.input.mode===mode);await button.tap();const r=await pending;assert.equal(r.status(),200,await r.text());return r.json();};
+   const started=await call('start',page.locator('#start'));assert.equal(started.match.unifiedCombat,true);assert.equal(started.match.ring.length,3);assert.deepEqual(started.draft.deck,localDeck);
+   await page.locator('#game').waitFor({state:'visible'});assert.equal(await page.locator('#ring .fighter').count(),3);
+   const paused=await call('pause',page.locator('#pause'));assert.equal(paused.paused,true);await page.locator('#setup').waitFor({state:'visible'});
+   await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#sharedRun').textContent.includes('試遊記録'));
+   const resumed=await call('resume',page.locator('#start'));assert.equal(resumed.matchId,paused.matchId);assert.deepEqual(resumed.match.players,paused.match.players);
+   await page.locator('#game').waitFor({state:'visible'});await call('pause',page.locator('#pause'));await page.locator('#setup').waitFor({state:'visible'});
+   page.once('dialog',d=>d.accept());const ended=await call('end',page.locator('#end'));assert.equal(ended.match,null);
+   assert.ok(posts.length>0&&posts.every(p=>p==='/battleroyal-preview-api'),JSON.stringify(posts));assert.deepEqual(errors,[]);
+   await context.close();console.log('Owner preview browser: gated assets, read-only wallet, isolated local deck, three-player CPU start/pause/reload/resume/end, no live API calls passed.');return;
+  }
   if(participantMatchId){
    await page.locator('#game').waitFor({state:'visible'});
    assert.match(await page.locator('#run').innerText(),/対人戦/);
