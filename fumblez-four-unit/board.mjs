@@ -55,7 +55,24 @@ export function mountBoard(root,index,assetBase){
   if(state.phase!=='attack'&&state.phase!=='damage')clearAttackFx(root);
   if(state.phase==='attack'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=state.lastAttack,visual=attackPresentation(a,state.units[a?.from]);showAttackFx(root,visual,nodes.get(a?.from)?.cell,nodes.get(a?.to)?.cell);}
   status.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';
-  dice.replaceChildren();for(const side of ['black','white']){const group=element('div','four-dice-group',dice);const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1;for(const n of state.dice?.faces?.[i]??[]){const die=element('span','four-die',group);die.textContent=n==null?'·':'⚀⚁⚂⚃⚄⚅'[n-1];die.dataset.face=String(n??0);}}
+  const hit=!!state.dice?.hitCheck&&['roll','conversion','counter','ability','heal','damage','miss'].includes(state.phase);
+  const rolling=hit&&state.phase==='roll'&&state.dice.active!=null;
+  const banner=root.querySelector('.four-hit-banner');
+  if(rolling&&!banner){element('strong','four-hit-banner',root).textContent='命中判定ダイス！！';}
+  if(!hit)banner?.remove();
+  dice.dataset.hit=String(hit);dice.replaceChildren();
+  for(const side of ['black','white']){
+   const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1,row=state.dice?.faces?.[i];
+   if(hit&&!row)continue;
+   const group=element('div','four-dice-group',dice);
+   for(const [j,n] of (row??[]).entries()){
+    const die=element('span','four-die',group),locked=!!state.dice.locked?.[i]?.[j];
+    die.textContent=n==null?'·':'⚀⚁⚂⚃⚄⚅'[n-1];die.dataset.face=String(n??0);die.dataset.locked=String(locked);
+    if(hit&&locked&&(state.phase==='roll'&&n===1||state.phase==='conversion'&&state.dice.pulse?.unit===state.dice.units[i]&&state.dice.pulse.indices.includes(j)))die.classList.add('four-hit-pulse');
+   }
+  }
+  if(hit&&state.phase==='conversion'&&state.highlight){const card=nodes.get(state.highlight)?.pilot;if(card){card.classList.remove('four-hit-pilot');void card.offsetWidth;card.classList.add('four-hit-pilot');}}
+  if(!rolling&&banner&&state.phase!=='roll')banner.remove();
  };
- render.clearFx=()=>{clearAttackFx(root);clearFormShowcase(root);};return render;
+ render.clearFx=()=>{clearAttackFx(root);clearFormShowcase(root);root.querySelector('.four-hit-banner')?.remove();};return render;
 }
