@@ -9,7 +9,7 @@ const cfg='wrangler-br.local-test.jsonc',community='wrangler-community.br-test.j
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 config.main=harness;
 config.assets={directory:'/tmp/br-worker-staged',binding:'BR_ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'};
-config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
+config.vars={...config.vars,BATTLEROYAL_ENABLED:'1',BATTLEROYAL_OWNER_PREVIEW_ENABLED:'1',BATTLEROYAL_PREDICTION_ENABLED:'1',FUMBLEZ_LEGACY_CLOSING:'1',REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:'1',FUMBLEZ_EXPANSION_ENABLED:'1',FUMBLEZ_CUSTOMIZATION_ENABLED:'1',FUMBLEZ_PATCHES_ENABLED:'1',FUMBLEZ_CPU_CUSTOMIZATION_ENABLED:'21',FUMBLEZ_RELEASE_DATE:'2026-12-08'};
 config.ratelimits=config.ratelimits.map(x=>x.name.startsWith('BR_')?x:({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(harness,`import worker,{FriendRoom as BaseRoom,CpuReplayVerifier} from './friend-worker.js';
 import {ARENA_SLOT_KEY} from './arena-broadcast.mjs';
@@ -52,7 +52,7 @@ export class FriendRoom extends BaseRoom {
       const players=await tx.get('players-v2');
       const p=players.find(p=>p.name==='BR検証A');
       if(!p)throw Error('missing fixture');
-      p.chips=100;await tx.put('players-v2',players);
+      p.chips=100;await tx.put('players-v2',players);await tx.put('rear-line-preview-owner-v1',{id:p.id});
     });
     return Response.json({ok:true});
    });
@@ -68,6 +68,7 @@ export default {async fetch(request,env){
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url)),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}
  if(path==='/__br-old-cutover')return worker.fetch(new Request(new URL('/fumblez?guide=party',request.url)),{...env,FUMBLEZ_RELEASE_ENABLED:'0',BATTLEROYAL_HOME_ENABLED:'1'});
+ if(path==='/__br-preview-disabled')return worker.fetch(new Request(new URL('/battleroyal-preview-api',request.url),request),{...env,BATTLEROYAL_OWNER_PREVIEW_ENABLED:'0'});
  if(path==='/__br-disabled')return worker.fetch(new Request(new URL('/battleroyal-api',request.url),{method:'POST'}),{...env,BATTLEROYAL_ENABLED:'0'});
  return worker.fetch(request,env);
 }};`);
@@ -123,6 +124,25 @@ try{
  assert.equal(start.body.match.rulesVersion,2);
  assert.ok(start.body.matchId);
  assert.equal((await good(req(b,'cpu',{mode:'read'}))).body.match,null);
+ // Actual authenticated Worker route, separate from live CPU and wallet.
+ const preview=(cookie,action,input,origin=base)=>post('/battleroyal-preview-api',{action,input},cookie,origin);
+ assert.equal((await post('/__br-preview-disabled',{action:'cpu',input:{mode:'read'}},a)).status,404);
+ assert.equal((await preview('','cpu',{mode:'read'})).status,401);
+ assert.equal((await preview(b,'cpu',{mode:'read'})).status,403);
+ assert.equal((await preview(a,'cpu',{mode:'read'},'https://wrong.invalid')).status,403);
+ assert.equal((await preview(a,'shop',{mode:'exchange',card:'bull-master'})).status,403);
+ assert.equal((await preview(a,'shop',{mode:'deck-save',deck:starter})).status,403);
+ assert.equal((await preview(a,'pvp',{mode:'join',draft})).status,403);
+ assert.equal((await preview(a,'cpu',{mode:'ranking'})).status,404);
+ const pw=await good(preview(a,'shop',{mode:'read'}));assert.equal(pw.body.preview,true);assert.equal(pw.body.chips,50);assert.ok(pw.body.owned.includes('inma'));
+ const ps=await good(preview(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma',deck:starter}}));
+ assert.equal(ps.body.preview,true);assert.equal(ps.body.match.unifiedCombat,true);assert.equal(ps.body.match.ring.length,3);assert.notEqual(ps.body.matchId,start.body.matchId);
+ assert.equal((await good(preview(a,'cpu',{mode:'pause'}))).body.paused,true);
+ assert.equal((await good(preview(a,'cpu',{mode:'resume'}))).body.matchId,ps.body.matchId);
+ await good(preview(a,'cpu',{mode:'end'}));
+ assert.equal((await good(req(a,'cpu',{mode:'read'}))).body.matchId,start.body.matchId);
+ assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);
+ console.log('Owner-only isolated CPU preview: disabled flag, session, foreign origin, other account, read-only shop, independent CPU and unchanged live balance passed.');
  const j1=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(j1.body.kind,'waiting');
  const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
  await pause(10200);
