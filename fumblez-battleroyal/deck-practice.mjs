@@ -11,7 +11,7 @@ let me='me',remote=null,remoteBusy=false,remoteOffset=0,remoteState=null,remoteF
 let guideStorage=null;try{guideStorage=localStorage;}catch{}
 const guideApi=document.documentElement.dataset.guideRewards==='on'?createBattleRoyalGuideClient(fetch,guideStorage):null;
 const candidate=ownerPreview||!!guideApi;
-let guidedStage=1,canContinue=false;const continueBattle=document.createElement('button');continueBattle.id='continue-guide';continueBattle.type='button';continueBattle.textContent='バトルを続けてみる';continueBattle.hidden=true;$('practiceStart').after(continueBattle);
+let guidedStage=1,canContinue=false;const continueBattle=document.createElement('button');continueBattle.id='continue-guide';continueBattle.type='button';continueBattle.textContent='バトルを続けてみる';continueBattle.hidden=true;$('practiceStart').before(continueBattle);
 const music=mountBattleRoyalMusic();mountBattleSe();
 let progress={machineDone:false,pilotAttempted:false};
 let match=null,size=3,active=false,waiting=null,seen=null,cards=null,selected={machine:null,pilot:null},hintText='',pausedAt=null,taught=new Set(),lessonPages=[],lessonPage=0;
