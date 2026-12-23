@@ -31,7 +31,7 @@ body.in-battle header{display:none}
 #game #choices button{min-width:0;min-height:40px;padding:3px;font-size:14px}
 #game #result{font-size:11px;align-self:stretch}
 #game #audience{min-height:0;display:flex;gap:3px;overflow-x:auto;overflow-y:hidden}
-@media(max-height:640px) and (orientation:portrait){
+@media(max-height:640px){
  .battle-controls{grid-template-rows:27px 64px 40px 70px 20px;gap:2px}
  #game .die{font-size:20px}
  #game .stats{font-size:9px;line-height:10px}
@@ -349,7 +349,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game #ring[data-size="2"] .fighter{height:100%}
 #game #ring[data-size="2"] .fighter .art{max-height:none;container-type:size}
 #game #ring[data-size="2"] .art img.stance-defense{height:min(48cqw,100cqh)}
-@media(orientation:portrait){
+
  #game #ring:not([data-size="2"]){grid-template-columns:repeat(4,minmax(0,1fr))}
  #game #ring[data-size="3"]{grid-template-rows:repeat(2,minmax(0,1fr))}
  #game #ring[data-size="4"],#game #ring[data-size="5"]{grid-template-rows:repeat(3,minmax(0,1fr))}
@@ -371,7 +371,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
  #game #ring:not([data-size="2"]) .br-combat-banner{top:0;left:0;transform:none;max-width:25%;width:25%;font-size:10px;line-height:1.15;padding:3px;box-shadow:none}
  #game #ring:not([data-size="2"]) .br-combat-banner small{font-size:9px}
  .battle-controls{grid-template-rows:26px 58px 42px 62px 16px;gap:2px}
-}
+
 
 /* A visible, stable instruction row directly above the cards. */
 #game{grid-template-rows:32px 36px minmax(0,1fr) auto}
@@ -408,7 +408,7 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:first-child{right:38%;left:auto;translate:50% -50%}
 #game #ring[data-size="2"] .duel-left .art.br-machine-sideways>img:nth-child(2){transform:rotate(-7deg)}
 /* Preserve card area by compressing metadata into two lines, not three. */
-@media(orientation:portrait){
+
  #game .fighter{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 12px 20px;align-items:center;justify-content:stretch;column-gap:2px;row-gap:1px}
  #game .fighter .art{grid-area:1/1/2/3;height:100%;max-height:none}
  #game .fighter .who{grid-area:2/1;justify-content:flex-start}
@@ -420,8 +420,8 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
  /* Keep three result lines within the normal reserve; expand only for longer confirmed results. */
  #game .battle-controls{grid-template-rows:22px 52px 40px minmax(54px,max-content) 16px}
  #game #result{line-height:18px}
-}
-@media(orientation:portrait) and (max-height:640px){
+
+@media(max-height:640px){
  #game .fighter .who{font-size:9px}
  #game .fighter .br-fighter-meta .stats{font-size:8px}
  #game .fighter .br-hp-value{font-size:14px}
@@ -543,12 +543,12 @@ body:has(#guide:not([hidden])) #setup{display:none!important}
 #game .fighter[data-stance=defense] .br-df-value{color:#b8e3ff;text-shadow:0 0 5px #3b8dff;background:#183761;border-radius:3px;padding:1px 2px;box-shadow:0 0 0 1px #458bd0}
 #game .fighter .br-fighter-meta .stats{font-size:12px;font-weight:750;white-space:nowrap}
 #game .fighter[data-stance=sp] .stats{color:#ffe172;font-weight:900;text-shadow:0 0 4px #d4a300}
-@media(orientation:portrait){
+
  #game .fighter .br-vitals{grid-area:3/1;align-self:center}
  #game .fighter .br-vitals .br-hp-value{grid-area:auto}
  #game .fighter .br-df-value{font-size:clamp(14px,4vw,19px)}
  #game .fighter .br-fighter-meta .stats{font-size:11px;line-height:12px}
-}
+
 @media(max-width:350px){#game .fighter{padding-inline:5px}#game .br-vitals{gap:1px}#game .fighter .br-df-value{font-size:14px}#game .fighter[data-stance=defense] .br-df-value{padding-inline:0}}
 
 /* SP is a visible attack conversion, not merely a yellow frame. */
@@ -622,7 +622,7 @@ body.in-practice #game,body.in-practice #game:not(.br-your-choice){grid-template
 body.in-practice #game .fighter.me .fighter-profile-name{font-size:20px;font-weight:950;line-height:22px;color:#fff;text-shadow:0 1px 3px #000;overflow:visible}
 body.in-practice #game .fighter.me .who{line-height:24px;min-height:24px}
 body.in-practice #game .fighter.me .fighter-profile-placeholder{display:none}
-@media(orientation:portrait){body.in-practice #game .fighter.me{grid-template-rows:minmax(0,1fr) 24px 20px}}
+body.in-practice #game .fighter.me{grid-template-rows:minmax(0,1fr) 24px 20px}
 
 body.in-practice #game:has(#practiceGuide[data-paused="true"]) .br-choice-prompt{background:#222e3b;border-color:#61748a;color:#f5e7c4}
 body.in-practice #game:has(#practiceGuide[data-paused="true"]) .opening-ring .br-deploy-title{visibility:hidden}
