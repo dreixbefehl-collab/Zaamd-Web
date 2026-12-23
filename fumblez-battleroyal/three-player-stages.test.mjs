@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {cpuStageInfo,stagedCpuEntries,guideCpuEntries} from './three-player-stages.mjs';
+import {validateDeck} from './pilot-deck.mjs';
+const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
+const player={id:'me',machine:'騎',pilot:'bull'};
+const featured={4:'arkin',5:'bull',6:'emperor',7:'inma',8:'kul-master',9:'arkin-master',10:'bull-master',11:'emperor-master'};
+const debut={arkin:4,bull:5,emperor:6,inma:7,'kul-master':8,'arkin-master':9,'bull-master':10,'emperor-master':11};
+const unlocked=cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id);
+let seed=127;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+test('all stages use exactly three players and preserve specified main-pilot debuts',()=>{
+ for(let i=1;i<=40;i++){const phase=(i-1)%20+1;assert.equal(cpuStageInfo(i).phase,phase);assert.equal(cpuStageInfo(i).boss,phase>=7&&phase<=11);assert.equal(cpuStageInfo(i).random,phase>=12);for(let j=0;j<12;j++){const [me,a,b]=stagedCpuEntries(player,cards,i,rng);assert.deepEqual(me,{...player,cpu:false});assert.ok(a.cpu&&b.cpu);assert.notEqual(a.pilot,b.pilot);if(featured[phase])assert.equal(a.pilot,featured[phase]);for(const x of [a,b]){assert.equal(x.deck.length,12);assert.deepEqual(validateDeck(cards,x.deck,unlocked),x.deck);if(phase<=11){assert.ok((debut[x.pilot]??1)<=phase);assert.ok(x.deck.every(id=>(debut[id]??1)<=phase));}}}}
+});
+test('guide uses the exact two starter opponents and their first-stage deck construction',()=>{
+ const entries=guideCpuEntries(player,cards,rng);assert.deepEqual(entries.slice(1).map(p=>[p.machine,p.pilot]),[['士','ray'],['士','jake']]);assert.ok(entries.slice(1).every(p=>p.deck.every(id=>(debut[id]??1)<=1)));
+});
