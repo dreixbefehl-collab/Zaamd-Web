@@ -10,7 +10,7 @@ const server=createServer(async(req,res)=>{try{const file=resolve(root,'.'+new U
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
- for(const viewport of [{width:320,height:740},{width:384,height:853},{width:853,height:384}]){
+ for(const viewport of [{width:320,height:740},{width:384,height:853},{width:430,height:740}]){
   const ctx=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -239,6 +239,10 @@ try{
   await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
   await visibleCopy(/12枚の山札/);await next.tap();
   await visibleCopy(/能力は君の機体を助ける/);await next.tap();
+  // Three-player practice requires a defender selection before its sub-pilot draw.
+  await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
+  await visibleCopy(/攻撃を仕掛ける相手を1人選ぼう/);await next.tap();
+  await page.locator('#ring .br-target-selectable').first().tap();
   await page.waitForFunction(()=>document.querySelector('.br-deck-choice-screen')&& !document.querySelector('#practiceContinue').disabled,{},{timeout:30000});
   await visibleCopy(/機体同士/);
   assert.equal(await page.locator('.br-deck-choice-screen .br-deck-choice-card').count(),2);
