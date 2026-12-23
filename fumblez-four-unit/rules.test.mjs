@@ -179,3 +179,39 @@ test('borrowed blue Bull loss immediately reverts knight and preserves form-I al
  assert.equal(after.find(e=>e.kind==='roll'&&!e.additional).raw[0].length,3);
  assert.equal(borrower.form,1);assert.deepEqual(borrower.bags.forms,[2,3]);
 });
+
+import {stageInfo,stageEnemy} from './stages.mjs';
+import {createBattleBgm} from '../fumblez-battleroyal/bgm.mjs';
+test('exact fixed enemy order and repeated sixteen-stage cycle',()=>{
+ const expected=[
+  ['king:arkin','soldier:ray','soldier:jake','soldier:arts'],
+  ['knight:bull','scholar:oath','general:fan','officer:gil'],
+  ['emperor:emperor','guard:cannon','guard:sword','guard:shield'],
+  ['soldier:arts','king:arkin-master','soldier:jake','soldier:ray'],
+  ['scholar:oath','knight:bull-master','army:gil','general:fan'],
+  ['guard:cannon','emperor:emperor-master','guard:sword','guard:shield'],
+  ['army:gil','knight:bull-master','knight:inma','scholar:oath']
+ ];
+ for(let cycle=0;cycle<4;cycle++){
+  for(let phase=1;phase<=7;phase++){const n=cycle*16+phase,enemy=stageEnemy(n,()=>{throw Error('unexpected random');});assert.deepEqual(enemy.map(s=>s.machine+':'+s.pilot),expected[phase-1]);assert.equal(stageInfo(n).boss,phase===7);assert.doesNotThrow(()=>createTeam(enemy,'black'));}
+  for(let phase=9;phase<=16;phase++){const n=cycle*16+phase;assert.deepEqual(stageInfo(n),{stage:n,phase,boss:false,random:true});assert.equal(stageEnemy(n,()=>sample),sample);}
+ }
+ const x=stageEnemy(1,()=>sample);x[0].pilot='inma';assert.equal(stageEnemy(17,()=>sample)[0].pilot,'arkin');
+ for(const bad of [0,-1,1.5,NaN])assert.throws(()=>stageInfo(bad),/invalid_stage/);
+});
+test('boss pool chooses four distinct valid units and shuffles their seats every eighth phase',()=>{
+ const possible=new Set(['knight:inma','knight:kul-master','knight:bull-master','king:arkin-master','emperor:emperor-master']),omitted=new Set(),layouts=new Set();
+ let seed=77;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<500;i++){const stage=8+(i%4)*16;assert.equal(stageInfo(stage).boss,true);const team=stageEnemy(stage,()=>{throw Error('unexpected random');},random);const keys=team.map(s=>s.machine+':'+s.pilot);assert.equal(new Set(keys).size,4);assert.ok(keys.every(k=>possible.has(k)));for(const k of possible)if(!keys.includes(k))omitted.add(k);layouts.add(keys.join('|'));createTeam(team,'black');}
+ assert.equal(omitted.size,5);assert.ok(layouts.size>20);
+});
+test('boss music uses existing STREET FLOWER exclusively in boss scene and restores normal music after',()=>{
+ const audio=new EventTarget();Object.assign(audio,{paused:true,loop:false,currentTime:0,readyState:1,src:'',play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;},getAttribute(key){return this[key]||null;},removeAttribute(key){this[key]='';},load(){}});
+ const bgm=createBattleBgm(audio,()=>{},()=>0.5);
+ bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);assert.equal(audio.loop,true);
+ bgm.setForeground(false);assert.equal(audio.paused,true);
+ bgm.setEnabled(false);bgm.start('STREET FLOWER2.mp3');assert.equal(audio.src,'');assert.equal(audio.loop,false);
+ bgm.setForeground(true);bgm.setEnabled(true);assert.ok(audio.src);assert.doesNotMatch(audio.src,/STREET%20FLOWER/);
+ bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);
+ bgm.startMenu({file:'Fumblez1.mp3',title:'Fumblez1',mode:'repeat'},0);assert.match(audio.src,/Fumblez1\.mp3$/);
+});
