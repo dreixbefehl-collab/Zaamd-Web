@@ -83,7 +83,9 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
    assert.ok(await page.locator('main figure').count()>=60);
    assert.match(await page.locator('#dice').innerText(),/命中判定ダイス/);
    assert.doesNotMatch(await page.locator('main').innerText(),/DFモード|SPモード|SPによる振り直し|自動防御配分/);
-   await page.locator('a[href="./online.html"]').last().tap();
+   const returnMenu=page.locator('#rule-menu-return a');
+   for(const fraction of [0,.5,1]){await page.evaluate(f=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*f),fraction);assert.ok(await returnMenu.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.height>=44&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===e;}),'RULE return stays tappable at every scroll position');}
+   await returnMenu.tap();
    await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready');
    await page.locator('#openGuide').tap();await page.locator('#practiceCards .practice-pick').first().waitFor({state:'visible'});
    await page.locator('#practiceIntro a').tap();await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready');

@@ -163,7 +163,7 @@ function openWindow(g,kind,now,rng){
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='reroll'){const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
-   else if(field==='target')fixed[id][field]=g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
+   else if(field==='target'){fixed[id][field]=g.guideDemoTarget??(g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id));delete g.guideDemoTarget;}
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=g.cpuDifficulty==='NORMAL'?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice||g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs')fixed[id][field]=g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD'?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
@@ -217,9 +217,10 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,unifiedCombat=false}={}){
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,unifiedCombat=false,guideDemo=false}={}){
  const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  if(unifiedCombat===true){g.unifiedCombat=true;g.battle.unifiedCombat=true;g.speedReroll=false;}
+ if(guideDemo&&practice&&unifiedCombat){const bots=g.battle.ring.filter(id=>g.battle.players[id].cpu);if(bots.length===2){g.battle.turn=bots[0];g.guideDemoTarget=bots[1];}}
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring]});else openTurn(g,now,rng);
  return g;
 }

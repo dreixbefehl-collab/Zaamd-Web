@@ -88,7 +88,7 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
   const token=newToken();if(!tokenOk(token)||await tx.get(receiptKey(token))||r?.id===token)throw Error('invalid_token');
   const deck=starterDeck(cards);
   const entries=guideCpuEntries({id,machine:input.machine,pilot:input.pilot,deck,counts:[3,3,3],formCounts:[3,3,3]},cards,random).map((entry,i)=>i?{...entry,id:'guide-cpu-'+(i-1)}:entry);
-  r={id:token,...(claimToken?{claimToken,previousGuide:{id:claimToken,receipt:{...r.receipt,pending:15,token:claimToken},draft:r.draft,game:r.game}}:{}),draft:{machine:input.machine,pilot:input.pilot},game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
+  r={id:token,...(claimToken?{claimToken,previousGuide:{id:claimToken,receipt:{...r.receipt,pending:15,token:claimToken},draft:r.draft,game:r.game}}:{}),draft:{machine:input.machine,pilot:input.pilot},game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true,guideDemo:true}),receipt:null};
   extendGuideWindow(r,id);await tx.put(storageKey,r);return ok(view(r,id,now));
  }
  if(mode==='read'&&exact(input,'mode')&&!r)return ok({match:null,matchId:null,receipt:null});

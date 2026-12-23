@@ -258,10 +258,14 @@ test('authoritative guide plays a real three-player match through to deferred re
 import {practiceLesson,nextLessonProgress} from './deck-guide.mjs';
 test('unified guide explains the actual additional hit roll without promising an attack after a miss',()=>{
  const p={unifiedCombat:true,ring:['me','cpu1','cpu2'],players:{me:{machine:'士'}},window:{kind:'result'},events:[{kind:'normal-roll',turn:'me',target:'cpu1',turnFaces:[2],targetFaces:[3,4,5],winner:'me'},{kind:'extra-roll',id:'me',faces:[6]},{kind:'extra-miss',id:'me',defender:'cpu1',noCounterattack:true}]};
- const l=practiceLesson(p,'normal');assert.equal(l.key,'additional-roll');assert.match(l.pages[0],/SPの差と同じ数/);assert.match(l.pages[1],/反撃もない/);assert.match(l.pages[1],/今回は攻撃が失敗した/);
- p.unifiedCombat=false;assert.notEqual(practiceLesson(p,'normal').key,'additional-roll');
- p.unifiedCombat=true;p.events.pop();assert.doesNotMatch(practiceLesson(p,'normal').pages[1],/今回は攻撃が失敗した/);
- const start=practiceLesson({...p,turn:'guide-cpu-0',window:{kind:'opening'}},null);assert.match(start.pages.at(-1),/CPU 1/);
+ assert.equal(practiceLesson(p,'rolling'),null);
+ const l=practiceLesson(p,'normal');assert.equal(l.key,'own-additional-roll-miss');assert.equal(l.pages.length,1);assert.match(l.text,/SPの差だけ/);assert.match(l.text,/6が残ったので攻撃失敗。反撃もない/);
+ p.events.pop();assert.doesNotMatch(practiceLesson(p,'normal').text,/攻撃失敗/);
+ const cpu={...p,events:[{kind:'normal-roll',turn:'cpu1',target:'cpu2',turnFaces:[2],targetFaces:[6],winner:'cpu1'}]};
+ assert.equal(practiceLesson(cpu,'rolling'),null);assert.equal(practiceLesson(cpu,'normal').key,'cpu-fumble');assert.match(practiceLesson(cpu,'normal').text,/CPU2に6が出た/);
+ const own={...cpu,events:[{...cpu.events[0],turn:'me',winner:'me'}]};assert.equal(practiceLesson(own,'normal').key,'own-fumble');
+ const choice=practiceLesson({...p,window:{kind:'duel',options:{dice:[1,2,3]}}},null);assert.equal(choice.pages.length,1);assert.doesNotMatch(choice.text,/命中|6の目|ファンブル|ジャンケン/);
+ const start=practiceLesson({...p,players:{...p.players,'guide-cpu-0':{cpu:true}},turn:'guide-cpu-0',window:{kind:'opening'}},null);assert.match(start.pages.at(-1),/CPU同士/);
 });
 
 test('late guide pause tolerates ordinary network delay only for the unchanged window',async()=>{
@@ -352,3 +356,13 @@ test('guest BR continuation transfers confirmed stage rewards and best streak on
 });
 
 test('guide progress counts only the learner’s attacks',()=>{const initial={machineDone:false,pilotAttempted:false};assert.deepEqual(nextLessonProgress(initial,[{kind:'attack-result',id:'cpu'},{kind:'pilot-attack',id:'cpu'}]),initial);assert.equal(nextLessonProgress(initial,[{kind:'attack-result',id:'me'}]).machineDone,true);});
+
+test('first unified guide demonstrates a CPU versus CPU duel even with the fastest human machine',()=>{
+ const fast=cards.machines.slice().sort((a,b)=>b.sp-a.sp)[0].name;
+ const entries=api.guideCpuEntries({id:'me',machine:fast,pilot:'ray'},cards,()=>.31);
+ const g=api.createMatch(entries,cards,0,()=>.31,{opening:true,practice:true,unifiedCombat:true,guideDemo:true});
+ assert.ok(g.battle.players[g.battle.turn].cpu);const first=g.battle.turn;
+ api.advanceMatch(g,g.window.deadline,()=>.31);api.advanceMatch(g,g.window.deadline,()=>.31);
+ assert.equal(g.window.kind,'target');const target=g.window.fixed[first].target;assert.notEqual(target,first);assert.ok(g.battle.players[target].cpu);
+ api.advanceMatch(g,g.window.deadline,()=>.31);assert.equal(g.target,target);assert.equal(g.guideDemoTarget,undefined);
+});

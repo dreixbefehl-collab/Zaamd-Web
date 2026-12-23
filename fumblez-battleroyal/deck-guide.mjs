@@ -3,7 +3,56 @@ export const GUIDE_DICE_VIEW_MS=2000;
 export const GUIDE_WELCOME=Object.freeze(['このゲームは全て自動で進むぞ！\n見ているだけで、自分で決めた編成が戦ってくれる！','でも慣れてきたら、見ながら操作することもできるんだ。\n今回はその操作の仕方を少しだけ教えよう！']);
 export const GUIDE_FAREWELL='まずはお気に入りの編成とデッキを組み、\n自動バトルでCPUと戦ってみよう！\nさらばだ！';
 const lesson=(key,...pages)=>({key,text:pages[0],pages});
+// Current guide: explain only the action or resolved result on screen.
+function unifiedLesson(p,stage,me,introAttackDone){
+ const w=p.window;if(!w)return null;
+ const own=field=>Array.isArray(w.options?.[field])&&w.options[field].length>0;
+ const name=id=>id===me?'君':id==='guide-cpu-0'||id==='cpu1'?'CPU1':id==='guide-cpu-1'||id==='cpu2'?'CPU2':String(id??'相手').toUpperCase();
+ const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');
+ switch(w.kind){
+ case 'opening':return lesson('opening',...GUIDE_WELCOME,p.players?.[p.turn]?.cpu?'まずはCPU同士の戦闘を見てみよう。君の機体は「YOU」だ。':'君の機体は「YOU」だ。戦闘を始めよう。');
+ case 'draw-turn':case 'draw-target':{
+  const id=w.showcase?.id;if(!id)return null;
+  return id===me?lesson('draw','君も山札から1枚引いた。機体を助けるサブパイロットだ。'):lesson('cpu-draw',name(id)+'が山札から1枚引いた。メインパイロットの後ろに置くカードがサブパイロットだ。');
+ }
+ case 'target':return own('target')?lesson('target','君の番だ。戦う相手を1人選ぼう。'):null;
+ case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','相手のサブパイロットも攻撃できるぞ。'):!introAttackDone?lesson('machine-target','まずは相手の機体を選ぼう。'):null):null;
+ case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','能力を使うサブパイロットを2枚選ぼう。残りは控えだ。'):null;
+ case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','騎の形態を選ぼう。攻撃値が変わるぞ。'):null;
+ case 'duel':return own('dice')?lesson('duel','ダイスを1〜3個選ぼう。相手と同時に振るぞ。'):null;
+ case 'result':break;
+ default:return null;
+ }
+ if(!roll)return null;
+ const scope=[roll.turn,roll.target].includes(me)?'own':'cpu';
+ const explain=(key,copy)=>lesson(scope+'-'+key,copy);
+ if(stage==='normal'){
+  const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),win=roll.winner;
+  if(events.some(e=>e.kind==='extra-roll')){
+   const miss=events.some(e=>e.kind==='extra-miss'),lethal=events.some(e=>e.kind==='damage'&&e.lethal);
+   return explain('additional-roll-'+(miss?'miss':'clear'),'攻撃する機体のSPが低いと、SPの差だけ命中判定ダイスを振る。1回に最大3個だ。'+(miss&&!lethal?' 今回は6が残ったので攻撃失敗。反撃もない。':!miss&&!lethal?' 今回は命中判定を通過したぞ。':''));
+  }
+  if(events.some(e=>e.kind==='damage'&&e.lethal)&&!events.some(e=>e.kind==='attack-result'||e.kind==='pilot-attack'))return explain('ability-ko','パイロットの能力で機体が撃破された。通常攻撃は行わないぞ。');
+  if(sixA!==sixB)return explain('fumble',name(sixA?roll.turn:roll.target)+'に6が出た。ファンブルだ！ 6が出なかった'+name(win)+'がダイス対決に勝った。');
+  const prefix=sixA&&sixB?'お互いに6が出たので、通常通り勝敗を決めるぞ。 ':'';
+  if(a.length!==b.length){const pair=[a.length,b.length].sort().join('');return explain((prefix?'double-fumble-':'count-')+pair,prefix+({13:'1個は3個に勝つ。',12:'2個は1個に勝つ。',23:'3個は2個に勝つ。'}[pair]??'')+name(win)+'の勝ちだ。');}
+  if(!win)return explain('tie',prefix+'ダイスの個数も出目の合計も同じだ。撃破がなければ振り直すぞ。');
+  return explain(prefix?'double-fumble-sum':'sum',prefix+'ダイスの個数が同じなら、出目の合計が小さい方の勝ちだ。今回は'+name(win)+'だ。');
+ }
+ if(stage==='impact'){
+  if(events.some(e=>e.kind==='pilot-remove'))return explain('pilot-remove','サブパイロットへの攻撃が成功した。同じ名前のカードは色違いも含め墓地に送られるぞ。');
+  const hit=events.find(e=>e.kind==='attack-result');if(!hit)return null;
+  const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
+  if(faces.includes(1)||hit.carriedCritical)return explain('critical','攻撃側に1が出るとクリティカル。1個につき攻撃値が50上がるぞ。');
+  if(hit.rebound)return explain('defense-rebound','相手のDFが攻撃値を上回った。差の'+hit.rebound+'ダメージを攻撃した機体が受けたぞ。');
+  if(hit.defense>0)return explain('defense','相手のDFを攻撃値から引く。今回は'+hit.attack+' − '+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
+ }
+ if(stage==='ko'&&events.some(e=>e.kind==='ko'&&e.changes?.some(c=>c.delta>0)))return lesson('first-score','機体を撃破すると1点。先に3点を取ったプレイヤーの勝ちだ。撃破されると1点減る（最低0点）。');
+ if(stage==='respawn')return lesson('respawn','撃破された機体が初期HPに戻って復帰したぞ。');
+ return null;
+}
 export function practiceLesson(p,stage,me='me',introAttackDone=false){
+ if(p.unifiedCombat)return unifiedLesson(p,stage,me,introAttackDone);
  const w=p.window,n=p.ring?.length??2,mine=p.players?.[me];
  if(!w)return null;
  const own=field=>Array.isArray(w.options?.[field])&&w.options[field].length>0;
