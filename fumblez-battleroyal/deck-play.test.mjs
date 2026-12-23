@@ -322,3 +322,21 @@ test('registered guided stages count only actual wins, settle once and reset tea
  assert.equal((await req({mode:'finish',matchId:again.matchId},now+6)).body.chips,0);
  assert.equal(db.get('players')[0].chips,20);
 });
+
+test('guest BR continuation transfers confirmed stage rewards and best streak once',async()=>{
+ const actor={id:'c'.repeat(32),guest:true},db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)},now=1766400000000;
+ let serial=0;const ctx={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31};
+ const req=(input,t=now)=>battleRoyalGuideRequest(tx,actor,input,t,ctx),key='br:guide:v1:guest:'+actor.id;
+ const first=(await req({mode:'start',machine:'士',pilot:'ray'})).body;
+ let r=db.get(key);r.game.window=null;r.game.battle.winner='guide-cpu-0';r.farewellNext=5;db.set(key,r);
+ const initial=(await req({mode:'finish',matchId:first.matchId})).body;assert.equal(initial.pending,15);
+ const second=(await req({mode:'stage-start',matchId:first.matchId})).body;assert.equal(second.stage,2);assert.equal(second.wins,0);
+ r=db.get(key);r.continuation.game.window=null;r.continuation.game.battle.winner=actor.id;db.set(key,r);
+ const win=(await req({mode:'stage-read'},now+1)).body;assert.equal(win.receipt.pending,5);assert.equal(win.receipt.chips,0);assert.equal(win.wins,1);
+ assert.equal((await req({mode:'stage-read'},now+2)).body.wins,1);
+ const prepared=await prepareGuestBattleRoyalGuide(tx,initial.token),p={id:'d'.repeat(32),chips:0};
+ assert.equal((await applyGuestBattleRoyalGuide(tx,p,prepared,now+3)).awarded,20);
+ assert.equal(db.get('br:v1:cpu-rank')[p.id].wins,1);
+ assert.equal((await req({mode:'stage-read'},now+4)).status,409);
+ await assert.rejects(()=>applyGuestBattleRoyalGuide(tx,p,prepared,now+5));
+});
