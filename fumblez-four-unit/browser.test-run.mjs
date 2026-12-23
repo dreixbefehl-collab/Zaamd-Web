@@ -227,6 +227,17 @@ try{
   await page.locator('#start-streak').tap();
   await page.waitForFunction(()=>!document.getElementById('battle').hidden&&document.querySelector('header small')?.textContent?.startsWith('連勝モード'));
   assert.match(await page.locator('header small').textContent(),/1面/);
+  await page.locator('#suspend').tap();
+  assert.equal(await page.locator('#editor').isVisible(),true);
+  assert.equal(await page.locator('#start-streak').textContent(),'連勝を再開');
+  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.four-unit.candidate.streak.v2')).pending);
+  assert.ok(before&&Number.isInteger(before.seed));
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('start-streak').disabled);
+  assert.equal(await page.locator('#start-streak').textContent(),'連勝を再開');
+  await page.locator('#start-streak').tap();await page.waitForFunction(()=>!document.getElementById('battle').hidden);
+  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('zaamd-web.four-unit.candidate.streak.v2')).pending);
+  assert.equal(after.id,before.id);assert.equal(after.seed,before.seed);assert.ok(after.cursor>=before.cursor);
+
   await page.waitForFunction(()=>document.querySelector('.four-status')?.textContent?.match(/WIN|DRAW/));
   const canContinue=await page.locator('#pause').isEnabled();
   if(canContinue){
