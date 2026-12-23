@@ -189,54 +189,54 @@ test('finished expiry does not remove newer membership of a former participant o
 });
 
 test('PvP reconnect processes at most one expired window and grants full next selection or reveal duration',async()=>{
- const {call,data}=fixture();
- await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const {call,data}=fixture();data.get('players').push({id:'c',name:'Third',chips:0});
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);await call('c','pvp',{mode:'join',draft},10100);
  const opening=await call('a','pvp',{mode:'read'},10100),mid=opening.body.id;
  assert.equal(opening.body.match.window.kind,'opening');const start=opening.body.match.window.deadline;
  const first=await call('a','pvp',{mode:'read'},start),w=first.body.match.window;
- assert.equal(w.kind,'stance-turn');
- const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+3001);
+ assert.equal(w.kind,'target');assert.equal(w.options.target.length,2);
+ const selected=await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'target',value:'b'},start+3001);
  assert.equal(selected.status,200);
  const late=90000,r=await call('b','pvp',{mode:'read'},late);
- assert.equal(r.body.match.window.kind,'stance-showcase');assert.equal(r.body.match.window.deadline,late+4000);
+ assert.equal(r.body.match.window.kind,'target-showcase');assert.equal(r.body.match.window.deadline,late+1000);
  assert.equal(r.body.match.players.a.spUsed,false);
  const other=await call('a','pvp',{mode:'read'},late+1);
  assert.equal(other.body.match.window.id,r.body.match.window.id);
- const defender=await call('b','pvp',{mode:'read'},late+4000);
- assert.equal(defender.body.match.window.kind,'stance-target');assert.equal(defender.body.match.window.deadline,late+12000);
- assert.deepEqual(defender.body.match.window.options.stance,['attack','defense','sp']);
+ const next=await call('a','pvp',{mode:'read'},late+1000);
+ assert.equal(next.body.match.window.kind,'stance-turn');assert.equal(next.body.match.window.deadline,late+9000);
+ assert.deepEqual(next.body.match.window.options.stance,['attack','defense','sp']);
  assert.equal(data.get('players')[0].chips,100);
 });
 
 test('all players offline: deadline runner uses preset allocations, pays winner once and blocks new matches until completion',async()=>{
- const {call,data,tx}=fixture();
+ const {call,data,tx}=fixture();data.get('players').push({id:'c',name:'Third',chips:0});
  const one={...draft,counts:[9,0,0],defenseCount:0},three={...draft,counts:[0,0,9],defenseCount:0};
- await call('a','pvp',{mode:'join',draft:one},0);await call('b','pvp',{mode:'join',draft:three},100);
+ await call('a','pvp',{mode:'join',draft:one},0);await call('b','pvp',{mode:'join',draft:three},100);await call('c','pvp',{mode:'join',draft:three},10100);
  const start=await call('a','pvp',{mode:'read'},10100),mid=start.body.id,key=matchKey(mid);
  assert.equal((await call('a','cpu',{mode:'start',draft},10101)).status,409);
  assert.equal((await call('a','pvp',{mode:'join',draft:three},10102)).body.id,mid);
  assert.equal((await call('a','pvp',{mode:'leave'},10103)).body.id,mid);
  assert.equal(await nextBattleRoyalDue(tx),start.body.match.window.deadline);
- let phases=0;
- while(data.get(key).state.window&&phases++<100){
+ let phases=0,seed=32721;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ while(data.get(key).state.window&&phases++<2000){
   const at=await nextBattleRoyalDue(tx);assert.ok(Number.isFinite(at));
-  await advanceDueBattleRoyal(tx,'players',at,()=>.4);
+  await advanceDueBattleRoyal(tx,'players',at,rng);
  }
- const done=data.get(key);assert.equal(done.state.window,null);assert.equal(done.state.battle.winner,'a');
- assert.equal(done.state.battle.players.a.cpu,false);assert.equal(done.reward.chips,10);assert.equal(data.get('players')[0].chips,110);
+ const done=data.get(key);assert.equal(done.state.window,null);const winner=done.state.battle.winner;assert.ok(['a','b','c'].includes(winner));
+ assert.equal(done.state.battle.players.a.cpu,false);assert.equal(done.reward.chips,15);const paid=data.get('players').map(p=>p.chips);assert.deepEqual(paid,['a','b','c'].map(id=>(id==='a'?100:0)+(id===winner?15:0)));
  const now=done.finishedAt;
  assert.equal((await call('a','pvp',{mode:'read'},now+1)).body.id,mid);
- assert.equal((await call('a','pvp',{mode:'read'},now+2)).body.reward.chips,10);
- assert.equal(data.get('players')[0].chips,110);
+ assert.equal((await call('a','pvp',{mode:'read'},now+2)).body.reward.chips,15);
+ assert.deepEqual(data.get('players').map(p=>p.chips),paid);
  await advanceDueBattleRoyal(tx,'players',now+FINISHED_RETENTION_MS,()=>.4);
- assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);
- assert.equal(await nextBattleRoyalDue(tx),Infinity);assert.equal(data.get('players')[0].chips,110);
+ assert.equal(data.has(key),false);assert.equal(data.has('br:v1:member:a'),false);assert.equal(data.has('br:v1:member:b'),false);assert.equal(data.has('br:v1:member:c'),false);
+ assert.equal(await nextBattleRoyalDue(tx),Infinity);assert.deepEqual(data.get('players').map(p=>p.chips),paid);
 });
 
 test('official spectator API hides inputs and account identifiers; participant can watch, nice, and return',async()=>{
  const {call,data,tx}=fixture();
- const players=await tx.get('players');players.push({id:'viewer-account',name:'Carol',chips:20});await tx.put('players',players);
- await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);
+ const players=await tx.get('players');players.push({id:'viewer-account',name:'Carol',chips:20},{id:'c',name:'Third',chips:0});await tx.put('players',players);
+ await call('a','pvp',{mode:'join',draft},0);await call('b','pvp',{mode:'join',draft},100);await call('c','pvp',{mode:'join',draft},10100);
  const first=await call('a','pvp',{mode:'read'},10100),mid=first.body.id,key=matchKey(mid);
  assert.equal((await call('viewer-account','spectate',{mode:'read',id:mid},10101)).status,404);
  const broadcast='public-broadcast-1',m=await tx.get(key);m.broadcastId=broadcast;
@@ -245,10 +245,10 @@ test('official spectator API hides inputs and account identifiers; participant c
  assert.equal((await call('viewer-account','spectate',{mode:'choose',id:broadcast},10101)).status,400);
  const start=first.body.match.window.deadline;
  const turn=await call('a','pvp',{mode:'read'},start),w=turn.body.match.window;
- assert.equal(w.kind,'stance-turn');
- await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'sp'},start+3001);
+ assert.equal(w.kind,'target');
+ assert.equal((await call('a','pvp',{mode:'choose',matchId:mid,windowId:w.id,field:'target',value:'b'},start+3001)).status,200);
  const view=await call('a','spectate',{mode:'read',id:broadcast},start+2);
- assert.equal(view.body.self,null);assert.deepEqual(view.body.match.ring,['seat-1','seat-2']);
+ assert.equal(view.body.self,null);assert.deepEqual(view.body.match.ring,['seat-1','seat-2','seat-3']);
  assert.deepEqual(view.body.match.window.options,{});assert.deepEqual(view.body.match.window.submitted,{});
  assert.equal(view.body.match.players['seat-1'].id,'seat-1');assert.equal(view.body.match.players.a,undefined);
  assert.deepEqual(view.body.profiles['seat-1'],{name:'Alice',icon:'guest',comment:'あいつには借りがある。'});
@@ -256,15 +256,15 @@ test('official spectator API hides inputs and account identifiers; participant c
  const nice=await call('a','spectate',{mode:'nice',id:broadcast},start+3);
  assert.equal(nice.body.accepted,true);assert.equal(nice.body.niceRemaining,1);assert.equal(nice.body.nicePending,true);
  assert.equal((await call('viewer-account','spectate',{mode:'nice',id:broadcast},start+4)).body.accepted,false);
- assert.equal((await call('a','pvp',{mode:'read'},start+3005)).body.match.window.submitted.stance,'sp');
+ assert.equal((await call('a','pvp',{mode:'read'},start+3005)) .body.match.window.submitted.target,'b');
  const reveal=await call('b','pvp',{mode:'read'},w.deadline);
- assert.equal(reveal.body.match.window.kind,'stance-showcase');
+ assert.equal(reveal.body.match.window.kind,'target-showcase');
  const notice=await call('b','pvp',{mode:'read'},reveal.body.match.window.deadline);
  assert.equal(notice.body.match.window.kind,'social-notice');
  const watching=await call('viewer-account','spectate',{mode:'read',id:broadcast},reveal.body.match.window.deadline+1);
  assert.deepEqual(watching.body.match.window.showcase,notice.body.match.window.showcase);assert.equal(watching.body.nicePending,false);
  assert.deepEqual(watching.body.match.window.options,{});
- assert.equal((await call('a','pvp',{mode:'read'},notice.body.match.window.deadline)).body.match.window.kind,'stance-target');
+ assert.equal((await call('a','pvp',{mode:'read'},notice.body.match.window.deadline)).body.match.window.kind,'stance-turn');
  assert.equal(data.get('players')[0].chips,100);assert.equal(data.get('players')[2].chips,20);
 });
 
