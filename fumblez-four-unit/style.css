@@ -291,7 +291,7 @@ body:has(#editor:not([hidden])) main{height:calc(100dvh - 64px - env(safe-area-i
 #four-live-guide strong{font-size:12px;color:#f6dca2;line-height:1.2}
 #four-live-guide p{font-size:12px;line-height:1.35;margin:0;overflow-wrap:anywhere}
 #battle.guide-explaining #board .four-status,#battle.guide-explaining #board .power-readout,#battle.guide-explaining #board .battle-announcement{visibility:hidden}
-#battle.guide-explaining>.controls>button:not(.four-guide-action){display:none!important}
+#battle.guide-explaining>.controls>button:not(.four-guide-action):not(#suspend){display:none!important}
 
 /* BR opening clash, adapted to the four-unit grid. Real machine images move, not their pilots. */
 #board .four-clash-unit{z-index:16;overflow:visible}
