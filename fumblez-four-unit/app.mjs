@@ -8,7 +8,7 @@ import {initialView,applyView} from './view-state.mjs';
 import {createLocalStreak,seededMatchRandom} from './streak.mjs';
 import {mountReference,guideLesson,pilotText,guideOpponent} from './reference.mjs';
 import {mountBoard,FORM_SHOWCASE_MS} from './board.mjs';
-import {stageInfo,stageEnemy,stageReward,claimGuidePreviewWin} from './stages.mjs';
+import {stageInfo,stageEnemy,stageReward,claimGuidePreviewCompletion} from './stages.mjs';
 import {paidCards,readSharedWallet,exchangeSharedCard} from './shared-shop.mjs';
 const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
 const key='zaamd-web.four-unit.candidate.team.v1',assetBase='../fumblez-battleroyal/cards/';
@@ -177,7 +177,7 @@ async function play(){if(mode!=='guide'){if(starting)return;starting=true;try{if
  }
  if(run!==token)return;finished=true;const winner=result.at(-1).winner;
  if(match)streak.finish(match.id,winner);suspend.hidden=!match||winner!=='white';syncRecord();
- if(mode==='guide'){if(guideEnabled||winner==='white'){const lesson=guideLesson({kind:'finish',winner},new Set());await guideNote(lesson[1],lesson[2]);}if(run===token){const previewChips=claimGuidePreviewWin(streakStorage,winner);if(previewChips){state={...state,previewReward:previewChips};render(state);$('pause').hidden=true;$('pause').disabled=true;$('back').textContent='編成へ戻る';await fxWait(1500,run);}if(run===token){team=structuredClone(guideTeam);save();editor();returnToEditor();}}return;}
+ if(mode==='guide'){const lesson=guideLesson({kind:'finish',winner},new Set());await guideNote(lesson[1],lesson[2]);if(run===token){const previewChips=claimGuidePreviewCompletion(streakStorage,winner);if(previewChips){state={...state,previewReward:previewChips};render(state);$('pause').hidden=true;$('pause').disabled=true;$('back').textContent='編成へ戻る';await fxWait(1500,run);}if(run===token){team=structuredClone(guideTeam);save();editor();returnToEditor();}}return;}
  $('pause').textContent='続ける';$('pause').disabled=!(match&&winner==='white');$('pause').hidden=$('pause').disabled;$('back').textContent='終了';
 }
 function returnToEditor(end=true){token++;if(guidePending)closeLiveGuide(true);paused=false;finished=false;if(end&&mode==='streak')streak.end();suspend.hidden=true;mode='single';activeStage=null;battleSe.stop();music.setScene('menu');render?.clearFx();$('board').dataset.paused='false';$('battle').hidden=true;$('editor').hidden=false;syncRecord();validate();}

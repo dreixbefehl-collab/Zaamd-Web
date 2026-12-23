@@ -302,10 +302,13 @@ test('guide result remains readable before the ending dialogue',()=>{
 import {stageReward} from './stages.mjs';
 test('four unit stage reward repeats with the twenty-stage cycle',()=>{for(let n=1;n<=80;n++){const p=(n-1)%20+1;assert.equal(stageReward(n),p===7?10:p===8?15:5);}});
 
-import {claimGuidePreviewWin} from './stages.mjs';
-test('guide preview first victory is five only once and losses do not consume it',()=>{
- const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
- assert.equal(claimGuidePreviewWin(storage,'black'),0);assert.equal(claimGuidePreviewWin(storage,null),0);
- assert.equal(claimGuidePreviewWin(storage,'white'),5);assert.equal(claimGuidePreviewWin(storage,'white'),0);
- assert.equal(claimGuidePreviewWin(null,'white'),0);
+import {claimGuidePreviewCompletion} from './stages.mjs';
+test('first completed guide grants fifteen once regardless of win, loss or draw',()=>{
+ for(const first of ['white','black',null]){
+  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  assert.equal(claimGuidePreviewCompletion(storage,undefined),0);
+  assert.equal(claimGuidePreviewCompletion(storage,first),15);
+  for(const winner of ['white','black',null])assert.equal(claimGuidePreviewCompletion(storage,winner),0);
+ }
+ assert.equal(claimGuidePreviewCompletion(null,'white'),0);
 });
