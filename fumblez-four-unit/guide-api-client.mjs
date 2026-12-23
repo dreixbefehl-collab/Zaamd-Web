@@ -18,6 +18,7 @@ export function createFourGuideClient(storage,fetcher=fetch){
   clear();return receipt;
  }
  return {
+  async status(){return call({mode:'read'});},
   async registered(){const state=await call({mode:'read'});return state?.guest!==true;},
   async resume(ticket){
    const current=read();if(!ticket||!current||current.id!==ticket.id||current.guest!==ticket.guest||current.completed)throw Error('guide_changed');
@@ -42,9 +43,9 @@ export function createFourGuideClient(storage,fetcher=fetch){
 
 // Server is authoritative; only playback cursor and lesson display preferences
 // live on the device. A lost network response is recovered from the server.
-export function createFourRemoteStreak(api,storage){
+export function createFourRemoteStreak(api,storage,{guest=false}={}){
  let run=null,best=0,local={id:null,cursor:0,reduced:false,seen:[],enabled:false};
- const key='zaamd.four.remote.playback.v1';
+ const key=guest?'zaamd.four.guest.playback.v1':'zaamd.four.remote.playback.v1';
  const save=()=>{try{storage?.setItem(key,JSON.stringify(local));}catch{}};
  const adopt=(next,keep=false,reduced=false)=>{
   if(!next){run=null;return;}
@@ -55,12 +56,12 @@ export function createFourRemoteStreak(api,storage){
   }
   run=next;save();
  };
- const refreshRank=async()=>{const rank=await api.streakRequest('ranking');best=rank.own?.streak??0;return rank;};
+ const refreshRank=async()=>{if(guest)return {top:[],own:null};const rank=await api.streakRequest('ranking');best=rank.own?.streak??0;return rank;};
  const active=()=>!!run&&run.match.receipt?.won!==false;
  const match=()=>active()&&!run.match.receipt?{id:run.match.id,seed:run.match.seed,team:structuredClone(run.team),cursor:local.cursor,reduced:local.reduced}:null;
  return {
-  remote:true,
-  async load(){adopt((await api.streakRequest('read')).run);await refreshRank();},
+  remote:true,guest,
+  async load(){adopt((await api.streakRequest('read')).run);if(guest)best=run?.wins??0;else await refreshRank();},
   ranking:refreshRank,
   draft:()=>active()?structuredClone(run.team):null,
   state:()=>({best,current:run?.wins??0,active:active(),pending:!!match()}),
@@ -70,8 +71,9 @@ export function createFourRemoteStreak(api,storage){
   async start(team,{fromGuide=false,guideId,seen=[],enabled=true}={}){
    if(active())throw Error('streak_active');
    if(run){await api.streakRequest('end',{id:run.match.id});run=null;}
-   if(fromGuide&&!guideId)throw Error('guide_incomplete');
-   const next=(await api.streakRequest('start',fromGuide?{guideId}:{team})).run;adopt(next);
+   if(guest&&!fromGuide||!guest&&fromGuide&&!guideId)throw Error('guide_incomplete');
+   const next=(await api.streakRequest('start',guest?{}:fromGuide?{guideId}:{team})).run;
+   if(!next||next.match.receipt?.won===false)throw Error('streak_ended');adopt(next);
    local.seen=fromGuide?[...new Set(seen)]:[];local.enabled=fromGuide&&enabled;save();
   },
   resume:match,
