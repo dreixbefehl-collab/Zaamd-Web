@@ -1,3 +1,4 @@
+import {machineCatalog,pilotCatalog} from './card-catalog.mjs';
 // Fixed stage cycle. No player ownership or reward mutation.
 const fixed=[
  [['king','arkin'],['soldier','ray'],['soldier','jake'],['soldier','arts']],
@@ -30,4 +31,13 @@ export const GUIDE_PREVIEW_COMPLETION_KEY='zaamd-web.four-unit.candidate.guide-f
 export function claimGuidePreviewCompletion(storage,winner){
  if(!['white','black',null].includes(winner)||!storage)return 0;
  try{if(storage.getItem(GUIDE_PREVIEW_COMPLETION_KEY)==='1')return 0;storage.setItem(GUIDE_PREVIEW_COMPLETION_KEY,'1');return 15;}catch{return 0;}
+}
+
+export function randomStageTeam(rng){
+ const machines=Object.keys(machineCatalog),pilots=Object.keys(pilotCatalog),out=[];
+ for(let i=0;i<4;i++){
+  const ms=machines.filter(m=>out.filter(s=>s.machine===m).length<(['knight','emperor','king','guard','soldier'].includes(m)?3:1));
+  const ps=pilots.filter(p=>!out.some(s=>s.pilot.replace(/-master$/,'')===p.replace(/-master$/,'')));
+  out.push({machine:ms[Math.floor(rng()*ms.length)],pilot:ps[Math.floor(rng()*ps.length)]});
+ }return out;
 }
