@@ -58,7 +58,7 @@ export function mountBoard(root,index,assetBase){
   const hit=!!state.dice?.hitCheck&&['roll','conversion','counter','ability','heal','damage','miss'].includes(state.phase);
   const rolling=hit&&state.phase==='roll'&&state.dice.active!=null;
   const banner=root.querySelector('.four-hit-banner');
-  if(rolling&&!banner){element('strong','four-hit-banner',root).textContent='命中判定ダイス！！';}
+  if(hit&&state.phase==='roll'&&state.dice.hitCheckStart){banner?.remove();element('strong','four-hit-banner',root).textContent='命中判定ダイス！！';}
   if(!hit)banner?.remove();
   dice.dataset.hit=String(hit);dice.replaceChildren();
   for(const side of ['black','white']){
