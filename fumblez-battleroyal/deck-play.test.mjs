@@ -165,7 +165,7 @@ test('server guide rejects unfinished and client-forged result, independent acco
  let serial=0;const ctx={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31},now=1766400000000;
  for(const actor of [{id},{id:guestId,guest:true}]){
   const start=await battleRoyalGuideRequest(tx,actor,{mode:'start',machine:cards.machines[0].name,pilot:'gil'},now,ctx);
-  assert.equal(start.status,200);assert.equal(start.body.match.ring.length,3);
+  assert.equal(start.status,200);assert.equal(start.body.match.ring.length,3);assert.deepEqual(['guide-cpu-0','guide-cpu-1'].map(id=>[start.body.match.players[id].machine,start.body.match.players[id].pilot]),[['士','ray'],['士','jake']]);
   const matchId=start.body.matchId,finish={mode:'finish',matchId};
   assert.equal((await battleRoyalGuideRequest(tx,actor,finish,now,ctx)).body.error,'guide_incomplete');
   assert.equal((await battleRoyalGuideRequest(tx,actor,{...finish,winner:id},now,ctx)).status,400);
@@ -178,4 +178,13 @@ test('server guide rejects unfinished and client-forged result, independent acco
   if(actor.guest){const prepared=await prepareGuestBattleRoyalGuide(tx,first.token),p={id:'c'.repeat(32),chips:15,fourGuideCompletionV1:true};assert.equal((await applyGuestBattleRoyalGuide(tx,p,prepared,now+86400000)).awarded,15);assert.equal(p.chips,30);assert.equal((await prepareGuestBattleRoyalGuide(tx,first.token)).error,'guest_br_guide_unavailable');}
  }
  assert.equal(db.get('players')[0].chips,45);assert.equal(db.get('players')[0].brGuideCompletionV1,true);
+});
+
+test('guide opponents are soldier Ray and soldier Jake using the opening streak deck generator',()=>{
+ const human={id:'me',machine:'騎',pilot:'bull'},seeded=()=>{let n=123;return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};};
+ const entries=api.guideCpuEntries(human,cards,seeded());
+ assert.equal(entries.length,3);
+ assert.deepEqual(entries.slice(1).map(p=>[p.machine,p.pilot]),[['士','ray'],['士','jake']]);
+ const rng=seeded();
+ for(const bot of entries.slice(1)){assert.deepEqual(bot.deck,api.stageCpuDeck(cards,bot.pilot,1,rng));rng();rng();assert.equal(bot.deck.length,12);assert.ok(bot.deck.every(id=>!['arkin','bull','emperor','cannon','sword','shield'].includes(id)));assert.ok(bot.deck.every(id=>cards.pilots.find(p=>p.id===id).grade==='normal'));}
 });

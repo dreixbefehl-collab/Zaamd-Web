@@ -377,5 +377,15 @@ export function stagedCpuEntries(player,cards,stage,rng=Math.random){
  const {phase,random}=cpuStageInfo(stage),pick=xs=>xs[Math.floor(rng()*xs.length)],boss=featured[phase];
  const ordinary=(random?cards.pilots:stagePool(cards,phase).filter(gradeNormal)).filter(p=>p.id!==boss);
  const first=boss??pick(ordinary).id,second=pick(ordinary.filter(p=>p.id!==first)).id;
- return [{...player,cpu:false},...[first,second].map((pilot,i)=>({id:'cpu'+(i+1),cpu:true,machine:random?pick(cards.machines).name:machineFor[pilot],pilot,deck:stageCpuDeck(cards,pilot,stage,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])}))];
+ return [{...player,cpu:false},...[first,second].map((pilot,i)=>stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)))];
+}
+
+// Shared CPU construction for the streak and the fixed beginner guide.
+// The guide uses the opening-stage pool and the identical faction deck builder.
+function stageCpuEntry(cards,pilot,stage,rng,id){
+ const {random}=cpuStageInfo(stage),pick=xs=>xs[Math.floor(rng()*xs.length)];
+ return {id,cpu:true,machine:random?pick(cards.machines).name:machineFor[pilot],pilot,deck:stageCpuDeck(cards,pilot,stage,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])};
+}
+export function guideCpuEntries(player,cards,rng=Math.random){
+ return [{...player,cpu:false},...['ray','jake'].map((pilot,i)=>stageCpuEntry(cards,pilot,1,rng,'cpu'+(i+1)))];
 }

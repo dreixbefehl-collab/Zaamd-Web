@@ -2,7 +2,7 @@
 // The caller resolves the account or guest from a session and runs this
 // function inside one storage transaction. Never trust a client result.
 import {createHash,randomBytes} from 'node:crypto';
-import {createMatch,advanceMatch,choose,publicMatch} from './deck-play.mjs';
+import {createMatch,advanceMatch,choose,publicMatch,guideCpuEntries} from './deck-play.mjs';
 import {starterDeck} from './pilot-deck.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
@@ -24,8 +24,8 @@ export async function battleRoyalGuideRequest(tx,actor,input,now,{cards,playerKe
   if(r&&!r.receipt)return fail(409,'guide_active');
   if(!cards.machines.some(m=>m.name===input.machine)||!cards.pilots.some(c=>c.id===input.pilot&&c.chipPrice===0))return fail(400,'invalid_card');
   const token=newToken();if(!tokenOk(token)||await tx.get(receiptKey(token))||r?.id===token)throw Error('invalid_token');
-  const pick=xs=>xs[Math.floor(random()*xs.length)],normal=cards.pilots.filter(p=>p.chipPrice===0),deck=starterDeck(cards);
-  const entries=[{id,machine:input.machine,pilot:input.pilot,deck,cpu:false,counts:[3,3,3],formCounts:[3,3,3]},...Array.from({length:2},(_,i)=>({id:'guide-cpu-'+i,cpu:true,machine:pick(cards.machines).name,pilot:pick(normal).id,deck,counts:[3,3,3],formCounts:[3,3,3]}))];
+  const deck=starterDeck(cards);
+  const entries=guideCpuEntries({id,machine:input.machine,pilot:input.pilot,deck,counts:[3,3,3],formCounts:[3,3,3]},cards,random).map((entry,i)=>i?{...entry,id:'guide-cpu-'+(i-1)}:entry);
   r={id:token,game:createMatch(entries,cards,now,random,{opening:true,practice:true,instantChoices:true,unifiedCombat:true}),receipt:null};
   await tx.put(storageKey,r);return ok(view(r,id));
  }
