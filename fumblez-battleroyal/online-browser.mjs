@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
-export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null,testPrediction=false,ownerPreview=false}){
+export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp/br-worker-staged'),broadcastId=null,participantMatchId=null,testPrediction=false,ownerPreview=false,fourPreview=false}){
  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
  // HTTP loopback cannot reliably install __Host secure cookies in CDP.
  // Use a test-only alias, forwarding the actual issued session to Wrangler.
@@ -17,14 +17,16 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
     posts.push(req.url);if(ownerPreview&&req.url!=='/battleroyal-preview-api'){res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({error:'live_api_forbidden'}));return;}
     if(!(req.headers.cookie??'').split(';').map(x=>x.trim()).includes(alias)){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'unauthorized'}));return;}
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
-    const body=Buffer.concat(chunks),action=JSON.parse(body.toString()).action;
+    const body=Buffer.concat(chunks),payload=JSON.parse(body.toString()),action=payload.action;
+    if(fourPreview&&(req.url!=='/battleroyal-api'||action!=='shop'||payload.input?.mode!=='read')){res.writeHead(403,{'Content-Type':'application/json'}).end(JSON.stringify({error:'unexpected_four_write'}));return;}
     const route=predictionTestActive&&action==='prediction'?'/__br-prediction-test':req.url;
     const r=await fetch(workerOrigin+route,{method:'POST',headers:{'Content-Type':'application/json',Origin:workerOrigin,Cookie:cookie},body});
     const data=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(data);return;
    }
    // Serve public assets through the real Worker gate. The proxy only adapts test cookies.
    const pathname=new URL(req.url,'http://localhost').pathname;
-   const asset=await fetch(workerOrigin+(ownerPreview?pathname:'/battleroyal'+pathname),{method:req.method,headers:ownerPreview?{Cookie:cookie}:{}});
+   const privateView=ownerPreview||fourPreview;
+   const asset=await fetch(workerOrigin+(privateView?pathname:'/battleroyal'+pathname),{method:req.method,headers:privateView?{Cookie:cookie}:{}});
    const headers={'Content-Type':asset.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
    for(const k of ['content-security-policy','x-content-type-options','referrer-policy'])if(asset.headers.has(k))headers[k]=asset.headers.get(k);
    res.writeHead(asset.status,headers).end(Buffer.from(await asset.arrayBuffer()));
@@ -35,11 +37,38 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox']});
-  const context=await browser.newContext({viewport:{width:384,height:640},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const context=await browser.newContext({viewport:{width:384,height:fourPreview?740:640},isMobile:true,hasTouch:true,deviceScaleFactor:1,...(fourPreview?{reducedMotion:'reduce'}:{})});
   await context.addCookies([{name:'br-test-session',value:'local-browser-fixture',url:origin+'/',httpOnly:true}]);
   const page=await context.newPage(),errors=[],responses=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',async r=>{if(r.url()===origin+'/battleroyal-api'){try{responses.push({request:r.request().postDataJSON(),status:r.status(),body:await r.json()});}catch{}}});
+  if(fourPreview){
+   // Decode actual checked-in MP3 bytes instead of a silent PCM substitute.
+   // No external network, and no production account or wallet writes.
+   const menu='1Dawn After the War (Remastered).mp3',battle='Fumblez1.mp3',musicBase='https://dreixbefehl-collab.github.io/Zaamd-Web/';
+   const tracks=new Map([[menu,await readFile(menu)],[battle,await readFile(battle)]]);
+   await context.route(musicBase+'**',async route=>{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));const bytes=tracks.get(file);if(!bytes)return route.abort();await route.fulfill({contentType:'audio/mpeg',body:bytes});});
+   await page.addInitScript(({menu,battle})=>{
+    localStorage.setItem('zaamd-web.bgm.v1','on');
+    localStorage.setItem('zaamd-web.rear-music.v1',JSON.stringify({file:menu,on:true,mode:'repeat'}));
+    localStorage.setItem('fumblez.battle-bgm-bag.v1',JSON.stringify({previous:'../Fumblez2.mp3',queue:['../'+battle]}));
+   },{menu,battle});
+   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelectorAll('.editor-slot').length===4&&[...document.querySelectorAll('.editor-slot img')].every(i=>i.complete&&i.naturalWidth>0));
+   const bgm=page.locator('header .br-bgm-toggle');await bgm.tap();await bgm.tap();
+   await page.waitForFunction(menu=>{const a=document.querySelector('audio');return a&&decodeURIComponent(a.src).endsWith('/'+menu)&&a.readyState>=2&&!a.paused&&a.currentTime>.1&&a.duration>10;},menu);
+   await page.locator('#open-shop').tap();
+   await page.waitForFunction(()=>document.querySelector('#shared-shop [data-purchase="inma"]')?.textContent==='購入済み');
+   await page.locator('#shared-shop > button').tap();
+   await page.locator('#start').tap();
+   await page.waitForFunction(battle=>{const a=document.querySelector('audio');return a&&decodeURIComponent(a.src).endsWith('/'+battle)&&a.readyState>=2&&!a.paused&&a.currentTime>.1&&a.duration>10;},battle);
+   assert.equal(await page.locator('#board .four-unit').count(),8);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.locator('#back').tap();await page.locator('#editor').waitFor({state:'visible'});
+   await page.waitForFunction(menu=>{const a=document.querySelector('audio');return a&&decodeURIComponent(a.src).endsWith('/'+menu)&&!a.paused&&a.readyState>=2;},menu);
+   assert.ok(posts.length>0&&posts.every(p=>p==='/battleroyal-api'));assert.deepEqual(errors,[]);
+   await context.close();console.log('Four-unit authenticated Worker browser: actual cards, owned INMA, eight fighters, real MP3 menu/battle playback and return, read-only test traffic passed.');return;
+  }
   await page.goto(origin+(ownerPreview?'/battleroyal-preview/online.html':'/online.html'),{waitUntil:'domcontentloaded'});
   if(ownerPreview){
    await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#setup').dataset.cardAssets==='ready'&&document.querySelector('#machineArt').naturalWidth>0);
