@@ -56,7 +56,10 @@ try{
  const starter=(await good(req(a,'shop',{mode:'deck-read'}))).body.deck;
  const start=(await good(req(a,'cpu',{mode:'start',draft:{machine:'騎',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:starter}}))).body;
  assert.equal(start.stage,1);assert.equal(start.match.ring.length,3);
- await good(req(a,'cpu',{mode:'end'}));await good(post('/__original_fixture',{stage7:true}));
+ await good(req(a,'cpu',{mode:'pause'}));
+ const normalSaved=(await good(req(a,'cpu',{mode:'read'}))).body;
+ assert.equal(normalSaved.stage,1);assert.equal(normalSaved.paused,true);
+ assert.equal((await req('', 'inma-test',{mode:'read'})).status,401);assert.equal((await req(b,'inma-test',{mode:'read'})).status,403);
  const posts=[];
  proxy=createServer(async(request,response)=>{
   try{const path=new URL(request.url,'http://localhost').pathname;
@@ -77,7 +80,8 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  assert.equal(await page.locator('#defenseCount').isVisible(),true);assert.equal(await page.locator('#join').isVisible(),false);
- await page.screenshot({path:out+'/01-setup.png'});await page.locator('#start').click();
+ assert.equal(await page.locator('#inmaTest').count(),1);assert.equal(await page.locator('#inmaTest').isEnabled(),true);assert.match(await page.locator('#start').textContent(),/再開/);
+ await page.screenshot({path:out+'/01-setup.png'});await page.locator('#inmaTest').click();
  await page.locator('.br-inma-dialogue').waitFor({timeout:15000});
  assert.equal(await page.locator('.br-inma-next').isVisible(),false);
  await page.locator('.br-inma-next').waitFor();assert.match(await page.locator('.br-inma-copy p').textContent(),/ここまでこれたか。凄いな。だがここからは一筋縄では行かん。/);
@@ -90,7 +94,10 @@ try{
  await page.screenshot({path:out+'/03-inma-challenge.png'});await page.locator('.br-inma-next').click();
  await page.locator('.br-inma-warp-card').waitFor({timeout:10000});await page.screenshot({path:out+'/04-inma-warp.png'});
  await page.waitForFunction(()=>{const a=document.querySelector('audio');return a&&!a.paused&&decodeURIComponent(a.currentSrc).includes('STREET FLOWER2.mp3')&&a.currentTime>0;},{},{timeout:15000});
- assert.equal(await page.locator('#ring .fighter').count(),3);await page.screenshot({path:out+'/05-battle.png'});
+ assert.equal(await page.locator('#ring .fighter').count(),3);assert.match(await page.locator('#run').textContent(),/INMA戦/);await page.screenshot({path:out+'/05-battle.png'});
+ await page.locator('#pause').click();await page.locator('#setup').waitFor();assert.equal((await good(req(a,'inma-test',{mode:'read'}))).body.match,null);
+ const normalAfter=(await good(req(a,'cpu',{mode:'read'}))).body;assert.equal(normalAfter.matchId,normalSaved.matchId);assert.deepEqual(normalAfter.run,normalSaved.run);assert.equal(normalAfter.paused,true);
+ await page.locator('#inmaTest').click();await page.locator('.br-inma-dialogue').waitFor({timeout:15000});await page.locator('#pause').click();await page.locator('#setup').waitFor();
  // Inject only a terminal-state fixture into the disposable browser response, not into deployed assets.
  await page.route('**/deck-practice.mjs',async route=>{
   const response=await route.fetch();
