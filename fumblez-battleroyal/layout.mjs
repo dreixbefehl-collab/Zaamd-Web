@@ -126,7 +126,20 @@ export function appendKnightFx(fx,style,machine,target,{x,y,tx,ty,elapsed=0}){
  const shake=(el,delay,amount,duration)=>show(el,delay,duration,[{transform:'translateX(0)'},{transform:'translateX('+amount+'px)'},{transform:'translateX('+(-amount)+'px)'},{transform:'translateX('+amount*.5+'px)'},{transform:'translateX(0)'}]);
  const marks=make('br-knight-marks',{left:(tx-w/2)+'px',top:(ty-h/2)+'px',width:w+'px',height:h+'px',overflow:'hidden',borderRadius:'3px'});
  if(style==='knight-gatling'){
-    show(machine,0,540,Array.from({length:25},(_,i)=>({transform:'translate('+((i===0||i===24)?0:i%2?1.6:-1.6)+'px,'+((i===0||i===24)?0:i%2?-1:1)+'px)'})));
+  // One brief recoil per actual light shot. Only the firing machine card
+  // moves; the card returns to its original position between shots.
+  const length=Math.hypot(tx-x,ty-y)||1,dx=(tx-x)/length,dy=(ty-y)/length;
+  const recoilDuration=KNIGHT_GATLING_COUNT*KNIGHT_GATLING_INTERVAL;
+  const recoil=[{offset:0,transform:'translate(0px,0px) rotate(0deg)'}];
+  for(let i=0;i<KNIGHT_GATLING_COUNT;i++){
+   const start=i*KNIGHT_GATLING_INTERVAL,sign=i%2?1:-1;
+   for(const [ms,back,side,rotation] of [[8,1.8,.35,.45],[20,.65,-.22,-.18],[44,0,0,0]]){
+    const px=-dx*back-dy*side*sign,py=-dy*back+dx*side*sign;
+    recoil.push({offset:(start+ms)/recoilDuration,transform:'translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px) rotate('+(rotation*sign)+'deg)'});
+   }
+  }
+  recoil.push({offset:1,transform:'translate(0px,0px) rotate(0deg)'});
+  show(machine,0,recoilDuration,recoil);
   const offsets=[[-.07,-.05],[.04,.02],[-.02,.08],[.09,-.04],[-.09,.04],[.01,-.03],[.06,.07],[-.04,-.09],[.08,.01],[-.06,.02],[.02,.10],[.04,-.08]];
   for(let i=0;i<KNIGHT_GATLING_COUNT;i++){
    const delay=i*KNIGHT_GATLING_INTERVAL,[ox,oy]=offsets[i],px=tx+ox*w,py=ty+oy*h,angle=Math.atan2(py-y,px-x)*180/Math.PI;
