@@ -68,6 +68,7 @@ export default {async fetch(request,env){
  if(path==='/__br-fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__br-fixture',{method:'POST'});
  if(path.startsWith('/__br-home-')){const mode=path.slice('/__br-home-'.length);return worker.fetch(new Request(new URL('/rear-home',request.url)),{...env,REAR_SOCIAL_ENABLED:'1',REAR_HOME_PREVIEW:'1',GAMER_SAFEFOCUS_ENABLED:'1',LEVEL_SELECT_ENABLED:'1',ARENA_RELEASE_ENABLED:'1',FUMBLEZ_RELEASE_ENABLED:mode==='legacy'?'1':'0',FUMBLEZ_RELEASE_DATE:'2026-12-08',BATTLEROYAL_HOME_ENABLED:mode==='off'?'0':'1'});}
  if(path==='/__br-old-cutover')return worker.fetch(new Request(new URL('/fumblez?guide=party',request.url)),{...env,FUMBLEZ_RELEASE_ENABLED:'0',BATTLEROYAL_HOME_ENABLED:'1'});
+ if(path==='/__br-preview-asset-disabled')return worker.fetch(new Request(new URL('/battleroyal-preview/online.html',request.url),request),{...env,BATTLEROYAL_OWNER_PREVIEW_ENABLED:'0'});
  if(path==='/__br-preview-disabled')return worker.fetch(new Request(new URL('/battleroyal-preview-api',request.url),request),{...env,BATTLEROYAL_OWNER_PREVIEW_ENABLED:'0'});
  if(path==='/__br-disabled')return worker.fetch(new Request(new URL('/battleroyal-api',request.url),{method:'POST'}),{...env,BATTLEROYAL_ENABLED:'0'});
  return worker.fetch(request,env);
@@ -134,6 +135,18 @@ try{
  assert.equal((await preview(a,'shop',{mode:'deck-save',deck:starter})).status,403);
  assert.equal((await preview(a,'pvp',{mode:'join',draft})).status,403);
  assert.equal((await preview(a,'cpu',{mode:'ranking'})).status,404);
+ const privateFiles=['online.html','online.mjs','deck-view-parts.css','asset-index.json','cards/pilots/inma.png'];
+ const index=await (await fetch(base+'/battleroyal/asset-index.json')).json();privateFiles[4]='cards/'+(index.paths['pilots/inma.png']??'pilots/inma.png');
+ for(const file of privateFiles){
+  const url=base+'/battleroyal-preview/'+file;
+  assert.equal((await fetch(url)).status,401);
+  assert.equal((await fetch(url,{headers:{Cookie:b}})).status,403);
+  const ownerAsset=await fetch(url,{headers:{Cookie:a}});assert.equal(ownerAsset.status,200,file);assert.match(ownerAsset.headers.get('cache-control'),/private, no-store/);assert.match(ownerAsset.headers.get('x-robots-tag'),/noindex/);
+ }
+ assert.equal((await fetch(base+'/__br-preview-asset-disabled',{headers:{Cookie:a}})).status,404);
+ assert.equal((await fetch(base+'/battleroyal-preview',{redirect:'manual',headers:{Cookie:b}})).status,403);
+ const root=await fetch(base+'/battleroyal-preview?broadcast=ignored',{redirect:'manual',headers:{Cookie:a}});assert.equal(root.status,302);assert.equal(root.headers.get('location'),base+'/battleroyal-preview/online.html');
+ for(const file of ['deck-practice.html','deck-rules.html','wallet.mjs','api.mjs'])assert.equal((await fetch(base+'/battleroyal-preview/'+file,{headers:{Cookie:a}})).status,404);
  const pw=await good(preview(a,'shop',{mode:'read'}));assert.equal(pw.body.preview,true);assert.equal(pw.body.chips,50);assert.ok(pw.body.owned.includes('inma'));
  const ps=await good(preview(a,'cpu',{mode:'start',draft:{...draft,pilot:'inma',deck:starter}}));
  assert.equal(ps.body.preview,true);assert.equal(ps.body.match.unifiedCombat,true);assert.equal(ps.body.match.ring.length,3);assert.notEqual(ps.body.matchId,start.body.matchId);
@@ -143,6 +156,7 @@ try{
  assert.equal((await good(req(a,'cpu',{mode:'read'}))).body.matchId,start.body.matchId);
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);
  console.log('Owner-only isolated CPU preview: disabled flag, session, foreign origin, other account, read-only shop, independent CPU and unchanged live balance passed.');
+ if(process.env.CHROME_BIN){const {checkOnlineBrowser}=await import('./online-browser.mjs');await checkOnlineBrowser({workerOrigin:base,cookie:a,ownerPreview:true});assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,50);assert.deepEqual((await good(req(a,'shop',{mode:'deck-read'}))).body.deck,starter);assert.equal((await good(req(a,'cpu',{mode:'read'}))).body.matchId,start.body.matchId);}
  const j1=await good(req(a,'pvp',{mode:'join',draft:{...draft,deck:starter}}));assert.equal(j1.body.kind,'waiting');
  const j2=await good(req(b,'pvp',{mode:'join',draft}));assert.equal(j2.body.kind,'waiting');
  await pause(10200);
