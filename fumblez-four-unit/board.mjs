@@ -6,7 +6,7 @@ import {cardAssetPath,machineCatalog,pilotCatalog} from './card-catalog.mjs';
 export function boardModel(state,index){
  return ['black','white'].map(side=>Array.from({length:4},(_,slot)=>{
   const id=side+':'+slot,u=state.units[id];if(!u)throw Error('missing_unit');
-  return {id,side,slot,...printedStats(u),count:u.count??0,destroyed:u.hp===0,active:state.duel?.includes(id)??false,highlight:state.highlight===id,machineImage:cardAssetPath(index,'machine',u.machine,u.form),pilotImage:cardAssetPath(index,'pilot',u.pilot)};
+  return {id,side,slot,...printedStats(u),count:u.count??0,destroyed:!!u.destroyed,active:state.duel?.includes(id)??false,highlight:state.highlight===id,machineImage:cardAssetPath(index,'machine',u.machine,u.form),pilotImage:cardAssetPath(index,'pilot',u.pilot)};
  }));
 }
 export const FORM_SHOWCASE_MS=1200;
@@ -53,11 +53,11 @@ export function mountBoard(root,index,assetBase){
  function image(node,path){const url=new URL(path,base).href;if((node.dataset.brAbilityOriginal??node.src)!==url)node.src=url;}
  const render=state=>{
   for(const row of boardModel(state,index))for(const u of row){
-   const n=nodes.get(u.id);const shown=kind=>state.revealed==null||state.revealed.includes(u.id+':'+kind);
-   const reveal=(img,kind,path)=>{const visible=shown(kind),fresh=visible&&img.dataset.revealed==='false';image(img,visible?path:'../card-back.webp');img.dataset.revealed=String(visible);if(fresh){img.classList.remove('four-reveal');void img.offsetWidth;img.classList.add('four-reveal');}};
+   const n=nodes.get(u.id);const shown=kind=>!u.destroyed&&(state.revealed==null||state.revealed.includes(u.id+':'+kind));
+   const reveal=(img,kind,path)=>{const visible=shown(kind),fresh=visible&&img.dataset.revealed==='false',defeat=u.destroyed&&img.dataset.revealed==='true';image(img,visible?path:'../card-back.webp');img.dataset.revealed=String(visible);img.dataset.defeated=String(u.destroyed);if(fresh||defeat){img.classList.remove('four-reveal','four-defeat-turn');void img.offsetWidth;img.classList.add(defeat?'four-defeat-turn':'four-reveal');}};
    reveal(n.machine,'machine',u.machineImage);reveal(n.pilot,'pilot',u.pilotImage);
    n.cell.dataset.destroyed=String(u.destroyed);n.cell.dataset.active=String(u.active);n.cell.dataset.highlight=String(u.highlight);
-   const focus=new Set([...(state.duel??[]),state.highlight,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
+   const focus=new Set([...(state.duel??[]),state.highlight,state.effect?.source,state.effect?.card,state.lastAttack?.from,state.lastAttack?.to].filter(Boolean));
    n.cell.classList.toggle('dimmed',focus.size>0&&!focus.has(u.id)&&!u.destroyed);
    n.cell.classList.toggle('engaged',u.active&&!u.destroyed);
    const roles=state.lastAttack?[state.lastAttack.from,state.lastAttack.to]:state.duel??[];
@@ -66,11 +66,11 @@ export function mountBoard(root,index,assetBase){
    n.cell.classList.toggle('victorious',state.phase==='finish'&&u.side===state.winner&&!u.destroyed);
    const source=state.effect?.source??state.effect?.card;
    const e=state.effect;
-   const activate=source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type);
+   const activate=!u.destroyed&&source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type);
    n.pilot.classList.toggle('pilot-active',activate);
    n.ability.hidden=!activate;
-   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'直接ダメージ':'能力発動'):'';
-   n.stats.textContent=shown('machine')?'HP '+u.hp:'　';
+   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'直接ダメージ '+e.amount:e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
+   n.stats.textContent=u.destroyed?'撃破':shown('machine')?'HP '+u.hp:'　';
    n.stats.style.setProperty('--hp-ratio',Math.max(0,Math.min(100,100*u.hp/u.maxHp))+'%');
    const hpChange=(e?.type==='damage'&&e.to===u.id)||(e?.type==='heal'&&e.unit===u.id);
    n.change.hidden=!hpChange;
@@ -85,10 +85,10 @@ export function mountBoard(root,index,assetBase){
   status.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.label??'';
   const isFinish=state.phase==='finish';victory.hidden=!isFinish;
   if(isFinish){victoryName.textContent=state.winner==='white'?'YOU':state.winner==='black'?'CPU':'DRAW';victoryTitle.textContent=state.winner?'VICTORY':'未決着';survivors.textContent=state.winner?'残存機体 '+Object.values(state.units).filter(u=>u.side===state.winner&&u.hp>0).length+'機':'';}
-  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':state.phase==='judge'?state.label:state.phase==='miss'?'攻撃失敗！':state.phase==='destroy'?'撃破！':'';
+  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['duel','judge','hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)?state.label:'';announcement.dataset.kind=state.phase;
   if(title&&announcement.textContent!==title){announcement.textContent=title;announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');}
   announcement.hidden=!title;if(!title)announcement.textContent='';
-  const hit=!!state.dice?.hitCheck&&['roll','conversion','counter','ability','heal','damage','miss'].includes(state.phase);
+  const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss'].includes(state.phase);
   const rolling=hit&&state.phase==='roll'&&state.dice.active!=null;
   const banner=root.querySelector('.four-hit-banner');
   if(hit&&state.phase==='roll'&&state.dice.hitCheckStart){banner?.remove();element('strong','four-hit-banner',root).textContent='命中判定ダイス！！';}
@@ -105,7 +105,7 @@ export function mountBoard(root,index,assetBase){
   for(const side of ['black','white']){
    const i=state.dice?.units?.findIndex(id=>id.startsWith(side+':'))??-1,row=state.dice?.faces?.[i];
    const group=groups[side];group.hidden=hit&&!row;const callout=calls[side];if(state.phase!=='roll'&&state.phase!=='conversion')callout.hidden=true;
-   if(!row){group.replaceChildren();continue;}
+   if(!row||state.phase==='hit-intro'){group.replaceChildren();continue;}
   // Keep each DOM die through successive frames so the impact animation
   // runs once on lock instead of restarting every animation tick.
   while(group.children.length>row.length)group.lastChild.remove();
