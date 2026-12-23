@@ -15,6 +15,7 @@ jobs:
       - run: node --test fumblez-four-unit/rules.test.mjs four-preview-gate.test.mjs
       - run: node --check friend-worker.js
       - run: node fumblez-four-unit/inma-balance.mjs
+      - run: node fumblez-four-unit/stage-balance.mjs
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: python3 fumblez-four-unit/stage.py /tmp/four-worker-staged
       - run: |
