@@ -78,7 +78,9 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  const start=opening.body.match.window.deadline;
  const first=await call('a','cpu',{mode:'read'},start);
  const mid=first.body.matchId,w=first.body.match.window;
- await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'stance',value:'defense'},start+3100);
+ assert.equal(w.kind,'target');assert.equal(w.options.target.length,2);
+ const target=w.options.target[0];
+ assert.equal((await call('a','cpu',{mode:'choose',matchId:mid,windowId:w.id,field:'target',value:target},start+3100)).status,200);
  const paused=await call('a','cpu',{mode:'pause'},start+3400);
  assert.equal(paused.body.paused,true);
  const idle=await call('a','cpu',{mode:'read'},20000);
@@ -88,8 +90,8 @@ test('both entry modes share the same CPU run, draft, HP and paused selection ti
  const resumed=await call('a','cpu',{mode:'resume'},21000);
  assert.equal(resumed.body.matchId,mid);
  assert.equal(resumed.body.match.window.id,w.id);
- assert.equal(resumed.body.match.window.deadline,25600);
- assert.equal(resumed.body.match.window.submitted.stance,'defense');
+ assert.equal(resumed.body.match.window.deadline,21000+(w.deadline-(start+3400)));
+ assert.equal(resumed.body.match.window.submitted.target,target);
  assert.deepEqual(resumed.body.match.players,paused.body.match.players);
  assert.equal(resumed.body.paused,false);
  await call('a','pvp',{mode:'join',draft:{...draft,machine:'騎'}},21001);
@@ -500,7 +502,7 @@ test('live spectator read permanently closes prediction before any board is disc
 
 test('deck API: account-owned configuration, frozen run, mixed lobby and spectator privacy',async()=>{
  const {call,tx}=fixture(true,livePredictionAdmission);
- const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',ps);
+ const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50},{id:'third',name:'Third',chips:0});await tx.put('players',ps);
  const starter=(await call('a','shop',{mode:'deck-read'})).body.deck;
  assert.equal(starter.length,12);
  const ids=['oath','oath','inma','inma','shield','shield','gil','gil','emperor','emperor','arkin','fan'];
@@ -518,6 +520,7 @@ test('deck API: account-owned configuration, frozen run, mixed lobby and spectat
  assert.equal((await call('a','cpu',{mode:'pause'},100)).body.paused,true);
  await call('a','pvp',{mode:'join',draft:newDraft},200);
  await call('b','pvp',{mode:'join',draft},300);
+ await call('third','pvp',{mode:'join',draft},10300);
  const a=await call('a','pvp',{mode:'read'},10300);
  assert.equal(a.body.kind,'match');assert.equal(a.body.match.rulesVersion,2);
  assert.equal(a.body.match.players.a.deck.main.pilot,'bull');
@@ -562,10 +565,11 @@ test('deck API: account-owned configuration, frozen run, mixed lobby and spectat
 
 test('deck spectator remaps lethal credit and ordered score changes',async()=>{
  const {call,tx}=fixture(true,livePredictionAdmission);
- const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50});await tx.put('players',ps);
+ const ps=await tx.get('players');ps.push({id:'viewer',name:'Viewer',chips:50},{id:'third',name:'Third',chips:0});await tx.put('players',ps);
  const deck=(await call('a','shop',{mode:'deck-read'})).body.deck;
  await call('a','pvp',{mode:'join',draft:{...draft,deck}},0);
  await call('b','pvp',{mode:'join',draft},100);
+ await call('third','pvp',{mode:'join',draft},10100);
  const a=await call('a','pvp',{mode:'read'},10100),key=matchKey(a.body.id),m=await tx.get(key);
  // Projection-only fixture: events emitted by ordered KO resolution.
  m.state.battle.events=[{kind:'damage',id:'b',amount:50,reason:'normal-pilot',lethal:true,credit:'a',simultaneous:false},{kind:'ko',killer:'a',victim:'b',changes:[{id:'a',delta:1},{id:'b',delta:-1}]},{kind:'ko',killer:null,victim:'a',changes:[{id:'a',delta:-1}]}];
@@ -616,14 +620,16 @@ test('earned CPU receipt survives lost result, end, reload, cross-account and re
  assert.deepEqual((await call('a','shop',{mode:'read'},time+120006)).body.goldenNotices,[]);
  assert.equal(data.get('players')[0].chips,107);assert.equal(data.get('players')[1].chips,0);
 });
-test('earned PvP receipts persist after both acknowledge and match is deleted',async()=>{
+test('earned PvP receipts persist after all three acknowledge and match is deleted',async()=>{
  const {call,data,tx}=fixture(false,null,true),time=Date.parse('2026-12-21T21:00:00+09:00');
- await call('a','pvp',{mode:'join',draft},time);await call('b','pvp',{mode:'join',draft},time+100);
+ data.get('players').push({id:'c',name:'Third',chips:0});
+ await call('a','pvp',{mode:'join',draft},time);await call('b','pvp',{mode:'join',draft},time+100);await call('c','pvp',{mode:'join',draft},time+10100);
  const a=await call('a','pvp',{mode:'read'},time+10100),mid=a.body.id,m=await tx.get(matchKey(mid));m.state.battle.winner='a';m.state.window=null;await tx.put(matchKey(mid),m);
  for(const id of ['a','b'])assert.deepEqual((await call(id,'pvp',{mode:'ack',matchId:mid},time+10101)).body.goldenNotices,['2026-12-21']);
+ assert.ok(data.has(matchKey(mid)));assert.deepEqual((await call('c','pvp',{mode:'ack',matchId:mid},time+10101)).body.goldenNotices,['2026-12-21']);
  assert.equal(data.has(matchKey(mid)),false);
- assert.deepEqual(data.get('players').map(p=>p.chips),[115,5]);
- for(const id of ['a','b'])assert.deepEqual((await call(id,'shop',{mode:'read'},time+10102)).body.goldenNotices,['2026-12-21']);
+ assert.deepEqual(data.get('players').map(p=>p.chips),[120,5,5]);
+ for(const id of ['a','b','c'])assert.deepEqual((await call(id,'shop',{mode:'read'},time+10102)).body.goldenNotices,['2026-12-21']);
 });
 
 test('past paid days are not replayed or credited; a newly completed match is rewarded and displayed',async()=>{
@@ -669,7 +675,8 @@ test('public speed flow applies to new CPU and PvP deck matches, never client fl
  await call('a','cpu',{mode:'end'},3);const a=await call('a','cpu',{mode:'start',draft:d},4);
  assert.equal(a.body.match.cpuDifficulty,'NORMAL');assert.equal(data.get(cpuRunKey('a')).match.state.speedReroll,true);
  assert.equal((await call('b','cpu',{mode:'read',speedFlowEnabled:true},5)).status,400);
- await call('a','pvp',{mode:'join',draft:d},100);await call('b','pvp',{mode:'join',draft:d},101);
+ data.get('players').push({id:'c',name:'Third',chips:0});
+ await call('a','pvp',{mode:'join',draft:d},100);await call('b','pvp',{mode:'join',draft:d},101);await call('c','pvp',{mode:'join',draft:d},10101);
  const p=await call('a','pvp',{mode:'read'},10101);assert.equal(p.body.kind,'match');
  const m=await tx.get(matchKey(p.body.id));assert.equal(m.state.speedReroll,true);assert.equal(m.state.instantChoices,true);assert.equal(p.body.match.cpuDifficulty,undefined);
  const same=await call('b','pvp',{mode:'read'},10102,false);assert.equal(same.body.id,p.body.id);assert.equal((await tx.get(matchKey(p.body.id))).state.speedReroll,true);
