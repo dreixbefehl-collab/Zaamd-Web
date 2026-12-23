@@ -41,6 +41,9 @@ try{
   await page.goto(origin+'/fumblez-preview/fumblez-four-unit/index.html');
   await page.waitForFunction(()=>!document.getElementById('start').disabled);
   assert.equal(await page.locator('.editor-slot').count(),4);
+  assert.equal(await page.locator('#four-ranking').isVisible(),false);
+  for(const id of ['open-shop','open-rules','open-cards','open-guide'])assert.equal(await page.locator('#'+id).isVisible(),true,id);
+  assert.equal(await page.locator('#four-ranking #open-shop').count(),0);
   const home=page.locator('#backHome');assert.equal(await home.getAttribute('href'),'/rear-home');
   const assertHomeInViewport=async()=>{const b=await home.boundingBox();assert.ok(b&&b.y>=0&&b.x>=0&&b.y+b.height<=viewport.height&&b.x+b.width<=viewport.width&&b.height>=44,'HOME must stay visible in editor');};
   await assertHomeInViewport();await page.evaluate(()=>document.querySelector('main').scrollTo(0,document.querySelector('main').scrollHeight));await assertHomeInViewport();
@@ -501,6 +504,8 @@ try{
   assert.match(await page.locator('#four-ranking-list').innerText(),/12位.*自分の記録.*3連勝/s);
   assert.match(await page.locator('#streak-record').textContent(),/自己最高 3 連勝/);
   assert.ok(await page.locator('#four-ranking').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  for(const id of ['open-shop','open-rules','open-cards','open-guide'])assert.equal(await page.locator('#'+id).isVisible(),true,id);
+  assert.equal(await page.locator('#four-ranking #open-guide').count(),0);
   const beforeRefresh=rankingRequests;
   await page.locator('#four-ranking button').tap();
   await page.waitForFunction(()=>!document.querySelector('#four-ranking button').disabled);
