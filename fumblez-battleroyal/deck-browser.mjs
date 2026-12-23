@@ -291,13 +291,13 @@ try{
  const origin='http://127.0.0.1:'+server.address().port,cards=JSON.parse(await readFile(root+'/cards.json','utf8'));
  const actor={id:'a'.repeat(32),guest:true},runKey='br:guide:v1:guest:'+actor.id,db=new Map(),calls=[];
  const tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)};
- let serial=0;
+ let serial=0,firstStarts=0;
  const opts={cards,playerKey:'players',newToken:()=>String(++serial).padStart(64,'0'),random:()=>0.31};
  await ctx.route(origin+'/deck-practice.html',async route=>route.fulfill({contentType:'text/html',body:(await readFile(root+'/deck-practice.html','utf8')).replace('<html lang="ja">','<html lang="ja" data-guide-rewards="on">')}));
  await ctx.route(origin+'/fumblez-guide-api',async route=>{
   const {game,input}=route.request().postDataJSON();assert.equal(game,'br');calls.push(input);
   const now=Date.now();let result=await battleRoyalGuideRequest(tx,actor,input,now,opts);
-  if(input.mode==='start'&&result.status===200&&serial<=3){const k=actor.guest?runKey:'br:guide:v1:account:'+actor.id;const run=db.get(k);run.game.window=null;run.game.battle.winner=serial===1||!actor.guest?'guide-cpu-0':actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'read'},now,opts);}
+  if(input.mode==='start'&&result.status===200&&++firstStarts<=3){const k=actor.guest?runKey:'br:guide:v1:account:'+actor.id;const run=db.get(k);run.game.window=null;run.game.battle.winner=serial===1||!actor.guest?'guide-cpu-0':actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'read'},now,opts);}
   if(!actor.guest&&input.mode==='stage-start'&&result.status===200&&result.body.stage===2){const k='br:guide:v1:account:'+actor.id,run=db.get(k);run.continuation.game.window=null;run.continuation.game.battle.winner=actor.id;db.set(k,run);result=await battleRoyalGuideRequest(tx,actor,{mode:'stage-read'},now,opts);}
   return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
  });
@@ -341,9 +341,9 @@ try{
    await page.locator('#continue-guide').tap();
    await page.locator('#game').waitFor({state:'visible'});
    assert.match(await page.locator('#run').textContent(),/2面/);
-   assert.equal(calls.length,beforeContinue);
+   assert.ok(calls.slice(beforeContinue).some(x=>x.mode==='stage-start'&&x.matchId===token));
    assert.equal(await saved(),token);
-   await page.locator('#pause').tap();
+   await Promise.all([page.waitForResponse(res=>res.url().endsWith('/fumblez-guide-api')&&res.request().postDataJSON().input.mode==='stage-cancel'),page.locator('#pause').tap()]);
    await page.locator('#practiceIntro').waitFor({state:'visible'});
    assert.equal(await page.locator('#continue-guide').isVisible(),false);
    await page.evaluate(k=>localStorage.removeItem(k),key);
@@ -352,7 +352,7 @@ try{
    await page.locator('#game').waitFor({state:'visible'});
    assert.equal(await saved(),token);
    assert.deepEqual(calls.slice(before),[{mode:'read'},{mode:'finish',matchId:token}]);
-   assert.equal(serial,2);
+   assert.equal(firstStarts,2);assert.equal(serial,3);
    assert.equal(db.get(runKey).receipt.token,token);
    assert.ok((await prepareGuestBattleRoyalGuide(tx,token)).receipt);
    await page.waitForFunction(()=>!document.querySelector('#practiceContinue').disabled);
