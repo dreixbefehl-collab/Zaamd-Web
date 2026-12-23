@@ -99,9 +99,10 @@ export function mountBoard(root,index,assetBase){
    const activate=!u.destroyed&&source===u.id&&['conversion','counter','heal','damage','ability'].includes(e?.type)&&(e.type!=='counter'||e.before===undefined||e.before!==e.count);
    n.pilot.classList.toggle('pilot-active',activate);
    if(activate&&n.lastPilotEvent!==e){n.pilot.classList.remove('four-pilot-burst');void n.pilot.offsetWidth;n.pilot.classList.add('four-pilot-burst');}else if(!activate)n.pilot.classList.remove('four-pilot-burst');n.lastPilotEvent=activate?e:null;
-   n.ability.hidden=!activate;
-   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'直接ダメージ '+e.amount:e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
-   n.stats.textContent=u.destroyed?'撃破':shown('machine')?'HP '+u.hp:'　';
+   n.ability.hidden=!activate||e.type==='damage'||e.type==='heal';
+   n.ability.textContent=activate?(e.type==='conversion'?e.from+' → '+e.to:e.type==='counter'?'INMA '+e.count:e.type==='heal'?'HP ＋'+e.amount:e.type==='damage'?'':e.effect==='attack-bonus'?'攻撃値 ＋'+e.amount:'能力発動'):'';
+   const effectiveDf=u.df+50*Object.values(state.units).filter(c=>c.side===u.side&&c.hp>0&&!c.destroyed&&Math.abs(c.slot-u.slot)<=1&&c.pilot==='gil').length;
+   n.stats.textContent=u.destroyed?'撃破':shown('machine')?'HP '+u.hp+'  DF '+effectiveDf+'  SP '+u.sp:'　';
    n.stats.style.setProperty('--hp-ratio',Math.max(0,Math.min(100,100*u.hp/u.maxHp))+'%');
    const hpChange=(e?.type==='damage'&&e.to===u.id)||(e?.type==='heal'&&e.unit===u.id);
    n.change.hidden=!hpChange;
@@ -118,7 +119,7 @@ export function mountBoard(root,index,assetBase){
   phaseLabel.textContent=state.phase==='finish'?(state.winner?state.winner.toUpperCase()+' WIN':'DRAW'):state.phase==='hit-intro'?'':state.label??'';phaseDetail.textContent=state.phase==='finish'?'':state.detail??'';phaseDetail.hidden=!phaseDetail.textContent;
   const isFinish=state.phase==='finish';victory.hidden=!isFinish;
   if(isFinish){victory.dataset.outcome=state.winner?'victory':'draw';victoryName.textContent=state.winner==='white'?'YOU':state.winner==='black'?'CPU':'DRAW';victoryTitle.textContent=state.winner?'VICTORY':'未決着';survivors.textContent=state.winner?'残存機体 '+Object.values(state.units).filter(u=>u.side===state.winner&&u.hp>0).length+'機':'';if(state.previewReward>0)survivors.textContent+=' ／ 試遊報酬 '+state.previewReward+' CHIP';if(state.rewardChips>0)survivors.textContent+=' ／ '+state.rewardChips+' CHIP 獲得！';if(state.pendingChips>0)survivors.textContent+=' ／ '+state.pendingChips+' CHIPの受け取り権を獲得！';survivors.hidden=!survivors.textContent;}else delete victory.dataset.outcome;
-  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':['hit-intro','hit-result','miss','destroy','ability','counter','conversion','heal'].includes(state.phase)||state.phase==='judge'&&state.effect?.winner===null||state.phase==='damage'&&state.effect?.source?state.label:'';announcement.dataset.kind=state.phase;
+  const title=state.phase==='intro'&&state.label==='BATTLE START'?'BATTLE START':state.phase==='hit-intro'?state.label:'';announcement.dataset.kind=state.phase;
   if(title&&announcement.textContent!==title){announcement.textContent=title;announcement.classList.remove('announce-in');void announcement.offsetWidth;announcement.classList.add('announce-in');}
   announcement.hidden=!title;if(!title)announcement.textContent='';
   const hit=!!state.dice?.hitCheck&&['hit-intro','roll','conversion','counter','ability','heal','damage','hit-result','miss'].includes(state.phase);
