@@ -14,7 +14,7 @@ const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
-const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
+const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview){
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
@@ -90,12 +90,13 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   r.run={...r.run,size:3};
-  const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  const stage=isolatedPreview?r.run.wins+1:null;
+  const entries=cpuEntries(r.run.size,{id,...r.draft},cards,random,{stage}).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=speedFlowEnabled===true&&Array.isArray(r.draft.deck);
   // Server-only candidate switch; never accepts a client-supplied rules flag.
   const unified=unifiedCpuCandidate===true&&Array.isArray(r.draft.deck);
   const options=unified?{opening:true,unifiedCombat:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:{opening:true};
-  r.match={id:mid,state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
+  r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
 }

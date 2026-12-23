@@ -143,7 +143,7 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
  function clearSource(){resetSource();audio.pause();audio.removeAttribute('src');audio.load();}
  function play(gesture=false){if(!active()||playingRequest||(!gesture&&Date.now()-lastAttempt<1500))return;const token=epoch;lastAttempt=Date.now();playingRequest=true;try{Promise.resolve(audio.play()).then(()=>{if(token===epoch&&!active())audio.pause();}).catch(()=>{}).finally(()=>{if(token===epoch)playingRequest=false;});}catch{playingRequest=false;}}
  function bossSource(){setSource(musicUrl('../STREET FLOWER2.mp3'));notify('STREET FLOWER');play();}
- function recover(){if(!active()||Date.now()-lastRecovery<(failures>=BATTLE_TRACKS.length?30000:2500))return;lastRecovery=Date.now();failures++;if(scene==='battle')advance();else if(scene==='boss')bossSource();else if(menu){pendingSeek=Number(audio.currentTime)||pendingSeek||0;menuSource();}}
+ function recover(){if(!active()||Date.now()-lastRecovery<(failures>=BATTLE_TRACKS.length?30000:2500))return;lastRecovery=Date.now();failures++;if(scene==='battle')advance();else if(scene==='boss'){scene='battle';audio.loop=false;advance();}else if(menu){pendingSeek=Number(audio.currentTime)||pendingSeek||0;menuSource();}}
  function tick(){if(!active())return;const t=Number(audio.currentTime)||0;if(Math.abs(t-lastProgress)>.05){lastProgress=t;progressAt=Date.now();failures=0;}if(audio.error){recover();return;}if(audio.paused||audio.ended||!audio.getAttribute('src')){resume();return;}if(Date.now()-progressAt>12000){progressAt=Date.now();recover();}}
  function advance(){
   if(scene!=='battle'||!enabled)return;
@@ -188,11 +188,12 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
   if(audio.error){recover();return;}
   if(!audio.getAttribute('src')){if(scene==='menu')menuSource();else if(scene==='boss')bossSource();else advance();}
   else if(audio.ended&&scene==='menu'&&menu?.mode!=='repeat')nextMenu();
+  else if(audio.ended&&scene==='boss'){scene='battle';audio.loop=false;advance();}
   else if(audio.ended&&scene==='battle')advance();
   else if(audio.paused!==false)play(gesture);
  }
  audio.addEventListener('loadedmetadata',seek);
- audio.addEventListener('ended',()=>{if(scene==='battle'){failures=0;advance();}else if(scene==='menu')nextMenu();});
+ audio.addEventListener('ended',()=>{if(scene==='boss'){scene='battle';audio.loop=false;failures=0;advance();}else if(scene==='battle'){failures=0;advance();}else if(scene==='menu')nextMenu();});
  audio.addEventListener('error',recover);
  audio.addEventListener('playing',()=>{if(!active()){audio.pause();return;}progressAt=Date.now();});
  return {
@@ -204,7 +205,7 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
   menuPosition(){return scene==='menu'?(pendingSeek??(Number(audio.currentTime)||0)):null;},
   resume,tick,
   setForeground(value){foreground=!!value;if(!foreground)audio.pause();else resume();},
-  startBoss(){scene='boss';failures=0;pendingSeek=null;audio.loop=true;if(enabled)bossSource();else clearSource();},
+  startBoss(){scene='boss';failures=0;pendingSeek=null;audio.loop=false;if(enabled)bossSource();else clearSource();},
   start(menuFile=null){scene='battle';avoidBattleFile=typeof menuFile==='string'?'../'+menuFile:null;failures=0;pendingSeek=null;audio.loop=false;try{audio.volume=.45;}catch{}if(enabled)advance();else clearSource();},
   stop(){scene='idle';avoidBattleFile=null;pendingSeek=null;clearSource();notify('');},
   setEnabled(value){enabled=!!value;if(!enabled){audio.pause();notify('');}else if(scene!=='idle'){failures=0;resume();}},
@@ -226,6 +227,7 @@ export function mountBattleRoyalMusic(){
  document.addEventListener('click',()=>bgm.resume(true));
  const watchdog=setInterval(()=>bgm.tick(),2000);
  window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(watchdog)});
- const setScene=next=>{if(next===scene)return;if(scene==='menu')position=bgm.menuPosition()??position;scene=next;if(next==='battle')bgm.start(menu.file);else if(next==='boss')bgm.startBoss();else bgm.startMenu(menu,position);};
+ let sceneKey=null;
+ const setScene=(next,key=null)=>{if(next===scene&&key===sceneKey)return;if(scene==='menu')position=bgm.menuPosition()??position;scene=next;sceneKey=key;if(next==='battle')bgm.start(menu.file);else if(next==='boss')bgm.startBoss();else bgm.startMenu(menu,position);};
  sync();foreground();setScene('menu');return {setScene};
 }

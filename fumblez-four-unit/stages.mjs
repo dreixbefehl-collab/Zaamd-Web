@@ -22,3 +22,5 @@ export function stageEnemy(stage,randomTeam,rng=Math.random){
  else pairs=fixed[info.phase-1];
  return pairs.map(([machine,pilot])=>({machine,pilot}));
 }
+
+export function stageReward(stage){const {phase}=stageInfo(stage);return phase===7?10:phase===8?15:5;}

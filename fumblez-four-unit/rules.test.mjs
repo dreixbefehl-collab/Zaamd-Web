@@ -211,7 +211,8 @@ test('boss pool chooses four distinct valid units and shuffles their seats every
 test('boss music uses existing STREET FLOWER exclusively in boss scene and restores normal music after',()=>{
  const audio=new EventTarget();Object.assign(audio,{paused:true,loop:false,currentTime:0,readyState:1,src:'',play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;},getAttribute(key){return this[key]||null;},removeAttribute(key){this[key]='';},load(){}});
  const bgm=createBattleBgm(audio,()=>{},()=>0.5);
- bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);assert.equal(audio.loop,true);
+ bgm.startBoss();assert.match(audio.src,/STREET%20FLOWER2\.mp3$/);assert.equal(audio.loop,false);
+ audio.dispatchEvent(new Event('ended'));assert.doesNotMatch(audio.src,/STREET%20FLOWER/);assert.equal(audio.loop,false);
  bgm.setForeground(false);assert.equal(audio.paused,true);
  bgm.setEnabled(false);bgm.start('STREET FLOWER2.mp3');assert.equal(audio.src,'');assert.equal(audio.loop,false);
  bgm.setForeground(true);bgm.setEnabled(true);assert.ok(audio.src);assert.doesNotMatch(audio.src,/STREET%20FLOWER/);
@@ -297,3 +298,6 @@ test('guide result remains readable before the ending dialogue',()=>{
  const start={teams:{white:createTeam(sample,'white'),black:createTeam(sample,'black')}};
  for(const winner of ['white','black',null]){const frames=[...candidateFrames(start,[],{winner})];assert.deepEqual([frames.at(-1).kind,frames.at(-1).winner,frames.at(-1).duration,frames.at(-1).readable],['finish',winner,2000,true]);}
 });
+
+import {stageReward} from './stages.mjs';
+test('four unit stage reward repeats with the sixteen-stage cycle',()=>{for(let n=1;n<=64;n++){const p=(n-1)%16+1;assert.equal(stageReward(n),p===7?10:p===8?15:5);}});

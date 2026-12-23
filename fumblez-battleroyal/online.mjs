@@ -137,7 +137,7 @@ async function exitWatch(){
 function clearWatch(){
  broadcastId=null;receiptView=null;closeReceipt();const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
 }
-function showBattle(mode){music.setScene('battle');
+function showBattle(mode){const phase=ownerPreview&&mode==='cpu'&&Number.isSafeInteger(cpuState?.stage)?(cpuState.stage-1)%20+1:0;music.setScene(phase>=7&&phase<=11?'boss':'battle',mode==='cpu'?cpuState?.matchId:null);
  activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':mode==='cpu'?'中断・保存':'メニューへ';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
 }
 function showMenu(){battleSe.stop();music.setScene('menu');

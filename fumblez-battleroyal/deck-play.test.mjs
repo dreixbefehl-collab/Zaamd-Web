@@ -126,3 +126,23 @@ test('consecutive ordinary hit-check results remain readable for a full second e
  }
  assert.equal(normalMs,api.RESULT_NORMAL_MS+api.RAW_DICE_MS+3*duration);
 });
+
+test('owner CPU stage progression and faction decks stay legal in all twenty phases',()=>{
+ const human={id:'me',machine:'騎',pilot:'bull'},featured={4:'arkin',5:'bull',6:'emperor',7:'inma',8:'kul-master',9:'arkin-master',10:'bull-master',11:'emperor-master'};
+ const a=new Set(['arkin','arkin-master','ray','arts','jake']),b=new Set(['emperor','emperor-master','cannon','sword','shield']);
+ let seed=17;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let stage=1;stage<=40;stage++){const phase=(stage-1)%20+1;
+  for(let j=0;j<20;j++){const entries=api.stagedCpuEntries(human,cards,stage,rng),bots=entries.slice(1);
+   assert.equal(entries.length,3);assert.notEqual(bots[0].pilot,bots[1].pilot);
+   if(featured[phase])assert.equal(bots[0].pilot,featured[phase]);
+   for(const p of bots){const ids=[p.pilot,...p.deck],main=cards.pilots.find(x=>x.id===p.pilot);assert.equal(p.deck.length,12);assert.ok(cards.machines.some(m=>m.name===p.machine));
+    if(phase<=6)assert.ok(ids.every(id=>cards.pilots.find(c=>c.id===id).grade==='normal'));
+    if(phase<=3)assert.ok(ids.every(id=>!['arkin','bull','emperor'].includes(id)));
+    if(main.grade==='normal')assert.ok(p.deck.every(id=>cards.pilots.find(c=>c.id===id).grade==='normal'));
+    if(a.has(p.pilot))assert.ok(p.deck.every(id=>!b.has(id)));
+    if(b.has(p.pilot))assert.ok(p.deck.every(id=>!a.has(id)));
+   }
+  }
+  assert.equal(api.cpuStageInfo(stage).boss,phase>=7&&phase<=11);
+ }
+});
