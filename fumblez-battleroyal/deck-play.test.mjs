@@ -229,3 +229,28 @@ test('winning guide needs exactly four farewell acknowledgements and abort never
  let matchId=await start();await request({mode:'farewell',matchId,page:0});assert.equal((await request({mode:'cancel',matchId})).body.cancelled,true);assert.equal((await request({mode:'finish',matchId})).status,409);assert.equal(db.get('players')[0].chips,0);
  matchId=await start();for(let page=0;page<4;page++){assert.equal((await request({mode:'finish',matchId})).body.error,'guide_farewell_incomplete');assert.deepEqual((await request({mode:'farewell',matchId,page})).body,{next:page+1,total:4});}assert.equal((await request({mode:'farewell',matchId,page:4})).status,409);assert.equal((await request({mode:'finish',matchId})).body.chips,15);assert.equal(db.get('players')[0].chips,15);
 });
+
+test('authoritative guide plays a real three-player match through to deferred reward without forcing the outcome',async()=>{
+ const actor={id:'d'.repeat(32),guest:true},db=new Map(),tx={get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v)),delete:async k=>db.delete(k)};
+ let seed=421,now=1766400000000;const ctx={cards,playerKey:'players',newToken:()=> 'e'.repeat(64),random:()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}};
+ async function request(input){const r=await battleRoyalGuideRequest(tx,actor,input,now,ctx);assert.equal(r.status,200,JSON.stringify({input,error:r.body.error}));return r.body;}
+ let state=await request({mode:'start',machine:'士',pilot:'ray'});const matchId=state.matchId;let choices=0,results=0,paused=false;
+ for(let step=0;state.match.window&&step<1500;step++){
+  const w=state.match.window;
+  if(w.kind==='result')results++;
+  if(!paused&&w.kind==='opening'){await request({mode:'pause',matchId,windowId:w.id});now+=5000;state=await request({mode:'resume',matchId,windowId:w.id});paused=true;continue;}
+  const fields=Object.entries(w.options??{}).filter(([field])=>!Object.hasOwn(w.submitted??{},field));
+  if(fields.length){
+   const [field,options]=fields[0],value=field==='subs'?null:field==='attack'&&options.includes('machine')?'machine':options[0];
+   now=Math.max(now+1,w.selectAt??now);assert.ok(now<w.deadline);
+   state=await request({mode:'choose',matchId,windowId:w.id,field,value});choices++;
+  }else{now=Math.max(now+1,w.deadline);state=await request({mode:'read'});}
+ }
+ assert.ok(paused&&choices>0&&results>0);assert.equal(state.match.window,null,'real match must finish');assert.ok(state.match.ring.includes(state.match.winner));
+ assert.equal((await battleRoyalGuideRequest(tx,actor,{mode:'finish',matchId},now,ctx)).body.error,'guide_farewell_incomplete');
+ const total=guideFarewell(state.match.winner,actor.id).split('\n').length;
+ for(let page=0;page<total;page++)await request({mode:'farewell',matchId,page});
+ const receipt=await request({mode:'finish',matchId});assert.equal(receipt.pending,15);assert.equal(receipt.token,matchId);
+ const prepared=await prepareGuestBattleRoyalGuide(tx,receipt.token),p={id:'f'.repeat(32),chips:0};
+ assert.equal((await applyGuestBattleRoyalGuide(tx,p,prepared,now+86400000)).awarded,15);assert.equal(p.chips,15);
+});
