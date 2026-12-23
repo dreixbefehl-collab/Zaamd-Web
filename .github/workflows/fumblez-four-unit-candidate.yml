@@ -55,7 +55,15 @@ jobs:
       - name: Verify combined release-shaped assets and Worker bundle (no deployment)
         run: |
           python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
+          python3 fumblez-battleroyal/stage.py /tmp/br-live-staged --owner-preview
           python3 fumblez-four-unit/stage.py /tmp/br-live-staged
+          python3 fumblez-candidate-manifest.py write /tmp/br-live-staged /tmp/fumblez-candidate.json
+          python3 fumblez-candidate-manifest.py verify /tmp/br-live-staged /tmp/fumblez-candidate.json
+          cp /tmp/br-live-staged/battleroyal-preview/online.mjs /tmp/candidate-online-original.mjs
+          printf '\n// deliberate fingerprint mismatch\n' >> /tmp/br-live-staged/battleroyal-preview/online.mjs
+          if python3 fumblez-candidate-manifest.py verify /tmp/br-live-staged /tmp/fumblez-candidate.json; then exit 1; fi
+          mv /tmp/candidate-online-original.mjs /tmp/br-live-staged/battleroyal-preview/online.mjs
+          python3 fumblez-candidate-manifest.py verify /tmp/br-live-staged /tmp/fumblez-candidate.json
           npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
           node rear-line-release-config.test.mjs
           WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/four-release-dry-run
@@ -68,3 +76,9 @@ jobs:
           name: four-unit-mobile-screens
           path: /tmp/four-screens/
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: fumblez-candidate-fingerprint
+          path: /tmp/fumblez-candidate.json
+          if-no-files-found: error
