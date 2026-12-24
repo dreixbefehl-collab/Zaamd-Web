@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      CANDIDATE_SHA: 8f6d448734d62cc04db14243ddecc4e24f473990
+      CANDIDATE_SHA: 61107ead7e8ce112e9a6820d440bd08ba1d4102a
       BASELINE_SHA: b528dc4fca7d45802a59c8a573f84029ba85cbc6
       PREVIOUS_SHA: 5700cc043c8feca10d25c4cbee57df6154f912fe
       WRANGLER_SEND_METRICS: "false"
@@ -71,7 +71,7 @@ jobs:
           cd ..
           node br-original-preview-preflight.mjs "$CANDIDATE_SHA" "$BASELINE_SHA"
           node previous-preview/fumblez-preview-deployment-state.mjs > /tmp/br-original-before.json
-          node -e 'const v=require("/tmp/br-original-before.json");if(v.message!=="original-owner-preview 288e860266813555b7efb51a96878fe580bdbacc 51496976365-1"){console.error("Unexpected active deployment message: "+v.message);process.exit(1)}'
+          node -e 'const v=require("/tmp/br-original-before.json");if(v.message!=="original-owner-preview 8f6d448734d62cc04db14243ddecc4e24f473990 51501755643-1"){console.error("Unexpected active deployment message: "+v.message);process.exit(1)}'
           cd public-baseline
           ../node_modules/.bin/wrangler deploy --config wrangler-preview-dry-run.json --message "original-owner-preview $CANDIDATE_SHA $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - name: Verify new gate, disabled old gates and unchanged public assets
