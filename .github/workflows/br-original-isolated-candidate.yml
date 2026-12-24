@@ -52,3 +52,29 @@ jobs:
           name: br-original-mobile
           path: /tmp/br-original-mobile
           if-no-files-found: warn
+
+  public-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node rear-line-release-config.test.mjs
+          python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+          WRANGLER_SEND_METRICS=false node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/br-public-dry-run
+      - name: Install Japanese fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Real public Worker and portrait browser integration
+        run: CHROME_BIN="$(command -v google-chrome)" node br-public-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: br-public-mobile
+          path: /tmp/br-public-mobile
+          if-no-files-found: warn
