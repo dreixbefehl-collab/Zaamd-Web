@@ -50,3 +50,16 @@ function runCases(cards,api,check,throws){
  check(activePilotCards(t,true).length===0,'vacancies persist even after further draws');t=selectSubs(t,null);check(activePilotCards(t,true).length===2,'standby replenishes vacancies');
 }
 test('pilot deck construction, ordered draws, targeting and graveyard',()=>runCases(cards,api,(ok,msg)=>assert.ok(ok,msg),(f,msg)=>assert.throws(f,undefined,msg)));
+
+test('batch draw sends a defeated name and its colour variant to grave, never to reserve',()=>{
+ const {drawPilotBatch,removePilotName,publicPilotDeck}=api;
+ const card=(key,pilot)=>({key,pilot});
+ const original={main:card('main','gil'),subs:[card('sub-0','bull'),card('sub-1','ray')],drawPile:[card('sub-2','bull-master'),card('sub-3','oath'),card('sub-4','bull'),card('sub-5','fan')],grave:[],banishedNames:[]};
+ const removed=removePilotName(cards,original,'sub-0').state;
+ const {state,event}=drawPilotBatch(cards,removed);
+ assert.deepEqual(event.cards.map(c=>[c.card.pilot,c.discarded,c.slot]),[['bull-master',true,'grave'],['oath',false,'reserve'],['bull',true,'grave']]);
+ assert.deepEqual(publicPilotDeck(state).subs.map(c=>c.pilot),['ray','oath']);
+ assert.deepEqual(state.grave.map(c=>c.pilot),['bull','bull-master','bull']);
+ assert.equal(state.drawPile.length,1);
+ assert.deepEqual(state.activeSubKeys,[null,'sub-1']);
+});
