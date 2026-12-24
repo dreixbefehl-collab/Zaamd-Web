@@ -49,12 +49,13 @@ export function showPilotAbility({ring,event,artNode,backNode,elapsed=0,duration
 }
 export function showPilotEffectResult(ring,id,label,tone){const f=fighter(ring,id),machine=f?.querySelector('.art>img:first-child');if(!machine)return;const at=center(machine,ring),n=node('strong','br-deck-effect-result');n.dataset.tone=tone;n.textContent=label;pos(n,at.x,at.y);ring.append(n);}
 
+export function batchDrawArrived(elapsed,duration){return elapsed>=duration*14/15;}
 function showBatchDraw({ring,event,artNode,backNode,elapsed,duration}){
- const start=center(ring.querySelector(':scope > .br-deck-count [data-layer="0"]'),ring),c=center(null,ring),stack=fighter(ring,event.id)?.querySelector('.br-deck-stack');
+ if(batchDrawArrived(elapsed,duration))return;
+ const start=center(ring.querySelector(':scope > .br-deck-count [data-layer="0"]'),ring),c=center(null,ring),machine=fighter(ring,event.id)?.querySelector('.art>img:first-child'),end=center(machine,ring);
  for(const [i,item] of event.cards.entries()){
-  const card=faceCard(item.card,artNode,backNode),dest=item.slot==='sub'?targetCard(ring,event.id,item.card.key):stack;
-  const end=item.discarded?c:center(dest,ring);if(item.slot==='sub'&&dest?.dataset.cardKey===item.card.key)dest.style.visibility='hidden';
-  card.classList.add('br-deck-batch-card');card.dataset.drawSlot=item.slot;card.dataset.drawIndex=String(i);card.style.zIndex=String(44-i);card.style.setProperty('--fan-x',((i-1)*93)+'%');card.style.setProperty('--fan-angle',((i-1)*9)+'deg');
+  const card=faceCard(item.card,artNode,backNode);
+  card.classList.add('br-deck-batch-card');card.dataset.drawSlot=item.slot;card.dataset.drawOwner=event.id;card.dataset.drawKey=item.card.key;card.dataset.drawIndex=String(i);card.style.zIndex=String(44-i);card.style.setProperty('--fan-x',((i-1)*93)+'%');card.style.setProperty('--fan-angle',((i-1)*9)+'deg');
   pos(card,c.x,c.y);delta(card,'from',start,c);delta(card,'to',end,c);time(card,duration,elapsed);ring.append(card);
  }
 }
