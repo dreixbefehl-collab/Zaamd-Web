@@ -1,0 +1,112 @@
+// Public release route integration. All accounts, fixtures and balances live in disposable local storage.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {mkdtemp,rm,readFile,writeFile,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+const dir=await mkdtemp(join(tmpdir(),'br-public-')),out='/tmp/br-public-mobile';
+await mkdir(out,{recursive:true});
+const cfg='wrangler-br-public-local.json',harness='br-public-local-harness.mjs';
+const config=JSON.parse(await readFile('wrangler-live.jsonc','utf8'));
+assert.equal(config.vars.BATTLEROYAL_THREE_PLAYER_ENABLED,'1');
+config.main=harness;config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
+await writeFile(cfg,JSON.stringify(config));
+await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} from './friend-worker.js';
+import {guideKey} from './fumblez-battleroyal/guide-service.mjs';
+import {matchKey} from './fumblez-battleroyal/pvp-service.mjs';
+export {CpuReplayVerifier};
+export class FriendRoom extends Base {
+ async fetch(request){
+  if(new URL(request.url).pathname==='/__public_br_fixture'){
+   const input=await request.json();
+   return this.ctx.storage.transaction(async tx=>{
+    const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
+    if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
+    if(input.match){const key=matchKey(input.match),r=await tx.get(key);if(!r?.state?.battle?.ring.includes(p.id))throw Error('missing local match');r.state.battle.winner=p.id;r.state.battle.phase='finished';r.state.battle.scores[p.id]=3;r.state.window=null;await tx.put(key,r);}
+    return Response.json({ok:true,id:p.id});
+   });
+  }return super.fetch(request);
+ }
+}
+export default {async fetch(request,env){if(new URL(request.url).pathname==='/__public_br_fixture')return env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1')).fetch('https://internal/__public_br_fixture',{method:'POST',body:await request.text()});return worker.fetch(request,env);}};`);
+const base='http://127.0.0.1:8798',proc=spawn('node_modules/.bin/wrangler',['dev','--local','--ip','127.0.0.1','--port','8798','--persist-to',dir,'--config',cfg,'--config','wrangler-community.jsonc'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+let logs='';for(const stream of [proc.stdout,proc.stderr])stream.on('data',x=>logs=(logs+x.toString()).slice(-20000));
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function post(path,body,cookie=''){const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:cookie},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};}
+const good=async p=>{const r=await p;assert.equal(r.status,200,JSON.stringify(r));return r;};
+const req=async(cookie,action,input)=>(await good(post('/battleroyal-api',{action,input},cookie))).body;
+const register=async name=>(await good(post('/account-api/register',{name,password:'isolated public test 123',agreed:true}))).cookie.split(';')[0];
+const servers=[];let browser;
+async function pageFor(cookie){
+ const server=createServer(async(request,response)=>{try{
+  const path=new URL(request.url,'http://localhost').pathname;
+  if(request.method==='POST'&&!['/battleroyal-api','/arena-api'].includes(path)){response.writeHead(403).end();return;}
+  const chunks=[];for await(const chunk of request)chunks.push(chunk);
+  const r=await fetch(base+request.url,{method:request.method,headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},...(request.method==='POST'?{body:Buffer.concat(chunks)}:{})});
+  const headers={'Content-Type':r.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
+  for(const k of ['content-security-policy','x-content-type-options','referrer-policy'])if(r.headers.has(k))headers[k]=r.headers.get(k);
+  response.writeHead(r.status,headers).end(Buffer.from(await r.arrayBuffer()));
+ }catch{response.writeHead(502).end();}});
+ servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
+ const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ // No external requests; actual local BGM files and public assets are used.
+ await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..')||!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(file)});}catch{return route.abort();}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack??e.message));return {page,origin,context,errors};
+}
+try{
+ let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}await pause(1000);}assert.ok(ready,'local public worker not ready');
+ const a=await register('BR公開検証A'),b=await register('BR公開検証B'),c=await register('BR公開検証C'),d=await register('BR公開検証D'),e=await register('BR公開検証E');
+ for(const cookie of [a,''])for(const path of ['/battleroyal-original-preview/online.html','/battleroyal-original-preview-api','/battleroyal-preview/online.html','/battleroyal-preview-api','/fumblez-preview/','/fumblez-preview-api'])assert.equal((await fetch(base+path,{headers:{Cookie:cookie}})).status,404,path);
+ const home=await fetch(base+'/rear-home',{headers:{Cookie:a,'X-Zaamd-Static-Check':'1'}}),html=await home.text();assert.equal(home.status,200);assert.match(html,/id="battleRoyalEntrance"/);assert.doesNotMatch(html,/id="(?:originalRoyalPreviewEntrance|fourPreviewEntrance|royalPreviewEntrance)"/);
+ assert.equal((await post('/battleroyal-api',{action:'guide',input:{mode:'read'}})).status,401);
+ assert.equal((await fetch(base+'/battleroyal/guide-service.mjs')).status,404);
+ browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ const A=await pageFor(a),p=A.page;
+ await p.goto(A.origin+'/battleroyal/online.html');await p.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled&&!document.querySelector('#join').disabled);
+ assert.equal(await p.locator('#inmaTest').count(),0);assert.equal(await p.locator('#join').isVisible(),true);assert.equal(await p.locator('#start').isVisible(),true);await p.screenshot({path:out+'/01-public-menu.png',fullPage:true});
+ await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});assert.equal(await p.locator('#ring .fighter').count(),3);
+ await p.locator('#pause').tap();await p.locator('#setup').waitFor({state:'visible'});
+ const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.stage,1);
+ await p.locator('#join').tap();await p.locator('#game').waitFor({state:'visible'});await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
+ const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:(await req(b,'shop',{mode:'deck-read'})).deck};
+ assert.equal((await req(b,'pvp',{mode:'join',draft})).kind,'waiting');
+ assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
+ const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.ok(joined.broadcastId);
+ await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));await p.screenshot({path:out+'/02-public-pvp.png'});
+ const current=(await good(post('/arena-api',{action:'current'},d))).body;assert.equal(current.kind,'BATTLEROYAL');assert.equal(current.id,joined.broadcastId);
+ const prediction=await req(d,'prediction',{mode:'read',id:joined.broadcastId});assert.equal(prediction.open,true);assert.equal(prediction.predictionBoard.length,3);
+ const seat=prediction.predictionBoard[0].seat;
+ const stake=await req(d,'prediction',{mode:'stake',id:joined.broadcastId,seat,amount:1});assert.equal(stake.receipt.stake.amount,1);
+ const W=await pageFor(d),w=W.page;await w.goto(W.origin+'/battleroyal/online.html?broadcast='+encodeURIComponent(joined.broadcastId));
+ // Existing prediction may open a receipt before showing the live board.
+ await w.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA'));
+ if(await w.locator('#closeSpectatorReceipt').isVisible())await w.locator('#closeSpectatorReceipt').tap();
+ await w.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
+ assert.equal(await w.locator('#ring .fighter').count(),3);assert.equal(await w.locator('#ring .fighter.me').count(),0);
+ await w.locator('#spectatorNice').waitFor({state:'visible'});const nice=await req(d,'spectate',{mode:'nice',id:joined.broadcastId});assert.equal(nice.accepted,true);await w.screenshot({path:out+'/03-public-arena.png'});
+ await A.context.close();await W.context.close();
+ await good(post('/__public_br_fixture',{name:'BR公開検証A',match:joined.id}));
+ const settled=await req(a,'pvp',{mode:'read'});assert.equal(settled.reward.chips,20);await req(a,'pvp',{mode:'ack',matchId:joined.id});const restored=await req(a,'cpu',{mode:'read'});assert.equal(restored.matchId,saved.matchId);assert.equal(restored.suspended,false);
+ const G=await pageFor(e),g=G.page;
+ const before=(await req(e,'shop',{mode:'read'})).chips;
+ await g.goto(G.origin+'/battleroyal/deck-practice.html');
+ await g.locator('#practiceCards .practice-pick').first().tap();await g.locator('.br-picker-card[data-card-id="将"]').tap();
+ await g.locator('#practiceCards .practice-pick').nth(1).tap();await g.locator('.br-picker-card[data-card-id="bull"]').tap();
+ await g.locator('#practiceStart').tap();await g.locator('#game').waitFor({state:'visible'});await g.locator('#practiceContinue').waitFor({state:'visible'});
+ const intro=await req(e,'guide',{mode:'read'});assert.equal(intro.phase,'intro');assert.equal(intro.match.ring.length,3);
+ await g.locator('#pause').tap();await g.locator('#practiceResume').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).paused,true);
+ await g.reload();await g.locator('#practiceResume').waitFor({state:'visible'});await g.locator('#practiceResume').tap();await g.locator('#game').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).id,intro.id);
+ await g.screenshot({path:out+'/04-guide-intro.png'});
+ for(let i=0;i<3;i++){const old=await g.locator('#practiceGuideText').textContent();await g.locator('#practiceContinue').tap();await g.waitForFunction(t=>document.querySelector('#practiceGuideText').textContent!==t,old);}
+ await good(post('/__public_br_fixture',{name:'BR公開検証E',guide:true}));
+ await g.locator('#practiceFarewell[open]').waitFor({timeout:30000});
+ for(let i=0;i<7;i++){assert.equal((await req(e,'shop',{mode:'read'})).chips,before);const old=await g.locator('#practiceFarewellText').textContent();await g.locator('#practiceFarewellNext').tap();await g.waitForFunction(t=>document.querySelector('#practiceFarewellText').textContent!==t,old);}
+ assert.match(await g.locator('#practiceFarewellText').textContent(),/15 CHIP GET/);assert.equal((await req(e,'shop',{mode:'read'})).chips,before+15);
+ await g.screenshot({path:out+'/05-guide-reward.png'});await g.locator('#practiceFarewellNext').tap();await g.waitForURL('**/battleroyal/online.html');
+ assert.equal((await req(e,'guide',{mode:'read'})).phase,'none');
+ assert.deepEqual([...A.errors,...W.errors,...G.errors],[]);
+ console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
+} catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
