@@ -81,8 +81,8 @@ test('blue Bull activation precedes Knight transformation; legacy saved windows 
 test('fast rule batch draw uses 3+3+3+3 then skips and preserves standby',()=>{
  const entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
  const g=api.createMatch(entries,cards,0,()=>.9999,{fastRules:true});
- assert.equal(g.window.kind,'draw-turn');assert.equal(g.window.showcase.cards.length,3);assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub','sub','reserve']);assert.equal(g.window.deadline-g.window.openedAt,2000);assert.equal(g.battle.players.a.deck.drawPile.length,9);
- const advance=()=>api.advanceMatch(g,g.window.deadline,()=>.3);advance();api.choose(g,'a',g.window.id,'target','b',g.window.openedAt+(g.window.attentionMs??0));advance();assert.equal(g.window.kind,'draw-target');assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub','sub','reserve']);
+ assert.equal(g.window.kind,'draw-turn');assert.equal(g.window.showcase.cards.length,3);assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub','sub','reserve']);assert.equal(g.window.deadline-g.window.openedAt,4000);assert.equal(g.window.showcase.duration,4000);assert.equal(g.battle.players.a.deck.drawPile.length,9);
+ const advance=()=>api.advanceMatch(g,g.window.deadline,()=>.3);advance();api.choose(g,'a',g.window.id,'target','b',g.window.openedAt+(g.window.attentionMs??0));advance();assert.equal(g.window.kind,'draw-target');assert.equal(g.window.deadline-g.window.openedAt,4000);assert.equal(g.window.showcase.duration,4000);assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub','sub','reserve']);
 });
 
 import {createPilotDeck,starterDeck,drawPilotBatch,activeSubCards} from './pilot-deck.mjs';
