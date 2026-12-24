@@ -121,6 +121,16 @@ export function bossReroll(b,id){
  }
  return best;
 }
+// Ordinary CPUs spend exactly five of every ten beneficial opportunities.
+// The shuffled quota lives in the player's match state, not in render state.
+// A non-beneficial opportunity does not consume the quota.
+export function ordinaryReroll(b,id,rng=Math.random){
+ const best=bossReroll(b,id),saved=b.players[id].rerollBag??[];
+ if(best==='keep')return {value:'keep',bag:[...saved]};
+ const bag=saved.length?[...saved]:[true,true,true,true,true,false,false,false,false,false];
+ if(!saved.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+ return {value:bag.shift()?best:'keep',bag};
+}
 export function bossTarget(b,id){
  const normal=Math.max(...stanceAttackPreview(b,id,'attack')),p=b.players[id];
  const burst=p.spUsed||!p.deck.main?normal:Math.max(...stanceAttackPreview(b,id,'sp'));
@@ -271,7 +281,11 @@ function openWindow(g,kind,now,rng){
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
-   else if(field==='reroll'){const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=boss?bossReroll(b,id):g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
+   else if(field==='reroll'){
+    if(boss)fixed[id][field]=bossReroll(b,id);
+    else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
+    else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
+   }
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=boss?bossStance(b,id,enemy,r.value):g.cpuDifficulty==='NORMAL'?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
@@ -354,6 +368,7 @@ function choice(g,id,field,rng){
   if(field==='dice')p.bag=[...w.updates[id].bag];
   if(field==='form')p.formBag=[...w.updates[id].formBag];
   if(field==='stance')p.stanceBag=[...w.updates[id].stanceBag];
+  if(field==='reroll'&&Array.isArray(w.updates[id]?.rerollBag))p.rerollBag=[...w.updates[id].rerollBag];
   return w.fixed[id][field];
  }
  if(Object.hasOwn(w.inputs[id]??{},field))return w.inputs[id][field];
@@ -404,7 +419,7 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
+ g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(g.battle.fastRules||!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
  return openRollResult(g,before,now);
 }
 function openRollResult(g,before,now,skipRolling=false){

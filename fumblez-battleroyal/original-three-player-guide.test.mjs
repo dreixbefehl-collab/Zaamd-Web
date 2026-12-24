@@ -14,22 +14,22 @@ test('author-approved exact farewell pages, lines and blank lines',()=>{for(cons
 import {createMatch,choose,advanceMatch} from './deck-play.mjs';
 import {guideCpuEntries} from './three-player-stages.mjs';
 const guideCards=JSON.parse(read('./cards.json'));
-test('guide CPU uses NORMAL choices and only a faster human gets the reroll option',()=>{
+test('guide CPU uses NORMAL stances and both faster human and CPU can get reroll options',()=>{
  for(const machine of ['博','将']){
   const rng=()=>.42;
   const g=createMatch(guideCpuEntries({id:'me',machine,pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},guideCards,rng),guideCards,0,rng,{practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true});
-  let cpuStances=0,rolls=0,humanRerolls=0;
+  let cpuStances=0,rolls=0,humanRerolls=0,cpuRerolls=0;
   for(let i=0;i<600&&rolls<6&&!g.battle.winner;i++){
    const w=g.window;if(!w)break;
-   for(const [id,fixed] of Object.entries(w.fixed??{})){if(fixed.stance){cpuStances++;assert.notEqual(fixed.stance,'sp');}assert.equal(fixed.reroll,undefined);}
-   if(w.kind==='speed-reroll'){assert.equal(g.battle.pending.eligible,'me');humanRerolls++;}
+   for(const [id,fixed] of Object.entries(w.fixed??{})){if(fixed.stance){cpuStances++;assert.notEqual(fixed.stance,'sp');}if(fixed.reroll!==undefined){assert.ok(['keep',...g.battle.ring].includes(fixed.reroll));assert.ok(Array.isArray(w.updates[id].rerollBag));}}
+   if(w.kind==='speed-reroll'){const id=g.battle.pending.eligible;if(id==='me')humanRerolls++;else{cpuRerolls++;assert.ok(Object.hasOwn(w.fixed[id],'reroll'));assert.equal(w.options[id].reroll.length,3);}}
    const options=w.options?.me??{};
    for(const [field,values] of Object.entries(options)){const value=field==='subs'?null:field==='target'?values[0]:field==='stance'?'attack':field==='attack'?'machine':field==='reroll'?'keep':values[0];choose(g,'me',w.id,field,value,w.openedAt+(w.attentionMs??0));}
    if(w.kind==='duel')rolls++;
    advanceMatch(g,w.deadline,rng);
   }
   assert.ok(cpuStances>0);assert.ok(rolls>0);
-  if(machine==='博')assert.equal(humanRerolls,0);else assert.ok(humanRerolls>0);
+  if(machine==='博'){assert.equal(humanRerolls,0);assert.ok(cpuRerolls>0);}else assert.ok(humanRerolls>0);
  }
  const lower={window:{kind:'speed-reroll',options:{}},speedReroll:{eligible:'cpu1',faces:{me:[1],cpu1:[2]}}};
  assert.equal(practiceLesson(lower,null),null);
