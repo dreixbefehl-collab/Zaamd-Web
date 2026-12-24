@@ -21,7 +21,7 @@ def main():
     baseline=worker.read_text()
     subprocess.run([sys.executable,str(ROOT/'fumblez-battleroyal/stage.py'),str(assets/'battleroyal-original-preview')],check=True)
     if {k:v for k,v in hashes(assets).items() if not k.startswith('battleroyal-original-preview/')}!=existing:raise ValueError('existing asset changed')
-    imports="import {originalOwnerCpuPreviewRequest} from './br-original-preview-server/cpu-service.mjs';\nimport {cards as brOriginalCards} from './br-original-preview-server/cards-data.mjs';\nimport {allowedBattleRoyalPilots as originalAllowedPilots,battleRoyalShop as originalReadShop} from './br-original-preview-server/wallet.mjs';\n"
+    imports="import {profileFields as originalProfileFields} from './player-account.mjs';\nimport {originalOwnerCpuPreviewRequest} from './br-original-preview-server/cpu-service.mjs';\nimport {cards as brOriginalCards} from './br-original-preview-server/cards-data.mjs';\nimport {allowedBattleRoyalPilots as originalAllowedPilots,battleRoyalShop as originalReadShop} from './br-original-preview-server/wallet.mjs';\n"
     internal=(ROOT/'br-original-preview-internal.txt').read_text()
     routes=(ROOT/'br-original-preview-routes.txt').read_text()
     source=imports+insert(insert(baseline,"    if(request.method==='GET'&&path==='/battleroyal-preview-access')",internal),"    if(path==='/battleroyal-preview'||path.startsWith('/battleroyal-preview/'))",routes)
