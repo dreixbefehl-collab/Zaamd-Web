@@ -91,7 +91,7 @@ test('four batch draws exhaust the deck; reserves grow without changing active s
 
 test('new three-player normal and featured boss CPUs actually swap reserves at both standby windows, including guide',()=>{
  for(const difficulty of ['NORMAL','HARD','GAMER'])for(const practice of [false,true]){
-  const entries=[{id:'a',machine:'士',pilot:'ray',cpu:true},{id:'b',machine:'士',pilot:'jake',cpu:true,boss:!practice},{id:'me',machine:'将',pilot:'bull'}];
+  const entries=[{id:'a',machine:'士',pilot:'ray',cpu:true},{id:'b',machine:practice?'士':'帝',pilot:practice?'jake':'emperor-master',unlocked:practice?[]:['emperor-master'],cpu:true,boss:!practice},{id:'me',machine:'将',pilot:'bull'}];
   const g=api.createMatch(entries,cards,0,()=>.42,{fastRules:true,practice,cpuDifficulty:difficulty});
   if(!practice)assert.deepEqual(g.bossIds,['b']);else assert.equal(g.bossIds,undefined);
   // Fixture at the end of stance selection: low HP makes Oath and Jake preferable.
