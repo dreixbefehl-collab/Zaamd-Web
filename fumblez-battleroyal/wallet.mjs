@@ -3,6 +3,7 @@
 import {chipFields,spendShopPrice,addChips} from '../player-account.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {victoryChips} from './session.mjs';
+import {threePlayerVictoryChips} from './three-player-stages.mjs';
 import {cards} from './cards-data.mjs';
 import {validateDeck,starterDeck} from './pilot-deck.mjs';
 export const paidPilots=['kul-master','emperor-master','arkin-master','bull-master','inma'];
@@ -29,7 +30,7 @@ export async function settleBattleRoyalReward(tx,playerKey,match,now,mode,christ
  if(match.reward)return match.reward;
  const b=match.state.battle;
  if(!b.winner||match.state.window||match.finishedAt===null||!b.ring.includes(b.winner))throw Error('unsettled_match');
- const amount=victoryChips(mode,b.ring.length),players=await tx.get(playerKey)??[];
+ const amount=b.fastRules?threePlayerVictoryChips(mode,match.stage):victoryChips(mode,b.ring.length),players=await tx.get(playerKey)??[];
  const player=players.find(p=>p.id===b.winner);
  const eligible=player&&!b.players[b.winner].cpu;
  let credited=0;

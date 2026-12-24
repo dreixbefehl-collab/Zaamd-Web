@@ -94,20 +94,21 @@ export async function advanceDueBattleRoyal(tx,playerKey,now,random=Math.random,
 const emptyQueue=()=>({lobby:newLobby(),drafts:{},seen:{}});
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 const validDraft=validateBattleDraft;
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
  const keys={read:['mode'],join:['mode','draft'],leave:['mode'],depart:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
  let q=await tx.get(QUEUE_KEY)??emptyQueue();
+ if(threePlayerEnabled&&q.lobby.maxPlayers!==3){q=emptyQueue();q.lobby.maxPlayers=3;await tx.put(QUEUE_KEY,q);}
  // A closed tab must not be matched indefinitely. A valid waiting read renews
  // only the caller's lease. Expire before evaluating the ten-second deadline.
  q.seen??={};let dirty=false;
  for(const pid of [...q.lobby.players])if(!Number.isSafeInteger(q.seen[pid])||now-q.seen[pid]>=QUEUE_LEASE_MS){
   q.lobby.players=q.lobby.players.filter(x=>x!==pid);delete q.drafts[pid];delete q.seen[pid];dirty=true;
  }
- if(q.lobby.players.length<2)q.lobby.deadline=null;
+ if(q.lobby.players.length<(threePlayerEnabled?3:2))q.lobby.deadline=null;
  if(q.lobby.players.includes(id)&&['read','join'].includes(mode)){q.seen[id]=now;dirty=true;}
  if(dirty)await tx.put(QUEUE_KEY,q);
  // Freeze expired lobby before admitting newcomers. All membership changes are atomic.
@@ -116,14 +117,14 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const locked=startLobby(q.lobby,now),mid=newId();
   if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
-  const state=createMatch(entries,cards,now,random,{opening:true,...(speedFlowEnabled===true?{speedReroll:true,instantChoices:true}:{})});
+  const state=createMatch(entries,cards,now,random,{opening:true,...(speedFlowEnabled===true||threePlayerEnabled?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled}:{})});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
   if(playerKey!==null){const players=await tx.get(playerKey)??[];m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));}
   if(christmasEvent&&goldenTime(now)?.game==='fumblez')m.goldenParticipation={seen:Object.fromEntries(locked.players.map(pid=>[pid,now])),left:{}};
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
-  q=emptyQueue();await tx.put(QUEUE_KEY,q);
+  q=emptyQueue();if(threePlayerEnabled)q.lobby.maxPlayers=3;await tx.put(QUEUE_KEY,q);
  }
  await launch();
  let mid=await tx.get(memberKey(id));
@@ -169,7 +170,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  if(['choose','ack','depart'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){
   const cpu=await tx.get(cpuRunKey(id));const draft=cpu?.draft??input.draft;
-  if(!validDraft(draft,cards,allowedPilots))return bad(400,'invalid_draft');
+  if((threePlayerEnabled&&!Array.isArray(draft?.deck))||!validDraft(draft,cards,allowedPilots))return bad(400,'invalid_draft');
   const joined=joinLobby(q.lobby,id,now);
   if(!joined.accepted)return bad(409,'lobby_closed');
   if(!q.lobby.players.includes(id))q.drafts[id]=draft;
