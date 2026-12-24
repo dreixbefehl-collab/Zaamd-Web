@@ -204,7 +204,7 @@ export class FriendRoom extends DurableObject {
           const checkStart=broadcastEnabled&&input.action==='pvp';
           const prior=checkStart?await tx.get(ARENA_SLOT_KEY):null;
           const predictionAdmission=this.env.BATTLEROYAL_PREDICTION_ENABLED==='1'?livePredictionAdmission:null;
-          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1'});
+          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1',threePlayerEnabled:this.env.BATTLEROYAL_THREE_PLAYER_ENABLED==='1'});
           if(checkStart){const slot=await tx.get(ARENA_SLOT_KEY);if(slot?.kind==='BATTLEROYAL'&&slot.id!==prior?.id){const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.id===slot.id){const match=await tx.get(brMatchKey(broadcast.matchId));return {...response,arenaStart:{slot,match,players}};}}}
           return response;
         });
@@ -721,13 +721,14 @@ async function presencePage(request,env,html,headers){
 export default {
   async fetch(request,env){
     const url=new URL(request.url), path=url.pathname;
+    if(/^\/(?:battleroyal-original-preview|battleroyal-preview|fumblez-preview)(?:\/|$|-api$|-access$)/.test(path))return json({error:'not_found'},404);
     if(path==='/battleroyal'||path.startsWith('/battleroyal/')){
       if(env.BATTLEROYAL_ENABLED!=='1'||!env.BR_ASSETS)return json({error:'not_found'},404);
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
       if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
       const file=path.slice('/battleroyal/'.length);
       // Only the staged public client files and validated card images.
-      if(!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|deck-guide|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
+      if(!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|deck-guide|three-player-stages|inma-dialogue|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
       const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
