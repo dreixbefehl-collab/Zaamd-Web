@@ -117,6 +117,24 @@ try{
  assert.match(await g.locator('#practiceFarewellText').textContent(),/15 CHIP GET/);assert.equal((await req(e,'shop',{mode:'read'})).chips,before+15);
  await g.screenshot({path:out+'/05-guide-reward.png'});await g.locator('#practiceFarewellNext').tap();await g.waitForURL('**/battleroyal/online.html');
  assert.equal((await req(e,'guide',{mode:'read'})).phase,'none');
- assert.deepEqual([...A.errors,...W.errors,...G.errors],[]);
+ // Render a mixed draw with the actual served module, CSS and card images.
+ const F=await pageFor(e),f=F.page;
+ await f.goto(F.origin+'/battleroyal/cards.json');
+ await f.setContent('<html><head><link rel="stylesheet" href="'+F.origin+'/battleroyal/deck-view-parts.css"><style>body{margin:0;background:#16181c}#ring{position:relative;width:384px;height:620px}.br-deck-fx-card,.br-deck-fx-flip{animation-play-state:paused!important}</style></head><body><div id="game"><div id="ring"><div class="br-deck-count" style="position:absolute;left:170px;top:530px;width:40px;height:60px"><i data-layer="0" style="display:block;width:40px;height:60px"></i></div><div class="fighter" data-player="me" style="position:absolute;left:265px;top:65px"><div class="art"><img style="width:85px;height:120px" src="'+F.origin+'/battleroyal/cards/machines/knight.webp"></div></div></div></div></body></html>');
+ const frame=async elapsed=>f.evaluate(async elapsed=>{
+   const ring=document.querySelector('#ring'),{showDraw}=await import('/battleroyal/deck-visuals.mjs');
+   ring.querySelectorAll('.br-deck-batch-card').forEach(x=>x.remove());
+   const img=src=>Object.assign(document.createElement('img'),{src});
+   const artNode=({pilot})=>img('/battleroyal/cards/pilots/'+pilot+'.webp'),backNode=()=>img('/battleroyal/card-back.webp');
+   showDraw({ring,event:{id:'me',batch:true,cards:[{card:{key:'sub-2',pilot:'bull-master'},discarded:true,slot:'grave'},{card:{key:'sub-3',pilot:'oath'},discarded:false,slot:'reserve'},{card:{key:'sub-4',pilot:'bull'},discarded:true,slot:'grave'}]},artNode,backNode,elapsed,duration:4500});
+   await Promise.all([...ring.querySelectorAll('img')].map(x=>x.decode()));await new Promise(requestAnimationFrame);
+   return [...ring.querySelectorAll('.br-deck-batch-card')].map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,mask:c.maskPosition,opacity:Number(c.opacity),animation:c.animationName,discard:n.classList.contains('br-deck-batch-discard')};});
+ },elapsed);
+ const shown=await frame(2700);assert.deepEqual(shown.map(x=>x.discard),[true,false,true]);assert.match(shown[0].animation,/br-deck-batch-dissolve/);assert.equal(shown[1].animation,'br-deck-batch');
+ await f.screenshot({path:out+'/06-mixed-draw-dissolve.png'});
+ const late=await frame(3870);for(const i of [0,2]){assert.ok(Math.abs(late[i].x-shown[i].x)<1);assert.ok(Math.abs(late[i].y-shown[i].y)<1);assert.notEqual(late[i].mask,shown[i].mask);}
+ assert.ok(late[1].width<shown[1].width*.7);assert.ok(late[1].y<shown[1].y-20);
+ await f.screenshot({path:out+'/07-mixed-draw-arrival.png'});
+ assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
