@@ -207,10 +207,10 @@ function openWindow(g,kind,now,rng){
    else fixed[id][field]=false;
   }
  }
- const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human&&!g.instantChoices?3000:0;
+ const human=Object.keys(options).some(id=>!b.players[id].cpu),attentionMs=human&&!g.instantChoices&&!b.fastRules?3000:0;
  // Only automatic choices are shortened. A CPU choosing an attack target has no human decision to await.
  const cpuMs=CPU_DUEL_SELECTION_MS;
- g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,attentionMs,deadline:now+attentionMs+(human?((kind.startsWith('standby-')?STANDBY_MS:SELECTION_MS)+(g.instantChoices?3000:0)):cpuMs)};
+ g.window={id:++g.sequence,kind,options,fixed,updates,inputs,openedAt:now,attentionMs,deadline:now+attentionMs+(human?(b.fastRules?5000:((kind.startsWith('standby-')?STANDBY_MS:SELECTION_MS)+(g.instantChoices?3000:0))):cpuMs)};
 }
 function openShowcase(g,kind,now,duration,showcase){
  g.window={id:++g.sequence,kind,openedAt:now,deadline:now+duration,showcase,options:{},fixed:{},updates:{},inputs:{}};

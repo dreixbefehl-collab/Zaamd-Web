@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {practiceLesson,guideFarewell,createFarewellProgress,claimBattleRoyalGuidePreview} from './deck-guide.mjs';
+import {GUIDE_WELCOME,practiceLesson,guideFarewell,createFarewellProgress,claimBattleRoyalGuidePreview} from './deck-guide.mjs';
 const read=n=>readFileSync(new URL(n,import.meta.url),'utf8');
 test('only a three-player guide is exposed',()=>{assert.doesNotMatch(read('./deck-practice.html'),/2人戦|practiceThree/);assert.match(read('./deck-practice.mjs'),/createMatch\(guideCpuEntries\(/);assert.match(read('./deck-practice.mjs'),/speedReroll:true/);assert.match(practiceLesson({window:{kind:'stance-turn',options:{stance:['sp']}}},null).pages.join('\n'),/SPモード/);assert.match(practiceLesson({window:{kind:'speed-reroll',options:{reroll:['me']}},speedReroll:{eligible:'me',faces:{me:[1]}}},null).pages.join('\n'),/振り直/);});
 test('unaffected original guide phrases are retained',()=>{const g=read('./deck-guide.mjs');for(const p of ['攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。','1個より2個が強い。','このダイスジャンケンで勝った方が攻撃をしかける。','機体を撃破されても勝ち点は減らない。'])assert.ok(g.includes(p));});
@@ -34,3 +34,6 @@ test('guide CPU uses NORMAL choices and only a faster human gets the reroll opti
  const lower={window:{kind:'speed-reroll',options:{}},speedReroll:{eligible:'cpu1',faces:{me:[1],cpu1:[2]}}};
  assert.equal(practiceLesson(lower,null),null);
 });
+
+test('short guide has exactly three introduction pages and no battle interruption or unlimited choice',()=>{assert.deepEqual(GUIDE_WELCOME.map(x=>x.replaceAll('\n','')),['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！']);const s=read('./deck-practice.mjs');assert.doesNotMatch(s,/practiceLesson\(|unlimitedChoices|86400000|GUIDE_DICE_VIEW_MS/);assert.match(s,/stopForLesson\(\{key:'opening',pages:GUIDE_WELCOME\}\)/);assert.match(read('./deck-rules.html'),/選択時間は全て5秒/);});
+test('fast match uses exactly five seconds for every human choice and advances without input',()=>{const rng=()=>.42;const g=createMatch(guideCpuEntries({id:'me',machine:'将',pilot:'bull'},guideCards,rng),guideCards,0,rng,{practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true});let checked=0;for(let i=0;i<160&&g.window&&!g.battle.winner;i++){const w=g.window;if(Object.keys(w.options.me??{}).length){assert.equal(w.deadline-w.openedAt,5000,w.kind);assert.equal(w.attentionMs,0);checked++;}advanceMatch(g,w.deadline,rng);}assert.ok(checked>5);});

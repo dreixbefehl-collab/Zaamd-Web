@@ -124,6 +124,12 @@ try{
  assert.equal(await page.locator('#ring img[alt="ray"]').count(),1);assert.equal(await page.locator('#ring img[alt="jake"]').count(),1);await page.screenshot({path:out+'/06-guide.png'});
  // Use a separate, stable board with the actual production result renderer.
  await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
+ const intro=['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！'];
+ for(const [i,line] of intro.entries()){assert.equal((await page.locator('#practiceGuideText').textContent()).replaceAll('\n',''),line);await page.screenshot({path:out+'/fast-guide-intro-'+(i+1)+'.png'});await page.locator('#practiceContinue').click();}
+ await page.locator('#practiceGuide[data-paused="false"]').waitFor({timeout:5000});
+ await page.waitForFunction(()=>document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
+ await page.waitForFunction(()=>!document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
+ assert.equal(await page.locator('#practiceGuide[data-paused="true"]').count(),0);
  await page.screenshot({path:out+'/06-guide-ready.png'});
  // Exercise actual shared standby-choice renderer with a deterministic three-card hand.
  await page.evaluate(async()=>{
@@ -174,7 +180,7 @@ try{
  await next.click();await page.waitForURL('**/online.html');await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&!document.querySelector('#start')?.disabled);
  await page.evaluate(k=>localStorage.removeItem(k),guideKey);
  await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();
- await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
+ await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});for(let i=0;i<3;i++)await page.locator('#practiceContinue').click();
  await page.evaluate(()=>window.__originalGuideFinish('cpu1'));await farewell.waitFor({timeout:5000});await verifyFarewellPages(lossPages,'guide-loss');assert.equal(await copy.textContent(),'15 CHIP GET！！');await next.click();await page.waitForURL('**/online.html');await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&!document.querySelector('#start')?.disabled);
 
  await page.locator('#setup[data-card-assets="ready"]').waitFor();
