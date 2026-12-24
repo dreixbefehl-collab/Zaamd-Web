@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice,bossBurnReroll} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const player={id:'me',machine:'騎',pilot:'bull'};
 function board(){return createMatch(stagedCpuEntries(player,cards,7,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true}).battle;}
@@ -51,4 +51,24 @@ test('ordinary CPU standby and dice are unchanged; boss falls back to available 
  const b=board();b.fastRules=true;const p=b.players.cpu1,q=b.players.me;p.deck.main={key:'main',pilot:'bull'};p.deck.subs=[{key:'a',pilot:'gil'},{key:'b',pilot:'cannon'},{key:'c',pilot:'cannon'},{key:'d',pilot:'oath'}];q.hp=100;
  assert.deepEqual(cpuStandby(b,'cpu1','me',{boss:true}),['b','c']);assert.notDeepEqual(cpuStandby(b,'cpu1','me'),['b','c']);
  p.deck.subs=[{key:'a',pilot:'gil'},{key:'b',pilot:'oath'},{key:'c',pilot:'bull'}];assert.deepEqual(cpuStandby(b,'cpu1','me',{boss:true}),cpuStandby(b,'cpu1','me'));assert.equal(bossFinishingDice(b,'cpu1','me'),null);
+});
+
+test('red emperor can sacrifice dice victory to reroll own three dice for lethal double shield',async()=>{
+ const {beginStanceDuel,resolveSpeedReroll}=await import('./deck-battle.mjs');
+ const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,cpuDifficulty:'NORMAL'}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ assert.equal(p.machine,'帝');p.hp=400;p.sp=7;p.deck.main={key:'main',pilot:'emperor-master'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];q.hp=100;q.sp=3;q.df=0;q.deck.main={key:'main',pilot:'bull'};q.deck.subs=[];p.stance='attack';q.stance='attack';p.stanceDeclared=true;q.stanceDeclared=true;b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};g.target='me';
+ const pending=beginStanceDuel(b,'me',[2,3,4],[2],cards,{speedReroll:true});
+ assert.equal(pending.phase,'speed-reroll');assert.equal(pending.pending.eligible,id);assert.equal(pending.players.me.hp,100);
+ const kept=resolveSpeedReroll(pending,id,'keep',null,cards);assert.ok(kept.events.some(e=>e.kind==='attack-result'&&e.id==='me'));
+ const before=JSON.stringify(pending);assert.equal(bossBurnReroll(pending,id,cards),id);assert.equal(JSON.stringify(pending),before);
+ const result=resolveSpeedReroll(pending,id,id,[6,2,3],cards);assert.ok(result.events.some(e=>e.kind==='ko'&&e.killer===id&&e.victim==='me'));assert.equal(result.scores[id],pending.scores[id]+1);assert.ok(!result.events.some(e=>e.kind==='attack-result'));
+ g.battle=pending;g.window={kind:'result',deadline:1};assert.equal(advanceMatch(g,1,()=>{throw Error('forecast must not roll RNG')}),true);assert.equal(g.window.kind,'speed-reroll');assert.equal(g.window.fixed[id].reroll,id);
+ // Single shield at 100 is chip damage only: do not force a three-dice roll.
+ const x=p.deck.subs.pop();p.deck.subs.push({key:'c',pilot:'gil'});assert.equal(bossFinishingDice(b,id,'me'),null);q.hp=50;assert.equal(bossFinishingDice(b,id,'me'),3);q.hp=100;p.deck.subs[1]=x;assert.equal(bossFinishingDice(b,id,'me'),3);
+});
+test('burn reroll keeps an already certain machine knockout and does not reroll an ineligible boss',async()=>{
+ const {beginStanceDuel}=await import('./deck-battle.mjs');
+ const g=createMatch(stagedCpuEntries(player,cards,11,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true,fastRules:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ p.hp=400;p.sp=7;p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];q.hp=100;q.sp=3;q.deck.subs=[];q.deck.main={key:'main',pilot:'bull'};p.stance='attack';q.stance='attack';p.stanceDeclared=true;q.stanceDeclared=true;b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};
+ const pending=beginStanceDuel(b,'me',[2],[3,4,5],cards,{speedReroll:true});assert.equal(pending.phase,'speed-reroll');assert.equal(bossBurnReroll(pending,id,cards),'keep');
 });

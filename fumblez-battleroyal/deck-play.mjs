@@ -132,6 +132,34 @@ export function bossReroll(b,id){
  }
  return best;
 }
+// Only the designated fast-rules boss may use this finishing tactic.
+// Resolve hypothetical outcomes with the real engine, from the current HP
+// AFTER the first roll's pilot effects. No RNG or hidden choices are consumed.
+export function bossBurnReroll(b,id,cards){
+ const pending=b.pending;
+ if(!b.fastRules||b.phase!=='speed-reroll'||pending?.eligible!==id||!cards)return bossReroll(b,id);
+ const other=pending.a===id?pending.b:pending.a,own=pilotIds(b,id),hp=b.players[other].hp;
+ const shields=own.filter(x=>x==='shield').length,cannons=own.filter(x=>x==='cannon').length;
+ if(hp<=0||50*Math.max(shields,cannons)<hp)return bossReroll(b,id);
+ const outcome=(choice,faces)=>{
+  const next=resolveSpeedReroll(b,id,choice,faces,cards);
+  const kill=next.events.some(e=>e.kind==='ko'&&e.killer===id&&e.victim===other);
+  const loss=next.events.some(e=>e.kind==='ko'&&e.victim===id)||next.events.some(e=>e.kind==='double-ko'&&e.ids.includes(id));
+  const win=next.winner===id,lose=next.winner===other;
+  return {kill:+kill,loss:+loss,value:6*Number(win)-6*Number(lose)+3*Number(kill)-2*Number(loss)+(next.players[id].hp-b.players[id].hp)*.0002-(next.players[other].hp-hp)*.0002};
+ };
+ const keep=outcome('keep',null);if(keep.kill&&!keep.loss)return 'keep';
+ let best='keep',value=keep.value;
+ for(const side of [id,other]){
+  let expected=0,kill=0;
+  for(const row of bossFaceSets[pending.faces[side].length-1]){
+   const result=outcome(side,row.faces);expected+=row.weight*result.value;kill+=row.weight*result.kill;
+  }
+  // A real lethal chance is required; do not gamble solely for a burn animation.
+  if(kill>0&&expected>value+1e-9){best=side;value=expected;}
+ }
+ return best!=='keep'?best:keep.kill?'keep':bossReroll(b,id);
+}
 // Ordinary CPUs spend exactly five of every ten beneficial opportunities.
 // The shuffled quota lives in the player's match state, not in render state.
 // A non-beneficial opportunity does not consume the quota.
@@ -157,7 +185,10 @@ export function bossTarget(b,id){
 // Preserve the configured automatic bag when the boss intervenes.
 export function bossFinishingDice(b,id,enemy){
  const p=b.players[id],q=b.players[enemy];
- if(!b.fastRules||!p||!q||q.hp>100||!pilotIds(b,id).includes('shield'))return null;
+ if(!b.fastRules||!p||!q||q.hp<=0||q.hp>100)return null;
+ const active=pilotIds(b,id),shieldDamage=50*active.filter(x=>x==='shield').length;
+ // A six must be sufficient to finish the enemy, not merely chip their HP.
+ if(shieldDamage<q.hp)return null;
  // Common fumble damage can kill a critically wounded boss before its shield
  // fires. With Oath active the normal three-dice finishing plan is safe from it.
  if(p.hp<=100&&!pilotIds(b,id).includes('oath'))return p.hp<=50?1:2;
@@ -307,7 +338,7 @@ function openWindow(g,kind,now,rng){
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,manual=field==='dice'&&boss?bossFinishingDice(b,id,enemy):null;const r=manual===null?selectAuto(p,field==='form',rng):selectRoll(p.counts,p.bag,manual,rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='reroll'){
-    if(boss)fixed[id][field]=bossReroll(b,id);
+    if(boss)fixed[id][field]=bossBurnReroll(b,id,g.cards);
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
