@@ -22,6 +22,7 @@ export function publicPilotDeck(state){return {main:state.main?{...state.main}:n
 // A batch is one draw phase, with existing active slots and banishment preserved.
 export function drawPilotBatch(cards,state){
  const first=state.drawPile.length===DECK_SIZE;let next=state;const drawn=[];
+ if(!first&&state.drawPile.length&&!Array.isArray(state.activeSubKeys)&&activeSubCards(state).length<2){const slots=activeSubSlots(state);next={...state,activeSubKeys:[slots[0]?.key??null,slots[1]?.key??null]};}
  for(let i=0;i<3&&next.drawPile.length;i++){const r=drawPilot(cards,next);next=r.state;drawn.push(r.event);}
  if(!drawn.length)return {state,event:null};
  const active=activeSubSlots(next);return {state:next,event:{kind:'pilot-draw',batch:true,first,remaining:next.drawPile.length,cards:drawn.map(e=>({...e,slot:e.discarded?'grave':active.some(c=>c?.key===e.card.key)?'sub':'reserve'}))}};
