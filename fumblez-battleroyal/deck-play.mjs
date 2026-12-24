@@ -130,6 +130,7 @@ export function bossTarget(b,id){
 }
 export function bossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];if(!p||!q||p.stanceDeclared)return automatic;
+ if(b.fastRules)return fastBossStance(b,id,enemy,automatic);
  const original=cpuStance(b,id,enemy,automatic);if(original==='sp')return original;
  if(p.spUsed||!p.deck.main)return original;
  const shield=q.stanceDeclared?(q.stance==='defense'?stats(b,enemy).df:0):stats(b,enemy).df*.5;
@@ -137,6 +138,75 @@ export function bossStance(b,id,enemy,automatic){
  const gain=burst.reduce((sum,v,i)=>sum+((v>=q.hp+shield?1:0)-(ordinary[i]>=q.hp+shield?1:0))*p.counts[i],0);
  // More willing than ordinary CPU to finish a dangerous enemy or save a weakened machine.
  return gain>=2&&(q.hp<=300||p.hp<=250||(b.scores[enemy]??0)>=2)?'sp':original;
+}
+
+// A small, deterministic estimate using only public battle state and the boss's
+// configured dice distribution. The opponent's unannounced choices are not read.
+// Equal sorted face combinations are weighted by their actual multiplicities.
+const bossFaceSets=Array.from({length:3},(_,i)=>{
+ const n=i+1,rows=new Map();const walk=xs=>{if(xs.length===n){const faces=[...xs].sort(),key=faces.join('');const old=rows.get(key);if(old)old.weight++;else rows.set(key,{faces,weight:1,critical:normalCritical(faces),fumble:deckFumbleDamage(faces)});return;}for(let d=1;d<=6;d++)walk([...xs,d]);};walk([]);return [...rows.values()].map(r=>({...r,weight:r.weight/6**n}));
+});
+function bossAttackPreview(b,id,stance){
+ const p=b.players[id];return stanceAttackPreview({...b,phase:'ready',players:{...b.players,[id]:{...p,stanceDeclared:false}}},id,stance);
+}
+export function bossSpForecast(b,id,enemy,stance,enemyStance){
+ const p=b.players[id],q=b.players[enemy],ownAtk=bossAttackPreview(b,id,stance),oppAtk=bossAttackPreview(b,enemy,enemyStance);
+ const ownDf=stance==='defense'?stats(b,id).df:0,oppDf=enemyStance==='defense'?stats(b,enemy).df:0;
+ const ownOath=pilotIds(b,id).includes('oath'),oppOath=pilotIds(b,enemy).includes('oath');
+ const speed=stats(b,id).sp-stats(b,enemy).sp;
+ const canHit=(actor)=>b.attackTarget?.kind!=='pilot'||b.turn!==actor;
+ const ownWeights=p.counts??[3,3,3],total=ownWeights.reduce((a,v)=>a+v,0)||1;
+ let kill=0,loss=0;
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+  if(!ownWeights[i])continue;
+  const a=bossFaceSets[i],c=bossFaceSets[j],weight=ownWeights[i]/total/3;
+  // Only the printed/current attack, critical, DF rebound and common fumble
+  // damage are forecast; unknown future standby choices are not guessed.
+  const outcome=(x,y,carryA=0,carryB=0,hpA=p.hp,hpB=q.hp,rollA=true,rollB=true)=>{
+   hpA-=ownOath||!rollA?0:x.fumble;hpB-=oppOath||!rollB?0:y.fumble;
+   if(hpA<=0||hpB<=0)return [+(hpB<=0&&hpA>0),+(hpA<=0&&hpB>0)];
+   const w=normalWinner(x.faces,y.faces);
+   if(w==='a'&&canHit(id)){const net=Math.min(650,ownAtk[i]+x.critical+carryA)-oppDf;return [+(net>=hpB),+(-net>=hpA)];}
+   if(w==='b'&&canHit(enemy)){const net=Math.min(650,oppAtk[j]+y.critical+carryB)-ownDf;return [+(-net>=hpB),+(net>=hpA)];}
+   return [0,0];
+  };
+  const value=z=>speed>0?z[0]*2-z[1]:z[1]*2-z[0];
+  for(const x of a)for(const y of c){
+   let best=outcome(x,y);
+   const hpA=p.hp-(ownOath?0:x.fumble),hpB=q.hp-(oppOath?0:y.fumble);
+   if(speed!==0&&hpA>0&&hpB>0){
+    for(const side of [0,1]){
+     let k=0,l=0;for(const r of side===0?a:c){const z=side===0?outcome(r,y,x.critical,0,hpA,hpB,true,false):outcome(x,r,0,y.critical,hpA,hpB,false,true);k+=r.weight*z[0];l+=r.weight*z[1];}
+     const z=[k,l];if(value(z)>value(best)+1e-9)best=z;
+    }
+   }
+   kill+=weight*x.weight*y.weight*best[0];loss+=weight*x.weight*y.weight*best[1];
+  }
+ }
+ return {kill,loss};
+}
+function fastBossStance(b,id,enemy,automatic){
+ const p=b.players[id],q=b.players[enemy];
+ if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
+ const faster=stats(b,id).sp>stats(b,enemy).sp;
+ const allFaster=b.ring.filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
+ const finalPoint=(b.scores[id]??0)>=2,enemyFinal=(b.scores[enemy]??0)>=2;
+ if(!((finalPoint&&faster)||(enemyFinal&&allFaster)))return automatic;
+ // Never waste SP to destroy a pilot card rather than a machine.
+ if(b.turn===id&&b.attackTarget?.kind==='pilot')return automatic;
+ if(finalPoint&&faster){
+  const other=q.stanceDeclared?q.stance:'defense';
+  const burst=bossSpForecast(b,id,enemy,'sp',other),attack=bossSpForecast(b,id,enemy,'attack',other),defense=bossSpForecast(b,id,enemy,'defense',other);
+  if(burst.kill>=.60&&burst.kill>=Math.max(attack.kill,defense.kill)+.12)return 'sp';
+ }
+ if(enemyFinal&&allFaster){
+  const other=q.stanceDeclared?q.stance:'attack';
+  const defense=bossSpForecast(b,id,enemy,'defense',other);
+  const burst=bossSpForecast(b,id,enemy,'sp',other);
+  if(defense.loss>=.30&&burst.kill>=.35&&burst.kill>=defense.kill+.12&&burst.loss<=defense.loss+.15)return 'sp';
+  if(defense.loss>=.30)return 'defense';
+ }
+ return automatic;
 }
 
 function optionTable(g,kind){
