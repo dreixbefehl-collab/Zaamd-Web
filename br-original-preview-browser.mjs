@@ -113,6 +113,11 @@ try{
  // Both INMA endings use an authoritative acknowledgement, not an auto timeout.
  for(const won of [true,false]){
   await page.locator('#inmaTest').click();await page.locator('.br-inma-dialogue').waitFor({timeout:15000});
+  await page.locator('.br-inma-next').waitFor();await page.locator('.br-inma-next').click();
+  await page.waitForFunction(()=>document.querySelector('.br-inma-copy p')?.textContent?.includes('俺も本気'));
+  await page.locator('.br-inma-next').waitFor();await page.locator('.br-inma-next').click();
+  await page.locator('.br-inma-warp-card').waitFor({timeout:10000});
+  await page.waitForFunction(()=>!['opening','inma-dialogue','inma-warp','inma-ready'].includes(document.querySelector('#game').dataset.phase));
   await good(post('/__original_fixture',{finishInma:true,won}));
   const expected=won?'負けた人間に言葉などない。行け……！！':'君には、これからも走り続けてもらいたいもんだな。良い勝負だった。ありがとう。';
   await page.waitForFunction(t=>document.querySelector('.br-inma-copy p')?.textContent===t,expected,{timeout:15000});
