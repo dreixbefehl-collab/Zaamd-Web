@@ -43,10 +43,10 @@ function pick(kind){
  dlg.append(head,grid);document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal();
 }
 function drawCards(){const wrap=$('practiceCards');wrap.replaceChildren();for(const k of ['machine','pilot']){const b=el('button');b.className='practice-pick';if(selected[k])b.append(artNode({machine:selected.machine,pilot:selected.pilot,form:1},k));else b.append(el('span',k==='machine'?'機体カード':'パイロットカード'));b.append(el('strong',(k==='machine'?'機体':'パイロット')+'を選ぶ'));b.onclick=()=>pick(k);wrap.append(b);}$('practiceStart').disabled=!selected.machine||!selected.pilot;}
-function start(){if(!selected.machine||!selected.pilot)return;progress={machineDone:false,pilotAttempted:false};taught=new Set();lessonPages=[];lessonPage=0;pausedAt=null;setGuidePaused(false);showHint('');size=3;const now=clock();match=createMatch(guideCpuEntries({id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards),cards,now,Math.random,{opening:true,practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');render();stopForLesson({key:'opening',pages:GUIDE_WELCOME});}
-function render(){
- if(!active||pausedAt!==null)return;const w=match.window;
- const snapshot=publicMatch(match,me);view.render(snapshot,{size,wins:0,label:'ガイド付き練習',guideEnding:true});
+function start(){if(!selected.machine||!selected.pilot)return;progress={machineDone:false,pilotAttempted:false};taught=new Set();lessonPages=[];lessonPage=0;pausedAt=null;setGuidePaused(false);showHint('');size=3;const now=clock();match=createMatch(guideCpuEntries({id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards),cards,now,Math.random,{opening:true,practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true});active=true;waiting=null;seen=null;view.reset();$('practiceIntro').hidden=true;$('game').hidden=false;document.body.classList.add('in-battle','in-practice');music.setScene('battle');stopForLesson({key:'opening',pages:GUIDE_WELCOME});render(true);}
+function render(openingIntro=false){
+ if(!active||(!openingIntro&&pausedAt!==null))return;const w=match.window;
+ const snapshot=publicMatch(match,me);view.render(snapshot,{size,wins:0,label:'ガイド付き練習',guideEnding:true,openingIntro});
  if(snapshot.winner){$('pause').disabled=true;if(!w){if(endingAt===null)endingAt=Date.now()+2000;if(Date.now()>=endingAt)finish();}}
 
 }
