@@ -121,20 +121,29 @@ try{
  const F=await pageFor(e),f=F.page;
  await f.goto(F.origin+'/battleroyal/cards.json');
  await f.setContent('<html><head><link rel="stylesheet" href="'+F.origin+'/battleroyal/deck-view-parts.css"><style>body{margin:0;background:#16181c}#ring{position:relative;width:384px;height:620px}.br-deck-fx-card,.br-deck-fx-flip{animation-play-state:paused!important}</style></head><body><div id="game"><div id="ring"><div class="br-deck-count" style="position:absolute;left:170px;top:530px;width:40px;height:60px"><i data-layer="0" style="display:block;width:40px;height:60px"></i></div><div class="fighter" data-player="me" style="position:absolute;left:265px;top:65px"><div class="art"><img style="width:85px;height:120px" src="'+F.origin+'/battleroyal/cards/machines/knight.webp"></div></div></div></div></body></html>');
- const frame=async elapsed=>f.evaluate(async elapsed=>{
+ const frame=async (elapsed,single=null)=>f.evaluate(async ({elapsed,single})=>{
    const ring=document.querySelector('#ring'),{showDraw}=await import('/battleroyal/deck-visuals.mjs');
    ring.querySelectorAll('.br-deck-batch-card').forEach(x=>x.remove());
    const img=src=>Object.assign(document.createElement('img'),{src});
    const artNode=({pilot})=>img('/battleroyal/cards/pilots/'+pilot+'.webp'),backNode=()=>img('/battleroyal/card-back.webp');
-   showDraw({ring,event:{id:'me',batch:true,cards:[{card:{key:'sub-3',pilot:'bull-master'},discarded:true,slot:'grave'},{card:{key:'sub-4',pilot:'oath'},discarded:false,slot:'reserve'},{card:{key:'sub-5',pilot:'fan'},discarded:false,slot:'reserve'}]},artNode,backNode,elapsed,duration:4500});
+   showDraw({ring,event:{id:'me',batch:true,cards:single===null?[{card:{key:'sub-3',pilot:'bull-master'},discarded:true,slot:'grave'},{card:{key:'sub-4',pilot:'oath'},discarded:false,slot:'reserve'},{card:{key:'sub-5',pilot:'fan'},discarded:false,slot:'reserve'}]:[single]},artNode,backNode,elapsed,duration:4500});
    await Promise.all([...ring.querySelectorAll('img')].map(x=>x.decode()));await new Promise(requestAnimationFrame);
    return [...ring.querySelectorAll('.br-deck-batch-card')].map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,mask:c.maskPosition,opacity:Number(c.opacity),animation:c.animationName,discard:n.classList.contains('br-deck-batch-discard')};});
- },elapsed);
+ },{elapsed,single});
  const shown=await frame(2700);assert.deepEqual(shown.map(x=>x.discard),[true,false,false]);assert.match(shown[0].animation,/br-deck-batch-dissolve/);assert.equal(shown[1].animation,'br-deck-batch');
  await f.screenshot({path:out+'/06-mixed-draw-dissolve.png'});
  const late=await frame(3870);for(const i of [0]){assert.ok(Math.abs(late[i].x-shown[i].x)<1);assert.ok(Math.abs(late[i].y-shown[i].y)<1);assert.notEqual(late[i].mask,shown[i].mask);}
  for(const i of [1,2]){assert.equal(shown[i].animation,'br-deck-batch');assert.ok(late[i].width<shown[i].width*.7);assert.ok(late[i].y<shown[i].y-20);}
  await f.screenshot({path:out+'/07-mixed-draw-arrival.png'});
+ // Current one-card draw: center a single card and retain the original dissolve/arrival branches.
+ for(const discard of [false,true]){
+  const item={card:{key:'sub-3',pilot:discard?'bull-master':'oath'},discarded:discard,slot:discard?'grave':'reserve'};
+  const [shown]=await frame(2000,item);assert.equal(shown.discard,discard);assert.ok(Math.abs(shown.x-192)<3);assert.ok(Math.abs(shown.y-310)<3);
+  const [late]=await frame(3870,item);
+  if(discard){assert.ok(Math.abs(late.x-shown.x)<1&&Math.abs(late.y-shown.y)<1);assert.notEqual(late.mask,shown.mask);}
+  else{assert.ok(late.width<shown.width*.7);assert.ok(late.y<shown.y-20);}
+  await f.screenshot({path:out+'/08-single-'+(discard?'discard':'arrival')+'.png'});
+ }
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
