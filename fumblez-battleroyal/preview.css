@@ -752,7 +752,7 @@ body.in-practice #game:has(#practiceGuide[data-paused="true"]) .opening-ring .br
 #game .br-inma-speaker-card{display:block;width:min(63%,220px);height:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 0 13px #8b2e32a8);min-height:0;}
 #game .br-inma-copy{width:100%;box-sizing:border-box;border-top:1px solid #a98a56;padding:12px 10px;background:#17151e;min-height:126px;}
 #game .br-inma-copy strong{display:block;color:#e0bd78;font:700 18px Georgia,serif;letter-spacing:.1em;}
-#game .br-inma-copy p{font-size:clamp(15px,4.4vw,19px);line-height:1.65;margin:6px 0 0;text-align:left;overflow-wrap:anywhere;}
+#game .br-inma-copy p{font-size:clamp(15px,4.4vw,19px);line-height:1.65;margin:6px 0 0;text-align:left;overflow-wrap:normal;line-break:strict;word-break:normal;white-space:pre-wrap;text-wrap:pretty;}
 #game .br-inma-warp-card{position:absolute;z-index:30;object-fit:contain;pointer-events:none;transform:translate(-50%,-50%);}
 #game[data-phase=inma-dialogue] .br-choice-prompt,#game[data-phase=inma-warp] .br-choice-prompt{visibility:hidden;}
 

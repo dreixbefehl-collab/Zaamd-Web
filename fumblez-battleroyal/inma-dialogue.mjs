@@ -14,9 +14,9 @@ export function showInmaDialogue({ring,showcase,deadline,selectAt,clock,artNode,
  const d=ring.ownerDocument,wrap=d.createElement('div');wrap.className='br-inma-dialogue';wrap.setAttribute('role','status');
  const card=artNode({pilot:'inma'},'pilot');card.classList.add('br-inma-speaker-card');const panel=d.createElement('div');panel.className='br-inma-copy';
  const name=d.createElement('strong');name.textContent='INMA';const text=d.createElement('p');text.setAttribute('aria-label',showcase.text);panel.append(name,text);wrap.append(card,panel);ring.append(wrap);
- const chars=Array.from(showcase.text),manual=showcase.scene==='intro',startAt=manual?selectAt-chars.length*INMA_CHAR_MS:deadline-showcase.duration;
+ const chars=Array.from(showcase.text),startAt=selectAt-chars.length*INMA_CHAR_MS;
  const countAt=()=>Math.min(chars.length,Math.max(0,Math.floor((clock()-startAt)/INMA_CHAR_MS)));
- const nextButton=d.createElement('button');nextButton.type='button';nextButton.className='br-inma-next';nextButton.textContent='▶';nextButton.setAttribute('aria-label','つづける');nextButton.hidden=true;
+ const nextButton=d.createElement('button');nextButton.type='button';nextButton.className='br-inma-next';nextButton.textContent=showcase.scene==='intro'?'▶':'↵';nextButton.setAttribute('aria-label',showcase.scene==='intro'?'つづける':'閉じる');nextButton.hidden=true;
  if(onAdvance){panel.append(nextButton);nextButton.onclick=()=>{if(countAt()<chars.length)return;nextButton.disabled=true;onAdvance();};}
  let count=countAt();text.textContent=chars.slice(0,count).join('');if(onAdvance&&count===chars.length)nextButton.hidden=false;
  const frame=()=>{if(!wrap.isConnected)return;const next=countAt();if(next>count){text.textContent=chars.slice(0,next).join('');for(let i=count;i<next;i++)playTap();count=next;}if(count===chars.length){if(onAdvance)nextButton.hidden=false;}else requestAnimationFrame(frame);};

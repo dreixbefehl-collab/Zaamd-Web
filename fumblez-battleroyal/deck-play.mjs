@@ -371,11 +371,9 @@ function openShowcase(g,kind,now,duration,showcase){
 }
 function openInmaLine(g,scene,now){
  openShowcase(g,'inma-dialogue',now,scene.duration,scene);
- if(scene.scene==='intro'){
-  const w=g.window;w.options={[g.inmaPlayer]:{dialogue:['next']}};
-  w.attentionMs=Array.from(scene.text).length*INMA_CHAR_MS;
-  w.deadline=Number.MAX_SAFE_INTEGER-1000000000000;
- }
+ const w=g.window;w.options={[g.inmaPlayer]:{dialogue:['next']}};
+ w.attentionMs=Array.from(scene.text).length*INMA_CHAR_MS;
+ w.deadline=Number.MAX_SAFE_INTEGER-1000000000000;
 }
 function openTarget(g,now,rng){
  if(g.battle.ring.length===2)afterOpponent(g,neighbours(g.battle.ring,g.battle.turn).left,now,rng);else openWindow(g,'target',now,rng);
@@ -454,7 +452,7 @@ export function tickMatch(g,now,rng=Math.random){
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
  if(kind==='opening'){if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
- if(kind==='inma-dialogue'){const scene=g.window.showcase;if(scene.scene==='intro'&&g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
+ if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
  if(kind==='inma-warp'){openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:g.inmaId});return true;}
  if(kind==='inma-ready'){openTurn(g,now,rng);return true;}
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
@@ -505,7 +503,7 @@ function advanceCore(g,now,rng){
   if(g.battle.phase==='speed-reroll'){openWindow(g,'speed-reroll',now,rng);return true;}
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
   if(reroll){g.target=reroll.target;openStandby(g,now,rng);return true;}
-  if(g.battle.winner){const ending=g.inmaId?inmaEnding(g.battle.winner,g.inmaId,g.inmaPlayer):null;if(ending){const scene=inmaDialogue(g.inmaId,ending);openShowcase(g,'inma-dialogue',now,scene.duration,scene);}else g.window=null;}
+  if(g.battle.winner){const ending=g.inmaId?inmaEnding(g.battle.winner,g.inmaId,g.inmaPlayer):null;if(ending){const scene=inmaDialogue(g.inmaId,ending);openInmaLine(g,scene,now);}else g.window=null;}
   else openTurn(g,now,rng);
   return true;
  }
@@ -515,6 +513,11 @@ function advanceCore(g,now,rng){
 // selection or a combat animation. The next choice keeps its full duration.
 export const SOCIAL_SHOW_MS=2200,SOCIAL_COOLDOWN_MS=5000;
 export function advanceMatch(g,now,rng=Math.random){
+ // Restore a manual acknowledgement for a still-active legacy ending.
+ // A completed/settled match is never reopened.
+ if(g.window?.kind==='inma-dialogue'&&g.window.showcase?.scene!=='intro'&&!g.window.options?.[g.inmaPlayer]?.dialogue){
+  const w=g.window;w.options={[g.inmaPlayer]:{dialogue:['next']}};w.inputs??={};w.attentionMs=Array.from(w.showcase.text).length*INMA_CHAR_MS;w.deadline=Number.MAX_SAFE_INTEGER-1000000000000;
+ }
  if(g.window?.kind==='social-notice'){
   if(now<g.window.deadline)return false;
   const next=g.noticeResume;delete g.noticeResume;
