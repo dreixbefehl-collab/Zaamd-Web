@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      CANDIDATE_SHA: 6b82155c9a20ccb9a0541daef9eba34566a75366
+      CANDIDATE_SHA: 26fb12634e8d84b04cb737faf7bf6ad93a1392fd
       BASELINE_SHA: b528dc4fca7d45802a59c8a573f84029ba85cbc6
       PREVIOUS_SHA: 5700cc043c8feca10d25c4cbee57df6154f912fe
       WRANGLER_SEND_METRICS: "false"
