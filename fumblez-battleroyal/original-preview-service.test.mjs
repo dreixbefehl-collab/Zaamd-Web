@@ -29,7 +29,7 @@ test('saved owner match gains deck positions on read without losing progress or 
  const req=(input,now)=>originalOwnerCpuPreviewRequest(tx,{id},input,now,opts);
  assert.equal((await req({mode:'start',draft},0)).status,200);await req({mode:'pause'},1);
  const saved=data.get(key),deck=saved.match.state.battle.players[id].deck;for(const c of deck.drawPile)delete c.deckIndex;
- const before=JSON.stringify(saved);data.set(key,saved);const result=await req({mode:'read'},200);
+ const before=JSON.stringify(saved,(k,v)=>k==='deckIndex'?undefined:v);data.set(key,saved);const result=await req({mode:'read'},200);
  assert.equal(result.body.paused,true);assert.equal(result.body.matchId,'saved');const restored=data.get(key);
  assert.equal(JSON.stringify(restored,(k,v)=>k==='deckIndex'?undefined:v),before);
  assert.equal(restored.match.state.battle.players[id].deck.drawPile.every(c=>draft.deck[c.deckIndex]===c.pilot),true);
