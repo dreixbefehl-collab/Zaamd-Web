@@ -79,7 +79,7 @@ try{
  const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  const musicBase='https://dreixbefehl-collab.github.io/Zaamd-Web/';
  await context.route(musicBase+'**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(root,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(join(root,file))});}catch{return route.abort();}});
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.stack??e.message);console.error('PAGE ERROR',page.url(),e.stack??e.message);});page.on('requestfailed',r=>console.error('REQUEST FAILED',r.url(),r.failure()?.errorText));
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  assert.equal(await page.locator('#defenseCount').isVisible(),true);assert.equal(await page.locator('#join').isVisible(),false);
  assert.equal(await page.locator('#inmaTest').count(),1);assert.equal(await page.locator('#inmaTest').isEnabled(),true);assert.match(await page.locator('#start').textContent(),/再開/);
@@ -171,13 +171,13 @@ try{
  await verifyFarewellPages(winPages,'guide-win');assert.equal(await copy.textContent(),'15 CHIP GET！！');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),guideKey),'1');
  await page.screenshot({path:out+'/10-guide-preview-reward.png'});
- await next.click();await page.waitForURL('**/online.html');
+ await next.click();await page.waitForURL('**/online.html');await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&!document.querySelector('#start')?.disabled);
  await page.evaluate(k=>localStorage.removeItem(k),guideKey);
  await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();
  await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
- await page.evaluate(()=>window.__originalGuideFinish('cpu1'));await farewell.waitFor({timeout:5000});await verifyFarewellPages(lossPages,'guide-loss');assert.equal(await copy.textContent(),'15 CHIP GET！！');await next.click();await page.waitForURL('**/online.html');
+ await page.evaluate(()=>window.__originalGuideFinish('cpu1'));await farewell.waitFor({timeout:5000});await verifyFarewellPages(lossPages,'guide-loss');assert.equal(await copy.textContent(),'15 CHIP GET！！');await next.click();await page.waitForURL('**/online.html');await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&!document.querySelector('#start')?.disabled);
 
- await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();
+ await page.locator('#setup[data-card-assets="ready"]').waitFor();
  await page.evaluate(async()=>{
   const {createDeckBattleView}=await import('./deck-battle-view.mjs'),{createMatch,publicMatch}=await import('./deck-play.mjs');
   const cards=await fetch('./cards.json').then(r=>r.json()),index=await fetch('./asset-index.json').then(r=>r.json());
