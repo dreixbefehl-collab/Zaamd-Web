@@ -19,6 +19,11 @@
 .br-deck-choice-card img{width:100%;height:100%;min-height:0;flex:none;object-fit:contain}.br-deck-choice-card>small{flex:none}
 .br-deck-choice-empty{box-sizing:border-box;min-width:0;min-height:0;border:1px solid #34404d;border-radius:6px;background:#111722;pointer-events:none}
 /* Attack cards reserve vertical space for the machine label inside the fixed cell. */
+/* Attack target: at most three options, distinct from the 12-slot standby.
+   Keep the machine above its two active pilots, with modest margins. */
+.br-deck-choice-grid[data-choice-kind="attack"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);width:86%;max-width:440px;max-height:76dvh;align-self:center;margin-block:auto;align-content:stretch}
+.br-deck-choice-grid[data-choice-kind="attack"]>.br-deck-choice-card:first-child{grid-column:1/-1}
+.br-deck-choice-grid[data-choice-kind="attack"]>.br-deck-choice-card:nth-child(2):last-child{grid-column:1/-1;width:calc((100% - 4px)/2);justify-self:center}
 .br-deck-choice-grid[data-choice-kind="attack"]>.br-deck-choice-card img{height:0;flex:1 1 0;min-height:0}
 .br-deck-choice-card[data-order="1"],.br-deck-choice-card[data-order="2"]{border:2px solid #68ef9d}
 .br-deck-choice-card[data-order="1"]::before,.br-deck-choice-card[data-order="2"]::before{content:attr(data-order);position:absolute;top:2px;left:2px;border-radius:50%;background:#205d38;color:white;width:22px;height:22px;line-height:22px;z-index:2}

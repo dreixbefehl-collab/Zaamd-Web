@@ -144,10 +144,11 @@ try{
  await page.evaluate(async()=>{
   const {createDeckChoiceView}=await import('./deck-view-parts.mjs');
   const index=await fetch('./asset-index.json').then(r=>r.json());
-  const artNode=({pilot})=>{const img=document.createElement('img');img.alt=pilot;img.src='./cards/'+index.paths['pilots/'+pilot+'.png'];return img;};
+  const artNode=({pilot,machine},kind)=>{const img=document.createElement('img');img.alt=kind==='machine'?machine:pilot;img.src='./cards/'+index.paths[kind==='machine'?'machines/general.png':'pilots/'+pilot+'.png'];return img;};
   const host=document.createElement('div');host.id='guideStandbyFixture';document.body.append(host);
   const view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:(...args)=>window.standbySelection=args,clock:()=>100});
   window.testStandbyLayout=(n,removed=-1)=>{view.clear();window.standbySelection=null;const positions=[0,3,8,1,5,11,4,10,2,7,9,6];const subs=['shield','cannon','arts','oath','ray','sword','emperor','gil','jake','fan','bull','arkin'].slice(0,n).map((pilot,i)=>({key:'card-'+i,pilot,deckIndex:positions[i]})).filter(c=>c.deckIndex!==removed);view.render({window:{id:1,kind:'standby-turn',options:{subs:subs.map(c=>c.key)},submitted:{},deadline:5100},players:{me:{deck:{subs}}}});};
+  window.testAttackLayout=(n)=>{view.clear();window.standbySelection=null;const subs=[{key:'gil',pilot:'gil'},{key:'fan',pilot:'fan'}].slice(0,n);view.render({window:{id:2,kind:'attack-target',target:'enemy',options:{attack:['machine',...subs.map(c=>c.key)]},submitted:{},deadline:5100},players:{enemy:{machine:'将',form:1,deck:{subs}}}});};
  });
  for(const [width,height] of [[320,568],[384,740],[430,850]]){
   await page.setViewportSize({width,height});
@@ -165,6 +166,21 @@ try{
    if(n===3||n===12)await page.screenshot({path:out+'/standby-'+n+'-'+width+'.png'});
    if(n===3){await grid.locator('.br-deck-choice-empty').first().tap({force:true});assert.equal(await page.evaluate(()=>window.standbySelection),null);assert.equal(await grid.locator('[data-order="1"]').count(),0);}
    if(n===12){const last=grid.locator('[data-slot="11"]'),first=grid.locator('[data-slot="0"]');await last.tap();assert.equal(await last.getAttribute('data-order'),'1');await first.tap();assert.deepEqual(await page.evaluate(()=>window.standbySelection),[1,'subs',['card-5','card-0']]);await page.evaluate(()=>window.testStandbyLayout(12,3));assert.equal(await grid.locator('[data-slot="3"].br-deck-choice-empty').count(),1);assert.equal(await grid.locator('[data-slot="8"]').getAttribute('data-key'),'card-2');}
+  }
+ }
+ // The attack target overlay is intentionally distinct: one machine above
+ // one or two active pilot targets, all fully visible and directly selectable.
+ for(const [width,height] of [[320,568],[384,740],[430,850]]){
+  await page.setViewportSize({width,height});
+  for(const n of [1,2]){
+   await page.evaluate(n=>window.testAttackLayout(n),n);
+   const grid=page.locator('#guideStandbyFixture .br-deck-choice-grid'),tiles=grid.locator('.br-deck-choice-card');
+   assert.equal(await tiles.count(),n+1);assert.equal(await grid.getAttribute('data-choice-kind'),'attack');assert.equal(await grid.locator('.br-deck-choice-empty').count(),0);
+   await page.waitForFunction(()=>[...document.querySelectorAll('#guideStandbyFixture img')].every(e=>e.complete&&e.naturalWidth>0));
+   const g=await grid.evaluate(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height,scroll:e.scrollHeight-e.clientHeight,cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,rects:[...e.children].map(c=>{const b=c.getBoundingClientRect(),i=c.querySelector('img').getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom,imgW:i.width,imgH:i.height,fits:i.left>=b.left-1&&i.right<=b.right+1&&i.top>=b.top-1&&i.bottom<=b.bottom+1};})};});
+   assert.equal(g.cols,2);assert.ok(g.scroll<=1&&g.width<width*.9&&g.height<=height*.77,JSON.stringify(g));assert.ok(g.rects.every(r=>r.fits&&r.imgW>0&&r.imgH>0&&r.bottom<=height&&r.x>=0&&r.right<=width),JSON.stringify(g));assert.ok(g.rects[0].bottom<=g.rects[1].y&&g.rects[0].w>g.rects[1].w*1.9&&g.rects[1].imgH>height*.2,JSON.stringify(g));if(n===2){assert.equal(g.rects[1].y,g.rects[2].y);assert.ok(g.rects[1].right<=g.rects[2].x);}else assert.ok(Math.abs(g.rects[1].x+g.rects[1].w/2-width/2)<2);
+   await page.screenshot({path:out+'/attack-'+(n+1)+'-'+width+'.png'});await tiles.last().tap();assert.deepEqual(await page.evaluate(()=>window.standbySelection),[2,'attack',n===1?'gil':'fan']);
+   await page.evaluate(n=>window.testAttackLayout(n),n);await tiles.first().tap();assert.deepEqual(await page.evaluate(()=>window.standbySelection),[2,'attack','machine']);
   }
  }
  await page.setViewportSize({width:384,height:740});await page.evaluate(()=>document.querySelector('#guideStandbyFixture').remove());
