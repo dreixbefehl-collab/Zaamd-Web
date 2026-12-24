@@ -133,20 +133,30 @@ try{
  await page.waitForFunction(()=>!document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
  assert.equal(await page.locator('#practiceGuide[data-paused="true"]').count(),0);
  await page.screenshot({path:out+'/06-guide-ready.png'});
- // Exercise actual shared standby-choice renderer with a deterministic three-card hand.
+ // Restore the actual fixed four-column standby layout, including full 12-card hands.
  await page.evaluate(async()=>{
-  const {createDeckChoiceView}=await import('./deck-view-parts.mjs'),{pilotDetails}=await import('./deck-editor.mjs');
+  const {createDeckChoiceView}=await import('./deck-view-parts.mjs');
   const index=await fetch('./asset-index.json').then(r=>r.json());
   const artNode=({pilot})=>{const img=document.createElement('img');img.alt=pilot;img.src='./cards/'+index.paths['pilots/'+pilot+'.png'];return img;};
   const host=document.createElement('div');host.id='guideStandbyFixture';document.body.append(host);
-  const view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:()=>{},clock:()=>100,pilotSummary:id=>pilotDetails[id][0]});
-  view.render({window:{id:1,kind:'standby-turn',options:{subs:['a','b','c']},submitted:{},deadline:10000,unlimitedChoices:true},players:{me:{deck:{subs:[{key:'a',pilot:'arts'},{key:'b',pilot:'arkin'},{key:'c',pilot:'shield'}]}}}});
+  const view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:(...args)=>window.standbySelection=args,clock:()=>100});
+  window.testStandbyLayout=(n)=>{view.clear();window.standbySelection=null;const subs=['shield','cannon','arts','oath','ray','sword','emperor','gil','jake','fan','bull','arkin'].slice(0,n).map((pilot,i)=>({key:'card-'+i,pilot}));view.render({window:{id:1,kind:'standby-turn',options:{subs:subs.map(c=>c.key)},submitted:{},deadline:5100},players:{me:{deck:{subs}}}});};
  });
- const standby=page.locator('#guideStandbyFixture .br-deck-choice-card');assert.equal(await standby.count(),3);
- assert.deepEqual(await standby.locator('.br-guide-pilot-summary').allTextContents(),['自分の1につき攻撃値＋50。','自分が同じ出目を2個以上出した時、自分の6をすべて1に変える。','自分が6を出すと相手に50ダメージ。']);
- await page.waitForFunction(()=>[...document.querySelectorAll('#guideStandbyFixture img')].every(e=>e.complete&&e.naturalWidth>0));
- const fit=await standby.evaluateAll(items=>items.map(e=>{const img=e.querySelector('img').getBoundingClientRect(),copy=e.querySelector('small').getBoundingClientRect(),box=e.getBoundingClientRect();return {separate:img.bottom<=copy.top+1,fits:copy.bottom<=box.bottom+1};}));assert.ok(fit.every(e=>e.separate&&e.fits),JSON.stringify(fit));
- await page.screenshot({path:out+'/06-guide-standby-explanations.png'});await page.evaluate(()=>document.querySelector('#guideStandbyFixture').remove());
+ for(const [width,height] of [[320,568],[384,740],[430,850]]){
+  await page.setViewportSize({width,height});
+  for(let n=3;n<=12;n++){
+   await page.evaluate(n=>window.testStandbyLayout(n),n);
+   const grid=page.locator('#guideStandbyFixture .br-deck-choice-grid'),tiles=grid.locator('.br-deck-choice-card');assert.equal(await tiles.count(),n);
+   assert.equal(await grid.getAttribute('data-guide-summary'),null);
+   await page.waitForFunction(()=>[...document.querySelectorAll('#guideStandbyFixture img')].every(e=>e.complete&&e.naturalWidth>0));
+   const geometry=await grid.evaluate(e=>{const r=e.getBoundingClientRect(),cells=[...e.children].map(t=>{const b=t.getBoundingClientRect(),i=t.querySelector('img').getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom,imgFits:i.left>=b.left-1&&i.right<=b.right+1&&i.top>=b.top-1&&i.bottom<=b.bottom+1};});return {cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,scroll:e.scrollHeight-e.clientHeight,cells,left:r.left,top:r.top,right:r.right,bottom:r.bottom};});
+   assert.equal(geometry.cols,4);assert.ok(geometry.scroll<=1,JSON.stringify(geometry));assert.ok(geometry.cells.every((c,i)=>Math.abs(c.w-geometry.cells[0].w)<1&&c.imgFits&&c.x>=geometry.left-1&&c.y>=geometry.top-1&&c.right<=geometry.right+1&&c.bottom<=geometry.bottom+1&&Math.abs(c.x-geometry.cells[i%4].x)<1&&Math.abs(c.y-geometry.cells[Math.floor(i/4)*4].y)<1),JSON.stringify(geometry));
+   assert.equal(await page.locator('#guideStandbyFixture .br-deck-choice-timer').textContent(),'5秒');
+   assert.equal(await page.locator('#guideStandbyFixture .br-deck-keep').isVisible(),true);
+   if(n===12){await page.screenshot({path:out+'/standby-12-'+width+'.png'});await tiles.nth(11).tap();assert.equal(await tiles.nth(11).getAttribute('data-order'),'1');await tiles.nth(0).tap();assert.deepEqual(await page.evaluate(()=>window.standbySelection),[1,'subs',['card-11','card-0']]);}
+  }
+ }
+ await page.setViewportSize({width:384,height:740});await page.evaluate(()=>document.querySelector('#guideStandbyFixture').remove());
 
  // Same grid and seat measurements with or without the practice class.
  const geometry=await page.evaluate(()=>{const read=()=>({grid:getComputedStyle(document.querySelector('#game')).gridTemplateRows,ring:document.querySelector('#ring').getBoundingClientRect().toJSON(),seats:[...document.querySelectorAll('#ring .fighter')].map(e=>e.getBoundingClientRect().toJSON())});const guide=read();document.body.classList.remove('in-practice');const streak=read();document.body.classList.add('in-practice');return {guide,streak};});assert.deepEqual(geometry.guide,geometry.streak);
