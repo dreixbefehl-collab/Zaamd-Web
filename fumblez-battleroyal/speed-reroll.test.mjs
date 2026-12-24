@@ -29,7 +29,7 @@ test('speed selection starts immediately after ability presentation, not before'
  assert.deepEqual(p.window.options.reroll,['keep','me',g.target]);
  assert.deepEqual(publicMatch(g,g.target).window.options,{});
  assert.match(practiceLesson(p,null,'me').pages[1],/金色/);
- assert.match(practiceLesson(publicMatch(g,g.target),null,g.target).pages[0],/SPが低い/);
+ assert.equal(practiceLesson(publicMatch(g,g.target),null,g.target),null);
  assert.throws(()=>choose(g,g.target,w.id,'reroll','me',w.openedAt));
  choose(g,'me',w.id,'reroll','keep',w.openedAt);
  assert.equal(w.deadline,w.openedAt);advanceMatch(g,w.deadline,()=>.34);
@@ -71,8 +71,8 @@ test('untouched speed choice expires as keep and consumes no dice randomness',()
 });
 test('guide explains automatic play before teaching manual play and has farewell',()=>{
  const p={window:{kind:'opening'},ring:['me','b'],turn:'me'};
- const opening=practiceLesson(p,null,'me');assert.deepEqual(opening.pages.slice(0,2),GUIDE_WELCOME);
- assert.match(GUIDE_WELCOME.join(''),/全て自動で進むぞ！/);assert.match(GUIDE_FAREWELL,/自動バトルでCPUと戦ってみよう！\nさらばだ！$/);
+ const opening=practiceLesson(p,null,'me');assert.deepEqual(opening.pages.slice(0,3),GUIDE_WELCOME);
+ assert.match(GUIDE_WELCOME.join('').replaceAll('\n',''),/全て設定された行動を自動で行うオートバトル！/);assert.match(GUIDE_FAREWELL,/自動バトルでCPUと戦ってみよう！\nさらばだ！$/);
 });
 
 test('SP reroll accumulates critical only on replaced dice, and preserves the attack cap',()=>{
@@ -118,7 +118,7 @@ test('dice guide teaches win cycle first and delays SP until its actual choice',
  assert.match(high.pages[1],/振り直す必要がなければ「そのまま」を選ぼう/);
  assert.doesNotMatch(high.pages.join(''),/クリティカル|能力発動後|加算|回復/);
  const low=practiceLesson({window:{...w,options:{}},speedReroll:{...speed,eligible:'b'}},null,'me');
- assert.equal(low.key,'speed-reroll-low');assert.match(low.pages.join(''),/SPが低い.*相手はどちらかのダイスを振り直させる/s);
+ assert.equal(low,null);
  assert.equal(practiceLesson({window:w,speedReroll:speed},null,'c'),null);
 });
 test('both fumbles get an explanation only when they occur; same-count verdict stays correct',()=>{
