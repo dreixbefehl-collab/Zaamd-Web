@@ -237,7 +237,7 @@ function optionTable(g,kind){
 export const FORM_ABILITY_MS=1000;
 // Saved legacy windows have no abilityMs and retain their original 1s deadline.
 export function transformationStage(w,now){return w?.kind==='transform'?(w.transformation.abilityMs>0&&now<w.deadline-FORM_SHOWCASE_MS?'ability':'form'):null;}
-export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_BATCH_MS=4000, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000;
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=2000, RESULT_IMPACT_MS=1500;
@@ -315,7 +315,7 @@ function openTarget(g,now,rng){
 function afterOpponent(g,id,now,rng){
  g.target=id;const before=g.battle.events.length;g.battle=chooseOpponent(g.battle,g.cards,id);
  const draw=g.battle.events.slice(before).find(e=>e.kind==='pilot-draw');
- if(draw)openShowcase(g,'draw-target',now,draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openAttackTarget(g,now,rng);
+ if(draw)openShowcase(g,'draw-target',now,draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openAttackTarget(g,now,rng);
 }
 function openAttackTarget(g,now,rng){
  if(attackOptions(g.battle).length===1)commitAttack(g,'machine',now,rng);else openWindow(g,'attack-target',now,rng);
@@ -328,7 +328,7 @@ function commitAttack(g,key,now,rng){
 function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
  g.target=null;g.battle=drawTurn(g.battle,g.cards);const draw=g.battle.events.find(e=>e.kind==='pilot-draw');
- if(draw)openShowcase(g,'draw-turn',now,draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
+ if(draw)openShowcase(g,'draw-turn',now,draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
 }
 // No choice is needed with at most two cards, but vacancies are filled only here.
 function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
