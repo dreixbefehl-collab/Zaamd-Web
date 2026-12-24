@@ -82,6 +82,13 @@ try{
  const musicBase='https://dreixbefehl-collab.github.io/Zaamd-Web/';
  await context.route(musicBase+'**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(join(root,file))});}catch{return route.abort();}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.stack??e.message);console.error('PAGE ERROR',page.url(),e.stack??e.message);});page.on('requestfailed',r=>console.error('REQUEST FAILED',r.url(),r.failure()?.errorText));
+ // Compare both description lines in the actual rendered owner entrance.
+ const homeCheck=await context.newPage();await homeCheck.goto(origin+'/rear-home',{waitUntil:'domcontentloaded'});
+ const description=homeCheck.locator('#originalRoyalPreviewEntrance .br-entry-copy span');assert.equal(await description.count(),2);
+ assert.deepEqual(await description.allTextContents(),['自動で進む編成バトル！','デッキを組んでダイスで戦おう。']);
+ const typography=await description.evaluateAll(els=>els.map(e=>{const c=getComputedStyle(e);return {size:c.fontSize,color:c.color,weight:c.fontWeight,family:c.fontFamily,lineHeight:c.lineHeight,margin:c.margin,spacing:c.letterSpacing};}));
+ assert.deepEqual(typography[0],typography[1]);assert.equal(typography[0].size,'14px');
+ await homeCheck.locator('#originalRoyalPreviewEntrance').scrollIntoViewIfNeeded();await homeCheck.locator('#originalRoyalPreviewEntrance').screenshot({path:out+'/entrance-matched-typography.png'});await homeCheck.close();
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  assert.equal(await page.locator('#defenseCount').isVisible(),true);assert.equal(await page.locator('#join').isVisible(),false);
  assert.equal(await page.locator('#inmaTest').count(),1);assert.equal(await page.locator('#inmaTest').isEnabled(),true);assert.match(await page.locator('#start').textContent(),/再開/);
