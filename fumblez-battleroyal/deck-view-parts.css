@@ -202,7 +202,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 .br-guide-pilot-summary{font-size:clamp(10px,3.2vw,13px);line-height:1.4;text-align:left;white-space:normal;overflow-wrap:anywhere;width:100%;color:#fff3d5}
 
 /* 3枚を重ねて中央へ、扇形を3秒保持し、同時に各配置へ。 */
-#game .br-deck-batch-card{animation:br-deck-batch var(--deck-fx-ms) var(--deck-fx-delay) both}
+#game .br-deck-batch-card{width:min(31%,164px);animation:br-deck-batch var(--deck-fx-ms) var(--deck-fx-delay) both}
 #game .br-deck-batch-card .br-deck-fx-flip{animation:br-deck-batch-flip var(--deck-fx-ms) var(--deck-fx-delay) both}
 @keyframes br-deck-batch{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.16)}9%{transform:translate(-50%,-50%) scale(1)}15%,90%{transform:translate(calc(-50% + var(--fan-x)),-50%) rotate(var(--fan-angle)) scale(1)}100%{transform:translate(calc(-50% + var(--to-x)),calc(-50% + var(--to-y))) scale(.43);opacity:0}}
 @keyframes br-deck-batch-flip{0%,9%{transform:rotateY(180deg)}15%,100%{transform:rotateY(360deg)}}
