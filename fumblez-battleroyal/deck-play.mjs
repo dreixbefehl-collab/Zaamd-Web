@@ -171,13 +171,15 @@ export function bossSpForecast(b,id,enemy,stance,enemyStance){
    return [0,0];
   };
   const value=z=>speed>0?z[0]*2-z[1]:z[1]*2-z[0];
+  const cacheA=new Map(),cacheB=new Map();
   for(const x of a)for(const y of c){
    let best=outcome(x,y);
    const hpA=p.hp-(ownOath?0:x.fumble),hpB=q.hp-(oppOath?0:y.fumble);
    if(speed!==0&&hpA>0&&hpB>0){
     for(const side of [0,1]){
-     let k=0,l=0;for(const r of side===0?a:c){const z=side===0?outcome(r,y,x.critical,0,hpA,hpB,true,false):outcome(x,r,0,y.critical,hpA,hpB,false,true);k+=r.weight*z[0];l+=r.weight*z[1];}
-     const z=[k,l];if(value(z)>value(best)+1e-9)best=z;
+     const cache=side===0?cacheA:cacheB;
+     const key=side===0?y.faces.join('')+':'+x.critical+':'+x.fumble:x.faces.join('')+':'+y.critical+':'+y.fumble;
+     let z=cache.get(key);if(!z){let k=0,l=0;for(const r of side===0?a:c){const result=side===0?outcome(r,y,x.critical,0,hpA,hpB,true,false):outcome(x,r,0,y.critical,hpA,hpB,false,true);k+=r.weight*result[0];l+=r.weight*result[1];}z=[k,l];cache.set(key,z);}if(value(z)>value(best)+1e-9)best=z;
     }
    }
    kill+=weight*x.weight*y.weight*best[0];loss+=weight*x.weight*y.weight*best[1];
