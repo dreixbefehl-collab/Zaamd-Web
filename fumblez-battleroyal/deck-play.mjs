@@ -237,7 +237,7 @@ function optionTable(g,kind){
 export const FORM_ABILITY_MS=1000;
 // Saved legacy windows have no abilityMs and retain their original 1s deadline.
 export function transformationStage(w,now){return w?.kind==='transform'?(w.transformation.abilityMs>0&&now<w.deadline-FORM_SHOWCASE_MS?'ability':'form'):null;}
-export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_BATCH_MS=4000, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_BATCH_MS=4500, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000;
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=2000, RESULT_IMPACT_MS=1500;
