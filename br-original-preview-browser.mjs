@@ -122,14 +122,14 @@ try{
   await route.fulfill({response,body:body+`\nwindow.__originalGuideFinish=(winner)=>{if(!active||!match)throw Error('guide inactive');pausedAt=null;waiting=null;setGuidePaused(false);match.battle.winner=winner;match.battle.phase='finished';match.battle.scores[winner]=3;match.window=null;render();};\n`});
  });
  await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();assert.equal(await page.locator('#practiceStart').textContent(),'3人戦を練習する');assert.equal(await page.locator('#practiceThree').count(),0);
- await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.waitForFunction(()=>document.querySelectorAll('#ring .fighter').length===3&&[...document.querySelectorAll('#ring .fighter img')].every(i=>i.complete&&i.naturalWidth>0));
+ await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.evaluate(()=>{window.originalOpeningDrops=[];document.addEventListener('animationstart',e=>{if(e.animationName==='br-entry-drop'&&e.target.matches('#ring .fighter .art'))window.originalOpeningDrops.push(e.target.closest('.fighter').dataset.player);});});await page.locator('#practiceStart').tap();await page.waitForFunction(()=>document.querySelectorAll('#ring .fighter').length===3&&[...document.querySelectorAll('#ring .fighter img')].every(i=>i.complete&&i.naturalWidth>0));
  assert.equal(await page.locator('#ring img[alt="ray"]').count(),1);assert.equal(await page.locator('#ring img[alt="jake"]').count(),1);await page.screenshot({path:out+'/06-guide.png'});
  // Use a separate, stable board with the actual production result renderer.
- await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
+ await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});await pause(1200);assert.deepEqual(await page.evaluate(()=>window.originalOpeningDrops),[]);assert.equal(await page.locator('#ring .opening-fighter').count(),0);
  const intro=['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！'];
  for(const [i,line] of intro.entries()){assert.equal((await page.locator('#practiceGuideText').textContent()).replaceAll('\n',''),line);await page.screenshot({path:out+'/fast-guide-intro-'+(i+1)+'.png'});await page.locator('#practiceContinue').click();}
  await page.locator('#practiceGuide[data-paused="false"]').waitFor({state:'attached',timeout:5000});assert.equal(await page.locator('#practiceGuide').isVisible(),false);
- await page.waitForFunction(()=>document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
+ await page.waitForFunction(()=>document.querySelector('.br-deck-batch-card'),{},{timeout:15000});const drops=await page.evaluate(()=>window.originalOpeningDrops);assert.equal(drops.length,3);assert.equal(new Set(drops).size,3);
  await page.waitForFunction(()=>!document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
  assert.equal(await page.locator('#practiceGuide[data-paused="true"]').count(),0);
  await page.screenshot({path:out+'/06-guide-ready.png'});
@@ -217,14 +217,14 @@ try{
 
  }
 
- // Actual three-card draw renderer: verify the fan holds for one second and slots are correct.
+ // Actual three-card draw renderer: verify three full seconds of face-up display, shallow overlap and correct slots.
  for(const later of [false,true]){
   await page.evaluate(later=>window.originalBatchTest(later),later);
   const fan=page.locator('.br-deck-batch-card');assert.equal(await fan.count(),3);
   assert.deepEqual(await fan.evaluateAll(els=>els.map(e=>e.dataset.drawSlot)),later?['reserve','reserve','reserve']:['sub','sub','reserve']);
   await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-batch-card img')].every(i=>i.complete&&i.naturalWidth>0));
-  const positions=await fan.evaluateAll(els=>els.map(e=>{const a=e.getAnimations().find(a=>a.animationName==='br-deck-batch');const frames=a.effect.getKeyframes();const rect=e.getBoundingClientRect();return {x:rect.left,hold:(frames[3].offset-frames[2].offset)*a.effect.getTiming().duration};}));
-  assert.ok(positions.every(x=>x.hold===1000));assert.ok(positions[0].x<positions[1].x&&positions[1].x<positions[2].x);
+  const positions=await fan.evaluateAll(els=>els.map(e=>{const a=e.getAnimations().find(a=>a.animationName==='br-deck-batch');const frames=a.effect.getKeyframes();const rect=e.getBoundingClientRect();const ring=e.parentElement.getBoundingClientRect();return {x:rect.left,right:rect.right,width:rect.width,ringLeft:ring.left,ringRight:ring.right,hold:(frames[3].offset-frames[2].offset)*a.effect.getTiming().duration};}));
+  assert.ok(positions.every(x=>Math.abs(x.hold-3000)<1&&x.x>=x.ringLeft-1&&x.right<=x.ringRight+1),JSON.stringify(positions));assert.ok(positions[0].x<positions[1].x&&positions[1].x<positions[2].x);for(let i=0;i<2;i++)assert.ok(positions[i].right-positions[i+1].x<=Math.min(positions[i].width,positions[i+1].width)*.30,JSON.stringify(positions));
   await page.screenshot({path:out+'/fast-draw-'+(later?'reserve':'first')+'.png'});
  }
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
