@@ -57,12 +57,25 @@ test('legal 12-card batch draw sends one defeated colour variant to grave, never
  assert.equal(ids.length,12);
  assert.deepEqual(validateDeck(cards,ids,['bull-master']),ids);
  const initial=createPilotDeck(cards,'arkin',ids,['bull-master'],()=>.9999,{constructionOrder:true});
- const first=drawPilotBatch(cards,initial).state;
+ const first=drawPilotBatch(cards,initial,3).state;
  const removed=removePilotName(cards,first,'sub-0').state;
- const {state,event}=drawPilotBatch(cards,removed);
+ const {state,event}=drawPilotBatch(cards,removed,3);
  assert.deepEqual(event.cards.map(c=>[c.card.pilot,c.discarded,c.slot]),[['bull-master',true,'grave'],['oath',false,'reserve'],['fan',false,'reserve']]);
  assert.deepEqual(publicPilotDeck(state).subs.map(c=>c.pilot),['ray','gil','oath','fan']);
  assert.deepEqual(state.grave.map(c=>c.pilot),['bull','bull-master']);
  assert.equal(state.drawPile.length,6);
  assert.deepEqual(state.activeSubKeys,[null,'sub-1']);
+});
+
+test('one-card draws preserve defeated names and refill vacancies only at standby',()=>{
+ const {createPilotDeck,drawPilotBatch,removePilotName,activeSubSlots,selectSubs,starterDeck,validateDeck}=api;
+ const ids=['bull','ray','bull-master','oath','gil','fan',...starterDeck(cards).filter(id=>!['bull','ray','gil','oath','fan','arkin'].includes(id))];
+ assert.deepEqual(validateDeck(cards,ids,['bull-master']),ids);
+ let s=createPilotDeck(cards,'arkin',ids,['bull-master'],()=>.9999,{constructionOrder:true});
+ for(const id of ['bull','ray']){const r=drawPilotBatch(cards,s);s=r.state;assert.deepEqual(r.event.cards.map(x=>[x.card.pilot,x.slot]),[[id,'sub']]);}
+ s=removePilotName(cards,s,'sub-0').state;
+ let r=drawPilotBatch(cards,s);s=r.state;assert.deepEqual(r.event.cards.map(x=>[x.card.pilot,x.slot]),[['bull-master','grave']]);assert.deepEqual(activeSubSlots(s).map(x=>x?.pilot??null),[null,'ray']);
+ r=drawPilotBatch(cards,s);s=r.state;assert.deepEqual(r.event.cards.map(x=>[x.card.pilot,x.slot]),[['oath','reserve']]);
+ assert.deepEqual(activeSubSlots(s).map(x=>x?.pilot??null),[null,'ray']);
+ s=selectSubs(s,null,{constructionOrder:true});assert.deepEqual(activeSubSlots(s).map(x=>x?.pilot??null),['oath','ray']);assert.equal(s.drawPile.length,8);
 });
