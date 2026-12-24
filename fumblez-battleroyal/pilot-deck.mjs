@@ -24,7 +24,17 @@ export function drawPilot(cards,state){if(!state.drawPile.length)return {state,e
 // A removed active card leaves a vacancy until the next standby, even across draws.
 export function activeSubSlots(state){return Array.isArray(state.activeSubKeys)?state.activeSubKeys.map(key=>state.subs.find(c=>c.key===key)??null):state.subs.slice(0,2);}
 export function activeSubCards(state){return activeSubSlots(state).filter(Boolean);}
-export function selectSubs(state,keys){if(keys===null){if(!Array.isArray(state.activeSubKeys))return state;const {activeSubKeys,...rest}=state;return rest;}const n=Math.min(2,state.subs.length);if(!Array.isArray(keys)||keys.length!==n||new Set(keys).size!==n)throw Error('invalid_sub_selection');const selected=keys.map(k=>{const c=state.subs.find(x=>x.key===k);if(!c)throw Error('invalid_sub_selection');return c;});const {activeSubKeys,...rest}=state;return {...rest,subs:[...selected,...state.subs.filter(c=>!keys.includes(c.key))]};}
+export function selectSubs(state,keys,{constructionOrder=false}={}){if(keys===null){if(!Array.isArray(state.activeSubKeys))return state;
+ if(constructionOrder){
+  // At standby, keep surviving active slots and fill only vacancies, using
+  // the visible construction order instead of draw or previous selection order.
+  const slots=Array.from({length:2},(_,i)=>activeSubSlots(state)[i]?.key??null);
+  const reserve=state.subs.filter(c=>!slots.includes(c.key));
+  if(reserve.every(c=>Number.isInteger(c.deckIndex)))reserve.sort((a,b)=>a.deckIndex-b.deckIndex);
+  for(let i=0;i<slots.length;i++)if(slots[i]===null&&reserve.length)slots[i]=reserve.shift().key;
+  return {...state,activeSubKeys:slots};
+ }
+ const {activeSubKeys,...rest}=state;return rest;}const n=Math.min(2,state.subs.length);if(!Array.isArray(keys)||keys.length!==n||new Set(keys).size!==n)throw Error('invalid_sub_selection');const selected=keys.map(k=>{const c=state.subs.find(x=>x.key===k);if(!c)throw Error('invalid_sub_selection');return c;});const {activeSubKeys,...rest}=state;return {...rest,subs:[...selected,...state.subs.filter(c=>!keys.includes(c.key))]};}
 export function activePilotCards(state,mainSpent=false){return [...(state.main&&!mainSpent?[state.main]:[]),...activeSubCards(state)];}
 export function attackableSubs(state){return state.subs.map(c=>({...c}));}
 export function removePilotName(cards,state,targetKey){const target=state.subs.find(c=>c.key===targetKey);if(!target)throw Error('invalid_pilot_target');const name=pilotName(cards,target.pilot);const same=c=>pilotName(cards,c.pilot)===name;const mainLost=!!state.main&&same(state.main);const removed=[...(mainLost?[state.main]:[]),...state.subs.filter(same)];const active=activeSubSlots(state);const vacancies=active.some(c=>c&&same(c))?{activeSubKeys:Array.from({length:2},(_,i)=>active[i]&&!same(active[i])?active[i].key:null)}:{};return {state:{...state,...vacancies,main:mainLost?null:state.main,subs:state.subs.filter(c=>!same(c)),grave:[...state.grave,...removed],banishedNames:[...new Set([...state.banishedNames,name])]},event:{kind:'pilot-remove',targetKey,name,removed,mainLost}};}

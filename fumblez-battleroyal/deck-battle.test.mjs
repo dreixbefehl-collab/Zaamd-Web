@@ -264,3 +264,18 @@ test('fixed standby positions retain undrawn and eliminated holes without changi
  const removed=standbySlots([c,a]);assert.equal(removed[3],null);assert.equal(removed[8],c);
  const legacy=[{key:'x',pilot:'bull'}];assert.equal(standbySlots(legacy),legacy);
 });
+
+test('fast automatic standby fills vacancies by original construction order while retaining surviving slot and manual override',async()=>{
+ const {activeSubSlots,selectSubs,removePilotName}=await import('./pilot-deck.mjs');
+ const card=(key,pilot,deckIndex)=>({key,pilot,deckIndex});
+ const old=card('old','gil',9),survivor=card('survivor','bull',10),late=card('late','ray',6),first=card('first','shield',1),second=card('second','cannon',3);
+ const deck={main:null,subs:[old,survivor,late,second,first],drawPile:[],grave:[],banishedNames:[]};
+ const removed=removePilotName(cards,deck,'old').state;assert.deepEqual(activeSubSlots(removed).map(c=>c?.key??null),[null,'survivor']);
+ assert.deepEqual(activeSubSlots(selectSubs(removed,null,{constructionOrder:true})).map(c=>c?.key??null),['first','survivor']);
+ const both=removePilotName(cards,removed,'survivor').state;assert.deepEqual(activeSubSlots(selectSubs(both,null,{constructionOrder:true})).map(c=>c?.key??null),['first','second']);
+ const empty={...both,subs:[]};assert.deepEqual(activeSubSlots(selectSubs(empty,null,{constructionOrder:true})),[null,null]);
+ assert.deepEqual(activeSubSlots(selectSubs(removed,['late','second'],{constructionOrder:true})).map(c=>c.key),['late','second']);
+ assert.deepEqual(activeSubSlots(selectSubs(removed,null)).map(c=>c.key),['survivor','late']);
+ const g=engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'士',pilot:'ray'},{id:'c',machine:'士',pilot:'jake'}],cards,()=>.42,{fastRules:true});
+ g.turn='a';g.deckTarget='b';g.attackTarget={kind:'machine'};g.players.a.deck=removed;const after=engine.chooseSubPilots(g,'a',null);assert.deepEqual(activeSubSlots(after.players.a.deck).map(c=>c.key),['first','survivor']);assert.deepEqual(activeSubSlots(g.players.a.deck).map(c=>c?.key??null),[null,'survivor']);
+});
