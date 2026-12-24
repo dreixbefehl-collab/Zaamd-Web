@@ -126,14 +126,14 @@ try{
    ring.querySelectorAll('.br-deck-batch-card').forEach(x=>x.remove());
    const img=src=>Object.assign(document.createElement('img'),{src});
    const artNode=({pilot})=>img('/battleroyal/cards/pilots/'+pilot+'.webp'),backNode=()=>img('/battleroyal/card-back.webp');
-   showDraw({ring,event:{id:'me',batch:true,cards:[{card:{key:'sub-2',pilot:'bull-master'},discarded:true,slot:'grave'},{card:{key:'sub-3',pilot:'oath'},discarded:false,slot:'reserve'},{card:{key:'sub-4',pilot:'bull'},discarded:true,slot:'grave'}]},artNode,backNode,elapsed,duration:4500});
+   showDraw({ring,event:{id:'me',batch:true,cards:[{card:{key:'sub-3',pilot:'bull-master'},discarded:true,slot:'grave'},{card:{key:'sub-4',pilot:'oath'},discarded:false,slot:'reserve'},{card:{key:'sub-5',pilot:'fan'},discarded:false,slot:'reserve'}]},artNode,backNode,elapsed,duration:4500});
    await Promise.all([...ring.querySelectorAll('img')].map(x=>x.decode()));await new Promise(requestAnimationFrame);
    return [...ring.querySelectorAll('.br-deck-batch-card')].map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,mask:c.maskPosition,opacity:Number(c.opacity),animation:c.animationName,discard:n.classList.contains('br-deck-batch-discard')};});
  },elapsed);
- const shown=await frame(2700);assert.deepEqual(shown.map(x=>x.discard),[true,false,true]);assert.match(shown[0].animation,/br-deck-batch-dissolve/);assert.equal(shown[1].animation,'br-deck-batch');
+ const shown=await frame(2700);assert.deepEqual(shown.map(x=>x.discard),[true,false,false]);assert.match(shown[0].animation,/br-deck-batch-dissolve/);assert.equal(shown[1].animation,'br-deck-batch');
  await f.screenshot({path:out+'/06-mixed-draw-dissolve.png'});
- const late=await frame(3870);for(const i of [0,2]){assert.ok(Math.abs(late[i].x-shown[i].x)<1);assert.ok(Math.abs(late[i].y-shown[i].y)<1);assert.notEqual(late[i].mask,shown[i].mask);}
- assert.ok(late[1].width<shown[1].width*.7);assert.ok(late[1].y<shown[1].y-20);
+ const late=await frame(3870);for(const i of [0]){assert.ok(Math.abs(late[i].x-shown[i].x)<1);assert.ok(Math.abs(late[i].y-shown[i].y)<1);assert.notEqual(late[i].mask,shown[i].mask);}
+ for(const i of [1,2]){assert.equal(shown[i].animation,'br-deck-batch');assert.ok(late[i].width<shown[i].width*.7);assert.ok(late[i].y<shown[i].y-20);}
  await f.screenshot({path:out+'/07-mixed-draw-arrival.png'});
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
