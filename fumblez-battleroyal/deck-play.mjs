@@ -41,7 +41,7 @@ function cpuTarget(b,id){
  return others.sort((a,c)=>{const x=score(a),y=score(c);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;})[0];
 }
 // Use visible cards and current HP/stance only; never inspect hidden choices.
-export function cpuStandby(b,id,enemy){
+export function cpuStandby(b,id,enemy,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy],subs=p?.deck.subs??[];
  if(!q||subs.length<=2)return null;
  const low=p.hp<=150,finish=q.hp<=100,defense=p.stance==='defense';
@@ -66,6 +66,17 @@ export function cpuStandby(b,id,enemy){
  if(a.pilot==='shield'&&c.pilot==='kul-master'&&finish)v+=12;
  if(a.pilot==='kul-master'&&c.pilot!=='kul-master'&&low)v-=12;
  if(a.pilot==='shield'&&c.pilot==='shield'&&finish)v+=50;
+ if(boss&&b.fastRules&&finish){
+  const pair=[a.pilot,c.pilot],shields=pair.filter(x=>x==='shield').length,cannons=pair.filter(x=>x==='cannon').length;
+  const main=!p.spUsed?p.deck.main?.pilot:null;
+  // HP 50: cover both sides' sixes. HP 100: a single trigger from two
+  // identical cards can deal 100. If the main already supplies one trigger,
+  // count it as well. Do not pull unseen cards from the deck.
+  const totalShield=shields+Number(main==='shield'),totalCannon=cannons+Number(main==='cannon');
+  const burn=shields+cannons;
+  if(q.hp<=50)v+=(shields&&cannons?3000:burn?1500+burn*100:0);
+  else v+=(totalShield>=2&&shields?4000:totalCannon>=2&&cannons?3500:shields&&cannons?3000:burn?1500:0);
+ }
  if(a.key===current[0]&&c.key===current[1])v+=0.5;
  if(v>bestScore){bestScore=v;best=[a.key,c.key];}
  }
@@ -134,9 +145,23 @@ export function ordinaryReroll(b,id,rng=Math.random){
 export function bossTarget(b,id){
  const normal=Math.max(...stanceAttackPreview(b,id,'attack')),p=b.players[id];
  const burst=p.spUsed||!p.deck.main?normal:Math.max(...stanceAttackPreview(b,id,'sp'));
+ const burns=[...(!p.spUsed&&p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>['shield','cannon'].includes(c.pilot)).length;
  const value=enemy=>{const q=b.players[enemy],effective=q.hp+stats(b,enemy).df;
-  return (effective<=normal?250:effective<=burst?150:0)+(650-q.hp)*.45+(b.scores[enemy]??0)*25-stats(b,enemy).df*.15;};
+  const speed=stats(b,id).sp-stats(b,enemy).sp;
+  const finishing=effective<=normal?250:effective<=burst?150:0;
+  const tactical=b.fastRules?((q.hp<=100&&burns*50>=q.hp)?150:0)+(speed>0?100+Math.min(30,speed*5):speed<0?-30:0):0;
+  return finishing+tactical+(650-q.hp)*.45+(b.scores[enemy]??0)*25-stats(b,enemy).df*.15;};
  return b.ring.filter(x=>x!==id).sort((a,c)=>value(c)-value(a))[0];
+}
+// Manual dice selection is allowed for the featured boss, just as for the player.
+// Preserve the configured automatic bag when the boss intervenes.
+export function bossFinishingDice(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy];
+ if(!b.fastRules||!p||!q||q.hp>100||!pilotIds(b,id).includes('shield'))return null;
+ // Common fumble damage can kill a critically wounded boss before its shield
+ // fires. With Oath active the normal three-dice finishing plan is safe from it.
+ if(p.hp<=100&&!pilotIds(b,id).includes('oath'))return p.hp<=50?1:2;
+ return 3;
 }
 export function bossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];if(!p||!q||p.stanceDeclared)return automatic;
@@ -280,7 +305,7 @@ function openWindow(g,kind,now,rng){
   const boss=g.bossIds?.includes(id)===true;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
-   if(field==='dice'||field==='form'){const r=selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
+   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,manual=field==='dice'&&boss?bossFinishingDice(b,id,enemy):null;const r=manual===null?selectAuto(p,field==='form',rng):selectRoll(p.counts,p.bag,manual,rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
    else if(field==='reroll'){
     if(boss)fixed[id][field]=bossReroll(b,id);
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
@@ -289,7 +314,7 @@ function openWindow(g,kind,now,rng){
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
-   else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn);
+   else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
    else fixed[id][field]=false;
   }
  }

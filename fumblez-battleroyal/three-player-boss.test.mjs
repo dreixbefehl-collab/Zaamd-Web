@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const player={id:'me',machine:'騎',pilot:'bull'};
 function board(){return createMatch(stagedCpuEntries(player,cards,7,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true}).battle;}
@@ -23,4 +23,32 @@ test('only the featured boss may choose SP at a real new-rules stance window',()
   assert.ok(advanceMatch(g,1,rng));assert.equal(g.window.kind,'stance-turn');
   assert.equal(g.window.fixed[id].stance,id==='cpu1'?'sp':'attack',difficulty);
  }
+});
+
+test('all five featured bosses prioritize wounded and slower opponents, burn finishing pairs and manual dice',()=>{
+ const rng=()=>.42;
+ for(let stage=7;stage<=11;stage++){
+  const g=createMatch(stagedCpuEntries(player,cards,stage,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,cpuDifficulty:'NORMAL'}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me,r=b.players.cpu2;
+  assert.deepEqual(g.bossIds,[id]);
+  for(const x of [p,q,r]){x.hp=500;x.spUsed=false;x.df=0;x.attack=[250,300,350];x.stanceDeclared=false;}
+  p.sp=5;q.sp=3;r.sp=8;q.hp=300;r.hp=300;assert.equal(bossTarget(b,id),'me',stage);
+  q.hp=50;r.hp=500;q.sp=8;r.sp=3;assert.equal(bossTarget(b,id),'me',stage);
+  p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'},{key:'c',pilot:'cannon'},{key:'d',pilot:'gil'},{key:'e',pilot:'cannon'}];p.deck.main={key:'main',pilot:'bull'};p.bag=[1,2,3];
+  const pilots=keys=>keys===null?p.deck.subs.slice(0,2).map(c=>c.pilot):keys.map(k=>p.deck.subs.find(c=>c.key===k).pilot);
+  assert.deepEqual(pilots(cpuStandby(b,id,'me',{boss:true})).sort(),['cannon','shield'],stage);
+  q.hp=100;assert.deepEqual(pilots(cpuStandby(b,id,'me',{boss:true})),['shield','shield'],stage);
+  assert.equal(bossFinishingDice(b,id,'me'),3);p.hp=50;assert.equal(bossFinishingDice(b,id,'me'),1);p.hp=100;assert.equal(bossFinishingDice(b,id,'me'),2);p.hp=500;
+  q.hp=150;assert.equal(bossFinishingDice(b,id,'me'),null);q.hp=100;
+  // Actual standby and duel windows use the same boss decision and do not
+  // consume the automatic dice allocation bag when manually choosing three.
+  b.turn=id;b.deckTarget='me';b.attackTarget={kind:'machine'};b.turnDrawn=true;g.target='me';p.machine='士';q.machine='士';q.deck.subs=[];p.stanceDeclared=true;q.stanceDeclared=true;
+  g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
+  assert.equal(advanceMatch(g,1,rng),true);assert.equal(g.window.kind,'standby-turn');assert.deepEqual(pilots(g.window.fixed[id].subs),['shield','shield']);
+  assert.equal(advanceMatch(g,g.window.deadline,rng),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.fixed[id].dice,3);assert.deepEqual(g.window.updates[id].bag,[1,2,3]);
+ }
+});
+test('ordinary CPU standby and dice are unchanged; boss falls back to available cards',()=>{
+ const b=board();b.fastRules=true;const p=b.players.cpu1,q=b.players.me;p.deck.main={key:'main',pilot:'bull'};p.deck.subs=[{key:'a',pilot:'gil'},{key:'b',pilot:'cannon'},{key:'c',pilot:'cannon'},{key:'d',pilot:'oath'}];q.hp=100;
+ assert.deepEqual(cpuStandby(b,'cpu1','me',{boss:true}),['b','c']);assert.notDeepEqual(cpuStandby(b,'cpu1','me'),['b','c']);
+ p.deck.subs=[{key:'a',pilot:'gil'},{key:'b',pilot:'oath'},{key:'c',pilot:'bull'}];assert.deepEqual(cpuStandby(b,'cpu1','me',{boss:true}),cpuStandby(b,'cpu1','me'));assert.equal(bossFinishingDice(b,'cpu1','me'),null);
 });
