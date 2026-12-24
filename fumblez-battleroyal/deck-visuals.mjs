@@ -54,7 +54,7 @@ function showBatchDraw({ring,event,artNode,backNode,elapsed,duration}){
  for(const [i,item] of event.cards.entries()){
   const card=faceCard(item.card,artNode,backNode),dest=item.slot==='sub'?targetCard(ring,event.id,item.card.key):stack;
   const end=item.discarded?c:center(dest,ring);if(item.slot==='sub'&&dest?.dataset.cardKey===item.card.key)dest.style.visibility='hidden';
-  card.classList.add('br-deck-batch-card');card.dataset.drawSlot=item.slot;card.dataset.drawIndex=String(i);card.style.zIndex=String(44-i);card.style.setProperty('--fan-x',((i-1)*55)+'%');card.style.setProperty('--fan-angle',((i-1)*17)+'deg');
+  card.classList.add('br-deck-batch-card');card.dataset.drawSlot=item.slot;card.dataset.drawIndex=String(i);card.style.zIndex=String(44-i);card.style.setProperty('--fan-x',((i-1)*93)+'%');card.style.setProperty('--fan-angle',((i-1)*9)+'deg');
   pos(card,c.x,c.y);delta(card,'from',start,c);delta(card,'to',end,c);time(card,duration,elapsed);ring.append(card);
  }
 }
