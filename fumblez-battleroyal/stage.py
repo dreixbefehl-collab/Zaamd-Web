@@ -15,7 +15,7 @@ CLIENT = ('preview.html','preview.css','preview.mjs','cards.json','play.mjs',
           'session.mjs','pilot-basics.mjs','battle-view.mjs','remote-client.mjs','online.html','online.mjs','card-picker.mjs','bgm.mjs','se.mjs','practice.html','practice.mjs',
           'deck-editor.mjs','deck-editor.css','pilot-deck.mjs','deck-battle.mjs','deck-play.mjs',
           'deck-battle-view.mjs','deck-view-parts.mjs','deck-view-parts.css','deck-visuals.mjs',
-          'deck-practice.html','deck-practice.mjs','deck-guide.mjs','three-player-stages.mjs','inma-dialogue.mjs','deck-rules.html','pilot-marks.mjs')
+          'deck-practice.html','deck-practice.mjs','public-guide-client.mjs','deck-guide.mjs','three-player-stages.mjs','inma-dialogue.mjs','deck-rules.html','pilot-marks.mjs')
 def stage(destination):
     dest = Path(destination).resolve()
     if dest == SOURCE or SOURCE in dest.parents:
