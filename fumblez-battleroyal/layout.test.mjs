@@ -12,7 +12,7 @@ test('1VS1 is left versus right in both turn directions',()=>{const ring=['left'
 test('four seats keep the diamond clockwise order',()=>{assert.deepEqual(seatPositions(4),[[1,2],[2,3],[4,2],[2,1]]);});
 
 test('all nine machines and all knight forms use the requested three attacks',()=>{
- const table=[['騎',1,'lunge','beam-blue-thin','beam-blue-heavy'],['騎',2,'slash','beam-blue-thin','lunge'],['騎',3,'lunge','scatter','beam-blue-thin'],['官',1,'lunge','beam-white-thin','ram'],['博',1,'lunge','beam-green-thin','beam-green-heavy'],['将',1,'lunge','slash','scatter'],['王',1,'lunge','ram','scatter'],['士',1,'lunge','ram','bullet'],['帝',1,'slash','scatter','beam-red-heavy'],['衛',1,'lunge','bullet','beam-black-heavy'],['軍',1,'lunge','slash','bullet']];
+ const table=[['騎',1,'lunge','beam-blue-thin','beam-blue-heavy'],['騎',2,'knight-cross','beam-blue-thin','lunge'],['騎',3,'lunge','knight-gatling','beam-blue-thin'],['官',1,'lunge','missile-arc','ram'],['博',1,'lunge','missile-flank','beam-green-heavy'],['将',1,'lunge','missile-spread','scatter'],['王',1,'lunge','ram','king-double'],['士',1,'lunge','missile-paired','bullet'],['帝',1,'slash','missile-heavy','beam-red-heavy'],['衛',1,'lunge','missile-vertical','beam-black-heavy'],['軍',1,'lunge','slash','bullet']];
  for(const [machine,form,...expected] of table)assert.deepEqual([1,2,3].map(count=>attackStyle(machine,form,count)),expected);
  const events=[{kind:'normal-roll',turn:'a',target:'b',turnFaces:[1],targetFaces:[2,3,4]},{kind:'attack-result',id:'b',defender:'a'}];
  assert.deepEqual(attackVisual(events,{players:{a:{machine:'将'},b:{machine:'騎',form:1}}}),{style:'beam-blue-heavy',source:'b',target:'a',count:3,heavy:true});
