@@ -55,7 +55,7 @@ try{
  assert.equal((await fetch(base+'/battleroyal-preview/online.html',{headers:{Cookie:a}})).status,404);
  assert.equal((await req('', 'cpu',{mode:'read'})).status,401);assert.equal((await req(b,'cpu',{mode:'read'})).status,403);
  assert.equal((await req(a,'shop',{mode:'exchange',card:'inma'})).status,403);assert.equal((await req(a,'pvp',{mode:'join'})).status,403);
- for(const [cookie,allowed] of [[a,true],[b,false],['',false]]){const res=await fetch(base+'/rear-home',{headers:{Cookie:cookie}});assert.equal(res.status,200);const html=await res.text();assert.equal(html.includes('id="originalRoyalPreviewEntrance"'),allowed);if(allowed)assert.match(html,/<strong>Fumblez BattleRoyal<\/strong>/);assert.doesNotMatch(html,/id="(?:fourPreviewEntrance|royalPreviewEntrance)"/);}
+ for(const [cookie,allowed] of [[a,true],[b,false],['',false]]){const res=await fetch(base+'/rear-home',{headers:{Cookie:cookie}});assert.equal(res.status,200);const html=await res.text();assert.equal(html.includes('id="originalRoyalPreviewEntrance"'),allowed);if(allowed){assert.match(html,/<strong>Fumblez BattleRoyal<\/strong>/);assert.match(html,/<span>3人対戦・介入型バトル<\/span>/);assert.match(html,/<p class="br-entry-copy">デッキを組んで自動バトル。操作で勝機をつかもう！<\/p>/);}assert.doesNotMatch(html,/id="(?:fourPreviewEntrance|royalPreviewEntrance)"/);}
  const before=(await good(req(a,'shop',{mode:'read'}))).body.chips;
  const starter=(await good(req(a,'shop',{mode:'deck-read'}))).body.deck;
  const start=(await good(req(a,'cpu',{mode:'start',draft:{machine:'騎',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:starter}}))).body;
