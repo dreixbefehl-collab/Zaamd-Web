@@ -10,7 +10,7 @@ test('every public static HTML page has the same guard, without changing other b
  const files=['index.html','news.html','sound.html','novel.html','mission.html',...Array.from({length:7},(_,i)=>'mission0'+(i+2)+'.html'),'mission08win.html'];
  try{for(const file of files)copyFileSync(file,join(root,file));writeFileSync(join(root,'google288830f57ae40557.html'),'verification');
  assert.deepEqual(guardStaticPages(root).sort(),files.sort());
- for(const file of files){const raw=readFileSync(file,'utf8'),guarded=readFileSync(join(root,file),'utf8');assert.ok(guarded.includes(refreshGuardStyle),file);assert.equal(guarded.replace(refreshGuardStyle+refreshGuardFrameScript,''),raw,file);}
+ for(const file of files){const raw=readFileSync(file,'utf8'),guarded=readFileSync(join(root,file),'utf8');assert.ok(guarded.includes(refreshGuardStyle),file);assert.equal(raw.includes(refreshGuardStyle)?guarded:guarded.replace(refreshGuardStyle+refreshGuardFrameScript,''),raw,file);}
  guardStaticPages(root);
  for(const file of files)assert.equal(readFileSync(join(root,file),'utf8').split(refreshGuardStyle).length,2,file);
  assert.equal(readFileSync(join(root,'google288830f57ae40557.html'),'utf8'),'verification');
