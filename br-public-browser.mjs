@@ -1,6 +1,6 @@
 // Public release route integration. All accounts, fixtures and balances live in disposable local storage.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {mkdtemp,rm,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 const dir=await mkdtemp(join(tmpdir(),'br-public-')),out='/tmp/br-public-mobile';
 await mkdir(out,{recursive:true});
+const iconRoot=join(dir,'profile-assets');execFileSync('unzip',['-q','Zaamd_Profile_Icons.zip','assets/profile-icons/*.webp','-d',iconRoot]);
 const cfg='wrangler-br-public-local.json',harness='br-public-local-harness.mjs';
 const config=JSON.parse(await readFile('wrangler-live.jsonc','utf8'));
 assert.equal(config.vars.BATTLEROYAL_THREE_PLAYER_ENABLED,'1');
@@ -53,7 +54,7 @@ async function pageFor(cookie){
  const origin='http://127.0.0.1:'+server.address().port;
  const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  // No external requests; actual local BGM files and public assets are used.
- await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..')||!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(file)});}catch{return route.abort();}});
+ await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(file)});}catch{return route.abort();}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack??e.message));return {page,origin,context,errors};
 }
 try{
@@ -78,12 +79,16 @@ try{
  await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));await p.screenshot({path:out+'/02-public-pvp.png'});
  const current=(await good(post('/arena-api',{action:'current'},d))).body;assert.equal(current.kind,'BATTLEROYAL');assert.equal(current.id,joined.broadcastId);
  const prediction=await req(d,'prediction',{mode:'read',id:joined.broadcastId});assert.equal(prediction.open,true);assert.equal(prediction.predictionBoard.length,3);
- const seat=prediction.predictionBoard[0].seat;
- const stake=await req(d,'prediction',{mode:'stake',id:joined.broadcastId,seat,amount:1});assert.equal(stake.receipt.stake.amount,1);
  const W=await pageFor(d),w=W.page;await w.goto(W.origin+'/battleroyal/online.html?broadcast='+encodeURIComponent(joined.broadcastId));
- // Existing prediction may open a receipt before showing the live board.
- await w.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA'));
- if(await w.locator('#closeSpectatorReceipt').isVisible())await w.locator('#closeSpectatorReceipt').tap();
+ const form=w.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
+ const seats=form.locator('.br-prediction-seat');assert.equal(await seats.count(),3);
+ await w.waitForFunction(()=>[...document.querySelectorAll('.br-prediction-seat img')].every(x=>x.complete&&x.naturalWidth>0));
+ await w.screenshot({path:out+'/02b-public-prediction.png'});
+ const seat=await seats.first().getAttribute('data-seat');await seats.first().tap();await form.locator('input').fill('1');
+ const stakeResponse=w.waitForResponse(r=>r.url()===W.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input.mode==='stake');
+ await form.locator('button[type=submit]').tap();const stake=await stakeResponse;assert.equal(stake.status(),200);const receipt=(await stake.json()).receipt;assert.equal(receipt.stake.amount,1);assert.equal(receipt.stake.seat,seat);
+ await w.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済'));
+ await w.locator('#closeSpectatorReceipt').tap();
  await w.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
  assert.equal(await w.locator('#ring .fighter').count(),3);assert.equal(await w.locator('#ring .fighter.me').count(),0);
  // The prediction's accepted-stake notice shares the server-owned NICE cooldown.
