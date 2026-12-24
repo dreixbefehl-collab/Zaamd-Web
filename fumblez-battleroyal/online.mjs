@@ -313,7 +313,9 @@ setInterval(()=>{
   if(w&&spectator.now()>=w.deadline+100&&clock()-lastWatchPoll>=500)void perform(()=>watchRequest('read'));
   return;
  }
- if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
+ // Check ONLINE before a CPU deadline: matchmaking freezes the saved CPU window.
  if(!menu&&activeMode==='cpu'&&wantsMatching&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.kind==='idle'&&cpuState?.draft)return pvp.join(cpuState.draft);return r;});return;}
+ if(!menu&&activeMode==='cpu'&&wantsMatching&&cpuState?.suspended)return;
+ if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
  if(menu&&pvpState?.kind==='match'&&pvpState.match?.window&&pvp.now()>=pvpState.match.window.deadline+30)void perform(()=>pvp.read('pvp'));
 },100);
