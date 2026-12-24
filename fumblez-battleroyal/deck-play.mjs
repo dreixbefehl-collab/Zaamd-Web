@@ -149,16 +149,16 @@ export function bossBurnReroll(b,id,cards){
   return {kill:+kill,loss:+loss,value:6*Number(win)-6*Number(lose)+3*Number(kill)-2*Number(loss)+(next.players[id].hp-b.players[id].hp)*.0002-(next.players[other].hp-hp)*.0002};
  };
  const keep=outcome('keep',null);if(keep.kill&&!keep.loss)return 'keep';
- let best='keep',value=keep.value;
+ let best='keep',value=keep.value,hasLethalChance=!!keep.kill;
  for(const side of [id,other]){
   let expected=0,kill=0;
   for(const row of bossFaceSets[pending.faces[side].length-1]){
    const result=outcome(side,row.faces);expected+=row.weight*result.value;kill+=row.weight*result.kill;
   }
   // A real lethal chance is required; do not gamble solely for a burn animation.
-  if(kill>0&&expected>value+1e-9){best=side;value=expected;}
+  if(kill>0){hasLethalChance=true;if(expected>value+1e-9){best=side;value=expected;}}
  }
- return best!=='keep'?best:keep.kill?'keep':bossReroll(b,id);
+ return hasLethalChance?best:bossReroll(b,id);
 }
 // Ordinary CPUs spend exactly five of every ten beneficial opportunities.
 // The shuffled quota lives in the player's match state, not in render state.
