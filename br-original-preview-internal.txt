@@ -27,7 +27,7 @@
           if(!['cpu','inma-test'].includes(input.action))return {status:403,body:{error:'preview_cpu_only'}};
           const r=await originalOwnerCpuPreviewRequest(tx,actor,input.input,now,{inmaTest:input.action==='inma-test',cards:brOriginalCards,allowedPilots:originalAllowedPilots(actor,brOriginalCards),playerKey:PLAYER_KEY,newId:()=>crypto.randomUUID()});
           if(r.status!==200)return r;
-          const profiles=Object.fromEntries((r.body.match?.ring??[]).map((id,i)=>[id,{name:id===actor.id?actor.name:'CPU '+(i+1),icon:'guest',comment:''}]));
+          const profiles=Object.fromEntries((r.body.match?.ring??[]).map((id,i)=>[id,{name:id===actor.id?actor.name:'CPU '+(i+1),icon:id===actor.id?originalProfileFields(actor).icon:'guest',comment:''}]));
           return {status:200,body:{...r.body,self:actor.id,serverNow:now,preview:true,profiles}};
         });
         return json(result.body,result.status);
