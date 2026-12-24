@@ -21,3 +21,16 @@ test('dedicated INMA trial starts stage 7 repeatedly, never advances or affects 
  await req({mode:'end'},2000);assert.equal(data.has(testKey),false);
  assert.deepEqual(data.get(key),normal);assert.deepEqual(data.get('players'),[{id,chips:123}]);assert.deepEqual(data.get(cpuRunKey(id)),{sentinel:1});assert.deepEqual(data.get('br:owner-preview:v1:cpu:'+id),{sentinel:2});
 });
+
+test('saved owner match gains deck positions on read without losing progress or draw order',async()=>{
+ const data=new Map([['rear-line-preview-owner-v1',{id}],['players',[{id,chips:123}]]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ const opts={cards,allowedPilots:cards.pilots.map(p=>p.id),playerKey:'players',newId:()=> 'saved',random:()=>.42};
+ const req=(input,now)=>originalOwnerCpuPreviewRequest(tx,{id},input,now,opts);
+ assert.equal((await req({mode:'start',draft},0)).status,200);await req({mode:'pause'},1);
+ const saved=data.get(key),deck=saved.match.state.battle.players[id].deck;for(const c of deck.drawPile)delete c.deckIndex;
+ const before=JSON.stringify(saved);data.set(key,saved);const result=await req({mode:'read'},200);
+ assert.equal(result.body.paused,true);assert.equal(result.body.matchId,'saved');const restored=data.get(key);
+ assert.equal(JSON.stringify(restored,(k,v)=>k==='deckIndex'?undefined:v),before);
+ assert.equal(restored.match.state.battle.players[id].deck.drawPile.every(c=>draft.deck[c.deckIndex]===c.pilot),true);
+});

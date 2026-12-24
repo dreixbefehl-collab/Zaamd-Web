@@ -235,3 +235,23 @@ test('fast rules preserve all earned scores, including double fumbles, and SP sp
  s.turn='b';s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'a');s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'b','attack');s=engine.declareStance(s,'a','attack');s.players.a.hp=1;s=engine.beginStanceDuel(s,'a',[2,3],[2],cards);assert.equal(s.players.a.spUsed,true);assert.equal(engine.stats(s,'a').sp,0);assert.equal(s.scores.a,1);assert.equal(s.scores.b,2);assert.equal(s.winner,null);assert.ok(s.players.a.hp>0);assert.throws(()=>engine.declareStance(s,'a','sp'));
  let t=prep(make());for(const id of ['a','b']){t.players[id].deck.subs=[];t.players[id].deck.main=null;}t.scores.a=1;t.scores.b=2;t.players.a.hp=1;t.players.b.hp=1;t=engine.beginStanceDuel(t,'b',[6,6],[6,6],cards);assert.deepEqual(t.scores,{a:1,b:2,c:0});assert.equal(t.winner,null);
 });
+
+test('fast standby follows construction positions, never shuffle or selected slot order',async()=>{
+ const {choiceModel}=await import('./deck-view-parts.mjs');
+ const {drawPilot,selectSubs,activeSubCards,removePilotName,restoreConstructionOrder,publicPilotDeck}=await import('./pilot-deck.mjs');
+ const start=cards.pilots.filter(p=>p.chipPrice===0).map(p=>p.id),ids=['gil','bull','gil',...start.filter(x=>!['gil','bull','ray'].includes(x)),'ray'].slice(0,12);
+ assert.equal(ids.length,12);
+ const entries=[{id:'a',machine:'騎',pilot:'bull',deck:ids},{id:'b',machine:'士',pilot:'ray'}];
+ const legacy=engine.newBattle(entries,cards,()=>.42),fast=engine.newBattle(entries,cards,()=>.42,{fastRules:true});
+ let d=fast.players.a.deck;assert.deepEqual(d.drawPile.map(c=>[c.key,c.pilot]),legacy.players.a.deck.drawPile.map(c=>[c.key,c.pilot]));assert.notDeepEqual(d.drawPile.map(c=>c.deckIndex),ids.map((_,i)=>i));
+ for(const c of d.drawPile)assert.equal(c.pilot,ids[c.deckIndex]);
+ for(let i=0;i<6;i++)d=drawPilot(cards,d).state;
+ const model=(deck,kind='standby-turn')=>choiceModel({players:{a:{deck:publicPilotDeck(deck)}},window:{id:1,kind,options:{subs:deck.subs.map(c=>c.key)}}},'a').items;
+ const sorted=deck=>[...deck.subs].sort((a,b)=>a.deckIndex-b.deckIndex).map(c=>c.key);
+ assert.deepEqual(model(d).map(c=>c.key),sorted(d));const selection=sorted(d).slice(-2).reverse();d=selectSubs(d,selection);assert.deepEqual(activeSubCards(d).map(c=>c.key),selection);assert.deepEqual(model(d,'standby-target').map(c=>c.key),sorted(d));
+ while(d.drawPile.length)d=drawPilot(cards,d).state;
+ assert.deepEqual(model(d).map(c=>c.pilot),ids);
+ d=removePilotName(cards,d,d.subs.find(c=>c.pilot==='gil').key).state;assert.deepEqual(model(d).map(c=>c.pilot),ids.filter(x=>x!=='gil'));
+ let old=legacy.players.a.deck;for(let i=0;i<6;i++)old=drawPilot(cards,old).state;old=selectSubs(old,old.subs.slice(-2).map(c=>c.key));const before=JSON.stringify(old);assert.equal(restoreConstructionOrder(old,ids),true);assert.equal(restoreConstructionOrder(old,ids),false);assert.equal(JSON.stringify(old,(k,v)=>k==='deckIndex'?undefined:v),before);
+ while(old.drawPile.length)old=drawPilot(cards,old).state;assert.deepEqual(model(old).map(c=>c.pilot),ids);
+});

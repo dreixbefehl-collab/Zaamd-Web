@@ -3,7 +3,7 @@
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
 import {stagedCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
-import {validateDeck,starterDeck} from './pilot-deck.mjs';
+import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
@@ -41,6 +41,9 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(mode==='ranking'&&isolatedPreview)return failure(404,'not_found');
  if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
  const key=isolatedPreview?originalPreviewRunKey(id):cpuRunKey(id),r=await tx.get(key)??{run:isolatedPreview?newPreviewRun():createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
+ if(isolatedPreview&&r.match?.state?.battle?.fastRules&&r.match.state.battle.players[id]?.deck){
+  if(restoreConstructionOrder(r.match.state.battle.players[id].deck,r.draft?.deck))await tx.put(key,r);
+ }
  if(!isolatedPreview&&await tx.get(cpuMemberKey(id))){
   if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');

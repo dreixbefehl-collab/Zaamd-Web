@@ -13,7 +13,10 @@ export function choiceModel(snapshot,playerId){
  }
  if(['standby-turn','standby-target'].includes(w.kind)&&w.options?.subs&&!Object.hasOwn(w.submitted??{},'subs')){
   const player=snapshot.players[playerId];if(!player)return null;
-  return {kind:'subs',id:w.id,actor:playerId,items:player.deck.subs.filter(c=>w.options.subs.includes(c.key)).map(c=>({...c,kind:'pilot',count:inmaCounter(player,c)}))};
+  const available=player.deck.subs.filter(c=>w.options.subs.includes(c.key));
+  // Only reorder the presentation; internal slots retain their selected activation order.
+  if(available.every(c=>Number.isInteger(c.deckIndex)))available.sort((a,b)=>a.deckIndex-b.deckIndex);
+  return {kind:'subs',id:w.id,actor:playerId,items:available.map(c=>({...c,kind:'pilot',count:inmaCounter(player,c)}))};
  }
  return null;
 }

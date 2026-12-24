@@ -15,7 +15,7 @@ export function newBattle(entries,cards,random,{fastRules=false}={}){
   const m=cards.machines.find(m=>m.name===e.machine),pilot=cards.pilots.find(p=>p.id===e.pilot);
   if(!m||!pilot)throw Error('invalid_card');
   const counts=e.counts??[3,3,3],formCounts=e.formCounts??[3,3,3],defenseCount=e.defenseCount??5;if(!Number.isInteger(defenseCount)||defenseCount<0||defenseCount>10)throw Error('invalid_defense_count');makeBag(counts,()=>0);makeBag(formCounts,()=>0);
-  const deck=createPilotDeck(cards,pilot.id,e.deck??starterDeck(cards),e.unlocked??[],random);
+  const deck=createPilotDeck(cards,pilot.id,e.deck??starterDeck(cards),e.unlocked??[],random,{constructionOrder:fastRules});
   return {id:e.id,deck,pilotCounters:{},initialHp:Math.min(HP_CAP,m.hp),maxHp:HP_CAP,hp:Math.min(HP_CAP,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,spRecovery:0,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);

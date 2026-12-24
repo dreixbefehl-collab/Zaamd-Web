@@ -8,7 +8,18 @@ export function validateDeck(cards,ids,unlocked=[],complete=true){if(!Array.isAr
 export function addDeckCard(cards,ids,id,unlocked=[]){return validateDeck(cards,[...ids,id],unlocked,false);}
 export function removeDeckCard(ids,index){if(!Number.isInteger(index)||index<0||index>=ids.length)throw Error('invalid_deck_index');return ids.filter((_,i)=>i!==index);}
 export function shuffleDeck(ids,random){if(typeof random!=='function')throw Error('random_required');const a=[...ids];for(let i=a.length-1;i>0;i--){const x=random();if(!Number.isFinite(x)||x<0||x>=1)throw Error('invalid_random');const j=Math.floor(x*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-export function createPilotDeck(cards,main,ids,unlocked,random){if(!allowedCard(cards,main,unlocked))throw Error('pilot_locked');const shuffled=shuffleDeck(validateDeck(cards,ids,unlocked),random);return {main:{key:'main',pilot:main},drawPile:shuffled.map((pilot,i)=>({key:'sub-'+i,pilot})),subs:[],grave:[],banishedNames:[]};}
+export function createPilotDeck(cards,main,ids,unlocked,random,{constructionOrder=false}={}){if(!allowedCard(cards,main,unlocked))throw Error('pilot_locked');const validated=validateDeck(cards,ids,unlocked);const drawPile=constructionOrder?shuffleDeck(validated.map((_,i)=>i),random).map((deckIndex,i)=>({key:'sub-'+i,pilot:validated[deckIndex],deckIndex})):shuffleDeck(validated,random).map((pilot,i)=>({key:'sub-'+i,pilot}));return {main:{key:'main',pilot:main},drawPile,subs:[],grave:[],banishedNames:[]};}
+// Old saved decks lack individual construction positions. Recover them from the original match draft without touching draw order or active slots.
+export function restoreConstructionOrder(deck,ids){
+ if(!Array.isArray(ids)||ids.length!==DECK_SIZE)return false;
+ const all=[...deck.drawPile,...deck.subs,...deck.grave.filter(c=>c.key!=='main')];
+ if(all.length!==DECK_SIZE||all.every(c=>Number.isInteger(c.deckIndex)))return false;
+ const positions=new Map();for(const [i,pilot] of ids.entries()){if(!positions.has(pilot))positions.set(pilot,[]);positions.get(pilot).push(i);}
+ const ranked=[...all].sort((a,b)=>Number(a.key.slice(4))-Number(b.key.slice(4))).map(c=>[c,positions.get(c.pilot)?.shift()]);
+ if(ranked.some(([,i])=>!Number.isInteger(i)))return false;
+ for(const [c,i] of ranked)c.deckIndex=i;
+ return true;
+}
 export function drawPilot(cards,state){if(!state.drawPile.length)return {state,event:null};const [card,...drawPile]=state.drawPile;const discarded=state.banishedNames.includes(pilotName(cards,card.pilot));return {state:{...state,drawPile,subs:discarded?state.subs:[...state.subs,card],grave:discarded?[...state.grave,card]:state.grave},event:{kind:'pilot-draw',card,discarded,remaining:drawPile.length}};}
 // A removed active card leaves a vacancy until the next standby, even across draws.
 export function activeSubSlots(state){return Array.isArray(state.activeSubKeys)?state.activeSubKeys.map(key=>state.subs.find(c=>c.key===key)??null):state.subs.slice(0,2);}
