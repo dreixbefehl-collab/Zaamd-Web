@@ -204,7 +204,7 @@ function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards,carriedCritical={}){
  const event=s.events.find(e=>e.kind==='normal-roll');if(event)event.winner=win==='a'?a:win==='b'?b:null;
  // Equal dice counts and sums are a tie followed by a reroll.
  // Resolve normal pilot/self effects first; a KO ends the duel as usual.
- if(stanceRules&&win===null&&af.length===bf.length){s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
+ if(stanceRules&&win===null&&af.length===bf.length){delete s.speedRerollUsed;s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
  if(win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j];
  if(stanceRules&&win==='a'&&s.attackTarget?.kind==='pilot'){
