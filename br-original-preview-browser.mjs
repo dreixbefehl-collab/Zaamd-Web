@@ -184,6 +184,11 @@ try{
   const names={'騎':'knight','王':'king','将':'general','士':'soldier'},artNode=(p,t)=>{const img=document.createElement('img');const key=t==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';img.src='./cards/'+index.paths[key];return img;};
   document.querySelector('#setup').hidden=true;document.querySelector('#game').hidden=false;document.body.classList.add('in-battle');
   let clock=1000;const view=createDeckBattleView({playerId:'me',clock:()=>clock,artNode,assetVersion:()=>28});
+  window.originalBatchTest=(later=false)=>{
+   view.reset();const g=createMatch([{id:'me',machine:'将',pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42,{fastRules:true});
+   const p=publicMatch(g,'me');if(later)for(const item of p.window.showcase.cards)item.slot='reserve';
+   view.render(p,{size:3,wins:0,threePlayerOnly:true});for(const anim of document.getAnimations())anim.pause();
+  };
   window.originalFxTest=(machine,form,count,elapsed,stance='attack')=>{
    view.reset();const g=createMatch([{id:'me',machine,pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
    g.battle.players.me.form=form;g.battle.players.me.stance=stance;const p=publicMatch(g,'me');p.turn='me';p.players.me.form=form;
@@ -204,6 +209,20 @@ try{
 
  }
 
+ // Actual three-card draw renderer: verify the fan holds for one second and slots are correct.
+ for(const later of [false,true]){
+  await page.evaluate(later=>window.originalBatchTest(later),later);
+  const fan=page.locator('.br-deck-batch-card');assert.equal(await fan.count(),3);
+  assert.deepEqual(await fan.evaluateAll(els=>els.map(e=>e.dataset.drawSlot)),later?['reserve','reserve','reserve']:['sub','sub','reserve']);
+  await page.waitForFunction(()=>[...document.querySelectorAll('.br-deck-batch-card img')].every(i=>i.complete&&i.naturalWidth>0));
+  const positions=await fan.evaluateAll(els=>els.map(e=>{const a=e.getAnimations().find(a=>a.animationName==='br-deck-batch');const frames=a.effect.getKeyframes();const rect=e.getBoundingClientRect();return {x:rect.left,hold:(frames[3].offset-frames[2].offset)*a.effect.getTiming().duration};}));
+  assert.ok(positions.every(x=>x.hold===1000));assert.ok(positions[0].x<positions[1].x&&positions[1].x<positions[2].x);
+  await page.screenshot({path:out+'/fast-draw-'+(later?'reserve':'first')+'.png'});
+ }
+ await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
+ assert.match(await page.locator('#win').innerText(),/勝ち点は減りません/);assert.match(await page.locator('#turn').innerText(),/SPモードは1試合に1回/);
+ assert.match(await page.locator('#cards').innerText(),/2回目以降に引いた3枚は全て控え/);
+ await page.locator('#turn').getByRole('heading',{name:'SPモードは1試合に1回'}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'}); 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
  console.log('Real Worker owner gates, separate stage-7 save, manual dialogue and real MP3 playback passed.');
