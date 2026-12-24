@@ -95,6 +95,7 @@ body.in-battle header{display:none}
 
 /* Opening uses the authoritative turn ring, with each card pair landing in its reserved seat. */
 #game #ring.opening-ring{overflow:hidden;isolation:isolate}
+#game #ring[data-guide-intro="true"] .fighter{visibility:hidden}
 #game .opening-fighter{pointer-events:none;animation:br-entry-reveal var(--entry-drop) var(--entry-delay) both}
 #game .opening-fighter .art{animation:br-entry-drop var(--entry-drop) var(--entry-delay) linear both}
 @keyframes br-entry-reveal{0%{opacity:0}8%,100%{opacity:1}}
