@@ -29,10 +29,31 @@ test('guide CPU uses NORMAL stances and both faster human and CPU can get reroll
    advanceMatch(g,w.deadline,rng);
   }
   assert.ok(cpuStances>0);assert.ok(rolls>0);
-  if(machine==='博'){assert.equal(humanRerolls,0);assert.ok(cpuRerolls>0);}else assert.ok(humanRerolls>0);
+  if(machine==='博')assert.equal(humanRerolls,0);
+  else assert.equal(cpuRerolls,0);
  }
  const lower={window:{kind:'speed-reroll',options:{}},speedReroll:{eligible:'cpu1',faces:{me:[1],cpu1:[2]}}};
  assert.equal(practiceLesson(lower,null),null);
+});
+
+// A natural short run can end or repeatedly reroll before a particular matchup.
+// Exercise the real duel and result-to-choice transition with a controlled,
+// nonlethal single-die matchup in both speed directions.
+test('guide opens and resolves a speed-reroll window for the faster CPU or human',()=>{
+ for(const machine of ['博','将']){
+  const rng=()=>.42;
+  const g=createMatch(guideCpuEntries({id:'me',machine,pilot:'bull'},guideCards,rng),guideCards,0,rng,{practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true,opening:true});
+  const b=g.battle;b.turn='cpu1';b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};g.target='me';
+  for(const id of ['cpu1','me']){const p=b.players[id];p.stance='attack';p.stanceDeclared=true;p.deck.subs=[];p.hp=600;}
+  g.window={kind:'duel',deadline:1,options:{cpu1:{dice:[1,2,3]},me:{dice:[1,2,3]}},fixed:{cpu1:{dice:1}},updates:{cpu1:{bag:[]}},inputs:{me:{dice:1}}};
+  assert.ok(advanceMatch(g,1,rng));assert.equal(g.battle.phase,'speed-reroll');assert.equal(g.window.kind,'result');
+  const eligible=machine==='博'?'cpu1':'me';assert.equal(g.battle.pending.eligible,eligible);
+  assert.ok(advanceMatch(g,g.window.deadline,rng));assert.equal(g.window.kind,'speed-reroll');
+  assert.deepEqual(g.window.options[eligible].reroll,['keep','cpu1','me']);
+  if(eligible==='cpu1'){assert.ok(Object.hasOwn(g.window.fixed.cpu1,'reroll'));assert.ok(Array.isArray(g.window.updates.cpu1.rerollBag));}
+  else choose(g,'me',g.window.id,'reroll','keep',g.window.openedAt);
+  assert.ok(advanceMatch(g,g.window.deadline,rng));assert.notEqual(g.battle.phase,'speed-reroll');assert.equal(g.window.kind,'result');
+ }
 });
 
 test('short guide has exactly three introduction pages and no battle interruption or unlimited choice',()=>{assert.deepEqual(GUIDE_WELCOME.map(x=>x.replaceAll('\n','')),['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！']);const s=read('./deck-practice.mjs');assert.doesNotMatch(s,/practiceLesson\(|unlimitedChoices|86400000|GUIDE_DICE_VIEW_MS/);assert.match(s,/stopForLesson\(\{key:'opening',pages:GUIDE_WELCOME\}\)/);assert.match(read('./deck-rules.html'),/選択時間は全て5秒/);});
