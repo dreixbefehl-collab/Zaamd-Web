@@ -1,3 +1,5 @@
+- 2026-12-24 【最新版全合格・安全な限定再配信】48fe0badb820fa0b0107d032fa3c8d9e9d8bc137 CI51489914678 stages/isolated-worker両成功。本人指定入口2行・登録済み勝者アイコンの実素材・CPUルール含む。本人の慎重運用指示に従いmain b528dc4/旧release5700cc0/専用release7240503/候補48fe0badの一致を確認、配信gate a357b7ccff06eecddb95ea5f48745e99298d4955へ候補SHAのみ差し替え（1ファイル1行差分）、専用releaseを非強制fast-forward成功。旧配信2回のCloudflare10013から時間経過後の最新合格候補での限定配信1回。認証/公開資産/現稼働照合/rollback条件は変更なし。配信結果未確認、一般公開禁止。再発時は繰り返し再実行せず原因調査。
+
 - 2026-12-24 【配信障害の外部事例照合】最新48fe0bad CI51489914678のstages成功、isolated-worker実ブラウザ進行中。Cloudflare assets-upload-session code10013はworkers-sdk公開issue #16447/#16572/#16517にも同一障害の報告あり、SDK変更なしで復旧した例もある。公式statusは広域重大障害なしとの表示だが個別Worker障害の可能性を排除できない。直接Cloudflare管理用接続なし、既存Workerを作り替えたり公開版や認証を変更したりせず、最新全検査合格後に正しい候補SHAを固定して安全な限定配信を検討。旧候補の再実行は禁止。未配信・main不変。
 
 - 2026-12-24 【本人訂正・入口説明確定】「介入型」は本人否定、以前承認済みとの説明も誤り。入口タイトル Fumblez BattleRoyal、説明1行目「自動で進む編成バトル！」、2行目「デッキを組んでダイスで戦おう。」に本人指定通り差替え（1c417211）。単体・実Workerの文言検査も更新（48fe0badb820fa0b0107d032fa3c8d9e9d8bc137）。ARENA一般公開時の従来仕様継承は維持。最新CI待ち、Cloudflare配信障害未解消、一般main不変。
