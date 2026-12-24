@@ -18,3 +18,11 @@ export function activePilotCards(state,mainSpent=false){return [...(state.main&&
 export function attackableSubs(state){return state.subs.map(c=>({...c}));}
 export function removePilotName(cards,state,targetKey){const target=state.subs.find(c=>c.key===targetKey);if(!target)throw Error('invalid_pilot_target');const name=pilotName(cards,target.pilot);const same=c=>pilotName(cards,c.pilot)===name;const mainLost=!!state.main&&same(state.main);const removed=[...(mainLost?[state.main]:[]),...state.subs.filter(same)];const active=activeSubSlots(state);const vacancies=active.some(c=>c&&same(c))?{activeSubKeys:Array.from({length:2},(_,i)=>active[i]&&!same(active[i])?active[i].key:null)}:{};return {state:{...state,...vacancies,main:mainLost?null:state.main,subs:state.subs.filter(c=>!same(c)),grave:[...state.grave,...removed],banishedNames:[...new Set([...state.banishedNames,name])]},event:{kind:'pilot-remove',targetKey,name,removed,mainLost}};}
 export function publicPilotDeck(state){return {main:state.main?{...state.main}:null,remaining:state.drawPile.length,...(Array.isArray(state.activeSubKeys)?{activeSubKeys:[...state.activeSubKeys]}:{}),subs:state.subs.map(c=>({...c})),grave:state.grave.map(c=>({...c})),banishedNames:[...state.banishedNames]};}
+
+// A batch is one draw phase, with existing active slots and banishment preserved.
+export function drawPilotBatch(cards,state){
+ const first=state.drawPile.length===DECK_SIZE;let next=state;const drawn=[];
+ for(let i=0;i<3&&next.drawPile.length;i++){const r=drawPilot(cards,next);next=r.state;drawn.push(r.event);}
+ if(!drawn.length)return {state,event:null};
+ const active=activeSubSlots(next);return {state:next,event:{kind:'pilot-draw',batch:true,first,remaining:next.drawPile.length,cards:drawn.map(e=>({...e,slot:e.discarded?'grave':active.some(c=>c?.key===e.card.key)?'sub':'reserve'}))}};
+}

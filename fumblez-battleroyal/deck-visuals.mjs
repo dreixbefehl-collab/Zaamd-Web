@@ -11,6 +11,7 @@ function delta(n,name,point,origin){n.style.setProperty('--'+name+'-x',point.x-o
 function time(n,ms,elapsed){n.style.setProperty('--deck-fx-ms',ms+'ms');n.style.setProperty('--deck-fx-delay',-Math.max(0,elapsed)+'ms');}
 function faceCard(c,artNode,backNode){const wrap=node('div','br-deck-fx-card'),flip=node('div','br-deck-fx-flip'),front=artNode({pilot:c.pilot},'pilot'),back=backNode();front.classList.add('br-deck-fx-front');back.classList.add('br-deck-fx-back');flip.append(front,back);wrap.append(flip);return wrap;}
 export function showDraw({ring,event,artNode,backNode,elapsed=0,duration=2000}){
+ if(event?.batch){showBatchDraw({ring,event,artNode,backNode,elapsed,duration});return;}
  if(!event?.card)return;const dest=targetCard(ring,event.id,event.card.key),start=center(ring.querySelector(':scope > .br-deck-count [data-layer="0"]')??ring.querySelector(':scope > .br-deck-count'),ring),end=center(dest,ring),c=center(null,ring),card=faceCard(event.card,artNode,backNode);
  card.classList.add('br-deck-draw');if(event.discarded)card.classList.add('br-deck-draw-discard');else if(dest?.dataset.cardKey===event.card.key)dest.style.visibility='hidden';
  pos(card,c.x,c.y);delta(card,'from',start,c);delta(card,'to',end,c);time(card,duration,elapsed);ring.append(card);
@@ -47,3 +48,13 @@ export function showPilotAbility({ring,event,artNode,backNode,elapsed=0,duration
  card.classList.add('br-deck-ability-card');pos(card,c.x,c.y);delta(card,'from',from,c);time(card,duration,elapsed);if(source?.dataset.cardKey===event.cardKey)source.style.visibility='hidden';ring.append(card);
 }
 export function showPilotEffectResult(ring,id,label,tone){const f=fighter(ring,id),machine=f?.querySelector('.art>img:first-child');if(!machine)return;const at=center(machine,ring),n=node('strong','br-deck-effect-result');n.dataset.tone=tone;n.textContent=label;pos(n,at.x,at.y);ring.append(n);}
+
+function showBatchDraw({ring,event,artNode,backNode,elapsed,duration}){
+ const start=center(ring.querySelector(':scope > .br-deck-count [data-layer="0"]'),ring),c=center(null,ring),stack=fighter(ring,event.id)?.querySelector('.br-deck-stack');
+ for(const [i,item] of event.cards.entries()){
+  const card=faceCard(item.card,artNode,backNode),dest=item.slot==='sub'?targetCard(ring,event.id,item.card.key):stack;
+  const end=item.discarded?c:center(dest,ring);if(item.slot==='sub'&&dest?.dataset.cardKey===item.card.key)dest.style.visibility='hidden';
+  card.classList.add('br-deck-batch-card');card.dataset.drawSlot=item.slot;card.dataset.drawIndex=String(i);card.style.zIndex=String(44-i);card.style.setProperty('--fan-x',((i-1)*55)+'%');card.style.setProperty('--fan-angle',((i-1)*17)+'deg');
+  pos(card,c.x,c.y);delta(card,'from',start,c);delta(card,'to',end,c);time(card,duration,elapsed);ring.append(card);
+ }
+}

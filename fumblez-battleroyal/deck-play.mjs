@@ -229,7 +229,7 @@ function openTarget(g,now,rng){
 function afterOpponent(g,id,now,rng){
  g.target=id;const before=g.battle.events.length;g.battle=chooseOpponent(g.battle,g.cards,id);
  const draw=g.battle.events.slice(before).find(e=>e.kind==='pilot-draw');
- if(draw)openShowcase(g,'draw-target',now,draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openAttackTarget(g,now,rng);
+ if(draw)openShowcase(g,'draw-target',now,draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openAttackTarget(g,now,rng);
 }
 function openAttackTarget(g,now,rng){
  if(attackOptions(g.battle).length===1)commitAttack(g,'machine',now,rng);else openWindow(g,'attack-target',now,rng);
@@ -242,7 +242,7 @@ function commitAttack(g,key,now,rng){
 function openTurn(g,now,rng){
  if(g.battle.winner){g.window=null;return;}
  g.target=null;g.battle=drawTurn(g.battle,g.cards);const draw=g.battle.events.find(e=>e.kind==='pilot-draw');
- if(draw)openShowcase(g,'draw-turn',now,draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
+ if(draw)openShowcase(g,'draw-turn',now,draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?2000:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
 }
 // No choice is needed with at most two cards, but vacancies are filled only here.
 function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
@@ -262,8 +262,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null}={}){
- const g={battle:newBattle(entries,cards,rng),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false}={}){
+ const g={battle:newBattle(entries,cards,rng,{fastRules}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
  const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring],...(g.inmaId?{inmaIntro:true}:{})});else openTurn(g,now,rng);
@@ -332,7 +332,7 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(!g.practice||(!g.battle.players[g.battle.turn].cpu&&g.battle.players[g.battle.turn].sp>g.battle.players[target].sp)||(!g.battle.players[target].cpu&&g.battle.players[target].sp>g.battle.players[g.battle.turn].sp))});
+ g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
  return openRollResult(g,before,now);
 }
 function openRollResult(g,before,now,skipRolling=false){

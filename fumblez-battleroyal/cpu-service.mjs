@@ -98,7 +98,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const stage=isolatedInma?7:isolatedPreview?r.run.wins+1:null;
   const entries=(isolatedPreview?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=(isolatedPreview||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
-  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins)}:{opening:true};
+  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:isolatedPreview}:{opening:true};
   r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
