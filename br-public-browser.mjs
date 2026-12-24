@@ -86,7 +86,12 @@ try{
  if(await w.locator('#closeSpectatorReceipt').isVisible())await w.locator('#closeSpectatorReceipt').tap();
  await w.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
  assert.equal(await w.locator('#ring .fighter').count(),3);assert.equal(await w.locator('#ring .fighter.me').count(),0);
- await w.locator('#spectatorNice').waitFor({state:'visible'});const nice=await req(d,'spectate',{mode:'nice',id:joined.broadcastId});assert.equal(nice.accepted,true);await w.screenshot({path:out+'/03-public-arena.png'});
+ // The prediction's accepted-stake notice shares the server-owned NICE cooldown.
+ const niceButton=w.locator('#spectatorNice');await niceButton.waitFor({state:'visible'});
+ await w.waitForFunction(()=>{const b=document.querySelector('#spectatorNice');return b&&!b.disabled;},{},{timeout:60000});
+ const niceResponse=w.waitForResponse(r=>r.url()===W.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
+ await niceButton.tap();const nice=await niceResponse;assert.equal(nice.status(),200);assert.equal((await nice.json()).accepted,true);
+ await w.screenshot({path:out+'/03-public-arena.png'});
  await A.context.close();await W.context.close();
  await good(post('/__public_br_fixture',{name:'BR公開検証A',match:joined.id}));
  const settled=await req(a,'pvp',{mode:'read'});assert.equal(settled.reward.chips,20);await req(a,'pvp',{mode:'ack',matchId:joined.id});const restored=await req(a,'cpu',{mode:'read'});assert.equal(restored.matchId,saved.matchId);assert.equal(restored.suspended,false);
