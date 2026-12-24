@@ -227,3 +227,11 @@ test('banished main cannot recover SP even after further machine defeats',()=>{
  s=E.removeTargetPilot(s,cards,'a','test-bull');assert.equal(s.players.a.deck.main,null);s=E.chooseAttackTarget(s);assert.throws(()=>E.declareStance(s,'a','sp'));
  s=E.declareStance(s,'a','attack');s=E.declareStance(s,'b','attack');s.players.a.hp=50;s=E.beginStanceDuel(s,'b',[2],[2,3],cards);assert.equal(s.players.a.deck.main,null);assert.ok(!s.events.some(e=>e.kind==='sp-recovery'&&e.id==='a'));assert.throws(()=>E.declareStance(s,'a','sp'));
 });
+
+test('fast rules preserve all earned scores, including double fumbles, and SP spent survives respawn',()=>{
+ const make=()=>engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}],cards,()=>.9999,{fastRules:true});
+ const prep=(s,stance='attack')=>{s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'b');s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'a',stance);return engine.declareStance(s,'b','attack');};
+ let s=prep(make(),'sp');s.scores.b=2;s.players.b.hp=1;assert.equal(engine.stats(s,'a').sp,0);s=engine.beginStanceDuel(s,'b',[2,3],[2],cards,{speedReroll:true});assert.equal(s.pending.eligible,'b');s=engine.resolveSpeedReroll(s,'b','keep',null,cards);assert.equal(s.scores.a,1);assert.equal(s.scores.b,2);assert.equal(s.players.a.spUsed,true);assert.equal(engine.stats(s,'a').sp,0);assert.equal(s.events.find(e=>e.kind==='attack-result').attack,650);
+ s.turn='b';s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'a');s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'b','attack');s=engine.declareStance(s,'a','attack');s.players.a.hp=1;s=engine.beginStanceDuel(s,'a',[2,3],[2],cards);assert.equal(s.players.a.spUsed,true);assert.equal(engine.stats(s,'a').sp,0);assert.equal(s.scores.a,1);assert.equal(s.scores.b,3);assert.equal(s.winner,'b');
+ let t=prep(make());t.scores.a=1;t.scores.b=2;t.players.a.hp=1;t.players.b.hp=1;t=engine.beginStanceDuel(t,'b',[6,6],[6,6],cards);assert.deepEqual(t.scores,{a:1,b:2,c:0});assert.equal(t.winner,null);
+});

@@ -77,3 +77,10 @@ test('blue Bull activation precedes Knight transformation; legacy saved windows 
 
  test('DF rebound is synchronized with attack impact',()=>{const event={kind:'damage',id:'a',amount:100,reason:'df-rebound'};const plan=api.effectPlan([{kind:'attack-result',id:'a',defender:'b',damage:0,rebound:100},event]);assert.deepEqual(plan.impact,[event]);assert.deepEqual(plan.post,[]);});
  test('banished draws retain a separate visible 3.2-second window',()=>{const machine=cards.machines[0].name,g=api.createMatch([{id:'a',machine,pilot:'gil'},{id:'b',machine,pilot:'gil'}],cards,0,()=>.9999);const p=g.battle.players.b;p.deck.banishedNames=[cards.pilots.find(c=>c.id===p.deck.drawPile[0].pilot).name];api.advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.window.kind,'draw-target');assert.equal(g.window.showcase.discarded,true);assert.equal(g.window.deadline-g.window.openedAt,3200);assert.equal(api.publicMatch(g,'a').window.showcase.duration,3200);});
+
+test('fast rule batch draw uses 3+3+3+3 then skips and preserves standby',()=>{
+ const entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
+ const g=api.createMatch(entries,cards,0,()=>.9999,{fastRules:true});
+ assert.equal(g.window.kind,'draw-turn');assert.equal(g.window.showcase.cards.length,3);assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub','sub','reserve']);assert.equal(g.window.deadline-g.window.openedAt,2000);assert.equal(g.battle.players.a.deck.drawPile.length,9);
+ const advance=()=>api.advanceMatch(g,g.window.deadline,()=>.3);advance();api.choose(g,'a',g.window.id,'target','b',g.window.openedAt+(g.window.attentionMs??0));advance();assert.equal(g.window.kind,'draw-target');assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub','sub','reserve']);
+});
