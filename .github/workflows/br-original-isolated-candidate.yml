@@ -1,7 +1,7 @@
 name: Original BattleRoyal isolated candidate
 on:
   push:
-    branches: [feature/br-original-preserved-three-player]
+    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard]
 permissions:
   contents: read
 jobs:
@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test scripts/guard-static-pages.test.mjs
+      - run: node community.test.mjs
       - run: node --test br-original-preview-home.test.mjs fumblez-battleroyal/*.test.mjs arena-start-notice.test.mjs arena-broadcast.test.mjs arena-lobby.test.mjs
   isolated-worker:
     runs-on: ubuntu-latest

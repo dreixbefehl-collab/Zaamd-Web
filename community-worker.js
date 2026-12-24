@@ -1,6 +1,7 @@
 import {DurableObject,WorkerEntrypoint} from "cloudflare:workers";
 import {forum,validPostIcon} from "./community-store.mjs";
 import {page} from "./community-page.mjs";
+import {withRefreshGuard} from "./refresh-guard.mjs";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const adminActions=new Set(["reports","resolve","deletePost","deleteThread","lock"]);
 async function checkGuestName(env,action,input,verifiedName=null){
@@ -41,7 +42,7 @@ export class CommunityBridge extends WorkerEntrypoint{
  async access(...args){return communityAccess(this.env,...args)}
 }
 export default {async fetch(request,env){const url=new URL(request.url);
- if(request.method==="GET"&&url.pathname==="/")return new Response(page,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+ if(request.method==="GET"&&url.pathname==="/")return new Response(withRefreshGuard(page),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/community-bgm/; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
  if(request.method==="GET"&&url.pathname==="/health")return json({service:"zaamd-community",accountBridge:true,adminConfigured:typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16,postingEnabled:env.POSTING_OPEN==="yes"&&typeof env.ADMIN_KEY==="string"&&env.ADMIN_KEY.length>=16});
  const action=url.pathname.startsWith("/api/")?url.pathname.slice(5):"";
  if(request.method!=="POST"||![...readActions,...adminActions,"create","post","report"].includes(action))return json({error:"missing"},404);

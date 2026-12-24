@@ -64,10 +64,21 @@ try{
  const home=await fetch(base+'/rear-home',{headers:{Cookie:a,'X-Zaamd-Static-Check':'1'}}),html=await home.text();assert.equal(home.status,200);assert.match(html,/id="battleRoyalEntrance"/);assert.doesNotMatch(html,/id="(?:originalRoyalPreviewEntrance|fourPreviewEntrance|royalPreviewEntrance)"/);
  assert.equal((await post('/battleroyal-api',{action:'guide',input:{mode:'read'}})).status,401);
  assert.equal((await fetch(base+'/battleroyal/guide-service.mjs')).status,404);
+ for(const path of ['/rear-home','/rear-info/news.html','/rear-info/sound.html','/rear-info/novel.html','/rear-mission/mission03.html','/practice','/test','/arena','/player','/community','/battleroyal/online.html','/battleroyal/practice.html','/battleroyal/deck-practice.html','/battleroyal/deck-rules.html']){
+  const r=await fetch(base+path,{headers:{Cookie:a,'X-Zaamd-Static-Check':'1'}});assert.equal(r.status,200,path);assert.match(await r.text(),/id="zaamd-refresh-guard"/,path);
+ }
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const A=await pageFor(a),p=A.page;
  await p.goto(A.origin+'/battleroyal/online.html');await p.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled&&!document.querySelector('#join').disabled);
  assert.equal(await p.locator('#inmaTest').count(),0);assert.equal(await p.locator('#join').isVisible(),true);assert.equal(await p.locator('#start').isVisible(),true);await p.screenshot({path:out+'/01-public-menu.png',fullPage:true});
+ assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
+ const touch=await A.context.newCDPSession(p);
+ async function dragBR(from,to){await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:185,y:from}]});for(let i=1;i<=12;i++){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:185,y:Math.round(from+(to-from)*i/12)}]});await p.waitForTimeout(20);}await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+ await p.evaluate(()=>{scrollTo(0,0);window.__refreshGuardProbe=true;});
+ await dragBR(550,180);await p.waitForFunction(()=>scrollY>50);
+ await p.evaluate(()=>scrollTo(0,0));await p.waitForFunction(()=>scrollY===0);
+ await dragBR(180,550);assert.equal(await p.evaluate(()=>window.__refreshGuardProbe),true);assert.equal(await p.evaluate(()=>scrollY),0);
+ await touch.detach();
  await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});assert.equal(await p.locator('#ring .fighter').count(),3);
  await p.locator('#pause').tap();await p.locator('#setup').waitFor({state:'visible'});
  const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.stage,1);

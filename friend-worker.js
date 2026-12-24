@@ -105,7 +105,7 @@ async function forwardRear(stub,headers,body){
  return r;
 }
 function rearLimitPage(resetAt){
- return new Response(rearPausedHtml(resetAt),{status:429,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Retry-After':String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))),'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'"}});
+ return new Response(withRefreshGuard(rearPausedHtml(resetAt)),{status:429,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Retry-After':String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))),'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'"}});
 }
 const rearGuestCookie='__Host-zaamd-rear-guest';
 function rearGuestToken(request){
@@ -219,7 +219,7 @@ export class FriendRoom extends DurableObject {
       const result=await ownerGoldenDec21(this.ctx.storage,readSession(request),request.method==="POST");
       if(!result)return json({error:'forbidden'},403);
       if(request.method==="POST")return Response.json(result,{headers:{"Cache-Control":"no-store"}});
-      return new Response(withRewardNotice(ownerGoldenPage(result.paid)),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(withRewardNotice(ownerGoldenPage(result.paid))),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path==="/rear-analytics-access"){
       if(!rearPublic(this.env))return json({error:"not_found"},404);
@@ -230,7 +230,7 @@ export class FriendRoom extends DurableObject {
       if(!rearPublic(this.env))return json({error:"not_found"},404);
       const data=await readAnalytics(this.ctx.storage,readSession(request));
       if(!data)return json({error:"forbidden"},403);
-      return new Response(analyticsPage(data),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(analyticsPage(data)),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="POST"&&path==="/rear-social"){
       if(!rearPublic(this.env))return json({error:"forbidden"},403);
@@ -733,7 +733,12 @@ export default {
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
-      if(file==='online.html'&&request.method==='GET'&&asset.ok&&env.CHRISTMAS_EVENT_ENABLED==='1')return new Response(withRewardNotice(await asset.text()),{status:asset.status,headers});
+      if(file.endsWith('.html')&&request.method==='GET'&&asset.ok){
+        let html=await asset.text();
+        if(file==='online.html'&&env.CHRISTMAS_EVENT_ENABLED==='1')html=withRewardNotice(html);
+        headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
+        return new Response(withRefreshGuard(html),{status:asset.status,headers});
+      }
       return new Response(asset.body,{status:asset.status,headers});
     }
     if(path==='/battleroyal-api'){
@@ -834,7 +839,7 @@ export default {
       return presencePage(request,env,rearInfoPage(template,url.href),{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri https://dreixbefehl-collab.github.io; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/ data:; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; frame-ancestors 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     }
     if(request.method==="GET"&&path==="/cpu-lab-export"){
-      return new Response(mission08ExportPage(),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
+      return new Response(withRefreshGuard(mission08ExportPage()),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});
     }
     if(request.method==="GET"&&path.startsWith("/rear-mission/")){
       if(!rearPublic(env)||env.REAR_HOME_PREVIEW!=='1')return json({error:"not_found"},404);
