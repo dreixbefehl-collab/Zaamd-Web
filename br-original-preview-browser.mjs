@@ -147,20 +147,24 @@ try{
   const artNode=({pilot})=>{const img=document.createElement('img');img.alt=pilot;img.src='./cards/'+index.paths['pilots/'+pilot+'.png'];return img;};
   const host=document.createElement('div');host.id='guideStandbyFixture';document.body.append(host);
   const view=createDeckChoiceView({host,playerId:'me',artNode,onChoose:(...args)=>window.standbySelection=args,clock:()=>100});
-  window.testStandbyLayout=(n)=>{view.clear();window.standbySelection=null;const subs=['shield','cannon','arts','oath','ray','sword','emperor','gil','jake','fan','bull','arkin'].slice(0,n).map((pilot,i)=>({key:'card-'+i,pilot,deckIndex:11-i}));view.render({window:{id:1,kind:'standby-turn',options:{subs:subs.map(c=>c.key)},submitted:{},deadline:5100},players:{me:{deck:{subs}}}});};
+  window.testStandbyLayout=(n,removed=-1)=>{view.clear();window.standbySelection=null;const positions=[0,3,8,1,5,11,4,10,2,7,9,6];const subs=['shield','cannon','arts','oath','ray','sword','emperor','gil','jake','fan','bull','arkin'].slice(0,n).map((pilot,i)=>({key:'card-'+i,pilot,deckIndex:positions[i]})).filter(c=>c.deckIndex!==removed);view.render({window:{id:1,kind:'standby-turn',options:{subs:subs.map(c=>c.key)},submitted:{},deadline:5100},players:{me:{deck:{subs}}}});};
  });
  for(const [width,height] of [[320,568],[384,740],[430,850]]){
   await page.setViewportSize({width,height});
-  for(let n=3;n<=12;n++){
+  let originalCells=null;
+  for(let n=1;n<=12;n++){
    await page.evaluate(n=>window.testStandbyLayout(n),n);
-   const grid=page.locator('#guideStandbyFixture .br-deck-choice-grid'),tiles=grid.locator('.br-deck-choice-card');assert.equal(await tiles.count(),n);assert.deepEqual(await tiles.evaluateAll(els=>els.map(e=>e.dataset.key)),Array.from({length:n},(_,i)=>'card-'+(n-1-i)));
+   const grid=page.locator('#guideStandbyFixture .br-deck-choice-grid'),tiles=grid.locator('.br-deck-choice-card');assert.equal(await tiles.count(),n);const positions=[0,3,8,1,5,11,4,10,2,7,9,6];const expected=Array.from({length:12},(_,i)=>{const draw=positions.indexOf(i);return draw<n?'card-'+draw:null;});assert.deepEqual(await grid.locator(':scope > *').evaluateAll(els=>els.map(e=>e.dataset.key??null)),expected);assert.equal(await grid.locator('.br-deck-choice-empty').count(),12-n);assert.equal(await grid.locator('.br-deck-choice-empty[aria-hidden="true"]').count(),12-n);
    assert.equal(await grid.getAttribute('data-guide-summary'),null);
    await page.waitForFunction(()=>[...document.querySelectorAll('#guideStandbyFixture img')].every(e=>e.complete&&e.naturalWidth>0));
-   const geometry=await grid.evaluate(e=>{const r=e.getBoundingClientRect(),cells=[...e.children].map(t=>{const b=t.getBoundingClientRect(),i=t.querySelector('img').getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom,imgFits:i.left>=b.left-1&&i.right<=b.right+1&&i.top>=b.top-1&&i.bottom<=b.bottom+1};});return {cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,scroll:e.scrollHeight-e.clientHeight,cells,left:r.left,top:r.top,right:r.right,bottom:r.bottom};});
+   const geometry=await grid.evaluate(e=>{const r=e.getBoundingClientRect(),cells=[...e.children].map(t=>{const b=t.getBoundingClientRect(),i=t.querySelector('img')?.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom,imgFits:!i||(i.left>=b.left-1&&i.right<=b.right+1&&i.top>=b.top-1&&i.bottom<=b.bottom+1)};});return {cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,scroll:e.scrollHeight-e.clientHeight,cells,left:r.left,top:r.top,right:r.right,bottom:r.bottom};});
    assert.equal(geometry.cols,4);assert.ok(geometry.scroll<=1,JSON.stringify(geometry));assert.ok(geometry.cells.every((c,i)=>Math.abs(c.w-geometry.cells[0].w)<1&&c.imgFits&&c.x>=geometry.left-1&&c.y>=geometry.top-1&&c.right<=geometry.right+1&&c.bottom<=geometry.bottom+1&&Math.abs(c.x-geometry.cells[i%4].x)<1&&Math.abs(c.y-geometry.cells[Math.floor(i/4)*4].y)<1),JSON.stringify(geometry));
+   const coords=geometry.cells.map(c=>[c.x,c.y,c.w,c.h]);if(originalCells===null)originalCells=coords;else assert.deepEqual(coords,originalCells,'all twelve positions stay fixed as cards arrive');
    assert.equal(await page.locator('#guideStandbyFixture .br-deck-choice-timer').textContent(),'5秒');
    assert.equal(await page.locator('#guideStandbyFixture .br-deck-keep').isVisible(),true);
-   if(n===12){await page.screenshot({path:out+'/standby-12-'+width+'.png'});await tiles.nth(11).tap();assert.equal(await tiles.nth(11).getAttribute('data-order'),'1');await tiles.nth(0).tap();assert.deepEqual(await page.evaluate(()=>window.standbySelection),[1,'subs',['card-0','card-11']]);}
+   if(n===3||n===12)await page.screenshot({path:out+'/standby-'+n+'-'+width+'.png'});
+   if(n===3){await grid.locator('.br-deck-choice-empty').first().tap({force:true});assert.equal(await page.evaluate(()=>window.standbySelection),null);assert.equal(await grid.locator('[data-order="1"]').count(),0);}
+   if(n===12){const last=grid.locator('[data-slot="11"]'),first=grid.locator('[data-slot="0"]');await last.tap();assert.equal(await last.getAttribute('data-order'),'1');await first.tap();assert.deepEqual(await page.evaluate(()=>window.standbySelection),[1,'subs',['card-5','card-0']]);await page.evaluate(()=>window.testStandbyLayout(12,3));assert.equal(await grid.locator('[data-slot="3"].br-deck-choice-empty').count(),1);assert.equal(await grid.locator('[data-slot="8"]').getAttribute('data-key'),'card-2');}
   }
  }
  await page.setViewportSize({width:384,height:740});await page.evaluate(()=>document.querySelector('#guideStandbyFixture').remove());

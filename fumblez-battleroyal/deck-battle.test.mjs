@@ -255,3 +255,12 @@ test('fast standby follows construction positions, never shuffle or selected slo
  let old=legacy.players.a.deck;for(let i=0;i<6;i++)old=drawPilot(cards,old).state;old=selectSubs(old,old.subs.slice(-2).map(c=>c.key));const before=JSON.stringify(old);assert.equal(restoreConstructionOrder(old,ids),true);assert.equal(restoreConstructionOrder(old,ids),false);assert.equal(JSON.stringify(old,(k,v)=>k==='deckIndex'?undefined:v),before);
  while(old.drawPile.length)old=drawPilot(cards,old).state;assert.deepEqual(model(old).map(c=>c.pilot),ids);
 });
+
+test('fixed standby positions retain undrawn and eliminated holes without changing choice keys',async()=>{
+ const {standbySlots}=await import('./deck-view-parts.mjs');
+ const a={key:'a',pilot:'shield',deckIndex:0},b={key:'b',pilot:'gil',deckIndex:3},c={key:'c',pilot:'cannon',deckIndex:8};
+ const slots=standbySlots([c,b,a]);assert.equal(slots.length,12);assert.equal(slots[0],a);assert.equal(slots[3],b);assert.equal(slots[8],c);assert.equal(slots.filter(Boolean).length,3);
+ const added=standbySlots([c,b,a,{key:'d',pilot:'bull',deckIndex:1}]);assert.equal(added[3],b);assert.equal(added[8],c);
+ const removed=standbySlots([c,a]);assert.equal(removed[3],null);assert.equal(removed[8],c);
+ const legacy=[{key:'x',pilot:'bull'}];assert.equal(standbySlots(legacy),legacy);
+});

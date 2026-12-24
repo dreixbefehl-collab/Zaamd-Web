@@ -1,5 +1,5 @@
 // Deck-specific presentation primitives. The controller owns choice validation.
-import {activeSubSlots,activeSubCards} from './pilot-deck.mjs';
+import {DECK_SIZE,activeSubSlots,activeSubCards} from './pilot-deck.mjs';
 function inmaCounter(player,card){const top=[...(player.deck?.main&&!player.spUsed?[player.deck.main]:[]),...activeSubCards(player.deck??{subs:[]})].find(c=>c.pilot==='inma');return card.key===top?.key?Math.min(6,player.pilotCounters?.[card.key]??0):null;}
 export function stackModel(player){
  const d=player.deck,subs=d?.subs??[],main=d?.main,slots=activeSubSlots(d??{subs:[]});
@@ -19,6 +19,13 @@ export function choiceModel(snapshot,playerId){
   return {kind:'subs',id:w.id,actor:playerId,items:available.map(c=>({...c,kind:'pilot',count:inmaCounter(player,c)}))};
  }
  return null;
+}
+// Construction slots are presentation-only. Legacy snapshots without indices
+// keep their old compact layout; no unknown position is invented.
+export function standbySlots(items){
+ const valid=items.every(c=>Number.isInteger(c.deckIndex)&&c.deckIndex>=0&&c.deckIndex<DECK_SIZE)&&new Set(items.map(c=>c.deckIndex)).size===items.length;
+ if(!valid)return items;
+ const slots=Array(DECK_SIZE).fill(null);for(const c of items)slots[c.deckIndex]=c;return slots;
 }
 export function selectStandby(previous,key,valid){
  if(!valid.includes(key)||previous.length>=2)return previous;
@@ -47,7 +54,8 @@ export function createDeckChoiceView({host,playerId,artNode,onChoose,clock=()=>D
   if(!m){clear();return false;}
   const available=clock()>=(w.selectAt??0)&&clock()<w.deadline;
   if(current!==m.id){clear();current=m.id;const screen=node('div',null,'br-deck-choice-screen');screen.setAttribute('role','group');screen.append(node('strong',m.kind==='attack'?'攻撃対象を選択':'STANDBY｜サブパイロットを2枚選択','br-deck-choice-heading'),node('small',m.kind==='attack'?(m.items.every(c=>c.kind==='machine')?'機体を選択':m.items.every(c=>c.kind==='pilot')?'サブパイロットを選択':'機体またはサブパイロット'):'タップした順に能力が発動する。','br-deck-choice-help'));const grid=node('div',null,'br-deck-choice-grid');const timer=node('strong','','br-deck-choice-timer');timer.setAttribute('aria-live','off');screen.append(timer,grid);
-   for(const c of m.items){const btn=node('button',null,'br-deck-choice-card');btn.type='button';btn.dataset.key=c.key;btn.append(c.kind==='machine'?artNode(c.player,'machine'):artNode({pilot:c.pilot},'pilot'));if(c.kind==='machine')btn.append(node('small','機体'));if(m.kind==='subs'&&pilotSummary&&c.kind==='pilot')btn.append(node('small',pilotSummary(c.pilot),'br-guide-pilot-summary'));if(c.count!=null)btn.append(counter(c.count));btn.onclick=()=>{if(btn.disabled||sent)return;if(m.kind==='attack'){sent=true;onChoose(m.id,'attack',c.key);}else{picks=selectStandby(picks,c.key,m.items.map(x=>x.key));for(const el of grid.children){const order=picks.indexOf(el.dataset.key);el.dataset.order=order<0?'':String(order+1);el.setAttribute('aria-pressed',String(order>=0));}if(picks.length===2){sent=true;onChoose(m.id,'subs',[...picks]);}}};grid.append(btn);}
+   const cells=m.kind==='subs'?standbySlots(m.items):m.items;
+   for(const [i,c] of cells.entries()){if(!c){const empty=node('span',null,'br-deck-choice-empty');empty.dataset.slot=String(i);empty.setAttribute('aria-hidden','true');grid.append(empty);continue;}const btn=node('button',null,'br-deck-choice-card');btn.dataset.slot=String(i);btn.type='button';btn.dataset.key=c.key;btn.append(c.kind==='machine'?artNode(c.player,'machine'):artNode({pilot:c.pilot},'pilot'));if(c.kind==='machine')btn.append(node('small','機体'));if(m.kind==='subs'&&pilotSummary&&c.kind==='pilot')btn.append(node('small',pilotSummary(c.pilot),'br-guide-pilot-summary'));if(c.count!=null)btn.append(counter(c.count));btn.onclick=()=>{if(btn.disabled||sent)return;if(m.kind==='attack'){sent=true;onChoose(m.id,'attack',c.key);}else{picks=selectStandby(picks,c.key,m.items.map(x=>x.key));for(const el of grid.querySelectorAll('button')){const order=picks.indexOf(el.dataset.key);el.dataset.order=order<0?'':String(order+1);el.setAttribute('aria-pressed',String(order>=0));}if(picks.length===2){sent=true;onChoose(m.id,'subs',[...picks]);}}};grid.append(btn);}
    grid.dataset.choiceKind=m.kind;if(m.kind==='subs'&&pilotSummary)grid.dataset.guideSummary='true';
    if(m.kind==='subs'){const keep=node('button','そのまま','br-deck-keep');keep.type='button';keep.onclick=()=>{if(keep.disabled||sent)return;sent=true;onChoose(m.id,'subs',null);};screen.append(keep);}host.append(screen);
   }
