@@ -51,15 +51,18 @@ function runCases(cards,api,check,throws){
 }
 test('pilot deck construction, ordered draws, targeting and graveyard',()=>runCases(cards,api,(ok,msg)=>assert.ok(ok,msg),(f,msg)=>assert.throws(f,undefined,msg)));
 
-test('batch draw sends a defeated name and its colour variant to grave, never to reserve',()=>{
- const {drawPilotBatch,removePilotName,publicPilotDeck}=api;
- const card=(key,pilot)=>({key,pilot});
- const original={main:card('main','gil'),subs:[card('sub-0','bull'),card('sub-1','ray')],drawPile:[card('sub-2','bull-master'),card('sub-3','oath'),card('sub-4','bull'),card('sub-5','fan')],grave:[],banishedNames:[]};
- const removed=removePilotName(cards,original,'sub-0').state;
+test('legal 12-card batch draw sends one defeated colour variant to grave, never to reserve',()=>{
+ const {createPilotDeck,drawPilotBatch,removePilotName,publicPilotDeck,starterDeck,validateDeck}=api;
+ const ids=['bull','ray','gil','bull-master','oath','fan',...starterDeck(cards).filter(id=>!['bull','ray','gil','oath','fan','arkin'].includes(id))];
+ assert.equal(ids.length,12);
+ assert.deepEqual(validateDeck(cards,ids,['bull-master']),ids);
+ const initial=createPilotDeck(cards,'arkin',ids,['bull-master'],()=>.9999,{constructionOrder:true});
+ const first=drawPilotBatch(cards,initial).state;
+ const removed=removePilotName(cards,first,'sub-0').state;
  const {state,event}=drawPilotBatch(cards,removed);
- assert.deepEqual(event.cards.map(c=>[c.card.pilot,c.discarded,c.slot]),[['bull-master',true,'grave'],['oath',false,'reserve'],['bull',true,'grave']]);
- assert.deepEqual(publicPilotDeck(state).subs.map(c=>c.pilot),['ray','oath']);
- assert.deepEqual(state.grave.map(c=>c.pilot),['bull','bull-master','bull']);
- assert.equal(state.drawPile.length,1);
+ assert.deepEqual(event.cards.map(c=>[c.card.pilot,c.discarded,c.slot]),[['bull-master',true,'grave'],['oath',false,'reserve'],['fan',false,'reserve']]);
+ assert.deepEqual(publicPilotDeck(state).subs.map(c=>c.pilot),['ray','gil','oath','fan']);
+ assert.deepEqual(state.grave.map(c=>c.pilot),['bull','bull-master']);
+ assert.equal(state.drawPile.length,6);
  assert.deepEqual(state.activeSubKeys,[null,'sub-1']);
 });
