@@ -169,3 +169,34 @@ test('Two INMA stack their own sixes on the first card, including rerolls, witho
  const opposing=resolveSpeedReroll(first,'a','b',[6,2],cards);assert.ok(!opposing.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countAfter!==undefined));
  const own=resolveSpeedReroll(first,'a','a',[6,6],cards);assert.ok(own.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countBefore===4&&e.countAfter===6));assert.equal(own.players.a.pilotCounters.main,6);assert.equal(own.players.a.pilotCounters['test-inma'],0);assert.ok(own.events.some(e=>e.kind==='reroll'));
 });
+
+test('a tied normal roll restores exactly one speed choice, including keep and either rerolled side',()=>{
+ const starters=cards.pilots.filter(x=>x.chipPrice===0).map(x=>x.id);
+ const deck=['oath','bull','gil',...starters.filter(x=>!['oath','bull','gil'].includes(x))];
+ for(const [selection,firstA,firstB,replacement] of [['keep',[6],[6],null],['a',[2],[6],[6]],['b',[6],[2],[6]]]){
+  let s=newBattle([{id:'a',machine:'将',pilot:'inma',unlocked:['inma'],deck},{id:'b',machine:'博',pilot:'bull',deck},{id:'c',machine:'士',pilot:'bull',deck}],cards,()=>.9999,{fastRules:true});
+  assert.equal(s.turn,'a');
+  s=drawTurn(s,cards);s=chooseOpponent(s,cards,'b');s=chooseAttackTarget(s);
+  s=declareStance(s,'a','sp');s=declareStance(s,'b','attack');
+  const originalDecks=structuredClone(Object.fromEntries(s.ring.map(id=>[id,s.players[id].deck])));
+  const first=beginStanceDuel(s,'b',firstA,firstB,cards,{speedReroll:true});
+  assert.equal(first.phase,'speed-reroll');
+  const tie=resolveSpeedReroll(first,'a',selection,replacement,cards);
+  assert.equal(tie.phase,'ready');assert.ok(tie.events.some(e=>e.kind==='reroll'));
+  assert.equal(tie.players.a.pilotCounters.main,1);
+  assert.equal(tie.players.a.spUsed,false);assert.equal(tie.players.a.stance,'sp');
+  assert.equal(tie.turn,'a');assert.equal(tie.round,s.round);
+  assert.deepEqual(Object.fromEntries(tie.ring.map(id=>[id,tie.players[id].deck])),originalDecks);
+  assert.throws(()=>resolveSpeedReroll(tie,'a','a',[6],cards));
+  const next=beginStanceDuel(tie,'b',[6],[6],cards,{speedReroll:true});
+  assert.equal(next.phase,'speed-reroll');assert.equal(next.pending.eligible,'a');
+  assert.equal(next.players.a.pilotCounters.main,2);
+  const tieAgain=resolveSpeedReroll(next,'a','keep',null,cards);
+  assert.ok(tieAgain.events.some(e=>e.kind==='reroll'));
+  const finalChoice=beginStanceDuel(tieAgain,'b',[2,3],[2],cards,{speedReroll:true});
+  assert.equal(finalChoice.phase,'speed-reroll');
+  const final=resolveSpeedReroll(finalChoice,'a','keep',null,cards);
+  assert.ok(final.events.some(e=>e.kind==='attack-result'));
+  assert.equal(final.players.a.spUsed,true);
+ }
+});
