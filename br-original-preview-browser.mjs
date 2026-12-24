@@ -126,7 +126,7 @@ try{
  await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});
  const intro=['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！'];
  for(const [i,line] of intro.entries()){assert.equal((await page.locator('#practiceGuideText').textContent()).replaceAll('\n',''),line);await page.screenshot({path:out+'/fast-guide-intro-'+(i+1)+'.png'});await page.locator('#practiceContinue').click();}
- await page.locator('#practiceGuide[data-paused="false"]').waitFor({timeout:5000});
+ await page.locator('#practiceGuide[data-paused="false"]').waitFor({state:'attached',timeout:5000});assert.equal(await page.locator('#practiceGuide').isVisible(),false);
  await page.waitForFunction(()=>document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
  await page.waitForFunction(()=>!document.querySelector('.br-deck-batch-card'),{},{timeout:15000});
  assert.equal(await page.locator('#practiceGuide[data-paused="true"]').count(),0);
