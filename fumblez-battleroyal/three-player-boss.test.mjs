@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice,bossBurnReroll} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice,bossBurnReroll,bossFinishingRoll} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const player={id:'me',machine:'騎',pilot:'bull'};
 function board(){return createMatch(stagedCpuEntries(player,cards,7,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true}).battle;}
@@ -44,7 +44,7 @@ test('all five featured bosses prioritize wounded and slower opponents, burn fin
   b.turn=id;b.deckTarget='me';b.attackTarget={kind:'machine'};b.turnDrawn=true;g.target='me';p.machine='士';q.machine='士';q.deck.subs=[];p.stanceDeclared=true;q.stanceDeclared=true;
   g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
   assert.equal(advanceMatch(g,1,rng),true);assert.equal(g.window.kind,'standby-turn');assert.deepEqual(pilots(g.window.fixed[id].subs),['shield','shield']);
-  assert.equal(advanceMatch(g,g.window.deadline,rng),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.fixed[id].dice,3);assert.deepEqual(g.window.updates[id].bag,[1,2,3]);
+  assert.equal(advanceMatch(g,g.window.deadline,rng),true);assert.equal(g.window.kind,'duel');assert.ok([2,3].includes(g.window.fixed[id].dice));assert.deepEqual(g.window.updates[id].bag,[1,2,3]);assert.equal(g.window.updates[id].shieldFinishBag.length,9);
  }
 });
 test('ordinary CPU standby and dice are unchanged; boss falls back to available cards',()=>{
@@ -71,4 +71,29 @@ test('burn reroll keeps an already certain machine knockout and does not reroll 
  const g=createMatch(stagedCpuEntries(player,cards,11,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true,fastRules:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
  p.hp=400;p.sp=7;p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];q.hp=100;q.sp=3;q.deck.subs=[];q.deck.main={key:'main',pilot:'bull'};p.stance='attack';q.stance='attack';p.stanceDeclared=true;q.stanceDeclared=true;b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};
  const pending=beginStanceDuel(b,'me',[2],[3,4,5],cards,{speedReroll:true});assert.equal(pending.phase,'speed-reroll');assert.equal(bossBurnReroll(pending,id,cards),'keep');
+});
+
+test('each boss shuffles exactly five two-die and five three-die lethal shield choices per ten safe chances, including resumed matches',()=>{
+ for(let stage=7;stage<=11;stage++){
+  let b=createMatch(stagedCpuEntries(player,cards,stage,()=>.42),cards,0,()=>.42,{opening:true,fastRules:true}).battle;
+  const id='cpu1';let p=b.players[id],q=b.players.me;p.hp=400;q.hp=100;p.deck.main={key:'main',pilot:'bull'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];p.bag=[1,3,2];
+  let rngCalls=0;const rng=()=>{rngCalls++;return .42;};const choices=[];
+  for(let i=0;i<20;i++){
+   const before=JSON.stringify(b);const r=bossFinishingRoll(b,id,'me',rng);assert.equal(JSON.stringify(b),before);
+   choices.push(r.value);assert.deepEqual(r.bag,[1,3,2]);p.shieldFinishBag=r.shieldFinishBag;
+   const saved=[...p.shieldFinishBag];q.hp=150;assert.equal(bossFinishingRoll(b,id,'me',rng),null);q.hp=50;assert.equal(bossFinishingRoll(b,id,'me',rng).value,3);q.hp=100;
+   p.hp=100;assert.equal(bossFinishingRoll(b,id,'me',rng).value,2);p.hp=50;assert.equal(bossFinishingRoll(b,id,'me',rng).value,1);p.hp=400;
+   assert.deepEqual(p.shieldFinishBag,saved);
+   b=JSON.parse(JSON.stringify(b));p=b.players[id];q=b.players.me;
+   if(i===9||i===19){assert.deepEqual(choices.splice(0).sort(),[2,2,2,2,2,3,3,3,3,3]);assert.deepEqual(p.shieldFinishBag,[]);}
+  }
+  assert.equal(rngCalls,18);
+ }
+});
+test('real boss dice window consumes exactly its planned shield quota once, including when saved',()=>{
+ const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,fastRules:true,speedReroll:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ p.hp=400;p.sp=7;p.deck.main={key:'main',pilot:'emperor-master'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];p.bag=[1,2,3];p.shieldFinishBag=[2,3];q.hp=100;q.sp=3;q.deck.main={key:'main',pilot:'bull'};q.deck.subs=[];b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};p.stanceDeclared=true;q.stanceDeclared=true;g.target='me';
+ g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
+ assert.equal(advanceMatch(g,1,()=>{throw Error('quota already shuffled')}),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.fixed[id].dice,2);assert.deepEqual(g.window.updates[id].shieldFinishBag,[3]);assert.deepEqual(p.shieldFinishBag,[2,3]);
+ const restored=JSON.parse(JSON.stringify(g));assert.equal(advanceMatch(restored,restored.window.deadline,rng),true);assert.deepEqual(restored.battle.players[id].shieldFinishBag,[3]);assert.deepEqual(restored.battle.players[id].bag,[1,2,3]);
 });

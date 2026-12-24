@@ -194,6 +194,17 @@ export function bossFinishingDice(b,id,enemy){
  if(p.hp<=100&&!pilotIds(b,id).includes('oath'))return p.hp<=50?1:2;
  return 3;
 }
+// Shuffle five two-die and five three-die choices for safe 100-damage
+// shield finishers. Keep the quota separate from ordinary dice allocation.
+export function bossFinishingRoll(b,id,enemy,rng=Math.random){
+ const p=b.players[id],manual=bossFinishingDice(b,id,enemy);
+ if(manual===null)return null;
+ if(manual!==3||b.players[enemy].hp<=50)return selectRoll(p.counts,p.bag,manual,rng);
+ const saved=p.shieldFinishBag??[];
+ const bag=saved.length?[...saved]:[2,2,2,2,2,3,3,3,3,3];
+ if(!saved.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+ return {...selectRoll(p.counts,p.bag,bag.shift(),rng),shieldFinishBag:bag};
+}
 export function bossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];if(!p||!q||p.stanceDeclared)return automatic;
  if(b.fastRules)return fastBossStance(b,id,enemy,automatic);
@@ -336,7 +347,7 @@ function openWindow(g,kind,now,rng){
   const boss=g.bossIds?.includes(id)===true;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
-   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,manual=field==='dice'&&boss?bossFinishingDice(b,id,enemy):null;const r=manual===null?selectAuto(p,field==='form',rng):selectRoll(p.counts,p.bag,manual,rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;}
+   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'&&boss?bossFinishingRoll(b,id,enemy,rng):null;const r=finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;if(Array.isArray(r.shieldFinishBag))updates[id].shieldFinishBag=r.shieldFinishBag;}
    else if(field==='reroll'){
     if(boss)fixed[id][field]=bossBurnReroll(b,id,g.cards);
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
@@ -421,7 +432,7 @@ export function choose(g,id,windowId,field,value,now){
 function choice(g,id,field,rng){
  const w=g.window,p=g.battle.players[id];
  if(Object.hasOwn(w.fixed[id]??{},field)){
-  if(field==='dice')p.bag=[...w.updates[id].bag];
+  if(field==='dice'){p.bag=[...w.updates[id].bag];if(Array.isArray(w.updates[id]?.shieldFinishBag))p.shieldFinishBag=[...w.updates[id].shieldFinishBag];}
   if(field==='form')p.formBag=[...w.updates[id].formBag];
   if(field==='stance')p.stanceBag=[...w.updates[id].stanceBag];
   if(field==='reroll'&&Array.isArray(w.updates[id]?.rerollBag))p.rerollBag=[...w.updates[id].rerollBag];
