@@ -1,3 +1,5 @@
+- 2026-12-24 【全293回帰合格・正式配信再開】候補2fba1fad CI51538048301 stages293/293合格・public-worker成功、isolated-worker再実行中（ゲーム本体は全合格4c5d746と同一）。mainとの差分がテスト3ファイル・候補CI1ファイルのみであることを確認、mainを4c5d746から2fba1fad5044800ba71cf66d937ecdeec94ee3e8へexpected_sha付きfast-forward成功。正式配信の再実行結果、旧試遊404・公開online.mjs一致・トップ/health/ARENAを確認する。一般公開前、実機公開変更未確認。
+
 - 2026-12-24 【正式配信停止・旧版テスト5件の期待値修正】main4c5d746 run51537243232で既存モバイル/COMMUNITY/asset stageまで成功。全BR291検査で286成功、5失敗（home旧2〜6人文言、layout旧攻撃演出、speed-reroll旧2ページ導入/低SP解説の3件）。新仕様は承認済み、実ブラウザ合格。Worker deployはskippedで稼働版変更なし。候補branchで14a3a9a/cbdbff4/5731948にて該当テストの期待値のみ更新。2fba1fad5044800ba71cf66d937ecdeec94ee3e8で候補CIを正式配信と同じ全BR+ARENAテストへ拡張。ゲーム本体変更なし。次は全検査成功後main4c5d746から候補へfast-forward（main最新要確認）、正式配信再実行、公開後検査。一般公開前。
 
 - 2026-12-24 【正式配信の既存機能回帰合格】main4c5d746 deploy FRIEND run51537243232は認証設定・BGM生成・既存room/アカウント/ミッション等単体検査成功、既存モバイルブラウザ検査中。Mission05 adaptive goal release gate run51537243073のworker/all-missions/integrated全成功。website run51537243094はbackend準備待ち。Worker deploy step未実施、一般公開前。次は正式配信結果と公開URLの照合、旧限定404確認。変更追加なし。
