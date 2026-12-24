@@ -1,6 +1,6 @@
 // Local Worker and real Chromium only. Fixture routes exist solely in this disposable harness.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {mkdtemp,rm,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -8,6 +8,8 @@ import {join,resolve} from 'node:path';
 import {chromium} from 'playwright-core';
 const root=resolve('..'),assets='/tmp/br-original-staged',out='/tmp/br-original-mobile',dir=await mkdtemp(join(tmpdir(),'br-original-local-'));
 await mkdir(out,{recursive:true});
+const iconRoot=join(dir,'profile-assets');
+execFileSync('unzip',['-q',join(root,'Zaamd_Profile_Icons.zip'),'assets/profile-icons/*.webp','-d',iconRoot]);
 const cfg='wrangler-original-local.json',harness='br-original-local-harness.mjs';
 const config=JSON.parse(await readFile('wrangler-preview-dry-run.json','utf8'));
 config.main=harness;config.assets.directory=assets;config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
@@ -19,7 +21,7 @@ export class FriendRoom extends Base {
   if(new URL(request.url).pathname==='/__original_fixture'){
    return this.ctx.storage.transaction(async tx=>{
     const players=await tx.get('players-v2')??[],p=players.find(p=>p.name==='BR原本検証A');
-    if(!p)throw Error('missing owner');await tx.put('rear-line-preview-owner-v1',{id:p.id});
+    if(!p)throw Error('missing owner');p.ownedIcons=[...new Set([...(p.ownedIcons??[]),'knight'])];p.icon='knight';await tx.put('players-v2',players);await tx.put('rear-line-preview-owner-v1',{id:p.id});
     const key='br:original-three-player-preview:v1:cpu:'+p.id;
     const input=await request.json();
     if(input.finishStage){const r=await tx.get(key);if(!r?.match)throw Error('missing test match');r.match.stage=input.finishStage;r.match.state.battle.winner=input.won===false?r.match.state.battle.ring.find(id=>id!==p.id):p.id;r.match.state.battle.phase='finished';r.match.state.battle.scores[r.match.state.battle.winner]=3;r.match.state.window=null;r.match.reward=null;r.pausedAt=null;await tx.put(key,r);}
@@ -53,7 +55,7 @@ try{
  assert.equal((await fetch(base+'/battleroyal-preview/online.html',{headers:{Cookie:a}})).status,404);
  assert.equal((await req('', 'cpu',{mode:'read'})).status,401);assert.equal((await req(b,'cpu',{mode:'read'})).status,403);
  assert.equal((await req(a,'shop',{mode:'exchange',card:'inma'})).status,403);assert.equal((await req(a,'pvp',{mode:'join'})).status,403);
- for(const [cookie,allowed] of [[a,true],[b,false],['',false]]){const res=await fetch(base+'/rear-home',{headers:{Cookie:cookie}});assert.equal(res.status,200);const html=await res.text();assert.equal(html.includes('id="originalRoyalPreviewEntrance"'),allowed);assert.doesNotMatch(html,/id="(?:fourPreviewEntrance|royalPreviewEntrance)"/);}
+ for(const [cookie,allowed] of [[a,true],[b,false],['',false]]){const res=await fetch(base+'/rear-home',{headers:{Cookie:cookie}});assert.equal(res.status,200);const html=await res.text();assert.equal(html.includes('id="originalRoyalPreviewEntrance"'),allowed);if(allowed)assert.match(html,/<strong>Fumblez BattleRoyal<\/strong>/);assert.doesNotMatch(html,/id="(?:fourPreviewEntrance|royalPreviewEntrance)"/);}
  const before=(await good(req(a,'shop',{mode:'read'}))).body.chips;
  const starter=(await good(req(a,'shop',{mode:'deck-read'}))).body.deck;
  const start=(await good(req(a,'cpu',{mode:'start',draft:{machine:'騎',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:starter}}))).body;
@@ -78,7 +80,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
  const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  const musicBase='https://dreixbefehl-collab.github.io/Zaamd-Web/';
- await context.route(musicBase+'**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(root,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(join(root,file))});}catch{return route.abort();}});
+ await context.route(musicBase+'**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(join(root,file))});}catch{return route.abort();}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.stack??e.message);console.error('PAGE ERROR',page.url(),e.stack??e.message);});page.on('requestfailed',r=>console.error('REQUEST FAILED',r.url(),r.failure()?.errorText));
  await page.goto(origin+prefix+'/online.html');await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  assert.equal(await page.locator('#defenseCount').isVisible(),true);assert.equal(await page.locator('#join').isVisible(),false);
@@ -108,7 +110,7 @@ try{
   await page.reload();await page.locator('#setup[data-card-assets="ready"]').waitFor();await page.waitForFunction(()=>!document.querySelector('#start').disabled);await page.locator('#start').click();
   await page.locator('.br-victory-banner').waitFor({timeout:15000});
   const reward=page.locator('.br-victory-reward');
-  if(won){assert.equal(await reward.textContent(),amount+' CHIP GET！');assert.equal(await reward.evaluate(e=>e.previousElementSibling.textContent),'VICTORY');assert.ok(await reward.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=17));assert.doesNotMatch(await page.locator('#status').textContent(),/試遊報酬/);}
+  if(won){assert.equal(settled.profiles[settled.self].name,'BR原本検証A');assert.equal(settled.profiles[settled.self].icon,'knight');assert.equal(await page.locator('.br-victory-banner>b').textContent(),'BR原本検証A');await page.waitForFunction(()=>{const i=document.querySelector('.br-victory-icon');return i?.complete&&i.naturalWidth>0&&i.src.endsWith('/knight.webp');});assert.equal(await reward.textContent(),amount+' CHIP GET！');assert.equal(await reward.evaluate(e=>e.previousElementSibling.textContent),'VICTORY');assert.ok(await reward.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=17));assert.doesNotMatch(await page.locator('#status').textContent(),/試遊報酬/);}
   else assert.equal(await reward.count(),0);
   await page.screenshot({path:out+'/victory-reward-'+amount+'.png',animations:'disabled'});
   assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
