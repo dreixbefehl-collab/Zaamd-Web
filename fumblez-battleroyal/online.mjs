@@ -180,7 +180,7 @@ function render(){
  if(inmaActive&&!s.match.window&&s.match.winner){const next=$('choices').querySelector('button');if(next)next.textContent='メニューへ戻る';}
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP'+(guestMode?'（登録後に受取）':''):'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
 }
-function survivalDefeated(s=current()){return !!(s?.match?.survivalRules&&s.match.eliminated?.includes(s.self)&&s.match.window?.kind!=='result');}
+function survivalDefeated(s=current()){return !!(s?.match?.survivalRules&&s.match.eliminated?.includes(s.self)&&(s.match.window?.kind!=='result'||s.match.window.before?.eliminated?.includes(s.self)));}
 function cpuDefeated(){if(inmaActive)return false;const m=cpuState?.match;return activeMode==='cpu'&&(survivalDefeated(cpuState)||!!m?.winner&&!m.window&&m.winner!==cpuState.self);}
 function syncPause(){const lost=cpuDefeated(),button=$('pause');button.disabled=pauseRequested||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
 function syncMenu(){
