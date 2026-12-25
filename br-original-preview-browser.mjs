@@ -316,7 +316,7 @@ try{
   await page.evaluate(()=>window.originalBatchTime(4210));assert.equal(await fan.count(),0);assert.deepEqual(await subs.evaluateAll(els=>els.sort((a,b)=>Number(a.dataset.slot)-Number(b.dataset.slot)).map(e=>e.dataset.cardKey)),expected.active);if(!later)assert.deepEqual(expected.active,expected.keys.slice(0,2));await page.screenshot({path:out+'/three-stored-'+suffix+'.png'});
  }
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
- assert.match(await page.locator('#win').innerText(),/最後まで生き残ったプレイヤーが勝利/);assert.match(await page.locator('#turn').innerText(),/SPモードは1試合に3回まで/);
+ assert.match(await page.locator('#win').innerText(),/最後まで生き残ったプレイヤーが勝利/);assert.match(await page.locator('#turn').innerText(),/SPによる振り直しは3回まで/);
  assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
  await page.locator('#turn').getByRole('heading',{name:'SPモードは1試合に3回まで'}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'}); 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
