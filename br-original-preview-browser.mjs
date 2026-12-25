@@ -274,7 +274,7 @@ try{
    }else{
     g.battle.players.target.hp=1;const before=publicMatch(g,'me');delete before.window;delete before.events;
     if(stage==='before'){
-     before.window={id:122,kind:'stance-turn',target:'target',options:{},submitted:{},deadline:6000};view.render(before,{size:3,wins:0,threePlayerOnly:true});
+     before.events=[];before.window={id:122,kind:'stance-turn',target:'target',options:{},submitted:{},deadline:6000};view.render(before,{size:3,wins:0,threePlayerOnly:true});
     }else{
      g.battle=beginDuel(g.battle,'target',[1],[2],true,cards);const p=publicMatch(g,'me');
      p.window={id:123,kind:'result',target:'target',options:{},submitted:{},before,impactMs:2000,normalMs:900,koMs:1800,deadline:2000};view.render(p,{size:3,wins:0,threePlayerOnly:true});
@@ -352,7 +352,9 @@ try{
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
  assert.match(await page.locator('#win').innerText(),/最後まで生き残ったプレイヤーが勝利/);assert.match(await page.locator('#turn').innerText(),/SPによる振り直しは3回まで/);
  assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
- await page.locator('#turn').getByRole('heading',{name:'SPによる振り直しは3回まで',exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'}); 
+ await page.locator('#turn').getByRole('heading',{name:'SPによる振り直しは3回まで',exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'});
+ assert.doesNotMatch(await page.locator('body').innerText(),/勝ち点/);assert.match(await page.locator('#win').innerText(),/HPが100回復（上限650）/);assert.match(await page.locator('#win').innerText(),/パイロット攻撃で排除されたメインパイロットは復活しません/);
+ await page.locator('#win h2').scrollIntoViewIfNeeded();await page.screenshot({path:out+'/survival-rule-win.png'}); 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
  console.log('Real Worker owner gates, separate stage-7 save, manual dialogue and real MP3 playback passed.');
