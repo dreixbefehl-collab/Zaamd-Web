@@ -151,7 +151,7 @@ try{
  assert.equal(await page.locator('#ring img[alt="ray"]').count(),1);assert.equal(await page.locator('#ring img[alt="jake"]').count(),1);await page.screenshot({path:out+'/06-guide.png'});
  // Use a separate, stable board with the actual production result renderer.
  await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});await pause(1200);assert.deepEqual(await page.evaluate(()=>window.originalOpeningDrops),[]);assert.equal(await page.locator('#ring .opening-fighter').count(),0);
- const intro=['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！'];
+ const intro=['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！先に2機を倒して、自分が2点になれば勝利だ！'];
  for(const [i,line] of intro.entries()){assert.equal((await page.locator('#practiceGuideText').textContent()).replaceAll('\n',''),line);await page.screenshot({path:out+'/fast-guide-intro-'+(i+1)+'.png'});await page.locator('#practiceContinue').click();}
  await page.locator('#practiceGuide[data-paused="false"]').waitFor({state:'attached',timeout:5000});assert.equal(await page.locator('#practiceGuide').isVisible(),false);
  await page.waitForFunction(()=>document.querySelector('.br-deck-batch-card'),{},{timeout:15000});const drops=await page.evaluate(()=>window.originalOpeningDrops);assert.equal(drops.length,3);assert.equal(new Set(drops).size,3);
