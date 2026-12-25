@@ -217,6 +217,26 @@ try{
   }
   await f.screenshot({path:out+'/10-pilot-size-'+width+'.png'});
  }
+ // New SP turn counters use the actual main-card art and never rotate the machine or sub pilots.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  for(const count of [0,1,2,3]){
+   const rendered=await f.evaluate(async count=>{
+    const {renderPilotStack}=await import('/battleroyal/deck-view-parts.mjs'),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const artNode=({pilot})=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths['pilots/'+pilot+'.png']});
+    const backNode=()=>Object.assign(document.createElement('img'),{src:'/battleroyal/card-back.webp'});
+    const ring=document.querySelector('#ring');ring.replaceChildren();ring.dataset.size='3';
+    const seat=document.createElement('div');seat.className='fighter';seat.style.cssText='grid-column:1/span 2;grid-row:2';
+    const art=document.createElement('div');art.className='art';const machine=Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths['machines/knight.png']});art.append(machine);
+    const player={spTurns:count,spUsed:count===3,spPermanent:true,deck:{main:{key:'main',pilot:'bull'},subs:[{key:'sub-1',pilot:'fan'},{key:'sub-2',pilot:'jake'}]}};
+    const stack=renderPilotStack(player,{artNode,backNode});art.append(stack);seat.append(art);ring.append(seat);await Promise.all([...art.querySelectorAll('img')].map(x=>x.decode()));
+    const main=stack.querySelector('[data-slot="main"]'),img=main.querySelector('img'),bounds=img.getBoundingClientRect();
+    return {rotate:getComputedStyle(img).rotate,spent:main.dataset.spSpent??null,back:img.src.endsWith('/card-back.webp'),subs:[...stack.querySelectorAll('[data-slot="1"] img,[data-slot="2"] img')].map(x=>getComputedStyle(x).rotate),machine:getComputedStyle(machine).rotate,inside:bounds.left>=0&&bounds.right<=innerWidth};
+   },count);
+   assert.equal(rendered.rotate,count===1?'90deg':count===2?'180deg':'none');assert.equal(rendered.spent,count===3?'true':null);assert.equal(rendered.back,count===3);assert.deepEqual(rendered.subs,['none','none']);assert.equal(rendered.machine,'none');assert.ok(rendered.inside);
+   await f.screenshot({path:out+'/11-sp-turn-'+width+'-'+count+'.png'});
+  }
+ }
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
