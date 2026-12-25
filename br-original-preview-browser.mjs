@@ -260,6 +260,28 @@ try{
    clock=elapsed;view.render(batchSnapshot,{size:3,wins:0,threePlayerOnly:true});
    for(const a of document.getAnimations())if(a.animationName==='br-deck-batch'||a.animationName==='br-deck-batch-flip'){a.pause();a.currentTime=elapsed-1000;}
   };
+  // Exercise the actual engine reward and public projection through the shared renderer.
+  const {beginDuel,drawTurn,chooseOpponent,chooseAttackTarget,declareStance}=await import('./deck-battle.mjs');
+  window.originalSurvivalRewardTest=(stage)=>{
+   clock=1000;view.reset();
+   const g=createMatch([{id:'me',machine:'将',pilot:'bull'},{id:'target',machine:'騎',pilot:'bull',cpu:true},{id:'third',machine:'士',pilot:'bull',cpu:true}],cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+   g.battle.ring=['me','target','third'];g.battle.turn='me';g.target='target';g.battle.players.me.hp=350;
+   g.battle.players.me.spTurns=stage==='reroll'?2:3;g.battle.players.me.spUsed=stage!=='reroll';
+   if(stage==='reroll'){
+    let b=drawTurn(g.battle,cards);b=chooseOpponent(b,cards,'target');for(const id of ['me','target'])b.players[id].deck.subs=[];b=chooseAttackTarget(b);b=declareStance(b,'me','sp');b=declareStance(b,'target','attack');
+    g.battle=beginDuel(b,'target',[2],[3],true,cards,{speedReroll:true});
+    const p=publicMatch(g,'me');p.window={id:123,kind:'speed-reroll',target:'target',options:{reroll:['me','target','keep']},submitted:{},selectAt:0,deadline:6000};view.render(p,{size:3,wins:0,threePlayerOnly:true});
+   }else{
+    g.battle.players.target.hp=1;const before=publicMatch(g,'me');delete before.window;delete before.events;
+    if(stage==='before'){
+     before.window={id:122,kind:'stance-turn',target:'target',options:{},submitted:{},deadline:6000};view.render(before,{size:3,wins:0,threePlayerOnly:true});
+    }else{
+     g.battle=beginDuel(g.battle,'target',[1],[2],true,cards);const p=publicMatch(g,'me');
+     p.window={id:123,kind:'result',target:'target',options:{},submitted:{},before,impactMs:2000,normalMs:900,koMs:1800,deadline:2000};view.render(p,{size:3,wins:0,threePlayerOnly:true});
+    }
+   }
+   for(const anim of document.getAnimations())anim.pause();
+  };
   window.originalFxTest=(machine,form,count,elapsed,stance='attack')=>{
    view.reset();const g=createMatch([{id:'me',machine,pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
    g.battle.players.me.form=form;g.battle.players.me.stance=stance;const p=publicMatch(g,'me');p.turn='me';p.players.me.form=form;
@@ -315,6 +337,18 @@ try{
   await page.evaluate(()=>window.originalBatchTime(4050));const arrival=await fan.evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect(),m=[...e.parentElement.querySelectorAll('.fighter')].find(f=>f.dataset.player===e.dataset.drawOwner).querySelector('.art>img:first-child').getBoundingClientRect();return {distance:Math.hypot(r.left+r.width/2-m.left-m.width/2,r.top+r.height/2-m.top-m.height/2),width:r.width,original:e.offsetWidth};}));assert.ok(arrival.every(x=>x.distance<5&&x.width<x.original*.25),JSON.stringify(arrival));
   await page.evaluate(()=>window.originalBatchTime(4210));assert.equal(await fan.count(),0);assert.deepEqual(await subs.evaluateAll(els=>els.sort((a,b)=>Number(a.dataset.slot)-Number(b.dataset.slot)).map(e=>e.dataset.cardKey)),expected.active);if(!later)assert.deepEqual(expected.active,expected.keys.slice(0,2));await page.screenshot({path:out+'/three-stored-'+suffix+'.png'});
  }
+ // Real-engine reward presentation and remaining reroll counter, at portrait size.
+ const rewardSeat=page.locator('#ring .fighter[data-player="me"]'),rewardMain=rewardSeat.locator('.br-deck-stack-card[data-slot="main"]');
+ await page.evaluate(()=>window.originalSurvivalRewardTest('before'));
+ assert.equal(await rewardMain.getAttribute('data-sp-spent'),'true');assert.equal(await rewardSeat.locator('.br-hp-value').innerText(),'HP 350');assert.match(await rewardSeat.locator('.br-fighter-meta').innerText(),/SP 0/);
+ await page.waitForFunction(()=>[...document.querySelectorAll('#ring .art img')].every(i=>i.complete&&i.naturalWidth>0));await page.screenshot({path:out+'/survival-sp-spent.png'});
+ await page.evaluate(()=>window.originalSurvivalRewardTest('ko'));
+ assert.equal(await rewardMain.getAttribute('data-sp-turns'),'2');assert.equal(await rewardMain.locator('img').evaluate(e=>e.style.rotate),'180deg');assert.equal(await rewardSeat.locator('.br-hp-value').innerText(),'HP 450');assert.match(await rewardSeat.locator('.br-fighter-meta').innerText(),/SP 8/);
+ assert.match(await page.locator('#result').innerText(),/HP＋100/);assert.match(await page.locator('#result').innerText(),/メインパイロット1段階回復/);assert.equal(await page.locator('#ring .fighter[data-player="target"] .art>img:first-child').getAttribute('alt'),'裏向きの機体カード');
+ await page.waitForFunction(()=>[...document.querySelectorAll('#ring .art img')].every(i=>i.complete&&i.naturalWidth>0));await page.screenshot({path:out+'/survival-ko-reward.png'});
+ await page.evaluate(()=>window.originalSurvivalRewardTest('reroll'));
+ assert.match(await page.locator('#result').innerText(),/残り1回/);assert.equal(await page.locator('.br-speed-reroll-dice').count(),2);assert.equal(await page.locator('.br-speed-reroll-keep').isEnabled(),true);
+ await page.waitForFunction(()=>[...document.querySelectorAll('#ring .art img')].every(i=>i.complete&&i.naturalWidth>0));await page.screenshot({path:out+'/survival-reroll-remaining.png'});
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
  assert.match(await page.locator('#win').innerText(),/最後まで生き残ったプレイヤーが勝利/);assert.match(await page.locator('#turn').innerText(),/SPによる振り直しは3回まで/);
  assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
