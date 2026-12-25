@@ -1,0 +1,36 @@
+name: Verify live refresh protection
+on:
+  push:
+    branches: [verify/live-refresh-guard]
+permissions:
+  contents: read
+jobs:
+  public-html:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check published HTML protection without creating guest sessions
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, urllib.request, time
+          marker=b'<style id="zaamd-refresh-guard">html,body{overscroll-behavior-y:none}</style>'
+          friend='https://zaamd-friend.zaamd-support.workers.dev'
+          static='https://dreixbefehl-collab.github.io/Zaamd-Web/'
+          paths=['/rear-home','/rear-info/news.html','/rear-info/sound.html','/rear-info/novel.html','/practice','/test','/arena','/player','/community','/battleroyal/online.html','/battleroyal/practice.html','/battleroyal/deck-practice.html','/battleroyal/deck-rules.html']
+          missions=['mission.html']+['mission%02d.html'%i for i in range(2,9)]+['mission08win.html']
+          urls=[friend+p for p in paths]+[friend+'/rear-mission/'+p for p in missions]+[static+p for p in ['index.html','news.html','sound.html','novel.html']+missions]+['https://zaamd-community.zaamd-support.workers.dev/']
+          def check(url):
+              try:
+                  sep='&' if '?' in url else '?'
+                  req=urllib.request.Request(url+sep+'refresh-check=91c42849',headers={'X-Zaamd-Static-Check':'1','Cache-Control':'no-cache','User-Agent':'Zaamd-release-verify'})
+                  with urllib.request.urlopen(req,timeout=12) as r:
+                      return url, r.status==200 and marker in r.read(), str(r.status)
+              except Exception as e: return url,False,str(e)
+          for attempt in range(8):
+              with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool: result=list(pool.map(check,urls))
+              for url,ok,status in result: print(('PASS' if ok else 'FAIL'),status,url,flush=True)
+              if all(ok for _,ok,_ in result): break
+              if attempt==7: raise SystemExit('Live refresh guard verification failed')
+              time.sleep(10)
+          print('All live refresh guards verified:',len(urls))
+          PY
