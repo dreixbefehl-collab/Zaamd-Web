@@ -90,12 +90,12 @@ try{
  await touch.detach();
  await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});assert.equal(await p.locator('#ring .fighter').count(),3);
  await p.locator('#pause').tap();await p.locator('#setup').waitFor({state:'visible'});
- const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.match.victoryTarget,1);assert.equal(saved.stage,1);
+ const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.match.survivalRules,true);assert.equal(saved.stage,1);
  await p.locator('#join').tap();await p.locator('#game').waitFor({state:'visible'});await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
  const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:(await req(b,'shop',{mode:'deck-read'})).deck};
  assert.equal((await req(b,'pvp',{mode:'join',draft})).kind,'waiting');
  assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
- const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.equal(joined.match.victoryTarget,1);assert.ok(joined.broadcastId);
+ const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.equal(joined.match.survivalRules,true);assert.ok(joined.broadcastId);
  await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));await p.screenshot({path:out+'/02-public-pvp.png'});
  const current=(await good(post('/arena-api',{action:'current'},d))).body;assert.equal(current.kind,'BATTLEROYAL');assert.equal(current.id,joined.broadcastId);
  const prediction=await req(d,'prediction',{mode:'read',id:joined.broadcastId});assert.equal(prediction.open,true);assert.equal(prediction.predictionBoard.length,3);
@@ -137,11 +137,11 @@ try{
  await g.locator('#practiceCards .practice-pick').first().tap();await g.locator('.br-picker-card[data-card-id="将"]').tap();
  await g.locator('#practiceCards .practice-pick').nth(1).tap();await g.locator('.br-picker-card[data-card-id="bull"]').tap();
  await g.locator('#practiceStart').tap();await g.locator('#game').waitFor({state:'visible'});await g.locator('#practiceContinue').waitFor({state:'visible'});
- const intro=await req(e,'guide',{mode:'read'});assert.equal(intro.phase,'intro');assert.equal(intro.match.ring.length,3);assert.equal(intro.match.victoryTarget,1);
+ const intro=await req(e,'guide',{mode:'read'});assert.equal(intro.phase,'intro');assert.equal(intro.match.ring.length,3);assert.equal(intro.match.survivalRules,true);
  await g.locator('#pause').tap();await g.locator('#practiceResume').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).paused,true);
  await g.reload();await g.locator('#practiceResume').waitFor({state:'visible'});await g.locator('#practiceResume').tap();await g.locator('#game').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).id,intro.id);
  await g.screenshot({path:out+'/04-guide-intro.png'});
- const expectedIntro=['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただ、操作したくなったら\nポチポチと画面をタップしてみよう。','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に1機を倒して、\n自分が1点になれば勝利だ！'];
+ const expectedIntro=['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただ、操作したくなったら\nポチポチと画面をタップしてみよう。','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n最後まで生き残れば勝利だ！'];
  for(let i=0;i<3;i++){const old=await g.locator('#practiceGuideText').textContent();assert.equal(old,expectedIntro[i]);await g.screenshot({path:out+'/04-guide-intro-'+(i+1)+'.png'});await g.locator('#practiceContinue').tap();await g.waitForFunction(t=>document.querySelector('#practiceGuideText').textContent!==t,old);}
  await good(post('/__public_br_fixture',{name:'BR公開検証E',guide:true}));
  await g.locator('#practiceFarewell[open]').waitFor({timeout:30000});
