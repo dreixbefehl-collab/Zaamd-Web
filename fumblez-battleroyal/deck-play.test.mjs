@@ -80,19 +80,19 @@ test('blue Bull activation precedes Knight transformation; legacy saved windows 
 
 test('each live draw phase draws one card, including first draw and defender',()=>{
  const entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
- const g=api.createMatch(entries,cards,0,()=>.9999,{fastRules:true});
+ const g=api.createMatch(entries,cards,0,()=>.9999,{fastRules:true,spTurnRules:false});
  assert.equal(g.window.kind,'draw-turn');assert.equal(g.window.showcase.cards.length,1);assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub']);assert.equal(g.window.deadline-g.window.openedAt,4500);assert.equal(g.window.showcase.duration,4500);assert.equal(g.battle.players.a.deck.drawPile.length,11);
  const advance=()=>api.advanceMatch(g,g.window.deadline,()=>.3);advance();api.choose(g,'a',g.window.id,'target','b',g.window.openedAt+(g.window.attentionMs??0));advance();assert.equal(g.window.kind,'draw-target');assert.equal(g.window.deadline-g.window.openedAt,4500);assert.equal(g.window.showcase.duration,4500);assert.deepEqual(g.window.showcase.cards.map(x=>x.slot),['sub']);assert.equal(g.battle.players.b.deck.drawPile.length,11);
 });
 
 import {createPilotDeck,starterDeck,drawPilotBatch,activeSubCards} from './pilot-deck.mjs';
-test('twelve one-card draws exhaust the deck; first two are active and later draws are reserve',()=>{let d=createPilotDeck(cards,'bull',starterDeck(cards),[],()=>.9999);let first;for(let i=0;i<12;i++){const r=drawPilotBatch(cards,d);d=r.state;assert.equal(r.event.cards.length,1);assert.equal(d.drawPile.length,11-i);assert.equal(d.subs.length,i+1);if(i<2)first=d.subs.map(c=>c.key);assert.deepEqual(activeSubCards(d).map(c=>c.key),first);assert.deepEqual(r.event.cards.map(x=>x.slot),i<2?['sub']:['reserve']);}const empty=drawPilotBatch(cards,d);assert.equal(empty.event,null);assert.equal(empty.state,d);let g=api.createMatch([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}],cards,0,()=>.9999,{fastRules:true,opening:true});g.battle.players.a.deck.drawPile=[];g.battle.players.b.deck.drawPile=[];api.advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.window.kind,'target');api.choose(g,'a',g.window.id,'target','b',g.window.openedAt+(g.window.attentionMs??0));api.advanceMatch(g,g.window.deadline,()=>.3);assert.notEqual(g.window.kind,'draw-target');});
+test('twelve one-card draws exhaust the deck; first two are active and later draws are reserve',()=>{let d=createPilotDeck(cards,'bull',starterDeck(cards),[],()=>.9999);let first;for(let i=0;i<12;i++){const r=drawPilotBatch(cards,d);d=r.state;assert.equal(r.event.cards.length,1);assert.equal(d.drawPile.length,11-i);assert.equal(d.subs.length,i+1);if(i<2)first=d.subs.map(c=>c.key);assert.deepEqual(activeSubCards(d).map(c=>c.key),first);assert.deepEqual(r.event.cards.map(x=>x.slot),i<2?['sub']:['reserve']);}const empty=drawPilotBatch(cards,d);assert.equal(empty.event,null);assert.equal(empty.state,d);let g=api.createMatch([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}],cards,0,()=>.9999,{fastRules:true,spTurnRules:false,opening:true});g.battle.players.a.deck.drawPile=[];g.battle.players.b.deck.drawPile=[];api.advanceMatch(g,g.window.deadline,()=>.3);assert.equal(g.window.kind,'target');api.choose(g,'a',g.window.id,'target','b',g.window.openedAt+(g.window.attentionMs??0));api.advanceMatch(g,g.window.deadline,()=>.3);assert.notEqual(g.window.kind,'draw-target');});
 
 
 test('new three-player normal and featured boss CPUs actually swap reserves at both standby windows, including guide',()=>{
  for(const difficulty of ['NORMAL','HARD','GAMER'])for(const practice of [false,true]){
   const entries=[{id:'a',machine:'士',pilot:'ray',cpu:true},{id:'b',machine:practice?'士':'帝',pilot:practice?'jake':'emperor-master',unlocked:practice?[]:['emperor-master'],cpu:true,boss:!practice},{id:'me',machine:'将',pilot:'bull'}];
-  const g=api.createMatch(entries,cards,0,()=>.42,{fastRules:true,practice,cpuDifficulty:difficulty});
+  const g=api.createMatch(entries,cards,0,()=>.42,{fastRules:true,spTurnRules:false,practice,cpuDifficulty:difficulty});
   if(!practice)assert.deepEqual(g.bossIds,['b']);else assert.equal(g.bossIds,undefined);
   // Fixture at the end of stance selection: low HP makes Oath and Jake preferable.
   g.battle.turn='a';g.battle.turnDrawn=true;g.battle.deckTarget='b';g.battle.attackTarget={kind:'machine'};g.target='b';
@@ -108,7 +108,7 @@ test('new three-player normal and featured boss CPUs actually swap reserves at b
 });
 
 test('standby chooses random pairs 70 percent, guide always random, featured boss stays tactical',()=>{
- const b=api.createMatch([{id:'a',machine:'士',pilot:'ray',cpu:true},{id:'b',machine:'士',pilot:'jake'}],cards,0,()=>.42,{fastRules:true}).battle;
+ const b=api.createMatch([{id:'a',machine:'士',pilot:'ray',cpu:true},{id:'b',machine:'士',pilot:'jake'}],cards,0,()=>.42,{fastRules:true,spTurnRules:false}).battle;
  b.players.a.hp=100;b.players.a.deck.subs=[{key:'g',pilot:'gil'},{key:'a',pilot:'arts'},{key:'o',pilot:'oath'},{key:'j',pilot:'jake'}];delete b.players.a.deck.activeSubKeys;
  const counts={random:0,tactical:0};for(let i=0;i<10;i++){const vals=[(i+.5)/10,0,0],rng=()=>vals.shift();const v=api.chooseCpuStandby(b,'a','b',{rng});if(v.join()==='g,a')counts.random++;else{assert.deepEqual(v,['o','j']);counts.tactical++;}}assert.deepEqual(counts,{random:7,tactical:3});
  assert.deepEqual(api.chooseCpuStandby(b,'a','b',{practice:true,rng:()=>.99}),['j','o']);assert.deepEqual(api.chooseCpuStandby(b,'a','b',{boss:true,rng:()=>{throw Error('boss random');}}),['o','j']);
