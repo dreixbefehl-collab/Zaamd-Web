@@ -164,7 +164,7 @@ try{
     const {createBattleView}=await import('/battleroyal/battle-view.mjs'),{createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
     const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
     const names={'騎':'knight','士':'soldier'},artNode=(p,t)=>{const img=document.createElement('img');const key=t==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';img.src='/battleroyal/cards/'+index.paths[key];return img;};
-    const g=createMatch([{id:'me',machine:'騎',pilot:'bull-master'},{id:'target',machine:'騎',pilot:'bull-master',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
+    const g=createMatch([{id:'me',machine:'騎',pilot:'bull-master',unlocked:['bull-master']},{id:'target',machine:'騎',pilot:'bull-master',unlocked:['bull-master'],cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
     g.battle.players[id].form=2;const p=publicMatch(g,'me');p.turn='me';p.players[id].form=2;
     p.window={id:123,kind:'transform',target:'target',options:{},submitted:{},transformation:{id,from:1,to:2},deadline:1500};
     const view=(legacy?createBattleView:createDeckBattleView)({playerId:'me',clock:()=>1000,artNode,playerName:who=>who==='target'?'CPU A':who});
