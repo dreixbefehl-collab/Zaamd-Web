@@ -17,12 +17,14 @@ await writeFile(cfg,JSON.stringify(config));
 await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} from './friend-worker.js';
 import {guideKey} from './fumblez-battleroyal/guide-service.mjs';
 import {matchKey} from './fumblez-battleroyal/pvp-service.mjs';
+import {ANALYTICS_KEY,analyticsPage} from './rear-line-analytics.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends Base {
  async fetch(request){
   if(new URL(request.url).pathname==='/__public_br_fixture'){
    const input=await request.json();
    return this.ctx.storage.transaction(async tx=>{
+    if(input.analytics){const data=await tx.get(ANALYTICS_KEY);return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
     if(input.match){const key=matchKey(input.match),r=await tx.get(key);if(!r?.state?.battle?.ring.includes(p.id))throw Error('missing local match');r.state.battle.winner=p.id;r.state.battle.phase='finished';r.state.battle.scores[p.id]=3;r.state.window=null;await tx.put(key,r);}
@@ -265,6 +267,20 @@ try{
   await back.tap();await rp.waitForURL('**/battleroyal/online.html');
   await rp.goBack();await rp.waitForURL('**/battleroyal/deck-rules.html');
  }
+ const analyticsSnapshot=async()=> (await good(post('/__public_br_fixture',{analytics:true}))).body;
+ const first=await analyticsSnapshot();
+ const count=(data,kind,page)=>data.days.reduce((n,r)=>n+(r[kind]?.pages?.[page]??0),0);
+ const guestR=await pageFor(guestCookie),gp=guestR.page;
+ for(const [page,file] of [['brRules','deck-rules.html'],['brGuide','deck-practice.html'],['fumblez','online.html']]){
+  const viewed=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='view'&&r.request().postDataJSON()?.input.page===page);
+  await gp.goto(guestR.origin+'/battleroyal/'+file);assert.equal((await viewed).status(),200);
+ }
+ const after=await analyticsSnapshot();
+ for(const page of ['brRules','brGuide','fumblez'])assert.equal(count(after.data,'guest',page)-count(first.data,'guest',page),1,page);
+ assert.ok(after.data.days.some(r=>r.guest?.brStarts?.cpu>=1&&r.member?.brStarts?.pvp>=3));
+ assert.match(after.html,/FUMBLEZ BattleRoyal/);
+ await gp.setContent(after.html);await gp.screenshot({path:out+'/13-br-analytics.png',fullPage:true});
+ await guestR.context.close();
  assert.deepEqual(R.errors,[]);
  await R.context.close();
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
