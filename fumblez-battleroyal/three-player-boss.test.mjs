@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice,bossBurnReroll,bossFinishingRoll} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {mustRerollSpLoss,bossReroll,ordinaryReroll,bossTarget,bossStance,bossSpForecast,createMatch,cpuStance,advanceMatch,cpuStandby,bossFinishingDice,bossBurnReroll,bossFinishingRoll} from './deck-play.mjs';import {stagedCpuEntries} from './three-player-stages.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const player={id:'me',machine:'騎',pilot:'bull'};
 function board(){return createMatch(stagedCpuEntries(player,cards,7,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true}).battle;}
@@ -106,4 +106,31 @@ test('real boss dice window consumes its separate 50-HP shield quota',()=>{
  g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
  assert.equal(advanceMatch(g,1,()=>{throw Error('quota already shuffled')}),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.fixed[id].dice,2);assert.deepEqual(g.window.updates[id].shieldFinish50Bag,[3]);assert.equal(g.window.updates[id].shieldFinishBag,undefined);
  const restored=JSON.parse(JSON.stringify(g));assert.equal(advanceMatch(restored,restored.window.deadline,rng),true);assert.deepEqual(restored.battle.players[id].shieldFinish50Bag,[3]);assert.deepEqual(restored.battle.players[id].shieldFinishBag,[3,2]);assert.deepEqual(restored.battle.players[id].bag,[1,2,3]);
+});
+
+test('SP turn losing dice always trigger a reroll even when the ordinary CPU quota says keep',()=>{
+ for(const [own,opp] of [[[6],[2]],[[5],[1]],[[2],[2,3]],[[2,3,4],[2]]]){
+  for(const turn of ['cpu1','me']){
+   const b=board(),id='cpu1',other='me';b.fastRules=true;b.spTurnRules=true;b.players[id].hp=150;b.players[other].hp=650;b.players[id].stance='sp';b.players[id].rerollBag=[false,false,true];
+   b.pending={a:turn,b:turn===id?other:id,eligible:id,faces:{[id]:own,[other]:opp}};
+   assert.equal(mustRerollSpLoss(b,id),true);
+   const result=ordinaryReroll(b,id,()=>{throw Error('mandatory reroll must not consume RNG or quota')});
+   assert.ok([id,other].includes(result.value));assert.deepEqual(result.bag,[false,false,true]);assert.ok([id,other].includes(bossReroll(b,id)));
+  }
+ }
+});
+test('mandatory SP rerolls apply at actual CPU and boss selection windows, including practice',()=>{
+ for(const [stage,practice] of [[1,false],[7,false],[1,true]]){
+  const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,stage,rng),cards,0,rng,{opening:true,fastRules:true,survivalRules:true,practice,speedReroll:true}),b=g.battle,id='cpu1';
+  b.turn=id;g.target='me';b.phase='speed-reroll';b.players[id].stance='sp';b.players[id].hp=150;b.players[id].rerollBag=[false];b.pending={a:id,b:'me',eligible:id,faces:{[id]:[6],me:[2]}};g.window={kind:'result',deadline:1};
+  assert.equal(advanceMatch(g,1,rng),true);assert.equal(g.window.kind,'speed-reroll');assert.ok([id,'me'].includes(g.window.fixed[id].reroll));
+ }
+});
+test('red HP bosses use eligible SP turns without a forecast threshold; speed, exhausted turns and missing pilot still prohibit SP',()=>{
+ for(let stage=7;stage<=11;stage++){
+  const g=createMatch(stagedCpuEntries(player,cards,stage,()=>.42),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+  p.hp=150;p.sp=8;q.sp=3;p.spUsed=false;p.spTurns=0;p.stanceDeclared=false;
+  for(const hp of [50,100,150,162]){p.hp=hp;assert.equal(bossStance(b,id,'me','defense'),'sp');}
+  p.hp=150;q.sp=8;assert.equal(bossStance(b,id,'me','defense'),'defense');q.sp=3;p.spTurns=3;assert.equal(bossStance(b,id,'me','defense'),'defense');p.spTurns=0;p.spUsed=true;assert.equal(bossStance(b,id,'me','defense'),'defense');p.spUsed=false;p.deck.main=null;assert.equal(bossStance(b,id,'me','defense'),'defense');
+ }
 });
