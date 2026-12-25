@@ -13,7 +13,7 @@ test('ordinary CPU uses five of ten useful rerolls, skips nonbeneficial chances,
 
 test('only the featured boss may choose SP at a real new-rules stance window',()=>{
  for(const id of ['cpu1','cpu2'])for(const difficulty of ['NORMAL','HARD','GAMER']){
-  const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,cpuDifficulty:difficulty});
+  const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,spTurnRules:false,cpuDifficulty:difficulty});
   assert.deepEqual(g.bossIds,['cpu1']);
   const b=g.battle,p=b.players[id],q=b.players.me;
   for(const x of Object.values(b.players)){x.deck.subs=[];x.deck.main={key:'main',pilot:'bull'};x.stanceDeclared=false;x.spUsed=false;x.hp=500;x.attack=[200,200,200];x.machine='士';x.df=0;x.sp=4;}
@@ -28,7 +28,7 @@ test('only the featured boss may choose SP at a real new-rules stance window',()
 test('all five featured bosses prioritize wounded and slower opponents, burn finishing pairs and manual dice',()=>{
  const rng=()=>.42;
  for(let stage=7;stage<=11;stage++){
-  const g=createMatch(stagedCpuEntries(player,cards,stage,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,cpuDifficulty:'NORMAL'}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me,r=b.players.cpu2;
+  const g=createMatch(stagedCpuEntries(player,cards,stage,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,spTurnRules:false,cpuDifficulty:'NORMAL'}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me,r=b.players.cpu2;
   assert.deepEqual(g.bossIds,[id]);
   for(const x of [p,q,r]){x.hp=500;x.spUsed=false;x.df=0;x.attack=[250,300,350];x.stanceDeclared=false;}
   p.sp=5;q.sp=3;r.sp=8;q.hp=300;r.hp=300;assert.equal(bossTarget(b,id),'me',stage);
@@ -55,7 +55,7 @@ test('ordinary CPU standby and dice are unchanged; boss falls back to available 
 
 test('red emperor can sacrifice dice victory to reroll own three dice for lethal double shield',async()=>{
  const {beginStanceDuel,resolveSpeedReroll}=await import('./deck-battle.mjs');
- const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,cpuDifficulty:'NORMAL'}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,speedReroll:true,fastRules:true,spTurnRules:false,cpuDifficulty:'NORMAL'}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
  assert.equal(p.machine,'帝');p.hp=400;p.sp=7;p.deck.main={key:'main',pilot:'emperor-master'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];q.hp=100;q.sp=3;q.df=0;q.deck.main={key:'main',pilot:'bull'};q.deck.subs=[];p.stance='attack';q.stance='attack';p.stanceDeclared=true;q.stanceDeclared=true;b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};g.target='me';
  const pending=beginStanceDuel(b,'me',[2,3,4],[2],cards,{speedReroll:true});
  assert.equal(pending.phase,'speed-reroll');assert.equal(pending.pending.eligible,id);assert.equal(pending.players.me.hp,100);
@@ -68,14 +68,14 @@ test('red emperor can sacrifice dice victory to reroll own three dice for lethal
 });
 test('burn reroll keeps an already certain machine knockout and does not reroll an ineligible boss',async()=>{
  const {beginStanceDuel}=await import('./deck-battle.mjs');
- const g=createMatch(stagedCpuEntries(player,cards,11,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true,fastRules:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ const g=createMatch(stagedCpuEntries(player,cards,11,()=>.42),cards,0,()=>.42,{opening:true,speedReroll:true,fastRules:true,spTurnRules:false}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
  p.hp=400;p.sp=7;p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];q.hp=100;q.sp=3;q.deck.subs=[];q.deck.main={key:'main',pilot:'bull'};p.stance='attack';q.stance='attack';p.stanceDeclared=true;q.stanceDeclared=true;b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};
  const pending=beginStanceDuel(b,'me',[2],[3,4,5],cards,{speedReroll:true});assert.equal(pending.phase,'speed-reroll');assert.equal(bossBurnReroll(pending,id,cards),'keep');
 });
 
 test('each boss shuffles exactly five two-die and five three-die lethal shield choices per ten safe chances at each HP threshold, including resumed matches',()=>{
  for(let stage=7;stage<=11;stage++){
-  let b=createMatch(stagedCpuEntries(player,cards,stage,()=>.42),cards,0,()=>.42,{opening:true,fastRules:true}).battle;
+  let b=createMatch(stagedCpuEntries(player,cards,stage,()=>.42),cards,0,()=>.42,{opening:true,fastRules:true,spTurnRules:false}).battle;
   const id='cpu1';let p=b.players[id],q=b.players.me;p.hp=400;q.hp=100;p.deck.main={key:'main',pilot:'bull'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];p.bag=[1,3,2];
   let rngCalls=0;const rng=()=>{rngCalls++;return .42;};const choices=[],choices50=[];
   for(let i=0;i<20;i++){
@@ -93,7 +93,7 @@ test('each boss shuffles exactly five two-die and five three-die lethal shield c
  }
 });
 test('real boss dice window consumes exactly its planned shield quota once, including when saved',()=>{
- const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,fastRules:true,speedReroll:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,fastRules:true,spTurnRules:false,speedReroll:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
  p.hp=400;p.sp=7;p.deck.main={key:'main',pilot:'emperor-master'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'shield'}];p.bag=[1,2,3];p.shieldFinishBag=[2,3];q.hp=100;q.sp=3;q.deck.main={key:'main',pilot:'bull'};q.deck.subs=[];b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};p.stanceDeclared=true;q.stanceDeclared=true;g.target='me';
  g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
  assert.equal(advanceMatch(g,1,()=>{throw Error('quota already shuffled')}),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.fixed[id].dice,2);assert.deepEqual(g.window.updates[id].shieldFinishBag,[3]);assert.deepEqual(p.shieldFinishBag,[2,3]);
@@ -101,7 +101,7 @@ test('real boss dice window consumes exactly its planned shield quota once, incl
 });
 
 test('real boss dice window consumes its separate 50-HP shield quota',()=>{
- const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,fastRules:true,speedReroll:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+ const rng=()=>.42,g=createMatch(stagedCpuEntries(player,cards,11,rng),cards,0,rng,{opening:true,fastRules:true,spTurnRules:false,speedReroll:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
  p.hp=400;p.sp=7;p.deck.main={key:'main',pilot:'emperor-master'};p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'cannon'}];p.bag=[1,2,3];p.shieldFinishBag=[3,2];p.shieldFinish50Bag=[2,3];q.hp=50;q.sp=3;q.deck.main={key:'main',pilot:'bull'};q.deck.subs=[];b.turn=id;b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};p.stanceDeclared=true;q.stanceDeclared=true;g.target='me';
  g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
  assert.equal(advanceMatch(g,1,()=>{throw Error('quota already shuffled')}),true);assert.equal(g.window.kind,'duel');assert.equal(g.window.fixed[id].dice,2);assert.deepEqual(g.window.updates[id].shieldFinish50Bag,[3]);assert.equal(g.window.updates[id].shieldFinishBag,undefined);
