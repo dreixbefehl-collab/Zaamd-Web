@@ -229,7 +229,7 @@ test('banished main cannot recover SP even after further machine defeats',()=>{
 });
 
 test('fast rules preserve all earned scores, including double fumbles, and SP spent survives respawn',()=>{
- const make=()=>engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}],cards,()=>.9999,{fastRules:true});
+ const make=()=>engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}],cards,()=>.9999,{fastRules:true,spTurnRules:false});
  const prep=(s,stance='attack')=>{s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'b');s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'a',stance);return engine.declareStance(s,'b','attack');};
  let s=prep(make(),'sp');s.scores.b=1;s.players.b.hp=1;assert.equal(engine.stats(s,'a').sp,8);assert.ok(engine.pilotIds(s,'a').includes('bull'));s=engine.beginStanceDuel(s,'b',[2,3],[2],cards,{speedReroll:true});assert.equal(s.pending.eligible,'a');assert.equal(engine.stats(s,'a').sp,8);s=engine.resolveSpeedReroll(s,'a','keep',null,cards);assert.equal(s.scores.a,1);assert.equal(s.scores.b,1);assert.equal(s.players.a.spUsed,true);assert.equal(engine.stats(s,'a').sp,0);assert.equal(s.events.find(e=>e.kind==='attack-result').attack,650);
  s.turn='b';s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'a');s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'b','attack');s=engine.declareStance(s,'a','attack');s.players.a.hp=1;s=engine.beginStanceDuel(s,'a',[2,3],[2],cards);assert.equal(s.players.a.spUsed,true);assert.equal(engine.stats(s,'a').sp,0);assert.equal(s.scores.a,1);assert.equal(s.scores.b,2);assert.equal(s.winner,'b');assert.equal(s.players.a.hp,0);assert.throws(()=>engine.declareStance(s,'a','sp'));
@@ -242,7 +242,7 @@ test('fast standby follows construction positions, never shuffle or selected slo
  const start=cards.pilots.filter(p=>p.chipPrice===0).map(p=>p.id),ids=['gil','bull','gil',...start.filter(x=>!['gil','bull','ray'].includes(x)),'ray'].slice(0,12);
  assert.equal(ids.length,12);
  const entries=[{id:'a',machine:'騎',pilot:'bull',deck:ids},{id:'b',machine:'士',pilot:'ray'}];
- const legacy=engine.newBattle(entries,cards,()=>.42),fast=engine.newBattle(entries,cards,()=>.42,{fastRules:true});
+ const legacy=engine.newBattle(entries,cards,()=>.42),fast=engine.newBattle(entries,cards,()=>.42,{fastRules:true,spTurnRules:false});
  let d=fast.players.a.deck;assert.deepEqual(d.drawPile.map(c=>[c.key,c.pilot]),legacy.players.a.deck.drawPile.map(c=>[c.key,c.pilot]));assert.notDeepEqual(d.drawPile.map(c=>c.deckIndex),ids.map((_,i)=>i));
  for(const c of d.drawPile)assert.equal(c.pilot,ids[c.deckIndex]);
  for(let i=0;i<6;i++)d=drawPilot(cards,d).state;
@@ -276,11 +276,11 @@ test('fast automatic standby fills vacancies by original construction order whil
  const empty={...both,subs:[]};assert.deepEqual(activeSubSlots(selectSubs(empty,null,{constructionOrder:true})),[null,null]);
  assert.deepEqual(activeSubSlots(selectSubs(removed,['late','second'],{constructionOrder:true})).map(c=>c.key),['late','second']);
  assert.deepEqual(activeSubSlots(selectSubs(removed,null)).map(c=>c.key),['survivor','late']);
- const g=engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'士',pilot:'ray'},{id:'c',machine:'士',pilot:'jake'}],cards,()=>.42,{fastRules:true});
+ const g=engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'士',pilot:'ray'},{id:'c',machine:'士',pilot:'jake'}],cards,()=>.42,{fastRules:true,spTurnRules:false});
  g.turn='a';g.deckTarget='b';g.attackTarget={kind:'machine'};g.players.a.deck=removed;const after=engine.chooseSubPilots(g,'a',null);assert.deepEqual(activeSubSlots(after.players.a.deck).map(c=>c.key),['first','survivor']);assert.deepEqual(activeSubSlots(g.players.a.deck).map(c=>c?.key??null),[null,'survivor']);
 });
 
  test('new three-player matches finish at two, saved three-point matches keep their target',()=>{
- const make=()=>engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'ray'}],cards,()=>.9999,{fastRules:true});
+ const make=()=>engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'ray'}],cards,()=>.9999,{fastRules:true,spTurnRules:false});
  for(const old of [false,true]){let t=make();if(old)delete t.victoryTarget;assert.equal(engine.publicDeckCombat(t).victoryTarget,old?3:2);for(let point=1;point<=(old?3:2);point++){t.turn='a';t=engine.drawTurn(t,cards);t=engine.chooseOpponent(t,cards,'b');for(const id of ['a','b'])t.players[id].deck.subs=[];t=engine.chooseAttackTarget(t);t=engine.declareStance(t,'a','attack');t=engine.declareStance(t,'b','attack');t.players.b.hp=1;t=engine.beginStanceDuel(t,'b',[2,3],[2],cards);assert.equal(t.scores.a,point);assert.equal(t.winner,point===(old?3:2)?'a':null);}}
 });
