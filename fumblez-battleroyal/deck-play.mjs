@@ -5,7 +5,7 @@ import {activeRing,newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeed
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
-import {attackVisual,attackStyle} from './layout.mjs';
+import {attackVisual,attackStyle,hpTone} from './layout.mjs';
 import {SELECTION_MS,CPU_SELECTION_MS,createRun,advanceRun} from './session.mjs';
 import {inmaDialogue,inmaEnding,INMA_WARP_MS,INMA_CHAR_MS} from './inma-dialogue.mjs';
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
@@ -130,6 +130,7 @@ export function cpuAttackTarget(b,id,enemy,cards,{boss=false}={}){
 
 // Boss-only decisions. All options are evaluated from already visible state.
 // Future random rolls are not sampled or read from the battle RNG.
+export function mustRerollSpLoss(b,id){const w=b.pending;if(!b.spTurnRules||w?.eligible!==id||!w.faces?.[id])return false;const other=w.a===id?w.b:w.a;return normalWinner(w.faces[id],w.faces[other])==='b';}
 export function bossReroll(b,id){
  const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a,p=b.players[id],q=b.players[other];
  const score=(own,opp)=>{const w=normalWinner(own,opp);const winValue=w==='a'?100:w==='b'?-100:0;
@@ -137,11 +138,12 @@ export function bossReroll(b,id){
   const self=pilotIds(b,id).includes('oath')?0:deckFumbleDamage(own),enemy=pilotIds(b,other).includes('oath')?0:deckFumbleDamage(opp);
   return winValue+crit+(enemy-self)*.25-(self>=p.hp?120:0)+(enemy>=q.hp?100:0);
  };
- let best='keep',value=score(f[id],f[other]);
+ const forced=mustRerollSpLoss(b,id);
+ let best=forced?id:'keep',value=forced?-Infinity:score(f[id],f[other]);
  // Evaluate every possible result (at most 216 each), using the same odds as the human.
  for(const choice of [id,other]){let sum=0,count=0;const n=f[choice].length;
   const walk=xs=>{if(xs.length===n){sum+=choice===id?score(xs,f[other]):score(f[id],xs);count++;return;}for(let i=1;i<=6;i++)walk([...xs,i]);};walk([]);
-  const expected=sum/count;if(expected>value+5){value=expected;best=choice;}
+  const expected=sum/count;if(expected>value+(forced?0:5)){value=expected;best=choice;}
  }
  return best;
 }
@@ -161,7 +163,7 @@ export function bossBurnReroll(b,id,cards){
   const win=next.winner===id,lose=next.winner===other;
   return {kill:+kill,loss:+loss,value:6*Number(win)-6*Number(lose)+3*Number(kill)-2*Number(loss)+(next.players[id].hp-b.players[id].hp)*.0002-(next.players[other].hp-hp)*.0002};
  };
- const keep=outcome('keep',null);if(keep.kill&&!keep.loss)return 'keep';
+ const keep=outcome('keep',null);if(keep.kill&&!keep.loss&&!mustRerollSpLoss(b,id))return 'keep';
  let best='keep',value=keep.value,hasLethalChance=!!keep.kill;
  for(const side of [id,other]){
   let expected=0,kill=0;
@@ -171,13 +173,14 @@ export function bossBurnReroll(b,id,cards){
   // A real lethal chance is required; do not gamble solely for a burn animation.
   if(kill>0){hasLethalChance=true;if(expected>value+1e-9){best=side;value=expected;}}
  }
- return hasLethalChance?best:bossReroll(b,id);
+ return hasLethalChance&&!(best==='keep'&&mustRerollSpLoss(b,id))?best:bossReroll(b,id);
 }
 // Ordinary CPUs spend exactly five of every ten beneficial opportunities.
 // The shuffled quota lives in the player's match state, not in render state.
 // A non-beneficial opportunity does not consume the quota.
 export function ordinaryReroll(b,id,rng=Math.random){
  const best=bossReroll(b,id),saved=b.players[id].rerollBag??[];
+ if(mustRerollSpLoss(b,id))return {value:best,bag:[...saved]};
  if(best==='keep')return {value:'keep',bag:[...saved]};
  const bag=saved.length?[...saved]:[true,true,true,true,true,false,false,false,false,false];
  if(!saved.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
@@ -280,7 +283,7 @@ export function bossSpForecast(b,id,enemy,stance,enemyStance){
 }
 function fastBossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];
- if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
+ if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;if(p.hp>0&&hpTone(p.hp,stats(b,id).maxHp)==='critical')return 'sp';const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
  if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
  const faster=stats(b,id).sp>stats(b,enemy).sp;
  const allFaster=activeRing(b).filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
