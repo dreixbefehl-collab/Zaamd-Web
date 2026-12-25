@@ -1,7 +1,7 @@
 name: Original BattleRoyal isolated candidate
 on:
   push:
-    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption]
+    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-vertical-spacing]
 permissions:
   contents: read
 jobs:

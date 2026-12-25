@@ -183,6 +183,34 @@ try{
    assert.equal(await f.locator('.form-showcase').count(),0);
   }
  }
+ // Only vertical spacing changes: compare the current fan with the preceding values using actual served card art.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  const result=await f.evaluate(async()=>{
+   const {renderPilotStack}=await import('/battleroyal/deck-view-parts.mjs'),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+   const artNode=({pilot})=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths['pilots/'+pilot+'.png']});
+   const ring=document.querySelector('#ring');ring.replaceChildren();ring.dataset.size='3';
+   const seat=document.createElement('div');seat.className='fighter';seat.style.cssText='grid-column:1/span 2;grid-row:2';
+   const art=document.createElement('div');art.className='art';const machine=Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths['machines/knight.png']});art.append(machine);
+   const player={deck:{main:{key:'main',pilot:'bull'},subs:[{key:'sub-1',pilot:'fan'},{key:'sub-2',pilot:'jake'}]}};
+   const stack=renderPilotStack(player,{artNode,backNode:()=>artNode({pilot:'bull'})});art.append(stack);seat.append(art);ring.append(seat);
+   await Promise.all([...art.querySelectorAll('img')].map(img=>img.decode()));
+   const cards=[...stack.querySelectorAll('.br-deck-stack-card')];
+   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,transform:getComputedStyle(e).transform};};
+   const after=cards.map(rect);const machineAfter=rect(machine);
+   for(const card of cards)card.style.top=card.dataset.slot==='main'?'62%':'39%';
+   const before=cards.map(rect);const machineBefore=rect(machine);
+   for(const card of cards)card.style.removeProperty('top');
+   return {before,after,machineBefore,machineAfter,slots:cards.map(c=>c.dataset.slot)};
+  });
+  assert.deepEqual(result.machineBefore,result.machineAfter);
+  for(const [i,slot] of result.slots.entries()){
+   const a=result.after[i],b=result.before[i];
+   assert.ok(Math.abs(a.x-b.x)<.1&&Math.abs(a.w-b.w)<.1&&Math.abs(a.h-b.h)<.1&&a.transform===b.transform);
+   assert.ok(slot==='main'?a.y>b.y:a.y<b.y,JSON.stringify({width,slot,a,b}));
+  }
+  await f.screenshot({path:out+'/10-pilot-spacing-'+width+'.png'});
+ }
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
