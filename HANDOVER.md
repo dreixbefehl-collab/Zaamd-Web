@@ -1,3 +1,5 @@
+- 2026-12-25 【ガイド戦バトル前の最後のセリフに追記】本人指定「先に2機を倒して、自分が2点になれば勝利だ！」を既存3ページ目末尾に追加（画面で改行）。候補fix/br-two-point-cpu-guide最新 ef534d032324fb44dc532333af739476310bfbf2、旧候補38b5d99cは公開しない。CI [{"id":51733374984,"name":"Original BattleRoyal isolated candidate","status":"in_progress","conclusion":null}]。2点先取・CPU選択・ガイドのカード表示統一と一緒に検証。一般公開前。
+
 - 2026-12-25 【本人承認：2点先取・通常CPUサブ選択70%ランダム30%戦術・ガイド完全ランダム・ボス従来通り／ガイドカード見やすさ統一】main 8051c3b8から候補fix/br-two-point-cpu-guide 38b5d99cab9c8c2459ce555f735499d0e7ed020f 作成。新規fastRules戦にvictoryTarget:2を保存、旧進行中戦は3点維持、ボスのSP決着判定は目標-1に適応、他のAI/ルール不変。RULE図解・ガイド勝ち点説明更新。通常/ガイド共通の縮小済みカードCSSとマークJSのURL更新、ガイドにもdeck-editor.cssを読み込む。旧ガイドで見え方が違った原因は未確定、実素材の両画面比較が必要。候補CI [{"id":51733134765,"status":"in_progress"}]。一般公開前、限定試遊・一般公開の扱いは既存本人指示を尊重。未登録修正FRIEND51728583027 deploy/account-smoke成功、website51728583148別途最終確認。ゲスト報酬移行と混合戦追加検証は残る。無関係変更禁止。
 
 - 2026-12-25 【未登録ファンブルズ修正・候補CI全成功／正式配信開始】8051c3b8bcecdd88b2054315106a5aa5e9b8555a、CI51728238247 stages/public-worker/isolated-worker全成功、main反映済み。未登録Cookie発行、CPU開始、ONLINE待ち受け、ガイド読込、交換拒否はローカルWorker検証合格。報酬移行・混合対人戦の個別追加検証は未実施。一般公開前、正式配信の成功確認が必要。
