@@ -261,13 +261,14 @@ function render(p,run){
    $('result').textContent=ids.map(id=>displayName(id)+(stage==='ko'?' 撃破！ HP 0':' 復帰！ HP '+p.players[id].hp)).join(' / ');
    for(const fighter of $('ring').querySelectorAll('.fighter'))if(ids.includes(fighter.dataset.player)){fighter.classList.add(stage==='ko'?'br-ko-showcase':'br-respawn-showcase');fighter.append(node('strong',stage==='ko'?'撃破！':'復帰！','br-life-banner'));}
    if(stage==='ko'&&w.before&&!p.survivalRules)showScoreTransfer(p,w);
+   if(stage==='ko'&&p.spRerollRules){const heals=p.events.filter(e=>e.kind==='heal'&&e.reason==='ko-reward'),recovers=p.events.filter(e=>e.kind==='sp-reroll-recovery');for(const e of heals){$('result').textContent+=' / '+displayName(e.id)+' HP＋'+e.amount;showPilotEffectResult($('ring'),e.id,e.amount+'回復','heal');}for(const e of recovers)$('result').textContent+=' / '+displayName(e.id)+' メインパイロット1段階回復';}
     const recovery=p.events.filter(e=>e.kind==='sp-recovery'&&e.reason===(stage==='ko'?'ko':'respawn'));if(recovery.length)$('result').textContent+=' / '+recovery.map(e=>displayName(e.id)+(e.remaining?' SP復活まであと'+e.remaining+'回':' SP復活！')).join(' / ');
   }
  }
  else if(w?.kind==='speed-reroll'&&p.speedReroll){
   const speed=p.speedReroll,eligible=canChoose&&w.options.reroll,available=eligible&&clock()<w.deadline&&!attention;
   $('status').textContent=eligible?'振り直すダイスをタップ':displayName(speed.eligible)+' が振り直しを選択中';
-  $('result').textContent='同じ個数で一度だけ振り直せる。';
+  $('result').textContent=p.spRerollRules?'同じ個数で一度だけ振り直せる。残り'+Math.max(0,3-(p.players[speed.eligible].spTurns??0))+'回。':'同じ個数で一度だけ振り直せる。';
   const layout=diceLayout(board.ring,a,b);$('duel').className=layout.direction+' br-result-dice';
   for(const group of layout.groups){const box=diceBox(displayName(group.id),speed.faces[group.id],group.color,false,null,group.id===playerId);if(eligible){const button=node('button',undefined,'br-speed-reroll-dice');button.type='button';button.setAttribute('aria-label',displayName(group.id)+' のダイスを振り直す');button.append(box);button.disabled=!available;button.onclick=()=>{if(clock()<w.deadline)onChoose(w.id,'reroll',group.id)};$('duel').append(button);}else $('duel').append(box);}
   if(eligible){const keep=node('button','そのまま','br-speed-reroll-keep');keep.type='button';keep.disabled=!available;keep.onclick=()=>{if(clock()<w.deadline)onChoose(w.id,'reroll','keep')};$('choices').append(keep);}
