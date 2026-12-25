@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import * as e from './deck-battle.mjs';
-import {createMatch,advanceMatch,publicMatch,turnSpCpuStance} from './deck-play.mjs';
+import {createMatch,advanceMatch,publicMatch,turnSpCpuStance,bossStance} from './deck-play.mjs';
 import {GUIDE_WELCOME,guideWelcomeFor} from './deck-guide.mjs';
 const rng=()=>.9999;
 const entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
@@ -15,4 +15,21 @@ test('three SP turns consume once each, including keep and ties; third turn uses
 test('first credited machine knockout ends the battle',()=>{let b=prepare(make(),'attack');b.players.b.hp=1;b=roll(b);assert.equal(b.scores.a,1);assert.equal(b.winner,'a');assert.equal(b.phase,'finished');});
 test('guide content follows saved battle version',()=>{assert.equal(guideWelcomeFor(make()),GUIDE_WELCOME);assert.match(GUIDE_WELCOME.at(-1),/先に1機/);assert.match(guideWelcomeFor(make({spTurnRules:false})).at(-1),/先に2機/);});
 
-test('guide CPU demonstrates SP 30 percent of eligible turns; ordinary CPU uses SP 50 percent of useful turns',()=>{const b=make();b.turn='a';b.players.a.hp=650;b.players.b.hp=650;const decide=(practice,r,id='a',enemy='b')=>turnSpCpuStance(b,id,enemy,'attack',practice,()=>r);assert.equal(decide(true,.299),'sp');assert.equal(decide(true,.3),'attack');assert.equal(decide(false,0),'attack');b.players.b.hp=50;assert.equal(decide(false,.499),'sp');assert.equal(decide(false,.5),'attack');assert.equal(decide(true,0,'b','a'),'attack');b.players.a.spUsed=true;assert.equal(decide(true,0),'attack');assert.equal(decide(false,0),'attack');});
+test('guide CPU demonstrates SP 30 percent of eligible turns; ordinary CPU uses SP 50 percent of useful turns',()=>{const b=make();b.turn='a';b.players.a.df=100;b.players.a.hp=650;b.players.b.hp=650;const decide=(practice,r,id='a',enemy='b')=>turnSpCpuStance(b,id,enemy,'attack',practice,()=>r);assert.equal(decide(true,.299),'sp');assert.equal(decide(true,.3),'attack');assert.equal(decide(false,0),'attack');b.players.b.hp=50;assert.equal(decide(false,.499),'sp');assert.equal(decide(false,.5),'attack');assert.equal(decide(true,0,'b','a'),'attack');b.players.a.spUsed=true;assert.equal(decide(true,0),'attack');assert.equal(decide(false,0),'attack');});
+
+test('printed DF 50 CPU machines prioritize SP from full HP regardless of pilot DF bonuses, with normal restrictions',()=>{
+ for(const machine of ['将','帝']){
+  const b=e.newBattle([{id:'a',machine,pilot:'gil'},{id:'b',machine:'士',pilot:'bull'},{id:'c',machine:'騎',pilot:'bull'}],cards,rng,{fastRules:true,survivalRules:true});
+  b.turn='a';const p=b.players.a,q=b.players.b;p.hp=650;q.hp=650;p.spTurns=0;p.spUsed=false;q.sp=p.sp-1;
+  assert.equal(p.df,50);assert.equal(e.stats(b,'a').df,100);
+  for(const automatic of ['attack','defense']){
+   const regular=()=>turnSpCpuStance(b,'a','b',automatic,false,()=>{throw Error('DF50 priority must not use probability');});
+   const boss=()=>bossStance(b,'a','b',automatic);
+   assert.equal(regular(),'sp');assert.equal(boss(),'sp');
+   q.sp=p.sp;assert.equal(regular(),automatic);assert.equal(boss(),automatic);q.sp=p.sp-1;
+   p.spTurns=3;assert.equal(regular(),automatic);assert.equal(boss(),automatic);p.spTurns=0;
+   p.spUsed=true;assert.equal(regular(),automatic);assert.equal(boss(),automatic);p.spUsed=false;
+   const main=p.deck.main;p.deck.main=null;assert.equal(regular(),automatic);assert.equal(boss(),automatic);p.deck.main=main;
+  }
+ }
+});
