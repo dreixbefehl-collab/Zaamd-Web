@@ -32,7 +32,7 @@ export async function mountPublicGuide({$,artNode,assetVersion,music,selected,re
   if(phase==='none'){menu();return;}
   if(phase==='farewell'||phase==='reward'){
    active=true;view?.reset();battleSe.stop();music.setScene('menu');game.hidden=true;intro.hidden=false;document.body.classList.remove('in-battle','in-practice');
-   if(phase==='reward'){if(!state.chips){void closeReward();return;}dialog.classList.add('reward');text.textContent=state.chips+' CHIP GET！！';next.textContent='↵';next.setAttribute('aria-label','メニューへ戻る');}
+   if(phase==='reward'){if(!state.chips){void closeReward();return;}dialog.classList.add('reward');text.textContent=state.guest?state.chips+' CHIP（登録後に受取）':state.chips+' CHIP GET！！';next.textContent='↵';next.setAttribute('aria-label','メニューへ戻る');}
    else{dialog.classList.remove('reward');text.textContent=state.page.text;next.textContent=state.page.last?'↵':'▶︎';next.setAttribute('aria-label',state.page.last?'閉じる':'次のセリフ');}
    if(!dialog.open)dialog.showModal();return;
   }

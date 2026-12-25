@@ -5,6 +5,7 @@ import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {victoryChips} from './session.mjs';
 import {threePlayerVictoryChips} from './three-player-stages.mjs';
 import {cards} from './cards-data.mjs';
+import {creditGuestBattleRoyal} from './guest-service.mjs';
 import {validateDeck,starterDeck} from './pilot-deck.mjs';
 export const paidPilots=['kul-master','emperor-master','arkin-master','bull-master','inma'];
 export function ownedBattleRoyalPilots(player){return paidPilots.filter(id=>Array.isArray(player.ownedBattleRoyalPilots)&&player.ownedBattleRoyalPilots.includes(id));}
@@ -35,6 +36,7 @@ export async function settleBattleRoyalReward(tx,playerKey,match,now,mode,christ
  const eligible=player&&!b.players[b.winner].cpu;
  let credited=0;
  if(eligible){const before=chipFields(player).chips;addChips(player,amount,now);credited=chipFields(player).chips-before;}
+ if(!player&&!b.players[b.winner].cpu)credited=await creditGuestBattleRoyal(tx,b.winner,amount,now);
  let changed=eligible;
  if(christmasEvent&&mode==='pvp'&&match.goldenParticipation){const g=match.goldenParticipation;match.goldenRewards={};for(const p of players){if(!Object.hasOwn(g.seen,p.id)||g.left[p.id]||!b.ring.includes(p.id)||b.players[p.id]?.cpu!==false)continue;const n=goldenPlayGift(p,'fumblez',match.createdAt,match.finishedAt);if(n){match.goldenRewards[p.id]=n;changed=true;}}}
  if(changed)await tx.put(playerKey,players);

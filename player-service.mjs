@@ -1,6 +1,7 @@
 import {christmasActive,registrationGift,firstGoldenGift,christmasCompletionGift} from './christmas-rewards.mjs';
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {prepareGuestTransfer,applyGuestTransfer,transferReceipt} from './player-guest-transfer.mjs';
+import {transferBattleRoyalGuest} from './fumblez-battleroyal/guest-service.mjs';
 import {markDeletedExpectAccount} from './arena-expect.mjs';
 import {markDeletedPredictionAccount} from './fumblez-battleroyal/prediction.mjs';
 import {registerPlayer,authenticate,titledPlayer,leaderboard,prunePlayers,issueSession,sessionPlayer,revokeSession,PROFILE_ICONS,validQuote,chipFields,canEquipIcon,exchangeIcon,expectBalance} from './player-account.mjs';
@@ -140,9 +141,10 @@ export async function accountRequest(storage,action,input={},now=Date.now(),sess
    if(result.error)return fail(result.error==='name_taken'?409:400,result.error);
    const p=sessionPlayer(players,result.session,now,false);
    const guestTransfer=transfer?await applyGuestTransfer(tx,p,transfer,now):null;
+   const battleRoyalGuestReward=await transferBattleRoyalGuest(tx,p,guestToken,now);
    const registeredGift=christmasEvent?registrationGift(p,now):0,goldenReward=christmasEvent?firstGoldenGift(p,now):0,support=registeredGift+goldenReward;
    budget.registrations++;await tx.put(budgetKey,budget);await tx.put(KEY,players);
-   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{})}),session:result.session};
+   return {...ok({player:guestTransfer?{...titledPlayer(p,players,now),...chipFields(p),expect:expectBalance(p)}:{...result.player,...chipFields(p),expect:expectBalance(p)},...(support?{registrationSupport:support}:{}),...(goldenReward?{goldenReward}:{}),...(guestTransfer?{guestTransfer}:{}),...(battleRoyalGuestReward?{battleRoyalGuestReward}:{})}),session:result.session};
   }
   if(action==='login'){
    const p=await authenticate(players,input.name,input.password,now);

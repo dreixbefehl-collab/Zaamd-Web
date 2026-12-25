@@ -7,6 +7,7 @@ import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mj
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
 import {recordCpuBest,cpuRanking} from './ranking.mjs';
+import {creditGuestBattleRoyal} from './guest-service.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
 export const originalPreviewRunKey=id=>'br:original-three-player-preview:v1:cpu:'+id;
 export const originalInmaTestKey=id=>'br:original-three-player-preview:v1:inma-test:'+id;
@@ -26,7 +27,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  r.run=m.stage&&m.state.battle.fastRules?{...nextCpuRun(r.run,won),size:3}:nextCpuRun(r.run,won);
- if(won)await recordCpuBest(tx,id,r.run.wins,now);
+ if(won){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordCpuBest(tx,id,r.run.wins,now);else await creditGuestBattleRoyal(tx,id,0,now,{best:r.run.wins});}
  let goldenReward=0;
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};

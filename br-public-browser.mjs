@@ -63,6 +63,13 @@ try{
  for(const cookie of [a,''])for(const path of ['/battleroyal-original-preview/online.html','/battleroyal-original-preview-api','/battleroyal-preview/online.html','/battleroyal-preview-api','/fumblez-preview/','/fumblez-preview-api'])assert.equal((await fetch(base+path,{headers:{Cookie:cookie}})).status,404,path);
  const home=await fetch(base+'/rear-home',{headers:{Cookie:a,'X-Zaamd-Static-Check':'1'}}),html=await home.text();assert.equal(home.status,200);assert.match(html,/id="battleRoyalEntrance"/);assert.doesNotMatch(html,/id="(?:originalRoyalPreviewEntrance|fourPreviewEntrance|royalPreviewEntrance)"/);
  assert.equal((await post('/battleroyal-api',{action:'guide',input:{mode:'read'}})).status,401);
+ const guestPage=await fetch(base+'/battleroyal/online.html');const guestCookie=guestPage.headers.get('set-cookie')?.split(';')[0];assert.ok(guestCookie?.startsWith('__Host-zaamd-rear-guest='));
+ const guestWallet=await req(guestCookie,'shop',{mode:'read'});assert.equal(guestWallet.guest,true);assert.equal(guestWallet.chips,0);
+ assert.equal((await req(guestCookie,'guide',{mode:'read'})).phase,'none');
+ const guestDeck=(await req(guestCookie,'shop',{mode:'deck-read'})).deck;const guestDraft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:guestDeck};
+ assert.equal((await req(guestCookie,'cpu',{mode:'start',draft:guestDraft})).match.ring.length,3);
+ assert.equal((await req(guestCookie,'pvp',{mode:'join',draft:guestDraft})).kind,'waiting');await req(guestCookie,'pvp',{mode:'leave'});await req(guestCookie,'cpu',{mode:'end'});
+ assert.equal((await post('/battleroyal-api',{action:'shop',input:{mode:'exchange',card:'inma'}},guestCookie)).status,409);
  assert.equal((await fetch(base+'/battleroyal/guide-service.mjs')).status,404);
  for(const path of ['/rear-home','/rear-info/news.html','/rear-info/sound.html','/rear-info/novel.html','/rear-mission/mission03.html','/practice','/test','/arena','/player','/community','/battleroyal/online.html','/battleroyal/practice.html','/battleroyal/deck-practice.html','/battleroyal/deck-rules.html']){
   const r=await fetch(base+path,{headers:{Cookie:a,'X-Zaamd-Static-Check':'1'}});assert.equal(r.status,200,path);assert.match(await r.text(),/id="zaamd-refresh-guard"/,path);

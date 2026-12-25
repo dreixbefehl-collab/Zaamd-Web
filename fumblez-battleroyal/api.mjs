@@ -6,6 +6,7 @@ import {pvpRequest} from './pvp-service.mjs';
 import {spectatorRequest} from './spectator-service.mjs';
 import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
+import {guestProfiles,guestBattleRoyalShop} from './guest-service.mjs';
 import {profileFields,chipFields} from '../player-account.mjs';
 import {goldenTime} from '../christmas-rewards.mjs';
 import {retryPendingPredictions,predictionReadRequest,predictionStakeRequest} from './prediction.mjs';
@@ -17,10 +18,15 @@ const noticeDays=p=>paidDays(p).filter(day=>Array.isArray(p?.christmasFumblezEar
 const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p),goldenBalance:chipFields(p).chips});
 export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false}={}){
  let account=actor&&players.find(p=>p.id===actor.id);
- if(!account)return {status:403,body:{error:'forbidden'}};
+ const guest=actor?.guest===true?(await guestProfiles(tx,now)).find(g=>g.id===actor.id):null;
+ if(!account&&!guest)return {status:403,body:{error:'forbidden'}};
  // Resolve ownership from the transaction's account, not a stale caller snapshot.
- actor=account;
+ actor=account??guest;
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(guest){
+  if(input.action==='shop')return guestBattleRoyalShop(tx,guest,input.input,now);
+  if(!['cpu','pvp','guide'].includes(input.action))return {status:409,body:{error:'registration_required'}};
+ }
  if(input.action==='golden'){
   if(!christmasEvent)return {status:404,body:{error:'not_found'}};
   const q=input.input;
@@ -33,7 +39,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  }
  // Retry only on authenticated, structurally valid requests. Refresh the
  // account array if credits changed, so a later shop save cannot erase them.
- if(await retryPendingPredictions(tx,playerKey,now)){
+ if(!guest&&await retryPendingPredictions(tx,playerKey,now)){
   players=await tx.get(playerKey)??[];account=players.find(p=>p.id===actor.id);
   if(!account)return {status:403,body:{error:'forbidden'}};
   actor=account;
@@ -46,15 +52,15 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
- const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent,speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true};
+ const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:guest?false:christmasEvent,speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
  const currentAccount=christmasEvent?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
- const ring=response.body.match?.ring??[];
+ const ring=response.body.match?.ring??[],guests=ring.length?await guestProfiles(tx,now):[];
  const profiles=Object.fromEntries(ring.map((id,i)=>{
   const p=players.find(x=>x.id===id);
-  return [id,p?{name:p.name,icon:profileFields(p).icon,comment:profileFields(p).comment}:{name:'CPU '+(i+1),icon:'guest',comment:''}];
+  return [id,p?{name:p.name,icon:profileFields(p).icon,comment:profileFields(p).comment}:guests.some(g=>g.id===id)?{name:'名無しの騎士',icon:'guest',comment:''}:{name:'CPU '+(i+1),icon:'guest',comment:''}];
  }));
  return {status:200,body:{...response.body,self:actor.id,serverNow:now,...(currentAccount?noticeView(currentAccount):{}),...(ring.length?{profiles}:{})}};
 }

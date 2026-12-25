@@ -3,6 +3,7 @@ import {createMatch,advanceMatch,choose,publicMatch} from './deck-play.mjs';
 import {guideCpuEntries} from './three-player-stages.mjs';
 import {GUIDE_WELCOME,guideFarewell} from './deck-guide.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
+import {creditGuestBattleRoyal} from './guest-service.mjs';
 export const guideKey=id=>'br:v2:guide:'+id;
 const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
 const me='me',completionField='battleRoyalGuideCompletedV1';
@@ -11,7 +12,7 @@ function project(r,now){
  const phase=r.reward!==undefined?'reward':r.intro<GUIDE_WELCOME.length?'intro':r.farewell!==undefined?'farewell':r.victoryUntil!==undefined?'victory':'battle';
  const pages=phase==='intro'?GUIDE_WELCOME:phase==='farewell'?guideFarewell(r.match.battle.winner,me):null;
  const index=phase==='intro'?r.intro:r.farewell;
- return {id:r.id,phase,serverNow:now,selected:r.selected,paused:r.pausedAt!==null,match:publicMatch(r.match,me),...(pages?{page:{index,text:pages[index],last:index===pages.length-1}}:{}),...(phase==='victory'?{nextAt:r.victoryUntil}:{}),...(phase==='reward'?{chips:r.reward}:{})};
+ return {id:r.id,phase,serverNow:now,selected:r.selected,paused:r.pausedAt!==null,match:publicMatch(r.match,me),...(pages?{page:{index,text:pages[index],last:index===pages.length-1}}:{}),...(phase==='victory'?{nextAt:r.victoryUntil}:{}),...(phase==='reward'?{chips:r.reward,...(r.guest?{guest:true}:{})}:{})};
 }
 export async function guideRequest(tx,playerKey,actor,input,now,{cards,random=Math.random,newId}){
  if(!actor?.id||!Number.isSafeInteger(now)||typeof newId!=='function')return bad(403,'forbidden');
@@ -43,8 +44,11 @@ export async function guideRequest(tx,playerKey,actor,input,now,{cards,random=Ma
   if(phase==='intro'){r.intro++;if(view.page.last&&r.match.window){const duration=r.match.window.deadline-r.match.window.openedAt;r.match.window.openedAt=now;r.match.window.deadline=now+duration;}}
   else if(!view.page.last)r.farewell++;
   else{
+   if(actor.guest===true){r.guest=true;r.reward=await creditGuestBattleRoyal(tx,actor.id,15,now,{guide:true});}
+   else{
    const players=await tx.get(playerKey)??[],p=players.find(p=>p.id===actor.id);if(!p)return bad(403,'forbidden');
    r.reward=0;if(p[completionField]!==true){const before=chipFields(p).chips;addChips(p,15,now);p[completionField]=true;r.reward=chipFields(p).chips-before;await tx.put(playerKey,players);}
+   }
   }
  }else if(mode==='choose'||mode==='read'){
   if(r.pausedAt===null&&phase==='battle'){

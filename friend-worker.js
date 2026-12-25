@@ -189,14 +189,14 @@ export class FriendRoom extends DurableObject {
     }
     if(request.method==="POST"&&path==="/battleroyal-api"){
       if(this.env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
-      const session=readSession(request);
-      if(!session)return json({error:'invalid_credential'},401);
+      const session=readSession(request),guest=rearGuestToken(request);
+      if(!session&&(!guest||hasAccountCookie(request)))return json({error:'invalid_credential'},401);
       const input=await smallBody(request,2048);
       if(!input)return json({error:'invalid_input'},400);
       return this.ctx.blockConcurrencyWhile(async()=>{
         const now=Date.now();
         const result=await this.ctx.storage.transaction(async tx=>{
-          const players=await tx.get(PLAYER_KEY)??[],actor=sessionPlayer(players,session,now,false);
+          const players=await tx.get(PLAYER_KEY)??[],actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),guest,now);
           if(!actor)return {status:403,body:{error:'forbidden'}};
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
@@ -737,14 +737,19 @@ export default {
         let html=await asset.text();
         if(file==='online.html'&&env.CHRISTMAS_EVENT_ENABLED==='1')html=withRewardNotice(html);
         headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
-        return new Response(withRefreshGuard(html),{status:asset.status,headers});
+        const response=new Response(withRefreshGuard(html),{status:asset.status,headers});
+        if(['online.html','deck-practice.html'].includes(file)&&!hasAccountCookie(request)&&request.headers.get('X-Zaamd-Static-Check')!=='1')try{
+          const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+          if((await env.TEST_LIMIT.limit({key:'br-guest-page:'+ip})).success){const guest=rearGuestToken(request),stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));const joined=await forwardRear(stub,{'Content-Type':'application/json',Cookie:guest?rearGuestCookie+'='+guest:''},{action:'join'});const cookie=joined.headers.get('Set-Cookie');if(joined.ok&&cookie)response.headers.set('Set-Cookie',cookie);}
+        }catch{}
+        return response;
       }
       return new Response(asset.body,{status:asset.status,headers});
     }
     if(path==='/battleroyal-api'){
       if(env.BATTLEROYAL_ENABLED!=='1')return json({error:'not_found'},404);
       if(request.method!=='POST'||request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return json({error:'forbidden'},403);
-      const session=readSession(request);if(!session)return json({error:'invalid_credential'},401);
+      const session=readSession(request),guest=rearGuestToken(request);if(!session&&(!guest||hasAccountCookie(request)))return json({error:'invalid_credential'},401);
       try{
         const body=await smallBody(request,2048);if(!body)return json({error:'invalid_input'},400);
         // Keep BattleRoyal traffic independent of existing account/game buckets.
@@ -752,11 +757,11 @@ export default {
         // budget; the broader IP gate also bounds random invalid session abuse.
         const ip=request.headers.get('CF-Connecting-IP')||'unknown';
         if(!(await env.BR_IP_LIMIT.limit({key:'br-ip:'+ip})).success)return json({error:'rate_limit'},429);
-        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session));
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session??guest));
         const sessionKey=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
         if(!(await env.BR_SESSION_LIMIT.limit({key:'br-session:'+sessionKey})).success)return json({error:'rate_limit'},429);
         const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
-        return await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'__Host-zaamd-player='+session},body:JSON.stringify(body)});
+        return await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify(body)});
       }catch{return json({error:'unavailable'},503);}
     }
 

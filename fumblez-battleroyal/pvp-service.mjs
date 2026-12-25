@@ -9,6 +9,7 @@ import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenTime} from '../christmas-rewards.mjs';
 import {settleMatchPrediction} from './prediction.mjs';
 import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
+import {guestProfiles} from './guest-service.mjs';
 import {ARENA_SLOT_KEY,activeArenaSlot} from '../arena-broadcast.mjs';
 export const BR_BROADCAST_KEY='br:v1:broadcast';
 export const QUEUE_KEY='br:v1:queue';
@@ -120,7 +121,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random,{opening:true,...(threePlayerEnabled||speedFlowEnabled===true?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled}:{})});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
-  if(playerKey!==null){const players=await tx.get(playerKey)??[];m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:'PLAYER',icon:'guest'}];}));}
+  if(playerKey!==null){const players=await tx.get(playerKey)??[],guests=await guestProfiles(tx,now);m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:guests.some(g=>g.id===id)?'名無しの騎士':'PLAYER',icon:'guest'}];}));}
   if(christmasEvent&&goldenTime(now)?.game==='fumblez')m.goldenParticipation={seen:Object.fromEntries(locked.players.map(pid=>[pid,now])),left:{}};
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
