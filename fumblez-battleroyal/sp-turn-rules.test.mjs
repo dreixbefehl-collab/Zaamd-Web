@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import * as e from './deck-battle.mjs';
-import {createMatch,advanceMatch,publicMatch} from './deck-play.mjs';
+import {createMatch,advanceMatch,publicMatch,turnSpCpuStance} from './deck-play.mjs';
 import {GUIDE_WELCOME,guideWelcomeFor} from './deck-guide.mjs';
 const rng=()=>.9999;
 const entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
@@ -14,3 +14,5 @@ test('AT has no speed reroll, SP has no attack bonus or penalty, lower and equal
 test('three SP turns consume once each, including keep and ties; third turn uses full pilot abilities and then becomes SP zero',()=>{let b=make();const printed=b.players.a.sp;for(let i=1;i<=3;i++){b=prepare(b);assert.equal(e.stats(b,'a').sp,printed);assert.ok(e.pilotIds(b,'a').includes('bull'));b=roll(b,[2],[2]);assert.equal(b.phase,'speed-reroll');b=e.resolveSpeedReroll(b,'a','keep',null,cards);assert.equal(b.phase,'ready');assert.equal(b.players.a.spTurns,i-1);assert.equal(b.players.a.stance,'sp');b=roll(b,[2],[2]);assert.equal(b.phase,'speed-reroll');b=e.resolveSpeedReroll(b,'a','b',[3],cards);assert.equal(b.players.a.spTurns,i);assert.equal(b.players.a.stance,'attack');assert.ok(b.ring.every(id=>b.players[id].stance==='attack'));assert.equal(b.players.a.spUsed,i===3);assert.equal(e.stats(b,'a').sp,i===3?0:printed);assert.equal(e.pilotIds(b,'a').includes('bull'),i!==3);assert.equal(b.events.filter(x=>x.kind==='sp-turn-used').length,1);assert.equal(e.publicDeckCombat(b).players.a.spTurns,i);}assert.equal(e.canUseSp(b,'a','b'),false);assert.equal(e.canUseSp(b,'b','a'),true);});
 test('first credited machine knockout ends the battle',()=>{let b=prepare(make(),'attack');b.players.b.hp=1;b=roll(b);assert.equal(b.scores.a,1);assert.equal(b.winner,'a');assert.equal(b.phase,'finished');});
 test('guide content follows saved battle version',()=>{assert.equal(guideWelcomeFor(make()),GUIDE_WELCOME);assert.match(GUIDE_WELCOME.at(-1),/先に1機/);assert.match(guideWelcomeFor(make({spTurnRules:false})).at(-1),/先に2機/);});
+
+test('guide CPU demonstrates SP 30 percent of eligible turns; ordinary CPU uses SP 50 percent of useful turns',()=>{const b=make();b.turn='a';b.players.a.hp=650;b.players.b.hp=650;const decide=(practice,r,id='a',enemy='b')=>turnSpCpuStance(b,id,enemy,'attack',practice,()=>r);assert.equal(decide(true,.299),'sp');assert.equal(decide(true,.3),'attack');assert.equal(decide(false,0),'attack');b.players.b.hp=50;assert.equal(decide(false,.499),'sp');assert.equal(decide(false,.5),'attack');assert.equal(decide(true,0,'b','a'),'attack');b.players.a.spUsed=true;assert.equal(decide(true,0),'attack');assert.equal(decide(false,0),'attack');});
