@@ -9,6 +9,7 @@ import {cards} from './cards-data.mjs';
 import {guestProfiles,guestBattleRoyalShop} from './guest-service.mjs';
 import {profileFields,chipFields} from '../player-account.mjs';
 import {goldenTime} from '../christmas-rewards.mjs';
+import {recordActivity} from '../rear-line-analytics.mjs';
 import {retryPendingPredictions,predictionReadRequest,predictionStakeRequest} from './prediction.mjs';
 // Account-owned earned days survive match cleanup, lost responses, and device changes.
 // No notice operation can mint CHIP or mark an unearned day as paid.
@@ -22,7 +23,12 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  if(!account&&!guest)return {status:403,body:{error:'forbidden'}};
  // Resolve ownership from the transaction's account, not a stale caller snapshot.
  actor=account??guest;
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide','view'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(input.action==='view'){
+  const q=input.input;if(Object.keys(q).length!==1||!['fumblez','brGuide','brRules','brWatch'].includes(q.page))return {status:400,body:{error:'invalid_input'}};
+  await recordActivity(tx,now,guest?'guest':'member',{page:q.page,actorId:actor.id,players});
+  return {status:200,body:{ok:true}};
+ }
  if(guest){
   if(input.action==='shop')return guestBattleRoyalShop(tx,guest,input.input,now);
   if(!['cpu','pvp','guide'].includes(input.action))return {status:409,body:{error:'registration_required'}};
@@ -44,7 +50,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   if(!account)return {status:403,body:{error:'forbidden'}};
   actor=account;
  }
- if(input.action==='guide'){if(!threePlayerEnabled)return {status:404,body:{error:'not_found'}};return guideRequest(tx,playerKey,actor,input.input,now,{cards,random,newId});}
+ if(input.action==='guide'){if(!threePlayerEnabled)return {status:404,body:{error:'not_found'}};const result=await guideRequest(tx,playerKey,actor,input.input,now,{cards,random,newId});if(result.status===200&&input.input.mode==='start')await recordActivity(tx,now,guest?'guest':'member',{play:'guide',actorId:actor.id,players});return result;}
  if(input.action==='prediction')return input.input.mode==='stake'?predictionStakeRequest(tx,playerKey,actor,input.input,now,predictionAdmission):predictionReadRequest(tx,actor,input.input,now,predictionAdmission);
  if(input.action==='spectate')return spectatorRequest(tx,players,actor,input.input,now);
  const allowedPilots=allowedBattleRoyalPilots(actor,cards);
@@ -52,9 +58,10 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
- const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:guest?false:christmasEvent,speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true};
+ const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:guest?false:christmasEvent,speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,analytics:true};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
+ if(input.action==='cpu'&&['start','next'].includes(input.input.mode)&&response.body.match)await recordActivity(tx,now,guest?'guest':'member',{play:'cpu',actorId:actor.id,players});
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
  const currentAccount=christmasEvent?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
  const ring=response.body.match?.ring??[],guests=ring.length?await guestProfiles(tx,now):[];
