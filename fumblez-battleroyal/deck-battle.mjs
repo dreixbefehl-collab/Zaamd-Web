@@ -19,7 +19,7 @@ export function newBattle(entries,cards,random,{fastRules=false}={}){
   return {id:e.id,deck,pilotCounters:{},initialHp:Math.min(HP_CAP,m.hp),maxHp:HP_CAP,hp:Math.min(HP_CAP,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,spRecovery:0,df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
- return {rulesVersion:2,...(fastRules?{fastRules:true}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
+ return {rulesVersion:2,...(fastRules?{fastRules:true,victoryTarget:2}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
 }
 function activeSlots(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');return activePilotCards(p.deck,p.spUsed).map(c=>({owner:id,cardKey:c.key,pilot:c.pilot}));}
 export function pilotIds(s,id){return activeSlots(s,id).map(c=>c.pilot);}
@@ -30,7 +30,7 @@ export function chooseOpponent(state,cards,target){if(state.phase!=='ready'||!st
 export function attackOptions(state){if(state.phase!=='ready'||!state.deckTarget)return [];return [{kind:'machine'},...activeSubCards(state.players[state.deckTarget].deck).map(c=>({kind:'pilot',key:c.key,pilot:c.pilot}))];}
 export function chooseAttackTarget(state,choice={kind:'machine'}){if(state.phase!=='ready'||!state.deckTarget||state.attackTarget||!choice||typeof choice!=='object')throw Error('wrong_phase');const options=attackOptions(state);const target=options.find(x=>x.kind===choice.kind&&(x.kind==='machine'||x.key===choice.key));if(!target)throw Error('invalid_attack_target');const s=battleClone(state);s.attackTarget=target;s.events.push({kind:'attack-target',id:s.turn,target:s.deckTarget,...target});return s;}
 export function chooseSubPilots(state,id,keys){if(state.phase!=='ready'||!state.deckTarget||!state.attackTarget||![state.turn,state.deckTarget].includes(id))throw Error('wrong_phase');const s=battleClone(state);const p=s.players[id];const previous=inmaSlots(s,id)[0];p.deck=selectSubs(p.deck,keys,{constructionOrder:s.fastRules===true});for(const c of p.deck.subs.filter(c=>!activeSubCards(p.deck).some(a=>a.key===c.key))){if(c.pilot==='inma'&&(p.pilotCounters[c.key]??0)>0){p.pilotCounters[c.key]=0;s.events.push({kind:'pilot-counter-reset',id,cardKey:c.key,pilot:c.pilot,reason:'reserve'});}}normalizeInma(s,id,previous);resetUnavailableForms(s);return s;}
-export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,...(state.fastRules?{fastRules:true}:{}),ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...(state.fastRules?{spPermanent:true,spBase:p.sp}:{}),spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
+export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,...(state.fastRules?{fastRules:true,victoryTarget:state.victoryTarget??3}:{}),ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...(state.fastRules?{spPermanent:true,spBase:p.sp}:{}),spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
 function resetUnavailableForms(s){for(const p of Object.values(s.players))if(p.machine==='騎'&&p.form!==1&&!knightFormOwner(s,p.id)){const from=p.form;p.form=1;s.events.push({kind:'form-return',id:p.id,from,to:1});}}
 export function stats(s,id){const p=s.players[id];return {sp:s.fastRules&&p.spUsed?0:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:HP_CAP};}
 export function setForm(state,form,id=state.turn){if(state.phase!=='ready'||![1,2,3].includes(form))throw Error('wrong_phase');const p=state.players[id];if(!p||!state.ring.includes(id)||!knightFormOwner(state,id)||(id!==state.turn&&(!p.stanceDeclared||!state.players[state.turn].stanceDeclared)))throw Error('form_not_allowed');const s=battleClone(state);s.players[id].form=form;return s;}
@@ -132,8 +132,8 @@ function settle(s,a,b){
   }
   if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:true});
  }
- // Finish all already-triggered effects and score changes before checking 3 points.
- s.winner=s.ring.find(id=>s.scores[id]>=3)??null;
+ // Finish all already-triggered effects before checking the match's saved victory target.
+ s.winner=s.ring.find(id=>s.scores[id]>=(s.victoryTarget??3))??null;
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }

@@ -101,8 +101,15 @@ test('new three-player normal and featured boss CPUs actually swap reserves at b
    p.deck.subs=[{key:'g',pilot:'gil'},{key:'a',pilot:'arts'},{key:'o',pilot:'oath'},{key:'j',pilot:'jake'}];delete p.deck.activeSubKeys;
   }
   g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
-  assert.ok(api.advanceMatch(g,1,()=>.42));assert.equal(g.window.kind,'standby-turn');assert.deepEqual(g.window.fixed.a.subs,['o','j']);
-  api.advanceMatch(g,g.window.deadline,()=>.42);assert.equal(g.window.kind,'standby-target');assert.deepEqual(activeSubCards(g.battle.players.a.deck).map(c=>c.key),['o','j']);assert.deepEqual(g.window.fixed.b.subs,['o','j']);
-  api.advanceMatch(g,g.window.deadline,()=>.42);assert.equal(g.window.kind,'duel');assert.deepEqual(activeSubCards(g.battle.players.b.deck).map(c=>c.key),['o','j']);
+  assert.ok(api.advanceMatch(g,1,()=>.42));assert.equal(g.window.kind,'standby-turn');assert.deepEqual(g.window.fixed.a.subs,['a','o']);
+  api.advanceMatch(g,g.window.deadline,()=>.42);assert.equal(g.window.kind,'standby-target');assert.deepEqual(activeSubCards(g.battle.players.a.deck).map(c=>c.key),['a','o']);assert.deepEqual(g.window.fixed.b.subs,practice?['a','o']:['o','j']);
+  api.advanceMatch(g,g.window.deadline,()=>.42);assert.equal(g.window.kind,'duel');assert.deepEqual(activeSubCards(g.battle.players.b.deck).map(c=>c.key),practice?['a','o']:['o','j']);
  }
+});
+
+test('standby chooses random pairs 70 percent, guide always random, featured boss stays tactical',()=>{
+ const b=api.createMatch([{id:'a',machine:'士',pilot:'ray',cpu:true},{id:'b',machine:'士',pilot:'jake'}],cards,0,()=>.42,{fastRules:true}).battle;
+ b.players.a.hp=100;b.players.a.deck.subs=[{key:'g',pilot:'gil'},{key:'a',pilot:'arts'},{key:'o',pilot:'oath'},{key:'j',pilot:'jake'}];delete b.players.a.deck.activeSubKeys;
+ const counts={random:0,tactical:0};for(let i=0;i<10;i++){const vals=[(i+.5)/10,0,0],rng=()=>vals.shift();const v=api.chooseCpuStandby(b,'a','b',{rng});if(v.join()==='g,a')counts.random++;else{assert.deepEqual(v,['o','j']);counts.tactical++;}}assert.deepEqual(counts,{random:7,tactical:3});
+ assert.deepEqual(api.chooseCpuStandby(b,'a','b',{practice:true,rng:()=>.99}),['j','o']);assert.deepEqual(api.chooseCpuStandby(b,'a','b',{boss:true,rng:()=>{throw Error('boss random');}}),['o','j']);
 });

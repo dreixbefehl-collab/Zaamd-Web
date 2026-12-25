@@ -97,7 +97,7 @@ test('SP reroll accumulates critical only on replaced dice, and preserves the at
 test('first awarded point explains the three-point victory condition',()=>{
  for(const id of ['me','b']){
   const p={window:{kind:'result'},ring:['me','b'],events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:[2],targetFaces:[3]},{kind:'ko',killer:id,victim:id==='me'?'b':'me',changes:[{id,delta:1}]}]};
-  const lesson=practiceLesson(p,'ko','me');assert.equal(lesson.key,'first-score');assert.match(lesson.text,/先に3点を取ったプレイヤーの勝ちだ/);
+  const lesson=practiceLesson(p,'ko','me');assert.equal(lesson.key,'first-score');assert.match(lesson.text,/先に3点を取ったプレイヤーの勝ちだ/);assert.match(practiceLesson({...p,fastRules:true,victoryTarget:2},'ko','me').text,/先に2点を取ったプレイヤーの勝ちだ/);
  }
 });
 

@@ -41,6 +41,19 @@ function cpuTarget(b,id){
  return others.sort((a,c)=>{const x=score(a),y=score(c);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;})[0];
 }
 // Use visible cards and current HP/stance only; never inspect hidden choices.
+// Draw two distinct cards uniformly, preserving their chosen effect order.
+export function randomCpuStandby(b,id,rng){
+ const subs=b.players[id]?.deck.subs??[];
+ if(subs.length<=2)return null;
+ const pool=subs.map(c=>c.key),first=pool.splice(Math.floor(rng()*pool.length),1)[0];
+ return [first,pool[Math.floor(rng()*pool.length)]];
+}
+export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.random}={}){
+ if((b.players[id]?.deck.subs??[]).length<=2)return null;
+ if(boss)return cpuStandby(b,id,enemy,{boss:true});
+ if(practice||rng()<.7)return randomCpuStandby(b,id,rng);
+ return cpuStandby(b,id,enemy);
+}
 export function cpuStandby(b,id,enemy,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy],subs=p?.deck.subs??[];
  if(!q||subs.length<=2)return null;
@@ -270,7 +283,7 @@ function fastBossStance(b,id,enemy,automatic){
  if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
  const faster=stats(b,id).sp>stats(b,enemy).sp;
  const allFaster=b.ring.filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
- const finalPoint=(b.scores[id]??0)>=2,enemyFinal=(b.scores[enemy]??0)>=2;
+ const matchPoint=(b.victoryTarget??3)-1,finalPoint=(b.scores[id]??0)>=matchPoint,enemyFinal=(b.scores[enemy]??0)>=matchPoint;
  if(!((finalPoint&&faster)||(enemyFinal&&allFaster)))return automatic;
  // Never waste SP to destroy a pilot card rather than a machine.
  if(b.turn===id&&b.attackTarget?.kind==='pilot')return automatic;
@@ -357,7 +370,7 @@ function openWindow(g,kind,now,rng){
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
-   else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
+   else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:b.fastRules?chooseCpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss,practice:g.practice,rng}):cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
    else fixed[id][field]=false;
   }
  }

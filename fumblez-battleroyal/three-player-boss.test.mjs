@@ -17,7 +17,7 @@ test('only the featured boss may choose SP at a real new-rules stance window',()
   assert.deepEqual(g.bossIds,['cpu1']);
   const b=g.battle,p=b.players[id],q=b.players.me;
   for(const x of Object.values(b.players)){x.deck.subs=[];x.deck.main={key:'main',pilot:'bull'};x.stanceDeclared=false;x.spUsed=false;x.hp=500;x.attack=[200,200,200];x.machine='士';x.df=0;x.sp=4;}
-  p.sp=8;p.counts=[3,3,3];p.defenseCount=0;q.sp=3;b.turn=id;b.scores[id]=2;b.attackTarget={kind:'machine'};g.target='me';
+  p.sp=8;p.counts=[3,3,3];p.defenseCount=0;q.sp=3;b.turn=id;b.scores[id]=1;b.attackTarget={kind:'machine'};g.target='me';
   assert.equal(cpuStance(b,id,'me','attack'),'sp','legacy ordinary decision would spend SP');
   g.window={kind:'target-showcase',deadline:1};
   assert.ok(advanceMatch(g,1,rng));assert.equal(g.window.kind,'stance-turn');
