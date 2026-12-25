@@ -1,6 +1,6 @@
 // One short explanation at a time, only when the player needs it.
 export const GUIDE_DICE_VIEW_MS=2000;
-export const GUIDE_WELCOME=Object.freeze(['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただし、操作したくなったら、\nポチポチ画面を押してみよう！\nカードがそれに応え、\nなんとなく戦えるぞ！','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！']);
+export const GUIDE_WELCOME=Object.freeze(['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただし、操作したくなったら、\nポチポチ画面を押してみよう！\nカードがそれに応え、\nなんとなく戦えるぞ！','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に2機を倒して、\n自分が2点になれば勝利だ！']);
 export const GUIDE_FAREWELL='まずはお気に入りの編成とデッキを組み、\n自動バトルでCPUと戦ってみよう！\nさらばだ！';
 const lesson=(key,...pages)=>({key,text:pages[0],pages});
 export function practiceLesson(p,stage,me='me',introAttackDone=false){
