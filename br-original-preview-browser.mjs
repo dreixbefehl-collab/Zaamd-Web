@@ -151,7 +151,7 @@ try{
  assert.equal(await page.locator('#ring img[alt="ray"]').count(),1);assert.equal(await page.locator('#ring img[alt="jake"]').count(),1);await page.screenshot({path:out+'/06-guide.png'});
  // Use a separate, stable board with the actual production result renderer.
  await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});await pause(1200);assert.deepEqual(await page.evaluate(()=>window.originalOpeningDrops),[]);assert.equal(await page.locator('#ring .opening-fighter').count(),0);
- const intro=['このゲームは全て設定された行動を自動で行うオートバトル！','ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！','さあ君の選んだ編成がバトルを始めるようだ！見てみよう！先に2機を倒して、自分が2点になれば勝利だ！'];
+ const intro=["このゲームは全て設定された行動を自動で行うオートバトル！","ただし、操作したくなったら、ポチポチ画面を押してみよう！カードがそれに応え、なんとなく戦えるぞ！","山札は3枚ずつ引くぞ。ATモードは通常攻撃。DFモードは防御。SPモードはダイスの振り直しだ。","SPモードは自分よりSPが低い相手に使えるぞ。3ターン使うと、メインパイロットの能力を失い、SPが0になる。","さあ君の選んだ編成がバトルを始めるようだ！見てみよう！先に1機を倒して、自分が1点になれば勝利だ！"];
  for(const [i,line] of intro.entries()){assert.equal((await page.locator('#practiceGuideText').textContent()).replaceAll('\n',''),line);await page.screenshot({path:out+'/fast-guide-intro-'+(i+1)+'.png'});await page.locator('#practiceContinue').click();}
  await page.locator('#practiceGuide[data-paused="false"]').waitFor({state:'attached',timeout:5000});assert.equal(await page.locator('#practiceGuide').isVisible(),false);
  await page.waitForFunction(()=>document.querySelector('.br-deck-batch-card'),{},{timeout:15000});const drops=await page.evaluate(()=>window.originalOpeningDrops);assert.equal(drops.length,3);assert.equal(new Set(drops).size,3);
@@ -304,8 +304,8 @@ try{
   await page.screenshot({path:out+'/draw-stored-'+suffix+'.png'});
  }
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
- assert.match(await page.locator('#win').innerText(),/勝ち点は減りません/);assert.match(await page.locator('#turn').innerText(),/SPモードは1試合に1回/);
- assert.match(await page.locator('#cards').innerText(),/3枚目からは控えに加わります/);
+ assert.match(await page.locator('#win').innerText(),/勝ち点は減りません/);assert.match(await page.locator('#turn').innerText(),/SPモードは1試合に3回まで/);
+ assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
  await page.locator('#turn').getByRole('heading',{name:'SPモードは1試合に1回'}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'}); 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
