@@ -40,8 +40,8 @@ export async function mountPublicGuide({$,artNode,assetVersion,music,selected,re
   $('practiceGuideText').textContent=isIntro?state.page.text:'';$('practiceContinue').disabled=!isIntro||busy;$('practiceContinue').textContent=state.page?.last?'↵':'▶︎';
   $('practiceGuide').dataset.paused=String(isIntro);
   $('ring').inert=isIntro;$('duel').inert=isIntro;$('choices').inert=isIntro;
-  const defeated=state.match.survivalRules&&state.match.eliminated?.includes('me')&&state.match.window?.kind!=='result';
-  $('pause').textContent=defeated?'終了':'中断';
+  const defeated=state.match.survivalRules&&state.match.eliminated?.includes('me')&&(state.match.window?.kind!=='result'||state.match.window.before?.eliminated?.includes('me'));
+  $('pause').textContent=defeated?'終了':'ガイド終了';
   $('pause').disabled=busy||phase==='victory'||!!state.match.winner;
   view.render(state.match,{size:3,wins:0,label:'ガイド付き練習',guideEnding:true,openingIntro:isIntro});
   if(isIntro)$('clock').textContent='ガイド中';
@@ -50,7 +50,7 @@ export async function mountPublicGuide({$,artNode,assetVersion,music,selected,re
  $('practiceStart').onclick=async()=>{if(busy)return;const d=selected();if(!d.machine||!d.pilot)return;if(await send({mode:'start',...d}))enter();};
  resume.onclick=async()=>{if(busy||!state?.id)return;if(await send({mode:'resume',id:state.id}))enter();};
  $('practiceContinue').onclick=()=>{if(!busy&&state?.phase==='intro')void send({mode:'advance',id:state.id,phase:'intro',page:state.page.index});};
- $('pause').onclick=async()=>{if(busy||!state||!['intro','battle'].includes(state.phase))return;if(state.match.survivalRules&&state.match.eliminated?.includes('me')&&state.match.window?.kind!=='result'){if(await send({mode:'end',id:state.id}))location.assign('./online.html');return;}if(await send({mode:'pause',id:state.id}))menu();};
+ $('pause').onclick=async()=>{if(busy||!state||!['intro','battle'].includes(state.phase))return;if(state.match.survivalRules&&state.match.eliminated?.includes('me')&&(state.match.window?.kind!=='result'||state.match.window.before?.eliminated?.includes('me'))){if(await send({mode:'end',id:state.id}))location.assign('./online.html');return;}if(await send({mode:'pause',id:state.id}))menu();};
  next.onclick=()=>{if(!busy&&state?.phase==='farewell')void send({mode:'advance',id:state.id,phase:'farewell',page:state.page.index});else if(state?.phase==='reward')void closeReward();};
  dialog.addEventListener('cancel',e=>{e.preventDefault();});
  setInterval(()=>{if(!active||!state||busy||document.hidden)return;if(queued){const q=queued;queued=null;void send(q);return;}if(state.phase==='battle'&&state.match.window&&clock()>=state.match.window.deadline+30||state.phase==='victory'&&clock()>=state.nextAt)void send({mode:'read'});else if(state.phase==='battle')render();},100);
