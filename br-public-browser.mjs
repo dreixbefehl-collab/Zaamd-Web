@@ -155,6 +155,34 @@ try{
   else{assert.ok(late.width<shown.width*.7);assert.ok(late.y<shown.y-20);}
   await f.screenshot({path:out+'/08-single-'+(discard?'discard':'arrival')+'.png'});
  }
+ // Verify the actual public rendering modules for both current and saved legacy matches.
+ await f.setContent('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="'+F.origin+'/battleroyal/preview.css"><link rel="stylesheet" href="'+F.origin+'/battleroyal/deck-editor.css"><link rel="stylesheet" href="'+F.origin+'/battleroyal/deck-view-parts.css"></head><body class="in-battle"><main><section id="game"><div class="topline"><span id="run"></span><span id="clock"></span><button id="pause">中断・保存</button></div><div id="ring"></div><div class="battle-controls"><div id="status"></div><div id="duel"></div><div id="choices"></div><div id="result"></div><div id="audience"></div></div></section></main></body></html>');
+ for(const legacy of [false,true]){
+  for(const id of ['me','target']){
+   await f.evaluate(async ({legacy,id})=>{
+    const {createMatch,publicMatch}=await import(legacy?'/battleroyal/play.mjs':'/battleroyal/deck-play.mjs');
+    const {createBattleView}=await import('/battleroyal/battle-view.mjs'),{createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const names={'騎':'knight','士':'soldier'},artNode=(p,t)=>{const img=document.createElement('img');const key=t==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+names[p.machine]+(p.machine==='騎'&&p.form>1?'-'+p.form:'')+'.png';img.src='/battleroyal/cards/'+index.paths[key];return img;};
+    const g=createMatch([{id:'me',machine:'騎',pilot:'bull-master'},{id:'target',machine:'騎',pilot:'bull-master',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42);
+    g.battle.players[id].form=2;const p=publicMatch(g,'me');p.turn='me';p.players[id].form=2;
+    p.window={id:123,kind:'transform',target:'target',options:{},submitted:{},transformation:{id,from:1,to:2},deadline:1500};
+    const view=(legacy?createBattleView:createDeckBattleView)({playerId:'me',clock:()=>1000,artNode,playerName:who=>who==='target'?'CPU A':who});
+    view.render(p,{size:3,wins:0,threePlayerOnly:true});
+    for(const anim of document.getAnimations())anim.pause();
+    window.transformTest={view,p};
+   },{legacy,id});
+   const caption=f.locator('.form-showcase:not(.stance-showcase) .form-announcement');
+   assert.equal(await caption.count(),1);
+   assert.equal(await caption.textContent(),id==='me'?'弐式へ変形！':'CPU A：弐式へ変形！');
+   assert.equal(await f.locator('#status').textContent(),'');assert.equal(await f.locator('#clock').textContent(),'');assert.equal(await f.locator('.br-choice-prompt').isVisible(),false);
+   await f.waitForFunction(()=>[...document.querySelectorAll('.form-showcase img')].every(i=>i.complete&&i.naturalWidth>0));
+   await f.screenshot({path:out+'/09-transform-'+(legacy?'legacy':'deck')+'-'+id+'.png'});
+   await f.evaluate(()=>{const {view,p}=window.transformTest;p.window={id:124,kind:'target',target:null,options:{target:['target','third']},submitted:{},deadline:6000};view.render(p,{size:3,wins:0,threePlayerOnly:true});view.reset();});
+   assert.equal(await f.locator('.br-choice-prompt').isVisible(),true);
+   assert.equal(await f.locator('.form-showcase').count(),0);
+  }
+ }
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
