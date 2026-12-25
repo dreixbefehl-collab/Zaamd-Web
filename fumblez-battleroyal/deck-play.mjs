@@ -304,7 +304,16 @@ function fastBossStance(b,id,enemy,automatic){
 }
 
 // Prefer spending a finite SP turn only when a machine knockout is credible.
-function turnSpCpuStance(b,id,enemy,automatic){if(!canUseSp(b,id,enemy))return automatic;const p=b.players[id],q=b.players[enemy];const own=Math.max(...stanceAttackPreview(b,id,'attack')),opp=Math.max(...stanceAttackPreview(b,enemy,'attack'));const df=automatic==='defense'?stats(b,id).df:0;return (b.attackTarget?.kind!=='pilot'||b.turn!==id)&&q.hp<=own+50||p.hp<=Math.max(0,opp+50-df)?'sp':automatic;}
+export function turnSpCpuStance(b,id,enemy,automatic,practice=false,rng=Math.random){
+ if(!canUseSp(b,id,enemy))return automatic;
+ // A guide CPU sometimes demonstrates SP even without a decisive opportunity.
+ if(practice)return rng()<.3?'sp':automatic;
+ const p=b.players[id],q=b.players[enemy];
+ const own=Math.max(...stanceAttackPreview(b,id,'attack')),opp=Math.max(...stanceAttackPreview(b,enemy,'attack'));
+ const df=automatic==='defense'?stats(b,id).df:0;
+ const useful=((b.attackTarget?.kind!=='pilot'||b.turn!==id)&&q.hp<=own+50)||p.hp<=Math.max(0,opp+50-df);
+ return useful&&rng()<.5?'sp':automatic;
+}
 function optionTable(g,kind){
  const b=g.battle;
  if(kind==='speed-reroll'){const {a,b:enemy,eligible}=b.pending;return {[eligible]:{reroll:['keep',a,enemy]}};}
@@ -371,7 +380,7 @@ function openWindow(g,kind,now,rng){
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:b.fastRules?chooseCpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss,practice:g.practice,rng}):cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
    else fixed[id][field]=false;
