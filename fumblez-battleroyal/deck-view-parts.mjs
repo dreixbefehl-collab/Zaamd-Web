@@ -3,7 +3,7 @@ import {DECK_SIZE,activeSubSlots,activeSubCards} from './pilot-deck.mjs';
 function inmaCounter(player,card){const top=[...(player.deck?.main&&!player.spUsed?[player.deck.main]:[]),...activeSubCards(player.deck??{subs:[]})].find(c=>c.pilot==='inma');return card.key===top?.key?Math.min(6,player.pilotCounters?.[card.key]??0):null;}
 export function stackModel(player){
  const d=player.deck,subs=d?.subs??[],main=d?.main,slots=activeSubSlots(d??{subs:[]});
- return {remaining:d?.remaining??0,reserveCount:subs.length-slots.filter(Boolean).length,cards:[...(main?[{...main,role:'main',spent:!!player.spUsed,permanent:!!player.spPermanent,recovery:player.spUsed?(player.spRecovery??1):0}]:[]),...slots.flatMap((c,i)=>c?[{...c,role:'sub',order:i+1}]:[])].map(c=>({...c,count:inmaCounter(player,c)}))};
+ return {remaining:d?.remaining??0,reserveCount:subs.length-slots.filter(Boolean).length,cards:[...(main?[{...main,role:'main',...(player.spTurns!==undefined?{spTurns:player.spTurns}:{}),spent:!!player.spUsed,permanent:!!player.spPermanent,recovery:player.spUsed?(player.spRecovery??1):0}]:[]),...slots.flatMap((c,i)=>c?[{...c,role:'sub',order:i+1}]:[])].map(c=>({...c,count:inmaCounter(player,c)}))};
 }
 export function choiceModel(snapshot,playerId){
  const w=snapshot.window;if(!w||!playerId)return null;
@@ -41,7 +41,7 @@ export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
  for(const c of [...cards].reverse()){
   const tile=node('span',null,'br-deck-stack-card');tile.dataset.cardKey=c.key;tile.dataset.slot=c.role==='main'?'main':String(c.order);
   if(activeKeys.includes(c.key))tile.classList.add('pilot-activated');
-  if(c.spent){if(c.permanent){tile.dataset.spSpent='true';tile.setAttribute('aria-label','SP使用済み');}else{tile.dataset.spRecovery=String(c.recovery);tile.setAttribute('aria-label','SP復活まであと'+c.recovery+'回');}}tile.append(c.spent?backNode():artNode({pilot:c.pilot},'pilot'));if(c.count!==null&&!c.spent)tile.append(counter(c.count));slot.append(tile);
+  if(c.spent){if(c.permanent){tile.dataset.spSpent='true';tile.setAttribute('aria-label','SP使用済み');}else{tile.dataset.spRecovery=String(c.recovery);tile.setAttribute('aria-label','SP復活まであと'+c.recovery+'回');}}const art=c.spent?backNode():artNode({pilot:c.pilot},'pilot');if(c.role==='main'&&c.spTurns>0&&!c.spent){tile.dataset.spTurns=String(c.spTurns);tile.setAttribute('aria-label','SPモード '+c.spTurns+'回使用済み');art.style.rotate=c.spTurns===1?'90deg':'180deg';}tile.append(art);if(c.count!==null&&!c.spent)tile.append(counter(c.count));slot.append(tile);
  }
  wrap.append(slot);return wrap;
 }
