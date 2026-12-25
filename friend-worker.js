@@ -70,7 +70,7 @@ import mission08 from './mission08.html';
 import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,withRewardNotice,validVisitStatus} from './rear-line-presence.mjs';
-import {readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage} from './rear-line-analytics.mjs';
+import {readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage,withBattleRoyalAnalytics} from './rear-line-analytics.mjs';
 import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
@@ -736,9 +736,10 @@ export default {
       if(file.endsWith('.html')&&request.method==='GET'&&asset.ok){
         let html=await asset.text();
         if(file==='online.html'&&env.CHRISTMAS_EVENT_ENABLED==='1')html=withRewardNotice(html);
+        if(rearPublic(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1')html=withBattleRoyalAnalytics(html,file);
         headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
         const response=new Response(withRefreshGuard(html),{status:asset.status,headers});
-        if(['online.html','deck-practice.html'].includes(file)&&!hasAccountCookie(request)&&request.headers.get('X-Zaamd-Static-Check')!=='1')try{
+        if(['online.html','deck-practice.html','deck-rules.html','practice.html'].includes(file)&&!hasAccountCookie(request)&&request.headers.get('X-Zaamd-Static-Check')!=='1')try{
           const ip=request.headers.get('CF-Connecting-IP')||'unknown';
           if((await env.TEST_LIMIT.limit({key:'br-guest-page:'+ip})).success){const guest=rearGuestToken(request),stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));const joined=await forwardRear(stub,{'Content-Type':'application/json',Cookie:guest?rearGuestCookie+'='+guest:''},{action:'join'});const cookie=joined.headers.get('Set-Cookie');if(joined.ok&&cookie)response.headers.set('Set-Cookie',cookie);}
         }catch{}
