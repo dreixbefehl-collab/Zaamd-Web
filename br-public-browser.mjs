@@ -141,7 +141,8 @@ try{
  await g.locator('#pause').tap();await g.locator('#practiceResume').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).paused,true);
  await g.reload();await g.locator('#practiceResume').waitFor({state:'visible'});await g.locator('#practiceResume').tap();await g.locator('#game').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).id,intro.id);
  await g.screenshot({path:out+'/04-guide-intro.png'});
- for(let i=0;i<5;i++){const old=await g.locator('#practiceGuideText').textContent();await g.locator('#practiceContinue').tap();await g.waitForFunction(t=>document.querySelector('#practiceGuideText').textContent!==t,old);}
+ const expectedIntro=['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただ、操作したくなったら\nポチポチと画面をタップしてみよう。','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に1機を倒して、\n自分が1点になれば勝利だ！'];
+ for(let i=0;i<3;i++){const old=await g.locator('#practiceGuideText').textContent();assert.equal(old,expectedIntro[i]);await g.screenshot({path:out+'/04-guide-intro-'+(i+1)+'.png'});await g.locator('#practiceContinue').tap();await g.waitForFunction(t=>document.querySelector('#practiceGuideText').textContent!==t,old);}
  await good(post('/__public_br_fixture',{name:'BR公開検証E',guide:true}));
  await g.locator('#practiceFarewell[open]').waitFor({timeout:30000});
  for(let i=0;i<7;i++){assert.equal((await req(e,'shop',{mode:'read'})).chips,before);const old=await g.locator('#practiceFarewellText').textContent();await g.locator('#practiceFarewellNext').tap();await g.waitForFunction(t=>document.querySelector('#practiceFarewellText').textContent!==t,old);}
