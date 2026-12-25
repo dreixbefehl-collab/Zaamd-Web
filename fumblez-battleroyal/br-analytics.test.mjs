@@ -4,6 +4,7 @@ import {battleRoyalRequest} from './api.mjs';
 import {cards} from './cards-data.mjs';
 import {starterDeck} from './pilot-deck.mjs';
 import {ANALYTICS_KEY,withBattleRoyalAnalytics,analyticsPage} from '../rear-line-analytics.mjs';
+import {matchKey} from './pvp-service.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
 test('BattleRoyal views and real starts are counted without owner or polling inflation',async()=>{
  const now=Date.parse('2026-12-25T19:00:00+09:00'),owner='a'.repeat(32),member='b'.repeat(32),guest='c'.repeat(32);
@@ -30,4 +31,23 @@ test('BattleRoyal views and real starts are counted without owner or polling inf
  assert.ok(!JSON.stringify(data.get(ANALYTICS_KEY)).includes(member));
  assert.match(analyticsPage({day:row.day,days:[row],visitorSince:row.day}),/FUMBLEZ BattleRoyal/);
  assert.match(withBattleRoyalAnalytics('<body></body>','deck-rules.html'),/brRules/);
+});
+
+test('guest-triggered three-player launch and settlement preserve registered Golden Time rewards',async()=>{
+ const now=Date.parse('2026-12-25T19:00:00+09:00'),a='a'.repeat(32),b='b'.repeat(32),g='c'.repeat(32);
+ const data=new Map([['players-v2',[{id:a,name:'A',chips:0},{id:b,name:'B',chips:0}]],[GUEST_KEY,[{id:g,guest:true,lastActive:now}]]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ let n=0;
+ const call=(id,mode,extra={},t=now)=>battleRoyalRequest(tx,'players-v2',data.get('players-v2'),{id,...(id===g?{guest:true}:{})},{action:'pvp',input:{mode,...extra}},t,{threePlayerEnabled:true,christmasEvent:true,random:()=>.4,newId:()=> 'gold'+ ++n});
+ const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:starterDeck(cards)};
+ for(const id of [a,b,g])assert.equal((await call(id,'join',{draft})).status,200);
+ const launched=await call(g,'read',{},now+11000);assert.equal(launched.body.kind,'match');
+ const m=await tx.get(matchKey(launched.body.id));assert.ok(m.goldenParticipation);
+ m.state.battle.winner=a;m.state.window=null;await tx.put(matchKey(m.id),m);
+ const done=await call(g,'read',{},now+11001);assert.equal(done.status,200);
+ assert.equal(data.get('players-v2').find(p=>p.id===a).chips,25);
+ assert.equal(data.get('players-v2').find(p=>p.id===b).chips,5);
+ assert.equal(done.body.goldenReward,undefined);
+ await call(a,'read',{},now+11002);
+ assert.equal(data.get('players-v2').find(p=>p.id===a).chips,25);
 });
