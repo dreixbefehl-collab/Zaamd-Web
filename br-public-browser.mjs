@@ -299,10 +299,13 @@ try{
  // Repeated click event in this same page must not increment the counter.
  await gp.locator('#characterGuideClose').dispatchEvent('click');
  if(await gp.locator('#christmasNotice[open]').count())await gp.locator('#christmasNoticeLater').tap();
- const tapped=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='homePlay');
- await gp.locator('#battleRoyalEntrance').tap();assert.equal((await tapped).status(),200);
+ // The old document may detach before Chromium delivers its keepalive response.
+ // Require the actual request and persisted increment, not a response event on a detached page.
+ const tapped=gp.waitForRequest(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.postDataJSON()?.action==='journey'&&r.postDataJSON()?.input.event==='homePlay');
+ await gp.locator('#battleRoyalEntrance').tap();await tapped;
  await gp.waitForURL('**/battleroyal/online.html');
- const measured=await analyticsSnapshot();
+ let measured=await analyticsSnapshot();
+ for(let i=0;i<40&&journeyCount(measured.data,'guest','homePlay')===journeyCount(beforeJourney.data,'guest','homePlay');i++){await pause(250);measured=await analyticsSnapshot();}
  for(const event of ['menuGuide','characterOpen','characterSkip','homePlay'])assert.equal(journeyCount(measured.data,'guest',event)-journeyCount(beforeJourney.data,'guest',event),1,event);
  assert.match(measured.html,/トップ Fumblez PLAY/);
  await gp.setContent(measured.html);await gp.screenshot({path:out+'/14-br-journey.png',fullPage:true});
