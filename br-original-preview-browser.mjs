@@ -237,7 +237,7 @@ try{
  await next.click();await page.waitForURL('**/online.html');await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&!document.querySelector('#start')?.disabled);
  await page.evaluate(k=>localStorage.removeItem(k),guideKey);
  await page.goto(origin+prefix+'/deck-practice.html');await page.locator('#practiceCards .practice-pick').first().waitFor();
- await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});for(let i=0;i<3;i++)await page.locator('#practiceContinue').click();
+ await page.locator('#practiceCards .practice-pick').first().tap();await page.locator('dialog[open] [data-card-id="騎"]').tap();await page.locator('#practiceCards .practice-pick').nth(1).tap();await page.locator('dialog[open] [data-card-id="bull"]').tap();await page.locator('#practiceStart').tap();await page.locator('#practiceGuide[data-paused="true"]').waitFor({timeout:15000});for(let i=0;i<5;i++)await page.locator('#practiceContinue').click();
  await page.evaluate(()=>window.__originalGuideFinish('cpu1'));await farewell.waitFor({timeout:5000});await verifyFarewellPages(lossPages,'guide-loss');assert.equal(await copy.textContent(),'15 CHIP GET！！');await next.click();await page.waitForURL('**/online.html');await page.waitForFunction(()=>document.querySelector('#setup')?.dataset.cardAssets==='ready'&&!document.querySelector('#start')?.disabled);
 
  await page.locator('#setup[data-card-assets="ready"]').waitFor();
@@ -250,7 +250,7 @@ try{
   const {drawPilotBatch}=await import('./pilot-deck.mjs');
   let batchSnapshot=null;
   window.originalBatchTest=(later=false,owner='me')=>{
-   clock=1000;view.reset();const g=createMatch([{id:'me',machine:'将',pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42,{fastRules:true});
+   clock=1000;view.reset();const g=createMatch([{id:'me',machine:'将',pilot:'bull'},{id:'target',machine:'士',pilot:'ray',cpu:true},{id:'third',machine:'士',pilot:'jake',cpu:true}],cards,0,()=>.42,{fastRules:true,spTurnRules:false});
    if(owner!=='me'||later){let deck=g.battle.players[owner].deck;if(later)while(deck.subs.length<2)deck=drawPilotBatch(cards,deck).state;
     const drawn=drawPilotBatch(cards,deck);g.battle.players[owner].deck=drawn.state;g.target=owner==='me'?null:owner;g.window.kind=owner==='me'?'draw-turn':'draw-target';g.window.showcase={...drawn.event,id:owner,duration:4500};}
    batchSnapshot=publicMatch(g,'me');view.render(batchSnapshot,{size:3,wins:0,threePlayerOnly:true});for(const anim of document.getAnimations())anim.pause();
@@ -306,7 +306,7 @@ try{
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
  assert.match(await page.locator('#win').innerText(),/勝ち点は減りません/);assert.match(await page.locator('#turn').innerText(),/SPモードは1試合に3回まで/);
  assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
- await page.locator('#turn').getByRole('heading',{name:'SPモードは1試合に1回'}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'}); 
+ await page.locator('#turn').getByRole('heading',{name:'SPモードは1試合に3回まで'}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'}); 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
  console.log('Real Worker owner gates, separate stage-7 save, manual dialogue and real MP3 playback passed.');
