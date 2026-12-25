@@ -283,7 +283,7 @@ export function bossSpForecast(b,id,enemy,stance,enemyStance){
 }
 function fastBossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];
- if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;if(p.hp>0&&hpTone(p.hp,stats(b,id).maxHp)==='critical')return 'sp';const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
+ if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;if(p.df===50||p.hp>0&&hpTone(p.hp,stats(b,id).maxHp)==='critical')return 'sp';const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
  if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
  const faster=stats(b,id).sp>stats(b,enemy).sp;
  const allFaster=activeRing(b).filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
@@ -309,6 +309,8 @@ function fastBossStance(b,id,enemy,automatic){
 // Prefer spending a finite SP turn only when a machine knockout is credible.
 export function turnSpCpuStance(b,id,enemy,automatic,practice=false,rng=Math.random){
  if(!canUseSp(b,id,enemy))return automatic;
+ // Printed machine DF, not temporary pilot bonuses, identifies fragile machines.
+ if(b.players[id].df===50)return 'sp';
  // A guide CPU sometimes demonstrates SP even without a decisive opportunity.
  if(practice)return rng()<.3?'sp':automatic;
  const p=b.players[id],q=b.players[enemy];
