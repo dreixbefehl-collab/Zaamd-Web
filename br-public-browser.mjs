@@ -183,6 +183,23 @@ try{
    assert.equal(await f.locator('.form-showcase').count(),0);
   }
  }
+ // Only the vertical spacing of the three-card pilot fan changes.
+ await f.evaluate(async()=>{
+  const {renderPilotStack}=await import('/battleroyal/deck-view-parts.mjs');
+  const index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+  const artNode=({pilot})=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths['pilots/'+pilot+'.png']});
+  const ring=document.querySelector('#ring');ring.replaceChildren();ring.dataset.size='3';
+  const fighter=document.createElement('div');fighter.className='fighter';fighter.style.cssText='position:relative;width:180px;height:155px';
+  const art=document.createElement('div');art.className='art';art.style.cssText='width:170px;height:125px';fighter.append(art);ring.append(fighter);
+  const player={deck:{main:{key:'main',pilot:'bull'},subs:[{key:'sub-1',pilot:'gil'},{key:'sub-2',pilot:'inma'}]}};
+  art.append(renderPilotStack(player,{artNode,backNode:artNode}));await Promise.all([...art.querySelectorAll('img')].map(i=>i.decode()));
+ });
+ const fanGeometry=await f.locator('.br-deck-stack').evaluate(stack=>{
+  const sr=stack.getBoundingClientRect(),items=[...stack.querySelectorAll('.br-deck-stack-card')].map(el=>{const r=el.getBoundingClientRect(),c=getComputedStyle(el);return {slot:el.dataset.slot,y:(r.top+r.height/2-sr.top)/sr.height,x:(r.left+r.width/2-sr.left)/sr.width,transform:c.transform,visible:el.querySelector('img').naturalWidth>0};});return items;
+ });
+ for(const item of fanGeometry){assert.ok(item.visible);assert.ok(Math.abs(item.y-(item.slot==='main'?.66:.33))<.015,JSON.stringify(fanGeometry));assert.ok(Math.abs(item.x-({main:.5,1:.3,2:.7}[item.slot]))<.015,JSON.stringify(fanGeometry));}
+ assert.equal(fanGeometry.length,3);
+ await f.screenshot({path:out+'/10-pilot-fan-vertical-spacing.png'});
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
