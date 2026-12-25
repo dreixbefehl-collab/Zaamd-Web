@@ -2,7 +2,8 @@
 export const GUIDE_DICE_VIEW_MS=2000;
 const LEGACY_GUIDE_WELCOME=Object.freeze(['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただ、操作したくなったら\nポチポチと画面をタップしてみよう。','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に2機を倒して、\n自分が2点になれば勝利だ！']);
 export const GUIDE_WELCOME=Object.freeze(["このゲームは全て設定された\n行動を自動で行う\nオートバトル！","ただ、操作したくなったら\nポチポチと画面をタップしてみよう。","さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に1機を倒して、\n自分が1点になれば勝利だ！"]);
-export function guideWelcomeFor(b){return b?.spTurnRules?GUIDE_WELCOME:LEGACY_GUIDE_WELCOME;}
+export const SURVIVAL_GUIDE_WELCOME=Object.freeze([...GUIDE_WELCOME.slice(0,2),GUIDE_WELCOME[2].replace('先に1機を倒して、\n自分が1点になれば勝利だ！','最後まで生き残れば勝利だ！')]);
+export function guideWelcomeFor(b){return b?.survivalRules?SURVIVAL_GUIDE_WELCOME:b?.spTurnRules?GUIDE_WELCOME:LEGACY_GUIDE_WELCOME;}
 export const GUIDE_FAREWELL='まずはお気に入りの編成とデッキを組み、\n自動バトルでCPUと戦ってみよう！\nさらばだ！';
 const lesson=(key,...pages)=>({key,text:pages[0],pages});
 export function practiceLesson(p,stage,me='me',introAttackDone=false){
