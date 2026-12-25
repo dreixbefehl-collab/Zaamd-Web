@@ -70,8 +70,8 @@ test('untouched speed choice expires as keep and consumes no dice randomness',()
  assert.ok(!g.battle.events.some(e=>e.kind==='speed-reroll'));
 });
 test('guide explains automatic play before teaching manual play and has farewell',()=>{
- const p={window:{kind:'opening'},ring:['me','b'],turn:'me'};
- const opening=practiceLesson(p,null,'me');assert.deepEqual(opening.pages.slice(0,3),GUIDE_WELCOME);
+ const p={spTurnRules:true,window:{kind:'opening'},ring:['me','b'],turn:'me'};
+ const opening=practiceLesson(p,null,'me');assert.deepEqual(opening.pages.slice(0,GUIDE_WELCOME.length),GUIDE_WELCOME);
  assert.match(GUIDE_WELCOME.join('').replaceAll('\n',''),/全て設定された行動を自動で行うオートバトル！/);assert.match(GUIDE_FAREWELL,/自動バトルでCPUと戦ってみよう！\nさらばだ！$/);
 });
 
@@ -97,7 +97,7 @@ test('SP reroll accumulates critical only on replaced dice, and preserves the at
 test('first awarded point explains the three-point victory condition',()=>{
  for(const id of ['me','b']){
   const p={window:{kind:'result'},ring:['me','b'],events:[{kind:'normal-roll',turn:'me',target:'b',turnFaces:[2],targetFaces:[3]},{kind:'ko',killer:id,victim:id==='me'?'b':'me',changes:[{id,delta:1}]}]};
-  const lesson=practiceLesson(p,'ko','me');assert.equal(lesson.key,'first-score');assert.match(lesson.text,/先に3点を取ったプレイヤーの勝ちだ/);assert.match(practiceLesson({...p,fastRules:true,victoryTarget:2},'ko','me').text,/先に2点を取ったプレイヤーの勝ちだ/);
+  const lesson=practiceLesson(p,'ko','me');assert.equal(lesson.key,'first-score');assert.match(lesson.text,/先に3点を取ったプレイヤーの勝ちだ/);assert.match(practiceLesson({...p,fastRules:true,spTurnRules:false,victoryTarget:2},'ko','me').text,/先に2点を取ったプレイヤーの勝ちだ/);
  }
 });
 
@@ -114,7 +114,7 @@ test('dice guide teaches win cycle first and delays SP until its actual choice',
  assert.match(knight.pages[3],/形態によって攻撃力が変わる/);
  const speed={eligible:'me',faces:{me:[1],b:[6,3]}},w={kind:'speed-reroll',options:{reroll:['keep','me','b']}};
  const high=practiceLesson({window:w,speedReroll:speed},null,'me');
- assert.match(high.pages[0],/相手よりSPが高い/);
+ assert.match(high.pages[0],/振り直し権/);
  assert.match(high.pages[1],/振り直す必要がなければ「そのまま」を選ぼう/);
  assert.doesNotMatch(high.pages.join(''),/クリティカル|能力発動後|加算|回復/);
  const low=practiceLesson({window:{...w,options:{}},speedReroll:{...speed,eligible:'b'}},null,'me');
@@ -174,7 +174,7 @@ test('a tied normal roll restores exactly one speed choice, including keep and e
  const starters=cards.pilots.filter(x=>x.chipPrice===0).map(x=>x.id);
  const deck=['oath','bull','gil',...starters.filter(x=>!['oath','bull','gil'].includes(x))];
  for(const [selection,firstA,firstB,replacement] of [['keep',[6],[6],null],['a',[2],[6],[6]],['b',[6],[2],[6]]]){
-  let s=newBattle([{id:'a',machine:'将',pilot:'inma',unlocked:['inma'],deck},{id:'b',machine:'博',pilot:'bull',deck},{id:'c',machine:'士',pilot:'bull',deck}],cards,()=>.9999,{fastRules:true});
+  let s=newBattle([{id:'a',machine:'将',pilot:'inma',unlocked:['inma'],deck},{id:'b',machine:'博',pilot:'bull',deck},{id:'c',machine:'士',pilot:'bull',deck}],cards,()=>.9999,{fastRules:true,spTurnRules:false});
   assert.equal(s.turn,'a');
   s=drawTurn(s,cards);s=chooseOpponent(s,cards,'b');s=chooseAttackTarget(s);
   s=declareStance(s,'a','sp');s=declareStance(s,'b','attack');
