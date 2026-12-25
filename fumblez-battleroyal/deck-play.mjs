@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {activeRing,newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
@@ -33,7 +33,7 @@ export function cpuStance(b,id,enemy,automatic){
  return automatic;
 }
 function cpuTarget(b,id){
- const left=neighbours(b.ring,id).left,others=b.ring.filter(x=>x!==id);
+ const left=neighbours(activeRing(b),id).left,others=activeRing(b).filter(x=>x!==id);
  const p=b.players[id],normal=Math.max(...stanceAttackPreview(b,id,'attack'));
  const burst=p.spUsed||!p.deck.main?normal:Math.max(...stanceAttackPreview(b,id,'sp'));
  // Reliable finishing opportunities first, then burst opportunities, then HP.
@@ -192,7 +192,7 @@ export function bossTarget(b,id){
   const finishing=effective<=normal?250:effective<=burst?150:0;
   const tactical=b.fastRules?((q.hp<=100&&burns*50>=q.hp)?150:0)+(speed>0?100+Math.min(30,speed*5):speed<0?-30:0):0;
   return finishing+tactical+(650-q.hp)*.45+(b.scores[enemy]??0)*25-stats(b,enemy).df*.15;};
- return b.ring.filter(x=>x!==id).sort((a,c)=>value(c)-value(a))[0];
+ return activeRing(b).filter(x=>x!==id).sort((a,c)=>value(c)-value(a))[0];
 }
 // Manual dice selection is allowed for the featured boss, just as for the player.
 // Preserve the configured automatic bag when the boss intervenes.
@@ -283,8 +283,8 @@ function fastBossStance(b,id,enemy,automatic){
  if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
  if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
  const faster=stats(b,id).sp>stats(b,enemy).sp;
- const allFaster=b.ring.filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
- const matchPoint=(b.victoryTarget??3)-1,finalPoint=(b.scores[id]??0)>=matchPoint,enemyFinal=(b.scores[enemy]??0)>=matchPoint;
+ const allFaster=activeRing(b).filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
+ const matchPoint=(b.victoryTarget??3)-1,finalPoint=b.survivalRules?activeRing(b).length===2:(b.scores[id]??0)>=matchPoint,enemyFinal=b.survivalRules?activeRing(b).length===2:(b.scores[enemy]??0)>=matchPoint;
  if(!((finalPoint&&faster)||(enemyFinal&&allFaster)))return automatic;
  // Never waste SP to destroy a pilot card rather than a machine.
  if(b.turn===id&&b.attackTarget?.kind==='pilot')return automatic;
@@ -321,7 +321,7 @@ function optionTable(g,kind){
  if(kind==='form-target')return {[g.target]:{form:[1,2,3]}};
  if(kind==='attack-target')return {[b.turn]:{attack:attackOptions(b).map(c=>c.kind==='machine'?'machine':c.key)}};
  if(kind==='standby-turn'||kind==='standby-target'){const id=kind==='standby-turn'?b.turn:g.target;return {[id]:{subs:b.players[id].deck.subs.map(c=>c.key)}};}
- if(kind==='target')return {[b.turn]:{target:b.ring.filter(x=>x!==b.turn)}};
+ if(kind==='target')return {[b.turn]:{target:activeRing(b).filter(x=>x!==b.turn)}};
  if(kind==='stance-turn')return {[b.turn]:{stance:stances(b,b.turn,g.target)}};
  if(kind==='stance-target')return {[g.target]:{stance:stances(b,g.target,b.turn)}};
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
@@ -379,7 +379,7 @@ function openWindow(g,kind,now,rng){
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
-   else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
+   else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:b.fastRules?chooseCpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss,practice:g.practice,rng}):cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
@@ -401,7 +401,7 @@ function openInmaLine(g,scene,now){
  w.deadline=Number.MAX_SAFE_INTEGER-1000000000000;
 }
 function openTarget(g,now,rng){
- if(g.battle.ring.length===2)afterOpponent(g,neighbours(g.battle.ring,g.battle.turn).left,now,rng);else openWindow(g,'target',now,rng);
+ if(activeRing(g.battle).length===2)afterOpponent(g,neighbours(activeRing(g.battle),g.battle.turn).left,now,rng);else openWindow(g,'target',now,rng);
 }
 function afterOpponent(g,id,now,rng){
  g.target=id;const before=g.battle.events.length;g.battle=chooseOpponent(g.battle,g.cards,id);
@@ -439,8 +439,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules}={}){
- const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules,survivalRules=false}={}){
+ const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules,survivalRules}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
  const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring],...(g.inmaId?{inmaIntro:true}:{})});else openTurn(g,now,rng);
@@ -464,7 +464,7 @@ function choice(g,id,field,rng){
  }
  if(Object.hasOwn(w.inputs[id]??{},field))return w.inputs[id][field];
  if(field==='reroll')return 'keep';
- if(field==='target')return neighbours(g.battle.ring,id).left;
+ if(field==='target')return neighbours(activeRing(g.battle),id).left;
  if(field==='attack')return 'machine';
  if(field==='subs')return null;
  if(field==='stance'){const r=autoStance(p,rng);p.stanceBag=r.bag;return r.value;}
