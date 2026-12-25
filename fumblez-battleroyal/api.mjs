@@ -58,12 +58,12 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
- const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:guest?false:christmasEvent,speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,analytics:true};
+ const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,analytics:true};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
  if(input.action==='cpu'&&['start','next'].includes(input.input.mode)&&response.body.match)await recordActivity(tx,now,guest?'guest':'member',{play:'cpu',actorId:actor.id,players});
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
- const currentAccount=christmasEvent?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
+ const currentAccount=christmasEvent&&!guest?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
  const ring=response.body.match?.ring??[],guests=ring.length?await guestProfiles(tx,now):[];
  const profiles=Object.fromEntries(ring.map((id,i)=>{
   const p=players.find(x=>x.id===id);
