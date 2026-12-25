@@ -111,9 +111,20 @@ try{
  assert.equal(await w.locator('#ring .fighter').count(),3);assert.equal(await w.locator('#ring .fighter.me').count(),0);
  // The prediction's accepted-stake notice shares the server-owned NICE cooldown.
  const niceButton=w.locator('#spectatorNice');await niceButton.waitFor({state:'visible'});
- await w.waitForFunction(()=>{const b=document.querySelector('#spectatorNice');return b&&!b.disabled;},{},{timeout:60000});
- const niceResponse=w.waitForResponse(r=>r.url()===W.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
- await niceButton.tap();const nice=await niceResponse;assert.equal(nice.status(),200);assert.equal((await nice.json()).accepted,true);
+ // Wait for the authoritative cooldown, not only the browser's estimated server clock.
+ let niceAccepted=false;
+ const niceDeadline=Date.now()+60000;
+ while(Date.now()<niceDeadline&&!niceAccepted){
+  const social=await req(d,'spectate',{mode:'read',id:joined.broadcastId});
+  assert.equal(social.finished,false,'battle ended before NICE verification');
+  assert.ok(social.niceRemaining>0);
+  if(social.nicePending||social.cooldownMs>0){await pause(Math.min(1000,Math.max(100,social.cooldownMs)));continue;}
+  await w.waitForFunction(()=>{const b=document.querySelector('#spectatorNice');return b&&!b.disabled;},{},{timeout:10000});
+  const niceResponse=w.waitForResponse(r=>r.url()===W.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='spectate'&&r.request().postDataJSON()?.input.mode==='nice');
+  await niceButton.tap();const nice=await niceResponse;assert.equal(nice.status(),200);const result=await nice.json();niceAccepted=result.accepted;
+  if(!niceAccepted){assert.ok(result.nicePending||result.cooldownMs>0,'NICE unexpectedly rejected');await pause(150);}
+ }
+ assert.equal(niceAccepted,true,'NICE must be accepted after authoritative cooldown');
  await w.screenshot({path:out+'/03-public-arena.png'});
  await A.context.close();await W.context.close();
  await good(post('/__public_br_fixture',{name:'BR公開検証A',match:joined.id}));
