@@ -9,7 +9,7 @@ import {cards} from './cards-data.mjs';
 import {guestProfiles,guestBattleRoyalShop} from './guest-service.mjs';
 import {profileFields,chipFields} from '../player-account.mjs';
 import {goldenTime} from '../christmas-rewards.mjs';
-import {recordActivity} from '../rear-line-analytics.mjs';
+import {recordActivity,validJourney} from '../rear-line-analytics.mjs';
 import {retryPendingPredictions,predictionReadRequest,predictionStakeRequest} from './prediction.mjs';
 // Account-owned earned days survive match cleanup, lost responses, and device changes.
 // No notice operation can mint CHIP or mark an unearned day as paid.
@@ -23,7 +23,12 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  if(!account&&!guest)return {status:403,body:{error:'forbidden'}};
  // Resolve ownership from the transaction's account, not a stale caller snapshot.
  actor=account??guest;
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide','view'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide','view','journey'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(input.action==='journey'){
+  const q=input.input;if(Object.keys(q).length!==1||!validJourney(q.event))return {status:400,body:{error:'invalid_input'}};
+  await recordActivity(tx,now,guest?'guest':'member',{journey:q.event,actorId:actor.id,players});
+  return {status:200,body:{ok:true}};
+ }
  if(input.action==='view'){
   const q=input.input;if(Object.keys(q).length!==1||!['fumblez','brGuide','brRules','brWatch'].includes(q.page))return {status:400,body:{error:'invalid_input'}};
   await recordActivity(tx,now,guest?'guest':'member',{page:q.page,actorId:actor.id,players});
