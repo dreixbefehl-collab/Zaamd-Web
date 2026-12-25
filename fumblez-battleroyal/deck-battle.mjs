@@ -9,7 +9,7 @@ export const HP_CAP=650;
 const battleClone=x=>{const s=JSON.parse(JSON.stringify(x));for(const p of Object.values(s.players)){p.initialHp??=p.maxHp;p.maxHp=HP_CAP;}return s;};
 const faceCount=(xs,n)=>xs.filter(x=>x===n).length;
 const copies=(ids,...names)=>ids.filter(x=>names.includes(x)).length;
-export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fastRules,survivalRules=false}={}){
+export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules}={}){
  if(!Array.isArray(entries)||entries.length<2||entries.length>6||entries.some(e=>typeof e.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(e.id)||['__proto__','constructor','prototype'].includes(e.id)))throw Error('invalid_players');
  const players=entries.map(e=>{
   const m=cards.machines.find(m=>m.name===e.machine),pilot=cards.pilots.find(p=>p.id===e.pilot);
@@ -19,7 +19,7 @@ export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fast
   return {id:e.id,deck,pilotCounters:{},initialHp:Math.min(HP_CAP,m.hp),maxHp:HP_CAP,hp:Math.min(HP_CAP,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,spRecovery:0,...(spTurnRules?{spTurns:0}:{}),df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
- return {rulesVersion:2,...(survivalRules?{survivalRules:true,eliminated:[]}:{}),...(fastRules?{fastRules:true,victoryTarget:spTurnRules?1:2,...(spTurnRules?{spTurnRules:true}:{})}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
+ return {rulesVersion:2,...(survivalRules?{survivalRules:true,eliminated:[],...(spRerollRules?{spRerollRules:true}:{})}:{}),...(fastRules?{fastRules:true,victoryTarget:spTurnRules?1:2,...(spTurnRules?{spTurnRules:true}:{})}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
 }
 export function activeRing(s){return s.survivalRules?s.ring.filter(id=>s.players[id].hp>0):s.ring;}
 function activeSlots(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');if(s.survivalRules&&p.hp<=0)return [];return activePilotCards(p.deck,p.spUsed).map(c=>({owner:id,cardKey:c.key,pilot:c.pilot}));}
@@ -31,7 +31,7 @@ export function chooseOpponent(state,cards,target){if(state.phase!=='ready'||!st
 export function attackOptions(state){if(state.phase!=='ready'||!state.deckTarget)return [];return [{kind:'machine'},...activeSubCards(state.players[state.deckTarget].deck).map(c=>({kind:'pilot',key:c.key,pilot:c.pilot}))];}
 export function chooseAttackTarget(state,choice={kind:'machine'}){if(state.phase!=='ready'||!state.deckTarget||state.attackTarget||!choice||typeof choice!=='object')throw Error('wrong_phase');const options=attackOptions(state);const target=options.find(x=>x.kind===choice.kind&&(x.kind==='machine'||x.key===choice.key));if(!target)throw Error('invalid_attack_target');const s=battleClone(state);s.attackTarget=target;s.events.push({kind:'attack-target',id:s.turn,target:s.deckTarget,...target});return s;}
 export function chooseSubPilots(state,id,keys){if(state.phase!=='ready'||!state.deckTarget||!state.attackTarget||![state.turn,state.deckTarget].includes(id))throw Error('wrong_phase');const s=battleClone(state);const p=s.players[id];const previous=inmaSlots(s,id)[0];p.deck=selectSubs(p.deck,keys,{constructionOrder:s.fastRules===true});for(const c of p.deck.subs.filter(c=>!activeSubCards(p.deck).some(a=>a.key===c.key))){if(c.pilot==='inma'&&(p.pilotCounters[c.key]??0)>0){p.pilotCounters[c.key]=0;s.events.push({kind:'pilot-counter-reset',id,cardKey:c.key,pilot:c.pilot,reason:'reserve'});}}normalizeInma(s,id,previous);resetUnavailableForms(s);return s;}
-export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,...(state.survivalRules?{survivalRules:true,eliminated:[...state.eliminated]}:{}),...(state.fastRules?{fastRules:true,victoryTarget:state.victoryTarget??3,...(state.spTurnRules?{spTurnRules:true}:{})}:{}),ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...(state.spTurnRules?{spTurns:p.spTurns??0}:{}),...(state.fastRules?{spPermanent:true,spBase:p.sp}:{}),spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
+export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,...(state.survivalRules?{survivalRules:true,eliminated:[...state.eliminated],...(state.spRerollRules?{spRerollRules:true}:{})}:{}),...(state.fastRules?{fastRules:true,victoryTarget:state.victoryTarget??3,...(state.spTurnRules?{spTurnRules:true}:{})}:{}),ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...(state.spTurnRules?{spTurns:p.spTurns??0}:{}),...(state.fastRules?{spPermanent:true,spBase:p.sp}:{}),spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
 function resetUnavailableForms(s){for(const p of Object.values(s.players))if(p.machine==='騎'&&p.form!==1&&!knightFormOwner(s,p.id)){const from=p.form;p.form=1;s.events.push({kind:'form-return',id:p.id,from,to:1});}}
 export function stats(s,id){const p=s.players[id];return {sp:s.fastRules&&p.spUsed?0:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:HP_CAP};}
 export function canUseSp(s,id,enemy){const p=s.players[id];return !!(p&&!p.spUsed&&p.deck.main&&(!s.spTurnRules||(s.players[enemy]&&(p.spTurns??0)<3&&stats(s,id).sp>stats(s,enemy).sp)));}
@@ -101,7 +101,7 @@ function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
  for(const p of Object.values(s.players)){
-  if(s.spTurnRules&&p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spTurns=Math.min(3,(p.spTurns??0)+1);s.events.push({kind:'sp-turn-used',id:p.id,count:p.spTurns});if(p.spTurns===3){p.spUsed=true;p.spRecovery=0;delete p.pilotCounters.main;normalizeInma(s,p.id);s.events.push({kind:'sp-spent',id:p.id});}}else if(!s.spTurnRules&&p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spUsed=true;if(s.rulesVersion===2)p.spRecovery=s.fastRules?0:2;delete p.pilotCounters.main;normalizeInma(s,p.id);s.events.push({kind:'sp-spent',id:p.id});}
+  if(s.spTurnRules&&p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){if(!s.spRerollRules){p.spTurns=Math.min(3,(p.spTurns??0)+1);s.events.push({kind:'sp-turn-used',id:p.id,count:p.spTurns});}if(p.spTurns===3){p.spUsed=true;p.spRecovery=0;delete p.pilotCounters.main;normalizeInma(s,p.id);s.events.push({kind:'sp-spent',id:p.id});}}else if(!s.spTurnRules&&p.stanceDeclared&&p.stance==='sp'&&!p.spUsed){p.spUsed=true;if(s.rulesVersion===2)p.spRecovery=s.fastRules?0:2;delete p.pilotCounters.main;normalizeInma(s,p.id);s.events.push({kind:'sp-spent',id:p.id});}
   p.stance='attack';p.stanceDeclared=false;
  }
  resetUnavailableForms(s);
@@ -109,6 +109,11 @@ function resetStances(s){
 function revive(p,keepSp=false){Object.assign(p,respawnBasics(p.initialHp??p.maxHp),{...(keepSp?{}:{spUsed:false,spRecovery:0}),stance:'attack',stanceDeclared:false,pilotCounters:{}});}
 function progressSp(s,id,reason){const p=s.players[id];if(s.fastRules||s.rulesVersion!==2||!p?.deck.main||!p.spUsed)return;const before=p.spRecovery??1;p.spRecovery=Math.max(0,before-1);p.spUsed=p.spRecovery>0;s.events.push({kind:'sp-recovery',id,reason,before,remaining:p.spRecovery});}
 
+function knockoutReward(s,killer,victim){
+ if(!s.spRerollRules||!killer||killer===victim||!s.players[killer]||s.players[killer].hp<=0)return;
+ const p=s.players[killer];heal(s,killer,100,'ko-reward');
+ if(p.deck.main&&(p.spTurns??0)>0){const before=p.spTurns;p.spTurns--;p.spUsed=false;p.spRecovery=0;normalizeInma(s,killer);s.events.push({kind:'sp-reroll-recovery',id:killer,before,count:p.spTurns});}
+}
 function settle(s,a,b){
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
@@ -116,7 +121,7 @@ function settle(s,a,b){
  const kills=s.events.filter(e=>e.kind==='damage'&&e.lethal&&defeated.includes(e.id));
  const simultaneous=kills.length===2&&kills.every(e=>e.simultaneous);
  if(s.survivalRules){
-  for(const victim of [...new Set([...kills.map(e=>e.id),...defeated])]){if(s.eliminated.includes(victim))continue;s.eliminated.push(victim);const killer=kills.find(e=>e.id===victim)?.credit??null;s.events.push({kind:'ko',killer,victim});}
+  for(const victim of [...new Set([...kills.map(e=>e.id),...defeated])]){if(s.eliminated.includes(victim))continue;s.eliminated.push(victim);const killer=kills.find(e=>e.id===victim)?.credit??null;s.events.push({kind:'ko',killer,victim});knockoutReward(s,killer,victim);}
   if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:!simultaneous});
   const living=activeRing(s);if(living.length===1){s.winner=living[0];s.phase='finished';s.pending=null;return s;}
   if(!living.length)throw Error('survival_no_winner');stepTurn(s);return s;
@@ -155,7 +160,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  applyNormalEffects(s,a,b,converted.faces,order,ids);
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  const faster=stats(s,a).sp>stats(s,b).sp?a:stats(s,b).sp>stats(s,a).sp?b:null;
- if(stanceRules&&speedReroll&&faster&&!s.speedRerollUsed&&(!s.spTurnRules||s.players[faster].stance==='sp')){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:faster,faces:{[a]:af,[b]:bf}};s.events[0].winner=null;return s;}
+ if(stanceRules&&speedReroll&&faster&&!s.speedRerollUsed&&(!s.spTurnRules||s.players[faster].stance==='sp'&&(!s.spRerollRules||(s.players[faster].spTurns??0)<3))){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:faster,faces:{[a]:af,[b]:bf}};s.events[0].winner=null;return s;}
  return resolveNormalAttack(s,a,b,af,bf,stanceRules,cards);
 }
 // Only newly rolled dice trigger their roll-dependent effects. Both pilots may
@@ -204,6 +209,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
   const converted=resolveFaces(raw[a],raw[b],eligibleOrder,a,b);
   faces[selection]=converted.faces[selection];
   s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:raw[a],rawTarget:raw[b],turnFaces:faces[a],targetFaces:faces[b],winner:null},{kind:'speed-reroll',actor,selection});
+  if(s.spRerollRules){const p=s.players[actor];if((p.spTurns??0)>=3)throw Error('sp_rerolls_exhausted');p.spTurns=(p.spTurns??0)+1;s.events.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});}
   for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
   applyNormalEffects(s,a,b,faces,order,[selection]);
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
