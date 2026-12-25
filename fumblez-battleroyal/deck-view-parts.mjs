@@ -41,7 +41,7 @@ export function renderPilotStack(player,{artNode,backNode,activeKeys=[]}){
  for(const c of [...cards].reverse()){
   const tile=node('span',null,'br-deck-stack-card');tile.dataset.cardKey=c.key;tile.dataset.slot=c.role==='main'?'main':String(c.order);
   if(activeKeys.includes(c.key))tile.classList.add('pilot-activated');
-  if(c.spent){if(c.permanent){tile.dataset.spSpent='true';tile.setAttribute('aria-label','SP使用済み');}else{tile.dataset.spRecovery=String(c.recovery);tile.setAttribute('aria-label','SP復活まであと'+c.recovery+'回');}}const art=c.spent?backNode():artNode({pilot:c.pilot},'pilot');if(c.role==='main'&&c.spTurns>0&&!c.spent){tile.dataset.spTurns=String(c.spTurns);tile.setAttribute('aria-label','SPモード '+c.spTurns+'回使用済み');art.style.rotate=c.spTurns===1?'90deg':'180deg';}tile.append(art);if(c.count!==null&&!c.spent)tile.append(counter(c.count));slot.append(tile);
+  if(c.spent){if(c.permanent){tile.dataset.spSpent='true';tile.setAttribute('aria-label','SP使用済み');}else{tile.dataset.spRecovery=String(c.recovery);tile.setAttribute('aria-label','SP復活まであと'+c.recovery+'回');}}const art=c.spent?backNode():artNode({pilot:c.pilot},'pilot');if(c.role==='main'&&c.spTurns>0&&!c.spent){tile.dataset.spTurns=String(c.spTurns);tile.setAttribute('aria-label','SP '+c.spTurns+'回使用済み');art.style.rotate=c.spTurns===1?'90deg':'180deg';}tile.append(art);if(c.count!==null&&!c.spent)tile.append(counter(c.count));slot.append(tile);
  }
  wrap.append(slot);return wrap;
 }
