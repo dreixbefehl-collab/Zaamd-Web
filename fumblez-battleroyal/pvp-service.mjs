@@ -7,6 +7,7 @@ import {validateBattleDraft} from './server-deck-draft.mjs';
 import {profileFields} from '../player-account.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenTime} from '../christmas-rewards.mjs';
+import {recordActivity} from '../rear-line-analytics.mjs';
 import {settleMatchPrediction} from './prediction.mjs';
 import {suspendCpuForPvp,cpuRunKey} from './cpu-service.mjs';
 import {guestProfiles} from './guest-service.mjs';
@@ -96,7 +97,7 @@ const emptyQueue=(threePlayer=false)=>({lobby:newLobby(threePlayer?3:undefined),
 export const THREE_PLAYER_QUEUE_KEY='br:v2:queue';
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 const validDraft=validateBattleDraft;
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,analytics=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
@@ -126,6 +127,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
   await tx.put(matchKey(mid),m);await setMatchDue(tx,mid,dueFor(m));
   for(const pid of locked.players){await tx.put(memberKey(pid),mid);await suspendCpuForPvp(tx,pid,now);}
+  if(analytics&&playerKey!==null){const players=await tx.get(playerKey)??[],guests=await guestProfiles(tx,now);for(const pid of locked.players){const kind=players.some(p=>p.id===pid)?'member':guests.some(g=>g.id===pid)?'guest':null;if(kind)await recordActivity(tx,now,kind,{play:'pvp',actorId:pid,players});}}
   q=emptyQueue(threePlayerEnabled);await tx.put(queueKey,q);
  }
  await launch();
