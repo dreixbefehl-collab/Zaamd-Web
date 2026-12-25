@@ -248,6 +248,25 @@ try{
    await f.screenshot({path:out+'/11-sp-turn-'+width+'-'+count+'.png'});
   }
  }
+ // RULE return control remains reachable throughout the long portrait document.
+ const R=await pageFor(a),rp=R.page;
+ for(const width of [320,384,430]){
+  await rp.setViewportSize({width,height:740});await rp.goto(R.origin+'/battleroyal/deck-rules.html');
+  await rp.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(i=>i.complete&&i.naturalWidth>0));
+  const back=rp.locator('#ruleBack');
+  assert.equal(await back.textContent(),'戻る');
+  assert.equal(await rp.locator('main>p a[href="./online.html"]').count(),1);
+  for(const position of [0,.5,1]){
+   await rp.evaluate(f=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*f),position);
+   const box=await back.boundingBox();assert.ok(box&&box.y>=0&&box.y<=8&&box.x+box.width<=width&&box.height>=44);
+   assert.equal(await back.evaluate(e=>document.elementFromPoint(e.getBoundingClientRect().x+e.clientWidth/2,e.getBoundingClientRect().y+e.clientHeight/2)?.closest('#ruleBack')===e),true);
+   if(position===.5)await rp.screenshot({path:out+'/12-rule-back-'+width+'.png'});
+  }
+  await back.tap();await rp.waitForURL('**/battleroyal/online.html');
+  await rp.goBack();await rp.waitForURL('**/battleroyal/deck-rules.html');
+ }
+ assert.deepEqual(R.errors,[]);
+ await R.context.close();
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}
