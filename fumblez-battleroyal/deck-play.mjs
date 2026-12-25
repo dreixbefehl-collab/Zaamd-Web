@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {newBattle,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
@@ -11,7 +11,7 @@ import {inmaDialogue,inmaEnding,INMA_WARP_MS,INMA_CHAR_MS} from './inma-dialogue
 const copyPlay=x=>JSON.parse(JSON.stringify(x));
 const rollFaces=(n,rng)=>Array.from({length:n},()=>1+Math.floor(rng()*6));
 const selectAuto=(p,form,rng)=>selectRoll(form?p.formCounts:p.counts,form?p.formBag:p.bag,null,rng);
-const stances=p=>p.spUsed||!p.deck.main?['attack','defense']:['attack','defense','sp'];
+const stances=(b,id,enemy)=>canUseSp(b,id,enemy)?['attack','defense','sp']:['attack','defense'];
 function autoStance(p,rng){
  const bag=p.stanceBag?.length?[...p.stanceBag]:[...Array(10-(p.defenseCount??5)).fill('attack'),...Array(p.defenseCount??5).fill('defense')];
  if(!p.stanceBag?.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
@@ -266,7 +266,7 @@ export function bossSpForecast(b,id,enemy,stance,enemyStance){
   for(const x of a)for(const y of c){
    let best=outcome(x,y);
    const hpA=p.hp-(ownOath?0:x.fumble),hpB=q.hp-(oppOath?0:y.fumble);
-   if(speed!==0&&hpA>0&&hpB>0){
+   if(speed!==0&&hpA>0&&hpB>0&&(!b.spTurnRules||(speed>0?stance==='sp':enemyStance==='sp'))){
     for(const side of [0,1]){
      const cache=side===0?cacheA:cacheB;
      const key=side===0?y.faces.join('')+':'+x.critical+':'+x.fumble:x.faces.join('')+':'+y.critical+':'+y.fumble;
@@ -280,6 +280,7 @@ export function bossSpForecast(b,id,enemy,stance,enemyStance){
 }
 function fastBossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];
+ if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
  if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
  const faster=stats(b,id).sp>stats(b,enemy).sp;
  const allFaster=b.ring.filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
@@ -302,6 +303,8 @@ function fastBossStance(b,id,enemy,automatic){
  return automatic;
 }
 
+// Prefer spending a finite SP turn only when a machine knockout is credible.
+function turnSpCpuStance(b,id,enemy,automatic){if(!canUseSp(b,id,enemy))return automatic;const p=b.players[id],q=b.players[enemy];const own=Math.max(...stanceAttackPreview(b,id,'attack')),opp=Math.max(...stanceAttackPreview(b,enemy,'attack'));const df=automatic==='defense'?stats(b,id).df:0;return (b.attackTarget?.kind!=='pilot'||b.turn!==id)&&q.hp<=own+50||p.hp<=Math.max(0,opp+50-df)?'sp':automatic;}
 function optionTable(g,kind){
  const b=g.battle;
  if(kind==='speed-reroll'){const {a,b:enemy,eligible}=b.pending;return {[eligible]:{reroll:['keep',a,enemy]}};}
@@ -310,8 +313,8 @@ function optionTable(g,kind){
  if(kind==='attack-target')return {[b.turn]:{attack:attackOptions(b).map(c=>c.kind==='machine'?'machine':c.key)}};
  if(kind==='standby-turn'||kind==='standby-target'){const id=kind==='standby-turn'?b.turn:g.target;return {[id]:{subs:b.players[id].deck.subs.map(c=>c.key)}};}
  if(kind==='target')return {[b.turn]:{target:b.ring.filter(x=>x!==b.turn)}};
- if(kind==='stance-turn')return {[b.turn]:{stance:stances(b.players[b.turn])}};
- if(kind==='stance-target')return {[g.target]:{stance:stances(b.players[g.target])}};
+ if(kind==='stance-turn')return {[b.turn]:{stance:stances(b,b.turn,g.target)}};
+ if(kind==='stance-target')return {[g.target]:{stance:stances(b,g.target,b.turn)}};
  return Object.fromEntries([b.turn,g.target].map(id=>[id,{dice:[1,2,3]}]));
 }
 // Presentation timing only. Selection duration and combat rules are unchanged.
@@ -368,7 +371,7 @@ function openWindow(g,kind,now,rng){
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(b.ring,id).left:cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:b.fastRules?chooseCpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss,practice:g.practice,rng}):cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
    else fixed[id][field]=false;
@@ -427,8 +430,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false}={}){
- const g={battle:newBattle(entries,cards,rng,{fastRules}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules}={}){
+ const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
  const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
  if(opening)openShowcase(g,'opening',now,openingDuration(g.battle.ring.length),{order:[...g.battle.ring],...(g.inmaId?{inmaIntro:true}:{})});else openTurn(g,now,rng);
@@ -488,10 +491,10 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='stance-turn'){
   // Retain compatibility with already saved combined selection windows.
   const stance=choice(g,b.turn,'stance',rng);
-  g.battle=declareStance(b,b.turn,stance);openShowcase(g,'stance-showcase',now,stanceShowcaseMs(stance),{id:b.turn,stance,side:'turn'});return true;
+  g.battle=declareStance(b,b.turn,stance);openShowcase(g,'stance-showcase',now,(b.spTurnRules?STANCE_SHOWCASE_MS:stanceShowcaseMs(stance)),{id:b.turn,stance,side:'turn'});return true;
  }
  if(kind==='stance-target'){
-  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openShowcase(g,'stance-showcase',now,stanceShowcaseMs(stance),{id:g.target,stance,side:'target'});return true;
+  const stance=choice(g,g.target,'stance',rng);g.battle=declareStance(b,g.target,stance);openShowcase(g,'stance-showcase',now,(b.spTurnRules?STANCE_SHOWCASE_MS:stanceShowcaseMs(stance)),{id:g.target,stance,side:'target'});return true;
  }
  const target=g.target,a=choice(g,b.turn,'dice',rng),d=choice(g,target,'dice',rng);
  return resolveRoll(g,target,a,d,now,rng);
