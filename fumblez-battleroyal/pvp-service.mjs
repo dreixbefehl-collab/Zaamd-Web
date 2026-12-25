@@ -120,7 +120,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const locked=startLobby(q.lobby,now),mid=newId();
   if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
-  const state=createMatch(entries,cards,now,random,{opening:true,...(threePlayerEnabled||speedFlowEnabled===true?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled}:{})});
+  const state=createMatch(entries,cards,now,random,{opening:true,...(threePlayerEnabled||speedFlowEnabled===true?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled,survivalRules:threePlayerEnabled}:{})});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
   if(playerKey!==null){const players=await tx.get(playerKey)??[],guests=await guestProfiles(tx,now);m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:guests.some(g=>g.id===id)?'名無しの騎士':'PLAYER',icon:'guest'}];}));}
   if(christmasEvent&&goldenTime(now)?.game==='fumblez')m.goldenParticipation={seen:Object.fromEntries(locked.players.map(pid=>[pid,now])),left:{}};
@@ -157,7 +157,8 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(changed)await tx.put(matchKey(mid),match);
   await setMatchDue(tx,mid,dueFor(match));
   if(mode==='ack'){
-   if(match.finishedAt===null)return bad(409,'match_active');
+   if(match.finishedAt===null&&!(match.state.battle.survivalRules&&match.state.battle.eliminated.includes(id)))return bad(409,'match_active');
+   if(match.finishedAt===null&&christmasEvent&&updateGoldenParticipation(match,now,id,true))await tx.put(matchKey(mid),match);
    await tx.delete(memberKey(id));
    // Retain the final result until every participant has acknowledged it.
    // Never delete a newer membership when a former participant has rejoined.
