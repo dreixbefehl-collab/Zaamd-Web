@@ -1,6 +1,8 @@
 // One short explanation at a time, only when the player needs it.
 export const GUIDE_DICE_VIEW_MS=2000;
-export const GUIDE_WELCOME=Object.freeze(['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただし、操作したくなったら、\nポチポチ画面を押してみよう！\nカードがそれに応え、\nなんとなく戦えるぞ！','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に2機を倒して、\n自分が2点になれば勝利だ！']);
+const LEGACY_GUIDE_WELCOME=Object.freeze(['このゲームは全て設定された\n行動を自動で行う\nオートバトル！','ただし、操作したくなったら、\nポチポチ画面を押してみよう！\nカードがそれに応え、\nなんとなく戦えるぞ！','さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に2機を倒して、\n自分が2点になれば勝利だ！']);
+export const GUIDE_WELCOME=Object.freeze(["このゲームは全て設定された\n行動を自動で行う\nオートバトル！","ただし、操作したくなったら、\nポチポチ画面を押してみよう！\nカードがそれに応え、\nなんとなく戦えるぞ！","山札は3枚ずつ引くぞ。\nATモードは通常攻撃。\nDFモードは防御。\nSPモードはダイスの振り直しだ。","SPモードは自分よりSPが低い相手に使えるぞ。\n3ターン使うと、\nメインパイロットの能力を失い、\nSPが0になる。","さあ君の選んだ編成が\nバトルを始めるようだ！\n見てみよう！\n\n先に1機を倒して、\n自分が1点になれば勝利だ！"]);
+export function guideWelcomeFor(b){return b?.spTurnRules?GUIDE_WELCOME:LEGACY_GUIDE_WELCOME;}
 export const GUIDE_FAREWELL='まずはお気に入りの編成とデッキを組み、\n自動バトルでCPUと戦ってみよう！\nさらばだ！';
 const lesson=(key,...pages)=>({key,text:pages[0],pages});
 export function practiceLesson(p,stage,me='me',introAttackDone=false){
@@ -9,16 +11,17 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  const own=field=>Array.isArray(w.options?.[field])&&w.options[field].length>0;
  const name=id=>id===me?'君':String(id??'相手').toUpperCase();
  switch(w.kind){
- case 'opening':return lesson('opening',...GUIDE_WELCOME,'「YOU」が君の機体だ。隣のカードはメインパイロット。','相手のHPを0にすれば撃破。'+('先に'+(p.victoryTarget??(p.fastRules?2:3))+'点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
- case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','君の手番と、相手に狙われた時に、山札から1枚ずつ引くぞ。','最初の2枚はサブパイロットだ。','3枚目からは控えに加わる。山札がなくなったらドローは終了だ。'):null;
+ case 'opening':return lesson('opening',...guideWelcomeFor(p),'「YOU」が君の機体だ。隣のカードはメインパイロット。','相手のHPを0にすれば撃破。'+('先に'+(p.victoryTarget??(p.spTurnRules?1:p.spTurnRules?1:p.fastRules?2:3))+'点を取ろう。'),(p.turn===me?'君の手番から始めよう。':name(p.turn)+'の手番から始まる。'));
+ case 'draw-turn':case 'draw-target':return w.showcase?.id===me?lesson('draw','君の手番と、相手に狙われた時に、山札から'+(p.spTurnRules?'3':'1')+'枚ずつ引くぞ。','最初の2枚はサブパイロットだ。','3枚目からは控えに加わる。山札がなくなったらドローは終了だ。'):null;
  case 'attack-target':return own('attack')?(introAttackDone&&w.options.attack.some(x=>x!=='machine')?lesson('pilot-target','今度は試しに相手のサブパイロットを攻撃してみよう。'):!introAttackDone?lesson('machine-target','相手の機体と表に出ているサブパイロットを攻撃できる。まずは機体同士の戦闘を試してみよう。'):null):null;
  case 'standby-turn':case 'standby-target':return own('subs')?lesson('standby','サブパイロットが3枚以上になった。能力を使う2枚を選ぼう。','メインパイロットの次に、選んだ順にサブパイロットの能力が発動する。残りのサブパイロットは控えだ。控えは直接攻撃されない。'):null;
  case 'target':return own('target')?lesson('target','攻撃を仕掛ける相手を1人選ぼう。相手も反撃できる。'):null;
  case 'stance-turn':case 'stance-target':
   if(!own('stance'))return null;
+  if(p.spTurnRules)return lesson('stance','ATモードは通常攻撃。DFモードは攻撃値が50下がるが、DFで守れる。','SPモードは自分よりSPが低い相手にだけ使える。攻撃値は変わらず、振り直しができるぞ。','SPモードを使ったターンの終了時にメインパイロットを横、逆さ、裏の順にする。3回目でSPは0だ。');
   const hasSP=w.options.stance.includes('sp');
   return lesson('stance',
-   '通常の攻撃モードは縦。\n防御態勢のDFモードは横。'+(hasSP?'\n速攻決着のSPモードは逆さ。':''),
+   '通常のATモードは縦。\n防御態勢のDFモードは横。'+(hasSP?'\nSPモードは逆さ。':''),
    'DFモードは守りを固める態勢。攻撃は弱くなるが、受けるダメージを減らせる。DFが相手の攻撃値を上回れば、差分を相手に与える。'+(hasSP?'\nSPモードは攻撃を強くし、一気に決着を狙う態勢だ。':''),
    ...(hasSP?['SPモードは1試合に1回だけ。元のSP×50が攻撃値に加わる。','その戦闘中は元のSPで振り直しができる。戦闘が終わるとSPは0になる。','その戦闘が終わるとメインパイロットは裏向きになり、以後は能力が発動しない。復帰しても元には戻らないぞ。']:[]));
  case 'form':case 'form-turn':case 'form-target':return own('form')?lesson('form','青ブルの能力で騎を変形できる。各形態の攻撃値を見比べて選ぼう。'):null;
@@ -32,7 +35,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   const speed=p.speedReroll;
   if(!speed||!Object.hasOwn(speed.faces??{},me))return null;
   if(speed.eligible===me&&own('reroll'))return lesson('speed-reroll',
-   '君の機体は相手よりSPが高いので相手より有利に立ち回れる。\nどちらかのダイスを振り直させることができるぞ。',
+   '君の機体は振り直し権を得ている。\nどちらかのダイスを振り直させることができるぞ。',
    '金色に光るダイスをタップしよう。\n振り直す必要がなければ「そのまま」を選ぼう。');
   return null;
  }
@@ -40,7 +43,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
  default:return null;
  }
  const events=p.events??[],roll=events.find(e=>e.kind==='normal-roll');
- if(stage==='ko'&&events.some(e=>e.kind==='ko'&&e.changes?.some(c=>c.delta>0)))return lesson('first-score','機体を撃破すると1点。\n先に'+(p.victoryTarget??(p.fastRules?2:3))+'点を取ったプレイヤーの勝ちだ。\n機体を撃破されても勝ち点は減らない。');
+ if(stage==='ko'&&events.some(e=>e.kind==='ko'&&e.changes?.some(c=>c.delta>0)))return lesson('first-score','機体を撃破すると1点。\n先に'+(p.victoryTarget??(p.spTurnRules?1:p.fastRules?2:3))+'点を取ったプレイヤーの勝ちだ。\n機体を撃破されても勝ち点は減らない。');
  if(!roll||![roll.turn,roll.target].includes(me))return null;
  if(stage==='normal'){
   const a=roll.turnFaces,b=roll.targetFaces,sixA=a.includes(6),sixB=b.includes(6),win=roll.winner;
@@ -61,7 +64,7 @@ export function practiceLesson(p,stage,me='me',introAttackDone=false){
   const faces=hit.id===roll.turn?roll.turnFaces:roll.targetFaces;
   if(faces.includes(1)||hit.carriedCritical)return lesson('critical','攻撃側のダイスに1が出るとクリティカル。1個につき攻撃値が50上がる。');
   if(hit.rebound)return lesson('defense','DFが攻撃値を上回ると、攻撃した機体が差分のダメージを受ける。今回はDF'+hit.defense+' − 攻撃値'+hit.attack+' ＝ '+hit.rebound+'ダメージだ。');
-  if(hit.defense>0)return lesson('defense','相手が防御モードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
+  if(hit.defense>0)return lesson('defense','相手がDFモードなら、攻撃値からDFを引く。今回の攻撃値'+hit.attack+' − DF'+hit.defense+' ＝ '+hit.damage+'ダメージだ。');
  }
  if(stage==='post'&&events.some(e=>e.kind==='pilot-remove'&&e.mainLost))return lesson('main-lost','メインパイロットを失った機体は、復帰してもSPモードを使えない。');
  if(stage==='ko')return lesson('ko','機体を撃破されても勝ち点は減らない。');
