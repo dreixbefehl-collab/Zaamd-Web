@@ -14,7 +14,7 @@ const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['co
 function spectatorBoard(m){
  const p=publicMatch(m.state,null),ids=new Map([...p.ring].sort().map((id,i)=>[id,'seat-'+(i+1)]));
  const id=x=>ids.get(x)??x;
- const board=b=>({...b,ring:b.ring.map(id),players:Object.fromEntries(b.ring.map(k=>[id(k),{...b.players[k],id:id(k)}])),scores:Object.fromEntries(b.ring.map(k=>[id(k),b.scores[k]])),turn:id(b.turn),winner:id(b.winner),...(Object.hasOwn(b,'target')?{target:id(b.target)}:{})});
+ const board=b=>({...b,ring:b.ring.map(id),...(b.survivalRules?{eliminated:(b.eliminated??[]).map(id)}:{}),players:Object.fromEntries(b.ring.map(k=>[id(k),{...b.players[k],id:id(k)}])),scores:Object.fromEntries(b.ring.map(k=>[id(k),b.scores[k]])),turn:id(b.turn),winner:id(b.winner),...(Object.hasOwn(b,'target')?{target:id(b.target)}:{})});
  const refs=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,['id','turn','target','winner','killer','victim','credit','defender','attacker','owner','source','player','user','other'].includes(k)?id(v):['ids','order'].includes(k)&&Array.isArray(v)?v.map(id):k==='changes'&&Array.isArray(v)?v.map(change=>({...change,id:id(change.id)})):v]));
  const w=p.window;
  const match={...board(p),events:p.events.map(refs),window:w?{...w,target:id(w.target),...(w.before?{before:board(w.before)}:{}),...(w.transformation?{transformation:refs(w.transformation)}:{}),...(w.showcase&&w.kind!=='social-notice'?{showcase:refs(w.showcase)}:{})}:null};
