@@ -167,7 +167,7 @@ export function withJourneyAnalytics(html,mode){
  const script='<script>(()=>{const mode='+JSON.stringify(mode)+';'+String.raw`
  if(window.top!==window)return;
  const sent=new Set(),$=id=>document.getElementById(id);
- function emit(event){if(sent.has(event)||document.hidden)return;sent.add(event);fetch('/battleroyal-api',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'journey',input:{event}})}).catch(()=>{});}
+ function emit(event){if(sent.has(event)||document.hidden)return;sent.add(event);fetch(location.origin+'/battleroyal-api',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'journey',input:{event}})}).catch(()=>{});}
  function scan(){if(mode==='home'){if($('characterGuide')?.open)emit('characterOpen');if($('christmasNotice')?.open)emit('christmasNotice');}else{const deck=$('deckEdit'),setup=$('setup');if(deck&&!deck.disabled&&setup&&!setup.hidden&&setup.getClientRects().length)emit('menuReady');}}
  function init(){const ids=mode==='home'?['characterGuide','christmasNotice']:['deckEdit','setup'];for(const id of ids){const el=$(id);if(el)new MutationObserver(scan).observe(el,{attributes:true,attributeFilter:['open','disabled','hidden','style','class']});}scan();}
  document.addEventListener('visibilitychange',scan);
