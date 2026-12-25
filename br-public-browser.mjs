@@ -286,9 +286,12 @@ try{
  const beforeJourney=await analyticsSnapshot();
  assert.equal((await post('/battleroyal-api',{action:'journey',input:{event:'not-allowed'}},guestCookie)).status,400);
  assert.equal((await post('/battleroyal-api',{action:'journey',input:{event:'homePlay'}})).status,401);
- const clicked=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='menuGuide');
- await gp.locator('#openGuide').tap();assert.equal((await clicked).status(),200);
+ const clicked=gp.waitForRequest(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.postDataJSON()?.action==='journey'&&r.postDataJSON()?.input.event==='menuGuide');
+ await gp.locator('#openGuide').tap();await clicked;
  await gp.waitForURL('**/battleroyal/deck-practice.html');
+ let menuMeasured=await analyticsSnapshot();
+ for(let i=0;i<40&&journeyCount(menuMeasured.data,'guest','menuGuide')===journeyCount(beforeJourney.data,'guest','menuGuide');i++){await pause(250);menuMeasured=await analyticsSnapshot();}
+ assert.equal(journeyCount(menuMeasured.data,'guest','menuGuide')-journeyCount(beforeJourney.data,'guest','menuGuide'),1);
  // Load the actual Worker home, including its external asset base and CSP.
  const opened=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='characterOpen');
  await gp.goto(guestR.origin+'/rear-home');
