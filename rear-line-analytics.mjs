@@ -7,6 +7,8 @@ export const modes=Object.freeze({waiting:'待機',training:'TRAINING',mission:'
 const known=mode=>typeof mode==='string'&&Object.hasOwn(modes,mode);
 export const pages=Object.freeze({home:'TOP MENU',rear:'REAR LINE',trainingGame:'CPU・GAMER',mission:'MISSION',online:'ONLINE',friend:'FRIEND',novel:'NOVEL',community:'COMMUNITY',profile:'PLAYER',fumblez:'FUMBLEZ',brGuide:'FUMBLEZ ガイド',brRules:'FUMBLEZ RULE',brWatch:'FUMBLEZ BattleRoyal観戦',fumblezWatch:'FUMBLEZ観戦',arena:'ARENA',arenaIntro:'ARENA予告',news:'NEWS',sound:'SOUND'});
 export const brPlayLabels=Object.freeze({guide:'初心者ガイド',cpu:'CPU戦',pvp:'オンライン対戦'});
+export const journeyLabels=Object.freeze({characterOpen:'キャラクター案内 表示',characterSkip:'キャラクター案内 スキップ',characterDone:'キャラクター案内 完了操作',christmasNotice:'クリスマス通知 表示',christmasOpen:'クリスマス通知 開く',christmasLater:'クリスマス通知 あとで見る',homePlay:'トップ Fumblez PLAY',menuReady:'メニュー 編成操作可能',menuGuide:'メニュー 初心者ガイド',menuRules:'メニュー RULE',menuDeck:'メニュー デッキ構築',menuOnline:'メニュー ONLINE',menuCpu:'メニュー CPU連勝',menuBack:'メニュー ホームへ戻る'});
+export const validJourney=event=>typeof event==='string'&&Object.hasOwn(journeyLabels,event);
 export const validPageView=page=>typeof page==='string'&&Object.hasOwn(pages,page);
 // Used in the existing presence client. Only categories, never a raw URL, are sent.
 export function pageCategory(path,search=''){
@@ -35,8 +37,8 @@ export function estimateVisitors(rows,kind){
  let used=0;for(let n of union){while(n){used+=n&1;n>>=1}}
  return used>=BITS*.9?null:Math.round(-BITS*Math.log1p(-used/BITS));
 }
-export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,page=null,play=null,actorId=null,players=null}={}){
- if(!['guest','member'].includes(kind)||(!start&&(!known(to)||from===to)&&!validPageView(page)&&!Object.hasOwn(brPlayLabels,play)))return;
+export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,page=null,play=null,journey=null,actorId=null,players=null}={}){
+ if(!['guest','member'].includes(kind)||(!start&&(!known(to)||from===to)&&!validPageView(page)&&!Object.hasOwn(brPlayLabels,play)&&!validJourney(journey)))return;
  // Analytics is optional; do not interrupt the ordinary presence path.
  try{
   if(kind==='member'&&validId(actorId)&&actorId===await analyticsOwnerId(tx,players))return;
@@ -50,7 +52,7 @@ export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,
   const ownerExcludedSince=current?raw.ownerExcludedSince:now;
   let row=days.find(d=>d.day===day);
   if(!row){row={day,events:0,guest:blank(),member:blank()};days.push(row)}
-  if(row.events>=DAILY_LIMIT)return;
+  if(validJourney(journey)?(row.journeyEvents??0)>=DAILY_LIMIT:row.events>=DAILY_LIMIT)return;
   const group=row[kind];
   if(start)group.starts++;
   if(Object.hasOwn(brPlayLabels,play)){group.brStarts??={};add(group.brStarts,play);}
@@ -61,7 +63,7 @@ export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,
    if(from==='waiting'&&to!=='waiting')add(group.fromWaiting,to);
    if(to==='waiting'&&known(from)&&from!=='waiting')add(group.toWaiting,from);
   }
-  row.events++;
+  if(validJourney(journey)){group.journey??={};add(group.journey,journey);row.journeyEvents=(row.journeyEvents??0)+1;}else row.events++;
   await tx.put(ANALYTICS_KEY,{days,visitorSince,ownerExcludedSince,legacyDays,prePresenceDays,presenceVerifiedSince});
  }catch{}
 }
@@ -139,6 +141,7 @@ export function analyticsPage(data){
  const metric=(label,field,mode)=>'<tr><th>'+label+'</th><td>'+fmt(total(today,field,mode))+'</td><td>'+fmt(sum(week,'guest',field,mode))+'</td><td>'+fmt(sum(week,'member',field,mode))+'</td></tr>';
  const details=(title,field,labels)=>'<details><summary>'+title+'</summary><div class="scroll"><table><thead><tr><th>項目</th><th>今日<br>合計</th><th>7日<br>ゲスト</th><th>7日<br>登録者</th></tr></thead><tbody>'+Object.entries(labels).map(([k,v])=>metric(v,field,k)).join('')+'</tbody></table></div></details>';
  const brStarts='<section class="panel"><h2>FUMBLEZ BattleRoyal <small>プレイ開始</small></h2><div class="scroll"><table><thead><tr><th>モード</th><th>今日<br>合計</th><th>7日<br>ゲスト</th><th>7日<br>登録者</th></tr></thead><tbody>'+Object.entries(brPlayLabels).map(([k,v])=>metric(v,'brStarts',k)).join('')+'</tbody></table></div><p class="hint">新集計の対象は開始後のプレイ。オンライン対戦は参加者ごとに1回、CPU戦は各ステージ開始時に1回。</p></section>';
+ const journeyPanel='<section class="panel"><h2>初回案内・FUMBLEZ導線 <small>操作回数</small></h2><p class="hint">新計測のみ。同一ページで同じ項目は1回まで。人数・離脱確定数ではない。通信失敗時は未計測。通常の閲覧集計とは別に1日1500イベントまで。</p><div class="scroll"><table><thead><tr><th>項目</th><th>今日<br>合計</th><th>7日<br>ゲスト</th><th>7日<br>登録者</th></tr></thead><tbody>'+Object.entries(journeyLabels).map(([k,v])=>metric(v,'journey',k)).join('')+'</tbody></table></div>'+ (rows.some(r=>r.day>=data.day-6&&(r.journeyEvents??0)>=DAILY_LIMIT)?'<p class="hint">導線集計上限に到達した日があります。</p>':'')+'</section>';
  const starts='<details><summary>日別の活動開始・集計上限</summary><div class="scroll"><table><thead><tr><th>日付</th><th>ゲスト</th><th>登録者</th><th>上限</th></tr></thead><tbody>'+rows.map(r=>'<tr><th>'+dateLabel(r.day).slice(5).replace('-','/')+'</th><td>'+fmt(number(r.guest?.starts))+'</td><td>'+fmt(number(r.member?.starts))+'</td><td>'+(number(r.events)>=DAILY_LIMIT?'到達':'—')+'</td></tr>').join('')+'</tbody></table></div></details>';
  const limited=rows.some(r=>r.day>=data.day-6&&number(r.events)>=DAILY_LIMIT);
  const legacy=data.legacyDays??[];
@@ -147,7 +150,7 @@ export function analyticsPage(data){
  const fixSummary=beforeFix.length?'<details><summary>活動確認修正前の参考値</summary><p>自動公開確認等のアクセスが含まれる可能性があるため、新集計に合算しない。</p><p>閲覧 '+fmt(total(beforeFix,'pageViews'))+'回 ／ 活動開始 '+fmt(total(beforeFix,'starts'))+'回（直近30日）</p></details>':'';
  const exclusionNote='<p class="hint">運営者本人のログイン中のアクセスは集計対象外'+(Number.isSafeInteger(data.presenceVerifiedSince)?' ／ 新集計開始 '+dateLabel(dayOf(data.presenceVerifiedSince)):' ／ 新集計開始待ち')+'</p>';
  const note='<details><summary>集計方法と注意点</summary><p>訪問者はページ閲覧を記録できた登録ID・ゲストIDの重複を除いた推計。ゲストの期限切れ、別ブラウザ、登録前後は別人扱いになる場合があります。7日間の人数は日別の合算ではありません。</p><p>'+(data.visitorSince===null?'人数はまだ未計測。':'人数計測開始日：'+dateLabel(data.visitorSince)+'。開始日前の人数は不明。')+'</p><p>活動開始は5分以上活動が途切れた後の開始。実人数・対戦完了数・正確な離脱位置ではありません。運営者の登録アカウントでログイン中の操作は除外します。ログアウト中のゲスト操作は識別できません。1日'+DAILY_LIMIT+'イベントで集計停止。</p><p>閲覧数は既存通信が受理された交流サイト内のページ単位。TOP MENUは埋め込みREAR LINEの最初の活動通信、他も最初の活動通信。ページ取得だけでは集計しない。更新は別の閲覧として数えます。BattleRoyalは表示されたページの認証済み閲覧と、サーバーで成立した試合・ガイド開始を集計。旧静的サイト、通信失敗・制限時は対象外。</p><p>個人名・IP・端末識別子・個別閲覧履歴・個別IDやハッシュ値はこの集計に保存しません。</p></details>';
- return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>運営用アクセス分析</title><style>*{box-sizing:border-box}body{margin:0;background:#10141b;color:#eef1f5;font:15px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}a,h1,h2{color:#e6d4a0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}a{font-size:13px;padding:8px 0}h1{font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:0 0 8px}h2 small{font-size:12px;color:#b6c2d2;font-weight:normal;margin-left:6px}.hint,small,.caption{color:#b6c2d2;font-size:12px}.hint{margin:2px 0 8px}.period,.panel,details{margin:12px 0;padding:12px;border:1px solid #374353;border-radius:10px;background:#171e29}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{min-width:0;padding:10px;border:1px solid #514a37;border-radius:8px;background:#202939}.card strong{display:block;font-size:clamp(20px,6vw,30px);line-height:1.2;margin:7px 0;color:#f0d38e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.card strong span{font-size:13px;margin-left:2px}.card small{display:block;overflow-wrap:anywhere;font-size:11px}.activity{font-size:12px;color:#b6c2d2;margin:10px 0 0}.activity b{color:#eee}.rank{list-style:none;margin:0;padding:0}.rank li{margin:10px 0}.rankline{display:flex;justify-content:space-between;gap:8px;font-size:13px}.track{height:7px;border-radius:8px;background:#303c4e;margin-top:4px;overflow:hidden}.fill{height:100%;background:#b99a58;border-radius:8px}.scroll{overflow-x:auto;max-width:100%}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}th,td{padding:7px 3px;border-bottom:1px solid #354052;text-align:right;overflow-wrap:anywhere}th:first-child{text-align:left;width:39%}th{font-weight:500;color:#cbd5e1}summary{font-weight:600;color:#e6d4a0;cursor:pointer;padding:3px 0;overflow-wrap:anywhere}details p,.empty{font-size:13px;color:#b6c2d2}.notice{padding:8px;background:#342b1e;border-radius:6px;color:#efcf87;font-size:12px}@media(max-width:340px){main{padding:8px}.period,.panel,details{padding:9px}.card{padding:8px}.card strong{font-size:20px}table{font-size:11px}}</style></head><body><main><header><a href="/rear-home">← TOP MENU</a><a href="/rear-analytics">更新 ↻</a></header><h1>運営用アクセス分析</h1><p class="hint">日本時間 '+dateLabel(data.day)+' ／ 集計範囲内の数値</p>'+exclusionNote+(limited?'<p class="notice">集計上限に達した日があります。実際の利用数より少なく表示される場合があります。</p>':'')+period('今日',today,data.day)+period('過去7日間',week,data.day-6)+ranking+brStarts+dayTable+'<h2>詳細データ</h2>'+details('ページ別閲覧数','pages',pages)+details('モードへの移動・開始','entries',modes)+details('待機から移動した先','fromWaiting',modes)+details('待機に戻る直前のモード','toWaiting',modes) +starts+fixSummary+oldSummary+note+'</main></body></html>';
+ return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>運営用アクセス分析</title><style>*{box-sizing:border-box}body{margin:0;background:#10141b;color:#eef1f5;font:15px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}a,h1,h2{color:#e6d4a0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}a{font-size:13px;padding:8px 0}h1{font-size:22px;margin:8px 0 2px}h2{font-size:17px;margin:0 0 8px}h2 small{font-size:12px;color:#b6c2d2;font-weight:normal;margin-left:6px}.hint,small,.caption{color:#b6c2d2;font-size:12px}.hint{margin:2px 0 8px}.period,.panel,details{margin:12px 0;padding:12px;border:1px solid #374353;border-radius:10px;background:#171e29}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{min-width:0;padding:10px;border:1px solid #514a37;border-radius:8px;background:#202939}.card strong{display:block;font-size:clamp(20px,6vw,30px);line-height:1.2;margin:7px 0;color:#f0d38e;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.card strong span{font-size:13px;margin-left:2px}.card small{display:block;overflow-wrap:anywhere;font-size:11px}.activity{font-size:12px;color:#b6c2d2;margin:10px 0 0}.activity b{color:#eee}.rank{list-style:none;margin:0;padding:0}.rank li{margin:10px 0}.rankline{display:flex;justify-content:space-between;gap:8px;font-size:13px}.track{height:7px;border-radius:8px;background:#303c4e;margin-top:4px;overflow:hidden}.fill{height:100%;background:#b99a58;border-radius:8px}.scroll{overflow-x:auto;max-width:100%}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}th,td{padding:7px 3px;border-bottom:1px solid #354052;text-align:right;overflow-wrap:anywhere}th:first-child{text-align:left;width:39%}th{font-weight:500;color:#cbd5e1}summary{font-weight:600;color:#e6d4a0;cursor:pointer;padding:3px 0;overflow-wrap:anywhere}details p,.empty{font-size:13px;color:#b6c2d2}.notice{padding:8px;background:#342b1e;border-radius:6px;color:#efcf87;font-size:12px}@media(max-width:340px){main{padding:8px}.period,.panel,details{padding:9px}.card{padding:8px}.card strong{font-size:20px}table{font-size:11px}}</style></head><body><main><header><a href="/rear-home">← TOP MENU</a><a href="/rear-analytics">更新 ↻</a></header><h1>運営用アクセス分析</h1><p class="hint">日本時間 '+dateLabel(data.day)+' ／ 集計範囲内の数値</p>'+exclusionNote+(limited?'<p class="notice">集計上限に達した日があります。実際の利用数より少なく表示される場合があります。</p>':'')+period('今日',today,data.day)+period('過去7日間',week,data.day-6)+ranking +brStarts+journeyPanel+dayTable+'<h2>詳細データ</h2>'+details('ページ別閲覧数','pages',pages)+details('モードへの移動・開始','entries',modes)+details('待機から移動した先','fromWaiting',modes)+details('待機に戻る直前のモード','toWaiting',modes) +starts+fixSummary+oldSummary+note+'</main></body></html>';
 }
 
 // A single authenticated browser page-view signal. No extra background polling.
@@ -155,5 +158,24 @@ export function withBattleRoyalAnalytics(html,file){
  const page=({"online.html":"fumblez","deck-practice.html":"brGuide","practice.html":"brGuide","deck-rules.html":"brRules"})[file];
  if(!page||!html.includes('</body>'))return html;
  const script='<script>(()=>{if(window.top!==window)return;let sent=false;function view(){if(sent||document.hidden)return;sent=true;const page='+JSON.stringify(page)+';const category=page==="fumblez"&&new URLSearchParams(location.search).has("broadcast")?"brWatch":page;fetch("/battleroyal-api",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"view",input:{page:category}})}).catch(()=>{});}document.addEventListener("visibilitychange",view);if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",view,{once:true});else view();})();</script>';
+ return html.replace('</body>',script+'</body>');
+}
+
+ // Observe only existing UI, never delay navigation or alter a dialog.
+export function withJourneyAnalytics(html,mode){
+ if(!['home','menu'].includes(mode)||!html.includes('</body>'))return html;
+ const script='<script>(()=>{const mode='+JSON.stringify(mode)+';'+String.raw`
+ if(window.top!==window)return;
+ const sent=new Set(),$=id=>document.getElementById(id);
+ function emit(event){if(sent.has(event)||document.hidden)return;sent.add(event);fetch('/battleroyal-api',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'journey',input:{event}})}).catch(()=>{});}
+ function scan(){if(mode==='home'){if($('characterGuide')?.open)emit('characterOpen');if($('christmasNotice')?.open)emit('christmasNotice');}else{const deck=$('deckEdit'),setup=$('setup');if(deck&&!deck.disabled&&setup&&!setup.hidden&&setup.getClientRects().length)emit('menuReady');}}
+ function init(){const ids=mode==='home'?['characterGuide','christmasNotice']:['deckEdit','setup'];for(const id of ids){const el=$(id);if(el)new MutationObserver(scan).observe(el,{attributes:true,attributeFilter:['open','disabled','hidden','style','class']});}scan();}
+ document.addEventListener('visibilitychange',scan);
+ document.addEventListener('click',e=>{const el=e.target?.closest?.('a,button');if(!el||el.disabled)return;
+ if(mode==='home'){if(el.id==='characterGuideClose')emit('characterSkip');else if(el.id==='characterGuideNext'&&el.textContent.trim()==='完了')emit('characterDone');else if(el.id==='christmasNoticeOpen')emit('christmasOpen');else if(el.id==='christmasNoticeLater')emit('christmasLater');else if(el.id==='battleRoyalEntrance')emit('homePlay');}
+ else{if(!$('setup')||$('setup').hidden||!$('setup').contains(el))return;const event=({openGuide:'menuGuide',deckEdit:'menuDeck',join:'menuOnline',start:'menuCpu',backHome:'menuBack'})[el.id]||(el.getAttribute('href')==='./deck-rules.html'?'menuRules':null);if(event)emit(event);}
+ },true);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ })();`+'</script>';
  return html.replace('</body>',script+'</body>');
 }
