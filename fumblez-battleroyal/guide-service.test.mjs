@@ -11,3 +11,5 @@ test('guide is account-scoped, resumable, and pays once only after the final far
  const page=r.page.index;r=(await req({mode:'advance',id,phase:'farewell',page},t++)).body;assert.equal(r.phase,'reward');assert.equal(r.chips,won?15:0);assert.equal(data.get('players')[0].chips,15);assert.equal((await req({mode:'advance',id,phase:'farewell',page},t++)).status,409);assert.equal((await req({mode:'ack',id},t++)).body.phase,'none');
  }
 });
+
+test('saved five-page guide migrates to the shortened intro without restarting completed introductions',async()=>{for(const [oldIndex,expected] of [[0,0],[1,1],[2,2],[3,2],[4,2],[5,null]]){const {data,req}=fixture();await req({mode:'start',machine:'将',pilot:'bull'},0);const key=guideKey('a'),saved=data.get(key);delete saved.introVersion;saved.intro=oldIndex;saved.pausedAt=1;data.set(key,saved);const result=(await req({mode:'read'},2)).body;assert.equal(result.phase,expected===null?'battle':'intro');if(expected!==null)assert.equal(result.page.index,expected);assert.equal(data.get(key).introVersion,2);}});
