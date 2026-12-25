@@ -183,7 +183,7 @@ try{
    assert.equal(await f.locator('.form-showcase').count(),0);
   }
  }
- // Only vertical spacing changes: compare the current fan with the preceding values using actual served card art.
+ // Actual card art: smaller fan, unchanged centers and angles, unchanged machine.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
   const result=await f.evaluate(async()=>{
@@ -197,19 +197,18 @@ try{
    await Promise.all([...art.querySelectorAll('img')].map(img=>img.decode()));
    const cards=[...stack.querySelectorAll('.br-deck-stack-card')];
    const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,transform:getComputedStyle(e).transform};};
-   const after=cards.map(rect);const machineAfter=rect(machine);
-   for(const card of cards)card.style.top=card.dataset.slot==='main'?'62%':'39%';
-   const before=cards.map(rect);const machineBefore=rect(machine);
-   for(const card of cards)card.style.removeProperty('top');
-   return {before,after,machineBefore,machineAfter,slots:cards.map(c=>c.dataset.slot)};
+   const after=cards.map(rect),machineAfter=rect(machine);
+   stack.style.setProperty('--fan-width','min(62cqw,49cqh)');stack.style.setProperty('--fan-height','min(72cqh,89cqw)');
+   const before=cards.map(rect),machineBefore=rect(machine);
+   stack.style.removeProperty('--fan-width');stack.style.removeProperty('--fan-height');
+   return {before,after,machineBefore,machineAfter};
   });
   assert.deepEqual(result.machineBefore,result.machineAfter);
-  for(const [i,slot] of result.slots.entries()){
-   const a=result.after[i],b=result.before[i];
-   assert.ok(Math.abs(a.x-b.x)<.1&&Math.abs(a.w-b.w)<.1&&Math.abs(a.h-b.h)<.1&&a.transform===b.transform);
-   assert.ok(slot==='main'?a.y>b.y:a.y<b.y,JSON.stringify({width,slot,a,b}));
+  for(const [i,a] of result.after.entries()){
+   const b=result.before[i];
+   assert.ok(Math.abs(a.x-b.x)<.15&&Math.abs(a.y-b.y)<.15&&a.w<b.w&&a.h<b.h&&a.transform===b.transform,JSON.stringify({width,a,b}));
   }
-  await f.screenshot({path:out+'/10-pilot-spacing-'+width+'.png'});
+  await f.screenshot({path:out+'/10-pilot-size-'+width+'.png'});
  }
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
