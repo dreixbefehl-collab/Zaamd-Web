@@ -16,14 +16,14 @@ function project(r,now){
 }
 export async function guideRequest(tx,playerKey,actor,input,now,{cards,random=Math.random,newId}){
  if(!actor?.id||!Number.isSafeInteger(now)||typeof newId!=='function')return bad(403,'forbidden');
- const modes={read:['mode'],start:['mode','machine','pilot'],resume:['mode','id'],pause:['mode','id'],choose:['mode','id','windowId','field','value'],advance:['mode','id','phase','page'],ack:['mode','id']};
+ const modes={read:['mode'],start:['mode','machine','pilot'],resume:['mode','id'],pause:['mode','id'],end:['mode','id'],choose:['mode','id','windowId','field','value'],advance:['mode','id','phase','page'],ack:['mode','id']};
  const mode=input?.mode;
  if(!Object.hasOwn(modes,mode)||Object.keys(input).length!==modes[mode].length||!modes[mode].every(k=>Object.hasOwn(input,k)))return bad(400,'invalid_input');
  const key=guideKey(actor.id);let r=await tx.get(key);
  if(mode==='start'){
   if(!cards.machines.some(m=>m.name===input.machine)||!cards.pilots.some(p=>p.id===input.pilot&&p.chipPrice===0))return bad(400,'invalid_draft');
   const selected={machine:input.machine,pilot:input.pilot};
-  const match=createMatch(guideCpuEntries({id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards,random),cards,now,random,{opening:true,practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true});
+  const match=createMatch(guideCpuEntries({id:me,...selected,counts:[3,3,3],formCounts:[3,3,3],defenseCount:5},cards,random),cards,now,random,{opening:true,practice:true,speedReroll:true,instantChoices:true,cpuDifficulty:'NORMAL',fastRules:true,survivalRules:true});
   r={id:newId(),selected,match,intro:0,introVersion:2,pausedAt:null};await tx.put(key,r);return ok(project(r,now));
  }
  if(mode==='read'&&!r)return ok(project(null,now));
@@ -31,6 +31,10 @@ export async function guideRequest(tx,playerKey,actor,input,now,{cards,random=Ma
  // Map saved five-page introductions onto the new three-page sequence without skipping the final page or restarting a battle.
  if(r.introVersion!==2){if(r.match.battle.spTurnRules)r.intro=r.intro>=5?3:Math.min(r.intro,2);r.introVersion=2;}
  const phase=project(r,now).phase;
+ if(mode==='end'){
+  if(phase!=='battle'||!r.match.battle.survivalRules||!r.match.battle.eliminated.includes(me))return bad(409,'match_active');
+  await tx.delete(key);return ok(project(null,now));
+ }
  if(mode==='ack'){
   if(phase!=='reward')return bad(409,'match_active');
   await tx.delete(key);return ok(project(null,now));
