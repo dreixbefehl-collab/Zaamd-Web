@@ -1,3 +1,5 @@
+- 2026-12-25 【カード縮小・候補全検査合格／正式配信開始】28e5cdea7457ad462d429491161b0b3ee4618342、候補CI51725810640全成功、main反映済み。一般公開前、正式配信確認のみ残る。旧画像との実機一致は未確認。
+
 - 2026-12-25 【最新本人指示：上下位置修正ではなくカードを少し小さくし提示旧スクショの見え方に】前指示を置き換える。候補fix/br-pilot-card-size 28e5cdea7457ad462d429491161b0b3ee4618342をmain b01dc37bの子として作成。上下移動は完全撤回、以前の中心位置と角度は保持、扇形のパイロットカード寸法のみ約10%縮小（62/49→56/44、72/89→65/80）。機体、マーク、発動演出、ゲーム仕様は不変。実素材320/384/430pxでサイズ・中心・角度・機体不変を検査する。候補CI [{"id":51725810640,"name":"Original BattleRoyal isolated candidate","status":"queued","conclusion":null}]。一般公開前。旧スクショとの実機一致は未確認。前の上下位置候補は公開途中だが最新指示を優先し、候補全合格後に新候補を正式公開する。余計な変更・説明をしない。
 
 - 2026-12-25 【パイロット上下位置修正・候補全検査合格／正式配信開始】b01dc37b592e7e69fc1b92cb97c454c810b3ac49、候補CI51725068082 stages/public-worker/isolated-worker全成功。main ecccd1f26からexpected_sha付きfast-forward成功。差分3ファイル、上下位置CSSのみ＋検査。正式配信run [{"id":51725453577,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":51725453658,"name":"Deploy website","status":"queued","conclusion":null},{"id":51725068082,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。一般公開前（正式配信確認待ち）。実機・旧スクショ完全一致は未確認。次は正式配信の成功確認のみ、無関係箇所変更禁止。
