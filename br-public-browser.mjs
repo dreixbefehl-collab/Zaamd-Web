@@ -128,7 +128,7 @@ try{
  await g.locator('#pause').tap();await g.locator('#practiceResume').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).paused,true);
  await g.reload();await g.locator('#practiceResume').waitFor({state:'visible'});await g.locator('#practiceResume').tap();await g.locator('#game').waitFor({state:'visible'});assert.equal((await req(e,'guide',{mode:'read'})).id,intro.id);
  await g.screenshot({path:out+'/04-guide-intro.png'});
- for(let i=0;i<intro.page.total;i++){const old=await g.locator('#practiceGuideText').textContent();await g.locator('#practiceContinue').tap();await g.waitForFunction(t=>document.querySelector('#practiceGuideText').textContent!==t,old);}
+ for(let i=0;i<5;i++){const old=await g.locator('#practiceGuideText').textContent();await g.locator('#practiceContinue').tap();await g.waitForFunction(t=>document.querySelector('#practiceGuideText').textContent!==t,old);}
  await good(post('/__public_br_fixture',{name:'BR公開検証E',guide:true}));
  await g.locator('#practiceFarewell[open]').waitFor({timeout:30000});
  for(let i=0;i<7;i++){assert.equal((await req(e,'shop',{mode:'read'})).chips,before);const old=await g.locator('#practiceFarewellText').textContent();await g.locator('#practiceFarewellNext').tap();await g.waitForFunction(t=>document.querySelector('#practiceFarewellText').textContent!==t,old);}
