@@ -1,7 +1,7 @@
 // The public guide runs on the authoritative server. No client result or reward amount.
 import {createMatch,advanceMatch,choose,publicMatch} from './deck-play.mjs';
 import {guideCpuEntries} from './three-player-stages.mjs';
-import {GUIDE_WELCOME,guideFarewell} from './deck-guide.mjs';
+import {guideWelcomeFor,guideFarewell} from './deck-guide.mjs';
 import {addChips,chipFields} from '../player-account.mjs';
 import {creditGuestBattleRoyal} from './guest-service.mjs';
 export const guideKey=id=>'br:v2:guide:'+id;
@@ -9,8 +9,8 @@ const ok=body=>({status:200,body}),bad=(status,error)=>({status,body:{error}});
 const me='me',completionField='battleRoyalGuideCompletedV1';
 function project(r,now){
  if(!r)return {phase:'none',serverNow:now};
- const phase=r.reward!==undefined?'reward':r.intro<GUIDE_WELCOME.length?'intro':r.farewell!==undefined?'farewell':r.victoryUntil!==undefined?'victory':'battle';
- const pages=phase==='intro'?GUIDE_WELCOME:phase==='farewell'?guideFarewell(r.match.battle.winner,me):null;
+ const phase=r.reward!==undefined?'reward':r.intro<guideWelcomeFor(r.match.battle).length?'intro':r.farewell!==undefined?'farewell':r.victoryUntil!==undefined?'victory':'battle';
+ const pages=phase==='intro'?guideWelcomeFor(r.match.battle):phase==='farewell'?guideFarewell(r.match.battle.winner,me):null;
  const index=phase==='intro'?r.intro:r.farewell;
  return {id:r.id,phase,serverNow:now,selected:r.selected,paused:r.pausedAt!==null,match:publicMatch(r.match,me),...(pages?{page:{index,text:pages[index],last:index===pages.length-1}}:{}),...(phase==='victory'?{nextAt:r.victoryUntil}:{}),...(phase==='reward'?{chips:r.reward,...(r.guest?{guest:true}:{})}:{})};
 }
