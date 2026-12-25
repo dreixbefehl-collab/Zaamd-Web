@@ -6,7 +6,6 @@ import {mkdtemp,rm,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {withJourneyAnalytics} from './rear-line-analytics.mjs';
 const dir=await mkdtemp(join(tmpdir(),'br-public-')),out='/tmp/br-public-mobile';
 await mkdir(out,{recursive:true});
 const iconRoot=join(dir,'profile-assets');execFileSync('unzip',['-q','Zaamd_Profile_Icons.zip','assets/profile-icons/*.webp','-d',iconRoot]);
@@ -281,7 +280,7 @@ try{
  assert.ok(after.data.days.some(r=>r.guest?.brStarts?.cpu>=1&&r.member?.brStarts?.pvp>=3));
  assert.match(after.html,/FUMBLEZ BattleRoyal/);
  assert.match(after.html,/初回案内・FUMBLEZ導線/);
- // Verify real public menu tap and passive home dialog listener without modifying game UI.
+ // Verify real public menu and actual Worker home events without modifying game UI.
  const journeyCount=(data,kind,event)=>data.days.reduce((n,r)=>n+(r[kind]?.journey?.[event]??0),0);
  const beforeJourney=await analyticsSnapshot();
  assert.equal((await post('/battleroyal-api',{action:'journey',input:{event:'not-allowed'}},guestCookie)).status,400);
@@ -289,14 +288,20 @@ try{
  const clicked=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='menuGuide');
  await gp.locator('#openGuide').tap();assert.equal((await clicked).status(),200);
  await gp.waitForURL('**/battleroyal/deck-practice.html');
- const syntheticHome=withJourneyAnalytics('<html><body><dialog id="characterGuide" open><button id="characterGuideClose">スキップ</button></dialog><button id="battleRoyalEntrance">PLAY</button></body></html>','home');
+ // Load the actual Worker home, including its external asset base and CSP.
  const opened=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='characterOpen');
- await gp.setContent(syntheticHome);assert.equal((await opened).status(),200);
+ await gp.goto(guestR.origin+'/rear-home');
+ assert.equal(await gp.evaluate(()=>document.baseURI),'https://dreixbefehl-collab.github.io/Zaamd-Web/');
+ // The real first-time guide opens automatically; do not inject a synthetic dialog.
+ await gp.locator('#characterGuide[open]').waitFor();assert.equal((await opened).status(),200);
  const skipped=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.input.event==='characterSkip');
- await gp.locator('#characterGuideClose').click();assert.equal((await skipped).status(),200);
- await gp.locator('#characterGuideClose').click();
- const tapped=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.input.event==='homePlay');
- await gp.locator('#battleRoyalEntrance').click();assert.equal((await tapped).status(),200);
+ await gp.locator('#characterGuideClose').tap();assert.equal((await skipped).status(),200);
+ // Repeated click event in this same page must not increment the counter.
+ await gp.locator('#characterGuideClose').dispatchEvent('click');
+ if(await gp.locator('#christmasNotice[open]').count())await gp.locator('#christmasNoticeLater').tap();
+ const tapped=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='homePlay');
+ await gp.locator('#battleRoyalEntrance').tap();assert.equal((await tapped).status(),200);
+ await gp.waitForURL('**/battleroyal/online.html');
  const measured=await analyticsSnapshot();
  for(const event of ['menuGuide','characterOpen','characterSkip','homePlay'])assert.equal(journeyCount(measured.data,'guest',event)-journeyCount(beforeJourney.data,'guest',event),1,event);
  assert.match(measured.html,/トップ Fumblez PLAY/);
