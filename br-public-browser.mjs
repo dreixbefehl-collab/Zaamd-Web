@@ -27,6 +27,7 @@ export class FriendRoom extends Base {
     if(input.analytics){const data=await tx.get(ANALYTICS_KEY);return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
+    if(input.eliminate){const key=matchKey(input.eliminate),r=await tx.get(key),g=r?.state,b=g?.battle;if(!b?.survivalRules||!b.ring.includes(p.id))throw Error('missing survival fixture');b.players[p.id].hp=0;b.eliminated=[p.id];const live=b.ring.filter(id=>id!==p.id);b.turn=live[0];b.phase='ready';b.events=[];b.pending=null;b.turnDrawn=true;b.deckTarget=live[1];b.attackTarget={kind:'machine'};g.target=live[1];g.window={id:++g.sequence,kind:'stance-turn',openedAt:Date.now(),deadline:Date.now()+30000,options:{[live[0]]:{stance:['attack','defense']}},inputs:{},fixed:{},updates:{}};await tx.put(key,r);}
     if(input.match){const key=matchKey(input.match),r=await tx.get(key);if(!r?.state?.battle?.ring.includes(p.id))throw Error('missing local match');r.state.battle.winner=p.id;r.state.battle.phase='finished';r.state.battle.scores[p.id]=3;r.state.window=null;await tx.put(key,r);}
     return Response.json({ok:true,id:p.id});
    });
@@ -128,6 +129,13 @@ try{
  }
  assert.equal(niceAccepted,true,'NICE must be accepted after authoritative cooldown');
  await w.screenshot({path:out+'/03-public-arena.png'});
+ const knocked=(await good(post('/__public_br_fixture',{name:'BR公開検証B',eliminate:joined.id}))).body.id;
+ const B=await pageFor(b),loser=B.page;await loser.goto(B.origin+'/battleroyal/online.html');await loser.locator('#game').waitFor({state:'visible'});
+ await loser.locator('.fighter.me.br-eliminated').waitFor({state:'visible'});assert.equal(await loser.locator('.fighter.me .art>img:first-child').getAttribute('alt'),'裏向きの機体カード');assert.equal(await loser.locator('.fighter .br-score-earned').count(),0);assert.equal(await loser.locator('#pause').innerText(),'終了');await loser.screenshot({path:out+'/03b-survival-defeated.png'});
+ const still=(await req(b,'pvp',{mode:'read'}));assert.equal(still.match.winner,null);assert.ok(still.match.eliminated.includes(knocked));assert.deepEqual(still.match.window.options,{});
+ const watchAfter=await req(d,'spectate',{mode:'read',id:joined.broadcastId});assert.equal(watchAfter.match.eliminated.length,1);assert.match(watchAfter.match.eliminated[0],/^seat-/);
+ await loser.locator('#pause').tap();await loser.locator('#setup').waitFor({state:'visible'});assert.equal((await req(b,'pvp',{mode:'read'})).kind,'idle');const remaining=await req(a,'pvp',{mode:'read'});assert.equal(remaining.kind,'match');assert.equal(remaining.match.winner,null);assert.ok(remaining.match.eliminated.includes(knocked));
+ assert.deepEqual(B.errors,[]);await B.context.close();
  await A.context.close();await W.context.close();
  await good(post('/__public_br_fixture',{name:'BR公開検証A',match:joined.id}));
  const settled=await req(a,'pvp',{mode:'read'});assert.equal(settled.reward.chips,20);await req(a,'pvp',{mode:'ack',matchId:joined.id});const restored=await req(a,'cpu',{mode:'read'});assert.equal(restored.matchId,saved.matchId);assert.equal(restored.suspended,false);
