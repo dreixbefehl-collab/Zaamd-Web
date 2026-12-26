@@ -166,3 +166,26 @@ test('real result windows preserve self damage timing for ordinary, Kul, lethal 
   assert.ok(api.advanceMatch(restored,w.deadline,()=>.42));
  }
 });
+
+test('survival standby confirms two public cards for three seconds before next actor or dice',()=>{
+ for(const cpu of [false,true]){
+  const g=api.createMatch([{id:'a',machine:'士',pilot:'bull',cpu},{id:'b',machine:'士',pilot:'bull',cpu},{id:'c',machine:'士',pilot:'bull'}],cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+  g.battle.turn='a';g.battle.turnDrawn=true;g.battle.deckTarget='b';g.battle.attackTarget={kind:'machine'};g.target='b';
+  for(const id of ['a','b']){
+   const p=g.battle.players[id];p.stance='attack';p.stanceDeclared=true;p.deck.subs=[{key:'s1',pilot:'gil'},{key:'s2',pilot:'oath'},{key:'s3',pilot:'shield'}];delete p.deck.activeSubKeys;
+  }
+  g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
+  api.advanceMatch(g,1,()=>0);assert.equal(g.window.kind,'standby-turn');
+  for(const [id,next] of [['a','standby-target'],['b','duel']]){
+   if(!cpu)api.choose(g,id,g.window.id,'subs',['s3','s2'],g.window.openedAt);
+   const at=g.window.deadline;api.advanceMatch(g,at,()=>0);
+   assert.equal(g.window.kind,'standby-showcase');assert.equal(g.window.deadline-at,3000);
+   const snapshot=api.publicMatch(g,id==='a'?'b':'a');assert.deepEqual(snapshot.window.options,{});assert.equal(snapshot.window.showcase.id,id);
+   assert.deepEqual(snapshot.window.showcase.cards,activeSubCards(g.battle.players[id].deck));
+   assert.equal(snapshot.window.showcase.cards.length,2);
+   assert.equal(api.advanceMatch(g,at+2999,()=>0),false);
+   const saved=JSON.parse(JSON.stringify(g));assert.deepEqual(api.publicMatch(saved,null).window.showcase,snapshot.window.showcase);
+   assert.ok(api.advanceMatch(g,at+3000,()=>0));assert.equal(g.window.kind,next);
+  }
+ }
+});
