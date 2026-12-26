@@ -1,3 +1,5 @@
+- 2026-12-26 【CPU振り直し・重複サブ修正 正式配信開始】一般公開承認待ちの報告に対し本人「つづけて」、公開続行承認として扱う。候補ae2e71ac2bd3b3ff784f672b19c1d5b078d70432 CI51900422474全対象合格、main21c309e9に対しahead8/behind0・変更4ファイル確認済み、expected_sha付き非force更新成功。正式配信結果は []。一般公開前、FRIEND deploy/account-smoke・Pages deployの成功確認が次。本人スマホ実機は未確認。
+
 - 2026-12-26 【CPU振り直し・重複サブ修正 最新候補全検査合格】fix/br-cpu-reroll-priority ae2e71ac2bd3b3ff784f672b19c1d5b078d70432、CI51900422474 stages/isolated-worker/public-worker全成功（voluntary-home無関係スキップ）。実機体・正規12枚デッキ・通常/ボスの追加検査を含む。main21c309e9との差分はdeck-battle.mjs、deck-play.mjs、survival-rules.test.mjs、候補CIブランチ追加のみ。main未変更、一般公開前。本人「つづけて」を検査続行として扱い、一般公開承認待ち。承認後mainの一致を再確認して非force更新、正式FRIEND deploy/account-smokeとPages deployの成功を確認する。本人スマホ実機試遊は未確認。
 
 - 2026-12-26 【CPU修正合格・実編成追加検査】追加候補a1aada2c CI51899964081 stages/public-worker/isolated-worker全成功、voluntary-home無関係スキップ。実機体の将/騎・SP逆転判断および合法12枚デッキ初回ドローから実STANDBYを通す通常/ボスCPU検査2件を追加した最新候補fix/br-cpu-reroll-priority ae2e71ac2bd3b3ff784f672b19c1d5b078d70432（検査のみ変更、追加CI未完）。main21c309e9不変、一般公開前。次：最新CI全結果確認、本人公開承認を尊重。表示・カード能力・人間選択その他変更なし。
