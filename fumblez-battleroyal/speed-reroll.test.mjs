@@ -45,12 +45,12 @@ function combat(pilotA='inma',pilotB='shield'){
 test('reroll preserves first effects; only chosen dice trigger new own effects',()=>{
  const s=combat(),first=beginStanceDuel(s,'b',[6,6],[6],cards,{speedReroll:true});
  assert.equal(first.phase,'speed-reroll');assert.equal(first.players.a.hp,s.players.a.hp-100);
- assert.equal(first.players.a.pilotCounters.main,2);
+ assert.equal(first.players.a.pilotCounters.main,3);
  assert.throws(()=>resolveSpeedReroll(first,'a','a',[2],cards));
  const final=resolveSpeedReroll(first,'a','a',[6,2],cards);
  assert.equal(final.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='shield').length,0);
  assert.equal(final.events.find(e=>e.kind==='normal-roll').targetFaces[0],6);
- assert.ok(final.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countBefore===2&&e.countAfter===3));
+ assert.ok(final.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countBefore===3&&e.countAfter===4));
 });
 test('lethal initial effect skips speed choice; equal speed skips speed choice',()=>{
  const s=combat();s.players.a.hp=50;
@@ -157,17 +157,33 @@ test('Two active Sword cards deal 100 per roll including opponent reroll',()=>{
  assert.equal(first.players.a.hp,s.players.a.hp-100);
  for(const [target,faces] of [['a',[2,3]],['b',[3,4]]]){
   const result=resolveSpeedReroll(first,'a',target,faces,cards);
-  assert.deepEqual(result.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot').map(e=>e.amount),[50,50]);
-  assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,2);
+  assert.deepEqual(result.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot').map(e=>e.amount),[100]);
+  assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
  }
 });
 
-test('Two INMA stack their own sixes on the first card, including rerolls, without exceeding six',()=>{
+test('Two INMA count newly rolled sixes from either side, with one shared cap',()=>{
  const s=combat('inma','bull');s.players.a.deck.subs=[{key:'test-inma',pilot:'inma'}];
- const first=beginStanceDuel(s,'b',[6,6],[6,6],cards,{speedReroll:true});
+ const first=beginStanceDuel(s,'b',[6,2],[6,2],cards,{speedReroll:true});
  assert.equal(first.phase,'speed-reroll');assert.equal(first.players.a.pilotCounters.main,4);assert.equal(first.players.a.pilotCounters['test-inma'],0);
- const opposing=resolveSpeedReroll(first,'a','b',[6,2],cards);assert.ok(!opposing.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countAfter!==undefined));
- const own=resolveSpeedReroll(first,'a','a',[6,6],cards);assert.ok(own.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countBefore===4&&e.countAfter===6));assert.equal(own.players.a.pilotCounters.main,6);assert.equal(own.players.a.pilotCounters['test-inma'],0);assert.ok(own.events.some(e=>e.kind==='reroll'));
+ for(const target of ['a','b']){
+  const result=resolveSpeedReroll(first,'a',target,[6,2],cards);
+  assert.ok(result.events.some(e=>e.kind==='pilot-activation'&&e.pilot==='inma'&&e.countBefore===4&&e.countAfter===6));
+  assert.equal(result.players.a.pilotCounters.main,6);assert.equal(result.players.a.pilotCounters['test-inma'],0);assert.ok(result.events.some(e=>e.kind==='reroll'));
+ }
+ const kept=resolveSpeedReroll(first,'a','keep',null,cards);assert.equal(kept.players.a.pilotCounters.main,4);
+ const capped=beginStanceDuel(s,'b',[6,6],[6,6],cards,{speedReroll:true});assert.equal(capped.players.a.pilotCounters.main,6);
+});
+test('Kul triggers for newly rolled ones on either side, not untouched dice or keep',()=>{
+ const s=combat('bull','bull');s.players.a.deck.subs=[{key:'kul',pilot:'kul-master'}];
+ const first=beginStanceDuel(s,'b',[1],[1],cards,{speedReroll:true});
+ const hit=g=>g.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot').map(e=>e.amount);
+ assert.equal(first.phase,'speed-reroll');assert.deepEqual(hit(first),[50]);
+ for(const target of ['a','b']){
+  assert.deepEqual(hit(resolveSpeedReroll(first,'a',target,[1],cards)),[50]);
+  assert.deepEqual(hit(resolveSpeedReroll(first,'a',target,[2],cards)),[]);
+ }
+ assert.deepEqual(hit(resolveSpeedReroll(first,'a','keep',null,cards)),[]);
 });
 
 test('a tied normal roll restores exactly one speed choice, including keep and either rerolled side',()=>{
