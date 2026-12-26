@@ -140,3 +140,29 @@ test('self damage notice precedes the amount without shortening any old presenta
  assert.deepEqual(api.effectPlan([roll,avoid],true),api.effectPlan([roll,avoid]));
  assert.deepEqual(api.effectPlan([roll,{...self,reason:'normal-pilot'}],true),api.effectPlan([roll,{...self,reason:'normal-pilot'}]));
 });
+
+test('real result windows preserve self damage timing for ordinary, Kul, lethal and saved results',()=>{
+ for(const [pilot,hp] of [['bull',450],['bull',50],['kul-master',450],['kul-master',150],['oath',400]]){
+  const g=api.createMatch([{id:'a',machine:'士',pilot,unlocked:pilot==='kul-master'?[pilot]:[]},{id:'b',machine:'士',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}],cards,0,()=>.42,{fastRules:true,survivalRules:true,spTurnRules:false,opening:true});
+  g.battle.turn='a';g.battle.turnDrawn=true;g.battle.deckTarget='b';g.battle.attackTarget={kind:'machine'};g.target='b';
+  for(const id of ['a','b']){const p=g.battle.players[id];p.deck.subs=[];p.stance='attack';p.stanceDeclared=true;}
+  g.battle.players.a.hp=hp;
+  g.window={id:++g.sequence,kind:'duel',openedAt:0,deadline:1000,options:{a:{dice:[1,2,3]},b:{dice:[1,2,3]}},fixed:{},updates:{},inputs:{a:{dice:3},b:{dice:1}}};
+  const random=[.99,.99,.99,.2];assert.ok(api.advanceMatch(g,1000,()=>random.shift()??.42));
+  assert.equal(g.window.kind,'result');
+  const p=api.publicMatch(g,'a'),events=p.events,w=p.window,damages=events.filter(e=>e.kind==='damage'&&e.reason==='normal-self');
+  if(pilot==='oath'){assert.equal(damages.length,0);assert.equal(w.selfDamageSequence,undefined);continue;}
+  assert.ok(damages.length);assert.equal(w.selfDamageSequence,true);
+  const restored=JSON.parse(JSON.stringify(g)),saved=api.publicMatch(restored,'a');assert.deepEqual(saved.window,w);
+  const frames=api.effectPlan(events,true).normal;let expected=hp;
+  for(const [i,frame] of frames.entries()){
+   if(!frame.selfNotices?.length){for(const e of frame.changes)if(e.id==='a')expected=Math.max(0,Math.min(450,expected+(e.kind==='heal'?e.amount:-e.amount)));continue;}
+   const t=w.deadline-(w.koMs??0)-(w.respawnMs??0)-(w.postMs??0)-w.impactMs-w.normalMs+api.RAW_DICE_MS+i*api.PILOT_EFFECT_MS+1500;
+   const notice=api.dicePresentation(events,w,t),damage=api.dicePresentation(events,w,t+api.PILOT_EFFECT_MS);
+   assert.deepEqual(notice.selfNotices,frame.selfNotices);assert.equal(api.applyPresentationBoard(w.before,notice.frames).players.a.hp,expected);
+   assert.deepEqual(damage.changes,frame.selfNotices);
+  }
+  assert.equal(api.tickMatch(restored,w.deadline-1,()=>.42),false);
+  assert.ok(api.tickMatch(restored,w.deadline,()=>.42));
+ }
+});
