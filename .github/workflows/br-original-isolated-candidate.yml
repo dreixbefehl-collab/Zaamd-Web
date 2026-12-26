@@ -1,7 +1,7 @@
 name: Original BattleRoyal isolated candidate
 on:
   push:
-    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-card-size, fix/br-guest-play, fix/br-two-point-cpu-guide, fix/br-one-point-sp-turns, fix/br-rule-back-button, fix/br-analytics, fix/br-journey-analytics, fix/br-survival, fix/br-free-home, fix/br-cpu-judgment, fix/br-oath-caption, fix/br-visible-sub-marks, fix/br-cpu-reroll-priority, fix/br-simple-start, fix/br-self-damage-display, fix/br-cpu-standby-only]
+    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-card-size, fix/br-guest-play, fix/br-two-point-cpu-guide, fix/br-one-point-sp-turns, fix/br-rule-back-button, fix/br-analytics, fix/br-journey-analytics, fix/br-survival, fix/br-free-home, fix/br-cpu-judgment, fix/br-oath-caption, fix/br-visible-sub-marks, fix/br-cpu-reroll-priority, fix/br-simple-start, fix/br-self-damage-display, fix/br-cpu-standby-only, fix/br-standby-reveal]
 permissions:
   contents: read
 jobs:
