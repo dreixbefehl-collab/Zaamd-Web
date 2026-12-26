@@ -44,3 +44,42 @@ test('CPU facing certain elimination still makes a last-stand reroll without con
 });
 
 test('BattleRoyal player-facing wording avoids self-injury and distinguishes self damage from its prevention',async()=>{const {readFileSync}=await import('node:fs');for(const name of ['deck-battle-view.mjs','battle-view.mjs','deck-rules.html','cards-data.mjs','cards.json','deck-guide.mjs']){const source=readFileSync(new URL('./'+name,import.meta.url),'utf8');assert.doesNotMatch(source,/自傷/,name);}const view=readFileSync(new URL('./deck-battle-view.mjs',import.meta.url),'utf8');assert.ok(view.includes("e.reason==='normal-self'?'自滅！！'"));assert.ok(view.includes("preventedSelfDamage?'自滅回避！'"));assert.doesNotMatch(view,/ファンブルダメージ/);});
+
+test('CPU preserves a safe winning roll for both seats and both difficulties, even when reroll can heal',()=>{
+ for(const boss of [false,true])for(const turn of ['a','b']){
+  const g=cpuPending({hp:200,ownPilot:'jake'}),b=g.battle;
+  b.turn=turn;b.deckTarget=turn==='a'?'b':'a';g.target=b.deckTarget;
+  b.pending={a:turn,b:b.deckTarget,eligible:'a',faces:{a:[2],b:[3]}};
+  if(boss)g.bossIds=['a'];const snapshot=JSON.stringify(b);
+  const keep=resolveSpeedReroll(b,'a','keep',null,cards);
+  assert.equal(keep.events.find(e=>e.kind==='normal-roll').winner,'a');
+  assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'keep',urgent:false});
+  assert.equal(JSON.stringify(b),snapshot);
+  assert.equal(advanceMatch(g,1,()=>{throw Error('no RNG on a safe win')}),true);
+  assert.equal(g.window.fixed.a.reroll,'keep');assert.deepEqual(b.players.a.rerollBag,[false,true]);
+ }
+});
+test('CPU takes a meaningful low-expected-value reversal rather than rejecting it by the HP threshold or quota',()=>{
+ for(const boss of [false,true]){
+  const g=cpuPending(),b=g.battle;
+  // Deliberately low synthetic attack values isolate the decision threshold.
+  // The real resolver still evaluates every possible die result and pilot effect.
+  b.players.a.attack=[50,50,50];b.players.b.attack=[0,0,0];
+  b.pending.faces={a:[2,3],b:[2,3,4]};
+  const keep=resolveSpeedReroll(b,'a','keep',null,cards);
+  const win=resolveSpeedReroll(b,'a','b',[2,3,6],cards);
+  assert.equal(keep.events.find(e=>e.kind==='normal-roll').winner,'b');
+  assert.equal(win.events.find(e=>e.kind==='normal-roll').winner,'a');
+  assert.ok(win.players.b.hp<keep.players.b.hp);
+  if(boss)g.bossIds=['a'];
+  assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'b',urgent:true});
+  assert.equal(advanceMatch(g,1,()=>{throw Error('no quota RNG on reversal')}),true);
+  assert.equal(g.window.fixed.a.reroll,'b');assert.deepEqual(b.players.a.rerollBag,[false,true]);
+ }
+});
+test('CPU chooses its own reroll when it has the higher reversal probability',()=>{
+ const g=cpuPending(),b=g.battle;
+ b.pending.faces={a:[1,6,2],b:[2,3]};
+ // The CPU has the advantageous three-versus-two count, but currently fumbles.
+ assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'a',urgent:true});
+});
