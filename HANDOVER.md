@@ -1,3 +1,5 @@
+- 2026-12-26 【サブマーク視認性・正式配信開始】本人「つづけて」を修正版公開の続行承認として扱った。候補21c309e9d7ae6ac07a17a8d63aa5b8f3682ce674 CI51888080797全対象成功・修正前後6画像確認済み。main ec39c0d7からahead4/behind0、CSS2行と検査2ファイルのみ、expected_sha付き非force更新成功・main一致確認。正式FRIEND51888470559、website51888470560はいずれもqueued時点。一般公開前。次：FRIEND deploy/account-smokeとwebsite deploy成功確認。CM時との完全一致、スマホ実機は未確認。他の画面・仕様・文言は変更しない。
+
 - 2026-12-26 【サブマーク視認性・候補全検査合格】fix/br-visible-sub-marks 21c309e9d7ae6ac07a17a8d63aa5b8f3682ce674、CI51888080797 stages/public-worker/isolated-worker成功（無関係voluntary-homeスキップ）。artifact17888239332を取得し実素材320/384/430幅の修正前後6枚・全3席を目視、サブ2枚のマーク露出改善を確認。main ec39c0d7との差分はCSS2行と検査2ファイルのみ、main未変更。CM当時の厳密な一致・本人スマホ実機は未確認、一般公開前。本人承認後に正式反映、既存良好な表示・操作・演出・文言に無関係な変更を加えない。
 
 - 2026-12-26 【サブマーク検査待機修正】CI51887577846 stages/isolated-worker成功、public-workerの追加マーク検査で画像decodeがEncodingError。実装のマーク合成がsrcを切替えるため、合成済みsrc/currentSrc/complete/naturalWidth一致まで待つよう検査のみ修正、9枚確認と診断追加。最新fix/br-visible-sub-marks 21c309e9d7ae6ac07a17a8d63aa5b8f3682ce674。本体CSSは前候補のまま。再検査・目視未完、一般公開前。
