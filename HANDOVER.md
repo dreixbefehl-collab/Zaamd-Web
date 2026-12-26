@@ -1,3 +1,5 @@
+- 2026-12-26 【導線改善・正式配信開始】本人一般公開承認済み、最終候補4e1acd7e5a9551bb3cd7c75688d26dcf6b7fd769 CI51905733167 stages/public-worker/isolated-worker全成功。artifact17896080364実取得、320/384/430幅OFF・384幅ONおよびメニュー画像を目視確認、山札下1ボタン「ONLINE／対戦受付」＋ON/OFF、カード非遮蔽。main ae2e71acからexpected_sha付き非force更新成功。一般公開前、正式FRIEND deploy/account-smoke・website deploy全成功を確認する。本人スマホ実機未確認。
+
 - 2026-12-26 【本人文言訂正・ONLINE／対戦受付】山札の下のボタンは1行目「ONLINE」、2行目「対戦受付」、下にON/OFF。本人最終指定に合わせ修正。最新候補 fix/br-simple-start 4e1acd7e5a9551bb3cd7c75688d26dcf6b7fd769、一般公開承認済み、main ae2e71ac未変更、一般公開前。最新CI [{"id":51905733167,"status":"queued","conclusion":null}]。全検査と実素材の320/384/430幅確認後に正式配信。既存処理は変更なし。
 
 - 2026-12-26 【導線改善・初回全検査成功／追加幅検査】候補c1ad3628 CI51905184814 stages/public-worker/isolated-worker成功、artifact17894693135を実取得し01-public-menu/01b-online-wait-on/02-public-pvpを目視：384px幅でカード直下に自動バトルスタート、詳細初期閉、山札直下ONLINE待機ON・カード非遮蔽、対人戦には待機ボタンなし。実ブラウザON→OFF→ON・対人成立・保存再開を検査済み。追加320/430/384幅の実対戦配置検査とスクショ、PvP非表示の明示検査のみ加えた最新候補fix/br-simple-start 962ef199b2f6c75f7ae3a0c675306c0ba6c53b0a、CI開始。main ae2e71ac不変、一般公開前、本人一般公開承認済み。次：最新CI成功・追加スクショ目視、正式配信と全結果。既存旧メニューONLINE計測は入口廃止により今後増えない（新待機ボタンの専用計測は今回変更していない）。
