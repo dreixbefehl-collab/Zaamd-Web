@@ -78,6 +78,8 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .br-deck-stack[data-cards="2"] .br-deck-stack-card[data-slot="1"]{left:38%;top:36%;transform:rotate(calc(-1 * var(--fan-angle)));z-index:2}
 #game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="1"],#game .br-deck-stack[data-main="false"][data-cards="2"] .br-deck-stack-card[data-slot="1"]{left:30%;top:39%;transform:rotate(calc(-1 * var(--fan-angle)));z-index:2}
 #game .br-deck-stack[data-cards="3"] .br-deck-stack-card[data-slot="2"],#game .br-deck-stack[data-main="false"][data-cards="2"] .br-deck-stack-card[data-slot="2"]{left:70%;top:39%;transform:rotate(var(--fan-angle));z-index:1}
+/* Keep the fan size, angles and main card; uncover the rear portrait marks. */
+#game #ring[data-size="3"] .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card:is([data-slot="1"],[data-slot="2"]):not(.pilot-activated){top:calc(39% - min(8px,6cqh))}
 #game .br-deck-stack[data-main="false"][data-cards="1"] .br-deck-stack-card{top:0;left:0}
 #game .br-deck-stack-card.pilot-activated{z-index:30;animation:none;filter:none;transform:none}
 #game .br-deck-stack[data-cards="2"] .br-deck-stack-card.pilot-activated,#game .br-deck-stack[data-cards="3"] .br-deck-stack-card.pilot-activated{left:50%;top:50%;width:min(94cqw,66cqh);height:min(96cqh,134cqw);z-index:30;transform:none}
