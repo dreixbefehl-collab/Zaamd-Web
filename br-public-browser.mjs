@@ -212,6 +212,43 @@ try{
    assert.equal(await f.locator('.form-showcase').count(),0);
   }
  }
+ // Oath: actual engine events and served renderer, every portrait seat.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  for(const owner of ['me','target','third']){
+   const state=await f.evaluate(async owner=>{
+    const {createMatch,publicMatch,effectPlan,normalPresentationMs,PILOT_EFFECT_MS,RAW_DICE_MS}=await import('/battleroyal/deck-play.mjs');
+    const {beginDuel}=await import('/battleroyal/deck-battle.mjs');
+    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+'.png':'machines/soldier.png']});
+    const ids=['me','target','third'],other=ids.find(id=>id!==owner);
+    const g=createMatch(ids.map(id=>({id,machine:'士',pilot:id===owner?'oath':'bull',cpu:id!=='me'})),cards,0,()=>.42,{fastRules:true,survivalRules:true});
+    g.battle.ring=ids;g.battle.turn=owner;g.battle.players[owner].hp=400;
+    const before=publicMatch(g,'me');
+    g.battle=beginDuel(g.battle,other,[6,6],[2],true,cards);
+    const events=g.battle.events,normalMs=normalPresentationMs(events),impactMs=1500,frames=effectPlan(events).normal;
+    const prevention=frames.findIndex(x=>x.call?.preventedSelfDamage),healing=frames.findIndex(x=>x.call?.pilot==='oath'&&x.changes.some(e=>e.kind==='heal'));
+    if(prevention<0||healing<0)throw Error('missing actual Oath effect events');
+    const p=publicMatch(g,'me');p.window={id:200,kind:'result',target:other,options:{},submitted:{},before,deadline:normalMs+impactMs,normalMs,impactMs,postMs:0,pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2};
+    let now=RAW_DICE_MS+prevention*PILOT_EFFECT_MS+500;
+    const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode,playerName:id=>id}),run={size:3,wins:0,threePlayerOnly:true};
+    view.render(p,run);
+    const card=!!document.querySelector('.br-deck-ability-card'),early=!!document.querySelector('.br-deck-effect-result');
+    now=RAW_DICE_MS+prevention*PILOT_EFFECT_MS+1500;view.render(p,run);
+    await Promise.all([...document.querySelectorAll('#ring img')].map(img=>img.decode()));
+    const label=document.querySelector('.br-deck-effect-result'),rect=label?.getBoundingClientRect();
+    const avoid={text:label?.textContent,tone:label?.dataset.tone,inside:!!rect&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight,cardGone:!document.querySelector('.br-deck-ability-card'),hp:document.querySelector('.fighter[data-player="'+owner+'"] .br-hp-value')?.textContent};
+    window.oathReview={view,p,run,heal:()=>{now=RAW_DICE_MS+healing*PILOT_EFFECT_MS+1500;view.render(p,run);const label=document.querySelector('.br-deck-effect-result');return {text:label?.textContent,tone:label?.dataset.tone,hp:document.querySelector('.fighter[data-player="'+owner+'"] .br-hp-value')?.textContent};}};
+    return {card,early,avoid};
+   },owner);
+   assert.equal(state.card,true);assert.equal(state.early,false);assert.deepEqual(state.avoid,{text:'自滅回避！',tone:'special',inside:true,cardGone:true,hp:'HP 400'},JSON.stringify({width,owner,state}));
+   await f.screenshot({path:out+'/16-oath-avoid-'+width+'-'+owner+'.png'});
+   const heal=await f.evaluate(()=>window.oathReview.heal());assert.deepEqual(heal,{text:'100回復',tone:'heal',hp:'HP 500'});
+   await f.screenshot({path:out+'/17-oath-heal-'+width+'-'+owner+'.png'});
+   await f.evaluate(()=>window.oathReview.view.reset());
+  }
+ }
  // Actual card art: smaller fan, unchanged centers and angles, unchanged machine.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
