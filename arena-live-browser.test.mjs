@@ -188,7 +188,7 @@ try{
  if(u.origin==='https://arena.test'&&u.pathname==='/mission03')return route.fulfill({contentType:'text/html; charset=utf-8',body:withCharacterGuide("<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body><script>function finish(w){if(w==='white')progressWrite('mission03');}function progressRead(k){return !!localStorage.getItem(k)}function progressWrite(k){localStorage.setItem(k,'1')}</script></body></html>",'mission03')});
  if(u.origin==='https://arena.test'&&u.pathname==='/account-api/profile'){profileCalls++;return route.fulfill({status:401,contentType:'application/json',body:'{}'})}
  return route.abort()});
- const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/rear-home');await page.locator('#characterGuide').waitFor();
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://arena.test/rear-home');assert.equal(await page.locator('#characterGuide').isVisible(),false);await page.locator('#characterGuideOpen').click();await page.locator('#characterGuide').waitFor();
  assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');assert.match(await page.locator('#characterGuideAudio').getAttribute('src'),/community-04\.mp3$/);
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM OFF');
  await page.locator('#characterGuideBgm').click();assert.equal(await page.locator('#characterGuideBgm').textContent(),'♫ BGM ON');
