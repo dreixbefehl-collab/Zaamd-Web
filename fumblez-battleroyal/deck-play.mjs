@@ -189,19 +189,28 @@ export function survivalRerollDecision(b,id,cards){
    25*(charge(own)-charge(enemy));
  };
  const keep=resolveSpeedReroll(b,id,'keep',null,cards),baseline=stateValue(keep);
- const fatal=keep.players[id].hp===0;
- let best='keep',bestValue=-Infinity;
+ const fatal=keep.players[id].hp===0,currentWin=normalWinner(pending.faces[id],pending.faces[other]);
+ const recoil=keep.events.some(e=>e.kind==='attack-result'&&e.id===id&&e.rebound>0);
+ // A settled, surviving win is not an opportunity to gamble for extra HP or charge.
+ if(!fatal&&(keep.players[other].hp===0||currentWin==='a'&&!recoil))return {value:'keep',urgent:false};
+ let best='keep',bestValue=-Infinity,reverse='keep',reverseChance=0,reverseValue=-Infinity;
  for(const side of [id,other]){
-  let expected=0,better=false;
+  let expected=0,better=false,chance=0;
   for(const row of bossFaceSets[pending.faces[side].length-1]){
    const next=resolveSpeedReroll(b,id,side,row.faces,cards),value=stateValue(next);
    expected+=row.weight*value;if(value>baseline)better=true;
+   const own=next.players[id],enemy=next.players[other];
+   const wins=enemy.hp===0||next.events.some(e=>e.kind==='normal-roll'&&e.winner===id);
+   const improves=own.hp>keep.players[id].hp||enemy.hp<keep.players[other].hp||next.events.some(e=>e.kind==='pilot-attack'&&e.id===id);
+   const rebounds=next.events.some(e=>e.kind==='attack-result'&&e.id===id&&e.rebound>0);
+   if(own.hp>0&&wins&&improves&&!rebounds)chance+=row.weight;
   }
-  // Last stand: if keeping means elimination, attempt even a hopeless roll.
-  // Otherwise require a genuine improvement and a positive expected return
-  // large enough to justify one of the three limited rerolls.
+  // A real reversal is an urgent choice, not a discretionary HP-score gamble.
+  // Compare the two sides by actual reversal probability, then expected outcome.
+  if(chance>0&&(chance>reverseChance+1e-9||Math.abs(chance-reverseChance)<=1e-9&&expected>reverseValue+1e-9)){reverse=side;reverseChance=chance;reverseValue=expected;}
   if((fatal||better&&expected>baseline+25)&&expected>bestValue+1e-9){best=side;bestValue=expected;}
  }
+ if(!fatal&&(currentWin==='b'||recoil)&&reverse!=='keep')return {value:reverse,urgent:true};
  return {value:best,urgent:fatal||best!=='keep'&&mustRerollSpLoss(b,id)};
 }
 // Ordinary CPUs spend exactly five of every ten beneficial opportunities.
