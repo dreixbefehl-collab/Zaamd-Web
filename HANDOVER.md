@@ -1,3 +1,5 @@
+- 2026-12-26 【オース自滅回避表示 一般公開完了】main ec39c0d7a14fb39c53b670d4ef4ae555fb922aff。本人承認済み、CI51883101699全対象成功・320/384/430幅×3席×回避/回復の18実画像目視確認。正式FRIEND51884429776 deploy/account-smoke成功、Pages51884429694 deploy成功。戦闘時オースカード演出後の紫「自滅回避！」と従来の緑回復量表示、画面内確認済み。RULE・戦闘計算・時間・他演出の変更なし。
+
 - 2026-12-26 【オース自滅回避表示 正式配信開始】本人が一般公開を明示承認。候補ec39c0d7a14fb39c53b670d4ef4ae555fb922aff CI51883101699全対象成功・実画面18枚確認済み。main929207afからahead9/behind0、対象5ファイル確認、expected_sha付き非force更新成功。正式配信run [{"id":51884429776,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":51884429694,"name":"Deploy website","status":"queued","conclusion":null},{"id":51883101699,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。一般公開前、FRIEND deploy/account-smokeとPages deploy成功確認が次。RULE・戦闘計算・他演出は変更なし。
 
 - 2026-12-26 【オース表示 全検査合格・実画像確認】fix/br-oath-caption ec39c0d7a14fb39c53b670d4ef4ae555fb922aff、CI51883101699 stages/public-worker/isolated-worker成功（無関係voluntary-homeスキップ）。artifact17887055536を実取得、16/17の18画像（320/384/430幅×3席×回避/回復）を目視確認。紫「自滅回避！」・緑「100回復」全席で画面内、回避時HP400→回復時500、カード中央演出後の表示をブラウザ検査で確認済み。main929207af不変、一般公開前。本人の案承認済み、公開指示を確認後に正式配信。
