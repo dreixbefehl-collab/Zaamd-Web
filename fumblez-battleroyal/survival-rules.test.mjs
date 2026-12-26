@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
-import {newBattle,activeRing,beginDuel,pilotIds,publicDeckCombat,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,resolveSpeedReroll,stats,canUseSp} from './deck-battle.mjs';
-import {createMatch,advanceMatch,publicMatch,survivalRerollDecision} from './deck-play.mjs';
+import {newBattle,activeRing,beginDuel,pilotIds,publicDeckCombat,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,resolveSpeedReroll,stats,canUseSp,chooseSubPilots} from './deck-battle.mjs';
+import {createMatch,advanceMatch,publicMatch,survivalRerollDecision,randomCpuStandby,chooseCpuStandby,cpuStandby} from './deck-play.mjs';
 const rng=()=>.42,entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
 const make=()=>{const b=newBattle(entries,cards,rng,{fastRules:true,survivalRules:true});b.ring=['a','b','c'];b.turn='a';return b;};
 const roll=(b,target,a=[1],c=[2])=>beginDuel(b,target,a,c,true,cards);
@@ -82,4 +82,36 @@ test('CPU chooses its own reroll when it has the higher reversal probability',()
  b.pending.faces={a:[1,6,2],b:[2,3]};
  // The CPU has the advantageous three-versus-two count, but currently fumbles.
  assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'a',urgent:true});
+});
+
+test('CPU Fan and both Arkin variants never occupy both sub slots, including automatic two-card standby',()=>{
+ for(const pilots of [['fan','fan'],['arkin','arkin'],['arkin','arkin-master'],['arkin-master','arkin-master']]){
+  for(const cpu of [true,false]){
+   let b=make();const p=b.players.a;p.cpu=cpu;
+   p.deck.subs=[{key:'s1',pilot:pilots[0],deckIndex:0}];p.deck.drawPile=[{key:'s2',pilot:pilots[1],deckIndex:1}];p.deck.activeSubKeys=undefined;
+   b=drawTurn(b,cards);const drawn=b.players.a.deck;
+   assert.equal(drawn.subs.length,2);assert.equal(b.events.find(e=>e.kind==='pilot-draw').cards[0].slot,cpu?'reserve':'sub');
+   assert.equal(pilotIds(b,'a').length,cpu?2:3);
+   b=chooseOpponent(b,cards,'b');b=chooseAttackTarget(b);b=chooseSubPilots(b,'a',null);
+   assert.equal(pilotIds(b,'a').length,cpu?2:3);assert.equal(b.players.a.deck.subs.length,2);
+   if(cpu){
+    b.players.a.deck.subs.push({key:'s3',pilot:'shield',deckIndex:2});
+    b=chooseSubPilots(b,'a',null);
+    assert.deepEqual(pilotIds(b,'a'),['bull',pilots[0],'shield']);
+   }
+  }
+ }
+});
+test('random, tactical, guide and boss CPU standby choose a useful second card instead of duplicate converters',()=>{
+ for(const pair of [['fan','fan'],['arkin','arkin-master']]){
+  let b=make();b.players.a.cpu=true;b.players.a.deck.subs=[{key:'s1',pilot:pair[0]},{key:'s2',pilot:pair[1]},{key:'s3',pilot:'ray'}];
+  for(const selected of [randomCpuStandby(b,'a',()=>0),randomCpuStandby(b,'a',()=>.5),cpuStandby(b,'a','b'),chooseCpuStandby(b,'a','b',{boss:true}),chooseCpuStandby(b,'a','b',{practice:true,rng:()=>0}),chooseCpuStandby(b,'a','b',{rng:()=>.99})]){
+   assert.ok(selected.includes('s3'));assert.equal(selected.length,2);assert.equal(new Set(selected).size,2);
+  }
+ }
+});
+test('CPU duplicate damage abilities are unchanged',()=>{
+ const b=make();b.players.a.cpu=true;b.players.a.deck.subs=[{key:'s1',pilot:'shield'},{key:'s2',pilot:'shield'},{key:'s3',pilot:'ray'}];b.players.b.hp=100;
+ assert.deepEqual(randomCpuStandby(b,'a',()=>0),['s1','s2']);
+ assert.equal(cpuStandby(b,'a','b',{boss:true}),null); // current pair is already best
 });
