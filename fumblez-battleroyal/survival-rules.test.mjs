@@ -84,19 +84,28 @@ test('CPU chooses its own reroll when it has the higher reversal probability',()
  assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'a',urgent:true});
 });
 
-test('CPU Fan and both Arkin variants never occupy both sub slots, including automatic two-card standby',()=>{
+test('Fan and Arkin duplicates occupy both slots on ordinary draw and stay until a real standby replacement is possible',()=>{
  for(const pilots of [['fan','fan'],['arkin','arkin'],['arkin','arkin-master'],['arkin-master','arkin-master']]){
-  for(const cpu of [true,false]){
-   let b=make();const p=b.players.a;p.cpu=cpu;
-   p.deck.subs=[{key:'s1',pilot:pilots[0],deckIndex:0}];p.deck.drawPile=[{key:'s2',pilot:pilots[1],deckIndex:1}];p.deck.activeSubKeys=undefined;
-   b=drawTurn(b,cards);const drawn=b.players.a.deck;
-   assert.equal(drawn.subs.length,2);if(cpu){assert.equal(b.events.find(e=>e.kind==='pilot-draw').cards[0].slot,'reserve');assert.equal(pilotIds(b,'a').length,2);}
-   b=chooseOpponent(b,cards,'b');b=chooseAttackTarget(b);b=chooseSubPilots(b,'a',null);
-   assert.equal(pilotIds(b,'a').length,cpu?2:3);assert.equal(b.players.a.deck.subs.length,2);
+  for(const cpu of [true,false])for(const seat of ['a','b']){
+   let b=make();const p=b.players[seat];p.cpu=cpu;
+   p.deck.subs=[{key:'s1',pilot:pilots[0],deckIndex:0}];p.deck.drawPile=[{key:'s2',pilot:pilots[1],deckIndex:1}];delete p.deck.activeSubKeys;
+   b=drawTurn(b,cards);b=chooseOpponent(b,cards,'b');
+   const drawn=b.players[seat].deck,event=b.events.find(e=>e.kind==='pilot-draw'&&e.id===seat);
+   assert.equal(drawn.subs.length,2);assert.equal(event.cards[0].slot,'sub');assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
+   b=chooseAttackTarget(b);
+   const enemy=seat==='a'?'b':'a';
+   assert.equal(chooseCpuStandby(b,seat,enemy,{boss:true}),null);
+   b=chooseSubPilots(b,seat,null);
+   assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
+   b.players[seat].deck.subs.push({key:'s3',pilot:'shield',deckIndex:2});
+   assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
    if(cpu){
-    b.players.a.deck.subs.push({key:'s3',pilot:'shield',deckIndex:2});
-    b=chooseSubPilots(b,'a',null);
-    assert.deepEqual(pilotIds(b,'a'),['bull',pilots[0],'shield']);
+    const selected=chooseCpuStandby(b,seat,enemy,{boss:true});
+    assert.equal(selected.length,2);assert.ok(selected.includes('s3'));
+    b=chooseSubPilots(b,seat,selected);
+    assert.equal(pilotIds(b,seat).length,3);assert.ok(pilotIds(b,seat).includes('shield'));
+   }else{
+    b=chooseSubPilots(b,seat,null);assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
    }
   }
  }
