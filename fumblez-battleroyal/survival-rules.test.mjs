@@ -88,7 +88,8 @@ test('Fan and Arkin duplicates occupy both slots on first draw and stay until a 
  for(const pilots of [['fan','fan'],['arkin','arkin'],['arkin','arkin-master'],['arkin-master','arkin-master']]){
   for(const cpu of [true,false])for(const seat of ['a','b']){
    const start=[...pilots,'shield'];
-   const deck=[...start,...cards.pilots.filter(p=>p.chipPrice===0&&!start.includes(p.id)).map(p=>p.id)].slice(0,12);
+   const startNames=new Set(start.map(id=>cards.pilots.find(p=>p.id===id).name));
+   const deck=[...start,...cards.pilots.filter(p=>p.chipPrice===0&&!startNames.has(p.name)).map(p=>p.id)].slice(0,12);
    let b=newBattle(entries.map(e=>e.id===seat?{...e,cpu,deck,unlocked:['arkin-master']}:e),cards,()=>.999999,{fastRules:true,survivalRules:true});
    b.ring=['a','b','c'];b.turn='a';b=drawTurn(b,cards);b=chooseOpponent(b,cards,'b');
    const drawn=b.players[seat].deck,event=b.events.find(e=>e.kind==='pilot-draw'&&e.id===seat);
