@@ -54,6 +54,7 @@ for(const input of document.querySelectorAll('#alloc input,#forms input,#defense
 updateSetup();loadArt().catch(error=>{$('setup').dataset.cardAssets='error';console.warn('Card assets unavailable',error);});
 
 const onlineWait=$('join');
+let onlineWaitQueued=null,onlineWaitInFlight=false;
 let deckReady=false;
 let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false,pauseRequested=false;
 const errors={invalid_credential:'接続情報を確認できない。画面を開き直そう。',registration_required:'カード交換・報酬受取にはPLAYER登録が必要だ。',connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
@@ -189,7 +190,8 @@ function syncOnlineWait(){
  const ring=$('ring'),host=visible&&ring.dataset.size==='3'&&matchMedia('(orientation: portrait)').matches?ring:visible?$('game').querySelector('.topline'):$('game');
  if(onlineWait.parentElement!==host)host.append(onlineWait);
  const on=wantsMatching||pvpState?.kind==='waiting';
- onlineWait.hidden=!visible;onlineWait.disabled=!visible||working||!authenticated||pauseRequested;
+ if(!visible||!authenticated||pauseRequested)onlineWaitQueued=null;
+ onlineWait.hidden=!visible;onlineWait.disabled=!visible||onlineWaitQueued!==null||onlineWaitInFlight||!authenticated||pauseRequested;
  onlineWait.setAttribute('aria-pressed',String(on));onlineWait.querySelector('strong').textContent=on?'ON':'OFF';
 }
 function syncMenu(){
@@ -263,14 +265,23 @@ function enterCpu(withMatching){
 }
 if(inmaButton)inmaButton.onclick=()=>{try{const d=draft();void perform(async()=>{const r=await inmaClient.start(d);if(r.ok){inmaActive=true;queuedChoice=null;wantsMatching=false;showBattle('cpu');}return r;});}catch(e){$('setupError').textContent=e.message;}};
 $('start').onclick=()=>enterCpu(false);
-onlineWait.onclick=()=>{
- if(menu||activeMode!=='cpu'||ownerPreview||inmaActive||working||pauseRequested||!cpuState?.draft)return;
+function drainOnlineWait(){
+ if(working||onlineWaitInFlight||onlineWaitQueued===null)return;
+ if(menu||activeMode!=='cpu'||ownerPreview||inmaActive||pauseRequested||!authenticated||!cpuState?.draft||cpuDefeated()){onlineWaitQueued=null;syncOnlineWait();return;}
+ const requested=onlineWaitQueued;onlineWaitQueued=null;onlineWaitInFlight=true;
  void perform(async()=>{
   const on=wantsMatching||pvpState?.kind==='waiting';
-  const r=on?await pvp.request('pvp',{mode:'leave'}):await pvp.join(cpuState.draft);
-  if(r.ok){wantsMatching=!on&&r.body.kind!=='idle';lastQueuePoll=clock();}
+  if(requested===on)return;
+  const r=requested?await pvp.join(cpuState.draft):await pvp.request('pvp',{mode:'leave'});
+  if(r.ok){wantsMatching=requested&&r.body.kind!=='idle';lastQueuePoll=clock();}
   return r;
- });
+ }).finally(()=>{onlineWaitInFlight=false;syncOnlineWait();});
+}
+onlineWait.onclick=()=>{
+ if(menu||activeMode!=='cpu'||ownerPreview||inmaActive||pauseRequested||!authenticated||!cpuState?.draft||cpuDefeated()||onlineWaitQueued!==null||onlineWaitInFlight)return;
+ // Preserve a tap during a CPU or matchmaking read; never overlap writes.
+ onlineWaitQueued=!(wantsMatching||pvpState?.kind==='waiting');
+ syncOnlineWait();drainOnlineWait();
 };
 $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{mode:'leave'});if(r.ok)wantsMatching=false;return r;});
 function drainPause(){
@@ -325,6 +336,7 @@ await perform(async()=>{
 setInterval(()=>{
  flushGolden();render();if(!ready||!authenticated||working||document.hidden||clock()<retryAt)return;
  if(pauseRequested){drainPause();return;}
+ if(onlineWaitQueued!==null){drainOnlineWait();return;}
  if(queuedChoice?.length){const q=queuedChoice.shift();if(!menu&&q.mode===activeMode)void perform(()=>client().choose(q.windowId,q.field,q.value));return;}
  const s=current(),w=s?.match?.window;
  if(!menu&&activeMode==='prediction-intro')return;
