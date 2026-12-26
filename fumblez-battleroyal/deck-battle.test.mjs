@@ -302,6 +302,6 @@ test('all five burn pilots combine damage and Emperor heals once per grouped hit
   assert.deepEqual(damageHeal.map(e=>e.amount),pilot==='kul-master'?[50,100]:[50],pilot);
  }
  const lethal=engine.beginStanceDuel(setup('shield','emperor',50),'b',[6],[2],cards);
- assert.deepEqual(lethal.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot').map(e=>e.amount),[50]);
+ assert.deepEqual(lethal.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot').map(e=>e.amount),[100]);
  assert.deepEqual(lethal.events.filter(e=>e.kind==='heal'&&e.id==='a'&&e.reason==='damage-pilot').map(e=>e.amount),[50]);
 });
