@@ -1,7 +1,7 @@
 name: Original BattleRoyal isolated candidate
 on:
   push:
-    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-card-size, fix/br-guest-play, fix/br-two-point-cpu-guide, fix/br-one-point-sp-turns, fix/br-rule-back-button, fix/br-analytics, fix/br-journey-analytics, fix/br-survival]
+    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-card-size, fix/br-guest-play, fix/br-two-point-cpu-guide, fix/br-one-point-sp-turns, fix/br-rule-back-button, fix/br-analytics, fix/br-journey-analytics, fix/br-survival, fix/br-free-home]
 permissions:
   contents: read
 jobs:
@@ -80,3 +80,16 @@ jobs:
           name: br-public-mobile
           path: /tmp/br-public-mobile
           if-no-files-found: warn
+
+  voluntary-home:
+    if: github.ref == 'refs/heads/fix/br-free-home'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node christmas-skit-browser.mjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node arena-live-browser.test.mjs
