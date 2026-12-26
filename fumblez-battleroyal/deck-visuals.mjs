@@ -47,7 +47,7 @@ export function showPilotAbility({ring,event,artNode,backNode,elapsed=0,duration
  if(!event?.pilot)return;const source=targetCard(ring,event.owner,event.cardKey),c=center(null,ring),from=center(source,ring),card=faceCard(event,artNode,backNode);
  card.classList.add('br-deck-ability-card');pos(card,c.x,c.y);delta(card,'from',from,c);time(card,duration,elapsed);if(source?.dataset.cardKey===event.cardKey)source.style.visibility='hidden';ring.append(card);
 }
-export function showPilotEffectResult(ring,id,label,tone){const f=fighter(ring,id),machine=f?.querySelector('.art>img:first-child');if(!machine)return;const at=center(machine,ring),n=node('strong','br-deck-effect-result');n.dataset.tone=tone;n.textContent=label;pos(n,at.x,at.y);ring.append(n);}
+export function showPilotEffectResult(ring,id,label,tone,fit=false){const f=fighter(ring,id),machine=f?.querySelector('.art>img:first-child');if(!machine)return;const at=center(machine,ring),n=node('strong','br-deck-effect-result');n.dataset.tone=tone;n.textContent=label;pos(n,at.x,at.y);ring.append(n);if(fit){const half=n.getBoundingClientRect().width/2;pos(n,Math.max(half+2,Math.min(at.x,ring.clientWidth-half-2)),at.y);}}
 
 export function batchDrawArrived(elapsed,duration){return elapsed>=duration*14/15;}
 function showBatchDraw({ring,event,artNode,backNode,elapsed,duration}){
