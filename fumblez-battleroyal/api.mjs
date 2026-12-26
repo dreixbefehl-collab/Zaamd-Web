@@ -70,7 +70,10 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
  const currentAccount=christmasEvent&&!guest?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
  const ring=response.body.match?.ring??[],guests=ring.length?await guestProfiles(tx,now):[];
+ // CPU numbers are identities, not seats. The ring may be shuffled.
+ const cpuIds=ring.filter(id=>response.body.match.players[id]?.cpu).sort();
  const profiles=Object.fromEntries(ring.map((id,i)=>{
+  if(cpuIds.includes(id))return [id,{name:'CPU'+(cpuIds.indexOf(id)+1),icon:'guest',comment:''}];
   const p=players.find(x=>x.id===id);
   return [id,p?{name:p.name,icon:profileFields(p).icon,comment:profileFields(p).comment}:guests.some(g=>g.id===id)?{name:'名無しの騎士',icon:'guest',comment:''}:{name:'CPU '+(i+1),icon:'guest',comment:''}];
  }));
