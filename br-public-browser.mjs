@@ -296,6 +296,61 @@ try{
    await f.screenshot({path:out+'/11-sp-turn-'+width+'-'+count+'.png'});
   }
  }
+ // Compare the actual rendered pilot marks, not just the card boxes. Use the
+ // same art, game phase, machine, deck and screen size before and after.
+ for(const [width,height] of [[320,640],[384,740],[430,850]]){
+  await f.setViewportSize({width,height});
+  const data=await f.evaluate(async()=>{
+   const {createMatch,publicMatch}=await import('/battleroyal/deck-play.mjs');
+   const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+   const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+   localStorage.removeItem('zaamd-web.br.ability-marks.v1');
+   const {markPlacement,PILOT_MARKS}=await import('/battleroyal/pilot-marks.mjs');
+   const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+'.png':'machines/knight.png']});
+   const ids=['me','target','third'],g=createMatch(ids.map(id=>({id,machine:'騎',pilot:'bull',cpu:id!=='me'})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+   g.battle.ring=ids;g.battle.turn='me';
+   const p=publicMatch(g,'me');p.window={id:301,kind:'duel',target:'target',options:{},submitted:{},deadline:6000};
+   for(const id of ids){const q=p.players[id];q.deck.subs=[{key:'sub1',pilot:'kul-master'},{key:'sub2',pilot:'fan'}];q.deck.activeSubKeys=['sub1','sub2'];}
+   p.players.target.stance='defense';
+   const view=createDeckBattleView({playerId:'me',clock:()=>1000,artNode}),run={size:3,wins:0,threePlayerOnly:true};view.render(p,run);
+   const images=[...document.querySelectorAll('#ring .br-deck-stack-card img')];await Promise.all(images.map(x=>x.decode()));
+   for(let i=0;i<120&&!images.every(x=>x.dataset.brAbilityPilot&&x.complete&&x.naturalWidth);i++)await new Promise(requestAnimationFrame);
+   if(!images.every(x=>x.dataset.brAbilityPilot&&x.complete&&x.naturalWidth))throw Error('missing composited pilot marks');
+   // Actual painted object-fit rectangle, transformed about its center.
+   function geometry(img){
+    const tile=img.parentElement,r=tile.getBoundingClientRect(),s=getComputedStyle(tile),w=img.clientWidth,h=img.clientHeight,scale=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*scale,ih=img.naturalHeight*scale,mat=new DOMMatrix(s.transform==='none'?undefined:s.transform);
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    return {img,cx,cy,iw,ih,scale,mat,z:Number(s.zIndex)||0,slot:tile.dataset.slot,
+     project(x,y){const q=mat.transformPoint(new DOMPoint(x-iw/2,y-ih/2));return {x:cx+q.x,y:cy+q.y};},
+     contains(x,y){const q=mat.inverse().transformPoint(new DOMPoint(x-cx,y-cy));return Math.abs(q.x)<iw/2&&Math.abs(q.y)<ih/2;}};
+   }
+   const measure=()=>[...document.querySelectorAll('#ring .fighter')].map(seat=>{
+    const gs=[...seat.querySelectorAll('.br-deck-stack-card img')].map(geometry),clip=seat.getBoundingClientRect(),machine=seat.querySelector('.art>img:first-child').getBoundingClientRect();
+    return {id:seat.dataset.player,machine:{x:machine.x,y:machine.y,w:machine.width,h:machine.height},cards:gs.map(g=>({slot:g.slot,x:g.cx,y:g.cy,w:g.iw,h:g.ih})),marks:gs.filter(g=>g.slot!=='main').flatMap(g=>{
+     const count=PILOT_MARKS[g.img.dataset.brAbilityPilot].length,mark=markPlacement(g.img.naturalWidth,g.img.naturalHeight,count);
+     return Array.from({length:count},(_,i)=>{
+      let visible=0,center=false;for(const x of [.08,.29,.5,.71,.92])for(const y of [.08,.29,.5,.71,.92]){
+       const p=g.project((mark.left+i*(mark.size+mark.gap)+mark.size*x)*g.scale,(mark.top+mark.size*y)*g.scale);
+       const ok=p.x>=clip.left&&p.x<=clip.right&&p.y>=clip.top&&p.y<=clip.bottom&&p.x>=0&&p.x<=innerWidth&&!gs.some(h=>h.z>g.z&&h.contains(p.x,p.y));if(ok)visible++;if(x===.5&&y===.5)center=ok;
+      }
+      return {slot:g.slot,i,visible,center};
+     });
+    })};
+   });
+   const rear=[...document.querySelectorAll('#ring .br-deck-stack-card:is([data-slot="1"],[data-slot="2"])')];
+   const after=measure();for(const t of rear)t.style.top='39%';const before=measure();for(const t of rear)t.style.removeProperty('top');
+   window.markReview={view,before:()=>{for(const t of rear)t.style.top='39%'},after:()=>{for(const t of rear)t.style.removeProperty('top')}};
+   return {before,after};
+  });
+  await f.evaluate(()=>window.markReview.before());await f.screenshot({path:out+'/18-marks-before-'+width+'.png'});
+  await f.evaluate(()=>window.markReview.after());await f.screenshot({path:out+'/19-marks-after-'+width+'.png'});
+  for(let i=0;i<data.after.length;i++){
+   const a=data.after[i],b=data.before[i];
+   assert.deepEqual(a.machine,b.machine);assert.deepEqual(a.cards.find(x=>x.slot==='main'),b.cards.find(x=>x.slot==='main'));
+   for(const [j,m] of a.marks.entries()){assert.ok(m.center&&m.visible>=23&&m.visible>=b.marks[j].visible,JSON.stringify({width,height,seat:a.id,before:b.marks,after:a.marks}));}
+  }
+  await f.evaluate(()=>window.markReview.view.reset());
+ }
  // RULE return control remains reachable throughout the long portrait document.
  const R=await pageFor(a),rp=R.page;
  for(const width of [320,384,430]){
