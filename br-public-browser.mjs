@@ -94,7 +94,11 @@ try{
  const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.match.survivalRules,true);assert.equal(saved.stage,1);
  await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});
  const toggle=p.locator('#join');await toggle.waitFor({state:'visible'});assert.equal(await toggle.getAttribute('aria-pressed'),'false');
- const placement=await toggle.evaluate(e=>{const r=e.getBoundingClientRect(),pile=document.querySelector('#ring>.br-deck-count').getBoundingClientRect(),fighters=[...document.querySelectorAll('#ring>.fighter')].map(x=>x.getBoundingClientRect());return {under:r.top>=pile.bottom-1,inside:r.right<=innerWidth&&r.left>=0&&r.height>=44,clear:fighters.every(f=>r.right<=f.left||r.left>=f.right||r.bottom<=f.top||r.top>=f.bottom)};});assert.deepEqual(placement,{under:true,inside:true,clear:true});
+ for(const [width,height] of [[320,640],[430,844],[384,740]]){
+  await p.setViewportSize({width,height});await toggle.waitFor({state:'visible'});
+  const placement=await toggle.evaluate(e=>{const r=e.getBoundingClientRect(),pile=document.querySelector('#ring>.br-deck-count').getBoundingClientRect(),fighters=[...document.querySelectorAll('#ring>.fighter')].map(x=>x.getBoundingClientRect());return {under:r.top>=pile.bottom-1,inside:r.right<=innerWidth&&r.left>=0&&r.height>=44,clear:fighters.every(f=>r.right<=f.left||r.left>=f.right||r.bottom<=f.top||r.top>=f.bottom)};});assert.deepEqual(placement,{under:true,inside:true,clear:true},'online wait '+width);
+  await p.screenshot({path:out+'/01c-online-wait-off-'+width+'.png'});
+ }
  await toggle.tap();await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='true');await p.screenshot({path:out+'/01b-online-wait-on.png'});
  await toggle.tap();await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='false');assert.equal((await req(a,'pvp',{mode:'read'})).kind,'idle');
  await toggle.tap();await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
@@ -102,7 +106,7 @@ try{
  assert.equal((await req(b,'pvp',{mode:'join',draft})).kind,'waiting');
  assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
  const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.equal(joined.match.survivalRules,true);assert.ok(joined.broadcastId);
- await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));await p.screenshot({path:out+'/02-public-pvp.png'});
+ await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));assert.equal(await p.locator('#join').isVisible(),false);await p.screenshot({path:out+'/02-public-pvp.png'});
  const current=(await good(post('/arena-api',{action:'current'},d))).body;assert.equal(current.kind,'BATTLEROYAL');assert.equal(current.id,joined.broadcastId);
  const prediction=await req(d,'prediction',{mode:'read',id:joined.broadcastId});assert.equal(prediction.open,true);assert.equal(prediction.predictionBoard.length,3);
  const W=await pageFor(d),w=W.page;await w.goto(W.origin+'/battleroyal/online.html?broadcast='+encodeURIComponent(joined.broadcastId));
