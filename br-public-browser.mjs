@@ -313,9 +313,14 @@ try{
    for(const id of ids){const q=p.players[id];q.deck.subs=[{key:'sub1',pilot:'kul-master'},{key:'sub2',pilot:'fan'}];q.deck.activeSubKeys=['sub1','sub2'];}
    p.players.target.stance='defense';
    const view=createDeckBattleView({playerId:'me',clock:()=>1000,artNode}),run={size:3,wins:0,threePlayerOnly:true};view.render(p,run);
-   const images=[...document.querySelectorAll('#ring .br-deck-stack-card img')];await Promise.all(images.map(x=>x.decode()));
-   for(let i=0;i<120&&!images.every(x=>x.dataset.brAbilityPilot&&x.complete&&x.naturalWidth);i++)await new Promise(requestAnimationFrame);
-   if(!images.every(x=>x.dataset.brAbilityPilot&&x.complete&&x.naturalWidth))throw Error('missing composited pilot marks');
+   const images=[...document.querySelectorAll('#ring .br-deck-stack-card img')];if(images.length!==9)throw Error('expected nine pilot faces: '+images.length);
+   // The production mark observer replaces the original src after load. Wait
+   // for the final composite before decoding; decoding the original can reject
+   // when the observer switches src during the pending decode.
+   const ready=x=>x.dataset.brAbilityPilot&&x.src.startsWith('data:image/')&&x.currentSrc===x.src&&x.complete&&x.naturalWidth>0;
+   for(let i=0;i<240&&!images.every(ready);i++)await new Promise(requestAnimationFrame);
+   if(!images.every(ready))throw Error('missing composited pilot marks '+JSON.stringify(images.map(x=>({src:x.dataset.brAbilityOriginal??x.src.slice(0,180),pilot:x.dataset.brAbilityPilot,complete:x.complete,width:x.naturalWidth}))));
+   await Promise.all(images.map(x=>x.decode()));
    // Actual painted object-fit rectangle, transformed about its center.
    function geometry(img){
     const tile=img.parentElement,r=tile.getBoundingClientRect(),s=getComputedStyle(tile),w=img.clientWidth,h=img.clientHeight,scale=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*scale,ih=img.naturalHeight*scale,mat=new DOMMatrix(s.transform==='none'?undefined:s.transform);
