@@ -175,12 +175,41 @@ export function bossBurnReroll(b,id,cards){
  }
  return hasLethalChance&&!(best==='keep'&&mustRerollSpLoss(b,id))?best:bossReroll(b,id);
 }
+// Actual-reroll survival rules: evaluate the real settlement, not merely dice
+// victory. Ignore the cost of SP in the outcome score itself so spending it
+// cannot masquerade as a benefit. No random numbers or future rolls are read.
+export function survivalRerollDecision(b,id,cards){
+ const pending=b.pending,other=pending.a===id?pending.b:pending.a;
+ const stateValue=next=>{
+  const own=next.players[id],enemy=next.players[other];
+  const visibleCount=p=>p.deck.subs.length+Number(!!p.deck.main)*3;
+  const charge=p=>Object.values(p.pilotCounters??{}).reduce((sum,n)=>sum+n,0);
+  return (own.hp>0?10000:0)+(enemy.hp===0?3000:0)+
+   own.hp-enemy.hp+75*(visibleCount(own)-visibleCount(enemy))+
+   25*(charge(own)-charge(enemy));
+ };
+ const keep=resolveSpeedReroll(b,id,'keep',null,cards),baseline=stateValue(keep);
+ const fatal=keep.players[id].hp===0;
+ let best='keep',bestValue=-Infinity;
+ for(const side of [id,other]){
+  let expected=0,better=false;
+  for(const row of bossFaceSets[pending.faces[side].length-1]){
+   const next=resolveSpeedReroll(b,id,side,row.faces,cards),value=stateValue(next);
+   expected+=row.weight*value;if(value>baseline)better=true;
+  }
+  // Last stand: if keeping means elimination, attempt even a hopeless roll.
+  // Otherwise require a genuine improvement and a positive expected return
+  // large enough to justify one of the three limited rerolls.
+  if((fatal||better&&expected>baseline+25)&&expected>bestValue+1e-9){best=side;bestValue=expected;}
+ }
+ return {value:best,urgent:fatal||best!=='keep'&&mustRerollSpLoss(b,id)};
+}
 // Ordinary CPUs spend exactly five of every ten beneficial opportunities.
 // The shuffled quota lives in the player's match state, not in render state.
 // A non-beneficial opportunity does not consume the quota.
-export function ordinaryReroll(b,id,rng=Math.random){
- const best=bossReroll(b,id),saved=b.players[id].rerollBag??[];
- if(mustRerollSpLoss(b,id))return {value:best,bag:[...saved]};
+export function ordinaryReroll(b,id,rng=Math.random,plan=null){
+ const best=plan?plan.value:bossReroll(b,id),saved=b.players[id].rerollBag??[];
+ if(plan?plan.urgent:mustRerollSpLoss(b,id))return {value:best,bag:[...saved]};
  if(best==='keep')return {value:'keep',bag:[...saved]};
  const bag=saved.length?[...saved]:[true,true,true,true,true,false,false,false,false,false];
  if(!saved.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
@@ -380,7 +409,12 @@ function openWindow(g,kind,now,rng){
   for(const field of Object.keys(fields)){
    if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'&&boss?bossFinishingRoll(b,id,enemy,rng):null;const r=finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
    else if(field==='reroll'){
-    if(boss)fixed[id][field]=bossBurnReroll(b,id,g.cards);
+    if(b.spRerollRules){
+     const plan=survivalRerollDecision(b,id,g.cards);
+     if(boss||plan.urgent||plan.value==='keep')fixed[id][field]=plan.value;
+     else {const r=ordinaryReroll(b,id,rng,plan);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
+    }
+    else if(boss)fixed[id][field]=bossBurnReroll(b,id,g.cards);
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
