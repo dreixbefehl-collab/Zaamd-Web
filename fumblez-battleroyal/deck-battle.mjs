@@ -72,7 +72,7 @@ function inmaSlots(s,id){return activeSlots(s,id).filter(slot=>slot.pilot==='inm
 // One active INMA counter. Preserve its charge only while its previous card remains active.
 function normalizeInma(s,id,previous=null){const p=s.players[id],slots=activeSlots(s,id).filter(c=>c.pilot==='inma'),top=slots[0],prior=previous??top;const value=prior&&slots.some(c=>c.cardKey===prior.cardKey)?Math.min(6,Math.max(0,p.pilotCounters[prior.cardKey]??0)):0;for(const c of [...(p.deck.main?[p.deck.main]:[]),...p.deck.subs])if(c.pilot==='inma')p.pilotCounters[c.key]=0;if(top)p.pilotCounters[top.cardKey]=value;}
 // Combine identical card abilities at the first active slot; different color variants retain their own effects.
-function groupedOrder(order){const groups=new Map();for(const slot of order){const key=JSON.stringify([slot.user,slot.pilot]);if(groups.has(key))groups.get(key).multiplicity++;else groups.set(key,{...slot,multiplicity:1});}return [...groups.values()];}
+function groupedOrder(order,{individualBurn=false}={}){const groups=new Map();for(const slot of order){const separate=individualBurn&&['ray','shield','sword','cannon','kul-master'].includes(slot.pilot);const key=JSON.stringify(separate?[slot.user,slot.pilot,slot.cardKey]:[slot.user,slot.pilot]);if(groups.has(key))groups.get(key).multiplicity++;else groups.set(key,{...slot,multiplicity:1});}return [...groups.values()];}
 function inmaCount(s,slot){return Math.min(6,s.players[slot.owner].pilotCounters[slot.cardKey]??0);}
 function spendInma(s,id){for(const slot of inmaSlots(s,id)){const p=s.players[slot.owner],before=inmaCount(s,slot);p.pilotCounters[slot.cardKey]=0;if(before)s.events.push({kind:'pilot-counter-reset',id:slot.owner,cardKey:slot.cardKey,pilot:slot.pilot,reason:'attack',countBefore:before,countAfter:0});}}
 function attackValue(s,id,ids,faces,stanceRules=false,carriedCritical=0){
@@ -162,7 +162,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  s.events=[{kind:'normal-roll',turn:a,target:b,rawTurn:[...rawTurn],rawTarget:[...rawTarget],turnFaces:af,targetFaces:bf,winner:win==='a'?a:win==='b'?b:null}];
  for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
  
- applyNormalEffects(s,a,b,converted.faces,order,ids);
+ applyNormalEffects(s,a,b,converted.faces,groupedOrder(pilotOrder(s,a,b),{individualBurn:true}),ids);
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  const faster=stats(s,a).sp>stats(s,b).sp?a:stats(s,b).sp>stats(s,a).sp?b:null;
  if(stanceRules&&speedReroll&&faster&&!s.speedRerollUsed&&(!s.spTurnRules||s.players[faster].stance==='sp'&&(!s.spRerollRules||(s.players[faster].spTurns??0)<3))){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:faster,faces:{[a]:af,[b]:bf}};s.events[0].winner=null;return s;}
@@ -216,7 +216,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
   s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:raw[a],rawTarget:raw[b],turnFaces:faces[a],targetFaces:faces[b],winner:null},{kind:'speed-reroll',actor,selection});
   if(s.spRerollRules){const p=s.players[actor];if((p.spTurns??0)>=3)throw Error('sp_rerolls_exhausted');p.spTurns=(p.spTurns??0)+1;s.events.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});}
   for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
-  applyNormalEffects(s,a,b,faces,order,[selection]);
+  applyNormalEffects(s,a,b,faces,groupedOrder(pilotOrder(s,a,b),{individualBurn:true}),[selection]);
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
  return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards,carriedCritical);
