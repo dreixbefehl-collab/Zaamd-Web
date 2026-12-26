@@ -84,24 +84,24 @@ test('CPU chooses its own reroll when it has the higher reversal probability',()
  assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'a',urgent:true});
 });
 
-test('Fan and Arkin duplicates occupy both slots on ordinary draw and stay until a real standby replacement is possible',()=>{
+test('Fan and Arkin duplicates occupy both slots on first draw and stay until a real standby replacement is possible',()=>{
  for(const pilots of [['fan','fan'],['arkin','arkin'],['arkin','arkin-master'],['arkin-master','arkin-master']]){
   for(const cpu of [true,false])for(const seat of ['a','b']){
-   let b=make();const p=b.players[seat];p.cpu=cpu;
-   p.deck.subs=[{key:'s1',pilot:pilots[0],deckIndex:0}];p.deck.drawPile=[{key:'s2',pilot:pilots[1],deckIndex:1}];delete p.deck.activeSubKeys;
-   b=drawTurn(b,cards);b=chooseOpponent(b,cards,'b');
+   const start=[...pilots,'shield'];
+   const deck=[...start,...cards.pilots.filter(p=>p.chipPrice===0&&!start.includes(p.id)).map(p=>p.id)].slice(0,12);
+   let b=newBattle(entries.map(e=>e.id===seat?{...e,cpu,deck,unlocked:['arkin-master']}:e),cards,()=>.999999,{fastRules:true,survivalRules:true});
+   b.ring=['a','b','c'];b.turn='a';b=drawTurn(b,cards);b=chooseOpponent(b,cards,'b');
    const drawn=b.players[seat].deck,event=b.events.find(e=>e.kind==='pilot-draw'&&e.id===seat);
-   assert.equal(drawn.subs.length,2);assert.equal(event.cards[0].slot,'sub');assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
-   b=chooseAttackTarget(b);
-   const enemy=seat==='a'?'b':'a';
+   assert.deepEqual(event.cards.map(x=>x.slot),['sub','sub','reserve']);assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
+   b=chooseAttackTarget(b);const enemy=seat==='a'?'b':'a';
+   // A separate two-card-only standby fixture: without an alternative both slots stay occupied.
+   const reserve=drawn.subs[2];b.players[seat].deck.subs=b.players[seat].deck.subs.slice(0,2);
    assert.equal(chooseCpuStandby(b,seat,enemy,{boss:true}),null);
-   b=chooseSubPilots(b,seat,null);
-   assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
-   b.players[seat].deck.subs.push({key:'s3',pilot:'shield',deckIndex:2});
-   assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
+   b=chooseSubPilots(b,seat,null);assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
+   b.players[seat].deck.subs.push(reserve);assert.deepEqual(pilotIds(b,seat),['bull',...pilots]);
    if(cpu){
     const selected=chooseCpuStandby(b,seat,enemy,{boss:true});
-    assert.equal(selected.length,2);assert.ok(selected.includes('s3'));
+    assert.equal(selected.length,2);assert.ok(selected.includes(reserve.key));
     b=chooseSubPilots(b,seat,selected);
     assert.equal(pilotIds(b,seat).length,3);assert.ok(pilotIds(b,seat).includes('shield'));
    }else{
@@ -154,7 +154,7 @@ test('real legal twelve-card decks: first draw and actual standby keep one Fan o
   let b=g.battle;b.ring=['a','b','c'];b.turn='a';
   b=drawTurn(b,cards);
   const draw=b.events.find(e=>e.kind==='pilot-draw');assert.deepEqual(draw.cards.map(e=>e.card.pilot),start);
-  assert.equal(draw.cards[1].slot,'reserve');
+  assert.deepEqual(draw.cards.map(e=>e.slot),['sub','sub','reserve']);assert.deepEqual(pilotIds(b,'a').slice(1),pair);
   b=chooseOpponent(b,cards,'b');b=chooseAttackTarget(b);b=declareStance(b,'a','attack');b=declareStance(b,'b','attack');
   g.battle=b;g.target='b';g.window={kind:'stance-showcase',showcase:{side:'target'},deadline:1};
   assert.equal(advanceMatch(g,1,()=>0),true);assert.equal(g.window.kind,'standby-turn');
