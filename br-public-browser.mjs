@@ -258,6 +258,38 @@ try{
    await f.evaluate(()=>window.oathReview.view.reset());
   }
  }
+ // Self damage: real engine events, separate notice and damage, all portrait seats.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  for(const owner of ['me','target','third']){
+   const state=await f.evaluate(async owner=>{
+    const {createMatch,publicMatch,effectPlan,normalPresentationMs,PILOT_EFFECT_MS,RAW_DICE_MS}=await import('/battleroyal/deck-play.mjs');
+    const {beginDuel}=await import('/battleroyal/deck-battle.mjs');
+    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+'.png':'machines/soldier.png']});
+    const ids=['me','target','third'],other=ids.find(id=>id!==owner);
+    const g=createMatch(ids.map(id=>({id,machine:'士',pilot:'bull',cpu:id!=='me'})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+    g.battle.ring=ids;g.battle.turn=owner;for(const id of ids)g.battle.players[id].deck.subs=[];
+    const before=publicMatch(g,'me');g.battle=beginDuel(g.battle,other,[6,6,6],[2],true,cards);
+    const events=g.battle.events,normalMs=normalPresentationMs(events,PILOT_EFFECT_MS,true),impactMs=1500,frames=effectPlan(events,true).normal;
+    const i=frames.findIndex(x=>x.selfNotices?.some(e=>e.id===owner));if(i<0)throw Error('missing self damage frame');
+    const amount=frames[i+1].changes[0].amount,p=publicMatch(g,'me');p.window={id:203,kind:'result',target:other,options:{},submitted:{},before,deadline:normalMs+impactMs,normalMs,impactMs,postMs:0,pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2,selfDamageSequence:true};
+    let now=RAW_DICE_MS+i*PILOT_EFFECT_MS+500;
+    const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode,playerName:id=>id}),run={size:3,wins:0,threePlayerOnly:true};
+    const read=()=>{const label=document.querySelector('.br-deck-effect-result'),r=label?.getBoundingClientRect();return {count:document.querySelectorAll('.br-deck-effect-result').length,text:label?.textContent,tone:label?.dataset.tone,inside:!!r&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,hp:document.querySelector('.fighter[data-player="'+owner+'"] .br-hp-value')?.textContent};};
+    view.render(p,run);await Promise.all([...document.querySelectorAll('#ring img')].map(img=>img.decode()));
+    const notice=read();window.selfReview={view,damage:()=>{now=RAW_DICE_MS+(i+1)*PILOT_EFFECT_MS+500;view.render(p,run);return read();}};
+    return {notice,amount};
+   },owner);
+   assert.equal(state.amount,100);assert.deepEqual(state.notice,{count:1,text:'自滅！！',tone:'damage',inside:true,hp:'HP 450'});
+   await f.screenshot({path:out+'/self-notice-'+width+'-'+owner+'.png'});
+   const damage=await f.evaluate(()=>window.selfReview.damage());
+   assert.deepEqual(damage,{count:1,text:'100ダメージ',tone:'damage',inside:true,hp:'HP 350'});
+   await f.screenshot({path:out+'/self-damage-'+width+'-'+owner+'.png'});
+   await f.evaluate(()=>window.selfReview.view.reset());
+  }
+ }
  // Actual card art: smaller fan, unchanged centers and angles, unchanged machine.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
