@@ -1,3 +1,5 @@
+- 2026-12-26 【CPU判断・自滅表示 一般公開完了】main 929207af56250d41c545362b964807c5144fe55b。候補CI51880222695 stages331/331・public-worker・isolated-worker成功、無関係voluntary-homeスキップ。正式FRIEND51880493236 deploy/account-smoke成功、Pages51880493010 deploy成功。ファン/アーキン（橙含む）の同名デッキ除外、現行CPUの無意味な振り直し温存、敗北確定時の悪あがき許容、戦闘normal-self「自滅！！」とRULE/能力の自傷表現廃止を一般公開。自滅の個別実画面目視は未実施（文言検査成功）。本人の指示通り他の改修なし。SP性能は変更せず実戦評価。
+
 - 2026-12-26 【CPU判断・自滅表示 正式配信開始】本人が一般公開を明示。候補929207af56250d41c545362b964807c5144fe55b CI51880222695 stages331/331・public-worker・isolated-worker全成功、無関係voluntary-homeスキップ。main322d51d4からahead11/behind0、対象10ファイル、非force反映成功。正式配信run [{"id":51880222695,"name":"Original BattleRoyal isolated candidate","status":"completed"}]。一般公開前、FRIEND deploy/account-smoke/Pages deploy全成功の確認が次。自滅表示の個別目視未実施、追加変更なし。
 
 - 2026-12-26 【本人指示・BRの自傷表現廃止】戦闘中のnormal-self実ダメージを「自滅！！」表示、オースの防止はファンブルダメージ無効と区別。RULE図2箇所（ファンブルダメージなし／最後の6による自分へのダメージ）、cards.json/cards-data、旧BR表示の同語も修正。deck-guideには当該語なし。非公開旧4機編成と内部DESIGNは対象外。ダメージ処理・セリフ変更なし。CPU修正同branch fix/br-cpu-judgment 最新929207af56250d41c545362b964807c5144fe55b、CI []。前CPU候補CI51879914746 stages/public-worker成功、isolated実行中時点確認。最新の全検査と実表示確認が必要、一般公開前。main322d51d4不変。
