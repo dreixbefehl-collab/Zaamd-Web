@@ -304,13 +304,15 @@ try{
  const opened=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.action==='journey'&&r.request().postDataJSON()?.input.event==='characterOpen');
  await gp.goto(guestR.origin+'/rear-home');
  assert.equal(await gp.evaluate(()=>document.baseURI),'https://dreixbefehl-collab.github.io/Zaamd-Web/');
- // The real first-time guide opens automatically; do not inject a synthetic dialog.
+ // Fresh visitors can use the real PLAY link without dismissing any introduction.
+ await gp.locator('#battleRoyalEntrance').waitFor();assert.equal(await gp.locator('#characterGuide[open],#christmasNotice[open]').count(),0);
+ await gp.locator('#battleRoyalEntrance').tap({trial:true});await gp.locator('#characterGuideOpen').tap();
  await gp.locator('#characterGuide[open]').waitFor();assert.equal((await opened).status(),200);
  const skipped=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.input.event==='characterSkip');
  await gp.locator('#characterGuideClose').tap();assert.equal((await skipped).status(),200);
  // Repeated click event in this same page must not increment the counter.
  await gp.locator('#characterGuideClose').dispatchEvent('click');
- if(await gp.locator('#christmasNotice[open]').count())await gp.locator('#christmasNoticeLater').tap();
+ assert.equal(await gp.locator('#christmasNotice[open]').count(),0);await gp.screenshot({path:out+'/15-free-home.png'});
  // The old document may detach before Chromium delivers its keepalive response.
  // Require the actual request and persisted increment, not a response event on a detached page.
  const tapped=gp.waitForRequest(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.postDataJSON()?.action==='journey'&&r.postDataJSON()?.input.event==='homePlay');
