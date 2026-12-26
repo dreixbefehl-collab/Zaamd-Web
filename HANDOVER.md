@@ -1,3 +1,5 @@
+- 2026-12-26 【導線改善・正式配信確認中】main 4e1acd7e5a9551bb3cd7c75688d26dcf6b7fd769、正式配信 [{"id":51906071165,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":51906071164,"name":"Deploy website","status":"in_progress","conclusion":null}]。一般公開前、FRIEND deploy/account-smoke・website deploy全成功確認が次。本人スマホ実機未確認。
+
 - 2026-12-26 【導線改善・正式配信開始】本人一般公開承認済み、最終候補4e1acd7e5a9551bb3cd7c75688d26dcf6b7fd769 CI51905733167 stages/public-worker/isolated-worker全成功。artifact17896080364実取得、320/384/430幅OFF・384幅ONおよびメニュー画像を目視確認、山札下1ボタン「ONLINE／対戦受付」＋ON/OFF、カード非遮蔽。main ae2e71acからexpected_sha付き非force更新成功。一般公開前、正式FRIEND deploy/account-smoke・website deploy全成功を確認する。本人スマホ実機未確認。
 
 - 2026-12-26 【本人文言訂正・ONLINE／対戦受付】山札の下のボタンは1行目「ONLINE」、2行目「対戦受付」、下にON/OFF。本人最終指定に合わせ修正。最新候補 fix/br-simple-start 4e1acd7e5a9551bb3cd7c75688d26dcf6b7fd769、一般公開承認済み、main ae2e71ac未変更、一般公開前。最新CI [{"id":51905733167,"status":"queued","conclusion":null}]。全検査と実素材の320/384/430幅確認後に正式配信。既存処理は変更なし。
