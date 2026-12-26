@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {activeRing,newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat} from './deck-battle.mjs';
+import {activeRing,newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat,redundantCpuSubPair} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
@@ -45,8 +45,10 @@ function cpuTarget(b,id){
 export function randomCpuStandby(b,id,rng){
  const subs=b.players[id]?.deck.subs??[];
  if(subs.length<=2)return null;
- const pool=subs.map(c=>c.key),first=pool.splice(Math.floor(rng()*pool.length),1)[0];
- return [first,pool[Math.floor(rng()*pool.length)]];
+ const pool=[...subs],first=pool.splice(Math.floor(rng()*pool.length),1)[0];
+ const eligible=b.spRerollRules?pool.filter(c=>!redundantCpuSubPair(first,c)):pool;
+ if(!eligible.length)return null;
+ return [first.key,eligible[Math.floor(rng()*eligible.length)].key];
 }
 export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.random}={}){
  if((b.players[id]?.deck.subs??[]).length<=2)return null;
@@ -73,7 +75,7 @@ export function cpuStandby(b,id,enemy,{boss=false}={}){
  default:return 40;
  }};
  let best=null,bestScore=-Infinity;const current=activeSubCards(p.deck).map(c=>c.key);
- for(const a of subs)for(const c of subs){if(a.key===c.key)continue;
+ for(const a of subs)for(const c of subs){if(a.key===c.key||b.spRerollRules&&redundantCpuSubPair(a,c))continue;
  let v=score(a)+score(c);
  if(a.pilot==='oath'&&c.pilot==='kul-master')v+=12;
  if(a.pilot==='shield'&&c.pilot==='kul-master'&&finish)v+=12;
@@ -93,7 +95,7 @@ export function cpuStandby(b,id,enemy,{boss=false}={}){
  if(a.key===current[0]&&c.key===current[1])v+=0.5;
  if(v>bestScore){bestScore=v;best=[a.key,c.key];}
  }
- return best.every((k,i)=>k===current[i])?null:best;
+ return !best||best.every((k,i)=>k===current[i])?null:best;
 }
 
 // Prefer scoring a machine KO; otherwise disrupt a visible high-value name.
