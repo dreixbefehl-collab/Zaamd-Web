@@ -105,9 +105,7 @@ function guideScript(mode){
  $('characterGuidePrev').onclick=()=>{if(i>0){i--;render()}};$('characterGuideNext').onclick=()=>{if(i+1>=items.length)close();else{i++;render()}};
  if(openButton)openButton.onclick=()=>start('home');
  if(mode==='home'){
-  const nav=document.querySelector('nav[aria-label="公開予定のコンテンツ"]');let checked=false;
-  function maybe(){if(checked||!nav?.getClientRects().length)return;checked=true;if(!read('home'))start('home')}
-  if(nav)new MutationObserver(maybe).observe(nav,{attributes:true,attributeFilter:['hidden','style','class']});maybe();
+  // Site tour opens only when the visitor requests it using its existing button.
   window.addEventListener('zaamd-character-training-clear',async()=>{if(read('training')||busy)return;busy=true;try{const r=await fetch('/account-api/profile',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:'{}',signal:AbortSignal.timeout(3500)});if(r.ok){write('training');return}}catch{}finally{busy=false}if($('trPage')?.hidden===false&&!$('trLesson')?.hidden)start('training')});
  }else if(mode==='mission03')window.addEventListener('zaamd-character-mission03-clear',()=>{if(!read('mission03'))start('mission03')});
  })();</script>`;
