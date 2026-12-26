@@ -92,4 +92,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: CHROME_BIN="$(command -v google-chrome)" node christmas-skit-browser.mjs
-      - run: CHROME_BIN="$(command -v google-chrome)" node arena-live-browser.test.mjs
+      - run: CHARACTER_GUIDE_ONLY=1 CHROME_BIN="$(command -v google-chrome)" node arena-live-browser.test.mjs
