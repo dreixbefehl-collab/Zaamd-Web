@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle,activeRing,beginDuel,pilotIds,publicDeckCombat,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,resolveSpeedReroll,stats,canUseSp} from './deck-battle.mjs';
-import {createMatch,advanceMatch,publicMatch} from './deck-play.mjs';
+import {createMatch,advanceMatch,publicMatch,survivalRerollDecision} from './deck-play.mjs';
 const rng=()=>.42,entries=[{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'bull'}];
 const make=()=>{const b=newBattle(entries,cards,rng,{fastRules:true,survivalRules:true});b.ring=['a','b','c'];b.turn='a';return b;};
 const roll=(b,target,a=[1],c=[2])=>beginDuel(b,target,a,c,true,cards);
@@ -21,3 +21,24 @@ test('SP selection and keep consume nothing; both sides rerolled count individua
 test('knockout awards HP100 capped at 650 and one main-pilot step, including spent recovery, without reviving removed pilots',()=>{for(const count of [0,1,2,3]){let b=make();b.players.a.hp=600;b.players.a.spTurns=count;b.players.a.spUsed=count===3;b.players.b.hp=1;const printed=b.players.a.sp;b=roll(b,'b');assert.equal(b.players.a.hp,650);assert.equal(b.players.a.spTurns,Math.max(0,count-1));assert.equal(b.players.a.spUsed,false);assert.equal(stats(b,'a').sp,printed);assert.ok(pilotIds(b,'a').includes('bull'));assert.equal(b.events.find(e=>e.reason==='ko-reward').amount,50);assert.equal(b.events.filter(e=>e.kind==='sp-reroll-recovery').length,count?1:0);assert.equal(b.winner,null);}let b=make();b.players.a.hp=350;b.players.a.spTurns=3;b.players.a.spUsed=true;b.players.a.deck.main=null;b.players.b.hp=1;b=roll(b,'b');assert.equal(b.players.a.hp,450);assert.equal(b.players.a.deck.main,null);assert.equal(b.players.a.spUsed,true);assert.equal(b.players.a.spTurns,3);assert.equal(b.events.some(e=>e.kind==='sp-reroll-recovery'),false);});
 test('third reroll that kills an opponent spends then restores one stage in same duel',()=>{let b=prepared(make());b.players.a.spTurns=2;b.players.b.hp=1;b=spRoll(b,[2],[3]);b=resolveSpeedReroll(b,'a','b',[4],cards);assert.equal(b.players.a.spTurns,2);assert.equal(b.players.a.spUsed,false);assert.equal(stats(b,'a').sp,b.players.a.sp);assert.equal(b.players.a.hp,500);assert.ok(b.events.some(e=>e.kind==='sp-spent'));assert.ok(b.events.some(e=>e.kind==='sp-reroll-recovery'&&e.before===3&&e.count===2));assert.equal(b.players.b.hp,0);});
 test('old saved survival version retains turn consumption and no kill recovery',()=>{let b=make();delete b.spRerollRules;b=prepared(b);b=spRoll(b,[2],[3]);b=resolveSpeedReroll(b,'a','keep',null,cards);assert.equal(b.players.a.spTurns,1);b=make();delete b.spRerollRules;b.players.a.hp=350;b.players.b.hp=1;b=roll(b,'b');assert.equal(b.players.a.hp,350);assert.equal(b.events.some(e=>e.reason==='ko-reward'),false);});
+
+function cpuPending({hp=400,enemyHp=650,ownPilot='gil',enemyPilot='oath',enemyAttack=100}={}){
+ const g=createMatch(entries.map(e=>({...e,cpu:e.id==='a'})),cards,0,rng,{opening:true,fastRules:true,survivalRules:true,speedReroll:true}),b=g.battle;
+ b.turn='b';b.deckTarget='a';b.turnDrawn=true;b.attackTarget={kind:'machine'};
+ for(const [id,pilot,health] of [['a',ownPilot,hp],['b',enemyPilot,enemyHp]]){
+  const p=b.players[id];p.hp=health;p.deck.main={key:'main',pilot};p.deck.subs=[];p.pilotCounters={};p.machine='士';p.attack=[enemyAttack,enemyAttack,enemyAttack];p.df=0;p.sp=id==='a'?8:3;p.stance=id==='a'?'sp':'attack';p.stanceDeclared=true;p.spTurns=0;p.spUsed=false;p.rerollBag=[false,true];
+ }
+ b.phase='speed-reroll';b.pending={a:'b',b:'a',eligible:'a',faces:{a:[1,6],b:[1,4,5]}};
+ g.target='a';g.window={kind:'result',deadline:1};return g;
+}
+test('actual survival CPU keeps a nonlethal certain dice loss without useful reroll, saving quota and SP',()=>{
+ for(const boss of [false,true]){const g=cpuPending(),b=g.battle;if(boss)g.bossIds=['a'];const before=JSON.stringify(b);assert.deepEqual(survivalRerollDecision(b,'a',cards),{value:'keep',urgent:false});assert.equal(JSON.stringify(b),before);
+ assert.equal(advanceMatch(g,1,()=>{throw Error('no RNG for useless reroll')}),true);assert.equal(g.window.fixed.a.reroll,'keep');assert.deepEqual(b.players.a.rerollBag,[false,true]);assert.equal(resolveSpeedReroll(b,'a','keep',null,cards).players.a.spTurns,0);}
+});
+test('CPU can reroll opponent for a real fumble knockout, or its own dice to survive using healing',()=>{
+ let g=cpuPending({enemyHp:50,enemyPilot:'gil'});assert.equal(survivalRerollDecision(g.battle,'a',cards).value,'b');assert.equal(survivalRerollDecision(g.battle,'a',cards).urgent,true);
+ g=cpuPending({hp:150,ownPilot:'jake',enemyAttack:100});assert.equal(resolveSpeedReroll(g.battle,'a','keep',null,cards).players.a.hp,0);assert.equal(survivalRerollDecision(g.battle,'a',cards).value,'a');
+});
+test('CPU facing certain elimination still makes a last-stand reroll without consuming ordinary quota',()=>{
+ const g=cpuPending({hp:50}),b=g.battle;assert.equal(resolveSpeedReroll(b,'a','keep',null,cards).players.a.hp,0);const plan=survivalRerollDecision(b,'a',cards);assert.ok(['a','b'].includes(plan.value));assert.equal(plan.urgent,true);assert.equal(advanceMatch(g,1,()=>{throw Error('no RNG for decision')}),true);assert.equal(g.window.fixed.a.reroll,plan.value);assert.deepEqual(b.players.a.rerollBag,[false,true]);
+});
