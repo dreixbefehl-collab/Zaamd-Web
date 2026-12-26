@@ -79,8 +79,8 @@ try{
  }
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
  const A=await pageFor(a),p=A.page;
- await p.goto(A.origin+'/battleroyal/online.html');await p.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled&&!document.querySelector('#join').disabled);
- assert.equal(await p.locator('#inmaTest').count(),0);assert.equal(await p.locator('#join').isVisible(),true);assert.equal(await p.locator('#start').isVisible(),true);await p.screenshot({path:out+'/01-public-menu.png',fullPage:true});
+ await p.goto(A.origin+'/battleroyal/online.html');await p.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
+ assert.equal(await p.locator('#inmaTest').count(),0);assert.equal(await p.locator('#join').isVisible(),false);assert.equal(await p.locator('#start').isVisible(),true);assert.equal(await p.locator('#start').innerText(),'自動バトルスタート！');assert.equal(await p.locator('#alloc').isVisible(),false);await p.locator('#autoSettings summary').tap();assert.equal(await p.locator('#alloc').isVisible(),true);await p.locator('#autoSettings summary').tap();await p.screenshot({path:out+'/01-public-menu.png',fullPage:true});
  assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorY),'none');
  const touch=await A.context.newCDPSession(p);
  async function dragBR(from,to){await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:185,y:from}]});for(let i=1;i<=12;i++){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:185,y:Math.round(from+(to-from)*i/12)}]});await p.waitForTimeout(20);}await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
@@ -92,7 +92,12 @@ try{
  await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});assert.equal(await p.locator('#ring .fighter').count(),3);
  await p.locator('#pause').tap();await p.locator('#setup').waitFor({state:'visible'});
  const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.match.survivalRules,true);assert.equal(saved.stage,1);
- await p.locator('#join').tap();await p.locator('#game').waitFor({state:'visible'});await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
+ await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});
+ const toggle=p.locator('#join');await toggle.waitFor({state:'visible'});assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+ const placement=await toggle.evaluate(e=>{const r=e.getBoundingClientRect(),pile=document.querySelector('#ring>.br-deck-count').getBoundingClientRect(),fighters=[...document.querySelectorAll('#ring>.fighter')].map(x=>x.getBoundingClientRect());return {under:r.top>=pile.bottom-1,inside:r.right<=innerWidth&&r.left>=0&&r.height>=44,clear:fighters.every(f=>r.right<=f.left||r.left>=f.right||r.bottom<=f.top||r.top>=f.bottom)};});assert.deepEqual(placement,{under:true,inside:true,clear:true});
+ await toggle.tap();await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='true');await p.screenshot({path:out+'/01b-online-wait-on.png'});
+ await toggle.tap();await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='false');assert.equal((await req(a,'pvp',{mode:'read'})).kind,'idle');
+ await toggle.tap();await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
  const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:(await req(b,'shop',{mode:'deck-read'})).deck};
  assert.equal((await req(b,'pvp',{mode:'join',draft})).kind,'waiting');
  assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
