@@ -157,8 +157,8 @@ test('Two active Sword cards deal 100 per roll including opponent reroll',()=>{
  assert.equal(first.players.a.hp,s.players.a.hp-100);
  for(const [target,faces] of [['a',[2,3]],['b',[3,4]]]){
   const result=resolveSpeedReroll(first,'a',target,faces,cards);
-  assert.deepEqual(result.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot').map(e=>e.amount),[100]);
-  assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
+  assert.deepEqual(result.events.filter(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot').map(e=>e.amount),[50,50]);
+  assert.equal(result.events.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,2);
  }
 });
 
