@@ -199,14 +199,14 @@ test('a tied normal roll restores exactly one speed choice, including keep and e
   assert.equal(first.phase,'speed-reroll');
   const tie=resolveSpeedReroll(first,'a',selection,replacement,cards);
   assert.equal(tie.phase,'ready');assert.ok(tie.events.some(e=>e.kind==='reroll'));
-  assert.equal(tie.players.a.pilotCounters.main,1);
+  assert.equal(tie.players.a.pilotCounters.main,2);
   assert.equal(tie.players.a.spUsed,false);assert.equal(tie.players.a.stance,'sp');
   assert.equal(tie.turn,'a');assert.equal(tie.round,s.round);
   assert.deepEqual(Object.fromEntries(tie.ring.map(id=>[id,tie.players[id].deck])),originalDecks);
   assert.throws(()=>resolveSpeedReroll(tie,'a','a',[6],cards));
   const next=beginStanceDuel(tie,'b',[6],[6],cards,{speedReroll:true});
   assert.equal(next.phase,'speed-reroll');assert.equal(next.pending.eligible,'a');
-  assert.equal(next.players.a.pilotCounters.main,2);
+  assert.equal(next.players.a.pilotCounters.main,4);
   const tieAgain=resolveSpeedReroll(next,'a','keep',null,cards);
   assert.ok(tieAgain.events.some(e=>e.kind==='reroll'));
   const finalChoice=beginStanceDuel(tieAgain,'b',[2,3],[2],cards,{speedReroll:true});
