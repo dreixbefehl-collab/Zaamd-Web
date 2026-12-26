@@ -113,3 +113,30 @@ test('standby chooses random pairs 70 percent, guide always random, featured bos
  const counts={random:0,tactical:0};for(let i=0;i<10;i++){const vals=[(i+.5)/10,0,0],rng=()=>vals.shift();const v=api.chooseCpuStandby(b,'a','b',{rng});if(v.join()==='g,a')counts.random++;else{assert.deepEqual(v,['o','j']);counts.tactical++;}}assert.deepEqual(counts,{random:7,tactical:3});
  assert.deepEqual(api.chooseCpuStandby(b,'a','b',{practice:true,rng:()=>.99}),['j','o']);assert.deepEqual(api.chooseCpuStandby(b,'a','b',{boss:true,rng:()=>{throw Error('boss random');}}),['o','j']);
 });
+
+test('self damage notice precedes the amount without shortening any old presentation frame',()=>{
+ const roll={kind:'normal-roll',turn:'a',target:'b',turnFaces:[6,6],targetFaces:[2],winner:'b'};
+ const self={kind:'damage',id:'a',amount:50,reason:'normal-self'};
+ const kul={kind:'pilot-activation',owner:'a',user:'a',pilot:'kul-master'};
+ for(const events of [[roll,self],[roll,kul,self]]){
+  const old=api.effectPlan(events),plan=api.effectPlan(events,true);
+  assert.equal(plan.normal.length,old.normal.length+1);
+  assert.deepEqual(plan.normal[0].selfNotices,[self]);
+  assert.deepEqual(plan.normal[0].changes,[]);
+  assert.deepEqual(plan.normal[1],{call:null,changes:[self]});
+  assert.equal(api.normalPresentationMs(events,api.PILOT_EFFECT_MS,true),api.normalPresentationMs(events)+api.PILOT_EFFECT_MS);
+  const normalMs=api.normalPresentationMs(events,api.PILOT_EFFECT_MS,true),impactMs=1500,w={effectSequence:2,selfDamageSequence:true,pilotShowcase:true,pilotEffectMs:api.PILOT_EFFECT_MS,normalMs,impactMs,deadline:normalMs+impactMs};
+  const before={players:{a:{hp:450,maxHp:450}}};
+  const notice=api.dicePresentation(events,w,api.RAW_DICE_MS+1500);
+  assert.deepEqual(notice.selfNotices,[self]);assert.deepEqual(notice.changes,[]);
+  assert.equal(api.applyPresentationBoard(before,notice.frames).players.a.hp,450);
+  const damage=api.dicePresentation(events,w,api.RAW_DICE_MS+api.PILOT_EFFECT_MS+1500);
+  assert.deepEqual(damage.selfNotices,[]);assert.deepEqual(damage.changes,[self]);
+  assert.equal(api.applyPresentationBoard(before,damage.frames).players.a.hp,400);
+  const legacy={...w,selfDamageSequence:false,normalMs:api.normalPresentationMs(events),deadline:api.normalPresentationMs(events)+impactMs};
+  assert.deepEqual(api.dicePresentation(events,legacy,api.RAW_DICE_MS+1500).changes,[self]);
+ }
+ const avoid={kind:'pilot-activation',owner:'a',user:'a',pilot:'oath',preventedSelfDamage:50};
+ assert.deepEqual(api.effectPlan([roll,avoid],true),api.effectPlan([roll,avoid]));
+ assert.deepEqual(api.effectPlan([roll,{...self,reason:'normal-pilot'}],true),api.effectPlan([roll,{...self,reason:'normal-pilot'}]));
+});
