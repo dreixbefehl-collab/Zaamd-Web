@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {cpuStageInfo,stagedCpuEntries,guideCpuEntries} from './three-player-stages.mjs';
+import {cpuStageInfo,stagedCpuEntries,guideCpuEntries,stageCpuDeck} from './three-player-stages.mjs';
 import {validateDeck} from './pilot-deck.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const player={id:'me',machine:'騎',pilot:'bull'};
@@ -25,3 +25,5 @@ test('preserve agreed rewards through two complete stage cycles',()=>{
 });
 
 test('only featured CPU in boss stages gets stronger decision flag',()=>{for(let stage=1;stage<=40;stage++){const e=stagedCpuEntries(player,cards,stage,rng);assert.equal(e.filter(p=>p.boss===true).length,cpuStageInfo(stage).boss?1:0);assert.equal(e[2].boss,undefined);assert.equal(e[0].boss,undefined);}assert.ok(guideCpuEntries(player,cards,rng).every(p=>!p.boss));});
+
+test('Fan and either Arkin exclude their own name in every eligible stage; other deck limits are unchanged',()=>{for(let stage=1;stage<=40;stage++){const phase=cpuStageInfo(stage).phase;for(const main of ['fan','arkin','arkin-master']){if((debut[main]??1)>phase)continue;for(let i=0;i<20;i++){const deck=stageCpuDeck(cards,main,stage,rng),name=cards.pilots.find(p=>p.id===main).name;assert.equal(deck.length,12);assert.deepEqual(validateDeck(cards,deck,unlocked),deck);assert.ok(deck.every(id=>cards.pilots.find(p=>p.id===id).name!==name),stage+':'+main);}}}});
