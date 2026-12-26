@@ -223,13 +223,13 @@ try{
     const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
     const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+'.png':'machines/soldier.png']});
     const ids=['me','target','third'],other=ids.find(id=>id!==owner);
-    const g=createMatch(ids.map(id=>({id,machine:'士',pilot:id===owner?'oath':'bull',cpu:id!=='me'})),cards,0,()=>.42,{fastRules:true,survivalRules:true});
-    g.battle.ring=ids;g.battle.turn=owner;g.battle.players[owner].hp=400;
+    const g=createMatch(ids.map(id=>({id,machine:'士',pilot:id===owner?'oath':'bull',cpu:id!=='me'})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+    g.battle.ring=ids;g.battle.turn=owner;for(const id of ids){g.battle.players[id].deck.subs=[];}g.battle.players[owner].hp=400;
     const before=publicMatch(g,'me');
     g.battle=beginDuel(g.battle,other,[6,6],[2],true,cards);
     const events=g.battle.events,normalMs=normalPresentationMs(events),impactMs=1500,frames=effectPlan(events).normal;
     const prevention=frames.findIndex(x=>x.call?.preventedSelfDamage),healing=frames.findIndex(x=>x.call?.pilot==='oath'&&x.changes.some(e=>e.kind==='heal'));
-    if(prevention<0||healing<0)throw Error('missing actual Oath effect events');
+    if(prevention<0||healing<0)throw Error('missing actual Oath effect events '+JSON.stringify(events));
     const p=publicMatch(g,'me');p.window={id:200,kind:'result',target:other,options:{},submitted:{},before,deadline:normalMs+impactMs,normalMs,impactMs,postMs:0,pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2};
     let now=RAW_DICE_MS+prevention*PILOT_EFFECT_MS+500;
     const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode,playerName:id=>id}),run={size:3,wins:0,threePlayerOnly:true};
