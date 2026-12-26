@@ -180,14 +180,14 @@ function ownFaceChecks(e,cards,check){
  check(direct(events('bull','kul-master',[2],[1]),'a').length===1,'defending Kul own one fires');
  const tripleKul=events('kul-master','bull',[1],[2],['kul-master','kul-master']);
  const tripleDamage=direct(tripleKul,'b');
- check(tripleDamage.length===1&&tripleDamage[0].amount===150,'three active Kul combine into one 150 damage event');
+ check(tripleDamage.length===3&&tripleDamage.every(x=>x.amount===50),'three active Kul deal three separate 50 damage events');
  const tripleCalls=tripleKul.filter(x=>x.kind==='pilot-activation'&&x.pilot==='kul-master'&&x.user==='a'&&x.bonusKind===undefined);
- check(tripleCalls.some(x=>x.cardKey==='main')&&tripleCalls.every(x=>x.cardKey==='main'),'only the first Kul represents combined effects');
+ check(['main','test-0','test-1'].every(key=>tripleCalls.some(x=>x.cardKey===key)),'each Kul activates independently');
  const doubleShield=events('shield','bull',[6],[2],['shield']);
  const shieldDamage=direct(doubleShield,'b');
- check(shieldDamage.length===1&&shieldDamage[0].amount===100,'two shields combine into one 100 damage event');
+ check(shieldDamage.length===2&&shieldDamage.every(x=>x.amount===50),'two shields each deal 50 damage');
  const shieldCalls=doubleShield.filter(x=>x.kind==='pilot-activation'&&x.pilot==='shield');
- check(shieldCalls.length===1&&shieldCalls[0].cardKey==='main','only first shield activates');
+ check(shieldCalls.length===2&&shieldCalls.map(x=>x.cardKey).join()==='main,test-0','each shield activates in card order');
  const opSix=events('inma','bull',[2],[6],['inma','inma']);
  check(!opSix.some(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter!==undefined),'opponent six adds no INMA count');
  const ownSix=events('inma','bull',[6,6,2],[2],['inma','inma']);
@@ -283,4 +283,25 @@ test('fast automatic standby fills vacancies by original construction order whil
  test('new three-player matches finish at two, saved three-point matches keep their target',()=>{
  const make=()=>engine.newBattle([{id:'a',machine:'将',pilot:'bull'},{id:'b',machine:'騎',pilot:'bull'},{id:'c',machine:'士',pilot:'ray'}],cards,()=>.9999,{fastRules:true,spTurnRules:false});
  for(const old of [false,true]){let t=make();if(old)delete t.victoryTarget;assert.equal(engine.publicDeckCombat(t).victoryTarget,old?3:2);for(let point=1;point<=(old?3:2);point++){t.turn='a';t=engine.drawTurn(t,cards);t=engine.chooseOpponent(t,cards,'b');for(const id of ['a','b'])t.players[id].deck.subs=[];t=engine.chooseAttackTarget(t);t=engine.declareStance(t,'a','attack');t=engine.declareStance(t,'b','attack');t.players.b.hp=1;t=engine.beginStanceDuel(t,'b',[2,3],[2],cards);assert.equal(t.scores.a,point);assert.equal(t.winner,point===(old?3:2)?'a':null);}}
+});
+
+test('all five burn pilots deal damage separately and Emperor heals after each successful hit',()=>{
+ const cases=[['shield',[6],[2]],['cannon',[2],[6]],['sword',[2],[3]],['ray',[2],[2,2]],['kul-master',[1],[2]]];
+ function setup(pilot,main='emperor',hp=500){
+  let s=engine.newBattle([{id:'a',machine:'帝',pilot:main,unlocked:['kul-master','emperor-master']},{id:'b',machine:'帝',pilot:'gil'},{id:'c',machine:'帝',pilot:'gil'}],cards,()=>.9999,{survivalRules:true,fastRules:true,spTurnRules:true,spRerollRules:true});
+  s.turn='a';s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'b');
+  s.players.a.deck.subs=[{key:'burn-1',pilot},{key:'burn-2',pilot}];delete s.players.a.deck.activeSubKeys;s.players.b.deck.subs=[];s.players.a.hp=300;s.players.b.hp=hp;
+  s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'a','attack');return engine.declareStance(s,'b','attack');
+ }
+ for(const [pilot,a,b] of cases){
+  const s=engine.beginStanceDuel(setup(pilot),'b',a,b,cards);
+  const hits=s.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot');
+  assert.deepEqual(hits.map(e=>e.amount),[50,50],pilot);
+  assert.deepEqual(s.events.filter(e=>e.kind==='pilot-activation'&&e.pilot===pilot&&e.user==='a'&&e.bonusKind===undefined).map(e=>e.cardKey),['burn-1','burn-2'],pilot);
+  const damageHeal=s.events.filter(e=>e.kind==='heal'&&e.id==='a'&&e.reason==='damage-pilot');
+  assert.deepEqual(damageHeal.map(e=>e.amount),pilot==='kul-master'?[50,50,50,50,50,50]:[50,50],pilot);
+ }
+ const lethal=engine.beginStanceDuel(setup('shield','emperor',50),'b',[6],[2],cards);
+ assert.deepEqual(lethal.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot').map(e=>e.amount),[50]);
+ assert.deepEqual(lethal.events.filter(e=>e.kind==='heal'&&e.id==='a'&&e.reason==='damage-pilot').map(e=>e.amount),[50]);
 });
