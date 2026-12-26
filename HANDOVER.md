@@ -1,3 +1,5 @@
+- 2026-12-26 【サブパイロットマーク視認性復元】本人のCM時スクショと現行スクショで重なりによるマーク埋没を指摘。本人は元の見え方に戻すこと、今後改悪しないことを明示。候補fix/br-visible-sub-marks b8153f65c4eb3cdc62510f91a7ecf8c36a6f0814、3人戦のメインあり3枚時のみサブ2枚を最大8px上へ、カードサイズ/角度/メイン/機体/他画面を維持。実素材とマーク合成の同一戦闘・3席・320/384/430幅の前後画像と幾何学的遮蔽検査を追加。現時点でCI・目視未確認、一般公開前、main ec39c0d7不変。CM当時の厳密なコミットは未特定。合格後も本人の公開指示を尊重。
+
 - 2026-12-26 【オース自滅回避表示 一般公開完了】main ec39c0d7a14fb39c53b670d4ef4ae555fb922aff。本人承認済み、CI51883101699全対象成功・320/384/430幅×3席×回避/回復の18実画像目視確認。正式FRIEND51884429776 deploy/account-smoke成功、Pages51884429694 deploy成功。戦闘時オースカード演出後の紫「自滅回避！」と従来の緑回復量表示、画面内確認済み。RULE・戦闘計算・時間・他演出の変更なし。
 
 - 2026-12-26 【オース自滅回避表示 正式配信開始】本人が一般公開を明示承認。候補ec39c0d7a14fb39c53b670d4ef4ae555fb922aff CI51883101699全対象成功・実画面18枚確認済み。main929207afからahead9/behind0、対象5ファイル確認、expected_sha付き非force更新成功。正式配信run [{"id":51884429776,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":51884429694,"name":"Deploy website","status":"queued","conclusion":null},{"id":51883101699,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。一般公開前、FRIEND deploy/account-smokeとPages deploy成功確認が次。RULE・戦闘計算・他演出は変更なし。
