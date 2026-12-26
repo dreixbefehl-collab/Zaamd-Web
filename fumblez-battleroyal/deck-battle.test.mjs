@@ -33,13 +33,13 @@ function inmaChecks(e,cards,check,throws){
  const start=cards.pilots.filter(x=>x.chipPrice===0).map(x=>x.id),deck=['inma','inma',...start.slice(0,10)],machine=cards.machines[0].name;
  function setup(pilot='inma'){let s=e.newBattle([{id:'a',machine,pilot,deck,unlocked:['inma']},{id:'b',machine,pilot:'bull'}],cards,()=>0.9999);s=e.drawTurn(s,cards);s=e.chooseOpponent(s,cards,'b');s.players.a.deck.subs.push(s.players.a.deck.drawPile.shift(),s.players.a.deck.drawPile.shift());return s;}
  function declare(s,choice){s=e.chooseAttackTarget(s,choice);s=e.declareStance(s,'a','attack');return e.declareStance(s,'b','attack');}
- let s=declare(setup());s=e.beginStanceDuel(s,'b',[6],[6],cards);check(s.events.some(x=>x.kind==='reroll'),'INMA tie');check(s.players.a.pilotCounters.main===3&&s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0,'three active INMA stack one six into one shared count of three');
+ let s=declare(setup());s=e.beginStanceDuel(s,'b',[6],[6],cards);check(s.events.some(x=>x.kind==='reroll'),'INMA tie');check(s.players.a.pilotCounters.main===6&&s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0,'three INMA count both sixes up to six');
  check(Object.keys(e.publicDeckCombat(s).players.a.pilotCounters).join()==='main','only top counter visible');
- s=e.chooseSubPilots(s,'a',['sub-1','sub-2']);check(s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0&&s.players.a.pilotCounters.main===3,'top counter remains');
+ s=e.chooseSubPilots(s,'a',['sub-1','sub-2']);check(s.players.a.pilotCounters['sub-0']===0&&s.players.a.pilotCounters['sub-1']===0&&s.players.a.pilotCounters.main===6,'top counter remains');
  s=e.chooseSubPilots(s,'a',['sub-0','sub-1']);check(e.publicDeckCombat(s).players.a.pilotCounters['sub-0']===undefined,'reactivated starts zero');
  let t=declare(setup());const base=t.players.a.attack[1];t=e.beginStanceDuel(t,'b',[6,2],[6],cards);const attack=t.events.find(x=>x.kind==='attack-result');
- check(attack?.attack===Math.min(650,base+150),'three active INMA add 150 on same successful attack');
- check(t.events.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.bonus===150).length===1,'one current-roll attack bonus event');
+ check(attack?.attack===Math.min(650,base+300),'three active INMA add 300 on same successful attack');
+ check(t.events.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.bonus===300).length===1,'one current-roll attack bonus event');
  check(['main','sub-0','sub-1'].every(k=>t.players.a.pilotCounters[k]===0),'consume all three counters');
  let u=declare(setup(),{kind:'pilot',key:'sub-0'});u=e.beginStanceDuel(u,'b',[6,2],[6],cards);check(u.events.some(x=>x.kind==='pilot-attack'),'pilot attack success');
  check(['main','sub-0','sub-1'].every(k=>u.players.a.pilotCounters[k]===0),'consume on successful pilot attack');
@@ -139,10 +139,10 @@ function defeatedEffectsChecks(e,cards,check){
  }
  let x=e.beginStanceDuel(setup('shield','inma',[],[],50,150),'b',[1,6,6],[6],cards);
  check(!x.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'),'common KO skips defeated shield');
- check(x.events.some(e=>e.kind==='pilot-activation'&&e.user==='b'&&e.pilot==='inma'&&e.countAfter===1),'survivor INMA still charges');
- check(x.players.b.pilotCounters.main===1&&x.scores.b===1,'surviving counter and point retained');
- let y=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],50,150),'b',[6],[1,2],cards);
- check(y.events.filter(e=>e.kind==='damage').length===1&&y.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'),'opponent one cannot trigger Kul damage');
+ check(x.events.some(e=>e.kind==='pilot-activation'&&e.user==='b'&&e.pilot==='inma'&&e.countAfter===3),'survivor INMA still charges both sides');
+ check(x.players.b.pilotCounters.main===3&&x.scores.b===1,'surviving counter and point retained');
+ let y=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],50,150),'b',[6],[2,3],cards);
+ check(y.events.filter(e=>e.kind==='damage').length===1&&y.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'),'no one means no Kul damage');
  // Kul damages and heals first, so use two sixes and enough HP for common fumble survival but not own self damage.
  let z=e.beginStanceDuel(setup('kul-master','jake',['inma','shield'],[],100,150),'b',[6,6,2],[2],cards);
  check(z.events.some(e=>e.kind==='pilot-activation'&&e.user==='a'&&e.pilot==='kul-master'),'Kul own self damage fires');
@@ -172,28 +172,28 @@ function ownFaceChecks(e,cards,check){
  }
  const events=(p,q,a,b,subs=[])=>e.beginStanceDuel(setup(p,q,subs),'b',a,b,cards).events;
  const direct=(ev,id)=>ev.filter(x=>x.kind==='damage'&&x.id===id&&x.reason==='normal-pilot');
- check(direct(events('kul-master','bull',[2],[1]),'b').length===0,'Kul opponent one only no damage');
+ check(direct(events('kul-master','bull',[2],[1]),'b').length===1,'Kul opponent one triggers damage');
  check(direct(events('kul-master','bull',[1],[2]),'b').length===1,'Kul own one fires');
  check(direct(events('kul-master','bull',[1,1],[2]),'b').length===1,'Kul own multiple ones one trigger per card');
  check(direct(events('kul-master','bull',[1],[1]),'b').length===1,'both one one trigger');
- check(direct(events('bull','kul-master',[1],[2]),'a').length===0,'defending Kul opponent one no damage');
+ check(direct(events('bull','kul-master',[1],[2]),'a').length===1,'defending Kul opponent one triggers damage');
  check(direct(events('bull','kul-master',[2],[1]),'a').length===1,'defending Kul own one fires');
  const tripleKul=events('kul-master','bull',[1],[2],['kul-master','kul-master']);
  const tripleDamage=direct(tripleKul,'b');
- check(tripleDamage.length===3&&tripleDamage.every(x=>x.amount===50),'three active Kul deal three separate 50 damage events');
+ check(tripleDamage.length===1&&tripleDamage[0].amount===150,'three active Kul combine into one 150 damage event');
  const tripleCalls=tripleKul.filter(x=>x.kind==='pilot-activation'&&x.pilot==='kul-master'&&x.user==='a'&&x.bonusKind===undefined);
- check(['main','test-0','test-1'].every(key=>tripleCalls.some(x=>x.cardKey===key)),'each Kul activates independently');
+ check(tripleCalls.some(x=>x.cardKey==='main')&&tripleCalls.every(x=>x.cardKey==='main'),'only the first Kul represents combined effects');
  const doubleShield=events('shield','bull',[6],[2],['shield']);
  const shieldDamage=direct(doubleShield,'b');
- check(shieldDamage.length===2&&shieldDamage.every(x=>x.amount===50),'two shields each deal 50 damage');
+ check(shieldDamage.length===1&&shieldDamage[0].amount===100,'two shields combine into one 100 damage event');
  const shieldCalls=doubleShield.filter(x=>x.kind==='pilot-activation'&&x.pilot==='shield');
- check(shieldCalls.length===2&&shieldCalls.map(x=>x.cardKey).join()==='main,test-0','each shield activates in card order');
+ check(shieldCalls.length===1&&shieldCalls[0].cardKey==='main','only first shield activates');
  const opSix=events('inma','bull',[2],[6],['inma','inma']);
- check(!opSix.some(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter!==undefined),'opponent six adds no INMA count');
+ check(opSix.some(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter===3),'opponent six adds three INMA counts');
  const ownSix=events('inma','bull',[6,6,2],[2],['inma','inma']);
  check(ownSix.filter(x=>x.kind==='pilot-activation'&&x.pilot==='inma'&&x.countAfter===6).length===1,'two own sixes with three INMA reach shared cap of six in one event');
 }
-test('Kul and INMA use only their own final dice faces',()=>ownFaceChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
+test('Kul and INMA use both final dice groups',()=>ownFaceChecks(engine,cards,(ok,msg)=>assert.ok(ok,msg)));
 
 test('all printed HP values can recover up to 650, never above; initial HP unchanged',()=>{for(const m of cards.machines){let s=engine.newBattle([{id:'a',machine:m.name,pilot:'jake'},{id:'b',machine:m.name,pilot:'bull'}],cards,()=>.9999);assert.equal(s.players.a.hp,m.hp);assert.equal(s.players.a.maxHp,650);s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'b');s=engine.chooseAttackTarget(s);s=engine.declareStance(s,'a','attack');s=engine.declareStance(s,'b','attack');s.players.a.hp=600;s=engine.beginStanceDuel(s,'b',[1,1],[2],cards);assert.equal(s.players.a.hp,650);assert.ok(s.events.some(e=>e.kind==='heal'&&e.id==='a'&&e.amount===50));}});
 test('one or two eliminated active subs stay vacant across draws and cannot be targeted until standby',()=>{const start=cards.pilots.filter(p=>p.chipPrice===0).map(p=>p.id),machine=cards.machines[0].name;for(const two of [false,true]){const ordered=['gil',two?'gil':'bull','ray',...start.filter(x=>!['gil',two?'arkin':'bull','ray'].includes(x))];let s=engine.newBattle([{id:'a',machine,pilot:'bull'},{id:'b',machine,pilot:'jake',deck:ordered}],cards,()=>.9999);s=engine.drawTurn(s,cards);s=engine.chooseOpponent(s,cards,'b');s.players.b.deck.subs.push(s.players.b.deck.drawPile.shift(),s.players.b.deck.drawPile.shift());s=engine.chooseAttackTarget(s,{kind:'pilot',key:'sub-0'});s=engine.declareStance(s,'a','attack');s=engine.declareStance(s,'b','attack');s=engine.beginStanceDuel(s,'b',[2,3],[2],cards);assert.deepEqual(engine.pilotIds(s,'b'),two?['jake']:['jake','bull']);assert.deepEqual(s.players.b.deck.activeSubKeys,two?[null,null]:[null,'sub-1']);s=engine.drawTurn(s,cards);assert.deepEqual(engine.pilotIds(s,'b'),two?['jake']:['jake','bull']);s=engine.chooseOpponent(s,cards,'a');s=engine.chooseAttackTarget(s);s=engine.chooseSubPilots(s,'b',null);assert.equal(engine.pilotIds(s,'b').length,3);assert.equal(s.players.b.deck.activeSubKeys,undefined);}});
@@ -285,7 +285,7 @@ test('fast automatic standby fills vacancies by original construction order whil
  for(const old of [false,true]){let t=make();if(old)delete t.victoryTarget;assert.equal(engine.publicDeckCombat(t).victoryTarget,old?3:2);for(let point=1;point<=(old?3:2);point++){t.turn='a';t=engine.drawTurn(t,cards);t=engine.chooseOpponent(t,cards,'b');for(const id of ['a','b'])t.players[id].deck.subs=[];t=engine.chooseAttackTarget(t);t=engine.declareStance(t,'a','attack');t=engine.declareStance(t,'b','attack');t.players.b.hp=1;t=engine.beginStanceDuel(t,'b',[2,3],[2],cards);assert.equal(t.scores.a,point);assert.equal(t.winner,point===(old?3:2)?'a':null);}}
 });
 
-test('all five burn pilots deal damage separately and Emperor heals after each successful hit',()=>{
+test('all five burn pilots combine damage and Emperor heals once per grouped hit',()=>{
  const cases=[['shield',[6],[2]],['cannon',[2],[6]],['sword',[2],[3]],['ray',[2],[2,2]],['kul-master',[1],[2]]];
  function setup(pilot,main='emperor',hp=500){
   let s=engine.newBattle([{id:'a',machine:'帝',pilot:main,unlocked:['kul-master','emperor-master']},{id:'b',machine:'帝',pilot:'gil'},{id:'c',machine:'帝',pilot:'gil'}],cards,()=>.9999,{survivalRules:true,fastRules:true,spTurnRules:true,spRerollRules:true});
@@ -296,10 +296,10 @@ test('all five burn pilots deal damage separately and Emperor heals after each s
  for(const [pilot,a,b] of cases){
   const s=engine.beginStanceDuel(setup(pilot),'b',a,b,cards);
   const hits=s.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot');
-  assert.deepEqual(hits.map(e=>e.amount),[50,50],pilot);
-  assert.deepEqual(s.events.flatMap((e,i)=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot'?[s.events[i-1].cardKey]:[]),['burn-1','burn-2'],pilot);
+  assert.deepEqual(hits.map(e=>e.amount),[100],pilot);
+  assert.deepEqual(s.events.flatMap((e,i)=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot'?[s.events[i-1].cardKey]:[]),['burn-1'],pilot);
   const damageHeal=s.events.filter(e=>e.kind==='heal'&&e.id==='a'&&e.reason==='damage-pilot');
-  assert.deepEqual(damageHeal.map(e=>e.amount),pilot==='kul-master'?[50,50,50,50,50,50]:[50,50],pilot);
+  assert.deepEqual(damageHeal.map(e=>e.amount),pilot==='kul-master'?[50,100]:[50],pilot);
  }
  const lethal=engine.beginStanceDuel(setup('shield','emperor',50),'b',[6],[2],cards);
  assert.deepEqual(lethal.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot').map(e=>e.amount),[50]);
