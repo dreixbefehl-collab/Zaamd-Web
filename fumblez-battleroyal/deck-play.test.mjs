@@ -162,7 +162,7 @@ test('real result windows preserve self damage timing for ordinary, Kul, lethal 
    assert.deepEqual(notice.selfNotices,frame.selfNotices);assert.equal(api.applyPresentationBoard(w.before,notice.frames).players.a.hp,expected);
    assert.deepEqual(damage.changes,frame.selfNotices);
   }
-  assert.equal(api.tickMatch(restored,w.deadline-1,()=>.42),false);
-  assert.ok(api.tickMatch(restored,w.deadline,()=>.42));
+  assert.equal(api.advanceMatch(restored,w.deadline-1,()=>.42),false);
+  assert.ok(api.advanceMatch(restored,w.deadline,()=>.42));
  }
 });
