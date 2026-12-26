@@ -99,7 +99,21 @@ try{
   const placement=await toggle.evaluate(e=>{const r=e.getBoundingClientRect(),pile=document.querySelector('#ring>.br-deck-count').getBoundingClientRect(),fighters=[...document.querySelectorAll('#ring>.fighter')].map(x=>x.getBoundingClientRect());return {under:r.top>=pile.bottom-1,inside:r.right<=innerWidth&&r.left>=0&&r.height>=44,clear:fighters.every(f=>r.right<=f.left||r.left>=f.right||r.bottom<=f.top||r.top>=f.bottom)};});assert.deepEqual(placement,{under:true,inside:true,clear:true},'online wait '+width);
   await p.screenshot({path:out+'/01c-online-wait-off-'+width+'.png'});
  }
- await toggle.tap();await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='true');await p.screenshot({path:out+'/01b-online-wait-on.png'});
+ // Force the tap to coincide with an actual pending CPU read.
+ let releaseRead,signalRead,held=false;
+ const readGate=new Promise(resolve=>{releaseRead=resolve;}),readSeen=new Promise(resolve=>{signalRead=resolve;});
+ const holdCpuRead=async route=>{const body=route.request().postDataJSON();if(!held&&body?.action==='cpu'&&body.input?.mode==='read'){held=true;signalRead();await readGate;}await route.continue();};
+ await p.route(A.origin+'/battleroyal-api',holdCpuRead);
+ try{
+  await Promise.race([readSeen,pause(15000).then(()=>{throw Error('CPU read did not start');})]);
+  assert.equal(await toggle.isEnabled(),true,'online toggle stays enabled during CPU read');
+  await toggle.tap({timeout:4000});
+  assert.equal(await toggle.isDisabled(),true,'one pending online toggle is retained');
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false','no optimistic matchmaking state');
+ }finally{releaseRead();}
+ await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='true');await p.unroute(A.origin+'/battleroyal-api',holdCpuRead);
+ assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
+ await p.screenshot({path:out+'/01b-online-wait-on.png'});
  await toggle.tap();await p.waitForFunction(()=>document.querySelector('#join').getAttribute('aria-pressed')==='false');assert.equal((await req(a,'pvp',{mode:'read'})).kind,'idle');
  await toggle.tap();await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
  const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:(await req(b,'shop',{mode:'deck-read'})).deck};
