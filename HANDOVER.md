@@ -1,3 +1,5 @@
+- 2026-12-26 【自滅表示・最終候補全検査成功】fix/br-self-damage-display f75c3e7a9c158258d01a453e3aac9bfef2d68904 CI51957463855 stages/public-worker/isolated-workerすべて成功（voluntary-home対象外）。追加の通常/クル/致死/オース・保存復元の検査も合格。main 4e1acd7e5a9551bb3cd7c75688d26dcf6b7fd769 未変更、一般公開前。本人「OKつづけて」および18枚の確認内容の質問には初回候補320/384/430px×3席×2場面のブラウザ画像検査と説明。本人スマホ実機未確認。一般公開承認を待つ。他の演出・ルールは変更しない。
+
 - 2026-12-26 【自滅表示・追加検査の呼出修正】前候補d30e3ab8 CI51957192003のisolated-worker/public-worker成功、stagesは追加保存復元テスト166行で結果窓を直接tickMatchへ渡しstances_not_ready。結果窓を処理する正式入口advanceMatchにテスト2行のみ修正し、候補fix/br-self-damage-display f75c3e7a9c158258d01a453e3aac9bfef2d68904、CI51957463855 queued。実装変更なし、main4e1acd7e不変、一般公開前。次：最新CI全検査成功を確認し、本人一般公開承認を尊重。初回候補の実画面18枚は確認済み、本人スマホ実機未確認。他の表示・ルール変更なし。
 
 - 2026-12-26 【自滅表示・初回候補全検査成功】e1dcfb24 CI51956107531 stages/isolated-worker/public-worker成功。artifact17915191798を取得し全18枚目視確認（320/384/430px幅の3席、通知→100ダメージ、HP450→350、切れなし）。本人「OKつづけて！」。追加で実対戦の結果窓・通常/クル/致死/オース・JSON保存復元のテストのみ加えた候補fix/br-self-damage-display d30e3ab80b09bb540c2c151da8fac6ca4b4242d8、CI [{"id":51957192003,"status":"queued","conclusion":null}]。main4e1acd7e不変、一般公開前。最新検査成功後、本人一般公開承認を確認。既存結果枠は維持しダメージの表示だけ追加2秒。
