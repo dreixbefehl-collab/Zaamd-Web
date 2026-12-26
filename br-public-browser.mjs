@@ -290,6 +290,33 @@ try{
    await f.evaluate(()=>window.selfReview.view.reset());
   }
  }
+ // Confirmed standby: two upright card images, visible on all portrait widths.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  for(const owner of ['me','target','third']){
+   const state=await f.evaluate(async owner=>{
+    const {createMatch,publicMatch,advanceMatch}=await import('/battleroyal/deck-play.mjs');
+    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+'.png':'machines/soldier.png']});
+    const ids=['me','target','third'],other=ids.find(id=>id!==owner);
+    const g=createMatch(ids.map(id=>({id,machine:'士',pilot:'bull',cpu:true})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+    g.battle.ring=ids;g.battle.turn=owner;g.target=other;g.battle.turnDrawn=true;g.battle.deckTarget=other;g.battle.attackTarget={kind:'machine'};
+    for(const id of [owner,other]){const p=g.battle.players[id];p.stance='attack';p.stanceDeclared=true;p.deck.subs=[{key:'s1',pilot:'gil'},{key:'s2',pilot:'oath'},{key:'s3',pilot:'shield'}];delete p.deck.activeSubKeys;}
+    g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};advanceMatch(g,1,()=>0);advanceMatch(g,g.window.deadline,()=>0);
+    const p=publicMatch(g,'me');let now=g.window.openedAt+500;const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode,playerName:id=>id}),run={size:3,wins:0,threePlayerOnly:true};
+    view.render(p,run);const panel=document.querySelector('.br-standby-reveal'),imgs=[...panel.querySelectorAll('img')];await Promise.all(imgs.map(img=>img.decode()));
+    const boxes=imgs.map(img=>img.getBoundingClientRect()),ring=document.querySelector('#ring').getBoundingClientRect(),rect=panel.getBoundingClientRect();
+    const info={owner:panel.dataset.owner,keys:imgs.map(img=>img.dataset.cardKey),expected:p.window.showcase.cards.map(c=>c.key),loaded:imgs.every(img=>img.naturalWidth>0),inside:rect.left>=ring.left&&rect.right<=ring.right&&rect.top>=ring.top&&rect.bottom<=ring.bottom&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight,sideBySide:boxes[0].right<=boxes[1].left,options:Object.keys(p.window.options).length};
+    window.standbyReview={view,next:()=>{advanceMatch(g,g.window.deadline,()=>0);now=g.window.openedAt;view.render(publicMatch(g,'me'),run);return {panel:!!document.querySelector('.br-standby-reveal'),kind:g.window.kind};}};
+    return info;
+   },owner);
+   assert.deepEqual(state,{owner,keys:state.expected,expected:state.expected,loaded:true,inside:true,sideBySide:true,options:0});assert.equal(state.keys.length,2);
+   await f.screenshot({path:out+'/standby-reveal-'+width+'-'+owner+'.png'});
+   assert.deepEqual(await f.evaluate(()=>window.standbyReview.next()),{panel:false,kind:'standby-target'});
+   await f.evaluate(()=>window.standbyReview.view.reset());
+  }
+ }
  // Actual card art: smaller fan, unchanged centers and angles, unchanged machine.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
