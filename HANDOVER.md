@@ -1,3 +1,5 @@
+- 2026-12-26 【サブマーク視認性・一般公開完了】main 21c309e9d7ae6ac07a17a8d63aa5b8f3682ce674。本人一般公開明示承認済み、正式FRIEND51888470559 deploy/account-smoke成功、website51888470560 deploy成功。候補CI51888080797全対象成功、320/384/430幅の実素材前後6画像・全3席の目視済み。3枚重なり時のみサブ2枚最大8px上へ、CSS2行と検査のみ、他画面・ゲーム仕様・文言・演出変更なし。CM当時の厳密一致・本人スマホ実機は未確認。
+
 - 2026-12-26 【サブマーク視認性・一般公開明示承認】本人「一般公開してね」。main 21c309e9d7ae6ac07a17a8d63aa5b8f3682ce674、正式FRIEND51888470559 deployのTest room lifecycle実行中、website51888470560はbackend待ち。一般公開前。既存の候補検査と6枚目視は合格済み、他の変更は行わない。次：正式FRIEND deploy/account-smokeとwebsite deployの全成功確認。
 
 - 2026-12-26 【サブマーク視認性・正式配信開始】本人「つづけて」を修正版公開の続行承認として扱った。候補21c309e9d7ae6ac07a17a8d63aa5b8f3682ce674 CI51888080797全対象成功・修正前後6画像確認済み。main ec39c0d7からahead4/behind0、CSS2行と検査2ファイルのみ、expected_sha付き非force更新成功・main一致確認。正式FRIEND51888470559、website51888470560はいずれもqueued時点。一般公開前。次：FRIEND deploy/account-smokeとwebsite deploy成功確認。CM時との完全一致、スマホ実機は未確認。他の画面・仕様・文言は変更しない。
