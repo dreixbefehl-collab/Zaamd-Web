@@ -114,3 +114,46 @@ test('CPU duplicate damage abilities are unchanged',()=>{
  assert.deepEqual(randomCpuStandby(b,'a',()=>0),['s1','s2']);
  assert.equal(cpuStandby(b,'a','b',{boss:true}),null); // current pair is already best
 });
+
+test('printed machine stats: a losing high-SP CPU rerolls the opponent when that is the only meaningful winning side',()=>{
+ for(const boss of [false,true]){
+  const g=createMatch([{id:'a',machine:'将',pilot:'gil',cpu:true,boss},{id:'b',machine:'騎',pilot:'oath'},{id:'c',machine:'士',pilot:'bull'}],cards,0,rng,{opening:true,fastRules:true,survivalRules:true,speedReroll:true});
+  let b=g.battle;b.ring=['b','a','c'];b.turn='b';
+  // HP 550 is reachable through normal healing and knockout rewards.
+  b.players.a.hp=550;b.players.a.rerollBag=[false,true];
+  b=drawTurn(b,cards);b=chooseOpponent(b,cards,'a');b=chooseAttackTarget(b);
+  // Use actual printed base stats and isolate the main pilot abilities.
+  for(const id of ['a','b']){const d=b.players[id].deck;d.drawPile.unshift(...d.subs);d.subs=[];delete d.activeSubKeys;}
+  b=declareStance(b,'b','attack');b=declareStance(b,'a','sp');
+  b=beginDuel(b,'a',[2,3,4],[2,3],true,cards,{speedReroll:true});
+  assert.equal(b.pending.eligible,'a');
+  const keep=resolveSpeedReroll(b,'a','keep',null,cards);
+  assert.equal(keep.events.find(e=>e.kind==='normal-roll').winner,'b');assert.ok(keep.players.a.hp>0);
+  const reversal=resolveSpeedReroll(b,'a','b',[2,3,6],cards);
+  assert.equal(reversal.events.find(e=>e.kind==='normal-roll').winner,'a');
+  assert.ok(reversal.players.b.hp<keep.players.b.hp);
+  g.battle=b;g.target='a';g.window={kind:'result',deadline:1};
+  assert.equal(advanceMatch(g,1,()=>{throw Error('no random decision for real reversal')}),true);
+  assert.equal(g.window.fixed.a.reroll,'b');assert.deepEqual(g.battle.players.a.rerollBag,[false,true]);
+ }
+});
+test('real legal twelve-card decks: first draw and actual standby keep one Fan or Arkin plus a different pilot',()=>{
+ for(const pair of [['fan','fan'],['arkin','arkin-master']])for(const boss of [false,true]){
+  const start=[...pair,'shield'];
+  const deck=[...start,...cards.pilots.filter(p=>p.chipPrice===0&&!start.includes(p.id)).map(p=>p.id)].slice(0,12);
+  const g=createMatch([{id:'a',machine:'将',pilot:'bull',deck,unlocked:['arkin-master'],cpu:true,boss},{id:'b',machine:'騎',pilot:'oath'},{id:'c',machine:'士',pilot:'bull'}],cards,0,()=>.999999,{opening:true,fastRules:true,survivalRules:true,speedReroll:true});
+  let b=g.battle;b.ring=['a','b','c'];b.turn='a';
+  b=drawTurn(b,cards);
+  const draw=b.events.find(e=>e.kind==='pilot-draw');assert.deepEqual(draw.cards.map(e=>e.card.pilot),start);
+  assert.equal(draw.cards[1].slot,'reserve');
+  b=chooseOpponent(b,cards,'b');b=chooseAttackTarget(b);b=declareStance(b,'a','attack');b=declareStance(b,'b','attack');
+  g.battle=b;g.target='b';g.window={kind:'stance-showcase',showcase:{side:'target'},deadline:1};
+  assert.equal(advanceMatch(g,1,()=>0),true);assert.equal(g.window.kind,'standby-turn');
+  const selected=g.window.fixed.a.subs;
+  assert.ok(selected.includes(draw.cards[2].card.key));
+  assert.equal(advanceMatch(g,g.window.deadline,()=>0),true);
+  const active=pilotIds(g.battle,'a').slice(1);assert.equal(active.length,2);
+  assert.ok(active.includes('shield'));assert.equal(active.filter(x=>pair.includes(x)).length,1);
+  assert.equal(g.battle.players.a.deck.subs.length,3);assert.equal(g.battle.players.a.deck.drawPile.length,9);
+ }
+});
