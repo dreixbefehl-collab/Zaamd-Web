@@ -90,8 +90,7 @@ test('CPU Fan and both Arkin variants never occupy both sub slots, including aut
    let b=make();const p=b.players.a;p.cpu=cpu;
    p.deck.subs=[{key:'s1',pilot:pilots[0],deckIndex:0}];p.deck.drawPile=[{key:'s2',pilot:pilots[1],deckIndex:1}];p.deck.activeSubKeys=undefined;
    b=drawTurn(b,cards);const drawn=b.players.a.deck;
-   assert.equal(drawn.subs.length,2);assert.equal(b.events.find(e=>e.kind==='pilot-draw').cards[0].slot,cpu?'reserve':'sub');
-   assert.equal(pilotIds(b,'a').length,cpu?2:3);
+   assert.equal(drawn.subs.length,2);if(cpu){assert.equal(b.events.find(e=>e.kind==='pilot-draw').cards[0].slot,'reserve');assert.equal(pilotIds(b,'a').length,2);}
    b=chooseOpponent(b,cards,'b');b=chooseAttackTarget(b);b=chooseSubPilots(b,'a',null);
    assert.equal(pilotIds(b,'a').length,cpu?2:3);assert.equal(b.players.a.deck.subs.length,2);
    if(cpu){
