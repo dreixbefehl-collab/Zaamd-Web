@@ -375,7 +375,7 @@ function optionTable(g,kind){
 export const FORM_ABILITY_MS=1000;
 // Saved legacy windows have no abilityMs and retain their original 1s deadline.
 export function transformationStage(w,now){return w?.kind==='transform'?(w.transformation.abilityMs>0&&now<w.deadline-FORM_SHOWCASE_MS?'ability':'form'):null;}
-export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_BATCH_MS=4500, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000;
+export const FORM_SHOWCASE_MS=1000, TARGET_SHOWCASE_MS=1000, STANCE_SHOWCASE_MS=1500, DRAW_SHOWCASE_MS=2000, DRAW_BATCH_MS=4500, DRAW_DISCARD_MS=3200, LOCK_ON_MS=3500, STANDBY_MS=8000, STANDBY_SHOWCASE_MS=3000;
 export const SP_SHOWCASE_MS=4000, SP_CONVERT_AT_MS=2500;
 export const stanceShowcaseMs=stance=>stance==='sp'?SP_SHOWCASE_MS:STANCE_SHOWCASE_MS;
 export const RESULT_ROLL_MS=600, RESULT_NORMAL_MS=2000, RESULT_IMPACT_MS=1500;
@@ -540,7 +540,8 @@ export function tickMatch(g,now,rng=Math.random){
  if(kind==='draw-target'){openAttackTarget(g,now,rng);return true;}
  if(kind==='attack-target'){const key=choice(g,b.turn,'attack',rng);commitAttack(g,attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key)?key:'machine',now,rng);return true;}
  if(kind==='lock-on'){openWindow(g,'stance-turn',now,rng);return true;}
- if(kind==='standby-turn'||kind==='standby-target'){const id=kind==='standby-turn'?b.turn:g.target;g.battle=chooseSubPilots(b,id,choice(g,id,'subs',rng));if(kind==='standby-turn')openStandbyTarget(g,now,rng);else openCombatForms(g,now,rng);return true;}
+ if(kind==='standby-turn'||kind==='standby-target'){const side=kind==='standby-turn'?'turn':'target',id=side==='turn'?b.turn:g.target;g.battle=chooseSubPilots(b,id,choice(g,id,'subs',rng));if(b.survivalRules){openShowcase(g,'standby-showcase',now,STANDBY_SHOWCASE_MS,{id,side,cards:copyPlay(activeSubCards(g.battle.players[id].deck))});}else if(side==='turn')openStandbyTarget(g,now,rng);else openCombatForms(g,now,rng);return true;}
+ if(kind==='standby-showcase'){if(g.window.showcase.side==='turn')openStandbyTarget(g,now,rng);else openCombatForms(g,now,rng);return true;}
  if(['form','form-turn','form-target'].includes(kind)){
   const side=kind==='form-turn'?'turn':kind==='form-target'?'target':'legacy',id=side==='target'?g.target:b.turn;
   const from=b.players[id].form,to=choice(g,id,'form',rng);
