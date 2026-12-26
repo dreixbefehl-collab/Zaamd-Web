@@ -55,8 +55,8 @@ function resultText(p){
  return lines.join('\n');
 }
 const pilotLabels={arkin:'アーキン',ray:'レイ',jake:'ジェイク',arts:'アーツ',bull:'ブル',fan:'ファン',gil:'ギル',oath:'オース',emperor:'皇帝',shield:'盾',sword:'剣',cannon:'砲','kul-master':'クル','emperor-master':'皇帝','arkin-master':'アーキン','bull-master':'ブル',inma:'INMA'};
- const pilotEffects={ray:'直接ダメージ',jake:'HP回復',arts:'攻撃値上昇',bull:'攻撃値＋50',gil:'DF＋50',oath:'回復・自傷無効',emperor:'HP回復',shield:'直接ダメージ',sword:'直接ダメージ',cannon:'直接ダメージ','kul-master':'能力発動','emperor-master':'能力発動','arkin-master':'能力発動','bull-master':'攻撃値＋50',inma:'カウント・攻撃値'};
- function pilotCaption(e){return (pilotLabels[e.pilot]??'パイロット')+'！\n'+(e.kind==='pilot-conversion'?'出目 '+e.from+' → '+e.to:e.bonusKind?(e.bonusKind==='df'?'DF':'攻撃')+'＋'+e.bonus:e.countAfter!==undefined?'カウント '+e.countBefore+' → '+e.countAfter:e.preventedSelfDamage?'自傷 '+e.preventedSelfDamage+' 無効':pilotEffects[e.pilot]??'能力発動');}
+ const pilotEffects={ray:'直接ダメージ',jake:'HP回復',arts:'攻撃値上昇',bull:'攻撃値＋50',gil:'DF＋50',oath:'回復・ファンブルダメージ無効',emperor:'HP回復',shield:'直接ダメージ',sword:'直接ダメージ',cannon:'直接ダメージ','kul-master':'能力発動','emperor-master':'能力発動','arkin-master':'能力発動','bull-master':'攻撃値＋50',inma:'カウント・攻撃値'};
+ function pilotCaption(e){return (pilotLabels[e.pilot]??'パイロット')+'！\n'+(e.kind==='pilot-conversion'?'出目 '+e.from+' → '+e.to:e.bonusKind?(e.bonusKind==='df'?'DF':'攻撃')+'＋'+e.bonus:e.countAfter!==undefined?'カウント '+e.countBefore+' → '+e.countAfter:e.preventedSelfDamage?'ファンブルダメージ '+e.preventedSelfDamage+' 無効':pilotEffects[e.pilot]??'能力発動');}
  const formNames=['壱式','弐式','参式'];
 function showTargetClash(w,board){
  const ring=$('ring'),rect=ring.getBoundingClientRect(),ids=[board.turn,w.target];if(!ids[1]||!rect.width||!rect.height)return;
