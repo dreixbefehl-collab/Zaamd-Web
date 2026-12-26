@@ -19,7 +19,9 @@ import {readFileSync} from 'node:fs';
 import {createLevelProgress} from './level-progress.mjs';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 const id='12345678-1234-1234-1234-123456789abc',errors=[];
+const characterOnly=process.env.CHARACTER_GUIDE_ONLY==='1';
 try{
+ if(!characterOnly){
  for(const [width,height] of [[320,640],[360,740],[393,780]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true});
   const cells=Array.from({length:35},()=>[]);cells[0]=[{k:'king',side:'black',lv:1,form:1}];cells[34]=[{k:'knight',side:'white',lv:2,form:2}];
@@ -173,7 +175,8 @@ try{
   await page.reload();await page.locator('#profile').waitFor();assert.equal(await page.locator('#guestTransferResult').isVisible(),false);assert.equal(registrations,1);assert.equal(arenaPublished,1);await context.close();
  }
 
- // Character tour: initial display, all approved dialogue, replay and milestones.
+ }
+ // Character tour: voluntary display, all approved dialogue, replay and milestones.
  {
  const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
  // Deterministic media state; verify orchestration without fetching copyrighted audio or relying on autoplay policy.
@@ -212,6 +215,7 @@ try{
  await page.evaluate(()=>finish('white'));await page.locator('#characterGuide').waitFor();assert.equal(await page.locator('#characterGuideChapter').textContent(),'CPU戦・GAMER育成');await page.locator('#characterGuideClose').click();
  await page.evaluate(()=>finish('white'));assert.equal(await page.locator('#characterGuide').isVisible(),false);await context.close();
  }
+ if(!characterOnly){
  // Menu music: exercise the production transform and original music code in isolation.
  {
  const ctx=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
@@ -297,6 +301,7 @@ try{
    console.log('stack glow style passed',name);
   }
   await ctx.close();
+ }
  }
  assert.deepEqual(errors,[]);
  console.log('Arena compact observation browser checks passed.');
