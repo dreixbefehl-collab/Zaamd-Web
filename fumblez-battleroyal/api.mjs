@@ -71,7 +71,10 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  const currentAccount=christmasEvent&&!guest?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
  const ring=response.body.match?.ring??[],guests=ring.length?await guestProfiles(tx,now):[];
  // CPU numbers are identities, not seats. The ring may be shuffled.
- const cpuIds=ring.filter(id=>response.body.match.players[id]?.cpu).sort();
+ const matchPlayers=response.body.match?.players??{};
+ // Rank by intrinsic machine SP, not temporary SP exhaustion or seat.
+ const baseSp=id=>matchPlayers[id].spBase??cards.machines.find(m=>m.name===matchPlayers[id].machine)?.sp??matchPlayers[id].sp??0;
+ const cpuIds=ring.filter(id=>matchPlayers[id]?.cpu).sort((a,b)=>baseSp(b)-baseSp(a)||a.localeCompare(b));
  const profiles=Object.fromEntries(ring.map((id,i)=>{
   if(cpuIds.includes(id))return [id,{name:'CPU'+(cpuIds.indexOf(id)+1),icon:'guest',comment:''}];
   const p=players.find(x=>x.id===id);
