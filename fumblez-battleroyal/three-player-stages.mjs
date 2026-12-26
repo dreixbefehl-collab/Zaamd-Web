@@ -16,7 +16,7 @@ export function stageCpuDeck(cards,main,stage,rng=Math.random){
  const {phase,random}=cpuStageInfo(stage),pilot=cards.pilots.find(p=>p.id===main);if(!pilot)throw Error('unknown_pilot');
  const pool=(random?cards.pilots:stagePool(cards,phase)).filter(p=>
   (!gradeNormal(pilot)||gradeNormal(p))&&(!crewA.has(main)||!crewB.has(p.id))&&(!crewB.has(main)||!crewA.has(p.id))&&
-  (random||gradeNormal(p)||p.id===main));
+  (random||gradeNormal(p)||p.id===main)&&(!['fan','arkin','arkin-master'].includes(main)||p.name!==pilot.name));
  const ids=[],counts=new Map();
  while(ids.length<12){const eligible=pool.filter(p=>(counts.get(p.name)??0)<2);if(!eligible.length)throw Error('cpu_deck_pool');const p=eligible[Math.floor(rng()*eligible.length)];ids.push(p.id);counts.set(p.name,(counts.get(p.name)??0)+1);}
  return validateDeck(cards,ids,cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id));
