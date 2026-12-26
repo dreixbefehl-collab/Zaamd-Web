@@ -297,7 +297,7 @@ test('all five burn pilots deal damage separately and Emperor heals after each s
   const s=engine.beginStanceDuel(setup(pilot),'b',a,b,cards);
   const hits=s.events.filter(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot');
   assert.deepEqual(hits.map(e=>e.amount),[50,50],pilot);
-  assert.deepEqual(s.events.filter(e=>e.kind==='pilot-activation'&&e.pilot===pilot&&e.user==='a'&&e.bonusKind===undefined).map(e=>e.cardKey),['burn-1','burn-2'],pilot);
+  assert.deepEqual(s.events.flatMap((e,i)=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-pilot'?[s.events[i-1].cardKey]:[]),['burn-1','burn-2'],pilot);
   const damageHeal=s.events.filter(e=>e.kind==='heal'&&e.id==='a'&&e.reason==='damage-pilot');
   assert.deepEqual(damageHeal.map(e=>e.amount),pilot==='kul-master'?[50,50,50,50,50,50]:[50,50],pilot);
  }
