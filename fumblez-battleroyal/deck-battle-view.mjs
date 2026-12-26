@@ -298,12 +298,16 @@ function render(p,run){
  else if(w?.kind==='standby-showcase'){
   const pick=displayName(w.showcase.id)+' PICK';$('status').textContent='';
   const panel=node('div',undefined,'br-standby-reveal');panel.dataset.owner=w.showcase.id;
-  panel.style.cssText='position:absolute;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(76%,300px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;box-sizing:border-box;border:1px solid #a9bdd3;border-radius:8px;background:rgba(12,20,32,.96);color:#fff;pointer-events:none';
+  panel.style.cssText='position:absolute;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,350px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;box-sizing:border-box;border:1px solid #a9bdd3;border-radius:8px;background:rgba(12,20,32,.96);color:#fff;pointer-events:none';
   const title=node('strong',pick);title.style.cssText='font-size:clamp(15px,5vw,22px);font-weight:800;letter-spacing:.06em;text-align:center;line-height:1.2;overflow-wrap:anywhere';panel.append(title);
-  const row=node('div',undefined,'br-standby-reveal-cards');row.style.cssText='display:flex;justify-content:center;align-items:center;gap:8px;width:100%';
-  for(const c of w.showcase.cards??[]){const img=artNode({pilot:c.pilot},'pilot');img.dataset.cardKey=c.key;img.style.cssText='display:block;width:calc(50% - 4px);max-width:116px;height:auto;max-height:26vh;object-fit:contain;min-width:0';img.style.transformOrigin='50% 50%';row.append(img);}
+  const row=node('div',undefined,'br-standby-reveal-cards');row.style.cssText='display:grid;grid-template-columns:minmax(0,.5fr) minmax(0,1fr) minmax(0,1fr);justify-content:center;align-items:center;gap:8px;width:100%;max-width:306px';
+  const owner=board.players[w.showcase.id],main=owner?.deck?.main;
+  const mainSlot=node('div',undefined,'br-standby-main');mainSlot.style.cssText='width:100%;min-width:0;display:flex;align-items:center;justify-content:center';
+  if(main){const img=owner.spUsed?backNode():artNode({pilot:main.pilot},'pilot');img.dataset.cardKey=main.key;img.style.cssText='display:block;width:100%;max-width:58px;height:auto;max-height:13vh;object-fit:contain';mainSlot.append(img);}else mainSlot.setAttribute('aria-label','メインパイロット喪失');
+  row.append(mainSlot);
+  for(const c of w.showcase.cards??[]){const img=artNode({pilot:c.pilot},'pilot');img.classList.add('br-standby-picked');img.dataset.cardKey=c.key;img.style.cssText='display:block;width:100%;max-width:116px;height:auto;max-height:26vh;object-fit:contain;min-width:0';img.style.transformOrigin='50% 50%';row.append(img);}
   panel.append(row);$('ring').append(panel);
-  const elapsed=Math.max(0,3000-(w.deadline-clock()));for(const img of row.children){img.animate([{transform:'perspective(600px) rotateY(0deg)',offset:0},{transform:'perspective(600px) rotateY(24deg)',offset:.18},{transform:'perspective(600px) rotateY(0deg)',offset:.35},{transform:'perspective(600px) rotateY(-24deg)',offset:.54},{transform:'perspective(600px) rotateY(0deg)',offset:.72},{transform:'perspective(600px) rotateY(0deg)',offset:1}],{duration:3000,delay:-elapsed,fill:'both',easing:'ease-in-out'});}
+  const elapsed=Math.max(0,3000-(w.deadline-clock()));for(const img of row.querySelectorAll('.br-standby-picked')){img.animate([{transform:'perspective(600px) rotateY(0deg)',offset:0},{transform:'perspective(600px) rotateY(24deg)',offset:.18},{transform:'perspective(600px) rotateY(0deg)',offset:.35},{transform:'perspective(600px) rotateY(-24deg)',offset:.54},{transform:'perspective(600px) rotateY(0deg)',offset:.72},{transform:'perspective(600px) rotateY(0deg)',offset:1}],{duration:3000,delay:-elapsed,fill:'both',easing:'ease-in-out'});}
  }
  else if(w?.kind==='stance-showcase'){
   $('status').textContent=displayName(w.showcase.id)+'：'+stanceNames[w.showcase.stance]+'モード確定';
