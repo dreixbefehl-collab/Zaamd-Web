@@ -144,10 +144,10 @@ export async function checkOnlineBrowser({workerOrigin,cookie,root=resolve('/tmp
   await page.route(origin+'/rear-home',route=>route.fulfill({contentType:'text/html',body:'<title>Home fixture</title>ホーム'}));
   await home.tap();await page.waitForURL(origin+'/rear-home');
   await page.goto(origin+'/online.html');
-  await page.waitForFunction(()=>!document.querySelector('#join').disabled&&document.querySelector('#sharedRun').textContent.includes('共通セーブ'));
-  const resumed=await call('cpu','resume',page.locator('#join'));
+  await page.waitForFunction(()=>!document.querySelector('#start').disabled&&document.querySelector('#sharedRun').textContent.includes('共通セーブ'));
+  const resumed=await call('cpu','resume',page.locator('#start'));
   assert.equal(resumed.matchId,paused.matchId);assert.equal(resumed.match.window.id,paused.match.window.id);assert.deepEqual(resumed.match.players,paused.match.players);
-  await page.locator('#game').waitFor({state:'visible'});await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
+  await page.locator('#game').waitFor({state:'visible'});await call('pvp','join',page.locator('#join'));await page.waitForFunction(()=>document.querySelector('#run').textContent.includes('募集中'));
   const pausedAgain=await call('cpu','pause',page.locator('#pause'));await page.locator('#setup').waitFor({state:'visible'});
   const cpuOnly=await call('cpu','resume',page.locator('#start'));await page.locator('#game').waitFor({state:'visible'});
   assert.equal(cpuOnly.matchId,pausedAgain.matchId);assert.deepEqual(cpuOnly.match.players,pausedAgain.match.players);
