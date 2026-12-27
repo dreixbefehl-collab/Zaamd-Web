@@ -186,6 +186,23 @@ try{
  assert.match(await g.locator('#practiceFarewellText').textContent(),/15 CHIP GET/);assert.equal((await req(e,'shop',{mode:'read'})).chips,before+15);
  await g.screenshot({path:out+'/05-guide-reward.png'});await g.locator('#practiceFarewellNext').tap();await g.waitForURL('**/battleroyal/online.html');
  assert.equal((await req(e,'guide',{mode:'read'})).phase,'none');
+
+ // A live paused challenge must unlock all setup controls without losing the saved match.
+ const editCookie=await register('BR中断編成検証'),editPage=await pageFor(editCookie),ep=editPage.page;
+ await ep.goto(editPage.origin+'/battleroyal/online.html');await ep.locator('#start').tap();await ep.locator('.br-inma-dialogue').waitFor();
+ const oldEdit=(await req(editCookie,'cpu',{mode:'read'}));
+ await ep.locator('#pause').tap();await ep.locator('#setup').waitFor({state:'visible'});
+ for(const id of ['#machinePicker','#pilotPicker','#deckEdit'])assert.equal(await ep.locator(id).isEnabled(),true);
+ await ep.locator('#start').tap();await ep.locator('.br-inma-dialogue').waitFor();assert.equal((await req(editCookie,'cpu',{mode:'read'})).matchId,oldEdit.matchId);
+ await ep.locator('#pause').tap();await ep.locator('#setup').waitFor({state:'visible'});
+ await ep.locator('#machinePicker').tap();await ep.locator('.br-card-picker .br-picker-card[data-card-id="士"]').tap();await ep.getByRole('button',{name:'このカードを選ぶ',exact:true}).tap();
+ await ep.locator('#pilotPicker').tap();await ep.locator('.br-card-picker .br-picker-card[data-card-id="ray"]').tap();await ep.getByRole('button',{name:'このカードを選ぶ',exact:true}).tap();
+ await ep.locator('#deckEdit').tap();const ed=ep.locator('.br-deck-editor');await ed.waitFor({state:'visible'});
+ const removed=oldEdit.draft.deck[0];await ed.locator('[data-token="deck:0"]').tap();await ed.locator('[data-token="deck:0"]').tap();await ed.locator('[data-token="pool:'+removed+'"]').tap();await ed.locator('[data-token="pool:'+removed+'"]').tap();await ed.getByRole('button',{name:'保存',exact:true}).tap();await ed.waitFor({state:'hidden'});
+ await ep.screenshot({path:out+'/challenge-paused-edit.png'});ep.once('dialog',d=>d.accept());await ep.locator('#start').tap();await ep.locator('.br-inma-dialogue').waitFor();
+ const editedRun=await req(editCookie,'cpu',{mode:'read'});assert.equal(editedRun.stage,oldEdit.stage);assert.equal(editedRun.challenge.continues,oldEdit.challenge.continues+1);assert.notEqual(editedRun.matchId,oldEdit.matchId);assert.equal(editedRun.draft.machine,'士');assert.equal(editedRun.draft.pilot,'ray');assert.deepEqual(editedRun.draft.deck,[...oldEdit.draft.deck.slice(1),removed]);
+ await editPage.context.close();
+
  // New challenge: only local fixtures decide combat results; real API and UI handle progression.
  const cc=await register('BR攻略検証'),C=await pageFor(cc),cp=C.page;
  const cd={...draft,deck:(await req(cc,'shop',{mode:'deck-read'})).deck};
