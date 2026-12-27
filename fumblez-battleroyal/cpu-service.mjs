@@ -96,13 +96,13 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   }
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
   if(mode==='continue'){
-   if(!m.reward||!r.challenge?.awaitingContinue||r.last?.won!==false)return failure(409,'continue_not_available');
+   if(!m.reward||!r.challenge?.awaitingContinue||r.last?.won!==false){await tx.put(key,r);return failure(409,'continue_not_available');}
    r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
    await tx.put(key,r);return success(view(r,id));
   }
   if(mode==='next'){
    if(!m.reward){await tx.put(key,r);return failure(409,'match_active');}
-   if(r.challenge&&(r.challenge.awaitingContinue||r.challenge.finished))return failure(409,'challenge_not_active');
+   if(r.challenge&&(r.challenge.awaitingContinue||r.challenge.finished)){await tx.put(key,r);return failure(409,'challenge_not_active');}
    if(challengeMode&&!r.challenge){r.challenge=newChallenge();r.run=newPreviewRun();}
    // Finish the old match and settle its reward before adopting the new rules.
    // Preserve the run size, streak, machine and main pilot. Only add a legal deck.
