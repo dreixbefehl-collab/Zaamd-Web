@@ -59,3 +59,34 @@ test('preview CPU difficulty cycles with wins and resets on defeat or a new run'
 });
 
 test('survival CPU loss can be watched or ended without starting another match or paying winner reward',async()=>{const {data,tx}=fixture(),draftWithDeck={...draft,deck:starterDeck(cards)},allowedPilots=cards.pilots.filter(p=>!p.chipPrice).map(p=>p.id);let serial=0;const req=(input,now)=>cpuRequest(tx,{id:'a'},input,now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'survival'+ ++serial,threePlayerEnabled:true});const started=(await req({mode:'start',draft:draftWithDeck},0)).body;assert.equal(started.match.survivalRules,true);const k=cpuRunKey('a'),r=data.get(k);r.match.state.battle.players.a.hp=0;r.match.state.battle.eliminated=['a'];data.set(k,r);const watched=(await req({mode:'read'},1)).body;assert.equal(watched.match.winner,null);assert.equal(watched.match.players.a.hp,0);assert.ok(watched.match.window);const ended=(await req({mode:'end'},2)).body;assert.equal(ended.match,null);assert.equal(ended.run.wins,0);assert.equal(data.has(k),false);assert.equal(data.get('players')[0].chips,0);});
+
+test('challenge retries directly or pauses to edit, retaining stage and count',async()=>{
+ const {data,tx}=fixture(),allowedPilots=cards.pilots.map(p=>p.id);let now=0,serial=0;
+ const req=input=>cpuRequest(tx,{id:'a'},input,++now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'challenge'+ ++serial,threePlayerEnabled:true,challengeEnabled:true});
+ const d={...draft,deck:starterDeck(cards)},key=cpuRunKey('a');
+ let active=(await req({mode:'start',draft:d})).body;
+ const settle=async won=>{const r=data.get(key);r.match.state.battle.winner=won?'a':r.match.state.battle.ring.find(id=>id!=='a');r.match.state.window=null;data.set(key,r);return (await req({mode:'read'})).body;};
+ assert.equal(active.stage,1);assert.equal(active.match.challengeStage,1);
+ await settle(true);active=(await req({mode:'next',matchId:active.matchId})).body;assert.equal(active.stage,2);
+ let loss=await settle(false);assert.equal(loss.challenge.awaitingContinue,true);
+ const previous=active.matchId;
+ active=(await req({mode:'continue',matchId:previous})).body;
+ assert.equal(active.stage,2);assert.equal(active.challenge.continues,1);assert.deepEqual(active.draft,d);assert.notEqual(active.matchId,previous);
+ assert.equal((await req({mode:'continue',matchId:previous})).status,409);
+ loss=await settle(false);assert.equal(loss.challenge.continues,1);
+ const edit=(await req({mode:'pause'})).body;
+ assert.equal(edit.match,null);assert.equal(edit.draft,null);assert.equal(edit.challenge.stage,2);assert.equal(edit.challenge.continues,2);
+ await req({mode:'pause'});assert.equal((await req({mode:'read'})).body.challenge.continues,2);
+ const changed={...d,machine:'士',pilot:'ray'};
+ active=(await req({mode:'start',draft:changed})).body;
+ assert.equal(active.stage,2);assert.deepEqual(active.draft,changed);
+ for(let stage=2;stage<=11;stage++){
+  assert.equal(active.stage,stage);
+  const result=await settle(true);
+  if(stage<11){assert.equal(result.challenge.finished,false);active=(await req({mode:'next',matchId:active.matchId})).body;}
+  else{assert.equal(result.challenge.finished,true);assert.equal(result.challenge.continues,2);}
+ }
+ assert.equal((await req({mode:'next',matchId:active.matchId})).status,409);
+ const rank=(await req({mode:'ranking'})).body;assert.equal(rank.challenge,true);assert.equal(rank.top.length,1);assert.equal(rank.top[0].continues,2);assert.equal(rank.own,null);
+ assert.equal(data.has(CPU_RANK_KEY),false);
+});
