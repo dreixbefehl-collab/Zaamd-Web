@@ -3,6 +3,7 @@
 // and invoke inside one durable storage transaction. No client seed or outcome.
 import {newLobby,joinLobby,leaveLobby,lobbyReady,startLobby,publicLobby} from './lobby.mjs';
 import {createMatch,advanceMatch,choose,publicMatch} from './versioned-play.mjs';
+import {challengeRankedPlayers} from './ranking.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {profileFields} from '../player-account.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
@@ -97,7 +98,7 @@ const emptyQueue=(threePlayer=false)=>({lobby:newLobby(threePlayer?3:undefined),
 export const THREE_PLAYER_QUEUE_KEY='br:v2:queue';
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 const validDraft=validateBattleDraft;
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,analytics=false}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,analytics=false,challengeEnabled=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
@@ -122,6 +123,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
   const state=createMatch(entries,cards,now,random,{opening:true,...(threePlayerEnabled||speedFlowEnabled===true?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled,survivalRules:threePlayerEnabled}:{})});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring]};
+  if(challengeEnabled&&playerKey!==null){const top=await challengeRankedPlayers(tx,await tx.get(playerKey)??[]);m.rankedMusic=top.some(p=>locked.players.includes(p.id));}
   if(playerKey!==null){const players=await tx.get(playerKey)??[],guests=await guestProfiles(tx,now);m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:guests.some(g=>g.id===id)?'名無しの騎士':'PLAYER',icon:'guest'}];}));}
   if(christmasEvent&&goldenTime(now)?.game==='fumblez')m.goldenParticipation={seen:Object.fromEntries(locked.players.map(pid=>[pid,now])),left:{}};
   if(broadcastEnabled)await reserveBroadcast(tx,m,now,newId);
@@ -170,7 +172,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
    }
    return ok({kind:'idle',lobby:publicLobby(q.lobby,now)});
   }
-  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{}),...(christmasEvent&&match.goldenParticipation?{goldenTracking:true}:{}),...(match.goldenRewards?.[id]===5?{goldenReward:5}:{})});
+  return ok({kind:'match',id:mid,match:publicMatch(match.state,id),...(match.rankedMusic?{rankedMusic:true}:{}),finished:match.finishedAt!==null,...(match.broadcastId?{broadcastId:match.broadcastId}:{}),...(match.reward?{reward:match.reward}:{}),...(christmasEvent&&match.goldenParticipation?{goldenTracking:true}:{}),...(match.goldenRewards?.[id]===5?{goldenReward:5}:{})});
  }
  if(['choose','ack','depart'].includes(mode))return bad(409,'match_missing');
  if(mode==='join'){
@@ -181,7 +183,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(!joined.accepted)return bad(409,'lobby_closed');
   if(!q.lobby.players.includes(id))q.drafts[id]=draft;
   q.lobby=joined.lobby;q.seen[id]=now;await tx.put(queueKey,q);await launch();
-  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),finished:false,...(christmasEvent&&m.goldenParticipation?{goldenTracking:true}:{}),...(m.broadcastId?{broadcastId:m.broadcastId}:{})});}
+  mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,match:publicMatch(m.state,id),...(m.rankedMusic?{rankedMusic:true}:{}),finished:false,...(christmasEvent&&m.goldenParticipation?{goldenTracking:true}:{}),...(m.broadcastId?{broadcastId:m.broadcastId}:{})});}
  }
  if(mode==='leave'){q.lobby=leaveLobby(q.lobby,id,now);delete q.drafts[id];delete q.seen[id];await tx.put(queueKey,q);}
  return ok({kind:q.lobby.players.includes(id)?'waiting':'idle',lobby:publicLobby(q.lobby,now)});
