@@ -15,3 +15,21 @@ export async function cpuRanking(tx,players,actorId=null){
  const own=rows.findIndex(p=>p.id===actorId);
  return {top:rows.slice(0,10).map(view),own:own>=0?view(rows[own],own):null};
 }
+
+import {challengeTopSix} from './eleven-stage-challenge.mjs';
+export const CHALLENGE_RANK_KEY='br:v2:challenge-rank';
+export async function recordChallengeBest(tx,id,continues,now){
+ if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)||['constructor','prototype','__proto__'].includes(id)||!Number.isSafeInteger(continues)||continues<0||!Number.isSafeInteger(now)||now<0)throw Error('invalid_challenge_rank');
+ const ranks=await tx.get(CHALLENGE_RANK_KEY)??{};
+ const old=ranks[id];
+ if(old&&(old.continues<continues||old.continues===continues&&old.completedAt<=now))return false;
+ ranks[id]={continues,completedAt:now};await tx.put(CHALLENGE_RANK_KEY,ranks);return true;
+}
+export async function challengeRankedPlayers(tx,players){
+ const ranks=await tx.get(CHALLENGE_RANK_KEY)??{};
+ return challengeTopSix(players.filter(p=>Object.hasOwn(ranks,p.id)).map(p=>({id:p.id,...ranks[p.id]})));
+}
+export async function challengeRanking(tx,players){
+ const top=await challengeRankedPlayers(tx,players),byId=new Map(players.map(p=>[p.id,p]));
+ return {top:top.map((r,i)=>({rank:i+1,name:byId.get(r.id).name,icon:profileFields(byId.get(r.id)).icon,continues:r.continues})),own:null};
+}
