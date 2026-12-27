@@ -221,7 +221,7 @@ try{
  const rankedPages=await Promise.all(rankedCookies.map(pageFor));
  const activeTrack=async page=>page.evaluate(()=>{const a=document.querySelector('audio');return a?.src?decodeURIComponent(new URL(a.src).pathname).split('/').at(-1):null;});
  const waitTrack=(page,file)=>page.waitForFunction(file=>{const a=document.querySelector('audio');return a?.src&&decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;},file,{timeout:20000});
- await Promise.all(rankedPages.map(async ({page,origin})=>{await page.goto(origin+'/battleroyal/online.html');await page.locator('#resume').tap();await page.locator('#game').waitFor({state:'visible'});await waitTrack(page,'STREET FLOWER2.mp3');}));
+ await Promise.all(rankedPages.map(async ({page,origin})=>{await page.goto(origin+'/battleroyal/online.html');await page.locator('#game').waitFor({state:'visible'});await page.locator('#run').tap();await waitTrack(page,'STREET FLOWER2.mp3');}));
  const rankedPage=rankedPages[0].page,toggleMusic=rankedPage.locator('#game .br-bgm-toggle');
  await toggleMusic.tap();await rankedPage.waitForFunction(()=>document.querySelector('audio').paused&&document.querySelector('#game .br-bgm-toggle').textContent==='BGM OFF');
  assert.equal(await activeTrack(rankedPage),'STREET FLOWER2.mp3');await rankedPage.screenshot({path:out+'/ranked-bgm-off.png'});
