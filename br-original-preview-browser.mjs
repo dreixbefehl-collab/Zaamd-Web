@@ -266,7 +266,7 @@ try{
    clock=1000;view.reset();
    const g=createMatch([{id:'me',machine:'将',pilot:'bull'},{id:'target',machine:'騎',pilot:'bull',cpu:true},{id:'third',machine:'士',pilot:'bull',cpu:true}],cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
    g.battle.ring=['me','target','third'];g.battle.turn='me';g.target='target';g.battle.players.me.hp=350;
-   g.battle.players.me.spTurns=stage==='reroll'?2:3;g.battle.players.me.spUsed=stage!=='reroll';
+   const rerollStage=stage==='reroll'||stage==='reroll-wait';g.battle.players.me.spTurns=rerollStage?2:3;g.battle.players.me.spUsed=!rerollStage;
    if(stage==='reroll'||stage==='reroll-wait'){
     let b=drawTurn(g.battle,cards);b=chooseOpponent(b,cards,'target');for(const id of ['me','target'])b.players[id].deck.subs=[];b=chooseAttackTarget(b);b=declareStance(b,'me','sp');b=declareStance(b,'target','attack');
     g.battle=beginDuel(b,'target',[2],[3],true,cards,{speedReroll:true});
