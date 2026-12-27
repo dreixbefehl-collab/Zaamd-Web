@@ -267,10 +267,10 @@ try{
    const g=createMatch([{id:'me',machine:'将',pilot:'bull'},{id:'target',machine:'騎',pilot:'bull',cpu:true},{id:'third',machine:'士',pilot:'bull',cpu:true}],cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
    g.battle.ring=['me','target','third'];g.battle.turn='me';g.target='target';g.battle.players.me.hp=350;
    g.battle.players.me.spTurns=stage==='reroll'?2:3;g.battle.players.me.spUsed=stage!=='reroll';
-   if(stage==='reroll'){
+   if(stage==='reroll'||stage==='reroll-wait'){
     let b=drawTurn(g.battle,cards);b=chooseOpponent(b,cards,'target');for(const id of ['me','target'])b.players[id].deck.subs=[];b=chooseAttackTarget(b);b=declareStance(b,'me','sp');b=declareStance(b,'target','attack');
     g.battle=beginDuel(b,'target',[2],[3],true,cards,{speedReroll:true});
-    const p=publicMatch(g,'me');p.window={id:123,kind:'speed-reroll',target:'target',options:{reroll:['me','target','keep']},submitted:{},selectAt:0,deadline:6000};view.render(p,{size:3,wins:0,threePlayerOnly:true});
+    const p=publicMatch(g,'me');p.window={id:123,kind:'speed-reroll',target:'target',options:{reroll:['me','target','keep']},submitted:{},selectAt:0,deadline:6000};if(stage==='reroll-wait')p.window.options={};view.render(p,{size:3,wins:0,threePlayerOnly:true});
    }else{
     g.battle.players.target.hp=1;const before=publicMatch(g,'me');delete before.window;delete before.events;
     if(stage==='before'){
@@ -349,6 +349,10 @@ try{
  await page.evaluate(()=>window.originalSurvivalRewardTest('reroll'));
  assert.match(await page.locator('#result').innerText(),/残り1回/);assert.equal(await page.locator('.br-speed-reroll-dice').count(),2);assert.equal(await page.locator('.br-speed-reroll-keep').isEnabled(),true);
  await page.waitForFunction(()=>[...document.querySelectorAll('#ring .art img')].every(i=>i.complete&&i.naturalWidth>0));await page.screenshot({path:out+'/survival-reroll-remaining.png'});
+ assert.equal(await page.locator('#ring .br-sp-bonus').count(),0);
+ await page.evaluate(()=>window.originalSurvivalRewardTest('reroll-wait'));
+ assert.equal(await page.locator('#status').innerText(),'');assert.equal(await page.locator('#ring .br-sp-bonus').count(),0);assert.equal(await page.locator('.br-speed-reroll-dice').count(),0);
+ await page.screenshot({path:out+'/survival-reroll-wait.png'});
  await page.goto(origin+prefix+'/deck-rules.html');await page.waitForFunction(()=>document.querySelectorAll('#pilotRules img').length>0&&[...document.querySelectorAll('[data-rule-asset]')].every(e=>e.complete&&e.naturalWidth>0));
  assert.match(await page.locator('#win').innerText(),/最後まで生き残ったプレイヤーが勝利/);assert.match(await page.locator('#turn').innerText(),/SPによる振り直しは3回まで/);
  assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
