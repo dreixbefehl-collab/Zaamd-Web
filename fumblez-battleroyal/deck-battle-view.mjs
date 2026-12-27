@@ -279,7 +279,7 @@ function render(p,run){
  else if(w?.kind==='inma-dialogue'){
   $('status').textContent='';$('result').textContent='';showInmaDialogue({ring:$('ring'),showcase:w.showcase,deadline:w.deadline,selectAt:w.selectAt,clock,artNode,playTap:()=>battleSe.play('inma-tap'),onAdvance:w.options?.dialogue&&!w.submitted?.dialogue?()=>onChoose(w.id,'dialogue','next'):null});
  }
- else if(w?.kind==='inma-warp'){$('status').textContent='';$('result').textContent='';showInmaWarp({ring:$('ring'),id:w.showcase.id,artNode,deadline:w.deadline,clock});}
+ else if(w?.kind==='inma-warp'){$('status').textContent='';$('result').textContent='';showInmaWarp({ring:$('ring'),id:w.showcase.id,pilot:w.showcase.pilot,artNode,deadline:w.deadline,clock});}
  else if(w?.kind==='opening'&&(run.openingIntro||w.showcase?.inmaIntro)){$('status').textContent='出撃準備';$('result').textContent='';}
  else if(w?.kind==='opening'||w?.kind==='inma-ready'){
   const title=node('div','BATTLE START！','br-deploy-title');title.style.setProperty('--entry-title-delay',(w.deadline-clock()-ENTRY_HOLD_MS)+'ms');$('ring').append(title);
