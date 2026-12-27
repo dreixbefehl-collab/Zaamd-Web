@@ -64,6 +64,11 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   r.suspendedAt=null;await tx.put(key,r);
  }
  if(mode==='pause'){
+  // A settled loss may be saved at the retry setup without losing the stage.
+  if(r.challenge?.awaitingContinue&&r.match?.reward&&r.last?.won===false){
+   r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
+   await tx.put(key,r);return success(view(r,id));
+  }
   if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return success(view(r,id));
  }
@@ -97,8 +102,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
   if(mode==='continue'){
    if(!m.reward||!r.challenge?.awaitingContinue||r.last?.won!==false){await tx.put(key,r);return failure(409,'continue_not_available');}
-   r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
-   await tx.put(key,r);return success(view(r,id));
+   r.challenge=continueChallenge(r.challenge);r.match=null;r.pausedAt=null;
   }
   if(mode==='next'){
    if(!m.reward){await tx.put(key,r);return failure(409,'match_active');}
@@ -114,7 +118,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
    r.match=null;
   }
  }
- if((mode==='start'||mode==='next')&&!r.match&&r.draft){
+ if((mode==='start'||mode==='next'||mode==='continue')&&!r.match&&r.draft){
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   if(threePlayer)r.run={...r.run,size:3};
