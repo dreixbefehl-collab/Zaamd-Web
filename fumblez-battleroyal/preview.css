@@ -759,3 +759,6 @@ body.in-practice #game:has(#practiceGuide[data-paused="true"]) .opening-ring .br
 #game .br-inma-copy{position:relative;padding-right:52px;}
 #game .br-inma-next{position:absolute;bottom:10px;right:8px;min-width:44px;min-height:44px;padding:4px;color:#f4d28d;border:1px solid #b69759;background:#201b22;font-size:19px;}
 #game .br-inma-next[hidden]{display:none;}
+
+#game #choices:has(#challengeEnd) .br-challenge-continue{flex:3;min-width:0;white-space:nowrap;font-size:clamp(11px,3.6vw,14px)}
+#game #choices #challengeEnd{flex:1;min-width:0;white-space:nowrap}
