@@ -185,7 +185,7 @@ function render(){
 }
 function survivalDefeated(s=current()){return !!(s?.match?.survivalRules&&s.match.eliminated?.includes(s.self)&&(s.match.window?.kind!=='result'||s.match.window.before?.eliminated?.includes(s.self)));}
 function cpuDefeated(){if(inmaActive)return false;const m=cpuState?.match;return activeMode==='cpu'&&(survivalDefeated(cpuState)||!!m?.winner&&!m.window&&m.winner!==cpuState.self);}
-function syncPause(){const lost=cpuDefeated(),button=$('pause');button.disabled=pauseRequested||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
+function syncPause(){const lost=cpuDefeated(),challenge=activeMode==='cpu'&&!!cpuState?.challenge,button=$('pause');button.disabled=pauseRequested||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':challenge?'攻略を中断・保存':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost&&!challenge?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost&&!challenge?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
 function syncOnlineWait(){
  const visible=!menu&&activeMode==='cpu'&&!ownerPreview&&!inmaActive&&!!cpuState?.match&&!cpuDefeated();
  const ring=$('ring'),host=visible&&ring.dataset.size==='3'&&matchMedia('(orientation: portrait)').matches?ring:visible?$('game').querySelector('.topline'):$('game');
@@ -247,7 +247,7 @@ async function nextMatch(){
  if(working)return;
  if(inmaActive){await perform(exitInma);return;}
  if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
- else await perform(async()=>{if(cpuState?.challenge?.finished){const r=await cpu.request('cpu',{mode:'end'});if(r.ok){activeMode=null;await refreshWallet();await refreshRanking();showMenu();}return r;}if(cpuState?.challenge?.awaitingContinue){if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}const r=await cpu.request('cpu',{mode:'continue',matchId:cpuState.matchId});if(r.ok){queuedChoice=null;wantsMatching=false;activeMode=null;await refreshWallet();showMenu();}return r;}const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
+ else await perform(async()=>{if(cpuState?.challenge?.finished){const r=await cpu.request('cpu',{mode:'end'});if(r.ok){activeMode=null;await refreshWallet();await refreshRanking();showMenu();}return r;}if(cpuState?.challenge?.awaitingContinue){if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}const r=await cpu.request('cpu',{mode:'continue',matchId:cpuState.matchId});if(r.ok){queuedChoice=null;wantsMatching=false;await refreshWallet();showBattle('cpu');}return r;}const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
 function enterCpu(withMatching){
  try{const d=draft();void perform(async()=>{
@@ -295,7 +295,7 @@ function drainPause(){
  if(menu||activeMode==='pvp'){pauseRequested=false;queuedChoice=null;showMenu();return;}
  void perform(async()=>{
   try{
-   if(cpuDefeated()){
+   if(cpuDefeated()&&!cpuState?.challenge){
     if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
     const ended=await cpu.request('cpu',{mode:'end'});if(!ended.ok)return ended;
     queuedChoice=null;wantsMatching=false;activeMode=null;showMenu();return ended;
