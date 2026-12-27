@@ -91,25 +91,17 @@ test('challenge retries directly or pauses to edit, retaining stage and count',a
  assert.equal(data.has(CPU_RANK_KEY),false);
 });
 
-test('paused challenge can resume unchanged or explicitly change draft without resetting progress',async()=>{
- const {data,tx}=fixture(),allowedPilots=cards.pilots.map(p=>p.id);let now=0,serial=0;
- const req=input=>cpuRequest(tx,{id:'a'},input,++now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'edit'+ ++serial,threePlayerEnabled:true,challengeEnabled:true});
- const d={...draft,deck:starterDeck(cards)},changed={...d,machine:'士',pilot:'ray',deck:[...d.deck].reverse()},key=cpuRunKey('a');
- let active=(await req({mode:'start',draft:d})).body;
- const mid=active.matchId;
- assert.equal((await req({mode:'reconfigure',matchId:mid,draft:changed})).status,409);
- await req({mode:'pause'});
- const resumed=(await req({mode:'resume'})).body;
- assert.equal(resumed.matchId,mid);assert.equal(resumed.challenge.continues,0);
- await req({mode:'pause'});
- assert.equal((await req({mode:'reconfigure',matchId:mid,draft:{...changed,deck:[]}})).status,400);
- assert.equal((await req({mode:'read'})).body.matchId,mid);
- active=(await req({mode:'reconfigure',matchId:mid,draft:changed})).body;
- assert.equal(active.stage,1);assert.equal(active.challenge.continues,1);assert.deepEqual(active.draft,changed);assert.notEqual(active.matchId,mid);
- assert.equal((await req({mode:'reconfigure',matchId:mid,draft:d})).status,409);
- assert.equal(data.get('players')[0].chips,0);
- const stored=data.get(key);stored.match.state.battle.winner='a';stored.match.state.window=null;data.set(key,stored);
- const won=(await req({mode:'read'})).body;assert.equal(won.challenge.stage,2);
- active=(await req({mode:'reconfigure',matchId:won.matchId,draft:d})).body;
- assert.equal(active.stage,2);assert.equal(active.challenge.continues,1);assert.deepEqual(active.draft,d);
+test('challenge pause unlocks only after actual elimination, including result animations and older paused losses',async()=>{
+ for(const kind of ['living','early','winner','old-paused']){
+  const {data,tx}=fixture();let serial=0,now=0;
+  const req=input=>cpuRequest(tx,{id:'a'},input,++now,{cards,allowedPilots:cards.pilots.map(p=>p.id),playerKey:'players',random:()=>.4,newId:()=> 'pause'+ ++serial,threePlayerEnabled:true,challengeEnabled:true});
+  const d={...draft,deck:starterDeck(cards)},key=cpuRunKey('a');
+  const initial=(await req({mode:'start',draft:d})).body,r=data.get(key),b=r.match.state.battle;
+  if(kind!=='living'){b.players.a.hp=0;b.eliminated=['a'];if(kind==='winner')b.winner=b.ring.find(x=>x!=='a');r.match.state.window={kind:'result',before:{eliminated:[]},openedAt:0,deadline:1000};}
+  if(kind==='old-paused')r.pausedAt=1;
+  data.set(key,r);
+  const paused=(await req({mode:kind==='old-paused'?'read':'pause'})).body;
+  if(kind==='living'){assert.equal(paused.matchId,initial.matchId);assert.equal(paused.paused,true);assert.equal(paused.challenge.continues,0);assert.equal((await req({mode:'start',draft:d})).status,409);assert.equal((await req({mode:'resume'})).body.matchId,initial.matchId);}
+  else{assert.equal(paused.match,null);assert.equal(paused.draft,null);assert.equal(paused.challenge.stage,1);assert.equal(paused.challenge.continues,1);assert.equal((await req({mode:'pause'})).body.challenge.continues,1);const changed={...d,machine:'士',pilot:'ray'};assert.deepEqual((await req({mode:'start',draft:changed})).body.draft,changed);}
+ }
 });
