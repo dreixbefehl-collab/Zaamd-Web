@@ -17,7 +17,7 @@ const fumblezGoldenDay=day=>typeof day==='string'&&/^2026-12-\d{2}$/.test(day)&&
 const paidDays=p=>[...new Set((Array.isArray(p?.christmasPlayDays2026)?p.christmasPlayDays2026:[]).filter(fumblezGoldenDay))].sort();
 const noticeDays=p=>paidDays(p).filter(day=>Array.isArray(p?.christmasFumblezEarnedNoticeDays2026)&&p.christmasFumblezEarnedNoticeDays2026.includes(day)&&(!Array.isArray(p?.christmasFumblezNoticeDays2026)||!p.christmasFumblezNoticeDays2026.includes(day)));
 const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p),goldenBalance:chipFields(p).chips});
-export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false}={}){
+export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,challengeEnabled=false}={}){
  let account=actor&&players.find(p=>p.id===actor.id);
  const guest=actor?.guest===true?(await guestProfiles(tx,now)).find(g=>g.id===actor.id):null;
  if(!account&&!guest)return {status:403,body:{error:'forbidden'}};
@@ -63,10 +63,10 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
- const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,analytics:true};
+ const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,challengeEnabled:challengeEnabled===true,analytics:true};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
- if(input.action==='cpu'&&['start','next'].includes(input.input.mode)&&response.body.match)await recordActivity(tx,now,guest?'guest':'member',{play:'cpu',actorId:actor.id,players});
+ if(input.action==='cpu'&&['start','next','continue'].includes(input.input.mode)&&response.body.match)await recordActivity(tx,now,guest?'guest':'member',{play:'cpu',actorId:actor.id,players});
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
  const currentAccount=christmasEvent&&!guest?(mayHaveSettled?(await tx.get(playerKey)??[]).find(p=>p.id===actor.id):actor):null;
  const ring=response.body.match?.ring??[],guests=ring.length?await guestProfiles(tx,now):[];
