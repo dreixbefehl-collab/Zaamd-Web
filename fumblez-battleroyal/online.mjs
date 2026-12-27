@@ -1,6 +1,7 @@
 import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker,DEFAULT_SETUP,loadSetup,saveSetup} from './card-picker.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
+import {SPECIAL_TRACKS,challengeOpeningTracks} from './eleven-stage-challenge.mjs';
 import {createRemoteBattle,createGoldenNoticeQueue,createDurableGoldenNoticeQueue} from './remote-client.mjs';
 import {createBattleView} from './battle-view.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
@@ -156,8 +157,10 @@ function render(){
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins,threePlayerOnly:ownerPreview||s.match.fastRules===true,...(s.challenge?{challenge:s.challenge,label:s.stage+'面 / 3人戦'}:{})}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
  if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won&&s.last.id===s.matchId?(ownerPreview?s.last.previewChips:s.last.chips):activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(!guestMode&&Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
  const phase=activeMode==='cpu'&&Number.isSafeInteger(s.stage)?(s.stage-1)%20+1:s.match.inmaId?7:0;
- const silent=(!!(s.match.inmaId||s.match.challengeStage)&&['opening','inma-dialogue','inma-warp'].includes(s.match.window?.kind))|| (!!s.match.inmaId&&!s.match.window&&[s.self,s.match.inmaId].includes(s.match.winner));
- if(silent)music.setDialogue(true);music.setScene(phase>=7&&phase<=11?'boss':'battle',phase>=7&&phase<=11?s.matchId:null);if(!silent)music.setDialogue(false);
+ const silent=(!!(s.match.inmaId||s.match.challengeStage)&&['opening','inma-dialogue','inma-warp','inma-vanish'].includes(s.match.window?.kind))|| (!!s.match.inmaId&&!s.match.window&&[s.self,s.match.inmaId].includes(s.match.winner))||!!s.challenge?.finished;
+ const special=s.match.challengeStage?challengeOpeningTracks(s.match.challengeStage):phase>=7&&phase<=11?[SPECIAL_TRACKS[0]]:[];
+ if(!special.length&&s.rankedMusic)special.push(...SPECIAL_TRACKS);
+ if(silent)music.setDialogue(true);music.setScene(special.length?'boss':'battle',special.length?(s.matchId??s.id):null,special.length?special:undefined,s.rankedMusic&&activeMode==='pvp'?s.id:null);if(!silent)music.setDialogue(false);
  view.render(s.match,r);syncPause();syncOnlineWait();
  if(activeMode==='spectate'){
   let nice=$('spectatorNice');
