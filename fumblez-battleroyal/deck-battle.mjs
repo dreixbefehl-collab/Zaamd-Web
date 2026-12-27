@@ -114,11 +114,6 @@ function resetStances(s){
 function revive(p,keepSp=false){Object.assign(p,respawnBasics(p.initialHp??p.maxHp),{...(keepSp?{}:{spUsed:false,spRecovery:0}),stance:'attack',stanceDeclared:false,pilotCounters:{}});}
 function progressSp(s,id,reason){const p=s.players[id];if(s.fastRules||s.rulesVersion!==2||!p?.deck.main||!p.spUsed)return;const before=p.spRecovery??1;p.spRecovery=Math.max(0,before-1);p.spUsed=p.spRecovery>0;s.events.push({kind:'sp-recovery',id,reason,before,remaining:p.spRecovery});}
 
-function knockoutReward(s,killer,victim){
- if(!s.spRerollRules||!killer||killer===victim||!s.players[killer]||s.players[killer].hp<=0)return;
- const p=s.players[killer];heal(s,killer,100,'ko-reward');
- if(p.deck.main&&(p.spTurns??0)>0){const before=p.spTurns;p.spTurns--;p.spUsed=false;p.spRecovery=0;normalizeInma(s,killer);s.events.push({kind:'sp-reroll-recovery',id:killer,before,count:p.spTurns});}
-}
 function settle(s,a,b){
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
@@ -126,7 +121,7 @@ function settle(s,a,b){
  const kills=s.events.filter(e=>e.kind==='damage'&&e.lethal&&defeated.includes(e.id));
  const simultaneous=kills.length===2&&kills.every(e=>e.simultaneous);
  if(s.survivalRules){
-  for(const victim of [...new Set([...kills.map(e=>e.id),...defeated])]){if(s.eliminated.includes(victim))continue;s.eliminated.push(victim);const killer=kills.find(e=>e.id===victim)?.credit??null;s.events.push({kind:'ko',killer,victim});knockoutReward(s,killer,victim);}
+  for(const victim of [...new Set([...kills.map(e=>e.id),...defeated])]){if(s.eliminated.includes(victim))continue;s.eliminated.push(victim);const killer=kills.find(e=>e.id===victim)?.credit??null;s.events.push({kind:'ko',killer,victim});}
   if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:!simultaneous});
   const living=activeRing(s);if(living.length===1){s.winner=living[0];s.phase='finished';s.pending=null;return s;}
   if(!living.length)throw Error('survival_no_winner');stepTurn(s);return s;
