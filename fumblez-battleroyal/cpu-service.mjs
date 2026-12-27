@@ -7,7 +7,7 @@ import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
-import {recordCpuBest,cpuRanking,recordChallengeBest,challengeRanking} from './ranking.mjs';
+import {recordCpuBest,cpuRanking,recordChallengeBest,challengeRanking,challengeRankedPlayers} from './ranking.mjs';
 import {creditGuestBattleRoyal} from './guest-service.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
 export const originalPreviewRunKey=id=>'br:original-three-player-preview:v1:cpu:'+id;
@@ -19,7 +19,7 @@ const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
-const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
+const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.rankedMusic?{rankedMusic:true}:{}),...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false){
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
@@ -126,7 +126,8 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const entries=(r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
   const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(r.challenge?{challengeStageNumber:stage}:{})}:{opening:true};
-  r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
+  const rankedMusic=r.challenge&&stage<7&&(await challengeRankedPlayers(tx,await tx.get(playerKey)??[])).some(p=>p.id===id);
+  r.match={id:mid,...(rankedMusic?{rankedMusic:true}:{}),...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
 }
