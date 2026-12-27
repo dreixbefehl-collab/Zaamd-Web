@@ -1,12 +1,13 @@
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
-import {stagedCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
+import {stagedCpuEntries,challengeCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
+import {newChallenge,settleChallenge,continueChallenge} from './eleven-stage-challenge.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
-import {recordCpuBest,cpuRanking} from './ranking.mjs';
+import {recordCpuBest,cpuRanking,recordChallengeBest,challengeRanking} from './ranking.mjs';
 import {creditGuestBattleRoyal} from './guest-service.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
 export const originalPreviewRunKey=id=>'br:original-three-player-preview:v1:cpu:'+id;
@@ -18,29 +19,37 @@ const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
-const view=(r,id)=>({run:r.run,matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
-async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false){
+const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
+async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false){
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
  if(isolatedInma){m.reward={chips:0};r.last={id:m.id,won,chips:0,previewChips:0};return;}
  if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
- r.run=m.stage&&m.state.battle.fastRules?{...nextCpuRun(r.run,won),size:3}:nextCpuRun(r.run,won);
- if(won){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordCpuBest(tx,id,r.run.wins,now);else await creditGuestBattleRoyal(tx,id,0,now,{best:r.run.wins});}
+ if(r.challenge){
+  r.challenge=settleChallenge(r.challenge,won);
+  r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
+  if(r.challenge.finished&&(await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);
+ }else{
+  r.run=m.stage&&m.state.battle.fastRules?{...nextCpuRun(r.run,won),size:3}:nextCpuRun(r.run,won);
+  if(won&&!challengeEnabled){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordCpuBest(tx,id,r.run.wins,now);else await creditGuestBattleRoyal(tx,id,0,now,{best:r.run.wins});}
+ }
  let goldenReward=0;
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
+ const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(isolatedInma&&['next','ranking'].includes(mode))return failure(400,'invalid_input');
  if(mode==='ranking'&&isolatedPreview)return failure(404,'not_found');
- if(mode==='ranking')return success(await cpuRanking(tx,await tx.get(playerKey)??[],id));
+ const challengeMode=challengeEnabled&&threePlayerEnabled&&!isolatedPreview;
+ if(mode==='ranking')return success(await (challengeMode?challengeRanking(tx,await tx.get(playerKey)??[]):cpuRanking(tx,await tx.get(playerKey)??[],id)));
+ if(mode==='continue'&&!challengeMode)return failure(400,'invalid_input');
  const threePlayer=isolatedPreview||threePlayerEnabled;
  const key=isolatedPreview?originalPreviewRunKey(id):cpuRunKey(id),r=await tx.get(key)??{run:threePlayer?newPreviewRun():createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(threePlayer&&r.match?.state?.battle?.fastRules&&r.match.state.battle.players[id]?.deck){
@@ -67,26 +76,34 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(mode==='end'){
   // The winner has already been decided by the authoritative engine.
   // Ending the result animation must not discard earned payment.
-  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma);}
+  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);}
   await tx.delete(key);return success({run:threePlayer?newPreviewRun():createCpuRun(),match:null,last:r.last??null});
  }
  if(mode==='start'){
   if(r.match||r.draft)return failure(409,'cpu_run_active');
   if((threePlayer&&!Array.isArray(input.draft?.deck))||!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
+  if(challengeMode){if(r.challenge?.finished||r.challenge?.awaitingContinue)return failure(409,'challenge_not_active');r.challenge??=newChallenge();}
   r.draft=input.draft;
  }
- if(['next','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
+ if(['next','continue','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
  if(r.match){
   const m=r.match;
   if(!m.reward){
    advanceMatch(m.state,now,random);
    if(m.state.battle.winner&&!m.state.window){
-    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma);
+    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);
    }
   }
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
+  if(mode==='continue'){
+   if(!m.reward||!r.challenge?.awaitingContinue||r.last?.won!==false)return failure(409,'continue_not_available');
+   r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
+   await tx.put(key,r);return success(view(r,id));
+  }
   if(mode==='next'){
    if(!m.reward){await tx.put(key,r);return failure(409,'match_active');}
+   if(r.challenge&&(r.challenge.awaitingContinue||r.challenge.finished))return failure(409,'challenge_not_active');
+   if(challengeMode&&!r.challenge){r.challenge=newChallenge();r.run=newPreviewRun();}
    // Finish the old match and settle its reward before adopting the new rules.
    // Preserve the run size, streak, machine and main pilot. Only add a legal deck.
    if(r.draft&&!Array.isArray(r.draft.deck)){
@@ -101,10 +118,10 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   if(threePlayer)r.run={...r.run,size:3};
-  const stage=isolatedInma?7:threePlayer?r.run.wins+1:null;
-  const entries=(threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  const stage=isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
+  const entries=(r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
-  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer}:{opening:true};
+  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(r.challenge?{challengeStageNumber:stage}:{})}:{opening:true};
   r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
