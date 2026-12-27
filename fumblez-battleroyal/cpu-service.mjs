@@ -30,7 +30,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
   r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
-  if(r.challenge.finished&&(await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);
+  if(r.challenge.finished){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);else await creditGuestBattleRoyal(tx,id,0,now,{challenge:r.challenge.continues});}
  }else{
   r.run=m.stage&&m.state.battle.fastRules?{...nextCpuRun(r.run,won),size:3}:nextCpuRun(r.run,won);
   if(won&&!challengeEnabled){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordCpuBest(tx,id,r.run.wins,now);else await creditGuestBattleRoyal(tx,id,0,now,{best:r.run.wins});}
@@ -64,6 +64,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   r.suspendedAt=null;await tx.put(key,r);
  }
  if(mode==='pause'){
+  if(r.challenge?.stage===11&&r.match?.state.battle.winner===id&&r.match.state.window)return failure(409,'match_active');
   // A settled loss may be saved at the retry setup without losing the stage.
   if(r.challenge?.awaitingContinue&&r.match?.reward&&r.last?.won===false){
    r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
@@ -79,6 +80,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   r.pausedAt=null;
  }
  if(mode==='end'){
+  if(r.challenge?.stage===11&&r.match?.state.battle.winner===id&&r.match.state.window)return failure(409,'match_active');
   // The winner has already been decided by the authoritative engine.
   // Ending the result animation must not discard earned payment.
   if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);}
