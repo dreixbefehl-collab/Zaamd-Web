@@ -35,3 +35,24 @@ test('top six only, personal best, earliest completion and shared special sequen
  assert.deepEqual(rankedOpeningTracks(ranks,['p5','p6']),[]);
  for(let n=1;n<=11;n++)assert.deepEqual(challengeOpeningTracks(n),n<=6?[]:[SPECIAL_TRACKS[n<=8?0:n<=10?1:2]]);
 });
+
+import {createMatch,advanceMatch,choose} from './deck-play.mjs';
+test('all eleven challenge intros reuse INMA manual text flow, warp only for bosses',()=>{
+ for(let n=1;n<=11;n++){
+  const g=createMatch(challengeCpuEntries(player,cards,n,()=>.42),cards,0,()=>.42,{opening:true,challengeStageNumber:n});
+  assert.equal(g.window.showcase.inmaIntro,true);
+  const step=()=>advanceMatch(g,g.window.deadline,()=>.42);
+  step();assert.equal(g.window.kind,'inma-dialogue');
+  const lines=n===7?2:challengeStage(n).lines.length;
+  for(let i=0;i<lines;i++){
+   assert.equal(g.window.kind,'inma-dialogue');
+   if(n!==7){assert.equal(g.window.showcase.text,challengeStage(n).lines[i].text);assert.equal(g.window.showcase.pilot,challengeStage(n).lines[i].pilot);}
+   const ready=g.window.openedAt+g.window.attentionMs;
+   assert.throws(()=>choose(g,'me',g.window.id,'dialogue','next',ready-1));
+   assert.equal(advanceMatch(g,ready+60000,()=>.42),false);
+   choose(g,'me',g.window.id,'dialogue','next',ready);step();
+  }
+  if(n>=7){assert.equal(g.window.kind,'inma-warp');if(n>=8)assert.equal(g.window.showcase.pilot,challengeStage(n).pilots[0]);step();}
+  assert.equal(g.window.kind,'inma-ready');step();assert.equal(g.window.kind,'draw-turn');
+ }
+});
