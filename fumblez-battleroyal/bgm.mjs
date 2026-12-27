@@ -131,12 +131,13 @@ export function readMenuMusic(local,session){
  const valid=handoff?.file===file&&Number.isFinite(handoff.time)&&handoff.time>=0;
  return {file,title:valid&&typeof handoff.title==='string'?handoff.title:MENU_TRACKS.find(t=>t.file===file)?.title??file.split('/').at(-1),position:valid?handoff.time:0,enabled,mode:['repeat','all','shuffle'].includes(selected?.mode)?selected.mode:'repeat'};
 }
+export function matchMusicRandom(id){let state=2166136261;for(const c of String(id))state=Math.imul(state^c.charCodeAt(0),16777619)>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
 export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=null){
  // Match menu, main-game battle and other site background music.
  try{audio.volume=.45;}catch{}
  let {queue,previous}=restoreBattleBag(storage);
  let enabled=true,foreground=true,scene='idle',failures=0,menu=null,pendingSeek=null,menuQueue=[],avoidBattleFile=null;
- let openingTracks=[],openingIndex=0;
+ let openingTracks=[],openingIndex=0,sharedRandom=null,sharedQueue=[],sharedPrevious=null;
  let epoch=0,playingRequest=false,lastAttempt=-Infinity,lastRecovery=-Infinity,lastProgress=0,progressAt=Date.now();
  const active=()=>enabled&&foreground&&scene!=='idle';
  function resetSource(){epoch++;playingRequest=false;lastAttempt=-Infinity;lastProgress=0;progressAt=Date.now();}
@@ -149,6 +150,7 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
  function tick(){if(!active())return;const t=Number(audio.currentTime)||0;if(Math.abs(t-lastProgress)>.05){lastProgress=t;progressAt=Date.now();failures=0;}if(audio.error){recover();return;}if(audio.paused||audio.ended||!audio.getAttribute('src')){resume();return;}if(Date.now()-progressAt>12000){progressAt=Date.now();recover();}}
  function advance(){
   if(scene!=='battle'||!enabled)return;
+  if(sharedRandom){if(!sharedQueue.length)sharedQueue=shuffleTracks(sharedRandom,sharedPrevious);const track=sharedQueue.shift();sharedPrevious=track.file;setSource(musicUrl(track.file));notify(track.title);play();return;}
   if(!queue.length)queue=shuffleTracks(random,previous);
   // Never restart the song that was just playing in the team editor.
   if(avoidBattleFile&&queue[0].file===avoidBattleFile){
@@ -207,8 +209,8 @@ export function createBattleBgm(audio,notify=()=>{},random=Math.random,storage=n
   menuPosition(){return scene==='menu'?(pendingSeek??(Number(audio.currentTime)||0)):null;},
   resume,tick,
   setForeground(value){foreground=!!value;if(!foreground)audio.pause();else resume();},
-  startBoss(tracks=[{title:'STREET FLOWER',file:'../STREET FLOWER2.mp3'}]){scene='boss';openingTracks=tracks.slice();openingIndex=0;failures=0;pendingSeek=null;audio.loop=false;if(enabled)bossSource();else clearSource();},
-  start(menuFile=null){scene='battle';avoidBattleFile=typeof menuFile==='string'?'../'+menuFile:null;failures=0;pendingSeek=null;audio.loop=false;try{audio.volume=.45;}catch{}if(enabled)advance();else clearSource();},
+  startBoss(tracks=[{title:'STREET FLOWER',file:'../STREET FLOWER2.mp3'}],sharedId=null){sharedRandom=sharedId===null?null:matchMusicRandom(sharedId);sharedQueue=[];sharedPrevious=null;scene='boss';openingTracks=tracks.slice();openingIndex=0;failures=0;pendingSeek=null;audio.loop=false;if(enabled)bossSource();else clearSource();},
+  start(menuFile=null){sharedRandom=null;scene='battle';avoidBattleFile=typeof menuFile==='string'?'../'+menuFile:null;failures=0;pendingSeek=null;audio.loop=false;try{audio.volume=.45;}catch{}if(enabled)advance();else clearSource();},
   stop(){scene='idle';avoidBattleFile=null;pendingSeek=null;clearSource();notify('');},
   setEnabled(value){enabled=!!value;if(!enabled){audio.pause();notify('');}else if(scene!=='idle'){failures=0;resume();}},
  };
@@ -231,6 +233,6 @@ export function mountBattleRoyalMusic(){
  const watchdog=setInterval(()=>bgm.tick(),2000);
  window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(watchdog)});
  let sceneKey=null;
- const setScene=(next,key=null,tracks=undefined)=>{if(next===scene&&key===sceneKey)return;if(scene==='menu')position=bgm.menuPosition()??position;scene=next;sceneKey=key;if(next==='battle')bgm.start(menu.file);else if(next==='boss')bgm.startBoss(tracks);else bgm.startMenu(menu,position);};
+ const setScene=(next,key=null,tracks=undefined,sharedId=null)=>{if(next===scene&&key===sceneKey)return;if(scene==='menu')position=bgm.menuPosition()??position;scene=next;sceneKey=key;if(next==='battle')bgm.start(menu.file);else if(next==='boss')bgm.startBoss(tracks,sharedId);else bgm.startMenu(menu,position);};
  sync();foreground();setScene('menu');return {setScene,setDialogue(value){const next=!!value;if(next===dialogue)return;dialogue=next;foreground();}};
 }
