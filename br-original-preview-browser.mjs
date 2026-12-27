@@ -343,8 +343,8 @@ try{
  assert.equal(await rewardMain.getAttribute('data-sp-spent'),'true');assert.equal(await rewardSeat.locator('.br-hp-value').innerText(),'HP 350');assert.match(await rewardSeat.locator('.br-fighter-meta').innerText(),/SP 0/);
  await page.waitForFunction(()=>[...document.querySelectorAll('#ring .art img')].every(i=>i.complete&&i.naturalWidth>0));await page.screenshot({path:out+'/survival-sp-spent.png'});
  await page.evaluate(()=>window.originalSurvivalRewardTest('ko'));
- assert.equal(await rewardMain.getAttribute('data-sp-turns'),'2');assert.equal(await rewardMain.locator('img').evaluate(e=>e.style.rotate),'180deg');assert.equal(await rewardSeat.locator('.br-hp-value').innerText(),'HP 450');assert.match(await rewardSeat.locator('.br-fighter-meta').innerText(),/SP 8/);
- assert.match(await page.locator('#result').innerText(),/HP＋100/);assert.match(await page.locator('#result').innerText(),/メインパイロット1段階回復/);assert.equal(await page.locator('#ring .fighter[data-player="target"] .art>img:first-child').getAttribute('alt'),'裏向きの機体カード');
+ assert.equal(await rewardMain.getAttribute('data-sp-spent'),'true');assert.equal(await rewardSeat.locator('.br-hp-value').innerText(),'HP 350');assert.match(await rewardSeat.locator('.br-fighter-meta').innerText(),/SP 0/);
+ assert.doesNotMatch(await page.locator('#result').innerText(),/HP＋100|メインパイロット1段階回復/);assert.equal(await page.locator('#ring .fighter[data-player="target"] .art>img:first-child').getAttribute('alt'),'裏向きの機体カード');
  await page.waitForFunction(()=>[...document.querySelectorAll('#ring .art img')].every(i=>i.complete&&i.naturalWidth>0));await page.screenshot({path:out+'/survival-ko-reward.png'});
  await page.evaluate(()=>window.originalSurvivalRewardTest('reroll'));
  assert.match(await page.locator('#result').innerText(),/残り1回/);assert.equal(await page.locator('.br-speed-reroll-dice').count(),2);assert.equal(await page.locator('.br-speed-reroll-keep').isEnabled(),true);
@@ -353,7 +353,7 @@ try{
  assert.match(await page.locator('#win').innerText(),/最後まで生き残ったプレイヤーが勝利/);assert.match(await page.locator('#turn').innerText(),/SPによる振り直しは3回まで/);
  assert.match(await page.locator('#cards').innerText(),/3枚目は控えに加わります/);
  await page.locator('#turn').getByRole('heading',{name:'SPによる振り直しは3回まで',exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:out+'/fast-rule-sp.png'});
- assert.doesNotMatch(await page.locator('body').innerText(),/勝ち点/);assert.match(await page.locator('#win').innerText(),/HPが100回復（上限650）/);assert.match(await page.locator('#win').innerText(),/パイロット攻撃で排除されたメインパイロットは復活しません/);
+ assert.doesNotMatch(await page.locator('body').innerText(),/勝ち点/);assert.match(await page.locator('#win').innerText(),/機体を撃破してもHPやSPによる振り直しの使用回数は回復しません/);assert.doesNotMatch(await page.locator('#win').innerText(),/HPが100回復|1回分回復します/);
  await page.locator('#win h2').scrollIntoViewIfNeeded();await page.screenshot({path:out+'/survival-rule-win.png'}); 
  assert.deepEqual(errors,[]);assert.ok(posts.length>0&&posts.every(p=>p===api));
  assert.equal((await good(req(a,'shop',{mode:'read'}))).body.chips,before);
