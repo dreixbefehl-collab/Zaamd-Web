@@ -59,7 +59,7 @@ async function pageFor(cookie){
  const origin='http://127.0.0.1:'+server.address().port;
  const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  // No external requests; actual local BGM files and public assets are used.
- await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(!file.endsWith('.mp3'))return route.abort();await route.fulfill({contentType:'audio/mpeg',body:await readFile(file)});}catch{return route.abort();}});
+ await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(!file.endsWith('.mp3'))return route.abort();const body=await readFile(file),range=route.request().headers().range,headers={'accept-ranges':'bytes','content-type':'audio/mpeg'};if(range){const m=/^bytes=(\d+)-(\d*)$/.exec(range);if(m){const start=Number(m[1]),end=Math.min(body.length-1,m[2]?Number(m[2]):body.length-1);if(start>=body.length||end<start)return route.fulfill({status:416,headers:{...headers,'content-range':'bytes */'+body.length},body:''});return route.fulfill({status:206,headers:{...headers,'content-range':'bytes '+start+'-'+end+'/'+body.length,'content-length':String(end-start+1)},body:body.subarray(start,end+1)});}}await route.fulfill({status:200,headers:{...headers,'content-length':String(body.length)},body});}catch{return route.abort();}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack??e.message));return {page,origin,context,errors};
 }
 try{
@@ -220,7 +220,8 @@ try{
  for(const cookie of rankedCookies){const m=await req(cookie,'pvp',{mode:'read'});assert.equal(m.id,rankedMatch.id);assert.equal(m.rankedMusic,true);}
  const rankedPages=await Promise.all(rankedCookies.map(pageFor));
  const activeTrack=async page=>page.evaluate(()=>{const a=document.querySelector('audio');return a?.src?decodeURIComponent(new URL(a.src).pathname).split('/').at(-1):null;});
- const waitTrack=(page,file)=>page.waitForFunction(file=>{const a=document.querySelector('audio');return a?.src&&decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;},file,{timeout:20000});
+ const waitTrack=async(page,file)=>{try{await page.waitForFunction(file=>{const a=document.querySelector('audio');return a?.src&&decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;},file,{timeout:20000});}catch(e){console.error('ranked BGM expected',file,await page.evaluate(()=>{const a=document.querySelector('audio');return {src:a.src,time:a.currentTime,duration:a.duration,paused:a.paused,ended:a.ended,seeking:a.seeking,readyState:a.readyState,error:a.error?.message,seekable:Array.from({length:a.seekable.length},(_,i)=>[a.seekable.start(i),a.seekable.end(i)]),phase:document.querySelector('#run')?.textContent};}));throw e;}};
+ const seekToEnd=async page=>{await page.waitForFunction(()=>{const a=document.querySelector('audio');return Number.isFinite(a.duration)&&a.duration>1&&a.seekable.length&&a.seekable.end(a.seekable.length-1)>=a.duration-1;});await page.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=Math.max(0,a.duration-1);});};
  await Promise.all(rankedPages.map(async ({page,origin})=>{await page.goto(origin+'/battleroyal/online.html');await page.locator('#game').waitFor({state:'visible'});await page.locator('#run').tap();await waitTrack(page,'STREET FLOWER2.mp3');}));
  const rankedPage=rankedPages[0].page,toggleMusic=rankedPage.locator('#game .br-bgm-toggle');
  await toggleMusic.tap();await rankedPage.waitForFunction(()=>document.querySelector('audio').paused&&document.querySelector('#game .br-bgm-toggle').textContent==='BGM OFF');
@@ -228,10 +229,10 @@ try{
  await toggleMusic.tap();await waitTrack(rankedPage,'STREET FLOWER2.mp3');
  for(const file of ["What's right(baby) .mp3","What's Right Where's The Dream (1).mp3"]){
   // Seek to the end of the real MP3; natural ended event must select the next.
-  await Promise.all(rankedPages.map(async ({page})=>{await page.waitForFunction(()=>Number.isFinite(document.querySelector('audio').duration));await page.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=Math.max(0,a.duration-.15);});await waitTrack(page,file);}));
+  await Promise.all(rankedPages.map(async ({page})=>{await seekToEnd(page);await waitTrack(page,file);}));
  }
  await rankedPage.screenshot({path:out+'/ranked-bgm-third.png'});
- await Promise.all(rankedPages.map(async ({page})=>{await page.waitForFunction(()=>Number.isFinite(document.querySelector('audio').duration));await page.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=Math.max(0,a.duration-.15);});await page.waitForFunction(file=>{const a=document.querySelector('audio');return a.src&&!decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;}, "What's Right Where's The Dream (1).mp3",{timeout:20000});}));
+ await Promise.all(rankedPages.map(async ({page})=>{await seekToEnd(page);await page.waitForFunction(file=>{const a=document.querySelector('audio');return a.src&&!decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;}, "What's Right Where's The Dream (1).mp3",{timeout:20000});}));
  const shuffled=await Promise.all(rankedPages.map(({page})=>activeTrack(page)));assert.ok(shuffled.every(x=>x===shuffled[0]&&!bossTracks.includes(x)));
  for(const P of rankedPages){assert.deepEqual(P.errors,[]);await P.context.close();}
  await good(post('/__public_br_fixture',{name:'BR攻略検証',match:rankedMatch.id}));
