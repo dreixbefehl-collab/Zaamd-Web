@@ -1,4 +1,5 @@
 import {validateDeck} from './pilot-deck.mjs';
+import {challengeStage} from './eleven-stage-challenge.mjs';
 // Original-layout candidate: reuse the already agreed stage schedule only.
 // Deck restrictions are CPU-only; human deck validation remains unchanged.
 export function cpuStageInfo(stage){
@@ -26,6 +27,17 @@ export function stagedCpuEntries(player,cards,stage,rng=Math.random){
  const ordinary=(random?cards.pilots:stagePool(cards,phase).filter(gradeNormal)).filter(p=>p.id!==boss);
  const first=boss??pick(ordinary).id,second=pick(ordinary.filter(p=>p.id!==first)).id;
  return [{...player,cpu:false},...[first,second].map((pilot,i)=>({...stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)),...(bossStage&&i===0?{boss:true}:{})}))];
+}
+
+// Challenge opponents are fixed for stages 1–6; later stages have a normal partner.
+export function challengeCpuEntries(player,cards,stage,rng=Math.random){
+ const {pilots}=challengeStage(stage);
+ const ids=pilots.slice();
+ if(ids.length===1){
+  const ordinary=stagePool(cards,stage).filter(p=>gradeNormal(p)&&p.id!==ids[0]);
+  ids.push(ordinary[Math.floor(rng()*ordinary.length)].id);
+ }
+ return [{...player,cpu:false},...ids.map((pilot,i)=>({...stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)),...(stage>=7&&i===0?{boss:true}:{})}))];
 }
 
 // Shared CPU construction for the streak and the fixed beginner guide.
