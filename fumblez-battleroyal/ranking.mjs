@@ -1,6 +1,7 @@
 // Separate all-time leaderboard. Only server-confirmed CPU results update it.
 // Store and settle with the run and wallet in a single durable transaction.
 import {profileFields} from '../player-account.mjs';
+import {GUEST_KEY} from '../rear-line-guests.mjs';
 export const CPU_RANK_KEY='br:v1:cpu-rank';
 export async function recordCpuBest(tx,id,wins,now){
  if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)||['constructor','prototype','__proto__'].includes(id)||!Number.isSafeInteger(wins)||wins<1||!Number.isSafeInteger(now)||now<0)throw Error('invalid_rank');
@@ -29,7 +30,21 @@ export async function challengeRankedPlayers(tx,players){
  const ranks=await tx.get(CHALLENGE_RANK_KEY)??{};
  return challengeTopSix(players.filter(p=>Object.hasOwn(ranks,p.id)).map(p=>({id:p.id,...ranks[p.id]})));
 }
+const LEGACY_RANK_RETIRED='br:v2:legacy-rank-retired';
+async function retireLegacyRanking(tx){
+ if(await tx.get(LEGACY_RANK_RETIRED))return;
+ await tx.delete(CPU_RANK_KEY);
+ const guests=await tx.get(GUEST_KEY);
+ if(Array.isArray(guests)){
+  let changed=false;
+  for(const guest of guests)if(guest&&Object.hasOwn(guest,'brBest')){delete guest.brBest;changed=true;}
+  if(changed)await tx.put(GUEST_KEY,guests);
+ }
+ await tx.put(LEGACY_RANK_RETIRED,true);
+}
 export async function challengeRanking(tx,players){
+ // First public challenge ranking request retires only the obsolete ranking.
+ await retireLegacyRanking(tx);
  const top=await challengeRankedPlayers(tx,players),byId=new Map(players.map(p=>[p.id,p]));
  return {challenge:true,top:top.map((r,i)=>({rank:i+1,name:byId.get(r.id).name,icon:profileFields(byId.get(r.id)).icon,continues:r.continues})),own:null};
 }
