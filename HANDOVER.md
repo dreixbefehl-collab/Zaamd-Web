@@ -1,3 +1,5 @@
+- 2026-12-28 【SP重複2表示削除・一般公開完了】対象e350927feb2e787c3ae91eaa5dd56137e9e88b58、候補CI52183079893全3job成功、正式Worker52184546063 deploy/account-smoke成功、Pages52184546026 deploy成功。Pagesログ対象SHAのdeployment作成と08:02:00 JST Reported success、公開後Christmas media検査成功確認。承認範囲2ファイルのみ、追加変更なし。本人端末実表示は未確認。公開確認タスク停止対象。
+
 - 2026-12-28 【SP重複2表示削除・全検査合格／正式配信開始】本人「はよやれ」。候補e350927feb2e787c3ae91eaa5dd56137e9e88b58 CI52183079893のstages/isolated-worker/public-worker全成功、main c86282e9dからahead3/behind0・承認範囲2ファイル確認して非強制更新成功。正式Worker52184546063、Pages52184546026配信中。一般公開前。既存BR表示修正版公開確認タスクは対象をこのSHAと正式配信に更新して継続、両配信/account-smoke/Pages対象SHA確認後にのみ一般公開完了と通知。本人端末未確認。追加変更なし。
 
 - 2026-12-28 【SP表示削除・検査設定修正／再検査】本人「直しは全部やったのか」。候補5bea3d5b CI52180203801はpublic-worker/stages成功、isolated-workerの追加待機表示検査がinvalid_stanceで失敗。原因はreroll-wait用検査データだけSP使用済みとしていた設定ミス。br-original-preview-browser.mjsの検査データのみ合法SP状態へ修正し候補e350927feb2e787c3ae91eaa5dd56137e9e88b58、CI52183079893 queued。main c86282e9dとの差分は引き続き表示削除と検査の2ファイルのみ。一般公開前。旧候補は公開不可、最新候補の全検査合格後に非強制main反映し正式Worker/account-smoke/Pages成功確認。追加仕様変更なし。既存自動タスクBR表示修正版公開確認にて継続。終了ボタン・敗北後中断編成変更は一般公開済み。CPU公平性検査は完了、ルール変更なし。
