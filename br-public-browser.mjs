@@ -125,7 +125,7 @@ try{
  const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:(await req(b,'shop',{mode:'deck-read'})).deck};
  assert.equal((await req(b,'pvp',{mode:'join',draft})).kind,'waiting');
  assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
- const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.equal(joined.match.survivalRules,true);assert.ok(joined.broadcastId);
+ const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.rankedMusic,undefined);assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.equal(joined.match.survivalRules,true);assert.ok(joined.broadcastId);
  await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));assert.equal(await p.locator('#join').isVisible(),false);await p.screenshot({path:out+'/02-public-pvp.png'});
  const current=(await good(post('/arena-api',{action:'current'},d))).body;assert.equal(current.kind,'BATTLEROYAL');assert.equal(current.id,joined.broadcastId);
  const prediction=await req(d,'prediction',{mode:'read',id:joined.broadcastId});assert.equal(prediction.open,true);assert.equal(prediction.predictionBoard.length,3);
@@ -210,6 +210,32 @@ try{
   assert.deepEqual(P.errors,[]);if(n===11)await P.context.close();
  }
  assert.deepEqual(C.errors,[]);
+ // The completed challenge above is the only rank entry: no synthetic privilege.
+ const ra=await register('BR特典検証A'),rb=await register('BR特典検証B');
+ assert.equal((await req(cc,'pvp',{mode:'join',draft:cd})).kind,'waiting');
+ assert.equal((await req(ra,'pvp',{mode:'join',draft})).kind,'waiting');
+ const rankedMatch=await req(rb,'pvp',{mode:'join',draft});
+ assert.equal(rankedMatch.kind,'match');assert.equal(rankedMatch.rankedMusic,true);
+ const rankedCookies=[cc,ra,rb];
+ for(const cookie of rankedCookies){const m=await req(cookie,'pvp',{mode:'read'});assert.equal(m.id,rankedMatch.id);assert.equal(m.rankedMusic,true);}
+ const rankedPages=await Promise.all(rankedCookies.map(pageFor));
+ const activeTrack=async page=>page.evaluate(()=>{const a=document.querySelector('audio');return a?.src?decodeURIComponent(new URL(a.src).pathname).split('/').at(-1):null;});
+ const waitTrack=(page,file)=>page.waitForFunction(file=>{const a=document.querySelector('audio');return a?.src&&decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;},file,{timeout:20000});
+ await Promise.all(rankedPages.map(async ({page,origin})=>{await page.goto(origin+'/battleroyal/online.html');await page.locator('#resume').tap();await page.locator('#game').waitFor({state:'visible'});await waitTrack(page,'STREET FLOWER2.mp3');}));
+ const rankedPage=rankedPages[0].page,toggleMusic=rankedPage.locator('#game .br-bgm-toggle');
+ await toggleMusic.tap();await rankedPage.waitForFunction(()=>document.querySelector('audio').paused&&document.querySelector('#game .br-bgm-toggle').textContent==='BGM OFF');
+ assert.equal(await activeTrack(rankedPage),'STREET FLOWER2.mp3');await rankedPage.screenshot({path:out+'/ranked-bgm-off.png'});
+ await toggleMusic.tap();await waitTrack(rankedPage,'STREET FLOWER2.mp3');
+ for(const file of ["What's right(baby) .mp3","What's Right Where's The Dream (1).mp3"]){
+  // Seek to the end of the real MP3; natural ended event must select the next.
+  await Promise.all(rankedPages.map(async ({page})=>{await page.waitForFunction(()=>Number.isFinite(document.querySelector('audio').duration));await page.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=Math.max(0,a.duration-.15);});await waitTrack(page,file);}));
+ }
+ await rankedPage.screenshot({path:out+'/ranked-bgm-third.png'});
+ await Promise.all(rankedPages.map(async ({page})=>{await page.waitForFunction(()=>Number.isFinite(document.querySelector('audio').duration));await page.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=Math.max(0,a.duration-.15);});await page.waitForFunction(file=>{const a=document.querySelector('audio');return a.src&&!decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0;}, "What's Right Where's The Dream (1).mp3",{timeout:20000});}));
+ const shuffled=await Promise.all(rankedPages.map(({page})=>activeTrack(page)));assert.ok(shuffled.every(x=>x===shuffled[0]&&!bossTracks.includes(x)));
+ for(const P of rankedPages){assert.deepEqual(P.errors,[]);await P.context.close();}
+ await good(post('/__public_br_fixture',{name:'BR攻略検証',match:rankedMatch.id}));
+ for(const cookie of rankedCookies){await req(cookie,'pvp',{mode:'read'});await req(cookie,'pvp',{mode:'ack',matchId:rankedMatch.id});}
  // Render a mixed draw with the actual served module, CSS and card images.
  const F=await pageFor(e),f=F.page;
  await f.goto(F.origin+'/battleroyal/cards.json');
