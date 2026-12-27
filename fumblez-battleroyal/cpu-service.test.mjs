@@ -90,3 +90,26 @@ test('challenge retries directly or pauses to edit, retaining stage and count',a
  const rank=(await req({mode:'ranking'})).body;assert.equal(rank.challenge,true);assert.equal(rank.top.length,1);assert.equal(rank.top[0].continues,2);assert.equal(rank.own,null);
  assert.equal(data.has(CPU_RANK_KEY),false);
 });
+
+test('paused challenge can resume unchanged or explicitly change draft without resetting progress',async()=>{
+ const {data,tx}=fixture(),allowedPilots=cards.pilots.map(p=>p.id);let now=0,serial=0;
+ const req=input=>cpuRequest(tx,{id:'a'},input,++now,{cards,allowedPilots,playerKey:'players',random:()=>.4,newId:()=> 'edit'+ ++serial,threePlayerEnabled:true,challengeEnabled:true});
+ const d={...draft,deck:starterDeck(cards)},changed={...d,machine:'士',pilot:'ray',deck:[...d.deck].reverse()},key=cpuRunKey('a');
+ let active=(await req({mode:'start',draft:d})).body;
+ const mid=active.matchId;
+ assert.equal((await req({mode:'reconfigure',matchId:mid,draft:changed})).status,409);
+ await req({mode:'pause'});
+ const resumed=(await req({mode:'resume'})).body;
+ assert.equal(resumed.matchId,mid);assert.equal(resumed.challenge.continues,0);
+ await req({mode:'pause'});
+ assert.equal((await req({mode:'reconfigure',matchId:mid,draft:{...changed,deck:[]}})).status,400);
+ assert.equal((await req({mode:'read'})).body.matchId,mid);
+ active=(await req({mode:'reconfigure',matchId:mid,draft:changed})).body;
+ assert.equal(active.stage,1);assert.equal(active.challenge.continues,1);assert.deepEqual(active.draft,changed);assert.notEqual(active.matchId,mid);
+ assert.equal((await req({mode:'reconfigure',matchId:mid,draft:d})).status,409);
+ assert.equal(data.get('players')[0].chips,0);
+ const stored=data.get(key);stored.match.state.battle.winner='a';stored.match.state.window=null;data.set(key,stored);
+ const won=(await req({mode:'read'})).body;assert.equal(won.challenge.stage,2);
+ active=(await req({mode:'reconfigure',matchId:won.matchId,draft:d})).body;
+ assert.equal(active.stage,2);assert.equal(active.challenge.continues,1);assert.deepEqual(active.draft,d);
+});
