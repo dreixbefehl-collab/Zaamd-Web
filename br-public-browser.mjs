@@ -17,6 +17,7 @@ await writeFile(cfg,JSON.stringify(config));
 await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} from './friend-worker.js';
 import {guideKey} from './fumblez-battleroyal/guide-service.mjs';
 import {matchKey} from './fumblez-battleroyal/pvp-service.mjs';
+import {cpuRunKey} from './fumblez-battleroyal/cpu-service.mjs';
 import {ANALYTICS_KEY,analyticsPage} from './rear-line-analytics.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends Base {
@@ -26,6 +27,7 @@ export class FriendRoom extends Base {
    return this.ctx.storage.transaction(async tx=>{
     if(input.analytics){const data=await tx.get(ANALYTICS_KEY);return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
+    if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
     if(input.eliminate){const key=matchKey(input.eliminate),r=await tx.get(key),g=r?.state,b=g?.battle;if(!b?.survivalRules||!b.ring.includes(p.id))throw Error('missing survival fixture');b.players[p.id].hp=0;b.eliminated=[p.id];const live=b.ring.filter(id=>id!==p.id);b.turn=live[0];b.phase='ready';b.events=[];b.pending=null;b.turnDrawn=true;b.deckTarget=live[1];b.attackTarget={kind:'machine'};g.target=live[1];g.window={id:++g.sequence,kind:'stance-turn',openedAt:Date.now(),deadline:Date.now()+30000,options:{[live[0]]:{stance:['attack','defense']}},inputs:{},fixed:{},updates:{}};await tx.put(key,r);}
     if(input.match){const key=matchKey(input.match),r=await tx.get(key);if(!r?.state?.battle?.ring.includes(p.id))throw Error('missing local match');r.state.battle.winner=p.id;r.state.battle.phase='finished';r.state.battle.scores[p.id]=3;r.state.window=null;await tx.put(key,r);}
@@ -184,6 +186,30 @@ try{
  assert.match(await g.locator('#practiceFarewellText').textContent(),/15 CHIP GET/);assert.equal((await req(e,'shop',{mode:'read'})).chips,before+15);
  await g.screenshot({path:out+'/05-guide-reward.png'});await g.locator('#practiceFarewellNext').tap();await g.waitForURL('**/battleroyal/online.html');
  assert.equal((await req(e,'guide',{mode:'read'})).phase,'none');
+ // New challenge: only local fixtures decide combat results; real API and UI handle progression.
+ const cc=await register('BR攻略検証'),C=await pageFor(cc),cp=C.page;
+ const cd={...draft,deck:(await req(cc,'shop',{mode:'deck-read'})).deck};
+ let cs=await req(cc,'cpu',{mode:'start',draft:cd});
+ const forceResult=won=>good(post('/__public_br_fixture',{name:'BR攻略検証',cpuResult:won?'win':'loss'}));
+ await forceResult(false);cs=await req(cc,'cpu',{mode:'read'});assert.equal(cs.challenge.awaitingContinue,true);
+ await cp.goto(C.origin+'/battleroyal/online.html');await cp.locator('#start').tap();await cp.getByRole('button',{name:'コンティニュー',exact:true}).waitFor();assert.match(await cp.locator('#status').textContent(),/敗北回数 1回/);await cp.screenshot({path:out+'/challenge-loss.png'});
+ await cp.getByRole('button',{name:'コンティニュー',exact:true}).tap();await cp.locator('.br-inma-dialogue').waitFor();cs=await req(cc,'cpu',{mode:'read'});assert.equal(cs.stage,1);assert.equal(cs.challenge.continues,1);assert.deepEqual(cs.draft,cd);
+ await cp.locator('#pause').tap();await cp.locator('#setup').waitFor({state:'visible'});await req(cc,'cpu',{mode:'resume'});await forceResult(false);cs=await req(cc,'cpu',{mode:'read'});assert.equal(cs.challenge.awaitingContinue,true);
+ await cp.reload();await cp.locator('#start').tap();await cp.getByRole('button',{name:'コンティニュー',exact:true}).waitFor();await cp.locator('#pause').tap();await cp.locator('#setup').waitFor({state:'visible'});assert.equal(await cp.locator('#machine').isEnabled(),true);assert.equal(await cp.locator('#deckEdit').isEnabled(),true);assert.match(await cp.locator('#sharedRun').textContent(),/敗北回数 2回/);await cp.screenshot({path:out+'/challenge-edit.png'});await cp.locator('#machine').selectOption('士');await cp.locator('#pilot').selectOption('ray');await cp.locator('#start').tap();await cp.locator('.br-inma-dialogue').waitFor();cs=await req(cc,'cpu',{mode:'read'});assert.equal(cs.stage,1);assert.equal(cs.draft.machine,'士');assert.equal(cs.draft.pilot,'ray');
+ await C.context.close();
+ for(let n=1;n<=6;n++){assert.equal(cs.stage,n);await forceResult(true);cs=await req(cc,'cpu',{mode:'read'});cs=await req(cc,'cpu',{mode:'next',matchId:cs.matchId});}
+ const bossTracks=['STREET FLOWER2.mp3','STREET FLOWER2.mp3',"What's right(baby) .mp3","What's right(baby) .mp3","What's Right Where's The Dream (1).mp3"];
+ const bossNames=['INMA','クル','橙アーキン','青ブル','赤皇帝'];
+ for(let n=7;n<=11;n++){
+  assert.equal(cs.stage,n);const P=await pageFor(cc),bp=P.page;await bp.goto(P.origin+'/battleroyal/online.html');await bp.locator('#start').tap();const dialogue=bp.locator('.br-inma-dialogue');await dialogue.waitFor();assert.equal(await dialogue.locator('strong').textContent(),bossNames[n-7]);
+  for(let k=0;k<(n===7?2:1);k++){await dialogue.locator('button').waitFor({state:'visible'});assert.ok(await dialogue.locator('img').evaluate(e=>e.complete&&e.naturalWidth>0));await bp.screenshot({path:out+'/challenge-boss-'+n+'-'+k+'.png'});const text=await dialogue.locator('p').getAttribute('aria-label');await dialogue.locator('button').tap();if(n===7&&k===0)await bp.waitForFunction(t=>document.querySelector('.br-inma-copy p')?.getAttribute('aria-label')!==t,text);}
+  await bp.locator('.br-inma-warp-card').waitFor({state:'visible'});await bp.locator('.br-inma-warp-card').waitFor({state:'hidden'});await bp.waitForFunction(file=>[...document.querySelectorAll('audio')].some(a=>a.src&&decodeURIComponent(new URL(a.src).pathname).endsWith('/'+file)&&!a.paused&&a.readyState>=2&&a.currentTime>0),bossTracks[n-7],{timeout:20000});
+  await bp.screenshot({path:out+'/challenge-bgm-'+n+'.png'});
+  if(n===11){await forceResult(true);await bp.reload();await bp.locator('#start').tap();await dialogue.waitFor();assert.equal(await dialogue.locator('p').getAttribute('aria-label'),'お前が救世主だったのか。');await dialogue.locator('button').waitFor({state:'visible'});await bp.screenshot({path:out+'/challenge-final-line.png'});await dialogue.locator('button').tap();await bp.locator('.br-deck-remove-card').waitFor();await bp.screenshot({path:out+'/challenge-final-vanish.png'});await bp.waitForFunction(()=>document.querySelector('#status').textContent.includes('全11面クリア'));assert.match(await bp.locator('#status').textContent(),/敗北回数 2回/);await bp.screenshot({path:out+'/challenge-final-clear.png'});await bp.getByRole('button',{name:'終了',exact:true}).tap();await bp.locator('#setup').waitFor();assert.match(await bp.locator('#ranking').textContent(),/BR攻略検証.*コンティニュー 2回/);}
+  else{await P.context.close();await forceResult(true);cs=await req(cc,'cpu',{mode:'read'});if(n===7){assert.equal(cs.match.window.kind,'inma-dialogue');const w=cs.match.window;await pause(Math.max(0,w.selectAt-Date.now())+50);await req(cc,'cpu',{mode:'choose',matchId:cs.matchId,windowId:w.id,field:'dialogue',value:'next'});cs=await req(cc,'cpu',{mode:'read'});}cs=await req(cc,'cpu',{mode:'next',matchId:cs.matchId});}
+  assert.deepEqual(P.errors,[]);if(n===11)await P.context.close();
+ }
+ assert.deepEqual(C.errors,[]);
  // Render a mixed draw with the actual served module, CSS and card images.
  const F=await pageFor(e),f=F.page;
  await f.goto(F.origin+'/battleroyal/cards.json');
