@@ -188,7 +188,7 @@ function render(){
 }
 function survivalDefeated(s=current()){return !!(s?.match?.survivalRules&&s.match.eliminated?.includes(s.self)&&(s.match.window?.kind!=='result'||s.match.window.before?.eliminated?.includes(s.self)));}
 function cpuDefeated(){if(inmaActive)return false;const m=cpuState?.match;return activeMode==='cpu'&&(survivalDefeated(cpuState)||!!m?.winner&&!m.window&&m.winner!==cpuState.self);}
-function syncPause(){const lost=cpuDefeated(),challenge=activeMode==='cpu'&&!!cpuState?.challenge,button=$('pause');button.disabled=pauseRequested||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':challenge?'攻略を中断・保存':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost&&!challenge?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost&&!challenge?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
+function syncPause(){const lost=cpuDefeated(),challenge=activeMode==='cpu'&&!!cpuState?.challenge,button=$('pause');button.disabled=pauseRequested||current()?.match?.window?.kind==='inma-vanish'||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':challenge?'攻略を中断・保存':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost&&!challenge?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost&&!challenge?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
 function syncOnlineWait(){
  const visible=!menu&&activeMode==='cpu'&&!ownerPreview&&!inmaActive&&!!cpuState?.match&&!cpuDefeated();
  const ring=$('ring'),host=visible&&ring.dataset.size==='3'&&matchMedia('(orientation: portrait)').matches?ring:visible?$('game').querySelector('.topline'):$('game');
@@ -290,7 +290,7 @@ onlineWait.onclick=()=>{
 $('leave').onclick=()=>void perform(async()=>{const r=await pvp.request('pvp',{mode:'leave'});if(r.ok)wantsMatching=false;return r;});
 function drainPause(){
  if(!pauseRequested||working)return;
- const w=current()?.match?.window;if(w?.kind==='inma-dialogue'&&w.showcase?.scene!=='intro'){pauseRequested=false;syncPause();return;}
+ const w=current()?.match?.window;if(w?.kind==='inma-vanish'||w?.kind==='inma-dialogue'&&w.showcase?.scene!=='intro'){pauseRequested=false;syncPause();return;}
  if(inmaActive){void perform(async()=>{try{return await exitInma();}finally{pauseRequested=false;}});return;}
  if(['spectate','prediction-intro'].includes(activeMode)&&!menu){void perform(async()=>{try{return await exitWatch();}finally{pauseRequested=false;}});return;}
  if(activeMode==='pvp'&&!menu&&survivalDefeated(pvpState)){void perform(async()=>{try{const r=await pvp.request('pvp',{mode:'ack',matchId:pvpState.id});if(r.ok){queuedChoice=null;wantsMatching=false;activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();showMenu();}return r;}finally{pauseRequested=false;}});return;}
