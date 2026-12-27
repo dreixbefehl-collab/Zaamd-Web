@@ -31,5 +31,5 @@ export async function challengeRankedPlayers(tx,players){
 }
 export async function challengeRanking(tx,players){
  const top=await challengeRankedPlayers(tx,players),byId=new Map(players.map(p=>[p.id,p]));
- return {top:top.map((r,i)=>({rank:i+1,name:byId.get(r.id).name,icon:profileFields(byId.get(r.id)).icon,continues:r.continues})),own:null};
+ return {challenge:true,top:top.map((r,i)=>({rank:i+1,name:byId.get(r.id).name,icon:profileFields(byId.get(r.id)).icon,continues:r.continues})),own:null};
 }
