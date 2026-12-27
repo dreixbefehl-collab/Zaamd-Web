@@ -91,8 +91,12 @@ try{
  await touch.detach();
  await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});assert.equal(await p.locator('#ring .fighter').count(),3);
  await p.locator('#pause').tap();await p.locator('#setup').waitFor({state:'visible'});
- const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.match.survivalRules,true);assert.equal(saved.stage,1);
+ const saved=await req(a,'cpu',{mode:'read'});assert.equal(saved.challenge.stage,1);assert.equal(saved.paused,true);assert.equal(saved.match.fastRules,true);assert.equal(saved.match.survivalRules,true);assert.equal(saved.stage,1);
  await p.locator('#start').tap();await p.locator('#game').waitFor({state:'visible'});
+ for(const [name,line] of [['アーツ','なんだ？俺たちと遊びてえのか？'],['レイ','遊んでやろうじゃないの！！']]){
+  const dialogue=p.locator('.br-inma-dialogue');await dialogue.waitFor({state:'visible'});await p.waitForFunction(n=>document.querySelector('.br-inma-copy strong')?.textContent===n,name);assert.equal(await dialogue.locator('p').getAttribute('aria-label'),line);await dialogue.locator('button').waitFor({state:'visible'});assert.ok(await dialogue.locator('img').evaluate(e=>e.complete&&e.naturalWidth>0));assert.ok(await p.evaluate(()=>[...document.querySelectorAll('audio')].every(e=>e.paused)));await p.screenshot({path:out+'/challenge-intro-'+name+'.png'});await dialogue.locator('button').tap();
+ }
+ await p.locator('.br-inma-dialogue').waitFor({state:'hidden'});
  const toggle=p.locator('#join');await toggle.waitFor({state:'visible'});assert.equal(await toggle.getAttribute('aria-pressed'),'false');
  for(const [width,height] of [[320,640],[430,844],[384,740]]){
   await p.setViewportSize({width,height});await toggle.waitFor({state:'visible'});
