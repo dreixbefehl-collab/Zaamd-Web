@@ -279,7 +279,7 @@ function render(p,run){
  else if(w?.kind==='inma-dialogue'){
   $('status').textContent='';$('result').textContent='';showInmaDialogue({ring:$('ring'),showcase:w.showcase,deadline:w.deadline,selectAt:w.selectAt,clock,artNode,playTap:()=>battleSe.play('inma-tap'),onAdvance:w.options?.dialogue&&!w.submitted?.dialogue?()=>onChoose(w.id,'dialogue','next'):null});
  }
- else if(w?.kind==='inma-vanish'){$('status').textContent='';$('result').textContent='';showPilotRemoval({ring:$('ring'),event:{removed:[{pilot:w.showcase.pilot}]},artNode,backNode,elapsed:Math.max(0,PILOT_REMOVE_MS-(w.deadline-clock())),duration:PILOT_REMOVE_MS});}
+ else if(w?.kind==='inma-vanish'){$('status').textContent='';$('result').textContent='';const duration=w.showcase.duration??PILOT_REMOVE_MS;showPilotRemoval({ring:$('ring'),event:{removed:[{pilot:w.showcase.pilot}]},artNode,backNode,elapsed:Math.max(0,duration-(w.deadline-clock())),duration});}
  else if(w?.kind==='inma-warp'){$('status').textContent='';$('result').textContent='';showInmaWarp({ring:$('ring'),id:w.showcase.id,pilot:w.showcase.pilot,artNode,deadline:w.deadline,clock});}
  else if(w?.kind==='opening'&&(run.openingIntro||w.showcase?.inmaIntro)){$('status').textContent='出撃準備';$('result').textContent='';}
  else if(w?.kind==='opening'||w?.kind==='inma-ready'){
