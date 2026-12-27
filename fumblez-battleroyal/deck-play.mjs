@@ -546,7 +546,8 @@ export function tickMatch(g,now,rng=Math.random){
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
  if(kind==='opening'){if(g.challengeLines?.length){openInmaLine(g,challengeLine(g,0),now);}else if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
- if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;if(g.challengeLines?.length&&scene.scene==='intro'){const next=challengeLine(g,scene.page+1);if(next)openInmaLine(g,next,now);else if(g.challengeStage>=8)openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:scene.id,pilot:scene.pilot});else openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:scene.id});return true;}const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
+ if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;if(scene.scene==='final'){openShowcase(g,'inma-vanish',now,PILOT_REMOVE_MS,{id:scene.id,pilot:scene.pilot});return true;}if(g.challengeLines?.length&&scene.scene==='intro'){const next=challengeLine(g,scene.page+1);if(next)openInmaLine(g,next,now);else if(g.challengeStage>=8)openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:scene.id,pilot:scene.pilot});else openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:scene.id});return true;}const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
+ if(kind==='inma-vanish'){g.window=null;return true;}
  if(kind==='inma-warp'){openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:g.window.showcase.id});return true;}
  if(kind==='inma-ready'){openTurn(g,now,rng);return true;}
  if(kind==='draw-turn'){openTarget(g,now,rng);return true;}
@@ -598,7 +599,7 @@ function advanceCore(g,now,rng){
   if(g.battle.phase==='speed-reroll'){openWindow(g,'speed-reroll',now,rng);return true;}
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
   if(reroll){g.target=reroll.target;openStandby(g,now,rng);return true;}
-  if(g.battle.winner){const ending=g.inmaId?inmaEnding(g.battle.winner,g.inmaId,g.inmaPlayer):null;if(ending){const scene=inmaDialogue(g.inmaId,ending);openInmaLine(g,scene,now);}else g.window=null;}
+  if(g.battle.winner){if(g.challengeFinal&&g.battle.winner===g.inmaPlayer){const line=g.challengeFinal;openInmaLine(g,{...line,scene:'final',page:0,duration:Array.from(line.text).length*INMA_CHAR_MS+INMA_READ_MS},now);return true;}const ending=g.inmaId?inmaEnding(g.battle.winner,g.inmaId,g.inmaPlayer):null;if(ending){const scene=inmaDialogue(g.inmaId,ending);openInmaLine(g,scene,now);}else g.window=null;}
   else openTurn(g,now,rng);
   return true;
  }
