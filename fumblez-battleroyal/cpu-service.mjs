@@ -19,6 +19,9 @@ const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
+// The player has already been eliminated; other CPUs may still be fighting.
+const canLeaveLostChallenge=(r,id)=>!!(r.challenge&&!r.challenge.finished&&!r.challenge.awaitingContinue&&r.match?.state.battle.eliminated?.includes(id)&&!r.match.state.battle.winner&&(r.match.state.window?.kind!=='result'||r.match.state.window.before?.eliminated?.includes(id)));
+function settleEliminatedChallenge(r,id){if(!canLeaveLostChallenge(r,id))return false;r.challenge=settleChallenge(r.challenge,false);r.last={id:r.match.id,won:false,chips:0};return true;}
 const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.rankedMusic?{rankedMusic:true}:{}),...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false){
  const m=r.match;
@@ -66,7 +69,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(mode==='pause'){
   if(r.challenge?.stage===11&&r.match?.state.battle.winner===id&&r.match.state.window)return failure(409,'match_active');
   // A settled loss may be saved at the retry setup without losing the stage.
-  if(r.challenge?.awaitingContinue&&r.match?.reward&&r.last?.won===false){
+  if(settleEliminatedChallenge(r,id)||(r.challenge?.awaitingContinue&&r.match?.reward&&r.last?.won===false)){
    r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
    await tx.put(key,r);return success(view(r,id));
   }
@@ -95,7 +98,8 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(['next','continue','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
  if(r.match){
   const m=r.match;
-  if(!m.reward){
+  const earlyContinue=mode==='continue'&&settleEliminatedChallenge(r,id);
+  if(!m.reward&&!earlyContinue){
    advanceMatch(m.state,now,random);
    if(m.state.battle.winner&&!m.state.window){
     await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);
@@ -103,7 +107,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   }
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
   if(mode==='continue'){
-   if(!m.reward||!r.challenge?.awaitingContinue||r.last?.won!==false){await tx.put(key,r);return failure(409,'continue_not_available');}
+   if((!m.reward&&!earlyContinue)||!r.challenge?.awaitingContinue||r.last?.won!==false){await tx.put(key,r);return failure(409,'continue_not_available');}
    r.challenge=continueChallenge(r.challenge);r.match=null;r.pausedAt=null;
   }
   if(mode==='next'){
