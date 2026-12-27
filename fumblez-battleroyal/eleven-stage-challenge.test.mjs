@@ -76,3 +76,16 @@ test('ranked players share all three themes then identical normal shuffle',()=>{
  const a=fake(),b=fake();assert.deepEqual(a,b);assert.deepEqual(a.slice(0,3),SPECIAL_TRACKS.map(t=>t.title));assert.ok(a.slice(3).every(t=>!SPECIAL_TRACKS.some(s=>s.title===t)));
  assert.deepEqual(shuffleTracks(matchMusicRandom('match')),shuffleTracks(matchMusicRandom('match')));
 });
+
+import {CPU_RANK_KEY,CHALLENGE_RANK_KEY,challengeRanking} from './ranking.mjs';
+import {GUEST_KEY} from '../rear-line-guests.mjs';
+test('new ranking retires only legacy streak storage, not accounts, rewards or challenge scores',async()=>{
+ const data=new Map([[CPU_RANK_KEY,{a:{wins:99,at:1}}],[CHALLENGE_RANK_KEY,{a:{continues:2,completedAt:5}}],[GUEST_KEY,[{id:'g',brBest:99,brPending:15,brChallenge:{continues:1,completedAt:6}}]],['players',[{id:'a',name:'Alice',chips:50}]],['br:v1:cpu:a',{saved:true}]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ const before=structuredClone(data.get('players'));
+ const rank=await challengeRanking(tx,before);
+ assert.equal(rank.top[0].continues,2);assert.equal(data.has(CPU_RANK_KEY),false);
+ assert.deepEqual(data.get(GUEST_KEY),[{id:'g',brPending:15,brChallenge:{continues:1,completedAt:6}}]);
+ assert.deepEqual(data.get('players'),before);assert.deepEqual(data.get('br:v1:cpu:a'),{saved:true});
+ assert.deepEqual(await challengeRanking(tx,before),rank);
+});
