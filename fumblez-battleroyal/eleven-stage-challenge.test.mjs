@@ -56,3 +56,23 @@ test('all eleven challenge intros reuse INMA manual text flow, warp only for bos
   assert.equal(g.window.kind,'inma-ready');step();assert.equal(g.window.kind,'draw-turn');
  }
 });
+
+import {matchMusicRandom,shuffleTracks,createBattleBgm} from './bgm.mjs';
+test('only player victory on stage 11 opens final Emperor line then removal',()=>{
+ for(const winner of ['me','cpu1','cpu2']){
+  const g=createMatch(challengeCpuEntries(player,cards,11,()=>.42),cards,0,()=>.42,{opening:true,challengeStageNumber:11});
+  g.battle.winner=winner;g.battle.events=[];g.window={kind:'result',deadline:100};
+  advanceMatch(g,100,()=>.42);
+  if(winner!=='me'){assert.equal(g.window,null);continue;}
+  assert.equal(g.window.kind,'inma-dialogue');assert.equal(g.window.showcase.text,FINAL_WIN_LINE.text);assert.equal(g.window.showcase.pilot,'emperor-master');
+  const ready=g.window.openedAt+g.window.attentionMs;
+  choose(g,'me',g.window.id,'dialogue','next',ready);
+  advanceMatch(g,ready,()=>.42);assert.equal(g.window.kind,'inma-vanish');assert.equal(g.window.showcase.pilot,'emperor-master');assert.equal(g.window.deadline-g.window.openedAt,g.window.showcase.duration);
+  advanceMatch(g,g.window.deadline,()=>.42);assert.equal(g.window,null);
+ }
+});
+test('ranked players share all three themes then identical normal shuffle',()=>{
+ function fake(){const handlers={},audio={volume:1,src:'',paused:true,ended:false,currentTime:0,readyState:1,loop:false,play(){this.paused=false;this.ended=false;return Promise.resolve();},pause(){this.paused=true;},getAttribute(){return this.src;},removeAttribute(){this.src='';},load(){},addEventListener(k,f){handlers[k]=f;}};const titles=[];const bgm=createBattleBgm(audio,t=>titles.push(t),Math.random);bgm.startBoss(SPECIAL_TRACKS,'same-match');for(let i=0;i<17;i++)handlers.ended();return titles;}
+ const a=fake(),b=fake();assert.deepEqual(a,b);assert.deepEqual(a.slice(0,3),SPECIAL_TRACKS.map(t=>t.title));assert.ok(a.slice(3).every(t=>!SPECIAL_TRACKS.some(s=>s.title===t)));
+ assert.deepEqual(shuffleTracks(matchMusicRandom('match')),shuffleTracks(matchMusicRandom('match')));
+});
