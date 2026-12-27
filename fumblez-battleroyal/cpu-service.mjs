@@ -46,13 +46,13 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],continue:['mode','matchId'],reconfigure:['mode','matchId','draft'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
+ const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(isolatedInma&&['next','ranking'].includes(mode))return failure(400,'invalid_input');
  if(mode==='ranking'&&isolatedPreview)return failure(404,'not_found');
  const challengeMode=challengeEnabled&&threePlayerEnabled&&!isolatedPreview;
  if(mode==='ranking')return success(await (challengeMode?challengeRanking(tx,await tx.get(playerKey)??[]):cpuRanking(tx,await tx.get(playerKey)??[],id)));
- if(['continue','reconfigure'].includes(mode)&&!challengeMode)return failure(400,'invalid_input');
+ if(mode==='continue'&&!challengeMode)return failure(400,'invalid_input');
  const threePlayer=isolatedPreview||threePlayerEnabled;
  const key=isolatedPreview?originalPreviewRunKey(id):cpuRunKey(id),r=await tx.get(key)??{run:threePlayer?newPreviewRun():createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(threePlayer&&r.match?.state?.battle?.fastRules&&r.match.state.battle.players[id]?.deck){
@@ -66,28 +66,21 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(r.match?.state.window&&r.pausedAt==null){const delta=Math.max(0,now-r.suspendedAt);r.match.state.window.openedAt+=delta;r.match.state.window.deadline+=delta;}
   r.suspendedAt=null;await tx.put(key,r);
  }
- if(mode==='pause'){
-  if(r.challenge?.stage===11&&r.match?.state.battle.winner===id&&r.match.state.window)return failure(409,'match_active');
-  // A settled loss may be saved at the retry setup without losing the stage.
-  if(settleEliminatedChallenge(r,id)||(r.challenge?.awaitingContinue&&r.match?.reward&&r.last?.won===false)){
+ // A loss already determined by the engine can be saved even during its result animation.
+ // Recover older paused losses too; never restart a living fighter's saved battle.
+ if((mode==='pause'||mode==='read'&&r.pausedAt!=null)&&r.challenge&&!r.challenge.finished&&r.match){
+  const m=r.match,b=m.state.battle;
+  if(b.winner&&b.winner!==id&&!m.reward){m.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);}
+  if(!b.winner&&b.eliminated?.includes(id)&&!r.challenge.awaitingContinue){r.challenge=settleChallenge(r.challenge,false);r.last={id:m.id,won:false,chips:0};}
+  if(r.challenge.awaitingContinue&&r.last?.won===false){
    r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
    await tx.put(key,r);return success(view(r,id));
   }
+ }
+ if(mode==='pause'){
+  if(r.challenge?.stage===11&&r.match?.state.battle.winner===id&&r.match.state.window)return failure(409,'match_active');
   if(r.match?.state.window&&r.pausedAt==null){r.pausedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return success(view(r,id));
- }
- if(mode==='reconfigure'){
-  const m=r.match;
-  if(!r.challenge||r.challenge.finished||!m||m.id!==input.matchId||r.pausedAt==null&&!m.reward)return failure(409,'match_changed');
-  if(!Array.isArray(input.draft?.deck)||!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
-  if(m.state.battle.winner&&!m.reward){
-   if(r.challenge.stage===11&&m.state.battle.winner===id&&m.state.window)return failure(409,'match_active');
-   m.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);
-  }
-  if(r.challenge.finished){await tx.put(key,r);return failure(409,'challenge_not_active');}
-  if(!m.reward&&!r.challenge.awaitingContinue){r.challenge=settleChallenge(r.challenge,false);r.last={id:m.id,won:false,chips:0};}
-  if(r.challenge.awaitingContinue)r.challenge=continueChallenge(r.challenge);
-  r.match=null;r.draft=input.draft;r.pausedAt=null;
  }
  if(r.pausedAt!=null){
   if(mode==='read')return success(view(r,id));
@@ -137,7 +130,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
    r.match=null;
   }
  }
- if((mode==='start'||mode==='next'||mode==='continue'||mode==='reconfigure')&&!r.match&&r.draft){
+ if((mode==='start'||mode==='next'||mode==='continue')&&!r.match&&r.draft){
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   if(threePlayer)r.run={...r.run,size:3};
