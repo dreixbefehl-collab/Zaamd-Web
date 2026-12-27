@@ -10,10 +10,11 @@ export function inmaDialogue(id,scene,page=0){
  return {id,scene,page,text,duration:Array.from(text).length*INMA_CHAR_MS+INMA_READ_MS};
 }
 export function inmaEnding(winner,inmaId,playerId){return winner===inmaId?'loss':winner===playerId?'win':null;}
+const speakerNames=Object.freeze({arts:'アーツ',ray:'レイ',arkin:'アーキン',jake:'ジェイク',oath:'オース',gil:'ギル',fan:'ファン',bull:'ブル',shield:'盾',sword:'剣',cannon:'砲',emperor:'皇帝','kul-master':'クル','arkin-master':'橙アーキン','bull-master':'青ブル','emperor-master':'赤皇帝',inma:'INMA'});
 export function showInmaDialogue({ring,showcase,deadline,selectAt,clock,artNode,playTap,onAdvance}){
  const d=ring.ownerDocument,wrap=d.createElement('div');wrap.className='br-inma-dialogue';wrap.setAttribute('role','status');
- const card=artNode({pilot:'inma'},'pilot');card.classList.add('br-inma-speaker-card');const panel=d.createElement('div');panel.className='br-inma-copy';
- const name=d.createElement('strong');name.textContent='INMA';const text=d.createElement('p');text.setAttribute('aria-label',showcase.text);panel.append(name,text);wrap.append(card,panel);ring.append(wrap);
+ const card=artNode({pilot:showcase.pilot??'inma'},'pilot');card.classList.add('br-inma-speaker-card');const panel=d.createElement('div');panel.className='br-inma-copy';
+ const name=d.createElement('strong');name.textContent=speakerNames[showcase.pilot??'inma'];const text=d.createElement('p');text.setAttribute('aria-label',showcase.text);panel.append(name,text);wrap.append(card,panel);ring.append(wrap);
  const chars=Array.from(showcase.text),startAt=selectAt-chars.length*INMA_CHAR_MS;
  const countAt=()=>Math.min(chars.length,Math.max(0,Math.floor((clock()-startAt)/INMA_CHAR_MS)));
  const nextButton=d.createElement('button');nextButton.type='button';nextButton.className='br-inma-next';nextButton.textContent=showcase.scene==='intro'?'▶':'↵';nextButton.setAttribute('aria-label',showcase.scene==='intro'?'つづける':'閉じる');nextButton.hidden=true;
@@ -23,11 +24,11 @@ export function showInmaDialogue({ring,showcase,deadline,selectAt,clock,artNode,
  if(count<chars.length)requestAnimationFrame(frame);
  return wrap;
 }
-export function showInmaWarp({ring,id,artNode,deadline,clock}){
+export function showInmaWarp({ring,id,pilot='inma',artNode,deadline,clock}){
  const fighter=[...ring.querySelectorAll('.fighter')].find(e=>e.dataset.player===id);
  const art=fighter?.querySelector('.art'),target=art?.querySelector('[data-slot="main"] img')??art?.querySelector('.br-deck-stack')??art;
  if(!target)return;
- const bounds=ring.getBoundingClientRect(),dest=target.getBoundingClientRect(),card=artNode({pilot:'inma'},'pilot');card.classList.add('br-inma-warp-card');ring.append(card);
+ const bounds=ring.getBoundingClientRect(),dest=target.getBoundingClientRect(),card=artNode({pilot},'pilot');card.classList.add('br-inma-warp-card');ring.append(card);
  const w=Math.min(bounds.width*.56,200),h=w*1.42,x=bounds.width/2,y=bounds.height*.37,tx=dest.left-bounds.left+dest.width/2,ty=dest.top-bounds.top+dest.height/2,scale=Math.min(1,dest.width/w,dest.height/h);
  Object.assign(card.style,{width:w+'px',height:h+'px',left:x+'px',top:y+'px'});
  const flash=target.animate([{opacity:0},{opacity:0,offset:.75},{opacity:1,offset:.81},{opacity:.1,offset:.89},{opacity:1}],{duration:INMA_WARP_MS,fill:'both'});
