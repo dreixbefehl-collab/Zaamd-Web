@@ -87,6 +87,7 @@ export function reverseNewYearPreview(p,now,{verifiedCard=false,verifiedIcon=fal
  const r=p?.newYearEvents?.[PREVIEW_KEY],l=r?.previewLedger;
  if(!p?.id||!Number.isSafeInteger(now))return fail('invalid_preview');
  if(r?.reversedAt!==undefined)return ok(p,r);
+ if(r?.promotedAt!==undefined)return fail('retained_as_2027');
  if(!l)return fail('no_preview');
  const chips=chipFields(p).chips-(l.giftChips??0)+(l.spentChips??0),expect=expectBalance(p)-(l.expect??0);
  if(!Number.isSafeInteger(chips)||chips<0||!Number.isSafeInteger(expect)||expect<0)return fail('balance_conflict');
@@ -100,4 +101,14 @@ export function reverseNewYearPreview(p,now,{verifiedCard=false,verifiedIcon=fal
  if(l.addedCard)player.ownedBattleRoyalPilots=ownedCards(p).filter(id=>id!==l.addedCard);
  const next={reversedAt:now,previewLedger:l};
  return ok(save(player,PREVIEW_KEY,next),next);
+}
+
+// Explicit owner decision on 2026-12-28: retain the completed preview as the 2027 result.
+// Caller must verify the immutable owner ID. No reward or balance is changed.
+export function retainCompleted2027Preview(p,now){
+ const r=p?.newYearEvents?.[PREVIEW_KEY];
+ if(!p?.id||!Number.isSafeInteger(now)||!r||r.reversedAt!==undefined||r.promotedAt!==undefined||p.newYearEvents['2027']||!Number.isSafeInteger(r.giftAt)||!r.draw||!r.reward)return p;
+ if(!newYearPreviewActive(r.giftAt)||!newYearPreviewActive(r.draw.drawnAt)||!newYearPreviewActive(r.reward.openedAt))return p;
+ if(now<r.reward.openedAt)return p;
+ return {...p,newYearEvents:{...p.newYearEvents,[PREVIEW_KEY]:{...r,promotedAt:now},'2027':{giftAt:r.giftAt,draw:r.draw,reward:r.reward,retainedFromPreview:true}}};
 }

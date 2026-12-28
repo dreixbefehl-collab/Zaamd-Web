@@ -25,11 +25,15 @@ test('authenticated pinned owner only; persistent real-account preview receipt a
  assert.deepEqual(first.body.receipt,retry.body.receipt);
  assert.deepEqual(data.get('players-v2')[0].ownedBattleRoyalPilots,[first.body.receipt.reward.card]);
  assert.equal((await act('history',otherSession)).body.history.length,0);
- assert.equal((await act('history')).body.history[0].preview,true);
+ const history=(await act('history')).body.history;assert.equal(history.length,1);assert.equal(history[0].year,'2027');assert.deepEqual(history[0].draw,first.body.receipt.draw);const retained=structuredClone(data.get('players-v2')[0]);
  const jan=Date.parse('2027-01-01T00:00:00+09:00');
- assert.equal((await act('status',ownerSession,jan)).body.receipt,null);
- assert.equal((await act('gift',ownerSession,jan)).body.chips,10);
- assert.equal(data.get('players-v2')[1].chips,7);
+ assert.deepEqual((await act('status',ownerSession,jan)).body.receipt,first.body.receipt);
+ assert.equal((await act('gift',ownerSession,jan)).body.chips,0);
+ assert.deepEqual((await act('draw',ownerSession,jan,()=>.99)).body.receipt,first.body.receipt);
+ assert.deepEqual((await act('open',ownerSession,jan,()=>.99)).body.receipt,first.body.receipt);
+ assert.deepEqual(data.get('players-v2')[0],retained);
+ assert.equal((await act('gift',otherSession,jan)).body.chips,17);
+ assert.equal(data.get('players-v2')[1].chips,17);
 });
 
 test('normal January gift without drawing is one-time, persists across sessions',async()=>{
@@ -37,4 +41,16 @@ test('normal January gift without drawing is one-time, persists across sessions'
  const storage={transaction:fn=>fn({get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{writes++;data.set(k,structuredClone(v))}})};
  const gift=(token,at)=>newYearRequest(storage,{mode:'gift'},at,token);
  assert.equal((await gift(session,jan)).body.chips,30);assert.equal(data.get('players-v2')[0].chips,30);assert.equal((await gift(second,jan+1000)).body.chips,30);assert.equal((await gift(session,jan+2000)).body.chips,30);assert.equal(writes,1);assert.equal(data.get('players-v2')[0].newYearEvents['2027'].draw,undefined);
+});
+
+test('completed owner preview first accessed on January 1 retains existing reward without any additional grant; 2028 remains eligible',async()=>{
+ const jan=Date.parse('2027-01-01T00:00:00+09:00'),next=Date.parse('2028-01-01T00:00:00+09:00');
+ const owner={id:'4'.repeat(32),name:'Zar1.',createdAt:now-40*86400000,chips:20,expect:100,icon:'sword',ownedIcons:['sword'],newYearEvents:{'preview-2027':{giftAt:now,draw:{label:'大吉',poem:'saved poem',body:'saved body',drawnAt:now,expiresAt:now+365*86400000},reward:{card:null,displayCard:'arkin-master',icon:'sword',expect:50,openedAt:now},previewLedger:{giftChips:10,spentChips:10,expect:50}}}};
+ const other={...structuredClone(owner),id:'5'.repeat(32),name:'Other'};
+ const data=new Map([['players-v2',[owner,other]],['rear-line-preview-owner-v1',{id:owner.id}]]);const storage={transaction:fn=>fn({get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))})};
+ const act=(mode,at,who=owner)=>newYearRequest(storage,{mode},at,issueSession(who,at),()=>{throw Error('must not reroll')});
+ const status=await act('status',jan);assert.equal(status.body.receipt.draw.label,'大吉');assert.equal(status.body.receipt.reward.icon,'sword');assert.equal(status.body.expect,100);assert.equal(status.body.chips,20);
+ assert.equal((await act('gift',jan)).body.chips,20);assert.equal((await act('open',jan)).body.expect,100);assert.equal((await act('draw',jan)).body.receipt.draw.label,'大吉');
+ assert.equal((await act('history',jan)).body.history.length,1);assert.equal((await act('status',jan,other)).body.receipt,null);assert.equal((await act('gift',jan,other)).body.chips,30);
+ assert.equal((await act('status',next)).body.receipt,null);assert.equal((await act('gift',next)).body.chips,30);
 });
