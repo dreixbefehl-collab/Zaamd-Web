@@ -29,7 +29,7 @@ jobs:
           needs_worker=no
           if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE_SHA" ]; then
             changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename')
-            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|arena-.*\.mjs|player-.*\.mjs|rear-line-.*\.mjs|christmas-(skit|rewards)\.mjs|menu-guide\.mjs|index\.html|news\.html|sound\.html|mission[^/]*\.html|community-page\.mjs|fumblez-(home|page|release-content)\.mjs|fumblez/.*|fumblez-battleroyal/.*|wrangler(-live)?\.jsonc|\.github/workflows/deploy-friend\.yml)$'; then needs_worker=yes; fi
+            if printf '%s\n' "$changes" | grep -Eq '^(friend-.*|arena-.*\.mjs|player-.*\.mjs|rear-line-.*\.mjs|christmas-(skit|rewards)\.mjs|new-year-.*\.mjs|menu-guide\.mjs|index\.html|news\.html|sound\.html|mission[^/]*\.html|community-page\.mjs|fumblez-(home|page|release-content)\.mjs|fumblez/.*|fumblez-battleroyal/.*|wrangler(-live)?\.jsonc|\.github/workflows/deploy-friend\.yml)$'; then needs_worker=yes; fi
           fi
           # Only this versioned, backward-compatible presentation update may stage
           # its assets before the Worker; the Worker verifies exact asset hashes.
@@ -401,6 +401,13 @@ jobs:
           mkdir -p site
           cp index.html news.html sound.html sitemap.xml mission*.html battle-effects.js *.jpg *.mp3 site/
           cp fumblez-cm.mp4 fumblez-cm-thumb.webp site/
+          cp new-year-shrine.webp site/
+          mkdir -p site/assets/new-year/cards
+          for card in kul-master emperor-master arkin-master bull-master inma; do
+            case "$card" in emperor-master|arkin-master|bull-master) ext=jpg;; *) ext=png;; esac
+            unzip -p fumblez-battleroyal/battleroyal-cards.zip "pilots/$card.$ext" > "site/assets/new-year/cards/$card.webp"
+            test -s "site/assets/new-year/cards/$card.webp"
+          done
           cmp fumblez-cm.mp4 site/fumblez-cm.mp4
           cmp fumblez-cm-thumb.webp site/fumblez-cm-thumb.webp
           cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs site/

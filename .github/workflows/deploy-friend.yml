@@ -7,6 +7,7 @@ on:
       - player-*.mjs
       - rear-line-*.mjs
       - menu-guide.mjs
+      - new-year-*.mjs
       - christmas-skit.mjs
       - christmas-rewards.mjs
       - index.html
@@ -97,6 +98,7 @@ jobs:
           node player-cpu-win.test.mjs
           node player-cpu-difficulties.test.mjs
           node friend-battle.test.mjs
+          node --test new-year-rewards.test.mjs new-year-service.test.mjs new-year-skit.test.mjs
           node --test friend-bgm-playlist.test.mjs
           node player-account.test.mjs
           node rear-line-preview.test.mjs

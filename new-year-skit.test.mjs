@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {withNewYearSkit,withNewYearHistory} from './new-year-skit.mjs';
+const home='<html><head></head><body><!-- LATEST_NEWS_START --><a id="latestNews">Christmas</a><!-- LATEST_NEWS_END --></body></html>';
+test('preview preserves Christmas news and has independent entrance',()=>{const h=withNewYearSkit(home,'home',{preview:true});assert.match(h,/新年イベント 限定試遊/);assert.match(h,/Christmas/);assert.match(h,/カード……？/);assert.equal((h.match(/俺は！？/g)||[]).length,2);for(const [,script] of h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(script);});
+test('January news replaces latest only; history is read-only',()=>{assert.match(withNewYearSkit(home,'home'),/新年あけましておめでとう！/);const h=withNewYearHistory('<html><head></head><body><section id="profile" hidden></section></body></html>');assert.match(h,/今年のおみくじを開く/);assert.doesNotMatch(h,/mode:\s*['"]open/);for(const [,script] of h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(script);});

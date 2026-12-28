@@ -1,3 +1,5 @@
+import {withNewYearSkit,withNewYearHistory} from './new-year-skit.mjs';
+import {newYearActive,newYearYear,newYearPreviewActive} from './new-year-rewards.mjs';
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezLegacyClosing,legacyFumblezModeAllowed,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezPatchesEnabled,fumblezCpuCustomizationEnabled,fumblezRulesVersion} from './arena-release.mjs';
 import {entryRequest as fumblezEntryRequest} from './fumblez/arena-entry.mjs';
 import {streakRequest} from './fumblez/streak-service.mjs';
@@ -695,17 +697,20 @@ async function presencePage(request,env,html,headers){
  if(env.CHRISTMAS_EVENT_ENABLED==='1'&&['/rear-home','/rear-info/news.html'].includes(path)){content=withChristmasSkit(content,path==='/rear-home'?'home':'news');headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace('img-src https:','img-src \'self\' https:')};}
  if(enabled&&path==='/rear-home'&&battleRoyalHomeEnabled(env))content=withFumblezCm(content);
  if(enabled&&path==='/rear-home'&&battleRoyalHomeEnabled(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1')content=withJourneyAnalytics(content,'home');
- if(enabled&&path==='/rear-home'){
-  const session=readSession(request);
+ if(enabled&&['/rear-home','/rear-info/news.html'].includes(path)){
+  const session=readSession(request);let owner=false;
   if(session)try{
    const ip=request.headers.get('CF-Connecting-IP')||'unknown';
    if((await env.TEST_LIMIT.limit({key:'rear-analytics-link:'+ip})).success){
     const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
     const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
-    if(access.status===204)content=withAnalyticsHomeLink(content,new URL(request.url).origin);
+    if(access.status===204){owner=true;if(path==='/rear-home')content=withAnalyticsHomeLink(content,new URL(request.url).origin);}
    }
   }catch{}
+  const now=Date.now(),preview=owner&&newYearPreviewActive(now);
+  if(preview||newYearActive(now))content=withNewYearSkit(content,path==='/rear-home'?'home':'news',{preview,date:(preview?'2027':newYearYear(now))+'-01-01'});
  }
+ if(enabled&&path==='/player')content=withNewYearHistory(content);
  if(['/rear-home','/test','/practice','/arena','/arena-intro'].includes(path)||path.startsWith('/rear-mission/'))content=withScreenSettings(content);
  const response=new Response(withRefreshGuard(content),{headers});
  // Static release probes opt out of even provisional guest credentials. This header grants no access.
