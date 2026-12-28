@@ -41,7 +41,7 @@ try{
    if(u.pathname==='/rear-home')return route.fulfill({contentType:'text/html; charset=utf-8',body:withNewYearSkit(home,'home',{preview:scenario.owner})});
    if(u.pathname==='/player')return route.fulfill({contentType:'text/html; charset=utf-8',body:withNewYearHistory(profile)});
    if(u.pathname==='/account-api/newYear'){
-    const input=route.request().postDataJSON();actions.push(input.mode);const result=await newYearRequest(storage,input,now,session,()=>scenario.all?.999:0);
+    const input=route.request().postDataJSON();actions.push(input.mode);const result=await newYearRequest(storage,input,now,session,()=>scenario.all ? .999 : 0);
     return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
    }
    return route.abort();
@@ -55,8 +55,8 @@ try{
   await entrance.click();await waitText('いやー、新年あけましたね！');
   await page.waitForFunction(()=>{const a=document.getElementById('newYearAudio');return a.duration>0&&!a.paused});
   assert.equal(await page.locator('#bgm').evaluate(a=>a.paused),true);
-  if(scenario.owner&&!scenario.all){await page.locator('#newYearAudio').evaluate(a=>a.currentTime=a.duration-.1);await page.waitForFunction(()=>document.getElementById('newYearAudio').src.includes('Fumble2.mp3'));await page.waitForFunction(()=>!document.getElementById('newYearAudio').paused);}
-  for(let i=0;i<5;i++){await assertFits();assert.ok(await portrait.evaluate(el=>el.complete&&el.naturalWidth>0));await clickNext();}
+  if(scenario.owner&&!scenario.all){await page.locator('#newYearAudio').evaluate(a=>a.dispatchEvent(new Event('ended')));await page.waitForFunction(()=>document.getElementById('newYearAudio').src.includes('Fumble2.mp3'));await page.waitForFunction(()=>{const a=document.getElementById('newYearAudio');return a.duration>0&&!a.paused&&a.currentSrc.includes('Fumble2.mp3')});}
+  for(let i=0;i<5;i++){await assertFits();await page.waitForFunction(()=>{const el=document.getElementById('newYearPortrait');return !el.hidden&&el.complete&&el.naturalWidth>0});await clickNext();}
   await page.getByRole('button',{name:'お年玉を開ける',exact:true}).click();
   await waitText(scenario.guest?'名無しの騎士は\nプレイヤー登録を\nしてないので\nお年玉の\n10チップを\n貰えなかった！':'Zar1.は\nお年玉として\n10CHIP貰った！');
   for(let i=0;i<6;i++)await clickNext();
@@ -72,7 +72,7 @@ try{
    await page.screenshot({path:'new-year-screens/fortune-'+scenario.w+'.png'});
    // Reopen without another purchase, preserving the actual paid fortune.
    await page.locator('#newYearLater').click();await entrance.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).click();
-   await waitText('カード……？');assert.ok(await portrait.evaluate(el=>el.complete&&el.naturalWidth>0));await assertFits();
+   await waitText('カード……？');await page.waitForFunction(()=>{const el=document.getElementById('newYearPortrait');return !el.hidden&&el.complete&&el.naturalWidth>0});await assertFits();
    await page.screenshot({path:'new-year-screens/reward-'+scenario.w+'.png'});
    const reward=data.get('players-v2')[0].newYearEvents['preview-2027'].reward;
    assert.equal(reward.expect,scenario.all?50:0);assert.equal(data.get('players-v2')[0].chips,0);
