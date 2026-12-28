@@ -223,7 +223,7 @@ export function withJourneyAnalytics(html,mode){
   const script='<script>(()=>{const mode='+JSON.stringify(mode)+';'+String.raw`
   if(window.top!==window)return;
   const $=id=>document.getElementById(id),key='zaamd.last-stage.v1';
-  let last='',lastAt=0,starting=false,leaving=false;
+  let last='',lastAt=0,starting=false,leaving=false,menuReady=false,queued=false;
   function send(stage){
    if(document.hidden||stage===last&&Date.now()-lastAt<1800000)return;
    let q;try{
@@ -240,14 +240,15 @@ export function withJourneyAnalytics(html,mode){
    if(mode==='home'){send($('christmasSkit')?.open?'christmasSkit':$('christmasNotice')?.open?'christmasNotice':$('characterGuide')?.open?'character':'home');return;}
    if(mode==='rules'){send('rules');return;}
    if(mode==='guide'){send(visible($('game'))?'guideBattle':'guide');return;}
-   if(visible($('game'))){starting=false;send('battle');return;}
    if(document.querySelector('.br-deck-editor[open]')){send('deck');return;}
    if(document.querySelector('.br-card-picker[open]')){send('cardPicker');return;}
+   if(visible($('game'))){starting=false;menuReady=true;send('battle');return;}
    if($('setupError')?.textContent.trim()){starting=false;send('menuError');return;}
    if(starting&&$('start')?.disabled){send('start');return;}
    starting=false;
    const button=$('start'),resume=$('resume');
-   send(visible($('setup'))&&((visible(button)&&!button.disabled)||(visible(resume)&&!resume.disabled))?'menuReady':'menuLoading');
+   if(visible($('setup'))&&((visible(button)&&!button.disabled)||(visible(resume)&&!resume.disabled)))menuReady=true;
+   send(menuReady?'menuReady':'menuLoading');
   }
   document.addEventListener('click',e=>{
    const el=e.target?.closest?.('a,button');if(!el||el.disabled)return;
@@ -258,9 +259,12 @@ export function withJourneyAnalytics(html,mode){
    else if(mode==='menu'&&el.getAttribute('href')==='./deck-rules.html'){leaving=true;send('rules');}
    else if(mode==='menu'&&el.id==='backHome'){leaving=true;send('home');}
   },true);
-  function init(){scan();new MutationObserver(scan).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','hidden','disabled'],characterData:true});}
+  function scheduleScan(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;scan();});}
+  function init(){scan();new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||r.target.id==='setupError'||r.target.parentElement?.id==='setupError'||r.type==='childList'&&[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('dialog')||n.querySelector?.('dialog')))))scheduleScan();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','hidden','disabled'],characterData:true});}
+  // Scan after actual click handlers have updated the UI, including modal opens.
+  document.addEventListener('click',scheduleScan);
   document.addEventListener('visibilitychange',scan);
-  window.addEventListener('pageshow',()=>{leaving=false;last='';scan();});
+  window.addEventListener('pageshow',e=>{if(e.persisted){leaving=false;last='';scan();}});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
   })();`+'</script>';
   return html.replace('</body>',script+'</body>');

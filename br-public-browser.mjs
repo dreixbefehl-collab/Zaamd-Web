@@ -578,9 +578,12 @@ try{
  const progressTotal=(d,k)=>d.progressDays.reduce((n,r)=>n+(r.guest?.[k]??0),0);
  for(let i=0;i<40&&progressTotal(measured.data,'menuReady')===0;i++){await pause(250);measured=await analyticsSnapshot();}
  assert.ok(progressTotal(measured.data,'menuReady')>0);
- const deckSeen=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.input.stage==='deck');
- await gp.locator('#deckEdit').tap();assert.equal((await deckSeen).status(),200);
- measured=await analyticsSnapshot();assert.ok(progressTotal(measured.data,'deck')>0);
+ await gp.bringToFront();
+ const deckDialog=gp.locator('.br-deck-editor');
+ await gp.locator('#deckEdit').tap();
+ await deckDialog.waitFor({state:'visible',timeout:5000});
+ for(let i=0;i<40;i++){measured=await analyticsSnapshot();if(progressTotal(measured.data,'deck')>0)break;await pause(250);}
+ assert.ok(progressTotal(measured.data,'deck')>0,'opened deck must be recorded; visibility='+await gp.evaluate(()=>document.visibilityState)+' errors='+guestR.errors.join(';'));
  await gp.locator('.br-deck-editor').getByRole('button',{name:'閉じる',exact:true}).tap();
  assert.match(measured.html,/日別の導線・プレイ開始/);
 
