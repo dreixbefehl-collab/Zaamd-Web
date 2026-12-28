@@ -65,9 +65,10 @@ export function openOmamori(p,now,year,rng){
  if(!newYearActive(now)||year!==newYearYear(now))return fail('closed');
  const owned=ownedCards(p),available=LOCKED_PILOTS.filter(id=>!owned.includes(id));
  const card=available.length?available[pick(available.length,rng)]:null;
+ const displayCard=card??LOCKED_PILOTS[pick(LOCKED_PILOTS.length,rng)];
  const icon=PROFILE_ICONS[pick(PROFILE_ICONS.length,rng)],expect=card?0:OMIKUJI_EXPECT;
  const balance=expectBalance(p)+expect;if(!Number.isSafeInteger(balance))return fail('balance_limit');
- const next={...r,reward:{card,icon,expect,openedAt:now}};
+ const next={...r,reward:{card,displayCard,icon,expect,openedAt:now}};
  const player={...p,ownedIcons:[...new Set([...chipFields(p).ownedIcons,icon])],icon,expect:balance};
  if(card)player.ownedFumblezCards=[...owned,card];
  return ok(save(player,year,next),next);
