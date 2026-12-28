@@ -33,3 +33,19 @@ test('printed DF 50 CPU machines prioritize SP from full HP regardless of pilot 
   }
  }
 });
+
+ test('main Gil chooses eligible SP on half of normal decisions, retaining the normal bag otherwise',()=>{
+ for(const machine of ['官','軍']){
+  const b=e.newBattle([{id:'a',machine,pilot:'gil'},{id:'b',machine:'士',pilot:'bull'},{id:'c',machine:'騎',pilot:'bull'}],cards,rng,{fastRules:true,survivalRules:true});
+  const p=b.players.a,q=b.players.b;p.hp=q.hp=650;p.deck.subs=[];q.deck.subs=[];q.sp=p.sp-1;
+  for(const normal of ['attack','defense']){
+   const decide=n=>turnSpCpuStance(b,'a','b',normal,false,()=>n);
+   assert.equal(decide(.499999),'sp');assert.equal(decide(.5),normal);
+   assert.equal(Array.from({length:1000},(_,i)=>decide(i/1000)).filter(x=>x==='sp').length,500);
+   q.sp=p.sp;assert.equal(decide(0),normal);q.sp=p.sp+1;assert.equal(decide(0),normal);q.sp=p.sp-1;
+   p.spTurns=3;assert.equal(decide(0),normal);p.spTurns=0;
+   p.spUsed=true;assert.equal(decide(0),normal);p.spUsed=false;
+   const main=p.deck.main;p.deck.main=null;assert.equal(decide(0),normal);p.deck.main=main;
+  }
+ }
+});

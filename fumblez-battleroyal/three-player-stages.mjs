@@ -44,7 +44,7 @@ export function challengeCpuEntries(player,cards,stage,rng=Math.random){
 // The guide uses the opening-stage pool and the identical faction deck builder.
 function stageCpuEntry(cards,pilot,stage,rng,id){
  const {random}=cpuStageInfo(stage),pick=xs=>xs[Math.floor(rng()*xs.length)];
- return {id,cpu:true,machine:random?pick(cards.machines).name:machineFor[pilot],pilot,deck:stageCpuDeck(cards,pilot,stage,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])};
+ return {id,cpu:true,machine:random?pick(cards.machines).name:stage===3&&pilot==='gil'?pick(['官','軍']):machineFor[pilot],pilot,deck:stageCpuDeck(cards,pilot,stage,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])};
 }
 export function guideCpuEntries(player,cards,rng=Math.random){
  return [{...player,cpu:false},...['ray','jake'].map((pilot,i)=>stageCpuEntry(cards,pilot,1,rng,'cpu'+(i+1)))];

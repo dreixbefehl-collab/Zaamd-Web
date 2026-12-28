@@ -89,3 +89,10 @@ test('new ranking retires only legacy streak storage, not accounts, rewards or c
  assert.deepEqual(data.get('players'),before);assert.deepEqual(data.get('br:v1:cpu:a'),{saved:true});
  assert.deepEqual(await challengeRanking(tx,before),rank);
 });
+
+ test('third challenge stage Gil pilots officer or army with an exact half threshold; other fixed opponents remain unchanged',()=>{
+  for(const [n,expected] of [[0,'官'],[.499999,'官'],[.5,'軍'],[.999999,'軍']]){
+   const [me,a,b]=challengeCpuEntries(player,cards,3,()=>n);
+   assert.equal(a.pilot,'oath');assert.equal(a.machine,'博');assert.equal(b.pilot,'gil');assert.equal(b.machine,expected);
+  }
+});

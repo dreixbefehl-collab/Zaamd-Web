@@ -395,6 +395,8 @@ export function turnSpCpuStance(b,id,enemy,automatic,practice=false,rng=Math.ran
  if(!canUseSp(b,id,enemy))return automatic;
  // Printed machine DF, not temporary pilot bonuses, identifies fragile machines.
  if(b.players[id].df===50)return 'sp';
+ // Main Gil can use the machine's speed even outside immediate knockout situations.
+ if(b.players[id].deck.main?.pilot==='gil')return rng()<.5?'sp':automatic;
  // A guide CPU sometimes demonstrates SP even without a decisive opportunity.
  if(practice)return rng()<.3?'sp':automatic;
  const p=b.players[id],q=b.players[enemy];

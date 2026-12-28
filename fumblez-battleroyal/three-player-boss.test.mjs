@@ -168,3 +168,19 @@ test('actual CPU stance and standby agree on Gil for both seats, including guide
   if(!unavoidable){assert.equal(g.window.kind,seat==='cpu1'?'standby-turn':'standby-target');assert.deepEqual([...g.window.fixed[seat].subs].sort(),['a','b']);}
  }
 });
+
+ test('actual main Gil CPU mode selection honors 50 percent SP and sub Gil DF priority on both seats',()=>{
+ for(const seat of ['cpu1','me'])for(const unavoidable of [false,true])for(const [roll,expected] of [[.499,'sp'],[.5,'attack']]){
+  const entries=stagedCpuEntries(player,cards,3,()=>.42).map(e=>({...e,cpu:e.id===seat,boss:false,...(e.id===seat?{machine:'官',pilot:'gil'}:{})}));
+  const g=createMatch(entries,cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true}),b=g.battle;
+  const enemy=seat==='cpu1'?'me':'cpu1',p=b.players[seat],q=b.players[enemy];
+  b.turn='cpu1';b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};g.target='me';
+  p.sp=6;q.sp=3;p.hp=q.hp=650;p.deck.subs=[{key:'g',pilot:'gil'},{key:'a',pilot:'jake'},...(unavoidable?[]:[{key:'b',pilot:'shield'}])];delete p.deck.activeSubKeys;
+  q.deck.subs=[];p.stanceBag=['attack'];q.stance='attack';q.stanceDeclared=seat==='me';
+  g.window=seat==='cpu1'?{kind:'target-showcase',deadline:1}:{kind:'stance-showcase',deadline:1,showcase:{side:'turn'}};
+  assert.equal(advanceMatch(g,1,()=>roll),true);assert.equal(g.window.fixed[seat].stance,unavoidable?'defense':expected);
+  advanceMatch(g,g.window.deadline,()=>roll);assert.equal(g.battle.players[seat].stance,unavoidable?'defense':expected);
+  g.battle.players[enemy].stanceDeclared=true;g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};advanceMatch(g,1,()=>roll);
+  if(!unavoidable){assert.equal(g.window.kind,seat==='cpu1'?'standby-turn':'standby-target');assert.deepEqual([...g.window.fixed[seat].subs].sort(),['a','b']);}
+ }
+});
