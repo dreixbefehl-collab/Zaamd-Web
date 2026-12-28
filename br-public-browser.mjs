@@ -27,6 +27,7 @@ export class FriendRoom extends Base {
    return this.ctx.storage.transaction(async tx=>{
     if(input.analytics){const raw=await tx.get(ANALYTICS_KEY),p=await tx.get(PROGRESS_KEY);const data=raw?{...raw,progressSince:p?.since??null,progressDays:p?.days??[]}:null;return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
+    if(input.cmOwner){await tx.put('rear-line-preview-owner-v1',{id:p.id});}
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
     if(input.eliminate){const key=matchKey(input.eliminate),r=await tx.get(key),g=r?.state,b=g?.battle;if(!b?.survivalRules||!b.ring.includes(p.id))throw Error('missing survival fixture');b.players[p.id].hp=0;b.eliminated=[p.id];const live=b.ring.filter(id=>id!==p.id);b.turn=live[0];b.phase='ready';b.events=[];b.pending=null;b.turnDrawn=true;b.deckTarget=live[1];b.attackTarget={kind:'machine'};g.target=live[1];g.window={id:++g.sequence,kind:'stance-turn',openedAt:Date.now(),deadline:Date.now()+30000,options:{[live[0]]:{stance:['attack','defense']}},inputs:{},fixed:{},updates:{}};await tx.put(key,r);}
@@ -59,7 +60,7 @@ async function pageFor(cookie){
  const origin='http://127.0.0.1:'+server.address().port;
  const context=await browser.newContext({viewport:{width:384,height:740},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  // No external requests; actual local BGM files and public assets are used.
- await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(!file.endsWith('.mp3'))return route.abort();const body=await readFile(file),range=route.request().headers().range,headers={'accept-ranges':'bytes','content-type':'audio/mpeg'};if(range){const m=/^bytes=(\d+)-(\d*)$/.exec(range);if(m){const start=Number(m[1]),end=Math.min(body.length-1,m[2]?Number(m[2]):body.length-1);if(start>=body.length||end<start)return route.fulfill({status:416,headers:{...headers,'content-range':'bytes */'+body.length},body:''});return route.fulfill({status:206,headers:{...headers,'content-range':'bytes '+start+'-'+end+'/'+body.length,'content-length':String(end-start+1)},body:body.subarray(start,end+1)});}}await route.fulfill({status:200,headers:{...headers,'content-length':String(body.length)},body});}catch{return route.abort();}});
+ await context.route('https://dreixbefehl-collab.github.io/Zaamd-Web/**',async route=>{try{const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/Zaamd-Web/'.length));if(file.includes('..'))return route.abort();if(/^assets\/profile-icons\/[a-z]+\.webp$/.test(file))return route.fulfill({contentType:'image/webp',body:await readFile(join(iconRoot,file))});if(file==='fumblez-cm-thumb.webp')return route.fulfill({contentType:'image/webp',body:await readFile(file)});if(!file.endsWith('.mp3')&&file!=='fumblez-cm.mp4')return route.abort();const body=await readFile(file),range=route.request().headers().range,headers={'accept-ranges':'bytes','content-type':file==='fumblez-cm.mp4'?'video/mp4':'audio/mpeg'};if(range){const m=/^bytes=(\d+)-(\d*)$/.exec(range);if(m){const start=Number(m[1]),end=Math.min(body.length-1,m[2]?Number(m[2]):body.length-1);if(start>=body.length||end<start)return route.fulfill({status:416,headers:{...headers,'content-range':'bytes */'+body.length},body:''});return route.fulfill({status:206,headers:{...headers,'content-range':'bytes '+start+'-'+end+'/'+body.length,'content-length':String(end-start+1)},body:body.subarray(start,end+1)});}}await route.fulfill({status:200,headers:{...headers,'content-length':String(body.length)},body});}catch{return route.abort();}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack??e.message));return {page,origin,context,errors};
 }
 try{
@@ -607,6 +608,35 @@ try{
  await gp.setViewportSize({width:384,height:740});
  await gp.setContent(after.html);await gp.screenshot({path:out+'/13-br-analytics.png',fullPage:true});
  await guestR.context.close();
+ // Owner-only CM trial: use the real supplied image and MP4 (including range requests).
+ const cmOwner=await register('BR CM 限定検証');
+ await good(post('/__public_br_fixture',{name:'BR CM 限定検証',cmOwner:true}));
+ for(const cookie of [a,guestCookie,'']){const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});assert.doesNotMatch(await response.text(),/id="fumblezCmOpen"/);}
+ const CM=await pageFor(cmOwner),cm=CM.page;
+ await cm.addInitScript(()=>localStorage.setItem('zaamd-web.bgm.v1','on'));
+ let movieRequests=0;cm.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/fumblez-cm.mp4'))movieRequests++;});
+ await cm.goto(CM.origin+'/rear-home');
+ const cmButton=cm.locator('#fumblezCmOpen'),cmVideo=cm.locator('#fumblezCmVideo');
+ await cmButton.scrollIntoViewIfNeeded();await cm.waitForFunction(()=>document.querySelector('#fumblezCmOpen img')?.naturalWidth>0);
+ assert.equal(movieRequests,0);assert.equal(await cmVideo.getAttribute('src'),null);
+ // Unlock the existing music controller without opening another dialog.
+ await cm.locator('#rearMusicPlayer strong').tap();
+ await cm.waitForFunction(()=>{const a=document.querySelector('#bgm');return a&&!a.paused&&a.readyState>=2;},{},{timeout:20000});
+ for(const width of [320,384,430]){
+  await cm.setViewportSize({width,height:740});await cmButton.scrollIntoViewIfNeeded();
+  assert.ok(await cmButton.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height>=44;}));
+  await cm.screenshot({path:out+'/cm-thumbnail-'+width+'.png'});
+  await cmButton.tap();
+  await cm.waitForFunction(()=>{const v=document.querySelector('#fumblezCmVideo');return v.readyState>=2&&!v.paused&&v.currentTime>0;},{},{timeout:20000});
+  assert.ok(await cm.evaluate(()=>{const v=document.querySelector('#fumblezCmVideo'),a=document.querySelector('#bgm'),r=v.getBoundingClientRect();return a.paused&&!v.muted&&v.videoWidth===720&&v.videoHeight===1280&&v.duration>64&&v.duration<67&&r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1&&localStorage.getItem('zaamd-web.bgm.v1')==='on';}));
+  await cm.screenshot({path:out+'/cm-playing-'+width+'.png'});
+  await cm.locator('#fumblezCmClose').tap();await cm.waitForFunction(()=>!document.querySelector('#fumblezCmDialog').open&&document.querySelector('#fumblezCmVideo').paused&&!document.querySelector('#bgm').paused);
+  assert.equal(await cmVideo.getAttribute('src'),null);
+ }
+ await cm.evaluate(()=>window.ZaamdBgm.set(false));
+ await cmButton.tap();await cm.waitForFunction(()=>!document.querySelector('#fumblezCmVideo').paused);
+ await cm.locator('#fumblezCmClose').tap();assert.ok(await cm.evaluate(()=>document.querySelector('#bgm').paused&&localStorage.getItem('zaamd-web.bgm.v1')==='off'));
+ assert.ok(movieRequests>0);assert.deepEqual(CM.errors,[]);await CM.context.close();
  assert.deepEqual(R.errors,[]);
  await R.context.close();
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);

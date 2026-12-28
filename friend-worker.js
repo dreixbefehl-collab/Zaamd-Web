@@ -50,7 +50,7 @@ import homeTemplate from './index.html';
 import fumblezTemplate from './fumblez/index.html';
 import {fumblezPage} from './fumblez-page.mjs';
 import {fumblezNews,fumblezLatest,fumblezSound} from './fumblez-release-content.mjs';
-import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled} from './fumblez-home.mjs';
+import {fumblezHomeLink,battleRoyalHomeLink,battleRoyalHomeEnabled,withFumblezCm} from './fumblez-home.mjs';
 import {withChristmasSkit} from './christmas-skit.mjs';
 import newsTemplate from './news.html';
 import soundTemplate from './sound.html';
@@ -701,7 +701,7 @@ async function presencePage(request,env,html,headers){
    if((await env.TEST_LIMIT.limit({key:'rear-analytics-link:'+ip})).success){
     const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
     const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
-    if(access.status===204)content=withAnalyticsHomeLink(content,new URL(request.url).origin);
+    if(access.status===204){content=withAnalyticsHomeLink(content,new URL(request.url).origin);if(battleRoyalHomeEnabled(env))content=withFumblezCm(content);}
    }
   }catch{}
  }

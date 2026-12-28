@@ -400,6 +400,9 @@ jobs:
       - run: |
           mkdir -p site
           cp index.html news.html sound.html sitemap.xml mission*.html battle-effects.js *.jpg *.mp3 site/
+          cp fumblez-cm.mp4 fumblez-cm-thumb.webp site/
+          cmp fumblez-cm.mp4 site/fumblez-cm.mp4
+          cmp fumblez-cm-thumb.webp site/fumblez-cm-thumb.webp
           cp novel.html novel-reader.mjs novel-catalog.mjs novel-music.mjs site/
           python3 tools/import-novel.py site
           python3 tools/import-novel-bgm.py site
@@ -449,6 +452,20 @@ jobs:
             ready=no
             for attempt in $(seq 1 12); do
               if curl --fail --silent --show-error --max-time 15 "https://dreixbefehl-collab.github.io/Zaamd-Web/assets/christmas/$encoded?v=$GITHUB_SHA" -o /tmp/christmas-media && cmp -s "site/assets/christmas/$file" /tmp/christmas-media; then
+                echo "Verified: $file"
+                ready=yes
+                break
+              fi
+              sleep 5
+            done
+            test "$ready" = yes
+          done
+      - name: Verify published Fumblez CM assets
+        run: |
+          for file in fumblez-cm.mp4 fumblez-cm-thumb.webp; do
+            ready=no
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --max-time 60 "https://dreixbefehl-collab.github.io/Zaamd-Web/$file?v=$GITHUB_SHA" -o /tmp/fumblez-cm-media && cmp -s "$file" /tmp/fumblez-cm-media; then
                 echo "Verified: $file"
                 ready=yes
                 break
