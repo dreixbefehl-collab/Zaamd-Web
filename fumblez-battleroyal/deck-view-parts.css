@@ -219,3 +219,28 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 @keyframes br-deck-batch-discard{0%{transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.16)}8%{transform:translate(-50%,-50%) scale(1)}13.333333%,100%{transform:translate(calc(-50% + var(--fan-x)),-50%) rotate(var(--fan-angle)) scale(1)}}
 @keyframes br-deck-batch-dissolve{0%,53%{mask-position:0 0;opacity:1}89%,100%{mask-position:0 100%;opacity:0}82%{opacity:1}}
 #game #ring:has(>.br-deck-batch-card)>.br-combat-banner{visibility:hidden}
+
+/* Three-seat full fan. Keep the sub tips fixed as the faces grow 5%.
+   Stack width is 48% of the art, machine width is 50% minus 1px.
+   Use the visible portrait height (1536 / 1086), not the image box. */
+#game #ring[data-size="3"] .br-deck-stack[data-main="true"][data-cards="3"] {
+  --fan-width:min(58.8cqw,46.2cqh);
+  --fan-height:min(68.25cqh,84cqw);
+}
+#game #ring[data-size="3"] .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card:not(.pilot-activated) {
+  --fan-growth:min(2.8cqw,2.2cqh);
+  --sub-center:calc(39% - min(8px,6cqh) + .818 * var(--fan-growth));
+}
+#game #ring[data-size="3"] .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card:is([data-slot="1"],[data-slot="2"]):not(.pilot-activated) {
+  top:var(--sub-center);
+  left:31.8%;
+}
+#game #ring[data-size="3"] .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card[data-slot="2"]:not(.pilot-activated) {left:68.2%}
+/* Guard the lower corner of the rotated marks on short screens. */
+#game #ring[data-size="3"] .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card[data-slot="main"]:not(.pilot-activated) {
+  --aligned-center:calc(50% + min(50cqh, 73.665cqw - .707px) - min(41.583cqw,32.672cqh));
+  top:min(100% - min(41.583cqw,32.672cqh), max(var(--aligned-center), var(--sub-center) + 1.06 * var(--fan-width)));
+}
+#game #ring[data-size="3"] .art.br-machine-sideways .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card[data-slot="main"]:not(.pilot-activated) {
+  --aligned-center:calc(62% + 1.8 * var(--fan-growth));
+}
