@@ -126,11 +126,45 @@ test('mandatory SP rerolls apply at actual CPU and boss selection windows, inclu
   assert.equal(advanceMatch(g,1,rng),true);assert.equal(g.window.kind,'speed-reroll');assert.ok([id,'me'].includes(g.window.fixed[id].reroll));
  }
 });
-test('red HP bosses use eligible SP turns without a forecast threshold; speed, exhausted turns and missing pilot still prohibit SP',()=>{
+test('red HP fragile bosses use eligible SP turns without a forecast threshold; speed, exhausted turns and missing pilot still prohibit SP',()=>{
  for(let stage=7;stage<=11;stage++){
   const g=createMatch(stagedCpuEntries(player,cards,stage,()=>.42),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true}),b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
-  p.hp=150;p.sp=8;q.sp=3;p.spUsed=false;p.spTurns=0;p.stanceDeclared=false;
+  p.hp=150;p.df=50;p.sp=8;q.sp=3;p.spUsed=false;p.spTurns=0;p.stanceDeclared=false;
   for(const hp of [50,100,150,162]){p.hp=hp;assert.equal(bossStance(b,id,'me','defense'),'sp');}
   p.hp=150;q.sp=8;assert.equal(bossStance(b,id,'me','defense'),'defense');q.sp=3;p.spTurns=3;assert.equal(bossStance(b,id,'me','defense'),'defense');p.spTurns=0;p.spUsed=true;assert.equal(bossStance(b,id,'me','defense'),'defense');p.spUsed=false;p.deck.main=null;assert.equal(bossStance(b,id,'me','defense'),'defense');
+ }
+});
+
+test('high DF bosses favor DF unless even available Gil cannot protect the final 50 HP',()=>{
+ for(const stage of [7,8,9,10]){
+  const g=createMatch(stagedCpuEntries(player,cards,stage,()=>.42),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true});
+  const b=g.battle,id='cpu1',p=b.players[id],q=b.players.me;
+  assert.ok(p.df>=100);b.turn='me';b.attackTarget={kind:'machine'};q.sp=p.sp;q.machine='士';q.deck.main={key:'main',pilot:'jake'};q.deck.subs=[];q.stance='attack';q.stanceDeclared=true;q.attack=[250,300,350];
+  p.deck.subs=[];p.hp=500;assert.equal(bossStance(b,id,'me','attack'),'defense');
+  p.hp=50;assert.equal(bossStance(b,id,'me','attack'),'attack');
+  q.attack=[p.df+50,p.df+100,p.df+150];
+  p.deck.subs=[{key:'a',pilot:'shield'},{key:'b',pilot:'jake'},{key:'g',pilot:'gil'}];
+  assert.equal(bossStance(b,id,'me','attack'),'defense');p.stance='defense';
+  const selected=cpuStandby(b,id,'me',{boss:true});assert.ok(selected.includes('g'));
+  p.stance='attack';assert.deepEqual(cpuStandby(b,id,'me',{boss:true}),null);
+  p.stance='sp';assert.deepEqual(cpuStandby(b,id,'me',{boss:true}),null);
+ }
+});
+test('actual CPU stance and standby agree on Gil for both seats, including guide and bosses',()=>{
+ for(const boss of [false,true])for(const practice of [false,true])for(const seat of ['cpu1','me'])for(const unavoidable of [false,true]){
+  if(boss&&practice)continue;
+  const entries=stagedCpuEntries(player,cards,7,()=>.42).map(e=>({...e,cpu:e.id===seat,boss:boss&&e.id===seat}));
+  const g=createMatch(entries,cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true,practice}),b=g.battle;
+  const enemy=seat==='cpu1'?'me':'cpu1',p=b.players[seat],q=b.players[enemy];
+  b.turn='cpu1';b.turnDrawn=true;b.deckTarget='me';b.attackTarget={kind:'machine'};g.target='me';
+  p.df=50;p.sp=3;q.sp=3;q.deck.subs=[];p.hp=500;p.deck.subs=[{key:'g',pilot:'gil'},{key:'a',pilot:'jake'},...(unavoidable?[]:[{key:'b',pilot:'shield'}])];delete p.deck.activeSubKeys;
+  p.stanceBag=['attack'];q.stance='attack';q.stanceDeclared=seat==='me';
+  g.window=seat==='cpu1'?{kind:'target-showcase',deadline:1}:{kind:'stance-showcase',deadline:1,showcase:{side:'turn'}};
+  assert.equal(advanceMatch(g,1,()=>.42),true);
+  assert.equal(g.window.fixed[seat].stance,unavoidable?'defense':'attack');
+  advanceMatch(g,g.window.deadline,()=>.42);assert.equal(g.battle.players[seat].stance,unavoidable?'defense':'attack');
+  g.battle.players[enemy].stanceDeclared=true;g.window={kind:'stance-showcase',deadline:1,showcase:{side:'target'}};
+  advanceMatch(g,1,()=>.42);
+  if(!unavoidable){assert.equal(g.window.kind,seat==='cpu1'?'standby-turn':'standby-target');assert.deepEqual([...g.window.fixed[seat].subs].sort(),['a','b']);}
  }
 });

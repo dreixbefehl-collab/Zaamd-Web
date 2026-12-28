@@ -2,7 +2,7 @@
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
 import {activeRing,newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat,redundantCpuSubPair} from './deck-battle.mjs';
-import {starterDeck,validateDeck,pilotName,activeSubCards} from './pilot-deck.mjs';
+import {starterDeck,validateDeck,pilotName,activeSubCards,selectSubs} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
 import {attackVisual,attackStyle,hpTone} from './layout.mjs';
@@ -42,11 +42,21 @@ function cpuTarget(b,id){
  return others.sort((a,c)=>{const x=score(a),y=score(c);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;})[0];
 }
 // Use visible cards and current HP/stance only; never inspect hidden choices.
-// Draw two distinct cards uniformly, preserving their chosen effect order.
+// Coordinate Gil with the already public mode, without changing draw order.
+function canAvoidSubGil(b,id){
+ const subs=b.players[id]?.deck.subs??[],other=subs.filter(c=>c.pilot!=='gil');
+ if(!subs.some(c=>c.pilot==='gil'))return true;
+ if(subs.length<=2)return false;
+ return other.some(a=>other.some(c=>a.key!==c.key&&(!b.spRerollRules||!redundantCpuSubPair(a,c))));
+}
+function cpuStandbyPool(b,id){
+ const p=b.players[id],subs=p?.deck.subs??[];
+ return p?.stance!=='defense'&&canAvoidSubGil(b,id)?subs.filter(c=>c.pilot!=='gil'):subs;
+}
+// Draw two distinct eligible cards uniformly, preserving their effect order.
 export function randomCpuStandby(b,id,rng){
- const subs=b.players[id]?.deck.subs??[];
- if(subs.length<=2)return null;
- const pool=[...subs],first=pool.splice(Math.floor(rng()*pool.length),1)[0];
+ if((b.players[id]?.deck.subs??[]).length<=2)return null;
+ const pool=[...cpuStandbyPool(b,id)],first=pool.splice(Math.floor(rng()*pool.length),1)[0];
  const eligible=b.spRerollRules?pool.filter(c=>!redundantCpuSubPair(first,c)):pool;
  if(!eligible.length)return null;
  return [first.key,eligible[Math.floor(rng()*eligible.length)].key];
@@ -58,9 +68,12 @@ export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.
  return cpuStandby(b,id,enemy);
 }
 export function cpuStandby(b,id,enemy,{boss=false}={}){
- const p=b.players[id],q=b.players[enemy],subs=p?.deck.subs??[];
- if(!q||subs.length<=2)return null;
+ const p=b.players[id],q=b.players[enemy];
+ if(!q||(p?.deck.subs??[]).length<=2)return null;
+ const subs=cpuStandbyPool(b,id);
  const low=p.hp<=150,finish=q.hp<=100,defense=p.stance==='defense';
+ const protect=boss&&b.spTurnRules&&p.df>=100&&defense&&p.hp<=50?bossIncomingFloor(b,id,enemy):null;
+ const mainGil=Number(!p.spUsed&&p.deck.main?.pilot==='gil');
  const score=c=>{switch(c.pilot){
  case 'inma':return 35+50*(p.pilotCounters[c.key]??0);
  case 'shield':return finish?105:40;
@@ -93,6 +106,8 @@ export function cpuStandby(b,id,enemy,{boss=false}={}){
   if(q.hp<=50)v+=(shields&&cannons?3000:burn?1500+burn*100:0);
   else v+=(totalShield>=2&&shields?4000:totalCannon>=2&&cannons?3500:shields&&cannons?3000:burn?1500:0);
  }
+ // At HP 50, prefer a pair that makes a direct normal hit survivable.
+ if(protect!==null&&protect<p.hp+p.df+50*(mainGil+Number(a.pilot==='gil')+Number(c.pilot==='gil')))v+=5000;
  if(a.key===current[0]&&c.key===current[1])v+=0.5;
  if(v>bestScore){bestScore=v;best=[a.key,c.key];}
  }
@@ -322,9 +337,37 @@ export function bossSpForecast(b,id,enemy,stance,enemyStance){
  }
  return {kill,loss};
 }
+// No future dice or hidden deck is consulted. An undeclared enemy is
+// estimated using AT and the visible current active cards.
+function bossIncomingFloor(b,id,enemy){
+ const q=b.players[enemy];
+ if(b.turn===enemy&&b.attackTarget?.kind==='pilot')return 0;
+ return Math.min(...bossAttackPreview(b,enemy,q.stanceDeclared?q.stance:'attack'));
+}
+function maxVisibleDefense(p){
+ const gil=Math.min(2,p.deck.subs.filter(c=>c.pilot==='gil').length)+Number(!p.spUsed&&p.deck.main?.pilot==='gil');
+ return p.df+50*gil;
+}
+function bossStandbyPreview(b,id,enemy,stance){
+ const s=copyPlay(b),p=s.players[id];p.stance=stance;
+ p.deck=selectSubs(p.deck,cpuStandby(s,id,enemy,{boss:true}),{constructionOrder:s.fastRules===true});
+ return s;
+}
 function fastBossStance(b,id,enemy,automatic){
  const p=b.players[id],q=b.players[enemy];
- if(b.spTurnRules){if(!canUseSp(b,id,enemy))return automatic;if(p.df===50||p.hp>0&&hpTone(p.hp,stats(b,id).maxHp)==='critical')return 'sp';const other=q.stanceDeclared?q.stance:'attack';const sp=bossSpForecast(b,id,enemy,'sp',other),normal=bossSpForecast(b,id,enemy,automatic,other);return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':automatic;}
+ if(b.spTurnRules){
+  if(!canAvoidSubGil(b,id))return 'defense';
+  const strongDf=p.df>=100,critical=p.hp>0&&hpTone(p.hp,stats(b,id).maxHp)==='critical';
+  const canProtect=!strongDf||bossIncomingFloor(b,id,enemy)<p.hp+maxVisibleDefense(p);
+  const normalMode=strongDf?(p.hp<=50&&!canProtect?'attack':'defense'):automatic;
+  if(!canUseSp(b,id,enemy))return normalMode;
+  if(p.df===50||critical&&(!strongDf||!canProtect))return 'sp';
+  const other=q.stanceDeclared?q.stance:'attack';
+  const spBoard=strongDf?bossStandbyPreview(b,id,enemy,'sp'):b;
+  const normalBoard=strongDf?bossStandbyPreview(b,id,enemy,normalMode):b;
+  const sp=bossSpForecast(spBoard,id,enemy,'sp',other),normal=bossSpForecast(normalBoard,id,enemy,normalMode,other);
+  return sp.kill>=normal.kill+.10||sp.loss<=normal.loss-.10?'sp':normalMode;
+ }
  if(p.spUsed||!p.deck.main||stats(b,id).sp<=0)return automatic;
  const faster=stats(b,id).sp>stats(b,enemy).sp;
  const allFaster=activeRing(b).filter(x=>x!==id).every(x=>stats(b,x).sp>stats(b,id).sp);
@@ -437,9 +480,13 @@ function openWindow(g,kind,now,rng){
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
-   else if(field==='subs')fixed[id][field]=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD')?null:b.fastRules?chooseCpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss,practice:g.practice,rng}):cpuStandby(b,id,kind==='standby-turn'?g.target:b.turn,{boss});
+   else if(field==='subs'){
+     const enemy=kind==='standby-turn'?g.target:b.turn;
+     const skip=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD');
+     fixed[id][field]=skip?(p.stance!=='defense'&&activeSubCards(selectSubs(p.deck,null)).some(c=>c.pilot==='gil')?cpuStandby(b,id,enemy,{boss}):null):b.fastRules?chooseCpuStandby(b,id,enemy,{boss,practice:g.practice,rng}):cpuStandby(b,id,enemy,{boss});
+    }
    else fixed[id][field]=false;
   }
  }
