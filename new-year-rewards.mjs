@@ -1,0 +1,77 @@
+// Pure account mutations. Caller must authenticate and commit inside the account transaction.
+// Never expose preview rewards to real balances. Production admission uses trusted server JST.
+import {chipFields,expectBalance,PROFILE_ICONS} from './player-account.mjs';
+import {LOCKED_PILOTS} from './fumblez/engine.mjs';
+import {ownedCards} from './fumblez/card-access.mjs';
+export const NEW_YEAR_FORTUNES=Object.freeze([
+  {
+    "label": "大吉",
+    "weight": 15,
+    "poem": "流るるは\n良きこと\nそうで無きことも\n思へば光る\nあなたの笑顔",
+    "body": "普段見ている\nいつもの景色も\nいつしか自分にとって\n大切なものに\nなって行きます。\nそれを忘れなければ、\nあなたの笑顔は\n何よりも素敵なものに\nなるでしょう。"
+  },
+  {
+    "label": "吉",
+    "weight": 40,
+    "poem": "照り返す\n川面を映す\nその瞳\n知らぬその奥\nああ愛し",
+    "body": "忙しく\n日々を送った先に\n何があるのか\nそれを経験した\n今だからこそ\n一度\n立ち止まり思え。\nたとえ\n人に喜ばれなくとも\nあなたがあなたを\n愛せなければ\nそこに本当の\n幸せはない。"
+  },
+  {
+    "label": "凶",
+    "weight": 40,
+    "poem": "ささくれた\n心にできた\n蟠り\n珠にしいよと\n魂磨け",
+    "body": "自分勝手でも\n良いではないかと\n開き直ることも\n時として\n必要かもしれない。\nだがその行先には\nひとり後悔する\nあなたしか居ない。\n全てを\n完璧にはできない。\n後悔しない生き方など\nできない。\nそれでもあなたが信じる\nその道を行け。\nあなたの本当の道を行け。"
+  },
+  {
+    "label": "大凶",
+    "weight": 5,
+    "poem": "沈む日に\nあだ名を呼ばれ\n振り返る\n光眩しい\nあの日の君が",
+    "body": "欲は\n思い通りに\nならないことを\n思い通りに\nしようとする。\n愛は\nそれを受け入れる。\nどちらも苦しい。\nけれど\n愛があるなら\n欲の先にも\n本当の愛が待っている。"
+  }
+].map(Object.freeze));
+export const NEW_YEAR_GIFT=10,OMIKUJI_PRICE=10,OMIKUJI_EXPECT=50;
+const JST=9*3600000;
+const date=now=>new Date(now+JST);
+export const newYearActive=now=>Number.isSafeInteger(now)&&date(now).getUTCFullYear()>=2027&&date(now).getUTCMonth()===0;
+export const newYearYear=now=>String(date(now).getUTCFullYear());
+const receipt=(p,year)=>p.newYearEvents?.[year]??{};
+const save=(p,year,r)=>({...p,newYearEvents:{...p.newYearEvents,[year]:r}});
+const ok=(player,r)=>({ok:true,player,receipt:r});
+const fail=(error)=>({ok:false,error});
+export function omikujiExpiry(now){const d=date(now);d.setUTCFullYear(d.getUTCFullYear()+1);return d.getTime()-JST;}
+function pick(n,rng){const value=rng();if(!Number.isFinite(value)||value<0||value>=1)throw Error('invalid_rng');return Math.floor(value*n);}
+export function selectFortune(rng){let n=pick(100,rng);for(const f of NEW_YEAR_FORTUNES){if(n<f.weight)return f;n-=f.weight;}throw Error('invalid_fortune');}
+export function newYearGift(p,now){
+ if(!p?.id||!newYearActive(now))return fail('closed');
+ const y=newYearYear(now),r=receipt(p,y);if(r.giftAt!==undefined)return ok(p,r);
+ const chips=chipFields(p).chips+NEW_YEAR_GIFT;if(!Number.isSafeInteger(chips))return fail('balance_limit');
+ const next={...r,giftAt:now};return ok(save({...p,chips},y,next),next);
+}
+export function drawOmikuji(p,now,rng){
+ if(!p?.id||!newYearActive(now))return fail('closed');
+ const y=newYearYear(now),r=receipt(p,y);if(r.draw)return ok(p,r);
+ const chips=chipFields(p).chips;if(chips<OMIKUJI_PRICE)return fail('insufficient_balance');
+ const f=selectFortune(rng);
+ const draw={label:f.label,poem:f.poem,body:f.body,drawnAt:now,expiresAt:omikujiExpiry(now)};
+ const next={...r,draw};return ok(save({...p,chips:chips-OMIKUJI_PRICE},y,next),next);
+}
+// Reward selection uses current ownership at opening; retries return the original receipt.
+// Opening an already issued omamori does not equip again or award again.
+export function openOmamori(p,now,year,rng){
+ if(!p?.id||!Number.isSafeInteger(now)||typeof year!=='string'||!/^\d{4}$/.test(year))return fail('closed');
+ const r=receipt(p,year);if(!r.draw||now<r.draw.drawnAt||now>=r.draw.expiresAt)return fail('closed');
+ if(r.reward)return ok(p,r);
+ // Initial opening is restricted to the event month; profile reopening remains read-only.
+ if(!newYearActive(now)||year!==newYearYear(now))return fail('closed');
+ const owned=ownedCards(p),available=LOCKED_PILOTS.filter(id=>!owned.includes(id));
+ const card=available.length?available[pick(available.length,rng)]:null;
+ const icon=PROFILE_ICONS[pick(PROFILE_ICONS.length,rng)],expect=card?0:OMIKUJI_EXPECT;
+ const balance=expectBalance(p)+expect;if(!Number.isSafeInteger(balance))return fail('balance_limit');
+ const next={...r,reward:{card,icon,expect,openedAt:now}};
+ const player={...p,ownedIcons:[...new Set([...chipFields(p).ownedIcons,icon])],icon,expect:balance};
+ if(card)player.ownedFumblezCards=[...owned,card];
+ return ok(save(player,year,next),next);
+}
+export function privateOmikujiHistory(p,now){
+ return Object.entries(p?.newYearEvents??{}).filter(([y,r])=>r?.draw&&r.draw.drawnAt<=now&&now<r.draw.expiresAt).map(([year,r])=>({year,draw:r.draw,reward:r.reward??null})).sort((a,b)=>b.draw.drawnAt-a.draw.drawnAt);
+}

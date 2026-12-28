@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newYearActive,newYearGift,drawOmikuji,openOmamori,privateOmikujiHistory,selectFortune} from './new-year-rewards.mjs';
+import {LOCKED_PILOTS} from './fumblez/engine.mjs';
+import {PROFILE_ICONS} from './player-account.mjs';
+const now=Date.parse('2027-01-01T00:00:00+09:00');
+const p={id:'p',chips:0,ownedIcons:[],monthlyChip:{month:'2027-01',earned:7}};
+test('JST January only, repeats annually',()=>{assert.equal(newYearActive(now-1),false);assert.equal(newYearActive(now),true);assert.equal(newYearActive(Date.parse('2027-02-01T00:00:00+09:00')),false);assert.equal(newYearActive(Date.parse('2028-01-01T00:00:00+09:00')),true);});
+test('exact probabilities',()=>{const counts={};for(let i=0;i<100;i++){const l=selectFortune(()=>(i+.5)/100).label;counts[l]=(counts[l]??0)+1;}assert.deepEqual(counts,{'大吉':15,'吉':40,'凶':40,'大凶':5});});
+test('one gift and draw per year, no monthly credit, no duplicate rewards or re-equip',()=>{
+ const a=newYearGift(p,now);assert.equal(a.player.chips,10);assert.deepEqual(a.player.monthlyChip,p.monthlyChip);assert.equal(newYearGift(a.player,now).player.chips,10);
+ const b=drawOmikuji(a.player,now,()=>0);assert.equal(b.player.chips,0);assert.equal(drawOmikuji(b.player,now,()=>.99).receipt.draw.label,'大吉');
+ const c=openOmamori(b.player,now,'2027',()=>0);assert.equal(c.receipt.reward.card,LOCKED_PILOTS[0]);assert.equal(c.player.icon,PROFILE_ICONS[0]);assert.equal(c.player.ownedIcons.length,1);
+ const changed={...c.player,icon:'guest'};assert.equal(openOmamori(changed,now,'2027',()=>.99).player.icon,'guest');
+ assert.equal(privateOmikujiHistory(c.player,now).length,1);assert.equal(privateOmikujiHistory(c.player,Date.parse('2028-01-01T00:00:00+09:00')).length,0);
+ assert.equal(newYearGift(c.player,Date.parse('2028-01-01T00:00:00+09:00')).player.chips,10);
+});
+test('all cards owned and existing icon',()=>{const a=drawOmikuji({...p,chips:10,ownedFumblezCards:[...LOCKED_PILOTS],ownedIcons:[PROFILE_ICONS[0]],expect:3},now,()=>.99);const b=openOmamori(a.player,now,'2027',()=>0);assert.equal(b.player.expect,53);assert.equal(b.receipt.reward.card,null);assert.equal(b.player.icon,PROFILE_ICONS[0]);assert.equal(b.player.ownedIcons.length,1);assert.equal(openOmamori(b.player,now,'2027',()=>0).player.expect,53);});
