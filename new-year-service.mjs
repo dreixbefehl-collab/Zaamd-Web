@@ -17,7 +17,7 @@ export async function newYearRequest(storage,input,now,session,rng=()=>crypto.ge
   const preview=owner&&newYearPreviewActive(now),active=newYearActive(now),year=preview?PREVIEW_KEY:active?newYearYear(now):null;
   if(input.mode==='history'){
    if(!p)return fail(401,'invalid_credential');
-   const history=privateOmikujiHistory(p,now);
+   const history=privateOmikujiHistory(p,now).map(entry=>preview&&entry.year==='2027'&&p.newYearEvents?.['2027']?.retainedFromPreview?{...entry,preview:true}:entry);
    if(preview&&p.newYearEvents?.[PREVIEW_KEY]?.draw&&!p.newYearEvents[PREVIEW_KEY].promotedAt)history.unshift({year:'2027',preview:true,draw:p.newYearEvents[PREVIEW_KEY].draw,reward:p.newYearEvents[PREVIEW_KEY].reward??null});
    return ok({history});
   }

@@ -710,7 +710,7 @@ async function presencePage(request,env,html,headers){
   const now=Date.now(),preview=owner&&newYearPreviewActive(now);
   if(preview||newYearActive(now))content=withNewYearSkit(content,path==='/rear-home'?'home':'news',{preview,date:(preview?'2027':newYearYear(now))+'-01-01'});
  }
- if(enabled&&path==='/player')content=withNewYearHistory(content);
+ if(enabled&&path==='/player'){content=withNewYearHistory(content);headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace('img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/;','img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/new-year-shrine.webp;')};}
  if(['/rear-home','/test','/practice','/arena','/arena-intro'].includes(path)||path.startsWith('/rear-mission/'))content=withScreenSettings(content);
  const response=new Response(withRefreshGuard(content),{headers});
  // Static release probes opt out of even provisional guest credentials. This header grants no access.

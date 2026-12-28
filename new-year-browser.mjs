@@ -39,7 +39,7 @@ try{
    const u=new URL(route.request().url()),asset=assets.get(decodeURIComponent(u.pathname));
    if(asset)return route.fulfill(asset);
    if(u.pathname==='/rear-home')return route.fulfill({contentType:'text/html; charset=utf-8',body:withNewYearSkit(home,'home',{preview:scenario.owner})});
-   if(u.pathname==='/player')return route.fulfill({contentType:'text/html; charset=utf-8',body:withNewYearHistory(profile)});
+   if(u.pathname==='/player')return route.fulfill({contentType:'text/html; charset=utf-8',headers:{'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/ https://dreixbefehl-collab.github.io/Zaamd-Web/new-year-shrine.webp; base-uri 'none'; frame-ancestors 'none'"},body:withNewYearHistory(profile)});
    if(u.pathname==='/account-api/newYear'&&u.origin==='https://test.zaamd.invalid'){
     const input=route.request().postDataJSON();actions.push(input.mode);const result=await newYearRequest(storage,input,now,session,()=>scenario.all ? .999 : 0);
     return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
@@ -74,7 +74,7 @@ try{
    await draw.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).waitFor();assert.equal(await next.isVisible(),false);
    const fortune=NEW_YEAR_FORTUNES[scenario.all?3:0];
    assert.equal(await page.locator('.newYearBody').textContent(),fortune.body);await assertFits();
-   await page.evaluate(()=>document.fonts.ready);await page.locator('.newYearPoem').waitFor({state:'visible'});const metrics=await page.locator('#newYearPaper').evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,poem:el.querySelector('p').getBoundingClientRect().height,color:getComputedStyle(el.querySelector('p')).color,font:getComputedStyle(el.querySelector('p')).fontFamily}));assert.ok(metrics.poem>60&&metrics.height>100&&metrics.color==='rgb(48, 35, 25)',JSON.stringify(metrics));console.log('paper',scenario.w,metrics);await page.screenshot({path:'new-year-screens/fortune-'+scenario.w+'.png'});await page.locator('#newYearPaper').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:'new-year-screens/fortune-bottom-'+scenario.w+'.png'});
+   await page.evaluate(()=>document.fonts.ready);await page.locator('.newYearPoem').waitFor({state:'visible'});const metrics=await page.locator('#newYearPaper').evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,poem:el.querySelector('p').getBoundingClientRect().height,color:getComputedStyle(el.querySelector('p')).color,font:getComputedStyle(el.querySelector('p')).fontFamily}));assert.ok(metrics.poem>60&&metrics.height>100&&metrics.color==='rgb(48, 35, 25)',JSON.stringify(metrics));console.log('paper',scenario.w,metrics);const originalPaper=await page.locator('#newYearPaper').boundingBox();await page.screenshot({path:'new-year-screens/fortune-'+scenario.w+'.png'});await page.locator('#newYearPaper').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:'new-year-screens/fortune-bottom-'+scenario.w+'.png'});
    // Reopen without another purchase, preserving the actual paid fortune.
    await page.locator('#newYearLater').click();await entrance.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).click();
    await waitText('カード……？');await page.waitForFunction(()=>{const el=document.getElementById('newYearPortrait');return !el.hidden&&el.complete&&el.naturalWidth>0});await assertFits();
@@ -102,7 +102,8 @@ try{
    assert.equal(actions.filter(a=>a==='draw'||a==='open').length,beforeMutations);
    assert.deepEqual(data.get('players-v2')[0],beforeReplay);
    await page.goto('https://test.zaamd.invalid/player');
-   const history=page.getByRole('button',{name:'今年のおみくじを開く',exact:true});await history.click();assert.equal(await page.locator('.newYearBody').textContent(),fortune.body);
+   const history=page.getByRole('button',{name:'今年のおみくじを開く',exact:true});const backgroundLoaded=page.waitForResponse(res=>res.url()===root+'new-year-shrine.webp'&&res.ok());await history.click();await backgroundLoaded;assert.equal(await page.locator('.newYearBody').textContent(),fortune.body);
+   await page.evaluate(()=>document.fonts.ready);const historyPaper=await page.locator('#newYearHistoryPaper').boundingBox();assert.ok(Math.abs(historyPaper.width-originalPaper.width)<=1,JSON.stringify({originalPaper,historyPaper}));assert.ok(Math.abs(historyPaper.height-originalPaper.height)<=12,JSON.stringify({originalPaper,historyPaper}));const dialogBox=await page.locator('#newYearHistory').boundingBox();assert.equal(dialogBox.width,scenario.w);assert.equal(dialogBox.height,scenario.h);await page.screenshot({path:'new-year-screens/history-'+scenario.w+'.png'});await page.locator('#newYearHistoryPaper').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:'new-year-screens/history-bottom-'+scenario.w+'.png'});await page.getByRole('button',{name:'閉じる',exact:true}).click();assert.equal(await page.locator('#newYearHistory').isVisible(),false);
   }
   assert.deepEqual(errors,[]);await page.close();
  }

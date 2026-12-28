@@ -48,7 +48,7 @@ test('completed owner preview first accessed on January 1 retains existing rewar
  const owner={id:'4'.repeat(32),name:'Zar1.',createdAt:now-40*86400000,chips:20,expect:100,icon:'sword',ownedIcons:['sword'],newYearEvents:{'preview-2027':{giftAt:now,draw:{label:'大吉',poem:'saved poem',body:'saved body',drawnAt:now,expiresAt:now+365*86400000},reward:{card:null,displayCard:'arkin-master',icon:'sword',expect:50,openedAt:now},previewLedger:{giftChips:10,spentChips:10,expect:50}}}};
  const other={...structuredClone(owner),id:'5'.repeat(32),name:'Other'};
  const data=new Map([['players-v2',[owner,other]],['rear-line-preview-owner-v1',{id:owner.id}]]);const storage={transaction:fn=>fn({get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))})};
- const act=(mode,at,who=owner)=>newYearRequest(storage,{mode},at,issueSession(who,at),()=>{throw Error('must not reroll')});
+ const act=async(mode,at,who=owner)=>{const players=structuredClone(data.get('players-v2')),p=players.find(p=>p.id===who.id),token=issueSession(p,at);data.set('players-v2',players);return newYearRequest(storage,{mode},at,token,()=>{throw Error('must not reroll')});};
  const status=await act('status',jan);assert.equal(status.body.receipt.draw.label,'大吉');assert.equal(status.body.receipt.reward.icon,'sword');assert.equal(status.body.expect,100);assert.equal(status.body.chips,20);
  assert.equal((await act('gift',jan)).body.chips,20);assert.equal((await act('open',jan)).body.expect,100);assert.equal((await act('draw',jan)).body.receipt.draw.label,'大吉');
  assert.equal((await act('history',jan)).body.history.length,1);assert.equal((await act('status',jan,other)).body.receipt,null);assert.equal((await act('gift',jan,other)).body.chips,30);
