@@ -6,3 +6,5 @@
 本人「一般公開はしねえよ 俺のアカウントだけだろみれるの」「飯食うから公開までやっとけ」。運営用アクセス分析はZar1専用のまま、更新完了まで進める承認。候補1a6490fc3ec018d0b2b93113b9645520d8625510のCI52200803881はデッキ到達イベント待ちで失敗。修正版 b9f69bcbb2fc7c12d6e3daba02fb1dc65a14c3f2、tree b9869029749ebef5e4033e779c8335c3927b9fa5、CI52201290162 stages成功、他2job検査中。実際のモーダル表示を優先検出、不要なDOM変化を抑え、ブラウザ検査で前面化し永続集計を確認するよう変更。最新候補が全検査成功するまでmainを動かさない。次の検査結果を確認し失敗なら原因修正、成功ならmainと変更4ファイル確認、非強制更新、正式Worker/account-smoke/Pages完了確認後、Zar1専用集計更新完了と通知。ゲーム仕様・画面・ガイド・報酬・ランキングは変更しない。
 ## 10:22 更新作業
 CI52201290162 stages/isolated-worker/public-worker 全成功（任意voluntary-home skipped）。mainとの差分は承認済み4ファイルのみ、旧main 558188ad472ee06cdf1819214f883a102fa242cd、behind=0を確認し、mainを b9f69bcbb2fc7c12d6e3daba02fb1dc65a14c3f2 に非強制更新成功。次回は再更新せず、このSHAの正式Worker deploy/account-smoke/Pages成功を確認する。まだ更新完了とはしない。
+## 10:27 更新完了
+2026-12-28 10:27:06 JST Pages Reported success、対象 b9f69bcbb2fc7c12d6e3daba02fb1dc65a14c3f2。Worker52201702932 deploy/account-smoke成功（version 6abf5cfe-dbee-400d-85ac-4812f52ce28c、10:26:09 account smoke成功）。Pages52201702951成功。Zar1専用運営用アクセス分析の更新完了。他人への公開なし。本人端末未確認。新規到達位置は今後の受信から集計、過去の離脱位置は復元不可。完了通知済み、自動タスク停止対象。
