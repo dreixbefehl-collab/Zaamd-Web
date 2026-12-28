@@ -80,6 +80,22 @@ try{
    for(let i=0;i<6;i++)await clickNext();await waitText('俺は！？');await clickNext();
    assert.equal(await page.locator('#newYearSkit').isVisible(),false);
    await page.waitForFunction(()=>!document.getElementById('bgm').paused);
+   // Once drawn and opened, the skit remains replayable, but the draw button is disabled.
+   const beforeReplay=structuredClone(data.get('players-v2')[0]);
+   const beforeMutations=actions.filter(a=>a==='draw'||a==='open').length;
+   await entrance.click();await waitText('いやー、新年あけましたね！');
+   for(let i=0;i<5;i++)await clickNext();
+   await page.getByRole('button',{name:'お年玉を開ける',exact:true}).click();
+   await waitText('Zar1.は\nお年玉として\n10CHIP貰った！');
+   for(let i=0;i<6;i++)await clickNext();
+   assert.equal(await draw.isDisabled(),true);
+   const leave=page.getByRole('button',{name:'ひかずに帰る',exact:true});
+   assert.equal(await leave.isEnabled(),true);await leave.click();
+   await waitText('うひょー！！！激レアカード出たァ！！！！');
+   for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();
+   assert.equal(await page.locator('#newYearSkit').isVisible(),false);
+   assert.equal(actions.filter(a=>a==='draw'||a==='open').length,beforeMutations);
+   assert.deepEqual(data.get('players-v2')[0],beforeReplay);
    await page.goto('https://test.zaamd.invalid/player');
    const history=page.getByRole('button',{name:'今年のおみくじを開く',exact:true});await history.click();assert.equal(await page.locator('.newYearBody').textContent(),fortune.body);
   }
