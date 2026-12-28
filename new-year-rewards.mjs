@@ -1,5 +1,6 @@
 // Pure account mutations. Caller must authenticate and commit inside the account transaction.
-// Never expose preview rewards to real balances. Production admission uses trusted server JST.
+// Preview mutates the real owner account but uses an independent receipt and delta ledger.
+// Preview authorization is exclusively supplied by the server transaction.
 import {chipFields,expectBalance,PROFILE_ICONS} from './player-account.mjs';
 import {paidPilots as LOCKED_PILOTS,ownedBattleRoyalPilots as ownedCards} from './fumblez-battleroyal/wallet.mjs';
 export const NEW_YEAR_FORTUNES=Object.freeze([
@@ -33,6 +34,9 @@ const JST=9*3600000;
 const date=now=>new Date(now+JST);
 export const newYearActive=now=>Number.isSafeInteger(now)&&date(now).getUTCFullYear()>=2027&&date(now).getUTCMonth()===0;
 export const newYearYear=now=>String(date(now).getUTCFullYear());
+export const PREVIEW_KEY='preview-2027';
+export const newYearPreviewActive=now=>Number.isSafeInteger(now)&&now>=Date.parse('2026-12-28T00:00:00+09:00')&&now<Date.parse('2027-01-01T00:00:00+09:00');
+const activeKey=(now,preview)=>preview?(newYearPreviewActive(now)?PREVIEW_KEY:null):(newYearActive(now)?newYearYear(now):null);
 const receipt=(p,year)=>p.newYearEvents?.[year]??{};
 const save=(p,year,r)=>({...p,newYearEvents:{...p.newYearEvents,[year]:r}});
 const ok=(player,r)=>({ok:true,player,receipt:r});
@@ -40,38 +44,38 @@ const fail=(error)=>({ok:false,error});
 export function omikujiExpiry(now){const d=date(now);d.setUTCFullYear(d.getUTCFullYear()+1);return d.getTime()-JST;}
 function pick(n,rng){const value=rng();if(!Number.isFinite(value)||value<0||value>=1)throw Error('invalid_rng');return Math.floor(value*n);}
 export function selectFortune(rng){let n=pick(100,rng);for(const f of NEW_YEAR_FORTUNES){if(n<f.weight)return f;n-=f.weight;}throw Error('invalid_fortune');}
-export function newYearGift(p,now){
- if(!p?.id||!newYearActive(now))return fail('closed');
- const y=newYearYear(now),r=receipt(p,y);if(r.giftAt!==undefined)return ok(p,r);
+export function newYearGift(p,now,{preview=false}={}){
+ const y=activeKey(now,preview);if(!p?.id||!y)return fail('closed');
+ const r=receipt(p,y);if(r.giftAt!==undefined)return ok(p,r);
  const chips=chipFields(p).chips+NEW_YEAR_GIFT;if(!Number.isSafeInteger(chips))return fail('balance_limit');
- const next={...r,giftAt:now};return ok(save({...p,chips},y,next),next);
+ const next={...r,giftAt:now,...(preview?{previewLedger:{...r.previewLedger,giftChips:NEW_YEAR_GIFT}}:{})};return ok(save({...p,chips},y,next),next);
 }
-export function drawOmikuji(p,now,rng){
- if(!p?.id||!newYearActive(now))return fail('closed');
- const y=newYearYear(now),r=receipt(p,y);if(r.draw)return ok(p,r);
+export function drawOmikuji(p,now,rng,{preview=false}={}){
+ const y=activeKey(now,preview);if(!p?.id||!y)return fail('closed');
+ const r=receipt(p,y);if(r.draw)return ok(p,r);
  const chips=chipFields(p).chips;if(chips<OMIKUJI_PRICE)return fail('insufficient_balance');
  const f=selectFortune(rng);
  const draw={label:f.label,poem:f.poem,body:f.body,drawnAt:now,expiresAt:omikujiExpiry(now)};
- const next={...r,draw};return ok(save({...p,chips:chips-OMIKUJI_PRICE},y,next),next);
+ const next={...r,draw,...(preview?{previewLedger:{...r.previewLedger,spentChips:OMIKUJI_PRICE}}:{})};return ok(save({...p,chips:chips-OMIKUJI_PRICE},y,next),next);
 }
 // Reward selection uses current ownership at opening; retries return the original receipt.
 // Opening an already issued omamori does not equip again or award again.
-export function openOmamori(p,now,year,rng){
- if(!p?.id||!Number.isSafeInteger(now)||typeof year!=='string'||!/^\d{4}$/.test(year))return fail('closed');
+export function openOmamori(p,now,year,rng,{preview=false}={}){
+ if(!p?.id||!Number.isSafeInteger(now)||typeof year!=='string'||(preview?year!==PREVIEW_KEY||!newYearPreviewActive(now):!/^\d{4}$/.test(year)))return fail('closed');
  const r=receipt(p,year);if(!r.draw||now<r.draw.drawnAt||now>=r.draw.expiresAt)return fail('closed');
  if(r.reward)return ok(p,r);
  // Initial opening is restricted to the event month; profile reopening remains read-only.
- if(!newYearActive(now)||year!==newYearYear(now))return fail('closed');
+ if(year!==activeKey(now,preview))return fail('closed');
  const owned=ownedCards(p),available=LOCKED_PILOTS.filter(id=>!owned.includes(id));
  const card=available.length?available[pick(available.length,rng)]:null;
  const displayCard=card??LOCKED_PILOTS[pick(LOCKED_PILOTS.length,rng)];
  const icon=PROFILE_ICONS[pick(PROFILE_ICONS.length,rng)],expect=card?0:OMIKUJI_EXPECT;
  const balance=expectBalance(p)+expect;if(!Number.isSafeInteger(balance))return fail('balance_limit');
- const next={...r,reward:{card,displayCard,icon,expect,openedAt:now}};
+ const next={...r,reward:{card,displayCard,icon,expect,openedAt:now},...(preview?{previewLedger:{...r.previewLedger,expect,addedCard:card,addedIcon:chipFields(p).ownedIcons.includes(icon)?null:icon,previousIcon:p.icon??'guest',equippedIcon:icon}}:{})};
  const player={...p,ownedIcons:[...new Set([...chipFields(p).ownedIcons,icon])],icon,expect:balance};
  if(card)player.ownedBattleRoyalPilots=[...owned,card];
  return ok(save(player,year,next),next);
 }
 export function privateOmikujiHistory(p,now){
- return Object.entries(p?.newYearEvents??{}).filter(([y,r])=>r?.draw&&r.draw.drawnAt<=now&&now<r.draw.expiresAt).map(([year,r])=>({year,draw:r.draw,reward:r.reward??null})).sort((a,b)=>b.draw.drawnAt-a.draw.drawnAt);
+ return Object.entries(p?.newYearEvents??{}).filter(([y,r])=>/^\d{4}$/.test(y)&&r?.draw&&r.draw.drawnAt<=now&&now<r.draw.expiresAt).map(([year,r])=>({year,draw:r.draw,reward:r.reward??null})).sort((a,b)=>b.draw.drawnAt-a.draw.drawnAt);
 }

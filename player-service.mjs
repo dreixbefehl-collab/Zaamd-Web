@@ -1,3 +1,4 @@
+import {newYearRequest} from './new-year-service.mjs';
 import {christmasActive,registrationGift,firstGoldenGift,christmasCompletionGift} from './christmas-rewards.mjs';
 import {deleteArenaEntries} from './arena-entry.mjs';
 import {prepareGuestTransfer,applyGuestTransfer,transferReceipt} from './player-guest-transfer.mjs';
@@ -26,6 +27,7 @@ export async function purgeInactive(storage,now=Date.now(),{arenaExpect=false}={
 // Caller must supply session from an HttpOnly cookie, enforce origin/IP limits,
 // and remove the returned session from JSON before sending to the browser.
 export async function accountRequest(storage,action,input={},now=Date.now(),session=null,{lightCpu=false,levelSelect=false,arenaExpect=false,guestToken=null,christmasEvent=false}={}){
+ if(action==='newYear')return newYearRequest(storage,input,now,session);
  if(!['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClear','cpuProofContext','cpuProofSettle','missionTicket','missionClaim','ranking','delete','logout','christmasComplete'].includes(action))return fail(404,'not_found');
  return storage.transaction(async tx=>{
   const stored=await tx.get(KEY)??[],before=JSON.stringify(stored),players=prunePlayers(stored,now);

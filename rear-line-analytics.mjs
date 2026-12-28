@@ -94,7 +94,7 @@ export async function recordActivity(tx,now,kind,{start=false,from=null,to=null,
 }
 const ownerKey='rear-line-preview-owner-v1',existingBefore=Date.parse('2026-12-05T00:00:00+09:00');
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
-async function analyticsOwnerId(tx,players=null){
+export async function analyticsOwnerId(tx,players=null){
   const pin=await tx.get(ownerKey);
   if(pin===undefined)players??=await tx.get('players-v2')??[];
   // Reuse the existing immutable operator pin. If not yet established, use the
