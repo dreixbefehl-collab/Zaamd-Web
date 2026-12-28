@@ -46,13 +46,13 @@ function pick(n,rng){const value=rng();if(!Number.isFinite(value)||value<0||valu
 export function selectFortune(rng){let n=pick(100,rng);for(const f of NEW_YEAR_FORTUNES){if(n<f.weight)return f;n-=f.weight;}throw Error('invalid_fortune');}
 export function newYearGift(p,now,{preview=false}={}){
  const y=activeKey(now,preview);if(!p?.id||!y)return fail('closed');
- const r=receipt(p,y);if(r.giftAt!==undefined)return ok(p,r);
+ const r=receipt(p,y);if(preview&&r.reversedAt!==undefined)return fail('closed');if(r.giftAt!==undefined)return ok(p,r);
  const chips=chipFields(p).chips+NEW_YEAR_GIFT;if(!Number.isSafeInteger(chips))return fail('balance_limit');
  const next={...r,giftAt:now,...(preview?{previewLedger:{...r.previewLedger,giftChips:NEW_YEAR_GIFT}}:{})};return ok(save({...p,chips},y,next),next);
 }
 export function drawOmikuji(p,now,rng,{preview=false}={}){
  const y=activeKey(now,preview);if(!p?.id||!y)return fail('closed');
- const r=receipt(p,y);if(r.draw)return ok(p,r);
+ const r=receipt(p,y);if(preview&&r.reversedAt!==undefined)return fail('closed');if(r.draw)return ok(p,r);
  const chips=chipFields(p).chips;if(chips<OMIKUJI_PRICE)return fail('insufficient_balance');
  const f=selectFortune(rng);
  const draw={label:f.label,poem:f.poem,body:f.body,drawnAt:now,expiresAt:omikujiExpiry(now)};
@@ -78,4 +78,26 @@ export function openOmamori(p,now,year,rng,{preview=false}={}){
 }
 export function privateOmikujiHistory(p,now){
  return Object.entries(p?.newYearEvents??{}).filter(([y,r])=>/^\d{4}$/.test(y)&&r?.draw&&r.draw.drawnAt<=now&&now<r.draw.expiresAt).map(([year,r])=>({year,draw:r.draw,reward:r.reward??null})).sort((a,b)=>b.draw.drawnAt-a.draw.drawnAt);
+}
+
+// Internal maintenance helper. Not exposed as an HTTP mode. Caller must
+// verify the account owner, get explicit authorization and check live matches
+// and subsequent grants before supplying verifiedCard/verifiedIcon.
+export function reverseNewYearPreview(p,now,{verifiedCard=false,verifiedIcon=false}={}){
+ const r=p?.newYearEvents?.[PREVIEW_KEY],l=r?.previewLedger;
+ if(!p?.id||!Number.isSafeInteger(now))return fail('invalid_preview');
+ if(r?.reversedAt!==undefined)return ok(p,r);
+ if(!l)return fail('no_preview');
+ const chips=chipFields(p).chips-(l.giftChips??0)+(l.spentChips??0),expect=expectBalance(p)-(l.expect??0);
+ if(!Number.isSafeInteger(chips)||chips<0||!Number.isSafeInteger(expect)||expect<0)return fail('balance_conflict');
+ const later=Object.entries(p.newYearEvents).filter(([key])=>key!==PREVIEW_KEY).map(([,entry])=>entry?.reward).filter(Boolean);
+ if(l.addedCard&&(!verifiedCard||p.battleRoyalDeck?.includes(l.addedCard)||later.some(x=>x.card===l.addedCard)))return fail('card_conflict');
+ if(l.addedIcon&&(!verifiedIcon||later.some(x=>x.icon===l.addedIcon)))return fail('icon_conflict');
+ const ownedIcons=chipFields(p).ownedIcons.filter(id=>id!==l.addedIcon);
+ let icon=p.icon;
+ if(r.reward&&icon===l.equippedIcon)icon=l.previousIcon==='guest'||ownedIcons.includes(l.previousIcon)?l.previousIcon:'guest';
+ const player={...p,chips,expect,ownedIcons,icon};
+ if(l.addedCard)player.ownedBattleRoyalPilots=ownedCards(p).filter(id=>id!==l.addedCard);
+ const next={reversedAt:now,previewLedger:l};
+ return ok(save(player,PREVIEW_KEY,next),next);
 }

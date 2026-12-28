@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newYearActive,newYearGift,drawOmikuji,openOmamori,privateOmikujiHistory,selectFortune,PREVIEW_KEY} from './new-year-rewards.mjs';
+import {newYearActive,newYearGift,drawOmikuji,openOmamori,privateOmikujiHistory,selectFortune,PREVIEW_KEY,reverseNewYearPreview} from './new-year-rewards.mjs';
 import {paidPilots as LOCKED_PILOTS} from './fumblez-battleroyal/wallet.mjs';
 import {PROFILE_ICONS} from './player-account.mjs';
 const now=Date.parse('2027-01-01T00:00:00+09:00');
@@ -20,3 +20,15 @@ test('all cards owned and existing icon',()=>{const a=drawOmikuji({...p,chips:10
 test('all five currently sold BattleRoyal cards eligible, never legacy ownership',()=>{assert.deepEqual(LOCKED_PILOTS,['kul-master','emperor-master','arkin-master','bull-master','inma']);const a=drawOmikuji({...p,chips:10,ownedFumblezCards:['kur','bull_alt','emperor_alt','arkin_alt']},now,()=>0);const b=openOmamori(a.player,now,'2027',()=>.999);assert.equal(b.receipt.reward.card,'inma');assert.deepEqual(b.player.ownedBattleRoyalPilots,['inma']);assert.deepEqual(b.player.ownedFumblezCards,a.player.ownedFumblezCards);});
 
 test('preview mutates actual balance but never uses production receipt',()=>{const at=now-86400000,options={preview:true};const a=newYearGift(p,at,options);assert.equal(a.player.chips,10);const b=drawOmikuji(a.player,at,()=>0,options);const c=openOmamori(b.player,at,PREVIEW_KEY,()=>0,options);assert.equal(c.player.chips,0);assert.deepEqual(c.player.ownedBattleRoyalPilots,[LOCKED_PILOTS[0]]);assert.equal(c.receipt.previewLedger.giftChips,10);assert.equal(c.receipt.previewLedger.spentChips,10);assert.equal(c.receipt.previewLedger.addedCard,LOCKED_PILOTS[0]);assert.equal(c.receipt.previewLedger.addedIcon,PROFILE_ICONS[0]);assert.equal(c.receipt.draw.drawnAt,at);assert.equal(newYearGift(c.player,now,options).ok,false);assert.equal(newYearGift(c.player,now).player.chips,10);assert.equal(privateOmikujiHistory(c.player,at).length,0);assert.equal(drawOmikuji(c.player,at,()=>.99,options).receipt.draw.label,'大吉');});
+
+test('manual preview reversal preserves later wallet activity, other items and January eligibility',()=>{
+ const at=now-86400000,opts={preview:true};
+ const a=newYearGift({...p,chips:25,ownedBattleRoyalPilots:[LOCKED_PILOTS[4]],ownedIcons:[PROFILE_ICONS[4]],icon:PROFILE_ICONS[4]},at,opts);
+ const b=drawOmikuji(a.player,at,()=>0,opts),c=openOmamori(b.player,at,PREVIEW_KEY,()=>0,opts);
+ const changed={...c.player,chips:42,expect:7,ownedIcons:[...c.player.ownedIcons,PROFILE_ICONS[3]],ownedBattleRoyalPilots:[...c.player.ownedBattleRoyalPilots,LOCKED_PILOTS[2]],icon:PROFILE_ICONS[3],wins:8};
+ assert.equal(reverseNewYearPreview(changed,at+1).error,'card_conflict');
+ assert.equal(reverseNewYearPreview({...changed,battleRoyalDeck:[c.receipt.reward.card]},at+1,{verifiedCard:true,verifiedIcon:true}).error,'card_conflict');
+ const result=reverseNewYearPreview(changed,at+1,{verifiedCard:true,verifiedIcon:true});assert.equal(result.ok,true);assert.equal(result.player.chips,42);assert.equal(result.player.expect,7);assert.equal(result.player.icon,PROFILE_ICONS[3]);assert.equal(result.player.wins,8);assert.deepEqual(result.player.ownedBattleRoyalPilots,[LOCKED_PILOTS[2],LOCKED_PILOTS[4]]);
+ assert.equal(result.player.ownedIcons.includes(c.receipt.reward.icon),false);
+ assert.equal(reverseNewYearPreview(result.player,at+2).player,result.player);assert.equal(newYearGift(result.player,at+3,opts).ok,false);assert.equal(newYearGift(result.player,now).player.chips,52);
+});
