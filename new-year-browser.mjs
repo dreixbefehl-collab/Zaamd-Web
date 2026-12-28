@@ -52,7 +52,7 @@ try{
   const clickNext=async()=>{await next.click()};
   const assertFits=async()=>{const box=await page.locator('#newYearSpeech').boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=scenario.w+1&&box.y+box.height<=scenario.h+1,JSON.stringify({scenario,box}));};
   await page.evaluate(()=>document.getElementById('bgm').play());
-  await entrance.click();await waitText('いやー、新年あけましたね！');
+  await entrance.click();await waitText('いやー、新年あけましたね！');await page.screenshot({path:'new-year-screens/character-'+scenario.w+'.png'});
   await page.waitForFunction(()=>{const a=document.getElementById('newYearAudio');return a.duration>0&&!a.paused});
   assert.equal(await page.locator('#bgm').evaluate(a=>a.paused),true);
   if(scenario.owner&&!scenario.all){await page.locator('#newYearAudio').evaluate(a=>a.dispatchEvent(new Event('ended')));await page.waitForFunction(()=>document.getElementById('newYearAudio').src.includes('Fumble2.mp3'));await page.waitForFunction(()=>{const a=document.getElementById('newYearAudio');return a.duration>0&&!a.paused&&a.currentSrc.includes('Fumble2.mp3')});}
@@ -69,7 +69,7 @@ try{
    await draw.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).waitFor();assert.equal(await next.isVisible(),false);
    const fortune=NEW_YEAR_FORTUNES[scenario.all?3:0];
    assert.equal(await page.locator('.newYearBody').textContent(),fortune.body);await assertFits();
-   await page.screenshot({path:'new-year-screens/fortune-'+scenario.w+'.png'});
+   await page.evaluate(()=>document.fonts.ready);await page.locator('.newYearPoem').waitFor({state:'visible'});const metrics=await page.locator('#newYearPaper').evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,poem:el.querySelector('p').getBoundingClientRect().height,color:getComputedStyle(el.querySelector('p')).color,font:getComputedStyle(el.querySelector('p')).fontFamily}));assert.ok(metrics.poem>60&&metrics.height>100&&metrics.color==='rgb(48, 35, 25)',JSON.stringify(metrics));console.log('paper',scenario.w,metrics);await page.screenshot({path:'new-year-screens/fortune-'+scenario.w+'.png'});await page.locator('#newYearPaper').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:'new-year-screens/fortune-bottom-'+scenario.w+'.png'});
    // Reopen without another purchase, preserving the actual paid fortune.
    await page.locator('#newYearLater').click();await entrance.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).click();
    await waitText('カード……？');await page.waitForFunction(()=>{const el=document.getElementById('newYearPortrait');return !el.hidden&&el.complete&&el.naturalWidth>0});await assertFits();
