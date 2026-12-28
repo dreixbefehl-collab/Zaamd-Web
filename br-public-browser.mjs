@@ -610,7 +610,7 @@ try{
  // Public CM: both registered and guest visitors see the same button, without access to private analytics.
  for(const cookie of [a,guestCookie,'']){const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});const html=await response.text();assert.match(html,/id="fumblezCmOpen"/);assert.doesNotMatch(html,/id="rearAnalyticsLink"/);assert.equal((await fetch(base+'/rear-analytics',{headers:{Cookie:cookie}})).status,403);}
  const CM=await pageFor(guestCookie),cm=CM.page;
- await cm.addInitScript(()=>localStorage.setItem('zaamd-web.bgm.v1','on'));
+ await cm.addInitScript(()=>{if(window.top===window)localStorage.setItem('zaamd-web.bgm.v1','on');});
  let movieRequests=0;cm.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/fumblez-cm.mp4'))movieRequests++;});
  await cm.goto(CM.origin+'/rear-home');
  const cmButton=cm.locator('#fumblezCmOpen'),cmVideo=cm.locator('#fumblezCmVideo');
