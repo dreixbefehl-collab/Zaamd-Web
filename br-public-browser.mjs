@@ -585,6 +585,23 @@ try{
  assert.match(measured.html,/日別の導線・プレイ開始/);
 
  await gp.setContent(measured.html);await gp.screenshot({path:out+'/14-br-journey.png',fullPage:true});
+ // Both fold controls must remain tappable from deep inside the daily table.
+ for(const width of [320,384]){
+  await gp.setViewportSize({width,height:740});
+  await gp.setContent(measured.html);
+  const outer=gp.locator('details.daily').first(),outerSummary=outer.locator(':scope > summary'),inner=outer.locator('details.daily-date').first(),innerSummary=inner.locator(':scope > summary');
+  assert.equal(await outer.evaluate(e=>e.open),false);
+  await outerSummary.tap();await innerSummary.tap();
+  const deep=async()=>{await inner.evaluate(e=>window.scrollTo(0,scrollY+e.getBoundingClientRect().bottom-innerHeight/2));};
+  const tapVisible=async summary=>{
+   const p=await summary.evaluate(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,visible:y>0&&y<innerHeight&&e.contains(document.elementFromPoint(x,y))};});
+   assert.ok(p.visible,'fold control not visible while scrolled at '+width);
+   await gp.touchscreen.tap(p.x,p.y);
+  };
+  await deep();await tapVisible(innerSummary);assert.equal(await inner.evaluate(e=>e.open),false);assert.equal(await outer.evaluate(e=>e.open),true);
+  await innerSummary.tap();await deep();await tapVisible(outerSummary);assert.equal(await outer.evaluate(e=>e.open),false);
+ }
+ await gp.setViewportSize({width:384,height:740});
  await gp.setContent(after.html);await gp.screenshot({path:out+'/13-br-analytics.png',fullPage:true});
  await guestR.context.close();
  assert.deepEqual(R.errors,[]);

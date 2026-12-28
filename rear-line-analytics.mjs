@@ -174,7 +174,7 @@ export function analyticsPage(data){
  const progressPanel='<section class="panel"><h2>最後に到達した場所</h2><p class="hint">新計測のみ。日ごと・同じタブの30分以内の次の到達で前の場所から移動。まだ利用中の人も含む。通信失敗や計測対象外の移動は追えないため、離脱確定数ではない。</p>'+(data.progressSince==null?'<p class="empty">計測開始待ち</p>':progressTable(progressRows.filter(r=>r.day===data.day),progressWeek))+(progressWeek.some(r=>r.limited)?'<p class="notice">到達場所の集計上限に達した日があります。</p>':'')+'</section>';
  const dailyMetric=(subset,field,labels)=>'<div class="scroll"><table><thead><tr><th>項目</th><th>ゲスト</th><th>登録者</th></tr></thead><tbody>'+Object.entries(labels).map(([k,v])=>'<tr><th>'+v+'</th><td>'+fmt(sum(subset,'guest',field,k))+'</td><td>'+fmt(sum(subset,'member',field,k))+'</td></tr>').join('')+'</tbody></table></div>';
  const dailyDates=[...new Set([...rows,...progressRows].map(r=>r.day))].sort((a,b)=>b-a);
- const dailyJourney='<details class="daily"><summary>日別の導線・プレイ開始（直近30日）</summary>'+dailyDates.map(d=>{
+ const dailyJourney='<details class="daily"><summary>日別の導線・プレイ開始</summary><p class="hint">直近30日</p>'+dailyDates.map(d=>{
   const p=progressRows.find(r=>r.day===d),subset=rows.filter(r=>r.day===d);
   return '<details class="daily-date"><summary>'+dateLabel(d)+'</summary><h2>最後に到達した場所</h2>'+(p?dailyMetric([{guest:{progress:p.guest},member:{progress:p.member}}],'progress',progressLabels)+(p.limited?'<p class="notice">集計上限に到達</p>':''):'<p class="empty">未計測</p>')+'<h2>導線の操作回数</h2>'+dailyMetric(subset,'journey',journeyLabels)+'<h2>プレイ開始</h2>'+dailyMetric(subset,'brStarts',brPlayLabels)+'</details>';
  }).join('')+(!dailyDates.length?'<p class="empty">記録なし</p>':'')+'</details>';
