@@ -11,7 +11,7 @@ test('new home link is isolated and idempotent, leaves old entry alone',()=>{
  const old=fumblezHomeLink(html,origin);assert.equal(battleRoyalHomeLink(old,origin),old);
 });
 
-test('CM preview is separate from PLAY, uses provided assets and only loads video on request',()=>{
+test('Public CM is separate from PLAY, uses provided assets and only loads video on request',()=>{
  const input='<body><!-- LATEST_NEWS_START --></body>',origin='https://example.com/rear-home';
  const normal=battleRoyalHomeLink(input,origin),trial=withFumblezCm(normal);
  assert.doesNotMatch(normal,/id="fumblezCmOpen"/);assert.equal(withFumblezCm(input),input);

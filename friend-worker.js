@@ -693,6 +693,7 @@ async function presencePage(request,env,html,headers){
  const path=new URL(request.url).pathname;
  if(env.CHRISTMAS_EVENT_ENABLED==='1'&&path==='/rear-home')content=withGoldenDayNotice(content);
  if(env.CHRISTMAS_EVENT_ENABLED==='1'&&['/rear-home','/rear-info/news.html'].includes(path)){content=withChristmasSkit(content,path==='/rear-home'?'home':'news');headers={...headers,'Content-Security-Policy':headers['Content-Security-Policy'].replace('img-src https:','img-src \'self\' https:')};}
+ if(enabled&&path==='/rear-home'&&battleRoyalHomeEnabled(env))content=withFumblezCm(content);
  if(enabled&&path==='/rear-home'&&battleRoyalHomeEnabled(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1')content=withJourneyAnalytics(content,'home');
  if(enabled&&path==='/rear-home'){
   const session=readSession(request);
@@ -701,7 +702,7 @@ async function presencePage(request,env,html,headers){
    if((await env.TEST_LIMIT.limit({key:'rear-analytics-link:'+ip})).success){
     const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
     const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
-    if(access.status===204){content=withAnalyticsHomeLink(content,new URL(request.url).origin);if(battleRoyalHomeEnabled(env))content=withFumblezCm(content);}
+    if(access.status===204)content=withAnalyticsHomeLink(content,new URL(request.url).origin);
    }
   }catch{}
  }

@@ -27,7 +27,6 @@ export class FriendRoom extends Base {
    return this.ctx.storage.transaction(async tx=>{
     if(input.analytics){const raw=await tx.get(ANALYTICS_KEY),p=await tx.get(PROGRESS_KEY);const data=raw?{...raw,progressSince:p?.since??null,progressDays:p?.days??[]}:null;return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
-    if(input.cmOwner){await tx.put('rear-line-preview-owner-v1',{id:p.id});}
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
     if(input.eliminate){const key=matchKey(input.eliminate),r=await tx.get(key),g=r?.state,b=g?.battle;if(!b?.survivalRules||!b.ring.includes(p.id))throw Error('missing survival fixture');b.players[p.id].hp=0;b.eliminated=[p.id];const live=b.ring.filter(id=>id!==p.id);b.turn=live[0];b.phase='ready';b.events=[];b.pending=null;b.turnDrawn=true;b.deckTarget=live[1];b.attackTarget={kind:'machine'};g.target=live[1];g.window={id:++g.sequence,kind:'stance-turn',openedAt:Date.now(),deadline:Date.now()+30000,options:{[live[0]]:{stance:['attack','defense']}},inputs:{},fixed:{},updates:{}};await tx.put(key,r);}
@@ -608,11 +607,9 @@ try{
  await gp.setViewportSize({width:384,height:740});
  await gp.setContent(after.html);await gp.screenshot({path:out+'/13-br-analytics.png',fullPage:true});
  await guestR.context.close();
- // Owner-only CM trial: use the real supplied image and MP4 (including range requests).
- const cmOwner=await register('CM限定検証');
- await good(post('/__public_br_fixture',{name:'CM限定検証',cmOwner:true}));
- for(const cookie of [a,guestCookie,'']){const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});assert.doesNotMatch(await response.text(),/id="fumblezCmOpen"/);}
- const CM=await pageFor(cmOwner),cm=CM.page;
+ // Public CM: both registered and guest visitors see the same button, without access to private analytics.
+ for(const cookie of [a,guestCookie,'']){const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});const html=await response.text();assert.match(html,/id="fumblezCmOpen"/);assert.doesNotMatch(html,/id="rearAnalyticsLink"/);assert.equal((await fetch(base+'/rear-analytics',{headers:{Cookie:cookie}})).status,403);}
+ const CM=await pageFor(guestCookie),cm=CM.page;
  await cm.addInitScript(()=>localStorage.setItem('zaamd-web.bgm.v1','on'));
  let movieRequests=0;cm.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/fumblez-cm.mp4'))movieRequests++;});
  await cm.goto(CM.origin+'/rear-home');
