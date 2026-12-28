@@ -609,8 +609,8 @@ try{
  await gp.setContent(after.html);await gp.screenshot({path:out+'/13-br-analytics.png',fullPage:true});
  await guestR.context.close();
  // Owner-only CM trial: use the real supplied image and MP4 (including range requests).
- const cmOwner=await register('BR CM 限定検証');
- await good(post('/__public_br_fixture',{name:'BR CM 限定検証',cmOwner:true}));
+ const cmOwner=await register('CM限定検証');
+ await good(post('/__public_br_fixture',{name:'CM限定検証',cmOwner:true}));
  for(const cookie of [a,guestCookie,'']){const response=await fetch(base+'/rear-home',{headers:{Cookie:cookie,'X-Zaamd-Static-Check':'1'}});assert.doesNotMatch(await response.text(),/id="fumblezCmOpen"/);}
  const CM=await pageFor(cmOwner),cm=CM.page;
  await cm.addInitScript(()=>localStorage.setItem('zaamd-web.bgm.v1','on'));
@@ -620,7 +620,7 @@ try{
  await cmButton.scrollIntoViewIfNeeded();await cm.waitForFunction(()=>document.querySelector('#fumblezCmOpen img')?.naturalWidth>0);
  assert.equal(movieRequests,0);assert.equal(await cmVideo.getAttribute('src'),null);
  // Unlock the existing music controller without opening another dialog.
- await cm.locator('#rearMusicPlayer strong').tap();
+ await cm.locator('#rearMusicPlay').tap();await cm.locator('#rearMusicPlay').tap();
  await cm.waitForFunction(()=>{const a=document.querySelector('#bgm');return a&&!a.paused&&a.readyState>=2;},{},{timeout:20000});
  for(const width of [320,384,430]){
   await cm.setViewportSize({width,height:740});await cmButton.scrollIntoViewIfNeeded();
