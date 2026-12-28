@@ -1,8 +1,7 @@
 // Pure account mutations. Caller must authenticate and commit inside the account transaction.
 // Never expose preview rewards to real balances. Production admission uses trusted server JST.
 import {chipFields,expectBalance,PROFILE_ICONS} from './player-account.mjs';
-import {LOCKED_PILOTS} from './fumblez/engine.mjs';
-import {ownedCards} from './fumblez/card-access.mjs';
+import {paidPilots as LOCKED_PILOTS,ownedBattleRoyalPilots as ownedCards} from './fumblez-battleroyal/wallet.mjs';
 export const NEW_YEAR_FORTUNES=Object.freeze([
   {
     "label": "大吉",
@@ -70,7 +69,7 @@ export function openOmamori(p,now,year,rng){
  const balance=expectBalance(p)+expect;if(!Number.isSafeInteger(balance))return fail('balance_limit');
  const next={...r,reward:{card,displayCard,icon,expect,openedAt:now}};
  const player={...p,ownedIcons:[...new Set([...chipFields(p).ownedIcons,icon])],icon,expect:balance};
- if(card)player.ownedFumblezCards=[...owned,card];
+ if(card)player.ownedBattleRoyalPilots=[...owned,card];
  return ok(save(player,year,next),next);
 }
 export function privateOmikujiHistory(p,now){

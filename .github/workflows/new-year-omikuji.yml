@@ -1,0 +1,16 @@
+name: New Year omikuji candidate
+on:
+  push:
+    branches: [feat/new-year-omikuji]
+permissions:
+  contents: read
+jobs:
+  rewards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test new-year-rewards.test.mjs
+      - run: node --check new-year-dialogue.mjs
