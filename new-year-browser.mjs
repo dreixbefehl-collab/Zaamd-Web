@@ -69,7 +69,7 @@ try{
    assert.equal(await draw.isEnabled(),true);const leave=page.getByRole('button',{name:'ひかずに帰る',exact:true});await leave.click();for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();
    assert.equal(data.get('players-v2')[0].chips,10);assert.equal(data.get('players-v2')[0].newYearEvents['2027'].draw,undefined);
    await entrance.click();await waitText('いやー、新年あけましたね！');for(let i=0;i<5;i++)await clickNext();
-   assert.equal(await page.getByRole('button',{name:'お年玉を開ける',exact:true}).isDisabled(),true);await clickNext();await waitText('お年玉は受取済みだ。');for(let i=0;i<6;i++)await clickNext();assert.equal(await draw.isEnabled(),true);await leave.click();for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();assert.equal(data.get('players-v2')[0].chips,10);assert.equal(actions.filter(a=>a==='gift').length,1);
+   await page.getByRole('button',{name:'お年玉を開ける',exact:true}).click();await waitText('Zar1.は\nお年玉として\n10CHIP貰った！');for(let i=0;i<6;i++)await clickNext();assert.equal(await draw.isEnabled(),true);await leave.click();for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();assert.equal(data.get('players-v2')[0].chips,10);assert.equal(actions.filter(a=>a==='gift').length,2);
   }else{
    await draw.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).waitFor();assert.equal(await next.isVisible(),false);
    const fortune=NEW_YEAR_FORTUNES[scenario.all?3:0];
@@ -90,8 +90,8 @@ try{
    const beforeMutations=actions.filter(a=>a==='draw'||a==='open').length;
    await entrance.click();await waitText('いやー、新年あけましたね！');
    for(let i=0;i<5;i++)await clickNext();
-   assert.equal(await page.getByRole('button',{name:'お年玉を開ける',exact:true}).isDisabled(),true);await clickNext();
-   await waitText('お年玉は受取済みだ。');
+   await page.getByRole('button',{name:'お年玉を開ける',exact:true}).click();
+   await waitText('Zar1.は\nお年玉として\n10CHIP貰った！');
    for(let i=0;i<6;i++)await clickNext();
    assert.equal(await draw.isDisabled(),true);
    const leave=page.getByRole('button',{name:'ひかずに帰る',exact:true});

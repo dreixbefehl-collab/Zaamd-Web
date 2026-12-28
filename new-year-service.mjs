@@ -25,6 +25,6 @@ export async function newYearRequest(storage,input,now,session,rng=()=>crypto.ge
   const opts={preview},result=input.mode==='gift'?newYearGift(p,now,opts):input.mode==='draw'?drawOmikuji(p,now,rng,opts):openOmamori(p,now,year,rng,opts);
   if(!result.ok)return fail(409,result.error);
   if(result.player!==p){players[players.indexOf(p)]=result.player;await tx.put(KEY,players);}
-  return ok({...view(result.player),...(input.mode==='gift'?{giftGranted:result.player!==p}:{})});
+  return ok(view(result.player));
  });
 }
