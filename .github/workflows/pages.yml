@@ -481,3 +481,18 @@ jobs:
             done
             test "$ready" = yes
           done
+      - name: Verify published New Year assets
+        run: |
+          for file in new-year-shrine.webp "New Year's Fumble.mp3" "New Year's Fumble2.mp3" assets/new-year/cards/{kul-master,emperor-master,arkin-master,bull-master,inma}.webp; do
+            encoded=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1],safe="/"))' "$file")
+            ready=no
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --max-time 20 "https://dreixbefehl-collab.github.io/Zaamd-Web/$encoded?v=$GITHUB_SHA" -o /tmp/new-year-media && cmp -s "site/$file" /tmp/new-year-media; then
+                echo "Verified: $file"
+                ready=yes
+                break
+              fi
+              sleep 5
+            done
+            test "$ready" = yes
+          done

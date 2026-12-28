@@ -14,3 +14,19 @@ jobs:
           node-version: 22
       - run: node --test new-year-rewards.test.mjs new-year-service.test.mjs new-year-skit.test.mjs
       - run: node --check new-year-dialogue.mjs
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node new-year-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-year-screens
+          path: new-year-screens/
+          if-no-files-found: ignore
