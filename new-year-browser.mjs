@@ -24,7 +24,7 @@ for(const id of paidPilots){
 for(const id of ['king','attendant','guard','fighter','knight','scholar','general','officer','emperor','cannon','sword','shield']){
  const path='assets/profile-icons/'+id+'.webp';add(path,execFileSync('unzip',['-p','Zaamd_Profile_Icons.zip',path]),'image/webp');
 }
-const home='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header><!-- LATEST_NEWS_START --><a id="latestNews">Christmas</a><!-- LATEST_NEWS_END --></header><audio id="bgm" src="'+root+"New%20Year%27s%20Fumble2.mp3"+'"></audio></body></html>';
+const home='<!doctype html><html lang="ja"><head><base href="https://dreixbefehl-collab.github.io/Zaamd-Web/"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header><!-- LATEST_NEWS_START --><a id="latestNews">Christmas</a><!-- LATEST_NEWS_END --></header><audio id="bgm" src="'+root+"New%20Year%27s%20Fumble2.mp3"+'"></audio></body></html>';
 const profile='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><section id="profile"><details></details></section></body></html>';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
 await mkdir('new-year-screens',{recursive:true});
@@ -40,7 +40,7 @@ try{
    if(asset)return route.fulfill(asset);
    if(u.pathname==='/rear-home')return route.fulfill({contentType:'text/html; charset=utf-8',body:withNewYearSkit(home,'home',{preview:scenario.owner})});
    if(u.pathname==='/player')return route.fulfill({contentType:'text/html; charset=utf-8',body:withNewYearHistory(profile)});
-   if(u.pathname==='/account-api/newYear'){
+   if(u.pathname==='/account-api/newYear'&&u.origin==='https://test.zaamd.invalid'){
     const input=route.request().postDataJSON();actions.push(input.mode);const result=await newYearRequest(storage,input,now,session,()=>scenario.all ? .999 : 0);
     return route.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.body)});
    }
