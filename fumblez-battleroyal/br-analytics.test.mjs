@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {battleRoyalRequest} from './api.mjs';
 import {cards} from './cards-data.mjs';
 import {starterDeck} from './pilot-deck.mjs';
-import {ANALYTICS_KEY,withBattleRoyalAnalytics,analyticsPage} from '../rear-line-analytics.mjs';
+import {ANALYTICS_KEY,PROGRESS_KEY,PROGRESS_IDLE,withBattleRoyalAnalytics,withJourneyAnalytics,analyticsPage} from '../rear-line-analytics.mjs';
 import {matchKey} from './pvp-service.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
 test('BattleRoyal views and real starts are counted without owner or polling inflation',async()=>{
@@ -50,4 +50,24 @@ test('guest-triggered three-player launch and settlement preserve registered Gol
  assert.equal(done.body.goldenReward,undefined);
  await call(a,'read',{},now+11002);
  assert.equal(data.get('players-v2').find(p=>p.id===a).chips,25);
+});
+
+test('last observed stage moves one count, rejects stale sequence, excludes owner and separates days',async()=>{
+ const now=Date.parse('2026-12-28T10:00:00+09:00'),owner='a'.repeat(32),guest='c'.repeat(32),member='b'.repeat(32),token='d'.repeat(32);
+ const data=new Map([['players-v2',[{id:owner,name:'Zar1.',createdAt:now-40*86400000},{id:member,name:'member',createdAt:now}]],[GUEST_KEY,[{id:guest,guest:true,name:'guest',lastActive:now}]],['rear-line-preview-owner-v1',{id:owner}]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ const call=(id,stage,seq,at=now,tk=token)=>battleRoyalRequest(tx,'players-v2',data.get('players-v2'),{id,...(id===guest?{guest:true}:{})},{action:'journey',input:{stage,seq,token:tk}},at);
+ assert.equal((await call(guest,'menuLoading',1)).status,200);
+ await call(guest,'menuReady',2);await call(guest,'deck',3);await call(guest,'menuLoading',1);
+ await call(owner,'home',1,now,'e'.repeat(32));
+ assert.equal((await call(guest,'invalid',4)).status,400);
+ let p=data.get(PROGRESS_KEY);
+ assert.deepEqual(p.days[0].guest,{menuLoading:0,menuReady:0,deck:1});assert.deepEqual(p.days[0].member,{});
+ assert.equal(p.days[0].events,3);assert.ok(!JSON.stringify(p).includes(guest));
+ await call(member,'battle',4);p=data.get(PROGRESS_KEY);assert.equal(p.days[0].guest.deck,0);assert.equal(p.days[0].member.battle,1);
+ await call(member,'home',5,now+PROGRESS_IDLE+1);p=data.get(PROGRESS_KEY);assert.equal(p.days[0].member.battle,1);assert.equal(p.days[0].member.home,1);
+ await call(member,'rules',6,now+86400000);p=data.get(PROGRESS_KEY);assert.equal(p.days.length,2);assert.equal(p.days[1].member.rules,1);
+ const html=analyticsPage({day:p.days[1].day,days:[],visitorSince:null,progressDays:p.days,progressSince:p.since});
+ assert.match(html,/最後に到達した場所/);assert.match(html,/日別の導線・プレイ開始/);assert.match(html,/<details class="daily-date"><summary>2026-12-28/);assert.match(html,/position:sticky/);
+ assert.match(withJourneyAnalytics('<body></body>','menu'),/menuLoading/);assert.match(withBattleRoyalAnalytics('<body></body>','deck-practice.html'),/guideBattle/);
 });

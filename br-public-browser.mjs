@@ -18,14 +18,14 @@ await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} fr
 import {guideKey} from './fumblez-battleroyal/guide-service.mjs';
 import {matchKey} from './fumblez-battleroyal/pvp-service.mjs';
 import {cpuRunKey} from './fumblez-battleroyal/cpu-service.mjs';
-import {ANALYTICS_KEY,analyticsPage} from './rear-line-analytics.mjs';
+import {ANALYTICS_KEY,PROGRESS_KEY,analyticsPage} from './rear-line-analytics.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends Base {
  async fetch(request){
   if(new URL(request.url).pathname==='/__public_br_fixture'){
    const input=await request.json();
    return this.ctx.storage.transaction(async tx=>{
-    if(input.analytics){const data=await tx.get(ANALYTICS_KEY);return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
+    if(input.analytics){const raw=await tx.get(ANALYTICS_KEY),p=await tx.get(PROGRESS_KEY);const data=raw?{...raw,progressSince:p?.since??null,progressDays:p?.days??[]}:null;return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
@@ -573,6 +573,17 @@ try{
  for(let i=0;i<40&&journeyCount(measured.data,'guest','homePlay')===journeyCount(beforeJourney.data,'guest','homePlay');i++){await pause(250);measured=await analyticsSnapshot();}
  for(const event of ['menuGuide','characterOpen','characterSkip','homePlay'])assert.equal(journeyCount(measured.data,'guest',event)-journeyCount(beforeJourney.data,'guest',event),1,event);
  assert.match(measured.html,/トップ Fumblez PLAY/);
+ await gp.locator('#start').waitFor({state:'visible'});
+ await gp.waitForFunction(()=>!document.querySelector('#start').disabled);
+ const progressTotal=(d,k)=>d.progressDays.reduce((n,r)=>n+(r.guest?.[k]??0),0);
+ for(let i=0;i<40&&progressTotal(measured.data,'menuReady')===0;i++){await pause(250);measured=await analyticsSnapshot();}
+ assert.ok(progressTotal(measured.data,'menuReady')>0);
+ const deckSeen=gp.waitForResponse(r=>r.url()===guestR.origin+'/battleroyal-api'&&r.request().postDataJSON()?.input.stage==='deck');
+ await gp.locator('#deckEdit').tap();assert.equal((await deckSeen).status(),200);
+ measured=await analyticsSnapshot();assert.ok(progressTotal(measured.data,'deck')>0);
+ await gp.locator('.br-deck-editor').getByRole('button',{name:'閉じる',exact:true}).tap();
+ assert.match(measured.html,/日別の導線・プレイ開始/);
+
  await gp.setContent(measured.html);await gp.screenshot({path:out+'/14-br-journey.png',fullPage:true});
  await gp.setContent(after.html);await gp.screenshot({path:out+'/13-br-analytics.png',fullPage:true});
  await guestR.context.close();
