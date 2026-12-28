@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 const root=resolve('/tmp/br-staged'),origin='http://br-rule.invalid',out=resolve('/tmp/br-rule-screens');
@@ -16,7 +17,10 @@ try {
   await page.waitForFunction(()=>document.querySelectorAll('#pilotRules .rule-pilot').length===17&&[...document.images].every(i=>i.complete&&i.naturalWidth>0));
   await page.evaluate(()=>document.fonts.ready);
   const key=viewport.width+'x'+viewport.height;
-  for(const id of ['cards','turn','dice','target','win','build','abilities']){
+  const order=await page.locator('main>section').evaluateAll(els=>els.map(el=>el.id));assert.deepEqual(order,['dice','cards','turn','dice-details','target','win','build','abilities']);
+  const dice=await page.locator('#dice').innerText();assert.ok(dice.indexOf('1個より2個が強い。')<dice.indexOf('2個より3個が強い。')&&dice.indexOf('2個より3個が強い。')<dice.indexOf('3個より1個が強い。')&&dice.indexOf('3個より1個が強い。')<dice.indexOf('片方だけ6が出た場合'));assert.ok(!dice.includes('パイロットの能力によって出目が変わる'));assert.ok(!(await page.locator('#turn').innerText()).includes('あいこで再び振り直した場合も1回分を消費します。'));assert.ok((await page.locator('#abilities').innerText()).includes('変更後の出目で判定します。'));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  for(const id of ['dice','cards','turn','dice-details','target','win','build','abilities']){
    await page.locator('#'+id).screenshot({path:out+'/'+key+'-'+id+'.png',animations:'disabled'});
   }
   if(viewport.width===384){

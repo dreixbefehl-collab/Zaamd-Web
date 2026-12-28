@@ -1,0 +1,25 @@
+name: BattleRoyal RULE reading order candidate
+on:
+  push:
+    branches: [fix/br-rule-reading-order]
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - run: python3 fumblez-battleroyal/stage.py /tmp/br-staged
+      - run: CHROME_BIN="$(command -v google-chrome)" node fumblez-battleroyal/rule-screenshot-browser.mjs
+      - run: node --test fumblez-battleroyal/*.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: br-rule-screens
+          path: /tmp/br-rule-screens
