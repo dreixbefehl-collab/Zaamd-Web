@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newYearActive,newYearGift,drawOmikuji,openOmamori,privateOmikujiHistory,selectFortune,PREVIEW_KEY,reverseNewYearPreview} from './new-year-rewards.mjs';
+import {newYearActive,newYearGift,drawOmikuji,openOmamori,privateOmikujiHistory,selectFortune,PREVIEW_KEY,reverseNewYearPreview,retainCompleted2027Preview} from './new-year-rewards.mjs';
 import {paidPilots as LOCKED_PILOTS} from './fumblez-battleroyal/wallet.mjs';
 import {PROFILE_ICONS} from './player-account.mjs';
 const now=Date.parse('2027-01-01T00:00:00+09:00');
@@ -31,4 +31,8 @@ test('manual preview reversal preserves later wallet activity, other items and J
  const result=reverseNewYearPreview(changed,at+1,{verifiedCard:true,verifiedIcon:true});assert.equal(result.ok,true);assert.equal(result.player.chips,42);assert.equal(result.player.expect,7);assert.equal(result.player.icon,PROFILE_ICONS[3]);assert.equal(result.player.wins,8);assert.deepEqual(result.player.ownedBattleRoyalPilots,[LOCKED_PILOTS[2],LOCKED_PILOTS[4]]);
  assert.equal(result.player.ownedIcons.includes(c.receipt.reward.icon),false);
  assert.equal(reverseNewYearPreview(result.player,at+2).player,result.player);assert.equal(newYearGift(result.player,at+3,opts).ok,false);assert.equal(newYearGift(result.player,now).player.chips,52);
+});
+
+test('retaining completed preview only changes receipt metadata; cannot reverse after acceptance',()=>{
+ const at=now-86400000,opts={preview:true};const a=newYearGift({...p,expect:25,ownedBattleRoyalPilots:[...LOCKED_PILOTS]},at,opts),b=drawOmikuji(a.player,at,()=>0,opts);assert.equal(retainCompleted2027Preview(b.player,at),b.player);const c=openOmamori(b.player,at,PREVIEW_KEY,()=>0,opts);const kept=retainCompleted2027Preview(c.player,at+1);const {newYearEvents:old,...before}=c.player,{newYearEvents:events,...after}=kept;assert.deepEqual(after,before);assert.deepEqual(events['2027'].draw,c.receipt.draw);assert.deepEqual(events['2027'].reward,c.receipt.reward);assert.equal(retainCompleted2027Preview(kept,at+2),kept);assert.equal(reverseNewYearPreview(kept,at+2,{verifiedCard:true,verifiedIcon:true}).error,'retained_as_2027');
 });
