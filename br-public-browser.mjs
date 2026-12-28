@@ -403,7 +403,7 @@ try{
    await f.evaluate(()=>window.standbyReview.view.reset());
   }
  }
- // Actual card art: smaller fan, unchanged centers and angles, unchanged machine.
+ // Actual card art: compare with the previous full fan, including its raised sub tips.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
   const result=await f.evaluate(async()=>{
@@ -417,16 +417,28 @@ try{
    await Promise.all([...art.querySelectorAll('img')].map(img=>img.decode()));
    const cards=[...stack.querySelectorAll('.br-deck-stack-card')];
    const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,transform:getComputedStyle(e).transform};};
-   const after=cards.map(rect),machineAfter=rect(machine);
-   stack.style.setProperty('--fan-width','min(62cqw,49cqh)');stack.style.setProperty('--fan-height','min(72cqh,89cqw)');
+   const after=cards.map(rect),machineAfter=rect(machine),slots=cards.map(c=>c.dataset.slot);
+   const main=after[slots.indexOf('main')],m=machineAfter;
+   const machineBase=m.y+Math.min(m.h,m.w*machine.naturalHeight/machine.naturalWidth)/2;
+   const mainBase=main.y+Math.min(main.h,main.w*1536/1086)/2;
+   stack.style.setProperty('--fan-width','min(56cqw,44cqh)');stack.style.setProperty('--fan-height','min(65cqh,80cqw)');
+   for(const c of cards){const slot=c.dataset.slot;c.style.top=slot==='main'?'62%':'calc(39% - min(8px,6cqh))';c.style.left=slot==='main'?'50%':slot==='1'?'30%':'70%';}
    const before=cards.map(rect),machineBefore=rect(machine);
    stack.style.removeProperty('--fan-width');stack.style.removeProperty('--fan-height');
-   return {before,after,machineBefore,machineAfter};
+   for(const c of cards){c.style.removeProperty('top');c.style.removeProperty('left');}
+   return {before,after,machineBefore,machineAfter,slots,machineBase,mainBase};
   });
   assert.deepEqual(result.machineBefore,result.machineAfter);
   for(const [i,a] of result.after.entries()){
    const b=result.before[i];
-   assert.ok(Math.abs(a.x-b.x)<.15&&Math.abs(a.y-b.y)<.15&&a.w<b.w&&a.h<b.h&&a.transform===b.transform,JSON.stringify({width,a,b}));
+   const main=result.slots[i]==='main';
+   assert.ok(Math.abs(a.w/b.w-1.05)<.003&&Math.abs(a.h/b.h-1.05)<.003&&a.transform===b.transform,JSON.stringify({width,a,b}));
+   if(main){
+    assert.ok(Math.abs(a.x-b.x)<.15);
+    const delta=result.mainBase-result.machineBase;
+    console.log('Pilot bottom offset',width,delta);
+    assert.ok(delta>=-.2&&delta<=a.w*.15,JSON.stringify({width,delta}));
+   }else assert.ok(Math.abs((a.y-a.h/2)-(b.y-b.h/2))<.15,JSON.stringify({width,a,b}));
   }
   await f.screenshot({path:out+'/10-pilot-size-'+width+'.png'});
  }
