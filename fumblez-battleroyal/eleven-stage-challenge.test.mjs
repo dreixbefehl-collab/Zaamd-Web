@@ -96,3 +96,17 @@ test('new ranking retires only legacy streak storage, not accounts, rewards or c
    assert.equal(a.pilot,'oath');assert.equal(a.machine,'博');assert.equal(b.pilot,'gil');assert.equal(b.machine,expected);
   }
 });
+
+ test('Gil appearing as a random boss-stage partner also gets the exact officer/army half split',()=>{
+ for(let stage=7;stage<=11;stage++){
+  const featured=challengeStage(stage).pilots[0];
+  const debut={arkin:4,bull:5,emperor:6,inma:7,'kul-master':8,'arkin-master':9,'bull-master':10,'emperor-master':11};
+  const pool=cards.pilots.filter(p=>(debut[p.id]??1)<=stage&&p.grade==='normal'&&p.id!==featured);
+  const gil=pool.findIndex(p=>p.id==='gil');assert.ok(gil>=0);
+  for(const [n,expected] of [[.499999,'官'],[.5,'軍']]){
+   let calls=0;const next=()=>{calls++;return calls===1?(gil+.5)/pool.length:n;};
+   const [,boss,partner]=challengeCpuEntries(player,cards,stage,next);
+   assert.equal(boss.pilot,featured);assert.equal(partner.pilot,'gil');assert.equal(partner.machine,expected);
+  }
+ }
+});

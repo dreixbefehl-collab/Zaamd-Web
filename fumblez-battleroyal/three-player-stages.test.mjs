@@ -27,3 +27,14 @@ test('preserve agreed rewards through two complete stage cycles',()=>{
 test('only featured CPU in boss stages gets stronger decision flag',()=>{for(let stage=1;stage<=40;stage++){const e=stagedCpuEntries(player,cards,stage,rng);assert.equal(e.filter(p=>p.boss===true).length,cpuStageInfo(stage).boss?1:0);assert.equal(e[2].boss,undefined);assert.equal(e[0].boss,undefined);}assert.ok(guideCpuEntries(player,cards,rng).every(p=>!p.boss));});
 
 test('Fan and either Arkin exclude their own name in every eligible stage; other deck limits are unchanged',()=>{for(let stage=1;stage<=40;stage++){const phase=cpuStageInfo(stage).phase;for(const main of ['fan','arkin','arkin-master']){if((debut[main]??1)>phase)continue;for(let i=0;i<20;i++){const deck=stageCpuDeck(cards,main,stage,rng),name=cards.pilots.find(p=>p.id===main).name;assert.equal(deck.length,12);assert.deepEqual(validateDeck(cards,deck,unlocked),deck);assert.ok(deck.every(id=>cards.pilots.find(p=>p.id===id).name!==name),stage+':'+main);}}}});
+
+ test('Gil uses officer or army in every stage, including randomized phases and later cycles',()=>{
+ let localSeed=91265;const next=()=>((localSeed=(Math.imul(localSeed,1664525)+1013904223)>>>0)/4294967296);
+ for(let stage=1;stage<=40;stage++){
+  const seen=new Set();
+  for(let i=0;i<400;i++)for(const p of stagedCpuEntries(player,cards,stage,next).slice(1))if(p.pilot==='gil'){
+   assert.ok(['官','軍'].includes(p.machine),stage+':'+p.machine);seen.add(p.machine);
+  }
+  assert.deepEqual([...seen].sort(),['官','軍'].sort(),String(stage));
+ }
+});
