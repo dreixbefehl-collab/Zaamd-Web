@@ -29,8 +29,8 @@ const profile='<!doctype html><html><head><meta name="viewport" content="width=d
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
 await mkdir('new-year-screens',{recursive:true});
 try{
- for(const scenario of [{w:384,h:711,owner:true,all:false},{w:320,h:568,owner:true,all:true},{w:360,h:640,owner:false,guest:true}]){
-  const now=Date.parse(scenario.guest?'2027-01-01T00:00:00+09:00':'2026-12-28T15:00:00+09:00'),p={id:'1'.repeat(32),name:'Zar1.',createdAt:now-40*86400000,chips:0,ownedBattleRoyalPilots:scenario.all?[...paidPilots]:[]};
+ for(const scenario of [{w:384,h:711,owner:true,all:false},{w:320,h:568,owner:true,all:true},{w:360,h:640,owner:false,guest:true},{w:360,h:711,owner:false,leaveFirst:true}]){
+  const now=Date.parse(scenario.guest||scenario.leaveFirst?'2027-01-01T00:00:00+09:00':'2026-12-28T15:00:00+09:00'),p={id:'1'.repeat(32),name:'Zar1.',createdAt:now-40*86400000,chips:0,ownedBattleRoyalPilots:scenario.all?[...paidPilots]:[]};
   const session=scenario.guest?null:issueSession(p,now),data=new Map([['players-v2',[p]],['rear-line-preview-owner-v1',{id:p.id}]]);
   const storage={transaction:fn=>fn({get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))})};
   const page=await browser.newPage({viewport:{width:scenario.w,height:scenario.h},hasTouch:true,isMobile:true}),errors=[];
@@ -65,6 +65,11 @@ try{
    assert.equal(await draw.isDisabled(),true);await page.getByRole('button',{name:'ひかずに帰る',exact:true}).click();
    for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();
    assert.equal(actions.includes('gift'),false);assert.equal(actions.includes('draw'),false);
+  }else if(scenario.leaveFirst){
+   assert.equal(await draw.isEnabled(),true);const leave=page.getByRole('button',{name:'ひかずに帰る',exact:true});await leave.click();for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();
+   assert.equal(data.get('players-v2')[0].chips,10);assert.equal(data.get('players-v2')[0].newYearEvents['2027'].draw,undefined);
+   await entrance.click();await waitText('いやー、新年あけましたね！');for(let i=0;i<5;i++)await clickNext();
+   assert.equal(await page.getByRole('button',{name:'お年玉を開ける',exact:true}).isDisabled(),true);await clickNext();await waitText('お年玉は受取済みだ。');for(let i=0;i<6;i++)await clickNext();assert.equal(await draw.isEnabled(),true);await leave.click();for(let i=0;i<9;i++)await clickNext();await waitText('俺は！？');await clickNext();assert.equal(data.get('players-v2')[0].chips,10);assert.equal(actions.filter(a=>a==='gift').length,1);
   }else{
    await draw.click();await page.getByRole('button',{name:'お守りを開ける',exact:true}).waitFor();assert.equal(await next.isVisible(),false);
    const fortune=NEW_YEAR_FORTUNES[scenario.all?3:0];
@@ -85,8 +90,8 @@ try{
    const beforeMutations=actions.filter(a=>a==='draw'||a==='open').length;
    await entrance.click();await waitText('いやー、新年あけましたね！');
    for(let i=0;i<5;i++)await clickNext();
-   await page.getByRole('button',{name:'お年玉を開ける',exact:true}).click();
-   await waitText('Zar1.は\nお年玉として\n10CHIP貰った！');
+   assert.equal(await page.getByRole('button',{name:'お年玉を開ける',exact:true}).isDisabled(),true);await clickNext();
+   await waitText('お年玉は受取済みだ。');
    for(let i=0;i<6;i++)await clickNext();
    assert.equal(await draw.isDisabled(),true);
    const leave=page.getByRole('button',{name:'ひかずに帰る',exact:true});
