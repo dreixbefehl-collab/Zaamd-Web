@@ -242,16 +242,11 @@ export function ordinaryReroll(b,id,rng=Math.random,plan=null){
  if(!saved.length)for(let i=bag.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
  return {value:bag.shift()?best:'keep',bag};
 }
-export function bossTarget(b,id){
- const normal=Math.max(...stanceAttackPreview(b,id,'attack')),p=b.players[id];
- const burst=p.spUsed||!p.deck.main?normal:Math.max(...stanceAttackPreview(b,id,'sp'));
- const burns=[...(!p.spUsed&&p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>['shield','cannon'].includes(c.pilot)).length;
- const value=enemy=>{const q=b.players[enemy],effective=q.hp+stats(b,enemy).df;
-  const speed=stats(b,id).sp-stats(b,enemy).sp;
-  const finishing=effective<=normal?250:effective<=burst?150:0;
-  const tactical=b.fastRules?((q.hp<=100&&burns*50>=q.hp)?150:0)+(speed>0?100+Math.min(30,speed*5):speed<0?-30:0):0;
-  return finishing+tactical+(650-q.hp)*.45+(b.scores[enemy]??0)*25-stats(b,enemy).df*.15;};
- return activeRing(b).filter(x=>x!==id).sort((a,c)=>value(c)-value(a))[0];
+export function bossTarget(b,id,rng=Math.random){
+ const enemies=activeRing(b).filter(x=>x!==id);
+ const highest=Math.max(...enemies.map(x=>b.players[x].hp));
+ const targets=enemies.filter(x=>b.players[x].hp===highest);
+ return targets.length>1?targets[Math.floor(rng()*targets.length)]:targets[0];
 }
 // Manual dice selection is allowed for the featured boss, just as for the player.
 // Preserve the configured automatic bag when the boss intervenes.
@@ -481,7 +476,7 @@ function openWindow(g,kind,now,rng){
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
-   else if(field==='target')fixed[id][field]=boss?bossTarget(b,id):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);
+   else if(field==='target')fixed[id][field]=boss?bossTarget(b,id,rng):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs'){
