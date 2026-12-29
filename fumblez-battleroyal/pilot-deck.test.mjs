@@ -10,7 +10,7 @@ function runCases(cards,api,check,throws){
  check(validateDeck(cards,start).join()===start.join(),'complete default');
  throws(()=>validateDeck(cards,start.slice(1)),'incomplete rejected');
  throws(()=>addDeckCard(cards,start,'gil'),'13th rejected');
- throws(()=>addDeckCard(cards,['bull','bull'],'bull-master',['bull-master']),'same name across variants cap');
+ check(addDeckCard(cards,['bull','bull'],'bull-master',['bull-master']).length===3,'same name across variants allowed');
  throws(()=>addDeckCard(cards,[],'bull-master'),'locked rejected');
  check(addDeckCard(cards,['bull'],'bull-master',['bull-master']).length===2,'one unlock allows copies');
  check(addDeckCard(cards,['bull-master'],'bull-master',['bull-master']).length===2,'unlocked two copies');
@@ -21,7 +21,7 @@ function runCases(cards,api,check,throws){
  const ids=['bull','gil','bull-master','ray',...start.filter(x=>!['bull','gil','ray','arkin'].includes(x))];
  check(ids.length===12,'fixture 12');
  let s=createPilotDeck(cards,'bull-master',ids,['bull-master'],()=>0.999);
- check(s.main.pilot==='bull-master'&&s.drawPile.length===12,'main separate from duplicate limit');
+ check(s.main.pilot==='bull-master'&&s.drawPile.length===12,'main separate from deck size');
  check(!('drawPile' in publicPilotDeck(s)),'secret pile not exposed');
  s=drawPilot(cards,s).state;s=drawPilot(cards,s).state;
  check(activePilotCards(s).map(x=>x.pilot).join()==='bull-master,bull,gil','draw order active');
@@ -78,4 +78,21 @@ test('one-card draws preserve defeated names and refill vacancies only at standb
  r=drawPilotBatch(cards,s);s=r.state;assert.deepEqual(r.event.cards.map(x=>[x.card.pilot,x.slot]),[['oath','reserve']]);
  assert.deepEqual(activeSubSlots(s).map(x=>x?.pilot??null),[null,'ray']);
  s=selectSubs(s,null,{constructionOrder:true});assert.deepEqual(activeSubSlots(s).map(x=>x?.pilot??null),['oath','ray']);assert.equal(s.drawPile.length,8);
+});
+
+test('a full single-name deck loses active, reserve and subsequent draws on one hit',()=>{
+ const ids=Array(12).fill('gil');
+ const locked=Array(12).fill('kul-master');
+ assert.throws(()=>api.validateDeck(cards,locked),/pilot_locked/);
+ assert.deepEqual(api.validateDeck(cards,locked,['kul-master']),locked);
+ assert.throws(()=>api.addDeckCard(cards,ids,'gil'),/invalid_deck_size/);
+ let deck=api.createPilotDeck(cards,'bull',ids,[],()=>.5,{constructionOrder:true});
+ deck=api.drawPilotBatch(cards,deck,3).state;
+ assert.equal(api.activeSubCards(deck).length,2);
+ deck=api.removePilotName(cards,deck,deck.subs[0].key).state;
+ assert.equal(deck.subs.length,0);
+ assert.equal(deck.main.pilot,'bull');
+ for(let i=0;i<9;i++)deck=api.drawPilot(cards,deck).state;
+ assert.equal(deck.grave.length,12);
+ assert.equal(deck.subs.length,0);
 });

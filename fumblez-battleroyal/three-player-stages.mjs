@@ -1,7 +1,7 @@
 import {validateDeck} from './pilot-deck.mjs';
 import {challengeStage} from './eleven-stage-challenge.mjs';
 // Original-layout candidate: reuse the already agreed stage schedule only.
-// Deck restrictions are CPU-only; human deck validation remains unchanged.
+// Ordinary CPU decks keep the two-per-name limit.
 export function cpuStageInfo(stage){
  if(!Number.isSafeInteger(stage)||stage<1)throw Error('invalid_stage');
  const phase=(stage-1)%20+1;
@@ -13,8 +13,21 @@ const machineFor={arkin:'王','arkin-master':'王',ray:'士',arts:'士',jake:'�
 const debut={arkin:4,bull:5,emperor:6,inma:7,'kul-master':8,'arkin-master':9,'bull-master':10,'emperor-master':11};
 const gradeNormal=p=>p.grade==='normal';
 function stagePool(cards,phase){return cards.pilots.filter(p=>(debut[p.id]??1)<=phase);}
+// Fixed composition only. createPilotDeck still shuffles the draw pile.
+const bossDecks={
+ 7:{gil:8,oath:4},
+ 8:{'kul-master':6,gil:6},
+ 9:{arts:3,jake:3,gil:3,'kul-master':3},
+ 10:{gil:8,'kul-master':4},
+ 11:{cannon:6,'kul-master':6}
+};
 export function stageCpuDeck(cards,main,stage,rng=Math.random){
- const {phase,random}=cpuStageInfo(stage),pilot=cards.pilots.find(p=>p.id===main);if(!pilot)throw Error('unknown_pilot');
+ const {phase,random,boss}=cpuStageInfo(stage);
+ if(boss&&main===featured[phase]){
+  const ids=Object.entries(bossDecks[phase]).flatMap(([id,n])=>Array(n).fill(id));
+  return validateDeck(cards,ids,cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id));
+ }
+ const pilot=cards.pilots.find(p=>p.id===main);if(!pilot)throw Error('unknown_pilot');
  const pool=(random?cards.pilots:stagePool(cards,phase)).filter(p=>
   (!gradeNormal(pilot)||gradeNormal(p))&&(!crewA.has(main)||!crewB.has(p.id))&&(!crewB.has(main)||!crewA.has(p.id))&&
   (random||gradeNormal(p)||p.id===main)&&(!['fan','arkin','arkin-master'].includes(main)||p.name!==pilot.name));

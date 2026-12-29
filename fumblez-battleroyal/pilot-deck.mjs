@@ -1,10 +1,10 @@
 // Isolated pilot-deck model. No combat, wallet or production integration yet.
-export const DECK_SIZE=12,MAX_SAME_NAME=2;
+export const DECK_SIZE=12;
 function cardFor(cards,id){const card=cards.pilots.find(p=>p.id===id);if(!card)throw Error('unknown_pilot');return card;}
 export function pilotName(cards,id){return cardFor(cards,id).name;}
 export function starterDeck(cards){const ids=cards.pilots.filter(p=>p.chipPrice===0).map(p=>p.id);if(ids.length!==DECK_SIZE)throw Error('invalid_starter_cards');return ids;}
 function allowedCard(cards,id,unlocked){const p=cardFor(cards,id);return p.chipPrice===0||unlocked.includes(id);}
-export function validateDeck(cards,ids,unlocked=[],complete=true){if(!Array.isArray(ids)||ids.length>DECK_SIZE||(complete&&ids.length!==DECK_SIZE))throw Error('invalid_deck_size');const counts=new Map();for(const id of ids){if(!allowedCard(cards,id,unlocked))throw Error('pilot_locked');const name=pilotName(cards,id);const n=(counts.get(name)??0)+1;if(n>MAX_SAME_NAME)throw Error('duplicate_pilot_limit');counts.set(name,n);}return [...ids];}
+export function validateDeck(cards,ids,unlocked=[],complete=true){if(!Array.isArray(ids)||ids.length>DECK_SIZE||(complete&&ids.length!==DECK_SIZE))throw Error('invalid_deck_size');for(const id of ids)if(!allowedCard(cards,id,unlocked))throw Error('pilot_locked');return [...ids];}
 export function addDeckCard(cards,ids,id,unlocked=[]){return validateDeck(cards,[...ids,id],unlocked,false);}
 export function removeDeckCard(ids,index){if(!Number.isInteger(index)||index<0||index>=ids.length)throw Error('invalid_deck_index');return ids.filter((_,i)=>i!==index);}
 export function shuffleDeck(ids,random){if(typeof random!=='function')throw Error('random_required');const a=[...ids];for(let i=a.length-1;i>0;i--){const x=random();if(!Number.isFinite(x)||x<0||x>=1)throw Error('invalid_random');const j=Math.floor(x*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}

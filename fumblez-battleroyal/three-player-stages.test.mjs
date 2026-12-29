@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {cpuStageInfo,stagedCpuEntries,guideCpuEntries,stageCpuDeck} from './three-player-stages.mjs';
+import {cpuStageInfo,challengeCpuEntries,stagedCpuEntries,guideCpuEntries,stageCpuDeck} from './three-player-stages.mjs';
 import {validateDeck} from './pilot-deck.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const player={id:'me',machine:'騎',pilot:'bull'};
@@ -36,5 +36,23 @@ test('Fan and either Arkin exclude their own name in every eligible stage; other
    assert.ok(['官','軍'].includes(p.machine),stage+':'+p.machine);seen.add(p.machine);
   }
   assert.deepEqual([...seen].sort(),['官','軍'].sort(),String(stage));
+ }
+});
+
+test('only the featured bosses have fixed decks, with ordinary CPU name caps preserved',()=>{
+ const expected=[{gil:8,oath:4},{'kul-master':6,gil:6},{arts:3,jake:3,gil:3,'kul-master':3},{gil:8,'kul-master':4},{cannon:6,'kul-master':6}];
+ for(const build of [challengeCpuEntries,stagedCpuEntries]){
+  for(let stage=1;stage<=(build===challengeCpuEntries?11:40);stage++){
+   for(const e of build(player,cards,stage,rng).slice(1)){
+    const counts={};
+    for(const id of e.deck){
+     const key=e.boss?id:cards.pilots.find(p=>p.id===id).name;
+     counts[key]=(counts[key]??0)+1;
+    }
+    const phase=cpuStageInfo(stage).phase;
+    if(e.boss)assert.deepEqual(counts,expected[phase-7]);
+    else assert.ok(Object.values(counts).every(n=>n<=2));
+   }
+  }
  }
 });

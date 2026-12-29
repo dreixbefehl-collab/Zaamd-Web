@@ -9,8 +9,11 @@ function checks(a,c,ok){
  tap('pool','gil');ok(s.ids.length===0&&s.selected.id==='gil','first tap details');
  tap('pool','gil');ok(s.ids.length===1&&s.selected.token==='pool:gil','second adds and retains selection');
  tap('pool','gil');ok(s.ids.length===2&&s.selected.token==='pool:gil','third adds second copy immediately');
- tap('pool','gil');ok(s.ids.length===2&&s.error&&s.selected.token==='pool:gil','fourth denied but selection retained');
- tap('deck',0);ok(s.ids.length===2&&s.selected.token==='deck:0','switch pane first tap details');
+ for(let i=3;i<=12;i++){tap('pool','gil');ok(s.ids.length===i&&!s.error,'each repeat tap adds one Gil');}
+ tap('pool','gil');ok(s.ids.length===12&&s.error&&s.selected.token==='pool:gil','13th denied but selection retained');
+ for(let i=0;i<11;i++)tap('deck',0);
+ ok(s.ids.length===2,'ten copies removed');
+ ok(s.selected.token==='deck:0','repeat removal keeps selection');
  tap('deck',0);ok(s.ids.length===1&&s.selected.token==='deck:0','second removes one and selects surviving duplicate');
  tap('deck',0);ok(s.ids.length===0&&s.selected.id==='gil'&&s.selected.token===null,'third removes last duplicate');
  tap('pool','bull-master');tap('pool','bull-master');ok(s.ids.length===0&&s.error,'locked no purchase');
