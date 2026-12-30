@@ -80,6 +80,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
   request('lesson-step',{id:save.id,index:selected,answer},r=>r.phase==='reward'?reward():showSelection(selected,r.cursor,pickedKeys));
  }
  function talk(speaker,text,fn){
+  game.dataset.noticeFocus='dialogue';
   const box=node('div','lesson-talk'),content=node('div','lesson-copy');
   const p=portraits[speaker];
   if(p){const img=artNode({pilot:p},'pilot');img.className='lesson-portrait';box.append(img);}
@@ -200,7 +201,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
    if(!fx&&s.kind!=='subs')$('clock').textContent='';
    if(!fx&&!s.kind&&!hit&&!outcome){
     $('status').textContent='';
-    game.querySelector('.br-choice-prompt strong').textContent=(last==='miss'?playerName+' ファンブル！':labels[last])??'';
+    // Dialogue owns the text region.
    }
   }
   paint();

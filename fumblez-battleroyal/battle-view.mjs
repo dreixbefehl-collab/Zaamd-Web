@@ -165,6 +165,7 @@ function showScoreTransfer(p,w){
  }
 }
 function render(p,run){
+ delete $('game').dataset.noticeFocus;
  if(!p)return;const w=p.window;if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll;
  const stage=result?resultStage(p.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null,visual=result?attackVisual(p.events,w.before??p):null;
  const koIds=result?knockedOutIds(p.events):[],respawnIds=koIds.filter(id=>p.players[id]?.hp>0);

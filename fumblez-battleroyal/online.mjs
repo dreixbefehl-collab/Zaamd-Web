@@ -200,7 +200,7 @@ function render(){
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
  if(key!==viewKey){view?.reset();viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=(s.match.rulesVersion===2?createDeckBattleView:createBattleView)({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,...((beginner||released)&&activeMode==='cpu'?{cpuPilotCards:cards.pilots}:{}),clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??((beginner||released)&&activeMode==='cpu'&&id===current()?.self?'名無しの騎士':'CPU'),playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins,threePlayerOnly:ownerPreview||s.match.fastRules===true,...(s.challenge?{challenge:s.challenge,label:s.stage+'面 / 3人戦'}:{})}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
- if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won&&s.last.id===s.matchId?(ownerPreview?s.last.previewChips:s.last.chips):activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(!guestMode&&Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
+ if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won&&s.last.id===s.matchId?(ownerPreview?s.last.previewChips:s.last.chips):activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if((s.match.rulesVersion===2||!guestMode)&&Number.isSafeInteger(chips)&&chips>0){r.rewardChips=chips;if(guestMode)r.rewardGuest=true;}}
  const phase=activeMode==='cpu'&&Number.isSafeInteger(s.stage)?(s.stage-1)%20+1:s.match.inmaId?7:0;
  const silent=(!!(s.match.inmaId||s.match.challengeStage)&&['opening','inma-dialogue','inma-warp','inma-vanish'].includes(s.match.window?.kind))|| (!!s.match.inmaId&&!s.match.window&&[s.self,s.match.inmaId].includes(s.match.winner))||!!s.challenge?.finished;
  const special=s.match.challengeStage?challengeOpeningTracks(s.match.challengeStage):phase>=7&&phase<=11?[SPECIAL_TRACKS[0]]:[];
@@ -223,7 +223,7 @@ function render(){
   if(s.cooldownMs>0&&!s.match.window)nice.disabled=true;
  }
  if(activeMode==='cpu')showCardUnlock(s);
- if(retryAt>clock())$('clock').textContent='通信確認';
+ $('game').dataset.noticeNetwork=String(retryAt>clock());if(retryAt>clock())$('clock').textContent='通信確認';
 
  if(Number.isSafeInteger(s.stage))$('run').textContent=inmaActive?'INMA戦 ｜ 試遊':s.challenge?s.stage+'面 / 3人戦':s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';
  if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
@@ -237,6 +237,9 @@ function render(){
  }else{$('challengeEnd')?.remove();}
  if(inmaActive&&!s.match.window&&s.match.winner){const next=$('choices').querySelector('button');if(next)next.textContent='メニューへ戻る';}
  if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP'+(guestMode?'（登録後に受取）':''):'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
+ if(s.match.rulesVersion===2&&activeMode==='cpu'&&s.challenge&&(s.challenge.finished||s.challenge.awaitingContinue||lossMenu)){
+  const banner=$('ring').querySelector('.br-victory-banner');if(banner){let detail=banner.querySelector('.br-final-detail');if(!detail){detail=node('small',undefined,'br-final-detail');banner.append(detail);}detail.textContent=(s.challenge.finished?'全11面クリア ／ ':'')+'敗北回数 '+(s.challenge.continues+(s.challenge.awaitingContinue?1:0))+'回';}else if(!s.match.window)$('game').dataset.noticeFocus='status';
+ }
 }
 function survivalDefeated(s=current()){return !!(s?.match?.survivalRules&&s.match.eliminated?.includes(s.self)&&(s.match.window?.kind!=='result'||s.match.window.before?.eliminated?.includes(s.self)));}
 function cpuDefeated(){if(inmaActive)return false;const m=cpuState?.match;return activeMode==='cpu'&&(survivalDefeated(cpuState)||!!m?.winner&&!m.window&&m.winner!==cpuState.self);}
