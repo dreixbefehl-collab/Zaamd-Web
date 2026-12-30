@@ -131,3 +131,6 @@ CI52721136593全対象4job成功、main2b59af54からahead1 behind0、承認範�
 
 ### 23:34 到達位置表示改善
 本人「そのきさいじゃどこまで進んだのかわからんな」。全125場面を導入1〜9、初戦10〜30、反撃31〜63、ブル戦64〜105、戦闘後106〜125に分け最終到達区間を集計、場面番号/全場面数と割合を表示。折りたたみで具体的セリフ・演出・選択、途中終了位置を表示、完了は別行。割合は時間・完了率ではない。新候補 003d9d8d8b7c90f0912e9e625342df0f635ab318、CI [{"id":52771331696,"status":"in_progress"}]。最新候補のみ検査後反映、プロローグ本体は無変更、一般公開前。
+
+### プロローグ詳細計測 main反映
+候補003d9d8d CI52771331696全4対象job成功、voluntary-home対象外。main 68c813caからahead3 behind0、承認5ファイルのみ、expected_sha付き非force反映成功。正式配信run [{"id":52771955652,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":52771955723,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52771331696,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。正式Worker deploy/account-smoke・Pages全成功後のみ一般公開完了。現時点一般公開前。
