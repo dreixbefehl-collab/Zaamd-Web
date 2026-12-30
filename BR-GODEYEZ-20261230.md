@@ -76,3 +76,6 @@ TOPページのFumblezタップで初回はメニューや「つづきからは�
 
 ## GodEyez説明追加 main反映
 CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke、Pages52695941850 deploy成功確認。説明候補1c1716ae37022e08077bd84dcf591a68963534ec CI52696286370 stages/public-worker/isolated-worker全成功、voluntary-home対象外。base193fd756785e5b7e384a92860cf6b774e6d94c0eからahead1 behind0、承認2ファイルのみ。expected_sha付き非force main反映成功。正式配信run [{"id":52696823373,"name":"Deploy FRIEND Worker","status":"queued"},{"id":52696823312,"name":"Deploy website","status":"queued"},{"id":52696286370,"name":"Original BattleRoyal isolated candidate","status":"completed"}]。正式Worker deploy/account-smoke・Pages成功確認待ち、全修正の限定公開前。一般公開未承認、本人実機確認未実施。
+
+## 全修正Zar1限定公開完了
+対象main 1c1716ae37022e08077bd84dcf591a68963534ec。正式Worker52696823373 deploy/account-smoke、Pages52696823312 deploy全成功確認。CPU名・色・名無しの騎士とGodEyez説明追加のZar1限定公開完了。本人実機未確認。一般公開未承認。既存プロローグの台詞・演出・戦闘ルールは今回変更なし。次は本人試遊確認後、承認済み一般公開導線（プロローグ初回即開始・終了スキップ・再プレイ・旧ガイド廃止）を別途実装・検査。
