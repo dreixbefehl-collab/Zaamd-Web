@@ -110,3 +110,6 @@ CI52710097742 stages・isolated-worker・public-worker・released-prologue全成
 
 ## RULE修正とCPU勝利報酬変更 承認済み
 茜が95→58 CHIP案を明示承認。CPU1〜6面各3、7〜8面各5、9〜11面各10、合計58。対人戦20、交換50、イベント報酬、既受領残高・既存決済済receipt変更なし。ボス撃破による色付きカード解放なし（所持のみ）も再検査追加。RULEに報酬、ボス非解放を記載、前候補720e2655のRULE修正込み。最新候補2b59af54bf6eed439932aaefd712dad93f25e2b4、branch feat/br-prologue-public-release、main起点1913632d2eb06fd3783e3d283a8ee8dfd904569d。CI [{"id":52715937486,"name":"Original BattleRoyal isolated candidate","status":"queued","conclusion":null}]。全4対象job成功後に最新main比較・非force expected_sha付き反映、正式Worker deploy/account-smoke・Pages成功後にRULE/報酬修正一般公開完了。以前のゲーム一般公開は完了済み。現時点修正一般公開前。
+
+## RULE・報酬修正 main反映 2b59af54
+CI52715937486 stages/isolated-worker/public-worker/released-prologue全成功、voluntary-home対象外。main1913632d起点ahead2 behind0、承認範囲9ファイルのみ、expected_sha付き非force main更新成功。対象2b59af54bf6eed439932aaefd712dad93f25e2b4。正式配信run [{"id":52716514006,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52716513973,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":52715937486,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。正式Worker deploy/account-smoke・Pages対象SHA成功後のみRULE・報酬修正一般公開完了。現時点一般公開前。
