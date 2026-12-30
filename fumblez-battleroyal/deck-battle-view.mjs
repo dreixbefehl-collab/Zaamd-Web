@@ -285,7 +285,7 @@ function render(p,run){
    scene.append(artNode({pilot:'inma'},'pilot'));
    const words=node('div',undefined,'br-god-eyes-line');
    words.append(node('small','INMA'),node('strong','運命を変えろ！'));
-   scene.append(words,diceBox('',effect.original,effect.reason==='dice-count'?'neutral':'red'));
+   scene.append(words,diceBox('',effect.original,effect.reason==='dice-count'||effect.reason==='dice-value'?'neutral':'red'));
   }else{
    const title=node('strong',undefined,'br-god-eyes-title');
    title.append(node('span','GodEyez'),node('span','発動！'));
@@ -295,7 +295,7 @@ function render(p,run){
    if(godEyes==='rolling'||godEyes==='result')scene.append(diceBox('',effect.faces,'green',godEyes==='rolling'));
   }
   $('ring').append(scene);
-  $('status').textContent=godEyes==='line'?(effect.reason==='dice-count'?'ダイス個数で不利':'ファンブル！'):'';
+  $('status').textContent=godEyes==='line'?(effect.reason==='dice-count'?'ダイス個数で不利':effect.reason==='dice-value'?'出目で不利':'ファンブル！'):'';
  }
  else if(w?.kind==='inma-dialogue'){
   $('status').textContent='';$('result').textContent='';showInmaDialogue({ring:$('ring'),showcase:w.showcase,deadline:w.deadline,selectAt:w.selectAt,clock,artNode,playTap:()=>battleSe.play('inma-tap'),onAdvance:w.options?.dialogue&&!w.submitted?.dialogue?()=>onChoose(w.id,'dialogue','next'):null});

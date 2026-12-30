@@ -13,6 +13,8 @@ const ownerPreview=beginner||location.pathname.startsWith('/battleroyal-original
 const endpoint=ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
 let godEyesEnabled=false;
 const godEyesToggle=$('godEyesToggle');
+const godEyesExplanation=$('godEyesExplanation');
+$('godEyesHelp')?.addEventListener('click',()=>{if(godEyesExplanation&&!godEyesExplanation.open)godEyesExplanation.showModal();});
 const godEyesPreference='zaamd.br.god-eyes.v1'+(beginner?'.trial':'');
 let preferGodEyes=beginner;
 try{const saved=localStorage.getItem(godEyesPreference);if(saved!==null)preferGodEyes=saved==='on';}catch{}

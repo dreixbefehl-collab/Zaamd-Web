@@ -27,7 +27,7 @@ const intervention=b=>b.events.find(e=>e.kind==='god-eyes');
 
 test('GodEyez replaces the same number of dice and protects all ones from Fan',()=>{
  for(const faces of [[6],[1,6],[6,4,6],[1,1,4]]){
-  const b=beginStanceDuel(ready(),'fan',faces,[4,5],cards);
+  const b=beginStanceDuel(ready(),'fan',faces,faces.length===1?[4]:[4,5],cards);
   assert.deepEqual(intervention(b)?.faces,faces.map(()=>1));
   const at=b.events.indexOf(intervention(b));
   assert.deepEqual(b.events[at+1].turnFaces,faces.map(()=>1));
@@ -35,7 +35,7 @@ test('GodEyez replaces the same number of dice and protects all ones from Fan',(
   if(faces.length===3)assert(b.events.slice(0,at).some(e=>e.kind==='damage'&&e.id==='you'&&e.reason==='normal-self'));
  }
  for(const config of [{lowest:false},{enabled:false},{knockedOut:true}]){
-  assert(!intervention(beginStanceDuel(ready(config),'fan',[6],[4,5],cards)));
+  assert(!intervention(beginStanceDuel(ready(config),'fan',[6],[4],cards)));
  }
 });
 
@@ -44,21 +44,34 @@ test('a shared lowest HP qualifies for GodEyez, including a three-way tie',()=>{
   const battle=ready();
   battle.players.fan.hp=100;
   battle.players.other.hp=thirdHP;
-  const result=beginStanceDuel(battle,'fan',[6],[4,5],cards);
+  const result=beginStanceDuel(battle,'fan',[6],[4],cards);
   assert.deepEqual(intervention(result)?.faces,[1]);
  }
 });
-test('GodEyez uses the normal dice-count matchup even without a six',()=>{
+test('GodEyez rescues only actual losses that all ones turn into wins or ties',()=>{
+ const duel=(mine,theirs)=>{
+  const b=ready();
+  b.players.you.hp=200;
+  b.players.fan.deck.main.pilot='arts';
+  return intervention(beginStanceDuel(b,'fan',mine,theirs,cards));
+ };
  for(const [mine,theirs] of [[1,2],[2,3],[3,1]]){
-  const battle=ready();
-  battle.players.fan.deck.main.pilot='arts';
   const roll=count=>[2,3,4].slice(0,count);
-  const loses=beginStanceDuel(battle,'fan',roll(mine),roll(theirs),cards);
-  assert.deepEqual(intervention(loses)?.faces,Array(mine).fill(1));
-  assert.equal(intervention(loses)?.reason,'dice-count');
-  assert(!intervention(beginStanceDuel(battle,'fan',roll(theirs),roll(mine),cards)));
-  assert(!intervention(beginStanceDuel(battle,'fan',roll(mine),roll(mine),cards)));
+  const six=count=>[6,...[2,3].slice(0,count-1)];
+  assert(!duel(roll(mine),roll(theirs)));
+  assert(!duel(six(mine),roll(theirs)));
+  assert(!duel(roll(mine),six(theirs)));
+  assert.deepEqual(duel(six(mine),six(theirs))?.faces,Array(mine).fill(1));
+  assert(!duel(roll(theirs),roll(mine)));
  }
+ assert.deepEqual(duel([5],[2])?.faces,[1]);
+ assert.equal(duel([5],[2])?.reason,'dice-value');
+ assert.deepEqual(duel([4,5],[1,1])?.faces,[1,1]);
+ assert.deepEqual(duel([6],[1])?.faces,[1]);
+ assert(!duel([2],[5]));
+ assert(!duel([2],[2]));
+ assert(!duel([6],[6]));
+ assert(!duel([1,6],[2,6])); // Both fumble, but our sum already wins.
 });
 
 test('initial pilot and self effects happen first, then Jake and Sword activate on the reroll',()=>{
@@ -116,7 +129,8 @@ test('GodEyez displays the original result first and the protected reroll second
  const battle=ready(), match={
   battle,cards,sequence:1,target:'fan',window:{id:1,kind:'duel',deadline:1000,options:{},fixed:{},updates:{},inputs:{you:{dice:2},fan:{dice:2}}},
  };
- tickMatch(match,1000,()=>0.99);
+ let draw=0;
+ tickMatch(match,1000,()=>draw++<2?0.99:0.5);
  assert.equal(match.window.kind,'result');
  const early=publicMatch(match,'you');
  assert(early.window.godEyezPrelude);

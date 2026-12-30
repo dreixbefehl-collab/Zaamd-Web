@@ -166,14 +166,15 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  const opponent=id===a?b:a;
  const fumble=faces[id].includes(6);
  const countLoss=diceCountWinner(faces[id].length,faces[opponent].length)==='b';
- if(!fumble&&!countLoss)return faces;
+ if(normalWinner(faces[id],faces[opponent])!=='b')return faces;
 
- // GodEyez runs after the first roll has fully resolved. Only the protected
- // player's dice are rerolled, so opponent-triggered cards can react again.
+ // Rescue only an actual loss that all ones can turn into a win or tie.
+ // Keep the original count and the opponent's resolved faces unchanged.
  const rerolled={...faces,[id]:faces[id].map(()=>1)};
+ if(normalWinner(rerolled[id],faces[opponent])==='b')return faces;
  first.winner=null;
  battle.events.push(
-  {kind:'god-eyes',id,reason:fumble?'fumble':'dice-count',original:[...faces[id]],faces:rerolled[id]},
+  {kind:'god-eyes',id,reason:fumble?'fumble':countLoss?'dice-count':'dice-value',original:[...faces[id]],faces:rerolled[id]},
   {kind:'normal-roll',turn:a,target:b,rawTurn:rerolled[a],rawTarget:rerolled[b],turnFaces:rerolled[a],targetFaces:rerolled[b],winner:null},
  );
  applyNormalEffects(battle,a,b,rerolled,order,[id]);
