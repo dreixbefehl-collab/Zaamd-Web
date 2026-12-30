@@ -85,3 +85,6 @@ CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke
 
 ## 16:34 プロローグ修正：正式main反映
 候補12676d412845949d3a28d81b2408174f95d7189b、CI52704469634 stages・isolated-worker・public-worker全成功（voluntary-home対象外）。base1c1716ae37022e08077bd84dcf591a68963534ecからahead1 behind0、承認5ファイルのみ、owner認証維持・一般GodEyezフラグOFF確認。expected_sha付き非force main更新成功。正式Worker 52705088318、Pages 52705088327 開始（queued）。正式Worker deploy/account-smoke・Pages成功確認まで限定公開前。本人実機確認未実施。一般公開は未承認。
+
+## プロローグ画像先読み・戦闘名：Zar1限定公開完了
+対象12676d412845949d3a28d81b2408174f95d7189b。正式Worker52705088318 deploy/account-smoke、Pages52705088327 deploy全成功確認。Zar1限定公開完了。本人実機での画像読み込み・名前色確認は未実施。一般公開未承認。既存プロローグの台詞・戦闘ルール維持。限定公開確認タスク停止対象。
