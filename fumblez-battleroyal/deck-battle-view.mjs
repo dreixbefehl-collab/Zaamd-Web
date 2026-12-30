@@ -186,7 +186,7 @@ function render(p,run){
  const impactWindow=result?{...w,deadline:w.deadline-(w.koMs??0)-(w.respawnMs??0)-(w.postMs??0)}:null;
  const removeMs=w?.pilotRemoveMs??PILOT_REMOVE_MS;
  const pilotStage=stage==='impact'?pilotImpactStage(p.events,impactWindow.deadline-clock(),removeMs):null;
- const ordered=w?.effectSequence===2, presentation=stage==='normal'||ordered&&['impact','post'].includes(stage)?dicePresentation(p.events,w,clock(),stage):null, shownRoll=presentation?.roll??resultRoll, verdict=presentation?.key==='verdict', calls=presentation?.calls??[],changes=presentation?.changes??[],selfNotices=presentation?.selfNotices??[];
+ const ordered=w?.effectSequence===2, presentation=stage==='normal'||ordered&&['impact','post'].includes(stage)?dicePresentation(p.events,w,clock(),stage):null, shownRoll=presentation?.roll??resultRoll, verdict=presentation?.key==='verdict'&&!w.godEyezPrelude, calls=presentation?.calls??[],changes=presentation?.changes??[],selfNotices=presentation?.selfNotices??[];
  if(ordered&&presentation&&w.before)board=applyPresentationBoard(w.before,presentation.frames);
  if(pilotStage==='remove')board=p;
   // At KO, show the recovery stage before the actual respawn; advance it on the respawn frame.
@@ -288,7 +288,7 @@ function render(p,run){
    scene.append(words,diceBox('',effect.original,'red'));
   }else{
    const title=node('strong',undefined,'br-god-eyes-title');
-   title.append(node('span','GodEyes'),node('span','発動！'));
+   title.append(node('span','GodEyez'),node('span','発動！'));
    scene.append(title);
    if(godEyes==='reveal')battleSe.play('critical');
    if(godEyes==='rolling')battleSe.play('roll');

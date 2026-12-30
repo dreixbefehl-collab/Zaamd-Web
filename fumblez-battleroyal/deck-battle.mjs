@@ -150,39 +150,42 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }
-function godEyesRoll(battle,id,raw){
- if(id!==battle.godEyesPlayer||battle.ring.length!==3||!raw.includes(6))return null;
+function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[]){
+ const {faces,changes}=resolveFaces(raw[a],raw[b],conversionOrder,a,b);
+ const winner=normalWinner(faces[a],faces[b]);
+ const first={kind:'normal-roll',turn:a,target:b,rawTurn:[...raw[a]],rawTarget:[...raw[b]],turnFaces:faces[a],targetFaces:faces[b],winner:winner==='a'?a:winner==='b'?b:null};
+ battle.events.push(first,...rollEvents);
+ for(const change of changes)battle.events.push({kind:'pilot-conversion',...change});
+ applyNormalEffects(battle,a,b,faces,order,rolled);
+
+ const id=battle.godEyesPlayer;
+ if(!rolled.includes(id)||battle.ring.length!==3||!faces[id].includes(6))return faces;
+ if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
  const hp=battle.players[id].hp;
- if(hp<=0||battle.ring.some(other=>other!==id&&battle.players[other].hp<=hp))return null;
- return {kind:'god-eyes',id,original:[...raw],faces:raw.map(()=>1)};
-}
-function rollWithGodEyes(battle,a,b,raw,order,rolled=[a,b]){
- const assistedId=battle.godEyesPlayer;
- const eligible=rolled.includes(assistedId);
- let effect=eligible?godEyesRoll(battle,assistedId,raw[assistedId]):null;
- if(!effect&&eligible){
-  const first=resolveFaces(raw[a],raw[b],order,a,b);
-  effect=godEyesRoll(battle,assistedId,first.faces[assistedId]);
-  if(!effect)return {...first,raw,effect:null};
- }
- const shown=effect?{...raw,[assistedId]:effect.faces}:raw;
- const validOrder=effect?order.filter(slot=>slot.pilot!=='fan'||slot.other!==assistedId):order;
- return {...resolveFaces(shown[a],shown[b],validOrder,a,b),raw:shown,effect};
+ if(battle.ring.some(other=>other!==id&&battle.players[other].hp<=hp))return faces;
+
+ // GodEyez runs after the first roll has fully resolved. Only the protected
+ // player's dice are rerolled, so opponent-triggered cards can react again.
+ const rerolled={...faces,[id]:faces[id].map(()=>1)};
+ first.winner=null;
+ battle.events.push(
+  {kind:'god-eyes',id,original:[...faces[id]],faces:rerolled[id]},
+  {kind:'normal-roll',turn:a,target:b,rawTurn:rerolled[a],rawTarget:rerolled[b],turnFaces:rerolled[a],targetFaces:rerolled[b],winner:null},
+ );
+ applyNormalEffects(battle,a,b,rerolled,order,[id]);
+ return rerolled;
 }
 export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false}={}){
  if(state.phase!=='ready'||target===state.turn||!activeRing(state).includes(target))throw Error('wrong_phase');
- const s=battleClone(state),a=s.turn,b=target;normalizeInma(s,a);normalizeInma(s,b);const ai=pilotIds(s,a),bi=pilotIds(s,b),order=groupedOrder(pilotOrder(s,a,b));
- const converted=rollWithGodEyes(s,a,b,{[a]:rawTurn,[b]:rawTarget},order);
- const rescue=converted.effect,af=converted.faces[a],bf=converted.faces[b];
- const win=normalWinner(af,bf),ids=[a,b];
- s.events=[{kind:'normal-roll',turn:a,target:b,rawTurn:[...converted.raw[a]],rawTarget:[...converted.raw[b]],turnFaces:af,targetFaces:bf,winner:win==='a'?a:win==='b'?b:null}];
- if(rescue)s.events.push(rescue);
- for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
- 
- applyNormalEffects(s,a,b,converted.faces,order,ids);
+ const s=battleClone(state),a=s.turn,b=target,ids=[a,b];
+ normalizeInma(s,a);normalizeInma(s,b);
+ const order=groupedOrder(pilotOrder(s,a,b));
+ s.events=[];
+ const faces=resolveNormalRoll(s,a,b,{[a]:rawTurn,[b]:rawTarget},order,ids);
+ const af=faces[a],bf=faces[b];
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  const faster=stats(s,a).sp>stats(s,b).sp?a:stats(s,b).sp>stats(s,a).sp?b:null;
- if(stanceRules&&speedReroll&&faster&&!s.speedRerollUsed&&(!s.spTurnRules||s.players[faster].stance==='sp'&&(!s.spRerollRules||(s.players[faster].spTurns??0)<3))){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:faster,faces:{[a]:af,[b]:bf}};s.events[0].winner=null;return s;}
+ if(stanceRules&&speedReroll&&faster&&!s.speedRerollUsed&&(!s.spTurnRules||s.players[faster].stance==='sp'&&(!s.spRerollRules||(s.players[faster].spTurns??0)<3))){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:faster,faces:{[a]:af,[b]:bf}};s.events.findLast(e=>e.kind==='normal-roll').winner=null;return s;}
  return resolveNormalAttack(s,a,b,af,bf,stanceRules,cards);
 }
 // Only newly rolled dice trigger their roll-dependent effects. Both pilots may
@@ -228,21 +231,22 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
   const other=selection===a?b:a;
   const raw={...faces,[selection]:[...newFaces]};
   const eligibleOrder=order.filter(slot=>((['arkin','arkin-master'].includes(slot.pilot)&&slot.user===selection)||(slot.pilot==='fan'&&slot.other===selection)));
-  const converted=rollWithGodEyes(s,a,b,raw,eligibleOrder,[selection]);
-  const rescue=converted.effect;
-  faces[selection]=converted.faces[selection];
-  s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:converted.raw[a],rawTarget:converted.raw[b],turnFaces:faces[a],targetFaces:faces[b],winner:null},{kind:'speed-reroll',actor,selection});
-  if(rescue)s.events.push(rescue);
-  if(s.spRerollRules){const p=s.players[actor];if((p.spTurns??0)>=3)throw Error('sp_rerolls_exhausted');p.spTurns=(p.spTurns??0)+1;s.events.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});}
-  for(const change of converted.changes)s.events.push({kind:'pilot-conversion',...change});
-  applyNormalEffects(s,a,b,faces,order,[selection]);
+  const rollEvents=[{kind:'speed-reroll',actor,selection}];
+  if(s.spRerollRules){
+   const p=s.players[actor];
+   if((p.spTurns??0)>=3)throw Error('sp_rerolls_exhausted');
+   p.spTurns=(p.spTurns??0)+1;
+   rollEvents.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});
+  }
+  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents);
+  faces[selection]=result[selection];
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
  return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards,carriedCritical);
 }
 function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards,carriedCritical={}){
  const win=normalWinner(af,bf),ids=[a,b],faces=[af,bf],pilots=[pilotIds(s,a),pilotIds(s,b)],order=groupedOrder(pilotOrder(s,a,b));
- const event=s.events.find(e=>e.kind==='normal-roll');if(event)event.winner=win==='a'?a:win==='b'?b:null;
+ const event=s.events.findLast(e=>e.kind==='normal-roll');if(event)event.winner=win==='a'?a:win==='b'?b:null;
  // Equal dice counts and sums are a tie followed by a reroll.
  // Resolve normal pilot/self effects first; a KO ends the duel as usual.
  if(stanceRules&&win===null&&af.length===bf.length){delete s.speedRerollUsed;s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}

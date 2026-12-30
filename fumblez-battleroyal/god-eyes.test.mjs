@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {cards} from './cards-data.mjs';
 import {beginStanceDuel, chooseAttackTarget, chooseOpponent, declareStance, drawTurn, newBattle, resolveSpeedReroll} from './deck-battle.mjs';
-import {createMatch, godEyesFrame, publicMatch, tickMatch} from './deck-play.mjs';
+import {advanceMatch, createMatch, godEyesFrame, publicMatch, tickMatch} from './deck-play.mjs';
 import {challengeCpuEntries} from './three-player-stages.mjs';
 import {cpuRequest, cpuRunKey} from './cpu-service.mjs';
 import {CHALLENGE_RANK_KEY} from './ranking.mjs';
@@ -25,20 +25,57 @@ function ready({lowest=true, fanStance='attack', enabled=true, knockedOut=false}
 }
 const intervention=b=>b.events.find(e=>e.kind==='god-eyes');
 
-test('GodEyes replaces the same number of dice and protects all ones from Fan',()=>{
+test('GodEyez replaces the same number of dice and protects all ones from Fan',()=>{
  for(const faces of [[6],[1,6],[6,4,6],[1,1,4]]){
   const b=beginStanceDuel(ready(),'fan',faces,[4,5],cards);
   assert.deepEqual(intervention(b)?.faces,faces.map(()=>1));
-  assert.deepEqual(b.events[0].turnFaces,faces.map(()=>1));
-  assert(!b.events.some(e=>e.kind==='pilot-conversion'&&e.id==='you'));
-  assert(!b.events.some(e=>e.kind==='damage'&&e.id==='you'&&e.reason==='normal-self'));
+  const at=b.events.indexOf(intervention(b));
+  assert.deepEqual(b.events[at+1].turnFaces,faces.map(()=>1));
+  assert(!b.events.slice(at+1).some(e=>e.kind==='pilot-conversion'&&e.id==='you'));
+  if(faces.length===3)assert(b.events.slice(0,at).some(e=>e.kind==='damage'&&e.id==='you'&&e.reason==='normal-self'));
  }
  for(const config of [{lowest:false},{enabled:false},{knockedOut:true}]){
   assert(!intervention(beginStanceDuel(ready(config),'fan',[6],[4,5],cards)));
  }
 });
 
-test('eligible SP rerolls trigger GodEyes again and CPU dice never receive it',()=>{
+test('initial pilot and self effects happen first, then Jake and Sword activate on the reroll',()=>{
+ const battle=ready();
+ battle.players.you.hp=240;
+ battle.players.you.deck.main.pilot='jake';
+ battle.players.fan.deck.subs[0].pilot='sword';
+ const result=beginStanceDuel(battle,'fan',[1,1,4],[2,4,5],cards);
+ const at=result.events.indexOf(intervention(result));
+ assert(at>0);
+ const before=result.events.slice(0,at),after=result.events.slice(at+1);
+ assert(before.some(e=>e.kind==='pilot-conversion'&&e.pilot==='fan'));
+ assert(before.some(e=>e.kind==='damage'&&e.reason==='normal-self'&&e.amount===50));
+ assert.equal(before.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
+ assert.equal(after.filter(e=>e.kind==='pilot-activation'&&e.pilot==='sword').length,1);
+ assert(after.some(e=>e.kind==='heal'&&e.reason==='normal-pilot'&&e.amount===150));
+ const dead=ready();
+ assert(!intervention(beginStanceDuel(dead,'fan',[6,6,6],[3],cards)));
+ const arkin=ready();
+ arkin.players.you.deck.main.pilot='arkin';
+ assert(!intervention(beginStanceDuel(arkin,'fan',[6,6],[4,5],cards)));
+});
+
+test('GodEyez checks HP after the initial pilot and self damage effects',()=>{
+ const battle=ready();
+ battle.players.you.hp=370;
+ const result=beginStanceDuel(battle,'fan',[6,6],[2,3],cards);
+ assert.deepEqual(intervention(result)?.faces,[1,1]);
+ const healed=ready();
+ healed.players.you.deck.main.pilot='jake';
+ healed.players.fan.deck.main.pilot='arts';
+ healed.players.fan.hp=140;
+ const recovery=beginStanceDuel(healed,'fan',[1,2,6],[2,3],cards);
+ assert(recovery.events.some(e=>e.kind==='heal'&&e.id==='you'&&e.amount===50));
+ assert(!intervention(recovery));
+
+});
+
+test('eligible SP rerolls trigger GodEyez again and CPU dice never receive it',()=>{
  const opening=beginStanceDuel(ready({fanStance:'sp'}),'fan',[2,3],[2],cards,{speedReroll:true});
  assert.equal(opening.pending.eligible,'fan');
  const rescue=resolveSpeedReroll(opening,'fan','you',[6,2],cards);
@@ -46,7 +83,7 @@ test('eligible SP rerolls trigger GodEyes again and CPU dice never receive it',(
  assert(!intervention(resolveSpeedReroll(opening,'fan','fan',[6],cards)));
 });
 
-test('GodEyes presentation runs before damage resolution is revealed and stage seven removes it',()=>{
+test('GodEyez displays the original result first and the protected reroll second and stage seven removes it',()=>{
  for(const stage of [6,7]){
   const entries=challengeCpuEntries(setup[0],cards,stage,()=>0.9);
   const created=createMatch(entries,cards,1000,()=>0.9,{
@@ -58,20 +95,28 @@ test('GodEyes presentation runs before damage resolution is revealed and stage s
   battle,cards,sequence:1,target:'fan',window:{id:1,kind:'duel',deadline:1000,options:{},fixed:{},updates:{},inputs:{you:{dice:2},fan:{dice:2}}},
  };
  tickMatch(match,1000,()=>0.99);
+ assert.equal(match.window.kind,'result');
+ const early=publicMatch(match,'you');
+ assert(early.window.godEyezPrelude);
+ assert.deepEqual(early.events[0].turnFaces,[6,6]);
+ assert(early.events.some(e=>e.kind==='damage'&&e.id==='you'&&e.reason==='normal-self'));
+ const when=match.window.deadline;
+ advanceMatch(match,when);
  assert.equal(match.window.kind,'god-eyes');
  const scene=publicMatch(match,'you');
  assert.deepEqual(scene.window.showcase.faces,[1,1]);
- assert.equal(scene.players.you.hp,100);
+ assert.equal(scene.players.you.hp,50);
  assert.deepEqual(scene.events,[]);
- assert.equal(godEyesFrame(match.window,1000),'line');
- assert.equal(godEyesFrame(match.window,2250),'reveal');
- assert.equal(godEyesFrame(match.window,3500),'result');
+ assert.equal(godEyesFrame(match.window,when),'line');
+ assert.equal(godEyesFrame(match.window,when+1250),'reveal');
+ assert.equal(godEyesFrame(match.window,when+2500),'result');
  tickMatch(match,match.window.deadline,()=>0.99);
  assert.equal(match.window.kind,'result');
  assert(intervention(match.battle));
+ assert.deepEqual(publicMatch(match,'you').events[0].turnFaces,[1,1]);
 });
 
-test('a GodEyes challenge stays off the ranking at its final settlement',async()=>{
+test('a GodEyez challenge stays off the ranking at its final settlement',async()=>{
  for(const enabled of [true,false]){
   const id='you',player={id,name:'You',chips:0},playerKey='players-v2';
   const map=new Map([[playerKey,[player]]]);

@@ -590,7 +590,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
- if(kind==='god-eyes')return openRollResult(g,g.window.before,now,true,true);
+ if(kind==='god-eyes')return showRollResult(g,g.window.before,g.window.resultEvents??b.events,now,{skipRolling:true});
  if(kind==='opening'){if(g.challengeLines?.length){openInmaLine(g,challengeLine(g,0),now);}else if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
  if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;if(scene.scene==='final'){openShowcase(g,'inma-vanish',now,PILOT_REMOVE_MS,{id:scene.id,pilot:scene.pilot,duration:PILOT_REMOVE_MS});return true;}if(g.challengeLines?.length&&scene.scene==='intro'){const next=challengeLine(g,scene.page+1);if(next)openInmaLine(g,next,now);else if(g.challengeStage>=8)openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:scene.id,pilot:scene.pilot});else openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:scene.id});return true;}const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
  if(kind==='inma-vanish'){g.window=null;return true;}
@@ -635,24 +635,49 @@ export function godEyesFrame(window,now){
  const elapsed=GOD_EYES_MS-(window.deadline-now);
  return elapsed<1100?'line':elapsed<1850?'reveal':elapsed<2430?'rolling':'result';
 }
-function openRollResult(g,before,now,skipRolling=false,afterGodEyes=false){
- const rescue=g.battle.events.find(e=>e.kind==='god-eyes');
- if(rescue&&!afterGodEyes){
-  openShowcase(g,'god-eyes',now,GOD_EYES_MS,rescue);
-  g.window.before=before;
-  return true;
- }
- // Give confirmed rolls/damage a separate display interval before the next choice.
- const pilotHit=g.battle.events.find(e=>e.kind==='pilot-attack');const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
- const attackStyleNow=style??attackVisual(g.battle.events,before)?.style;
- const impactMs=g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||attackVisual(g.battle.events,before)?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
- const tail=resultTail(g.battle.events,g.battle.players),selfDamageSequence=g.battle.events.some(e=>e.kind==='damage'&&e.reason==='normal-self');
- g.window={id:++g.sequence,kind:'result',openedAt:now,deadline:now+resultDuration(g.battle.events,impactMs,{...tail,selfDamageSequence})-(skipRolling?RESULT_ROLL_MS:0),before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),normalMs:normalPresentationMs(g.battle.events,PILOT_EFFECT_MS,selfDamageSequence),postMs:postPresentationMs(g.battle.events,PILOT_EFFECT_MS,selfDamageSequence),...(selfDamageSequence?{selfDamageSequence:true}:{}),pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{}};
+function openGodEyez(g,before,scene,resultEvents,now){
+ openShowcase(g,'god-eyes',now,GOD_EYES_MS,scene);
+ g.window.before=before;
+ g.window.resultEvents=resultEvents;
+ return true;
+}
+function openRollResult(g,before,now,skipRolling=false){
+ const events=g.battle.events;
+ const index=events.findIndex(e=>e.kind==='god-eyes');
+ if(index<0)return showRollResult(g,before,events,now,{skipRolling});
+ const scene=events[index],resultEvents=events.slice(index+1);
+ // In-flight saves from the first GodEyez build have only one roll event.
+ if(!resultEvents.some(e=>e.kind==='normal-roll'))return openGodEyez(g,before,scene,events,now);
+ const initialEvents=events.slice(0,index);
+ const afterFirst=applyPresentationBoard(before,effectPlan(initialEvents).normal);
+ return showRollResult(g,before,initialEvents,now,{skipRolling,godEyezNext:{scene,resultEvents,afterFirst}});
+}
+function showRollResult(g,before,events,now,{skipRolling=false,godEyezNext=null}={}){
+ const pilotHit=events.find(e=>e.kind==='pilot-attack');
+ const style=pilotHit?attackStyle(before.players[pilotHit.id].machine,before.players[pilotHit.id].form,pilotHit.diceCount):null;
+ const visual=attackVisual(events,before);
+ const attackStyleNow=style??visual?.style;
+ const impactMs=godEyezNext||g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||visual?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
+ const tail=resultTail(events,g.battle.players);
+ const selfDamageSequence=events.some(e=>e.kind==='damage'&&e.reason==='normal-self');
+ g.window={
+  id:++g.sequence,kind:'result',openedAt:now,
+  deadline:now+resultDuration(events,impactMs,{...tail,selfDamageSequence})-(skipRolling?RESULT_ROLL_MS:0),
+  before,impactMs,...(pilotHit?{pilotRemoveMs:PILOT_REMOVE_MS}:{}),
+  normalMs:normalPresentationMs(events,PILOT_EFFECT_MS,selfDamageSequence),
+  postMs:postPresentationMs(events,PILOT_EFFECT_MS,selfDamageSequence),
+  ...(selfDamageSequence?{selfDamageSequence:true}:{}),
+  ...(events!==g.battle.events?{resultEvents:events}:{}),
+  ...(godEyezNext?{godEyezNext}:{}),
+  pilotEffectMs:PILOT_EFFECT_MS,pilotShowcase:true,effectSequence:2,...tail,options:{},fixed:{},updates:{},inputs:{},
+ };
  return true;
 }
 function advanceCore(g,now,rng){
  if(g.window?.kind==='result'){
   if(now<g.window.deadline)return false;
+  const next=g.window.godEyezNext;
+  if(next)return openGodEyez(g,next.afterFirst,next.scene,next.resultEvents,now);
   if(g.battle.phase==='speed-reroll'){openWindow(g,'speed-reroll',now,rng);return true;}
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
   if(reroll){g.target=reroll.target;openStandby(g,now,rng);return true;}
@@ -690,7 +715,7 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...(w?.kind==='god-eyes'?w.before:publicBoard(b)),...(g.inmaId?{inmaId:g.inmaId}:{}),...(g.challengeStage?{challengeStage:g.challengeStage}:{}),...(g.cpuDifficulty?{cpuDifficulty:g.cpuDifficulty}:{}),...(b.phase==='speed-reroll'?{speedReroll:{eligible:b.pending.eligible,faces:copyPlay(b.pending.faces)}}:{}),events:w?.kind==='god-eyes'?[]:copyPlay(b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.selfDamageSequence?{selfDamageSequence:true}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.pilotShowcase?{pilotShowcase:true}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ return {...(w?.kind==='god-eyes'?w.before:w?.godEyezNext?.afterFirst??publicBoard(b)),...(g.inmaId?{inmaId:g.inmaId}:{}),...(g.challengeStage?{challengeStage:g.challengeStage}:{}),...(g.cpuDifficulty?{cpuDifficulty:g.cpuDifficulty}:{}),...(b.phase==='speed-reroll'?{speedReroll:{eligible:b.pending.eligible,faces:copyPlay(b.pending.faces)}}:{}),events:w?.kind==='god-eyes'?[]:copyPlay(w?.resultEvents??b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),...(w.godEyezNext?{godEyezPrelude:true}:{}),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.selfDamageSequence?{selfDamageSequence:true}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.pilotShowcase?{pilotShowcase:true}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
