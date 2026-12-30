@@ -95,3 +95,6 @@ CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke
 
 ## 一般公開候補の検査更新
 2829b2afのCI52709777229はstages成功、released-prologueの実ブラウザでローカルプロキシのTOPリンクを相対URLに変換したため既存base hrefでGitHub Pagesの誤ったパスに遷移（実サービスの絶対URLは変更なし）。テスト用プロキシのみ絶対ローカルoriginに修正。最新候補1913632d2eb06fd3783e3d283a8ee8dfd904569d、CI52710097742、正式main起点12676d41。公開前。最新候補の全4job成功後にのみmain反映・正式配信確認。Fumblez一般公開確認タスクは一般公開承認内容へ更新済み。旧限定公開禁止の引き継ぎは今回の明示承認で解除。
+
+## 一般公開候補main反映 1913632d
+CI52710097742 stages・isolated-worker・public-worker・released-prologue全成功、voluntary-home対象外。最新main12676d41起点ahead5 behind0、承認13ファイルのみ、公開フラグ3種ON、expected_sha付き非force main更新成功。対象1913632d2eb06fd3783e3d283a8ee8dfd904569d。正式配信run [{"id":52710764365,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52710764411,"name":"Mission05 adaptive goal release gate","status":"queued","conclusion":null},{"id":52710764370,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":52710097742,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。正式Worker deploy/account-smoke・Pages対象SHA成功と公開URLの初回導線確認後のみ一般公開完了。現時点は一般公開前、本人実機未確認。
