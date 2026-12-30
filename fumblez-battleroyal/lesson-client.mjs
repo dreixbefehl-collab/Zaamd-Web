@@ -27,6 +27,16 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
  resume.id='practiceResume';intro.replaceChildren(start,resume,$('practiceError'),intro.querySelector('a'));
  start.disabled=false;start.textContent='最初から始める';
  let save,i=0,timer,tick,busy=false,version=0;
+ // Only the latest displayed scene is reported. Keep analytics out of the game request lock.
+ let reportTimer=null,reportIndex=-1,lastReport=-1,lastReportAt=0;
+ function flushScene(){
+  clearTimeout(reportTimer);reportTimer=null;
+  if(!released||!save?.id||reportIndex<=lastReport)return;
+  const index=reportIndex,id=save.id;lastReport=index;lastReportAt=Date.now();
+  try{fetch('/battleroyal-api',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'guide',input:{mode:'lesson-progress',id,index}})}).then(r=>{if(!r.ok&&lastReport===index)lastReport=index-1;}).catch(()=>{if(lastReport===index)lastReport=index-1;});}catch{}
+ }
+ function reportScene(index){if(!released)return;reportIndex=Math.max(reportIndex,index);if(reportIndex<=lastReport)return;if(!lastReportAt||Date.now()-lastReportAt>=15000){flushScene();return;}if(reportTimer===null)reportTimer=setTimeout(flushScene,15000-(Date.now()-lastReportAt));}
+ if(released){document.addEventListener('visibilitychange',()=>{if(document.hidden)flushScene();});window.addEventListener('pagehide',flushScene);}
  function stop(){clearTimeout(timer);clearInterval(tick);version++;}
  function after(ms,fn){const v=version;timer=setTimeout(()=>{if(v===version)fn();},ms);}
  async function request(mode,extra={},done){
@@ -62,7 +72,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
  }
  const begin=()=>request('lesson-start',{},()=>enter(0));
  start.onclick=begin;
- pause.onclick=()=>{if(busy)return;stop();if(released)request('lesson-skip',{id:save.id},home);else request('lesson-step',{id:save.id,index:i,pause:true},home);};
+ pause.onclick=()=>{if(busy)return;stop();if(released){clearTimeout(reportTimer);reportTimer=null;request('lesson-skip',{id:save.id,index:i},home);}else request('lesson-step',{id:save.id,index:i,pause:true},home);};
  function commit(answer,pickedKeys){
   if(busy)return;stop();
   const selected=i;
@@ -120,7 +130,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
 
  function render(cursor){
   stop();i=cursor;const s=steps[i],fx=s.fx;panel.replaceChildren();
-  game.dataset.step=i;game.querySelector('.battle-controls').inert=ring.inert=false;
+  game.dataset.step=i;reportScene(i);game.querySelector('.battle-controls').inert=ring.inert=false;
   view.reset();
   let key='opening',roll=null,last='';
   for(const prev of steps.slice(0,i+1)){

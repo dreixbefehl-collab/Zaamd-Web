@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {availableCards,newlyUnlockedCards} from './progress-cards.mjs';
 import {lessonRequest} from './lesson-service.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
+import {steps} from './inma-lesson.mjs';
+import {PROLOGUE_PROGRESS_KEY,analyticsPage} from '../rear-line-analytics.mjs';
 
 test('paid pilot ownership unlocks exactly its machine, even before first stage clear',()=>{
  for(const [pilot,machine] of [['emperor-master','帝'],['bull-master','騎'],['inma','騎'],['kul-master','騎'],['arkin-master','王']]){
@@ -33,4 +35,20 @@ test('boss stages never unlock colored pilots without ownership',()=>{
   assert.deepEqual(availableCards(stage,[],['官','軍']),normal);
   assert.deepEqual(newlyUnlockedCards(stage-1,stage,['官','軍']),{unlocked:[],unlockedMachines:[]});
  }
+});
+
+test('public prologue analytics records last exact scene, explicit skip and confirmed completion; owner excluded',async()=>{
+ const now=Date.parse('2026-12-30T23:30:00+09:00'),owner={id:'a'.repeat(32),name:'Zar1.'},guest={id:'b'.repeat(32),guest:true,name:'guest'},member={id:'c'.repeat(32),name:'member'};
+ const map=new Map([['players',[owner,member]],[GUEST_KEY,[guest]],['rear-line-preview-owner-v1',{id:owner.id}]]),tx={get:async k=>structuredClone(map.get(k)),put:async(k,v)=>map.set(k,structuredClone(v)),delete:async k=>map.delete(k)};
+ let n=0;const call=(actor,mode,extra={},released=true)=>lessonRequest(tx,'players',actor,{mode,...extra},now,()=>String(++n).padStart(32,'0'),{released});
+ const id=(await call(guest,'lesson-start')).body.id;assert.equal((await call(guest,'lesson-progress',{id,index:3})).status,200);await call(guest,'lesson-progress',{id,index:1});
+ const first=steps.findIndex(s=>s.kind);assert.equal((await call(guest,'lesson-progress',{id,index:first+1})).status,409);
+ let row=map.get(PROLOGUE_PROGRESS_KEY).days[0];assert.equal(row.guest.p3,1);assert.equal(row.guest.loading,0);assert.equal(row.events,2);
+ await call(guest,'lesson-skip',{id,index:4});row=map.get(PROLOGUE_PROGRESS_KEY).days[0];assert.equal(row.guest.p3,0);assert.equal(row.guest.s4,1);
+ assert.equal((await call(guest,'lesson-progress',{id,index:5})).status,409);
+ const m=(await call(member,'lesson-start')).body.id;for(let i=0;i<steps.length;i++)if(steps[i].kind||i===steps.length-1)assert.equal((await call(member,'lesson-step',{id:m,index:i,answer:steps[i].answer??'next'})).status,200);
+ row=map.get(PROLOGUE_PROGRESS_KEY).days[0];assert.equal(row.member.complete,1);assert.equal(Object.values(row.member).reduce((a,b)=>a+b,0),1);assert.equal(Object.values(row.guest).reduce((a,b)=>a+b,0),1);
+ const before=structuredClone(map.get(PROLOGUE_PROGRESS_KEY));const o=(await call(owner,'lesson-start')).body.id;await call(owner,'lesson-progress',{id:o,index:2});await call(owner,'lesson-skip',{id:o,index:3});assert.deepEqual(map.get(PROLOGUE_PROGRESS_KEY),before);
+ assert.ok(!JSON.stringify(before).includes(guest.id));assert.ok(!JSON.stringify(before).includes(member.id));
+ const html=analyticsPage({day:row.day,days:[],visitorSince:null,prologueDays:[row]});assert.match(html,/プロローグ詳細/);assert.match(html,/途中終了 ｜ 05/);assert.match(html,/プロローグ完了/);
 });

@@ -1,5 +1,6 @@
 import {steps} from './inma-lesson.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
+import {recordPrologueProgress} from '../rear-line-analytics.mjs';
 const ok=body=>({status:200,body});
 const bad={status:409,body:{error:'selection_closed'}};
 export async function lessonRequest(tx,playerKey,actor,input,now,newId,{released=false}={}){
@@ -15,10 +16,15 @@ export async function lessonRequest(tx,playerKey,actor,input,now,newId,{released
    if(record.brPrologueSeenV1!==true){record.brPrologueSeenV1=true;await tx.put(accountKey,records);}
   }
   save={phase:'lesson',id:newId(),cursor:0};
-  await tx.put(key,save);return ok(save);
+  await tx.put(key,save);if(released)await recordPrologueProgress(tx,now,actor,save.id,'loading');return ok(save);
  }
  if(!save||input.id!==save.id)return bad;
- if(released&&input.mode==='lesson-skip'&&save.phase==='lesson'){await tx.delete(key);return ok({phase:'none'});}
+ const reachable=index=>Number.isSafeInteger(index)&&index>=save.cursor&&index<steps.length&&!steps.slice(save.cursor,index).some(s=>s.kind);
+ if(released&&input.mode==='lesson-progress'&&save.phase==='lesson'){
+  if(Object.keys(input).sort().join(',')!=='id,index,mode'||!reachable(input.index))return bad;
+  await recordPrologueProgress(tx,now,actor,save.id,'scene',input.index);return ok({ok:true});
+ }
+ if(released&&input.mode==='lesson-skip'&&save.phase==='lesson'){await tx.delete(key);await recordPrologueProgress(tx,now,actor,save.id,'skip',reachable(input.index)?input.index:save.cursor);return ok({phase:'none'});}
  if(input.mode==='lesson-ack'&&save.phase==='reward'){
   await tx.delete(key);return ok({phase:'none'});
  }
@@ -32,5 +38,5 @@ export async function lessonRequest(tx,playerKey,actor,input,now,newId,{released
  else if(input.index===steps.length-1&&input.answer==='next'){
   save.phase='reward';save.chips=0;
  }else return bad;
- await tx.put(key,save);return ok(save);
+ await tx.put(key,save);if(released)await recordPrologueProgress(tx,now,actor,save.id,save.phase==='reward'?'complete':'scene',input.index);return ok(save);
 }
