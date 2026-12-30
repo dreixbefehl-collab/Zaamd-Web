@@ -20,7 +20,15 @@ export async function recordJourneyProgress(tx,now,kind,q,actorId,players=null){
 export const PROLOGUE_PROGRESS_KEY='rear-line-prologue-scenes-v1';
 const sceneNames={drop:'ブル・ファン登場',battle:'BattleStart',fanDraw:'ファンのドロー',targetMe:'攻撃対象表示',artsDraw:'アーツのドロー',fanSp:'ファン SPモード',spin:'ダイス準備',miss:'ファンブル',hurt:'被弾',counterDraw:'反撃ターン',fanDraw2:'ファンのドロー',fanSp2:'ファン SPモード',crit:'クリティカル',fanRight:'ファンの振り直し権',forced:'振り直し結果',fanKO:'ファン撃破',bullDraw:'ブルのドロー',artsDraw2:'アーツのドロー',bullDefense:'ブル DFモード',triple:'特大ファンブル',self:'自滅ダメージ',right:'振り直し権',super:'スーパークリティカル',bullKO:'ブル撃破',fade:'パイロット退場'};
 const choiceNames={mode:'モード選択',subs:'サブパイロット選択',dice:'ダイス個数選択',target:'対戦相手選択',attack:'攻撃対象選択',reroll:'振り直し選択'};
-export const prologueSceneLabels=Object.freeze(prologueSteps.map((s,i)=>String(i+1).padStart(2,'0')+' ｜ '+(s.fx?(sceneNames[s.fx]??s.fx):s.kind?(choiceNames[s.kind]??s.kind)+(s.answer?'（'+s.answer+'）':''):s.speaker+'：'+s.text)));
+const prologuePhases=Object.freeze([
+ {name:'導入・ブルとファン登場',start:0},
+ {name:'最初の戦闘・ファンからの攻撃',start:prologueSteps.findIndex(s=>s.fx==='battle')},
+ {name:'反撃・ファン撃破',start:prologueSteps.findIndex(s=>s.fx==='counterDraw')},
+ {name:'ブル戦・SPモードと振り直し',start:prologueSteps.findIndex(s=>s.speaker==='ブル'&&s.text==='やるな。')},
+ {name:'戦闘後・INMAとの最後の会話',start:prologueSteps.findIndex(s=>s.speaker==='アーツ'&&s.text==='やらせでも少しテンション上がったわ。')}
+]);
+const scenePosition=i=>String(i+1).padStart(2,'0')+'/'+prologueSteps.length+'（'+Math.round((i+1)/prologueSteps.length*100)+'%地点）';
+export const prologueSceneLabels=Object.freeze(prologueSteps.map((s,i)=>scenePosition(i)+' ｜ '+(s.fx?(sceneNames[s.fx]??s.fx):s.kind?(choiceNames[s.kind]??s.kind)+(s.answer?'（'+s.answer+'）':''):s.speaker+'：'+s.text)));
 export async function recordPrologueProgress(tx,now,actor,id,stage,index=-1){
  // This is an opaque random lesson-run identifier, never an account ID.
  const token=typeof id==='string'?id.replaceAll('-','').toLowerCase():'';
@@ -192,7 +200,17 @@ export function analyticsPage(data){
  const progressTable=(todayRows,weekRows)=>'<div class="scroll"><table><thead><tr><th>最後の到達場所</th><th>今日<br>合計</th><th>7日<br>ゲスト</th><th>7日<br>登録者</th></tr></thead><tbody>'+Object.entries(progressLabels).map(([key,label])=>'<tr><th>'+label+'</th><td>'+fmt(pn(todayRows,'guest',key)+pn(todayRows,'member',key))+'</td><td>'+fmt(pn(weekRows,'guest',key))+'</td><td>'+fmt(pn(weekRows,'member',key))+'</td></tr>').join('')+'</tbody></table></div>';
  const progressPanel='<section class="panel"><h2>最後に到達した場所</h2><p class="hint">新計測のみ。日ごと・同じタブの30分以内の次の到達で前の場所から移動。まだ利用中の人も含む。通信失敗や計測対象外の移動は追えないため、離脱確定数ではない。</p>'+(data.progressSince==null?'<p class="empty">計測開始待ち</p>':progressTable(progressRows.filter(r=>r.day===data.day),progressWeek))+(progressWeek.some(r=>r.limited)?'<p class="notice">到達場所の集計上限に達した日があります。</p>':'')+'</section>';
  const prologueRows=data.prologueDays??[];
- const prologueTable=(subset)=>{const labels=[['loading','カード読み込み・開始直後'],['complete','プロローグ完了'],['skipUnknown','途中終了（場面未計測）'],...prologueSceneLabels.flatMap((label,i)=>[['p'+i,label],['s'+i,'途中終了 ｜ '+label]])];const entries=labels.map(([k,label])=>({label,guest:pn(subset,'guest',k),member:pn(subset,'member',k)})).filter(x=>x.guest+x.member>0);const esc=v=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');return entries.length?'<div class="scroll"><table><thead><tr><th>最後に記録した場面</th><th>ゲスト</th><th>登録者</th></tr></thead><tbody>'+entries.map(x=>'<tr><th>'+esc(x.label)+'</th><td>'+fmt(x.guest)+'</td><td>'+fmt(x.member)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">新計測の記録なし</p>'};
+ const prologueTable=(subset)=>{
+  const counts=keys=>({guest:keys.reduce((n,k)=>n+pn(subset,'guest',k),0),member:keys.reduce((n,k)=>n+pn(subset,'member',k),0)});
+  const esc=v=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const table=(title,entries)=>'<div class="scroll"><table><thead><tr><th>'+title+'</th><th>ゲスト</th><th>登録者</th></tr></thead><tbody>'+entries.map(x=>'<tr><th>'+esc(x.label)+'</th><td>'+fmt(x.guest)+'</td><td>'+fmt(x.member)+'</td></tr>').join('')+'</tbody></table></div>';
+  const summary=[{label:'開始直後・読み込み（0%）',...counts(['loading'])}];
+  for(let j=0;j<prologuePhases.length;j++){const p=prologuePhases[j],end=prologuePhases[j+1]?.start??prologueSteps.length;const indexes=Array.from({length:end-p.start},(_,i)=>p.start+i);summary.push({label:p.name+' ｜ '+(p.start+1)+'〜'+end+'/'+prologueSteps.length+'（'+Math.round((p.start+1)/prologueSteps.length*100)+'〜'+Math.round(end/prologueSteps.length*100)+'%地点）',...counts(indexes.flatMap(i=>['p'+i,'s'+i]))});}
+  summary.push({label:'プロローグ完了（100%）',...counts(['complete'])},{label:'途中終了（場面未計測）',...counts(['skipUnknown'])});
+  const skipped=counts(['skipUnknown',...prologueSceneLabels.map((_,i)=>'s'+i)]);
+  const details=[['loading','カード読み込み・開始直後'],...prologueSceneLabels.flatMap((label,i)=>[['p'+i,label],['s'+i,'途中終了 ｜ '+label]]),['skipUnknown','途中終了（場面未計測）'],['complete','プロローグ完了（100%）']].map(([k,label])=>({label,...counts([k])})).filter(x=>x.guest+x.member>0);
+  return details.length?table('最終到達区間',summary)+'<p class="hint">途中終了ボタンで終了：ゲスト '+fmt(skipped.guest)+' ／ 登録者 '+fmt(skipped.member)+'（上の区間に含む）。%は場面番号の割合で、経過時間や完了率ではない。</p><details><summary>場面ごとの内訳（全'+prologueSteps.length+'場面）</summary>'+table('最後に記録した場面',details)+'</details>':'<p class="empty">新計測の記録なし</p>';
+ };
  const prologuePanel='<section class="panel" id="prologueAnalytics"><h2>プロローグ詳細 <small>最後の到達場面</small></h2><p class="hint">新計測のみ。同じ開始記録の30分以内の更新は、最後の場面に集約。途中終了と完了を区別。まだプレイ中の人も含む。通信断・急な終了では直前の記録になる場合がある。過去の離脱位置は復元できない。</p>'+prologueTable(prologueRows.filter(r=>r.day===data.day))+(prologueRows.some(r=>r.day===data.day&&r.limited)?'<p class="notice">本日の詳細集計上限に到達</p>':'')+prologueRows.filter(r=>r.day!==data.day).map(r=>'<details><summary>'+dateLabel(r.day)+'</summary>'+prologueTable([r])+(r.limited?'<p class="notice">詳細集計上限に到達</p>':'')+'</details>').join('')+'</section>';
  const dailyMetric=(subset,field,labels)=>'<div class="scroll"><table><thead><tr><th>項目</th><th>ゲスト</th><th>登録者</th></tr></thead><tbody>'+Object.entries(labels).map(([k,v])=>'<tr><th>'+v+'</th><td>'+fmt(sum(subset,'guest',field,k))+'</td><td>'+fmt(sum(subset,'member',field,k))+'</td></tr>').join('')+'</tbody></table></div>';
  const dailyDates=[...new Set([...rows,...progressRows].map(r=>r.day))].sort((a,b)=>b-a);

@@ -50,5 +50,5 @@ test('public prologue analytics records last exact scene, explicit skip and conf
  row=map.get(PROLOGUE_PROGRESS_KEY).days[0];assert.equal(row.member.complete,1);assert.equal(Object.values(row.member).reduce((a,b)=>a+b,0),1);assert.equal(Object.values(row.guest).reduce((a,b)=>a+b,0),1);
  const before=structuredClone(map.get(PROLOGUE_PROGRESS_KEY));const o=(await call(owner,'lesson-start')).body.id;await call(owner,'lesson-progress',{id:o,index:2});await call(owner,'lesson-skip',{id:o,index:3});assert.deepEqual(map.get(PROLOGUE_PROGRESS_KEY),before);
  assert.ok(!JSON.stringify(before).includes(guest.id));assert.ok(!JSON.stringify(before).includes(member.id));
- const html=analyticsPage({day:row.day,days:[],visitorSince:null,prologueDays:[row]});assert.match(html,/プロローグ詳細/);assert.match(html,/途中終了 ｜ 05/);assert.match(html,/プロローグ完了/);
+ const html=analyticsPage({day:row.day,days:[],visitorSince:null,prologueDays:[row]});assert.match(html,/プロローグ詳細/);assert.match(html,/途中終了 ｜ 05\/125（4%地点）/);assert.match(html,/プロローグ完了/);assert.match(html,/最終到達区間/);assert.match(html,/導入・ブルとファン登場 ｜ 1〜9\/125/);assert.match(html,/反撃・ファン撃破 ｜ 31〜63\/125/);assert.match(html,/場面ごとの内訳（全125場面）/);
 });
