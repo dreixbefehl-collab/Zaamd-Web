@@ -55,3 +55,7 @@ TOPページのFumblezタップで初回はメニューや「つづきからは�
 
 ## 最新候補main反映
 994876ea62409836863f7c1b35b0d8222721b734、CI52691780637 stages/public-worker/isolated-worker 全成功（voluntary-home対象外）。915dd62371559ad0d49595693c3dacc53993a1f5からahead2 behind0、承認済み4ファイルのみ確認しexpected_sha付き非force main反映成功。正式配信run: []。正式Worker deploy/account-smokeとPages成功待ち、限定公開前。一般公開は本人試遊確認後。新ガイド・旧ガイドの一般公開導線は別途。
+
+
+## 最新Zar1限定公開完了
+994876ea62409836863f7c1b35b0d8222721b734。正式Pages 52692514491 deploy成功、Worker 52692514536 deploy/account-smoke成功。候補CI52691780637も成功済み。Zar1限定公開完了、本人実機確認は未確認。一般公開未承認。一般公開時はプロローグへの名称変更・初回即開始・終了で初回スキップ・メニュー再プレイ・旧ガイド廃止。既存ガイド本文と演出維持。
