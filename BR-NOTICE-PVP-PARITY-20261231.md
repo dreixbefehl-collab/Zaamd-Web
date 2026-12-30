@@ -4,3 +4,6 @@
 
 ## 正式配信開始
 候補4ef0ebd08aa22eecbaaaa5510ee0daa529d447d8、CI52839155483のreleased-prologue/stages/public-worker/isolated-worker全成功、voluntary-home対象外。実ブラウザ画像artifact18277272459取得、オンライン3人と先攻サイズの検査画像確認済み。main 003d9d8dからahead3/behind0、指定範囲8ファイルのみ、非force更新成功・SHA照合済み。正式Worker52840130125 deploy163571376733・Pages52840130051 deploy163571377367実行中。一般公開前。Worker deploy/account-smokeおよびPages deploy対象SHA・公開後素材確認後にのみ一般公開完了。本人スマホ未確認。
+
+## 一般公開完了
+対象4ef0ebd08aa22eecbaaaa5510ee0daa529d447d8。正式Worker52840130125 deploy163571376733成功（06:11:07 JST、version d102b218-870e-4ad2-9792-9cda5eeb0a6c）、account-smoke163573586310成功06:11:34、Pages52840130051 deploy163571377367対象SHA deployment・Reported success 06:12:30、公開後素材照合06:12:34成功。一般公開完了。本人スマホでの公開後確認は未実施。追加変更なし。
