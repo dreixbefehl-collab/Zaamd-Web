@@ -673,9 +673,12 @@ try{
    view.render(publicMatch(g,'me'),{size:3,wins:0,threePlayerOnly:true});
    const banner=document.querySelector('.br-first-turn-banner'),strong=banner.querySelector('strong'),r=strong.getBoundingClientRect(),b=banner.getBoundingClientRect();
    const range=document.createRange();range.selectNodeContents(strong);const t=range.getBoundingClientRect();
-   return {name:strong.textContent,position:getComputedStyle(banner).position,inside:t.left>=b.left-1&&t.right<=b.right+1&&r.left>=0&&r.right<=innerWidth+1&&strong.scrollWidth<=strong.clientWidth+1,visible:t.width>0};
+   const enlarged=parseFloat(getComputedStyle(strong).fontSize)>r.width*.10&&parseFloat(getComputedStyle(banner.querySelector('small')).fontSize)>=17;
+   const nameFits=()=>{range.selectNodeContents(strong);const x=range.getBoundingClientRect();return x.left>=b.left-1&&x.right<=b.right+1&&strong.scrollWidth<=strong.clientWidth+1;};
+   strong.textContent='WWWWWWWW';const wideFits=nameFits();strong.textContent='Zar1';const shortFits=nameFits();strong.textContent=name;
+   return {name:strong.textContent,position:getComputedStyle(banner).position,inside:t.left>=b.left-1&&t.right<=b.right+1&&r.left>=0&&r.right<=innerWidth+1&&strong.scrollWidth<=strong.clientWidth+1,visible:t.width>0,enlarged,wideFits,shortFits};
   },ownerName);
-  assert.deepEqual(fits,{name:ownerName,position:'absolute',inside:true,visible:true});
+  assert.deepEqual(fits,{name:ownerName,position:'absolute',inside:true,visible:true,enlarged:true,wideFits:true,shortFits:true});
   await op.screenshot({path:out+'/beginner-first-turn-'+width+'.png'});
   await op.reload();await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
  }

@@ -13,15 +13,16 @@ const setup=[
  {id:'fan',machine:'将',pilot:'fan',deck,cpu:true},
  {id:'other',machine:'騎',pilot:'bull',deck,cpu:true},
 ];
-function ready({lowest=true, fanStance='attack', enabled=true, knockedOut=false}={}){
- let battle=newBattle(setup,cards,()=>0.999,{fastRules:true,survivalRules:true});
+function ready({lowest=true, fanStance='attack', enabled=true, knockedOut=false, playerSp=false}={}){
+ const entries=playerSp?setup.map(e=>e.id==='you'?{...e,machine:'将'}:e.id==='fan'?{...e,machine:'士'}:e):setup;
+ let battle=newBattle(entries,cards,()=>0.999,{fastRules:true,survivalRules:true});
  battle.turn='you';
  battle.players.you.hp=100;
  battle.players.fan.hp=lowest?350:90;
  battle.players.other.hp=knockedOut?0:400;
  if(enabled)battle.godEyesPlayer='you';
  battle=chooseAttackTarget(chooseOpponent(drawTurn(battle,cards),cards,'fan'));
- return declareStance(declareStance(battle,'you','defense'),'fan',fanStance);
+ return declareStance(declareStance(battle,'you',playerSp?'sp':'defense'),'fan',fanStance);
 }
 const intervention=b=>b.events.find(e=>e.kind==='god-eyes');
 
@@ -161,6 +162,27 @@ test('an opponent-only SP reroll into six can newly enable GodEyez and changes t
  // If the player already wins after the CPU fumbles, there is no rescue.
  const safe=beginStanceDuel(ready({fanStance:'sp'}),'fan',[2],[3,4],cards,{speedReroll:true});
  assert(!intervention(resolveSpeedReroll(safe,'fan','fan',[6,4],cards)));
+});
+test('the GodEyez player can deliberately reroll the opponent with their own SP right',()=>{
+ for(const config of [{},{knockedOut:true},{enabled:false},{lowest:false}]){
+  const b=ready({...config,playerSp:true});
+  if(config.knockedOut)b.eliminated=['other'];
+  const opening=beginStanceDuel(b,'fan',[6],[3,4],cards,{speedReroll:true});
+  assert.equal(opening.pending.eligible,'you');
+  assert(!intervention(opening));
+  const rescue=resolveSpeedReroll(opening,'you','fan',[6,4],cards);
+  const expected=config.enabled!==false&&config.lowest!==false;
+  assert.equal(!!intervention(rescue),expected);
+  assert.equal(rescue.events.filter(e=>e.kind==='sp-reroll-used'&&e.id==='you').length,1);
+  if(expected){
+   assert.deepEqual(intervention(rescue).faces,[1]);
+   const roll=rescue.events.findLast(e=>e.kind==='normal-roll');
+   assert.deepEqual(roll.turnFaces,[1]);assert.deepEqual(roll.targetFaces,[6,4]);assert.equal(roll.winner,'you');
+   assert.equal(rescue.events.find(e=>e.kind==='attack-result')?.id,'you');
+  }
+  assert(!intervention(resolveSpeedReroll(opening,'you','fan',[3,4],cards)));
+  assert(!intervention(resolveSpeedReroll(opening,'you','keep',[],cards)));
+ }
 });
 test('GodEyez displays the original result first and the protected reroll second and stage seven removes it',()=>{
  for(const stage of [6,7]){
