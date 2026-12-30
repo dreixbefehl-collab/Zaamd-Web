@@ -112,6 +112,8 @@ function rearLimitPage(resetAt){
  return new Response(withRefreshGuard(rearPausedHtml(resetAt)),{status:429,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Retry-After':String(Math.max(1,Math.ceil((resetAt-Date.now())/1000))),'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'"}});
 }
 const rearGuestCookie='__Host-zaamd-rear-guest';
+const prologueGuestCookie='__Host-zaamd-br-prologue';
+const guestSawPrologue=request=>(request.headers.get('Cookie')||'').split(';').some(x=>x.trim()===prologueGuestCookie+'=1');
 function rearGuestToken(request){
  const values=(request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(rearGuestCookie+'='));
  return values.length===1&&/^[a-f0-9]{64}$/.test(values[0].slice(rearGuestCookie.length+1))?values[0].slice(rearGuestCookie.length+1):null;
@@ -202,11 +204,14 @@ export class FriendRoom extends DurableObject {
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[],actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),guest,now);
           if(!actor)return {status:403,body:{error:'forbidden'}};
+          const prologueReleased=this.env.BATTLEROYAL_PROLOGUE_ENABLED==='1';
           if(input.action==='guide'&&String(input.input?.mode).startsWith('lesson-')){
-            if(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players))return {status:404,body:{error:'not_found'}};
-            return lessonRequest(tx,PLAYER_KEY,actor,input.input,now,()=>crypto.randomUUID());
+            if(!prologueReleased&&(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players)))return {status:404,body:{error:'not_found'}};
+            return lessonRequest(tx,PLAYER_KEY,actor,input.input,now,()=>crypto.randomUUID(),{released:prologueReleased});
           }
+          if(prologueReleased&&input.action==='guide')return {status:404,body:{error:'not_found'}};
           if(typeof input.action==='string'&&input.action.startsWith('beginner-')){
+            if(prologueReleased)return {status:404,body:{error:'not_found'}};
             if(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players))return {status:404,body:{error:'not_found'}};
             return beginnerRequest(tx,actor,input.action.slice('beginner-'.length),input.input,now,()=>crypto.randomUUID());
           }
@@ -743,11 +748,27 @@ export default {
       if(env.BATTLEROYAL_ENABLED!=='1'||!env.BR_ASSETS)return json({error:'not_found'},404);
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
       if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
-      const file=path.slice('/battleroyal/'.length);
-      const privateLesson=['beginner.html','new-guide.html','lesson-entry.mjs','inma-lesson.mjs','lesson-client.mjs','lesson-battle.mjs','lesson.css'].includes(file);
+      const file=path.slice('/battleroyal/'.length),prologueReleased=env.BATTLEROYAL_PROLOGUE_ENABLED==='1';
+      const lessonAssets=['new-guide.html','lesson-entry.mjs','inma-lesson.mjs','lesson-client.mjs','lesson-battle.mjs','lesson.css'];
+      const publicLesson=prologueReleased&&(file==='prologue.html'||lessonAssets.includes(file));
+      const privateLesson=!prologueReleased&&['beginner.html',...lessonAssets].includes(file);
+      const redirectPrologue=()=>new Response(null,{status:302,headers:{Location:new URL('/battleroyal/prologue.html',url).href,'Cache-Control':'private, no-store',Vary:'Cookie'}});
       let lessonOwner=false;
-      const session=readSession(request);
-      if(session&&(file==='online.html'||privateLesson)){
+      const session=readSession(request),guest=rearGuestToken(request);
+      if(prologueReleased&&file==='beginner.html')return json({error:'not_found'},404);
+      if(prologueReleased&&['new-guide.html','deck-practice.html','practice.html'].includes(file))return redirectPrologue();
+      if(prologueReleased&&file==='online.html'&&request.method==='GET'&&!url.searchParams.has('broadcast')&&request.headers.get('X-Zaamd-Static-Check')!=='1'){
+        if(!session&&!hasAccountCookie(request)&&!guestSawPrologue(request)&&!guest)return redirectPrologue();
+        if(session||guest&&!guestSawPrologue(request)){
+          try{
+            const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+            const check=await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify({action:'guide',input:{mode:'lesson-entry'}})});
+            if(check.ok&&(await check.json()).first===true)return redirectPrologue();
+            if(!session&&!check.ok&&!guestSawPrologue(request))return redirectPrologue();
+          }catch{return json({error:'unavailable'},503);}
+        }
+      }
+      if(!prologueReleased&&session&&(file==='online.html'||privateLesson)){
         try{
           const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
           const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
@@ -756,17 +777,19 @@ export default {
       }
       if(privateLesson&&!lessonOwner)return json({error:'not_found'},404);
       // Only the staged public client files and validated card images.
-      if(!privateLesson&&!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|public-guide-client|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
-      const assetUrl=new URL('/'+(file==='beginner.html'?'online.html':file),url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
+      if(!privateLesson&&!publicLesson&&!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|public-guide-client|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
+      const assetUrl=new URL('/'+(file==='beginner.html'?'online.html':file==='prologue.html'?'new-guide.html':file),url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
-      if(privateLesson||file==='online.html'){
+      if(privateLesson||publicLesson||file==='online.html'){
         headers.set('Cache-Control','private, no-store');headers.set('Vary','Cookie');
         headers.delete('ETag');headers.delete('Last-Modified');
       }
       if(file.endsWith('.html')&&request.method==='GET'&&asset.ok){
         let html=await asset.text();
+        if(prologueReleased&&file==='online.html')html=html.replace('<body>','<body class="br-prologue-release">').replace('<a id="openGuide" class="practice-link" href="./deck-practice.html">初心者ガイド｜カードを選んで戦ってみよう。</a>','<a id="openGuide" class="practice-link" href="./prologue.html">プロローグ</a>');
+        if(prologueReleased&&file==='prologue.html')html=html.replace('Fumblez 新ガイド','Fumblez プロローグ').replace('<h1>新ガイド</h1>','<h1>プロローグ</h1>').replace('>ガイド終了<','>プロローグ終了<');
         if(file==='online.html'&&lessonOwner&&!url.searchParams.has('broadcast')){
           html=html.replace('<a id="openGuide"', '<a id="newGuide" class="practice-link" href="./new-guide.html">新ガイド</a><a id="beginnerTrial" class="practice-link" href="./beginner.html">初心者試遊モード</a><a id="openGuide"');
         }
@@ -775,7 +798,7 @@ export default {
         if(!privateLesson&&rearPublic(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1'){html=withBattleRoyalAnalytics(html,file);if(file==='online.html'&&!url.searchParams.has('broadcast'))html=withJourneyAnalytics(html,'menu');}
         headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
         const response=new Response(withRefreshGuard(html),{status:asset.status,headers});
-        if(['online.html','deck-practice.html','deck-rules.html','practice.html'].includes(file)&&!hasAccountCookie(request)&&request.headers.get('X-Zaamd-Static-Check')!=='1')try{
+        if(['online.html','deck-practice.html','deck-rules.html','practice.html','prologue.html'].includes(file)&&!hasAccountCookie(request)&&request.headers.get('X-Zaamd-Static-Check')!=='1')try{
           const ip=request.headers.get('CF-Connecting-IP')||'unknown';
           if((await env.TEST_LIMIT.limit({key:'br-guest-page:'+ip})).success){const guest=rearGuestToken(request),stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));const joined=await forwardRear(stub,{'Content-Type':'application/json',Cookie:guest?rearGuestCookie+'='+guest:''},{action:'join'});const cookie=joined.headers.get('Set-Cookie');if(joined.ok&&cookie)response.headers.set('Set-Cookie',cookie);}
         }catch{}
@@ -798,7 +821,11 @@ export default {
         const sessionKey=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
         if(!(await env.BR_SESSION_LIMIT.limit({key:'br-session:'+sessionKey})).success)return json({error:'rate_limit'},429);
         const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
-        return await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify(body)});
+        const result=await stub.fetch('https://internal/battleroyal-api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:session?'__Host-zaamd-player='+session:rearGuestCookie+'='+guest},body:JSON.stringify(body)});
+        if(!session&&result.ok&&env.BATTLEROYAL_PROLOGUE_ENABLED==='1'&&body.action==='guide'&&body.input?.mode==='lesson-start'){
+          const response=new Response(result.body,result);response.headers.append('Set-Cookie',prologueGuestCookie+'=1; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000');return response;
+        }
+        return result;
       }catch{return json({error:'unavailable'},503);}
     }
 
