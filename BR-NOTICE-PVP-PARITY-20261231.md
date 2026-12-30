@@ -7,3 +7,6 @@
 
 ## 一般公開完了
 対象4ef0ebd08aa22eecbaaaa5510ee0daa529d447d8。正式Worker52840130125 deploy163571376733成功（06:11:07 JST、version d102b218-870e-4ad2-9792-9cda5eeb0a6c）、account-smoke163573586310成功06:11:34、Pages52840130051 deploy163571377367対象SHA deployment・Reported success 06:12:30、公開後素材照合06:12:34成功。一般公開完了。本人スマホでの公開後確認は未実施。追加変更なし。
+
+## 追加修正・一般公開完了（2026-12-31 06:34 JST）
+本人指摘：追加した色枠付き通知（ドロー等）と機体上の薄い計算式は不要。共通deck-battle-viewから追加caption/group/formula/ability-captionを削除し、関連CSS削除。既存ドロー・ダメージ・回復演出、名前配色・先攻サイズ・重複抑止を維持。プロローグ/CPU/PvPすべて共通描画。余計な通知・説明を再追加しない。対象5b2a07f3a75587e47c4e69981abfd0ae5c169184、候補CI52842878009全対象成功、実画像artifact18277814437確認、main非force更新成功。正式Worker52843670085 deploy163583427443成功（version ae3b5fad-73b7-4b40-bd7c-09796265031c）、account-smoke163585539252成功、Pages52843669930 deploy163583426717対象SHA成功、公開後素材照合成功。本人端末での公開後確認は未実施。
