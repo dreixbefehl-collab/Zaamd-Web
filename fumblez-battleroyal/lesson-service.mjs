@@ -4,7 +4,7 @@ const bad={status:409,body:{error:'selection_closed'}};
 export async function lessonRequest(tx,playerKey,actor,input,now,newId){
  const key='br:owner-lesson:2:'+actor.id;
  let save=await tx.get(key);
- if(input.mode==='lesson-read')return ok(save??{phase:'none'});
+ if(input.mode==='lesson-read')return ok({...save??{phase:'none'},playerName:actor.name||'名無しの騎士'});
  if(input.mode==='lesson-start'){
   save={phase:'lesson',id:newId(),cursor:0};
   await tx.put(key,save);return ok(save);

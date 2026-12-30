@@ -655,6 +655,24 @@ try{
  await good(post('/__public_br_fixture',{name:ownerName,ownerPin:true}));
  for(const cookie of [a,''])assert.equal((await fetch(base+'/battleroyal/beginner.html',{headers:{Cookie:cookie}})).status,404);
  const O=await pageFor(ownerCookie),op=O.page;
+ // The actual private prologue must display decoded opening art before its dialogue,
+ // keep the original speakers, and use the authenticated player's battle name.
+ for(const cookie of [a,''])assert.equal((await fetch(base+'/battleroyal/new-guide.html',{headers:{Cookie:cookie}})).status,404);
+ await op.setViewportSize({width:384,height:740});
+ await op.goto(O.origin+'/battleroyal/new-guide.html');
+ await op.locator('.lesson-talk').waitFor({state:'visible'});
+ assert.equal(await op.locator('.lesson-copy strong').textContent(),'アーツ');
+ assert.ok(await op.locator('.lesson-opening img, .lesson-portrait').evaluateAll(es=>es.length===3&&es.every(e=>e.complete&&e.naturalWidth>0)));
+ await op.locator('#practiceContinue').tap();
+ assert.equal(await op.locator('.lesson-copy strong').textContent(),'INMA');
+ assert.ok(await op.locator('.lesson-portrait').evaluate(e=>e.complete&&e.naturalWidth>0));
+ for(let j=0;j<8&&!(await op.locator('.fighter[data-player="me"] .fighter-profile-name').count());j++){
+  await op.locator('#practiceContinue').tap();
+ }
+ await op.waitForFunction(()=>document.querySelectorAll('.fighter .fighter-profile-name').length===3);
+ const lessonNames=await op.locator('.fighter .fighter-profile-name').evaluateAll(es=>es.map(e=>[e.textContent,getComputedStyle(e).color]).sort((a,b)=>a[0].localeCompare(b[0])));
+ assert.deepEqual(lessonNames,[[ownerName,'rgb(114, 231, 163)'],['ブル','rgb(255, 133, 133)'],['ファン','rgb(255, 133, 133)']].sort((a,b)=>a[0].localeCompare(b[0])));
+ await op.screenshot({path:out+'/lesson-player-names.png'});
  await op.goto(O.origin+'/battleroyal/beginner.html');
  await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
  assert.ok(await op.locator('body').evaluate(e=>e.classList.contains('br-beginner-trial')));

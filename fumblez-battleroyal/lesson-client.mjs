@@ -7,7 +7,6 @@ import {canUseSp,attackOptions} from './deck-battle.mjs';
 import {showPilotRemoval} from './deck-visuals.mjs';
 import {battleSe} from './se.mjs';
 
-const names={me:'アーツ',fan:'ファン',bull:'ブル'};
 const portraits={'アーツ':'arts','ファン':'fan','ブル':'bull',INMA:'inma'};
 const labels={battle:'BattleStart！',targetMe:'将 → 士',fanSp:'将　SPモード',fanSp2:'将　SPモード',bullDefense:'騎　DFモード',
  fanRight:'将の振り直し権',right:'振り直し',super:'Super Critical!',miss:'アーツ ファンブル！',crit:'Critical!',forced:'振り直し',triple:'ファンブル！'};
@@ -17,11 +16,12 @@ const backNode=()=>{const img=node('img','');img.src='./card-back.webp';img.alt=
 const index=key=>steps.findIndex(s=>s.fx===key);
 const boardChanges={fanDraw:'fanDraw',artsDraw:'artsDraw',fanSp:'fanSp',miss:'first',hurt:'hurt',counterDraw:'counterDraw',fanDraw2:'fanDraw2',fanSp2:'fanSp2',crit:'crit',fanKO:'forced',bullDraw:'bullDraw',artsDraw2:'artsDraw2',bullDefense:'bullDefense',triple:'third',self:'triple',bullKO:'super'};
 const rolls=['miss','crit','forced','triple','super'];
-export async function mountPublicGuide({$,cards,artNode,music}){
+export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promise.resolve(true)}){
  const frames=lessonBattle(cards),game=$('game'),intro=$('practiceIntro'),pause=$('pause');
  const ring=$('ring'),panel=node('section','lesson-panel');
  $('practiceGuide').replaceWith(panel);
- const view=createDeckBattleView({playerId:'me',playerName:id=>names[id],artNode,onChoose:answer});
+ let playerName='名無しの騎士';
+ const view=createDeckBattleView({playerId:'me',playerName:id=>id==='me'?playerName:({fan:'ファン',bull:'ブル'})[id],cpuPilotCards:cards.pilots,artNode,onChoose:answer});
  const start=$('practiceStart'),resume=button('続きから始める',()=>enter(save.cursor));
  resume.id='practiceResume';intro.replaceChildren(start,resume,$('practiceError'),intro.querySelector('a'));
  start.disabled=false;start.textContent='最初から始める';
@@ -51,7 +51,14 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   const next=$('practiceFarewellNext');next.textContent='↵';next.disabled=true;next.onclick=close;
   dialog.oncancel=e=>e.preventDefault();dialog.showModal();after(2000,()=>next.disabled=false);
  }
- function enter(cursor){document.body.classList.add("in-battle");intro.hidden=true;game.hidden=false;music.setScene('battle');render(cursor);}
+ async function enter(cursor){
+  start.disabled=resume.disabled=true;
+  if(!await openingReady){
+   game.hidden=true;intro.hidden=false;start.hidden=resume.hidden=true;
+   $('practiceError').replaceChildren('カードの読み込みに失敗した。再読み込みしよう。',button('再読み込み',()=>location.reload()));return;
+  }
+  document.body.classList.add("in-battle");intro.hidden=true;game.hidden=false;music.setScene('battle');render(cursor);
+ }
  const begin=()=>request('lesson-start',{},()=>enter(0));
  start.onclick=begin;
  pause.onclick=()=>{if(busy)return;stop();request('lesson-step',{id:save.id,index:i,pause:true},home);};
@@ -181,7 +188,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    if(!fx&&s.kind!=='subs')$('clock').textContent='';
    if(!fx&&!s.kind&&!hit&&!outcome){
     $('status').textContent='';
-    game.querySelector('.br-choice-prompt strong').textContent=labels[last]??'';
+    game.querySelector('.br-choice-prompt strong').textContent=(last==='miss'?playerName+' ファンブル！':labels[last])??'';
    }
   }
   paint();
@@ -221,6 +228,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   else if(!s.kind)talk(s.speaker,s.text,()=>i===steps.length-1?commit('next'):render(i+1));
  }
  await request('lesson-read',{},r=>{
+  playerName=typeof r.playerName==='string'&&r.playerName.trim()?r.playerName:'名無しの騎士';
   if(r.phase==='none')return begin();
   else if(r.phase==='reward')reward();
   else{intro.hidden=false;start.hidden=resume.hidden=false;}
