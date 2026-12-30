@@ -8,10 +8,13 @@ import {createDeckBattleView} from './deck-battle-view.mjs';
 import {mountDeckEditor,pilotDetails} from './deck-editor.mjs';
 import {seatPositions} from './layout.mjs';
 const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
-const ownerPreview=location.pathname.startsWith('/battleroyal-original-preview/');
-const endpoint=ownerPreview?'/battleroyal-original-preview-api':'/battleroyal-api';
+const beginner=location.pathname.endsWith('/beginner.html');
+const ownerPreview=beginner||location.pathname.startsWith('/battleroyal-original-preview/');
+const endpoint=ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
 const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
 const art=new Map();
+let access=null;
+const available=(kind,c)=>!access||(kind==='machine'?access.machines.includes(c.name):access.pilots.includes(c.id));
 let owned=[],chips=0,authenticated=false,guestMode=false,setupAccount=null;
 let setupStorage=null;try{setupStorage=localStorage}catch{}
 const clock=()=>Date.now();
@@ -44,11 +47,11 @@ const numberValue=x=>x.value.trim()===''?NaN:Number(x.value);
 const counts=id=>[...$(id).querySelectorAll('input')].map(numberValue);
 function applySetup(d){$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});$('defenseCount').value=d.defenseCount??5;}
 function currentSetup(){return {machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:numberValue($('defenseCount'))};}
-const setupStorageId=id=>ownerPreview?'original-three-player-preview:'+id:id;
-const previewDeckKey=()=> 'zaamd.br.original-three-player-preview.deck.v1:'+setupAccount;
+const setupStorageId=id=>beginner?'beginner:'+id:ownerPreview?'original-three-player-preview:'+id:id;
+const previewDeckKey=()=> 'zaamd.br.'+(beginner?'beginner':'original-three-player-preview')+'.deck.v1:'+setupAccount;
 function rememberSetup(d=currentSetup()){if(authenticated&&setupAccount)saveSetup(setupStorage,setupStorageId(setupAccount),cards,d,owned);}
 applySetup(DEFAULT_SETUP);
-const picker=mountCardPicker({cards,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>!ownerPreview&&authenticated&&!guestMode&&!working,onExchange:async id=>{if(ownerPreview||!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
+const picker=mountCardPicker({cards,available,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>!ownerPreview&&authenticated&&!guestMode&&!working,onExchange:async id=>{if(ownerPreview||!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
 function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=(pilotDetails[pilot.id]?.join(' ')??pilot.effect)+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=true;}
 $('machine').onchange=$('pilot').onchange=()=>{updateSetup();rememberSetup();};
 for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount')){input.addEventListener('input',()=>rememberSetup());input.addEventListener('change',()=>rememberSetup());}
@@ -68,13 +71,17 @@ const acceptGolden=s=>{if(ownerPreview)return;if(Number.isSafeInteger(s.goldenBa
 const flushGolden=()=>{goldenNotice.flush();legacyGolden.flush();};
 window.addEventListener('zaamd-golden-notice-closed',()=>{goldenNotice.close();flushGolden();});
 document.addEventListener('visibilitychange',flushGolden);
-const cpu=createRemoteBattle({endpoint,onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
+const trialFetch=(url,options)=>{
+ const body=JSON.parse(options.body);
+ return fetch(url,{...options,body:JSON.stringify({...body,action:'beginner-'+body.action})});
+};
+const cpu=createRemoteBattle({endpoint,...(beginner?{fetcher:trialFetch}:{}),onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
 let inmaActive=false,inmaState=null;
 const inmaButton=ownerPreview?node('button','INMA戦を試遊する'):null;
 if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;$('start').closest('.mode-entry').after(inmaButton);}
-const inmaClient=ownerPreview?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:'inma-test'})});},onState:s=>{inmaState=s;},onError:error}):null;
+const inmaClient=ownerPreview&&!beginner?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:'inma-test'})});},onState:s=>{inmaState=s;},onError:error}):null;
 const pvp=createRemoteBattle({endpoint,onState:s=>{pvpState=s;},onReceipt:acceptGolden,onError:error});
-const deckEditor=mountDeckEditor({cards,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{if(ownerPreview){try{if(!setupAccount||!setupStorage)return false;setupStorage.setItem(previewDeckKey(),JSON.stringify(ids));return true;}catch{return false;}}const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
+const deckEditor=mountDeckEditor({cards,available,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{if(ownerPreview){try{if(!setupAccount||!setupStorage)return false;setupStorage.setItem(previewDeckKey(),JSON.stringify(ids));return true;}catch{return false;}}const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
 function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove();}
 function showReceiptError(message){
@@ -150,6 +157,22 @@ function showBattle(mode){
 function showMenu(){battleSe.stop();music.setScene('menu');music.setDialogue(false);
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
+let shownUnlockMatch=null;
+function showPilotUnlock(s){
+ const notice=s.last;
+ if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!notice.unlocked?.length)return;
+ shownUnlockMatch=notice.id;
+ const dialog=node('dialog',undefined,'br-unlocked');
+ const title=node('h2','解放！');
+ title.id='br-unlocked-title';
+ dialog.setAttribute('aria-labelledby',title.id);
+ const images=node('div',undefined,'br-unlocked-cards');
+ for(const pilot of notice.unlocked)images.append(artNode({pilot},'pilot'));
+ const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
+ dialog.append(title,images,ok);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);dialog.showModal();
+}
 function render(){
  if(menu||activeMode==='prediction-intro'){syncOnlineWait();return;}const s=current();if(!s?.match)return;
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
@@ -177,6 +200,7 @@ function render(){
   // A queued notice's lock is server-owned; refresh only at a phase boundary.
   if(s.cooldownMs>0&&!s.match.window)nice.disabled=true;
  }
+ if(activeMode==='cpu')showPilotUnlock(s);
  if(retryAt>clock())$('clock').textContent='通信確認';
 
  if(Number.isSafeInteger(s.stage))$('run').textContent=inmaActive?'INMA戦 ｜ 試遊':s.challenge?s.stage+'面 / 3人戦':s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';
@@ -216,7 +240,7 @@ function syncMenu(){
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
  for(const id of ['start','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
- $('start').disabled||=!deckReady&&!inCpu;syncOnlineWait();if(ownerPreview)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
+ $('start').disabled||=!deckReady&&!inCpu;syncOnlineWait();if(ownerPreview&&!beginner)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
@@ -233,7 +257,12 @@ async function perform(fn){
 }
 async function refreshWallet(){
  const r=await cpu.request('shop',{mode:'read'});
- if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}updateSetup();}
+ if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
+ if(access){
+  if(!access.machines.includes($('machine').value))$('machine').value='士';
+  if(!access.pilots.includes($('pilot').value))$('pilot').value='arts';
+ }
+ updateSetup();}
  return r;
 }
 async function refreshRanking(){
@@ -314,11 +343,11 @@ function drainPause(){
    if(cpuDefeated()&&!cpuState?.challenge){
     if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
     const ended=await cpu.request('cpu',{mode:'end'});if(!ended.ok)return ended;
-    queuedChoice=null;wantsMatching=false;activeMode=null;showMenu();return ended;
+    queuedChoice=null;wantsMatching=false;activeMode=null;await refreshWallet();showMenu();return ended;
    }
    const r=await cpu.request('cpu',{mode:'pause'});if(!r.ok)return r;
    if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
-   queuedChoice=null;wantsMatching=false;showMenu();return r;
+   queuedChoice=null;wantsMatching=false;await refreshWallet();showMenu();return r;
   }finally{pauseRequested=false;}
  });
 }
@@ -335,15 +364,16 @@ $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(
 $('end').onclick=()=>{if(confirm(cpuState?.challenge?'この攻略を終了しますか？':'この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
 
 if(ownerPreview){
- document.querySelector('header small').textContent='新バトルロイヤル ｜ 本人限定試遊';
+ document.querySelector('header small').textContent=beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';
+ if(beginner){$('openGuide').hidden=true;$('wallet').hidden=true;}
  $('ranking').previousElementSibling.hidden=true;$('ranking').hidden=true;
- $('openGuide').hidden=false;document.querySelector('a[href="./deck-rules.html"]').hidden=false;
+ $('openGuide').hidden=beginner;document.querySelector('a[href="./deck-rules.html"]').hidden=false;
  $('openShop').hidden=true;$('autoSettings').open=true;onlineWait.hidden=true;
 }
 syncMenu();
 await perform(async()=>{
  const r=await refreshWallet();if(!r.ok)return r;
- const savedDeck=await cpu.request('shop',{mode:'deck-read'});if(savedDeck.ok){try{deckEditor.replace(savedDeck.body.deck);deckReady=true;if(ownerPreview){try{const local=JSON.parse(setupStorage?.getItem(previewDeckKey())??'null');if(local)deckEditor.replace(local);}catch{}}}catch{deckReady=false;}}
+ const savedDeck=await cpu.request('shop',{mode:'deck-read'});if(savedDeck.ok){try{deckEditor.replace(savedDeck.body.deck);deckReady=true;if(ownerPreview){try{const local=JSON.parse(setupStorage?.getItem(previewDeckKey())??'null');if(local&&(!beginner||local.every(id=>access?.pilots.includes(id))))deckEditor.replace(local);}catch{}}}catch{deckReady=false;}}
  if(ownerPreview){await cpu.read('cpu');ready=true;return r;}
  if(broadcastId){const watch=await beginWatch();if(watch.ok){ready=true;return watch;}clearWatch();}
  await refreshRanking();await pvp.read('pvp');if(pvpState?.kind!=='match')await cpu.read('cpu');ready=true;return r;

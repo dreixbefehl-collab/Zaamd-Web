@@ -15,8 +15,8 @@ try{
  function artNode(p,type){
   const img=document.createElement('img');
   const file=type==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+machines[p.machine]+'.png';
-  img.alt=type==='pilot'?p.pilot:p.machine;
-  img.src='./cards/'+paths[file];return img;
+  img.alt=type==='pilot'?cards.pilots.find(x=>x.id===p.pilot)?.name??p.pilot:p.machine;
+  if(paths[file])img.src='./cards/'+paths[file];return img;
  }
  await mountPublicGuide({$,cards,artNode,music});
 }catch{

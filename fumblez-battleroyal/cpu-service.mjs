@@ -1,3 +1,4 @@
+import {availableCards, newPilots, rememberStageClear} from './progress-cards.mjs';
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
@@ -15,6 +16,8 @@ export const originalInmaTestKey=id=>'br:original-three-player-preview:v1:inma-t
 const newPreviewRun=()=>({...createCpuRun(),size:3});
 // Count wins in the current streak, not lifetime plays. Losing restarts NORMAL.
 export const cpuDifficulty=wins=>{const n=Number.isSafeInteger(wins)&&wins>=0?wins%20:0;return n<10?'NORMAL':n<15?'HARD':'GAMER';};
+export const beginnerRunKey=id=>'br:beginner:cpu:'+id;
+export const beginnerClearKey=id=>'br:beginner:clear:'+id;
 const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
@@ -23,12 +26,23 @@ const draftOk=validateBattleDraft;
 const canLeaveLostChallenge=(r,id)=>!!(r.challenge&&!r.challenge.finished&&!r.challenge.awaitingContinue&&r.match?.state.battle.eliminated?.includes(id)&&!r.match.state.battle.winner&&(r.match.state.window?.kind!=='result'||r.match.state.window.before?.eliminated?.includes(id)));
 function settleEliminatedChallenge(r,id){if(!canLeaveLostChallenge(r,id))return false;r.challenge=settleChallenge(r.challenge,false);r.last={id:r.match.id,won:false,chips:0};return true;}
 const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.rankedMusic?{rankedMusic:true}:{}),...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
-async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false){
+async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false,beginner=false,progression=false){
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
  if(isolatedInma){m.reward={chips:0};r.last={id:m.id,won,chips:0,previewChips:0};return;}
  if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
+ if(beginner){
+  const previous=await tx.get(beginnerClearKey(id))??0;
+  const unlocked=won?newPilots(previous,m.stage):[];
+  if(won&&m.stage>previous)await tx.put(beginnerClearKey(id),m.stage);
+  r.challenge=settleChallenge(r.challenge,won);
+  r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
+  m.reward={chips:0};
+  r.last={id:m.id,won,chips:0,unlocked};
+  return;
+ }
+ const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,m.stage??r.challenge.stage):[];
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
@@ -40,25 +54,25 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  }
  let goldenReward=0;
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
- r.last={id:m.id,won,chips:m.reward.chips,...(goldenReward?{goldenReward}:{})};
+ r.last={id:m.id,won,chips:m.reward.chips,...(progression&&unlocked.length?{unlocked}:{}),...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false,beginner=false,progression=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
  const keys={read:['mode'],start:['mode','draft'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(isolatedInma&&['next','ranking'].includes(mode))return failure(400,'invalid_input');
- if(mode==='ranking'&&isolatedPreview)return failure(404,'not_found');
+ if(mode==='ranking'&&(isolatedPreview||beginner))return failure(404,'not_found');
  const challengeMode=challengeEnabled&&threePlayerEnabled&&!isolatedPreview;
  if(mode==='ranking')return success(await (challengeMode?challengeRanking(tx,await tx.get(playerKey)??[]):cpuRanking(tx,await tx.get(playerKey)??[],id)));
  if(mode==='continue'&&!challengeMode)return failure(400,'invalid_input');
  const threePlayer=isolatedPreview||threePlayerEnabled;
- const key=isolatedPreview?originalPreviewRunKey(id):cpuRunKey(id),r=await tx.get(key)??{run:threePlayer?newPreviewRun():createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
+ const key=beginner?beginnerRunKey(id):isolatedPreview?originalPreviewRunKey(id):cpuRunKey(id),r=await tx.get(key)??{run:threePlayer?newPreviewRun():createCpuRun(),draft:null,match:null,last:null,suspendedAt:null,pausedAt:null};
  if(threePlayer&&r.match?.state?.battle?.fastRules&&r.match.state.battle.players[id]?.deck){
   if(restoreConstructionOrder(r.match.state.battle.players[id].deck,r.draft?.deck))await tx.put(key,r);
  }
- if(!isolatedPreview&&await tx.get(cpuMemberKey(id))){
+ if(!isolatedPreview&&!beginner&&await tx.get(cpuMemberKey(id))){
   if(r.match&&r.suspendedAt===null){r.suspendedAt=now;if(!r.match.reward&&!r.match.state.battle.winner)delete r.match.goldenStartedAt;await tx.put(key,r);}
   return mode==='read'?success(view(r,id)):failure(409,'pvp_active');
  }
@@ -70,7 +84,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  // Recover older paused losses too; never restart a living fighter's saved battle.
  if((mode==='pause'||mode==='read'&&r.pausedAt!=null)&&r.challenge&&!r.challenge.finished&&r.match){
   const m=r.match,b=m.state.battle;
-  if(b.winner&&b.winner!==id&&!m.reward){m.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);}
+  if(b.winner&&b.winner!==id&&!m.reward){m.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode,beginner,progression);}
   if(!b.winner&&b.eliminated?.includes(id)&&!r.challenge.awaitingContinue){r.challenge=settleChallenge(r.challenge,false);r.last={id:m.id,won:false,chips:0};}
   if(r.challenge.awaitingContinue&&r.last?.won===false){
    r.challenge=continueChallenge(r.challenge);r.match=null;r.draft=null;r.pausedAt=null;
@@ -92,13 +106,17 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(r.challenge?.stage===11&&r.match?.state.battle.winner===id&&r.match.state.window)return failure(409,'match_active');
   // The winner has already been decided by the authoritative engine.
   // Ending the result animation must not discard earned payment.
-  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);}
+  if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode,beginner,progression);}
   await tx.delete(key);return success({run:threePlayer?newPreviewRun():createCpuRun(),match:null,last:r.last??null});
  }
  if(mode==='start'){
   if(r.match||r.draft)return failure(409,'cpu_run_active');
   if((threePlayer&&!Array.isArray(input.draft?.deck))||!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
   if(challengeMode){if(r.challenge?.finished||r.challenge?.awaitingContinue)return failure(409,'challenge_not_active');r.challenge??=newChallenge();}
+  if(beginner){
+   const access=availableCards(await tx.get(beginnerClearKey(id))??0);
+   if(!access.machines.includes(input.draft.machine)||!access.pilots.includes(input.draft.pilot)||input.draft.deck.some(id=>!access.pilots.includes(id)))return failure(400,'invalid_draft');
+  }
   r.draft=input.draft;
  }
  if(['next','continue','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
@@ -108,7 +126,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(!m.reward&&!earlyContinue){
    advanceMatch(m.state,now,random);
    if(m.state.battle.winner&&!m.state.window){
-    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);
+    await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode,beginner,progression);
    }
   }
   if(mode==='choose'){try{choose(m.state,id,input.windowId,input.field,input.value,now);}catch{await tx.put(key,r);return failure(409,'selection_closed');}}
@@ -138,7 +156,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const entries=(r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
   const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(r.challenge?{challengeStageNumber:stage}:{})}:{opening:true};
-  const rankedMusic=r.challenge&&stage<7&&(await challengeRankedPlayers(tx,await tx.get(playerKey)??[])).some(p=>p.id===id);
+  const rankedMusic=!beginner&&r.challenge&&stage<7&&(await challengeRankedPlayers(tx,await tx.get(playerKey)??[])).some(p=>p.id===id);
   r.match={id:mid,...(rankedMusic?{rankedMusic:true}:{}),...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));

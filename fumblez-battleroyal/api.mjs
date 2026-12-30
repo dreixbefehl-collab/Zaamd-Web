@@ -1,10 +1,11 @@
 // Authenticated, feature-gated API dispatcher. All mutations happen inside
 // the existing account DO transaction. Never accept actor, seed or reward from a client.
-import {cpuRequest} from './cpu-service.mjs';
+import {availableCards, clearedStages, openingDeck} from './progress-cards.mjs';
+import {cpuRequest, cpuRunKey} from './cpu-service.mjs';
 import {guideRequest} from './guide-service.mjs';
 import {pvpRequest} from './pvp-service.mjs';
 import {spectatorRequest} from './spectator-service.mjs';
-import {battleRoyalShop,allowedBattleRoyalPilots} from './wallet.mjs';
+import {battleRoyalShop,allowedBattleRoyalPilots,ownedBattleRoyalPilots} from './wallet.mjs';
 import {cards} from './cards-data.mjs';
 import {guestProfiles,guestBattleRoyalShop} from './guest-service.mjs';
 import {profileFields,chipFields} from '../player-account.mjs';
@@ -17,7 +18,7 @@ const fumblezGoldenDay=day=>typeof day==='string'&&/^2026-12-\d{2}$/.test(day)&&
 const paidDays=p=>[...new Set((Array.isArray(p?.christmasPlayDays2026)?p.christmasPlayDays2026:[]).filter(fumblezGoldenDay))].sort();
 const noticeDays=p=>paidDays(p).filter(day=>Array.isArray(p?.christmasFumblezEarnedNoticeDays2026)&&p.christmasFumblezEarnedNoticeDays2026.includes(day)&&(!Array.isArray(p?.christmasFumblezNoticeDays2026)||!p.christmasFumblezNoticeDays2026.includes(day)));
 const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p),goldenBalance:chipFields(p).chips});
-export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,challengeEnabled=false}={}){
+export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,challengeEnabled=false,progression=false}={}){
  let account=actor&&players.find(p=>p.id===actor.id);
  const guest=actor?.guest===true?(await guestProfiles(tx,now)).find(g=>g.id===actor.id):null;
  if(!account&&!guest)return {status:403,body:{error:'forbidden'}};
@@ -36,8 +37,8 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   return {status:200,body:{ok:true}};
  }
  if(guest){
-  if(input.action==='shop')return guestBattleRoyalShop(tx,guest,input.input,now);
-  if(!['cpu','pvp','guide'].includes(input.action))return {status:409,body:{error:'registration_required'}};
+  if(input.action==='shop'&&!progression)return guestBattleRoyalShop(tx,guest,input.input,now);
+  if(!['cpu','pvp','guide','shop'].includes(input.action))return {status:409,body:{error:'registration_required'}};
  }
  if(input.action==='golden'){
   if(!christmasEvent)return {status:404,body:{error:'not_found'}};
@@ -59,12 +60,27 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  if(input.action==='guide'){if(!threePlayerEnabled)return {status:404,body:{error:'not_found'}};const result=await guideRequest(tx,playerKey,actor,input.input,now,{cards,random,newId});if(result.status===200&&input.input.mode==='start')await recordActivity(tx,now,guest?'guest':'member',{play:'guide',actorId:actor.id,players});return result;}
  if(input.action==='prediction')return input.input.mode==='stake'?predictionStakeRequest(tx,playerKey,actor,input.input,now,predictionAdmission):predictionReadRequest(tx,actor,input.input,now,predictionAdmission);
  if(input.action==='spectate')return spectatorRequest(tx,players,actor,input.input,now);
- const allowedPilots=allowedBattleRoyalPilots(actor,cards);
+ const q=input.input;
+ const enforce=progression&&threePlayerEnabled&&challengeEnabled&&(
+  input.action==='shop'||input.action==='cpu'&&q.mode==='start'||input.action==='pvp'&&q.mode==='join');
+ let access=null;
+ if(enforce){
+  const run=await tx.get(cpuRunKey(actor.id));
+  access=availableCards(await clearedStages(tx,actor,run?.challenge),ownedBattleRoyalPilots(actor));
+ }
+ const allowedPilots=access?.pilots??allowedBattleRoyalPilots(actor,cards);
+ if(access&&q.draft&&!access.machines.includes(q.draft.machine))return {status:400,body:{error:'invalid_draft'}};
  if(input.action==='shop'){
-  const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
+  if(access&&q.mode==='deck-save'&&(!Array.isArray(q.deck)||q.deck.some(id=>!allowedPilots.includes(id))))return {status:400,body:{error:'invalid_draft'}};
+  const response=guest?await guestBattleRoyalShop(tx,guest,q,now):await battleRoyalShop(tx,playerKey,players,actor,q);
+  if(access&&response.status===200){
+   if(q.mode==='read')response.body.access=access;
+   if(q.mode==='deck-read'&&(!actor.battleRoyalDeck||response.body.deck.some(id=>!allowedPilots.includes(id))))response.body.deck=openingDeck();
+  }
+  if(guest)return response;
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
- const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,challengeEnabled:challengeEnabled===true,analytics:true};
+ const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,challengeEnabled:challengeEnabled===true,progression,analytics:true};
  const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
  if(input.action==='cpu'&&['start','next','continue'].includes(input.input.mode)&&response.body.match)await recordActivity(tx,now,guest?'guest':'member',{play:'cpu',actorId:actor.id,players});

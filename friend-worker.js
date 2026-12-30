@@ -1,3 +1,4 @@
+import {beginnerRequest} from './fumblez-battleroyal/beginner-service.mjs';
 import {withNewYearSkit,withNewYearHistory} from './new-year-skit.mjs';
 import {newYearActive,newYearYear,newYearPreviewActive} from './new-year-rewards.mjs';
 import {arenaEnabled,expectEnabled,cpuArenaEnabled,arenaAcceptsNew,cpuArenaAcceptsNew,fumblezEnabled,fumblezAcceptsNew,fumblezLegacyClosing,legacyFumblezModeAllowed,fumblezExpansionEnabled,fumblezCustomizationEnabled,fumblezPatchesEnabled,fumblezCpuCustomizationEnabled,fumblezRulesVersion} from './arena-release.mjs';
@@ -205,13 +206,17 @@ export class FriendRoom extends DurableObject {
             if(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players))return {status:404,body:{error:'not_found'}};
             return lessonRequest(tx,PLAYER_KEY,actor,input.input,now,()=>crypto.randomUUID());
           }
+          if(typeof input.action==='string'&&input.action.startsWith('beginner-')){
+            if(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players))return {status:404,body:{error:'not_found'}};
+            return beginnerRequest(tx,actor,input.action.slice('beginner-'.length),input.input,now,()=>crypto.randomUUID());
+          }
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
           const broadcastEnabled=this.env.BATTLEROYAL_ARENA_ENABLED==='1'&&arenaAcceptsNew(this.env)&&cap>0;
           const checkStart=broadcastEnabled&&input.action==='pvp';
           const prior=checkStart?await tx.get(ARENA_SLOT_KEY):null;
           const predictionAdmission=this.env.BATTLEROYAL_PREDICTION_ENABLED==='1'?livePredictionAdmission:null;
-          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1',threePlayerEnabled:this.env.BATTLEROYAL_THREE_PLAYER_ENABLED==='1',challengeEnabled:true});
+          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1',threePlayerEnabled:this.env.BATTLEROYAL_THREE_PLAYER_ENABLED==='1',challengeEnabled:true,progression:this.env.BATTLEROYAL_CARD_PROGRESSION_ENABLED==='1'});
           if(checkStart){const slot=await tx.get(ARENA_SLOT_KEY);if(slot?.kind==='BATTLEROYAL'&&slot.id!==prior?.id){const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.id===slot.id){const match=await tx.get(brMatchKey(broadcast.matchId));return {...response,arenaStart:{slot,match,players}};}}}
           return response;
         });
@@ -739,7 +744,7 @@ export default {
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
       if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
       const file=path.slice('/battleroyal/'.length);
-      const privateLesson=['new-guide.html','lesson-entry.mjs','inma-lesson.mjs','lesson-client.mjs','lesson-battle.mjs','lesson.css'].includes(file);
+      const privateLesson=['beginner.html','new-guide.html','lesson-entry.mjs','inma-lesson.mjs','lesson-client.mjs','lesson-battle.mjs','lesson.css'].includes(file);
       let lessonOwner=false;
       const session=readSession(request);
       if(session&&(file==='online.html'||privateLesson)){
@@ -752,7 +757,7 @@ export default {
       if(privateLesson&&!lessonOwner)return json({error:'not_found'},404);
       // Only the staged public client files and validated card images.
       if(!privateLesson&&!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|public-guide-client|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
-      const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
+      const assetUrl=new URL('/'+(file==='beginner.html'?'online.html':file),url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
@@ -763,8 +768,9 @@ export default {
       if(file.endsWith('.html')&&request.method==='GET'&&asset.ok){
         let html=await asset.text();
         if(file==='online.html'&&lessonOwner&&!url.searchParams.has('broadcast')){
-          html=html.replace('<a id="openGuide"', '<a id="newGuide" class="practice-link" href="./new-guide.html">新ガイド</a><a id="openGuide"');
+          html=html.replace('<a id="openGuide"', '<a id="newGuide" class="practice-link" href="./new-guide.html">新ガイド</a><a id="beginnerTrial" class="practice-link" href="./beginner.html">初心者試遊モード</a><a id="openGuide"');
         }
+        if(file==='beginner.html')html=html.replace('href="/rear-home">ホームへ戻る','href="./online.html">Fumblezメニューへ戻る');
         if(file==='online.html'&&env.CHRISTMAS_EVENT_ENABLED==='1')html=withRewardNotice(html);
         if(!privateLesson&&rearPublic(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1'){html=withBattleRoyalAnalytics(html,file);if(file==='online.html'&&!url.searchParams.has('broadcast'))html=withJourneyAnalytics(html,'menu');}
         headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
