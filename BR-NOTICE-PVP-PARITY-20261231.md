@@ -1,0 +1,3 @@
+# BattleRoyal 表示統一・2026-12-31 JST
+本人指示：プロローグ・CPU戦・オンライン戦の重複通知を除き、異なる一時通知も視線が分散しないよう一箇所にまとめる。ダイス上下の名前重複を解消。追加承認：オンライン戦の自分名は緑、相手2名は赤、先攻プレイヤー名のサイズをCPU戦と統一。登録名は維持、観戦は従来配色。戦闘ルール・カード配置・ガイドセリフ・報酬・通信中断仕様は変更しない。
+候補 feat/br-prologue-public-release 4ef0ebd08aa22eecbaaaa5510ee0daa529d447d8。main 003d9d8d8b7c90f0912e9e625342df0f635ab318 起点。重複修正候補134a89b592ae1aaa15af62982ef63ae731b0b8f1のCI52837610914全対象成功、新候補は名前と配色を分離しCPU専用の登録名置換をPvPに適用しない。先攻サイズを共通CSS指定に、3人PvPの名前・色、観戦の色非適用、320/384/430幅の先攻文字サイズと8文字幅検査を追加。最新CI52839155483はreleased-prologue/stages成功、public-worker/isolated-worker実行中、voluntary-home対象外。一般公開前。全対象合格、実画像確認・mainとの差分照合後にのみ非force更新し、正式Worker/account-smoke/Pages対象SHA成功と公開後検査を確認する。新年イベント等の並行変更を巻き戻さない。本人スマホ未確認。
