@@ -138,7 +138,8 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   paint();
   if(i<index('drop')){
    ring.replaceChildren();const pair=node('div','lesson-opening');
-   pair.append(artNode(b.players.me,'machine'),artNode(b.players.me,'pilot'));ring.append(pair);
+   const player=p.players.me;
+   pair.append(artNode(player,'machine'),artNode(player,'pilot'));ring.append(pair);
    game.querySelector('.br-choice-prompt').style.visibility='hidden';
   }
   if(fx==='fade'){ms=2400;showPilotRemoval({ring,event:{removed:[{pilot:'bull'},{pilot:'fan'}]},artNode,backNode,duration:ms});}
