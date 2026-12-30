@@ -8,8 +8,6 @@ import {showPilotRemoval} from './deck-visuals.mjs';
 import {battleSe} from './se.mjs';
 
 const portraits={'アーツ':'arts','ファン':'fan','ブル':'bull',INMA:'inma'};
-const labels={battle:'BattleStart！',targetMe:'将 → 士',fanSp:'将　SPモード',fanSp2:'将　SPモード',bullDefense:'騎　DFモード',
- fanRight:'将の振り直し権',right:'振り直し',super:'Super Critical!',miss:'アーツ ファンブル！',crit:'Critical!',forced:'振り直し',triple:'ファンブル！'};
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n;};
 function button(text,fn){const n=node('button','',text);n.type='button';n.onclick=fn;return n;}
 const backNode=()=>{const img=node('img','');img.src='./card-back.webp';img.alt='裏向き';return img;};
