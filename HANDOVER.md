@@ -4442,3 +4442,7 @@
 - PR76 r43最終CI49501988155全6有効job成功。main b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9 にsquash merge。本番Pages/Worker/account-smoke結果未確認。戦闘仕様v15・RAGE・ACCELは変更なし。
 
 - r43本番公開完了確認：main b3139a5eeaa6bbc48a8ecee33ea5925d01a733b9、Pages49502671853成功、Mission05 gate49502671871全3成功、Worker49502671789 deploy/account-smokeとも成功。入門ガイド5/6とRULEの表現改善を公開。戦闘仕様v15維持。実機Androidでの目視は未確認。
+
+## 12/30 MISSION 王・連射演出修正（一般公開前）
+本人確認：通常射撃は演出あり、MISSIONの連射に抜け。本人指示「ミッションの連射、他のモードと同じになるように修正」。ローカル/ONLINE/観戦はコード上2発再生処理あり。MISSION 01〜08（08両分岐、全9HTML）プレイヤー連射を既存performのshootに変更。1発ごとに着弾後撃破/成長、2発目判定・終了条件そのまま。CPU02〜08の連射も既存cpuApplyの2発を個別shootで再生、1発目終了条件維持、途中盤面更新。08両分岐の既存セリフなし仕様保持。01〜07はローカル同様初回連射専用既存セリフ、2発目は無言。観戦連携のsilent伝達対応。通常射撃・音素材・CPU選択・勝利条件・報酬・Fumblez変更なし。
+候補 branch fix/mission-burst-effects-20261230 head 6c6acabb8e770d766aef85ea19403c53aac6220e 起点 main def7df3d8899d024112bda45185b2043bde5b08f、CI 52728869865 Mission burst effects regression、12ファイル変更。全9HTMLの実素材/360x800 Playwrightでプレイヤー連射とCPU02〜08（強制合法候補）、効果音呼出/着弾前撃破なし/入力ロック確認、新規回帰テストおよび既存mission02〜08両分岐/観戦relayテスト。CI成功後main最新比較し承認範囲のみ非force expected_sha付き反映、正式Pages/必要Workerの全成功を確認して一般公開完了。並行新年イベント変更を巻き戻さない。失敗は必要最小限修正して再検査。本人実機確認前。
