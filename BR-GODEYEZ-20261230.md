@@ -113,3 +113,6 @@ CI52710097742 stages・isolated-worker・public-worker・released-prologue全成
 
 ## RULE・報酬修正 main反映 2b59af54
 CI52715937486 stages/isolated-worker/public-worker/released-prologue全成功、voluntary-home対象外。main1913632d起点ahead2 behind0、承認範囲9ファイルのみ、expected_sha付き非force main更新成功。対象2b59af54bf6eed439932aaefd712dad93f25e2b4。正式配信run [{"id":52716514006,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52716513973,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":52715937486,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。正式Worker deploy/account-smoke・Pages対象SHA成功後のみRULE・報酬修正一般公開完了。現時点一般公開前。
+
+## RULE・報酬修正 一般公開完了 2b59af54
+候補CI52715937486全対象4job成功。main 2b59af54bf6eed439932aaefd712dad93f25e2b4、正式Worker52716514006 deploy/account-smoke成功、Pages52716513973 deploy成功を確認。CPU勝利報酬3/5/10（全11面58）、PvP20維持、RULE修正とボス非解放検査完了。一般公開完了。今回の修正後の本人実機未確認。公開確認自動タスク停止対象。
