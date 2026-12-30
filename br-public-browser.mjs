@@ -658,6 +658,11 @@ try{
  await op.goto(O.origin+'/battleroyal/beginner.html');
  await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
  assert.ok(await op.locator('body').evaluate(e=>e.classList.contains('br-beginner-trial')));
+ await op.locator('#godEyesHelp').tap();
+ await op.locator('#godEyesExplanation').waitFor({state:'visible'});
+ assert.equal(await op.locator('#godEyesExplanation p').first().textContent(),'INMAによる戦闘サポート。');
+ await op.locator('#godEyesExplanation').getByRole('button',{name:'閉じる',exact:true}).tap();
+ await op.locator('#godEyesExplanation').waitFor({state:'hidden'});
  for(const width of [320,384,430]){
   await op.setViewportSize({width,height:740});
   const fits=await op.evaluate(async name=>{
