@@ -98,3 +98,6 @@ CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke
 
 ## 一般公開候補main反映 1913632d
 CI52710097742 stages・isolated-worker・public-worker・released-prologue全成功、voluntary-home対象外。最新main12676d41起点ahead5 behind0、承認13ファイルのみ、公開フラグ3種ON、expected_sha付き非force main更新成功。対象1913632d2eb06fd3783e3d283a8ee8dfd904569d。正式配信run [{"id":52710764365,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52710764411,"name":"Mission05 adaptive goal release gate","status":"queued","conclusion":null},{"id":52710764370,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":52710097742,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。正式Worker deploy/account-smoke・Pages対象SHA成功と公開URLの初回導線確認後のみ一般公開完了。現時点は一般公開前、本人実機未確認。
+
+## 一般公開正式配信成功・実URL確認
+1913632d2eb06fd3783e3d283a8ee8dfd904569d 正式Worker52710764365 deploy/account-smoke、Pages52710764370 deploy全成功。Mission05回帰52710764411全成功。公開URLへのこちらのweb/container直アクセスはネットワーク制約で不可。mainを変更せず検証専用branch verify/br-public-live-20261230、commit743dcc0873153e812680c7b4e982f4a14c94edcc の読み取り専用GitHub Actionsで本番未認証初回302、公開プロローグHTML、通常メニュー入口、公開JSの確認開始。run [{"id":52711727756,"name":"Verify published Fumblez prologue","status":"in_progress","conclusion":null}]。アカウント・対戦の新規作成なし。成功後のみ一般公開完了通知・本人実機未確認明示・自動タスク停止。
