@@ -88,3 +88,7 @@ CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke
 
 ## プロローグ画像先読み・戦闘名：Zar1限定公開完了
 対象12676d412845949d3a28d81b2408174f95d7189b。正式Worker52705088318 deploy/account-smoke、Pages52705088327 deploy全成功確認。Zar1限定公開完了。本人実機での画像読み込み・名前色確認は未実施。一般公開未承認。既存プロローグの台詞・戦闘ルール維持。限定公開確認タスク停止対象。
+
+## 一般公開承認・公開候補（2026-12-30）
+茜が最新限定公開を実機確認「完璧！」「一般公開しようぜ」。今回の指示：アップデート以降全員（Zar1含む）TOPのファンブルズ入口から初回即アーツ登場、INDIEGAME.JPへの送信済みメールの実URL https://zaamd-friend.zaamd-support.workers.dev/battleroyal/online.html も初回同様、2回目はメニュー。プロローグ終了でスキップ、完了後メニュー、メニューから再プレイ、旧ガイドと初心者限定モード廃止。プロローグの台詞・演出・戦闘ルールは変更禁止。未解放者は士/アーツ・デッキ12枚アーツ、攻略進捗で解放、既存の所持カード・攻略/ランキング記録は消さない。色付き所持（おみくじ/お守り/CHIP交換共通のownedBattleRoyalPilots）から赤皇帝→帝、青ブル/INMA/クル→騎、橙アーキン→王を追加解放、所有機体は重複表示しない。GodEyezは試遊同様初期ON（既存の通常用設定があれば尊重）、6面まで、ON開始攻略ランキング対象外。プロローグ自体はCHIP/ランキングなし。
+候補 feat/br-prologue-public-release 2829b2aff2aa3a807b32bc04b0529a52a046c8fa、正式main起点12676d412845949d3a28d81b2408174f95d7189b、CI52709777229。先行b42a404a CI52709445947のstages成功、新公開検査はテスト名9文字で登録失敗。候補修正済み、公開検査再実行中。公開フラグ3種と別の初回記録brPrologueSeenV1、ゲストの再入場cookie、既存ゲスト登録引継ぎ、既存旧ガイドAPI無効/リンクredirect、公開CPU表示を試遊同様化。実Worker・モバイルブラウザでTOP/メール直URL/ゲスト/Zar1相当owner/再生/終了/全ステップ完了/実CHIP交換/全色カードを検査。旧版回帰も維持。全候補CI成功（stages/isolated-worker/public-worker/released-prologue）、最新mainとの差分確認、他の並行新年イベント変更を巻き戻さずexpected_sha付き非force main反映。失敗ログ調査・必要最小限修正・再検査。正式Worker deploy/account-smoke・Pages対象SHA成功、公開URLの未認証初回リダイレクト・実公開内容確認後のみ『一般公開完了』と通知。一般公開前。本人実機での新導線確認は未実施。
