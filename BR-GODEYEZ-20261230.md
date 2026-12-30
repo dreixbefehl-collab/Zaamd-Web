@@ -32,3 +32,7 @@ TOPページのFumblezタップで初回はメニューや「つづきからは�
 
 ## UI修正の正式配信開始
 候補915dd62371559ad0d49595693c3dacc53993a1f5、CI52688460468 stages/isolated-worker/public-worker全成功（voluntary-home対象外）。承認差分5ファイルのみ、ahead1/behind0。本人認証・一般GodEyezフラグのファイル変更なし。mainをexpected_sha付き非forceで反映成功。正式配信run: Deploy FRIEND Worker 52689090604 in_progress、Deploy website 52689090633 in_progress。限定公開前、正式Worker deploy/account-smoke/Pages全成功を確認後のみ限定公開完了。本人端末は未確認。
+
+
+## 一般公開時の追加本人指示
+「新ガイド一般公開時には、古いガイドは消そう。」新ガイド一般公開と同時に旧ガイドの入口・利用導線を廃止し、新ガイドへ一本化する。旧ガイドの進行中データや他機能への影響を調査してから実装し、既存の新ガイドのセリフ・演出は変更しない。初回TOPのFumblezタップから新ガイド即開始、完了またはスキップ後は通常メニュー、メニューから新ガイド再プレイ可能。現在の限定公開UI修正とは分離し、本人試遊承認前に一般公開しない。
