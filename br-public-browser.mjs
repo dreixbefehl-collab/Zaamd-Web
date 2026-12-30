@@ -60,7 +60,7 @@ async function pageFor(cookie){
   const headers={'Content-Type':r.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
   for(const k of ['content-security-policy','x-content-type-options','referrer-policy'])if(r.headers.has(k))headers[k]=r.headers.get(k);
   if(release&&r.headers.has('location')){const to=new URL(r.headers.get('location'),base);headers.Location=to.pathname+to.search;}
-  if(release&&path==='/rear-home'&&r.ok){const html=await r.text();response.writeHead(r.status,headers).end(html.replaceAll(base+'/battleroyal','/battleroyal'));return;}
+  if(release&&path==='/rear-home'&&r.ok){const html=await r.text();response.writeHead(r.status,headers).end(html.replaceAll(base+'/battleroyal','http://'+request.headers.host+'/battleroyal'));return;}
   response.writeHead(r.status,headers).end(Buffer.from(await r.arrayBuffer()));
  }catch{response.writeHead(502).end();}});
  servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));
