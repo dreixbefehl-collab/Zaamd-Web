@@ -392,9 +392,10 @@ try{
     const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode,playerName:id=>id}),run={size:3,wins:0,threePlayerOnly:true};
     view.render(p,run);
     const card=!!document.querySelector('.br-deck-ability-card'),early=!!document.querySelector('.br-deck-effect-result');
-    if(document.querySelector('.br-dice-you')||getComputedStyle(document.querySelector('#status')).visibility!=='hidden'||getComputedStyle(document.querySelector('.br-choice-prompt')).visibility!=='hidden'||[...document.querySelectorAll('#duel .br-dice-name,#duel .br-dice-call')].some(e=>getComputedStyle(e).visibility!=='hidden')||!document.querySelector('.br-focus-ability-caption'))throw Error('duplicated ability notices');
+    if(document.querySelector('.br-dice-you')||getComputedStyle(document.querySelector('#status')).visibility!=='hidden'||getComputedStyle(document.querySelector('.br-choice-prompt')).visibility!=='hidden'||[...document.querySelectorAll('#duel .br-dice-name,#duel .br-dice-call')].some(e=>getComputedStyle(e).visibility!=='hidden')||document.querySelector('.br-focus-ability-caption,.br-focus-caption,.br-focus-formula'))throw Error('duplicated or added ability notices');
     now=RAW_DICE_MS+prevention*PILOT_EFFECT_MS+1500;view.render(p,run);
     await Promise.all([...document.querySelectorAll('#ring img')].map(img=>img.decode()));
+    if(document.querySelector('.br-focus-caption,.br-focus-formula,.br-focus-ability-caption'))throw Error('unrequested effect captions');
     const label=document.querySelector('.br-deck-effect-result'),rect=label?.getBoundingClientRect();
     const avoid={text:label?.textContent,tone:label?.dataset.tone,inside:!!rect&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight,cardGone:!document.querySelector('.br-deck-ability-card'),hp:document.querySelector('.fighter[data-player="'+owner+'"] .br-hp-value')?.textContent};
     window.oathReview={view,p,run,heal:()=>{now=RAW_DICE_MS+healing*PILOT_EFFECT_MS+1500;view.render(p,run);const label=document.querySelector('.br-deck-effect-result');return {text:label?.textContent,tone:label?.dataset.tone,hp:document.querySelector('.fighter[data-player="'+owner+'"] .br-hp-value')?.textContent};}};

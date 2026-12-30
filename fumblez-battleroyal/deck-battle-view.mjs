@@ -188,18 +188,14 @@ function showScoreTransfer(p,w){
 function focusNotice(w,stage,alertKind){
  const game=$('game'),ring=$('ring'),status=$('status'),result=$('result');
  const set=focus=>{game.dataset.noticeFocus=focus;};
- const caption=text=>{if(text)ring.append(node('div',text,'br-focus-caption'));};
  if(!w){set(ring.querySelector('.br-victory')?'local':'status');return;}
  if(game.querySelector('.br-deck-choice-screen')){set('modal');return;}
  if(alertKind){set('local');return;}
  if(w.kind==='result'){
   const ability=ring.querySelector('.br-deck-ability-card');
-  if(ability){ability.append(node('strong',status.textContent,'br-focus-ability-caption'));set('local');return;}
+  if(ability){set('local');return;}
   const notices=[...ring.querySelectorAll('.br-deck-effect-result,.br-hp-changes,.br-life-banner')];
   if(notices.length){
-   if(notices.length>1){const group=node('div',undefined,'br-focus-caption br-focus-group');for(const n of notices){const id=n.dataset.noticeOwner??n.dataset.player??n.closest('.fighter')?.dataset.player;const line=node('div',undefined,'br-focus-line');if(id)line.append(node('small',displayName(id)));line.append(n);group.append(line);}ring.append(group);}
-   if(stage==='impact'){const formula=result.textContent.split('\n').find(t=>t.startsWith('攻撃 ')||t.startsWith('DF '));if(formula)(ring.querySelector('.br-focus-group')??notices[0]).append(node('small',formula,'br-focus-formula'));}
-   if(stage==='ko'||stage==='respawn'){const recovery=result.textContent.split(' / ').filter(t=>/メインパイロット|SP復活/.test(t)&&!t.includes('撃破！ HP 0')&&!t.includes('復帰！ HP '));if(recovery.length)(ring.querySelector('.br-focus-group')??notices[0]).append(node('small',recovery.join('\n'),'br-focus-formula'));}
    set('local');return;
   }
   if(stage==='rolling'){result.textContent='';set('dice');return;}
@@ -210,11 +206,9 @@ function focusNotice(w,stage,alertKind){
  if(w.kind==='speed-reroll'){set('dice');return;}
  if(w.kind==='target'&&w.submitted?.target){set('local');return;}
  if(['stance-showcase','standby-showcase','opening','inma-ready','inma-dialogue','inma-warp','inma-vanish','god-eyes','social-notice','transform'].includes(w.kind)){
-  const ability=ring.querySelector('.br-deck-ability-card');if(ability)ability.append(node('strong',status.textContent,'br-focus-ability-caption'));
-  const god=ring.querySelector('.br-god-eyes-line');if(god&&status.textContent)god.append(node('small',status.textContent));
   set('local');return;
  }
- if(['target-showcase','draw-turn','draw-target','lock-on'].includes(w.kind)){caption([status.textContent,result.textContent].filter(Boolean).join('\n'));set('local');return;}
+ if(['target-showcase','draw-turn','draw-target','lock-on'].includes(w.kind)){set('local');return;}
  set('prompt');
 }
 function render(p,run){
