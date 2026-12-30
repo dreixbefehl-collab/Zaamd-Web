@@ -73,3 +73,6 @@ TOPページのFumblezタップで初回はメニューや「つづきからは�
 
 ## GodEyez説明冒頭の本人提案
 「INMAによる戦闘サポート。」をGodEyezの?説明ダイアログの最初の段落にそのまま追加。他の説明・ルール・プロローグは変更なし。候補1c1716ae37022e08077bd84dcf591a68963534ec、base193fd756785e5b7e384a92860cf6b774e6d94c0e、CI52696286370。変更はonline.htmlとbr-public-browser.mjsのみ（実際に?を開いて冒頭文と閉じる操作を検査）。CPU名・色修正の正式Worker52695941950とPages52695941850の成功確認を先に行い、最新候補CI全成功かつmain差分確認後に非force main反映。正式Worker deploy/account-smoke・Pages成功まで限定公開前。一般公開未承認。
+
+## GodEyez説明追加 main反映
+CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke、Pages52695941850 deploy成功確認。説明候補1c1716ae37022e08077bd84dcf591a68963534ec CI52696286370 stages/public-worker/isolated-worker全成功、voluntary-home対象外。base193fd756785e5b7e384a92860cf6b774e6d94c0eからahead1 behind0、承認2ファイルのみ。expected_sha付き非force main反映成功。正式配信run [{"id":52696823373,"name":"Deploy FRIEND Worker","status":"queued"},{"id":52696823312,"name":"Deploy website","status":"queued"},{"id":52696286370,"name":"Original BattleRoyal isolated candidate","status":"completed"}]。正式Worker deploy/account-smoke・Pages成功確認待ち、全修正の限定公開前。一般公開未承認、本人実機確認未実施。
