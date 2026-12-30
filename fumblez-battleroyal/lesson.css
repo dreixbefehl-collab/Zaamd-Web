@@ -6,7 +6,6 @@
 .lesson-copy strong{display:block;color:#ffd582;margin-bottom:4px}
 .lesson-copy p{margin:0;color:#fff}
 .lesson-talk button{width:16%;height:48px}
-.lesson-opening,.lesson-self{position:absolute;inset:0;display:flex;justify-content:center;align-items:center}
+.lesson-opening{position:absolute;inset:0;display:flex;justify-content:center;align-items:center}
 .lesson-opening img{width:45%;max-height:90%;object-fit:contain}
-.lesson-self{font-size:6vw;color:#ffc55c;text-shadow:0 2px 5px black;background:#0007;z-index:40}
 @media(max-height:640px){.lesson-copy{font-size:13px;line-height:1.32}.lesson-talk{padding:6px}}

@@ -2,7 +2,7 @@ import {activeSubCards} from './pilot-deck.mjs';
 import {steps} from './inma-lesson.mjs';
 import {lessonBattle} from './lesson-battle.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
-import {publicMatch,resultTail,normalPresentationMs,postPresentationMs,STANCE_SHOWCASE_MS,TARGET_SHOWCASE_MS,STANDBY_SHOWCASE_MS} from './deck-play.mjs';
+import {publicMatch,resultTail,normalPresentationMs,postPresentationMs,STANCE_SHOWCASE_MS,TARGET_SHOWCASE_MS,STANDBY_SHOWCASE_MS,RAW_DICE_MS,RESULT_NORMAL_MS} from './deck-play.mjs';
 import {canUseSp,attackOptions} from './deck-battle.mjs';
 import {showPilotRemoval} from './deck-visuals.mjs';
 import {battleSe} from './se.mjs';
@@ -10,7 +10,7 @@ import {battleSe} from './se.mjs';
 const names={me:'アーツ',fan:'ファン',bull:'ブル'};
 const portraits={'アーツ':'arts','ファン':'fan','ブル':'bull',INMA:'inma'};
 const labels={battle:'BattleStart！',targetMe:'将 → 士',fanSp:'将　SPモード',fanSp2:'将　SPモード',bullDefense:'騎　DFモード',
- fanRight:'将の振り直し権',right:'振り直し',self:'自滅！　100ダメージ',super:'Super Critical!',miss:'アーツ ファンブル！',crit:'Critical!',forced:'振り直し',triple:'ファンブル！'};
+ fanRight:'将の振り直し権',right:'振り直し',super:'Super Critical!',miss:'アーツ ファンブル！',crit:'Critical!',forced:'振り直し',triple:'ファンブル！'};
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n;};
 function button(text,fn){const n=node('button','',text);n.type='button';n.onclick=fn;return n;}
 const backNode=()=>{const img=node('img','');img.src='./card-back.webp';img.alt='裏向き';return img;};
@@ -55,10 +55,10 @@ export async function mountPublicGuide({$,cards,artNode,music}){
  const begin=()=>request('lesson-start',{},()=>enter(0));
  start.onclick=begin;
  pause.onclick=()=>{if(busy)return;stop();request('lesson-step',{id:save.id,index:i,pause:true},home);};
- function commit(answer){
+ function commit(answer,pickedKeys){
   if(busy)return;stop();
   const selected=i;
-  request('lesson-step',{id:save.id,index:selected,answer},r=>r.phase==='reward'?reward():showSelection(selected,r.cursor));
+  request('lesson-step',{id:save.id,index:selected,answer},r=>r.phase==='reward'?reward():showSelection(selected,r.cursor,pickedKeys));
  }
  function talk(speaker,text,fn){
   const box=node('div','lesson-talk'),content=node('div','lesson-copy');
@@ -71,14 +71,15 @@ export async function mountPublicGuide({$,cards,artNode,music}){
 
  function answer(id,field,value){
   const s=steps[i];if(busy||id!==i||!s.kind)return;
-  if(field==='subs'||String(value)===s.answer)return commit(s.answer);
+  if(field==='subs')return commit(s.answer,value);
+  if(String(value)===s.answer)return commit(s.answer);
   stop();view.reset();game.querySelector('.battle-controls').inert=ring.inert=true;
   battleSe.play('fumble');talk('INMA',s.hint,()=>render(i));
  }
  const snapshot=(battle,target,kind,options={},extra={})=>publicMatch({battle,target,
   window:{id:i,kind,openedAt:Date.now(),deadline:Date.now()+5000,inputs:{},options:{me:options},...extra}},'me');
  const before=b=>publicMatch({battle:b},'me');
- function showSelection(selected,cursor){
+ function showSelection(selected,cursor,pickedKeys){
   const step=steps[selected],special=selected>index('bullDefense'),counter=selected>index('counterDraw');
   let battle,plays;
   if(step.kind==='mode'){
@@ -89,9 +90,13 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    plays=[{kind:'target-showcase',duration:TARGET_SHOWCASE_MS}];
   }else if(step.kind==='subs'){
    battle=frames[special?'third':counter?'second':'first'];
-   plays=[battle.turn,battle.deckTarget].map((id,index)=>({
-    kind:'standby-showcase',duration:STANDBY_SHOWCASE_MS,showcase:{id,side:index===0?'turn':'target',cards:activeSubCards(battle.players[id].deck)},
-   }));
+   plays=[battle.turn,battle.deckTarget].map((id,index)=>{
+    const deck=battle.players[id].deck;
+    const cards=id==='me'&&Array.isArray(pickedKeys)
+     ?pickedKeys.map(key=>deck.subs.find(card=>card.key===key)).filter(Boolean)
+     :activeSubCards(deck);
+    return {kind:'standby-showcase',duration:STANDBY_SHOWCASE_MS,showcase:{id,side:index===0?'turn':'target',cards}};
+   });
   }else return render(cursor);
   i=cursor;ring.inert=false;panel.replaceChildren();
   function playNext(){
@@ -147,12 +152,25 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   if(hit||outcome&&s.kind!=='reroll'&&!rerollShowcase){
    const prior=frames[i<index('counterDraw')?'first':i<index('bullDraw')?'second':'third'];
    if(!hit)b=frames[outcome];
+   if(outcome==='triple'&&i<index('self')){
+    // Hold the scripted self-damage for INMA's explanation.
+    b={...b,events:b.events.filter(event=>event.reason!=='normal-self'),
+     players:{...b.players,me:{...b.players.me,hp:prior.players.me.hp}}};
+   }
    target=prior.deckTarget;kind='result';
+   const selfDamageSequence=fx==='self';
    const tail=resultTail(b.events,b.players),impactMs=hit?(fx==='hurt'?1500:1800):0;
-   const normalMs=normalPresentationMs(b.events),postMs=postPresentationMs(b.events);
-   extra={before:before(prior),impactMs,normalMs,postMs,effectSequence:2,pilotEffectMs:2000,pilotShowcase:true,...tail};
-   ms=hit?impactMs+tail.koMs+postMs:600+normalMs;
-   if(!hit)extra.deadline=Date.now()+tail.koMs+postMs+(fx&&rolls.includes(fx)?ms:100);
+   const normalMs=normalPresentationMs(b.events,undefined,selfDamageSequence);
+   const postMs=postPresentationMs(b.events,undefined,selfDamageSequence);
+   extra={before:before(prior),impactMs,normalMs,postMs,effectSequence:2,pilotEffectMs:2000,pilotShowcase:true,selfDamageSequence,...tail};
+   if(selfDamageSequence){
+    // The dice are already shown. Play the shared notice and HP frames, then go straight to the dialogue.
+    ms=normalMs-RAW_DICE_MS-RESULT_NORMAL_MS;
+    extra.deadline=Date.now()+normalMs-RAW_DICE_MS;
+   }else{
+    ms=hit?impactMs+tail.koMs+postMs:600+normalMs;
+    if(!hit)extra.deadline=Date.now()+tail.koMs+postMs+(fx&&rolls.includes(fx)?ms:100);
+   }
   }
   if(fx==='spin')ms=600;
   const p=snapshot(b,target,kind,options,{deadline:Date.now()+(fx?ms:s.kind==='subs'?5000:86400000),...extra});
@@ -197,11 +215,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    return;
   }
   if(fx==='fade'){ms=2400;showPilotRemoval({ring,event:{removed:[{pilot:'bull'},{pilot:'fan'}]},artNode,backNode,duration:ms});}
-  if(fx==='self')ring.append(node('strong','lesson-self','自滅！　100ダメージ'));
-  if(s.kind==='subs'){
-   for(const n of game.querySelectorAll('.br-deck-choice-card'))n.onclick=()=>commit('keep');
-   after(5000,()=>commit('keep'));
-  }
+  if(s.kind==='subs')after(5000,()=>commit('keep'));
   if(fx||s.kind==='subs'||s.kind==='dice')tick=setInterval(paint,80);
   if(fx)after(ms,()=>render(i+1));
   else if(!s.kind)talk(s.speaker,s.text,()=>i===steps.length-1?commit('next'):render(i+1));
