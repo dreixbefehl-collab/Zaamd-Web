@@ -119,3 +119,6 @@ CI52715937486 stages/isolated-worker/public-worker/released-prologue全成功、
 
 ## RULEネタバレ削除（本人指示・12/30）
 本人「また11面あることとか3面は官と軍があることとかルールで言っちゃってるよ。報酬についても11面あること言わないんなら書かなくていいよ」。攻略の総面数、各面での登場機体・解放時期、ボス面範囲、勝利報酬の節（対人戦含む）をRULEから削除。ランキングは攻略クリア時のコンティニュー回数順、カード解放は攻略を進めると機体/パイロット解放、色付きは攻略で解放されないと記載。GodEyezの6面までの有効期限は必要な機能説明として保持、本人指定の説明と整合。実ゲーム・報酬3/5/10・プロローグ・既存図版変更なし。再混入防止テスト追加。候補def7df3d8899d024112bda45185b2043bde5b08f、branch feat/br-prologue-public-release、起点main2b59af54bf6eed439932aaefd712dad93f25e2b4、変更2ファイル。CI [{"id":52721136593,"name":"Original BattleRoyal isolated candidate","status":"in_progress","conclusion":null}]。全4対象job成功後にmain最新比較、非force expected_sha付き反映、正式Worker deploy/account-smoke・Pages成功確認後のみRULE修正一般公開完了。現時点修正一般公開前。今後攻略面数・敵・解放段階・面別報酬のネタバレ禁止。
+
+## RULEネタバレ削除 main反映 def7df3d
+CI52721136593全対象4job成功、main2b59af54からahead1 behind0、承認範囲2ファイルのみ、非force expected_sha付きmain反映成功。正式配信run [{"id":52721819927,"name":"Deploy website","status":"queued","conclusion":null},{"id":52721820015,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52721136593,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。Worker deploy/account-smokeとPagesの対象SHA成功を確認後に一般公開完了とする。現時点一般公開前。
