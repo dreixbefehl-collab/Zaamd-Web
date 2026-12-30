@@ -101,3 +101,6 @@ CI52710097742 stages・isolated-worker・public-worker・released-prologue全成
 
 ## 一般公開正式配信成功・実URL確認
 1913632d2eb06fd3783e3d283a8ee8dfd904569d 正式Worker52710764365 deploy/account-smoke、Pages52710764370 deploy全成功。Mission05回帰52710764411全成功。公開URLへのこちらのweb/container直アクセスはネットワーク制約で不可。mainを変更せず検証専用branch verify/br-public-live-20261230、commit743dcc0873153e812680c7b4e982f4a14c94edcc の読み取り専用GitHub Actionsで本番未認証初回302、公開プロローグHTML、通常メニュー入口、公開JSの確認開始。run [{"id":52711727756,"name":"Verify published Fumblez prologue","status":"in_progress","conclusion":null}]。アカウント・対戦の新規作成なし。成功後のみ一般公開完了通知・本人実機未確認明示・自動タスク停止。
+
+## Fumblezプロローグ・GodEyez・カード進捗 一般公開完了
+対象main 1913632d2eb06fd3783e3d283a8ee8dfd904569d、候補CI52710097742全対象4job成功。Worker52710764365 deploy/account-smoke、Pages52710764370 deploy、Mission05回帰52710764411全成功。本番読み取り専用CI52711727756 live-readonly成功。メール送付済み直接URLの未認証初回302→prologue.html、通常入口、公開プロローグHTML、メニュー再プレイリンクとJS確認済み。初回/再入場・全色所持解放・旧ガイド廃止・GodEyezは候補実ブラウザ検査成功。一般公開完了。新一般公開導線の本人スマホ実機は未確認。公開確認自動タスク停止対象。
