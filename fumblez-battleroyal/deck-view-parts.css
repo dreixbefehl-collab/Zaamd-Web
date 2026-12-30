@@ -244,3 +244,11 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game #ring[data-size="3"] .art.br-machine-sideways .br-deck-stack[data-main="true"][data-cards="3"] .br-deck-stack-card[data-slot="main"]:not(.pilot-activated) {
   --aligned-center:calc(62% + 1.8 * var(--fan-growth));
 }
+
+#game .br-god-eyes{position:absolute;inset:0;z-index:75;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;background:#14121ceb;text-align:center}
+#game .br-god-eyes[data-part="line"]>img{width:24%;max-height:46%;object-fit:contain}
+#game .br-god-eyes-line{display:grid;gap:4px;color:#fff2cc}
+#game .br-god-eyes-line strong{font-size:clamp(20px,6vw,32px)}
+#game .br-god-eyes-title{display:grid;font-size:clamp(28px,9vw,52px);line-height:1.08;color:#ffe881;text-shadow:0 2px 0 #71400b,0 0 16px #ffbb3977}
+#game .br-god-eyes .dice-side{width:min(100%,300px)}
+#game .br-god-eyes .dice-side>strong:empty{display:none}

@@ -12,7 +12,7 @@ export async function beginnerRequest(tx, actor, action, input, now, newId){
  const access=availableCards(clear,[],await tx.get(beginnerGilKey(actor.id)));
  if(action==='shop'){
   if(Object.keys(input).length!==1)return bad;
-  if(input.mode==='read')return ok({self:actor.id,chips:0,owned:[],access});
+  if(input.mode==='read')return ok({self:actor.id,chips:0,owned:[],access,godEyesEnabled:true});
   if(input.mode==='deck-read')return ok({deck:openingDeck()});
   return bad;
  }
@@ -20,7 +20,7 @@ export async function beginnerRequest(tx, actor, action, input, now, newId){
  const request=input.mode==='start'&&clear===0?{...input,draft:{...starter,deck:openingDeck()}}:input;
  const response=await cpuRequest(tx,actor,request,now,{
   cards,allowedPilots:access.pilots,playerKey:'players-v2',newId,
-  threePlayerEnabled:true,challengeEnabled:true,beginner:true,
+  threePlayerEnabled:true,challengeEnabled:true,beginner:true,godEyesEnabled:true,
  });
  if(response.status!==200)return response;
  const {match}=response.body;

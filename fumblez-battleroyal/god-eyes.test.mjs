@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {cards} from './cards-data.mjs';
+import {beginStanceDuel, chooseAttackTarget, chooseOpponent, declareStance, drawTurn, newBattle, resolveSpeedReroll} from './deck-battle.mjs';
+import {createMatch, godEyesFrame, publicMatch, tickMatch} from './deck-play.mjs';
+import {challengeCpuEntries} from './three-player-stages.mjs';
+import {cpuRequest, cpuRunKey} from './cpu-service.mjs';
+import {CHALLENGE_RANK_KEY} from './ranking.mjs';
+
+const deck=Array(12).fill('arts');
+const setup=[
+ {id:'you',machine:'士',pilot:'arts',deck},
+ {id:'fan',machine:'将',pilot:'fan',deck,cpu:true},
+ {id:'other',machine:'騎',pilot:'bull',deck,cpu:true},
+];
+function ready({lowest=true, fanStance='attack', enabled=true, knockedOut=false}={}){
+ let battle=newBattle(setup,cards,()=>0.999,{fastRules:true,survivalRules:true});
+ battle.turn='you';
+ battle.players.you.hp=100;
+ battle.players.fan.hp=lowest?350:100;
+ battle.players.other.hp=knockedOut?0:400;
+ if(enabled)battle.godEyesPlayer='you';
+ battle=chooseAttackTarget(chooseOpponent(drawTurn(battle,cards),cards,'fan'));
+ return declareStance(declareStance(battle,'you','defense'),'fan',fanStance);
+}
+const intervention=b=>b.events.find(e=>e.kind==='god-eyes');
+
+test('GodEyes replaces the same number of dice and protects all ones from Fan',()=>{
+ for(const faces of [[6],[1,6],[6,4,6],[1,1,4]]){
+  const b=beginStanceDuel(ready(),'fan',faces,[4,5],cards);
+  assert.deepEqual(intervention(b)?.faces,faces.map(()=>1));
+  assert.deepEqual(b.events[0].turnFaces,faces.map(()=>1));
+  assert(!b.events.some(e=>e.kind==='pilot-conversion'&&e.id==='you'));
+  assert(!b.events.some(e=>e.kind==='damage'&&e.id==='you'&&e.reason==='normal-self'));
+ }
+ for(const config of [{lowest:false},{enabled:false},{knockedOut:true}]){
+  assert(!intervention(beginStanceDuel(ready(config),'fan',[6],[4,5],cards)));
+ }
+});
+
+test('eligible SP rerolls trigger GodEyes again and CPU dice never receive it',()=>{
+ const opening=beginStanceDuel(ready({fanStance:'sp'}),'fan',[2,3],[2],cards,{speedReroll:true});
+ assert.equal(opening.pending.eligible,'fan');
+ const rescue=resolveSpeedReroll(opening,'fan','you',[6,2],cards);
+ assert.deepEqual(intervention(rescue)?.faces,[1,1]);
+ assert(!intervention(resolveSpeedReroll(opening,'fan','fan',[6],cards)));
+});
+
+test('GodEyes presentation runs before damage resolution is revealed and stage seven removes it',()=>{
+ for(const stage of [6,7]){
+  const entries=challengeCpuEntries(setup[0],cards,stage,()=>0.9);
+  const created=createMatch(entries,cards,1000,()=>0.9,{
+   opening:true,survivalRules:true,fastRules:true,challengeStageNumber:stage,godEyesPlayer:'you',
+  });
+  assert.equal(created.battle.godEyesPlayer,stage===6?'you':undefined);
+ }
+ const battle=ready(), match={
+  battle,cards,sequence:1,target:'fan',window:{id:1,kind:'duel',deadline:1000,options:{},fixed:{},updates:{},inputs:{you:{dice:2},fan:{dice:2}}},
+ };
+ tickMatch(match,1000,()=>0.99);
+ assert.equal(match.window.kind,'god-eyes');
+ const scene=publicMatch(match,'you');
+ assert.deepEqual(scene.window.showcase.faces,[1,1]);
+ assert.equal(scene.players.you.hp,100);
+ assert.deepEqual(scene.events,[]);
+ assert.equal(godEyesFrame(match.window,1000),'line');
+ assert.equal(godEyesFrame(match.window,2250),'reveal');
+ assert.equal(godEyesFrame(match.window,3500),'result');
+ tickMatch(match,match.window.deadline,()=>0.99);
+ assert.equal(match.window.kind,'result');
+ assert(intervention(match.battle));
+});
+
+test('a GodEyes challenge stays off the ranking at its final settlement',async()=>{
+ for(const enabled of [true,false]){
+  const id='you',player={id,name:'You',chips:0},playerKey='players-v2';
+  const map=new Map([[playerKey,[player]]]);
+  const tx={get:async key=>structuredClone(map.get(key)),put:async(key,value)=>map.set(key,structuredClone(value)),delete:async key=>map.delete(key)};
+  const draft={machine:'士',pilot:'arts',deck,counts:[3,3,3],formCounts:[3,3,3]};
+  const options={cards,allowedPilots:['arts'],playerKey,newId:()=> 'fixture',godEyesEnabled:true,threePlayerEnabled:true,challengeEnabled:true};
+  const start=await cpuRequest(tx,player,{mode:'start',draft,godEyes:enabled},1000,options);
+  assert.equal(start.status,200);
+  const stored=map.get(cpuRunKey(id));
+  assert.equal(!!stored.challenge.godEyes,enabled);
+  stored.challenge.stage=11;
+  stored.match.stage=11;
+  stored.match.state.window=null;
+  stored.match.state.battle.winner=id;
+  await cpuRequest(tx,player,{mode:'read'},1001,options);
+  assert.equal(!!map.get(CHALLENGE_RANK_KEY)?.[id],!enabled);
+ }
+});

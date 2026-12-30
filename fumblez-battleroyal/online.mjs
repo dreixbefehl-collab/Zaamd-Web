@@ -11,6 +11,16 @@ const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r
 const beginner=location.pathname.endsWith('/beginner.html');
 const ownerPreview=beginner||location.pathname.startsWith('/battleroyal-original-preview/');
 const endpoint=ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
+let godEyesEnabled=false;
+const godEyesToggle=$('godEyesToggle');
+const godEyesPreference='zaamd.br.god-eyes.v1'+(beginner?'.trial':'');
+let preferGodEyes=beginner;
+try{const saved=localStorage.getItem(godEyesPreference);if(saved!==null)preferGodEyes=saved==='on';}catch{}
+godEyesToggle.checked=preferGodEyes;
+godEyesToggle.onchange=()=>{
+ preferGodEyes=godEyesToggle.checked;
+ try{localStorage.setItem(godEyesPreference,preferGodEyes?'on':'off');}catch{}
+};
 const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
 const art=new Map();
 let access=null;
@@ -231,6 +241,9 @@ function syncOnlineWait(){
  onlineWait.setAttribute('aria-pressed',String(on));onlineWait.querySelector('strong').textContent=on?'ON':'OFF';
 }
 function syncMenu(){
+ $('godEyesSetting').hidden=!godEyesEnabled;
+ godEyesToggle.disabled=working||!!cpuState?.challenge;
+ godEyesToggle.checked=cpuState?.challenge?cpuState.challenge.godEyes===true:preferGodEyes;
  if(menu&&cpuState?.draft){applySetup(cpuState.draft);updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match,retrySetup=!!cpuState?.challenge&&!inCpu&&!cpuState.challenge.finished;
  $('leave').hidden=!waiting;
@@ -259,7 +272,7 @@ async function perform(fn){
 }
 async function refreshWallet(){
  const r=await cpu.request('shop',{mode:'read'});
- if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
+ if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;godEyesEnabled=r.body.godEyesEnabled===true;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
  if(access){
   if(!access.machines.includes($('machine').value))$('machine').value='士';
   if(!access.pilots.includes($('pilot').value))$('pilot').value='arts';
@@ -296,15 +309,16 @@ async function nextMatch(){
  if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
  else await perform(async()=>{if(cpuState?.challenge?.finished){const r=await cpu.request('cpu',{mode:'end'});if(r.ok){activeMode=null;await refreshWallet();await refreshRanking();showMenu();}return r;}if(cpuState?.challenge?.awaitingContinue||cpuState?.challenge&&survivalDefeated(cpuState)&&!cpuState.match.winner){if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}const r=await cpu.request('cpu',{mode:'continue',matchId:cpuState.matchId});if(r.ok){queuedChoice=null;wantsMatching=false;await refreshWallet();showBattle('cpu');}return r;}const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
+const startCpu=d=>cpu.request('cpu',{mode:'start',draft:d,...(godEyesEnabled&&preferGodEyes?{godEyes:true}:{})});
 function enterCpu(withMatching){
  try{const d=draft();void perform(async()=>{
   // Resolve existing membership first, including a lobby that just launched.
-  if(ownerPreview){const r=cpuState?.match?await cpu.request('cpu',{mode:'resume'}):await cpu.start(d);if(r.ok)showBattle('cpu');return r;}
+  if(ownerPreview){const r=cpuState?.match?await cpu.request('cpu',{mode:'resume'}):await startCpu(d);if(r.ok)showBattle('cpu');return r;}
   const q=await pvp.read('pvp');if(!q.ok||q.body.kind==='match')return q;
   if(!withMatching&&q.body.kind==='waiting'){
    const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;
   }
-  const r=cpuState?.match?await cpu.request('cpu',{mode:'resume'}):await cpu.start(d);
+  const r=cpuState?.match?await cpu.request('cpu',{mode:'resume'}):await startCpu(d);
   if(!r.ok)return r;
   if(withMatching){const j=await pvp.join(d);if(!j.ok)return j;if(j.body.kind==='match')return j;}
   wantsMatching=withMatching;

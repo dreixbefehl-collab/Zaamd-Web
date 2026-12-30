@@ -1,7 +1,8 @@
+import {activeSubCards} from './pilot-deck.mjs';
 import {steps} from './inma-lesson.mjs';
 import {lessonBattle} from './lesson-battle.mjs';
 import {createDeckBattleView} from './deck-battle-view.mjs';
-import {publicMatch,resultTail,normalPresentationMs,postPresentationMs} from './deck-play.mjs';
+import {publicMatch,resultTail,normalPresentationMs,postPresentationMs,STANCE_SHOWCASE_MS,TARGET_SHOWCASE_MS,STANDBY_SHOWCASE_MS} from './deck-play.mjs';
 import {canUseSp,attackOptions} from './deck-battle.mjs';
 import {showPilotRemoval} from './deck-visuals.mjs';
 import {battleSe} from './se.mjs';
@@ -56,7 +57,8 @@ export async function mountPublicGuide({$,cards,artNode,music}){
  pause.onclick=()=>{if(busy)return;stop();request('lesson-step',{id:save.id,index:i,pause:true},home);};
  function commit(answer){
   if(busy)return;stop();
-  request('lesson-step',{id:save.id,index:i,answer},r=>r.phase==='reward'?reward():render(r.cursor));
+  const selected=i;
+  request('lesson-step',{id:save.id,index:selected,answer},r=>r.phase==='reward'?reward():showSelection(selected,r.cursor));
  }
  function talk(speaker,text,fn){
   const box=node('div','lesson-talk'),content=node('div','lesson-copy');
@@ -76,6 +78,33 @@ export async function mountPublicGuide({$,cards,artNode,music}){
  const snapshot=(battle,target,kind,options={},extra={})=>publicMatch({battle,target,
   window:{id:i,kind,openedAt:Date.now(),deadline:Date.now()+5000,inputs:{},options:{me:options},...extra}},'me');
  const before=b=>publicMatch({battle:b},'me');
+ function showSelection(selected,cursor){
+  const step=steps[selected],special=selected>index('bullDefense'),counter=selected>index('counterDraw');
+  let battle,plays;
+  if(step.kind==='mode'){
+   battle=frames[special?'playerSpecial':counter?'playerCounterDefense':'playerFirstDefense'];
+   plays=[{kind:'stance-showcase',duration:STANCE_SHOWCASE_MS,showcase:{id:'me',stance:step.answer,side:battle.turn==='me'?'turn':'target'}}];
+  }else if(step.kind==='attack'){
+   battle=frames.playerCounterDefense;
+   plays=[{kind:'target-showcase',duration:TARGET_SHOWCASE_MS}];
+  }else if(step.kind==='subs'){
+   battle=frames[special?'third':counter?'second':'first'];
+   plays=[battle.turn,battle.deckTarget].map((id,index)=>({
+    kind:'standby-showcase',duration:STANDBY_SHOWCASE_MS,showcase:{id,side:index===0?'turn':'target',cards:activeSubCards(battle.players[id].deck)},
+   }));
+  }else return render(cursor);
+  i=cursor;ring.inert=false;panel.replaceChildren();
+  function playNext(){
+   const cue=plays.shift();
+   if(!cue)return render(cursor);
+   const match=snapshot(battle,battle.deckTarget,cue.kind,{}, {deadline:Date.now()+cue.duration,showcase:cue.showcase});
+   if(plays.length)match.window.id='lesson-selection-'+cursor;
+   view.render(match,{size:3,label:'初心者ガイド',threePlayerOnly:true});
+   after(cue.duration,playNext);
+  }
+  playNext();
+ }
+
  function render(cursor){
   stop();i=cursor;const s=steps[i],fx=s.fx;panel.replaceChildren();
   game.dataset.step=i;game.querySelector('.battle-controls').inert=ring.inert=false;
@@ -111,9 +140,11 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   if(['fanSp','fanSp2','bullDefense'].includes(fx)){
    kind='stance-showcase';ms=1500;extra.showcase={id:enemy,stance:b.players[enemy].stance,side:b.turn===enemy?'turn':'target'};
   }
+  const rerollShowcase=fx==='fanRight'||fx==='right';
+  if(rerollShowcase){kind='speed-reroll';b=frames[fx==='right'?'triple':'crit'];target=b.deckTarget;ms=1500;}
   const hit=['hurt','fanKO','bullKO'].includes(fx);
   const outcome={miss:'miss',crit:'crit',forced:'forced',triple:'triple',super:'super'}[roll];
-  if(hit||outcome&&s.kind!=='reroll'){
+  if(hit||outcome&&s.kind!=='reroll'&&!rerollShowcase){
    const prior=frames[i<index('counterDraw')?'first':i<index('bullDraw')?'second':'third'];
    if(!hit)b=frames[outcome];
    target=prior.deckTarget;kind='result';
@@ -126,11 +157,11 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   if(fx==='spin')ms=600;
   const p=snapshot(b,target,kind,options,{deadline:Date.now()+(fx?ms:s.kind==='subs'?5000:86400000),...extra});
   if(s.kind!=='subs')p.window.unlimitedChoices=true;
-  const run={size:3,label:'初心者ガイド',openingIntro:fx==='drop'||fx==='battle',threePlayerOnly:true,unlimitedChoices:s.kind!=='subs'};
+  const run={size:3,label:'初心者ガイド',openingIntro:fx==='drop',threePlayerOnly:true,unlimitedChoices:s.kind!=='subs'};
   function paint(){
    view.render(p,run);
    if(!fx&&s.kind!=='subs')$('clock').textContent='';
-   if(!s.kind&&!hit&&!outcome){
+   if(!fx&&!s.kind&&!hit&&!outcome){
     $('status').textContent='';
     game.querySelector('.br-choice-prompt strong').textContent=labels[last]??'';
    }
