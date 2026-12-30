@@ -1,0 +1,32 @@
+name: Verify published Fumblez prologue
+on:
+  push:
+    branches: [verify/br-public-live-20261230]
+permissions:
+  contents: read
+jobs:
+  live-readonly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify first entry and public prologue without creating accounts or matches
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://zaamd-friend.zaamd-support.workers.dev
+          for route in /battleroyal /battleroyal/online.html; do
+            curl --silent --show-error --max-time 20 --retry 2 -D /tmp/br-headers -o /dev/null "$base$route"
+            grep -Ei '^HTTP/[^ ]+ 302' /tmp/br-headers
+            grep -Ei '^location: .*\/battleroyal\/(online|prologue)\.html' /tmp/br-headers
+          done
+          curl --silent --show-error --max-time 20 --retry 2 -D /tmp/br-headers -o /dev/null "$base/battleroyal/online.html"
+          grep -Ei '^location: .*\/battleroyal\/prologue\.html' /tmp/br-headers
+          curl --fail --silent --show-error --max-time 20 -H 'X-Zaamd-Static-Check: 1' "$base/battleroyal/prologue.html" -o /tmp/br-prologue
+          grep -Fq 'プロローグ終了' /tmp/br-prologue
+          grep -Fq 'lesson-entry.mjs' /tmp/br-prologue
+          curl --fail --silent --show-error --max-time 20 -H 'X-Zaamd-Static-Check: 1' "$base/battleroyal/online.html" -o /tmp/br-menu
+          grep -Fq 'href="./prologue.html">プロローグ</a>' /tmp/br-menu
+          grep -Fq 'br-prologue-release' /tmp/br-menu
+          curl --fail --silent --show-error --max-time 20 "$base/battleroyal/lesson-client.mjs" -o /tmp/br-client
+          grep -Fq 'lesson-skip' /tmp/br-client
+          echo 'Live first-entry redirects and public assets verified.'
