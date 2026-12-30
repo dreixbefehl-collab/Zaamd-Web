@@ -158,16 +158,18 @@ function showMenu(){battleSe.stop();music.setScene('menu');music.setDialogue(fal
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 let shownUnlockMatch=null;
-function showPilotUnlock(s){
+function showCardUnlock(s){
  const notice=s.last;
- if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!notice.unlocked?.length)return;
+ const machines=notice?.unlockedMachines??[],pilots=notice?.unlocked??[];
+ if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!(machines.length||pilots.length))return;
  shownUnlockMatch=notice.id;
  const dialog=node('dialog',undefined,'br-unlocked');
  const title=node('h2','解放！');
  title.id='br-unlocked-title';
  dialog.setAttribute('aria-labelledby',title.id);
  const images=node('div',undefined,'br-unlocked-cards');
- for(const pilot of notice.unlocked)images.append(artNode({pilot},'pilot'));
+ for(const machine of machines)images.append(artNode({machine,form:1},'machine'));
+ for(const pilot of pilots)images.append(artNode({pilot},'pilot'));
  const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
  dialog.append(title,images,ok);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -200,7 +202,7 @@ function render(){
   // A queued notice's lock is server-owned; refresh only at a phase boundary.
   if(s.cooldownMs>0&&!s.match.window)nice.disabled=true;
  }
- if(activeMode==='cpu')showPilotUnlock(s);
+ if(activeMode==='cpu')showCardUnlock(s);
  if(retryAt>clock())$('clock').textContent='通信確認';
 
  if(Number.isSafeInteger(s.stage))$('run').textContent=inmaActive?'INMA戦 ｜ 試遊':s.challenge?s.stage+'面 / 3人戦':s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';

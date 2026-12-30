@@ -14,8 +14,13 @@ export function availableCards(clear, paid=[]){
  };
 }
 
-export function newPilots(previous, stage){
- return stage>previous ? [...(pilotsByStage[stage]??[])] : [];
+export function newlyUnlockedCards(previous, stage){
+ const before=availableCards(previous);
+ const after=availableCards(Math.max(previous,stage));
+ return {
+  unlocked:after.pilots.filter(id=>!before.pilots.includes(id)),
+  unlockedMachines:after.machines.filter(id=>!before.machines.includes(id)),
+ };
 }
 
 
@@ -30,10 +35,10 @@ export async function rememberStageClear(tx, playerKey, playerId, challenge, sta
   const actor=records.find(p=>p.id===playerId);
   if(!actor)continue;
   const previous=await clearedStages(tx,actor,challenge);
-  if(stage<=previous)return [];
+  if(stage<=previous)return {};
   actor.brStageClear=stage;
   await tx.put(key,records);
-  return newPilots(previous,stage);
+  return newlyUnlockedCards(previous,stage);
  }
- return [];
+ return {};
 }

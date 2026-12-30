@@ -1,4 +1,4 @@
-import {availableCards, newPilots, rememberStageClear} from './progress-cards.mjs';
+import {availableCards, newlyUnlockedCards, rememberStageClear} from './progress-cards.mjs';
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
@@ -34,15 +34,15 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  if(beginner){
   const previous=await tx.get(beginnerClearKey(id))??0;
-  const unlocked=won?newPilots(previous,m.stage):[];
+  const unlocked=newlyUnlockedCards(previous,won?m.stage:previous);
   if(won&&m.stage>previous)await tx.put(beginnerClearKey(id),m.stage);
   r.challenge=settleChallenge(r.challenge,won);
   r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
   m.reward={chips:0};
-  r.last={id:m.id,won,chips:0,unlocked};
+  r.last={id:m.id,won,chips:0,...unlocked};
   return;
  }
- const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,m.stage??r.challenge.stage):[];
+ const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,m.stage??r.challenge.stage):{};
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
@@ -54,7 +54,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  }
  let goldenReward=0;
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
- r.last={id:m.id,won,chips:m.reward.chips,...(progression&&unlocked.length?{unlocked}:{}),...(goldenReward?{goldenReward}:{})};
+ r.last={id:m.id,won,chips:m.reward.chips,...(progression?unlocked:{}),...(goldenReward?{goldenReward}:{})};
 }
 export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false,beginner=false,progression=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
