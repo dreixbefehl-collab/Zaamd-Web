@@ -4449,3 +4449,6 @@
 
 ### MISSION連射修正 main反映 68c813ca
 初回CI52728869865は既存95項目成功、MISSION01連射成功、02寸劇がテスト操作を遮りブラウザ検査失敗。検査フィクスチャのみ修正し再検査52729191345全成功。main def7df3d から ahead3 behind0、承認範囲12ファイル、非force expected_sha付きmain反映成功。正式配信run [{"id":52729404263,"name":"Mission05 adaptive goal release gate","status":"queued","conclusion":null},{"id":52729403832,"name":"Deploy FRIEND Worker","status":"queued","conclusion":null},{"id":52729403722,"name":"Mission burst effects regression","status":"queued","conclusion":null},{"id":52729403924,"name":"Deploy website","status":"queued","conclusion":null},{"id":52729191345,"name":"Mission burst effects regression","status":"completed","conclusion":"success"}]。正式Pages/Worker成功確認後に一般公開完了。現時点一般公開前。
+
+### MISSION連射修正 一般公開完了 68c813ca
+候補52729191345成功、main 68c813cac3b665c49210912ee39973bbeafa8d78。正式Worker52729403832 deploy/account-smoke成功、Pages52729403924 deploy成功、main連射回帰52729403722成功、Mission05 adaptive gate52729404263全3job成功。MISSION01〜08両分岐の連射演出修正一般公開完了。本人スマホ実機確認のみ未実施。
