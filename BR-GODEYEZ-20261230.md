@@ -116,3 +116,6 @@ CI52715937486 stages/isolated-worker/public-worker/released-prologue全成功、
 
 ## RULE・報酬修正 一般公開完了 2b59af54
 候補CI52715937486全対象4job成功。main 2b59af54bf6eed439932aaefd712dad93f25e2b4、正式Worker52716514006 deploy/account-smoke成功、Pages52716513973 deploy成功を確認。CPU勝利報酬3/5/10（全11面58）、PvP20維持、RULE修正とボス非解放検査完了。一般公開完了。今回の修正後の本人実機未確認。公開確認自動タスク停止対象。
+
+## RULEネタバレ削除（本人指示・12/30）
+本人「また11面あることとか3面は官と軍があることとかルールで言っちゃってるよ。報酬についても11面あること言わないんなら書かなくていいよ」。攻略の総面数、各面での登場機体・解放時期、ボス面範囲、勝利報酬の節（対人戦含む）をRULEから削除。ランキングは攻略クリア時のコンティニュー回数順、カード解放は攻略を進めると機体/パイロット解放、色付きは攻略で解放されないと記載。GodEyezの6面までの有効期限は必要な機能説明として保持、本人指定の説明と整合。実ゲーム・報酬3/5/10・プロローグ・既存図版変更なし。再混入防止テスト追加。候補def7df3d8899d024112bda45185b2043bde5b08f、branch feat/br-prologue-public-release、起点main2b59af54bf6eed439932aaefd712dad93f25e2b4、変更2ファイル。CI [{"id":52721136593,"name":"Original BattleRoyal isolated candidate","status":"in_progress","conclusion":null}]。全4対象job成功後にmain最新比較、非force expected_sha付き反映、正式Worker deploy/account-smoke・Pages成功確認後のみRULE修正一般公開完了。現時点修正一般公開前。今後攻略面数・敵・解放段階・面別報酬のネタバレ禁止。
