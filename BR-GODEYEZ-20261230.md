@@ -67,3 +67,6 @@ TOPページのFumblezタップで初回はメニューや「つづきからは�
 本人追記：青ブルも普通の「ブル」表記。橙アーキン→アーキン、赤皇帝→皇帝と同様、色違いは同名表示。現候補はカードデータの同名を利用しているため対応済み。
 
 本人追記：自分の名前は「名無しの騎士」または自分で決めた名前。限定CPU戦で名無しの騎士→Youの置換を停止し、プロフィール未取得時も自分の表示は名無しの騎士（CPUにしない）。登録名はそのまま緑。最新候補 193fd756785e5b7e384a92860cf6b774e6d94c0e、親d0286e2870c6db32786606f13ab6d8d5a90055f5、正式main起点994876ea62409836863f7c1b35b0d8222721b734、CI 52695291302。旧候補だけで公開しない。320/384/430幅で名無しの騎士を機体下・FIRST TURNで確認する検査追加。一般公開・プロローグ・対人戦は変更なし。
+
+## CPU名・色・名無しの騎士候補の正式main反映
+193fd756785e5b7e384a92860cf6b774e6d94c0e、CI52695291302 stages/public-worker/isolated-worker全成功、voluntary-home対象外。起点994876ea62409836863f7c1b35b0d8222721b734からahead2 behind0、承認済み4ファイルのみ。expected_sha付き非force main反映成功。正式配信run [{"id":52695941950,"name":"Deploy FRIEND Worker","status":"queued"},{"id":52695941850,"name":"Deploy website","status":"queued"},{"id":52695291302,"name":"Original BattleRoyal isolated candidate","status":"completed"}]。Worker deploy/account-smoke・Pages正式配信成功確認待ち。限定公開前、一般公開未承認、本人実機確認未実施。
