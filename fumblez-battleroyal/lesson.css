@@ -10,5 +10,3 @@
 .lesson-opening img{width:45%;max-height:90%;object-fit:contain}
 @media(max-height:640px){.lesson-copy{font-size:13px;line-height:1.32}.lesson-talk{padding:6px}}
 
-#game .br-name-self{color:#72e7a3}
-#game .br-name-cpu{color:#ff8585}

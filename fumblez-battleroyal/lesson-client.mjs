@@ -19,8 +19,8 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
  const frames=lessonBattle(cards),game=$('game'),intro=$('practiceIntro'),pause=$('pause');
  const ring=$('ring'),panel=node('section','lesson-panel');
  $('practiceGuide').replaceWith(panel);
- let playerName='名無しの騎士';
- const view=createDeckBattleView({playerId:'me',playerName:id=>id==='me'?playerName:({fan:'ファン',bull:'ブル'})[id],cpuPilotCards:cards.pilots,artNode,onChoose:answer});
+ let playerName='名無しの騎士',playerIcon='guest';
+ const view=createDeckBattleView({playerId:'me',playerName:id=>id==='me'?playerName:({fan:'ファン',bull:'ブル'})[id],cpuPilotCards:cards.pilots,playerIcon:id=>id==='me'?playerIcon:'guest',artNode,onChoose:answer});
  const start=$('practiceStart'),resume=button('続きから始める',()=>enter(save.cursor));
  resume.id='practiceResume';intro.replaceChildren(start,resume,$('practiceError'),intro.querySelector('a'));
  start.disabled=false;start.textContent='最初から始める';
@@ -240,7 +240,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
   else if(!s.kind)talk(s.speaker,s.text,()=>i===steps.length-1?commit('next'):render(i+1));
  }
  await request('lesson-read',{},r=>{
-  playerName=typeof r.playerName==='string'&&r.playerName.trim()?r.playerName:'名無しの騎士';
+  playerName=typeof r.playerName==='string'&&r.playerName.trim()?r.playerName:'名無しの騎士';playerIcon=typeof r.playerIcon==='string'?r.playerIcon:'guest';
   if(released||r.phase==='none')return begin();
   else if(r.phase==='reward')reward();
   else{intro.hidden=false;start.hidden=resume.hidden=false;}

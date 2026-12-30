@@ -1,5 +1,6 @@
 import {steps} from './inma-lesson.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
+import {profileFields} from '../player-account.mjs';
 import {recordPrologueProgress} from '../rear-line-analytics.mjs';
 const ok=body=>({status:200,body});
 const bad={status:409,body:{error:'selection_closed'}};
@@ -8,7 +9,7 @@ export async function lessonRequest(tx,playerKey,actor,input,now,newId,{released
  if(released&&input.mode==='lesson-entry'&&Object.keys(input).length===1)return ok({first:actor.brPrologueSeenV1!==true});
  const key=(released?'br:public-prologue:1:':'br:owner-lesson:2:')+actor.id;
  let save=await tx.get(key);
- if(input.mode==='lesson-read')return ok({...save??{phase:'none'},playerName:actor.name||'名無しの騎士'});
+ if(input.mode==='lesson-read')return ok({...save??{phase:'none'},playerName:actor.name||'名無しの騎士',playerIcon:actor.guest?'guest':profileFields(actor).icon});
  if(input.mode==='lesson-start'){
   if(released){
    const accountKey=actor.guest?GUEST_KEY:playerKey,records=await tx.get(accountKey)??[],record=records.find(p=>p.id===actor.id);
