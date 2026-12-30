@@ -159,12 +159,14 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  applyNormalEffects(battle,a,b,faces,order,rolled);
 
  const id=battle.godEyesPlayer;
- if(!rolled.includes(id)||battle.ring.length!==3)return faces;
+ if((id!==a&&id!==b)||battle.ring.length!==3)return faces;
+ const opponent=id===a?b:a;
+ // An SP reroll of the opponent into a fumble may newly make a rescue possible.
+ if(!rolled.includes(id)&&!(rolled.includes(opponent)&&faces[opponent].includes(6)))return faces;
  if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
  const hp=battle.players[id].hp;
  // Eliminated machines remain in the original three-seat ring; compare only survivors.
  if(battle.ring.some(other=>battle.players[other].hp>0&&battle.players[other].hp<hp))return faces;
- const opponent=id===a?b:a;
  const fumble=faces[id].includes(6);
  const countLoss=diceCountWinner(faces[id].length,faces[opponent].length)==='b';
  if(normalWinner(faces[id],faces[opponent])!=='b')return faces;
@@ -245,7 +247,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
    rollEvents.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});
   }
   const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents);
-  faces[selection]=result[selection];
+  faces[a]=result[a];faces[b]=result[b];
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
  return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards,carriedCritical);

@@ -139,6 +139,29 @@ test('eligible SP rerolls trigger GodEyez again and CPU dice never receive it',(
  assert(!intervention(resolveSpeedReroll(opening,'fan','fan',[6],cards)));
 });
 
+test('an opponent-only SP reroll into six can newly enable GodEyez and changes the actual duel outcome',()=>{
+ for(const config of [{},{knockedOut:true},{enabled:false},{lowest:false}]){
+  const b=ready({...config,fanStance:'sp'});
+  if(config.knockedOut)b.eliminated=['other'];
+  const opening=beginStanceDuel(b,'fan',[6],[3,4],cards,{speedReroll:true});
+  assert.equal(opening.pending.eligible,'fan');
+  assert(!intervention(opening));
+  const rescue=resolveSpeedReroll(opening,'fan','fan',[6,4],cards);
+  const expected=config.enabled!==false&&config.lowest!==false;
+  assert.equal(!!intervention(rescue),expected);
+  if(expected){
+   assert.deepEqual(intervention(rescue).faces,[1]);
+   const roll=rescue.events.findLast(e=>e.kind==='normal-roll');
+   assert.deepEqual(roll.turnFaces,[1]);assert.deepEqual(roll.targetFaces,[6,4]);assert.equal(roll.winner,'you');
+   assert.equal(rescue.events.find(e=>e.kind==='attack-result')?.id,'you');
+   assert.equal(rescue.events.filter(e=>e.kind==='sp-reroll-used').length,1);
+  }
+  assert(!intervention(resolveSpeedReroll(opening,'fan','fan',[3,4],cards)));
+ }
+ // If the player already wins after the CPU fumbles, there is no rescue.
+ const safe=beginStanceDuel(ready({fanStance:'sp'}),'fan',[2],[3,4],cards,{speedReroll:true});
+ assert(!intervention(resolveSpeedReroll(safe,'fan','fan',[6,4],cards)));
+});
 test('GodEyez displays the original result first and the protected reroll second and stage seven removes it',()=>{
  for(const stage of [6,7]){
   const entries=challengeCpuEntries(setup[0],cards,stage,()=>0.9);
