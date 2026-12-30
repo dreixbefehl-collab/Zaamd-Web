@@ -21,7 +21,7 @@ export function createDeckBattleView({root=document,playerId=null,clock=()=>Date
  const profileName=id=>{if(id==null)return '';const deck=currentPlayers[id]?.deck;
   const pilot=cpuPilotCards&&id!==playerId?(deck?.main??deck?.grave?.find(c=>c.key==='main'))?.pilot:null;
   const shortName=pilot?cpuPilotCards.find(c=>c.id===pilot)?.name.split('・')[0]:null;
-  const name=String(shortName??playerName(id)??'PLAYER');return id===playerId&&name==='名無しの騎士'?'You':Array.from(name).slice(0,8).join('');};
+  const name=String(shortName??playerName(id)??'PLAYER');return !cpuPilotCards&&id===playerId&&name==='名無しの騎士'?'You':Array.from(name).slice(0,8).join('');};
  function profileLabel(id){
   const line=node('span',undefined,'who');
   const icon=playerIcon(id);

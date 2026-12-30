@@ -669,7 +669,8 @@ try{
    g.window={id:500,kind:'inma-ready',openedAt:0,deadline:1800,options:{},inputs:{},showcase:{id:'me'}};
    const setup=document.querySelector('#setup'),game=document.querySelector('#game');setup.hidden=true;game.hidden=false;document.body.classList.add('in-battle');
    const artNode=(p,type)=>{const im=document.createElement('img');im.src='/battleroyal/cards/'+(type==='pilot'?'pilots/arts.webp':'machines/soldier.webp');return im;};
-   const view=createDeckBattleView({playerId:'me',clock:()=>1300,artNode,playerName:id=>id==='me'?name:id,cpuPilotCards:cards.pilots});
+   let ownName=name;
+   const view=createDeckBattleView({playerId:'me',clock:()=>1300,artNode,playerName:id=>id==='me'?ownName:id,cpuPilotCards:cards.pilots});
    view.render(publicMatch(g,'me'),{size:3,wins:0,threePlayerOnly:true});
    const banner=document.querySelector('.br-first-turn-banner'),strong=banner.querySelector('strong'),r=strong.getBoundingClientRect(),b=banner.getBoundingClientRect();
    const range=document.createRange();range.selectNodeContents(strong);const t=range.getBoundingClientRect();
@@ -681,10 +682,13 @@ try{
    const layout={name:strong.textContent,position:getComputedStyle(banner).position,inside:t.left>=b.left-1&&t.right<=b.right+1&&r.left>=0&&r.right<=innerWidth+1&&strong.scrollWidth<=strong.clientWidth+1,visible:t.width>0,enlarged,wideFits,shortFits};
    const deck=g.battle.players.cpu1.deck;deck.grave.push(deck.main);deck.main=null;g.battle.turn='cpu1';g.window.id++;g.window.showcase.id='cpu1';
    view.render(publicMatch(g,'me'),{size:3,wins:0,threePlayerOnly:true});
-   const cpuFirst=document.querySelector('.br-first-turn-banner strong');
-   return {...layout,labels,selfColor,removedMain:identities().cpu1,cpuFirst:[cpuFirst.textContent,getComputedStyle(cpuFirst).color]};
+   const cpuFirst=document.querySelector('.br-first-turn-banner strong'),cpuFirstLabel=[cpuFirst.textContent,getComputedStyle(cpuFirst).color],removedMain=identities().cpu1;
+   ownName='名無しの騎士';g.battle.turn='me';g.window.id++;g.window.showcase.id='me';
+   view.render(publicMatch(g,'me'),{size:3,wins:0,threePlayerOnly:true});
+   const defaultFirst=document.querySelector('.br-first-turn-banner strong');
+   return {...layout,labels,selfColor,removedMain,cpuFirst:cpuFirstLabel,defaultSelf:identities().me,defaultFirst:[defaultFirst.textContent,getComputedStyle(defaultFirst).color]};
   },ownerName);
-  assert.deepEqual(fits,{name:ownerName,position:'absolute',inside:true,visible:true,enlarged:true,wideFits:true,shortFits:true,labels:{me:[ownerName,'rgb(114, 231, 163)'],cpu1:['ブル','rgb(255, 133, 133)'],cpu2:['アーキン','rgb(255, 133, 133)']},selfColor:'rgb(114, 231, 163)',removedMain:['ブル','rgb(255, 133, 133)'],cpuFirst:['ブル','rgb(255, 133, 133)']});
+  assert.deepEqual(fits,{name:ownerName,position:'absolute',inside:true,visible:true,enlarged:true,wideFits:true,shortFits:true,labels:{me:[ownerName,'rgb(114, 231, 163)'],cpu1:['ブル','rgb(255, 133, 133)'],cpu2:['アーキン','rgb(255, 133, 133)']},selfColor:'rgb(114, 231, 163)',removedMain:['ブル','rgb(255, 133, 133)'],cpuFirst:['ブル','rgb(255, 133, 133)'],defaultSelf:['名無しの騎士','rgb(114, 231, 163)'],defaultFirst:['名無しの騎士','rgb(114, 231, 163)']});
   await op.screenshot({path:out+'/beginner-first-turn-'+width+'.png'});
   await op.reload();await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
  }
