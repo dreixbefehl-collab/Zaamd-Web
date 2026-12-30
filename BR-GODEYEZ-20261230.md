@@ -122,3 +122,6 @@ CI52715937486 stages/isolated-worker/public-worker/released-prologue全成功、
 
 ## RULEネタバレ削除 main反映 def7df3d
 CI52721136593全対象4job成功、main2b59af54からahead1 behind0、承認範囲2ファイルのみ、非force expected_sha付きmain反映成功。正式配信run [{"id":52721819927,"name":"Deploy website","status":"queued","conclusion":null},{"id":52721820015,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52721136593,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。Worker deploy/account-smokeとPagesの対象SHA成功を確認後に一般公開完了とする。現時点一般公開前。
+
+## RULEネタバレ削除 一般公開完了 def7df3d
+候補CI52721136593全4対象job成功、main反映def7df3d8899d024112bda45185b2043bde5b08f。正式Worker52721820015 deploy/account-smoke成功、Pages52721819927 deploy成功確認。総面数・面ごとの敵/解放時期・ボス面・勝利報酬節を削除したRULE一般公開完了。実ゲーム・報酬変更なし。本人スマホ確認のみ未実施。
