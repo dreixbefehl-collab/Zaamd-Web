@@ -104,3 +104,6 @@ CI52710097742 stages・isolated-worker・public-worker・released-prologue全成
 
 ## Fumblezプロローグ・GodEyez・カード進捗 一般公開完了
 対象main 1913632d2eb06fd3783e3d283a8ee8dfd904569d、候補CI52710097742全対象4job成功。Worker52710764365 deploy/account-smoke、Pages52710764370 deploy、Mission05回帰52710764411全成功。本番読み取り専用CI52711727756 live-readonly成功。メール送付済み直接URLの未認証初回302→prologue.html、通常入口、公開プロローグHTML、メニュー再プレイリンクとJS確認済み。初回/再入場・全色所持解放・旧ガイド廃止・GodEyezは候補実ブラウザ検査成功。一般公開完了。新一般公開導線の本人スマホ実機は未確認。公開確認自動タスク停止対象。
+
+## 一般公開本人実機確認・RULE記載修正
+茜が一般公開後に本人スマホ確認「素晴らしい！完成してたよ！」、RULEの初期デッキ12種類各1枚の古い記載を発見、他のルールも確認依頼。現行実装と照合し、RULE本文のみ初期士/アーツ12枚、1〜6面の解放（官・軍は3面で撃破してクリア）、色付き所持による対応機体解放、全11面/コンティニュー回数順上位6名/同数先着、GodEyez生存機体のHP比較・6面まで・ON開始ランキング対象外、旧ガイドリンクをプロローグへ修正。ゲーム処理・プロローグ台詞・図版・既存レイアウト変更なし。候補720e265521ce99567e81c67ddcea806389a374b6、base1913632d2eb06fd3783e3d283a8ee8dfd904569d、branch feat/br-prologue-public-release、CI52714614324、変更2ファイル（deck-rules.html、public-rule-copy.test.mjs）。全4対象CI成功後に最新main差分確認・非force expected_shaで反映、正式Worker deploy/account-smoke・Pages成功後のみRULE修正一般公開完了。現在RULE修正一般公開前、先のゲーム一般公開は完了。
