@@ -7,7 +7,7 @@ import {neighbours} from './core.mjs';
 import {KNIGHT_FORM_ATTACKS} from './deck-battle.mjs';
 import {showInmaDialogue,showInmaWarp} from './inma-dialogue.mjs';
 import {seatPositions,diceLayout,attackVisual,attackStyle,attackContactMs,appendMissileFx,appendKingFx,appendKnightFx,hpTone} from './layout.mjs';
-export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[],pilotSummary=null,cpuPilotCards=null}){
+export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[],pilotSummary=null,cpuPilotCards=null,perspectiveColors=!!cpuPilotCards}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const backNode=()=>{const img=node('img');img.src=new URL('./card-back.webp',import.meta.url).href;img.alt='裏向きのパイロットカード';img.addEventListener('error',()=>{img.src=new URL('../fumblez/card-back.webp',import.meta.url).href;},{once:true});return img;};
@@ -17,7 +17,7 @@ export function createDeckBattleView({root=document,playerId=null,clock=()=>Date
  if(!$('game').querySelector('.br-choice-prompt')){const promptBar=node('div',undefined,'br-choice-prompt');promptBar.hidden=true;promptBar.append(node('strong',''),node('small',''));$('game').insertBefore(promptBar,$('ring'));}
  // This display-only option is used by the CPU trial, never by the prologue or PvP.
  let currentPlayers={};
- const nameTone=id=>cpuPilotCards?(id===playerId?' br-name-self':' br-name-cpu'):'';
+ const nameTone=id=>perspectiveColors&&playerId!==null?(id===playerId?' br-name-self':' br-name-cpu'):'';
  const profileName=id=>{if(id==null)return '';const deck=currentPlayers[id]?.deck;
   const pilot=cpuPilotCards&&id!==playerId?(deck?.main??deck?.grave?.find(c=>c.key==='main'))?.pilot:null;
   const shortName=pilot?cpuPilotCards.find(c=>c.id===pilot)?.name.split('・')[0]:null;
@@ -46,7 +46,7 @@ export function createDeckBattleView({root=document,playerId=null,clock=()=>Date
  const pips={1:[[50,50]],2:[[25,25],[75,75]],3:[[25,25],[50,50],[75,75]],4:[[25,25],[75,25],[25,75],[75,75]],5:[[25,25],[75,25],[50,50],[25,75],[75,75]],6:[[25,22],[75,22],[25,50],[75,50],[25,78],[75,78]]};
  function paintDie(d,face){if(d.dataset.face===String(face))return;d.dataset.face=String(face);d.replaceChildren();for(const [x,y] of pips[face]){const pip=node('i');pip.style.left=x+'%';pip.style.top=y+'%';d.append(pip);}}
  function makeDie(face,rolling=false){const d=node('span',undefined,'die br-pip-die');paintDie(d,face);if(rolling)d.dataset.rolling='1';else{d.setAttribute('aria-label',String(face));d.classList.add('br-settled');if(face===1)d.classList.add('br-critical');if(face===6)d.classList.add('br-fumble');}return d;}
-function diceBox(title,faces,color,rolling=false,outcome=null,isMe=false){const x=node('div',undefined,'dice-side '+color);x.append(node('strong',title,'br-dice-name'+(cpuPilotCards?(isMe?' br-name-self':' br-name-cpu'):'')));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(makeDie(rolling?1+Math.floor(Math.random()*6):v,rolling));const stack=node('div',undefined,'br-dice-stack');stack.append(r);x.append(stack);if(!rolling){if(outcome){x.dataset.outcome=outcome;x.querySelector('.br-dice-name').textContent=title+' '+(outcome==='win'?'WIN':outcome==='lose'?'LOSE':'DRAW');}const label=[faces.includes(1)?'Critical!':'',faces.includes(6)?'Fumble!':''].filter(Boolean).join(' / ');if(label)x.append(node('strong',label,'br-dice-call '+(faces.includes(6)?'fumble-call':'critical-call')));}return x;}
+function diceBox(title,faces,color,rolling=false,outcome=null,isMe=false){const x=node('div',undefined,'dice-side '+color);x.append(node('strong',title,'br-dice-name'+(perspectiveColors&&playerId!==null?(isMe?' br-name-self':' br-name-cpu'):'')));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(makeDie(rolling?1+Math.floor(Math.random()*6):v,rolling));const stack=node('div',undefined,'br-dice-stack');stack.append(r);x.append(stack);if(!rolling){if(outcome){x.dataset.outcome=outcome;x.querySelector('.br-dice-name').textContent=title+' '+(outcome==='win'?'WIN':outcome==='lose'?'LOSE':'DRAW');}const label=[faces.includes(1)?'Critical!':'',faces.includes(6)?'Fumble!':''].filter(Boolean).join(' / ');if(label)x.append(node('strong',label,'br-dice-call '+(faces.includes(6)?'fumble-call':'critical-call')));}return x;}
 // Keep confirmed damage and recovery compact without discarding their totals.
 function diceReason(roll){const a=roll.turnFaces,b=roll.targetFaces,af=a.includes(6),bf=b.includes(6);if(af!==bf)return '片方だけ6 → FUMBLE';if(a.length!==b.length)return a.length+'個 vs '+b.length+'個：個数の相性';const sa=a.reduce((x,y)=>x+y,0),sb=b.reduce((x,y)=>x+y,0);return '合計 '+sa+' vs '+sb+(sa===sb?'：あいこ':'：小さい方が勝利');}
 function resultText(p){

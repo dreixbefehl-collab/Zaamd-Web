@@ -184,7 +184,11 @@ try{
  assert.equal((await req(b,'pvp',{mode:'join',draft})).kind,'waiting');
  assert.equal((await req(a,'pvp',{mode:'read'})).kind,'waiting');
  const joined=await req(c,'pvp',{mode:'join',draft});assert.equal(joined.kind,'match');assert.equal(joined.rankedMusic,undefined);assert.equal(joined.match.ring.length,3);assert.equal(joined.match.fastRules,true);assert.equal(joined.match.survivalRules,true);assert.ok(joined.broadcastId);
- await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));assert.equal(await p.locator('#join').isVisible(),false);await p.screenshot({path:out+'/02-public-pvp.png'});
+ await p.waitForFunction(()=>document.querySelector('#run').textContent.includes('対人戦'));assert.equal(await p.locator('#join').isVisible(),false);
+ assert.equal(await p.locator('body').evaluate(e=>e.classList.contains('br-pvp-perspective')),true);
+ const pv=await req(a,'pvp',{mode:'read'});const identities=await p.locator('#ring .fighter').evaluateAll(es=>es.map(e=>{const n=e.querySelector('.fighter-profile-name');return [e.dataset.player,n.textContent,getComputedStyle(n).color];}));
+ assert.equal(identities.length,3);for(const [id,name,color] of identities){assert.equal(name,Array.from(pv.profiles[id].name).slice(0,8).join(''));assert.equal(color,id===pv.self?'rgb(114, 231, 163)':'rgb(255, 133, 133)');}
+ await p.screenshot({path:out+'/02-public-pvp.png'});
  const current=(await good(post('/arena-api',{action:'current'},d))).body;assert.equal(current.kind,'BATTLEROYAL');assert.equal(current.id,joined.broadcastId);
  const prediction=await req(d,'prediction',{mode:'read',id:joined.broadcastId});assert.equal(prediction.open,true);assert.equal(prediction.predictionBoard.length,3);
  const W=await pageFor(d),w=W.page;await w.goto(W.origin+'/battleroyal/online.html?broadcast='+encodeURIComponent(joined.broadcastId));
@@ -198,7 +202,7 @@ try{
  await w.waitForFunction(()=>document.querySelector('#spectatorReceiptPanel')?.textContent.includes('予想済'));
  await w.locator('#closeSpectatorReceipt').tap();
  await w.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
- assert.equal(await w.locator('#ring .fighter').count(),3);assert.equal(await w.locator('#ring .fighter.me').count(),0);
+ assert.equal(await w.locator('#ring .fighter').count(),3);assert.equal(await w.locator('#ring .fighter.me').count(),0);assert.equal(await w.locator('body').evaluate(e=>e.classList.contains('br-pvp-perspective')),false);assert.equal(await w.locator('#ring .fighter-profile-name:is(.br-name-self,.br-name-cpu)').count(),0);
  // The prediction's accepted-stake notice shares the server-owned NICE cooldown.
  const niceButton=w.locator('#spectatorNice');await niceButton.waitFor({state:'visible'});
  // Wait for the authoritative cooldown, not only the browser's estimated server clock.
@@ -771,6 +775,9 @@ try{
   },ownerName);
   assert.deepEqual(fits,{name:ownerName,position:'absolute',inside:true,visible:true,enlarged:true,wideFits:true,shortFits:true,labels:{me:[ownerName,'rgb(114, 231, 163)'],cpu1:['ブル','rgb(255, 133, 133)'],cpu2:['アーキン','rgb(255, 133, 133)']},selfColor:'rgb(114, 231, 163)',removedMain:['ブル','rgb(255, 133, 133)'],cpuFirst:['ブル','rgb(255, 133, 133)'],defaultSelf:['名無しの騎士','rgb(114, 231, 163)'],defaultFirst:['名無しの騎士','rgb(114, 231, 163)']});
   await op.screenshot({path:out+'/beginner-first-turn-'+width+'.png'});
+  const parity=await op.evaluate(async()=>{const {createMatch,publicMatch}=await import('/battleroyal/deck-play.mjs'),{createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs'),cards=await fetch('/battleroyal/cards.json').then(r=>r.json());const ids=['me','enemy1','enemy2'],g=createMatch(ids.map(id=>({id,machine:'士',pilot:'arts'})),cards,0,()=>.5,{opening:true,fastRules:true,survivalRules:true});g.battle.ring=ids;g.battle.turn='enemy1';const names={me:'Zar1',enemy1:'WWWWWWWW',enemy2:'Player2'};const artNode=()=>document.createElement('img');const run={size:3,wins:0,threePlayerOnly:true};const body=document.body;body.classList.remove('br-pvp-perspective');body.classList.add('br-beginner-trial');const v=createDeckBattleView({playerId:'me',clock:()=>g.window.deadline-500,artNode,playerName:id=>names[id],perspectiveColors:true});v.render(publicMatch(g,'me'),run);const size=()=>{const b=document.querySelector('.br-first-turn-banner');return [getComputedStyle(b.querySelector('small')).fontSize,getComputedStyle(b.querySelector('strong')).fontSize];};const cpu=size();body.classList.remove('br-beginner-trial');body.classList.add('br-pvp-perspective');const pvp=size();const strong=document.querySelector('.br-first-turn-banner strong');const range=document.createRange();range.selectNodeContents(strong);const r=range.getBoundingClientRect(),b=strong.parentElement.getBoundingClientRect();return {cpu,pvp,name:strong.textContent,color:getComputedStyle(strong).color,inside:r.left>=b.left-1&&r.right<=b.right+1};});
+  assert.deepEqual(parity.pvp,parity.cpu);assert.equal(parity.name,'WWWWWWWW');assert.equal(parity.color,'rgb(255, 133, 133)');assert.equal(parity.inside,true);
+  await op.screenshot({path:out+'/pvp-first-turn-'+width+'.png'});
   await op.reload();await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
  }
  await op.locator('#start').tap();await op.locator('#game').waitFor({state:'visible'});

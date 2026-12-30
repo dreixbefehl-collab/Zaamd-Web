@@ -13,12 +13,12 @@
 .br-unlocked button{min-height:44px;min-width:100px}
 body.br-beginner-trial #game #ring:not(.opening-ring) .br-first-turn-banner{position:absolute;left:0;right:0;top:43%;z-index:7;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:#17171eeb;color:#fff;padding:5px 0;animation:br-first-turn-name .25s var(--first-turn-delay) both}
 body.br-beginner-trial #game #ring:not(.opening-ring) .br-deploy-title{animation:br-opening-start 700ms var(--entry-title-delay) both}
-body.br-beginner-trial #game #ring .br-first-turn-banner{container-type:inline-size;padding:7px 0;gap:3px}
-body.br-beginner-trial #game #ring .br-first-turn-banner small{font-size:clamp(17px,6cqi,26px);line-height:1.1}
-body.br-beginner-trial #game #ring .br-first-turn-banner strong{box-sizing:border-box;max-width:100%;width:100%;padding:0 6px;font-size:min(48px,11cqi);text-align:center;line-height:1.15;white-space:nowrap;overflow:visible;text-overflow:clip}
+:is(body.br-beginner-trial,body.br-pvp-perspective) #game #ring .br-first-turn-banner{container-type:inline-size;padding:7px 0;gap:3px}
+:is(body.br-beginner-trial,body.br-pvp-perspective) #game #ring .br-first-turn-banner small{font-size:clamp(17px,6cqi,26px);line-height:1.1}
+:is(body.br-beginner-trial,body.br-pvp-perspective) #game #ring .br-first-turn-banner strong{box-sizing:border-box;max-width:100%;width:100%;padding:0 6px;font-size:min(48px,11cqi);text-align:center;line-height:1.15;white-space:nowrap;overflow:visible;text-overflow:clip}
 @media(prefers-reduced-motion:reduce){body.br-beginner-trial #game #ring:not(.opening-ring) .br-deploy-title{display:none}body.br-beginner-trial #game #ring:not(.opening-ring) .br-first-turn-banner{animation:none}}
-body.br-beginner-trial #game .br-name-self{color:#72e7a3}
-body.br-beginner-trial #game .br-name-cpu{color:#ff8585}
+:is(body.br-beginner-trial,body.br-pvp-perspective) #game .br-name-self{color:#72e7a3}
+:is(body.br-beginner-trial,body.br-pvp-perspective) #game .br-name-cpu{color:#ff8585}
 body.br-beginner-trial .br-unlocked{box-sizing:border-box;max-height:90dvh;overflow:auto}
 body.br-beginner-trial .br-unlocked-cards{display:flex;flex-direction:column;gap:8px}
 body.br-beginner-trial .br-unlocked-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
