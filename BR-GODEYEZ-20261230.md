@@ -17,3 +17,10 @@
 
 ## 生存機体HP比較修正：正式配信開始
 候補 e1a9cce4419d5685e2f1d9cba3e1a6e1278e96ce、CI52683139842 stages/isolated-worker/public-worker全成功（voluntary-home対象外）。main ca639e11からahead1/behind0、承認差分2ファイルのみ、owner gateと公開フラグは前回から変更なし。main expected_sha付き非force更新成功。正式Worker 52683600804、Pages 52683600737。限定公開前、正式deploy/account-smoke/Pages成功確認後のみ限定公開完了。本人端末未確認。
+
+
+## 生存機体HP比較修正：Zar1限定公開完了
+2026-12-30 対象 e1a9cce4419d5685e2f1d9cba3e1a6e1278e96ce。正式Worker 52683600804 deploy/account-smoke、Pages 52683600737 deploy 全成功。Zar1限定公開完了。本人端末での試遊は未確認。一般公開は未承認。
+
+## 一般公開時の初回導線：本人提案（未実装）
+TOPページのFumblezタップで初回はメニューや「つづきからはじめる」等を出さずに、直ちに新ガイドのアーツ登場から開始。ガイドクリアまたはスキップでメニューを表示し、以後は通常メニューへ。メニューからも新ガイド戦を選択可能にする。ガイド自体の既存セリフ・演出・構成を無断変更しない。中断時に自動再開するかは未確定。本人承認まで一般公開しない。
