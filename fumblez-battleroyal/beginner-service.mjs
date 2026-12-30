@@ -1,5 +1,5 @@
 import {cards} from './cards-data.mjs';
-import {beginnerClearKey, cpuRequest} from './cpu-service.mjs';
+import {beginnerClearKey, beginnerGilKey, cpuRequest} from './cpu-service.mjs';
 import {availableCards, openingDeck} from './progress-cards.mjs';
 
 const ok=body=>({status:200,body});
@@ -9,7 +9,7 @@ const starter={machine:'士',pilot:'arts',counts:[3,3,3],formCounts:[3,3,3],defe
 export async function beginnerRequest(tx, actor, action, input, now, newId){
  if(!input||typeof input!=='object'||Array.isArray(input))return bad;
  const clear=await tx.get(beginnerClearKey(actor.id))??0;
- const access=availableCards(clear);
+ const access=availableCards(clear,[],await tx.get(beginnerGilKey(actor.id)));
  if(action==='shop'){
   if(Object.keys(input).length!==1)return bad;
   if(input.mode==='read')return ok({self:actor.id,chips:0,owned:[],access});

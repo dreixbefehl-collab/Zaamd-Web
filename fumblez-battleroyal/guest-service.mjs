@@ -3,6 +3,7 @@ import {GUEST_KEY,activeGuests,guestActor} from '../rear-line-guests.mjs';
 import {addChips} from '../player-account.mjs';
 import {recordCpuBest,recordChallengeBest} from './ranking.mjs';
 import {validateDeck,starterDeck} from './pilot-deck.mjs';
+import {recordedGilMachines} from './progress-cards.mjs';
 import {cards} from './cards-data.mjs';
 const pending=g=>Number.isSafeInteger(g?.brPending)&&g.brPending>=0?g.brPending:0;
 export const guestProfiles=async(tx,now)=>activeGuests(await tx.get(GUEST_KEY),now);
@@ -33,6 +34,7 @@ export async function transferBattleRoyalGuest(tx,p,token,now){
  if(amount)addChips(p,amount,now);
  if(g.battleRoyalGuideCompletedV1)p.battleRoyalGuideCompletedV1=true;
  if(Number.isSafeInteger(g.brStageClear))p.brStageClear=Math.max(p.brStageClear??0,g.brStageClear);
+ if(g.brGilMachines)p.brGilMachines=recordedGilMachines([...recordedGilMachines(p.brGilMachines),...recordedGilMachines(g.brGilMachines)]);
  if(g.brChallenge)await recordChallengeBest(tx,p.id,g.brChallenge.continues,g.brChallenge.completedAt);
  if(g.brBest>0)await recordCpuBest(tx,p.id,g.brBest,now);
  if(Array.isArray(g.battleRoyalDeck))try{p.battleRoyalDeck=validateDeck(cards,g.battleRoyalDeck,[]);}catch{}

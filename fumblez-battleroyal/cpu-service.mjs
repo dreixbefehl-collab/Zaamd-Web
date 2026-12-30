@@ -1,4 +1,4 @@
-import {availableCards, newlyUnlockedCards, rememberStageClear} from './progress-cards.mjs';
+import {availableCards, defeatedGilMachine, newlyUnlockedCards, recordedGilMachines, rememberStageClear} from './progress-cards.mjs';
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
@@ -18,6 +18,7 @@ const newPreviewRun=()=>({...createCpuRun(),size:3});
 export const cpuDifficulty=wins=>{const n=Number.isSafeInteger(wins)&&wins>=0?wins%20:0;return n<10?'NORMAL':n<15?'HARD':'GAMER';};
 export const beginnerRunKey=id=>'br:beginner:cpu:'+id;
 export const beginnerClearKey=id=>'br:beginner:clear:'+id;
+export const beginnerGilKey=id=>'br:beginner:gil:'+id;
 const cpuMemberKey=id=>'br:v1:member:'+id;
 const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{error}});
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
@@ -30,19 +31,24 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
  m.finishedAt=now;const won=m.state.battle.winner===id;
+ const stage=m.stage??r.challenge?.stage;
+ const gilMachine=won?defeatedGilMachine(stage,m.state.battle):null;
  if(isolatedInma){m.reward={chips:0};r.last={id:m.id,won,chips:0,previewChips:0};return;}
  if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  if(beginner){
   const previous=await tx.get(beginnerClearKey(id))??0;
-  const unlocked=newlyUnlockedCards(previous,won?m.stage:previous);
-  if(won&&m.stage>previous)await tx.put(beginnerClearKey(id),m.stage);
+  const gilBefore=recordedGilMachines(await tx.get(beginnerGilKey(id)));
+  const gilAfter=recordedGilMachines([...gilBefore,gilMachine]);
+  const unlocked=newlyUnlockedCards(previous,won?stage:previous,gilBefore,gilAfter);
+  if(won&&stage>previous)await tx.put(beginnerClearKey(id),stage);
+  if(gilAfter.length>gilBefore.length)await tx.put(beginnerGilKey(id),gilAfter);
   r.challenge=settleChallenge(r.challenge,won);
   r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
   m.reward={chips:0};
   r.last={id:m.id,won,chips:0,...unlocked};
   return;
  }
- const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,m.stage??r.challenge.stage):{};
+ const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,stage,gilMachine):{};
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
@@ -114,7 +120,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if((threePlayer&&!Array.isArray(input.draft?.deck))||!draftOk(input.draft,cards,allowedPilots))return failure(400,'invalid_draft');
   if(challengeMode){if(r.challenge?.finished||r.challenge?.awaitingContinue)return failure(409,'challenge_not_active');r.challenge??=newChallenge();}
   if(beginner){
-   const access=availableCards(await tx.get(beginnerClearKey(id))??0);
+   const access=availableCards(await tx.get(beginnerClearKey(id))??0,[],await tx.get(beginnerGilKey(id)));
    if(!access.machines.includes(input.draft.machine)||!access.pilots.includes(input.draft.pilot)||input.draft.deck.some(id=>!access.pilots.includes(id)))return failure(400,'invalid_draft');
   }
   r.draft=input.draft;

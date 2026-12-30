@@ -66,7 +66,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  let access=null;
  if(enforce){
   const run=await tx.get(cpuRunKey(actor.id));
-  access=availableCards(await clearedStages(tx,actor,run?.challenge),ownedBattleRoyalPilots(actor));
+  access=availableCards(await clearedStages(tx,actor,run?.challenge),ownedBattleRoyalPilots(actor),actor.brGilMachines);
  }
  const allowedPilots=access?.pilots??allowedBattleRoyalPilots(actor,cards);
  if(access&&q.draft&&!access.machines.includes(q.draft.machine))return {status:400,body:{error:'invalid_draft'}};
