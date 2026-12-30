@@ -31,7 +31,7 @@ export class FriendRoom extends Base {
     if(input.analytics){const raw=await tx.get(ANALYTICS_KEY),p=await tx.get(PROGRESS_KEY);const data=raw?{...raw,progressSince:p?.since??null,progressDays:p?.days??[]}:null;return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
     if(input.ownerPin)await tx.put('rear-line-preview-owner-v1',{id:p.id});
-    if(input.paid){const ps=await tx.get('players-v2'),target=ps.find(x=>x.id===p.id);target.ownedBattleRoyalPilots=input.paid;await tx.put('players-v2',ps);}
+    if(input.paid){const ps=await tx.get('players-v2'),target=ps.find(x=>x.id===p.id);target.ownedBattleRoyalPilots=input.paid;if(Number.isInteger(input.chips))target.chips=input.chips;await tx.put('players-v2',ps);}
     if(input.beginnerUnlock){const key=beginnerRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing beginner fixture');r.challenge.stage=3;r.match.stage=3;await tx.put(beginnerClearKey(p.id),2);const gil=Object.values(b.players).find(x=>x.cpu);gil.machine='官';gil.hp=0;b.winner=p.id;b.phase='finished';b.events=[];g.window=null;await tx.put(key,r);}
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
@@ -60,6 +60,7 @@ async function pageFor(cookie){
   const headers={'Content-Type':r.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
   for(const k of ['content-security-policy','x-content-type-options','referrer-policy'])if(r.headers.has(k))headers[k]=r.headers.get(k);
   if(release&&r.headers.has('location')){const to=new URL(r.headers.get('location'),base);headers.Location=to.pathname+to.search;}
+  if(release&&path==='/rear-home'&&r.ok){const html=await r.text();response.writeHead(r.status,headers).end(html.replaceAll(base+'/battleroyal','/battleroyal'));return;}
   response.writeHead(r.status,headers).end(Buffer.from(await r.arrayBuffer()));
  }catch{response.writeHead(502).end();}});
  servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -72,7 +73,7 @@ async function pageFor(cookie){
 try{
  let ready=false;for(let i=0;i<45;i++){try{if((await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok){ready=true;break;}}catch{}await pause(1000);}assert.ok(ready,'local public worker not ready');
  if(release){
-  const name='公開プロローグ検証',member=await register(name),direct=await register('直接URL検証');
+  const name='公開プロローグ',member=await register(name),direct=await register('直接URL検証');
   await good(post('/__public_br_fixture',{name,ownerPin:true}));
   const entry=async(cookie,path='/battleroyal/online.html')=>fetch(base+path,{headers:{Cookie:cookie},redirect:'manual'});
   const isPrologue=async(cookie,path)=>{const r=await entry(cookie,path);assert.equal(r.status,302);assert.equal(new URL(r.headers.get('location'),base).pathname,'/battleroyal/prologue.html');};
@@ -111,7 +112,14 @@ try{
    assert.equal((await req(member,'cpu',{mode:'start',draft,godEyes:true})).challenge.godEyes,true);
    await req(member,'cpu',{mode:'end'});
   }
-  assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip, server card entitlements, GodEyez verified.');
+  await good(post('/__public_br_fixture',{name,paid:[],chips:50}));
+  const exchanged=await req(member,'shop',{mode:'exchange',card:'arkin-master'});assert.equal(exchanged.chips,0);assert.deepEqual(exchanged.owned,['arkin-master']);
+  assert.deepEqual((await req(member,'shop',{mode:'read'})).access,{machines:['士','王'],pilots:['arts','arkin-master']});
+  const {steps}=await import('./fumblez-battleroyal/inma-lesson.mjs');
+  const saved=await req(direct,'guide',{mode:'lesson-read'});
+  for(let index=saved.cursor;index<steps.length;index++){const s=steps[index];if(s.kind||index===steps.length-1)await req(direct,'guide',{mode:'lesson-step',id:saved.id,index,answer:s.kind?s.answer:'next'});}
+  assert.equal((await req(direct,'guide',{mode:'lesson-read'})).phase,'reward');await req(direct,'guide',{mode:'lesson-ack',id:saved.id});assert.equal((await entry(direct)).status,200);
+  assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip/finish, real CHIP exchange and server card entitlements, GodEyez verified.');
  }else{
  const a=await register('BR公開検証A'),b=await register('BR公開検証B'),c=await register('BR公開検証C'),d=await register('BR公開検証D'),e=await register('BR公開検証E');
  for(const cookie of [a,''])for(const path of ['/battleroyal-original-preview/online.html','/battleroyal-original-preview-api','/battleroyal-preview/online.html','/battleroyal-preview-api','/fumblez-preview/','/fumblez-preview-api'])assert.equal((await fetch(base+path,{headers:{Cookie:cookie}})).status,404,path);

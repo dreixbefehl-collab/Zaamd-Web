@@ -191,7 +191,7 @@ export function analyticsPage(data){
 
 // A single authenticated browser page-view signal. No extra background polling.
 export function withBattleRoyalAnalytics(html,file){
- const page=({"online.html":"fumblez","deck-practice.html":"brGuide","practice.html":"brGuide","deck-rules.html":"brRules"})[file];
+ const page=({"online.html":"fumblez","deck-practice.html":"brGuide","practice.html":"brGuide","prologue.html":"brGuide","deck-rules.html":"brRules"})[file];
  if(!page||!html.includes('</body>'))return html;
  const script='<script>(()=>{if(window.top!==window)return;let sent=false;function view(){if(sent||document.hidden)return;sent=true;const page='+JSON.stringify(page)+';const category=page==="fumblez"&&new URLSearchParams(location.search).has("broadcast")?"brWatch":page;fetch("/battleroyal-api",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"view",input:{page:category}})}).catch(()=>{});}document.addEventListener("visibilitychange",view);if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",view,{once:true});else view();})();</script>';
  const result=html.replace('</body>',script+'</body>');

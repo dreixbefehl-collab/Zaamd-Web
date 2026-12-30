@@ -74,7 +74,7 @@ import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,withRewardNotice,validVisitStatus} from './rear-line-presence.mjs';
 import {lessonRequest} from './fumblez-battleroyal/lesson-service.mjs';
-import {analyticsOwnerId,readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage,withBattleRoyalAnalytics,withJourneyAnalytics} from './rear-line-analytics.mjs';
+import {analyticsOwnerId,recordActivity,readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage,withBattleRoyalAnalytics,withJourneyAnalytics} from './rear-line-analytics.mjs';
 import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
@@ -207,7 +207,9 @@ export class FriendRoom extends DurableObject {
           const prologueReleased=this.env.BATTLEROYAL_PROLOGUE_ENABLED==='1';
           if(input.action==='guide'&&String(input.input?.mode).startsWith('lesson-')){
             if(!prologueReleased&&(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players)))return {status:404,body:{error:'not_found'}};
-            return lessonRequest(tx,PLAYER_KEY,actor,input.input,now,()=>crypto.randomUUID(),{released:prologueReleased});
+            const result=await lessonRequest(tx,PLAYER_KEY,actor,input.input,now,()=>crypto.randomUUID(),{released:prologueReleased});
+            if(prologueReleased&&result.status===200&&input.input.mode==='lesson-start')await recordActivity(tx,now,actor.guest?'guest':'member',{play:'guide',actorId:actor.id,players});
+            return result;
           }
           if(prologueReleased&&input.action==='guide')return {status:404,body:{error:'not_found'}};
           if(typeof input.action==='string'&&input.action.startsWith('beginner-')){
