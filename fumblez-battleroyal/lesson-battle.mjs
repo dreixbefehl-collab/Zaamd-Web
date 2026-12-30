@@ -7,7 +7,7 @@ export function lessonBattle(cards){
  const oath=Array(12).fill('oath');
  let b=newBattle([
   {id:'fan',machine:'将',pilot:'fan',deck:oath,cpu:true},
-  {id:'me',machine:'士',pilot:'arts',deck:['arts','jake','arts','jake'].flatMap(id=>[id,id,id])},
+  {id:'me',machine:'士',pilot:'arts',deck:Array(12).fill('arts')},
   {id:'bull',machine:'騎',pilot:'bull',deck:oath,cpu:true}
  ],cards,()=>0.999,{fastRules:true,survivalRules:true});
  const frames={opening:b};
@@ -24,10 +24,10 @@ export function lessonBattle(cards){
  stance('me','defense');pick('fan','oath');pick('me','arts');save('first',b);
  save('miss',roll([2],[2,5,6]));
  save('hurt',resolveSpeedReroll(b,'fan','keep',null,cards));
- save('jakeDraw',drawTurn(b,cards));
+ save('counterDraw',drawTurn(b,cards));
  save('fanDraw2',chooseOpponent(b,cards,'fan'));
  b=chooseAttackTarget(b);stance('me','defense');stance('fan','sp');save('fanSp2',b);
- pick('fan','oath');pick('me','jake');save('second',b);
+ pick('fan','oath');pick('me','arts');save('second',b);
  save('crit',roll([1,2,3],[5,4,5]));
  save('forced',resolveSpeedReroll(b,'fan','me',[1,4,5],cards));
  save('bullDraw',drawTurn(b,cards));

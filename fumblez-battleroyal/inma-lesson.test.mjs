@@ -19,10 +19,13 @@ const fixture=guest=>{
 };
 test('Three scripted duels use normal HP, SP, activation, roll and KO rules',()=>{
  const f=lessonBattle(cards);
+ assert.deepEqual(openingDeck(),Array(12).fill('arts'));
+ assert.deepEqual(steps.filter(s=>s.kind==='subs').map(s=>s.answer),Array(3).fill('keep'));
+ assert.deepEqual([f.first,f.second,f.third].map(f=>f.players.me.deck.subs.length),[3,6,9]);
  assert.deepEqual(f.opening.ring,['fan','me','bull']);
  assert.deepEqual(f.opening.players.me.deck.drawPile.map(c=>c.pilot).sort(),openingDeck());
- assert.deepEqual([f.hurt,f.crit,f.forced,f.triple,f.super].map(b=>b.players.me.hp),[300,400,500,400,400]);
- assert.deepEqual([f.hurt,f.forced,f.super].map(b=>b.events.find(e=>e.kind==='attack-result').damage),[150,450,500]);
+ assert.deepEqual([f.hurt,f.crit,f.forced,f.triple,f.super].map(b=>b.players.me.hp),[300,300,300,200,200]);
+ assert.deepEqual([f.hurt,f.forced,f.super].map(b=>b.events.find(e=>e.kind==='attack-result').damage),[150,550,500]);
  assert.equal(f.forced.players.fan.hp,0);
  assert.equal(f.super.winner,'me');
  assert.equal(f.super.players.bull.hp,0);
@@ -53,14 +56,20 @@ for(const guest of [false,true]){
   const shop=(mode,o={})=>call('shop',{mode,...o});
   const deck=openingDeck();
   assert.deepEqual((await shop('deck-read')).body.deck,deck);
-  assert.deepEqual((await shop('read')).body.access.pilots,['arts','jake','ray']);
+  assert.deepEqual((await shop('read')).body.access.pilots,['arts']);
   const draft={deck,counts:[3,3,3],formCounts:[3,3,3],machine:'帝',pilot:'arts'};
   assert.equal((await call('cpu',{mode:'start',draft})).status,400);
   assert.equal((await call('pvp',{mode:'join',draft})).status,400);
   assert.equal((await shop('deck-save',{deck:Array(12).fill('gil')})).status,400);
+  assert.equal((await shop('deck-save',{deck:Array(12).fill('ray')})).status,400);
+  assert.equal((await shop('deck-save',{deck:Array(12).fill('jake')})).status,400);
+  await rememberClear(tx,'players','a',1);
   assert.equal((await shop('deck-save',{deck:Array(12).fill('ray')})).status,200);
+  assert.equal((await shop('deck-save',{deck:Array(12).fill('jake')})).status,400);
+  await rememberClear(tx,'players','a',2);
+  assert.equal((await shop('deck-save',{deck:Array(12).fill('jake')})).status,200);
   if(!guest)data.get('players')[0].ownedBattleRoyalPilots=['bull-master'];
-  for(let i=1;i<=6;i++){
+  for(let i=2;i<=6;i++){
    await rememberClear(tx,'players','a',i);
    assert.deepEqual((await shop('read')).body.access,availableCards(i,guest?[]:['bull-master']));
   }

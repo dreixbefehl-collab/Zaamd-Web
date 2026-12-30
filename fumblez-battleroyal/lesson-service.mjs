@@ -4,7 +4,7 @@ import {creditGuestBattleRoyal} from './guest-service.mjs';
 const ok=body=>({status:200,body});
 const bad={status:409,body:{error:'selection_closed'}};
 export async function lessonRequest(tx,playerKey,actor,input,now,newId){
- const key='br:lesson:1:'+actor.id;
+ const key='br:lesson:2:'+actor.id;
  let save=await tx.get(key);
  if(input.mode==='lesson-read')return ok(save??{phase:'none'});
  if(input.mode==='lesson-start'){

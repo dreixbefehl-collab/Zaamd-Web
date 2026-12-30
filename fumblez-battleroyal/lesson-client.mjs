@@ -13,7 +13,7 @@ const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;
 function button(text,fn){const n=node('button','',text);n.type='button';n.onclick=fn;return n;}
 const backNode=()=>{const img=node('img','');img.src='./card-back.webp';img.alt='裏向き';return img;};
 const index=key=>steps.findIndex(s=>s.fx===key);
-const boardChanges={fanDraw:'fanDraw',artsDraw:'artsDraw',fanSp:'fanSp',miss:'first',hurt:'hurt',jakeDraw:'jakeDraw',fanDraw2:'fanDraw2',fanSp2:'fanSp2',crit:'second',heal:'crit',fanKO:'forced',bullDraw:'bullDraw',artsDraw2:'artsDraw2',bullDefense:'bullDefense',triple:'third',self:'triple',bullKO:'super'};
+const boardChanges={fanDraw:'fanDraw',artsDraw:'artsDraw',fanSp:'fanSp',miss:'first',hurt:'hurt',counterDraw:'counterDraw',fanDraw2:'fanDraw2',fanSp2:'fanSp2',crit:'crit',fanKO:'forced',bullDraw:'bullDraw',artsDraw2:'artsDraw2',bullDefense:'bullDefense',triple:'third',self:'triple',bullKO:'super'};
 const rolls=['miss','crit','forced','triple','super'];
 export async function mountPublicGuide({$,cards,artNode,music}){
  const frames=lessonBattle(cards),game=$('game'),intro=$('practiceIntro'),pause=$('pause');
@@ -23,7 +23,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
  const start=$('practiceStart'),resume=button('続きから始める',()=>enter(save.cursor));
  resume.id='practiceResume';intro.replaceChildren(start,resume,$('practiceError'),intro.querySelector('a'));
  start.disabled=false;start.textContent='最初から始める';
- let save,i=0,timer,tick,busy=false,chosen=[],version=0;
+ let save,i=0,timer,tick,busy=false,version=0;
  function stop(){clearTimeout(timer);clearInterval(tick);version++;}
  function after(ms,fn){const v=version;timer=setTimeout(()=>{if(v===version)fn();},ms);}
  async function request(mode,extra={},done){
@@ -75,19 +75,11 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   if(s.kind==='subs'){
    row.classList.add('lesson-hand');
    for(const c of b.players.me.deck.subs.slice().sort((a,b)=>a.deckIndex-b.deckIndex)){
-    const n=button('',()=>{
-     if(s.answer==='keep'){commit('keep');return;}
-     if(c.pilot!==s.answer){wrong();return;}
-     n.classList.toggle('picked');
-     chosen=chosen.includes(c.key)?chosen.filter(k=>k!==c.key):[...chosen,c.key];
-     if(chosen.length===2)commit(s.answer);
-    });
-    n.dataset.pilot=c.pilot;n.append(artNode(c,'pilot'),node('small','',c.pilot==='arts'?'アーツ':'ジェイク'));row.append(n);
+    const n=button('',()=>commit('keep'));
+    n.dataset.pilot=c.pilot;n.append(artNode(c,'pilot'),node('small','','アーツ'));row.append(n);
    }
-   if(s.answer==='keep'){
-    option('keep','そのまま');let left=5;$('clock').textContent='5秒';
-    tick=setInterval(()=>{$('clock').textContent=--left+'秒';},1000);after(5000,()=>commit('keep'));
-   }
+   option('keep','そのまま');let left=5;$('clock').textContent='5秒';
+   tick=setInterval(()=>{$('clock').textContent=--left+'秒';},1000);after(5000,()=>commit('keep'));
   }
   if(s.kind==='dice')for(let j=1;j<=3;j++)option(String(j),j+'個').prepend(node('span','lesson-count','⚄'.repeat(j)));
   if(s.kind==='mode')for(const [key,title] of [['attack','AT'],['defense','DF'],['sp','SP']])option(key,title+'モード');
@@ -128,7 +120,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    dice.append(group);
   }
  }
- function impact(from,to,label,heal=false){
+ function impact(from,to,label){
   const dest=ring.querySelector('[data-player="'+to+'"]'),a=dest.getBoundingClientRect();
   if(from){
    const source=ring.querySelector('[data-player="'+from+'"]'),b=source.getBoundingClientRect(),r=ring.getBoundingClientRect();
@@ -136,8 +128,8 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    const beam=node('i','lesson-beam');
    Object.assign(beam.style,{left:x-r.x+'px',top:y-r.y+'px',width:Math.hypot(dx,dy)+'px',rotate:Math.atan2(dy,dx)+'rad'});ring.append(beam);
   }
-  dest.classList.remove('out');dest.classList.add(heal?'healing':'hit');
-  dest.append(node('b','lesson-hit',label));battleSe.play(heal?'heal':'damage');
+  dest.classList.remove('out');dest.classList.add('hit');
+  dest.append(node('b','lesson-hit',label));battleSe.play('damage');
  }
  function effect(fx,b){
   let ms=1350;
@@ -148,10 +140,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    ms=1900;showDraw({ring,event,artNode,backNode,duration:ms});battleSe.play('flip');
   }else if(fx==='fade'){
    ms=2200;showPilotRemoval({ring,event:{removed:[{pilot:'bull'},{pilot:'fan'}]},artNode,backNode,duration:ms});
-  }else if(fx==='heal'||fx==='heal2'){
-   const delta=fx==='heal'?frames.crit.players.me.hp-frames.first.players.me.hp:frames.forced.players.me.hp-frames.crit.players.me.hp;
-   impact(null,'me',delta+'回復',true);ms=1550;
-  }else if(fx==='self')impact(null,'me','自滅！ −100');
+  }else if(fx==='self')impact(null,'me','自滅！\n100ダメージ');
   else if(['hurt','fanKO','bullKO'].includes(fx)){
    const hit=b.events.find(e=>e.kind==='attack-result');ms=2000;
    bar.textContent='攻撃値 '+hit.attack+' − DF '+hit.defense+' ＝ '+hit.damage;
@@ -163,7 +152,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   after(ms,()=>render(i+1));
  }
  function render(cursor){
-  stop();i=cursor;chosen=[];const s=steps[i];panel.replaceChildren();
+  stop();i=cursor;const s=steps[i];panel.replaceChildren();
   game.dataset.step=i;$('clock').textContent='';$('run').textContent='初心者ガイド';
   let key='opening',roll=null,last='';
   for(const prev of steps.slice(0,i+1)){
@@ -171,17 +160,16 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    if(fx){last=fx;if(boardChanges[fx])key=boardChanges[fx];}
    if(rolls.includes(fx)||fx==='spin')roll=fx;
    if(['hurt','fanKO','bullKO','fade'].includes(fx))roll=null;
-   if(prev.kind==='subs'&&prev!==s)key=({keep:'first',jake:'second',arts:'third'})[prev.answer];
+   if(prev.kind==='subs'&&prev!==s)key=({fanSp:'first',fanSp2:'second',bullDefense:'third'})[last];
   }
   let b=frames[key];
-  if(last==='heal2')b={...b,players:{...b.players,me:frames.forced.players.me}};
   if(last==='bullDefense'&&i>steps.findIndex(x=>x.answer==='sp')&&key==='bullDefense'){
    b={...b,players:{...b.players,me:{...b.players.me,stanceDeclared:true,stance:'sp'}}};
   }
   board(b,s.fx);drawDice(roll);
   dice.classList.toggle('rolling',rolls.includes(s.fx));
-  if(['heal','heal2','super'].includes(s.fx)){
-   const selector=s.fx==='super'?'[data-slot]':'[data-slot]:not([data-slot=main])';
+  if(['forced','super'].includes(s.fx)){
+   const selector='[data-slot]';
    for(const c of ring.querySelectorAll('[data-player=me] '+selector))c.classList.add('lesson-glow');
   }
   bar.hidden=i<index('battle')||i>=index('fade');

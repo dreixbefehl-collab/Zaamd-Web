@@ -29,8 +29,8 @@
 .lesson-options button{flex:1;min-width:0;min-height:64px;padding:4px;font-weight:bold;font-size:clamp(13px,3.85vw,20px);border-color:#cfad65}
 .lesson-hand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
 .lesson-hand button{min-height:0;padding:2px}
-.lesson-hand button[data-choice=keep]{grid-column:span 2}
-.lesson-hand button.picked{outline:2px solid #9effc2;background:#24704e}
+.lesson-hand button[data-choice=keep]{grid-column:span 2}.lesson-hand:has(button:nth-child(10)) button[data-choice=keep]{grid-column:span 1;font-size:12px;padding:0}.lesson-hit{white-space:pre-line!important;line-height:1.2!important}
+
 .lesson-hand img{display:block;width:100%;height:min(16vw,9dvh);object-fit:contain}
 .lesson-hand small{display:block;font-size:clamp(10px,2.8vw,14px);white-space:nowrap}
 .lesson-dice{display:flex;justify-content:center;align-items:center;gap:5px}
@@ -58,7 +58,7 @@
 @keyframes lesson-roll{from{transform:scale(.6) rotate(-360deg);opacity:0}}
 .lesson-art .lesson-glow{filter:drop-shadow(0 0 6px #fdda8c)}
 .lesson-seat.hit .lesson-art{animation:lesson-hit .42s .36s}
-.lesson-ring .lesson-seat.healing{border-color:#89ffd4;box-shadow:inset 0 0 28px #51f99077}
+
 .lesson-ring>.br-deck-count{display:block!important;width:9%;aspect-ratio:5/7}
 .lesson-ring>.br-deck-count img{position:absolute;inset:0;width:100%!important;height:100%!important}
 .lesson-ring>.br-deck-count img:nth-child(2){translate:2px -2px}

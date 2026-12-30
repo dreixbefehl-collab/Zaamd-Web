@@ -1,9 +1,9 @@
 import {CHALLENGE_RANK_KEY} from './ranking.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
 import {ownedBattleRoyalPilots} from './wallet.mjs';
-const pilots=[['arts','jake','ray'],[],['arkin'],['oath','gil'],['fan','bull'],['shield','sword'],['cannon','emperor']];
+const pilots=[['arts'],['ray'],['arkin','jake'],['oath','gil'],['fan','bull'],['shield','sword'],['cannon','emperor']];
 const machines=[['士'],[],['王'],['博','官','軍'],['将','騎'],['衛'],['帝']];
-export const openingDeck=()=>[...Array(6).fill('arts'),...Array(6).fill('jake')];
+export const openingDeck=()=>Array(12).fill('arts');
 export function availableCards(clear,paid=[]){
  return {machines:machines.slice(0,clear+1).flat(),pilots:[...pilots.slice(0,clear+1).flat(),...paid]};
 }
