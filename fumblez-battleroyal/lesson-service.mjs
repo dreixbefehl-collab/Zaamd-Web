@@ -1,15 +1,24 @@
 import {steps} from './inma-lesson.mjs';
+import {GUEST_KEY} from '../rear-line-guests.mjs';
 const ok=body=>({status:200,body});
 const bad={status:409,body:{error:'selection_closed'}};
-export async function lessonRequest(tx,playerKey,actor,input,now,newId){
- const key='br:owner-lesson:2:'+actor.id;
+export async function lessonRequest(tx,playerKey,actor,input,now,newId,{released=false}={}){
+ if(!input||typeof input!=='object'||Array.isArray(input))return bad;
+ if(released&&input.mode==='lesson-entry'&&Object.keys(input).length===1)return ok({first:actor.brPrologueSeenV1!==true});
+ const key=(released?'br:public-prologue:1:':'br:owner-lesson:2:')+actor.id;
  let save=await tx.get(key);
  if(input.mode==='lesson-read')return ok({...save??{phase:'none'},playerName:actor.name||'名無しの騎士'});
  if(input.mode==='lesson-start'){
+  if(released){
+   const accountKey=actor.guest?GUEST_KEY:playerKey,records=await tx.get(accountKey)??[],record=records.find(p=>p.id===actor.id);
+   if(!record)return bad;
+   if(record.brPrologueSeenV1!==true){record.brPrologueSeenV1=true;await tx.put(accountKey,records);}
+  }
   save={phase:'lesson',id:newId(),cursor:0};
   await tx.put(key,save);return ok(save);
  }
  if(!save||input.id!==save.id)return bad;
+ if(released&&input.mode==='lesson-skip'&&save.phase==='lesson'){await tx.delete(key);return ok({phase:'none'});}
  if(input.mode==='lesson-ack'&&save.phase==='reward'){
   await tx.delete(key);return ok({phase:'none'});
  }

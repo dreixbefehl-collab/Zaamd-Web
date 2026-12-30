@@ -33,6 +33,7 @@ export async function transferBattleRoyalGuest(tx,p,token,now){
  const amount=pending(g);
  if(amount)addChips(p,amount,now);
  if(g.battleRoyalGuideCompletedV1)p.battleRoyalGuideCompletedV1=true;
+ if(g.brPrologueSeenV1)p.brPrologueSeenV1=true;
  if(Number.isSafeInteger(g.brStageClear))p.brStageClear=Math.max(p.brStageClear??0,g.brStageClear);
  if(g.brGilMachines)p.brGilMachines=recordedGilMachines([...recordedGilMachines(p.brGilMachines),...recordedGilMachines(g.brGilMachines)]);
  if(g.brChallenge)await recordChallengeBest(tx,p.id,g.brChallenge.continues,g.brChallenge.completedAt);

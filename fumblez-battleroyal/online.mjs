@@ -9,6 +9,7 @@ import {mountDeckEditor,pilotDetails} from './deck-editor.mjs';
 import {seatPositions} from './layout.mjs';
 const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
 const beginner=location.pathname.endsWith('/beginner.html');
+const released=document.body.classList.contains('br-prologue-release');
 if(beginner)document.body.classList.add('br-beginner-trial');
 const ownerPreview=beginner||location.pathname.startsWith('/battleroyal-original-preview/');
 const endpoint=ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
@@ -17,7 +18,7 @@ const godEyesToggle=$('godEyesToggle');
 const godEyesExplanation=$('godEyesExplanation');
 $('godEyesHelp')?.addEventListener('click',()=>{if(godEyesExplanation&&!godEyesExplanation.open)godEyesExplanation.showModal();});
 const godEyesPreference='zaamd.br.god-eyes.v1'+(beginner?'.trial':'');
-let preferGodEyes=beginner;
+let preferGodEyes=beginner||released;
 try{const saved=localStorage.getItem(godEyesPreference);if(saved!==null)preferGodEyes=saved==='on';}catch{}
 godEyesToggle.checked=preferGodEyes;
 godEyesToggle.onchange=()=>{
@@ -165,9 +166,10 @@ function clearWatch(){
  broadcastId=null;receiptView=null;closeReceipt();const url=new URL(location.href);url.searchParams.delete('broadcast');history.replaceState(null,'',url);
 }
 function showBattle(mode){
+ if(released)document.body.classList.toggle('br-beginner-trial',mode==='cpu');
  activeMode=mode;menu=false;$('pause').textContent=mode==='spectate'?'観戦を終了':mode==='cpu'?'中断・保存':'メニューへ';document.body.classList.add('in-battle');$('game').hidden=false;$('setup').hidden=true;$('guide').hidden=true;window.scrollTo(0,0);render();
 }
-function showMenu(){battleSe.stop();music.setScene('menu');music.setDialogue(false);
+function showMenu(){if(released)document.body.classList.remove('br-beginner-trial');battleSe.stop();music.setScene('menu');music.setDialogue(false);
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 let shownUnlockMatch=null;
@@ -181,7 +183,7 @@ function showCardUnlock(s){
  title.id='br-unlocked-title';
  dialog.setAttribute('aria-labelledby',title.id);
  const images=node('div',undefined,'br-unlocked-cards');
- if(beginner){
+ if(beginner||released){
   if(machines.length){const row=node('div',undefined,'br-unlocked-row');row.dataset.cardType='machine';for(const machine of machines)row.append(artNode({machine,form:1},'machine'));images.append(row);}
   if(pilots.length){const row=node('div',undefined,'br-unlocked-row');row.dataset.cardType='pilot';for(const pilot of pilots)row.append(artNode({pilot},'pilot'));images.append(row);}
  }else{
@@ -196,7 +198,7 @@ function showCardUnlock(s){
 function render(){
  if(menu||activeMode==='prediction-intro'){syncOnlineWait();return;}const s=current();if(!s?.match)return;
  const key=activeMode+':'+(s.matchId??s.id)+':'+s.self;
- if(key!==viewKey){view?.reset();viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=(s.match.rulesVersion===2?createDeckBattleView:createBattleView)({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,...(beginner&&activeMode==='cpu'?{cpuPilotCards:cards.pilots}:{}),clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??(beginner&&activeMode==='cpu'&&id===current()?.self?'名無しの騎士':'CPU'),playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
+ if(key!==viewKey){view?.reset();viewKey=key;for(const id of ['spectatorNice','spectatorReceipt'])$(id)?.remove();view=(s.match.rulesVersion===2?createDeckBattleView:createBattleView)({preserveChoiceIds:activeMode==='spectate'?['spectatorNice','spectatorReceipt']:[],playerId:s.self,...((beginner||released)&&activeMode==='cpu'?{cpuPilotCards:cards.pilots}:{}),clock:()=>client().now(),artNode,assetVersion:()=>art.size,playerName:id=>current()?.profiles?.[id]?.name??((beginner||released)&&activeMode==='cpu'&&id===current()?.self?'名無しの騎士':'CPU'),playerIcon:id=>current()?.profiles?.[id]?.icon??'guest',playerComment:id=>current()?.profiles?.[id]?.comment??'',onChoose:enqueueChoice,onNext:nextMatch});}
  const r=activeMode==='cpu'?{size:s.match.ring.length,wins:s.run.wins,threePlayerOnly:ownerPreview||s.match.fastRules===true,...(s.challenge?{challenge:s.challenge,label:s.stage+'面 / 3人戦'}:{})}:{size:s.match.ring.length,wins:0,label:activeMode==='spectate'?'ARENA 観戦':'対人戦'};
  if(!s.match.window&&s.match.winner===s.self){const chips=activeMode==='cpu'&&s.last?.won&&s.last.id===s.matchId?(ownerPreview?s.last.previewChips:s.last.chips):activeMode==='pvp'&&s.finished?s.reward?.chips:undefined;if(!guestMode&&Number.isSafeInteger(chips)&&chips>0)r.rewardChips=chips;}
  const phase=activeMode==='cpu'&&Number.isSafeInteger(s.stage)?(s.stage-1)%20+1:s.match.inmaId?7:0;

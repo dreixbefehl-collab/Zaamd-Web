@@ -17,6 +17,7 @@ const index=key=>steps.findIndex(s=>s.fx===key);
 const boardChanges={fanDraw:'fanDraw',artsDraw:'artsDraw',fanSp:'fanSp',miss:'first',hurt:'hurt',counterDraw:'counterDraw',fanDraw2:'fanDraw2',fanSp2:'fanSp2',crit:'crit',fanKO:'forced',bullDraw:'bullDraw',artsDraw2:'artsDraw2',bullDefense:'bullDefense',triple:'third',self:'triple',bullKO:'super'};
 const rolls=['miss','crit','forced','triple','super'];
 export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promise.resolve(true)}){
+ const released=location.pathname.endsWith('/prologue.html');
  const frames=lessonBattle(cards),game=$('game'),intro=$('practiceIntro'),pause=$('pause');
  const ring=$('ring'),panel=node('section','lesson-panel');
  $('practiceGuide').replaceWith(panel);
@@ -42,7 +43,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
   }finally{busy=false;pause.disabled=false;panel.inert=false;intro.inert=false;}
   save=body;done(body);
  }
- const home=()=>location.assign('./online.html');
+ const home=()=>released?location.replace('./online.html'):location.assign('./online.html');
  function reward(){
   stop();game.hidden=true;music.setScene('menu');const dialog=$('practiceFarewell');
   const close=()=>request('lesson-ack',{id:save.id},home);
@@ -61,7 +62,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
  }
  const begin=()=>request('lesson-start',{},()=>enter(0));
  start.onclick=begin;
- pause.onclick=()=>{if(busy)return;stop();request('lesson-step',{id:save.id,index:i,pause:true},home);};
+ pause.onclick=()=>{if(busy)return;stop();if(released)request('lesson-skip',{id:save.id},home);else request('lesson-step',{id:save.id,index:i,pause:true},home);};
  function commit(answer,pickedKeys){
   if(busy)return;stop();
   const selected=i;
@@ -229,7 +230,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
  }
  await request('lesson-read',{},r=>{
   playerName=typeof r.playerName==='string'&&r.playerName.trim()?r.playerName:'名無しの騎士';
-  if(r.phase==='none')return begin();
+  if(released||r.phase==='none')return begin();
   else if(r.phase==='reward')reward();
   else{intro.hidden=false;start.hidden=resume.hidden=false;}
  });

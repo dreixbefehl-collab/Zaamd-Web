@@ -16,16 +16,18 @@ export function defeatedGilMachine(stage,battle){
  return Object.values(battle.players).find(p=>p.cpu&&p.hp===0&&gilMachines.includes(p.machine))?.machine??null;
 }
 
+const paidMachines={'emperor-master':'帝','bull-master':'騎','inma':'騎','kul-master':'騎','arkin-master':'王'};
 export function availableCards(clear, paid=[], gilDefeated=[]){
+ paid=paid.filter(id=>Object.hasOwn(paidMachines,id));
  return {
-  machines:[...machinesByStage.slice(0,clear+1).flat(),...recordedGilMachines(gilDefeated)],
-  pilots:[...pilotsByStage.slice(0,clear+1).flat(),...paid],
+  machines:[...new Set([...machinesByStage.slice(0,clear+1).flat(),...recordedGilMachines(gilDefeated),...paid.map(id=>paidMachines[id])])],
+  pilots:[...new Set([...pilotsByStage.slice(0,clear+1).flat(),...paid])],
  };
 }
 
-export function newlyUnlockedCards(previous, stage, gilBefore=[], gilAfter=gilBefore){
- const before=availableCards(previous,[],gilBefore);
- const after=availableCards(Math.max(previous,stage),[],gilAfter);
+export function newlyUnlockedCards(previous, stage, gilBefore=[], gilAfter=gilBefore, paid=[]){
+ const before=availableCards(previous,paid,gilBefore);
+ const after=availableCards(Math.max(previous,stage),paid,gilAfter);
  return {
   unlocked:after.pilots.filter(id=>!before.pilots.includes(id)),
   unlockedMachines:after.machines.filter(id=>!before.machines.includes(id)),
@@ -50,7 +52,7 @@ export async function rememberStageClear(tx, playerKey, playerId, challenge, sta
   actor.brStageClear=Math.max(previous,stage);
   if(gilAfter.length)actor.brGilMachines=gilAfter;
   await tx.put(key,records);
-  return newlyUnlockedCards(previous,stage,gilBefore,gilAfter);
+  return newlyUnlockedCards(previous,stage,gilBefore,gilAfter,Array.isArray(actor.ownedBattleRoyalPilots)?actor.ownedBattleRoyalPilots:[]);
  }
  return {};
 }
