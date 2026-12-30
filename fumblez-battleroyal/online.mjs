@@ -12,6 +12,8 @@ const ownerPreview=location.pathname.startsWith('/battleroyal-original-preview/'
 const endpoint=ownerPreview?'/battleroyal-original-preview-api':'/battleroyal-api';
 const mNames={'将':'general','帝':'emperor','官':'officer','士':'soldier','王':'king','騎':'knight','軍':'army','衛':'guard','博':'scholar'};
 const art=new Map();
+let access=null;
+const available=(kind,c)=>!access||(kind==='machine'?access.machines.includes(c.name):access.pilots.includes(c.id));
 let owned=[],chips=0,authenticated=false,guestMode=false,setupAccount=null;
 let setupStorage=null;try{setupStorage=localStorage}catch{}
 const clock=()=>Date.now();
@@ -48,7 +50,7 @@ const setupStorageId=id=>ownerPreview?'original-three-player-preview:'+id:id;
 const previewDeckKey=()=> 'zaamd.br.original-three-player-preview.deck.v1:'+setupAccount;
 function rememberSetup(d=currentSetup()){if(authenticated&&setupAccount)saveSetup(setupStorage,setupStorageId(setupAccount),cards,d,owned);}
 applySetup(DEFAULT_SETUP);
-const picker=mountCardPicker({cards,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>!ownerPreview&&authenticated&&!guestMode&&!working,onExchange:async id=>{if(ownerPreview||!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
+const picker=mountCardPicker({cards,available,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>!ownerPreview&&authenticated&&!guestMode&&!working,onExchange:async id=>{if(ownerPreview||!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
 function updateSetup(){picker.refresh();const p={machine:$('machine').value,pilot:$('pilot').value,form:1};for(const [id,type] of [['machineArt','machine'],['pilotArt','pilot']]){const path=assetPath(p,type);if(art.has(path))$(id).src=art.get(path);else $(id).removeAttribute('src');}const pilot=cards.pilots.find(x=>x.id===p.pilot);$('ability').textContent=(pilotDetails[pilot.id]?.join(' ')??pilot.effect)+(pilot.chipPrice&&!owned.includes(pilot.id)?'（50 CHIPで交換）':'');$('formSettings').hidden=p.machine!=='騎';$('buy').hidden=true;}
 $('machine').onchange=$('pilot').onchange=()=>{updateSetup();rememberSetup();};
 for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount')){input.addEventListener('input',()=>rememberSetup());input.addEventListener('change',()=>rememberSetup());}
@@ -74,7 +76,7 @@ const inmaButton=ownerPreview?node('button','INMA戦を試遊する'):null;
 if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;$('start').closest('.mode-entry').after(inmaButton);}
 const inmaClient=ownerPreview?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:'inma-test'})});},onState:s=>{inmaState=s;},onError:error}):null;
 const pvp=createRemoteBattle({endpoint,onState:s=>{pvpState=s;},onReceipt:acceptGolden,onError:error});
-const deckEditor=mountDeckEditor({cards,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{if(ownerPreview){try{if(!setupAccount||!setupStorage)return false;setupStorage.setItem(previewDeckKey(),JSON.stringify(ids));return true;}catch{return false;}}const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
+const deckEditor=mountDeckEditor({cards,available,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{if(ownerPreview){try{if(!setupAccount||!setupStorage)return false;setupStorage.setItem(previewDeckKey(),JSON.stringify(ids));return true;}catch{return false;}}const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
 function closeReceipt(){document.getElementById('spectatorReceiptPanel')?.remove();}
 function showReceiptError(message){
@@ -233,7 +235,12 @@ async function perform(fn){
 }
 async function refreshWallet(){
  const r=await cpu.request('shop',{mode:'read'});
- if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}updateSetup();}
+ if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
+ if(access){
+  if(!access.machines.includes($('machine').value))$('machine').value='士';
+  if(!access.pilots.includes($('pilot').value))$('pilot').value='arts';
+ }
+ updateSetup();}
  return r;
 }
 async function refreshRanking(){
@@ -314,11 +321,11 @@ function drainPause(){
    if(cpuDefeated()&&!cpuState?.challenge){
     if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
     const ended=await cpu.request('cpu',{mode:'end'});if(!ended.ok)return ended;
-    queuedChoice=null;wantsMatching=false;activeMode=null;showMenu();return ended;
+    queuedChoice=null;wantsMatching=false;activeMode=null;await refreshWallet();showMenu();return ended;
    }
    const r=await cpu.request('cpu',{mode:'pause'});if(!r.ok)return r;
    if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}
-   queuedChoice=null;wantsMatching=false;showMenu();return r;
+   queuedChoice=null;wantsMatching=false;await refreshWallet();showMenu();return r;
   }finally{pauseRequested=false;}
  });
 }

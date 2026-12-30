@@ -1,5 +1,6 @@
 // Authenticated, feature-gated API dispatcher. All mutations happen inside
 // the existing account DO transaction. Never accept actor, seed or reward from a client.
+import {accessFor,openingDeck} from './progress-cards.mjs';
 import {cpuRequest} from './cpu-service.mjs';
 import {guideRequest} from './guide-service.mjs';
 import {pvpRequest} from './pvp-service.mjs';
@@ -36,8 +37,8 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   return {status:200,body:{ok:true}};
  }
  if(guest){
-  if(input.action==='shop')return guestBattleRoyalShop(tx,guest,input.input,now);
-  if(!['cpu','pvp','guide'].includes(input.action))return {status:409,body:{error:'registration_required'}};
+
+  if(!['cpu','pvp','guide','shop'].includes(input.action))return {status:409,body:{error:'registration_required'}};
  }
  if(input.action==='golden'){
   if(!christmasEvent)return {status:404,body:{error:'not_found'}};
@@ -56,12 +57,22 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
   if(!account)return {status:403,body:{error:'forbidden'}};
   actor=account;
  }
- if(input.action==='guide'){if(!threePlayerEnabled)return {status:404,body:{error:'not_found'}};const result=await guideRequest(tx,playerKey,actor,input.input,now,{cards,random,newId});if(result.status===200&&input.input.mode==='start')await recordActivity(tx,now,guest?'guest':'member',{play:'guide',actorId:actor.id,players});return result;}
+ if(input.action==='guide'){if(!threePlayerEnabled)return {status:404,body:{error:'not_found'}};const result=await guideRequest(tx,playerKey,actor,input.input,now,{cards,random,newId});if(result.status===200&&['start','lesson-start'].includes(input.input.mode))await recordActivity(tx,now,guest?'guest':'member',{play:'guide',actorId:actor.id,players});return result;}
  if(input.action==='prediction')return input.input.mode==='stake'?predictionStakeRequest(tx,playerKey,actor,input.input,now,predictionAdmission):predictionReadRequest(tx,actor,input.input,now,predictionAdmission);
  if(input.action==='spectate')return spectatorRequest(tx,players,actor,input.input,now);
- const allowedPilots=allowedBattleRoyalPilots(actor,cards);
+ const q=input.input;
+ const check=challengeEnabled&&threePlayerEnabled&&(input.action==='shop'||input.action==='cpu'&&q.mode==='start'||input.action==='pvp'&&q.mode==='join');
+ const access=check?await accessFor(tx,actor):null;
+ const allowedPilots=access?.pilots??allowedBattleRoyalPilots(actor,cards);
+ if(access&&input.action!=='shop'&&q.draft&&!access.machines.includes(q.draft.machine))return {status:400,body:{error:'invalid_draft'}};
  if(input.action==='shop'){
-  const response=await battleRoyalShop(tx,playerKey,players,actor,input.input);
+  if(access&&q.mode==='deck-save'&&(!Array.isArray(q.deck)||q.deck.some(id=>!allowedPilots.includes(id))))return {status:400,body:{error:'invalid_draft'}};
+  const response=guest?await guestBattleRoyalShop(tx,guest,q,now):await battleRoyalShop(tx,playerKey,players,actor,q);
+  if(access&&response.status===200){
+   if(q.mode==='read')response.body.access=access;
+   if(q.mode==='deck-read'&&(!actor.battleRoyalDeck||response.body.deck.some(id=>!allowedPilots.includes(id))))response.body.deck=openingDeck();
+  }
+  if(guest)return response;
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
  const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,challengeEnabled:challengeEnabled===true,analytics:true};

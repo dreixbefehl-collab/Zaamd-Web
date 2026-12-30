@@ -32,6 +32,7 @@ export async function transferBattleRoyalGuest(tx,p,token,now){
  const amount=pending(g);
  if(amount)addChips(p,amount,now);
  if(g.battleRoyalGuideCompletedV1)p.battleRoyalGuideCompletedV1=true;
+ if(g.brStageClear)p.brStageClear=Math.max(p.brStageClear??0,g.brStageClear);
  if(g.brChallenge)await recordChallengeBest(tx,p.id,g.brChallenge.continues,g.brChallenge.completedAt);
  if(g.brBest>0)await recordCpuBest(tx,p.id,g.brBest,now);
  if(Array.isArray(g.battleRoyalDeck))try{p.battleRoyalDeck=validateDeck(cards,g.battleRoyalDeck,[]);}catch{}

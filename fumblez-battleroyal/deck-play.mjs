@@ -478,7 +478,7 @@ function openWindow(g,kind,now,rng){
    }
    else if(field==='target')fixed[id][field]=boss?bossTarget(b,id,rng):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);
    else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
-   else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
+   else if(field==='attack')fixed[id][field]=g.practice||g.challengeStage<7?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs'){
      const enemy=kind==='standby-turn'?g.target:b.turn;
      const skip=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD');

@@ -1,3 +1,4 @@
+import {lessonRequest} from './lesson-service.mjs';
 // The public guide runs on the authoritative server. No client result or reward amount.
 import {createMatch,advanceMatch,choose,publicMatch} from './deck-play.mjs';
 import {guideCpuEntries} from './three-player-stages.mjs';
@@ -16,6 +17,7 @@ function project(r,now){
 }
 export async function guideRequest(tx,playerKey,actor,input,now,{cards,random=Math.random,newId}){
  if(!actor?.id||!Number.isSafeInteger(now)||typeof newId!=='function')return bad(403,'forbidden');
+ if(String(input?.mode).startsWith('lesson-'))return lessonRequest(tx,playerKey,actor,input,now,newId);
  const modes={read:['mode'],start:['mode','machine','pilot'],resume:['mode','id'],pause:['mode','id'],end:['mode','id'],choose:['mode','id','windowId','field','value'],advance:['mode','id','phase','page'],ack:['mode','id']};
  const mode=input?.mode;
  if(!Object.hasOwn(modes,mode)||Object.keys(input).length!==modes[mode].length||!modes[mode].every(k=>Object.hasOwn(input,k)))return bad(400,'invalid_input');

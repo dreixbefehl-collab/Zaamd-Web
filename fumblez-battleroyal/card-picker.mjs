@@ -36,7 +36,7 @@ export function pilotPickerSlots(values){
  return [...values.filter(c=>!c.chipPrice),...CHIP_PAIRS.filter(pair=>pair.some(id=>byId.has(id))).flatMap(pair=>pair.map(id=>byId.get(id)??null))];
 }
 // The native selects remain the internal draft values, not a visible picker.
-export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false,pilotSummary=c=>c.effect}){
+export function mountCardPicker({cards,available=()=>true,artNode,owned=()=>[],preview=false,onExchange=async()=>false,balance=()=>0,canExchange=()=>false,pilotSummary=c=>c.effect}){
  const dialog=document.createElement('dialog');dialog.className='br-card-picker';dialog.setAttribute('aria-label','カードを選ぶ');document.body.append(dialog);
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n;};
  const button=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b;};
@@ -64,7 +64,7 @@ export function mountCardPicker({cards,artNode,owned=()=>[],preview=false,onExch
  function shell(title){dialog.replaceChildren();const head=el('div',null,'br-picker-head');head.append(el('h2',title),button('閉じる',()=>dialog.close()));dialog.append(head);}
  function list(){
   shell(kind==='shop'?'SHOP｜カード交換':kind==='machine'?'機体を選ぼう！':'パイロットを選ぼう！');
-  const grid=el('div',null,'br-picker-grid');const k=kind==='shop'?'pilot':kind;const values=orderedPickerCards(cards,k).filter(c=>k==='machine'||(kind==='shop'?c.chipPrice:preview||!c.chipPrice||owned().includes(c.id)));if(kind==='shop'){dialog.append(el('p','残高 '+balance()+' CHIP'));if(!values.length)dialog.append(el('p','交換できるカードはありません。'));}
+  const grid=el('div',null,'br-picker-grid');const k=kind==='shop'?'pilot':kind;const values=orderedPickerCards(cards,k).filter(c=>kind==='shop'||available(k,c)).filter(c=>k==='machine'||(kind==='shop'?c.chipPrice:preview||!c.chipPrice||owned().includes(c.id)));if(kind==='shop'){dialog.append(el('p','残高 '+balance()+' CHIP'));if(!values.length)dialog.append(el('p','交換できるカードはありません。'));}
   let previousGrade=null;
   for(const c of (k==='pilot'?pilotPickerSlots(values):values)){
    if(!c){if(previousGrade===null||previousGrade==='normal'){const paid=values.find(x=>x.chipPrice);if(paid){appendPickerCategory(grid,paid,previousGrade);previousGrade=paid.grade;}}const gap=el('span');gap.setAttribute('aria-hidden','true');grid.append(gap);continue;}

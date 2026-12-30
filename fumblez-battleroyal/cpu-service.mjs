@@ -1,5 +1,6 @@
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
+import {rememberClear} from './progress-cards.mjs';
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
 import {stagedCpuEntries,challengeCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
 import {newChallenge,settleChallenge,continueChallenge} from './eleven-stage-challenge.mjs';
@@ -31,6 +32,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  if(r.challenge){
+  if(won)await rememberClear(tx,playerKey,id,r.challenge.stage);
   r.challenge=settleChallenge(r.challenge,won);
   r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
   if(r.challenge.finished){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);else await creditGuestBattleRoyal(tx,id,0,now,{challenge:r.challenge.continues});}
@@ -93,6 +95,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   // The winner has already been decided by the authoritative engine.
   // Ending the result animation must not discard earned payment.
   if(r.match?.state.battle.winner&&!r.match.reward){r.match.state.window=null;await settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview,isolatedInma,challengeMode);}
+  if(r.challenge&&r.challenge.stage>1)await rememberClear(tx,playerKey,id,r.challenge.stage-1);
   await tx.delete(key);return success({run:threePlayer?newPreviewRun():createCpuRun(),match:null,last:r.last??null});
  }
  if(mode==='start'){
