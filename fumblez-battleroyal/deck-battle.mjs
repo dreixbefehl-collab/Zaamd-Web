@@ -162,7 +162,8 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  if(!rolled.includes(id)||battle.ring.length!==3)return faces;
  if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
  const hp=battle.players[id].hp;
- if(battle.ring.some(other=>battle.players[other].hp<hp))return faces;
+ // Eliminated machines remain in the original three-seat ring; compare only survivors.
+ if(battle.ring.some(other=>battle.players[other].hp>0&&battle.players[other].hp<hp))return faces;
  const opponent=id===a?b:a;
  const fumble=faces[id].includes(6);
  const countLoss=diceCountWinner(faces[id].length,faces[opponent].length)==='b';

@@ -34,11 +34,32 @@ test('GodEyez replaces the same number of dice and protects all ones from Fan',(
   assert(!b.events.slice(at+1).some(e=>e.kind==='pilot-conversion'&&e.id==='you'));
   if(faces.length===3)assert(b.events.slice(0,at).some(e=>e.kind==='damage'&&e.id==='you'&&e.reason==='normal-self'));
  }
- for(const config of [{lowest:false},{enabled:false},{knockedOut:true}]){
+ for(const config of [{lowest:false},{enabled:false}]){
   assert(!intervention(beginStanceDuel(ready(config),'fan',[6],[4],cards)));
  }
 });
 
+test('GodEyez compares only living machines, including the final duel',()=>{
+ for(const [opponentHP,expected] of [[350,true],[100,true],[90,false]]){
+  const b=ready({knockedOut:true});
+  b.eliminated=['other'];
+  b.players.fan.hp=opponentHP;
+  const result=beginStanceDuel(b,'fan',[6,2],[4],cards);
+  assert.equal(!!intervention(result),expected);
+  if(expected)assert.deepEqual(intervention(result).faces,[1,1]);
+ }
+ const b=ready({knockedOut:true,enabled:false});
+ b.eliminated=['other'];
+ assert(!intervention(beginStanceDuel(b,'fan',[6,2],[4],cards)));
+ const dead=ready({knockedOut:true});
+ dead.eliminated=['other'];
+ assert(!intervention(beginStanceDuel(dead,'fan',[6,6,6],[4],cards)));
+ const sp=ready({knockedOut:true,fanStance:'sp'});
+ sp.eliminated=['other'];
+ const opening=beginStanceDuel(sp,'fan',[2,3],[2],cards,{speedReroll:true});
+ const rescue=resolveSpeedReroll(opening,'fan','you',[6,2],cards);
+ assert.deepEqual(intervention(rescue)?.faces,[1,1]);
+});
 test('a shared lowest HP qualifies for GodEyez, including a three-way tie',()=>{
  for(const thirdHP of [400,100]){
   const battle=ready();
