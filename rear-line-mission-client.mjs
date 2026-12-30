@@ -20,7 +20,7 @@ export function withMissionWatchClient(html,mission){
  for(const [from,to] of special)html=html.replace(from,to);
  // Forward only scripted narrative, not private selections or command controls.
  html=html.replace('content.append(name,words,next);panel.append(content);document.body.append(panel);','content.append(name,words,next);panel.append(content);document.body.append(panel);missionWatchClient.story(info?.[0],info?.[1],line);').replace('function close(){clearTimeout(t);panel.remove();resolve()}','function close(){clearTimeout(t);panel.remove();missionWatchClient.story();resolve()}');
- return html.replace('commit();return true}',()=>"missionWatchClient.committed(a,b,kind,top(a)?.side||turn,typeof options==='undefined'?undefined:options.form,"+(dialogue?"window.ZaamdPilotDialogue?.isEnabled()!==false":"false")+");commit();missionWatchClient.afterCommit();return true}")
+ return html.replace('commit();return true}',()=>"missionWatchClient.committed(a,b,kind,top(a)?.side||turn,typeof options==='undefined'?undefined:options.form,"+(dialogue?"window.ZaamdPilotDialogue?.isEnabled()!==false&&!(typeof options!=='undefined'&&options.silent)":"false")+");commit();missionWatchClient.afterCommit();return true}")
  .replace('function setup(){',()=>init+'function setup(){missionWatchClient.reset();')
  .replace('updateStatus();board.replaceChildren()','updateStatus();missionWatchClient.changed();board.replaceChildren()')
  .replace('function finish(w,why){','function finish(w,why){missionWatchClient.finish(w,why);')

@@ -1,0 +1,25 @@
+name: Mission burst effects regression
+on:
+  push:
+    branches: [fix/mission-burst-effects-20261230, main]
+    paths:
+      - 'mission*.html'
+      - 'mission-burst-effects-browser.test.mjs'
+      - 'battle-effects.js'
+      - 'rear-line-mission-client.mjs'
+      - '.github/workflows/mission-burst-effects.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mission-burst:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test mission02.test.mjs mission03.test.mjs mission04.test.mjs mission05.test.mjs mission06.test.mjs mission07.test.mjs mission08.test.mjs mission08win.test.mjs rear-line-mission-relay.test.mjs
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: CHROME_BIN="$(command -v google-chrome)" node mission-burst-effects-browser.test.mjs
