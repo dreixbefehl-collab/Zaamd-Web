@@ -101,7 +101,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   if(s.kind==='subs'){kind='standby-'+side;options.subs=b.players.me.deck.subs.map(c=>c.key);}
   if(s.kind==='dice')options.dice=[1,2,3];
   if(s.kind==='reroll'){kind='speed-reroll';options.reroll=['keep','bull','me'];}
-  if(fx==='drop'||fx==='battle'){kind='opening';extra.showcase={order:b.ring};ms=fx==='drop'?1050:1800;target=null;}
+  if(fx==='drop'||fx==='battle'){kind='opening';extra.showcase={order:b.ring};ms=fx==='drop'?1650:1800;target=null;}
   if(fx==='targetMe'){kind='target-showcase';ms=1000;}
   if(fx?.includes('Draw')){
    const draw=b.events.filter(e=>e.kind==='pilot-draw').at(-1);
@@ -126,7 +126,7 @@ export async function mountPublicGuide({$,cards,artNode,music}){
   if(fx==='spin')ms=600;
   const p=snapshot(b,target,kind,options,{deadline:Date.now()+(fx?ms:s.kind==='subs'?5000:86400000),...extra});
   if(s.kind!=='subs')p.window.unlimitedChoices=true;
-  const run={size:3,label:'初心者ガイド',openingIntro:fx==='battle',threePlayerOnly:true,unlimitedChoices:s.kind!=='subs'};
+  const run={size:3,label:'初心者ガイド',openingIntro:fx==='drop'||fx==='battle',threePlayerOnly:true,unlimitedChoices:s.kind!=='subs'};
   function paint(){
    view.render(p,run);
    if(!fx&&s.kind!=='subs')$('clock').textContent='';
@@ -141,6 +141,29 @@ export async function mountPublicGuide({$,cards,artNode,music}){
    const player=p.players.me;
    pair.append(artNode(player,'machine'),artNode(player,'pilot'));ring.append(pair);
    game.querySelector('.br-choice-prompt').style.visibility='hidden';
+  }
+  if(fx==='drop'){
+   const entry=version;
+   const arrivals=['bull','fan'].map(id=>ring.querySelector('.fighter[data-player="'+id+'"]'));
+   for(const fighter of arrivals)fighter.style.visibility='hidden';
+   ring.dataset.guideIntro='false';
+   // Keep the cards hidden while loading, so the descent is visible on the first visit.
+   const loading=arrivals.flatMap(fighter=>[...fighter.querySelectorAll('.art img')]);
+   const ready=Promise.all(loading.map(img=>img.decode().catch(()=>{})));
+   Promise.race([ready,new Promise(resolve=>setTimeout(resolve,800))]).then(()=>{
+    if(entry!==version)return;
+    arrivals.forEach((fighter,index)=>{
+     fighter.style.visibility='';
+     fighter.classList.add('opening-fighter');
+     fighter.style.setProperty('--entry-drop','540ms');
+     fighter.style.setProperty('--entry-delay',index*320+'ms');
+     fighter.querySelector('.art').addEventListener('animationend',event=>{
+      if(event.animationName==='br-entry-drop'&&entry===version)battleSe.play('entry-land');
+     });
+    });
+    after(ms,()=>render(i+1));
+   });
+   return;
   }
   if(fx==='fade'){ms=2400;showPilotRemoval({ring,event:{removed:[{pilot:'bull'},{pilot:'fan'}]},artNode,backNode,duration:ms});}
   if(fx==='self')ring.append(node('strong','lesson-self','自滅！　100ダメージ'));
