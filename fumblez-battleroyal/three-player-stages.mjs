@@ -67,5 +67,5 @@ export function threePlayerVictoryChips(mode,stage=null){
  if(mode==='pvp')return 20;
  if(mode!=='cpu'||!Number.isSafeInteger(stage)||stage<1)throw Error('invalid_reward_config');
  const phase=(stage-1)%20+1;
- return phase===7||phase===8?10:phase>=9&&phase<=11?15:5;
+ return phase===7||phase===8?5:phase>=9&&phase<=11?10:3;
 }

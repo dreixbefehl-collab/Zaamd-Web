@@ -26,3 +26,11 @@ test('public first entry is per actor, independent of old private lesson and rep
  }
  assert.equal(map.get('br:owner-lesson:2:member').id,'old');
 });
+
+test('boss stages never unlock colored pilots without ownership',()=>{
+ const normal=availableCards(6,[],['官','軍']);
+ for(let stage=7;stage<=11;stage++){
+  assert.deepEqual(availableCards(stage,[],['官','軍']),normal);
+  assert.deepEqual(newlyUnlockedCards(stage-1,stage,['官','軍']),{unlocked:[],unlockedMachines:[]});
+ }
+});

@@ -18,7 +18,8 @@ test('guide uses the exact two starter opponents and their first-stage deck cons
 
 import {threePlayerVictoryChips} from './three-player-stages.mjs';
 test('preserve agreed rewards through two complete stage cycles',()=>{
- const expected=[5,5,5,5,5,5,10,10,15,15,15,5,5,5,5,5,5,5,5,5];
+ const expected=[3,3,3,3,3,3,5,5,10,10,10,3,3,3,3,3,3,3,3,3];
+ assert.equal(expected.slice(0,11).reduce((a,b)=>a+b,0),58);
  for(let i=1;i<=40;i++)assert.equal(threePlayerVictoryChips('cpu',i),expected[(i-1)%20]);
  assert.equal(threePlayerVictoryChips('pvp'),20);
  for(const i of [0,-1,1.5,null,NaN])assert.throws(()=>threePlayerVictoryChips('cpu',i));

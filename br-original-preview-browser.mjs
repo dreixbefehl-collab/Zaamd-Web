@@ -128,7 +128,7 @@ try{
   await page.setViewportSize({width:384,height:740});await page.locator('.br-inma-next').click();await page.locator('.br-victory-banner').waitFor({timeout:15000});assert.equal(await page.locator('.br-inma-dialogue').count(),0);await page.locator('#pause').click();await page.locator('#setup').waitFor();
  }
  // Exercise real CPU settlement and the production online renderer, not a mocked reward.
- for(const [stage,amount,won] of [[1,5,true],[7,10,true],[9,15,true],[10,0,false]]){
+ for(const [stage,amount,won] of [[1,3,true],[7,5,true],[9,10,true],[10,0,false]]){
   await good(post('/__original_fixture',{finishStage:stage,won}));
   const settled=(await good(req(a,'cpu',{mode:'read'}))).body;
   assert.equal(settled.last.previewChips,amount);assert.equal(settled.last.chips,0);
