@@ -7,7 +7,7 @@ import {neighbours} from './core.mjs';
 import {KNIGHT_FORM_ATTACKS} from './deck-battle.mjs';
 import {showInmaDialogue,showInmaWarp} from './inma-dialogue.mjs';
 import {seatPositions,diceLayout,attackVisual,attackStyle,attackContactMs,appendMissileFx,appendKingFx,appendKnightFx,hpTone} from './layout.mjs';
-export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[],pilotSummary=null}){
+export function createDeckBattleView({root=document,playerId=null,clock=()=>Date.now(),artNode,assetVersion=()=>0,playerName=id=>id,playerIcon=()=>null,playerComment=()=>'',onChoose=()=>{},onNext=()=>{},preserveChoiceIds=[],pilotSummary=null,cpuPilotCards=null}){
  const $=id=>root.querySelector('#'+id);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const backNode=()=>{const img=node('img');img.src=new URL('./card-back.webp',import.meta.url).href;img.alt='裏向きのパイロットカード';img.addEventListener('error',()=>{img.src=new URL('../fumblez/card-back.webp',import.meta.url).href;},{once:true});return img;};
@@ -15,14 +15,20 @@ export function createDeckBattleView({root=document,playerId=null,clock=()=>Date
  const displayName=id=>id==null?'':profileName(id);
  let lastKey='',lastNotice=0,lastCue='',lastTurn=null,lastUrgent='',lastSpeedBanner=null;
  if(!$('game').querySelector('.br-choice-prompt')){const promptBar=node('div',undefined,'br-choice-prompt');promptBar.hidden=true;promptBar.append(node('strong',''),node('small',''));$('game').insertBefore(promptBar,$('ring'));}
- const profileName=id=>{if(id==null)return '';const name=String(playerName(id)??'PLAYER');return id===playerId&&name==='名無しの騎士'?'You':Array.from(name).slice(0,8).join('');};
+ // This display-only option is used by the CPU trial, never by the prologue or PvP.
+ let currentPlayers={};
+ const nameTone=id=>cpuPilotCards?(id===playerId?' br-name-self':' br-name-cpu'):'';
+ const profileName=id=>{if(id==null)return '';const deck=currentPlayers[id]?.deck;
+  const pilot=cpuPilotCards&&id!==playerId?(deck?.main??deck?.grave?.find(c=>c.key==='main'))?.pilot:null;
+  const shortName=pilot?cpuPilotCards.find(c=>c.id===pilot)?.name.split('・')[0]:null;
+  const name=String(shortName??playerName(id)??'PLAYER');return id===playerId&&name==='名無しの騎士'?'You':Array.from(name).slice(0,8).join('');};
  function profileLabel(id){
   const line=node('span',undefined,'who');
   const icon=playerIcon(id);
   if(typeof icon==='string'&&/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(icon)){
    const img=node('img',undefined,'fighter-profile-icon');img.alt='';img.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+icon+'.webp';line.append(img);
   }else{const dot=node('span','●','fighter-profile-placeholder');dot.setAttribute('aria-hidden','true');line.append(dot);}
-  line.append(node('span',profileName(id),'fighter-profile-name'));return line;
+  line.append(node('span',profileName(id),'fighter-profile-name'+nameTone(id)));return line;
  }
  function notice(e){
   if(!e||!Number.isSafeInteger(e.seq)||e.seq<=lastNotice||!Number.isSafeInteger(e.at)||clock()<e.at)return;
@@ -40,7 +46,7 @@ export function createDeckBattleView({root=document,playerId=null,clock=()=>Date
  const pips={1:[[50,50]],2:[[25,25],[75,75]],3:[[25,25],[50,50],[75,75]],4:[[25,25],[75,25],[25,75],[75,75]],5:[[25,25],[75,25],[50,50],[25,75],[75,75]],6:[[25,22],[75,22],[25,50],[75,50],[25,78],[75,78]]};
  function paintDie(d,face){if(d.dataset.face===String(face))return;d.dataset.face=String(face);d.replaceChildren();for(const [x,y] of pips[face]){const pip=node('i');pip.style.left=x+'%';pip.style.top=y+'%';d.append(pip);}}
  function makeDie(face,rolling=false){const d=node('span',undefined,'die br-pip-die');paintDie(d,face);if(rolling)d.dataset.rolling='1';else{d.setAttribute('aria-label',String(face));d.classList.add('br-settled');if(face===1)d.classList.add('br-critical');if(face===6)d.classList.add('br-fumble');}return d;}
-function diceBox(title,faces,color,rolling=false,outcome=null,isMe=false){const x=node('div',undefined,'dice-side '+color);x.append(node('strong',title,'br-dice-name'));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(makeDie(rolling?1+Math.floor(Math.random()*6):v,rolling));const stack=node('div',undefined,'br-dice-stack');stack.append(r);if(isMe)stack.append(node('strong',displayName(playerId),'br-dice-you'));x.append(stack);if(!rolling){if(outcome){x.dataset.outcome=outcome;x.querySelector('.br-dice-name').textContent=title+' '+(outcome==='win'?'WIN':outcome==='lose'?'LOSE':'DRAW');}const label=[faces.includes(1)?'Critical!':'',faces.includes(6)?'Fumble!':''].filter(Boolean).join(' / ');if(label)x.append(node('strong',label,'br-dice-call '+(faces.includes(6)?'fumble-call':'critical-call')));}return x;}
+function diceBox(title,faces,color,rolling=false,outcome=null,isMe=false){const x=node('div',undefined,'dice-side '+color);x.append(node('strong',title,'br-dice-name'+(cpuPilotCards?(isMe?' br-name-self':' br-name-cpu'):'')));const r=node('div',undefined,'dice-row');for(const v of faces)r.append(makeDie(rolling?1+Math.floor(Math.random()*6):v,rolling));const stack=node('div',undefined,'br-dice-stack');stack.append(r);if(isMe)stack.append(node('strong',displayName(playerId),'br-dice-you'+nameTone(playerId)));x.append(stack);if(!rolling){if(outcome){x.dataset.outcome=outcome;x.querySelector('.br-dice-name').textContent=title+' '+(outcome==='win'?'WIN':outcome==='lose'?'LOSE':'DRAW');}const label=[faces.includes(1)?'Critical!':'',faces.includes(6)?'Fumble!':''].filter(Boolean).join(' / ');if(label)x.append(node('strong',label,'br-dice-call '+(faces.includes(6)?'fumble-call':'critical-call')));}return x;}
 // Keep confirmed damage and recovery compact without discarding their totals.
 function diceReason(roll){const a=roll.turnFaces,b=roll.targetFaces,af=a.includes(6),bf=b.includes(6);if(af!==bf)return '片方だけ6 → FUMBLE';if(a.length!==b.length)return a.length+'個 vs '+b.length+'個：個数の相性';const sa=a.reduce((x,y)=>x+y,0),sb=b.reduce((x,y)=>x+y,0);return '合計 '+sa+' vs '+sb+(sa===sb?'：あいこ':'：小さい方が勝利');}
 function resultText(p){
@@ -179,7 +185,7 @@ function showScoreTransfer(p,w){
  }
 }
 function render(p,run){
- if(!p)return;const w=p.window,formStage=transformationStage(w,clock()),batch=['draw-turn','draw-target'].includes(w?.kind)&&w.showcase?.batch?w.showcase:null,batchDuration=batch?.duration??4500,batchArrived=batch?batchDrawArrived(batchDuration-(w.deadline-clock()),batchDuration):false;deckChoices.render(p);if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll,pendingSpeed=!!(result&&p.speedReroll),rerollEvent=p.events.find(e=>e.kind==='speed-reroll');
+ if(!p)return;currentPlayers=p.players;const w=p.window,formStage=transformationStage(w,clock()),batch=['draw-turn','draw-target'].includes(w?.kind)&&w.showcase?.batch?w.showcase:null,batchDuration=batch?.duration??4500,batchArrived=batch?batchDrawArrived(batchDuration-(w.deadline-clock()),batchDuration):false;deckChoices.render(p);if(w?.kind==='social-notice')notice(w.showcase);else root.querySelector('.br-social-notice')?.remove();const resultRoll=p.events.find(e=>e.kind==='normal-roll'),result=w?.kind==='result'&&resultRoll,pendingSpeed=!!(result&&p.speedReroll),rerollEvent=p.events.find(e=>e.kind==='speed-reroll');
  const stage=result?resultStage(p.events,w.deadline,clock(),w.impactMs,w.normalMs,w):null,pilotHit=result?p.events.find(e=>e.kind==='pilot-attack'):null,pilotStyle=pilotHit?attackStyle(w.before.players[pilotHit.id].machine,w.before.players[pilotHit.id].form,pilotHit.diceCount):null,visual=result?(pilotHit?{source:pilotHit.id,target:pilotHit.defender,style:pilotStyle,heavy:pilotStyle.endsWith('-heavy'),count:pilotHit.diceCount}:attackVisual(p.events,w.before??p)):null;
  const koIds=result?knockedOutIds(p.events):[],respawnIds=koIds.filter(id=>p.players[id]?.hp>0);
  let board=result&&['rolling','normal'].includes(stage)&&w.before?w.before:result&&['impact','ko'].includes(stage)&&koIds.length?{...p,players:{...p.players,...Object.fromEntries(koIds.map(id=>[id,{...p.players[id],hp:0}]))},scores:stage==='impact'&&w.before?w.before.scores:p.scores}:p;
@@ -305,7 +311,7 @@ function render(p,run){
  else if(w?.kind==='opening'&&(run.openingIntro||w.showcase?.inmaIntro)){$('status').textContent='出撃準備';$('result').textContent='';}
  else if(w?.kind==='opening'||w?.kind==='inma-ready'){
   const title=node('div','BATTLE START！','br-deploy-title');title.style.setProperty('--entry-title-delay',(w.deadline-clock()-ENTRY_HOLD_MS)+'ms');$('ring').append(title);
-  const first=node('div',undefined,'br-first-turn-banner');first.dataset.player=board.turn;first.style.setProperty('--first-turn-delay',(w.deadline-clock()-1100)+'ms');first.append(node('small','FIRST TURN'),node('strong',displayName(board.turn)));$('ring').append(first);
+  const first=node('div',undefined,'br-first-turn-banner');first.dataset.player=board.turn;first.style.setProperty('--first-turn-delay',(w.deadline-clock()-1100)+'ms');first.append(node('small','FIRST TURN'),node('strong',displayName(board.turn),nameTone(board.turn).trim()));$('ring').append(first);
   $('status').textContent='出撃準備';$('result').textContent='';
  }
  else if(w?.kind==='transform'){
@@ -345,7 +351,7 @@ function render(p,run){
   const overlay=node('div',undefined,'br-victory');overlay.dataset.outcome=won?'victory':'defeat';overlay.setAttribute('role','status');
   const banner=node('div',undefined,'br-victory-banner');
   const icon=node('img',undefined,'br-victory-icon'),code=playerIcon(p.winner);icon.alt='';icon.src='https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/'+(/^(guest|king|attendant|guard|fighter|knight|scholar|general|officer|emperor|cannon|sword|shield)$/.test(code??'')?code:'guest')+'.webp';
-  banner.append(node('strong',won?'VICTORY':p.inmaId&&p.winner===p.inmaId?'CPU VICTORY':'DEFEAT'));if(playerId!==null&&p.winner===playerId&&Number.isSafeInteger(run.rewardChips)&&run.rewardChips>0){const reward=node('small',run.rewardChips+' CHIP GET！','br-victory-reward');reward.setAttribute('role','status');banner.append(reward);}banner.append(icon,node('b',profileName(p.winner)));
+  banner.append(node('strong',won?'VICTORY':p.inmaId&&p.winner===p.inmaId?'CPU VICTORY':'DEFEAT'));if(playerId!==null&&p.winner===playerId&&Number.isSafeInteger(run.rewardChips)&&run.rewardChips>0){const reward=node('small',run.rewardChips+' CHIP GET！','br-victory-reward');reward.setAttribute('role','status');banner.append(reward);}banner.append(icon,node('b',profileName(p.winner),nameTone(p.winner).trim()));
   const comment=playerComment(p.winner);if(typeof comment==='string'&&comment.trim())banner.append(node('span',comment,'br-victory-comment'));
   banner.append(node('small',p.survivalRules?'WINNER':'WINNER / '+(p.scores[p.winner]??0)+'点'));
   overlay.append(banner);$('ring').append(overlay);
