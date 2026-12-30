@@ -72,7 +72,8 @@ import mission08 from './mission08.html';
 import mission08win from './mission08win.html';
 const missionTemplates=new Map(MISSION_FILES.map((file,i)=>[file,[mission01,mission02,mission03,mission04,mission05,mission06,mission07,mission08,mission08win][i]]));
 import {recordVisit,withPresence,withRewardNotice,validVisitStatus} from './rear-line-presence.mjs';
-import {readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage,withBattleRoyalAnalytics,withJourneyAnalytics} from './rear-line-analytics.mjs';
+import {lessonRequest} from './fumblez-battleroyal/lesson-service.mjs';
+import {analyticsOwnerId,readAnalytics,analyticsPage,canReadAnalytics,ownerGoldenDec21,ownerGoldenPage,withBattleRoyalAnalytics,withJourneyAnalytics} from './rear-line-analytics.mjs';
 import {withAnalyticsHomeLink} from './rear-line-home.mjs';
 import {playerCommunityPage} from './community-page.mjs';
 import {accountRequest,correctLaunchTestLoss,correctOwnerTestChipBalance,restoreOwnerKingClear} from './player-service.mjs';
@@ -200,6 +201,10 @@ export class FriendRoom extends DurableObject {
         const result=await this.ctx.storage.transaction(async tx=>{
           const players=await tx.get(PLAYER_KEY)??[],actor=session?sessionPlayer(players,session,now,false):await guestActor(await tx.get(GUEST_KEY),guest,now);
           if(!actor)return {status:403,body:{error:'forbidden'}};
+          if(input.action==='guide'&&String(input.input?.mode).startsWith('lesson-')){
+            if(!session||actor.guest||actor.id!==await analyticsOwnerId(tx,players))return {status:404,body:{error:'not_found'}};
+            return lessonRequest(tx,PLAYER_KEY,actor,input.input,now,()=>crypto.randomUUID());
+          }
           const {cap}=await readArenaPressure(tx,now);
           if(cap===0&&!['read','ranking','leave','ack','end'].includes(input.input?.mode))return {status:429,body:{error:'arena_protection'}};
           const broadcastEnabled=this.env.BATTLEROYAL_ARENA_ENABLED==='1'&&arenaAcceptsNew(this.env)&&cap>0;
@@ -734,16 +739,34 @@ export default {
       if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
       if(path==='/battleroyal'||path==='/battleroyal/')return Response.redirect(new URL('/battleroyal/online.html'+url.search,url),302);
       const file=path.slice('/battleroyal/'.length);
+      const privateLesson=['new-guide.html','lesson-entry.mjs','inma-lesson.mjs','lesson-client.mjs','lesson-battle.mjs','lesson.css'].includes(file);
+      let lessonOwner=false;
+      const session=readSession(request);
+      if(session&&(file==='online.html'||privateLesson)){
+        try{
+          const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
+          const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
+          lessonOwner=access.status===204;
+        }catch{}
+      }
+      if(privateLesson&&!lessonOwner)return json({error:'not_found'},404);
       // Only the staged public client files and validated card images.
-      if(!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|public-guide-client|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
+      if(!privateLesson&&!/^(?:(?:online|practice|deck-practice|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|practice|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-practice|public-guide-client|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file))return json({error:'not_found'},404);
       const assetUrl=new URL('/'+file,url);const asset=await env.BR_ASSETS.fetch(new Request(assetUrl,{method:request.method}));
       const headers=new Headers(asset.headers);
       headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');
       if(file.endsWith('.html')){headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");}
+      if(privateLesson||file==='online.html'){
+        headers.set('Cache-Control','private, no-store');headers.set('Vary','Cookie');
+        headers.delete('ETag');headers.delete('Last-Modified');
+      }
       if(file.endsWith('.html')&&request.method==='GET'&&asset.ok){
         let html=await asset.text();
+        if(file==='online.html'&&lessonOwner&&!url.searchParams.has('broadcast')){
+          html=html.replace('<a id="openGuide"', '<a id="newGuide" class="practice-link" href="./new-guide.html">新ガイド</a><a id="openGuide"');
+        }
         if(file==='online.html'&&env.CHRISTMAS_EVENT_ENABLED==='1')html=withRewardNotice(html);
-        if(rearPublic(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1'){html=withBattleRoyalAnalytics(html,file);if(file==='online.html'&&!url.searchParams.has('broadcast'))html=withJourneyAnalytics(html,'menu');}
+        if(!privateLesson&&rearPublic(env)&&request.headers.get('X-Zaamd-Static-Check')!=='1'){html=withBattleRoyalAnalytics(html,file);if(file==='online.html'&&!url.searchParams.has('broadcast'))html=withJourneyAnalytics(html,'menu');}
         headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
         const response=new Response(withRefreshGuard(html),{status:asset.status,headers});
         if(['online.html','deck-practice.html','deck-rules.html','practice.html'].includes(file)&&!hasAccountCookie(request)&&request.headers.get('X-Zaamd-Static-Check')!=='1')try{

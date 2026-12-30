@@ -1,0 +1,25 @@
+import {mountBattleRoyalMusic} from './bgm.mjs';
+import {mountBattleSe} from './se.mjs';
+import {mountPublicGuide} from './lesson-client.mjs';
+const $=id=>document.getElementById(id);
+const music=mountBattleRoyalMusic();
+mountBattleSe();
+async function read(file){
+ const response=await fetch('./'+file);
+ if(!response.ok)throw Error('asset');
+ return response.json();
+}
+try{
+ const [cards,{paths}]=await Promise.all([read('cards.json'),read('asset-index.json')]);
+ const machines={'士':'soldier','騎':'knight','将':'general'};
+ function artNode(p,type){
+  const img=document.createElement('img');
+  const file=type==='pilot'?'pilots/'+p.pilot+'.png':'machines/'+machines[p.machine]+'.png';
+  img.alt=type==='pilot'?p.pilot:p.machine;
+  img.src='./cards/'+paths[file];return img;
+ }
+ await mountPublicGuide({$,cards,artNode,music});
+}catch{
+ $('practiceIntro').hidden=false;$('practiceStart').hidden=true;
+ $('practiceError').textContent='カードの読み込みに失敗した。再読み込みしよう。';
+}
