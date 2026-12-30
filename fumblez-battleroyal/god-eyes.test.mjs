@@ -17,7 +17,7 @@ function ready({lowest=true, fanStance='attack', enabled=true, knockedOut=false}
  let battle=newBattle(setup,cards,()=>0.999,{fastRules:true,survivalRules:true});
  battle.turn='you';
  battle.players.you.hp=100;
- battle.players.fan.hp=lowest?350:100;
+ battle.players.fan.hp=lowest?350:90;
  battle.players.other.hp=knockedOut?0:400;
  if(enabled)battle.godEyesPlayer='you';
  battle=chooseAttackTarget(chooseOpponent(drawTurn(battle,cards),cards,'fan'));
@@ -36,6 +36,28 @@ test('GodEyez replaces the same number of dice and protects all ones from Fan',(
  }
  for(const config of [{lowest:false},{enabled:false},{knockedOut:true}]){
   assert(!intervention(beginStanceDuel(ready(config),'fan',[6],[4,5],cards)));
+ }
+});
+
+test('a shared lowest HP qualifies for GodEyez, including a three-way tie',()=>{
+ for(const thirdHP of [400,100]){
+  const battle=ready();
+  battle.players.fan.hp=100;
+  battle.players.other.hp=thirdHP;
+  const result=beginStanceDuel(battle,'fan',[6],[4,5],cards);
+  assert.deepEqual(intervention(result)?.faces,[1]);
+ }
+});
+test('GodEyez uses the normal dice-count matchup even without a six',()=>{
+ for(const [mine,theirs] of [[1,2],[2,3],[3,1]]){
+  const battle=ready();
+  battle.players.fan.deck.main.pilot='arts';
+  const roll=count=>[2,3,4].slice(0,count);
+  const loses=beginStanceDuel(battle,'fan',roll(mine),roll(theirs),cards);
+  assert.deepEqual(intervention(loses)?.faces,Array(mine).fill(1));
+  assert.equal(intervention(loses)?.reason,'dice-count');
+  assert(!intervention(beginStanceDuel(battle,'fan',roll(theirs),roll(mine),cards)));
+  assert(!intervention(beginStanceDuel(battle,'fan',roll(mine),roll(mine),cards)));
  }
 });
 

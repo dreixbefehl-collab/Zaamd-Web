@@ -1,7 +1,7 @@
 // Isolated deck-combat candidate, based on existing BattleRoyal combat. Not wired to live play.
 import {initialRing,makeBag,recordKnockout} from './core.mjs';
 import {starterDeck,createPilotDeck,drawPilot,drawPilotBatch,selectSubs,activeSubCards,activePilotCards,publicPilotDeck,removePilotName} from './pilot-deck.mjs';
-import {hasRepeatedFace,normalCritical,normalWinner,deckFumbleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
+import {hasRepeatedFace,normalCritical,normalWinner,diceCountWinner,deckFumbleDamage,effectiveSpeeds,extraCount,candidateImpact} from './dice.mjs';
 import {canChooseKnightForm,inmaNormalCount,artsAttackBonus,kulSelfDamage,respawnBasics} from './pilot-basics.mjs';
 export const KNIGHT_FORM_ATTACKS=Object.freeze([[250,300,350],[350,300,250],[250,350,300]].map(Object.freeze));
 export const HP_CAP=650;
@@ -159,17 +159,21 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  applyNormalEffects(battle,a,b,faces,order,rolled);
 
  const id=battle.godEyesPlayer;
- if(!rolled.includes(id)||battle.ring.length!==3||!faces[id].includes(6))return faces;
+ if(!rolled.includes(id)||battle.ring.length!==3)return faces;
  if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
  const hp=battle.players[id].hp;
- if(battle.ring.some(other=>other!==id&&battle.players[other].hp<=hp))return faces;
+ if(battle.ring.some(other=>battle.players[other].hp<hp))return faces;
+ const opponent=id===a?b:a;
+ const fumble=faces[id].includes(6);
+ const countLoss=diceCountWinner(faces[id].length,faces[opponent].length)==='b';
+ if(!fumble&&!countLoss)return faces;
 
  // GodEyez runs after the first roll has fully resolved. Only the protected
  // player's dice are rerolled, so opponent-triggered cards can react again.
  const rerolled={...faces,[id]:faces[id].map(()=>1)};
  first.winner=null;
  battle.events.push(
-  {kind:'god-eyes',id,original:[...faces[id]],faces:rerolled[id]},
+  {kind:'god-eyes',id,reason:fumble?'fumble':'dice-count',original:[...faces[id]],faces:rerolled[id]},
   {kind:'normal-roll',turn:a,target:b,rawTurn:rerolled[a],rawTarget:rerolled[b],turnFaces:rerolled[a],targetFaces:rerolled[b],winner:null},
  );
  applyNormalEffects(battle,a,b,rerolled,order,[id]);

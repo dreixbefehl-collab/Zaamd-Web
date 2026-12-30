@@ -7,11 +7,15 @@ export function hasRepeatedFace(faces){check(faces);return new Set(faces).size<f
 // Legacy v1 all-identical check remains available for old saved games.
 export function isDouble(faces){check(faces);return faces.length>=2&&faces.every(x=>x===faces[0]);}
 export function normalCritical(faces){check(faces);return faces.filter(x=>x===1).length*50;}
+// In the dice-count matchup, 2 beats 1, 3 beats 2, and 1 beats 3.
+export function diceCountWinner(a,b){
+ return a===b?null:a%3+1===b?'b':'a';
+}
 export function normalWinner(a,b){
  check(a);check(b);
  const af=a.includes(6),bf=b.includes(6);
  if(af!==bf)return af?'b':'a';
- if(a.length!==b.length)return (a.length%3+1===b.length)?'b':'a';
+ if(a.length!==b.length)return diceCountWinner(a.length,b.length);
  const delta=sum(a)-sum(b);return delta===0?null:delta<0?'a':'b';
 }
 export function fumbleDoubleDamage(faces){return isDouble(faces)&&faces[0]===6?(faces.length-1)*50:0;}
