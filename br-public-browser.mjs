@@ -101,7 +101,7 @@ try{
   assert.deepEqual((await req(member,'shop',{mode:'deck-read'})).deck,Array(12).fill('arts'));
   await p.goto(M.origin+'/battleroyal/online.html');assert.match(p.url(),/online\.html$/);
   await p.locator('#openGuide').tap();await p.locator('.lesson-talk').waitFor();assert.equal(await p.locator('.lesson-copy strong').textContent(),'アーツ');await p.locator('#pause').tap();await p.waitForURL('**/online.html');
-  const D=await pageFor(direct);await D.page.goto(D.origin+'/battleroyal/online.html');await D.page.locator('.lesson-talk').waitFor();assert.equal(await D.page.locator('.lesson-copy strong').textContent(),'アーツ');
+  const D=await pageFor(direct);const firstProgress=D.page.waitForResponse(r=>r.url().endsWith('/battleroyal-api')&&r.request().method()==='POST'&&r.request().postDataJSON()?.input?.mode==='lesson-progress');await D.page.goto(D.origin+'/battleroyal/online.html');await D.page.locator('.lesson-talk').waitFor();assert.equal(await D.page.locator('.lesson-copy strong').textContent(),'アーツ');assert.equal((await firstProgress).status(),200);await D.page.locator('#practiceContinue').tap();assert.equal(await D.page.locator('.lesson-copy strong').textContent(),'INMA');
   await D.page.goto(D.origin+'/battleroyal/online.html');assert.match(D.page.url(),/online\.html$/);await D.context.close();
   const fresh=await entry('','/battleroyal/prologue.html'),guestCookie=fresh.headers.get('set-cookie')?.split(';')[0];assert.ok(guestCookie?.startsWith('__Host-zaamd-rear-guest='));
   const G=await pageFor(guestCookie);await G.page.goto(G.origin+'/battleroyal/online.html');await G.page.locator('.lesson-talk').waitFor();assert.equal(await G.page.locator('.lesson-copy strong').textContent(),'アーツ');await G.page.locator('#pause').tap();await G.page.waitForURL('**/online.html');assert.equal((await entry(guestCookie)).status,200);await G.context.close();
@@ -119,6 +119,7 @@ try{
   const saved=await req(direct,'guide',{mode:'lesson-read'});
   for(let index=saved.cursor;index<steps.length;index++){const s=steps[index];if(s.kind||index===steps.length-1)await req(direct,'guide',{mode:'lesson-step',id:saved.id,index,answer:s.kind?s.answer:'next'});}
   assert.equal((await req(direct,'guide',{mode:'lesson-read'})).phase,'reward');await req(direct,'guide',{mode:'lesson-ack',id:saved.id});assert.equal((await entry(direct)).status,200);
+  const report=await fetch(base+'/rear-analytics',{headers:{Cookie:member}});assert.equal(report.status,200);const analytics=await report.text();assert.match(analytics,/プロローグ詳細/);assert.match(analytics,/プロローグ完了/);assert.match(analytics,/途中終了 ｜ 01/);assert.equal((await fetch(base+'/rear-analytics',{headers:{Cookie:direct}})).status,403);
   assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip/finish, real CHIP exchange and server card entitlements, GodEyez verified.');
  }else{
  const a=await register('BR公開検証A'),b=await register('BR公開検証B'),c=await register('BR公開検証C'),d=await register('BR公開検証D'),e=await register('BR公開検証E');

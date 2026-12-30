@@ -55,6 +55,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
  }
  const home=()=>released?location.replace('./online.html'):location.assign('./online.html');
  function reward(){
+  clearTimeout(reportTimer);reportTimer=null;reportIndex=lastReport;
   stop();game.hidden=true;music.setScene('menu');const dialog=$('practiceFarewell');
   const close=()=>request('lesson-ack',{id:save.id},home);
   if(!save.chips){close();return;}
@@ -130,7 +131,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
 
  function render(cursor){
   stop();i=cursor;const s=steps[i],fx=s.fx;panel.replaceChildren();
-  game.dataset.step=i;reportScene(i);game.querySelector('.battle-controls').inert=ring.inert=false;
+  game.dataset.step=i;game.querySelector('.battle-controls').inert=ring.inert=false;
   view.reset();
   let key='opening',roll=null,last='';
   for(const prev of steps.slice(0,i+1)){
@@ -203,6 +204,7 @@ export async function mountPublicGuide({$,cards,artNode,music,openingReady=Promi
    }
   }
   paint();
+  reportScene(i);
   if(i<index('drop')){
    ring.replaceChildren();const pair=node('div','lesson-opening');
    const player=p.players.me;
