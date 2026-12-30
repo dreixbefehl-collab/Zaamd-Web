@@ -165,8 +165,15 @@ test('GodEyez displays the original result first and the protected reroll second
  assert.equal(scene.players.you.hp,50);
  assert.deepEqual(scene.events,[]);
  assert.equal(godEyesFrame(match.window,when),'line');
- assert.equal(godEyesFrame(match.window,when+1250),'reveal');
- assert.equal(godEyesFrame(match.window,when+2500),'result');
+ assert.equal(match.window.deadline-when,3500);
+ assert.equal(godEyesFrame(match.window,when+1299),'line');
+ assert.equal(godEyesFrame(match.window,when+1300),'reveal');
+ assert.equal(godEyesFrame(match.window,when+2249),'reveal');
+ assert.equal(godEyesFrame(match.window,when+2250),'rolling');
+ assert.equal(godEyesFrame(match.window,when+2829),'rolling');
+ assert.equal(godEyesFrame(match.window,when+2830),'result');
+ assert.equal(godEyesFrame(match.window,when+3499),'result');
+ assert.equal(godEyesFrame({selectAt:when,deadline:when+3100},when+2500),'result');
  tickMatch(match,match.window.deadline,()=>0.99);
  assert.equal(match.window.kind,'result');
  assert(intervention(match.battle));

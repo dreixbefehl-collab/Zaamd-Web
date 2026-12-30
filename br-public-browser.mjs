@@ -17,7 +17,7 @@ await writeFile(cfg,JSON.stringify(config));
 await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} from './friend-worker.js';
 import {guideKey} from './fumblez-battleroyal/guide-service.mjs';
 import {matchKey} from './fumblez-battleroyal/pvp-service.mjs';
-import {cpuRunKey} from './fumblez-battleroyal/cpu-service.mjs';
+import {cpuRunKey,beginnerRunKey,beginnerClearKey} from './fumblez-battleroyal/cpu-service.mjs';
 import {ANALYTICS_KEY,PROGRESS_KEY,analyticsPage} from './rear-line-analytics.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends Base {
@@ -27,6 +27,8 @@ export class FriendRoom extends Base {
    return this.ctx.storage.transaction(async tx=>{
     if(input.analytics){const raw=await tx.get(ANALYTICS_KEY),p=await tx.get(PROGRESS_KEY);const data=raw?{...raw,progressSince:p?.since??null,progressDays:p?.days??[]}:null;return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
+    if(input.ownerPin)await tx.put('rear-line-preview-owner-v1',{id:p.id});
+    if(input.beginnerUnlock){const key=beginnerRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing beginner fixture');r.challenge.stage=3;r.match.stage=3;await tx.put(beginnerClearKey(p.id),2);const gil=Object.values(b.players).find(x=>x.cpu);gil.machine='官';gil.hp=0;b.winner=p.id;b.phase='finished';b.events=[];g.window=null;await tx.put(key,r);}
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
     if(input.eliminate){const key=matchKey(input.eliminate),r=await tx.get(key),g=r?.state,b=g?.battle;if(!b?.survivalRules||!b.ring.includes(p.id))throw Error('missing survival fixture');b.players[p.id].hp=0;b.eliminated=[p.id];const live=b.ring.filter(id=>id!==p.id);b.turn=live[0];b.phase='ready';b.events=[];b.pending=null;b.turnDrawn=true;b.deckTarget=live[1];b.attackTarget={kind:'machine'};g.target=live[1];g.window={id:++g.sequence,kind:'stance-turn',openedAt:Date.now(),deadline:Date.now()+30000,options:{[live[0]]:{stance:['attack','defense']}},inputs:{},fixed:{},updates:{}};await tx.put(key,r);}
@@ -648,6 +650,47 @@ try{
  assert.ok(movieRequests>0);assert.deepEqual(CM.errors,[]);await CM.context.close();
  assert.deepEqual(R.errors,[]);
  await R.context.close();
+ // Owner-only beginner layout: actual registered eight-character name and real stage-3 unlock assets.
+ const ownerName='皇月茜鋼王騎帝龍',ownerCookie=await register(ownerName);
+ await good(post('/__public_br_fixture',{name:ownerName,ownerPin:true}));
+ for(const cookie of [a,''])assert.equal((await fetch(base+'/battleroyal/beginner.html',{headers:{Cookie:cookie}})).status,404);
+ const O=await pageFor(ownerCookie),op=O.page;
+ await op.goto(O.origin+'/battleroyal/beginner.html');
+ await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
+ assert.ok(await op.locator('body').evaluate(e=>e.classList.contains('br-beginner-trial')));
+ for(const width of [320,384,430]){
+  await op.setViewportSize({width,height:740});
+  const fits=await op.evaluate(async name=>{
+   const {createMatch,publicMatch}=await import('/battleroyal/deck-play.mjs');
+   const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+   const cards=await fetch('/battleroyal/cards.json').then(r=>r.json());
+   const ids=['me','cpu1','cpu2'],g=createMatch(ids.map(id=>({id,machine:'士',pilot:'arts',cpu:id!=='me'})),cards,0,()=>.5,{opening:true,fastRules:true,survivalRules:true});
+   g.battle.ring=ids;g.battle.turn='me';
+   g.window={id:500,kind:'inma-ready',openedAt:0,deadline:1800,options:{},inputs:{},showcase:{id:'me'}};
+   const setup=document.querySelector('#setup'),game=document.querySelector('#game');setup.hidden=true;game.hidden=false;document.body.classList.add('in-battle');
+   const artNode=(p,type)=>{const im=document.createElement('img');im.src='/battleroyal/cards/'+(type==='pilot'?'pilots/arts.webp':'machines/soldier.webp');return im;};
+   const view=createDeckBattleView({playerId:'me',clock:()=>1300,artNode,playerName:id=>id==='me'?name:id});
+   view.render(publicMatch(g,'me'),{size:3,wins:0,threePlayerOnly:true});
+   const banner=document.querySelector('.br-first-turn-banner'),strong=banner.querySelector('strong'),r=strong.getBoundingClientRect(),b=banner.getBoundingClientRect();
+   const range=document.createRange();range.selectNodeContents(strong);const t=range.getBoundingClientRect();
+   return {name:strong.textContent,position:getComputedStyle(banner).position,inside:t.left>=b.left-1&&t.right<=b.right+1&&r.left>=0&&r.right<=innerWidth+1&&strong.scrollWidth<=strong.clientWidth+1,visible:t.width>0};
+  },ownerName);
+  assert.deepEqual(fits,{name:ownerName,position:'absolute',inside:true,visible:true});
+  await op.screenshot({path:out+'/beginner-first-turn-'+width+'.png'});
+  await op.reload();await op.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
+ }
+ await op.locator('#start').tap();await op.locator('#game').waitFor({state:'visible'});
+ await good(post('/__public_br_fixture',{name:ownerName,beginnerUnlock:true}));
+ await req(ownerCookie,'beginner-cpu',{mode:'read'});
+ const unlock=op.locator('.br-unlocked');await unlock.waitFor({state:'visible'});
+ await op.waitForFunction(()=>[...document.querySelectorAll('.br-unlocked img')].length===4&&[...document.querySelectorAll('.br-unlocked img')].every(im=>im.complete&&im.naturalWidth>0));
+ for(const width of [320,384,430]){
+  await op.setViewportSize({width,height:740});
+  const layout=await unlock.evaluate(e=>{const rows=[...e.querySelectorAll('.br-unlocked-row')];const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect(),button=e.querySelector('button').getBoundingClientRect();return {types:rows.map(x=>x.dataset.cardType),counts:rows.map(x=>x.children.length),sameRow:rows.every(x=>Math.abs(x.children[0].getBoundingClientRect().top-x.children[1].getBoundingClientRect().top)<1),separate:b.top>=a.bottom,inside:button.bottom<=innerHeight+1&&e.scrollHeight<=e.clientHeight+1};});
+  assert.deepEqual(layout,{types:['machine','pilot'],counts:[2,2],sameRow:true,separate:true,inside:true});
+  await op.screenshot({path:out+'/beginner-unlock-'+width+'.png'});
+ }
+ await unlock.getByRole('button',{name:'OK',exact:true}).tap();await unlock.waitFor({state:'hidden'});assert.deepEqual(O.errors,[]);await O.context.close();
  assert.deepEqual([...A.errors,...W.errors,...G.errors,...F.errors],[]);
  console.log('Public Worker: normal menu, CPU shared save, three-player queue, ARENA prediction/NICE, guide pause/resume and real account reward passed.');
 } catch(e){console.error(logs);throw e;} finally{await browser?.close();for(const s of servers)await new Promise(r=>s.close(r));proc.kill('SIGTERM');await pause(1000);await rm(dir,{recursive:true,force:true});await rm(cfg,{force:true});await rm(harness,{force:true});}

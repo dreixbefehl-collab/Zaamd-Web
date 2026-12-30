@@ -630,10 +630,13 @@ function resolveRoll(g,target,a,d,now,rng){
  g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(g.battle.fastRules||!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
  return openRollResult(g,before,now);
 }
-export const GOD_EYES_MS=3100;
+export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
- const elapsed=GOD_EYES_MS-(window.deadline-now);
- return elapsed<1100?'line':elapsed<1850?'reveal':elapsed<2430?'rolling':'result';
+ const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
+ const elapsed=now-start;
+ // Existing saved 3.1s scenes keep their original timeline.
+ const extended=window.deadline-start>=GOD_EYES_MS;
+ return elapsed<(extended?1300:1100)?'line':elapsed<(extended?2250:1850)?'reveal':elapsed<(extended?2830:2430)?'rolling':'result';
 }
 function openGodEyez(g,before,scene,resultEvents,now){
  openShowcase(g,'god-eyes',now,GOD_EYES_MS,scene);

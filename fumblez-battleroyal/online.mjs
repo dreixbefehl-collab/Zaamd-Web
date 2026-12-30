@@ -9,6 +9,7 @@ import {mountDeckEditor,pilotDetails} from './deck-editor.mjs';
 import {seatPositions} from './layout.mjs';
 const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r=>{if(!r.ok)throw Error('cards');return r.json();});
 const beginner=location.pathname.endsWith('/beginner.html');
+if(beginner)document.body.classList.add('br-beginner-trial');
 const ownerPreview=beginner||location.pathname.startsWith('/battleroyal-original-preview/');
 const endpoint=ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
 let godEyesEnabled=false;
@@ -180,8 +181,13 @@ function showCardUnlock(s){
  title.id='br-unlocked-title';
  dialog.setAttribute('aria-labelledby',title.id);
  const images=node('div',undefined,'br-unlocked-cards');
- for(const machine of machines)images.append(artNode({machine,form:1},'machine'));
- for(const pilot of pilots)images.append(artNode({pilot},'pilot'));
+ if(beginner){
+  if(machines.length){const row=node('div',undefined,'br-unlocked-row');row.dataset.cardType='machine';for(const machine of machines)row.append(artNode({machine,form:1},'machine'));images.append(row);}
+  if(pilots.length){const row=node('div',undefined,'br-unlocked-row');row.dataset.cardType='pilot';for(const pilot of pilots)row.append(artNode({pilot},'pilot'));images.append(row);}
+ }else{
+  for(const machine of machines)images.append(artNode({machine,form:1},'machine'));
+  for(const pilot of pilots)images.append(artNode({pilot},'pilot'));
+ }
  const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
  dialog.append(title,images,ok);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
