@@ -5,3 +5,7 @@
 
 ## 正式配信開始
 候補CI 52678000487 の stages・isolated-worker・public-worker 全成功（voluntary-homeは対象外）。main bb37f923からahead1/behind0、承認差分6ファイルのみ。一般用GodEyezフラグ未設定・初心者ページ/APIの認証済みowner制限確認。main を expected_sha 付き非forceで ca639e11743476a909851f997edf438b3c3f601a に更新成功。正式Worker run 52678954184、Pages run 52678954239 実行中。限定公開完了は両方の成功とaccount-smoke確認後。本人端末での新説明表示は未確認。
+
+
+## 限定公開完了（2026-12-30）
+対象 ca639e11743476a909851f997edf438b3c3f601a。正式Worker 52678954184 deploy 163028101737・account-smoke 163029900588、Pages 52678954239 deploy 163028102023、全成功確認。Zar1限定公開完了。新ガイド変更なし、一般公開は未承認のため禁止。説明ダイアログ・新仕様の本人実機試遊は未確認。公開確認タスク停止対象。
