@@ -13,3 +13,7 @@
 
 ## 本人追加指示：撃破済みHP0を除外
 本人「いや、0のやつは数えずに、生きてるやつだけでHPを比べて欲しい」。候補 e1a9cce4419d5685e2f1d9cba3e1a6e1278e96ce（fix/br-godeyez-rescue-only、現main ca639e11起点）。元の3席ringに残るHP0を最低HP判定から除外し、残り2機の一騎打ちでもHP最低（同率含む）なら従来の救済条件で発動。自身・対戦相手が撃破された場合は発動しない。6面まで、SP、説明文、新ガイド、その他仕様不変。変更2ファイル、HP低い/同率/高い、OFF、致死、SP再発動の回帰検査追加。限定公開前。候補CI全成功、最新mainとの差分とowner gate確認後のみ非force main更新、正式Worker/account-smoke/Pages成功後限定公開完了。一般公開禁止。
+
+
+## 生存機体HP比較修正：正式配信開始
+候補 e1a9cce4419d5685e2f1d9cba3e1a6e1278e96ce、CI52683139842 stages/isolated-worker/public-worker全成功（voluntary-home対象外）。main ca639e11からahead1/behind0、承認差分2ファイルのみ、owner gateと公開フラグは前回から変更なし。main expected_sha付き非force更新成功。正式Worker 52683600804、Pages 52683600737。限定公開前、正式deploy/account-smoke/Pages成功確認後のみ限定公開完了。本人端末未確認。
