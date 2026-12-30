@@ -107,3 +107,6 @@ CI52710097742 stages・isolated-worker・public-worker・released-prologue全成
 
 ## 一般公開本人実機確認・RULE記載修正
 茜が一般公開後に本人スマホ確認「素晴らしい！完成してたよ！」、RULEの初期デッキ12種類各1枚の古い記載を発見、他のルールも確認依頼。現行実装と照合し、RULE本文のみ初期士/アーツ12枚、1〜6面の解放（官・軍は3面で撃破してクリア）、色付き所持による対応機体解放、全11面/コンティニュー回数順上位6名/同数先着、GodEyez生存機体のHP比較・6面まで・ON開始ランキング対象外、旧ガイドリンクをプロローグへ修正。ゲーム処理・プロローグ台詞・図版・既存レイアウト変更なし。候補720e265521ce99567e81c67ddcea806389a374b6、base1913632d2eb06fd3783e3d283a8ee8dfd904569d、branch feat/br-prologue-public-release、CI52714614324、変更2ファイル（deck-rules.html、public-rule-copy.test.mjs）。全4対象CI成功後に最新main差分確認・非force expected_shaで反映、正式Worker deploy/account-smoke・Pages成功後のみRULE修正一般公開完了。現在RULE修正一般公開前、先のゲーム一般公開は完了。
+
+## RULE修正とCPU勝利報酬変更 承認済み
+茜が95→58 CHIP案を明示承認。CPU1〜6面各3、7〜8面各5、9〜11面各10、合計58。対人戦20、交換50、イベント報酬、既受領残高・既存決済済receipt変更なし。ボス撃破による色付きカード解放なし（所持のみ）も再検査追加。RULEに報酬、ボス非解放を記載、前候補720e2655のRULE修正込み。最新候補2b59af54bf6eed439932aaefd712dad93f25e2b4、branch feat/br-prologue-public-release、main起点1913632d2eb06fd3783e3d283a8ee8dfd904569d。CI [{"id":52715937486,"name":"Original BattleRoyal isolated candidate","status":"queued","conclusion":null}]。全4対象job成功後に最新main比較・非force expected_sha付き反映、正式Worker deploy/account-smoke・Pages成功後にRULE/報酬修正一般公開完了。以前のゲーム一般公開は完了済み。現時点修正一般公開前。
