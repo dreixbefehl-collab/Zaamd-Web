@@ -134,3 +134,6 @@ CI52721136593全対象4job成功、main2b59af54からahead1 behind0、承認範�
 
 ### プロローグ詳細計測 main反映
 候補003d9d8d CI52771331696全4対象job成功、voluntary-home対象外。main 68c813caからahead3 behind0、承認5ファイルのみ、expected_sha付き非force反映成功。正式配信run [{"id":52771955652,"name":"Deploy website","status":"in_progress","conclusion":null},{"id":52771955723,"name":"Deploy FRIEND Worker","status":"in_progress","conclusion":null},{"id":52771331696,"name":"Original BattleRoyal isolated candidate","status":"completed","conclusion":"success"}]。正式Worker deploy/account-smoke・Pages全成功後のみ一般公開完了。現時点一般公開前。
+
+### プロローグ詳細計測 一般公開完了
+main 003d9d8d8b7c90f0912e9e625342df0f635ab318、正式Worker run 52771955723 deploy/account-smoke成功、Pages run 52771955652 deploy成功。本人の実機および実利用集計は未確認。アクセス分析のプロローグ詳細で新規記録を確認可能。過去の詳細は復元不可。
