@@ -79,3 +79,6 @@ CPU名・文字色・名無しの騎士のWorker52695941950 deploy/account-smoke
 
 ## 全修正Zar1限定公開完了
 対象main 1c1716ae37022e08077bd84dcf591a68963534ec。正式Worker52696823373 deploy/account-smoke、Pages52696823312 deploy全成功確認。CPU名・色・名無しの騎士とGodEyez説明追加のZar1限定公開完了。本人実機未確認。一般公開未承認。既存プロローグの台詞・演出・戦闘ルールは今回変更なし。次は本人試遊確認後、承認済み一般公開導線（プロローグ初回即開始・終了スキップ・再プレイ・旧ガイド廃止）を別途実装・検査。
+
+## 16:34 本人試遊後：プロローグ画像読み込みと戦闘名
+30310.mp4で冒頭アーツ機体・パイロットおよびINMA画像がセリフ後に遅れて表示されることを確認。本人指示：読み込み改善、戦闘画面で自分は名無しの騎士または登録名で緑、ブル・ファンは赤。会話の話者名・台詞・演出・パイロットカード・ルールは変更しない。候補 12676d412845949d3a28d81b2408174f95d7189b、base 1c1716ae37022e08077bd84dcf591a68963534ec、CI 52704469634。lesson-entry.mjsで冒頭3画像をAPIと並行で先読み・decode、他の登場カードも先読み。初回/再開の表示を冒頭画像decodeまで待機、失敗時既存エラーと再読み込み。lesson-service.mjsで認証済みactor.nameをlesson-readに返す、lesson-client.mjsで通常攻略の名前・色を共有、lesson.cssと実Workerブラウザ検査br-public-browser.mjs追加。承認5ファイルのみ。一般公開禁止。全候補CI成功・最新mainとの差分確認後非force expected_sha付きmain反映、正式Worker deploy/account-smoke・Pages成功後のみZar1限定公開完了。本人端末の改善確認未実施。
