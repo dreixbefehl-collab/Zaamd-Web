@@ -1,7 +1,7 @@
 name: Original BattleRoyal isolated candidate
 on:
   push:
-    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-card-size, fix/br-guest-play, fix/br-two-point-cpu-guide, fix/br-one-point-sp-turns, fix/br-rule-back-button, fix/br-analytics, fix/br-journey-analytics, fix/br-survival, fix/br-free-home, fix/br-cpu-judgment, fix/br-oath-caption, fix/br-visible-sub-marks, fix/br-cpu-reroll-priority, fix/br-simple-start, fix/br-self-damage-display, fix/br-cpu-standby-only, fix/br-standby-reveal, fix/br-cpu-pick-name, fix/br-cpu-seat-names, fix/br-cpu-sp-names, fix/br-individual-burn, fix/br-both-roll-pilots, feat/fumblez-eleven-stage-challenge, fix/br-main-gil-mode, fix/br-pilot-fan-alignment-1228, fix/br-godeyez-rescue-only]
+    branches: [feature/br-original-preserved-three-player, fix/site-pull-refresh-guard, fix/br-single-transform-caption, fix/br-pilot-card-size, fix/br-guest-play, fix/br-two-point-cpu-guide, fix/br-one-point-sp-turns, fix/br-rule-back-button, fix/br-analytics, fix/br-journey-analytics, fix/br-survival, fix/br-free-home, fix/br-cpu-judgment, fix/br-oath-caption, fix/br-visible-sub-marks, fix/br-cpu-reroll-priority, fix/br-simple-start, fix/br-self-damage-display, fix/br-cpu-standby-only, fix/br-standby-reveal, fix/br-cpu-pick-name, fix/br-cpu-seat-names, fix/br-cpu-sp-names, fix/br-individual-burn, fix/br-both-roll-pilots, feat/fumblez-eleven-stage-challenge, fix/br-main-gil-mode, fix/br-pilot-fan-alignment-1228, fix/br-godeyez-rescue-only, feat/br-prologue-public-release]
 permissions:
   contents: read
 jobs:
@@ -93,3 +93,25 @@ jobs:
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: CHROME_BIN="$(command -v google-chrome)" node christmas-skit-browser.mjs
       - run: CHARACTER_GUIDE_ONLY=1 CHROME_BIN="$(command -v google-chrome)" node arena-live-browser.test.mjs
+
+  released-prologue:
+    if: github.ref == 'refs/heads/feat/br-prologue-public-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python3 fumblez-battleroyal/stage.py /tmp/br-live-staged
+          npm install --no-save --ignore-scripts --no-audit --no-fund wrangler@4 playwright-core@1.56.1
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          BR_PROLOGUE_RELEASE=1 CHROME_BIN="$(command -v google-chrome)" node br-public-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: br-public-prologue-mobile
+          path: /tmp/br-public-mobile
+          if-no-files-found: warn
