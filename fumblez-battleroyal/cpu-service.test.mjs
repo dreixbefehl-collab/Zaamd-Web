@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {cpuRequest,cpuRunKey,suspendCpuForPvp,cpuDifficulty} from './cpu-service.mjs';import {CPU_RANK_KEY,cpuRanking} from './ranking.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {cpuRequest,cpuRunKey,suspendCpuForPvp,cpuDifficulty} from './cpu-service.mjs';import {CPU_RANK_KEY,cpuRanking,CHALLENGE_RANK_KEY} from './ranking.mjs';
 const cards=JSON.parse(readFileSync(new URL('./cards.json',import.meta.url),'utf8'));
 const draft={machine:'将',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3]};
 function fixture(christmasEvent=false){const data=new Map([['players',[{id:'a',name:'Alice',chips:0},{id:'b',name:'Bob',chips:0}]]]);const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>{data.set(k,structuredClone(v));},delete:async k=>data.delete(k)};let serial=0;return {data,tx,req:(input,now)=>cpuRequest(tx,{id:'a'},input,now,{cards,allowedPilots:['bull'],playerKey:'players',random:()=>0.4,newId:()=> 'm'+ ++serial,christmasEvent})};}
@@ -104,4 +104,11 @@ test('challenge pause unlocks only after actual elimination, including result an
   if(kind==='living'){assert.equal(paused.matchId,initial.matchId);assert.equal(paused.paused,true);assert.equal(paused.challenge.continues,0);assert.equal((await req({mode:'start',draft:d})).status,409);assert.equal((await req({mode:'resume'})).body.matchId,initial.matchId);}
   else{assert.equal(paused.match,null);assert.equal(paused.draft,null);assert.equal(paused.challenge.stage,1);assert.equal(paused.challenge.continues,1);assert.equal((await req({mode:'pause'})).body.challenge.continues,1);const changed={...d,machine:'士',pilot:'ray'};assert.deepEqual((await req({mode:'start',draft:changed})).body.draft,changed);}
  }
+});
+
+test('ranked player CPU matches never receive ranked music, including resumed legacy matches',async()=>{
+ const {data,tx}=fixture();data.set(CHALLENGE_RANK_KEY,{a:{continues:0,completedAt:1}});let now=1,serial=0;
+ const req=input=>cpuRequest(tx,{id:'a'},input,++now,{cards,allowedPilots:cards.pilots.map(p=>p.id),playerKey:'players',random:()=>.4,newId:()=> 'ranked-cpu'+ ++serial,threePlayerEnabled:true,challengeEnabled:true});
+ const d={...draft,deck:starterDeck(cards)},key=cpuRunKey('a');let r=await req({mode:'start',draft:d});assert.equal(r.status,200);assert.equal(r.body.stage,1);assert.equal(r.body.rankedMusic,undefined);assert.equal(data.get(key).match.rankedMusic,undefined);
+ const saved=data.get(key);saved.match.rankedMusic=true;data.set(key,saved);r=await req({mode:'read'});assert.equal(r.body.rankedMusic,undefined);await req({mode:'pause'});r=await req({mode:'resume'});assert.equal(r.body.rankedMusic,undefined);
 });

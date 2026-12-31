@@ -287,6 +287,7 @@ try{
  }
  assert.deepEqual(C.errors,[]);
  // The completed challenge above is the only rank entry: no synthetic privilege.
+ const rankedCpu=await req(cc,'cpu',{mode:'start',draft:cd});assert.equal(rankedCpu.stage,1);assert.equal(rankedCpu.rankedMusic,undefined);await req(cc,'cpu',{mode:'end'});
  const ra=await register('BR特典検証A'),rb=await register('BR特典検証B');
  assert.equal((await req(cc,'pvp',{mode:'join',draft:cd})).kind,'waiting');
  assert.equal((await req(ra,'pvp',{mode:'join',draft})).kind,'waiting');

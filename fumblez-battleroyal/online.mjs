@@ -205,7 +205,7 @@ function render(){
  const phase=activeMode==='cpu'&&Number.isSafeInteger(s.stage)?(s.stage-1)%20+1:s.match.inmaId?7:0;
  const silent=(!!(s.match.inmaId||s.match.challengeStage)&&['opening','inma-dialogue','inma-warp','inma-vanish'].includes(s.match.window?.kind))|| (!!s.match.inmaId&&!s.match.window&&[s.self,s.match.inmaId].includes(s.match.winner))||!!s.challenge?.finished;
  const special=s.match.challengeStage?challengeOpeningTracks(s.match.challengeStage):phase>=7&&phase<=11?[SPECIAL_TRACKS[0]]:[];
- if(!special.length&&s.rankedMusic)special.push(...SPECIAL_TRACKS);
+ if(activeMode==='pvp'&&!special.length&&s.rankedMusic)special.push(...SPECIAL_TRACKS);
  if(silent)music.setDialogue(true);music.setScene(special.length?'boss':'battle',special.length?(s.matchId??s.id):null,special.length?special:undefined,s.rankedMusic&&activeMode==='pvp'?s.id:null);if(!silent)music.setDialogue(false);
  view.render(s.match,r);syncPause();syncOnlineWait();
  if(activeMode==='spectate'){
