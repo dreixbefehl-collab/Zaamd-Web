@@ -8,7 +8,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  let n=0;const options={cards,allowedPilots:['arts'],playerKey:'players',random:()=>.4,newId:()=> 'm'+ ++n,ownerId:'a',specialMode:'challenge'};
  const req=(input,mode='challenge')=>specialOwnerCpuPreviewRequest(tx,actor,input,n,{...options,specialMode:mode});
  assert.equal((await specialOwnerCpuPreviewRequest(tx,{id:'b'},{mode:'read'},0,options)).status,403);
- assert.equal((await cpuRequest(tx,actor,{mode:'start',draft,special:'Zhift'},0,options)).status,400);
+ assert.equal((await cpuRequest(tx,actor,{mode:'start',draft,special:'Zhift'},0,{...options,specialMode:null})).status,400);
  let r=await req({mode:'start',draft,special:'Zhift'});assert.equal(r.status,200,JSON.stringify(r));
  const key=specialTrialKey('a','challenge');
  for(let stage=1;stage<=11;stage++){
