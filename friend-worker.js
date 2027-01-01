@@ -19,7 +19,7 @@ import {withMenuGuide} from './menu-guide.mjs';
 import {withCharacterGuide} from './rear-line-character-guide.mjs';
 import {rearPausedHtml} from './rear-line-pause.mjs';
 import { DurableObject } from "cloudflare:workers";
-import { transition, prune, advancePlacement, nextAlarm, budgetError, MATCH_MS } from "./friend-room.mjs";
+import { transition, prune, advancePlacement, nextAlarm, budgetError, passwordRoom, MATCH_MS } from "./friend-room.mjs";
 import { testPage } from "./friend-test-page.mjs";
 import { makeCpuPage } from "./friend-cpu-page.mjs";
 import {makeArenaWatchPage,withArenaParticipantNotice} from './arena-live-page.mjs';
@@ -87,7 +87,7 @@ import {legal,applyBattle,ranges,top,other} from './friend-battle.mjs';
 const accountActions=new Set(['register','login','profile','updateProfile','exchangeIcon','cpuTicket','cpuClaim','cpuClear','missionTicket','missionClaim','logout','delete','christmasComplete','newYear']);
 const internalAccountActions=new Set([...accountActions].filter(a=>a!=='cpuClaim').concat(['cpuProofContext','cpuProofSettle']));
 const RELEASE="friend-lobby-v17";
-const routes=["match","cancelMatch","create","join","status","ready","leave","hand","unit","side","place","confirm","battle"];
+const routes=["match","cancelMatch","create","join","password","status","ready","leave","hand","unit","side","place","confirm","battle"];
 const json=(body,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const rearPublic=env=>env.REAR_SOCIAL_ENABLED==='1';
 
@@ -477,13 +477,14 @@ export class FriendRoom extends DurableObject {
       if(!budget||budget.day!==day)budget={day,total:0,creates:0,joins:0};
       const action=path.slice(1);
       const rooms=await this.ctx.storage.get("rooms")??{};
-      const blocked=budgetError(budget,action,rooms,now);
+      const admissionAction=action==='password'?(passwordRoom(rooms,input.password,now)?'join':'create'):action;
+      const blocked=budgetError(budget,admissionAction,rooms,now);
       if(blocked)return json({error:blocked},429);
-      budget.total++;if(action==="create")budget.creates++;if(action==="join")budget.joins++;
+      budget.total++;if(admissionAction==="create")budget.creates++;if(admissionAction==="join")budget.joins++;
       await this.ctx.storage.put("budget",budget);
       const before=JSON.stringify(rooms),previous={...rooms},arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null;
       let extra={}, playerId=null,rearActorId=null;
-      if(rearPublic(this.env)&&['create','join','match'].includes(action)&&(action!=='match'||input.token===undefined)){
+      if(rearPublic(this.env)&&['create','join','password','match'].includes(action)&&(action!=='match'||input.token===undefined)){
         const session=readSession(request);
         if(session)rearActorId=accountIdentity(await this.ctx.storage.get(PLAYER_KEY)??[],session,now);
         else if(!hasAccountCookie(request))rearActorId=(await guestActor(await this.ctx.storage.get(GUEST_KEY),rearGuestToken(request),now))?.id??null;
@@ -514,10 +515,12 @@ export class FriendRoom extends DurableObject {
         }
         const wasGame=rooms[input.code]?.game;
         if(this.env.CHRISTMAS_EVENT_ENABLED==='1')touchGoldenRoom(rooms[input.code],input.token,action,now);
+        const privateRoom=action==='password'?passwordRoom(rooms,input.password,now)?.[1]:null;
+        if(rearActorId&&privateRoom?.rearActorIds?.host===rearActorId)return json({error:'account_busy'},409);
         result=transition(rooms,action,input,now);
         if(this.env.CHRISTMAS_EVENT_ENABLED==='1'&&action==='ready'&&result.status===200&&!wasGame)startGoldenRoom(rooms[input.code],now);
         if(action==='ready'&&result.status===200&&!wasGame&&rooms[input.code]?.rearChallenge&&rooms[input.code].game){rooms[input.code].expiresAt=now+MATCH_MS;result.body.expiresAt=now+MATCH_MS;}
-        if(result.status===200&&rearActorId&&['create','join'].includes(action)){
+        if(result.status===200&&rearActorId&&['create','join','password'].includes(action)){
           const room=rooms[result.body.code],seat=result.body.seat;
           if(room&&['host','guest'].includes(seat)){room.rearActorIds??={};room.rearActorIds[seat]=rearActorId;}
         }
@@ -1168,10 +1171,10 @@ export default {
       const gate=await env.TEST_LIMIT.limit({key:ip});
       if(!gate.success)return json({error:"rate_limit"},429);
       const body=await smallBody(request);if(!body)return json({error:"invalid_input"},400);
-      if(action==="create"||action==="join"||(action==="match"&&body.token===undefined)){const attempt=await env.ATTEMPT_LIMIT.limit({key:ip});if(!attempt.success)return json({error:"rate_limit"},429)}
+      if(action==="create"||action==="join"||action==="password"||(action==="match"&&body.token===undefined)){const attempt=await env.ATTEMPT_LIMIT.limit({key:ip});if(!attempt.success)return json({error:"rate_limit"},429)}
       const stub=env.ROOMS.get(env.ROOMS.idFromName("connection-test-v1"));
       const headers={"Content-Type":"application/json"};
-      if((action==="match"&&body.token===undefined)||(rearPublic(env)&&['create','join'].includes(action))){
+      if((action==="match"&&body.token===undefined)||(rearPublic(env)&&['create','join','password'].includes(action))){
         const session=readSession(request),guest=rearPublic(env)?rearGuestToken(request):null;
         if(session)headers.Cookie="__Host-zaamd-player="+session;
         else if(guest&&!hasAccountCookie(request))headers.Cookie=rearGuestCookie+"="+guest;

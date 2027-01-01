@@ -1,3 +1,4 @@
+import {normalizePasswordCode} from './fumblez-battleroyal/password-code.mjs';
 import {newBattle,advanceBattle,applyBattle,legal,pu,level,top,ranges,boost,front} from "./friend-battle.mjs";
 // Pure room lifecycle. Bounded connection-test room lifecycle.
 export const WAIT_MS=10*60_000, MATCH_MS=60*60_000, MAX_ROOMS=10;
@@ -65,6 +66,11 @@ export function advancePlacement(rooms,now,chooseTimeoutHand=randomHand){
   }
 }
 export function nextAlarm(rooms){return Math.min(...Object.values(rooms).flatMap(r=>[r.expiresAt,...(["placement","rps"].includes(r.game?.phase)&&Number.isFinite(r.game.deadline)?[r.game.deadline]:[]),...(r.game?.phase==="battle"&&!r.game.battle.result?[r.game.battle.deadline]:[])]))}
+// Only password rooms are discoverable by password. Public/legacy room keys remain numeric.
+export function passwordRoom(rooms,value,now){
+ const code=normalizePasswordCode(value);
+ return code===null?null:Object.entries(rooms).find(([,r])=>r.expiresAt>now&&r.passwordCode===code&&!r.autoMatch&&!r.rearChallenge)??null;
+}
 export function transition(rooms,action,input,now,generateCode=randomCode,generateToken=randomToken,chooseTimeoutHand=randomHand){
   prune(rooms,now);
   advancePlacement(rooms,now,chooseTimeoutHand);
@@ -74,8 +80,24 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
     const g=room.game;
     const b=g?.battle,side=g?.white===seat?"white":"black";
     const battle=b?{...b,serverNow:now,actions:!b.result&&b.turn===side?legal(b):[],info:b.cells.map((a,i)=>a.length?{pu:pu(b,i,top(b,i)),level:level(b,i,top(b,i))+1,range:[...ranges(b,i)].filter(([,v])=>v.active).map(([j])=>j),rangeDetails:[...ranges(b,i)].map(([j,v])=>[j,top(b,i).k==="soldier"||top(b,i).form>1?0:v.tier,v.active]).filter(([,tier,active])=>top(b,i).k!=="soldier"&&!(top(b,i).form>1)||active),lowerPu:a.length===2?((a[0].k==="core_2"||a[0].form>1)?0:Math.min(3-a[0].lv,boost(b,a[0].side)?2:Number(front(i,a[0].side)))):null}:null)}:null;
-    return {code,seat,serverNow:now,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,battle,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
+    return {code,...(room.passwordCode!==undefined?{passwordCode:room.passwordCode}:{}),seat,serverNow:now,state:room.guest?"paired":"waiting",expiresAt:room.expiresAt,hostReady:!!room.hostReady,guestReady:!!room.guestReady,game:g?{phase:g.phase,round:g.round,submitted:!!g.hands[seat],last:g.last??null,winner:g.winner??null,units:{...g.units},choice:g.choice??null,white:g.white??null,placing:g.placing??null,deadline:g.deadline??null,board:g.board??null,battle,pool:g.phase==='placement'?pool(g,g.placing):[]}:null};
   };
+  if(action==="password"){
+    const password=normalizePasswordCode(input?.password);
+    if(password===null)return fail(400,"invalid_code");
+    const entry=passwordRoom(rooms,password,now);
+    if(entry){
+      const [code,room]=entry;
+      if(room.guest)return fail(409,"unavailable");
+      const token=generateToken();
+      room.guest=token;room.expiresAt=now+MATCH_MS;saveDialogue(room,"guest",input);
+      return ok({...view(code,room,"guest"),token});
+    }
+    const created=transition(rooms,"create",input,now,generateCode,generateToken,chooseTimeoutHand);
+    if(created.status!==200)return created;
+    rooms[created.body.code].passwordCode=password;
+    return ok({...created.body,passwordCode:password});
+  }
   if(action==="create"){
     if(Object.keys(rooms).length>=MAX_ROOMS)return fail(503,"capacity");
     let code;
@@ -90,7 +112,7 @@ export function transition(rooms,action,input,now,generateCode=randomCode,genera
   if(typeof code!=="string"||!/^\d{6}$/.test(code))return fail(400,"invalid_code");
   const room=rooms[code];
   if(action==="join"){
-    if(!room||room.guest)return fail(404,"unavailable");
+    if(!room||room.guest||room.passwordCode!==undefined)return fail(404,"unavailable");
     const token=generateToken();
     room.guest=token;room.expiresAt=now+MATCH_MS;saveDialogue(room,"guest",input);
     return ok({...view(code,room,"guest"),token});

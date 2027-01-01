@@ -42,7 +42,7 @@ try{
  const lobbyContext=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
  await lobbyContext.route("**/*",route=>new URL(route.request().url()).pathname==="/test"?route.fulfill({contentType:"text/html; charset=utf-8",body:testPage}):route.abort());
  const lobby=await lobbyContext.newPage();lobby.on("pageerror",e=>errors.push(e.message));await lobby.goto("https://zaamd-ui.test/test");
- assert.ok(await lobby.locator("#create").isVisible());assert.ok(await lobby.locator("#join").isVisible());
+ assert.ok(await lobby.locator("#create").isVisible());assert.ok(await lobby.locator("#joinCode").isVisible());
  assert.equal(await lobby.locator("#howTo").getAttribute("open"),null);assert.equal(await lobby.locator("#betaNotice").getAttribute("open"),null);
  await lobby.locator("#howTo summary").click();assert.ok(await lobby.locator("#howTo ol").isVisible());
  await lobby.locator("#betaNotice summary").click();assert.ok(await lobby.locator("#betaNotice p").first().isVisible());assert.match(await lobby.locator("#betaNotice").textContent(),/Cloudflare/);assert.match(await lobby.locator("#betaNotice").textContent(),/60分/);
@@ -137,7 +137,7 @@ try{
  await refresh(black);await black.getByText("自分の手番",{exact:true}).waitFor();
  black.once("dialog",d=>d.accept());
  await black.locator("#leave").click();
- await black.getByText("ルームを作成する",{exact:true}).waitFor();
+ await black.getByText("募集開始",{exact:true}).waitFor();
  await refresh(white);await white.locator("#resultOverlay").waitFor();
  assert.equal(await white.locator("#resultTitle").textContent(),"VICTORY");
  assert.match(await white.locator("#resultReason").textContent(),/相手退出/);

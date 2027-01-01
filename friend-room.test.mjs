@@ -107,3 +107,22 @@ for(const [hostOn,guestOn] of [[true,true],[true,false],[false,true],[false,fals
  assert.equal(req("battle",guest,{revision:1,command:reply},received.startedAt).status,200);
 }
 console.log("All four dialogue preference combinations, frozen timing and early-action rejection passed.");
+
+{
+ const privateRooms={};let n=0;const code=()=>String(500000+ ++n),token=()=>String(++n).padStart(64,'0');
+ const run=(action,input,at=1000)=>transition(privateRooms,action,input,at,code,token);
+ assert.equal(run('password',{password:''}).status,400);
+ const h=run('password',{password:'猫'}).body;
+ assert.equal(h.state,'waiting');assert.equal(h.passwordCode,'猫');assert.match(h.code,/^\d{6}$/);
+ assert.equal(run('join',{code:h.code}).status,404);
+ const other=run('password',{password:'犬'}).body;assert.notEqual(other.code,h.code);
+ const g=run('password',{password:'猫'}).body;assert.equal(g.code,h.code);assert.equal(g.seat,'guest');
+ assert.equal(run('password',{password:'猫'}).status,409);
+ assert.equal(privateRooms[h.code].autoMatch,undefined);assert.equal(privateRooms[h.code].rearChallenge,undefined);
+ assert.equal(run('status',{code:h.code,token:h.token}).body.state,'paired');
+ run('ready',{code:h.code,token:h.token});assert.equal(run('ready',{code:g.code,token:g.token}).body.game.phase,'rps');
+ assert.equal(run('leave',{code:other.code,token:other.token}).status,200);
+ assert.notEqual(run('password',{password:'犬'}).body.code,other.code);
+ assert.equal(run('password',{password:'あ'.repeat(17)}).status,400);
+ console.log('Japanese password rooms: pairing, isolation, legacy join rejection, ready and cancellation passed.');
+}

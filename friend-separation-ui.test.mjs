@@ -22,17 +22,17 @@ try{
   }
   return route.abort();
  });
- // FRIEND remains code-only, and keeps its existing session storage key.
+ // FRIEND uses a Japanese password and retains its existing internal session key.
  await page.goto('https://match-ui.invalid/test');
  assert.equal(await page.locator('h1').innerText(),'FRIEND');
  assert.equal(await page.locator('#onlineActions').isVisible(),false);
  assert.equal(await page.locator('#friendActions').isVisible(),true);
  assert.equal(await page.locator('#create').isVisible(),true);
- await page.locator('#create').click();
+ await page.locator('#joinCode').fill('猫');await page.locator('#create').click();
  await page.locator('#code').waitFor({state:'visible'});
  const friendCode=await page.locator('#code').innerText();
- assert.match(friendCode,/^\d{6}$/);
- assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-friend-session')).code),friendCode);
+ assert.equal(friendCode,'猫');
+ const internalCode=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-friend-session')).code);assert.match(internalCode,/^\d{6}$/);
  // ONLINE has no code entry, and does not restore FRIEND session.
  await page.goto('https://match-ui.invalid/test?online=1&legacy=1');
  assert.equal(await page.locator('h1').innerText(),'ONLINE');
@@ -42,7 +42,6 @@ try{
  assert.equal(await page.locator('#room').isVisible(),false);
  assert.equal(await page.locator('#autoMatch').isVisible(),true);
  assert.equal(await page.locator('#create').isVisible(),false);
- assert.equal(await page.locator('#join').isVisible(),false);
  assert.equal(await page.locator('#joinCode').isVisible(),false);
  await page.locator('#autoMatch').click();
  await page.locator('#matchPanel').waitFor({state:'visible'});
