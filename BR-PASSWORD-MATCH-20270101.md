@@ -15,6 +15,6 @@
 
 ## 検査
 - 53083674333: stages/public-worker/isolated-worker/released-prologue 全合格。voluntary-home は対象外。
-- 最新53084247379: stages 390件合格、自然決着6乱数パターン追加。isolated-worker/released-prologue 合格。記録時点で public-worker 再検査中。
+- 最終53084247379: stages 390件合格（自然決着6乱数パターン含む）、public-worker / isolated-worker / released-prologue 全合格。voluntary-home は対象外。公開可能候補として本人承認待ち。
 - 3独立スマホブラウザで募集、取消、開始、別ブラウザから勝敗予想・精算。縦320/384/430pxで待機表示の重なりなし。実機3台・自然決着までの全演出目視は未確認。
 - 初回通常観戦テスト失敗は季節登録プレゼント終了でテスト観戦者のCHIPが0だったため。テストfixtureのみ残高10を明示し再検査合格。公開報酬制度は変更していない。
