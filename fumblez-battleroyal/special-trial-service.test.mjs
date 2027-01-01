@@ -8,7 +8,7 @@ const expectedTrialDecks={
  'kul-master':{emperor:4,shield:4,cannon:4},
  'arkin-master':{inma:4,'kul-master':4,emperor:4},
  'bull-master':{inma:4,'kul-master':4,sword:4},
- 'emperor-master':{cannon:6,'kul-master':6}
+ 'emperor-master':{'kul-master':4,cannon:4,shield:4}
 };
 const expectedPublicDecks={
  inma:{gil:8,oath:4},

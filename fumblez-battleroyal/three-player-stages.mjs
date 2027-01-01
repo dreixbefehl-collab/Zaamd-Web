@@ -26,7 +26,8 @@ const trialBossDecks=Object.freeze({
  inma:{arts:4,jake:4,sword:4},
  'kul-master':{emperor:4,shield:4,cannon:4},
  'arkin-master':{inma:4,'kul-master':4,emperor:4},
- 'bull-master':{inma:4,'kul-master':4,sword:4}
+ 'bull-master':{inma:4,'kul-master':4,sword:4},
+ 'emperor-master':{'kul-master':4,cannon:4,shield:4}
 });
 export function specialTrialBossDeck(cards,pilot){
  const composition=Object.hasOwn(trialBossDecks,pilot)?trialBossDecks[pilot]:null;
