@@ -67,9 +67,10 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],start:specialMode?['mode','draft','special',...(specialMode==='all'?['cpuSpecials',...(input?.cpuBosses===undefined?[]:['cpuBosses','selfBoss'])]:[])]:input?.godEyes===undefined?['mode','draft']:['mode','draft','godEyes'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
+ const keys={read:['mode'],start:specialMode?['mode','draft','special',...(specialMode==='all'?['cpuSpecials',...(input?.cpuBosses===undefined?[]:['cpuBosses','selfBoss']),...(input?.selfCpu===undefined?[]:['selfCpu'])]:[])]:input?.godEyes===undefined?['mode','draft']:['mode','draft','godEyes'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(Object.hasOwn(input,'godEyes')&&(!godEyesEnabled||mode!=='start'||typeof input.godEyes!=='boolean'))return failure(400,'invalid_input');
+ if(Object.hasOwn(input,'selfCpu')&&(specialMode!=='all'||mode!=='start'||typeof input.selfCpu!=='boolean'))return failure(400,'invalid_input');
  if(isolatedInma&&['next','ranking'].includes(mode))return failure(400,'invalid_input');
  if(mode==='ranking'&&(isolatedPreview||beginner))return failure(404,'not_found');
  if(specialMode&&mode==='start'&&(!(input.special===null||SPECIAL_NAMES.includes(input.special))||specialMode==='all'&&(!SPECIAL_NAMES.includes(input.special)||!Array.isArray(input.cpuSpecials)||input.cpuSpecials.length!==2||input.cpuSpecials.some(x=>!SPECIAL_NAMES.includes(x)))))return failure(400,'invalid_special');
@@ -128,7 +129,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
    if(!access.machines.includes(input.draft.machine)||!access.pilots.includes(input.draft.pilot)||input.draft.deck.some(id=>!access.pilots.includes(id)))return failure(400,'invalid_draft');
   }
   r.draft=input.draft;
-  if(specialMode){r.special=input.special;if(specialMode==='all'){r.cpuSpecials=[...input.cpuSpecials];r.cpuBosses=input.cpuBosses??r.cpuSpecials.map(name=>SPECIAL_PILOTS[name]);r.selfBoss=input.selfBoss??null;}}
+  if(specialMode){r.special=input.special;if(specialMode==='all'){r.cpuSpecials=[...input.cpuSpecials];r.cpuBosses=input.cpuBosses??r.cpuSpecials.map(name=>SPECIAL_PILOTS[name]);r.selfBoss=input.selfBoss??null;r.selfCpu=input.selfCpu===true;}}
  }
  if(['next','continue','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
  if(r.match){
@@ -165,6 +166,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   if(threePlayer)r.run={...r.run,size:3};
   const stage=specialMode==='all'?12:isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
   const entries=(specialMode==='all'?specialBossEntries({id,...r.draft},cards,r.selfBoss,r.cpuBosses,random):r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  if(specialMode==='all'&&r.selfCpu)entries[0].cpu=true;
   if(specialMode)for(const entry of entries){if(entry.boss){const deck=specialTrialBossDeck(cards,entry.pilot);if(deck)entry.deck=deck;}}
   if(specialMode){const ordered=specialMode==='all'?entries.slice(1):entries.slice(1).sort((a,b)=>cards.machines.find(m=>m.name===b.machine).sp-cards.machines.find(m=>m.name===a.machine).sp||a.id.localeCompare(b.id));entries[0].special=r.special;for(const [i,p] of ordered.entries())p.special=specialMode==='all'?r.cpuSpecials[i]:p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);

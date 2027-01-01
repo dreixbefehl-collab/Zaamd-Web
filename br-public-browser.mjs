@@ -123,6 +123,8 @@ try{
    const A=await pageFor(member);await A.page.goto(A.origin+path+'online.html');
    await A.page.waitForFunction(()=>!document.getElementById('inmaTest').disabled);
    await A.page.locator('details.br-special-settings summary').tap();
+   assert.equal(await A.page.locator('#allSelfControl').inputValue(),'human');
+   await A.page.locator('#allSelfControl').selectOption('cpu');
    await A.page.locator('#allSelfBoss').selectOption('arkin-master');
    await A.page.locator('#allCpu1Boss').selectOption('inma');
    await A.page.locator('#allCpu2Boss').selectOption('bull-master');
@@ -134,6 +136,10 @@ try{
    assert.deepEqual((await A.page.locator('.br-special-name').allTextContents()).sort(),['Anastasiz','ZechsFever','Zero&Pain'].sort());
    const state=await preview('special-all',{mode:'read'});
    assert.equal(state.match.players[state.self].pilot,'arkin-master');
+   assert.ok(state.match.ring.every(id=>state.match.players[id].cpu));
+   assert.deepEqual(state.match.window.options,{});
+   assert.equal(await A.page.locator('.fighter.me').count(),0);
+   assert.deepEqual((await A.page.locator('.fighter-profile-name').allTextContents()).sort(),['CPU1','CPU2','CPU3']);
    assert.equal(state.match.players['bot-1'].pilot,'inma');
    assert.equal(state.match.players['bot-1'].special,'Zero&Pain');
    assert.equal(state.match.players['bot-2'].pilot,'bull-master');

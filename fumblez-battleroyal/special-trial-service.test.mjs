@@ -74,3 +74,31 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  assert.equal(data.get(key).challenge.finished,true);assert.equal(data.get('players')[0].chips,30);assert.equal(data.has(cpuRunKey('a')),false);
  assert.deepEqual([...data.keys()].sort(),['players',key,specialTrialKey('a','all')].sort());
 });
+
+ test('all-special self CPU is opt-in, uses boss AI, advances without human choices and stays isolated',async()=>{
+ const data=new Map([['players',[{id:'a',chips:30}]]]),tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ const actor={id:'a'},draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
+ let seed=91,now=0,n=0;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const opts={cards,allowedPilots:['arts'],playerKey:'players',random,newId:()=> 'm'+ ++n,ownerId:'a',specialMode:'all'};
+ const req=(input,mode='all')=>specialOwnerCpuPreviewRequest(tx,actor,input,now,{...opts,specialMode:mode});
+ const start={mode:'start',draft,special:'ZechsFever',cpuSpecials:['Zero&Pain','Anastasiz'],selfBoss:'arkin-master',cpuBosses:['inma','emperor-master']};
+ assert.equal((await req({...start,selfCpu:'true'})).status,400);
+ assert.equal((await req({mode:'start',draft,special:'Zhift',selfCpu:true},'challenge')).status,400);
+ let r=await req({...start,selfCpu:true});assert.equal(r.status,200,JSON.stringify(r));
+ const key=specialTrialKey('a','all');let state=data.get(key).match.state;
+ assert.deepEqual(state.bossIds,['a','bot-1','bot-2']);assert.equal(state.inmaId,undefined);
+ assert.equal(state.battle.players.a.deck.main.pilot,'arkin-master');assert.equal(state.battle.players.a.special,'ZechsFever');
+ assert.ok(r.body.match.ring.every(id=>r.body.match.players[id].cpu));
+ let choices=0,finished=false;
+ for(let i=0;i<4000;i++){
+  state=data.get(key).match.state;const w=state.window;
+  if(!w){assert.ok(state.battle.winner);finished=true;break;}
+  assert.deepEqual(r.body.match.window.options,{});
+  if(Object.keys(w.options).length){choices++;for(const [id,fields] of Object.entries(w.options))for(const field of Object.keys(fields))assert.ok(Object.hasOwn(w.fixed[id],field));}
+  now=w.deadline;r=await req({mode:'read'});assert.equal(r.status,200,JSON.stringify(r));
+ }
+ assert.ok(choices>0);assert.ok(finished,'all CPUs must reach the final result');assert.equal(r.body.last.chips,0);
+ r=await req({...start,selfCpu:false});assert.equal(r.body.match.players.a.cpu,false);
+ r=await req({...start,selfBoss:null,selfCpu:true});assert.equal(r.body.match.players.a.cpu,true);assert.equal(r.body.match.players.a.pilot,'arts');assert.deepEqual(data.get(key).match.state.bossIds,['bot-1','bot-2']);
+ assert.deepEqual([...data.keys()].sort(),['players',key].sort());assert.equal(data.get('players')[0].chips,30);
+ });
