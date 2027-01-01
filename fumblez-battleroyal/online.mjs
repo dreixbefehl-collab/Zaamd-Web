@@ -75,7 +75,7 @@ const onlineWait=$('join');
 let onlineWaitQueued=null,onlineWaitInFlight=false;
 let deckReady=false;
 let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false,pauseRequested=false;
-const errors={invalid_credential:'接続情報を確認できない。画面を開き直そう。',registration_required:'カード交換・報酬受取にはPLAYER登録が必要だ。',connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
+const errors={invalid_password:'合言葉は半角英数字4〜16文字で入力しよう。',queue_active:'先に現在の募集を取り消そう。',password_rooms_full:'募集が混み合っている。',invalid_credential:'接続情報を確認できない。画面を開き直そう。',registration_required:'カード交換・報酬受取にはPLAYER登録が必要だ。',connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
 function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;setupAccount=null;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
 let noticeStorage=null;try{noticeStorage=sessionStorage}catch{}
 const deliverGolden=day=>{if(document.hidden||!window.zaamdRearNoticeReady||document.querySelector('.rear-golden-notice'))return false;window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));const n=document.querySelector('.rear-golden-notice');if(n&&typeof day==='string'){const date=node('span',Number(day.slice(5,7))+'月'+Number(day.slice(8,10))+'日分');date.style.cssText='display:block;font-size:12px;color:#e7d9b4';n.insertBefore(date,n.querySelector('small'));}return !!n;};
@@ -237,7 +237,7 @@ function render(){
   if(next){next.classList.add('br-challenge-continue');let end=$('challengeEnd');if(!end){end=node('button','終了');end.id='challengeEnd';end.type='button';end.onclick=()=>void endChallenge();}if(next.nextElementSibling!==end)next.after(end);end.disabled=working||pauseRequested;}
  }else{$('challengeEnd')?.remove();}
  if(inmaActive&&!s.match.window&&s.match.winner){const next=$('choices').querySelector('button');if(next)next.textContent='メニューへ戻る';}
- if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP'+(guestMode?'（登録後に受取）':''):'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
+ if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?(s.privateMatch?'WIN！':'WIN！ ＋'+(s.reward?.chips??0)+' CHIP'+(guestMode?'（登録後に受取）':'')):'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
  if(s.match.rulesVersion===2&&activeMode==='cpu'&&s.challenge&&(s.challenge.finished||s.challenge.awaitingContinue||lossMenu)){
   const banner=$('ring').querySelector('.br-victory-banner');if(banner){let detail=banner.querySelector('.br-final-detail');if(!detail){detail=node('small',undefined,'br-final-detail');banner.append(detail);}detail.textContent=(s.challenge.finished?'全11面クリア ／ ':'')+'敗北回数 '+(s.challenge.continues+(s.challenge.awaitingContinue?1:0))+'回';}else if(!s.match.window)$('game').dataset.noticeFocus='status';
  }
@@ -261,7 +261,7 @@ function syncMenu(){
  if(menu&&cpuState?.draft){applySetup(cpuState.draft);updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match,retrySetup=!!cpuState?.challenge&&!inCpu&&!cpuState.challenge.finished;
  $('leave').hidden=!waiting;
- $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?'募集中 '+pvpState.lobby.count+'/'+pvpState.lobby.max+'人 ／ 3人揃うまで待っています':'';
+ $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?(pvpState.lobby.privateMatch?'合言葉対戦 募集中 ':'募集中 ')+pvpState.lobby.count+'/'+pvpState.lobby.max+'人 ／ 3人揃うまで待っています':'';
  syncPause();
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('start').hidden=inPvp;$('start').textContent=inCpu?'自動バトル再開！':retrySetup?cpuState.challenge.stage+'面から再挑戦！':'自動バトルスタート！';$('resume').hidden=!inPvp;$('end').hidden=(!inCpu&&!retrySetup)||inPvp;
@@ -269,7 +269,7 @@ function syncMenu(){
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
  for(const id of ['start','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
- $('start').disabled||=!deckReady&&!inCpu;syncOnlineWait();if(ownerPreview&&!beginner)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
+ $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
@@ -341,6 +341,15 @@ function enterCpu(withMatching){
 }
 if(inmaButton)inmaButton.onclick=()=>{try{const d=draft();void perform(async()=>{const r=await inmaClient.start(d);if(r.ok){inmaActive=true;queuedChoice=null;wantsMatching=false;showBattle('cpu');}return r;});}catch(e){$('setupError').textContent=e.message;}};
 $('start').onclick=()=>enterCpu(false);
+const passwordDialog=$('passwordDialog'),passwordInput=$('passwordInput');
+$('passwordMatch').onclick=()=>{passwordInput.value='';passwordDialog.showModal();};
+$('passwordCancel').onclick=()=>passwordDialog.close();
+$('passwordForm').onsubmit=e=>{
+ e.preventDefault();if(working)return;
+ try{const d=draft(),password=passwordInput.value;passwordDialog.close();
+  void perform(async()=>{const r=await pvp.request('pvp',{mode:'join',draft:d,password});if(r.ok){wantsMatching=false;lastQueuePoll=clock();}return r;});
+ }catch(e){passwordDialog.close();$('setupError').textContent=e.message;}
+};
 function drainOnlineWait(){
  if(working||onlineWaitInFlight||onlineWaitQueued===null)return;
  if(menu||activeMode!=='cpu'||ownerPreview||inmaActive||pauseRequested||!authenticated||!cpuState?.draft||cpuDefeated()){onlineWaitQueued=null;syncOnlineWait();return;}
@@ -425,5 +434,6 @@ setInterval(()=>{
  if(!menu&&activeMode==='cpu'&&wantsMatching&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.kind==='idle'&&cpuState?.draft)return pvp.join(cpuState.draft);return r;});return;}
  if(!menu&&activeMode==='cpu'&&wantsMatching&&cpuState?.suspended)return;
  if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
+ if(menu&&pvpState?.kind==='waiting'&&pvpState.lobby?.privateMatch&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(()=>pvp.read('pvp'));return;}
  if(menu&&pvpState?.kind==='match'&&pvpState.match?.window&&pvp.now()>=pvpState.match.window.deadline+30)void perform(()=>pvp.read('pvp'));
 },100);

@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cards} from './cards-data.mjs';
+import {starterDeck} from './pilot-deck.mjs';
+import {pvpRequest,matchKey,advanceDueBattleRoyal,PASSWORD_QUEUES_KEY,QUEUE_LEASE_MS} from './pvp-service.mjs';
+import {settleBattleRoyalReward} from './wallet.mjs';
+const draft={machine:'士',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:starterDeck(cards)};
+function fixture(){
+ const data=new Map([['players',['a','b','c','d','e','f','g','h'].map(id=>({id,chips:0}))]]);
+ const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
+ let serial=0;
+ const req=(id,input,now=1)=>pvpRequest(tx,{id},input,now,{cards,allowedPilots:cards.pilots.map(x=>x.id),random:()=>.4,newId:()=> 'm'+ ++serial,threePlayerEnabled:true,playerKey:'players',broadcastEnabled:true,christmasEvent:true});
+ const join=(id,password,now=1)=>req(id,{mode:'join',draft,...(password===undefined?{}:{password})},now);
+ return {data,tx,req,join};
+}
+test('separate password rooms, ordinary queue, reload, three-person broadcast and no CHIP',async()=>{
+ const {data,req,join}=fixture();
+ assert.equal((await join('a','Ab12')).body.lobby.privateMatch,true);
+ assert.equal((await join('b','ZZ99')).body.lobby.count,1);
+ assert.equal((await join('d')).body.lobby.count,1);
+ assert.equal((await join('a')).status,409);
+ assert.equal((await join('d','AB12')).status,409);
+ assert.equal((await join('e','ab12')).body.lobby.count,2);
+ assert.equal((await req('a',{mode:'read'})).body.lobby.count,2);
+ const r=(await join('f','AB12')).body;
+ assert.equal(r.kind,'match');assert.equal(r.privateMatch,true);
+ assert.deepEqual(new Set(r.match.ring),new Set(['a','e','f']));assert.ok(r.broadcastId);
+ assert.equal((await req('a',{mode:'read'})).body.id,r.id);
+ assert.equal((await req('b',{mode:'read'})).body.lobby.count,1);
+ assert.equal((await req('d',{mode:'read'})).body.lobby.count,1);
+ const m=data.get(matchKey(r.id));assert.equal(m.goldenParticipation,undefined);
+ m.state.battle.winner='a';m.state.window=null;data.set(matchKey(r.id),m);
+ const end=(await req('a',{mode:'read'},2)).body;assert.equal(end.reward.chips,0);assert.equal(end.privateMatch,true);
+ assert.equal(data.get('players').find(p=>p.id==='a').chips,0);
+ await req('a',{mode:'ack',matchId:r.id},3);await req('e',{mode:'ack',matchId:r.id},3);await req('f',{mode:'ack',matchId:r.id},3);
+ await join('g');const normal=(await join('h')).body;assert.deepEqual(new Set(normal.match.ring),new Set(['d','g','h']));assert.equal(normal.privateMatch,undefined);
+ const n=data.get(matchKey(normal.id));n.state.battle.winner='d';n.state.window=null;data.set(matchKey(normal.id),n);
+ assert.equal((await req('d',{mode:'read'},4)).body.reward.chips,20);
+});
+test('cancel, expiration, and invalid passwords do not mix queues',async()=>{
+ const {data,req,join}=fixture();
+ assert.equal((await join('a','x')).status,400);
+ assert.equal((await join('a','__proto__')).status,400);
+ await join('a','1234');await join('b','1234');
+ assert.equal((await req('a',{mode:'leave'})).body.kind,'idle');
+ assert.equal((await req('b',{mode:'read'})).body.lobby.count,1);
+ assert.equal((await req('b',{mode:'read'},QUEUE_LEASE_MS+2)).body.kind,'idle');
+ assert.deepEqual(data.get(PASSWORD_QUEUES_KEY),{});
+ assert.equal((await join('a','4321',QUEUE_LEASE_MS+3)).body.lobby.count,1);
+});
+test('private reward receipt is zero, even without an account and on retry',async()=>{
+ const {tx,data}=fixture();const m={privateMatch:true,finishedAt:1,state:{window:null,battle:{winner:'guest',ring:['guest','a','b'],players:{guest:{cpu:false}},fastRules:true}}};
+ assert.equal((await settleBattleRoyalReward(tx,'players',m,1,'pvp',true)).chips,0);
+ assert.equal((await settleBattleRoyalReward(tx,'players',m,2,'pvp',true)).chips,0);
+ assert.equal(data.get('players').every(p=>p.chips===0),true);
+});
