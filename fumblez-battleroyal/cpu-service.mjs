@@ -1,3 +1,4 @@
+import {SPECIAL_NAMES,SPECIAL_PILOTS} from './deck-battle.mjs';
 import {availableCards, defeatedGilMachine, newlyUnlockedCards, recordedGilMachines, rememberStageClear} from './progress-cards.mjs';
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
@@ -26,7 +27,7 @@ const draftOk=validateBattleDraft;
 // The player has already been eliminated; other CPUs may still be fighting.
 const canLeaveLostChallenge=(r,id)=>!!(r.challenge&&!r.challenge.finished&&!r.challenge.awaitingContinue&&r.match?.state.battle.eliminated?.includes(id)&&!r.match.state.battle.winner&&(r.match.state.window?.kind!=='result'||r.match.state.window.before?.eliminated?.includes(id)));
 function settleEliminatedChallenge(r,id){if(!canLeaveLostChallenge(r,id))return false;r.challenge=settleChallenge(r.challenge,false);r.last={id:r.match.id,won:false,chips:0};return true;}
-const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
+const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,...(r.special!==undefined?{special:r.special}:{}),paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false,beginner=false,progression=false){
  const m=r.match;
  if(!m||m.reward||!m.state.battle.winner||m.state.window)return;
@@ -34,7 +35,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  const stage=m.stage??r.challenge?.stage;
  const gilMachine=won?defeatedGilMachine(stage,m.state.battle):null;
  if(isolatedInma){m.reward={chips:0};r.last={id:m.id,won,chips:0,previewChips:0};return;}
- if(isolatedPreview){m.reward={chips:0};r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
+ if(isolatedPreview){m.reward={chips:0};if(r.challenge){r.challenge=settleChallenge(r.challenge,won);r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};}else r.run={...nextCpuRun(r.run,won),size:3};r.last={id:m.id,won,chips:0,previewChips:r.special!==undefined?0:won?threePlayerVictoryChips('cpu',m.stage):0};return;}
  if(beginner){
   const previous=await tx.get(beginnerClearKey(id))??0;
   const gilBefore=recordedGilMachines(await tx.get(beginnerGilKey(id)));
@@ -62,16 +63,17 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(progression?unlocked:{}),...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false,beginner=false,progression=false,godEyesEnabled=false}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false,beginner=false,progression=false,godEyesEnabled=false,specialMode=null}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],start:input?.godEyes===undefined?['mode','draft']:['mode','draft','godEyes'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
+ const keys={read:['mode'],start:specialMode?['mode','draft','special',...(specialMode==='all'?['cpuSpecials']:[])]:input?.godEyes===undefined?['mode','draft']:['mode','draft','godEyes'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(Object.hasOwn(input,'godEyes')&&(!godEyesEnabled||mode!=='start'||typeof input.godEyes!=='boolean'))return failure(400,'invalid_input');
  if(isolatedInma&&['next','ranking'].includes(mode))return failure(400,'invalid_input');
  if(mode==='ranking'&&(isolatedPreview||beginner))return failure(404,'not_found');
- const challengeMode=challengeEnabled&&threePlayerEnabled&&!isolatedPreview;
+ if(specialMode&&mode==='start'&&(!(input.special===null||SPECIAL_NAMES.includes(input.special))||specialMode==='all'&&(!SPECIAL_NAMES.includes(input.special)||!Array.isArray(input.cpuSpecials)||input.cpuSpecials.length!==2||input.cpuSpecials.some(x=>!SPECIAL_NAMES.includes(x)))))return failure(400,'invalid_special');
+ const challengeMode=challengeEnabled&&threePlayerEnabled&&(!isolatedPreview||specialMode==='challenge');
  if(mode==='ranking')return success(await (challengeMode?challengeRanking(tx,await tx.get(playerKey)??[]):cpuRanking(tx,await tx.get(playerKey)??[],id)));
  if(mode==='continue'&&!challengeMode)return failure(400,'invalid_input');
  const threePlayer=isolatedPreview||threePlayerEnabled;
@@ -125,6 +127,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
    if(!access.machines.includes(input.draft.machine)||!access.pilots.includes(input.draft.pilot)||input.draft.deck.some(id=>!access.pilots.includes(id)))return failure(400,'invalid_draft');
   }
   r.draft=input.draft;
+  if(specialMode){r.special=input.special;if(specialMode==='all')r.cpuSpecials=[...input.cpuSpecials];}
  }
  if(['next','continue','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
  if(r.match){
@@ -159,10 +162,11 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const mid=newId();if(!cpuSafeId(mid)||mid===r.last?.id)throw Error('invalid_match_id');
   // CPU ids use a namespace disjoint from this authenticated account.
   if(threePlayer)r.run={...r.run,size:3};
-  const stage=isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
+  const stage=specialMode==='all'?12:isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
   const entries=(r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  if(specialMode)for(let i=0;i<entries.length;i++){const p=entries[i];p.special=i===0?r.special:specialMode==='all'?r.cpuSpecials[i-1]:p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
-  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(r.challenge?{challengeStageNumber:stage,...(r.challenge.godEyes?{godEyesPlayer:id}:{})}:{})}:{opening:true};
+  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(specialMode?{specialTrial:true}:{}),...(r.challenge?{challengeStageNumber:stage,...(r.challenge.godEyes?{godEyesPlayer:id}:{})}:{})}:{opening:true};
   r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
@@ -180,4 +184,15 @@ export async function originalOwnerCpuPreviewRequest(tx,actor,input,now,opts={})
  const key=originalPreviewRunKey(actor.id),inma=opts.inmaTest===true,actualKey=inma?originalInmaTestKey(actor.id):key;
  const scoped={get:async k=>{if(k!==key)throw Error('preview_read_outside_scope');return inma&&input?.mode==='start'?undefined:tx.get(actualKey);},put:async(k,v)=>{if(k!==key)throw Error('preview_write_outside_scope');return tx.put(actualKey,v);},delete:async k=>{if(k!==key)throw Error('preview_delete_outside_scope');return tx.delete(actualKey);}};
  return cpuRequest(scoped,actor,input,now,{...opts,christmasEvent:false,speedFlowEnabled:true,isolatedPreview:true,isolatedInma:inma});
+}
+
+export const specialTrialKey=(id,mode)=>'br:special-trial:v1:'+mode+':'+id;
+// Only the authenticated owner endpoint supplies ownerId and mode. No access
+// to the production CPU run, wallet, progression, ranking or PvP namespaces.
+export async function specialOwnerCpuPreviewRequest(tx,actor,input,now,opts={}){
+ const mode=opts.specialMode;
+ if(!actor||actor.id!==opts.ownerId||!['challenge','all'].includes(mode))return failure(403,'forbidden');
+ const logical=originalPreviewRunKey(actor.id),actual=specialTrialKey(actor.id,mode);
+ const scoped={get:async k=>{if(k!==logical)throw Error('preview_read_outside_scope');return mode==='all'&&input?.mode==='start'?undefined:tx.get(actual);},put:async(k,v)=>{if(k!==logical)throw Error('preview_write_outside_scope');return tx.put(actual,v);},delete:async k=>{if(k!==logical)throw Error('preview_delete_outside_scope');return tx.delete(actual);}};
+ return cpuRequest(scoped,actor,input,now,{...opts,christmasEvent:false,speedFlowEnabled:true,isolatedPreview:true,isolatedInma:mode==='all',threePlayerEnabled:true,challengeEnabled:mode==='challenge'});
 }
