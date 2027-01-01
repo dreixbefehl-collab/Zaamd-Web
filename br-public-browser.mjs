@@ -143,7 +143,12 @@ try{
   await passwordJoin(p,'ROOM2027');await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('1/3'));
   await passwordJoin(P2.page,'room2027');
   await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('2/3'));
-  await p.screenshot({path:out+'/password-wait.png',fullPage:true});
+  for(const [width,height] of [[320,640],[384,740],[430,844]]){
+   await p.setViewportSize({width,height});await p.locator('#passwordWaiting').evaluate(e=>e.scrollIntoView({block:'center'}));
+   const clear=await p.locator('#passwordWaiting').evaluate(e=>{const r=e.getBoundingClientRect(),back=document.querySelector('#backHome').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&(r.bottom<=back.top||r.top>=back.bottom||r.right<=back.left||r.left>=back.right);});
+   assert.equal(clear,true,'password waiting controls clear at '+width);await p.screenshot({path:out+'/password-wait-'+width+'.png'});
+  }
+  await p.setViewportSize({width:384,height:740});
   await passwordJoin(P3.page,'ROOM2027');
   await Promise.all(pages.map(page=>page.locator('#game').waitFor({state:'visible'})));
   const matches=await Promise.all(cookies.map(c=>req(c,'pvp',{mode:'read'})));

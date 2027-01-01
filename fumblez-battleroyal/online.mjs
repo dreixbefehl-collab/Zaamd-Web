@@ -260,8 +260,13 @@ function syncMenu(){
  godEyesToggle.checked=cpuState?.challenge?cpuState.challenge.godEyes===true:preferGodEyes;
  if(menu&&cpuState?.draft){applySetup(cpuState.draft);updateSetup();}
  const waiting=pvpState?.kind==='waiting',inPvp=pvpState?.kind==='match',inCpu=!!cpuState?.match,retrySetup=!!cpuState?.challenge&&!inCpu&&!cpuState.challenge.finished;
+ const privateWaiting=waiting&&pvpState.lobby.privateMatch===true,waitingHost=$('passwordWaiting'),moveWaiting=privateWaiting&&waitingHost.hidden;
+ waitingHost.hidden=!privateWaiting;
+ if(privateWaiting&&$('lobby').parentElement!==waitingHost)waitingHost.append($('lobby'),$('leave'));
+ else if(!privateWaiting&&$('lobby').parentElement===waitingHost)$('end').before($('leave'),$('lobby'));
  $('leave').hidden=!waiting;
- $('lobby').textContent=inPvp?'対人戦が成立しています':waiting?(pvpState.lobby.privateMatch?'合言葉対戦 募集中 ':'募集中 ')+pvpState.lobby.count+'/'+pvpState.lobby.max+'人 ／ 3人揃うまで待っています':'';
+ $('lobby').textContent=inPvp?'対人戦が成立しています':privateWaiting?'合言葉対戦　'+pvpState.lobby.count+'/'+pvpState.lobby.max+'人':waiting?'募集中 '+pvpState.lobby.count+'/'+pvpState.lobby.max+'人 ／ 3人揃うまで待っています':'';
+ if(moveWaiting&&menu)waitingHost.scrollIntoView({block:'center'});
  syncPause();
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
  $('start').hidden=inPvp;$('start').textContent=inCpu?'自動バトル再開！':retrySetup?cpuState.challenge.stage+'面から再挑戦！':'自動バトルスタート！';$('resume').hidden=!inPvp;$('end').hidden=(!inCpu&&!retrySetup)||inPvp;
