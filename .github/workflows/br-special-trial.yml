@@ -1,0 +1,15 @@
+name: Fumblez special trial candidate
+on:
+  push:
+    branches: [feat/br-special-trial]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test fumblez-battleroyal/special-trial.test.mjs fumblez-battleroyal/god-eyes.test.mjs fumblez-battleroyal/speed-reroll.test.mjs fumblez-battleroyal/survival-rules.test.mjs

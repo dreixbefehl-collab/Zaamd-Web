@@ -1,0 +1,38 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cards} from './cards-data.mjs';
+import {newBattle,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,beginStanceDuel,publicDeckCombat} from './deck-battle.mjs';
+function ready(skill,otherSkill=null,{aHp=150,bHp=400,aPilot='arts',bPilot='arts',aMachine='士',bMachine='将',specialTrial=true}={}){
+ const entries=[{id:'a',machine:aMachine,pilot:aPilot,special:skill},{id:'b',machine:bMachine,pilot:bPilot,special:otherSkill},{id:'c',machine:'騎',pilot:'bull'}];
+ let s=newBattle(entries,cards,()=>.99,{fastRules:true,survivalRules:true,specialTrial});s.turn='a';s.players.a.hp=aHp;s.players.b.hp=bHp;s.players.c.hp=650;
+ s=chooseAttackTarget(chooseOpponent(drawTurn(s,cards),cards,'b'));
+ return declareStance(declareStance(s,'a','attack'),'b','attack');
+}
+const duel=(s,a,b)=>beginStanceDuel(s,'b',a,b,cards);
+const event=(s,k)=>s.events.find(e=>e.kind===k);
+test('Zhift swaps both resolved groups and resets attack credits even for equal counts',()=>{
+ const s=duel(ready('Zhift'),[1,5],[1,2]);
+ const e=event(s,'god-eyes');assert.equal(e.special,'Zhift');assert.deepEqual(e.faces,[1,2]);assert.deepEqual(e.swap.faces,[1,5]);
+ assert.equal(event(s,'attack-result').attack,s.players.a.attack[1]+100);
+});
+test('ZechsFever replaces the opponent dice; only one dice special per roll',()=>{
+ const s=duel(ready('ZechsFever','GodEyez',{aHp:200,bHp:200}),[4,5],[2,3]);
+ assert.equal(s.events.filter(e=>e.kind==='god-eyes').length,1);assert.equal(event(s,'god-eyes').special,'ZechsFever');
+ assert.deepEqual(event(s,'god-eyes').faces,[6,6]);
+ assert.ok(s.events.some(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-self'&&e.amount===50));
+});
+test('Zero&Pain restores HP only and does not award a KO',()=>{
+ const s=duel(ready('Zero&Pain',null,{aHp:50}),[6,6],[2,3]);
+ assert.equal(s.players.a.hp,650);assert.equal(event(s,'special-revive').special,'Zero&Pain');assert.ok(!s.eliminated.includes('a'));assert.ok(!s.events.some(e=>e.kind==='ko'&&e.victim==='a'));
+});
+test('Anastasiz needs a real increase and can revive after attack',()=>{
+ const s=duel(ready('Anastasiz',null,{aHp:50,aPilot:'jake'}),[1,5],[2,2]);
+ assert.ok(s.events.some(e=>e.kind==='heal'&&e.id==='a'));assert.equal(event(s,'special-revive')?.special,'Anastasiz');assert.equal(s.players.a.hp,650);
+ const no=duel(ready('Anastasiz',null,{aHp:50,aPilot:'jake'}),[4,5],[2,2]);
+ assert.ok(!event(no,'special-revive'));
+});
+test('GodEyez accumulates original and replacement critical and Arts only inside trial',()=>{
+ const s=duel(ready('GodEyez'),[1,5],[2,3]);
+ assert.equal(event(s,'god-eyes')?.special,'GodEyez');assert.equal(event(s,'attack-result').attack,Math.min(650,s.players.a.attack[1]+300));
+ const plain=duel(ready('Zhift',null,{specialTrial:false}),[4,5],[2,3]);assert.ok(!event(plain,'god-eyes'));assert.equal(publicDeckCombat(plain).players.a.special,undefined);
+});

@@ -5,21 +5,31 @@ import {hasRepeatedFace,normalCritical,normalWinner,diceCountWinner,deckFumbleDa
 import {canChooseKnightForm,inmaNormalCount,artsAttackBonus,kulSelfDamage,respawnBasics} from './pilot-basics.mjs';
 export const KNIGHT_FORM_ATTACKS=Object.freeze([[250,300,350],[350,300,250],[250,350,300]].map(Object.freeze));
 export const HP_CAP=650;
+export const SPECIAL_NAMES=Object.freeze(['GodEyez','Zero&Pain','ZechsFever','Zhift','Anastasiz']);
+export const SPECIAL_PILOTS=Object.freeze({GodEyez:'inma','Zero&Pain':'kul-master',ZechsFever:'arkin-master',Zhift:'bull-master',Anastasiz:'emperor-master'});
+function lowestLiving(s,id){return s.players[id].hp>0&&!s.ring.some(other=>s.players[other].hp>0&&s.players[other].hp<s.players[id].hp);}
+function specialReady(s,id){const p=s.players[id];return p.hp>0&&(p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:!!p.special&&lowestLiving(s,id));}
+function creditTrialRoll(s,id,faces,reset=false){
+ if(!s.specialTrial)return;
+ s.rollCredits??={};
+ const previous=s.rollCredits[id],old=!reset&&previous?.count===faces.length?previous:{critical:0,arts:0};
+ s.rollCredits[id]={count:faces.length,critical:old.critical+normalCritical(faces),arts:old.arts+artsAttackBonus(faces)};
+}
 // Older saved matches stored the printed starting HP as maxHp.
 const battleClone=x=>{const s=JSON.parse(JSON.stringify(x));for(const p of Object.values(s.players)){p.initialHp??=p.maxHp;p.maxHp=HP_CAP;}return s;};
 const faceCount=(xs,n)=>xs.filter(x=>x===n).length;
 const copies=(ids,...names)=>ids.filter(x=>names.includes(x)).length;
-export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules}={}){
+export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,specialTrial=false}={}){
  if(!Array.isArray(entries)||entries.length<2||entries.length>6||entries.some(e=>typeof e.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(e.id)||['__proto__','constructor','prototype'].includes(e.id)))throw Error('invalid_players');
  const players=entries.map(e=>{
   const m=cards.machines.find(m=>m.name===e.machine),pilot=cards.pilots.find(p=>p.id===e.pilot);
   if(!m||!pilot)throw Error('invalid_card');
   const counts=e.counts??[3,3,3],formCounts=e.formCounts??[3,3,3],defenseCount=e.defenseCount??5;if(!Number.isInteger(defenseCount)||defenseCount<0||defenseCount>10)throw Error('invalid_defense_count');makeBag(counts,()=>0);makeBag(formCounts,()=>0);
   const deck=createPilotDeck(cards,pilot.id,e.deck??starterDeck(cards),e.unlocked??[],random,{constructionOrder:fastRules});
-  return {id:e.id,deck,pilotCounters:{},initialHp:Math.min(HP_CAP,m.hp),maxHp:HP_CAP,hp:Math.min(HP_CAP,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,spRecovery:0,...(spTurnRules?{spTurns:0}:{}),df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
+  return {id:e.id,...(specialTrial?{special:SPECIAL_NAMES.includes(e.special)?e.special:null}:{}),deck,pilotCounters:{},initialHp:Math.min(HP_CAP,m.hp),maxHp:HP_CAP,hp:Math.min(HP_CAP,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,spRecovery:0,...(spTurnRules?{spTurns:0}:{}),df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
- return {rulesVersion:2,...(survivalRules?{survivalRules:true,eliminated:[],...(spRerollRules?{spRerollRules:true}:{})}:{}),...(fastRules?{fastRules:true,victoryTarget:spTurnRules?1:2,...(spTurnRules?{spTurnRules:true}:{})}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
+ return {rulesVersion:2,...(specialTrial?{specialTrial:true,rollCredits:{}}:{}),...(survivalRules?{survivalRules:true,eliminated:[],...(spRerollRules?{spRerollRules:true}:{})}:{}),...(fastRules?{fastRules:true,victoryTarget:spTurnRules?1:2,...(spTurnRules?{spTurnRules:true}:{})}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
 }
 export function activeRing(s){return s.survivalRules?s.ring.filter(id=>s.players[id].hp>0):s.ring;}
 function activeSlots(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');if(s.survivalRules&&p.hp<=0)return [];return activePilotCards(p.deck,p.spUsed).map(c=>({owner:id,cardKey:c.key,pilot:c.pilot}));}
@@ -36,7 +46,7 @@ export function chooseOpponent(state,cards,target){if(state.phase!=='ready'||!st
 export function attackOptions(state){if(state.phase!=='ready'||!state.deckTarget)return [];return [{kind:'machine'},...activeSubCards(state.players[state.deckTarget].deck).map(c=>({kind:'pilot',key:c.key,pilot:c.pilot}))];}
 export function chooseAttackTarget(state,choice={kind:'machine'}){if(state.phase!=='ready'||!state.deckTarget||state.attackTarget||!choice||typeof choice!=='object')throw Error('wrong_phase');const options=attackOptions(state);const target=options.find(x=>x.kind===choice.kind&&(x.kind==='machine'||x.key===choice.key));if(!target)throw Error('invalid_attack_target');const s=battleClone(state);s.attackTarget=target;s.events.push({kind:'attack-target',id:s.turn,target:s.deckTarget,...target});return s;}
 export function chooseSubPilots(state,id,keys){if(state.phase!=='ready'||!state.deckTarget||!state.attackTarget||![state.turn,state.deckTarget].includes(id))throw Error('wrong_phase');const s=battleClone(state);const p=s.players[id];const previous=inmaSlots(s,id)[0];p.deck=selectSubs(p.deck,keys,{constructionOrder:s.fastRules===true});for(const c of p.deck.subs.filter(c=>!activeSubCards(p.deck).some(a=>a.key===c.key))){if(c.pilot==='inma'&&(p.pilotCounters[c.key]??0)>0){p.pilotCounters[c.key]=0;s.events.push({kind:'pilot-counter-reset',id,cardKey:c.key,pilot:c.pilot,reason:'reserve'});}}normalizeInma(s,id,previous);resetUnavailableForms(s);return s;}
-export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,...(state.survivalRules?{survivalRules:true,eliminated:[...state.eliminated],...(state.spRerollRules?{spRerollRules:true}:{})}:{}),...(state.fastRules?{fastRules:true,victoryTarget:state.victoryTarget??3,...(state.spTurnRules?{spTurnRules:true}:{})}:{}),ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...(state.spTurnRules?{spTurns:p.spTurns??0}:{}),...(state.fastRules?{spPermanent:true,spBase:p.sp}:{}),spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
+export function publicDeckCombat(state){return {rulesVersion:state.rulesVersion??1,...(state.survivalRules?{survivalRules:true,eliminated:[...state.eliminated],...(state.spRerollRules?{spRerollRules:true}:{})}:{}),...(state.fastRules?{fastRules:true,victoryTarget:state.victoryTarget??3,...(state.spTurnRules?{spTurnRules:true}:{})}:{}),ring:[...state.ring],turn:state.turn,attackTarget:state.attackTarget?{...state.attackTarget}:null,target:state.deckTarget,scores:{...state.scores},players:Object.fromEntries(state.ring.map(id=>{const p=state.players[id];return [id,{id,...(state.specialTrial?{special:p.special,specialReady:specialReady(state,id)}:{}),machine:p.machine,form:p.form,stance:p.stance,spUsed:p.spUsed,...(state.spTurnRules?{spTurns:p.spTurns??0}:{}),...(state.fastRules?{spPermanent:true,spBase:p.sp}:{}),spRecovery:p.spUsed?(p.spRecovery??1):0,...stats(state,id),deck:publicPilotDeck(p.deck),pilotCounters:Object.fromEntries([...(p.deck.main?[p.deck.main]:[]),...p.deck.subs].filter(c=>c.key===inmaSlots(state,id)[0]?.cardKey).map(c=>[c.key,Math.min(6,p.pilotCounters[c.key]??0)]))}];}))};}
 function resetUnavailableForms(s){for(const p of Object.values(s.players))if(p.machine==='騎'&&p.form!==1&&!knightFormOwner(s,p.id)){const from=p.form;p.form=1;s.events.push({kind:'form-return',id:p.id,from,to:1});}}
 export function stats(s,id){const p=s.players[id];return {sp:s.fastRules&&p.spUsed?0:p.sp,df:p.df+50*copies(pilotIds(s,id),'gil'),hp:p.hp,maxHp:HP_CAP};}
 export function canUseSp(s,id,enemy){const p=s.players[id];return !!(p&&!p.spUsed&&p.deck.main&&(!s.spTurnRules||(s.players[enemy]&&(p.spTurns??0)<3&&stats(s,id).sp>stats(s,enemy).sp)));}
@@ -75,10 +85,10 @@ function normalizeInma(s,id,previous=null){const p=s.players[id],slots=activeSlo
 function groupedOrder(order){const groups=new Map();for(const slot of order){const key=JSON.stringify([slot.user,slot.pilot]);if(groups.has(key))groups.get(key).multiplicity++;else groups.set(key,{...slot,multiplicity:1});}return [...groups.values()];}
 function inmaCount(s,slot){return Math.min(6,s.players[slot.owner].pilotCounters[slot.cardKey]??0);}
 function spendInma(s,id){for(const slot of inmaSlots(s,id)){const p=s.players[slot.owner],before=inmaCount(s,slot);p.pilotCounters[slot.cardKey]=0;if(before)s.events.push({kind:'pilot-counter-reset',id:slot.owner,cardKey:slot.cardKey,pilot:slot.pilot,reason:'attack',countBefore:before,countAfter:0});}}
-function attackValue(s,id,ids,faces,stanceRules=false,carriedCritical=0){
+function attackValue(s,id,ids,faces,stanceRules=false,carriedCritical=0,trialCredits=null){
  const p=s.players[id];
  const n=faces.length,base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][n-1]:p.attack[n-1];
- let value=base+normalCritical(faces)+carriedCritical+artsAttackBonus(faces)*copies(ids,'arts')+50*copies(ids,'bull','bull-master','kul-master');
+ let value=base+(trialCredits?.critical??normalCritical(faces))+carriedCritical+(trialCredits?.arts??artsAttackBonus(faces))*copies(ids,'arts')+50*copies(ids,'bull','bull-master','kul-master');
  if(p.machine==='帝'&&base===250)value+=100*copies(ids,'emperor-master');
  if(p.machine==='王'&&base===350)value+=100*copies(ids,'arkin-master');
  value+=50*inmaSlots(s,id).reduce((sum,slot)=>sum+inmaCount(s,slot),0);
@@ -88,12 +98,12 @@ function pilotActivation(s,slot,detail={}){s.events.push({kind:'pilot-activation
 function attackActivations(s,attacker,defender,faces,order){
  const p=s.players[attacker],base=p.machine==='騎'?KNIGHT_FORM_ATTACKS[p.form-1][faces.length-1]:p.attack[faces.length-1];
  for(const slot of order){const {user,pilot,owner}=slot;
-  if(user===attacker){let bonus=['bull','bull-master','kul-master'].includes(pilot)?50:pilot==='arts'?artsAttackBonus(faces):pilot==='inma'?50*inmaCount(s,slot):pilot==='emperor-master'&&p.machine==='帝'&&base===250||pilot==='arkin-master'&&p.machine==='王'&&base===350?100:0;if(bonus)pilotActivation(s,slot,{bonus:bonus*(pilot==='inma'?1:slot.multiplicity??1),bonusKind:'attack'});}
+  if(user===attacker){let bonus=['bull','bull-master','kul-master'].includes(pilot)?50:pilot==='arts'?(s.specialTrial?s.rollCredits?.[attacker]?.arts??artsAttackBonus(faces):artsAttackBonus(faces)):pilot==='inma'?50*inmaCount(s,slot):pilot==='emperor-master'&&p.machine==='帝'&&base===250||pilot==='arkin-master'&&p.machine==='王'&&base===350?100:0;if(bonus)pilotActivation(s,slot,{bonus:bonus*(pilot==='inma'?1:slot.multiplicity??1),bonusKind:'attack'});}
   if(user===defender&&pilot==='gil'&&s.players[defender].stance==='defense')pilotActivation(s,slot,{bonus:50*(slot.multiplicity??1),bonusKind:'df'});
  }
 }
-function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;s.events.push({kind:'heal',id,amount,reason});}}
-function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
+function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;if(s.specialTrial)p.specialHealed=true;s.events.push({kind:'heal',id,amount,reason});}}
+function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);if(s.specialTrial&&reason!=='attack')p.specialHurt=true;s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
 // Legacy damage-triggered healing is per successful opponent damage event,
 // not once per roll. Self damage and zero damage never trigger recovery.
 function dealOpponentDamage(s,from,to,amount,reason,order){
@@ -101,7 +111,7 @@ function dealOpponentDamage(s,from,to,amount,reason,order){
  harm(s,to,amount,reason,from);
  if(s.players[from].hp>0&&(!s.survivalRules||activeRing(s).length>1))for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50*(slot.multiplicity??1),reason==='attack'?'attack-pilot':'damage-pilot');}
 }
-function stepTurn(s,next=null){const i=s.ring.indexOf(s.turn);s.turn=next??(s.survivalRules?Array.from({length:s.ring.length},(_,j)=>s.ring[(i+j+1)%s.ring.length]).find(id=>s.players[id].hp>0):s.ring[(i+1)%s.ring.length]);s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;delete s.speedRerollUsed;}
+function stepTurn(s,next=null){if(s.specialTrial){s.rollCredits={};for(const p of Object.values(s.players)){delete p.specialHurt;delete p.specialHealed;}}const i=s.ring.indexOf(s.turn);s.turn=next??(s.survivalRules?Array.from({length:s.ring.length},(_,j)=>s.ring[(i+j+1)%s.ring.length]).find(id=>s.players[id].hp>0):s.ring[(i+1)%s.ring.length]);s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;delete s.speedRerollUsed;}
 function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
@@ -115,6 +125,7 @@ function revive(p,keepSp=false){Object.assign(p,respawnBasics(p.initialHp??p.max
 function progressSp(s,id,reason){const p=s.players[id];if(s.fastRules||s.rulesVersion!==2||!p?.deck.main||!p.spUsed)return;const before=p.spRecovery??1;p.spRecovery=Math.max(0,before-1);p.spUsed=p.spRecovery>0;s.events.push({kind:'sp-recovery',id,reason,before,remaining:p.spRecovery});}
 
 function settle(s,a,b){
+ if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.maxHp;s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp});}}
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
@@ -156,7 +167,26 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  const first={kind:'normal-roll',turn:a,target:b,rawTurn:[...raw[a]],rawTarget:[...raw[b]],turnFaces:faces[a],targetFaces:faces[b],winner:winner==='a'?a:winner==='b'?b:null};
  battle.events.push(first,...rollEvents);
  for(const change of changes)battle.events.push({kind:'pilot-conversion',...change});
+ if(battle.specialTrial)for(const id of rolled)creditTrialRoll(battle,id,faces[id]);
  applyNormalEffects(battle,a,b,faces,order,rolled);
+ if(battle.specialTrial){
+  if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
+  // At most one dice intervention per genuine roll; TP first.
+  for(const id of [a,b]){
+   const other=id===a?b:a,skill=battle.players[id].special;
+   if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowestLiving(battle,id)||normalWinner(faces[id],faces[other])!=='b')continue;
+   const changed=skill==='GodEyez'?[id]:skill==='ZechsFever'?[other]:[a,b];
+   const next=skill==='GodEyez'?{...faces,[id]:faces[id].map(()=>1)}:skill==='ZechsFever'?{...faces,[other]:faces[other].map(()=>6)}:{[a]:[...faces[b]],[b]:[...faces[a]]};
+   if(normalWinner(next[id],next[other])==='b')continue;
+   first.winner=null;
+   const focus=changed.length===1?changed[0]:id;
+   battle.events.push({kind:'god-eyes',special:skill,pilot:SPECIAL_PILOTS[skill],id,focus,reason:faces[id].includes(6)?'fumble':diceCountWinner(faces[id].length,faces[other].length)==='b'?'dice-count':'dice-value',original:[...faces[focus]],faces:[...next[focus]],...(skill==='Zhift'?{swap:{other,original:[...faces[other]],faces:[...next[other]]}}:{})},{kind:'normal-roll',turn:a,target:b,rawTurn:next[a],rawTarget:next[b],turnFaces:next[a],targetFaces:next[b],winner:null});
+   for(const side of changed)creditTrialRoll(battle,side,next[side],skill==='Zhift');
+   applyNormalEffects(battle,a,b,next,order,changed);
+   return next;
+  }
+  return faces;
+ }
 
  const id=battle.godEyesPlayer;
  if((id!==a&&id!==b)||battle.ring.length!==3)return faces;
@@ -230,7 +260,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
  if([a,b].some(id=>s.players[id].hp<=0))throw Error('invalid_speed_reroll');
  const order=groupedOrder(pilotOrder(s,a,b));
  // Carry only the replaced group's already-resolved critical bonus; unchanged dice still count once.
- const carriedCritical=selection==='keep'?{}:{[selection]:normalCritical(faces[selection])};
+ const carriedCritical=s.specialTrial||selection==='keep'?{}:{[selection]:normalCritical(faces[selection])};
  s.phase='ready';s.pending=null;
  // Events for the second presentation start from the already-applied HP and counters.
  s.events=[];
@@ -257,7 +287,7 @@ function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards,carriedCritical={}){
  const event=s.events.findLast(e=>e.kind==='normal-roll');if(event)event.winner=win==='a'?a:win==='b'?b:null;
  // Equal dice counts and sums are a tie followed by a reroll.
  // Resolve normal pilot/self effects first; a KO ends the duel as usual.
- if(stanceRules&&win===null&&af.length===bf.length){delete s.speedRerollUsed;s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
+ if(stanceRules&&win===null&&af.length===bf.length){if(s.specialTrial)s.rollCredits={};delete s.speedRerollUsed;s.events.push({kind:'reroll',turn:a,target:b,count:af.length});return s;}
  if(win===null)return settle(s,a,b);
  const i=win==='a'?0:1,j=1-i,attacker=ids[i],defender=ids[j];
  if(stanceRules&&win==='a'&&s.attackTarget?.kind==='pilot'){
@@ -269,7 +299,7 @@ function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards,carriedCritical={}){
   s.events.push({kind:'pilot-attack',id:a,defender:b,targetKey:key,diceCount:faces[i].length,pilot:s.attackTarget.pilot});
   s.events.push({...r.event,id:b});spendInma(s,a);return settle(s,a,b);
  }
- if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const priorCritical=carriedCritical[attacker]??0,attack=attackValue(s,attacker,pilots[i],faces[i],true,priorCritical),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense),rebound=Math.max(0,defense-attack);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage,...(priorCritical?{carriedCritical:priorCritical}:{}),...(rebound?{rebound}: {})});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}else if(rebound>0){dealOpponentDamage(s,defender,attacker,rebound,'df-rebound',order);}return settle(s,a,b);}
+ if(stanceRules){attackActivations(s,attacker,defender,faces[i],order);const priorCritical=carriedCritical[attacker]??0,attack=attackValue(s,attacker,pilots[i],faces[i],true,priorCritical,s.specialTrial?s.rollCredits?.[attacker]:null),defense=s.players[defender].stance==='defense'?stats(s,defender).df:0,damage=Math.max(0,attack-defense),rebound=Math.max(0,defense-attack);s.events.push({kind:'attack-result',id:attacker,defender,attack,defense,damage,...(priorCritical?{carriedCritical:priorCritical}:{}),...(rebound?{rebound}: {})});if(damage>0){dealOpponentDamage(s,attacker,defender,damage,'attack',order);spendInma(s,attacker);}else if(rebound>0){dealOpponentDamage(s,defender,attacker,rebound,'df-rebound',order);}return settle(s,a,b);}
  const speeds=effectiveSpeeds(stats(s,attacker),stats(s,defender));
  s.phase='extra';s.pending={a,b,attacker,defender,attack:attackValue(s,attacker,pilots[i],faces[i]),defense:stats(s,defender).df,required:extraCount(speeds.a,speeds.b)};return s;
 }
