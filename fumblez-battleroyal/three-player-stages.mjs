@@ -21,6 +21,18 @@ const bossDecks={
  10:{gil:8,'kul-master':4},
  11:{cannon:6,'kul-master':6}
 };
+// Owner-only special trial composition; never used for public stage generation.
+const trialBossDecks=Object.freeze({
+ inma:{arts:4,jake:4,sword:4},
+ 'kul-master':{emperor:4,shield:4,cannon:4},
+ 'arkin-master':{inma:4,'kul-master':4,emperor:4},
+ 'bull-master':{inma:4,'kul-master':4,sword:4}
+});
+export function specialTrialBossDeck(cards,pilot){
+ const composition=Object.hasOwn(trialBossDecks,pilot)?trialBossDecks[pilot]:null;
+ if(!composition)return null;
+ return validateDeck(cards,Object.entries(composition).flatMap(([id,n])=>Array(n).fill(id)),cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id));
+}
 export function stageCpuDeck(cards,main,stage,rng=Math.random){
  const {phase,random,boss}=cpuStageInfo(stage);
  if(boss&&main===featured[phase]){

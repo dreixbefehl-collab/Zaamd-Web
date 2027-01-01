@@ -1,8 +1,31 @@
-import {stageCpuDeck} from './three-player-stages.mjs';
+import {stageCpuDeck,specialTrialBossDeck} from './three-player-stages.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {specialOwnerCpuPreviewRequest,specialTrialKey,cpuRunKey,cpuRequest} from './cpu-service.mjs';
+const expectedTrialDecks={
+ inma:{arts:4,jake:4,sword:4},
+ 'kul-master':{emperor:4,shield:4,cannon:4},
+ 'arkin-master':{inma:4,'kul-master':4,emperor:4},
+ 'bull-master':{inma:4,'kul-master':4,sword:4},
+ 'emperor-master':{cannon:6,'kul-master':6}
+};
+const expectedPublicDecks={
+ inma:{gil:8,oath:4},
+ 'kul-master':{'kul-master':6,gil:6},
+ 'arkin-master':{arts:3,jake:3,gil:3,'kul-master':3},
+ 'bull-master':{gil:8,'kul-master':4},
+ 'emperor-master':{cannon:6,'kul-master':6}
+};
+const expand=composition=>Object.entries(composition).flatMap(([id,n])=>Array(n).fill(id)).sort();
+test('trial boss compositions are distinct from unchanged public decks',()=>{
+ for(const [i,pilot] of Object.keys(expectedTrialDecks).entries()){
+  const original=stageCpuDeck(cards,pilot,7+i);
+  assert.deepEqual([...original].sort(),expand(expectedPublicDecks[pilot]));
+  assert.deepEqual([...(specialTrialBossDeck(cards,pilot)??original)].sort(),expand(expectedTrialDecks[pilot]));
+ }
+ assert.equal(specialTrialBossDeck(cards,'arts'),null);
+});
 test('special trial keeps separate state, rewards and skill-bearing boss stages',async()=>{
  const data=new Map([['players',[{id:'a',chips:30}]]]),tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
  const actor={id:'a'},draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
@@ -18,6 +41,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
   const skills=r.body.match.ring.filter(id=>id!=='a').map(id=>r.body.match.players[id].special).filter(Boolean);
   assert.deepEqual(skills,stage>=7?[['GodEyez','Zero&Pain','ZechsFever','Zhift','Anastasiz'][stage-7]]:[]);
   const stored=data.get(key);stored.match.state.battle.winner='a';stored.match.state.battle.phase='finished';stored.match.state.window=null;data.set(key,stored);
+  if(stage>=7){const boss=Object.values(stored.match.state.battle.players).find(p=>p.cpu&&Object.hasOwn(expectedTrialDecks,p.deck.main.pilot));assert.ok(boss);assert.deepEqual(boss.deck.drawPile.map(c=>c.pilot).sort(),expand(expectedTrialDecks[boss.deck.main.pilot]));}
   const matchId=r.body.matchId;r=await req({mode:'read'});assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.body.last.chips,0);
   if(stage<11){r=await req({mode:'next',matchId});assert.equal(r.status,200,JSON.stringify(r));}
  }
@@ -28,6 +52,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  const g=data.get(specialTrialKey('a','all')).match.state;
  assert.equal(g.battle.players.a.deck.main.pilot,'arkin-master');
  assert.equal(g.battle.players.a.machine,'王');
+ assert.deepEqual(g.battle.players.a.deck.drawPile.map(c=>c.pilot).sort(),expand(expectedTrialDecks['arkin-master']));
  assert.equal(g.battle.players['bot-1'].deck.main.pilot,'inma');
  assert.equal(g.battle.players['bot-1'].special,'Zero&Pain');
  assert.equal(g.battle.players['bot-2'].deck.main.pilot,'emperor-master');
@@ -43,7 +68,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
   for(const [i,expected] of [first,second].entries()){
    const p=state.battle.players['bot-'+(i+1)];
    assert.equal(p.special,['Anastasiz','GodEyez'][i]);assert.equal(p.deck.main.pilot,expected[0]);assert.equal(p.machine,expected[1]);
-   assert.deepEqual(p.deck.drawPile.map(c=>c.pilot).sort(),stageCpuDeck(cards,expected[0],expected[2]).sort());
+   assert.deepEqual(p.deck.drawPile.map(c=>c.pilot).sort(),expand(expectedTrialDecks[expected[0]]));
   }
  }
  assert.equal(data.get(key).challenge.finished,true);assert.equal(data.get('players')[0].chips,30);assert.equal(data.has(cpuRunKey('a')),false);
