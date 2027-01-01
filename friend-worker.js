@@ -804,6 +804,7 @@ export default {
         headers.set('Cache-Control','private, no-store');headers.set('Vary','Cookie');headers.set('X-Robots-Tag','noindex, nofollow, noarchive');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');headers.delete('ETag');headers.delete('Last-Modified');
         if(file.endsWith('.html'))headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src https://dreixbefehl-collab.github.io/Zaamd-Web/; img-src 'self' data: https://dreixbefehl-collab.github.io/Zaamd-Web/assets/profile-icons/; base-uri 'none'; frame-ancestors 'none'");
         if(file==='online.html'&&request.method==='GET'&&asset.ok){const html=(await asset.text()).replace('<body>','<body class="br-prologue-release br-special-trial">');headers.delete('Content-Length');headers.delete('Content-Encoding');return new Response(withRefreshGuard(html),{status:asset.status,headers});}
+        if(file==='deck-rules.html'&&request.method==='GET'&&asset.ok){const html=(await asset.text()).replace('<a href="./prologue.html">プロローグ</a> ／ ','');headers.delete('Content-Length');headers.delete('Content-Encoding');return new Response(html,{status:asset.status,headers});}
         return new Response(asset.body,{status:asset.status,headers});
       }catch{return json({error:'unavailable'},503);}
     }

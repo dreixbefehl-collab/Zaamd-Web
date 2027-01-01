@@ -54,7 +54,7 @@ const servers=[];let browser;
 async function pageFor(cookie){
  const server=createServer(async(request,response)=>{try{
   const path=new URL(request.url,'http://localhost').pathname;
-  if(request.method==='POST'&&!['/battleroyal-api','/arena-api'].includes(path)&&!path.startsWith('/test-api/')){response.writeHead(403).end();return;}
+  if(request.method==='POST'&&!['/battleroyal-api','/arena-api','/battleroyal-special-preview-api'].includes(path)&&!path.startsWith('/test-api/')){response.writeHead(403).end();return;}
   const chunks=[];for await(const chunk of request)chunks.push(chunk);
   const r=await fetch(base+request.url,{method:request.method,...(release?{redirect:'manual'}:{}),headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},...(request.method==='POST'?{body:Buffer.concat(chunks)}:{})});
   const headers={'Content-Type':r.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
@@ -84,6 +84,55 @@ try{
   assert.equal((await post('/battleroyal-api',{action:'beginner-shop',input:{mode:'read'}},member)).status,404);
   await isPrologue(member,'/battleroyal/deck-practice.html');
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+  if(config.vars.BR_SPECIAL_TRIAL_ENABLED==='1'){
+   const path='/battleroyal-special-preview/',api='/battleroyal-special-preview-api';
+   const preview=async(action,input)=>(await good(post(api,{action,input},member))).body;
+   for(const cookie of [direct,'']){
+    const html=await (await entry(cookie,'/rear-home')).text();assert.ok(!html.includes('id="specialTrialEntrance"'));
+    assert.equal((await entry(cookie,path)).status,cookie?403:401);
+    assert.equal((await entry(cookie,path+'online.mjs')).status,cookie?403:401);
+    assert.equal((await post(api,{action:'cpu',input:{mode:'read'}},cookie)).status,cookie?403:401);
+   }
+   const html=await (await entry(member,'/rear-home')).text();
+   assert.ok(html.includes('id="specialTrialEntrance"'));assert.ok(html.indexOf('id="specialTrialEntrance"')>html.indexOf('id="battleRoyalEntrance"'));
+   assert.equal((await entry(member,path)).status,302);
+   const draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
+   const before=await preview('shop',{mode:'read'});
+   assert.equal((await post('/battleroyal-api',{action:'cpu',input:{mode:'start',draft,special:'Zhift'}},member)).status,400);
+   const one=await preview('cpu',{mode:'start',draft,special:'Zhift'});
+   assert.equal(one.match.players[one.self].special,'Zhift');assert.equal(one.match.ring.length,3);
+   assert.ok(one.match.ring.filter(id=>id!==one.self).every(id=>one.match.players[id].special===null));
+   await preview('cpu',{mode:'end'});
+   const all=await preview('special-all',{mode:'start',draft,special:'GodEyez',cpuSpecials:['Zero&Pain','Anastasiz']});
+   assert.equal(all.match.players[all.self].special,'GodEyez');
+   assert.deepEqual(all.match.ring.map(id=>all.match.players[id].special).sort(),['Anastasiz','GodEyez','Zero&Pain'].sort());
+   await preview('special-all',{mode:'end'});
+   const P=await pageFor(member);await P.page.goto(P.origin+path+'online.html');
+   await P.page.waitForFunction(()=>!document.getElementById('start').disabled);
+   assert.equal(await P.page.locator('#specialSelect option').count(),6);
+   assert.equal(await P.page.locator('#passwordMatch').isVisible(),false);
+   await P.page.locator('#specialSelect').selectOption('Zhift');
+   await P.page.screenshot({path:out+'/special-trial-setup.png',fullPage:true});
+   await P.page.locator('#start').tap();
+   await P.page.locator('.br-special-name').first().waitFor({state:'attached'});
+   assert.ok((await P.page.locator('.br-special-name').allTextContents()).includes('Zhift'));
+   await P.page.screenshot({path:out+'/special-trial-challenge.png'});
+   await P.context.close();await preview('cpu',{mode:'end'});
+   const A=await pageFor(member);await A.page.goto(A.origin+path+'online.html');
+   await A.page.waitForFunction(()=>!document.getElementById('inmaTest').disabled);
+   await A.page.locator('details.br-special-settings summary').tap();
+   await A.page.locator('#allSelfSpecial').selectOption('ZechsFever');
+   await A.page.locator('#allCpu1Special').selectOption('Zero&Pain');
+   await A.page.locator('#allCpu2Special').selectOption('Anastasiz');
+   await A.page.locator('#inmaTest').tap();
+   await A.page.locator('.br-special-name').first().waitFor({state:'attached'});
+   assert.deepEqual((await A.page.locator('.br-special-name').allTextContents()).sort(),['Anastasiz','ZechsFever','Zero&Pain'].sort());
+   await A.page.screenshot({path:out+'/special-trial-all.png'});
+   assert.deepEqual(P.errors,[]);assert.deepEqual(A.errors,[]);await A.context.close();
+   await preview('special-all',{mode:'end'});
+   assert.equal((await preview('shop',{mode:'read'})).chips,before.chips);
+   console.log('Owner-only special trial API, portrait setup and both battle modes passed');
+  }
   // Actual FRIEND endpoint: two independent portrait browsers, existing READY flow.
   {
    const F=await pageFor(member),J=await pageFor(direct);

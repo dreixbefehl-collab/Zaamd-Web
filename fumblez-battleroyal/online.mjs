@@ -431,7 +431,7 @@ $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(
 $('end').onclick=()=>{if(confirm(cpuState?.challenge?'この攻略を終了しますか？':'この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
 
 if(ownerPreview){
- document.querySelector('header small').textContent=specialTrial?'限定試遊ファンブルズ':beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';if(specialTrial){document.title='限定試遊ファンブルズ';document.querySelector('header h1').textContent='限定試遊ファンブルズ';}
+ document.querySelector('header small').textContent=specialTrial?'本人限定試遊':beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';if(specialTrial){document.title='限定試遊ファンブルズ';document.querySelector('header h1').textContent='限定試遊ファンブルズ';}
  if(beginner){$('openGuide').hidden=true;$('wallet').hidden=true;}
  $('ranking').previousElementSibling.hidden=true;$('ranking').hidden=true;
  $('openGuide').hidden=beginner||specialTrial;document.querySelector('a[href="./deck-rules.html"]').hidden=false;
