@@ -119,9 +119,27 @@ export function specialCpuTarget(b,id,fallback){
  };
  return activeRing(b).filter(x=>x!==id).sort((a,c)=>score(c)-score(a))[0]??fallback;
 }
+// Bias selection only when the current skill can benefit. No dice faces or
+// unannounced opposing choices are consulted; keep the normal bag intact.
+export function specialCpuThreeDiceChance(b,id,enemy){
+ if(!b.specialTrial)return 0;
+ const p=b.players[id],q=b.players[enemy];if(!p||!q||p.hp<=0||q.hp<=0)return 0;
+ if(p.special==='GodEyez'&&!activeRing(b).some(x=>b.players[x].hp<p.hp))return 2/3;
+ if(p.special!=='Zero&Pain'||p.specialHurt)return 0;
+ const ids=pilotIds(b,id);
+ if(ids.includes('oath')&&!ids.includes('kul-master'))return 0;
+ const defense=p.stance==='defense'?stats(b,id).df:0;
+ const incoming=Math.max(...stanceAttackPreview(b,enemy,q.stanceDeclared?q.stance:'attack'))-defense;
+ return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
+}
+export function specialCpuDice(b,id,enemy,rng=Math.random){
+ const chance=specialCpuThreeDiceChance(b,id,enemy);
+ return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
+}
 export function specialCpuForm(b,id,enemy){
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
- const weights=p.counts??[3,3,3];
+ const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
+ const weights=counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
  let best=1,value=-Infinity;
  for(let form=1;form<=3;form++){
   const board={...b,players:{...b.players,[id]:{...p,form}}};
@@ -544,7 +562,7 @@ function openWindow(g,kind,now,rng){
   const boss=g.bossIds?.includes(id)===true;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
-   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'&&boss?bossFinishingRoll(b,id,enemy,rng):null;const r=field==='form'&&b.specialTrial?{value:specialCpuForm(b,id,enemy),bag:[...p.formBag]}:finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
+   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'?(specialCpuDice(b,id,enemy,rng)??(boss?bossFinishingRoll(b,id,enemy,rng):null)):null;const r=field==='form'&&b.specialTrial?{value:specialCpuForm(b,id,enemy),bag:[...p.formBag]}:finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
    else if(field==='reroll'){
     if(b.spRerollRules){
      const plan=survivalRerollDecision(b,id,g.cards);

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm} from './deck-play.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -44,4 +44,27 @@ test('special knight form follows own dice distribution',()=>{
  const b=board();b.players.a.counts=[9,0,0];assert.equal(specialCpuForm(b,'a','b'),2);
  b.players.a.counts=[0,9,0];assert.equal(specialCpuForm(b,'a','b'),3);
  b.players.a.counts=[0,0,9];assert.equal(specialCpuForm(b,'a','b'),1);
+});
+
+test('GodEyez only biases three dice while own HP is lowest including ties',()=>{
+ const b=board();b.players.a.bag=[1,2,3];
+ assert.equal(specialCpuThreeDiceChance(b,'a','b'),0);
+ b.players.a.hp=50;
+ assert.equal(specialCpuThreeDiceChance(b,'a','b'),2/3);
+ assert.deepEqual(specialCpuDice(b,'a','b',()=>.2),{value:3,bag:[1,2,3]});
+ assert.equal(specialCpuDice(b,'a','b',()=>.9),null);
+ b.players.b.hp=0;assert.equal(specialCpuThreeDiceChance(b,'a','c'),2/3);
+ b.players.a.hp=650;assert.equal(specialCpuThreeDiceChance(b,'a','c'),0);
+});
+test('Zero&Pain biases risky three dice when threatened and not already armed',()=>{
+ const b=board(),p=b.players.b;p.bag=[2,1,3];
+ assert.equal(specialCpuThreeDiceChance(b,'b','a'),2/3);
+ assert.deepEqual(specialCpuDice(b,'b','a',()=>.1),{value:3,bag:[2,1,3]});
+ p.specialHurt=true;assert.equal(specialCpuThreeDiceChance(b,'b','a'),0);
+ p.specialHurt=false;p.hp=650;assert.equal(specialCpuThreeDiceChance(b,'b','a'),0);
+ p.hp=100;p.spUsed=true;p.deck.subs=[{pilot:'oath',key:'sub-0',deckIndex:0}];p.deck.activeSubKeys=['sub-0'];
+ assert.equal(specialCpuThreeDiceChance(b,'b','a'),0);
+ p.deck.main={key:'main',pilot:'kul-master'};p.spUsed=false;
+ assert.equal(specialCpuThreeDiceChance(b,'b','a'),2/3);
+ b.specialTrial=false;assert.equal(specialCpuThreeDiceChance(b,'b','a'),0);
 });
