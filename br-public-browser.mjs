@@ -120,6 +120,40 @@ try{
   for(let index=saved.cursor;index<steps.length;index++){const s=steps[index];if(s.kind||index===steps.length-1)await req(direct,'guide',{mode:'lesson-step',id:saved.id,index,answer:s.kind?s.answer:'next'});}
   assert.equal((await req(direct,'guide',{mode:'lesson-read'})).phase,'reward');await req(direct,'guide',{mode:'lesson-ack',id:saved.id});assert.equal((await entry(direct)).status,200);
   const report=await fetch(base+'/rear-analytics',{headers:{Cookie:member}});assert.equal(report.status,200);const analytics=await report.text();assert.match(analytics,/プロローグ詳細/);assert.match(analytics,/プロローグ完了/);assert.match(analytics,/途中終了 ｜ 01/);assert.equal((await fetch(base+'/rear-analytics',{headers:{Cookie:direct}})).status,403);
+  // Real mobile menu, separate sessions, private queue polling and shared arena.
+  const third=await register('合言葉検証C'),observer=await register('合言葉観戦');
+  const P2=await pageFor(direct),P3=await pageFor(third);
+  await p.goto(M.origin+'/battleroyal/online.html');await P2.page.goto(P2.origin+'/battleroyal/online.html');
+  await P3.page.goto(P3.origin+'/battleroyal/online.html');await P3.page.locator('.lesson-talk').waitFor();await P3.page.locator('#pause').tap();await P3.page.waitForURL('**/online.html');
+  const pages=[p,P2.page,P3.page],cookies=[member,direct,third];
+  const balances=await Promise.all(cookies.map(async c=>(await req(c,'shop',{mode:'read'})).chips));
+  async function passwordJoin(page,code){
+   await page.locator('#passwordMatch').tap();await page.locator('#passwordDialog[open]').waitFor();
+   await page.locator('#passwordInput').fill(code);await page.locator('#passwordForm button[type=submit]').tap();
+  }
+  await p.locator('#passwordMatch').tap();
+  await p.screenshot({path:out+'/password-dialog.png'});
+  await p.locator('#passwordCancel').tap();
+  assert.equal((await req(member,'pvp',{mode:'read'})).kind,'idle');
+  await passwordJoin(p,'ROOM2027');
+  await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('1/3'));
+  await p.locator('#leave').tap();await p.locator('#passwordMatch').waitFor({state:'visible'});
+  assert.equal((await req(member,'pvp',{mode:'read'})).kind,'idle');
+  await passwordJoin(p,'ROOM2027');await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('1/3'));
+  await passwordJoin(P2.page,'room2027');
+  await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('2/3'));
+  await p.screenshot({path:out+'/password-wait.png',fullPage:true});
+  await passwordJoin(P3.page,'ROOM2027');
+  await Promise.all(pages.map(page=>page.locator('#game').waitFor({state:'visible'})));
+  const matches=await Promise.all(cookies.map(c=>req(c,'pvp',{mode:'read'})));
+  assert.ok(matches.every(m=>m.privateMatch&&m.id===matches[0].id&&m.broadcastId===matches[0].broadcastId&&m.match.ring.length===3));
+  assert.ok(matches[0].broadcastId);
+  await p.screenshot({path:out+'/password-pvp.png'});
+  const pred=await req(observer,'prediction',{mode:'read',id:matches[0].broadcastId});assert.equal(pred.open,true);assert.equal(pred.predictionBoard.length,3);
+  await good(post('/__public_br_fixture',{name,match:matches[0].id}));
+  const finish=await req(member,'pvp',{mode:'read'});assert.equal(finish.reward.chips,0);
+  for(let i=0;i<cookies.length;i++){assert.equal((await req(cookies[i],'shop',{mode:'read'})).chips,balances[i]);}
+  assert.deepEqual(P2.errors,[]);assert.deepEqual(P3.errors,[]);await P2.context.close();await P3.context.close();
   assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip/finish, real CHIP exchange and server card entitlements, GodEyez verified.');
  }else{
  const a=await register('BR公開検証A'),b=await register('BR公開検証B'),c=await register('BR公開検証C'),d=await register('BR公開検証D'),e=await register('BR公開検証E');
