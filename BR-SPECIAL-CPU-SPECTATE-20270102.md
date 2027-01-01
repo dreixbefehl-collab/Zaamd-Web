@@ -3,3 +3,6 @@ Main at handover: e8c922ee553beec7d9822c21bb7a90da2d663366. Candidate branch fea
 
 ## Promotion
 Candidate 2a2af34d20a154e7e9511abc4537a2612b960648: engine and worker-browser jobs both passed; workflow 53178939358 success. Main fast-forwarded to this exact commit. Main deployment runs: Pages 53179232250, Worker 53179232269, both in progress when recorded. Prior five-boss deck release e8c922ee553beec7d9822c21bb7a90da2d663366 Pages 53178362488 and Worker 53178362563 both succeeded. Confirm latest deployment jobs and live account smoke before claiming spectator availability.
+
+## Release complete
+Main 2a2af34d20a154e7e9511abc4537a2612b960648: Pages 53179232250 success; Worker 53179232269 success, including deploy and account-smoke jobs. Candidate engine and portrait browser success. Zar1-only trial published; actual owner phone and manual screenshot review not verified. No balance changes.
