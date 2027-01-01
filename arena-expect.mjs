@@ -59,7 +59,7 @@ export function placeExpect(state,player,input,now){
 // Technical disappearance and early voluntary exits are separate cancellation cases.
 export function classifyHumanExpect(state,result,finishedAt){
  if(!integer(finishedAt)||finishedAt<state.startedAt||!validSide(result?.winner))return fail('invalid_result');
- const voluntary=['投了','相手退出'].includes(result.reason);
+ const voluntary=['投了','相手退出','通信切断'].includes(result.reason);
  if(!voluntary&&!['王冠3','30往復・王冠差','合法な行動なし','平行線','時間切れ','3回タイムアウト'].includes(result.reason))return fail('needs_policy');
  return {ok:true,outcome:voluntary&&finishedAt-state.startedAt<NO_CONTEST_MS?{kind:'NO_CONTEST',winner:null,voluntary:true,finishedAt}:{kind:'DECIDED',winner:result.winner,voluntary,finishedAt}};
 }

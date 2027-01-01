@@ -1,3 +1,4 @@
+import {startConnections,touchConnection,connectionDue,advanceConnections} from './friend-connection.mjs';
 import {beginnerRequest} from './fumblez-battleroyal/beginner-service.mjs';
 import {withNewYearSkit,withNewYearHistory} from './new-year-skit.mjs';
 import {newYearActive,newYearYear,newYearPreviewActive} from './new-year-rewards.mjs';
@@ -489,6 +490,7 @@ export class FriendRoom extends DurableObject {
         if(session)rearActorId=accountIdentity(await this.ctx.storage.get(PLAYER_KEY)??[],session,now);
         else if(!hasAccountCookie(request))rearActorId=(await guestActor(await this.ctx.storage.get(GUEST_KEY),rearGuestToken(request),now))?.id??null;
       }
+      advanceConnections(rooms,now);
       let result;
       if(action==="match"||action==="cancelMatch"){
         prune(rooms,now);advancePlacement(rooms,now);
@@ -515,6 +517,7 @@ export class FriendRoom extends DurableObject {
         }
         const wasGame=rooms[input.code]?.game;
         if(this.env.CHRISTMAS_EVENT_ENABLED==='1')touchGoldenRoom(rooms[input.code],input.token,action,now);
+        if(action!=='leave')touchConnection(rooms[input.code],input.token,now);
         const privateRoom=action==='password'?passwordRoom(rooms,input.password,now)?.[1]:null;
         if(rearActorId&&privateRoom?.rearActorIds?.host===rearActorId)return json({error:'account_busy'},409);
         result=transition(rooms,action,input,now);
@@ -525,6 +528,7 @@ export class FriendRoom extends DurableObject {
           if(room&&['host','guest'].includes(seat)){room.rearActorIds??={};room.rearActorIds[seat]=rearActorId;}
         }
       }
+      startConnections(rooms,now);
       if(rearPublic(this.env)&&result.status===200&&result.body.code&&rooms[result.body.code])prepareWatch(rooms[result.body.code],now);
       if(arenaBefore){for(const room of Object.values(rooms))prepareWatch(room,now);await this.updateArenaReservation(rooms,now,arenaBefore,extra);}
       if(before!==JSON.stringify(rooms)||Object.keys(extra).length)await this.save(rooms,previous,now,extra);
@@ -572,7 +576,7 @@ export class FriendRoom extends DurableObject {
     const fm=await this.ctx.storage.get(FUMBLEZ_MATCH_KEY);
     const fumblezDue=fm?Math.max(now+1000,fm.finishAt>now?fm.finishAt:now+60000):Infinity;
     const brDue=this.env.BATTLEROYAL_ENABLED==='1'?await nextBattleRoyalDue(this.ctx.storage):Infinity;
-    const due=Math.min(nextAlarm(rooms),count?nextPurge(now):Infinity,cpuDue,fumblezDue,Math.max(now+1,brDue));
+    const due=Math.min(nextAlarm(rooms),connectionDue(rooms),count?nextPurge(now):Infinity,cpuDue,fumblezDue,Math.max(now+1,brDue));
     if(Number.isFinite(due)){if(await this.ctx.storage.getAlarm()!==due)await this.ctx.storage.setAlarm(due)}
     else if(await this.ctx.storage.getAlarm()!==null)await this.ctx.storage.deleteAlarm();
   }
@@ -653,7 +657,7 @@ export class FriendRoom extends DurableObject {
   async alarm(){
     const work=await this.ctx.blockConcurrencyWhile(async()=>{
       const rooms=await this.ctx.storage.get('rooms')??{},previous={...rooms},now=Date.now(),arenaBefore=arenaEnabled(this.env)?arenaStartedIds(rooms):null,extra={};
-      prune(rooms,now);advancePlacement(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)await this.updateArenaReservation(rooms,now,arenaBefore,extra);
+      advanceConnections(rooms,now);prune(rooms,now);advancePlacement(rooms,now);startConnections(rooms,now);if(rearPublic(this.env))for(const room of Object.values(rooms))prepareWatch(room,now);if(arenaBefore)await this.updateArenaReservation(rooms,now,arenaBefore,extra);
       let claimed=null,token=null;
       if(cpuArenaEnabled(this.env)){
         token=crypto.randomUUID();claimed=await this.ctx.storage.transaction(tx=>claimStoredArenaCpuTurn(tx,now,token));

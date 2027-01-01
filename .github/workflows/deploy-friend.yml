@@ -26,6 +26,7 @@ on:
       - fumblez/**
       - fumblez-battleroyal/**
       - friend-room.mjs
+      - friend-connection*.mjs
       - friend-match.mjs
       - friend-match.test.mjs
       - friend-match-ui.test.mjs
@@ -90,6 +91,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: |
           node friend-room.test.mjs
+          node friend-connection.test.mjs
           node friend-match.test.mjs
           node friend-cpu.test.mjs
           node friend-cpu-replay.test.mjs
