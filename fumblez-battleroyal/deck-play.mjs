@@ -548,7 +548,7 @@ export function createMatch(entries,cards,now,rng=Math.random,{opening=false,pra
  const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules,survivalRules,spRerollRules,specialTrial}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  if(!specialTrial&&!practice&&entries.length===3&&challengeStageNumber>=1&&challengeStageNumber<=6&&entries.some(e=>e.id===godEyesPlayer&&!e.cpu))g.battle.godEyesPlayer=godEyesPlayer;
  const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
- const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
+ const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening&&(!specialTrial||challengeStageNumber!==null)){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
  if(!practice&&opening&&challengeStageNumber!==null){
   const stage=challengeStage(challengeStageNumber);
   g.challengeStage=challengeStageNumber;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;

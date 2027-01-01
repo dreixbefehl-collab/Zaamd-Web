@@ -3,7 +3,7 @@ import {availableCards, defeatedGilMachine, newlyUnlockedCards, recordedGilMachi
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
-import {stagedCpuEntries,challengeCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
+import {stagedCpuEntries,challengeCpuEntries,specialBossCpuEntries,threePlayerVictoryChips} from './three-player-stages.mjs';
 import {newChallenge,settleChallenge,continueChallenge} from './eleven-stage-challenge.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mjs';
@@ -163,8 +163,8 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   // CPU ids use a namespace disjoint from this authenticated account.
   if(threePlayer)r.run={...r.run,size:3};
   const stage=specialMode==='all'?12:isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
-  const entries=(r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
-  if(specialMode){const ordered=entries.slice(1).sort((a,b)=>cards.machines.find(m=>m.name===b.machine).sp-cards.machines.find(m=>m.name===a.machine).sp||a.id.localeCompare(b.id));entries[0].special=r.special;for(const [i,p] of ordered.entries())p.special=specialMode==='all'?r.cpuSpecials[i]:p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
+  const entries=(specialMode==='all'?specialBossCpuEntries({id,...r.draft},cards,r.cpuSpecials.map(name=>SPECIAL_PILOTS[name]),random):r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
+  if(specialMode){entries[0].special=r.special;for(const p of entries.slice(1))p.special=p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
   const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(specialMode?{specialTrial:true}:{}),...(r.challenge?{challengeStageNumber:stage,...(r.challenge.godEyes?{godEyesPlayer:id}:{})}:{})}:{opening:true};
   r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};

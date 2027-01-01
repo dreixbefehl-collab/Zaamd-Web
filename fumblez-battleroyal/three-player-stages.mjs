@@ -53,6 +53,14 @@ export function challengeCpuEntries(player,cards,stage,rng=Math.random){
  return [{...player,cpu:false},...ids.map((pilot,i)=>({...stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)),...(stage>=7&&i===0?{boss:true}:{})}))];
 }
 
+// Owner-only all-special battle: use the actual featured boss, never its ordinary partner.
+export function specialBossCpuEntries(player,cards,pilots,rng=Math.random){
+ if(!Array.isArray(pilots)||pilots.length!==2)throw Error('invalid_boss_selection');
+ const stages=pilots.map(pilot=>Object.keys(featured).map(Number).find(n=>n>=7&&featured[n]===pilot));
+ if(stages.some(n=>n===undefined))throw Error('invalid_boss_selection');
+ return [{...player,cpu:false},...pilots.map((pilot,i)=>({...stageCpuEntry(cards,pilot,stages[i],rng,'cpu'+(i+1)),boss:true}))];
+}
+
 // Shared CPU construction for the streak and the fixed beginner guide.
 // The guide uses the opening-stage pool and the identical faction deck builder.
 function stageCpuEntry(cards,pilot,stage,rng,id){

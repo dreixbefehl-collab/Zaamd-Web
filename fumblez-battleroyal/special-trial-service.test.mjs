@@ -1,3 +1,4 @@
+import {stageCpuDeck} from './three-player-stages.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
@@ -23,6 +24,18 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  assert.equal(r.body.challenge.finished,true);
  const all=await req({mode:'start',draft,special:'GodEyez',cpuSpecials:['Zero&Pain','Anastasiz']},'all');assert.equal(all.status,200,JSON.stringify(all));
  assert.deepEqual(all.body.match.ring.map(id=>all.body.match.players[id].special).sort(),['Anastasiz','GodEyez','Zero&Pain'].sort());
+ const bosses=[['GodEyez','inma','騎',7],['Zero&Pain','kul-master','騎',8],['ZechsFever','arkin-master','王',9],['Zhift','bull-master','騎',10],['Anastasiz','emperor-master','帝',11]];
+ for(const first of bosses)for(const second of bosses){
+  const r=await req({mode:'start',draft,special:'Zhift',cpuSpecials:[first[0],second[0]]},'all');assert.equal(r.status,200,JSON.stringify(r));
+  const state=data.get(specialTrialKey('a','all')).match.state;
+  assert.equal(state.bossIds.length,2);assert.equal(state.inmaId,undefined);
+  assert.equal(state.battle.players.a.deck.main.pilot,'arts');
+  for(const [i,expected] of [first,second].entries()){
+   const p=state.battle.players['bot-'+(i+1)];
+   assert.equal(p.special,expected[0]);assert.equal(p.deck.main.pilot,expected[1]);assert.equal(p.machine,expected[2]);
+   assert.deepEqual(p.deck.drawPile.map(c=>c.pilot).sort(),stageCpuDeck(cards,expected[1],expected[3]).sort());
+  }
+ }
  assert.equal(data.get(key).challenge.finished,true);assert.equal(data.get('players')[0].chips,30);assert.equal(data.has(cpuRunKey('a')),false);
  assert.deepEqual([...data.keys()].sort(),['players',key,specialTrialKey('a','all')].sort());
 });

@@ -106,6 +106,9 @@ try{
    const all=await preview('special-all',{mode:'start',draft,special:'GodEyez',cpuSpecials:['Zero&Pain','Anastasiz']});
    assert.equal(all.match.players[all.self].special,'GodEyez');
    assert.deepEqual(all.match.ring.map(id=>all.match.players[id].special).sort(),['Anastasiz','GodEyez','Zero&Pain'].sort());
+   const bosses=all.match.ring.filter(id=>id!==all.self).map(id=>all.match.players[id]);
+   assert.ok(bosses.some(p=>p.machine==='騎'&&p.deck.main.pilot==='kul-master'&&p.special==='Zero&Pain'));
+   assert.ok(bosses.some(p=>p.machine==='帝'&&p.deck.main.pilot==='emperor-master'&&p.special==='Anastasiz'));
    await preview('special-all',{mode:'end'});
    const P=await pageFor(member);await P.page.goto(P.origin+path+'online.html');
    await P.page.waitForFunction(()=>!document.getElementById('start').disabled);

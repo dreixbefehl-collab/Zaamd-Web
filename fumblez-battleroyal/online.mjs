@@ -99,7 +99,7 @@ let specialSelect=null,allSelects=[];
 if(specialTrial){
  const selectSkill=(id,label,allowNone,initial)=>{
   const wrap=node('label',label,'br-special-select');const sel=node('select');sel.id=id;
-  for(const name of [...(allowNone?['']:[]),...SPECIAL_NAMES]){const opt=node('option',name||'なし');opt.value=name;sel.append(opt);}
+  for(const name of [...(allowNone?['']:[]),...SPECIAL_NAMES]){const bossNames={GodEyez:'INMA','Zero&Pain':'クル',ZechsFever:'橙アーキン',Zhift:'青ブル',Anastasiz:'赤皇帝'};const opt=node('option',id.startsWith('allCpu')?bossNames[name]+' / '+name:name||'なし');opt.value=name;sel.append(opt);}
   sel.value=initial;wrap.append(sel);return {wrap,sel};
  };
  const own=selectSkill('specialSelect','必殺技',true,'GodEyez');specialSelect=own.sel;
@@ -107,7 +107,7 @@ if(specialTrial){
  specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
  $('godEyesSetting').after(own.wrap);
  const details=node('details',undefined,'br-special-settings');details.append(node('summary','必殺技3人対戦の設定'));
- for(const [id,label,skill] of [['allSelfSpecial','自分','GodEyez'],['allCpu1Special','CPU1','Zhift'],['allCpu2Special','CPU2','Anastasiz']]){
+ for(const [id,label,skill] of [['allSelfSpecial','自分','GodEyez'],['allCpu1Special','相手1','Zhift'],['allCpu2Special','相手2','Anastasiz']]){
   const item=selectSkill(id,label,false,skill);allSelects.push(item.sel);details.append(item.wrap);
  }
  $('start').closest('.mode-entry').after(details);
