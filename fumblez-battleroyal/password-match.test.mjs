@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {starterDeck} from './pilot-deck.mjs';
-import {pvpRequest,matchKey,advanceDueBattleRoyal,PASSWORD_QUEUES_KEY,QUEUE_LEASE_MS} from './pvp-service.mjs';
+import {pvpRequest,matchKey,advanceDueBattleRoyal,nextBattleRoyalDue,PASSWORD_QUEUES_KEY,QUEUE_LEASE_MS} from './pvp-service.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 const draft={machine:'士',pilot:'bull',counts:[3,3,3],formCounts:[3,3,3],defenseCount:5,deck:starterDeck(cards)};
-function fixture(){
+function fixture(random=()=>.4){
  const data=new Map([['players',['a','b','c','d','e','f','g','h'].map(id=>({id,chips:0}))]]);
  const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
  let serial=0;
- const req=(id,input,now=1)=>pvpRequest(tx,{id},input,now,{cards,allowedPilots:cards.pilots.map(x=>x.id),random:()=>.4,newId:()=> 'm'+ ++serial,threePlayerEnabled:true,playerKey:'players',broadcastEnabled:true,christmasEvent:true});
+ const req=(id,input,now=1)=>pvpRequest(tx,{id},input,now,{cards,allowedPilots:cards.pilots.map(x=>x.id),random,newId:()=> 'm'+ ++serial,threePlayerEnabled:true,playerKey:'players',broadcastEnabled:true,christmasEvent:true});
  const join=(id,password,now=1)=>req(id,{mode:'join',draft,...(password===undefined?{}:{password})},now);
  return {data,tx,req,join};
 }
@@ -62,4 +62,27 @@ test('password victory pays five once via deadline settlement, no other account 
  assert.equal((await req('a',{mode:'read'},1000001)).body.reward.chips,5);
  assert.equal((await req('b',{mode:'read'},1000002)).body.reward.chips,5);
  assert.deepEqual(data.get('players').map(p=>p.chips),[5,0,0,0,0,0,0,0]);
+});
+
+// Advance the real authoritative engine at its own deadlines, without forcing
+// HP, dice, elimination, winner, or result state. Reuse the same reward path.
+test('password matches naturally conclude with one survivor and five CHIP',async()=>{
+ for(const seed of [1,21,97,2027,91273,314159]){
+  let x=seed;const random=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296);
+  const {data,tx,req,join}=fixture(random);
+  await join('a','NATURAL');await join('b','NATURAL');const started=(await join('c','NATURAL')).body;
+  let now=1,steps=0,m=data.get(matchKey(started.id));
+  while(!m.reward&&steps<4000){
+   const due=await nextBattleRoyalDue(tx);assert.ok(Number.isFinite(due),'missing deadline seed '+seed);
+   now=Math.max(now+1,due);await advanceDueBattleRoyal(tx,'players',now,random,true);
+   m=data.get(matchKey(started.id));assert.ok(m);steps++;
+  }
+  assert.ok(m.reward,'match did not naturally finish seed '+seed);
+  const winner=m.state.battle.winner;assert.ok(['a','b','c'].includes(winner));assert.equal(m.state.battle.eliminated.length,2);
+  assert.equal(m.reward.chips,5);assert.equal(m.reward.winner,winner);
+  for(const id of ['a','b','c']){const result=(await req(id,{mode:'read'},now+1)).body;assert.equal(result.finished,true);assert.equal(result.match.winner,winner);assert.equal(result.reward.chips,5);}
+  assert.equal(data.get('players').reduce((n,p)=>n+p.chips,0),5);assert.equal(data.get('players').find(p=>p.id===winner).chips,5);
+  for(const id of ['a','b','c'])await req(id,{mode:'ack',matchId:started.id},now+2);
+  assert.equal(data.has(matchKey(started.id)),false);
+ }
 });
