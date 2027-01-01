@@ -54,7 +54,7 @@ const servers=[];let browser;
 async function pageFor(cookie){
  const server=createServer(async(request,response)=>{try{
   const path=new URL(request.url,'http://localhost').pathname;
-  if(request.method==='POST'&&!['/battleroyal-api','/arena-api'].includes(path)){response.writeHead(403).end();return;}
+  if(request.method==='POST'&&!['/battleroyal-api','/arena-api'].includes(path)&&!path.startsWith('/test-api/')){response.writeHead(403).end();return;}
   const chunks=[];for await(const chunk of request)chunks.push(chunk);
   const r=await fetch(base+request.url,{method:request.method,...(release?{redirect:'manual'}:{}),headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},...(request.method==='POST'?{body:Buffer.concat(chunks)}:{})});
   const headers={'Content-Type':r.headers.get('content-type')??'application/octet-stream','Cache-Control':'no-store'};
@@ -84,6 +84,30 @@ try{
   assert.equal((await post('/battleroyal-api',{action:'beginner-shop',input:{mode:'read'}},member)).status,404);
   await isPrologue(member,'/battleroyal/deck-practice.html');
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+  // Actual FRIEND endpoint: two independent portrait browsers, existing READY flow.
+  {
+   const F=await pageFor(member),J=await pageFor(direct);
+   await F.page.goto(F.origin+'/test');await J.page.goto(J.origin+'/test');
+   await F.page.locator('#joinCode').fill('猫');await F.page.locator('#create').tap();
+   await F.page.locator('#room').waitFor({state:'visible'});assert.equal(await F.page.locator('#code').textContent(),'猫');
+   await F.page.screenshot({path:out+'/friend-password-wait.png'});
+   const f=await F.page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-friend-session')));
+   assert.equal((await post('/test-api/join',{code:f.code},direct)).status,404);
+   assert.equal((await post('/test-api/password',{password:'猫'},member)).status,409);
+   await J.page.locator('#joinCode').fill('猫');await J.page.locator('#create').tap();
+   await J.page.locator('#room').waitFor({state:'visible'});
+   const j=await J.page.evaluate(()=>JSON.parse(sessionStorage.getItem('zaamd-friend-session')));assert.equal(j.code,f.code);assert.notEqual(j.token,f.token);
+   await F.page.reload();await F.page.locator('#ready').waitFor({state:'visible'});
+   await F.page.locator('#ready').tap();await J.page.locator('#ready').tap();
+   await F.page.waitForFunction(()=>document.getElementById('game').innerText.includes('ジャンケン'));
+   const status=(await good(post('/test-api/status',{code:f.code,token:f.token},member))).body;
+   assert.equal(status.game.phase,'rps');assert.equal(status.watch,undefined);assert.equal(status.players,undefined);assert.equal(status.rewards,undefined);
+   assert.equal(await F.page.locator('#watchAudience').isVisible(),false);
+   await F.page.screenshot({path:out+'/friend-password-ready.png'});
+   await F.page.locator('#leave').tap();await F.page.locator('#lobby').waitFor({state:'visible'});
+   await J.page.locator('#refresh').tap();await J.page.locator('#lobby').waitFor({state:'visible'});
+   assert.deepEqual(F.errors,[]);assert.deepEqual(J.errors,[]);await F.context.close();await J.context.close();
+  }
   const M=await pageFor(member),p=M.page;
   await p.goto(M.origin+'/rear-home');await p.locator('#battleRoyalEntrance').tap();
   await p.locator('.lesson-talk').waitFor({state:'visible'});

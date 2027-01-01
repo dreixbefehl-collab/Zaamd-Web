@@ -1,3 +1,4 @@
+import {publicMatch,prepareWatch} from './rear-line-spectator.mjs';
 import {newBattle} from "./friend-battle.mjs";
 import assert from "node:assert/strict";
 import {testPage} from "./friend-test-page.mjs";
@@ -118,7 +119,7 @@ console.log("All four dialogue preference combinations, frozen timing and early-
  const other=run('password',{password:'犬'}).body;assert.notEqual(other.code,h.code);
  const g=run('password',{password:'猫'}).body;assert.equal(g.code,h.code);assert.equal(g.seat,'guest');
  assert.equal(run('password',{password:'猫'}).status,409);
- assert.equal(privateRooms[h.code].autoMatch,undefined);assert.equal(privateRooms[h.code].rearChallenge,undefined);
+ assert.equal(privateRooms[h.code].autoMatch,undefined);assert.equal(privateRooms[h.code].rearChallenge,undefined);assert.equal(publicMatch(privateRooms[h.code]),false);assert.equal(prepareWatch(privateRooms[h.code],1000),false);
  assert.equal(run('status',{code:h.code,token:h.token}).body.state,'paired');
  run('ready',{code:h.code,token:h.token});assert.equal(run('ready',{code:g.code,token:g.token}).body.game.phase,'rps');
  assert.equal(run('leave',{code:other.code,token:other.token}).status,200);
