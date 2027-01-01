@@ -6,3 +6,6 @@ Owner observed trial INMA wasting Jake/GodEyez potential with fewer dice. Specia
 
 ## Corrected candidate
 Owner confirmed GodEyez was intended, not Zero&Pain for INMA. Candidate 97bb663 was malformed (missing base tree; no CI), never deployed. Recreated exact two changed files on full verified main tree, new candidate cd52ec3e8e6226f155632b521413b07392fbd2b8. Compare confirms only deck-play.mjs and special-cpu-policy.test.mjs modified, one commit ahead of main. Candidate ref updated with lease. Check CI for exact new commit, then promote only if passed. Main remains 249f3aec1bc3a57ee80c8656d14bbefcc03c2eea.
+
+## Limited release complete
+Main cd52ec3e8e6226f155632b521413b07392fbd2b8: candidate CI 53194340952 engine and worker-browser passed; Worker 53195448931 deploy and account-smoke passed; Pages 53195448950 deploy passed. Zar1-only trial release verified by deployment checks; owner phone and empirical combat balance still unverified. Existing in-progress matches may retain already-fixed choices. Public six-stage limit and rankings unchanged.
