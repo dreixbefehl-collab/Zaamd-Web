@@ -1,14 +1,14 @@
-import {stageCpuDeck,specialTrialBossDeck} from './three-player-stages.mjs';
+import {stageCpuDeck,specialTrialBossDeck,specialTrialBossMachine} from './three-player-stages.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {specialOwnerCpuPreviewRequest,specialTrialKey,cpuRunKey,cpuRequest} from './cpu-service.mjs';
 const expectedTrialDecks={
- inma:{arts:4,jake:4,sword:4},
- 'kul-master':{emperor:4,shield:4,cannon:4},
- 'arkin-master':{inma:4,'kul-master':4,emperor:4},
- 'bull-master':{inma:4,'kul-master':4,sword:4},
- 'emperor-master':{'kul-master':4,cannon:4,shield:4}
+ inma:{arts:4,jake:4,'bull-master':4},
+ 'kul-master':{'bull-master':4,'emperor-master':4,'arkin-master':4},
+ 'arkin-master':{inma:4,arts:4,jake:4},
+ 'bull-master':{inma:4,emperor:4,'kul-master':4},
+ 'emperor-master':{'kul-master':4,oath:4,jake:4}
 };
 const expectedPublicDecks={
  inma:{gil:8,oath:4},
@@ -26,6 +26,12 @@ test('trial boss compositions are distinct from unchanged public decks',()=>{
  }
  assert.equal(specialTrialBossDeck(cards,'arts'),null);
 });
+test('trial Kul alone can use each of three machines',()=>{
+ for(const [i,machine] of ['騎','帝','王'].entries()){
+  assert.equal(specialTrialBossMachine('kul-master','騎',()=>(i+.5)/3),machine);
+  for(const pilot of ['inma','arkin-master','bull-master','emperor-master'])assert.equal(specialTrialBossMachine(pilot,'fixed',()=>{throw Error('non-Kul must not consume randomness');}),'fixed');
+ }
+});
 test('special trial keeps separate state, rewards and skill-bearing boss stages',async()=>{
  const data=new Map([['players',[{id:'a',chips:30}]]]),tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};
  const actor={id:'a'},draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
@@ -41,7 +47,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
   const skills=r.body.match.ring.filter(id=>id!=='a').map(id=>r.body.match.players[id].special).filter(Boolean);
   assert.deepEqual(skills,stage>=7?[['GodEyez','Zero&Pain','ZechsFever','Zhift','Anastasiz'][stage-7]]:[]);
   const stored=data.get(key);stored.match.state.battle.winner='a';stored.match.state.battle.phase='finished';stored.match.state.window=null;data.set(key,stored);
-  if(stage>=7){const boss=Object.values(stored.match.state.battle.players).find(p=>p.cpu&&Object.hasOwn(expectedTrialDecks,p.deck.main.pilot));assert.ok(boss);assert.deepEqual(boss.deck.drawPile.map(c=>c.pilot).sort(),expand(expectedTrialDecks[boss.deck.main.pilot]));}
+  if(stage>=7){const boss=Object.values(stored.match.state.battle.players).find(p=>p.cpu&&Object.hasOwn(expectedTrialDecks,p.deck.main.pilot));assert.ok(boss);if(stage===8)assert.equal(boss.machine,'帝');assert.deepEqual(boss.deck.drawPile.map(c=>c.pilot).sort(),expand(expectedTrialDecks[boss.deck.main.pilot]));}
   const matchId=r.body.matchId;r=await req({mode:'read'});assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.body.last.chips,0);
   if(stage<11){r=await req({mode:'next',matchId});assert.equal(r.status,200,JSON.stringify(r));}
  }
@@ -59,7 +65,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  assert.equal(g.battle.players['bot-2'].special,'Anastasiz');
  assert.deepEqual(g.bossIds,['bot-1','bot-2']);
  assert.equal(g.inmaId,undefined);
- const bosses=[['inma','騎',7],['kul-master','騎',8],['arkin-master','王',9],['bull-master','騎',10],['emperor-master','帝',11]];
+ const bosses=[['inma','騎',7],['kul-master','帝',8],['arkin-master','王',9],['bull-master','騎',10],['emperor-master','帝',11]];
  for(const first of bosses)for(const second of bosses){
   const r=await req({mode:'start',draft,special:'Zhift',cpuSpecials:['Anastasiz','GodEyez'],selfBoss:null,cpuBosses:[first[0],second[0]]},'all');assert.equal(r.status,200,JSON.stringify(r));
   const state=data.get(specialTrialKey('a','all')).match.state;

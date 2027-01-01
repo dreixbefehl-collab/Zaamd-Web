@@ -23,12 +23,15 @@ const bossDecks={
 };
 // Owner-only special trial composition; never used for public stage generation.
 const trialBossDecks=Object.freeze({
- inma:{arts:4,jake:4,sword:4},
- 'kul-master':{emperor:4,shield:4,cannon:4},
- 'arkin-master':{inma:4,'kul-master':4,emperor:4},
- 'bull-master':{inma:4,'kul-master':4,sword:4},
- 'emperor-master':{'kul-master':4,cannon:4,shield:4}
+ inma:{arts:4,jake:4,'bull-master':4},
+ 'kul-master':{'bull-master':4,'emperor-master':4,'arkin-master':4},
+ 'arkin-master':{inma:4,arts:4,jake:4},
+ 'bull-master':{inma:4,emperor:4,'kul-master':4},
+ 'emperor-master':{'kul-master':4,oath:4,jake:4}
 });
+export function specialTrialBossMachine(pilot,machine,rng=Math.random){
+ return pilot==='kul-master'?['騎','帝','王'][Math.floor(rng()*3)]:machine;
+}
 export function specialTrialBossDeck(cards,pilot){
  const composition=Object.hasOwn(trialBossDecks,pilot)?trialBossDecks[pilot]:null;
  if(!composition)return null;

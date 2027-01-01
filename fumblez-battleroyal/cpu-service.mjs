@@ -3,7 +3,7 @@ import {availableCards, defeatedGilMachine, newlyUnlockedCards, recordedGilMachi
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
 // Invoke inside a single storage transaction shared with PvP membership/queue.
 import {createMatch,advanceMatch,choose,publicMatch,cpuEntries,createCpuRun,nextCpuRun} from './versioned-play.mjs';
-import {stagedCpuEntries,challengeCpuEntries,threePlayerVictoryChips,SPECIAL_BOSS_PILOTS,specialBossEntries,specialTrialBossDeck} from './three-player-stages.mjs';
+import {stagedCpuEntries,challengeCpuEntries,threePlayerVictoryChips,SPECIAL_BOSS_PILOTS,specialBossEntries,specialTrialBossDeck,specialTrialBossMachine} from './three-player-stages.mjs';
 import {newChallenge,settleChallenge,continueChallenge} from './eleven-stage-challenge.mjs';
 import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mjs';
@@ -167,7 +167,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const stage=specialMode==='all'?12:isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
   const entries=(specialMode==='all'?specialBossEntries({id,...r.draft},cards,r.selfBoss,r.cpuBosses,random):r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   if(specialMode==='all'&&r.selfCpu)entries[0].cpu=true;
-  if(specialMode)for(const entry of entries){if(entry.boss){const deck=specialTrialBossDeck(cards,entry.pilot);if(deck)entry.deck=deck;}}
+  if(specialMode)for(const entry of entries){if(entry.boss){const deck=specialTrialBossDeck(cards,entry.pilot);if(deck){entry.deck=deck;entry.machine=specialTrialBossMachine(entry.pilot,entry.machine,random);}}}
   if(specialMode){const ordered=specialMode==='all'?entries.slice(1):entries.slice(1).sort((a,b)=>cards.machines.find(m=>m.name===b.machine).sp-cards.machines.find(m=>m.name===a.machine).sp||a.id.localeCompare(b.id));entries[0].special=r.special;for(const [i,p] of ordered.entries())p.special=specialMode==='all'?r.cpuSpecials[i]:p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
   const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(specialMode?{specialTrial:true,...(specialMode==='all'?{skipBossDialogue:true}:{})}:{}),...(r.challenge?{challengeStageNumber:stage,...(r.challenge.godEyes?{godEyesPlayer:id}:{})}:{})}:{opening:true};
