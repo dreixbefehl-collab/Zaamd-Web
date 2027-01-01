@@ -544,11 +544,11 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,challengeStageNumber=null,godEyesPlayer=null,specialTrial=false}={}){
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,challengeStageNumber=null,godEyesPlayer=null,specialTrial=false,skipBossDialogue=false}={}){
  const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules,survivalRules,spRerollRules,specialTrial}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  if(!specialTrial&&!practice&&entries.length===3&&challengeStageNumber>=1&&challengeStageNumber<=6&&entries.some(e=>e.id===godEyesPlayer&&!e.cpu))g.battle.godEyesPlayer=godEyesPlayer;
  const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
- const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening&&(!specialTrial||challengeStageNumber!==null)){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
+ const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening&&!skipBossDialogue){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
  if(!practice&&opening&&challengeStageNumber!==null){
   const stage=challengeStage(challengeStageNumber);
   g.challengeStage=challengeStageNumber;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;

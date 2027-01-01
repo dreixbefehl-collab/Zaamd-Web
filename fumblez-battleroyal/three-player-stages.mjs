@@ -53,19 +53,17 @@ export function challengeCpuEntries(player,cards,stage,rng=Math.random){
  return [{...player,cpu:false},...ids.map((pilot,i)=>({...stageCpuEntry(cards,pilot,stage,rng,'cpu'+(i+1)),...(stage>=7&&i===0?{boss:true}:{})}))];
 }
 
-// Owner-only all-special battle: use the actual featured boss, never its ordinary partner.
-export function specialBossCpuEntries(player,cards,pilots,rng=Math.random){
- if(!Array.isArray(pilots)||pilots.length!==2)throw Error('invalid_boss_selection');
- const stages=pilots.map(pilot=>Object.keys(featured).map(Number).find(n=>n>=7&&featured[n]===pilot));
- if(stages.some(n=>n===undefined))throw Error('invalid_boss_selection');
- return [{...player,cpu:false},...pilots.map((pilot,i)=>({...stageCpuEntry(cards,pilot,stages[i],rng,'cpu'+(i+1)),boss:true}))];
-}
-
 // Shared CPU construction for the streak and the fixed beginner guide.
 // The guide uses the opening-stage pool and the identical faction deck builder.
 function stageCpuEntry(cards,pilot,stage,rng,id){
  const {random}=cpuStageInfo(stage),pick=xs=>xs[Math.floor(rng()*xs.length)];
  return {id,cpu:true,machine:pilot==='gil'?pick(['官','軍']):random?pick(cards.machines).name:machineFor[pilot],pilot,deck:stageCpuDeck(cards,pilot,stage,rng),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),defenseCount:pick([2,5,8]),counts:pick([[3,3,3],[5,2,2],[2,5,2],[2,2,5]])};
+}
+export const SPECIAL_BOSS_PILOTS=Object.freeze(['inma','kul-master','arkin-master','bull-master','emperor-master']);
+export function specialBossEntries(player,cards,selfBoss,cpuBosses,rng=Math.random){
+ if(!(selfBoss===null||SPECIAL_BOSS_PILOTS.includes(selfBoss))||!Array.isArray(cpuBosses)||cpuBosses.length!==2||cpuBosses.some(p=>!SPECIAL_BOSS_PILOTS.includes(p)))throw Error('invalid_boss');
+ const boss=(pilot,id)=>({...stageCpuEntry(cards,pilot,7+SPECIAL_BOSS_PILOTS.indexOf(pilot),rng,id),boss:true});
+ return [selfBoss?{...boss(selfBoss,player.id),cpu:false}:{...player,cpu:false},...cpuBosses.map((pilot,i)=>boss(pilot,'cpu'+(i+1)))];
 }
 export function guideCpuEntries(player,cards,rng=Math.random){
  return [{...player,cpu:false},...['ray','jake'].map((pilot,i)=>stageCpuEntry(cards,pilot,1,rng,'cpu'+(i+1)))];

@@ -291,3 +291,5 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 .br-special-select select{min-width:0;max-width:72%;flex:1}
 .br-special-settings{padding:8px;border:1px solid #555;border-radius:6px;margin:8px 0}
 .br-special-settings summary{cursor:pointer;color:#e2c588;font-weight:700}
+
+.br-special-boss-group+ .br-special-boss-group{border-top:1px solid #555;padding-top:4px;margin-top:4px}
