@@ -1,9 +1,9 @@
 # Fumblez 合言葉対戦（2027-01-01）
 
 ## 状態
-一般公開前。main f96b8823b335e041335e39aca8530897a04ccbea は変更していない。
+一般公開前（本人承認済み・公開処理開始）。main を f96b8823b335e041335e39aca8530897a04ccbea から 9eb391695351a394e57164bc90174d3e328f7e86 へ fast-forward。Worker 53084744569 / Pages 53084744624 の完了確認が必要。
 候補 feat/br-password-match / 9eb391695351a394e57164bc90174d3e328f7e86。
-一般公開判断は本人承認後。実機3台は本人が用意できないため必須条件としない。
+本人より一般公開の明示承認あり。実機3台は本人が用意できないため必須条件としない。
 
 ## 合意仕様
 - 自動バトルスタート！の直下に合言葉対戦入口。
@@ -15,6 +15,6 @@
 
 ## 検査
 - 53083674333: stages/public-worker/isolated-worker/released-prologue 全合格。voluntary-home は対象外。
-- 最終53084247379: stages 390件合格（自然決着6乱数パターン含む）、public-worker / isolated-worker / released-prologue 全合格。voluntary-home は対象外。公開可能候補として本人承認待ち。
+- 最終53084247379: stages 390件合格（自然決着6乱数パターン含む）、public-worker / isolated-worker / released-prologue 全合格。voluntary-home は対象外。公開可能候補として本人承認済み。
 - 3独立スマホブラウザで募集、取消、開始、別ブラウザから勝敗予想・精算。縦320/384/430pxで待機表示の重なりなし。実機3台・自然決着までの全演出目視は未確認。
 - 初回通常観戦テスト失敗は季節登録プレゼント終了でテスト観戦者のCHIPが0だったため。テストfixtureのみ残高10を明示し再検査合格。公開報酬制度は変更していない。
