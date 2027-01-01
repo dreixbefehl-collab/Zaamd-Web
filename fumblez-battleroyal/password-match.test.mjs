@@ -39,8 +39,11 @@ test('separate password rooms, ordinary queue, reload, three-person broadcast an
 });
 test('cancel, expiration, and invalid passwords do not mix queues',async()=>{
  const {data,req,join}=fixture();
- assert.equal((await join('a','x')).status,400);
- assert.equal((await join('a','__proto__')).status,400);
+ assert.equal((await join('a','')).status,400);
+ assert.equal((await join('a','　 ')).status,400);
+ assert.equal((await join('a','あ'.repeat(17))).status,400);
+ assert.equal((await join('a','猫\u0000')).status,400);
+ assert.equal((await join('a','猫\u200B')).status,400);
  await join('a','1234');await join('b','1234');
  assert.equal((await req('a',{mode:'leave'})).body.kind,'idle');
  assert.equal((await req('b',{mode:'read'})).body.lobby.count,1);
@@ -85,4 +88,21 @@ test('password matches naturally conclude with one survivor and five CHIP',async
   for(const id of ['a','b','c'])await req(id,{mode:'ack',matchId:started.id},now+2);
   assert.equal(data.has(matchKey(started.id)),false);
  }
+});
+
+test('Japanese password codes, single characters, NFC, and 16 Unicode characters',async()=>{
+ const {data,req,join}=fixture();
+ assert.equal((await join('a','猫')).body.lobby.count,1);
+ assert.equal((await join('b','あ')).body.lobby.count,1);
+ assert.equal((await join('c','ポテトチップス')).body.lobby.count,1);
+ assert.equal((await join('d','ホ\u309aテトチップス')).body.lobby.count,2);
+ const r=(await join('e','ポテトチップス')).body;
+ assert.equal(r.kind,'match');assert.deepEqual(new Set(r.match.ring),new Set(['c','d','e']));
+ assert.equal((await req('a',{mode:'read'})).body.lobby.count,1);
+ assert.equal((await req('b',{mode:'read'})).body.lobby.count,1);
+ assert.equal((await join('f','𠮷'.repeat(16))).body.lobby.count,1);
+ assert.equal((await join('g','𠮷'.repeat(17))).status,400);
+ assert.equal((await join('g','__proto__')).body.lobby.count,1);
+ assert.ok(Object.hasOwn(data.get(PASSWORD_QUEUES_KEY),'r:__PROTO__'));
+ assert.equal((await join('h','猫')).body.lobby.count,2);
 });

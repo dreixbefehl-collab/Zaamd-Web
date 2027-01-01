@@ -12,7 +12,7 @@ SPECIAL_JPG = {'emperor-master','arkin-master','bull-master'}
 # Explicit client allowlist: do not publish server handlers or test fixtures.
 CLIENT = ('preview.html','preview.css','preview.mjs','cards.json','play.mjs',
           'core.mjs','battle.mjs','dice.mjs','layout.mjs','guide.mjs',
-          'session.mjs','pilot-basics.mjs','battle-view.mjs','remote-client.mjs','online.html','online.mjs','card-picker.mjs','bgm.mjs','se.mjs','practice.html','practice.mjs',
+          'session.mjs','pilot-basics.mjs','battle-view.mjs','remote-client.mjs','online.html','online.mjs','password-code.mjs','card-picker.mjs','bgm.mjs','se.mjs','practice.html','practice.mjs',
           'deck-editor.mjs','deck-editor.css','pilot-deck.mjs','deck-battle.mjs','deck-play.mjs',
           'deck-battle-view.mjs','deck-view-parts.mjs','deck-view-parts.css','deck-visuals.mjs',
           'deck-practice.html','deck-practice.mjs','public-guide-client.mjs','new-guide.html','lesson-entry.mjs','inma-lesson.mjs','lesson-battle.mjs','lesson-client.mjs','lesson.css','deck-guide.mjs','three-player-stages.mjs','eleven-stage-challenge.mjs','inma-dialogue.mjs','deck-rules.html','pilot-marks.mjs')

@@ -133,15 +133,15 @@ try{
    await page.locator('#passwordInput').fill(code);await page.locator('#passwordForm button[type=submit]').tap();
   }
   await p.locator('#passwordMatch').tap();
-  await p.screenshot({path:out+'/password-dialog.png'});
+  await p.locator('#passwordInput').fill('ポテトチップス');await p.screenshot({path:out+'/password-dialog.png'});
   await p.locator('#passwordCancel').tap();
   assert.equal((await req(member,'pvp',{mode:'read'})).kind,'idle');
-  await passwordJoin(p,'ROOM2027');
+  await passwordJoin(p,'猫');
   await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('1/3'));
   await p.locator('#leave').tap();await p.locator('#passwordMatch').waitFor({state:'visible'});
   assert.equal((await req(member,'pvp',{mode:'read'})).kind,'idle');
-  await passwordJoin(p,'ROOM2027');await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('1/3'));
-  await passwordJoin(P2.page,'room2027');
+  await passwordJoin(p,'ポテトチップス');await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('1/3'));
+  await passwordJoin(P2.page,'ポテトチップス');
   await p.waitForFunction(()=>document.querySelector('#lobby').textContent.includes('2/3'));
   for(const [width,height] of [[320,640],[384,740],[430,844]]){
    await p.setViewportSize({width,height});await p.locator('#passwordWaiting').evaluate(e=>e.scrollIntoView({block:'center'}));
@@ -149,7 +149,7 @@ try{
    assert.equal(clear,true,'password waiting controls clear at '+width);await p.screenshot({path:out+'/password-wait-'+width+'.png'});
   }
   await p.setViewportSize({width:384,height:740});
-  await passwordJoin(P3.page,'ROOM2027');
+  await passwordJoin(P3.page,'ポテトチップス');
   await Promise.all(pages.map(page=>page.locator('#game').waitFor({state:'visible'})));
   const matches=await Promise.all(cookies.map(c=>req(c,'pvp',{mode:'read'})));
   assert.ok(matches.every(m=>m.privateMatch&&m.id===matches[0].id&&m.broadcastId===matches[0].broadcastId&&m.match.ring.length===3));

@@ -1,3 +1,4 @@
+import {normalizePasswordCode} from './password-code.mjs';
 // Transactional PvP candidate. Not routed from the live worker yet.
 // The caller must authenticate actor, authorize the draft, provide server time,
 // and invoke inside one durable storage transaction. No client seed or outcome.
@@ -119,13 +120,14 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
  const id=actor.id,mode=input?.mode;
  const keys={read:['mode'],join:['mode','draft'],leave:['mode'],depart:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
  const passwordJoin=mode==='join'&&Object.hasOwn(input,'password');
- if(passwordJoin&&(!threePlayerEnabled||typeof input.password!=='string'||!/^[A-Za-z0-9]{4,16}$/.test(input.password)))return bad(400,'invalid_password');
+ const code=passwordJoin?normalizePasswordCode(input.password):null;
+ if(passwordJoin&&(!threePlayerEnabled||code===null))return bad(400,'invalid_password');
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length+(passwordJoin?1:0)||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
  const queueKey=threePlayerEnabled?THREE_PLAYER_QUEUE_KEY:QUEUE_KEY;
  const rooms=threePlayerEnabled?(await tx.get(PASSWORD_QUEUES_KEY)??{}):{};
  if(prunePasswordQueues(rooms,now))await tx.put(PASSWORD_QUEUES_KEY,rooms);
  const currentRoom=Object.keys(rooms).find(k=>rooms[k].lobby.players.includes(id));
- const requestedRoom=passwordJoin?'r:'+input.password.toUpperCase():null;
+ const requestedRoom=passwordJoin?'r:'+code:null;
  const normal=await tx.get(queueKey)??emptyQueue(threePlayerEnabled);
  if(mode==='join'&&((currentRoom&&currentRoom!==requestedRoom)||(requestedRoom&&normal.lobby.players.includes(id)&&Number.isSafeInteger(normal.seen?.[id])&&now-normal.seen[id]<QUEUE_LEASE_MS)))return bad(409,'queue_active');
  const roomKey=currentRoom??requestedRoom;

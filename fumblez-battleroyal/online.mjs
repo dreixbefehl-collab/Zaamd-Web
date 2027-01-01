@@ -1,3 +1,4 @@
+import {normalizePasswordCode} from './password-code.mjs';
 import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker,DEFAULT_SETUP,loadSetup,saveSetup} from './card-picker.mjs';
 import {mountBattleRoyalMusic} from './bgm.mjs';
@@ -75,7 +76,7 @@ const onlineWait=$('join');
 let onlineWaitQueued=null,onlineWaitInFlight=false;
 let deckReady=false;
 let wantsMatching=false,cpuState=null,pvpState=null,activeMode=null,view=null,viewKey='',menu=true,working=false,queuedChoice=null,lastQueuePoll=0,retryAt=0,ready=false,pauseRequested=false;
-const errors={invalid_password:'合言葉は半角英数字4〜16文字で入力しよう。',queue_active:'先に現在の募集を取り消そう。',password_rooms_full:'募集が混み合っている。',invalid_credential:'接続情報を確認できない。画面を開き直そう。',registration_required:'カード交換・報酬受取にはPLAYER登録が必要だ。',connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
+const errors={invalid_password:'合言葉は1〜16文字で入力しよう。',queue_active:'先に現在の募集を取り消そう。',password_rooms_full:'募集が混み合っている。',invalid_credential:'接続情報を確認できない。画面を開き直そう。',registration_required:'カード交換・報酬受取にはPLAYER登録が必要だ。',connection_lost:'通信が切れました。接続を確認してください。',rate_limit:'通信が混み合っています。',selection_closed:'選択時間が終了しました。',pvp_active:'対人戦へ移動します。',cpu_run_active:'中断中の連勝があります。',invalid_draft:'カードの所持状況と配分を確認してください。',insufficient_chips:'CHIPが足りません。',not_found:'現在準備中です。',forbidden:'ログインしてください。'};
 function error(e,status){$('setupError').textContent=errors[e]??'通信エラー：'+e;if(status===401||status===403){authenticated=false;setupAccount=null;$('accountLink').hidden=false;syncMenu();}if(status===429||!status)retryAt=clock()+3000;if(!menu)$('clock').textContent='通信確認';}
 let noticeStorage=null;try{noticeStorage=sessionStorage}catch{}
 const deliverGolden=day=>{if(document.hidden||!window.zaamdRearNoticeReady||document.querySelector('.rear-golden-notice'))return false;window.dispatchEvent(new CustomEvent('zaamd-golden-reward',{detail:5}));const n=document.querySelector('.rear-golden-notice');if(n&&typeof day==='string'){const date=node('span',Number(day.slice(5,7))+'月'+Number(day.slice(8,10))+'日分');date.style.cssText='display:block;font-size:12px;color:#e7d9b4';n.insertBefore(date,n.querySelector('small'));}return !!n;};
@@ -347,11 +348,14 @@ function enterCpu(withMatching){
 if(inmaButton)inmaButton.onclick=()=>{try{const d=draft();void perform(async()=>{const r=await inmaClient.start(d);if(r.ok){inmaActive=true;queuedChoice=null;wantsMatching=false;showBattle('cpu');}return r;});}catch(e){$('setupError').textContent=e.message;}};
 $('start').onclick=()=>enterCpu(false);
 const passwordDialog=$('passwordDialog'),passwordInput=$('passwordInput');
-$('passwordMatch').onclick=()=>{passwordInput.value='';passwordDialog.showModal();};
+$('passwordMatch').onclick=()=>{passwordInput.value='';passwordInput.setCustomValidity('');passwordDialog.showModal();};
+passwordInput.addEventListener('input',()=>passwordInput.setCustomValidity(''));
 $('passwordCancel').onclick=()=>passwordDialog.close();
 $('passwordForm').onsubmit=e=>{
  e.preventDefault();if(working)return;
- try{const d=draft(),password=passwordInput.value;passwordDialog.close();
+ const password=normalizePasswordCode(passwordInput.value);
+ if(password===null){passwordInput.setCustomValidity('合言葉は1〜16文字で入力しよう。');passwordInput.reportValidity();return;}
+ try{const d=draft();passwordDialog.close();
   void perform(async()=>{const r=await pvp.request('pvp',{mode:'join',draft:d,password});if(r.ok){wantsMatching=false;lastQueuePoll=clock();}return r;});
  }catch(e){passwordDialog.close();$('setupError').textContent=e.message;}
 };
