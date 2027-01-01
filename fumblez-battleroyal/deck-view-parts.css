@@ -271,3 +271,23 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 @media(prefers-reduced-motion:reduce){#game #ring:not(.opening-ring):has(>.br-first-turn-banner>strong:is(.br-name-self,.br-name-cpu)) .br-deploy-title{display:none}#game #ring:not(.opening-ring) .br-first-turn-banner:has(>strong:is(.br-name-self,.br-name-cpu)){animation:none}}
 #game .br-name-self{color:#72e7a3}
 #game .br-name-cpu{color:#ff8585}
+
+/* Private skill trial: only seats with a special field reserve one compact row. */
+#game .fighter.br-special-seat{grid-template-rows:minmax(0,1fr) 11px 12px 17px}
+#game .fighter.br-special-seat .who{grid-row:3}
+#game .fighter.br-special-seat .br-fighter-meta .stats{grid-row:3}
+#game .fighter.br-special-seat .br-vitals,#game .fighter.br-special-seat .br-score{grid-row:4}
+#game .br-special-name{grid-area:2/1/3/3;display:block;min-height:11px;line-height:11px;font:bold clamp(8px,2.6vw,12px)/11px system-ui,sans-serif;color:#c0b6a1;max-width:100%;white-space:nowrap;flex-shrink:0;text-align:center}
+#game .br-special-name[data-ready="true"]{color:var(--special-color,#ffe29a);text-shadow:0 0 5px var(--special-color,#ffe29a),0 0 10px var(--special-color,#ffe29a)}
+[data-skill="GodEyez"]{--special-color:#ffe881}
+[data-skill="Zero&Pain"]{--special-color:#c38df3}
+[data-skill="ZechsFever"]{--special-color:#ffaf68}
+[data-skill="Zhift"]{--special-color:#65b5ff}
+[data-skill="Anastasiz"]{--special-color:#ff7a88}
+#game .br-god-eyes[data-skill] .br-god-eyes-title{color:var(--special-color);text-shadow:0 0 12px var(--special-color);overflow-wrap:anywhere}
+#game .br-special-revive>img{width:24%;max-height:40%;object-fit:contain}
+#game .br-special-revive-hp{font-size:clamp(20px,6vw,32px);color:#a3ffcc}
+.br-special-select{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+.br-special-select select{min-width:0;max-width:72%;flex:1}
+.br-special-settings{padding:8px;border:1px solid #555;border-radius:6px;margin:8px 0}
+.br-special-settings summary{cursor:pointer;color:#e2c588;font-weight:700}

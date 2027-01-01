@@ -1,3 +1,4 @@
+import {SPECIAL_NAMES} from './deck-battle.mjs';
 import {normalizePasswordCode} from './password-code.mjs';
 import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker,DEFAULT_SETUP,loadSetup,saveSetup} from './card-picker.mjs';
@@ -12,8 +13,9 @@ const $=id=>document.getElementById(id),cards=await fetch('./cards.json').then(r
 const beginner=location.pathname.endsWith('/beginner.html');
 const released=document.body.classList.contains('br-prologue-release');
 if(beginner)document.body.classList.add('br-beginner-trial');
-const ownerPreview=beginner||location.pathname.startsWith('/battleroyal-original-preview/');
-const endpoint=ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
+const specialTrial=location.pathname.startsWith('/battleroyal-special-preview/');
+const ownerPreview=specialTrial||beginner||location.pathname.startsWith('/battleroyal-original-preview/');
+const endpoint=specialTrial?'/battleroyal-special-preview-api':ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
 let godEyesEnabled=false;
 const godEyesToggle=$('godEyesToggle');
 const godEyesExplanation=$('godEyesExplanation');
@@ -62,8 +64,8 @@ const numberValue=x=>x.value.trim()===''?NaN:Number(x.value);
 const counts=id=>[...$(id).querySelectorAll('input')].map(numberValue);
 function applySetup(d){$('machine').value=d.machine;$('pilot').value=d.pilot;for(const [id,values] of [['alloc',d.counts],['forms',d.formCounts]])[...$(id).querySelectorAll('input')].forEach((input,i)=>{input.value=values[i];});$('defenseCount').value=d.defenseCount??5;}
 function currentSetup(){return {machine:$('machine').value,pilot:$('pilot').value,counts:counts('alloc'),formCounts:counts('forms'),defenseCount:numberValue($('defenseCount'))};}
-const setupStorageId=id=>beginner?'beginner:'+id:ownerPreview?'original-three-player-preview:'+id:id;
-const previewDeckKey=()=> 'zaamd.br.'+(beginner?'beginner':'original-three-player-preview')+'.deck.v1:'+setupAccount;
+const setupStorageId=id=>specialTrial?'special-trial:'+id:beginner?'beginner:'+id:ownerPreview?'original-three-player-preview:'+id:id;
+const previewDeckKey=()=> 'zaamd.br.'+(specialTrial?'special-trial':beginner?'beginner':'original-three-player-preview')+'.deck.v1:'+setupAccount;
 function rememberSetup(d=currentSetup()){if(authenticated&&setupAccount)saveSetup(setupStorage,setupStorageId(setupAccount),cards,d,owned);}
 applySetup(DEFAULT_SETUP);
 const picker=mountCardPicker({cards,available,artNode,pilotSummary:c=>pilotDetails[c.id]?.join('\n')??c.effect,owned:()=>owned,balance:()=>chips,canExchange:()=>!ownerPreview&&authenticated&&!guestMode&&!working,onExchange:async id=>{if(ownerPreview||!confirm('50 CHIPで交換しますか？'))return false;const r=await perform(async()=>{const x=await cpu.request('shop',{mode:'exchange',card:id});if(x.ok)await refreshWallet();return x;});return !!r?.ok;}}),music=mountBattleRoyalMusic();mountBattleSe();
@@ -92,9 +94,26 @@ const trialFetch=(url,options)=>{
 };
 const cpu=createRemoteBattle({endpoint,...(beginner?{fetcher:trialFetch}:{}),onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
 let inmaActive=false,inmaState=null;
-const inmaButton=ownerPreview?node('button','INMA戦を試遊する'):null;
-if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;$('start').closest('.mode-entry').after(inmaButton);}
-const inmaClient=ownerPreview&&!beginner?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:'inma-test'})});},onState:s=>{inmaState=s;},onError:error}):null;
+const inmaButton=ownerPreview?node('button',specialTrial?'必殺技3人対戦':'INMA戦を試遊する'):null;
+let specialSelect=null,allSelects=[];
+if(specialTrial){
+ const selectSkill=(id,label,allowNone,initial)=>{
+  const wrap=node('label',label,'br-special-select');const sel=node('select');sel.id=id;
+  for(const name of [...(allowNone?['']:[]),...SPECIAL_NAMES]){const opt=node('option',name||'なし');opt.value=name;sel.append(opt);}
+  sel.value=initial;wrap.append(sel);return {wrap,sel};
+ };
+ const own=selectSkill('specialSelect','必殺技',true,'GodEyez');specialSelect=own.sel;
+ try{const saved=localStorage.getItem('zaamd.br.special-trial.skill.v1');if(saved!==null&&['',...SPECIAL_NAMES].includes(saved))specialSelect.value=saved;}catch{}
+ specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
+ $('godEyesSetting').after(own.wrap);
+ const details=node('details',undefined,'br-special-settings');details.append(node('summary','必殺技3人対戦の設定'));
+ for(const [id,label,skill] of [['allSelfSpecial','自分','GodEyez'],['allCpu1Special','CPU1','Zhift'],['allCpu2Special','CPU2','Anastasiz']]){
+  const item=selectSkill(id,label,false,skill);allSelects.push(item.sel);details.append(item.wrap);
+ }
+ $('start').closest('.mode-entry').after(details);
+}
+if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;if(specialTrial)document.querySelector('.br-special-settings').after(inmaButton);else $('start').closest('.mode-entry').after(inmaButton);}
+const inmaClient=ownerPreview&&!beginner?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:specialTrial?'special-all':'inma-test',...(specialTrial&&body.input.mode==='start'?{input:{...body.input,special:allSelects[0].value,cpuSpecials:allSelects.slice(1).map(x=>x.value)}}:{})})});},onState:s=>{inmaState=s;},onError:error}):null;
 const pvp=createRemoteBattle({endpoint,onState:s=>{pvpState=s;},onReceipt:acceptGolden,onError:error});
 const deckEditor=mountDeckEditor({cards,available,artNode,owned:()=>owned,trigger:$('deckEdit'),canEdit:()=>authenticated&&deckReady&&!working&&!cpuState?.match&&pvpState?.kind!=='waiting'&&pvpState?.kind!=='match',onSave:async ids=>{if(ownerPreview){try{if(!setupAccount||!setupStorage)return false;setupStorage.setItem(previewDeckKey(),JSON.stringify(ids));return true;}catch{return false;}}const r=await perform(()=>cpu.request('shop',{mode:'deck-save',deck:ids}));return !!r?.ok;}});
 let spectatorState=null,lastWatchPoll=0,receiptView=null;
@@ -227,7 +246,7 @@ function render(){
  if(activeMode==='cpu')showCardUnlock(s);
  $('game').dataset.noticeNetwork=String(retryAt>clock());if(retryAt>clock())$('clock').textContent='通信確認';
 
- if(Number.isSafeInteger(s.stage))$('run').textContent=inmaActive?'INMA戦 ｜ 試遊':s.challenge?s.stage+'面 / 3人戦':s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';
+ if(Number.isSafeInteger(s.stage))$('run').textContent=inmaActive?(specialTrial?'必殺技3人対戦':'INMA戦 ｜ 試遊'):s.challenge?s.stage+'面 / 3人戦':s.stage+'面 / 3人戦 / '+Math.max(0,s.stage-1)+'連勝';
  if(activeMode==='cpu'&&pvpState?.kind==='waiting')$('run').textContent+=' / 募集中';
  if(s.last&&!s.match.window&&activeMode==='cpu')$('status').textContent=(s.last.won?'WIN！':'LOSE')+(s.last.won&&!ownerPreview?' ＋'+s.last.chips+' CHIP'+(guestMode?'（登録後に受取）':''):'');
  if(activeMode==='cpu'&&s.challenge&&survivalDefeated(s)&&!s.match.winner){$('status').textContent='LOSE ／ 敗北回数 '+(s.challenge.continues+1)+'回';if(!$('challengeContinue')){const button=node('button','コンティニュー');button.id='challengeContinue';button.onclick=()=>void nextMatch();$('choices').append(button);}$('challengeContinue').textContent='コンティニュー　LOSE×'+(s.challenge.continues+1);}
@@ -245,7 +264,7 @@ function render(){
 }
 function survivalDefeated(s=current()){return !!(s?.match?.survivalRules&&s.match.eliminated?.includes(s.self)&&(s.match.window?.kind!=='result'||s.match.window.before?.eliminated?.includes(s.self)));}
 function cpuDefeated(){if(inmaActive)return false;const m=cpuState?.match;return activeMode==='cpu'&&(survivalDefeated(cpuState)||!!m?.winner&&!m.window&&m.winner!==cpuState.self);}
-function syncPause(){const lost=cpuDefeated(),challenge=activeMode==='cpu'&&!!cpuState?.challenge,button=$('pause');button.disabled=pauseRequested||!!(challenge&&cpuState.stage===11&&cpuState.match?.winner===cpuState.self&&cpuState.match.window)||current()?.match?.window?.kind==='inma-vanish'||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title='INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':challenge?'攻略を中断・保存':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost&&!challenge?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost&&!challenge?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
+function syncPause(){const lost=cpuDefeated(),challenge=activeMode==='cpu'&&!!cpuState?.challenge,button=$('pause');button.disabled=pauseRequested||!!(challenge&&cpuState.stage===11&&cpuState.match?.winner===cpuState.self&&cpuState.match.window)||current()?.match?.window?.kind==='inma-vanish'||(current()?.match?.window?.kind==='inma-dialogue'&&current()?.match?.window?.showcase?.scene!=='intro');if(inmaActive){button.title=specialTrial?'必殺技3人対戦を終了してメニューへ戻る':'INMA戦を終了してメニューへ戻る';button.textContent=pauseRequested?'終了中…':'終了';return;}button.title=activeMode==='pvp'?'対人戦は継続したままメニューへ戻ります':challenge?'攻略を中断・保存':lost?'連勝を終了して編成へ戻る':'CPU連勝を中断・保存';if(pauseRequested)button.textContent=lost&&!challenge?'終了中…':'保存中…';else if(!menu)button.textContent=activeMode==='spectate'?'観戦を終了':activeMode==='prediction-intro'?'戻る':activeMode==='cpu'?(lost&&!challenge?'終了':'中断・保存'):survivalDefeated()?'終了':'メニューへ';}
 function syncOnlineWait(){
  const visible=!menu&&activeMode==='cpu'&&!ownerPreview&&!inmaActive&&!!cpuState?.match&&!cpuDefeated();
  const ring=$('ring'),host=visible&&ring.dataset.size==='3'&&matchMedia('(orientation: portrait)').matches?ring:visible?$('game').querySelector('.topline'):$('game');
@@ -256,7 +275,7 @@ function syncOnlineWait(){
  onlineWait.setAttribute('aria-pressed',String(on));onlineWait.querySelector('strong').textContent=on?'ON':'OFF';
 }
 function syncMenu(){
- $('godEyesSetting').hidden=!godEyesEnabled;
+ $('godEyesSetting').hidden=specialTrial||!godEyesEnabled;
  godEyesToggle.disabled=working||!!cpuState?.challenge;
  godEyesToggle.checked=cpuState?.challenge?cpuState.challenge.godEyes===true:preferGodEyes;
  if(menu&&cpuState?.draft){applySetup(cpuState.draft);updateSetup();}
@@ -275,7 +294,7 @@ function syncMenu(){
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
  for(const id of ['start','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
- $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
+ $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner&&!specialTrial)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(specialTrial){if(!inCpu&&!retrySetup)$('sharedRun').textContent='試遊専用。通常のCHIP・ランキングには反映されない。';if(inCpu&&cpuState.special!==undefined)specialSelect.value=cpuState.special??'';specialSelect.disabled=working||inCpu;for(const sel of allSelects)sel.disabled=working;}if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
@@ -329,7 +348,7 @@ async function nextMatch(){
  if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
  else await perform(async()=>{if(cpuState?.challenge?.finished){const r=await cpu.request('cpu',{mode:'end'});if(r.ok){activeMode=null;await refreshWallet();await refreshRanking();showMenu();}return r;}if(cpuState?.challenge?.awaitingContinue||cpuState?.challenge&&survivalDefeated(cpuState)&&!cpuState.match.winner){if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}const r=await cpu.request('cpu',{mode:'continue',matchId:cpuState.matchId});if(r.ok){queuedChoice=null;wantsMatching=false;await refreshWallet();showBattle('cpu');}return r;}const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
-const startCpu=d=>cpu.request('cpu',{mode:'start',draft:d,...(godEyesEnabled&&preferGodEyes?{godEyes:true}:{})});
+const startCpu=d=>cpu.request('cpu',{mode:'start',draft:d,...(specialTrial?{special:specialSelect.value||null}:godEyesEnabled&&preferGodEyes?{godEyes:true}:{})});
 function enterCpu(withMatching){
  try{const d=draft();void perform(async()=>{
   // Resolve existing membership first, including a lobby that just launched.
@@ -412,11 +431,11 @@ $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(
 $('end').onclick=()=>{if(confirm(cpuState?.challenge?'この攻略を終了しますか？':'この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
 
 if(ownerPreview){
- document.querySelector('header small').textContent=beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';
+ document.querySelector('header small').textContent=specialTrial?'限定試遊ファンブルズ':beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';if(specialTrial){document.title='限定試遊ファンブルズ';document.querySelector('header h1').textContent='限定試遊ファンブルズ';}
  if(beginner){$('openGuide').hidden=true;$('wallet').hidden=true;}
  $('ranking').previousElementSibling.hidden=true;$('ranking').hidden=true;
- $('openGuide').hidden=beginner;document.querySelector('a[href="./deck-rules.html"]').hidden=false;
- $('openShop').hidden=true;$('autoSettings').open=true;onlineWait.hidden=true;
+ $('openGuide').hidden=beginner||specialTrial;document.querySelector('a[href="./deck-rules.html"]').hidden=false;
+ $('openShop').hidden=!specialTrial;if(!specialTrial)$('autoSettings').open=true;onlineWait.hidden=true;
 }
 syncMenu();
 await perform(async()=>{
