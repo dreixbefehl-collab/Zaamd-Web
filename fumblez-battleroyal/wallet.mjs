@@ -31,8 +31,7 @@ export async function settleBattleRoyalReward(tx,playerKey,match,now,mode,christ
  if(match.reward)return match.reward;
  const b=match.state.battle;
  if(!b.winner||match.state.window||match.finishedAt===null||!b.ring.includes(b.winner))throw Error('unsettled_match');
- if(mode==='pvp'&&match.privateMatch)return match.reward={winner:b.winner,chips:0,mode,at:now};
- const amount=b.fastRules&&(mode==='pvp'||Number.isSafeInteger(match.stage))?threePlayerVictoryChips(mode,match.stage):victoryChips(mode,b.ring.length),players=await tx.get(playerKey)??[];
+ const amount=mode==='pvp'&&match.privateMatch?5:b.fastRules&&(mode==='pvp'||Number.isSafeInteger(match.stage))?threePlayerVictoryChips(mode,match.stage):victoryChips(mode,b.ring.length),players=await tx.get(playerKey)??[];
  const player=players.find(p=>p.id===b.winner);
  const eligible=player&&!b.players[b.winner].cpu;
  let credited=0;

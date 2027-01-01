@@ -13,7 +13,7 @@ function fixture(){
  const join=(id,password,now=1)=>req(id,{mode:'join',draft,...(password===undefined?{}:{password})},now);
  return {data,tx,req,join};
 }
-test('separate password rooms, ordinary queue, reload, three-person broadcast and no CHIP',async()=>{
+test('separate password rooms, ordinary queue, reload, three-person broadcast and five CHIP',async()=>{
  const {data,req,join}=fixture();
  assert.equal((await join('a','Ab12')).body.lobby.privateMatch,true);
  assert.equal((await join('b','ZZ99')).body.lobby.count,1);
@@ -30,8 +30,8 @@ test('separate password rooms, ordinary queue, reload, three-person broadcast an
  assert.equal((await req('d',{mode:'read'})).body.lobby.count,1);
  const m=data.get(matchKey(r.id));assert.equal(m.goldenParticipation,undefined);
  m.state.battle.winner='a';m.state.window=null;data.set(matchKey(r.id),m);
- const end=(await req('a',{mode:'read'},2)).body;assert.equal(end.reward.chips,0);assert.equal(end.privateMatch,true);
- assert.equal(data.get('players').find(p=>p.id==='a').chips,0);
+ const end=(await req('a',{mode:'read'},2)).body;assert.equal(end.reward.chips,5);assert.equal(end.privateMatch,true);
+ assert.equal(data.get('players').find(p=>p.id==='a').chips,5);
  await req('a',{mode:'ack',matchId:r.id},3);await req('e',{mode:'ack',matchId:r.id},3);await req('f',{mode:'ack',matchId:r.id},3);
  await join('g');const normal=(await join('h')).body;assert.deepEqual(new Set(normal.match.ring),new Set(['d','g','h']));assert.equal(normal.privateMatch,undefined);
  const n=data.get(matchKey(normal.id));n.state.battle.winner='d';n.state.window=null;data.set(matchKey(normal.id),n);
@@ -48,9 +48,18 @@ test('cancel, expiration, and invalid passwords do not mix queues',async()=>{
  assert.deepEqual(data.get(PASSWORD_QUEUES_KEY),{});
  assert.equal((await join('a','4321',QUEUE_LEASE_MS+3)).body.lobby.count,1);
 });
-test('private reward receipt is zero, even without an account and on retry',async()=>{
+test('private reward receipt is zero without a valid account or guest and on retry',async()=>{
  const {tx,data}=fixture();const m={privateMatch:true,finishedAt:1,state:{window:null,battle:{winner:'guest',ring:['guest','a','b'],players:{guest:{cpu:false}},fastRules:true}}};
  assert.equal((await settleBattleRoyalReward(tx,'players',m,1,'pvp',true)).chips,0);
  assert.equal((await settleBattleRoyalReward(tx,'players',m,2,'pvp',true)).chips,0);
  assert.equal(data.get('players').every(p=>p.chips===0),true);
+});
+
+test('password victory pays five once via deadline settlement, no other account credited',async()=>{
+ const {data,tx,req,join}=fixture();await join('a','ROOM');await join('b','ROOM');const r=(await join('c','ROOM')).body;
+ const m=data.get(matchKey(r.id));m.state.battle.winner='a';m.state.window=null;data.set(matchKey(r.id),m);
+ await advanceDueBattleRoyal(tx,'players',1000000,()=>.4,true);
+ assert.equal((await req('a',{mode:'read'},1000001)).body.reward.chips,5);
+ assert.equal((await req('b',{mode:'read'},1000002)).body.reward.chips,5);
+ assert.deepEqual(data.get('players').map(p=>p.chips),[5,0,0,0,0,0,0,0]);
 });

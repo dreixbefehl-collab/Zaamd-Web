@@ -237,7 +237,7 @@ function render(){
   if(next){next.classList.add('br-challenge-continue');let end=$('challengeEnd');if(!end){end=node('button','終了');end.id='challengeEnd';end.type='button';end.onclick=()=>void endChallenge();}if(next.nextElementSibling!==end)next.after(end);end.disabled=working||pauseRequested;}
  }else{$('challengeEnd')?.remove();}
  if(inmaActive&&!s.match.window&&s.match.winner){const next=$('choices').querySelector('button');if(next)next.textContent='メニューへ戻る';}
- if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?(s.privateMatch?'WIN！':'WIN！ ＋'+(s.reward?.chips??0)+' CHIP'+(guestMode?'（登録後に受取）':'')):'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
+ if(activeMode==='pvp'&&s.finished){$('status').textContent=s.match.winner===s.self?'WIN！ ＋'+(s.reward?.chips??0)+' CHIP'+(guestMode?'（登録後に受取）':''):'LOSE';const next=$('choices').querySelector('button');if(next)next.textContent='対戦を終了';}
  if(s.match.rulesVersion===2&&activeMode==='cpu'&&s.challenge&&(s.challenge.finished||s.challenge.awaitingContinue||lossMenu)){
   const banner=$('ring').querySelector('.br-victory-banner');if(banner){let detail=banner.querySelector('.br-final-detail');if(!detail){detail=node('small',undefined,'br-final-detail');banner.append(detail);}detail.textContent=(s.challenge.finished?'全11面クリア ／ ':'')+'敗北回数 '+(s.challenge.continues+(s.challenge.awaitingContinue?1:0))+'回';}else if(!s.match.window)$('game').dataset.noticeFocus='status';
  }

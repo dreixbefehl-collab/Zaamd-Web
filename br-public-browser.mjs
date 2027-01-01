@@ -151,8 +151,8 @@ try{
   await p.screenshot({path:out+'/password-pvp.png'});
   const pred=await req(observer,'prediction',{mode:'read',id:matches[0].broadcastId});assert.equal(pred.open,true);assert.equal(pred.predictionBoard.length,3);
   await good(post('/__public_br_fixture',{name,match:matches[0].id}));
-  const finish=await req(member,'pvp',{mode:'read'});assert.equal(finish.reward.chips,0);
-  for(let i=0;i<cookies.length;i++){assert.equal((await req(cookies[i],'shop',{mode:'read'})).chips,balances[i]);}
+  const finish=await req(member,'pvp',{mode:'read'});assert.equal(finish.reward.chips,5);
+  for(let i=0;i<cookies.length;i++){assert.equal((await req(cookies[i],'shop',{mode:'read'})).chips,balances[i]+(i===0?5:0));}
   assert.deepEqual(P2.errors,[]);assert.deepEqual(P3.errors,[]);await P2.context.close();await P3.context.close();
   assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip/finish, real CHIP exchange and server card entitlements, GodEyez verified.');
  }else{
