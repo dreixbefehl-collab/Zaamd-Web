@@ -122,6 +122,7 @@ try{
   const report=await fetch(base+'/rear-analytics',{headers:{Cookie:member}});assert.equal(report.status,200);const analytics=await report.text();assert.match(analytics,/プロローグ詳細/);assert.match(analytics,/プロローグ完了/);assert.match(analytics,/途中終了 ｜ 01/);assert.equal((await fetch(base+'/rear-analytics',{headers:{Cookie:direct}})).status,403);
   // Real mobile menu, separate sessions, private queue polling and shared arena.
   const third=await register('合言葉検証C'),observer=await register('合言葉観戦');
+  await good(post('/__public_br_fixture',{name:'合言葉観戦',paid:[],chips:10}));
   const P2=await pageFor(direct),P3=await pageFor(third);
   await p.goto(M.origin+'/battleroyal/online.html');await P2.page.goto(P2.origin+'/battleroyal/online.html');
   await P3.page.goto(P3.origin+'/battleroyal/online.html');await P3.page.locator('.lesson-talk').waitFor();await P3.page.locator('#pause').tap();await P3.page.waitForURL('**/online.html');
@@ -149,14 +150,29 @@ try{
   assert.ok(matches.every(m=>m.privateMatch&&m.id===matches[0].id&&m.broadcastId===matches[0].broadcastId&&m.match.ring.length===3));
   assert.ok(matches[0].broadcastId);
   await p.screenshot({path:out+'/password-pvp.png'});
-  const pred=await req(observer,'prediction',{mode:'read',id:matches[0].broadcastId});assert.equal(pred.open,true);assert.equal(pred.predictionBoard.length,3);
+  const bid=matches[0].broadcastId;
+  const pred=await req(observer,'prediction',{mode:'read',id:bid});assert.equal(pred.open,true);assert.equal(pred.predictionBoard.length,3);assert.equal(pred.receipt.wallet.chips,10);
+  const O=await pageFor(observer);await O.page.goto(O.origin+'/battleroyal/online.html?broadcast='+encodeURIComponent(bid));
+  const form=O.page.locator('#spectatorPredictionForm');await form.waitFor({state:'visible'});
+  const target=pred.predictionBoard.find(p=>p.name===name);assert.ok(target);
+  await form.locator('[data-seat="'+target.seat+'"]').tap();await form.locator('input').fill('1');
+  await O.page.screenshot({path:out+'/password-prediction.png'});
+  const staked=O.page.waitForResponse(r=>r.url().endsWith('/battleroyal-api')&&r.request().postDataJSON()?.action==='prediction'&&r.request().postDataJSON()?.input?.mode==='stake');
+  await form.locator('button[type=submit]').tap();assert.equal((await staked).status(),200);
+  await O.page.locator('#closeSpectatorReceipt').waitFor({state:'visible'});
+  await O.page.locator('#closeSpectatorReceipt').tap();
+  await O.page.waitForFunction(()=>document.querySelector('#run').textContent.includes('ARENA 観戦'));
+  await O.page.screenshot({path:out+'/password-arena.png'});
+  assert.deepEqual(O.errors,[]);await O.context.close();
   await good(post('/__public_br_fixture',{name,match:matches[0].id}));
   const finish=await req(member,'pvp',{mode:'read'});assert.equal(finish.reward.chips,5);
+  const paidPrediction=await req(observer,'prediction',{mode:'read',id:bid});assert.equal(paidPrediction.receipt.outcome,'CORRECT');assert.equal(paidPrediction.receipt.credit.chip,1);assert.equal(paidPrediction.receipt.credit.expect,1);assert.equal(paidPrediction.receipt.wallet.chips,10);
   for(let i=0;i<cookies.length;i++){assert.equal((await req(cookies[i],'shop',{mode:'read'})).chips,balances[i]+(i===0?5:0));}
   assert.deepEqual(P2.errors,[]);assert.deepEqual(P3.errors,[]);await P2.context.close();await P3.context.close();
   assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip/finish, real CHIP exchange and server card entitlements, GodEyez verified.');
  }else{
  const a=await register('BR公開検証A'),b=await register('BR公開検証B'),c=await register('BR公開検証C'),d=await register('BR公開検証D'),e=await register('BR公開検証E');
+ await good(post('/__public_br_fixture',{name:'BR公開検証D',paid:[],chips:10}));
  for(const cookie of [a,''])for(const path of ['/battleroyal-original-preview/online.html','/battleroyal-original-preview-api','/battleroyal-preview/online.html','/battleroyal-preview-api','/fumblez-preview/','/fumblez-preview-api'])assert.equal((await fetch(base+path,{headers:{Cookie:cookie}})).status,404,path);
  const home=await fetch(base+'/rear-home',{headers:{Cookie:a,'X-Zaamd-Static-Check':'1'}}),html=await home.text();assert.equal(home.status,200);assert.match(html,/id="battleRoyalEntrance"/);assert.doesNotMatch(html,/id="(?:originalRoyalPreviewEntrance|fourPreviewEntrance|royalPreviewEntrance)"/);
  assert.equal((await post('/battleroyal-api',{action:'guide',input:{mode:'read'}})).status,401);
