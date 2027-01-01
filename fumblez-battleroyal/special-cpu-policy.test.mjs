@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cards} from './cards-data.mjs';
+import {newBattle} from './deck-battle.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm} from './deck-play.mjs';
+function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
+ const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
+ const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
+ b.players.a.hp=150;b.players.b.hp=50;
+ b.players.a.deck.subs=['shield','cannon','arts','jake','sword','kul-master'].map((pilot,i)=>({pilot,key:'sub-'+i,deckIndex:i}));
+ b.players.a.deck.activeSubKeys=['sub-0','sub-1'];
+ return b;
+}
+test('clean Zero&Pain target: boss and ordinary special CPU avoid optional burn',()=>{
+ const b=board();
+ for(const boss of [true,false]){
+  const r=chooseCpuStandby(b,'a','b',{boss,rng:()=>0});
+  assert.deepEqual([...r].sort(),['sub-2','sub-3']);
+ }
+ assert.equal(bossFinishingDice(b,'a','b'),null);
+ b.players.b.specialHurt=true;
+ assert.notEqual(bossFinishingDice(b,'a','b'),null);
+});
+test('public boss retains prior burn finishing policy',()=>{
+ const b=board('GodEyez','Zero&Pain',false);
+ const r=cpuStandby(b,'a','b',{boss:true})??b.players.a.deck.activeSubKeys;
+ assert.deepEqual([...r].sort(),['sub-0','sub-1']);
+ assert.notEqual(bossFinishingDice(b,'a','b'),null);
+});
+test('skill changes pair preference independently of pilot identity',()=>{
+ const b=board('GodEyez','Anastasiz'),a=b.players.a;
+ const pair=(...pilots)=>pilots.map((pilot,i)=>({pilot,key:'x'+i}));
+ assert.ok(specialCpuPairScore(b,'a','b',pair('arts','jake'))>specialCpuPairScore(b,'a','b',pair('oath','emperor')));
+ a.special='Zhift';
+ assert.ok(specialCpuPairScore(b,'a','b',pair('emperor','kul-master'))>specialCpuPairScore(b,'a','b',pair('arts','jake')));
+ a.special='Anastasiz';
+ assert.ok(specialCpuPairScore(b,'a','b',pair('oath','jake'))>specialCpuPairScore(b,'a','b',pair('arts','bull')));
+ a.special='ZechsFever';
+ assert.ok(specialCpuPairScore(b,'a','b',pair('inma','cannon'))>specialCpuPairScore(b,'a','b',pair('sword','shield')));
+ a.special='Zero&Pain';
+ assert.ok(specialCpuPairScore(b,'a','b',pair('kul-master','bull-master'))>specialCpuPairScore(b,'a','b',pair('oath','jake')));
+});
+test('special knight form follows own dice distribution',()=>{
+ const b=board();b.players.a.counts=[9,0,0];assert.equal(specialCpuForm(b,'a','b'),2);
+ b.players.a.counts=[0,9,0];assert.equal(specialCpuForm(b,'a','b'),3);
+ b.players.a.counts=[0,0,9];assert.equal(specialCpuForm(b,'a','b'),1);
+});

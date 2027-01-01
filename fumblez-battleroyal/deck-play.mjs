@@ -61,8 +61,86 @@ export function randomCpuStandby(b,id,rng){
  if(!eligible.length)return null;
  return [first.key,eligible[Math.floor(rng()*eligible.length)].key];
 }
+// Special-only policy: visible cards, HP and selected skills, never future rolls.
+const burnPilots=new Set(['ray','sword','shield','cannon','kul-master']);
+const healingPilots=new Set(['jake','oath','emperor','emperor-master','kul-master']);
+function specialReviveReady(p){return p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:false;}
+function cleanZero(p){return p.special==='Zero&Pain'&&!p.specialHurt;}
+export function specialCpuPairScore(b,id,enemy,pair){
+ const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
+ const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
+ let v=0;
+ for(const c of pair){
+  const k=c.pilot;
+  // Nonlethal burn also arms revival for the following attack.
+  if(cleanZero(q)&&burnPilots.has(k))v-=1200;
+  if(k==='bull-master')v+=p.machine==='騎'?80:30;
+  if(k==='emperor-master'&&p.machine==='帝')v+=65;
+  if(k==='arkin-master'&&p.machine==='王')v+=75;
+  if(k==='inma')v+=45;
+  if(k==='inma'&&main==='inma')v-=100;
+  if(p.special==='GodEyez'){
+   if(k==='arts')v+=95;
+   if(k==='jake')v+=missing>0?110:35;
+  }
+  if(p.special==='ZechsFever'){
+   if(k==='inma')v+=85;
+   if(k==='cannon'&&!cleanZero(q))v+=70;
+   if(k==='arts'||k==='jake')v+=['arkin','arkin-master'].includes(main)?65:20;
+  }
+  if(p.special==='Zhift'){
+   if(['emperor','emperor-master','kul-master'].includes(k))v+=missing>0?85:40;
+   if(k==='inma')v+=45;
+   if(k==='jake'||k==='oath')v+=low?20:0;
+  }
+  if(p.special==='Anastasiz'){
+   if(k==='jake'||k==='oath')v+=missing>0?115:65;
+   if(['emperor','emperor-master','kul-master'].includes(k))v+=healingPilots.has(main)?15:55;
+   if(healingPilots.has(main)&&['shield','cannon'].includes(k)&&!cleanZero(q))v+=80;
+  }
+  if(p.special==='Zero&Pain'){
+   if(k==='kul-master')v+=low?75:25;
+   if(k==='oath')v-=low?95:30;
+  }
+  if(q.special==='Anastasiz'&&k==='bull-master')v+=25;
+ }
+ if(ids.filter(k=>k==='inma').length>1)v-=110;
+ if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
+ return v;
+}
+export function specialCpuTarget(b,id,fallback){
+ const p=b.players[id],attack=Math.max(...stanceAttackPreview(b,id,'attack'));
+ const main=p.spUsed?null:p.deck.main?.pilot;
+ const score=x=>{
+  const q=b.players[x],ready=specialReviveReady(q);
+  const burnRisk=cleanZero(q)&&(burnPilots.has(main)||p.special==='ZechsFever');
+  const finish=!ready&&!burnRisk&&attack>=q.hp+stats(b,x).df;
+  return (finish?500:0)-(ready?250:0)-(burnRisk?180:0)+(x===fallback?90:0)-q.hp/10;
+ };
+ return activeRing(b).filter(x=>x!==id).sort((a,c)=>score(c)-score(a))[0]??fallback;
+}
+export function specialCpuForm(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
+ const weights=p.counts??[3,3,3];
+ let best=1,value=-Infinity;
+ for(let form=1;form<=3;form++){
+  const board={...b,players:{...b.players,[id]:{...p,form}}};
+  const attack=stanceAttackPreview(board,id,p.stance);
+  const score=attack.reduce((n,a,i)=>n+weights[i]*(a+(a>=threshold&&!specialReviveReady(q)?150:0)),0);
+  if(score>value){best=form;value=score;}
+ }
+ return best;
+}
+function specialCpuStance(b,id,enemy,normal){
+ const p=b.players[id],q=b.players[enemy];
+ if(normal==='sp'||!canAvoidSubGil(b,id))return normal;
+ const shield=q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df;
+ if(!specialReviveReady(q)&&p.hp>150&&Math.max(...stanceAttackPreview(b,id,'attack'))>=q.hp+shield&&Math.max(...stanceAttackPreview(b,id,'defense'))<q.hp+shield)return 'attack';
+ return normal;
+}
 export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.random}={}){
  if((b.players[id]?.deck.subs??[]).length<=2)return null;
+ if(b.specialTrial)return cpuStandby(b,id,enemy,{boss});
  if(boss)return cpuStandby(b,id,enemy,{boss:true});
  if(practice||rng()<.7)return randomCpuStandby(b,id,rng);
  return cpuStandby(b,id,enemy);
@@ -90,12 +168,12 @@ export function cpuStandby(b,id,enemy,{boss=false}={}){
  }};
  let best=null,bestScore=-Infinity;const current=activeSubCards(p.deck).map(c=>c.key);
  for(const a of subs)for(const c of subs){if(a.key===c.key||b.spRerollRules&&redundantCpuSubPair(a,c))continue;
- let v=score(a)+score(c);
+ let v=score(a)+score(c)+(b.specialTrial?specialCpuPairScore(b,id,enemy,[a,c]):0);
  if(a.pilot==='oath'&&c.pilot==='kul-master')v+=12;
  if(a.pilot==='shield'&&c.pilot==='kul-master'&&finish)v+=12;
  if(a.pilot==='kul-master'&&c.pilot!=='kul-master'&&low)v-=12;
  if(a.pilot==='shield'&&c.pilot==='shield'&&finish)v+=50;
- if(boss&&b.fastRules&&finish){
+ if(boss&&b.fastRules&&finish&&!(b.specialTrial&&cleanZero(q))){
   const pair=[a.pilot,c.pilot],shields=pair.filter(x=>x==='shield').length,cannons=pair.filter(x=>x==='cannon').length;
   const main=!p.spUsed?p.deck.main?.pilot:null;
   // HP 50: cover both sides' sixes. HP 100: a single trigger from two
@@ -124,7 +202,7 @@ export function cpuAttackTarget(b,id,enemy,cards,{boss=false}={}){
  if(!p.spUsed&&p.deck.main&&Math.max(...stanceAttackPreview(b,id,'sp'))>=q.hp+stats(b,enemy).df)return 'machine';
  const visible=[...(q.deck.main?[q.deck.main]:[]),...q.deck.subs];
  let best='machine',bestValue=0;
- const danger=c=>{switch(c.pilot){
+ const danger=c=>{if(b.specialTrial&&q.special==='Anastasiz'&&healingPilots.has(c.pilot))return 100;if(b.specialTrial&&q.special==='Zero&Pain'&&c.pilot==='kul-master')return 110;switch(c.pilot){
  case 'inma':return 25+50*(q.pilotCounters[c.key]??0);
  case 'shield':return 60;
  case 'gil':return 40;
@@ -210,7 +288,8 @@ export function survivalRerollDecision(b,id,cards){
  const fatal=keep.players[id].hp===0,currentWin=normalWinner(pending.faces[id],pending.faces[other]);
  const recoil=keep.events.some(e=>e.kind==='attack-result'&&e.id===id&&e.rebound>0);
  // A settled, surviving win is not an opportunity to gamble for extra HP or charge.
- if(!fatal&&(keep.players[other].hp===0||currentWin==='a'&&!recoil))return {value:'keep',urgent:false};
+ const enemyRevived=b.specialTrial&&keep.events.some(e=>e.kind==='special-revive'&&e.id===other);
+ if(!fatal&&(keep.players[other].hp===0||currentWin==='a'&&!recoil&&!enemyRevived))return {value:'keep',urgent:false};
  let best='keep',bestValue=-Infinity,reverse='keep',reverseChance=0,reverseValue=-Infinity;
  for(const side of [id,other]){
   let expected=0,better=false,chance=0;
@@ -252,7 +331,7 @@ export function bossTarget(b,id,rng=Math.random){
 // Preserve the configured automatic bag when the boss intervenes.
 export function bossFinishingDice(b,id,enemy){
  const p=b.players[id],q=b.players[enemy];
- if(!b.fastRules||!p||!q||q.hp<=0||q.hp>100)return null;
+ if(!b.fastRules||!p||!q||q.hp<=0||q.hp>100||b.specialTrial&&cleanZero(q))return null;
  const active=pilotIds(b,id),shieldDamage=50*active.filter(x=>x==='shield').length;
  // A six must be sufficient to finish the enemy, not merely chip their HP.
  if(shieldDamage<q.hp)return null;
@@ -465,7 +544,7 @@ function openWindow(g,kind,now,rng){
   const boss=g.bossIds?.includes(id)===true;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
-   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'&&boss?bossFinishingRoll(b,id,enemy,rng):null;const r=finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
+   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'&&boss?bossFinishingRoll(b,id,enemy,rng):null;const r=field==='form'&&b.specialTrial?{value:specialCpuForm(b,id,enemy),bag:[...p.formBag]}:finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
    else if(field==='reroll'){
     if(b.spRerollRules){
      const plan=survivalRerollDecision(b,id,g.cards);
@@ -476,9 +555,9 @@ function openWindow(g,kind,now,rng){
     else if(b.fastRules){const r=ordinaryReroll(b,id,rng);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
-   else if(field==='target')fixed[id][field]=boss?bossTarget(b,id,rng):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);fixed[id][field]=selected;updates[id].stanceBag=selected==='sp'?[...p.stanceBag]:r.bag;}
-   else if(field==='attack')fixed[id][field]=g.practice?'machine':boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
+   else if(field==='target'){const fallback=boss?bossTarget(b,id,rng):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);fixed[id][field]=b.specialTrial?specialCpuTarget(b,id,fallback):fallback;}
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);const final=b.specialTrial?specialCpuStance(b,id,enemy,selected):selected;fixed[id][field]=final;updates[id].stanceBag=final==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='attack')fixed[id][field]=g.practice?'machine':b.specialTrial?cpuAttackTarget(b,id,g.target,g.cards,{boss}):boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs'){
      const enemy=kind==='standby-turn'?g.target:b.turn;
      const skip=!b.fastRules&&(g.practice||g.cpuDifficulty==='NORMAL'||g.cpuDifficulty==='HARD');
