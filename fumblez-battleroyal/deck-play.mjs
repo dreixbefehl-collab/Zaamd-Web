@@ -238,7 +238,9 @@ export function cpuAttackTarget(b,id,enemy,cards,{boss=false}={}){
  case 'arkin':case 'arkin-master':return 55;
  default:return 30;
  }};
- const threshold=boss?140:b.ring.length===2?175:220;
+ const inmaPolicy=p.special==='GodEyez'&&p.cpu?b.offlineInmaTargetPolicy:null;
+ if(inmaPolicy==='machine')return 'machine';
+ const threshold=inmaPolicy==='selective'?300:boss?140:b.ring.length===2?175:220;
  for(const sub of activeSubCards(q.deck)){
   const name=pilotName(cards,sub.pilot),matches=visible.filter(c=>pilotName(cards,c.pilot)===name);
   const main=matches.some(c=>c.key==='main');
