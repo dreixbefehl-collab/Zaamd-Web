@@ -49,7 +49,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
   r.last={id:m.id,won,chips:0,...unlocked};
   return;
  }
- const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,stage,gilMachine):{};
+ const unlocked=won&&r.challenge?await rememberStageClear(tx,playerKey,id,r.challenge,stage,gilMachine,{specials:m.state.battle.tacticalBossTrial===true}):{};
  await settleBattleRoyalReward(tx,playerKey,m,now,'cpu');
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
