@@ -96,14 +96,15 @@ const trialFetch=(url,options)=>{
 const cpu=createRemoteBattle({endpoint,...(beginner?{fetcher:trialFetch}:{}),onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
 let inmaActive=false,inmaState=null;
 const inmaButton=ownerPreview?node('button',specialTrial?'必殺技3人対戦':'INMA戦を試遊する'):null;
+let publicSpecials=false,unlockedSpecials=['GodEyez'];
 let specialSelect=null,allSelects=[],bossSelects=[],selfControl=null;
-if(specialTrial){
+if(specialTrial||!ownerPreview){
  const selectSkill=(id,label,allowNone,initial)=>{
   const wrap=node('label',label,'br-special-select');const sel=node('select');sel.id=id;
   for(const name of [...(allowNone?['']:[]),...SPECIAL_NAMES]){const opt=node('option',name||'なし');opt.value=name;sel.append(opt);}
   sel.value=initial;wrap.append(sel);return {wrap,sel};
  };
- const own=selectSkill('specialSelect','必殺技',true,'GodEyez');specialSelect=own.sel;
+ const own=selectSkill('specialSelect','必殺技',specialTrial,'GodEyez');specialSelect=own.sel;
  try{const saved=localStorage.getItem('zaamd.br.special-trial.skill.v1');if(saved!==null&&['',...SPECIAL_NAMES].includes(saved))specialSelect.value=saved;}catch{}
  specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
  const skillHelp=SPECIAL_INFO;
@@ -112,7 +113,8 @@ if(specialTrial){
  const title=node('h2');title.id='specialHelpTitle';const intro=node('p'),effect=node('p'),common=node('p','一戦中の発動回数に制限はない。');const form=node('form');form.method='dialog';const close=node('button','閉じる');close.type='submit';form.append(close);dialog.append(title,intro,effect,common,form);
  help.onclick=()=>{const name=specialSelect.value,info=skillHelp[name];if(!info)return;title.textContent=info.title;intro.textContent=info.intro;effect.textContent=info.effect;if(!dialog.open)dialog.showModal();};
  const syncHelp=()=>{help.disabled=!Object.hasOwn(skillHelp,specialSelect.value);};specialSelect.addEventListener('change',syncHelp);syncHelp();
- row.append(own.wrap,help);$('godEyesSetting').after(row,dialog);
+ row.append(own.wrap,help);row.hidden=!specialTrial;$('godEyesSetting').after(row,dialog);
+ if(specialTrial){
  const details=node('details',undefined,'br-special-settings');details.append(node('summary','必殺技3人対戦の設定'));
  const bosses=[['inma','INMA'],['kul-master','クル'],['arkin-master','橙アーキン'],['bull-master','青ブル'],['emperor-master','赤皇帝']];
  for(const [i,[id,label,skill,initialBoss]] of [['allSelfSpecial','自分','GodEyez',''],['allCpu1Special','対戦相手A','Zhift','bull-master'],['allCpu2Special','対戦相手B','Anastasiz','emperor-master']].entries()){
@@ -125,6 +127,7 @@ if(specialTrial){
   details.append(group);
  }
  $('start').closest('.mode-entry').after(details);
+ }
 }
 if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;if(specialTrial)document.querySelector('.br-special-settings').after(inmaButton);else $('start').closest('.mode-entry').after(inmaButton);}
 const inmaClient=ownerPreview&&!beginner?createRemoteBattle({endpoint,fetcher:(url,options)=>{const body=JSON.parse(options.body);if(body.action!=='cpu')throw Error('inma_cpu_only');return fetch(url,{...options,body:JSON.stringify({...body,action:specialTrial?'special-all':'inma-test',...(specialTrial&&body.input.mode==='start'?{input:{...body.input,special:allSelects[0].value,cpuSpecials:allSelects.slice(1).map(x=>x.value),selfBoss:bossSelects[0].value||null,selfCpu:selfControl.value==='cpu',cpuBosses:bossSelects.slice(1).map(x=>x.value)}}:{})})});},onState:s=>{inmaState=s;},onError:error}):null;
@@ -303,7 +306,8 @@ function syncOnlineWait(){
  onlineWait.setAttribute('aria-pressed',String(on));onlineWait.querySelector('strong').textContent=on?'ON':'OFF';
 }
 function syncMenu(){
- $('godEyesSetting').hidden=specialTrial||!godEyesEnabled;
+ $('godEyesSetting').hidden=specialTrial||publicSpecials||!godEyesEnabled;
+ if(!specialTrial&&specialSelect){specialSelect.closest('.br-special-help-row').hidden=!publicSpecials;specialSelect.disabled=working||!!cpuState?.match;if(cpuState?.special&&cpuState?.match)specialSelect.value=cpuState.special;$('specialHelp').disabled=!specialSelect.value;}
  godEyesToggle.disabled=working||!!cpuState?.challenge;
  godEyesToggle.checked=cpuState?.challenge?cpuState.challenge.godEyes===true:preferGodEyes;
  if(menu&&cpuState?.draft){applySetup(cpuState.draft);updateSetup();}
@@ -339,7 +343,7 @@ async function perform(fn){
 }
 async function refreshWallet(){
  const r=await cpu.request('shop',{mode:'read'});
- if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;godEyesEnabled=r.body.godEyesEnabled===true;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
+ if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;godEyesEnabled=r.body.godEyesEnabled===true;publicSpecials=!ownerPreview&&r.body.publicSpecials===true;if(publicSpecials&&specialSelect){const prev=specialSelect.value;unlockedSpecials=r.body.specials??['GodEyez'];specialSelect.replaceChildren(...unlockedSpecials.map(name=>{const opt=node('option',name);opt.value=name;return opt;}));specialSelect.value=unlockedSpecials.includes(prev)?prev:'GodEyez';}chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
  if(access){
   if(!access.machines.includes($('machine').value))$('machine').value='士';
   if(!access.pilots.includes($('pilot').value))$('pilot').value='arts';
@@ -376,7 +380,7 @@ async function nextMatch(){
  if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
  else await perform(async()=>{if(cpuState?.challenge?.finished){const r=await cpu.request('cpu',{mode:'end'});if(r.ok){activeMode=null;await refreshWallet();await refreshRanking();showMenu();}return r;}if(cpuState?.challenge?.awaitingContinue||cpuState?.challenge&&survivalDefeated(cpuState)&&!cpuState.match.winner){if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}const r=await cpu.request('cpu',{mode:'continue',matchId:cpuState.matchId});if(r.ok){queuedChoice=null;wantsMatching=false;await refreshWallet();showBattle('cpu');}return r;}const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
-const startCpu=d=>cpu.request('cpu',{mode:'start',draft:d,...(specialTrial?{special:specialSelect.value||null}:godEyesEnabled&&preferGodEyes?{godEyes:true}:{})});
+const startCpu=d=>cpu.request('cpu',{mode:'start',draft:d,...(specialTrial?{special:specialSelect.value||null}:publicSpecials?{special:specialSelect.value}:godEyesEnabled&&preferGodEyes?{godEyes:true}:{})});
 function enterCpu(withMatching){
  try{const d=draft();void perform(async()=>{
   // Resolve existing membership first, including a lobby that just launched.
