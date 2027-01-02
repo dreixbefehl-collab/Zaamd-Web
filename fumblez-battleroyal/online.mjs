@@ -1,4 +1,5 @@
 import {SPECIAL_NAMES} from './deck-battle.mjs';
+import {SPECIAL_INFO} from './special-info.mjs';
 import {normalizePasswordCode} from './password-code.mjs';
 import {mountBattleSe,battleSe} from './se.mjs';
 import {mountCardPicker,DEFAULT_SETUP,loadSetup,saveSetup} from './card-picker.mjs';
@@ -105,17 +106,11 @@ if(specialTrial){
  const own=selectSkill('specialSelect','必殺技',true,'GodEyez');specialSelect=own.sel;
  try{const saved=localStorage.getItem('zaamd.br.special-trial.skill.v1');if(saved!==null&&['',...SPECIAL_NAMES].includes(saved))specialSelect.value=saved;}catch{}
  specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
- const skillHelp={
-  GodEyez:['INMA','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、自分のすべての出目を⚀にすることで勝利またはあいこにできる場合に発動する。'],
-  'Zero&Pain':['クル','ファンブルしたターンに撃破されると発動する。HP50で復活する。'],
-  ZechsFever:['アーキン','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、相手のすべての出目を⚅にすることで勝利またはあいこにできる場合に発動する。'],
-  Zhift:['ブル','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けていると発動する。相手のダイスの個数に勝てる個数で自分だけ振り直す。振り直し前のクリティカルとアーツによる攻撃値加算は引き継がない。'],
-  Anastasiz:['皇帝','撃破されたターン中に、自分のHPが実際に回復していた場合に発動する。機体の初期HPで復活する。パイロットとSPモードは復活しない。'],
- };
+ const skillHelp=SPECIAL_INFO;
  const row=node('div',undefined,'br-special-help-row'),help=node('button','？','br-special-help');help.id='specialHelp';help.type='button';help.setAttribute('aria-label','必殺技の説明');help.setAttribute('aria-haspopup','dialog');
  const dialog=node('dialog',undefined,'br-special-help-dialog');dialog.id='specialHelpDialog';dialog.setAttribute('aria-labelledby','specialHelpTitle');
  const title=node('h2');title.id='specialHelpTitle';const intro=node('p'),effect=node('p'),common=node('p','一戦中の発動回数に制限はない。');const form=node('form');form.method='dialog';const close=node('button','閉じる');close.type='submit';form.append(close);dialog.append(title,intro,effect,common,form);
- help.onclick=()=>{const name=specialSelect.value,info=skillHelp[name];if(!info)return;title.textContent=name;intro.textContent=info[0]+'による戦闘サポートシステム。';effect.textContent=info[1];if(!dialog.open)dialog.showModal();};
+ help.onclick=()=>{const name=specialSelect.value,info=skillHelp[name];if(!info)return;title.textContent=info.title;intro.textContent=info.intro;effect.textContent=info.effect;if(!dialog.open)dialog.showModal();};
  const syncHelp=()=>{help.disabled=!Object.hasOwn(skillHelp,specialSelect.value);};specialSelect.addEventListener('change',syncHelp);syncHelp();
  row.append(own.wrap,help);$('godEyesSetting').after(row,dialog);
  const details=node('details',undefined,'br-special-settings');details.append(node('summary','必殺技3人対戦の設定'));
