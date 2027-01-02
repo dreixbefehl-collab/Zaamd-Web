@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuTarget,ownTurnBurnPlan,specialCpuStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuTarget,ownTurnBurnPlan,specialCpuStance,redEmperorReservesSp,redEmperorReserveStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -110,3 +110,11 @@ test('revised dice-special CPU target priority includes equal HP, never selects 
 
 test('tactical INMA chooses Arts on hunt and when behind at HP350, Jake when behind at HP300, Kul when ahead',()=>{const b=board('GodEyez','Zero&Pain');b.adaptiveBossTrial=true;b.tacticalBossTrial=true;const p=b.players.a,q=b.players.b;p.deck.subs=['arts','arts','jake','jake','kul-master','kul-master'].map((pilot,i)=>({key:'s'+i,pilot}));b.turn='a';b.deckTarget='b';b.attackTarget={kind:'machine'};q.hp=500;p.hp=300;assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s2','s3']);p.hp=350;assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s0','s1']);p.hp=550;assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s4','s5']);b.turn='b';b.deckTarget='a';b.attackTarget={kind:'pilot',key:'s4'};assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s0','s1']);assert.equal(specialCpuDice(b,'a','b',()=>.1).value,1);assert.equal(specialCpuDice(b,'a','b',()=>.5).value,2);assert.equal(specialCpuDice(b,'a','b',()=>.9).value,3);});
 test('tactical Blue form and dice distribution independent; no off-turn burn priority',()=>{const b=board('Zhift','GodEyez');b.adaptiveBossTrial=true;b.tacticalBossTrial=true;const p=b.players.a;p.deck.main={key:'main',pilot:'bull-master'};for(const hp of [50,500]){p.hp=hp;const forms=[0,0,0],dice=[0,0,0];for(let i=0;i<100;i++){const r=()=> (i+.5)/100;forms[specialCpuForm(b,'a','b',r)-1]++;dice[specialCpuDice(b,'a','b',r).value-1]++;}assert.deepEqual(forms,[20,60,20]);assert.deepEqual(dice,[60,20,20]);}b.turn='b';assert.equal(ownTurnBurnPlan(b,'a','b'),null);});
+
+ test('tactical Red Emperor boss keeps last SP charge and chooses AT/DF equally',()=>{
+ const b=board('Anastasiz','GodEyez');b.adaptiveBossTrial=true;b.tacticalBossTrial=true;const p=b.players.a;p.deck.main={key:'main',pilot:'emperor-master'};p.machine='帝';
+ for(const used of [0,1]){p.spTurns=used;assert.equal(redEmperorReservesSp(b,'a',true),false);assert.equal(redEmperorReserveStance(b,'a',true,()=>.1),null);}
+ p.spTurns=2;assert.equal(redEmperorReservesSp(b,'a',true),true);
+ for(const hp of [50,p.maxHp]){p.hp=hp;for(const defenseCount of [2,5,8]){p.defenseCount=defenseCount;for(const turn of ['a','b']){b.turn=turn;const counts={attack:0,defense:0};for(let i=0;i<100;i++)counts[redEmperorReserveStance(b,'a',true,()=> (i+.5)/100)]++;assert.deepEqual(counts,{attack:50,defense:50});}}}
+ assert.equal(redEmperorReserveStance(b,'a',false,()=>.1),null);p.cpu=false;assert.equal(redEmperorReservesSp(b,'a',true),false);p.cpu=true;p.deck.main.pilot='inma';assert.equal(redEmperorReservesSp(b,'a',true),false);p.deck.main.pilot='emperor-master';b.tacticalBossTrial=false;assert.equal(redEmperorReservesSp(b,'a',true),false);
+ });
