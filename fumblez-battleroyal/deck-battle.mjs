@@ -7,7 +7,7 @@ export const KNIGHT_FORM_ATTACKS=Object.freeze([[250,300,350],[350,300,250],[250
 export const HP_CAP=650;
 export const SPECIAL_NAMES=Object.freeze(['GodEyez','Zero&Pain','ZechsFever','Zhift','Anastasiz']);
 export const SPECIAL_PILOTS=Object.freeze({GodEyez:'inma','Zero&Pain':'kul-master',ZechsFever:'arkin-master',Zhift:'bull-master',Anastasiz:'emperor-master'});
-function lowerThanOpponent(s,id,other){const p=s.players[id],q=s.players[other];return !!(p&&q&&p.hp>0&&q.hp>0&&p.hp<=q.hp);}
+function lowerThanOpponent(s,id,other){const p=s.players[id],q=s.players[other];return !!(p&&q&&p.hp>0&&q.hp>0&&p.hp<q.hp);}
 function specialReady(s,id){const p=s.players[id];return p.hp>0&&(p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:!!p.special&&lowerThanOpponent(s,id,id===s.turn?s.deckTarget:id===s.deckTarget?s.turn:null));}
 function creditTrialRoll(s,id,faces,reset=false){
  if(!s.specialTrial)return;
