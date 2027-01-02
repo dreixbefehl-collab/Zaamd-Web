@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
+import {specialDisplayReady,specialPresentationSteps,specialReviveFrame,canAcknowledgeElimination} from './deck-play.mjs';
 import {newBattle,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,beginStanceDuel,publicDeckCombat} from './deck-battle.mjs';
 function ready(skill,otherSkill=null,{aHp=150,bHp=400,aPilot='arts',bPilot='arts',aMachine='士',bMachine='将',specialTrial=true}={}){
  const entries=[{id:'a',machine:aMachine,pilot:aPilot,special:skill,unlocked:[aPilot]},{id:'b',machine:bMachine,pilot:bPilot,special:otherSkill},{id:'c',machine:'騎',pilot:'bull'}];
@@ -103,4 +104,36 @@ test('Zero&Pain counter can defeat an opponent and decide the match',()=>{
  fixture.players.c.hp=0;fixture.eliminated=['c'];
  const s=duel(fixture,[6,6],[2,3]);assert.equal(s.winner,'a');assert.equal(s.players.a.hp,50);assert.equal(s.players.b.hp,0);
  assert.ok(s.events.some(e=>e.kind==='ko'&&e.victim==='b'&&e.killer==='a'));
+});
+
+test('readiness glow compares only the current duel and preserves revive flags',()=>{
+ const board={players:{a:{special:'GodEyez',hp:100},b:{special:'Zhift',hp:150},c:{special:'ZechsFever',hp:50}}};
+ assert.equal(specialDisplayReady(board,'a','a','b'),true);
+ assert.equal(specialDisplayReady(board,'b','a','b'),false);
+ assert.equal(specialDisplayReady(board,'c','a','b'),false);
+ board.players.b.hp=100;assert.equal(specialDisplayReady(board,'b','a','b'),true);
+ board.players.b.hp=0;assert.equal(specialDisplayReady(board,'a','a','b'),false);
+ for(const special of ['Zero&Pain','Anastasiz']){board.players.a.special=special;board.players.a.specialReady=true;assert.equal(specialDisplayReady(board,'a','a','b'),true);board.players.a.specialReady=false;assert.equal(specialDisplayReady(board,'a','a','b'),false);}
+});
+test('final Zero&Pain counter heals with both active pilots and plays KO last',()=>{
+ const fixture=ready('Zero&Pain',null,{aHp:50,bHp:50,aPilot:'kul-master'});fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ fixture.players.a.deck.subs=[{key:'sub-0',pilot:'emperor',deckIndex:0}];fixture.players.a.deck.activeSubKeys=['sub-0'];fixture.players.b.deck.activeSubKeys=[];
+ fixture.players.c.hp=0;fixture.eliminated=['c'];
+ const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[2,3]);
+ assert.equal(s.winner,'a');assert.equal(s.players.a.hp,150);assert.equal(s.players.b.hp,0);
+ const scenes=specialPresentationSteps(before,s.events);
+ assert.equal(scenes.length,3);assert.equal(scenes[0].hpBefore.a,0);assert.equal(scenes[0].hpBefore.b,50);
+ assert.equal(scenes[1].counterOnly,true);assert.equal(scenes[1].hpBefore.a,50);assert.equal(scenes[1].counter.ownAfter,150);
+ assert.equal(scenes[2].kind,'special-ko');assert.deepEqual(scenes[2].ids,['b']);assert.equal(scenes[2].hpBefore.a,150);assert.equal(scenes[2].hpBefore.b,0);
+ assert.equal(specialReviveFrame({openedAt:0,showcase:scenes[1]},0),'counter');assert.equal(specialReviveFrame({openedAt:0,showcase:scenes[1]},1400),'recovery');
+ for(const kind of ['god-eyes','result','special-revive','special-ko'])assert.equal(canAcknowledgeElimination({battle:s,window:{kind,before}},'b'),false);
+ assert.equal(canAcknowledgeElimination({battle:s,window:null},'b'),true);
+});
+test('special presentation preserves both initial revivals before either counter',()=>{
+ const before={players:{a:{hp:50,maxHp:650},b:{hp:50,maxHp:650},c:{hp:200,maxHp:650}}};
+ const da={kind:'damage',id:'a',amount:50},db={kind:'damage',id:'b',amount:50},hit={kind:'damage',id:'b',amount:50,reason:'special-counter'};
+ const a={kind:'special-revive',id:'a',special:'Zero&Pain',hp:50,counter:{target:'b',amount:50,before:50,after:0,ownAfter:50,events:[hit]}},b={kind:'special-revive',id:'b',special:'Zero&Pain',hp:50};
+ const steps=specialPresentationSteps(before,[da,db,a,b,hit,{kind:'ko',victim:'b'}]);
+ assert.deepEqual(steps.map(e=>e.kind==='special-ko'?'ko':e.counterOnly?'counter':e.id),['a','b','counter','ko']);
+ assert.deepEqual(steps[2].hpBefore,{a:50,b:50,c:200});
 });
