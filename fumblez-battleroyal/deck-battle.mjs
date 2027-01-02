@@ -103,7 +103,7 @@ function attackActivations(s,attacker,defender,faces,order){
  }
 }
 function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;if(s.specialTrial)p.specialHealed=true;s.events.push({kind:'heal',id,amount,reason});}}
-function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);if(s.specialTrial&&reason==='normal-self')p.specialHurt=true;s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
+function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
 // Legacy damage-triggered healing is per successful opponent damage event,
 // not once per roll. Self damage and zero damage never trigger recovery.
 function dealOpponentDamage(s,from,to,amount,reason,order){
@@ -242,6 +242,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
 // react to a newly rolled opponent die. Sword compares both dice counts and
 // fires once whenever either side rolls, including a one-sided speed reroll.
 function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
+ if(s.specialTrial)for(const id of rolled)if(rolledFaces[id].includes(6))s.players[id].specialHurt=true;
  const ids=[a,b],converted={faces:rolledFaces};
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
