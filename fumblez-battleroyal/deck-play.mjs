@@ -928,7 +928,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards,rng);return openRollResult(g,before,now,selection==='keep');}
- if(kind==='special-revive'){const rest=g.window.showcase.remaining??[];if(rest.length){openShowcase(g,'special-revive',now,SPECIAL_REVIVE_MS,{...rest[0],remaining:rest.slice(1)});return true;}openTurn(g,now,rng);return true;}
+ if(kind==='special-revive'){const rest=g.window.showcase.remaining??[];if(rest.length){openSpecialRevive(g,rest,now);return true;}return finishRollResult(g,now,rng);}
  if(kind==='god-eyes')return showRollResult(g,g.window.before,g.window.resultEvents??b.events,now,{skipRolling:true});
  if(kind==='opening'){if(g.challengeLines?.length){openInmaLine(g,challengeLine(g,0),now);}else if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
  if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;if(scene.scene==='final'){openShowcase(g,'inma-vanish',now,PILOT_REMOVE_MS,{id:scene.id,pilot:scene.pilot,duration:PILOT_REMOVE_MS});return true;}if(g.challengeLines?.length&&scene.scene==='intro'){const next=challengeLine(g,scene.page+1);if(next)openInmaLine(g,next,now);else if(g.challengeStage>=8)openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:scene.id,pilot:scene.pilot});else openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:scene.id});return true;}const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
@@ -970,7 +970,8 @@ function resolveRoll(g,target,a,d,now,rng){
  return openRollResult(g,before,now);
 }
 export const SPECIAL_REVIVE_MS=3000;
-export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);return elapsed<900?'fallen':elapsed<1700?'power':'restored';}
+export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);return elapsed<900?'fallen':elapsed<1700?'power':!w.showcase?.counter||elapsed<3000?'restored':elapsed<4400?'counter':'recovery';}
+function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,'special-revive',now,first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
 export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
  const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
@@ -1002,8 +1003,10 @@ function showRollResult(g,before,events,now,{skipRolling=false,godEyezNext=null}
  const visual=attackVisual(events,before);
  const attackStyleNow=style??visual?.style;
  const impactMs=godEyezNext||g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||visual?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
- const tail=resultTail(events,g.battle.players);
  const specialRevives=events.filter(e=>e.kind==='special-revive');
+ // Counter damage and its pilot healing belong after the revival animation.
+ if(specialRevives.some(e=>e.counter))events=events.slice(0,events.findIndex(e=>e.kind==='special-revive'));
+ const tail=resultTail(events,g.battle.players);
  const selfDamageSequence=events.some(e=>e.kind==='damage'&&e.reason==='normal-self');
  g.window={
   id:++g.sequence,kind:'result',openedAt:now,
@@ -1023,15 +1026,17 @@ function advanceCore(g,now,rng){
   if(now<g.window.deadline)return false;
   const next=g.window.godEyezNext;
   if(next)return openGodEyez(g,next.afterFirst,next.scene,next.resultEvents,now);
-  const revives=g.window.specialRevives;if(revives?.length){openShowcase(g,'special-revive',now,SPECIAL_REVIVE_MS,{...revives[0],remaining:revives.slice(1)});return true;}
+  const revives=g.window.specialRevives;if(revives?.length)return openSpecialRevive(g,revives,now);
   if(g.battle.phase==='speed-reroll'){openWindow(g,'speed-reroll',now,rng);return true;}
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
   if(reroll){g.target=reroll.target;openStandby(g,now,rng);return true;}
-  if(g.battle.winner){if(g.challengeFinal&&g.battle.winner===g.inmaPlayer){const line=g.challengeFinal;openInmaLine(g,{...line,scene:'final',page:0,duration:Array.from(line.text).length*INMA_CHAR_MS+INMA_READ_MS},now);return true;}const ending=g.inmaId?inmaEnding(g.battle.winner,g.inmaId,g.inmaPlayer):null;if(ending){const scene=inmaDialogue(g.inmaId,ending);openInmaLine(g,scene,now);}else g.window=null;}
-  else openTurn(g,now,rng);
-  return true;
+  return finishRollResult(g,now,rng);
  }
  return tickMatch(g,now,rng);
+}
+function finishRollResult(g,now,rng){
+ if(g.battle.winner){if(g.challengeFinal&&g.battle.winner===g.inmaPlayer){const line=g.challengeFinal;openInmaLine(g,{...line,scene:'final',page:0,duration:Array.from(line.text).length*INMA_CHAR_MS+INMA_READ_MS},now);return true;}const ending=g.inmaId?inmaEnding(g.battle.winner,g.inmaId,g.inmaPlayer):null;if(ending){const scene=inmaDialogue(g.inmaId,ending);openInmaLine(g,scene,now);}else g.window=null;}else openTurn(g,now,rng);
+ return true;
 }
 // A social notice is an authoritative phase, never an interruption to a live
 // selection or a combat animation. The next choice keeps its full duration.
