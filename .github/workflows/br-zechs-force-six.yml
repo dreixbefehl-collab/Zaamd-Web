@@ -1,0 +1,20 @@
+name: Offline ZechsFever unconditional fumble comparison
+on:
+  push:
+    branches: [analysis/br-zechs-force-six-20270102]
+permissions:
+  contents: read
+jobs:
+  stats:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [arkin-ray-cannon, arkin-gil-cannon, arkin-ray-gil]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/emperor-loss-statistics.mjs 5 ${{ matrix.variant }}
