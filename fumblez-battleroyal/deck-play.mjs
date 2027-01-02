@@ -149,6 +149,10 @@ export function specialCpuForm(b,id,enemy){
  }
  return best;
 }
+export function bossPilotDefenseStance(b,id,selected,boss){
+ // Only the targeted boss, never the attacker or human. DF cannot protect a pilot from HUNT.
+ return b.specialTrial&&boss&&id!==b.turn&&id===b.deckTarget&&b.attackTarget?.kind==='pilot'&&selected==='defense'?'attack':selected;
+}
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
  if(normal==='sp'||!canAvoidSubGil(b,id))return normal;
@@ -574,7 +578,7 @@ function openWindow(g,kind,now,rng){
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
    else if(field==='target'){const fallback=boss?bossTarget(b,id,rng):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);fixed[id][field]=b.specialTrial?specialCpuTarget(b,id,fallback):fallback;}
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);const final=b.specialTrial?specialCpuStance(b,id,enemy,selected):selected;fixed[id][field]=final;updates[id].stanceBag=final==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);const final=bossPilotDefenseStance(b,id,b.specialTrial?specialCpuStance(b,id,enemy,selected):selected,boss);fixed[id][field]=final;updates[id].stanceBag=final==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':b.specialTrial?cpuAttackTarget(b,id,g.target,g.cards,{boss}):boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs'){
      const enemy=kind==='standby-turn'?g.target:b.turn;
@@ -687,7 +691,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
- if(kind==='special-revive'){const rest=g.window.showcase.remaining??[];if(rest.length){openShowcase(g,'special-revive',now,2200,{...rest[0],remaining:rest.slice(1)});return true;}openTurn(g,now,rng);return true;}
+ if(kind==='special-revive'){const rest=g.window.showcase.remaining??[];if(rest.length){openShowcase(g,'special-revive',now,SPECIAL_REVIVE_MS,{...rest[0],remaining:rest.slice(1)});return true;}openTurn(g,now,rng);return true;}
  if(kind==='god-eyes')return showRollResult(g,g.window.before,g.window.resultEvents??b.events,now,{skipRolling:true});
  if(kind==='opening'){if(g.challengeLines?.length){openInmaLine(g,challengeLine(g,0),now);}else if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
  if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;if(scene.scene==='final'){openShowcase(g,'inma-vanish',now,PILOT_REMOVE_MS,{id:scene.id,pilot:scene.pilot,duration:PILOT_REMOVE_MS});return true;}if(g.challengeLines?.length&&scene.scene==='intro'){const next=challengeLine(g,scene.page+1);if(next)openInmaLine(g,next,now);else if(g.challengeStage>=8)openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:scene.id,pilot:scene.pilot});else openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:scene.id});return true;}const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
@@ -728,6 +732,8 @@ function resolveRoll(g,target,a,d,now,rng){
  g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(g.battle.fastRules||!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
  return openRollResult(g,before,now);
 }
+export const SPECIAL_REVIVE_MS=3000;
+export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);return elapsed<900?'fallen':elapsed<1700?'power':'restored';}
 export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
  const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
@@ -780,7 +786,7 @@ function advanceCore(g,now,rng){
   if(now<g.window.deadline)return false;
   const next=g.window.godEyezNext;
   if(next)return openGodEyez(g,next.afterFirst,next.scene,next.resultEvents,now);
-  const revives=g.window.specialRevives;if(revives?.length){openShowcase(g,'special-revive',now,2200,{...revives[0],remaining:revives.slice(1)});return true;}
+  const revives=g.window.specialRevives;if(revives?.length){openShowcase(g,'special-revive',now,SPECIAL_REVIVE_MS,{...revives[0],remaining:revives.slice(1)});return true;}
   if(g.battle.phase==='speed-reroll'){openWindow(g,'speed-reroll',now,rng);return true;}
   const reroll=g.battle.events.find(e=>e.kind==='reroll');
   if(reroll){g.target=reroll.target;openStandby(g,now,rng);return true;}

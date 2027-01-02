@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice} from './deck-play.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -68,3 +68,6 @@ test('Zero&Pain biases risky three dice when threatened and not already armed',(
  assert.equal(specialCpuThreeDiceChance(b,'b','a'),2/3);
  b.specialTrial=false;assert.equal(specialCpuThreeDiceChance(b,'b','a'),0);
 });
+
+test('only special trial boss targeted by pilot HUNT avoids DF mode',()=>{const b=board();b.turn='a';b.deckTarget='b';b.attackTarget={kind:'pilot',key:'sub-0'};assert.equal(bossPilotDefenseStance(b,'b','defense',true),'attack');assert.equal(bossPilotDefenseStance(b,'b','sp',true),'sp');assert.equal(bossPilotDefenseStance(b,'a','defense',true),'defense');assert.equal(bossPilotDefenseStance(b,'b','defense',false),'defense');b.attackTarget={kind:'machine'};assert.equal(bossPilotDefenseStance(b,'b','defense',true),'defense');b.specialTrial=false;b.attackTarget={kind:'pilot'};assert.equal(bossPilotDefenseStance(b,'b','defense',true),'defense');});
+test('revive presentation holds zero, charges, then restores',()=>{const w={selectAt:100,deadline:100+SPECIAL_REVIVE_MS};assert.equal(specialReviveFrame(w,100),'fallen');assert.equal(specialReviveFrame(w,1000),'power');assert.equal(specialReviveFrame(w,1800),'restored');});

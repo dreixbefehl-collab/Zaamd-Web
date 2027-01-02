@@ -515,6 +515,29 @@ try{
    assert.equal(await f.locator('.form-showcase').count(),0);
   }
  }
+ // Special skill scenes use real staged card assets and fit the portrait ring.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  for(const skill of ['Zero&Pain','Anastasiz','GodEyez','ZechsFever','Zhift']){
+   const frames=await f.evaluate(async skill=>{
+    const {createMatch,publicMatch}=await import('/battleroyal/deck-play.mjs');
+    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png'):'machines/knight.png']});
+    const ids=['me','target','third'],pilot=({'Zero&Pain':'kul-master',Anastasiz:'emperor-master',GodEyez:'inma',ZechsFever:'arkin-master',Zhift:'bull-master'})[skill],revive=['Zero&Pain','Anastasiz'].includes(skill);
+    const g=createMatch(ids.map(id=>({id,machine:'騎',pilot:'jake',cpu:id!=='me'})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true,specialTrial:true});
+    g.battle.players.me.hp=650;
+    const p=publicMatch(g,'me');p.window={id:500,kind:revive?'special-revive':'god-eyes',target:'target',options:{},submitted:{},selectAt:0,deadline:revive?3000:3500,showcase:{id:'me',pilot,special:skill,hp:650,reason:'fumble',original:[6,2,2],faces:skill==='ZechsFever'?[6,6,6]:[1,1,1],...(skill==='Zhift'?{swap:{other:'target',original:[1,1,1],faces:[6,2,2]}}:{})}};
+    let now=0;const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode}),run={size:3,wins:0,threePlayerOnly:true},frames=[];
+    for(const at of revive?[0,1000,1800]:[0,1400,2300,3000]){now=at;view.render(p,run);const scene=document.querySelector('.br-god-eyes');await Promise.all([...scene.querySelectorAll('img')].map(i=>i.decode()));const ring=document.querySelector('#ring').getBoundingClientRect();const inside=[...scene.children].every(e=>{const r=e.getBoundingClientRect();return r.left>=ring.left-2&&r.right<=ring.right+2&&r.top>=ring.top-2&&r.bottom<=ring.bottom+2});frames.push({part:scene.dataset.fxPart,inside,hp:scene.querySelector('.br-special-revive-hp')?.textContent??null});}
+    window.specialReview=view;return frames;
+   },skill);
+   assert.ok(frames.every(x=>x.inside),JSON.stringify({width,skill,frames}));
+   assert.deepEqual(frames.map(x=>x.part),['Zero&Pain','Anastasiz'].includes(skill)?['fallen','power','restored']:['line','reveal','rolling','result']);
+   if(['Zero&Pain','Anastasiz'].includes(skill))assert.deepEqual(frames.map(x=>x.hp),['HP 0','HP 0','HP 0 → 650']);
+   await f.screenshot({path:out+'/special-fx-'+width+'-'+skill.replace('&','-')+'.png'});await f.evaluate(()=>window.specialReview.reset());
+  }
+ }
  // Oath: actual engine events and served renderer, every portrait seat.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});

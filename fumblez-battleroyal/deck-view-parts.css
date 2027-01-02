@@ -293,3 +293,35 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 .br-special-settings summary{cursor:pointer;color:#e2c588;font-weight:700}
 
 .br-special-boss-group+ .br-special-boss-group{border-top:1px solid #555;padding-top:4px;margin-top:4px}
+
+/* Special skill scenes: distinct motion, same card art and battle layout. */
+#game .br-god-eyes[data-fx-part]{isolation:isolate;overflow:hidden;gap:clamp(4px,1.5vh,12px);background:radial-gradient(ellipse at center,color-mix(in srgb,var(--special-color) 18%,#14121c) 0%,#14121c 72%)}
+#game .br-god-eyes[data-fx-part]::before{content:"";position:absolute;inset:8%;z-index:-1;pointer-events:none;border:2px solid var(--special-color);border-radius:50%;opacity:.28;box-shadow:0 0 26px var(--special-color),inset 0 0 20px var(--special-color);animation:br-special-ring .85s ease-out both}
+#game .br-god-eyes[data-fx-part] .br-god-eyes-title{animation:br-special-title .4s ease-out both;font-size:clamp(24px,8vw,44px)}
+#game .br-special-dice{display:grid;justify-items:center;gap:4px;width:min(100%,300px)}
+#game .br-god-eyes[data-skill="GodEyez"][data-fx-part="result"] .br-special-dice{filter:drop-shadow(0 0 9px #ffe881);animation:br-special-title .4s ease-out both}
+#game .br-god-eyes[data-skill="ZechsFever"][data-fx-part="result"] .br-special-dice{filter:drop-shadow(0 0 10px #ff6c36);animation:br-zechs-hit .4s ease-out both}
+#game .br-god-eyes[data-skill="Zhift"][data-fx-part="rolling"] .br-special-dice>.dice-side:first-child{animation:br-zhift-down .58s ease-in-out both}
+#game .br-god-eyes[data-skill="Zhift"][data-fx-part="rolling"] .br-special-dice>.dice-side:last-child{animation:br-zhift-up .58s ease-in-out both}
+#game .br-special-revive .br-revive-art{position:relative;display:flex;justify-content:center;align-items:center;width:70%;height:clamp(65px,19vh,145px);max-height:45%;isolation:isolate}
+#game .br-special-revive .br-revive-machine{height:100%;max-width:60%;object-fit:contain;z-index:1}
+#game .br-special-revive .br-revive-skill-art{height:70%;max-width:40%;object-fit:contain;position:absolute;right:2%;bottom:0;transform:rotate(6deg);z-index:0}
+#game .br-special-revive[data-fx-part="fallen"] .br-revive-machine{filter:brightness(.6);animation:br-revive-fall .65s ease-out both}
+#game .br-special-revive[data-fx-part="power"] .br-revive-art{filter:drop-shadow(0 0 14px var(--special-color));animation:br-revive-power .8s ease-out both}
+#game .br-special-revive[data-skill="Zero&Pain"][data-fx-part="power"]::before{border-radius:12%;animation:br-zero-field .8s ease-out both}
+#game .br-special-revive[data-skill="Anastasiz"][data-fx-part="power"]::before{border-width:4px;animation:br-anastasiz-field .8s ease-out both}
+#game .br-special-revive[data-fx-part="restored"] .br-revive-art{animation:br-special-title .5s ease-out both;filter:drop-shadow(0 0 9px var(--special-color))}
+#game .br-revive-meter{width:min(74%,240px);height:8px;overflow:hidden;background:#301d29;border:1px solid #ffffff66;border-radius:5px}
+#game .br-revive-meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--special-color),#caffd9)}
+#game .br-special-revive[data-fx-part="restored"] .br-revive-meter>i{width:var(--revive-fill);animation:br-revive-fill .6s ease-out both}
+@keyframes br-special-ring{from{transform:scale(.55);opacity:.65}to{transform:scale(1.1);opacity:.24}}
+@keyframes br-special-title{from{transform:scale(.82);opacity:.5}to{transform:scale(1);opacity:1}}
+@keyframes br-zechs-hit{0%{transform:translateY(-12px)}65%{transform:translateY(4px)}100%{transform:translateY(0)}}
+@keyframes br-zhift-down{to{transform:translateY(95%) scale(.92);opacity:.5}}
+@keyframes br-zhift-up{to{transform:translateY(-95%) scale(.92);opacity:.5}}
+@keyframes br-revive-fall{from{transform:translateY(-10px) rotate(6deg);opacity:1}to{transform:translateY(8px) rotate(0);opacity:.7}}
+@keyframes br-revive-power{from{transform:scale(.88);opacity:.45}to{transform:scale(1);opacity:1}}
+@keyframes br-zero-field{from{transform:scale(.7) rotate(-12deg);opacity:.7}to{transform:scale(1.1) rotate(0);opacity:.28}}
+@keyframes br-anastasiz-field{from{transform:scale(1.25);opacity:.18}to{transform:scale(.82);opacity:.6}}
+@keyframes br-revive-fill{from{width:0}to{width:var(--revive-fill)}}
+@media(prefers-reduced-motion:reduce){#game .br-god-eyes[data-fx-part],#game .br-god-eyes[data-fx-part] *,#game .br-god-eyes[data-fx-part]::before{animation:none!important}}

@@ -62,7 +62,12 @@ const patterns={
  destroy:[[110,28,.40,.20,'sawtooth'],[80,25,.33,.18,'triangle',.12]],
  'score-up':[[500,760,.13,.18,'triangle'],[760,1140,.20,.18,'sine',.13]],
  respawn:[[260,520,.18,.18,'triangle'],[520,880,.20,.17,'sine',.18],[880,1320,.22,.14,'triangle',.38]],
- reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]]
+ reversal:[[200,1050,.23,.12,'triangle'],[90,45,.20,.15,'triangle',.12]],
+ 'special-god':[[280,980,.38,.15,'triangle'],[700,1500,.38,.09,'sine',.18]],
+ 'special-zechs':[[950,110,.4,.17,'sawtooth'],[140,48,.32,.15,'triangle',.27]],
+ 'special-zhift':[[260,1100,.29,.12,'triangle'],[1100,260,.29,.12,'sine',.13]],
+ 'special-zero':[[75,190,.55,.15,'triangle'],[330,800,.33,.12,'sine',.35]],
+ 'special-anastasiz':[[155,105,.36,.16,'triangle'],[105,440,.55,.15,'triangle',.26],[440,880,.3,.1,'sine',.55]]
 
 };
 // Filtered impact texture, layered with the original oscillator-based cues.
