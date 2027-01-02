@@ -333,3 +333,6 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .br-god-eyes[data-skill="Zhift"][data-reroll="true"][data-fx-part="rolling"] .br-special-dice>.dice-side{animation:br-zhift-reroll .58s ease-in-out both;filter:drop-shadow(0 0 8px #65b5ff)}
 @keyframes br-zhift-reroll{0%{transform:scale(.8);opacity:.55}65%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#game .br-god-eyes[data-reroll="true"] .br-special-dice>.dice-side{animation:none!important}}
+
+/* Three compact lines/paragraphs: intro, condition + effect, frequency. */
+.br-special-help-dialog .br-special-copy{margin:0;line-height:1.5}
