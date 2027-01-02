@@ -100,7 +100,9 @@ try{
     assert.equal((await post(api,{action:'cpu',input:{mode:'read'}},cookie)).status,cookie?403:401);
    }
    const html=await (await entry(member,'/rear-home')).text();
-   assert.ok(html.includes('id="specialTrialEntrance"'));assert.ok(html.indexOf('id="specialTrialEntrance"')>html.indexOf('id="battleRoyalEntrance"'));
+   assert.ok(html.includes('id="battleRoyalEntrance"'));
+   if(config.vars.BR_PUBLIC_SPECIALS_ENABLED==='1')assert.ok(!html.includes('id="specialTrialEntrance"'));
+   else {assert.ok(html.includes('id="specialTrialEntrance"'));assert.ok(html.indexOf('id="specialTrialEntrance"')>html.indexOf('id="battleRoyalEntrance"'));}
    assert.equal((await entry(member,path)).status,302);
    const draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
    const before=await preview('shop',{mode:'read'});
