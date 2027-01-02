@@ -109,7 +109,7 @@ function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id
 function dealOpponentDamage(s,from,to,amount,reason,order){
  if(amount<=0||s.players[from].hp<=0||s.players[to].hp<=0)return;
  harm(s,to,amount,reason,from);
- if(s.players[from].hp>0&&(!s.survivalRules||activeRing(s).length>1))for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50*(slot.multiplicity??1),reason==='attack'?'attack-pilot':'damage-pilot');}
+ if(s.players[from].hp>0&&(reason==='special-counter'||!s.survivalRules||activeRing(s).length>1))for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50*(slot.multiplicity??1),reason==='attack'?'attack-pilot':'damage-pilot');}
 }
 function stepTurn(s,next=null){if(s.specialTrial){s.rollCredits={};for(const p of Object.values(s.players)){delete p.specialHurt;delete p.specialHealed;}}const i=s.ring.indexOf(s.turn);s.turn=next??(s.survivalRules?Array.from({length:s.ring.length},(_,j)=>s.ring[(i+j+1)%s.ring.length]).find(id=>s.players[id].hp>0):s.ring[(i+1)%s.ring.length]);s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;delete s.speedRerollUsed;}
 function resetStances(s){
