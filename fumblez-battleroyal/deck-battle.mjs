@@ -175,6 +175,7 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
   for(const id of [a,b]){
    const other=id===a?b:a,skill=battle.players[id].special;
    if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowerThanOpponent(battle,id,other)||normalWinner(faces[id],faces[other])!=='b')continue;
+   if(skill==='Zhift'&&faces[id].length!==faces[other].length)continue;
    const changed=skill==='GodEyez'?[id]:skill==='ZechsFever'?[other]:[a,b];
    const next=skill==='GodEyez'?{...faces,[id]:faces[id].map(()=>1)}:skill==='ZechsFever'?{...faces,[other]:faces[other].map(()=>6)}:{[a]:[...faces[b]],[b]:[...faces[a]]};
    if(normalWinner(next[id],next[other])==='b')continue;
