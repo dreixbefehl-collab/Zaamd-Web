@@ -12,6 +12,8 @@ const variants={
  'inma-gil':{inma:['arts','jake','gil']},
  'emperor-burn':{'emperor-master':['kul-master','cannon','shield']},
  'emperor-full':{'emperor-master':['kul-master','cannon','shield']},
+ 'full-gil':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
+ 'full-gil-tactics':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
  'both':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
  'both-tactics':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
  'inma-sword':{inma:['arts','bull-master','sword']},
@@ -37,7 +39,8 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   Math.random=rngFor(seed*7919);
   const entries=specialBossEntries({id:'a'},cards,ps[0],ps.slice(1),rng).map((p,i)=>({...p,id:'p'+i,cpu:true,deck:deckFor(p.pilot),machine:specialTrialBossMachine(p.pilot,p.machine,rng),special:skill[p.pilot]}));
   const g=createMatch(entries,cards,0,rng,{opening:true,speedReroll:true,instantChoices:true,fastRules:true,survivalRules:true,specialTrial:true,skipBossDialogue:true});
-  if(mode==='emperor-full')g.battle.offlineFullAnastasiz=true;
+  if(['emperor-full','full-gil','full-gil-tactics'].includes(mode))g.battle.offlineFullAnastasiz=true;
+  if(mode==='full-gil-tactics')g.battle.offlineInmaGilTactics=true;
   const emp=entries.find(p=>p.pilot==='emperor-master')?.id;let death=null,healedTurn=false;
   const count=Object.fromEntries(entries.map(p=>[p.id,0]));let now=0,lastEvents=null;
   for(let n=0;g.window&&n<6000;n++){

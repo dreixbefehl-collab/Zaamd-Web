@@ -1,0 +1,20 @@
+name: Offline full Anastasiz and Gil INMA comparison
+on:
+  push:
+    branches: [analysis/br-full-gil-20270102]
+permissions:
+  contents: read
+jobs:
+  stats:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [full-gil, full-gil-tactics]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/emperor-loss-statistics.mjs 5 ${{ matrix.variant }}
