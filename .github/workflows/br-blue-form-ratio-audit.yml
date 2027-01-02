@@ -1,0 +1,29 @@
+name: Compare fixed Blue Bull form ratio
+on:
+  push:
+    branches: [analysis/br-blue-form-ratio-20270102]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test fumblez-battleroyal/*.test.mjs
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [adjusted, forms]
+        seed: [20270102, 20273119, 20270211, 20270317]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/live-zhift-audit.mjs 5 ${{ matrix.seed }} 0.6 bull 0.6 adaptive hunt emperor 0 300 all-highest ${{ matrix.policy }}

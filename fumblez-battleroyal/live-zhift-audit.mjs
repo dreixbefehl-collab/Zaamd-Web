@@ -14,7 +14,7 @@ const arkinDiag={games:0,wins:0,activations:0,firstOut:0,dice:{},stances:{},pair
 const kulByMachine=Object.fromEntries(['騎','王','帝'].map(m=>[m,{games:0,wins:0,firstOut:0,revivals:0,reviveHp:{},dice:{},stances:{},pairs:{},forms:{}}]));
 let seed=Number(process.argv[3]??20270102),total=0,finished=0;
 const sums=Object.fromEntries(all.map(p=>[p,{games:0,wins:0,firstOut:0}]));
-const diag={stances:{},huntStances:{},normalStances:{},firstDuel:{},diceViolations:0,stanceViolations:0,games:0,firstOut:0,activationGames:0,winsActivated:0,winsUnactivated:0,activations:0,convertedWin:0,convertedTie:0,convertedLoss:0,rolledSix:0,lossBeforeAnyActivation:0,lossReasons:{},pairs:{},initialDiceCounts:{},rollSizes:{},hpAtFirstActivation:[],unfinished:0};
+const diag={forms:{},formsByDice:{},stances:{},huntStances:{},normalStances:{},firstDuel:{},diceViolations:0,stanceViolations:0,games:0,firstOut:0,activationGames:0,winsActivated:0,winsUnactivated:0,activations:0,convertedWin:0,convertedTie:0,convertedLoss:0,rolledSix:0,lossBeforeAnyActivation:0,lossReasons:{},pairs:{},initialDiceCounts:{},rollSizes:{},hpAtFirstActivation:[],unfinished:0};
 const targetDiag=Object.fromEntries(['inma','arkin-master','bull-master','kul-master','emperor-master'].map(p=>[p,{decisions:0,eligible:0,violations:0,noEligible:0,notHighest:0,chosen:{}}]));
 const bump=(o,k)=>o[k]=(o[k]??0)+1;
 const draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
@@ -34,7 +34,8 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   // Release engine configures all policies itself.
   g.battle.offlineHighestTarget=['highest','all-highest'].includes(process.argv[12]);
   g.battle.offlineHighestAll=process.argv[12]==='all-highest';
-  g.battle.offlineReviveRebalance=process.argv[13]==='adjusted';
+  g.battle.offlineReviveRebalance=['adjusted','forms'].includes(process.argv[13]);
+  g.battle.offlineBlueFormRatio=process.argv[13]==='forms';
   const inma=ids[ps.indexOf('inma')];
   const emp=ids[ps.indexOf('emperor-master')];let empDeath=null;
   const kul=ids[ps.indexOf('kul-master')],km=kul?kulByMachine[g.battle.players[kul].machine]:null,arkin=ids[ps.indexOf('arkin-master')];
@@ -50,7 +51,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
    if(emp&&w.kind==='speed-reroll'&&w.fixed[emp]?.reroll){const p=before.players[emp],v=w.fixed[emp].reroll;bump(empDiag.rerollChoices,(p.spTurns===2?'last:':'early:')+(v==='keep'?'keep':v===emp?'self':'enemy'));}
    if(arkin&&w.kind==='duel'&&w.fixed[arkin]?.dice){const p=before.players[arkin],q=before.players[before.turn===arkin?before.deckTarget:before.turn],pair=p.deck.subs.filter(c=>(p.deck.activeSubKeys??p.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort().join('+');bump(arkinDiag.dice,w.fixed[arkin].dice);bump(arkinDiag.stances,p.stance);bump(arkinDiag.pairs,pair);if(q?.hp>=350&&p.hp<=q.hp)bump(arkinDiag.chargePairs,pair);if(before.turn===arkin&&q?.hp<=100)bump(arkinDiag.finishPairs,pair);if(before.turn!==arkin&&before.deckTarget===arkin&&before.attackTarget?.kind==='pilot'){bump(arkinDiag.huntPairs,pair);bump(arkinDiag.huntDice,w.fixed[arkin].dice);bump(arkinDiag.huntStances,p.stance);}}
    if(km&&w.kind==='duel'&&w.fixed[kul]?.dice){const p=before.players[kul];bump(km.dice,w.fixed[kul].dice);bump(km.stances,p.stance);bump(km.forms,p.form);bump(km.pairs,p.deck.subs.filter(c=>(p.deck.activeSubKeys??p.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort().join('+'));}
-   if(blue&&w.kind==='duel'&&w.fixed[blue]?.dice){const p=before.players[blue],q=before.players[before.turn===blue?before.deckTarget:before.turn],hunt=before.turn!==blue&&before.deckTarget===blue&&before.attackTarget?.kind==='pilot',dice=w.fixed[blue].dice;const rel=p.hp>q.hp?'higher':p.hp===q.hp?'equal':'lower';bump(diag.stances,p.stance);bump(hunt?diag.huntStances:diag.normalStances,p.stance);if(!blueDuelCount++)bump(diag.firstDuel,rel+':'+dice+':'+p.hp+'/'+q.hp);if(rel==='higher'?dice!==(before.offlineReviveRebalance?2:1):![2,3].includes(dice))diag.diceViolations++;if(p.stance!==(hunt?'attack':'defense'))diag.stanceViolations++;}
+   if(blue&&w.kind==='duel'&&w.fixed[blue]?.dice){const p=before.players[blue],q=before.players[before.turn===blue?before.deckTarget:before.turn],hunt=before.turn!==blue&&before.deckTarget===blue&&before.attackTarget?.kind==='pilot',dice=w.fixed[blue].dice;const rel=p.hp>q.hp?'higher':p.hp===q.hp?'equal':'lower';bump(diag.forms,p.form);bump(diag.formsByDice,p.form+':'+dice);bump(diag.stances,p.stance);bump(hunt?diag.huntStances:diag.normalStances,p.stance);if(!blueDuelCount++)bump(diag.firstDuel,rel+':'+dice+':'+p.hp+'/'+q.hp);if(rel==='higher'?dice!==(before.offlineReviveRebalance?2:1):![2,3].includes(dice))diag.diceViolations++;if(p.stance!==(hunt?'attack':'defense'))diag.stanceViolations++;}
    r=await specialOwnerCpuPreviewRequest(tx,{id:'owner'},{mode:'read'},w.deadline,opts);
    if(r.status!==200)throw Error(JSON.stringify(r));
    const b=g.battle;if(!firstOut.length&&b.eliminated?.length)firstOut=[...b.eliminated];

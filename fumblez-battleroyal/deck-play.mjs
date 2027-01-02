@@ -233,7 +233,8 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  const chance=specialCpuThreeDiceChance(b,id,enemy);
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
-export function specialCpuForm(b,id,enemy){
+export function specialCpuForm(b,id,enemy,rng=Math.random){
+ if(b.offlineBlueFormRatio&&zhiftPlan(b,id,enemy)&&b.players[id].deck.main?.pilot==='bull-master'){const x=rng();return x<.7?1:x<.8?2:3;}
  if(kulMachinePlan(b,id,enemy)&&b.players[id].machine==='騎')return 1;
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
@@ -731,7 +732,7 @@ function openWindow(g,kind,now,rng){
   const boss=g.bossIds?.includes(id)===true;
   fixed[id]={};updates[id]={};
   for(const field of Object.keys(fields)){
-   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'?(specialCpuDice(b,id,enemy,rng)??(boss?bossFinishingRoll(b,id,enemy,rng):null)):null;const r=field==='form'&&b.specialTrial?{value:specialCpuForm(b,id,enemy),bag:[...p.formBag]}:finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
+   if(field==='dice'||field==='form'){const enemy=id===b.turn?g.target:b.turn,finish=field==='dice'?(specialCpuDice(b,id,enemy,rng)??(boss?bossFinishingRoll(b,id,enemy,rng):null)):null;const r=field==='form'&&b.specialTrial?{value:specialCpuForm(b,id,enemy,rng),bag:[...p.formBag]}:finish??selectAuto(p,field==='form',rng);fixed[id][field]=r.value;updates[id][field==='form'?'formBag':'bag']=r.bag;for(const key of ['shieldFinishBag','shieldFinish50Bag'])if(Array.isArray(r[key]))updates[id][key]=r[key];}
    else if(field==='reroll'){
     if(b.spRerollRules){
      const plan=survivalRerollDecision(b,id,g.cards);
