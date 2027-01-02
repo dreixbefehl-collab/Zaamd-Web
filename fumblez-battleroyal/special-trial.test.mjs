@@ -163,3 +163,45 @@ test('counter presentation follows normal pilot ability and each real healing am
  assert.equal(specialCounterDuration(noHeal),1400);
  assert.equal(specialCounterBeat({openedAt:0,showcase:noHeal},1399).kind,'hit');
 });
+
+test('all five specials are independent of their named support pilot',()=>{
+ for(const skill of ['GodEyez','ZechsFever','Zhift','Zero&Pain','Anastasiz']){
+  const pilot=skill==='Anastasiz'?'jake':'arts';
+  const fixture=ready(skill,null,{aHp:50,bHp:400,aPilot:pilot});
+  fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+  for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+  // A resolved heal earlier in the same turn qualifies Anastasiz, regardless of pilot.
+  if(skill==='Anastasiz')fixture.players.a.specialHealed=true;
+  const s=duel(fixture,['Zero&Pain','Anastasiz'].includes(skill)?[6,6]:[4,5],[2,3]);
+  const e=event(s,['Zero&Pain','Anastasiz'].includes(skill)?'special-revive':'god-eyes');
+  assert.equal(e?.special,skill);
+  assert.equal(s.players.a.deck.main.pilot,pilot);
+  if(skill==='Zero&Pain'){assert.equal(s.players.a.hp,50);assert.equal(e.counter.ownAfter,50);assert.equal(specialCounterDuration({hp:50,counter:e.counter}),1400);}
+ }
+});
+test('Zero&Pain and Anastasiz simultaneous revival precedes the counter',()=>{
+ for(const swapped of [false,true]){
+  const fixture=ready(swapped?'Anastasiz':'Zero&Pain',swapped?'Zero&Pain':'Anastasiz',{aHp:50,bHp:50,aPilot:'arts',bPilot:'arts'});
+  fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+  for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+  const zero=swapped?'b':'a',ana=swapped?'a':'b';
+  fixture.players[ana].specialHealed=true;
+  const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[6,6]),steps=specialPresentationSteps(before,s.events);
+  assert.deepEqual(s.events.filter(e=>e.kind==='special-revive').map(e=>e.id),['a','b']);
+  assert.equal(s.players[zero].hp,50);assert.equal(s.players[ana].hp,s.players[ana].initialHp-50);
+  assert.deepEqual(steps.map(e=>e.counterOnly?'counter':e.special),[fixture.players.a.special,fixture.players.b.special,'counter']);
+  assert.equal(steps[2].hpBefore[ana],s.players[ana].initialHp);
+  assert.ok(!s.eliminated.includes(zero)&&!s.eliminated.includes(ana));
+ }
+});
+test('Zero&Pain lethal counter triggers previously qualified Anastasiz after the hit',()=>{
+ const fixture=ready('Zero&Pain','Anastasiz',{aHp:50,bHp:50,aPilot:'arts',bPilot:'arts'});
+ fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ fixture.players.b.specialHealed=true; // an actual heal was already recorded earlier in the turn
+ const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[2,3]),steps=specialPresentationSteps(before,s.events);
+ assert.equal(s.players.a.hp,50);assert.equal(s.players.b.hp,s.players.b.initialHp);
+ assert.deepEqual(steps.map(e=>e.counterOnly?'counter':e.special),['Zero&Pain','counter','Anastasiz']);
+ assert.equal(steps[1].counter.after,0);assert.equal(steps[2].hpBefore.b,0);
+ assert.ok(!s.eliminated.includes('b'));assert.ok(!steps.some(e=>e.kind==='special-ko'));
+});
