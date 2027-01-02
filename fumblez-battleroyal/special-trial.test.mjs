@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
-import {specialDisplayReady,specialPresentationSteps,specialReviveFrame,canAcknowledgeElimination} from './deck-play.mjs';
+import {specialDisplayReady,specialPresentationSteps,specialReviveFrame,canAcknowledgeElimination,markFumbleReady} from './deck-play.mjs';
 import {newBattle,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,beginStanceDuel,publicDeckCombat} from './deck-battle.mjs';
 function ready(skill,otherSkill=null,{aHp=150,bHp=400,aPilot='arts',bPilot='arts',aMachine='士',bMachine='将',specialTrial=true}={}){
  const entries=[{id:'a',machine:aMachine,pilot:aPilot,special:skill,unlocked:[aPilot]},{id:'b',machine:bMachine,pilot:bPilot,special:otherSkill},{id:'c',machine:'騎',pilot:'bull'}];
@@ -136,4 +136,20 @@ test('special presentation preserves both initial revivals before either counter
  const steps=specialPresentationSteps(before,[da,db,a,b,hit,{kind:'ko',victim:'b'}]);
  assert.deepEqual(steps.map(e=>e.kind==='special-ko'?'ko':e.counterOnly?'counter':e.id),['a','b','counter','ko']);
  assert.deepEqual(steps[2].hpBefore,{a:50,b:50,c:200});
+});
+
+test('Zero&Pain readiness does not glow for a six converted to one before resolution',()=>{
+ const board={players:{a:{special:'Zero&Pain',hp:100,specialReady:false},b:{special:'Zero&Pain',hp:100,specialReady:false}}};
+ const raw={turn:'a',target:'b',turnFaces:[6,6],targetFaces:[2,6]},resolved={...raw,turnFaces:[1,1]};
+ const first=markFumbleReady(board,raw,resolved);
+ assert.equal(first.players.a.specialReady,false);assert.equal(first.players.b.specialReady,true);
+ const next=markFumbleReady(first,resolved,resolved);
+ assert.equal(next.players.a.specialReady,false);assert.equal(next.players.b.specialReady,true);
+ assert.equal(markFumbleReady(board,raw).players.a.specialReady,true);
+});
+test('special presentation preserves the duel participants before advancing the turn',()=>{
+ const before={turn:'a',target:'b',players:{a:{hp:50,maxHp:650},b:{hp:100,maxHp:650},c:{hp:200,maxHp:650}}};
+ const events=[{kind:'normal-roll',turn:'a',target:'b'},{kind:'damage',id:'a',amount:50},{kind:'special-revive',id:'a',special:'Zero&Pain',hp:50}];
+ const steps=specialPresentationSteps(before,events);
+ assert.equal(steps[0].duelTurn,'a');assert.equal(steps[0].duelTarget,'b');
 });
