@@ -1,3 +1,4 @@
+import {canAcknowledgeElimination} from './deck-play.mjs';
 import {ownedSpecials} from './special-info.mjs';
 import {SPECIAL_NAMES,SPECIAL_PILOTS} from './deck-battle.mjs';
 import {availableCards, defeatedGilMachine, newlyUnlockedCards, recordedGilMachines, rememberStageClear} from './progress-cards.mjs';
@@ -26,7 +27,7 @@ const success=body=>({status:200,body}),failure=(status,error)=>({status,body:{e
 const cpuSafeId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const draftOk=validateBattleDraft;
 // The player has already been eliminated; other CPUs may still be fighting.
-const canLeaveLostChallenge=(r,id)=>!!(r.challenge&&!r.challenge.finished&&!r.challenge.awaitingContinue&&r.match?.state.battle.eliminated?.includes(id)&&!r.match.state.battle.winner&&(r.match.state.window?.kind!=='result'||r.match.state.window.before?.eliminated?.includes(id)));
+const canLeaveLostChallenge=(r,id)=>!!(r.challenge&&!r.challenge.finished&&!r.challenge.awaitingContinue&&canAcknowledgeElimination(r.match?.state,id)&&!r.match.state.battle.winner);
 function settleEliminatedChallenge(r,id){if(!canLeaveLostChallenge(r,id))return false;r.challenge=settleChallenge(r.challenge,false);r.last={id:r.match.id,won:false,chips:0};return true;}
 const view=(r,id)=>({run:r.run,...(r.challenge?{challenge:{...r.challenge}}:{}),matchId:r.match?.id??null,...(r.match?.stage?{stage:r.match.stage}:{}),match:r.match?publicMatch(r.match.state,id):null,last:r.last??null,draft:r.draft??null,...(r.special!==undefined?{special:r.special}:{}),paused:r.pausedAt!=null,suspended:r.suspendedAt!==null});
 async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolatedPreview=false,isolatedInma=false,challengeEnabled=false,beginner=false,progression=false){
