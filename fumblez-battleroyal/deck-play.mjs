@@ -1,7 +1,7 @@
 // Local prototype / authoritative engine adapter. No network or chip grants here.
 // Every choice is fixed before the shared selection window opens. Dice faces are
 // generated only after the deadline, never by the rolling animation.
-import {activeRing,newBattle,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat,redundantCpuSubPair} from './deck-battle.mjs';
+import {activeRing,newBattle,beginDuel,canUseSp,declareStance,beginStanceDuel,resolveSpeedReroll,setForm,stats,pilotIds,stanceAttackPreview,knightFormOwner,knightFormCard,drawTurn,chooseOpponent,attackOptions,chooseAttackTarget,chooseSubPilots,publicDeckCombat,redundantCpuSubPair} from './deck-battle.mjs';
 import {starterDeck,validateDeck,pilotName,activeSubCards,selectSubs} from './pilot-deck.mjs';
 import {neighbours,selectRoll} from './core.mjs';
 import {normalWinner,normalCritical,deckFumbleDamage} from './dice.mjs';
@@ -76,7 +76,7 @@ function zhiftPlan(b,id,enemy){
  const gilGone=p.deck.banishedNames?.includes('ギル')||p.deck.banishedNames?.includes('gil');
  const high=p.hp>q.hp;
  const gilReady=high&&!hunted&&!gilGone&&p.deck.subs.filter(c=>c.pilot==='gil').length>=2;
- return {high,gilReady,gilHunted,gilGone,mix,weights:high?(b.offlineReviveRebalance?[0,1,0]:[1,0,0]):[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
+ return {high,gilReady,gilHunted,gilGone,mix,weights:b.offlineTacticalRevision?[.6,.2,.2]:high?(b.offlineReviveRebalance?[0,1,0]:[1,0,0]):[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
 }
 function kulMachinePlan(b,id,enemy){
  const p=b.players[id];
@@ -105,6 +105,7 @@ export function adaptiveInmaStandby(b,id,enemy){
  const plan=adaptiveInmaPlan(b,id,enemy);if(!plan)return null;
  const p=b.players[id],pool=[...p.deck.subs];
  const pick=k=>{const i=pool.findIndex(c=>c.pilot===k);return i<0?null:pool.splice(i,1)[0];};
+ if(b.offlineTacticalRevision){const first=plan.hunt?'arts':!plan.low?'kul-master':p.hp<=300?'jake':'arts';const order=[first,...['kul-master','jake','arts'].filter(x=>x!==first)];const keys=[];while(keys.length<Math.min(2,p.deck.subs.length)){const card=order.map(x=>pool.find(c=>c.pilot===x)).find(Boolean);if(!card)break;keys.push(pick(card.pilot).key);}return keys.length===Math.min(2,p.deck.subs.length)?keys:null;}
  const first=plan.hunt||plan.finish||!plan.low?'kul-master':'jake';
  const backup=first==='jake'?'kul-master':'jake';
  const a=pick(first)??pick(backup)??pick('gil');
@@ -187,6 +188,39 @@ export function specialCpuPairScore(b,id,enemy,pair){
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
 }
+
+// Estimate own-turn lethal burn from visible cards only. Use the real engine's
+// ordered effects, conversions, HP, and revival, with independent local RNG.
+// No future draws or actual match RNG are consulted. First-roll lethal chance
+// >=35% is the experimental priority threshold; use the highest-HP target otherwise.
+export function ownTurnBurnPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy];
+ if(!b.offlineTacticalRevision||!b.specialTrial||!b.adaptiveBossTrial||b.turn!==id||!p||!q||q.hp<=0||q.hp>100)return null;
+ const main=!p.spUsed?p.deck.main?.pilot:null,subs=p.deck.subs,types=new Set(),pairs=[];
+ const count=Math.min(2,subs.length);
+ const add=pair=>{const sig=pair.map(c=>c.pilot).join('+');if(types.has(sig))return;types.add(sig);if(b.spRerollRules&&pair.length===2&&redundantCpuSubPair(...pair))return;const ids=[main,...pair.map(c=>c.pilot)];if(50*ids.filter(x=>burnPilots.has(x)).length>=q.hp)pairs.push(pair);};
+ if(count===0)add([]);else if(count===1)add(subs);else for(const a of subs)for(const c of subs)if(a.key!==c.key)add([a,c]);
+ if(!pairs.length)return null;
+ const weights=(s,actor,other)=>{const v=s.players[actor],i=adaptiveInmaPlan(s,actor,other),a=zechsPlan(s,actor,other),k=kulMachinePlan(s,actor,other),z=zhiftPlan(s,actor,other);return i?[.2,.6,.2]:anastasizPlan(s,actor)?s.turn===actor&&s.players[other].hp===50?[0,1,0]:[.4,.4,.2]:a?a.weights:k?[0,k.twoShare,1-k.twoShare]:z?z.weights:v.counts??[1,1,1];};
+ const pickCount=(w,u)=>{const total=w.reduce((a,c)=>a+c,0)||1;return u*total<w[0]?1:u*total<w[0]+w[1]?2:3;};
+ const ow=weights(b,id,enemy),ew=weights(b,enemy,id);
+ let best=null;
+ for(const pair of pairs){
+  const keys=pair.map(c=>c.key);
+  const preview={...b,phase:'ready',deckTarget:enemy,attackTarget:{kind:'machine'},players:{...b.players,[id]:{...p,deck:selectSubs(p.deck,keys,{constructionOrder:true})}}};
+  let wins=0;const samples=48;
+  for(let j=0;j<samples;j++){
+   let seed=(Math.imul(j+1,2654435761)>>>0);const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+   const n=pickCount(ow,(j+.5)/samples),m=pickCount(ew,rng());
+   const result=beginDuel(preview,enemy,rollFaces(n,rng),rollFaces(m,rng),true,null,{rng});
+   if(result.players[id].hp>0&&result.players[enemy].hp===0&&result.events.some(e=>e.kind==='damage'&&e.id===enemy&&e.reason==='normal-pilot'&&e.lethal))wins++;
+  }
+  const chance=wins/samples;
+  if(!best||chance>best.chance)best={keys,chance};
+ }
+ return best&&best.chance>=.35?best:null;
+}
+
 export function specialCpuTarget(b,id,fallback){
  const p=b.players[id],attack=Math.max(...stanceAttackPreview(b,id,'attack'));
  const main=p.spUsed?null:p.deck.main?.pilot;
@@ -201,6 +235,7 @@ export function specialCpuTarget(b,id,fallback){
  // Prefer an eligible living target before applying the usual finishing score.
  const eligible=b.adaptiveBossTrial&&['GodEyez','ZechsFever','Zhift'].includes(p.special)?enemies.filter(x=>b.players[x].hp>=p.hp):[];
  const group=eligible.length?eligible:enemies;
+ if(b.offlineTacticalRevision&&b.turn===id){const finish=enemies.map(x=>({x,plan:ownTurnBurnPlan(b,id,x)})).filter(x=>x.plan).sort((a,c)=>c.plan.chance-a.plan.chance||score(c.x)-score(a.x))[0];if(finish)return finish.x;}
  if(b.adaptiveBossTrial&&(b.offlineHighestAll===true&&['GodEyez','ZechsFever','Zhift','Zero&Pain','Anastasiz'].includes(p.special)||['GodEyez','ZechsFever','Zhift'].includes(p.special)&&b.offlineHighestTarget===true))return [...enemies].sort((a,c)=>b.players[c].hp-b.players[a].hp||score(c)-score(a))[0]??fallback;
  return group.sort((a,c)=>score(c)-score(a))[0]??fallback;
 }
@@ -218,7 +253,7 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
- const i=adaptiveInmaPlan(b,id,enemy);if(i){const p=b.players[id],x=i.hunt||i.finish?null:rng();return selectRoll(p.counts,p.bag,x===null?2:x<.3?1:x<.8?2:3,rng);}
+ const i=adaptiveInmaPlan(b,id,enemy);if(i){const p=b.players[id],x=b.offlineTacticalRevision?rng():i.hunt||i.finish?null:rng();return selectRoll(p.counts,p.bag,b.offlineTacticalRevision?(x<.2?1:x<.8?2:3):x===null?2:x<.3?1:x<.8?2:3,rng);}
  if(anastasizPlan(b,id)){
   const p=b.players[id],q=b.players[enemy],roll=b.turn===id&&q.hp===50?null:rng();
   return selectRoll(p.counts,p.bag,roll===null?2:roll<.4?1:roll<.8?2:3,rng);
@@ -227,6 +262,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  if(a){const roll=rng();return selectRoll(b.players[id].counts,b.players[id].bag,roll<a.weights[0]?1:roll<a.weights[0]+a.weights[1]?2:3,rng);}
  const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
  const z=zhiftPlan(b,id,enemy);
+ if(z&&b.offlineTacticalRevision){const x=rng();return selectRoll(b.players[id].counts,b.players[id].bag,x<.6?1:x<.8?2:3,rng);}
  if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?(b.offlineReviveRebalance?2:1):z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
  if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
  if(b.specialTrial&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
@@ -234,7 +270,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
 export function specialCpuForm(b,id,enemy,rng=Math.random){
- if(b.offlineBlueFormRatio&&zhiftPlan(b,id,enemy)&&b.players[id].deck.main?.pilot==='bull-master'){const x=rng();return x<.7?1:x<.8?2:3;}
+ if(b.offlineBlueFormRatio&&zhiftPlan(b,id,enemy)&&b.players[id].deck.main?.pilot==='bull-master'){const x=rng();return b.offlineTacticalRevision?(x<.2?1:x<.8?2:3):x<.7?1:x<.8?2:3;}
  if(kulMachinePlan(b,id,enemy)&&b.players[id].machine==='騎')return 1;
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
@@ -284,6 +320,7 @@ export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.
 }
 export function cpuStandby(b,id,enemy,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy];
+ const burn=ownTurnBurnPlan(b,id,enemy);if(burn)return burn.keys;
  if(adaptiveInmaPlan(b,id,enemy))return adaptiveInmaStandby(b,id,enemy);
  if(anastasizPlan(b,id))return anastasizStandby(b,id);
  if(!q||(p?.deck.subs??[]).length<=2)return null;
