@@ -14,6 +14,7 @@ const beginner=location.pathname.endsWith('/beginner.html');
 const released=document.body.classList.contains('br-prologue-release');
 if(beginner)document.body.classList.add('br-beginner-trial');
 const specialTrial=location.pathname.startsWith('/battleroyal-special-preview/');
+const bossTripleOnly=specialTrial&&document.body.classList.contains('br-special-unlocked');
 const ownerPreview=specialTrial||beginner||location.pathname.startsWith('/battleroyal-original-preview/');
 const endpoint=specialTrial?'/battleroyal-special-preview-api':ownerPreview&&!beginner?'/battleroyal-original-preview-api':'/battleroyal-api';
 let godEyesEnabled=false;
@@ -95,6 +96,7 @@ const trialFetch=(url,options)=>{
 const cpu=createRemoteBattle({endpoint,...(beginner?{fetcher:trialFetch}:{}),onState:s=>{cpuState=s;if(s.match&&s.draft&&s.self===setupAccount)rememberSetup({...s.draft,defenseCount:s.draft.defenseCount??5});},onReceipt:acceptGolden,onError:error});
 let inmaActive=false,inmaState=null;
 const inmaButton=ownerPreview?node('button',specialTrial?'必殺技3人対戦':'INMA戦を試遊する'):null;
+const bossTripleLink=node('a','ボス三つ巴戦','practice-link');bossTripleLink.id='bossTripleEntrance';bossTripleLink.href='/battleroyal-special-preview/';bossTripleLink.hidden=true;if(!ownerPreview)$('start').closest('.mode-entry').after(bossTripleLink);
 let specialSelect=null,allSelects=[],bossSelects=[],selfControl=null;
 if(specialTrial){
  const selectSkill=(id,label,allowNone,initial)=>{
@@ -129,6 +131,7 @@ if(specialTrial){
   if(i===0){const control=node('label','操作','br-special-select');selfControl=node('select');selfControl.id='allSelfControl';for(const [value,label] of [['human','自分で操作'],['cpu','CPU']]){const opt=node('option',label);opt.value=value;selfControl.append(opt);}control.append(selfControl);group.append(control);}
   details.append(group);
  }
+ if(bossTripleOnly){row.hidden=true;row.style.display='none';allSelects[0].addEventListener('change',()=>{specialSelect.value=allSelects[0].value;syncHelp();});specialSelect.value=allSelects[0].value;syncHelp();allSelects[0].parentElement.append(help);details.open=true;}
  $('start').closest('.mode-entry').after(details);
 }
 if(inmaButton){inmaButton.id='inmaTest';inmaButton.type='button';inmaButton.disabled=true;if(specialTrial)document.querySelector('.br-special-settings').after(inmaButton);else $('start').closest('.mode-entry').after(inmaButton);}
@@ -309,12 +312,12 @@ function syncMenu(){
  if(moveWaiting&&menu)waitingHost.scrollIntoView({block:'center'});
  syncPause();
  $('watchOwn').hidden=!inPvp||!pvpState?.broadcastId||pvpState.finished;$('watchOwn').disabled=!authenticated||working;
- $('start').hidden=inPvp;$('start').textContent=inCpu?'自動バトル再開！':retrySetup?cpuState.challenge.stage+'面から再挑戦！':'自動バトルスタート！';$('resume').hidden=!inPvp;$('end').hidden=(!inCpu&&!retrySetup)||inPvp;
+ $('start').hidden=inPvp||bossTripleOnly;$('start').textContent=inCpu?'自動バトル再開！':retrySetup?cpuState.challenge.stage+'面から再挑戦！':'自動バトルスタート！';$('resume').hidden=!inPvp;$('end').hidden=(!inCpu&&!retrySetup)||inPvp;
  $('sharedRun').hidden=!inCpu&&!retrySetup&&!ownerPreview;$('sharedRun').textContent=cpuState?.challenge?(cpuState.challenge.finished?'全11面クリア':cpuState.challenge.stage+'面')+' / 敗北回数 '+(cpuState.challenge.continues+(cpuState.challenge.awaitingContinue?1:0))+'回':inCpu?'共通セーブ：'+cpuState.run.wins+'連勝 / '+cpuState.match.ring.length+'人戦'+(cpuState.match.rulesVersion===1?'。旧ルールの対戦終了後、次の連戦から新デッキを使用する。':''):'';
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
  for(const id of ['start','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
- $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner&&!specialTrial)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(specialTrial){if(!inCpu&&!retrySetup)$('sharedRun').textContent='試遊専用。通常のCHIP・ランキングには反映されない。';if(inCpu&&cpuState.special!==undefined)specialSelect.value=cpuState.special??'';specialSelect.disabled=working||inCpu;$('specialHelp').disabled=!specialSelect.value;for(const sel of [...allSelects,...bossSelects,selfControl])sel.disabled=working;}if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
+ $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner&&!specialTrial)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(specialTrial){if(!inCpu&&!retrySetup)$('sharedRun').textContent=bossTripleOnly?'通常のCHIP・ランキングには反映されない。':'試遊専用。通常のCHIP・ランキングには反映されない。';if(inCpu&&cpuState.special!==undefined)specialSelect.value=cpuState.special??'';specialSelect.disabled=working||inCpu;$('specialHelp').disabled=!specialSelect.value;for(const sel of [...allSelects,...bossSelects,selfControl])sel.disabled=working;}if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
@@ -331,7 +334,7 @@ async function perform(fn){
 }
 async function refreshWallet(){
  const r=await cpu.request('shop',{mode:'read'});
- if(r.ok){authenticated=true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;godEyesEnabled=r.body.godEyesEnabled===true;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
+ if(r.ok){authenticated=true;bossTripleLink.hidden=r.body.bossTripleUnlocked!==true;guestMode=r.body.guest===true;owned=r.body.owned;access=r.body.access??null;godEyesEnabled=r.body.godEyesEnabled===true;chips=r.body.chips;$('wallet').textContent=guestMode?'登録後に受取：'+(r.body.pendingChips??0)+' CHIP':(ownerPreview?'実残高（参照のみ） ':'')+chips+' CHIP';$('accountLink').hidden=!guestMode;const id=typeof r.body.self==='string'?r.body.self:null;if(id!==setupAccount){setupAccount=id;applySetup(loadSetup(setupStorage,setupStorageId(id),cards,owned));}
  if(access){
   if(!access.machines.includes($('machine').value))$('machine').value='士';
   if(!access.pilots.includes($('pilot').value))$('pilot').value='arts';
@@ -451,7 +454,7 @@ $('resume').onclick=()=>void perform(async()=>{const r=await pvp.read('pvp');if(
 $('end').onclick=()=>{if(confirm(cpuState?.challenge?'この攻略を終了しますか？':'この連勝を終了しますか？'))void perform(()=>cpu.request('cpu',{mode:'end'}));};
 
 if(ownerPreview){
- document.querySelector('header small').textContent=specialTrial?'本人限定試遊':beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';if(specialTrial){document.title='限定試遊ファンブルズ';document.querySelector('header h1').textContent='限定試遊ファンブルズ';}
+ document.querySelector('header small').textContent=specialTrial?'本人限定試遊':beginner?'初心者試遊モード':'新バトルロイヤル ｜ 本人限定試遊';if(specialTrial){document.title=bossTripleOnly?'ボス三つ巴戦':'限定試遊ファンブルズ';document.querySelector('header h1').textContent=document.title;if(bossTripleOnly){document.querySelector('header small').textContent='';$('backHome').href='/battleroyal/online.html';$('backHome').textContent='Fumblezメニューへ戻る';}}
  if(beginner){$('openGuide').hidden=true;$('wallet').hidden=true;}
  $('ranking').previousElementSibling.hidden=true;$('ranking').hidden=true;
  $('openGuide').hidden=beginner||specialTrial;document.querySelector('a[href="./deck-rules.html"]').hidden=false;
@@ -461,7 +464,7 @@ syncMenu();
 await perform(async()=>{
  const r=await refreshWallet();if(!r.ok)return r;
  const savedDeck=await cpu.request('shop',{mode:'deck-read'});if(savedDeck.ok){try{deckEditor.replace(savedDeck.body.deck);deckReady=true;if(ownerPreview){try{const local=JSON.parse(setupStorage?.getItem(previewDeckKey())??'null');if(local&&(!beginner||local.every(id=>access?.pilots.includes(id))))deckEditor.replace(local);}catch{}}}catch{deckReady=false;}}
- if(ownerPreview){await cpu.read('cpu');ready=true;return r;}
+ if(ownerPreview){if(!bossTripleOnly)await cpu.read('cpu');ready=true;return r;}
  if(broadcastId){const watch=await beginWatch();if(watch.ok){ready=true;return watch;}clearWatch();}
  await refreshRanking();await pvp.read('pvp');if(pvpState?.kind!=='match')await cpu.read('cpu');ready=true;return r;
 });

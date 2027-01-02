@@ -2,6 +2,7 @@
 // the existing account DO transaction. Never accept actor, seed or reward from a client.
 import {availableCards, clearedStages, openingDeck} from './progress-cards.mjs';
 import {cpuRequest, cpuRunKey} from './cpu-service.mjs';
+import {bossTripleUnlocked} from './ranking.mjs';
 import {guideRequest} from './guide-service.mjs';
 import {pvpRequest} from './pvp-service.mjs';
 import {spectatorRequest} from './spectator-service.mjs';
@@ -18,7 +19,7 @@ const fumblezGoldenDay=day=>typeof day==='string'&&/^2026-12-\d{2}$/.test(day)&&
 const paidDays=p=>[...new Set((Array.isArray(p?.christmasPlayDays2026)?p.christmasPlayDays2026:[]).filter(fumblezGoldenDay))].sort();
 const noticeDays=p=>paidDays(p).filter(day=>Array.isArray(p?.christmasFumblezEarnedNoticeDays2026)&&p.christmasFumblezEarnedNoticeDays2026.includes(day)&&(!Array.isArray(p?.christmasFumblezNoticeDays2026)||!p.christmasFumblezNoticeDays2026.includes(day)));
 const noticeView=p=>({self:p.id,goldenNotices:noticeDays(p),goldenBalance:chipFields(p).chips});
-export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,challengeEnabled=false,progression=false,godEyesEnabled=false}={}){
+export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,newId=()=>crypto.randomUUID(),broadcastEnabled=false,predictionAdmission=null,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,challengeEnabled=false,progression=false,godEyesEnabled=false,bossTripleEnabled=false}={}){
  let account=actor&&players.find(p=>p.id===actor.id);
  const guest=actor?.guest===true?(await guestProfiles(tx,now)).find(g=>g.id===actor.id):null;
  if(!account&&!guest)return {status:403,body:{error:'forbidden'}};
@@ -78,6 +79,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
    if(q.mode==='deck-read'&&(!actor.battleRoyalDeck||response.body.deck.some(id=>!allowedPilots.includes(id))))response.body.deck=openingDeck();
   }
   if(response.status===200&&q.mode==='read'&&godEyesEnabled)response.body.godEyesEnabled=true;
+  if(response.status===200&&q.mode==='read'&&bossTripleEnabled&&!guest)response.body.bossTripleUnlocked=await bossTripleUnlocked(tx,actor);
   if(guest)return response;
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }

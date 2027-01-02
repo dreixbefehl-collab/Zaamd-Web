@@ -48,3 +48,12 @@ export async function challengeRanking(tx,players){
  const top=await challengeRankedPlayers(tx,players),byId=new Map(players.map(p=>[p.id,p]));
  return {challenge:true,top:top.map((r,i)=>({rank:i+1,name:byId.get(r.id).name,icon:profileFields(byId.get(r.id)).icon,continues:r.continues})),own:null};
 }
+
+// Independent of leaderboard position/reset and of the currently saved run.
+export const bossTripleUnlockKey=id=>'br:v1:boss-triple-unlocked:'+id;
+export async function bossTripleUnlocked(tx,actor){
+ if(!actor||actor.guest===true||typeof actor.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(actor.id)||['__proto__','constructor','prototype'].includes(actor.id))return false;
+ if(await tx.get(bossTripleUnlockKey(actor.id))===true)return true;
+ const ranks=await tx.get(CHALLENGE_RANK_KEY)??{};
+ return Object.hasOwn(ranks,actor.id)&&ranks[actor.id]?.continues===0;
+}

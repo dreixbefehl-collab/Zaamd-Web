@@ -2,7 +2,7 @@ import {stageCpuDeck,specialTrialBossDeck,specialTrialBossMachine} from './three
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
-import {specialOwnerCpuPreviewRequest,specialTrialKey,cpuRunKey,cpuRequest} from './cpu-service.mjs';
+import {specialOwnerCpuPreviewRequest,specialUnlockedCpuRequest,specialTrialKey,cpuRunKey,cpuRequest} from './cpu-service.mjs';
 const expectedTrialDecks={
  inma:{'kul-master':4,jake:4,arts:4},
  'kul-master':{'bull-master':4,'emperor-master':4,'arkin-master':4},
@@ -108,3 +108,6 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  r=await req({...start,selfBoss:null,selfCpu:true});assert.equal(r.body.match.players.a.cpu,true);assert.equal(r.body.match.players.a.pilot,'arts');assert.deepEqual(data.get(key).match.state.bossIds,['bot-1','bot-2']);
  assert.deepEqual([...data.keys()].sort(),['players',key].sort());assert.equal(data.get('players')[0].chips,30);
  });
+
+import {CHALLENGE_RANK_KEY,bossTripleUnlockKey,bossTripleUnlocked} from './ranking.mjs';
+test('boss triple unlock denies direct calls, is not top-six limited, preserves owner-only challenge and is rewardless',async()=>{const data=new Map([['players',[{id:'a',chips:30},{id:'b',chips:30}]]]),tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};let n=0;const opts={cards,allowedPilots:['arts'],playerKey:'players',random:()=>.4,newId:()=> 'u'+ ++n,enabled:true,specialMode:'all'};const actor={id:'a'},draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};const start={mode:'start',draft,special:'GodEyez',cpuSpecials:['Zhift','Anastasiz']};const req=(input,o={})=>specialUnlockedCpuRequest(tx,actor,input,100,{...opts,...o});assert.equal((await req(start)).status,403);data.set(CHALLENGE_RANK_KEY,Object.fromEntries([...Array.from({length:7},(_,i)=>['p'+i,{continues:0,completedAt:i}]),['a',{continues:0,completedAt:99}],['b',{continues:1,completedAt:1}]]));assert.equal(await bossTripleUnlocked(tx,{id:'b'}),false);assert.equal((await req(start,{enabled:false})).status,403);assert.equal((await req(start,{specialMode:'challenge'})).status,403);const r=await req(start);assert.equal(r.status,200);assert.equal(data.get(bossTripleUnlockKey('a')),true);assert.equal(data.has(cpuRunKey('a')),false);assert.equal(data.has(specialTrialKey('a','challenge')),false);await tx.delete(CHALLENGE_RANK_KEY);assert.equal((await req({mode:'end'})).status,200);assert.equal(await bossTripleUnlocked(tx,actor),true);assert.equal(data.get('players')[0].chips,30);assert.equal((await specialOwnerCpuPreviewRequest(tx,actor,{mode:'read'},100,{...opts,ownerId:'b'})).status,403);});

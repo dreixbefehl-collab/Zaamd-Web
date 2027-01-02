@@ -28,7 +28,7 @@ jobs:
           WRANGLER_SEND_METRICS=false node_modules/.bin/wrangler deploy --dry-run --config wrangler-live.jsonc --outdir /tmp/br-public-dry-run
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-          BR_PROLOGUE_RELEASE=1 CHROME_BIN="$(command -v google-chrome)" node br-public-browser.mjs
+          BR_BOSS_TRIPLE_TEST=1 BR_PROLOGUE_RELEASE=1 CHROME_BIN="$(command -v google-chrome)" node br-public-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

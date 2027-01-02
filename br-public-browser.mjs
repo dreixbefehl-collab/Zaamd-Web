@@ -15,6 +15,7 @@ const release=process.env.BR_PROLOGUE_RELEASE==='1';
 if(!release)for(const key of ['BATTLEROYAL_PROLOGUE_ENABLED','BATTLEROYAL_CARD_PROGRESSION_ENABLED','BATTLEROYAL_GOD_EYES_ENABLED'])delete config.vars[key];
 else for(const key of ['BATTLEROYAL_PROLOGUE_ENABLED','BATTLEROYAL_CARD_PROGRESSION_ENABLED','BATTLEROYAL_GOD_EYES_ENABLED'])assert.equal(config.vars[key],'1');
 assert.equal(config.vars.BATTLEROYAL_THREE_PLAYER_ENABLED,'1');
+if(process.env.BR_BOSS_TRIPLE_TEST==='1')config.vars.BR_BOSS_TRIPLE_ENABLED='1';
 config.main=harness;config.ratelimits=config.ratelimits.map(x=>({...x,simple:{...x.simple,limit:1000}}));
 await writeFile(cfg,JSON.stringify(config));
 await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} from './friend-worker.js';
@@ -31,6 +32,7 @@ export class FriendRoom extends Base {
     if(input.analytics){const raw=await tx.get(ANALYTICS_KEY),p=await tx.get(PROGRESS_KEY);const data=raw?{...raw,progressSince:p?.since??null,progressDays:p?.days??[]}:null;return Response.json({data,html:data?analyticsPage({...data,day:Math.floor((Date.now()+9*3600000)/86400000)}):null});}
     const p=(await tx.get('players-v2')??[]).find(p=>p.name===input.name);if(!p)throw Error('missing local fixture account');
     if(input.ownerPin)await tx.put('rear-line-preview-owner-v1',{id:p.id});
+    if(input.bossTripleClear)await tx.put('br:v1:boss-triple-unlocked:'+p.id,true);
     if(input.paid){const ps=await tx.get('players-v2'),target=ps.find(x=>x.id===p.id);target.ownedBattleRoyalPilots=input.paid;if(Number.isInteger(input.chips))target.chips=input.chips;await tx.put('players-v2',ps);}
     if(input.beginnerUnlock){const key=beginnerRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing beginner fixture');r.challenge.stage=3;r.match.stage=3;await tx.put(beginnerClearKey(p.id),2);const gil=Object.values(b.players).find(x=>x.cpu);gil.machine='官';gil.hp=0;b.winner=p.id;b.phase='finished';b.events=[];g.window=null;await tx.put(key,r);}
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
@@ -161,6 +163,16 @@ try{
    await preview('special-all',{mode:'end'});
    assert.equal((await preview('shop',{mode:'read'})).chips,before.chips);
    console.log('Owner-only special trial API, portrait setup and both battle modes passed');
+   if(config.vars.BR_BOSS_TRIPLE_ENABLED==='1'){
+    await good(post('/__public_br_fixture',{name:'直接URL検証',bossTripleClear:true}));
+    assert.equal((await entry(direct,path)).status,302);
+    assert.equal((await post(api,{action:'cpu',input:{mode:'read'}},direct)).status,403);
+    assert.equal((await req(direct,'shop',{mode:'read'})).bossTripleUnlocked,true);
+    const U=await pageFor(direct);await U.page.goto(U.origin+path+'online.html');await U.page.waitForFunction(()=>document.getElementById('inmaTest')?.disabled===false);
+    assert.equal(await U.page.locator('header h1').textContent(),'ボス三つ巴戦');assert.equal(await U.page.locator('#start').isVisible(),false);
+    await U.page.locator('#inmaTest').tap();await U.page.locator('.br-special-name').first().waitFor({state:'attached'});assert.deepEqual(U.errors,[]);await U.page.screenshot({path:out+'/boss-triple-unlocked.png'});await U.context.close();
+    await good(post(api,{action:'special-all',input:{mode:'end'}},direct));console.log('Zero-continue unlock access and standalone mobile mode passed');
+   }
   }
   // Actual FRIEND endpoint: two independent portrait browsers, existing READY flow.
   {

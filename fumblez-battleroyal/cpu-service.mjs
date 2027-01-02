@@ -9,7 +9,7 @@ import {validateBattleDraft} from './server-deck-draft.mjs';
 import {validateDeck,starterDeck,restoreConstructionOrder} from './pilot-deck.mjs';
 import {settleBattleRoyalReward} from './wallet.mjs';
 import {goldenPlayGift} from '../christmas-rewards.mjs';
-import {recordCpuBest,cpuRanking,recordChallengeBest,challengeRanking} from './ranking.mjs';
+import {recordCpuBest,cpuRanking,recordChallengeBest,challengeRanking,bossTripleUnlocked,bossTripleUnlockKey} from './ranking.mjs';
 import {creditGuestBattleRoyal} from './guest-service.mjs';
 export const cpuRunKey=id=>'br:v1:cpu:'+id;
 export const originalPreviewRunKey=id=>'br:original-three-player-preview:v1:cpu:'+id;
@@ -54,6 +54,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
   r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
+  if(r.challenge.finished&&won&&r.challenge.continues===0&&!r.challenge.godEyes&&(await tx.get(playerKey)??[]).some(p=>p.id===id))await tx.put(bossTripleUnlockKey(id),true);
   if(r.challenge.finished&&!r.challenge.godEyes){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);else await creditGuestBattleRoyal(tx,id,0,now,{challenge:r.challenge.continues});}
  }else{
   r.run=m.stage&&m.state.battle.fastRules?{...nextCpuRun(r.run,won),size:3}:nextCpuRun(r.run,won);
@@ -196,6 +197,17 @@ export const specialTrialKey=(id,mode)=>'br:special-trial:v1:'+mode+':'+id;
 export async function specialOwnerCpuPreviewRequest(tx,actor,input,now,opts={}){
  const mode=opts.specialMode;
  if(!actor||actor.id!==opts.ownerId||!['challenge','all'].includes(mode))return failure(403,'forbidden');
+ return scopedSpecialCpuRequest(tx,actor,input,now,opts,mode);
+}
+// Unlocked players get only the standalone three-way battle, never the owner challenge.
+export async function specialUnlockedCpuRequest(tx,actor,input,now,opts={}){
+ if(opts.enabled!==true||!await bossTripleUnlocked(tx,actor))return failure(403,'forbidden');
+ if(opts.specialMode!=='all')return failure(403,'forbidden');
+ // Save historical qualifying records independently of future ranking resets.
+ if(await tx.get(bossTripleUnlockKey(actor.id))!==true)await tx.put(bossTripleUnlockKey(actor.id),true);
+ return scopedSpecialCpuRequest(tx,actor,input,now,opts,'all');
+}
+async function scopedSpecialCpuRequest(tx,actor,input,now,opts,mode){
  const logical=originalPreviewRunKey(actor.id),actual=specialTrialKey(actor.id,mode);
  const scoped={get:async k=>{if(k!==logical)throw Error('preview_read_outside_scope');return mode==='all'&&input?.mode==='start'?undefined:tx.get(actual);},put:async(k,v)=>{if(k!==logical)throw Error('preview_write_outside_scope');return tx.put(actual,v);},delete:async k=>{if(k!==logical)throw Error('preview_delete_outside_scope');return tx.delete(actual);}};
  return cpuRequest(scoped,actor,input,now,{...opts,christmasEvent:false,speedFlowEnabled:true,isolatedPreview:true,isolatedInma:mode==='all',threePlayerEnabled:true,challengeEnabled:mode==='challenge'});
