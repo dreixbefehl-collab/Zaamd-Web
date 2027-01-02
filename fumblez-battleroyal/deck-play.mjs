@@ -1000,7 +1000,7 @@ export function canAcknowledgeElimination(g,id){
  if(['special-revive','special-ko','god-eyes'].includes(w?.kind))return false;
  return w?.kind!=='result'||!!w.before?.eliminated?.includes(id);
 }
-function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.counterOnly?2800:first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
+function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.counterOnly?(first.counter.ownAfter>first.hp?2800:1400):first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
 export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
  const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
