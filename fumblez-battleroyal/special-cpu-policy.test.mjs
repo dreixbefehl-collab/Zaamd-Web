@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -82,4 +82,16 @@ test('revised INMA chooses Jake at equal HP, Kul when ahead, and fixed two dice 
 });
 test('revised emperor orders shield before Kul and uses cannon as available backup',()=>{
  const b=board('Anastasiz','GodEyez');b.adaptiveBossTrial=true;const p=b.players.a;p.deck.subs=['kul-master','cannon','shield'].map((pilot,i)=>({key:'s'+i,pilot}));assert.deepEqual(anastasizStandby(b,'a'),['s2','s0']);p.deck.subs=p.deck.subs.filter(c=>c.pilot!=='kul-master');assert.deepEqual(anastasizStandby(b,'a'),['s2','s1']);
+});
+
+test('revised Zhift defaults to DF at every HP and visible deck state except incoming HUNT; dice still use relative HP',()=>{
+ const b=board('Zhift','Zero&Pain'),p=b.players.a,q=b.players.b;b.adaptiveBossTrial=true;b.turn='a';b.deckTarget='b';b.attackTarget={kind:'machine'};
+ for(const pilots of [[],['gil'],['gil','gil'],['emperor','emperor'],['kul-master','kul-master']]){
+  p.deck.subs=pilots.map((pilot,i)=>({pilot,key:'s'+i}));
+  for(const hp of [350,400,450]){p.hp=hp;q.hp=400;for(const normal of ['attack','defense','sp'])assert.equal(specialCpuStance(b,'a','b',normal),'defense');assert.equal(specialCpuDice(b,'a','b',()=>.1).value,hp>400?1:2);assert.equal(specialCpuDice(b,'a','b',()=>.9).value,hp>400?1:3);}
+ }
+ p.deck.banishedNames=['ギル'];assert.equal(specialCpuStance(b,'a','b','attack'),'defense');
+ b.turn='b';b.deckTarget='a';b.attackTarget={kind:'pilot',key:'s0'};assert.equal(specialCpuStance(b,'a','b','defense'),'attack');
+ b.turn='a';b.deckTarget='b';assert.equal(specialCpuStance(b,'a','b','attack'),'defense');
+ b.adaptiveBossTrial=false;assert.equal(specialCpuStance(b,'a','b','attack'),'attack');
 });

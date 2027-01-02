@@ -245,7 +245,7 @@ export function bossPilotDefenseStance(b,id,selected,boss){
  // Only the targeted boss, never the attacker or human. DF cannot protect a pilot from HUNT.
  return b.specialTrial&&boss&&id!==b.turn&&id===b.deckTarget&&b.attackTarget?.kind==='pilot'&&selected==='defense'?'attack':selected;
 }
-function specialCpuStance(b,id,enemy,normal){
+export function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
  const i=adaptiveInmaPlan(b,id,enemy);if(i){if(i.hunt)return 'attack';if(i.finish&&i.hasKul&&canUseSp(b,id,enemy))return 'sp';return 'defense';}
  if(anastasizPlan(b,id)){
@@ -261,7 +261,7 @@ function specialCpuStance(b,id,enemy,normal){
   return 'defense';
  }
  const k=kulMachinePlan(b,id,enemy);if(k)return p.machine==='帝'?(canUseSp(b,id,enemy)?'sp':'attack'):'defense';
- const z=zhiftPlan(b,id,enemy);if(z?.gilReady)return 'defense';
+ const z=zhiftPlan(b,id,enemy);if(z)return b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot'?'attack':'defense';
  if(inmaGilHunt(b,id)&&p.deck.subs.filter(c=>c.pilot==='arts').length>=2)return 'attack';
  if(normal==='sp'||!canAvoidSubGil(b,id))return normal;
  const shield=q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df;
