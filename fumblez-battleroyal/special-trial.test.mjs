@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
-import {specialDisplayReady,specialPresentationSteps,specialReviveFrame,canAcknowledgeElimination,markFumbleReady} from './deck-play.mjs';
+import {specialDisplayReady,specialPresentationSteps,specialReviveFrame,canAcknowledgeElimination,markFumbleReady,specialCounterBeat,specialCounterDuration} from './deck-play.mjs';
 import {newBattle,drawTurn,chooseOpponent,chooseAttackTarget,declareStance,beginStanceDuel,publicDeckCombat} from './deck-battle.mjs';
 function ready(skill,otherSkill=null,{aHp=150,bHp=400,aPilot='arts',bPilot='arts',aMachine='士',bMachine='将',specialTrial=true}={}){
  const entries=[{id:'a',machine:aMachine,pilot:aPilot,special:skill,unlocked:[aPilot]},{id:'b',machine:bMachine,pilot:bPilot,special:otherSkill},{id:'c',machine:'騎',pilot:'bull'}];
@@ -152,4 +152,14 @@ test('special presentation preserves the duel participants before advancing the 
  const events=[{kind:'normal-roll',turn:'a',target:'b'},{kind:'damage',id:'a',amount:50},{kind:'special-revive',id:'a',special:'Zero&Pain',hp:50}];
  const steps=specialPresentationSteps(before,events);
  assert.equal(steps[0].duelTurn,'a');assert.equal(steps[0].duelTarget,'b');
+});
+
+test('counter presentation follows normal pilot ability and each real healing amount',()=>{
+ const step={id:'a',hp:50,counterOnly:true,counter:{target:'b',amount:50,before:50,after:0,ownAfter:150,events:[{kind:'damage',id:'b',amount:50},{kind:'pilot-activation',owner:'a',pilot:'kul-master',cardKey:'main'},{kind:'heal',id:'a',amount:50},{kind:'pilot-activation',owner:'a',pilot:'emperor',cardKey:'sub-0'},{kind:'heal',id:'a',amount:50}]}};
+ const w={openedAt:100,showcase:step};
+ assert.equal(specialCounterDuration(step),5400);
+ assert.deepEqual([0,1400,2400,3400,4400].map(t=>{const b=specialCounterBeat(w,100+t);return [b.kind,b.hp,b.amount];}),[['hit',50,50],['ability',50,50],['heal',100,50],['ability',100,50],['heal',150,50]]);
+ const noHeal={...step,counter:{...step.counter,ownAfter:50,events:step.counter.events.slice(0,1)}};
+ assert.equal(specialCounterDuration(noHeal),1400);
+ assert.equal(specialCounterBeat({openedAt:0,showcase:noHeal},1399).kind,'hit');
 });
