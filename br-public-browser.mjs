@@ -590,6 +590,46 @@ try{
    await f.screenshot({path:out+'/special-fx-'+width+'-'+skill.replace('&','-')+'.png'});await f.evaluate(()=>window.specialReview.reset());
   }
  }
+
+ // Opponent-specific glow and final Zero&Pain counter/KO, with the actual served renderer.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  const checks=await f.evaluate(async()=>{
+   const {createMatch,publicMatch,specialPresentationSteps}=await import('/battleroyal/deck-play.mjs');
+   const {beginDuel}=await import('/battleroyal/deck-battle.mjs');
+   const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+   const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+   const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png'):'machines/knight.png']});
+   const g=createMatch(['me','target','third'].map(id=>({id,machine:'騎',pilot:'jake',cpu:id!=='me'})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true,specialTrial:true,adaptiveBossTrial:true,tacticalBossTrial:true});
+   g.battle.ring=['me','target','third'];g.battle.turn='me';g.battle.deckTarget='target';
+   for(const id of g.battle.ring){g.battle.players[id].deck.subs=[];g.battle.players[id].deck.activeSubKeys=[];}
+   const a=g.battle.players.me,b=g.battle.players.target,c=g.battle.players.third;
+   a.special='GodEyez';b.special='Zhift';c.special='ZechsFever';a.hp=100;b.hp=150;c.hp=50;
+   let now=0;const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode}),run={size:3,wins:0,threePlayerOnly:true},p=publicMatch(g,'me');
+   p.window={id:501,kind:'duel',target:'target',options:{},submitted:{},selectAt:0,deadline:6000};view.render(p,run);
+   const glow=Object.fromEntries([...document.querySelectorAll('.fighter .br-special-name')].map(e=>[e.closest('.fighter').dataset.player,[e.dataset.ready,getComputedStyle(e).textShadow!=='none']]));
+   a.special='Zero&Pain';a.hp=50;b.special=null;b.hp=50;c.hp=0;g.battle.eliminated=['third'];
+   a.deck.main={key:'main',pilot:'kul-master'};a.deck.subs=[{key:'sub-0',pilot:'emperor',deckIndex:0}];a.deck.activeSubKeys=['sub-0'];
+   const before=publicMatch(g,'me');g.battle=beginDuel(g.battle,'target',[6,6],[2,3],true,cards);
+   const steps=specialPresentationSteps(before,g.battle.events),final=publicMatch(g,'me'),frames=[];
+   for(const [i,step] of steps.entries()){
+    const ko=step.kind==='special-ko';final.window={id:502+i,kind:ko?'special-ko':'special-revive',target:'target',options:{},submitted:{},selectAt:0,deadline:ko?2100:step.counterOnly?2800:3000,showcase:step};
+    final.players=Object.fromEntries(Object.entries(final.players).map(([id,p])=>[id,{...p,hp:step.hpBefore[id]}]));
+    for(const at of ko?[0]:step.counterOnly?[0,1400]:[0,1000,1800]){
+     now=at;view.render(final,run);const scene=document.querySelector('.br-special-revive');if(scene)await Promise.all([...scene.querySelectorAll('img')].map(i=>i.decode()));
+     const ring=document.querySelector('#ring').getBoundingClientRect(),inside=!scene||[...scene.children].every(e=>{const r=e.getBoundingClientRect();return r.left>=ring.left-2&&r.right<=ring.right+2&&r.top>=ring.top-2&&r.bottom<=ring.bottom+2});
+     frames.push({text:scene?.querySelector('.br-special-revive-hp')?.textContent??null,inside,ko:!!document.querySelector('.fighter[data-player="target"].br-ko-showcase'),recovery:document.querySelectorAll('.br-counter-pilots img').length});
+    }
+   }
+   window.counterReview=view;return {glow,frames,winner:g.battle.winner,hp:g.battle.players.me.hp};
+  });
+  assert.deepEqual(checks.glow,{me:['true',true],target:['false',false],third:['false',false]});
+  assert.equal(checks.winner,'me');assert.equal(checks.hp,150);
+  assert.ok(checks.frames.every(x=>x.inside),JSON.stringify({width,checks}));
+  assert.deepEqual(checks.frames.map(x=>x.text),['HP 0','HP 0','HP 0 → 50','target に50ダメージ！','HP 50 → 150',null]);
+  assert.equal(checks.frames[4].recovery,2);assert.equal(checks.frames[5].ko,true);assert.ok(checks.frames.slice(0,5).every(x=>!x.ko));
+  await f.screenshot({path:out+'/special-counter-ko-'+width+'.png'});await f.evaluate(()=>window.counterReview.reset());
+ }
  // Oath: actual engine events and served renderer, every portrait seat.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
