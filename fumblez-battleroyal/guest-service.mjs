@@ -38,6 +38,7 @@ export async function transferBattleRoyalGuest(tx,p,token,now){
  if(Number.isSafeInteger(g.brStageClear))p.brStageClear=Math.max(p.brStageClear??0,g.brStageClear);
  if(g.brGilMachines)p.brGilMachines=recordedGilMachines([...recordedGilMachines(p.brGilMachines),...recordedGilMachines(g.brGilMachines)]);
  if(g.brSpecials)p.brSpecials=ownedSpecials([...ownedSpecials(p.brSpecials),...ownedSpecials(g.brSpecials)]);
+ if(g.brBossPlay===true)p.brBossPlay=true;
  if(g.brChallenge)await recordChallengeBest(tx,p.id,g.brChallenge.continues,g.brChallenge.completedAt);
  if(g.brBest>0)await recordCpuBest(tx,p.id,g.brBest,now);
  if(Array.isArray(g.battleRoyalDeck))try{p.battleRoyalDeck=validateDeck(cards,g.battleRoyalDeck,[]);}catch{}
