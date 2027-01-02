@@ -1,3 +1,4 @@
+import {ownedSpecials} from './special-info.mjs';
 // Guest entitlements are server-authoritative, separate from registered CHIP wallets.
 import {GUEST_KEY,activeGuests,guestActor} from '../rear-line-guests.mjs';
 import {addChips} from '../player-account.mjs';
@@ -36,6 +37,7 @@ export async function transferBattleRoyalGuest(tx,p,token,now){
  if(g.brPrologueSeenV1)p.brPrologueSeenV1=true;
  if(Number.isSafeInteger(g.brStageClear))p.brStageClear=Math.max(p.brStageClear??0,g.brStageClear);
  if(g.brGilMachines)p.brGilMachines=recordedGilMachines([...recordedGilMachines(p.brGilMachines),...recordedGilMachines(g.brGilMachines)]);
+ if(g.brSpecials)p.brSpecials=ownedSpecials([...ownedSpecials(p.brSpecials),...ownedSpecials(g.brSpecials)]);
  if(g.brChallenge)await recordChallengeBest(tx,p.id,g.brChallenge.continues,g.brChallenge.completedAt);
  if(g.brBest>0)await recordCpuBest(tx,p.id,g.brBest,now);
  if(Array.isArray(g.battleRoyalDeck))try{p.battleRoyalDeck=validateDeck(cards,g.battleRoyalDeck,[]);}catch{}
