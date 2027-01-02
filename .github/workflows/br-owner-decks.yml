@@ -1,0 +1,20 @@
+name: Offline owner INMA and Emperor decks
+on:
+  push:
+    branches: [analysis/br-owner-decks-20270102]
+permissions:
+  contents: read
+jobs:
+  stats:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [inma-gil, emperor-burn, both, both-tactics]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/deck-tuning-statistics.mjs 5 ${{ matrix.variant }}

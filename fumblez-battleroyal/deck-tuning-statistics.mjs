@@ -8,6 +8,10 @@ const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/42949672
 const mode=process.argv[3]??'baseline';
 const variants={
  baseline:{},
+ 'inma-gil':{inma:['arts','jake','gil']},
+ 'emperor-burn':{'emperor-master':['kul-master','cannon','shield']},
+ 'both':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
+ 'both-tactics':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
  'inma-sword':{inma:['arts','bull-master','sword']},
  'inma-cannon':{inma:['arts','bull-master','cannon']},
  'inma-fan':{inma:['arts','bull-master','fan']},
@@ -29,6 +33,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   Math.random=rngFor(seed*7919);
   const entries=specialBossEntries({id:'a'},cards,ps[0],ps.slice(1),rng).map((p,i)=>({...p,id:'p'+i,cpu:true,deck:deckFor(p.pilot),machine:specialTrialBossMachine(p.pilot,p.machine,rng),special:skill[p.pilot]}));
   const g=createMatch(entries,cards,0,rng,{opening:true,speedReroll:true,instantChoices:true,fastRules:true,survivalRules:true,specialTrial:true,skipBossDialogue:true});
+  if(mode==='both-tactics')g.battle.offlineInmaGilTactics=true;
   const count=Object.fromEntries(entries.map(p=>[p.id,0]));let now=0,lastEvents=null;
   for(let n=0;g.window&&n<6000;n++){
    const w=g.window;now=w.deadline;if(!advanceMatch(g,now,rng))throw Error('stuck '+w.kind);
