@@ -19,7 +19,7 @@ function creditTrialRoll(s,id,faces,reset=false){
 const battleClone=x=>{const s=JSON.parse(JSON.stringify(x));for(const p of Object.values(s.players)){p.initialHp??=p.maxHp;p.maxHp=HP_CAP;}return s;};
 const faceCount=(xs,n)=>xs.filter(x=>x===n).length;
 const copies=(ids,...names)=>ids.filter(x=>names.includes(x)).length;
-export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,specialTrial=false}={}){
+export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,specialTrial=false,adaptiveBossTrial=false}={}){
  if(!Array.isArray(entries)||entries.length<2||entries.length>6||entries.some(e=>typeof e.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(e.id)||['__proto__','constructor','prototype'].includes(e.id)))throw Error('invalid_players');
  const players=entries.map(e=>{
   const m=cards.machines.find(m=>m.name===e.machine),pilot=cards.pilots.find(p=>p.id===e.pilot);
@@ -29,7 +29,7 @@ export function newBattle(entries,cards,random,{fastRules=false,spTurnRules=fast
   return {id:e.id,...(specialTrial?{special:SPECIAL_NAMES.includes(e.special)?e.special:null}:{}),deck,pilotCounters:{},initialHp:Math.min(HP_CAP,m.hp),maxHp:HP_CAP,hp:Math.min(HP_CAP,m.hp),machine:m.name,stance:'attack',stanceDeclared:false,spUsed:false,spRecovery:0,...(spTurnRules?{spTurns:0}:{}),df:m.df,sp:m.sp,attack:[...m.attack],form:1,inmaCount:0,counts:[...counts],formCounts:[...formCounts],bag:[],formBag:[],defenseCount,stanceBag:[],cpu:e.cpu===true};
  });
  const ring=initialRing(players);
- return {rulesVersion:2,...(specialTrial?{specialTrial:true,rollCredits:{}}:{}),...(survivalRules?{survivalRules:true,eliminated:[],...(spRerollRules?{spRerollRules:true}:{})}:{}),...(fastRules?{fastRules:true,victoryTarget:spTurnRules?1:2,...(spTurnRules?{spTurnRules:true}:{})}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
+ return {rulesVersion:2,...(specialTrial?{specialTrial:true,rollCredits:{},...(adaptiveBossTrial?{adaptiveBossTrial:true}:{})}:{}),...(survivalRules?{survivalRules:true,eliminated:[],...(spRerollRules?{spRerollRules:true}:{})}:{}),...(fastRules?{fastRules:true,victoryTarget:spTurnRules?1:2,...(spTurnRules?{spTurnRules:true}:{})}:{}),ring,players:Object.fromEntries(players.map(p=>[p.id,p])),scores:Object.fromEntries(ring.map(id=>[id,0])),turn:ring[0],round:1,phase:'ready',winner:null,pending:null,events:[],turnDrawn:false,deckTarget:null,attackTarget:null};
 }
 export function activeRing(s){return s.survivalRules?s.ring.filter(id=>s.players[id].hp>0):s.ring;}
 function activeSlots(s,id){const p=s.players[id];if(!p)throw Error('unknown_player');if(s.survivalRules&&p.hp<=0)return [];return activePilotCards(p.deck,p.spUsed).map(c=>({owner:id,cardKey:c.key,pilot:c.pilot}));}
@@ -134,7 +134,7 @@ function restoreAnastasiz(p){
  return {restored:restored.length,mainRestored:!!main};
 }
 function settle(s,a,b){
- if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?50:p.maxHp;const full=p.special==='Anastasiz'?restoreAnastasiz(p):{};s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full});}}
+ if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?(s.adaptiveBossTrial?300:50):p.maxHp;const full=p.special==='Anastasiz'?restoreAnastasiz(p):{};s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full});}}
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}

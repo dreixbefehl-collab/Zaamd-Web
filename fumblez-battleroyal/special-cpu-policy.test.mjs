@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -73,3 +73,13 @@ test('only special trial boss targeted by pilot HUNT avoids DF mode',()=>{const 
 test('revive presentation holds zero, charges, then restores',()=>{const w={selectAt:100,deadline:100+SPECIAL_REVIVE_MS};assert.equal(specialReviveFrame(w,100),'fallen');assert.equal(specialReviveFrame(w,1000),'power');assert.equal(specialReviveFrame(w,1800),'restored');});
 
 test('GodEyez adaptive pairs prioritize recovery and finishing burn in special trial',()=>{const b=board(),p=b.players.a,q=b.players.b;const pair=(...pilots)=>pilots.map((pilot,i)=>({pilot,key:'x'+i}));b.turn='a';q.hp=100;assert.ok(specialCpuPairScore(b,'a','b',pair('kul-master','kul-master'))>specialCpuPairScore(b,'a','b',pair('jake','jake')));q.hp=500;p.hp=150;assert.ok(specialCpuPairScore(b,'a','b',pair('jake','jake'))>specialCpuPairScore(b,'a','b',pair('kul-master','kul-master')));p.deck.subs=[{pilot:'jake',key:'sub-0'},{pilot:'jake',key:'sub-1'}];p.deck.activeSubKeys=['sub-0','sub-1'];assert.equal(specialCpuDice(b,'a','b',()=>.99).value,3);});
+
+test('revised INMA chooses Jake at equal HP, Kul when ahead, and fixed two dice for HUNT and finishing',()=>{
+ const b=board('GodEyez','Zero&Pain');b.adaptiveBossTrial=true;b.turn='a';b.deckTarget='b';b.attackTarget={kind:'machine'};
+ const p=b.players.a,q=b.players.b;p.deck.subs=['jake','jake','kul-master','kul-master','gil'].map((pilot,i)=>({key:'s'+i,pilot}));p.hp=q.hp=300;
+ assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s0','s1']);p.hp=350;assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s2','s3']);q.hp=50;assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s2','s4']);assert.equal(specialCpuDice(b,'a','b',()=>.99).value,2);
+ b.turn='b';b.deckTarget='a';b.attackTarget={kind:'pilot',key:'s0'};assert.deepEqual(adaptiveInmaStandby(b,'a','b'),['s2','s3']);assert.equal(specialCpuDice(b,'a','b',()=>.99).value,2);
+});
+test('revised emperor orders shield before Kul and uses cannon as available backup',()=>{
+ const b=board('Anastasiz','GodEyez');b.adaptiveBossTrial=true;const p=b.players.a;p.deck.subs=['kul-master','cannon','shield'].map((pilot,i)=>({key:'s'+i,pilot}));assert.deepEqual(anastasizStandby(b,'a'),['s2','s0']);p.deck.subs=p.deck.subs.filter(c=>c.pilot!=='kul-master');assert.deepEqual(anastasizStandby(b,'a'),['s2','s1']);
+});

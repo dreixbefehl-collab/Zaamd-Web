@@ -70,3 +70,9 @@ test('Anastasiz restores grave, main and SP without returning cards to the draw 
  const s=duel(fixture,[1,5],[2,2]),q=s.players.a;
  assert.equal(q.hp,650);assert.equal(q.spTurns,0);assert.equal(q.spUsed,false);assert.equal(q.spRecovery,0);assert.equal(q.deck.main.pilot,'jake');assert.equal(q.deck.drawPile.length,remaining);assert.deepEqual(q.deck.grave,[]);assert.deepEqual(q.deck.banishedNames,[]);assert.deepEqual(q.deck.activeSubKeys,['sub-0','sub-1']);assert.ok(q.deck.subs.some(c=>c.key==='sub-2'));
 });
+
+test('new owner trial Zero&Pain revives at 300 without restoring pilots or SP',()=>{
+ const fixture=ready('Zero&Pain',null,{aHp:50});fixture.adaptiveBossTrial=true;for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ const p=fixture.players.a;p.spUsed=true;p.spTurns=3;p.deck.main=null;p.deck.banishedNames=['ギル'];p.deck.grave=[{key:'main',pilot:'arts'}];
+ const s=duel(fixture,[6,6],[2,3]);assert.equal(s.players.a.hp,300);assert.equal(event(s,'special-revive').hp,300);assert.equal(s.players.a.spUsed,true);assert.equal(s.players.a.spTurns,3);assert.equal(s.players.a.deck.main,null);assert.deepEqual(s.players.a.deck.banishedNames,['ギル']);assert.ok(!s.eliminated.includes('a'));
+});

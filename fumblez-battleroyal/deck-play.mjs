@@ -67,6 +67,62 @@ const healingPilots=new Set(['jake','oath','emperor','emperor-master','kul-maste
 function specialReviveReady(p){return p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:false;}
 function cleanZero(p){return p.special==='Zero&Pain'&&!p.specialHurt;}
 function inmaGilHunt(b,id){const p=b.players[id];return b.specialTrial&&p?.deck.main?.pilot==='inma'&&p.special==='GodEyez'&&b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot'&&p.deck.subs.some(c=>c.key===b.attackTarget.key&&c.pilot==='gil');}
+// Revised owner trial boss strategy, enabled by the server for new trial matches.
+function zhiftPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy],mix=.6;
+ if(!b.specialTrial||!b.adaptiveBossTrial||p?.special!=='Zhift'||!q)return null;
+ const hunted=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+ const gilHunted=hunted&&p.deck.subs.some(c=>c.key===b.attackTarget.key&&c.pilot==='gil');
+ const gilGone=p.deck.banishedNames?.includes('ギル')||p.deck.banishedNames?.includes('gil');
+ const high=p.hp>q.hp;
+ const gilReady=high&&!hunted&&!gilGone&&p.deck.subs.filter(c=>c.pilot==='gil').length>=2;
+ return {high,gilReady,gilHunted,gilGone,mix,weights:high?[1,0,0]:[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
+}
+function kulMachinePlan(b,id,enemy){
+ const p=b.players[id];
+ if(!b.specialTrial||!b.adaptiveBossTrial||p?.special!=='Zero&Pain'||!b.players[enemy]||!['騎','王','帝'].includes(p.machine))return null;
+ return {twoShare:p.machine==='帝'?.5:p.machine==='王'?.6:.4,partner:p.machine==='騎'||p.machine==='帝'?'bull-master':'arkin-master'};
+}
+function zechsPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy];
+ if(!b.specialTrial||!b.adaptiveBossTrial||p?.special!=='ZechsFever'||!q)return null;
+ const finish=b.turn===id&&q.hp<=100&&b.attackTarget?.kind!=='pilot';
+ const charge=q.hp>=350&&p.hp<=q.hp;
+ const hunted=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+ const huntPlan=hunted;
+ return {finish,charge,hunted,huntPlan,weights:huntPlan?[.3,.7,0]:charge?[.4,.6,0]:[.4,.4,.2],preferred:finish?'cannon':charge||huntPlan?'inma':'kul-master'};
+}
+function adaptiveInmaPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy];
+ if(!b.specialTrial||!b.adaptiveBossTrial||p?.special!=='GodEyez'||!q)return null;
+ const hunt=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+ const finish=b.turn===id&&q.hp<=100&&b.attackTarget?.kind!=='pilot';
+ const fifty=finish&&q.hp<=50;
+ const hasKul=p.deck.subs.some(c=>c.pilot==='kul-master');
+ return {hunt,finish,fifty,hasKul,low:p.hp<=q.hp};
+}
+export function adaptiveInmaStandby(b,id,enemy){
+ const plan=adaptiveInmaPlan(b,id,enemy);if(!plan)return null;
+ const p=b.players[id],pool=[...p.deck.subs];
+ const pick=k=>{const i=pool.findIndex(c=>c.pilot===k);return i<0?null:pool.splice(i,1)[0];};
+ const first=plan.hunt||plan.finish||!plan.low?'kul-master':'jake';
+ const backup=first==='jake'?'kul-master':'jake';
+ const a=pick(first)??pick(backup)??pick('gil');
+ const c=(plan.fifty&&a?.pilot==='kul-master'?pick('gil'):null)??pick(first)??pick(backup)??pick('gil');
+ const keys=[a,c].filter(Boolean).map(c=>c.key);
+ return keys.length===Math.min(2,p.deck.subs.length)?keys:null;
+}
+function anastasizPlan(b,id){
+ return b.specialTrial&&b.adaptiveBossTrial===true&&b.players[id]?.special==='Anastasiz';
+}
+// Explicit slot order, including when only two drawn cards are available.
+export function anastasizStandby(b,id){
+ const p=b.players[id],pool=[...p.deck.subs],pick=pilot=>{const i=pool.findIndex(c=>c.pilot===pilot);return i<0?null:pool.splice(i,1)[0];};
+ const first=pick('shield')??pick('kul-master')??pick('cannon');
+ const second=pick('kul-master')??pick('cannon')??pick('shield');
+ const keys=[first,second].filter(Boolean).map(c=>c.key);
+ return keys.length===Math.min(2,p.deck.subs.length)?keys:null;
+}
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
  const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
@@ -114,6 +170,19 @@ export function specialCpuPairScore(b,id,enemy,pair){
   else if(!hunted&&missing>=150)v+=400*jakes;
   else if(!hunted)v+=200*kuls;
  }
+ const k=kulMachinePlan(b,id,enemy);
+ if(k){const emperor=ids.filter(x=>x==='emperor-master').length,partner=ids.filter(x=>x===k.partner).length;v+=1500*(emperor+partner)+1000*Number(emperor>0&&partner>0);}
+ const z=zhiftPlan(b,id,enemy);
+ if(z){for(const k of ids){if(k===z.preferred)v+=2000;else if(k===(z.high?'emperor':'kul-master'))v+=300;else if(k==='gil'&&!z.gilReady)v-=200;}}
+ const a=zechsPlan(b,id,enemy);
+ if(a){
+  const counts=k=>ids.filter(x=>x===k).length,mainCannon=Number(main==='cannon');
+  const cannon=counts('cannon'),kul=counts('kul-master'),inma=counts('inma');
+  // Finishing takes priority only during own turn. Use one cannon at HP50 and two at HP100 (main if present counts).
+  if(a.finish){const need=Math.max(0,Math.ceil(q.hp/50)-mainCannon);v+=30000*Math.min(need,cannon)+10000*kul-1000*Math.max(0,cannon-need);}
+  else if(a.charge||a.huntPlan)v+=30000*inma+10000*kul;
+  else v+=30000*kul+10000*cannon;
+ }
  if(ids.filter(k=>k==='inma').length>1)v-=110;
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
@@ -143,15 +212,26 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ const i=adaptiveInmaPlan(b,id,enemy);if(i){const p=b.players[id],x=i.hunt||i.finish?null:rng();return selectRoll(p.counts,p.bag,x===null?2:x<.3?1:x<.8?2:3,rng);}
+ if(anastasizPlan(b,id)){
+  const p=b.players[id],q=b.players[enemy],roll=b.turn===id&&q.hp===50?null:rng();
+  return selectRoll(p.counts,p.bag,roll===null?2:roll<.4?1:roll<.8?2:3,rng);
+ }
+ const a=zechsPlan(b,id,enemy);
+ if(a){const roll=rng();return selectRoll(b.players[id].counts,b.players[id].bag,roll<a.weights[0]?1:roll<a.weights[0]+a.weights[1]?2:3,rng);}
+ const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
+ const z=zhiftPlan(b,id,enemy);
+ if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?1:z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
  if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
  if(b.specialTrial&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
  const chance=specialCpuThreeDiceChance(b,id,enemy);
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
 export function specialCpuForm(b,id,enemy){
+ if(kulMachinePlan(b,id,enemy)&&b.players[id].machine==='騎')return 1;
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
- const weights=counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
+ const weights=zechsPlan(b,id,enemy)?.weights??zhiftPlan(b,id,enemy)?.weights??counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
  let best=1,value=-Infinity;
  for(let form=1;form<=3;form++){
   const board={...b,players:{...b.players,[id]:{...p,form}}};
@@ -167,6 +247,21 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ const i=adaptiveInmaPlan(b,id,enemy);if(i){if(i.hunt)return 'attack';if(i.finish&&i.hasKul&&canUseSp(b,id,enemy))return 'sp';return 'defense';}
+ if(anastasizPlan(b,id)){
+  if(p.hp>=p.maxHp)return 'defense';
+  return canUseSp(b,id,enemy)?'sp':'attack';
+ }
+ const a=zechsPlan(b,id,enemy);
+ if(a){
+  if(a.hunted)return 'attack';
+  // Last SP charge reserved except when a normal hit threatens immediate defeat
+  // and the existing boss forecast recommends SP.
+  if(canUseSp(b,id,enemy)&&((p.spTurns??0)<2||normal==='sp'&&p.hp<=Math.max(...stanceAttackPreview(b,enemy,q.stanceDeclared?q.stance:'attack'))-stats(b,id).df))return 'sp';
+  return 'defense';
+ }
+ const k=kulMachinePlan(b,id,enemy);if(k)return p.machine==='帝'?(canUseSp(b,id,enemy)?'sp':'attack'):'defense';
+ const z=zhiftPlan(b,id,enemy);if(z?.gilReady)return 'defense';
  if(inmaGilHunt(b,id)&&p.deck.subs.filter(c=>c.pilot==='arts').length>=2)return 'attack';
  if(normal==='sp'||!canAvoidSubGil(b,id))return normal;
  const shield=q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df;
@@ -182,6 +277,8 @@ export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.
 }
 export function cpuStandby(b,id,enemy,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy];
+ if(adaptiveInmaPlan(b,id,enemy))return adaptiveInmaStandby(b,id,enemy);
+ if(anastasizPlan(b,id))return anastasizStandby(b,id);
  if(!q||(p?.deck.subs??[]).length<=2)return null;
  const subs=cpuStandbyPool(b,id);
  const low=p.hp<=150,finish=q.hp<=100,defense=p.stance==='defense';
@@ -309,7 +406,55 @@ export function bossBurnReroll(b,id,cards){
 // Actual-reroll survival rules: evaluate the real settlement, not merely dice
 // victory. Ignore the cost of SP in the outcome score itself so spending it
 // cannot masquerade as a benefit. No random numbers or future rolls are read.
+// Compare legal rerolls by actual engine settlement. Stratified samples for
+// possible nested Zhift rolls are local deterministic forecasts, never real RNG.
+export function anastasizRerollDecision(b,id,cards){
+ const pending=b.pending,other=pending.a===id?pending.b:pending.a,p=b.players[id];
+ const evaluate=next=>{
+  const own=next.players[id],enemy=next.players[other];
+  const revived=next.events.some(e=>e.kind==='special-revive'&&e.id===id);
+  const healed=p.specialHealed||next.events.some(e=>e.kind==='heal'&&e.id===id&&e.amount>0)||revived;
+  const removed=enemy.deck.subs.length+Number(!!enemy.deck.main)*3;
+  const saved=own.deck.subs.length+Number(!!own.deck.main)*3;
+  return 100000*Number(own.hp>0)+15000*Number(enemy.hp===0)+2000*Number(healed&&own.hp>0)+own.hp*3-enemy.hp+75*(saved-removed);
+ };
+ const keep=resolveSpeedReroll(b,id,'keep',null,cards,()=>.5);
+ let best='keep',bestValue=evaluate(keep);
+ // Preserve an already decisive outcome; spend even the third charge when recovery/survival improves.
+ if(keep.players[other].hp===0&&keep.players[id].hp>0)return {value:'keep',urgent:false};
+ for(const side of [id,other]){
+  let expected=0;
+  const samples=b.players[other].special==='Zhift'?6:1;
+  for(const row of bossFaceSets[pending.faces[side].length-1]){
+   for(let j=0;j<samples;j++){
+    let index=0;const rng=()=>(((j+[0,2,4][index++%3])%6)+.5)/6;
+    expected+=row.weight*evaluate(resolveSpeedReroll(b,id,side,row.faces,cards,rng))/samples;
+   }
+  }
+  if(expected>bestValue+1e-7){best=side;bestValue=expected;}
+ }
+ return {value:best,urgent:best!=='keep'};
+}
+export function adaptiveInmaReroll(b,id,cards){
+ const pending=b.pending,other=pending.a===id?pending.b:pending.a;
+ const value=s=>{const own=s.players[id],opp=s.players[other];
+  const burn=s.events.filter(e=>e.kind==='damage'&&e.id===other&&e.reason==='normal-pilot').reduce((n,e)=>n+e.amount,0);
+  return 100000*Number(own.hp>0)+30000*Number(opp.hp===0)+100*burn+own.hp-opp.hp;
+ };
+ const samples=b.players[other].special==='Zhift'?6:1;
+ const forecast=(side,faces)=>{
+  let expected=0;
+  for(let j=0;j<samples;j++){let index=0;const rng=()=>(((j+[0,2,4][index++%3])%6)+.5)/6;expected+=value(resolveSpeedReroll(b,id,side,faces,cards,rng))/samples;}
+  return expected;
+ };
+ let best='keep',bestValue=forecast('keep',null);
+ for(const side of [id,other]){let ev=0;for(const row of bossFaceSets[pending.faces[side].length-1])ev+=row.weight*forecast(side,row.faces);if(ev>bestValue+1e-7){best=side;bestValue=ev;}}
+ return {value:best,urgent:best!=='keep'};
+}
 export function survivalRerollDecision(b,id,cards){
+ const inmaEnemy=b.pending.a===id?b.pending.b:b.pending.a;
+ if(adaptiveInmaPlan(b,id,inmaEnemy))return adaptiveInmaReroll(b,id,cards);
+ if(anastasizPlan(b,id))return anastasizRerollDecision(b,id,cards);
  const pending=b.pending,other=pending.a===id?pending.b:pending.a;
  const stateValue=next=>{
   const own=next.players[id],enemy=next.players[other];
@@ -642,7 +787,7 @@ function openTurn(g,now,rng){
  if(draw)openShowcase(g,'draw-turn',now,draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
 }
 // No choice is needed with at most two cards, but vacancies are filled only here.
-function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
+function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(g.battle.players[id].cpu&&anastasizPlan(g.battle,id)&&deck.subs.length===2){g.battle=chooseSubPilots(g.battle,id,anastasizStandby(g.battle,id));return false;}if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
 function openStandbyTarget(g,now,rng){if(standbyNeedsChoice(g,g.target))openWindow(g,'standby-target',now,rng);else openCombatForms(g,now,rng);}
 function openStandby(g,now,rng){if(standbyNeedsChoice(g,g.battle.turn))openWindow(g,'standby-turn',now,rng);else openStandbyTarget(g,now,rng);}
 function canForm(g,id){return knightFormOwner(g.battle,id)!==null;}
@@ -659,8 +804,8 @@ function afterForm(g,side,now,rng){
 }
 export const ENTRY_STEP_MS=300, ENTRY_DROP_MS=350, ENTRY_HOLD_MS=1800;
 export function openingDuration(size){return (size-1)*ENTRY_STEP_MS+ENTRY_DROP_MS+ENTRY_HOLD_MS;}
-export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,challengeStageNumber=null,godEyesPlayer=null,specialTrial=false,skipBossDialogue=false}={}){
- const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules,survivalRules,spRerollRules,specialTrial}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
+export function createMatch(entries,cards,now,rng=Math.random,{opening=false,practice=false,speedReroll=false,instantChoices=false,cpuDifficulty=null,fastRules=false,spTurnRules=fastRules,survivalRules=false,spRerollRules=survivalRules&&spTurnRules,challengeStageNumber=null,godEyesPlayer=null,specialTrial=false,adaptiveBossTrial=false,skipBossDialogue=false}={}){
+ const g={battle:newBattle(entries,cards,rng,{fastRules,spTurnRules,survivalRules,spRerollRules,specialTrial,adaptiveBossTrial}),cards:copyPlay(cards),sequence:0,window:null,practice,speedReroll,instantChoices,cpuDifficulty};
  if(!specialTrial&&!practice&&entries.length===3&&challengeStageNumber>=1&&challengeStageNumber<=6&&entries.some(e=>e.id===godEyesPlayer&&!e.cpu))g.battle.godEyesPlayer=godEyesPlayer;
  const bossIds=entries.filter(e=>e.cpu===true&&e.boss===true).map(e=>e.id);if(bossIds.length&&!practice)g.bossIds=bossIds;
  const inma=entries.find(e=>e.cpu===true&&e.boss===true&&e.pilot==='inma');if(inma&&!practice&&opening&&!skipBossDialogue){g.inmaId=inma.id;g.inmaPlayer=entries.find(e=>!e.cpu)?.id;}
