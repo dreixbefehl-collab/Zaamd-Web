@@ -502,7 +502,33 @@ export function adaptiveInmaReroll(b,id,cards){
  for(const side of [id,other]){let ev=0;for(const row of bossFaceSets[pending.faces[side].length-1])ev+=row.weight*forecast(side,row.faces);if(ev>bestValue+1e-7){best=side;bestValue=ev;}}
  return {value:best,urgent:best!=='keep'};
 }
+// A living machine at 50 HP is exposed to even a single burn effect.
+// In the tactical trial, compare the chance of escaping that danger, rather
+// than treating a guaranteed 50 HP as vastly better than a modest KO risk.
+export function lowHpFumbleEscape(b,id,cards){
+ const w=b.pending,other=w.a===id?w.b:w.a,p=b.players[id];
+ if(!b.tacticalBossTrial||!b.spRerollRules||!w.faces[id].includes(6)||w.faces[other].includes(6))return null;
+ const forecast=(side,faces)=>{
+  const samples=b.specialTrial&&[id,other].some(x=>b.players[x].special==='Zhift')?6:1;
+  let safe=0,alive=0;
+  for(let j=0;j<samples;j++){let index=0;const rng=()=>(((j+[0,2,4][index++%3])%6)+.5)/6;
+   const next=resolveSpeedReroll(b,id,side,faces,cards,rng),hp=next.players[id].hp;
+   safe+=Number(hp>50||hp>0&&next.players[other].hp===0)/samples;alive+=Number(hp>0)/samples;
+  }
+  return {safe,alive};
+ };
+ const keep=forecast('keep',null);
+ if(keep.safe>0||keep.alive===0)return null;
+ const evaluate=side=>{let safe=0,alive=0;for(const row of bossFaceSets[w.faces[side].length-1]){
+  const v=forecast(side,row.faces);safe+=row.weight*v.safe;alive+=row.weight*v.alive;
+ }return {safe,alive};};
+ const own=evaluate(id),opp=evaluate(other);
+ // Require a majority chance of escaping the low-HP state, with a real
+ // survival chance at least as high. Otherwise keep the established policy.
+ return own.safe>.5+1e-9&&own.safe>opp.safe+1e-9&&own.alive>=own.safe?{value:id,urgent:true}:null;
+}
 export function survivalRerollDecision(b,id,cards){
+ const escape=lowHpFumbleEscape(b,id,cards);if(escape)return escape;
  const inmaEnemy=b.pending.a===id?b.pending.b:b.pending.a;
  if(adaptiveInmaPlan(b,id,inmaEnemy))return adaptiveInmaReroll(b,id,cards);
  if(anastasizPlan(b,id))return anastasizRerollDecision(b,id,cards);
