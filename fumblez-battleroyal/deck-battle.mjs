@@ -134,14 +134,36 @@ function restoreAnastasiz(p){
  return {restored:restored.length,mainRestored:!!main};
 }
 function settle(s,a,b){
- if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?(s.tacticalBossTrial?50:s.adaptiveBossTrial?300:50):s.tacticalBossTrial?p.initialHp:p.maxHp;const full=p.special==='Anastasiz'&&!s.tacticalBossTrial?restoreAnastasiz(p):{};s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full});}}
+ if(s.specialTrial){
+  const used=new Set();
+  // Resolve initial simultaneous revivals before any counter damage. Each
+  // already-triggered revival is consumed once in this duel's settlement.
+  const reviveReady=()=>{
+   const revived=[];
+   for(const id of [a,b]){const p=s.players[id];if(!used.has(id)&&p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){
+    used.add(id);p.hp=p.special==='Zero&Pain'?(s.tacticalBossTrial?50:s.adaptiveBossTrial?300:50):s.tacticalBossTrial?p.initialHp:p.maxHp;
+    const full=p.special==='Anastasiz'&&!s.tacticalBossTrial?restoreAnastasiz(p):{};
+    const event={kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full};s.events.push(event);revived.push(event);
+   }}
+   return revived;
+  };
+  const queue=reviveReady();
+  for(let i=0;i<queue.length;i++){
+   const e=queue[i],id=e.id,other=id===a?b:a;
+   if(!s.tacticalBossTrial||e.special!=='Zero&Pain'||s.players[id].hp<=0||s.players[other].hp<=0)continue;
+   const start=s.events.length,opponentBefore=s.players[other].hp;
+   dealOpponentDamage(s,id,other,50,'special-counter',groupedOrder(pilotOrder(s,a,b)));
+   e.counter={target:other,amount:50,before:opponentBefore,after:s.players[other].hp,ownAfter:s.players[id].hp,events:s.events.slice(start)};
+   queue.push(...reviveReady());
+  }
+ }
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
  const kills=s.events.filter(e=>e.kind==='damage'&&e.lethal&&defeated.includes(e.id));
  const simultaneous=kills.length===2&&kills.every(e=>e.simultaneous);
  if(s.survivalRules){
-  for(const victim of [...new Set([...kills.map(e=>e.id),...defeated])]){if(s.eliminated.includes(victim))continue;s.eliminated.push(victim);const killer=kills.find(e=>e.id===victim)?.credit??null;s.events.push({kind:'ko',killer,victim});}
+  for(const victim of [...new Set([...kills.map(e=>e.id),...defeated])]){if(s.eliminated.includes(victim))continue;s.eliminated.push(victim);const killer=kills.findLast(e=>e.id===victim)?.credit??null;s.events.push({kind:'ko',killer,victim});}
   if(defeated.length===2)s.events.push({kind:'double-ko',ids:defeated,ordered:!simultaneous});
   const living=activeRing(s);if(living.length===1){s.winner=living[0];s.phase='finished';s.pending=null;return s;}
   if(!living.length)throw Error('survival_no_winner');stepTurn(s);return s;
