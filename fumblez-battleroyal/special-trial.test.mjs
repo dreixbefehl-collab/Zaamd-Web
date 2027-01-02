@@ -179,20 +179,45 @@ test('all five specials are independent of their named support pilot',()=>{
   if(skill==='Zero&Pain'){assert.equal(s.players.a.hp,50);assert.equal(e.counter.ownAfter,50);assert.equal(specialCounterDuration({hp:50,counter:e.counter}),1400);}
  }
 });
-test('Zero&Pain and Anastasiz simultaneous revival precedes the counter',()=>{
- for(const swapped of [false,true]){
-  const fixture=ready(swapped?'Anastasiz':'Zero&Pain',swapped?'Zero&Pain':'Anastasiz',{aHp:50,bHp:50,aPilot:'arts',bPilot:'arts'});
-  fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
-  for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
-  const zero=swapped?'b':'a',ana=swapped?'a':'b';
-  fixture.players[ana].specialHealed=true;
-  const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[6,6]),steps=specialPresentationSteps(before,s.events);
-  assert.deepEqual(s.events.filter(e=>e.kind==='special-revive').map(e=>e.id),['a','b']);
-  assert.equal(s.players[zero].hp,50);assert.equal(s.players[ana].hp,s.players[ana].initialHp-50);
-  assert.deepEqual(steps.map(e=>e.counterOnly?'counter':e.special),[fixture.players.a.special,fixture.players.b.special,'counter']);
-  assert.equal(steps[2].hpBefore[ana],s.players[ana].initialHp);
-  assert.ok(!s.eliminated.includes(zero)&&!s.eliminated.includes(ana));
- }
+test('Zero&Pain interrupts the target self damage before Anastasiz revives',()=>{
+ const fixture=ready('Zero&Pain','Anastasiz',{aHp:50,bHp:50,aPilot:'arts',bPilot:'arts'});
+ fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ fixture.players.b.specialHealed=true;
+ const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[6,6]),steps=specialPresentationSteps(before,s.events);
+ assert.deepEqual(s.events.filter(e=>e.kind==='special-revive'||e.kind==='damage').map(e=>e.kind==='special-revive'?e.special:e.id+':'+e.reason),['a:normal-self','Zero&Pain','b:special-counter','Anastasiz']);
+ assert.equal(s.players.a.hp,50);assert.equal(s.players.b.hp,s.players.b.initialHp);
+ assert.deepEqual(steps.map(e=>e.counterOnly?'counter':e.special),['Zero&Pain','counter','Anastasiz']);
+ assert.equal(steps[2].hpBefore.b,0);
+});
+test('Anastasiz first then Zero&Pain: self damage follows the first revival, then counter',()=>{
+ const fixture=ready('Anastasiz','Zero&Pain',{aHp:50,bHp:50,aPilot:'arts',bPilot:'arts'});
+ fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ fixture.players.a.specialHealed=true;
+ const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[6,6]),steps=specialPresentationSteps(before,s.events);
+ assert.deepEqual(s.events.filter(e=>e.kind==='special-revive'||e.kind==='damage').map(e=>e.kind==='special-revive'?e.special:e.id+':'+e.reason),['a:normal-self','Anastasiz','b:normal-self','Zero&Pain','a:special-counter']);
+ assert.equal(s.players.a.hp,s.players.a.initialHp-50);assert.equal(s.players.b.hp,50);
+ assert.deepEqual(steps.map(e=>e.counterOnly?'counter':e.effectOnly?'effect':e.special),['Anastasiz','effect','effect','Zero&Pain','counter']);
+});
+test('two Zero&Pain holders revive once each, nested counter kills original source and discards its old healing',()=>{
+ const fixture=ready('Zero&Pain','Zero&Pain',{aHp:50,bHp:50,aPilot:'kul-master',bPilot:'arts'});
+ fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ const before=publicDeckCombat(fixture),s=duel(fixture,[6,6],[6,6]),steps=specialPresentationSteps(before,s.events);
+ assert.deepEqual(s.events.filter(e=>e.kind==='special-revive'||e.kind==='damage').map(e=>e.kind==='special-revive'?e.id+':revive':e.id+':'+e.reason),['a:normal-self','a:revive','b:special-counter','b:revive','a:special-counter']);
+ assert.equal(s.players.a.hp,0);assert.equal(s.players.b.hp,50);assert.ok(s.eliminated.includes('a'));
+ assert.ok(!s.events.some(e=>e.kind==='heal'&&e.id==='a'));
+ assert.deepEqual(steps.map(e=>e.counterOnly?'counter:'+e.id:e.kind==='special-ko'?'ko':e.id),['a','counter:a','b','counter:b','ko']);
+});
+test('revived machine loses previously queued effects but other surviving machine still resolves self damage',()=>{
+ const fixture=ready('Zero&Pain',null,{aHp:50,bHp:200,aPilot:'shield',bPilot:'shield'});
+ fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ const s=duel(fixture,[6,6],[6,6]);
+ assert.ok(!s.events.some(e=>e.kind==='pilot-activation'&&e.owner==='a'));
+ assert.ok(s.events.some(e=>e.kind==='pilot-activation'&&e.owner==='b'&&e.pilot==='shield'));
+ assert.ok(s.events.findIndex(e=>e.kind==='damage'&&e.reason==='special-counter')<s.events.findIndex(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-self'));
 });
 test('Zero&Pain lethal counter triggers previously qualified Anastasiz after the hit',()=>{
  const fixture=ready('Zero&Pain','Anastasiz',{aHp:50,bHp:50,aPilot:'arts',bPilot:'arts'});
