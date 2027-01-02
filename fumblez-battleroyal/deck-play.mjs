@@ -92,6 +92,17 @@ function zechsPlan(b,id,enemy){
  const huntPlan=hunted&&b.offlineZechsHunt===true;
  return {finish,charge,hunted,huntPlan,weights:huntPlan?[.3,.7,0]:charge?[.4,.6,0]:[.4,.4,.2],preferred:finish?'cannon':charge||huntPlan?'inma':'kul-master'};
 }
+function anastasizPlan(b,id){
+ return b.specialTrial&&b.offlineAnastasizAdaptive===true&&b.players[id]?.special==='Anastasiz';
+}
+// Explicit slot order, including when only two drawn cards are available.
+export function anastasizStandby(b,id){
+ const p=b.players[id],pool=[...p.deck.subs],pick=pilot=>{const i=pool.findIndex(c=>c.pilot===pilot);return i<0?null:pool.splice(i,1)[0];};
+ const first=pick('shield')??pick('cannon')??pick('kul-master');
+ const second=pick('kul-master')??pick('cannon')??pick('shield');
+ const keys=[first,second].filter(Boolean).map(c=>c.key);
+ return keys.length===Math.min(2,p.deck.subs.length)?keys:null;
+}
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
  const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
@@ -181,6 +192,10 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ if(anastasizPlan(b,id)){
+  const p=b.players[id],q=b.players[enemy],roll=b.turn===id&&q.hp===50?null:rng();
+  return selectRoll(p.counts,p.bag,roll===null?2:roll<.4?1:roll<.8?2:3,rng);
+ }
  const a=zechsPlan(b,id,enemy);
  if(a){const roll=rng();return selectRoll(b.players[id].counts,b.players[id].bag,roll<a.weights[0]?1:roll<a.weights[0]+a.weights[1]?2:3,rng);}
  const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
@@ -211,6 +226,10 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ if(anastasizPlan(b,id)){
+  if(p.hp>=p.maxHp)return 'defense';
+  return canUseSp(b,id,enemy)?'sp':'attack';
+ }
  const a=zechsPlan(b,id,enemy);
  if(a){
   if(a.hunted)return 'attack';
@@ -236,6 +255,7 @@ export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.
 }
 export function cpuStandby(b,id,enemy,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy];
+ if(anastasizPlan(b,id))return anastasizStandby(b,id);
  if(!q||(p?.deck.subs??[]).length<=2)return null;
  const subs=cpuStandbyPool(b,id);
  const low=p.hp<=150,finish=q.hp<=100,defense=p.stance==='defense';
@@ -363,7 +383,37 @@ export function bossBurnReroll(b,id,cards){
 // Actual-reroll survival rules: evaluate the real settlement, not merely dice
 // victory. Ignore the cost of SP in the outcome score itself so spending it
 // cannot masquerade as a benefit. No random numbers or future rolls are read.
+// Compare legal rerolls by actual engine settlement. Stratified samples for
+// possible nested Zhift rolls are local deterministic forecasts, never real RNG.
+export function anastasizRerollDecision(b,id,cards){
+ const pending=b.pending,other=pending.a===id?pending.b:pending.a,p=b.players[id];
+ const evaluate=next=>{
+  const own=next.players[id],enemy=next.players[other];
+  const revived=next.events.some(e=>e.kind==='special-revive'&&e.id===id);
+  const healed=p.specialHealed||next.events.some(e=>e.kind==='heal'&&e.id===id&&e.amount>0)||revived;
+  const removed=enemy.deck.subs.length+Number(!!enemy.deck.main)*3;
+  const saved=own.deck.subs.length+Number(!!own.deck.main)*3;
+  return 100000*Number(own.hp>0)+15000*Number(enemy.hp===0)+2000*Number(healed&&own.hp>0)+own.hp*3-enemy.hp+75*(saved-removed);
+ };
+ const keep=resolveSpeedReroll(b,id,'keep',null,cards,()=>.5);
+ let best='keep',bestValue=evaluate(keep);
+ // Preserve an already decisive outcome; spend even the third charge when recovery/survival improves.
+ if(keep.players[other].hp===0&&keep.players[id].hp>0)return {value:'keep',urgent:false};
+ for(const side of [id,other]){
+  let expected=0;
+  const samples=b.players[other].special==='Zhift'?6:1;
+  for(const row of bossFaceSets[pending.faces[side].length-1]){
+   for(let j=0;j<samples;j++){
+    let n=j+1;const rng=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+    expected+=row.weight*evaluate(resolveSpeedReroll(b,id,side,row.faces,cards,rng))/samples;
+   }
+  }
+  if(expected>bestValue+1e-7){best=side;bestValue=expected;}
+ }
+ return {value:best,urgent:best!=='keep'};
+}
 export function survivalRerollDecision(b,id,cards){
+ if(anastasizPlan(b,id))return anastasizRerollDecision(b,id,cards);
  const pending=b.pending,other=pending.a===id?pending.b:pending.a;
  const stateValue=next=>{
   const own=next.players[id],enemy=next.players[other];
@@ -696,7 +746,7 @@ function openTurn(g,now,rng){
  if(draw)openShowcase(g,'draw-turn',now,draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS,{...draw,duration:draw.batch?DRAW_BATCH_MS:draw.discarded?DRAW_DISCARD_MS:DRAW_SHOWCASE_MS});else openTarget(g,now,rng);
 }
 // No choice is needed with at most two cards, but vacancies are filled only here.
-function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
+function standbyNeedsChoice(g,id){const deck=g.battle.players[id].deck;if(deck.subs.length>2)return true;if(g.battle.players[id].cpu&&anastasizPlan(g.battle,id)&&deck.subs.length===2){g.battle=chooseSubPilots(g.battle,id,anastasizStandby(g.battle,id));return false;}if(Array.isArray(deck.activeSubKeys))g.battle=chooseSubPilots(g.battle,id,null);return false;}
 function openStandbyTarget(g,now,rng){if(standbyNeedsChoice(g,g.target))openWindow(g,'standby-target',now,rng);else openCombatForms(g,now,rng);}
 function openStandby(g,now,rng){if(standbyNeedsChoice(g,g.battle.turn))openWindow(g,'standby-turn',now,rng);else openStandbyTarget(g,now,rng);}
 function canForm(g,id){return knightFormOwner(g.battle,id)!==null;}
