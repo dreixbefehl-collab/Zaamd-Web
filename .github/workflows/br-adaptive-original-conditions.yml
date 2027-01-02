@@ -1,0 +1,16 @@
+name: Offline original face conversion conditions with adaptive INMA
+on:
+  push:
+    branches: [analysis/br-adaptive-original-conditions-20270102]
+permissions:
+  contents: read
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/emperor-loss-statistics.mjs 5 arkin-inma-kul-arts adaptive
