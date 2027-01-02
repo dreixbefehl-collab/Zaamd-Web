@@ -1,3 +1,4 @@
+import {ownedSpecials} from './special-info.mjs';
 import {SPECIAL_NAMES,SPECIAL_PILOTS} from './deck-battle.mjs';
 import {availableCards, defeatedGilMachine, newlyUnlockedCards, recordedGilMachines, rememberStageClear} from './progress-cards.mjs';
 // Server-owned CPU matches and ranking candidate. Authenticated caller only.
@@ -54,7 +55,7 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(r.challenge){
   r.challenge=settleChallenge(r.challenge,won);
   r.run={...r.run,size:3,wins:r.challenge.finished?11:r.challenge.stage-1};
-  if(r.challenge.finished&&!r.challenge.godEyes){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);else await creditGuestBattleRoyal(tx,id,0,now,{challenge:r.challenge.continues});}
+  if(r.challenge.finished&&(!r.challenge.godEyes||m.state.battle.tacticalBossTrial)){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordChallengeBest(tx,id,r.challenge.continues,now);else await creditGuestBattleRoyal(tx,id,0,now,{challenge:r.challenge.continues});}
  }else{
   r.run=m.stage&&m.state.battle.fastRules?{...nextCpuRun(r.run,won),size:3}:nextCpuRun(r.run,won);
   if(won&&!challengeEnabled){if((await tx.get(playerKey)??[]).some(p=>p.id===id))await recordCpuBest(tx,id,r.run.wins,now);else await creditGuestBattleRoyal(tx,id,0,now,{best:r.run.wins});}
@@ -63,13 +64,15 @@ async function settleCpuCompletion(tx,playerKey,r,id,now,christmasEvent,isolated
  if(christmasEvent&&Number.isSafeInteger(m.goldenStartedAt)){const players=await tx.get(playerKey)??[],player=players.find(p=>p.id===id);if(player){goldenReward=goldenPlayGift(player,'fumblez',m.goldenStartedAt,now);if(goldenReward)await tx.put(playerKey,players);}}
  r.last={id:m.id,won,chips:m.reward.chips,...(progression?unlocked:{}),...(goldenReward?{goldenReward}:{})};
 }
-export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false,beginner=false,progression=false,godEyesEnabled=false,specialMode=null}={}){
+export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],playerKey,random=Math.random,newId,christmasEvent=false,speedFlowEnabled=false,isolatedPreview=false,isolatedInma=false,threePlayerEnabled=false,challengeEnabled=false,beginner=false,progression=false,godEyesEnabled=false,specialMode=null,publicSpecials=false}={}){
  if(!actor||!cpuSafeId(actor.id))return failure(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function'||typeof playerKey!=='string')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
- const keys={read:['mode'],start:specialMode?['mode','draft','special',...(specialMode==='all'?['cpuSpecials',...(input?.cpuBosses===undefined?[]:['cpuBosses','selfBoss']),...(input?.selfCpu===undefined?[]:['selfCpu'])]:[])]:input?.godEyes===undefined?['mode','draft']:['mode','draft','godEyes'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
+ const publicSkills=publicSpecials&&threePlayerEnabled&&challengeEnabled&&!isolatedPreview&&!beginner;
+ const keys={read:['mode'],start:specialMode?['mode','draft','special',...(specialMode==='all'?['cpuSpecials',...(input?.cpuBosses===undefined?[]:['cpuBosses','selfBoss']),...(input?.selfCpu===undefined?[]:['selfCpu'])]:[])]:publicSkills?['mode','draft',...(Object.hasOwn(input??{},'special')?['special']:[])]:input?.godEyes===undefined?['mode','draft']:['mode','draft','godEyes'],next:['mode','matchId'],continue:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],end:['mode'],pause:['mode'],resume:['mode'],ranking:['mode']};
  if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length||keys[mode].some(k=>!Object.hasOwn(input,k)))return failure(400,'invalid_input');
  if(Object.hasOwn(input,'godEyes')&&(!godEyesEnabled||mode!=='start'||typeof input.godEyes!=='boolean'))return failure(400,'invalid_input');
+ if(publicSkills&&mode==='start'&&Object.hasOwn(input,'special')&&!ownedSpecials(actor.brSpecials).includes(input.special))return failure(400,'invalid_special');
  if(Object.hasOwn(input,'selfCpu')&&(specialMode!=='all'||mode!=='start'||typeof input.selfCpu!=='boolean'))return failure(400,'invalid_input');
  if(isolatedInma&&['next','ranking'].includes(mode))return failure(400,'invalid_input');
  if(mode==='ranking'&&(isolatedPreview||beginner))return failure(404,'not_found');
@@ -129,6 +132,7 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
    if(!access.machines.includes(input.draft.machine)||!access.pilots.includes(input.draft.pilot)||input.draft.deck.some(id=>!access.pilots.includes(id)))return failure(400,'invalid_draft');
   }
   r.draft=input.draft;
+  if(publicSkills)r.special=input.special??'GodEyez';
   if(specialMode){r.special=input.special;if(specialMode==='all'){r.cpuSpecials=[...input.cpuSpecials];r.cpuBosses=input.cpuBosses??r.cpuSpecials.map(name=>SPECIAL_PILOTS[name]);r.selfBoss=input.selfBoss??null;r.selfCpu=input.selfCpu===true;}}
  }
  if(['next','continue','choose'].includes(mode)&&(!r.match||r.match.id!==input.matchId))return failure(409,'match_changed');
@@ -167,10 +171,10 @@ export async function cpuRequest(tx,actor,input,now,{cards,allowedPilots=[],play
   const stage=specialMode==='all'?12:isolatedInma?7:r.challenge?r.challenge.stage:threePlayer?r.run.wins+1:null;
   const entries=(specialMode==='all'?specialBossEntries({id,...r.draft},cards,r.selfBoss,r.cpuBosses,random):r.challenge?challengeCpuEntries({id,...r.draft},cards,stage,random):threePlayer?stagedCpuEntries({id,...r.draft},cards,stage,random):cpuEntries(r.run.size,{id,...r.draft},cards,random)).map((p,i)=>i?{...p,id:'bot-'+i+(id==='bot-'+i?'-x':'')}:p);
   if(specialMode==='all'&&r.selfCpu)entries[0].cpu=true;
-  if(specialMode)for(const entry of entries){if(entry.boss){const deck=specialTrialBossDeck(cards,entry.pilot);if(deck){entry.deck=deck;entry.machine=specialTrialBossMachine(entry.pilot,entry.machine,random);}}}
-  if(specialMode){const ordered=specialMode==='all'?entries.slice(1):entries.slice(1).sort((a,b)=>cards.machines.find(m=>m.name===b.machine).sp-cards.machines.find(m=>m.name===a.machine).sp||a.id.localeCompare(b.id));entries[0].special=r.special;for(const [i,p] of ordered.entries())p.special=specialMode==='all'?r.cpuSpecials[i]:p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
+  if(specialMode||publicSkills)for(const entry of entries){if(entry.boss){const deck=specialTrialBossDeck(cards,entry.pilot);if(deck){entry.deck=deck;entry.machine=specialTrialBossMachine(entry.pilot,entry.machine,random);}}}
+  if(specialMode||publicSkills){const ordered=specialMode==='all'?entries.slice(1):entries.slice(1).sort((a,b)=>cards.machines.find(m=>m.name===b.machine).sp-cards.machines.find(m=>m.name===a.machine).sp||a.id.localeCompare(b.id));entries[0].special=publicSkills?(r.special??'GodEyez'):r.special;for(const [i,p] of ordered.entries())p.special=specialMode==='all'?r.cpuSpecials[i]:p.boss?SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===p.pilot)??null:null;}
   const enabled=(threePlayer||speedFlowEnabled===true)&&Array.isArray(r.draft.deck);
-  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...(specialMode?{specialTrial:true,adaptiveBossTrial:true,tacticalBossTrial:true,...(specialMode==='all'?{skipBossDialogue:true}:{})}:{}),...(r.challenge?{challengeStageNumber:stage,...(r.challenge.godEyes?{godEyesPlayer:id}:{})}:{})}:{opening:true};
+  const options=enabled?{opening:true,speedReroll:true,instantChoices:true,cpuDifficulty:cpuDifficulty(r.run.wins),fastRules:threePlayer,survivalRules:threePlayer,...((specialMode||publicSkills)?{specialTrial:true,adaptiveBossTrial:true,tacticalBossTrial:true,...(specialMode==='all'?{skipBossDialogue:true}:{})}:{}),...(r.challenge?{challengeStageNumber:stage,...(r.challenge.godEyes?{godEyesPlayer:id}:{})}:{})}:{opening:true};
   r.match={id:mid,...(stage?{stage}:{}),state:createMatch(entries,cards,now,random,options),finishedAt:null,...(christmasEvent&&!isolatedPreview?{goldenStartedAt:now}:{})};
  }
  await tx.put(key,r);return success(view(r,id));
