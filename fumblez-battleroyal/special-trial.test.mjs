@@ -83,3 +83,24 @@ test('new owner trial restores only initial machine HP for Anastasiz, no cards o
  const s=duel(fixture,[1,5],[2,2]),q=s.players.a;assert.equal(q.hp,400);assert.equal(event(s,'special-revive').hp,400);assert.equal(q.spTurns,3);assert.equal(q.spUsed,true);assert.equal(q.deck.main,null);assert.equal(q.deck.drawPile.length,remaining);assert.deepEqual(q.deck.grave,p.deck.grave);assert.deepEqual(q.deck.banishedNames,['盾']);assert.ok(!q.deck.subs.some(c=>c.key==='sub-2'));
 });
 test('new owner trial Zero&Pain returns to 50',()=>{const fixture=ready('Zero&Pain',null,{aHp:50});fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];const s=duel(fixture,[6,6],[2,3]);assert.equal(s.players.a.hp,50);assert.equal(event(s,'special-revive').hp,50);});
+
+test('tactical Zero&Pain counters for 50 after revival, with active Kul and Emperor healing',()=>{
+ for(const [pilots,hp] of [[['arts'],50],[['kul-master'],100],[['kul-master','emperor'],150]]){
+  const fixture=ready('Zero&Pain',null,{aHp:50,bHp:400,aPilot:pilots[0]});
+  fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+  for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+  if(pilots.length>1){fixture.players.a.deck.subs=[{key:'sub-0',pilot:pilots[1],deckIndex:0}];fixture.players.a.deck.activeSubKeys=['sub-0'];}
+  const s=duel(fixture,[6,6],[2,3]),revive=event(s,'special-revive');
+  assert.equal(revive.hp,50);assert.equal(s.players.a.hp,hp);assert.equal(s.players.b.hp,350);
+  assert.equal(revive.counter.amount,50);assert.equal(revive.counter.ownAfter,hp);
+  assert.ok(s.events.indexOf(revive)<s.events.findIndex(e=>e.reason==='special-counter'));
+  assert.equal(s.events.filter(e=>e.kind==='heal'&&e.id==='a').reduce((n,e)=>n+e.amount,0),hp-50);
+ }
+});
+test('Zero&Pain counter can defeat an opponent and decide the match',()=>{
+ const fixture=ready('Zero&Pain',null,{aHp:50,bHp:50});fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;
+ for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ fixture.players.c.hp=0;fixture.eliminated=['c'];
+ const s=duel(fixture,[6,6],[2,3]);assert.equal(s.winner,'a');assert.equal(s.players.a.hp,50);assert.equal(s.players.b.hp,0);
+ assert.ok(s.events.some(e=>e.kind==='ko'&&e.victim==='b'&&e.killer==='a'));
+});
