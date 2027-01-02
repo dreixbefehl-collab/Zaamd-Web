@@ -1,3 +1,4 @@
+import {canAcknowledgeElimination} from './deck-play.mjs';
 import {ownedSpecials} from './special-info.mjs';
 import {normalizePasswordCode} from './password-code.mjs';
 // Transactional PvP candidate. Not routed from the live worker yet.
@@ -196,7 +197,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(changed)await tx.put(matchKey(mid),match);
   await setMatchDue(tx,mid,dueFor(match));
   if(mode==='ack'){
-   if(match.finishedAt===null&&!(match.state.battle.survivalRules&&match.state.battle.eliminated.includes(id)))return bad(409,'match_active');
+   if(match.finishedAt===null&&!canAcknowledgeElimination(match.state,id))return bad(409,'match_active');
    if(match.finishedAt===null&&christmasEvent&&updateGoldenParticipation(match,now,id,true))await tx.put(matchKey(mid),match);
    await tx.delete(memberKey(id));
    // Retain the final result until every participant has acknowledged it.
