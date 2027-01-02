@@ -36,3 +36,13 @@ test('GodEyez accumulates original and replacement critical and Arts only inside
  assert.equal(event(s,'god-eyes')?.special,'GodEyez');assert.equal(event(s,'attack-result').attack,Math.min(650,s.players.a.attack[1]+300));
  const plain=duel(ready('Zhift',null,{specialTrial:false}),[4,5],[2,3]);assert.ok(!event(plain,'god-eyes'));assert.equal(publicDeckCombat(plain).players.a.special,undefined);
 });
+
+test('dice specials compare only the current opponent HP, including ties',()=>{
+ for(const skill of ['GodEyez','ZechsFever','Zhift']){
+  for(const [hp,expected] of [[150,true],[200,true],[250,false]]){
+   const s=ready(skill,null,{aHp:hp,bHp:200});s.players.c.hp=50;
+   const view=publicDeckCombat(s);assert.equal(view.players.a.specialReady,expected);
+   assert.equal(!!event(duel(s,[4,5],[2,3]),'god-eyes'),expected,skill+' '+hp);
+  }
+ }
+});

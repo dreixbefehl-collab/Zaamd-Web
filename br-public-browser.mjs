@@ -119,6 +119,7 @@ try{
     assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),true);
     assert.equal(await P.page.locator('#specialHelpTitle').textContent(),skill);
     assert.equal(await P.page.locator('#specialHelpDialog p').first().textContent(),pilot+'による戦闘サポートシステム。');
+    if(['GodEyez','ZechsFever','Zhift'].includes(skill))assert.ok((await P.page.locator('#specialHelpDialog').textContent()).includes('HPが戦闘相手と同じか、それより低い時'));
     const rect=await P.page.locator('#specialHelpDialog').boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=P.page.viewportSize().width+1);
     await P.page.locator('#specialHelpDialog button').tap();
     assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),false);

@@ -106,10 +106,10 @@ if(specialTrial){
  try{const saved=localStorage.getItem('zaamd.br.special-trial.skill.v1');if(saved!==null&&['',...SPECIAL_NAMES].includes(saved))specialSelect.value=saved;}catch{}
  specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
  const skillHelp={
-  GodEyez:['INMA','HPが最も低い時（同率を含む）、ダイス対決で負けており、自分のすべての出目を⚀にすることで勝利またはあいこにできる場合に発動する。'],
+  GodEyez:['INMA','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、自分のすべての出目を⚀にすることで勝利またはあいこにできる場合に発動する。'],
   'Zero&Pain':['クル','撃破されたターン中に、通常攻撃以外のダメージ（自滅を含む）を受けていた場合に発動する。HP650で復活する。'],
-  ZechsFever:['アーキン','HPが最も低い時（同率を含む）、ダイス対決で負けており、相手のすべての出目を⚅にすることで勝利またはあいこにできる場合に発動する。'],
-  Zhift:['ブル','HPが最も低い時（同率を含む）、ダイス対決で負けており、相手と自分のダイスをすべて交換することで勝利またはあいこにできる場合に発動する。ダイスの個数も交換する。'],
+  ZechsFever:['アーキン','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、相手のすべての出目を⚅にすることで勝利またはあいこにできる場合に発動する。'],
+  Zhift:['ブル','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、相手と自分のダイスをすべて交換することで勝利またはあいこにできる場合に発動する。ダイスの個数も交換する。'],
   Anastasiz:['皇帝','撃破されたターン中に、自分のHPが実際に回復していた場合に発動する。HP650で復活する。'],
  };
  const row=node('div',undefined,'br-special-help-row'),help=node('button','？','br-special-help');help.id='specialHelp';help.type='button';help.setAttribute('aria-label','必殺技の説明');help.setAttribute('aria-haspopup','dialog');

@@ -46,14 +46,14 @@ test('special knight form follows own dice distribution',()=>{
  b.players.a.counts=[0,0,9];assert.equal(specialCpuForm(b,'a','b'),1);
 });
 
-test('GodEyez only biases three dice while own HP is lowest including ties',()=>{
+test('GodEyez only biases three dice while HP is no greater than current opponent',()=>{
  const b=board();b.players.a.bag=[1,2,3];
  assert.equal(specialCpuThreeDiceChance(b,'a','b'),0);
- b.players.a.hp=50;
+ b.players.a.hp=50;b.players.c.hp=25;
  assert.equal(specialCpuThreeDiceChance(b,'a','b'),2/3);
  assert.deepEqual(specialCpuDice(b,'a','b',()=>.2),{value:3,bag:[1,2,3]});
  assert.equal(specialCpuDice(b,'a','b',()=>.9),null);
- b.players.b.hp=0;assert.equal(specialCpuThreeDiceChance(b,'a','c'),2/3);
+ b.players.b.hp=0;b.players.c.hp=100;assert.equal(specialCpuThreeDiceChance(b,'a','c'),2/3);
  b.players.a.hp=650;assert.equal(specialCpuThreeDiceChance(b,'a','c'),0);
 });
 test('Zero&Pain biases risky three dice when threatened and not already armed',()=>{
