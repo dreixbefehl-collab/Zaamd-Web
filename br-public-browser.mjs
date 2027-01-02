@@ -12,6 +12,9 @@ const iconRoot=join(dir,'profile-assets');execFileSync('unzip',['-q','Zaamd_Prof
 const cfg='wrangler-br-public-local.json',harness='br-public-local-harness.mjs';
 const config=JSON.parse(await readFile('wrangler-live.jsonc','utf8'));
 const release=process.env.BR_PROLOGUE_RELEASE==='1';
+const publicSkills=release&&config.vars.BR_PUBLIC_SPECIALS_ENABLED==='1';
+if(!release)delete config.vars.BR_PUBLIC_SPECIALS_ENABLED;
+const {SPECIAL_INFO}=await import('./fumblez-battleroyal/special-info.mjs');
 if(!release)for(const key of ['BATTLEROYAL_PROLOGUE_ENABLED','BATTLEROYAL_CARD_PROGRESSION_ENABLED','BATTLEROYAL_GOD_EYES_ENABLED'])delete config.vars[key];
 else for(const key of ['BATTLEROYAL_PROLOGUE_ENABLED','BATTLEROYAL_CARD_PROGRESSION_ENABLED','BATTLEROYAL_GOD_EYES_ENABLED'])assert.equal(config.vars[key],'1');
 assert.equal(config.vars.BATTLEROYAL_THREE_PLAYER_ENABLED,'1');
@@ -117,7 +120,7 @@ try{
     await P.page.locator('#specialSelect').selectOption(skill);
     await P.page.locator('#specialHelp').tap();
     assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),true);
-    assert.equal(await P.page.locator('#specialHelpTitle').textContent(),skill);
+    assert.equal(await P.page.locator('#specialHelpTitle').textContent(),SPECIAL_INFO[skill].title);
     assert.equal(await P.page.locator('#specialHelpDialog p').first().textContent(),pilot+'による戦闘サポートシステム。');
     if(['GodEyez','ZechsFever','Zhift'].includes(skill))assert.ok((await P.page.locator('#specialHelpDialog').textContent()).includes('HPが戦闘相手と同じか、それより低い時'));
     const rect=await P.page.locator('#specialHelpDialog').boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=P.page.viewportSize().width+1);
@@ -197,7 +200,7 @@ try{
   await p.waitForURL('**/online.html');await p.waitForFunction(()=>document.querySelector('#setup').dataset.cardAssets==='ready'&&!document.querySelector('#start').disabled);
   assert.equal(await p.locator('#openGuide').textContent(),'プロローグ');
   assert.equal(await p.locator('#newGuide,#beginnerTrial').count(),0);
-  assert.equal(await p.locator('#godEyesToggle').isChecked(),true);
+  if(publicSkills){assert.equal(await p.locator('#specialSelect').inputValue(),'GodEyez');assert.equal(await p.locator('#specialSelect option').count(),1);assert.equal(await p.locator('#godEyesSetting').isVisible(),false);}else assert.equal(await p.locator('#godEyesToggle').isChecked(),true);
   const access=(await req(member,'shop',{mode:'read'})).access;
   assert.deepEqual(access,{machines:['士'],pilots:['arts']});
   assert.deepEqual((await req(member,'shop',{mode:'deck-read'})).deck,Array(12).fill('arts'));
@@ -206,12 +209,12 @@ try{
   const D=await pageFor(direct);const firstProgress=D.page.waitForResponse(r=>r.url().endsWith('/battleroyal-api')&&r.request().method()==='POST'&&r.request().postDataJSON()?.input?.mode==='lesson-progress');await D.page.goto(D.origin+'/battleroyal/online.html');await D.page.locator('.lesson-talk').waitFor();assert.equal(await D.page.locator('.lesson-copy strong').textContent(),'アーツ');assert.equal((await firstProgress).status(),200);await D.page.locator('#practiceContinue').tap();assert.equal(await D.page.locator('.lesson-copy strong').textContent(),'INMA');
   await D.page.goto(D.origin+'/battleroyal/online.html');assert.match(D.page.url(),/online\.html$/);await D.context.close();
   const fresh=await entry('','/battleroyal/prologue.html'),guestCookie=fresh.headers.get('set-cookie')?.split(';')[0];assert.ok(guestCookie?.startsWith('__Host-zaamd-rear-guest='));
-  const G=await pageFor(guestCookie);await G.page.goto(G.origin+'/battleroyal/online.html');await G.page.locator('.lesson-talk').waitFor();assert.equal(await G.page.locator('.lesson-copy strong').textContent(),'アーツ');await G.page.locator('#pause').tap();await G.page.waitForURL('**/online.html');assert.equal((await entry(guestCookie)).status,200);await G.context.close();
+  const G=await pageFor(guestCookie);await G.page.goto(G.origin+'/battleroyal/online.html');await G.page.locator('.lesson-talk').waitFor();assert.equal(await G.page.locator('.lesson-copy strong').textContent(),'アーツ');await G.page.locator('#pause').tap();await G.page.waitForURL('**/online.html');assert.equal((await entry(guestCookie)).status,200);if(publicSkills){await G.page.locator('#specialSelect').waitFor({state:'visible'});assert.equal(await G.page.locator('#specialSelect').inputValue(),'GodEyez');assert.deepEqual((await req(guestCookie,'shop',{mode:'read'})).specials,['GodEyez']);}await G.context.close();
   for(const [id,machine] of [['emperor-master','帝'],['bull-master','騎'],['inma','騎'],['kul-master','騎'],['arkin-master','王']]){
    await good(post('/__public_br_fixture',{name,paid:[id]}));const v=await req(member,'shop',{mode:'read'});
    assert.deepEqual(v.access,{machines:['士',machine],pilots:['arts',id]});
    const draft={machine,pilot:id,counts:[3,3,3],formCounts:[3,3,3],deck:Array(12).fill(id)};
-   assert.equal((await req(member,'cpu',{mode:'start',draft,godEyes:true})).challenge.godEyes,true);
+   const started=await req(member,'cpu',{mode:'start',draft,...(publicSkills?{special:'GodEyez'}:{godEyes:true})});if(publicSkills)assert.equal(started.match.players[started.self].special,'GodEyez');else assert.equal(started.challenge.godEyes,true);
    await req(member,'cpu',{mode:'end'});
   }
   await good(post('/__public_br_fixture',{name,paid:[],chips:50}));
