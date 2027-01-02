@@ -38,6 +38,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   g.battle.offlineAnastasizAdaptive=emperorAdaptive;
   g.battle.offlineInmaThreshold=inmaThreshold;
   g.battle.offlineZeroInitialHp=process.argv[11]==='initial';
+  g.battle.offlineZeroReviveHp=process.argv[11]==='300'?300:50;
   const inma=ids[ps.indexOf('inma')];
   const emp=ids[ps.indexOf('emperor-master')];let empDeath=null;
   const kul=ids[ps.indexOf('kul-master')],km=kul?kulByMachine[g.battle.players[kul].machine]:null,arkin=ids[ps.indexOf('arkin-master')];
@@ -85,4 +86,4 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
  console.log('GROUP '+JSON.stringify({group,wins,unfinished,games:orders.length*repeats}));
 }
 const hs=diag.hpAtFirstActivation;diag.meanHpAtFirstActivation=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;delete diag.hpAtFirstActivation;
-console.log('LIVE_AUDIT '+JSON.stringify({zeroInitialHp:process.argv[11]==='initial',inmaThreshold,inmaHpPolicy:inmaThreshold===null?'baseline':'relative',inmaDiag,emperorAdaptive,empDiag,zechsAdaptive,zechsHunt:process.argv[8]==='hunt',arkinDiag,mix,policy,kingTwoShare:Number(process.argv[6]??.6),total,finished,sums,kulByMachine,diag}));
+console.log('LIVE_AUDIT '+JSON.stringify({zeroRevivePolicy:process.argv[11],zeroInitialHp:process.argv[11]==='initial',inmaThreshold,inmaHpPolicy:inmaThreshold===null?'baseline':'relative',inmaDiag,emperorAdaptive,empDiag,zechsAdaptive,zechsHunt:process.argv[8]==='hunt',arkinDiag,mix,policy,kingTwoShare:Number(process.argv[6]??.6),total,finished,sums,kulByMachine,diag}));
