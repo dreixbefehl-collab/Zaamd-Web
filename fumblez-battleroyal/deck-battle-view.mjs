@@ -341,7 +341,7 @@ function render(p,run){
   const counter=effect.counter,healed=counter&&counter.ownAfter>effect.hp;
   const hpText=reviveFrame==='counter'?displayName(counter.target)+' に50ダメージ！':reviveFrame==='recovery'?(healed?'HP '+effect.hp+' → '+counter.ownAfter:'50ダメージ！'):reviveFrame==='restored'?'HP 0 → '+effect.hp:'HP 0';
   scene.append(art,node('strong',effect.special+'!!','br-god-eyes-title'),node('strong',hpText,'br-special-revive-hp'));
-  if(reviveFrame==='recovery'&&healed){const pilots=node('div',undefined,'br-special-dice');for(const e of counter.events.filter(e=>e.kind==='pilot-activation'))pilots.append(artNode({pilot:e.pilot},'pilot'));scene.append(pilots);}
+  if(reviveFrame==='recovery'&&healed){const pilots=node('div',undefined,'br-counter-pilots');for(const e of counter.events.filter(e=>e.kind==='pilot-activation'))pilots.append(artNode({pilot:e.pilot},'pilot'));scene.append(pilots);}
   const meter=node('div',undefined,'br-revive-meter'),fill=node('i');fill.style.setProperty('--revive-fill',(100*(reviveFrame==='recovery'&&counter?counter.ownAfter:effect.hp)/(fighter.maxHp||650))+'%');meter.append(fill);scene.append(meter);
   $('ring').append(scene);$('status').textContent='';$('result').textContent='';
  }
