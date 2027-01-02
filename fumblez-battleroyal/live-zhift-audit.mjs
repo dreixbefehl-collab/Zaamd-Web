@@ -6,7 +6,7 @@ import {SPECIAL_PILOTS} from './deck-battle.mjs';
 import {normalWinner} from './dice.mjs';
 const skills=Object.fromEntries(Object.entries(SPECIAL_PILOTS).map(([s,p])=>[p,s]));
 const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-const repeats=Number(process.argv[2]??5),all=SPECIAL_BOSS_PILOTS;
+const repeats=Number(process.argv[2]??5),all=SPECIAL_BOSS_PILOTS,mix=Number(process.argv[4]??1);
 let seed=Number(process.argv[3]??20270102),total=0,finished=0;
 const sums=Object.fromEntries(all.map(p=>[p,{games:0,wins:0,firstOut:0}]));
 const diag={games:0,firstOut:0,activationGames:0,winsActivated:0,winsUnactivated:0,activations:0,convertedWin:0,convertedTie:0,convertedLoss:0,rolledSix:0,lossBeforeAnyActivation:0,lossReasons:{},pairs:{},initialDiceCounts:{},rollSizes:{},hpAtFirstActivation:[],unfinished:0};
@@ -25,6 +25,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   let r=await specialOwnerCpuPreviewRequest(tx,{id:'owner'},{mode:'start',draft,special:skills[ps[0]],cpuSpecials:ps.slice(1).map(p=>skills[p]),selfBoss:ps[0],cpuBosses:ps.slice(1),selfCpu:true},0,opts);
   if(r.status!==200)throw Error(JSON.stringify(r));
   const key=specialTrialKey('owner','all'),blue=ids[ps.indexOf('bull-master')],g=data.get(key).match.state;
+  g.battle.offlineZhiftTwoShare=mix;
   if(g.bossIds?.length!==3||!g.battle.specialTrial||!g.battle.survivalRules||!g.battle.spRerollRules)throw Error('not deployed boss setup');
   for(const id of ids){const p=g.battle.players[id];if(!p.cpu||p.special!==skills[byId[id]]||p.deck.main.pilot!==byId[id])throw Error('wrong boss');}
   let activation=0,firstOut=[],death=null;
@@ -55,4 +56,4 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
  console.log('GROUP '+JSON.stringify({group,wins,unfinished,games:orders.length*repeats}));
 }
 const hs=diag.hpAtFirstActivation;diag.meanHpAtFirstActivation=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;delete diag.hpAtFirstActivation;
-console.log('LIVE_AUDIT '+JSON.stringify({total,finished,sums,diag}));
+console.log('LIVE_AUDIT '+JSON.stringify({mix,total,finished,sums,diag}));

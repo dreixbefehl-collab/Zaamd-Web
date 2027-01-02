@@ -1,0 +1,28 @@
+name: Compare adaptive Zhift dice policies
+on:
+  push:
+    branches: [analysis/br-zhift-adaptive-20270102]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare 600 games per fixed policy and validate mixed policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mix in 1 0; do
+            for seed in 20270102 20273119; do
+              node fumblez-battleroyal/live-zhift-audit.mjs 5 "$seed" "$mix" | tee "audit-$mix-$seed.log"
+            done
+          done
+          mix=$(node --input-type=module -e "import fs from 'node:fs'; const win=m=>[20270102,20273119].reduce((s,k)=>s+JSON.parse(fs.readFileSync('audit-'+m+'-'+k+'.log','utf8').split('LIVE_AUDIT ').at(-1)).sums['bull-master'].wins,0);const a=win(1),b=win(0);console.error('FIXED_TOTAL '+JSON.stringify({two:a,three:b}));console.log(a>b?0.6:b>a?0.4:0.5)")
+          for seed in 20270102 20273119; do
+            node fumblez-battleroyal/live-zhift-audit.mjs 5 "$seed" "$mix"
+          done

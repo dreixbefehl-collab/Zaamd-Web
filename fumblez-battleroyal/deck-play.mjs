@@ -67,6 +67,17 @@ const healingPilots=new Set(['jake','oath','emperor','emperor-master','kul-maste
 function specialReviveReady(p){return p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:false;}
 function cleanZero(p){return p.special==='Zero&Pain'&&!p.specialHurt;}
 function inmaGilHunt(b,id){const p=b.players[id];return b.specialTrial&&p?.deck.main?.pilot==='inma'&&p.special==='GodEyez'&&b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot'&&p.deck.subs.some(c=>c.key===b.attackTarget.key&&c.pilot==='gil');}
+// Isolated experiment only. The runner opts into one of the two dice policies.
+function zhiftPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy],mix=b.offlineZhiftTwoShare;
+ if(!b.specialTrial||p?.special!=='Zhift'||!q||typeof mix!=='number')return null;
+ const hunted=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+ const gilHunted=hunted&&p.deck.subs.some(c=>c.key===b.attackTarget.key&&c.pilot==='gil');
+ const gilGone=p.deck.banishedNames?.includes('ギル')||p.deck.banishedNames?.includes('gil');
+ const high=p.hp>q.hp;
+ const gilReady=high&&!hunted&&!gilGone&&p.deck.subs.filter(c=>c.pilot==='gil').length>=2;
+ return {high,gilReady,gilHunted,gilGone,mix,weights:high?[1,0,0]:[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
+}
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
  const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
@@ -114,6 +125,8 @@ export function specialCpuPairScore(b,id,enemy,pair){
   else if(!hunted&&missing>=150)v+=400*jakes;
   else if(!hunted)v+=200*kuls;
  }
+ const z=zhiftPlan(b,id,enemy);
+ if(z){for(const k of ids){if(k===z.preferred)v+=2000;else if(k===(z.high?'emperor':'kul-master'))v+=300;else if(k==='gil'&&!z.gilReady)v-=200;}}
  if(ids.filter(k=>k==='inma').length>1)v-=110;
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
@@ -143,6 +156,8 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ const z=zhiftPlan(b,id,enemy);
+ if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?1:z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
  if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
  if(b.specialTrial&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
  const chance=specialCpuThreeDiceChance(b,id,enemy);
@@ -151,7 +166,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
 export function specialCpuForm(b,id,enemy){
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
- const weights=counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
+ const weights=zhiftPlan(b,id,enemy)?.weights??counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
  let best=1,value=-Infinity;
  for(let form=1;form<=3;form++){
   const board={...b,players:{...b.players,[id]:{...p,form}}};
@@ -167,6 +182,7 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ const z=zhiftPlan(b,id,enemy);if(z?.gilReady)return 'defense';
  if(inmaGilHunt(b,id)&&p.deck.subs.filter(c=>c.pilot==='arts').length>=2)return 'attack';
  if(normal==='sp'||!canAvoidSubGil(b,id))return normal;
  const shield=q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df;
