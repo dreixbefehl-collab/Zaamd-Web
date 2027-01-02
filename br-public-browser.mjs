@@ -23,7 +23,8 @@ await writeFile(cfg,JSON.stringify(config));
 await writeFile(harness,`import worker,{FriendRoom as Base,CpuReplayVerifier} from './friend-worker.js';
 import {guideKey} from './fumblez-battleroyal/guide-service.mjs';
 import {matchKey} from './fumblez-battleroyal/pvp-service.mjs';
-import {cpuRunKey,beginnerRunKey,beginnerClearKey} from './fumblez-battleroyal/cpu-service.mjs';
+import {cpuRunKey,beginnerRunKey,beginnerClearKey,bossRewardKey} from './fumblez-battleroyal/cpu-service.mjs';
+import {advanceMatch} from './fumblez-battleroyal/deck-play.mjs';
 import {ANALYTICS_KEY,PROGRESS_KEY,analyticsPage} from './rear-line-analytics.mjs';
 export {CpuReplayVerifier};
 export class FriendRoom extends Base {
@@ -36,6 +37,8 @@ export class FriendRoom extends Base {
     if(input.ownerPin)await tx.put('rear-line-preview-owner-v1',{id:p.id});
     if(input.paid){const ps=await tx.get('players-v2'),target=ps.find(x=>x.id===p.id);target.ownedBattleRoyalPilots=input.paid;if(Number.isInteger(input.chips))target.chips=input.chips;await tx.put('players-v2',ps);}
     if(input.beginnerUnlock){const key=beginnerRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing beginner fixture');r.challenge.stage=3;r.match.stage=3;await tx.put(beginnerClearKey(p.id),2);const gil=Object.values(b.players).find(x=>x.cpu);gil.machine='官';gil.hp=0;b.winner=p.id;b.phase='finished';b.events=[];g.window=null;await tx.put(key,r);}
+    if(input.finalClear){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing final clear fixture');r.challenge.stage=11;r.challenge.continues=0;r.match.stage=11;b.winner=p.id;b.phase='finished';for(const id of b.ring)if(id!==p.id)b.players[id].hp=0;b.eliminated=b.ring.filter(id=>id!==p.id);b.events=[];g.window=null;await tx.put(key,r);}
+    if(input.bossAdvance){const key=bossRewardKey(p.id),r=await tx.get(key),g=r?.match?.state;if(!g)throw Error('missing boss match');let seed=input.seed>>>0;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);let n=0;while(g.window&&n++<10000){if(!advanceMatch(g,g.window.deadline,rng))throw Error('stuck boss window '+g.window.kind);}if(g.window||!g.battle.winner)throw Error('unfinished boss battle');await tx.put(key,r);return Response.json({ok:true,winner:g.battle.winner,rounds:g.battle.round,windows:n});}
     if(input.cpuResult){const key=cpuRunKey(p.id),r=await tx.get(key),g=r?.match?.state,b=g?.battle;if(!g||!r.challenge||r.match.reward)throw Error('missing challenge fixture');b.winner=input.cpuResult==='win'?p.id:b.ring.find(id=>id!==p.id);b.phase='finished';b.events=[];g.window={kind:'result',deadline:Date.now()-1,openedAt:Date.now()-100,options:{},inputs:{}};await tx.put(key,r);}
     if(input.guide){const key=guideKey(p.id),r=await tx.get(key);if(!r?.match)throw Error('missing guide');r.match.battle.winner='me';r.match.battle.phase='finished';r.match.battle.scores.me=3;r.match.window=null;await tx.put(key,r);}
     if(input.eliminate){const key=matchKey(input.eliminate),r=await tx.get(key),g=r?.state,b=g?.battle;if(!b?.survivalRules||!b.ring.includes(p.id))throw Error('missing survival fixture');b.players[p.id].hp=0;b.eliminated=[p.id];const live=b.ring.filter(id=>id!==p.id);b.turn=live[0];b.phase='ready';b.events=[];b.pending=null;b.turnDrawn=true;b.deckTarget=live[1];b.attackTarget={kind:'machine'};g.target=live[1];g.window={id:++g.sequence,kind:'stance-turn',openedAt:Date.now(),deadline:Date.now()+30000,options:{[live[0]]:{stance:['attack','defense']}},inputs:{},fixed:{},updates:{}};await tx.put(key,r);}
@@ -279,6 +282,37 @@ try{
   const paidPrediction=await req(observer,'prediction',{mode:'read',id:bid});assert.equal(paidPrediction.receipt.outcome,'CORRECT');assert.equal(paidPrediction.receipt.credit.chip,1);assert.equal(paidPrediction.receipt.credit.expect,1);assert.equal(paidPrediction.receipt.wallet.chips,10);
   for(let i=0;i<cookies.length;i++){assert.equal((await req(cookies[i],'shop',{mode:'read'})).chips,balances[i]+(i===0?5:0));}
   assert.deepEqual(P2.errors,[]);assert.deepEqual(P3.errors,[]);await P2.context.close();await P3.context.close();
+  if(publicSkills){
+   const rn='0コンティニュー特典検証',rc=await register(rn),R=await pageFor(rc),rp=R.page;
+   await rp.goto(R.origin+'/battleroyal/online.html');await rp.locator('.lesson-talk').waitFor();await rp.locator('#pause').tap();await rp.waitForURL('**/online.html');
+   await rp.locator('#start').tap();await rp.locator('#game').waitFor({state:'visible'});
+   await good(post('/__public_br_fixture',{name:rn,finalClear:true}));
+   await req(rc,'cpu',{mode:'read'});await rp.reload();await rp.locator('#start').tap();
+   await rp.locator('#br-special-unlocked-title').waitFor({state:'visible'});assert.equal(await rp.locator('#br-special-unlocked-title').textContent(),'Anastasiz解放！');
+   await rp.locator('dialog[open]').getByRole('button',{name:'OK',exact:true}).tap();
+   await rp.locator('#br-boss-reward-title').waitFor({state:'visible'});assert.equal(await rp.locator('#br-boss-reward-title').textContent(),'0コンティニュークリア\nおめでとう！');
+   for(const [width,height] of [[320,640],[384,740],[430,844]]){await rp.setViewportSize({width,height});const rect=await rp.locator('dialog[open]').boundingBox();assert.ok(rect&&rect.x>=0&&rect.x+rect.width<=width+1&&rect.y>=0&&rect.y+rect.height<=height+1);await rp.screenshot({path:out+'/zero-continue-'+width+'.png'});}
+   await rp.locator('dialog[open]').getByRole('button',{name:'OK',exact:true}).tap();
+   await req(rc,'cpu',{mode:'end'});await rp.reload();
+   await rp.getByRole('button',{name:'ボス三つ巴戦',exact:true}).waitFor({state:'visible'});
+   const wallet=await req(rc,'shop',{mode:'read'});assert.equal(wallet.bossPlay,true);assert.ok(wallet.specials.includes('Anastasiz'));
+   const choices=rp.locator('details.br-special-settings select');
+   const trios=[['inma','kul-master','arkin-master'],['bull-master','emperor-master','inma'],['arkin-master','bull-master','emperor-master']];
+   for(const [i,trio] of trios.entries()){
+    await rp.locator('details.br-special-settings summary').tap();for(let k=0;k<3;k++)await choices.nth(k).selectOption(trio[k]);await choices.nth(3).selectOption('cpu');
+    await rp.getByRole('button',{name:'ボス三つ巴戦',exact:true}).tap();await rp.locator('#game').waitFor({state:'visible'});
+    assert.ok((await req(rc,'boss',{mode:'read'})).match.ring.length===3);
+    await rp.screenshot({path:out+'/boss-trio-'+i+'-opening.png'});
+    const result=(await good(post('/__public_br_fixture',{name:rn,bossAdvance:true,seed:813+i}))).body;
+    const settled=await req(rc,'boss',{mode:'read'});assert.equal(settled.match.winner,result.winner);assert.equal(settled.last.chips,0);
+    await rp.waitForFunction(()=>document.querySelector('#choices').textContent.includes('メニューへ戻る'),null,{timeout:30000});
+    await rp.screenshot({path:out+'/boss-trio-'+i+'-result.png'});
+    await rp.getByRole('button',{name:'メニューへ戻る',exact:true}).tap();await rp.locator('#setup').waitFor({state:'visible'});
+    if(await rp.locator('details.br-special-settings').getAttribute('open')!==null)await rp.locator('details.br-special-settings summary').tap();
+    console.log('PUBLIC_BOSS_MATCH',JSON.stringify(result));
+   }
+   assert.equal((await req(rc,'shop',{mode:'read'})).chips,wallet.chips);assert.deepEqual(R.errors,[]);await R.context.close();
+  }
   assert.deepEqual(M.errors,[]);await M.context.close();console.log('Public prologue: first TOP/direct/guest entry, owner reset, replay/skip/finish, real CHIP exchange and server card entitlements, GodEyez verified.');
  }else{
  const a=await register('BR公開検証A'),b=await register('BR公開検証B'),c=await register('BR公開検証C'),d=await register('BR公開検証D'),e=await register('BR公開検証E');
