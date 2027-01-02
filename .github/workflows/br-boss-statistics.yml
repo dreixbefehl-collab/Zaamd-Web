@@ -1,0 +1,16 @@
+name: Offline boss statistics
+on:
+  push:
+    branches: [analysis/br-boss-stats-20270102]
+permissions:
+  contents: read
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/boss-statistics.mjs 5
