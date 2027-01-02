@@ -125,7 +125,7 @@ function revive(p,keepSp=false){Object.assign(p,respawnBasics(p.initialHp??p.max
 function progressSp(s,id,reason){const p=s.players[id];if(s.fastRules||s.rulesVersion!==2||!p?.deck.main||!p.spUsed)return;const before=p.spRecovery??1;p.spRecovery=Math.max(0,before-1);p.spUsed=p.spRecovery>0;s.events.push({kind:'sp-recovery',id,reason,before,remaining:p.spRecovery});}
 
 function settle(s,a,b){
- if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.maxHp;s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp});}}
+ if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?p.initialHp:p.maxHp;s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp});}}
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
