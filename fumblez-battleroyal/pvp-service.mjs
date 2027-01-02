@@ -1,3 +1,4 @@
+import {ownedSpecials} from './special-info.mjs';
 import {normalizePasswordCode} from './password-code.mjs';
 // Transactional PvP candidate. Not routed from the live worker yet.
 // The caller must authenticate actor, authorize the draft, provide server time,
@@ -114,15 +115,18 @@ function prunePasswordQueues(rooms,now){
 }
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 const validDraft=validateBattleDraft;
-export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,analytics=false,challengeEnabled=false}={}){
+export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],random=Math.random,newId,playerKey=null,broadcastEnabled=false,christmasEvent=false,speedFlowEnabled=false,threePlayerEnabled=false,analytics=false,challengeEnabled=false,publicSpecials=false}={}){
  if(!actor||!safeId(actor.id))return bad(403,'forbidden');
  if(!Number.isSafeInteger(now)||now<0||typeof newId!=='function')throw Error('server_context_required');
  const id=actor.id,mode=input?.mode;
+ const publicSkills=publicSpecials&&threePlayerEnabled&&challengeEnabled;
+ const specialJoin=publicSkills&&mode==='join'&&Object.hasOwn(input,'special');
+ if(specialJoin&&!ownedSpecials(actor.brSpecials).includes(input.special))return bad(400,'invalid_special');
  const keys={read:['mode'],join:['mode','draft'],leave:['mode'],depart:['mode','matchId'],choose:['mode','matchId','windowId','field','value'],ack:['mode','matchId']};
  const passwordJoin=mode==='join'&&Object.hasOwn(input,'password');
  const code=passwordJoin?normalizePasswordCode(input.password):null;
  if(passwordJoin&&(!threePlayerEnabled||code===null))return bad(400,'invalid_password');
- if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length+(passwordJoin?1:0)||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
+ if(!Object.hasOwn(keys,mode)||Object.keys(input).length!==keys[mode].length+(passwordJoin?1:0)+(specialJoin?1:0)||keys[mode].some(k=>!Object.hasOwn(input,k)))return bad(400,'invalid_input');
  const queueKey=threePlayerEnabled?THREE_PLAYER_QUEUE_KEY:QUEUE_KEY;
  const rooms=threePlayerEnabled?(await tx.get(PASSWORD_QUEUES_KEY)??{}):{};
  if(prunePasswordQueues(rooms,now))await tx.put(PASSWORD_QUEUES_KEY,rooms);
@@ -153,8 +157,8 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(!lobbyReady(q.lobby,now))return;
   const locked=startLobby(q.lobby,now),mid=newId();
   if(!safeId(mid)||await tx.get(matchKey(mid)))throw Error('invalid_match_id');
-  const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false}));
-  const state=createMatch(entries,cards,now,random,{opening:true,...(threePlayerEnabled||speedFlowEnabled===true?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled,survivalRules:threePlayerEnabled}:{})});
+  const entries=locked.players.map(pid=>({id:pid,...q.drafts[pid],cpu:false,...(publicSkills?{special:q.drafts[pid]?.special??'GodEyez'}:{})}));
+  const state=createMatch(entries,cards,now,random,{opening:true,...(threePlayerEnabled||speedFlowEnabled===true?{speedReroll:true,instantChoices:true,fastRules:threePlayerEnabled,survivalRules:threePlayerEnabled}:{}) ,...(publicSkills?{specialTrial:true,adaptiveBossTrial:true,tacticalBossTrial:true}:{})});
   const m={id:mid,state,createdAt:now,finishedAt:null,initialRing:[...state.battle.ring],...(privateMatch?{privateMatch:true}:{})};
   if(challengeEnabled&&playerKey!==null){const top=await challengeRankedPlayers(tx,await tx.get(playerKey)??[]);m.rankedMusic=top.some(p=>locked.players.includes(p.id));}
   if(playerKey!==null){const players=await tx.get(playerKey)??[],guests=await guestProfiles(tx,now);m.initialProfiles=Object.fromEntries(m.initialRing.map(id=>{const p=players.find(x=>x.id===id);return [id,p?{name:p.name,icon:profileFields(p).icon}:{name:guests.some(g=>g.id===id)?'名無しの騎士':'PLAYER',icon:'guest'}];}));}
@@ -214,7 +218,7 @@ export async function pvpRequest(tx,actor,input,now,{cards,allowedPilots=[],rand
   if(!validDraft(draft,cards,allowedPilots))return bad(400,'invalid_draft');
   const joined=joinLobby(q.lobby,id,now);
   if(!joined.accepted)return bad(409,'lobby_closed');
-  if(!q.lobby.players.includes(id))q.drafts[id]=draft;
+  if(!q.lobby.players.includes(id)){const saved=cpu?.special;const special=ownedSpecials(actor.brSpecials).includes(saved)?saved:input.special??'GodEyez';q.drafts[id]=publicSkills?{...draft,special}:draft;}
   q.lobby=joined.lobby;q.seen[id]=now;await saveQueue();await launch();
   mid=await tx.get(memberKey(id));if(mid){const m=await tx.get(matchKey(mid));return ok({kind:'match',id:mid,...(m.privateMatch?{privateMatch:true}:{}),match:publicMatch(m.state,id),...(m.rankedMusic?{rankedMusic:true}:{}),finished:false,...(christmasEvent&&m.goldenParticipation?{goldenTracking:true}:{}),...(m.broadcastId?{broadcastId:m.broadcastId}:{})});}
  }
