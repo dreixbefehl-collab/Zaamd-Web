@@ -50,11 +50,13 @@ export async function rememberStageClear(tx, playerKey, playerId, challenge, sta
   const gilBefore=recordedGilMachines(actor.brGilMachines);
   const gilAfter=recordedGilMachines([...gilBefore,defeatedMachine]);
   const unlockedSpecials=specials?acquireStageSpecial(actor,stage):[];
-  if(stage<=previous&&gilAfter.length===gilBefore.length&&!unlockedSpecials.length)return {};
+  const unlockedBossPlay=specials&&stage===11&&challenge?.continues===0&&!actor.brBossPlay;
+  if(unlockedBossPlay)actor.brBossPlay=true;
+  if(stage<=previous&&gilAfter.length===gilBefore.length&&!unlockedSpecials.length&&!unlockedBossPlay)return {};
   actor.brStageClear=Math.max(previous,stage);
   if(gilAfter.length)actor.brGilMachines=gilAfter;
   await tx.put(key,records);
-  return {...newlyUnlockedCards(previous,stage,gilBefore,gilAfter,Array.isArray(actor.ownedBattleRoyalPilots)?actor.ownedBattleRoyalPilots:[]),...(unlockedSpecials.length?{unlockedSpecials}:{})};
+  return {...newlyUnlockedCards(previous,stage,gilBefore,gilAfter,Array.isArray(actor.ownedBattleRoyalPilots)?actor.ownedBattleRoyalPilots:[]),...(unlockedSpecials.length?{unlockedSpecials}:{}),...(unlockedBossPlay?{unlockedBossPlay:true}:{})};
  }
  return {};
 }
