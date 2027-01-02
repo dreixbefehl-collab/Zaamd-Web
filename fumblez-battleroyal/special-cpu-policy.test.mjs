@@ -105,3 +105,5 @@ test('revised dice-special CPU target priority includes equal HP, never selects 
  }
  for(const skill of ['Zero&Pain','Anastasiz']){const b=board(skill,'GodEyez');b.adaptiveBossTrial=true;b.players.a.hp=400;b.players.b.hp=50;b.players.c.hp=500;const legacy=structuredClone(b);legacy.adaptiveBossTrial=false;assert.equal(specialCpuTarget(b,'a','b'),specialCpuTarget(legacy,'a','b'));}
 });
+
+test('experimental blue bull two dice at higher HP, unchanged 60/40 at equal or lower HP',()=>{const b=board('Zhift','Zero&Pain');b.adaptiveBossTrial=true;b.offlineReviveRebalance=true;const p=b.players.a,q=b.players.b;p.hp=500;q.hp=400;assert.equal(specialCpuDice(b,'a','b',()=>.99).value,2);assert.equal(specialCpuForm(b,'a','b'),3);q.hp=500;assert.equal(specialCpuDice(b,'a','b',()=>.1).value,2);assert.equal(specialCpuDice(b,'a','b',()=>.99).value,3);q.hp=600;assert.equal(specialCpuDice(b,'a','b',()=>.1).value,2);assert.equal(specialCpuDice(b,'a','b',()=>.99).value,3);});

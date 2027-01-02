@@ -76,7 +76,7 @@ function zhiftPlan(b,id,enemy){
  const gilGone=p.deck.banishedNames?.includes('ギル')||p.deck.banishedNames?.includes('gil');
  const high=p.hp>q.hp;
  const gilReady=high&&!hunted&&!gilGone&&p.deck.subs.filter(c=>c.pilot==='gil').length>=2;
- return {high,gilReady,gilHunted,gilGone,mix,weights:high?[1,0,0]:[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
+ return {high,gilReady,gilHunted,gilGone,mix,weights:high?(b.offlineReviveRebalance?[0,1,0]:[1,0,0]):[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
 }
 function kulMachinePlan(b,id,enemy){
  const p=b.players[id];
@@ -227,7 +227,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  if(a){const roll=rng();return selectRoll(b.players[id].counts,b.players[id].bag,roll<a.weights[0]?1:roll<a.weights[0]+a.weights[1]?2:3,rng);}
  const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
  const z=zhiftPlan(b,id,enemy);
- if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?1:z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
+ if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?(b.offlineReviveRebalance?2:1):z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
  if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
  if(b.specialTrial&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
  const chance=specialCpuThreeDiceChance(b,id,enemy);
