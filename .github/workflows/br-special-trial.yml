@@ -1,7 +1,7 @@
 name: Fumblez special trial candidate
 on:
   push:
-    branches: [feat/br-special-trial, feat/br-boss-ai-limited, fix/br-blue-df-limited, fix/br-dice-special-target-limited, feat/br-tactical-limited, feat/br-special-public, feat/br-special-presentation-fix]
+    branches: [feat/br-special-trial, feat/br-boss-ai-limited, fix/br-blue-df-limited, fix/br-dice-special-target-limited, feat/br-tactical-limited, feat/br-special-public, feat/br-special-presentation-fix, fix/br-zero-counter-presentation]
 permissions:
   contents: read
 jobs:
