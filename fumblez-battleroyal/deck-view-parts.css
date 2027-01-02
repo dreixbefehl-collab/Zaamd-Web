@@ -327,3 +327,7 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 @media(prefers-reduced-motion:reduce){#game .br-god-eyes[data-fx-part],#game .br-god-eyes[data-fx-part] *,#game .br-god-eyes[data-fx-part]::before{animation:none!important}}
 
 .br-special-help-row{display:flex;align-items:center;gap:8px}.br-special-help-row>.br-special-select{flex:1;min-width:0}.br-special-help-row .br-special-help{flex:0 0 44px;width:44px;min-height:44px;margin:0;padding:0;border-radius:50%;font-weight:700;font-size:18px}.br-special-help-dialog{box-sizing:border-box;max-width:min(92vw,400px);width:100%;max-height:85dvh;overflow:auto;color:#fff2ca;background:#182131;border:1px solid #d6bb7c;border-radius:12px;padding:16px;text-align:left}.br-special-help-dialog::backdrop{background:#070b16cc}.br-special-help-dialog h2{text-align:center;margin:0 0 12px;overflow-wrap:anywhere}.br-special-help-dialog p{line-height:1.65;margin:0 0 12px;overflow-wrap:anywhere}.br-special-help-dialog form{display:flex;justify-content:center}.br-special-help-dialog button{min-height:44px}
+
+#game .br-god-eyes[data-skill="Zhift"][data-reroll="true"][data-fx-part="rolling"] .br-special-dice>.dice-side{animation:br-zhift-reroll .58s ease-in-out both;filter:drop-shadow(0 0 8px #65b5ff)}
+@keyframes br-zhift-reroll{0%{transform:scale(.8);opacity:.55}65%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#game .br-god-eyes[data-reroll="true"] .br-special-dice>.dice-side{animation:none!important}}

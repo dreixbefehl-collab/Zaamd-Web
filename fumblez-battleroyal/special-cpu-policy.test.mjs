@@ -11,14 +11,14 @@ function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  b.players.a.deck.activeSubKeys=['sub-0','sub-1'];
  return b;
 }
-test('clean Zero&Pain target: boss and ordinary special CPU avoid optional burn',()=>{
+test('Zero&Pain target: boss and ordinary special CPU may use burn',()=>{
  const b=board();
- for(const boss of [true,false]){
-  const r=chooseCpuStandby(b,'a','b',{boss,rng:()=>0});
-  assert.deepEqual([...r].sort(),['sub-2','sub-3']);
- }
- assert.equal(bossFinishingDice(b,'a','b'),null);
- b.players.b.specialHurt=true;
+ const pair=(...pilots)=>pilots.map((pilot,i)=>({pilot,key:'x'+i}));
+ const score=specialCpuPairScore(b,'a','b',pair('shield','cannon'));
+ b.players.b.specialHurt=true;assert.equal(specialCpuPairScore(b,'a','b',pair('shield','cannon')),score);
+ b.players.b.specialHurt=false;
+ const chosen=chooseCpuStandby(b,'a','b',{boss:true,rng:()=>0});
+ assert.ok(chosen.some(k=>['sub-0','sub-1'].includes(k)));
  assert.notEqual(bossFinishingDice(b,'a','b'),null);
 });
 test('public boss retains prior burn finishing policy',()=>{

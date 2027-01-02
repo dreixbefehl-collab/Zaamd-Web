@@ -1,7 +1,7 @@
 import {PILOT_REMOVE_MS,pilotImpactStage,showDraw,batchDrawArrived,showLockOn,showPilotStrike,showPilotRemoval,showPilotAbility,showPilotEffectResult} from './deck-visuals.mjs';
 import {battleSe,phaseCue} from './se.mjs';
 // Shared battle renderer. Consumes public snapshots only; local/remote controllers own all decisions.
-import {resultStage,knockedOutIds,FORM_SHOWCASE_MS,transformationStage,stanceShowcaseMs,SP_CONVERT_AT_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,ENTRY_HOLD_MS,openingDuration,dicePresentation,applyPresentationBoard,TARGET_SHOWCASE_MS,DRAW_SHOWCASE_MS,LOCK_ON_MS,godEyesFrame,specialReviveFrame} from './deck-play.mjs';
+import {resultStage,knockedOutIds,FORM_SHOWCASE_MS,transformationStage,stanceShowcaseMs,SP_CONVERT_AT_MS,ENTRY_STEP_MS,ENTRY_DROP_MS,ENTRY_HOLD_MS,openingDuration,dicePresentation,applyPresentationBoard,markFumbleReady,TARGET_SHOWCASE_MS,DRAW_SHOWCASE_MS,LOCK_ON_MS,godEyesFrame,specialReviveFrame} from './deck-play.mjs';
 import {renderPilotStack,deckPileNode,createDeckChoiceView} from './deck-view-parts.mjs';
 import {neighbours} from './core.mjs';
 import {KNIGHT_FORM_ATTACKS} from './deck-battle.mjs';
@@ -220,7 +220,7 @@ function render(p,run){
  const removeMs=w?.pilotRemoveMs??PILOT_REMOVE_MS;
  const pilotStage=stage==='impact'?pilotImpactStage(p.events,impactWindow.deadline-clock(),removeMs):null;
  const ordered=w?.effectSequence===2, presentation=stage==='normal'||ordered&&['impact','post'].includes(stage)?dicePresentation(p.events,w,clock(),stage):null, shownRoll=presentation?.roll??resultRoll, verdict=presentation?.key==='verdict'&&!w.godEyezPrelude, calls=presentation?.calls??[],changes=presentation?.changes??[],selfNotices=presentation?.selfNotices??[];
- if(ordered&&presentation&&w.before)board=applyPresentationBoard(w.before,presentation.frames);
+ if(ordered&&presentation&&w.before)board=markFumbleReady(applyPresentationBoard(w.before,presentation.frames),presentation.roll);
  if(pilotStage==='remove')board=p;
   // At KO, show the recovery stage before the actual respawn; advance it on the respawn frame.
   if(stage==='ko'){const recover=p.events.filter(e=>e.kind==='sp-recovery'&&e.reason==='respawn');if(recover.length){board={...board,players:{...board.players}};for(const e of recover){const f=board.players[e.id];board.players[e.id]={...f,spUsed:e.before>0,spRecovery:e.before};}}}
@@ -309,13 +309,13 @@ function render(p,run){
  else if(godEyes){
   const scene=node('div',undefined,'br-god-eyes');
   const effect=w.showcase;
-  if(effect.special){scene.dataset.skill=effect.special;scene.dataset.fxPart=godEyes;}
+  if(effect.special){scene.dataset.skill=effect.special;scene.dataset.fxPart=godEyes;if(effect.special==='Zhift'&&!effect.swap)scene.dataset.reroll='true';}
   if(godEyes==='line'){
    scene.dataset.part='line';
    scene.append(artNode({pilot:effect.pilot??'inma'},'pilot'));
    const words=node('div',undefined,'br-god-eyes-line');
    if(effect.special&&effect.special!=='GodEyez'){words.append(node('strong',effect.special));scene.dataset.skill=effect.special;}else words.append(node('small','INMA'),node('strong','運命を変えろ！'));
-   scene.append(words,diceBox(effect.swap?displayName(effect.id):'',effect.original,effect.reason==='dice-count'||effect.reason==='dice-value'?'neutral':'red'));if(effect.swap)scene.append(diceBox(displayName(effect.swap.other),effect.swap.original,'neutral'));
+   scene.append(words,diceBox(effect.swap?displayName(effect.id):'',effect.original,effect.reason==='dice-count'||effect.reason==='dice-value'||effect.reason==='reroll'?'neutral':'red'));if(effect.swap)scene.append(diceBox(displayName(effect.swap.other),effect.swap.original,'neutral'));
   }else{
    const title=node('strong',undefined,'br-god-eyes-title');
    title.append(node('span',effect.special??'GodEyez'),node('span','発動！'));if(effect.special)scene.dataset.skill=effect.special;
@@ -325,7 +325,7 @@ function render(p,run){
    if(godEyes==='rolling'||godEyes==='result'){const dice=node('div',undefined,'br-special-dice');dice.append(diceBox(effect.swap?displayName(effect.id):'',godEyes==='rolling'&&effect.swap?effect.original:effect.faces,effect.special==='ZechsFever'?'red':'green',godEyes==='rolling'&&!effect.swap));if(effect.swap)dice.append(diceBox(displayName(effect.swap.other),godEyes==='rolling'?effect.swap.original:effect.swap.faces,'red',false));scene.append(dice);}
   }
   $('ring').append(scene);
-  $('status').textContent=godEyes==='line'?(effect.reason==='dice-count'?'ダイス個数で不利':effect.reason==='dice-value'?'出目で不利':'ファンブル！'):'';
+  $('status').textContent=godEyes==='line'?(effect.reason==='dice-count'?'ダイス個数で不利':effect.reason==='dice-value'?'出目で不利':effect.reason==='reroll'?'':'ファンブル！'):'';
  }
  else if(w?.kind==='special-revive'){
   const effect=w.showcase,scene=node('div',undefined,'br-god-eyes br-special-revive'),fighter=p.players[effect.id];

@@ -8,12 +8,20 @@ function ready(skill,otherSkill=null,{aHp=150,bHp=400,aPilot='arts',bPilot='arts
  s=chooseAttackTarget(chooseOpponent(drawTurn(s,cards),cards,'b'));
  return declareStance(declareStance(s,'a','attack'),'b','attack');
 }
-const duel=(s,a,b)=>beginStanceDuel(s,'b',a,b,cards);
+const duel=(s,a,b,rng=()=>0)=>beginStanceDuel(s,'b',a,b,cards,{rng});
 const event=(s,k)=>s.events.find(e=>e.kind===k);
-test('Zhift swaps both resolved groups and resets attack credits even for equal counts',()=>{
- const s=duel(ready('Zhift'),[1,5],[1,2]);
- const e=event(s,'god-eyes');assert.equal(e.special,'Zhift');assert.deepEqual(e.faces,[1,2]);assert.deepEqual(e.swap.faces,[1,5]);
- assert.equal(event(s,'attack-result').attack,s.players.a.attack[1]+100);
+test('Zhift rerolls only self with winning count, resets old critical and Arts',()=>{
+ const s=duel(ready('Zhift'),[1,5],[1,2],()=>0);
+ const e=event(s,'god-eyes');assert.equal(e.special,'Zhift');assert.deepEqual(e.faces,[1,1,1]);assert.equal(e.swap,undefined);
+ assert.deepEqual(s.events.filter(e=>e.kind==='normal-roll').at(-1).targetFaces,[1,2]);
+ assert.equal(event(s,'attack-result').attack,650);
+});
+test('Zhift can fail; count always beats opponent including equal count',()=>{
+ for(const [a,b,n] of [[[4],[2],2],[[4,5],[2,3],3],[[4,4,5],[2,2,3],1],[[4],[2,3],3]]){
+  const s=duel(ready('Zhift'),a,b,()=>.999);
+  assert.equal(event(s,'god-eyes').faces.length,n);assert.ok(event(s,'god-eyes').faces.every(v=>v===6));
+  assert.equal(s.events.filter(e=>e.kind==='god-eyes').length,1);
+ }
 });
 test('ZechsFever replaces the opponent dice; only one dice special per roll',()=>{
  const s=duel(ready('ZechsFever','GodEyez',{aHp:200,bHp:200}),[4,5],[2,3]);
@@ -23,7 +31,7 @@ test('ZechsFever replaces the opponent dice; only one dice special per roll',()=
 });
 test('Zero&Pain restores HP only and does not award a KO',()=>{
  const s=duel(ready('Zero&Pain',null,{aHp:50}),[6,6],[2,3]);
- assert.equal(s.players.a.hp,650);assert.equal(event(s,'special-revive').special,'Zero&Pain');assert.ok(!s.eliminated.includes('a'));assert.ok(!s.events.some(e=>e.kind==='ko'&&e.victim==='a'));
+ assert.equal(s.players.a.hp,450);assert.equal(event(s,'special-revive').special,'Zero&Pain');assert.ok(!s.eliminated.includes('a'));assert.ok(!s.events.some(e=>e.kind==='ko'&&e.victim==='a'));
 });
 test('Anastasiz needs a real increase and can revive after attack',()=>{
  const s=duel(ready('Anastasiz',null,{aHp:50,aPilot:'jake'}),[1,5],[2,2]);
@@ -45,4 +53,11 @@ test('dice specials compare only the current opponent HP, including ties',()=>{
    assert.equal(!!event(duel(s,[4,5],[2,3]),'god-eyes'),expected,skill+' '+hp);
   }
  }
+});
+
+test('Zero&Pain arms on a single resolved six even without self damage, not enemy burn',()=>{
+ const s=duel(ready('Zero&Pain',null,{aHp:50}),[6],[2]);
+ assert.equal(event(s,'special-revive')?.hp,450);assert.ok(!s.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-self'));
+ const no=duel(ready('Zero&Pain',null,{aHp:50,bPilot:'ray'}),[4,4],[2,3]);
+ assert.ok(no.events.some(e=>e.kind==='damage'&&e.id==='a'&&e.reason==='normal-pilot'));assert.ok(!event(no,'special-revive'));
 });

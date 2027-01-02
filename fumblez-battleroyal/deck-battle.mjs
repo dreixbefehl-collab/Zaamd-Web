@@ -103,7 +103,7 @@ function attackActivations(s,attacker,defender,faces,order){
  }
 }
 function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;if(s.specialTrial)p.specialHealed=true;s.events.push({kind:'heal',id,amount,reason});}}
-function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);if(s.specialTrial&&reason!=='attack')p.specialHurt=true;s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
+function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
 // Legacy damage-triggered healing is per successful opponent damage event,
 // not once per roll. Self damage and zero damage never trigger recovery.
 function dealOpponentDamage(s,from,to,amount,reason,order){
@@ -125,7 +125,7 @@ function revive(p,keepSp=false){Object.assign(p,respawnBasics(p.initialHp??p.max
 function progressSp(s,id,reason){const p=s.players[id];if(s.fastRules||s.rulesVersion!==2||!p?.deck.main||!p.spUsed)return;const before=p.spRecovery??1;p.spRecovery=Math.max(0,before-1);p.spUsed=p.spRecovery>0;s.events.push({kind:'sp-recovery',id,reason,before,remaining:p.spRecovery});}
 
 function settle(s,a,b){
- if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.maxHp;s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp});}}
+ if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?p.initialHp:p.maxHp;s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp});}}
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
@@ -161,7 +161,7 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }
-function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[]){
+function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[],rng=Math.random){
  const {faces,changes}=resolveFaces(raw[a],raw[b],conversionOrder,a,b);
  const winner=normalWinner(faces[a],faces[b]);
  const first={kind:'normal-roll',turn:a,target:b,rawTurn:[...raw[a]],rawTarget:[...raw[b]],turnFaces:faces[a],targetFaces:faces[b],winner:winner==='a'?a:winner==='b'?b:null};
@@ -175,7 +175,19 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
   for(const id of [a,b]){
    const other=id===a?b:a,skill=battle.players[id].special;
    if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowerThanOpponent(battle,id,other)||normalWinner(faces[id],faces[other])!=='b')continue;
-   const changed=skill==='GodEyez'?[id]:skill==='ZechsFever'?[other]:[a,b];
+   if(skill==='Zhift'){
+    const n=faces[other].length%3+1;
+    const newRaw={...faces,[id]:Array.from({length:n},()=>1+Math.floor(rng()*6))};
+    const eligible=order.filter(slot=>(['arkin','arkin-master'].includes(slot.pilot)&&slot.user===id)||(slot.pilot==='fan'&&slot.other===id));
+    const {faces:next,changes}=resolveFaces(newRaw[a],newRaw[b],eligible,a,b);
+    first.winner=null;
+    battle.events.push({kind:'god-eyes',special:skill,pilot:SPECIAL_PILOTS[skill],id,focus:id,reason:'reroll',original:[...faces[id]],faces:[...next[id]]},{kind:'normal-roll',turn:a,target:b,rawTurn:newRaw[a],rawTarget:newRaw[b],turnFaces:next[a],targetFaces:next[b],winner:null});
+    for(const change of changes)battle.events.push({kind:'pilot-conversion',...change});
+    creditTrialRoll(battle,id,next[id],true);
+    applyNormalEffects(battle,a,b,next,order,[id]);
+    return next;
+   }
+   const changed=skill==='GodEyez'?[id]:[other];
    const next=skill==='GodEyez'?{...faces,[id]:faces[id].map(()=>1)}:skill==='ZechsFever'?{...faces,[other]:faces[other].map(()=>6)}:{[a]:[...faces[b]],[b]:[...faces[a]]};
    if(normalWinner(next[id],next[other])==='b')continue;
    first.winner=null;
@@ -213,13 +225,13 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  applyNormalEffects(battle,a,b,rerolled,order,[id]);
  return rerolled;
 }
-export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false}={}){
+export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false,rng=Math.random}={}){
  if(state.phase!=='ready'||target===state.turn||!activeRing(state).includes(target))throw Error('wrong_phase');
  const s=battleClone(state),a=s.turn,b=target,ids=[a,b];
  normalizeInma(s,a);normalizeInma(s,b);
  const order=groupedOrder(pilotOrder(s,a,b));
  s.events=[];
- const faces=resolveNormalRoll(s,a,b,{[a]:rawTurn,[b]:rawTarget},order,ids);
+ const faces=resolveNormalRoll(s,a,b,{[a]:rawTurn,[b]:rawTarget},order,ids,order,[],rng);
  const af=faces[a],bf=faces[b];
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  const faster=stats(s,a).sp>stats(s,b).sp?a:stats(s,b).sp>stats(s,a).sp?b:null;
@@ -230,6 +242,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
 // react to a newly rolled opponent die. Sword compares both dice counts and
 // fires once whenever either side rolls, including a one-sided speed reroll.
 function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
+ if(s.specialTrial)for(const id of rolled)if(rolledFaces[id].includes(6))s.players[id].specialHurt=true;
  const ids=[a,b],converted={faces:rolledFaces};
  // Same normal-roll timing: execute each pilot in the agreed order.
  // Common fumble self damage is separate, and all normal effects settle together.
@@ -253,7 +266,7 @@ function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
  }
 }
 // Finish the deferred duel without repeating the first roll's effects.
-export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
+export function resolveSpeedReroll(state,actor,selection,newFaces,cards,rng=Math.random){
  if(state.phase!=='speed-reroll'||state.pending?.eligible!==actor)throw Error('invalid_speed_reroll');
  const s=battleClone(state),{a,b,faces}=s.pending;
  if(selection!=='keep'&&selection!==a&&selection!==b)throw Error('invalid_speed_reroll');
@@ -276,7 +289,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
    p.spTurns=(p.spTurns??0)+1;
    rollEvents.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});
   }
-  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents);
+  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents,rng);
   faces[a]=result[a];faces[b]=result[b];
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
