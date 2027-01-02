@@ -1,0 +1,20 @@
+name: Verify exact release candidate tactical results
+on:
+  push:
+    branches: [analysis/br-tactical-release-parity]
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [20270102, 20273119, 20270211, 20270317]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/live-zhift-audit.mjs 5 ${{ matrix.seed }} 0.6 bull 0.6 adaptive hunt emperor 0 300 all-highest tactical
