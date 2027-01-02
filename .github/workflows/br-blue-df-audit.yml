@@ -15,9 +15,11 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - if: matrix.policy == 'previous'
-        run: git show HEAD^:fumblez-battleroyal/deck-play.mjs > fumblez-battleroyal/deck-play.mjs
+        run: git show 611a01be3f2f1d02eae08ce08384e0b0cf77db48:fumblez-battleroyal/deck-play.mjs > fumblez-battleroyal/deck-play.mjs
       - run: node fumblez-battleroyal/live-zhift-audit.mjs 5 ${{ matrix.seed }} 0.6 bull 0.6 adaptive hunt emperor 0 300
