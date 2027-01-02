@@ -1,0 +1,51 @@
+name: Fumblez boss round robin analysis
+on:
+  push:
+    branches: [analysis/br-boss-round-robin-20270102]
+permissions:
+  contents: read
+jobs:
+  round-robin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        trio: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Simulate 120 matches per trio
+        env:
+          TRIO: ${{ matrix.trio }}
+        run: |
+          cat > fumblez-battleroyal/round-robin-temp.mjs <<'EOF'
+          import assert from 'node:assert/strict';
+          import {cards} from './cards-data.mjs';
+          import {createMatch,advanceMatch} from './deck-play.mjs';
+          import {SPECIAL_BOSS_PILOTS,specialBossEntries,specialTrialBossDeck,specialTrialBossMachine} from './three-player-stages.mjs';
+          import {SPECIAL_PILOTS} from './deck-battle.mjs';
+          function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+          const names=SPECIAL_BOSS_PILOTS,triples=[];
+          for(let a=0;a<names.length-2;a++)for(let b=a+1;b<names.length-1;b++)for(let c=b+1;c<names.length;c++)triples.push([names[a],names[b],names[c]]);
+          const index=Number(process.env.TRIO),trio=triples[index],perms=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+          const wins=Object.fromEntries(trio.map(p=>[p,0])),first=Object.fromEntries(trio.map(p=>[p,0]));
+          let unresolved=0,rounds=0,revives=0;
+          for(let n=0;n<120;n++){
+           const pilots=perms[n%6].map(i=>trio[i]),rng=random((Math.imul(index*120+n+1,2654435761)^0x93a5c871)>>>0);
+           const entries=specialBossEntries({id:'me'},cards,pilots[0],pilots.slice(1),rng).map(e=>({...e,cpu:true,boss:true,special:Object.keys(SPECIAL_PILOTS).find(k=>SPECIAL_PILOTS[k]===e.pilot),deck:specialTrialBossDeck(cards,e.pilot),machine:specialTrialBossMachine(e.pilot,e.machine,rng)}));
+           const g=createMatch(entries,cards,0,rng,{opening:true,speedReroll:true,instantChoices:true,fastRules:true,survivalRules:true,specialTrial:true,adaptiveBossTrial:true,tacticalBossTrial:true,skipBossDialogue:true});
+           first[entries.find(e=>e.id===g.battle.turn).pilot]++;
+           for(let w=0;g.window&&w<10000;w++){
+            assert.equal(advanceMatch(g,g.window.deadline,rng),true,'stuck '+g.window?.kind);
+            if(g.window?.kind==='special-revive'&&g.window.showcase?.special==='Zero&Pain')revives++;
+           }
+           if(!g.battle.winner||g.window){unresolved++;continue;}
+           assert.equal(Object.values(g.battle.players).filter(p=>p.hp>0).length,1);
+           wins[entries.find(e=>e.id===g.battle.winner).pilot]++;rounds+=g.battle.round;
+           if((n+1)%30===0)console.log('ROUND_ROBIN '+JSON.stringify({index,trio,n:n+1,wins,unresolved,rounds,revives,first}));
+          }
+          EOF
+          node fumblez-battleroyal/round-robin-temp.mjs
