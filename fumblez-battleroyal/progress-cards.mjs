@@ -1,3 +1,4 @@
+import {acquireStageSpecial} from './special-info.mjs';
 import {GUEST_KEY} from '../rear-line-guests.mjs';
 import {CHALLENGE_RANK_KEY} from './ranking.mjs';
 import {CHALLENGE_STAGES} from './eleven-stage-challenge.mjs';
@@ -40,7 +41,7 @@ export async function clearedStages(tx, actor, challenge){
  return Math.max(actor.brStageClear??0,fullClear||challenge?.finished?11:(challenge?.stage??1)-1);
 }
 
-export async function rememberStageClear(tx, playerKey, playerId, challenge, stage, defeatedMachine){
+export async function rememberStageClear(tx, playerKey, playerId, challenge, stage, defeatedMachine, {specials=false}={}){
  for(const key of [playerKey,GUEST_KEY]){
   const records=await tx.get(key)??[];
   const actor=records.find(p=>p.id===playerId);
@@ -48,11 +49,12 @@ export async function rememberStageClear(tx, playerKey, playerId, challenge, sta
   const previous=await clearedStages(tx,actor,challenge);
   const gilBefore=recordedGilMachines(actor.brGilMachines);
   const gilAfter=recordedGilMachines([...gilBefore,defeatedMachine]);
-  if(stage<=previous&&gilAfter.length===gilBefore.length)return {};
+  const unlockedSpecials=specials?acquireStageSpecial(actor,stage):[];
+  if(stage<=previous&&gilAfter.length===gilBefore.length&&!unlockedSpecials.length)return {};
   actor.brStageClear=Math.max(previous,stage);
   if(gilAfter.length)actor.brGilMachines=gilAfter;
   await tx.put(key,records);
-  return newlyUnlockedCards(previous,stage,gilBefore,gilAfter,Array.isArray(actor.ownedBattleRoyalPilots)?actor.ownedBattleRoyalPilots:[]);
+  return {...newlyUnlockedCards(previous,stage,gilBefore,gilAfter,Array.isArray(actor.ownedBattleRoyalPilots)?actor.ownedBattleRoyalPilots:[]),...(unlockedSpecials.length?{unlockedSpecials}:{})};
  }
  return {};
 }
