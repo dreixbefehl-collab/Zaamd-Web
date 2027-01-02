@@ -48,3 +48,18 @@ export async function challengeRanking(tx,players){
  const top=await challengeRankedPlayers(tx,players),byId=new Map(players.map(p=>[p.id,p]));
  return {challenge:true,top:top.map((r,i)=>({rank:i+1,name:byId.get(r.id).name,icon:profileFields(byId.get(r.id)).icon,continues:r.continues})),own:null};
 }
+
+// One-time public release migration: delete only the pinned owner's old rank.
+// Preserve the stage entitlement before removing the legacy proof of clear.
+export const SPECIAL_RANK_RESET_KEY='br:v2:special-release-owner-reset';
+export async function resetOwnerRankForSpecialRelease(tx,playerKey,ownerId){
+ if(await tx.get(SPECIAL_RANK_RESET_KEY)||!ownerId)return false;
+ const players=await tx.get(playerKey)??[],owner=players.find(p=>p.id===ownerId);
+ if(!owner)return false;
+ const ranks=await tx.get(CHALLENGE_RANK_KEY)??{};
+ if(Object.hasOwn(ranks,ownerId)){
+  owner.brStageClear=Math.max(owner.brStageClear??0,11);
+  await tx.put(playerKey,players);delete ranks[ownerId];await tx.put(CHALLENGE_RANK_KEY,ranks);
+ }
+ await tx.put(SPECIAL_RANK_RESET_KEY,true);return true;
+}
