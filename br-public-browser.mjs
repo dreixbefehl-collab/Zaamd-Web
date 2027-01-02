@@ -113,6 +113,17 @@ try{
    await P.page.waitForFunction(()=>!document.getElementById('start').disabled);
    assert.equal(await P.page.locator('#specialSelect option').count(),6);
    assert.equal(await P.page.locator('#passwordMatch').isVisible(),false);
+   for(const [skill,pilot] of [['GodEyez','INMA'],['Zero&Pain','クル'],['ZechsFever','アーキン'],['Zhift','ブル'],['Anastasiz','皇帝']]){
+    await P.page.locator('#specialSelect').selectOption(skill);
+    await P.page.locator('#specialHelp').tap();
+    assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),true);
+    assert.equal(await P.page.locator('#specialHelpTitle').textContent(),skill);
+    assert.equal(await P.page.locator('#specialHelpDialog p').first().textContent(),pilot+'による戦闘サポートシステム。');
+    const rect=await P.page.locator('#specialHelpDialog').boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=P.page.viewportSize().width+1);
+    await P.page.locator('#specialHelpDialog button').tap();
+    assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),false);
+   }
+   await P.page.locator('#specialSelect').selectOption('');assert.equal(await P.page.locator('#specialHelp').isDisabled(),true);
    await P.page.locator('#specialSelect').selectOption('Zhift');
    await P.page.screenshot({path:out+'/special-trial-setup.png',fullPage:true});
    await P.page.locator('#start').tap();

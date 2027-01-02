@@ -105,7 +105,19 @@ if(specialTrial){
  const own=selectSkill('specialSelect','必殺技',true,'GodEyez');specialSelect=own.sel;
  try{const saved=localStorage.getItem('zaamd.br.special-trial.skill.v1');if(saved!==null&&['',...SPECIAL_NAMES].includes(saved))specialSelect.value=saved;}catch{}
  specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
- $('godEyesSetting').after(own.wrap);
+ const skillHelp={
+  GodEyez:['INMA','HPが最も低い時（同率を含む）、ダイス対決で負けており、自分のすべての出目を⚀にすることで勝利またはあいこにできる場合に発動する。'],
+  'Zero&Pain':['クル','撃破されたターン中に、通常攻撃以外のダメージ（自滅を含む）を受けていた場合に発動する。HP650で復活する。'],
+  ZechsFever:['アーキン','HPが最も低い時（同率を含む）、ダイス対決で負けており、相手のすべての出目を⚅にすることで勝利またはあいこにできる場合に発動する。'],
+  Zhift:['ブル','HPが最も低い時（同率を含む）、ダイス対決で負けており、相手と自分のダイスをすべて交換することで勝利またはあいこにできる場合に発動する。ダイスの個数も交換する。'],
+  Anastasiz:['皇帝','撃破されたターン中に、自分のHPが実際に回復していた場合に発動する。HP650で復活する。'],
+ };
+ const row=node('div',undefined,'br-special-help-row'),help=node('button','？','br-special-help');help.id='specialHelp';help.type='button';help.setAttribute('aria-label','必殺技の説明');help.setAttribute('aria-haspopup','dialog');
+ const dialog=node('dialog',undefined,'br-special-help-dialog');dialog.id='specialHelpDialog';dialog.setAttribute('aria-labelledby','specialHelpTitle');
+ const title=node('h2');title.id='specialHelpTitle';const intro=node('p'),effect=node('p'),common=node('p','一戦中の発動回数に制限はない。');const form=node('form');form.method='dialog';const close=node('button','閉じる');close.type='submit';form.append(close);dialog.append(title,intro,effect,common,form);
+ help.onclick=()=>{const name=specialSelect.value,info=skillHelp[name];if(!info)return;title.textContent=name;intro.textContent=info[0]+'による戦闘サポートシステム。';effect.textContent=info[1];if(!dialog.open)dialog.showModal();};
+ const syncHelp=()=>{help.disabled=!Object.hasOwn(skillHelp,specialSelect.value);};specialSelect.addEventListener('change',syncHelp);syncHelp();
+ row.append(own.wrap,help);$('godEyesSetting').after(row,dialog);
  const details=node('details',undefined,'br-special-settings');details.append(node('summary','必殺技3人対戦の設定'));
  const bosses=[['inma','INMA'],['kul-master','クル'],['arkin-master','橙アーキン'],['bull-master','青ブル'],['emperor-master','赤皇帝']];
  for(const [i,[id,label,skill,initialBoss]] of [['allSelfSpecial','自分','GodEyez',''],['allCpu1Special','対戦相手A','Zhift','bull-master'],['allCpu2Special','対戦相手B','Anastasiz','emperor-master']].entries()){
@@ -302,7 +314,7 @@ function syncMenu(){
  for(const id of ['machine','pilot'])$(id).disabled=working||inCpu||waiting||inPvp;
  for(const input of document.querySelectorAll('#alloc input,#forms input,#defenseCount'))input.disabled=working||inCpu||waiting||inPvp;
  for(const id of ['start','leave','resume','end','buy'])$(id).disabled=!ready||!authenticated||working;
- $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner&&!specialTrial)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(specialTrial){if(!inCpu&&!retrySetup)$('sharedRun').textContent='試遊専用。通常のCHIP・ランキングには反映されない。';if(inCpu&&cpuState.special!==undefined)specialSelect.value=cpuState.special??'';specialSelect.disabled=working||inCpu;for(const sel of [...allSelects,...bossSelects,selfControl])sel.disabled=working;}if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
+ $('start').disabled||=!deckReady&&!inCpu||!!(waiting&&pvpState.lobby.privateMatch);$('passwordMatch').hidden=ownerPreview||inPvp||waiting;$('passwordMatch').disabled=!ready||!authenticated||working||!deckReady;syncOnlineWait();if(ownerPreview&&!beginner&&!specialTrial)$('sharedRun').textContent=inCpu?'試遊記録：'+cpuState.run.wins+'連勝':'試遊専用。通常のCHIP・ランキングには反映されない。';if(specialTrial){if(!inCpu&&!retrySetup)$('sharedRun').textContent='試遊専用。通常のCHIP・ランキングには反映されない。';if(inCpu&&cpuState.special!==undefined)specialSelect.value=cpuState.special??'';specialSelect.disabled=working||inCpu;$('specialHelp').disabled=!specialSelect.value;for(const sel of [...allSelects,...bossSelects,selfControl])sel.disabled=working;}if(inmaButton)inmaButton.disabled=!ready||!authenticated||working||!deckReady;deckEditor.refresh();
 }
 function draft(){
  if(cpuState?.draft)return cpuState.draft;
