@@ -161,7 +161,7 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }
-function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[],rng=Math.random){
+function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[],rng=Math.random,allowDiceSpecial=true){
  const {faces,changes}=resolveFaces(raw[a],raw[b],conversionOrder,a,b);
  const winner=normalWinner(faces[a],faces[b]);
  const first={kind:'normal-roll',turn:a,target:b,rawTurn:[...raw[a]],rawTarget:[...raw[b]],turnFaces:faces[a],targetFaces:faces[b],winner:winner==='a'?a:winner==='b'?b:null};
@@ -170,7 +170,7 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  if(battle.specialTrial)for(const id of rolled)creditTrialRoll(battle,id,faces[id]);
  applyNormalEffects(battle,a,b,faces,order,rolled);
  if(battle.specialTrial){
-  if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
+  if(!allowDiceSpecial||battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
   // At most one dice intervention per genuine roll; TP first.
   for(const id of [a,b]){
    const other=id===a?b:a,skill=battle.players[id].special;
@@ -289,7 +289,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards,rng=Math
    p.spTurns=(p.spTurns??0)+1;
    rollEvents.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});
   }
-  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents,rng);
+  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents,rng,false);
   faces[a]=result[a];faces[b]=result[b];
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
