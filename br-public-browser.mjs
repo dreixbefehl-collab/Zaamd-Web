@@ -127,8 +127,8 @@ try{
     assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),true);
     assert.equal(await P.page.locator('#specialHelpTitle').textContent(),SPECIAL_INFO[skill].title);
     assert.equal(await P.page.locator('#specialHelpDialog p').first().textContent(),pilot+'による戦闘サポートシステム。');
-    assert.equal(await P.page.locator('#specialHelpDialog p').nth(1).textContent(),SPECIAL_INFO[skill].condition);assert.equal(await P.page.locator('#specialHelpDialog p').nth(2).textContent(),SPECIAL_INFO[skill].effect);
-    if(['GodEyez','ZechsFever','Zhift'].includes(skill))assert.ok((await P.page.locator('#specialHelpDialog').textContent()).includes('HPが戦闘相手と同じか、それより低い時'));
+    assert.equal(await P.page.locator('#specialHelpDialog p').count(),3);assert.equal(await P.page.locator('#specialHelpDialog p').nth(1).textContent(),SPECIAL_INFO[skill].condition+SPECIAL_INFO[skill].effect);assert.equal(await P.page.locator('#specialHelpDialog p').nth(2).textContent(),SPECIAL_INFO[skill].common);
+    if(['GodEyez','ZechsFever','Zhift'].includes(skill))assert.ok((await P.page.locator('#specialHelpDialog').textContent()).includes('HPが戦闘相手以下の時'));
     const rect=await P.page.locator('#specialHelpDialog').boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=P.page.viewportSize().width+1);
     await P.page.locator('#specialHelpDialog button').tap();
     assert.equal(await P.page.locator('#specialHelpDialog').isVisible(),false);
