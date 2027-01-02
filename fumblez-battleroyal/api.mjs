@@ -2,7 +2,7 @@ import {ownedSpecials} from './special-info.mjs';
 // Authenticated, feature-gated API dispatcher. All mutations happen inside
 // the existing account DO transaction. Never accept actor, seed or reward from a client.
 import {availableCards, clearedStages, openingDeck} from './progress-cards.mjs';
-import {cpuRequest, cpuRunKey} from './cpu-service.mjs';
+import {cpuRequest, cpuRunKey,bossRewardRequest} from './cpu-service.mjs';
 import {guideRequest} from './guide-service.mjs';
 import {pvpRequest} from './pvp-service.mjs';
 import {spectatorRequest} from './spectator-service.mjs';
@@ -26,7 +26,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  // Resolve ownership from the transaction's account, not a stale caller snapshot.
  actor=account??guest;
  const publicSkills=publicSpecials&&threePlayerEnabled&&challengeEnabled;
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide','view','journey'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='action,input'||!['cpu','pvp','shop','spectate','prediction','golden','guide','view','journey','boss'].includes(input.action)||!input.input||typeof input.input!=='object'||Array.isArray(input.input))return {status:400,body:{error:'invalid_input'}};
  if(input.action==='journey'){
   const q=input.input;if(validProgress(q)){await recordJourneyProgress(tx,now,guest?'guest':'member',q,actor.id,players);return {status:200,body:{ok:true}};}
   if(Object.keys(q).length!==1||!validJourney(q.event))return {status:400,body:{error:'invalid_input'}};
@@ -40,7 +40,7 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
  }
  if(guest){
   if(input.action==='shop'&&!progression&&!godEyesEnabled)return guestBattleRoyalShop(tx,guest,input.input,now);
-  if(!['cpu','pvp','guide','shop'].includes(input.action))return {status:409,body:{error:'registration_required'}};
+  if(!['cpu','pvp','guide','shop','boss'].includes(input.action))return {status:409,body:{error:'registration_required'}};
  }
  if(input.action==='golden'){
   if(!christmasEvent)return {status:404,body:{error:'not_found'}};
@@ -80,12 +80,13 @@ export async function battleRoyalRequest(tx,playerKey,players,actor,input,now,{r
    if(q.mode==='deck-read'&&(!actor.battleRoyalDeck||response.body.deck.some(id=>!allowedPilots.includes(id))))response.body.deck=openingDeck();
   }
   if(response.status===200&&q.mode==='read'&&godEyesEnabled&&!publicSkills)response.body.godEyesEnabled=true;
-  if(response.status===200&&q.mode==='read'&&publicSkills){response.body.publicSpecials=true;response.body.specials=ownedSpecials(actor.brSpecials);}
+  if(response.status===200&&q.mode==='read'&&publicSkills){response.body.publicSpecials=true;response.body.specials=ownedSpecials(actor.brSpecials);response.body.bossPlay=actor.brBossPlay===true;}
   if(guest)return response;
   return response.status===200?{...response,body:{...response.body,self:actor.id,...(christmasEvent?noticeView(actor):{})}}:response;
  }
  const opts={cards,allowedPilots,playerKey,random,newId,broadcastEnabled,christmasEvent:christmasEvent&&(!guest||input.action==='pvp'),speedFlowEnabled:speedFlowEnabled===true,threePlayerEnabled:threePlayerEnabled===true,challengeEnabled:challengeEnabled===true,progression,godEyesEnabled,publicSpecials:publicSkills,analytics:true};
- const response=await (input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
+ if(input.action==='boss'&&!publicSkills)return {status:404,body:{error:'not_found'}};
+ const response=await (input.action==='boss'?bossRewardRequest(tx,actor,input.input,now,opts):input.action==='cpu'?cpuRequest(tx,actor,input.input,now,opts):pvpRequest(tx,actor,input.input,now,opts));
  if(response.status!==200)return response;
  if(input.action==='cpu'&&['start','next','continue'].includes(input.input.mode)&&response.body.match)await recordActivity(tx,now,guest?'guest':'member',{play:'cpu',actorId:actor.id,players});
  const mayHaveSettled=response.body.last?.goldenReward===5||response.body.goldenReward===5||input.action==='pvp'&&input.input.mode==='ack'||input.action==='cpu'&&input.input.mode==='end';
