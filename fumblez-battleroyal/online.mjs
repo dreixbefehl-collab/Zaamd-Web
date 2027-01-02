@@ -208,11 +208,24 @@ function showMenu(){document.body.classList.remove('br-pvp-perspective');if(rele
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 let shownUnlockMatch=null;
+function showSpecialUnlocks(names){
+ const [name,...rest]=names,info=SPECIAL_INFO[name];
+ if(!info){if(rest.length)showSpecialUnlocks(rest);return;}
+ const dialog=node('dialog',undefined,'br-special-help-dialog');
+ const title=node('h2',name+'解放！');title.id='br-special-unlocked-title';
+ dialog.setAttribute('aria-labelledby',title.id);
+ const heading=node('h3',info.title),intro=node('p',info.intro),effect=node('p',info.effect),common=node('p',info.common);
+ const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
+ dialog.append(title,heading,intro,effect,common,ok);
+ dialog.addEventListener('close',()=>{dialog.remove();if(rest.length)showSpecialUnlocks(rest);},{once:true});
+ document.body.append(dialog);dialog.showModal();
+}
 function showCardUnlock(s){
  const notice=s.last;
- const machines=notice?.unlockedMachines??[],pilots=notice?.unlocked??[];
- if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!(machines.length||pilots.length))return;
+ const machines=notice?.unlockedMachines??[],pilots=notice?.unlocked??[],specials=(notice?.unlockedSpecials??[]).filter(name=>Object.hasOwn(SPECIAL_INFO,name));
+ if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!(machines.length||pilots.length||specials.length))return;
  shownUnlockMatch=notice.id;
+ if(!machines.length&&!pilots.length){showSpecialUnlocks(specials);return;}
  const dialog=node('dialog',undefined,'br-unlocked');
  const title=node('h2','解放！');
  title.id='br-unlocked-title';
@@ -227,7 +240,7 @@ function showCardUnlock(s){
  }
  const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
  dialog.append(title,images,ok);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();if(specials.length)showSpecialUnlocks(specials);},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
 function render(){
