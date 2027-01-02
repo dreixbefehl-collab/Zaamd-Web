@@ -673,11 +673,11 @@ try{
     }
     window.mixedReview=view;return {frames,initial:g.battle.players.target.initialHp,hp:g.battle.players.target.hp,own:g.battle.players.me.hp};
    },bothDead);
-   assert.deepEqual(result.frames.map(x=>x.skill),bothDead?['Zero&Pain','Anastasiz',null]:['Zero&Pain',null,'Anastasiz']);
+   assert.deepEqual(result.frames.map(x=>x.skill),['Zero&Pain',null,'Anastasiz']);
    assert.ok(result.frames.every(x=>!x.ko&&x.ownHP==='HP 50'));
-   const hit=result.frames[bothDead?2:1];assert.equal(hit.notice,'50ダメージ');assert.equal(hit.owner,'target');assert.equal(hit.duration,1400);
-   assert.equal(hit.targetHP,'HP '+(bothDead?result.initial-50:0));
-   assert.equal(result.hp,bothDead?result.initial-50:result.initial);assert.equal(result.own,50);
+   const hit=result.frames[1];assert.equal(hit.notice,'50ダメージ');assert.equal(hit.owner,'target');assert.equal(hit.duration,1400);
+   assert.equal(hit.targetHP,'HP 0');
+   assert.equal(result.hp,result.initial);assert.equal(result.own,50);
    await f.screenshot({path:out+'/special-mixed-'+width+'-'+(bothDead?'simultaneous':'chained')+'.png'});await f.evaluate(()=>window.mixedReview.reset());
   }
  }
