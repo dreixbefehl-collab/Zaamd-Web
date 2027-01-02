@@ -1,3 +1,4 @@
+import {resetOwnerRankForSpecialRelease} from './fumblez-battleroyal/ranking.mjs';
 import {specialOwnerCpuPreviewRequest} from './fumblez-battleroyal/cpu-service.mjs';
 import {cards as specialCards} from './fumblez-battleroyal/cards-data.mjs';
 import {battleRoyalShop as specialReadShop,ownedBattleRoyalPilots as specialOwned} from './fumblez-battleroyal/wallet.mjs';
@@ -259,7 +260,10 @@ export class FriendRoom extends DurableObject {
           const checkStart=broadcastEnabled&&input.action==='pvp';
           const prior=checkStart?await tx.get(ARENA_SLOT_KEY):null;
           const predictionAdmission=this.env.BATTLEROYAL_PREDICTION_ENABLED==='1'?livePredictionAdmission:null;
-          const response=await battleRoyalRequest(tx,PLAYER_KEY,players,actor,input,now,{broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1',threePlayerEnabled:this.env.BATTLEROYAL_THREE_PLAYER_ENABLED==='1',challengeEnabled:true,progression:this.env.BATTLEROYAL_CARD_PROGRESSION_ENABLED==='1',godEyesEnabled:this.env.BATTLEROYAL_GOD_EYES_ENABLED==='1'});
+          const publicSpecials=this.env.BR_PUBLIC_SPECIALS_ENABLED==='1';
+          if(publicSpecials)await resetOwnerRankForSpecialRelease(tx,PLAYER_KEY,await analyticsOwnerId(tx,players));
+          const currentPlayers=publicSpecials?await tx.get(PLAYER_KEY)??players:players;
+          const response=await battleRoyalRequest(tx,PLAYER_KEY,currentPlayers,actor,input,now,{publicSpecials,broadcastEnabled,predictionAdmission,christmasEvent:this.env.CHRISTMAS_EVENT_ENABLED==='1',speedFlowEnabled:this.env.BATTLEROYAL_SPEED_FLOW_ENABLED==='1',threePlayerEnabled:this.env.BATTLEROYAL_THREE_PLAYER_ENABLED==='1',challengeEnabled:true,progression:this.env.BATTLEROYAL_CARD_PROGRESSION_ENABLED==='1',godEyesEnabled:this.env.BATTLEROYAL_GOD_EYES_ENABLED==='1'});
           if(checkStart){const slot=await tx.get(ARENA_SLOT_KEY);if(slot?.kind==='BATTLEROYAL'&&slot.id!==prior?.id){const broadcast=await tx.get(BR_BROADCAST_KEY);if(broadcast?.id===slot.id){const match=await tx.get(brMatchKey(broadcast.matchId));return {...response,arenaStart:{slot,match,players}};}}}
           return response;
         });
