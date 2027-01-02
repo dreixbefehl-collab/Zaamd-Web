@@ -970,7 +970,7 @@ function resolveRoll(g,target,a,d,now,rng){
  return openRollResult(g,before,now);
 }
 export const SPECIAL_REVIVE_MS=3000;
-export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);if(w.showcase?.counterOnly)return elapsed<1400?'counter':'recovery';return elapsed<900?'fallen':elapsed<1700?'power':!w.showcase?.counter||elapsed<3000?'restored':elapsed<4400?'counter':'recovery';}
+export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);if(w.showcase?.effectOnly)return elapsed<1000&&w.showcase.call?'effect-ability':'effect-result';if(w.showcase?.counterOnly)return elapsed<1400?'counter':'recovery';return elapsed<900?'fallen':elapsed<1700?'power':!w.showcase?.counter||elapsed<3000?'restored':elapsed<4400?'counter':'recovery';}
 // Use the usual two-second pilot ability/result rhythm after the visible hit.
 export function specialCounterDuration(step){
  const frames=effectPlan(step.counter?.events??[]).normal.filter(f=>f.changes.some(e=>e.kind==='heal'));
@@ -996,7 +996,48 @@ export function specialDisplayReady(board,id,a,b){
 }
 // Replay actual event order: simultaneous revivals precede counters, and every
 // final knockout follows all revival/counter/healing scenes.
+// New live settlements interleave lethal damage, immediate revival, counter,
+ // further ordinary effects and nested revival in authoritative event order.
+ // Older saved settlements still use the compatibility path below.
+function immediateSpecialSteps(before,events){
+ const hp=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,p.hp])),steps=[],sources=new Map(),roll=events.find(e=>e.kind==='normal-roll');
+ const snapshot=()=>({...hp});
+ const apply=e=>{if(e.kind==='damage'||e.kind==='heal')hp[e.id]=Math.max(0,Math.min(before.players[e.id].maxHp,hp[e.id]+(e.kind==='heal'?e.amount:-e.amount)));};
+ const add=step=>steps.push({...step,duelTurn:roll?.turn??before.turn,duelTarget:roll?.target??before.target});
+ let started=false,ordinary=[];
+ const flush=()=>{
+  if(!ordinary.length)return;
+  const plan=effectPlan(ordinary,true);
+  for(const frame of [...plan.normal,...(plan.impact.length?[{call:null,changes:plan.impact}]:[]),...plan.post]){
+   if(!frame.call&&!frame.changes.length&&!frame.selfNotices?.length)continue;
+   add({kind:'special-effect',effectOnly:true,call:frame.call,changes:frame.changes,selfNotices:frame.selfNotices??[],hpBefore:snapshot()});
+   for(const e of frame.changes)apply(e);
+  }
+  ordinary=[];
+ };
+ for(let i=0;i<events.length;i++){
+  const e=events[i];
+  if(e.kind==='special-revive'){
+   flush();started=true;const {counter,...revive}=e;sources.set(e.id,e);
+   add({...revive,hpBefore:snapshot()});hp[e.id]=e.hp;
+  }else if(started&&e.kind==='damage'&&e.reason==='special-counter'){
+   flush();
+   const source=sources.get(e.source);
+   if(!source){ordinary.push(e);continue;}
+   const hpBefore=snapshot(),owned=[e];apply(e);
+   // Only adjacent effects from this counter belong to its display. If the
+   // hit caused another revival, show that before any later healing.
+   while(events[i+1]?.counterOwner===e.source){const next=events[++i];owned.push(next);apply(next);}
+   const {counter,...revive}=source;
+   add({...revive,counterOnly:true,hp:hpBefore[source.id],hpBefore,counter:{target:e.id,amount:e.amount,before:hpBefore[e.id],after:hp[e.id],ownAfter:hp[source.id],events:owned}});
+  }else if(started){ordinary.push(e);}else apply(e);
+ }
+ flush();
+ const ids=knockedOutIds(events);if(ids.length)add({kind:'special-ko',ids,hpBefore:snapshot()});
+ return steps;
+}
 export function specialPresentationSteps(before,events){
+ if(events.some(e=>e.kind==='special-revive'&&e.immediate))return immediateSpecialSteps(before,events);
  const hp=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,p.hp])),steps=[],revives=events.filter(e=>e.kind==='special-revive'),counters=revives.filter(e=>e.counter);
  const apply=e=>{if(e.kind==='damage'||e.kind==='heal')hp[e.id]=Math.max(0,Math.min(before.players[e.id].maxHp,hp[e.id]+(e.kind==='heal'?e.amount:-e.amount)));};
  for(let i=0;i<events.length;i++){const e=events[i];
@@ -1017,7 +1058,7 @@ export function canAcknowledgeElimination(g,id){
  if(['special-revive','special-ko','god-eyes'].includes(w?.kind))return false;
  return w?.kind!=='result'||!!w.before?.eliminated?.includes(id);
 }
-function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.counterOnly?specialCounterDuration(first):first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
+function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.effectOnly?PILOT_EFFECT_MS:first.counterOnly?specialCounterDuration(first):first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
 export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
  const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
