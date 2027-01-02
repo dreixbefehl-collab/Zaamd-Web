@@ -928,7 +928,7 @@ export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
  if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards,rng);return openRollResult(g,before,now,selection==='keep');}
- if(kind==='special-revive'){const rest=g.window.showcase.remaining??[];if(rest.length){openSpecialRevive(g,rest,now);return true;}return finishRollResult(g,now,rng);}
+ if(kind==='special-revive'||kind==='special-ko'){const rest=g.window.showcase.remaining??[];if(rest.length){openSpecialRevive(g,rest,now);return true;}return finishRollResult(g,now,rng);}
  if(kind==='god-eyes')return showRollResult(g,g.window.before,g.window.resultEvents??b.events,now,{skipRolling:true});
  if(kind==='opening'){if(g.challengeLines?.length){openInmaLine(g,challengeLine(g,0),now);}else if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
  if(kind==='inma-dialogue'){const scene=g.window.showcase;if(g.window.inputs[g.inmaPlayer]?.dialogue!=='next')return false;if(scene.scene==='final'){openShowcase(g,'inma-vanish',now,PILOT_REMOVE_MS,{id:scene.id,pilot:scene.pilot,duration:PILOT_REMOVE_MS});return true;}if(g.challengeLines?.length&&scene.scene==='intro'){const next=challengeLine(g,scene.page+1);if(next)openInmaLine(g,next,now);else if(g.challengeStage>=8)openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:scene.id,pilot:scene.pilot});else openShowcase(g,'inma-ready',now,ENTRY_HOLD_MS,{id:scene.id});return true;}const next=inmaDialogue(g.inmaId,scene.scene,scene.page+1);if(next)openInmaLine(g,next,now);else if(scene.scene==='intro')openShowcase(g,'inma-warp',now,INMA_WARP_MS,{id:g.inmaId});else g.window=null;return true;}
@@ -970,8 +970,36 @@ function resolveRoll(g,target,a,d,now,rng){
  return openRollResult(g,before,now);
 }
 export const SPECIAL_REVIVE_MS=3000;
-export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);return elapsed<900?'fallen':elapsed<1700?'power':!w.showcase?.counter||elapsed<3000?'restored':elapsed<4400?'counter':'recovery';}
-function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,'special-revive',now,first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
+export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);if(w.showcase?.counterOnly)return elapsed<1400?'counter':'recovery';return elapsed<900?'fallen':elapsed<1700?'power':!w.showcase?.counter||elapsed<3000?'restored':elapsed<4400?'counter':'recovery';}
+export function specialDisplayReady(board,id,a,b){
+ const p=board.players[id];if(!p?.special||p.hp<=0)return false;
+ if(['Zero&Pain','Anastasiz'].includes(p.special))return !!p.specialReady;
+ const other=id===a?b:id===b?a:null,q=board.players[other];
+ return !!(q&&q.hp>0&&p.hp<=q.hp);
+}
+// Replay actual event order: simultaneous revivals precede counters, and every
+// final knockout follows all revival/counter/healing scenes.
+export function specialPresentationSteps(before,events){
+ const hp=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,p.hp])),steps=[],revives=events.filter(e=>e.kind==='special-revive'),counters=revives.filter(e=>e.counter);
+ const apply=e=>{if(e.kind==='damage'||e.kind==='heal')hp[e.id]=Math.max(0,Math.min(before.players[e.id].maxHp,hp[e.id]+(e.kind==='heal'?e.amount:-e.amount)));};
+ for(let i=0;i<events.length;i++){const e=events[i];
+  if(e.kind==='special-revive'){const {counter,...revive}=e;steps.push({...revive,hpBefore:{...hp}});hp[e.id]=e.hp;}
+  else if(e.kind==='damage'&&e.reason==='special-counter'){
+   const source=counters.shift();if(!source){apply(e);continue;}
+   steps.push({...source,counterOnly:true,hp:hp[source.id],hpBefore:{...hp}});
+   const count=source.counter.events.length;for(const change of events.slice(i,i+count))apply(change);i+=count-1;
+  }else apply(e);
+ }
+ const ids=knockedOutIds(events);if(steps.length&&ids.length)steps.push({kind:'special-ko',ids,hpBefore:{...hp}});
+ return steps;
+}
+export function canAcknowledgeElimination(g,id){
+ if(!g?.battle?.survivalRules||!g.battle.eliminated?.includes(id))return false;
+ const w=g.window;
+ if(['special-revive','special-ko','god-eyes'].includes(w?.kind))return false;
+ return w?.kind!=='result'||!!w.before?.eliminated?.includes(id);
+}
+function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.counterOnly?2800:first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
 export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
  const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
@@ -1003,9 +1031,9 @@ function showRollResult(g,before,events,now,{skipRolling=false,godEyezNext=null}
  const visual=attackVisual(events,before);
  const attackStyleNow=style??visual?.style;
  const impactMs=godEyezNext||g.battle.phase==='speed-reroll'?0:((style?.endsWith('-heavy')||visual?.heavy)?2300:attackStyleNow?.startsWith('missile-')?1800:RESULT_IMPACT_MS)+(pilotHit?PILOT_REMOVE_MS+PILOT_STRIKE_HOLD_MS:0);
- const specialRevives=events.filter(e=>e.kind==='special-revive');
- // Counter damage and its pilot healing belong after the revival animation.
- if(specialRevives.some(e=>e.counter))events=events.slice(0,events.findIndex(e=>e.kind==='special-revive'));
+ const specialRevives=events.some(e=>e.kind==='special-revive')?specialPresentationSteps(before,events):[];
+ // Present all revivals and final knockouts after the initial duel.
+ if(specialRevives.length)events=events.slice(0,events.findIndex(e=>e.kind==='special-revive'));
  const tail=resultTail(events,g.battle.players);
  const selfDamageSequence=events.some(e=>e.kind==='damage'&&e.reason==='normal-self');
  g.window={
@@ -1066,7 +1094,10 @@ export function advanceMatch(g,now,rng=Math.random){
 }
 export function publicMatch(g,id){
  const b=g.battle,w=g.window;
- return {...(w?.kind==='god-eyes'?w.before:w?.godEyezNext?.afterFirst??publicBoard(b)),...(g.inmaId?{inmaId:g.inmaId}:{}),...(g.challengeStage?{challengeStage:g.challengeStage}:{}),...(g.cpuDifficulty?{cpuDifficulty:g.cpuDifficulty}:{}),...(b.phase==='speed-reroll'?{speedReroll:{eligible:b.pending.eligible,faces:copyPlay(b.pending.faces)}}:{}),events:w?.kind==='god-eyes'?[]:copyPlay(w?.resultEvents??b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),...(w.godEyezNext?{godEyezPrelude:true}:{}),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.selfDamageSequence?{selfDamageSequence:true}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.pilotShowcase?{pilotShowcase:true}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
+ let board=w?.kind==='god-eyes'?w.before:w?.godEyezNext?.afterFirst??publicBoard(b);
+ const hp=w?.kind==='result'?w.specialRevives?.[0]?.hpBefore:w?.showcase?.hpBefore;
+ if(hp)board={...board,players:Object.fromEntries(Object.entries(board.players).map(([pid,p])=>[pid,{...p,hp:hp[pid]??p.hp}]))};
+ return {...board,...(g.inmaId?{inmaId:g.inmaId}:{}),...(g.challengeStage?{challengeStage:g.challengeStage}:{}),...(g.cpuDifficulty?{cpuDifficulty:g.cpuDifficulty}:{}),...(b.phase==='speed-reroll'?{speedReroll:{eligible:b.pending.eligible,faces:copyPlay(b.pending.faces)}}:{}),events:w?.kind==='god-eyes'?[]:copyPlay(w?.resultEvents??b.events),window:w?{id:w.id,kind:w.kind,deadline:w.deadline,selectAt:w.openedAt+(w.attentionMs??0),target:g.target??null,options:copyPlay(id==null||b.players[id]?.cpu?{}:w.kind==='attack-target'&&w.options[id]?.attack?{attack:w.options[id].attack.filter(key=>attackOptions(b).some(c=>(c.kind==='machine'?'machine':c.key)===key))}:w.options[id]??{}),submitted:copyPlay(id==null?{}:w.inputs[id]??{}),...(w.kind==='result'&&w.before?{before:copyPlay(w.before),...(w.godEyezNext?{godEyezPrelude:true}:{}),impactMs:w.impactMs??RESULT_IMPACT_MS,...(w.pilotRemoveMs?{pilotRemoveMs:w.pilotRemoveMs}:{}),normalMs:w.normalMs??900,...(w.effectSequence?{effectSequence:w.effectSequence}:{}),...(w.selfDamageSequence?{selfDamageSequence:true}:{}),...(w.pilotEffectMs?{pilotEffectMs:w.pilotEffectMs}:{}),...(w.pilotShowcase?{pilotShowcase:true}:{}),...(w.postMs?{postMs:w.postMs}:{}),...(w.koMs?{koMs:w.koMs}:{}),...(w.respawnMs?{respawnMs:w.respawnMs}:{})}:{}),...(w.kind==='transform'?{transformation:copyPlay(w.transformation)}:{}),...(w.showcase?{showcase:copyPlay(w.showcase)}:{})}:null};
 }
 export function createCpuRun(){return createRun();}
 export function nextCpuRun(run,won){return won?advanceRun(run,true):createRun();}
