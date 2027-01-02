@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
 import {specialOwnerCpuPreviewRequest,specialTrialKey,cpuRunKey,cpuRequest} from './cpu-service.mjs';
 const expectedTrialDecks={
- inma:{jake:4,'kul-master':4,gil:4},
+ inma:{jake:4,'kul-master':4,arts:4},
  'kul-master':{'bull-master':4,'emperor-master':4,'arkin-master':4},
  'arkin-master':{inma:4,'kul-master':4,cannon:4},
  'bull-master':{gil:4,emperor:4,'kul-master':4},
@@ -56,7 +56,7 @@ test('special trial keeps separate state, rewards and skill-bearing boss stages'
  const all=await req({mode:'start',draft,special:'GodEyez',cpuSpecials:['Zero&Pain','Anastasiz'],selfBoss:'arkin-master',cpuBosses:['inma','emperor-master']},'all');assert.equal(all.status,200,JSON.stringify(all));
  assert.deepEqual(all.body.match.ring.map(id=>all.body.match.players[id].special).sort(),['Anastasiz','GodEyez','Zero&Pain'].sort());
  const g=data.get(specialTrialKey('a','all')).match.state;
- assert.equal(g.battle.adaptiveBossTrial,true);
+ assert.equal(g.battle.adaptiveBossTrial,true);assert.equal(g.battle.tacticalBossTrial,true);
  assert.equal(g.battle.players.a.deck.main.pilot,'arkin-master');
  assert.equal(g.battle.players.a.machine,'王');
  assert.deepEqual(g.battle.players.a.deck.drawPile.map(c=>c.pilot).sort(),expand(expectedTrialDecks['arkin-master']));

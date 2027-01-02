@@ -107,10 +107,10 @@ if(specialTrial){
  specialSelect.onchange=()=>{try{localStorage.setItem('zaamd.br.special-trial.skill.v1',specialSelect.value);}catch{}};
  const skillHelp={
   GodEyez:['INMA','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、自分のすべての出目を⚀にすることで勝利またはあいこにできる場合に発動する。'],
-  'Zero&Pain':['クル','ファンブルしたターンに撃破されると発動する。HP300で復活する。'],
+  'Zero&Pain':['クル','ファンブルしたターンに撃破されると発動する。HP50で復活する。'],
   ZechsFever:['アーキン','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けており、相手のすべての出目を⚅にすることで勝利またはあいこにできる場合に発動する。'],
   Zhift:['ブル','HPが戦闘相手と同じか、それより低い時、ダイス対決で負けていると発動する。相手のダイスの個数に勝てる個数で自分だけ振り直す。振り直し前のクリティカルとアーツによる攻撃値加算は引き継がない。'],
-  Anastasiz:['皇帝','撃破されたターン中に、自分のHPが実際に回復していた場合に発動する。HP650で復活する。排除されたサブパイロットは控えに戻り、メインパイロットとSPモードの振り直し回数も復活する。'],
+  Anastasiz:['皇帝','撃破されたターン中に、自分のHPが実際に回復していた場合に発動する。機体の初期HPで復活する。パイロットとSPモードは復活しない。'],
  };
  const row=node('div',undefined,'br-special-help-row'),help=node('button','？','br-special-help');help.id='specialHelp';help.type='button';help.setAttribute('aria-label','必殺技の説明');help.setAttribute('aria-haspopup','dialog');
  const dialog=node('dialog',undefined,'br-special-help-dialog');dialog.id='specialHelpDialog';dialog.setAttribute('aria-labelledby','specialHelpTitle');

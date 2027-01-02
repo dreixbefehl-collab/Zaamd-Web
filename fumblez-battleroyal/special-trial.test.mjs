@@ -76,3 +76,10 @@ test('new owner trial Zero&Pain revives at 300 without restoring pilots or SP',(
  const p=fixture.players.a;p.spUsed=true;p.spTurns=3;p.deck.main=null;p.deck.banishedNames=['ギル'];p.deck.grave=[{key:'main',pilot:'arts'}];
  const s=duel(fixture,[6,6],[2,3]);assert.equal(s.players.a.hp,300);assert.equal(event(s,'special-revive').hp,300);assert.equal(s.players.a.spUsed,true);assert.equal(s.players.a.spTurns,3);assert.equal(s.players.a.deck.main,null);assert.deepEqual(s.players.a.deck.banishedNames,['ギル']);assert.ok(!s.eliminated.includes('a'));
 });
+
+test('new owner trial restores only initial machine HP for Anastasiz, no cards or SP',()=>{
+ const fixture=ready('Anastasiz',null,{aHp:50,aPilot:'jake',aMachine:'帝'}),p=fixture.players.a;fixture.tacticalBossTrial=true;
+ p.deck.main=null;p.deck.subs=[{key:'sub-0',pilot:'jake',deckIndex:4},{key:'sub-1',pilot:'arts',deckIndex:5}];p.deck.activeSubKeys=['sub-0','sub-1'];p.deck.grave=[{key:'main',pilot:'jake'},{key:'sub-2',pilot:'shield',deckIndex:0}];p.deck.banishedNames=['盾'];p.spUsed=true;p.spTurns=3;const remaining=p.deck.drawPile.length;
+ const s=duel(fixture,[1,5],[2,2]),q=s.players.a;assert.equal(q.hp,400);assert.equal(event(s,'special-revive').hp,400);assert.equal(q.spTurns,3);assert.equal(q.spUsed,true);assert.equal(q.deck.main,null);assert.equal(q.deck.drawPile.length,remaining);assert.deepEqual(q.deck.grave,p.deck.grave);assert.deepEqual(q.deck.banishedNames,['盾']);assert.ok(!q.deck.subs.some(c=>c.key==='sub-2'));
+});
+test('new owner trial Zero&Pain returns to 50',()=>{const fixture=ready('Zero&Pain',null,{aHp:50});fixture.adaptiveBossTrial=true;fixture.tacticalBossTrial=true;for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];const s=duel(fixture,[6,6],[2,3]);assert.equal(s.players.a.hp,50);assert.equal(event(s,'special-revive').hp,50);});
