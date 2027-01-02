@@ -89,7 +89,8 @@ function zechsPlan(b,id,enemy){
  const finish=b.turn===id&&q.hp<=100&&b.attackTarget?.kind!=='pilot';
  const charge=q.hp>=350&&p.hp<=q.hp;
  const hunted=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
- return {finish,charge,hunted,weights:charge?[.4,.6,0]:[.4,.4,.2],preferred:finish?'cannon':charge?'inma':'kul-master'};
+ const huntPlan=hunted&&b.offlineZechsHunt===true;
+ return {finish,charge,hunted,huntPlan,weights:huntPlan?[.3,.7,0]:charge?[.4,.6,0]:[.4,.4,.2],preferred:finish?'cannon':charge||huntPlan?'inma':'kul-master'};
 }
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
@@ -148,7 +149,7 @@ export function specialCpuPairScore(b,id,enemy,pair){
   const cannon=counts('cannon'),kul=counts('kul-master'),inma=counts('inma');
   // Finishing takes priority only during own turn. Use one cannon at HP50 and two at HP100 (main if present counts).
   if(a.finish){const need=Math.max(0,Math.ceil(q.hp/50)-mainCannon);v+=30000*Math.min(need,cannon)+10000*kul-1000*Math.max(0,cannon-need);}
-  else if(a.charge)v+=30000*inma+10000*kul;
+  else if(a.charge||a.huntPlan)v+=30000*inma+10000*kul;
   else v+=30000*kul+10000*cannon;
  }
  if(ids.filter(k=>k==='inma').length>1)v-=110;
