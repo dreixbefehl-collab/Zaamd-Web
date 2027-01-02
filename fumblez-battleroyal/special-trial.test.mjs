@@ -18,7 +18,8 @@ test('Zhift rerolls only self with winning count, resets old critical and Arts',
 });
 test('Zhift can fail; count always beats opponent including equal count',()=>{
  for(const [a,b,n] of [[[4],[2],2],[[4,5],[2,3],3],[[4,4,5],[2,2,3],1],[[4],[2,3],3]]){
-  const s=duel(ready('Zhift'),a,b,()=>.999);
+  const fixture=ready('Zhift');for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+  const s=duel(fixture,a,b,()=>.999);
   assert.equal(event(s,'god-eyes').faces.length,n);assert.ok(event(s,'god-eyes').faces.every(v=>v===6));
   assert.equal(s.events.filter(e=>e.kind==='god-eyes').length,1);
  }
@@ -30,7 +31,8 @@ test('ZechsFever replaces the opponent dice; only one dice special per roll',()=
  assert.ok(s.events.some(e=>e.kind==='damage'&&e.id==='b'&&e.reason==='normal-self'&&e.amount===50));
 });
 test('Zero&Pain restores HP only and does not award a KO',()=>{
- const s=duel(ready('Zero&Pain',null,{aHp:50}),[6,6],[2,3]);
+ const fixture=ready('Zero&Pain',null,{aHp:50});for(const id of ['a','b'])fixture.players[id].deck.activeSubKeys=[];
+ const s=duel(fixture,[6,6],[2,3]);
  assert.equal(s.players.a.hp,450);assert.equal(event(s,'special-revive').special,'Zero&Pain');assert.ok(!s.eliminated.includes('a'));assert.ok(!s.events.some(e=>e.kind==='ko'&&e.victim==='a'));
 });
 test('Anastasiz needs a real increase and can revive after attack',()=>{

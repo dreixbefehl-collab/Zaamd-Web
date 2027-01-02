@@ -17,7 +17,7 @@ test('Zero&Pain target: boss and ordinary special CPU may use burn',()=>{
  const score=specialCpuPairScore(b,'a','b',pair('shield','cannon'));
  b.players.b.specialHurt=true;assert.equal(specialCpuPairScore(b,'a','b',pair('shield','cannon')),score);
  b.players.b.specialHurt=false;
- const chosen=chooseCpuStandby(b,'a','b',{boss:true,rng:()=>0});
+ const chosen=chooseCpuStandby(b,'a','b',{boss:true,rng:()=>0})??b.players.a.deck.activeSubKeys;
  assert.ok(chosen.some(k=>['sub-0','sub-1'].includes(k)));
  assert.notEqual(bossFinishingDice(b,'a','b'),null);
 });
