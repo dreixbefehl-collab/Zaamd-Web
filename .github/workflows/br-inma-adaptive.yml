@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        threshold: ['baseline', '350']
+        threshold: ['baseline', '0']
         seed: [20270102, 20273119, 20270211, 20270317]
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -99,7 +99,7 @@ function adaptiveInmaPlan(b,id,enemy){
  const finish=b.turn===id&&q.hp<=100&&b.attackTarget?.kind!=='pilot';
  const fifty=finish&&q.hp<=50;
  const hasKul=p.deck.subs.some(c=>c.pilot==='kul-master');
- return {hunt,finish,fifty,hasKul,low:p.hp<b.offlineInmaThreshold};
+ return {hunt,finish,fifty,hasKul,low:p.hp<q.hp};
 }
 export function adaptiveInmaStandby(b,id,enemy){
  const plan=adaptiveInmaPlan(b,id,enemy);if(!plan)return null;
