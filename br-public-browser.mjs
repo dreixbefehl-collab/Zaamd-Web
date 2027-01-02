@@ -595,7 +595,7 @@ try{
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
   const checks=await f.evaluate(async()=>{
-   const {createMatch,publicMatch,specialPresentationSteps}=await import('/battleroyal/deck-play.mjs');
+   const {createMatch,publicMatch,specialPresentationSteps,specialCounterDuration}=await import('/battleroyal/deck-play.mjs');
    const {beginDuel}=await import('/battleroyal/deck-battle.mjs');
    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
@@ -613,12 +613,14 @@ try{
    const before=publicMatch(g,'me');g.battle=beginDuel(g.battle,'target',[6,6],[2,3],true,cards);
    const steps=specialPresentationSteps(before,g.battle.events),final=publicMatch(g,'me'),frames=[];
    for(const [i,step] of steps.entries()){
-    const ko=step.kind==='special-ko';final.window={id:502+i,kind:ko?'special-ko':'special-revive',target:'target',options:{},submitted:{},selectAt:0,deadline:ko?2100:step.counterOnly?2800:3000,showcase:step};
+    const ko=step.kind==='special-ko';final.window={id:502+i,kind:ko?'special-ko':'special-revive',target:'target',options:{},submitted:{},selectAt:0,deadline:ko?2100:step.counterOnly?specialCounterDuration(step):3000,showcase:step};
     final.players=Object.fromEntries(Object.entries(final.players).map(([id,p])=>[id,{...p,hp:step.hpBefore[id]}]));
-    for(const at of ko?[0]:step.counterOnly?[0,1400]:[0,1000,1800]){
+    for(const at of ko?[0]:step.counterOnly?[0,1400,2400,3400,4400]:[0,1000,1800]){
      now=at;view.render(final,run);const scene=document.querySelector('.br-special-revive');if(scene)await Promise.all([...scene.querySelectorAll('img')].map(i=>i.decode()));
      const ring=document.querySelector('#ring').getBoundingClientRect(),inside=!scene||[...scene.children].every(e=>{const r=e.getBoundingClientRect();return r.left>=ring.left-2&&r.right<=ring.right+2&&r.top>=ring.top-2&&r.bottom<=ring.bottom+2});
-     frames.push({text:scene?.querySelector('.br-special-revive-hp')?.textContent??null,inside,ko:!!document.querySelector('.fighter[data-player="target"].br-ko-showcase'),recovery:document.querySelectorAll('.br-counter-pilots img').length});
+     const own=document.querySelector('.fighter[data-player="me"]'),target=document.querySelector('.fighter[data-player="target"]'),ability=document.querySelector('.br-deck-ability-card'),notice=document.querySelector('.br-deck-effect-result');
+     if(ability)await ability.decode();
+     frames.push({text:scene?.querySelector('.br-special-revive-hp')?.textContent??null,inside,ko:target.classList.contains('br-ko-showcase'),targetFace:!target.classList.contains('br-eliminated'),hit:target.classList.contains('impact-hit'),heal:own.classList.contains('impact-heal'),ownHP:own.querySelector('.br-hp-value').textContent,targetHP:target.querySelector('.br-hp-value').textContent,ability:!!ability,notice:notice?.textContent??null,owner:notice?.dataset.noticeOwner??null,covered:!!scene});
     }
    }
    window.counterReview=view;return {glow,frames,winner:g.battle.winner,hp:g.battle.players.me.hp};
@@ -626,8 +628,17 @@ try{
   assert.deepEqual(checks.glow,{me:['true',true],target:['false',false],third:['false',false]});
   assert.equal(checks.winner,'me');assert.equal(checks.hp,150);
   assert.ok(checks.frames.every(x=>x.inside),JSON.stringify({width,checks}));
-  assert.deepEqual(checks.frames.map(x=>x.text),['HP 0','HP 0','HP 0 → 50','target に50ダメージ！','HP 50 → 150',null]);
-  assert.equal(checks.frames[4].recovery,2);assert.equal(checks.frames[5].ko,true);assert.ok(checks.frames.slice(0,5).every(x=>!x.ko));
+  assert.deepEqual(checks.frames.map(x=>x.text),['HP 0','HP 0','HP 0 → 50',null,null,null,null,null,null]);
+  const beats=checks.frames.slice(3,8);
+  assert.ok(beats.every(x=>!x.covered&&x.targetFace&&!x.ko));
+  assert.deepEqual(beats.map(x=>x.ownHP),['HP 50','HP 50','HP 100','HP 100','HP 150']);
+  assert.ok(beats.every(x=>x.targetHP==='HP 0'));
+  assert.deepEqual(beats.map(x=>x.notice),['50ダメージ',null,'50回復',null,'50回復']);
+  assert.deepEqual(beats.map(x=>x.owner),['target',null,'me',null,'me']);
+  assert.deepEqual(beats.map(x=>x.ability),[false,true,false,true,false]);
+  assert.equal(beats[0].hit,true);assert.equal(beats[2].heal,true);assert.equal(beats[4].heal,true);
+  assert.equal(checks.frames[8].ko,true);assert.equal(checks.frames[8].targetFace,false);
+  assert.ok(checks.frames.slice(0,8).every(x=>!x.ko));
   await f.screenshot({path:out+'/special-counter-ko-'+width+'.png'});await f.evaluate(()=>window.counterReview.reset());
  }
  // Oath: actual engine events and served renderer, every portrait seat.
