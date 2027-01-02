@@ -81,7 +81,7 @@ function zhiftPlan(b,id,enemy){
 function kulMachinePlan(b,id,enemy){
  const p=b.players[id],variant=b.offlineKulMachinePolicy;
  if(!b.specialTrial||!['arkin','bull'].includes(variant)||p?.special!=='Zero&Pain'||!b.players[enemy]||!['騎','王','帝'].includes(p.machine))return null;
- return {twoShare:p.machine==='帝'?.5:.4,partner:p.machine==='騎'||p.machine==='帝'&&variant==='bull'?'bull-master':'arkin-master'};
+ return {twoShare:p.machine==='帝'?.5:p.machine==='王'&&typeof b.offlineKulKingTwoShare==='number'?b.offlineKulKingTwoShare:.4,partner:p.machine==='騎'||p.machine==='帝'&&variant==='bull'?'bull-master':'arkin-master'};
 }
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;

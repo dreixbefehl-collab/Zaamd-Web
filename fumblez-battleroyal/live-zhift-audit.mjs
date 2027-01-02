@@ -28,6 +28,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   const key=specialTrialKey('owner','all'),blue=ids[ps.indexOf('bull-master')],g=data.get(key).match.state;
   g.battle.offlineZhiftTwoShare=mix;
   g.battle.offlineKulMachinePolicy=policy;
+  g.battle.offlineKulKingTwoShare=Number(process.argv[6]??.6);
   const kul=ids[ps.indexOf('kul-master')],km=kul?kulByMachine[g.battle.players[kul].machine]:null;
   if(g.bossIds?.length!==3||!g.battle.specialTrial||!g.battle.survivalRules||!g.battle.spRerollRules)throw Error('not deployed boss setup');
   for(const id of ids){const p=g.battle.players[id];if(!p.cpu||p.special!==skills[byId[id]]||p.deck.main.pilot!==byId[id])throw Error('wrong boss');}
@@ -62,4 +63,4 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
  console.log('GROUP '+JSON.stringify({group,wins,unfinished,games:orders.length*repeats}));
 }
 const hs=diag.hpAtFirstActivation;diag.meanHpAtFirstActivation=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;delete diag.hpAtFirstActivation;
-console.log('LIVE_AUDIT '+JSON.stringify({mix,policy,total,finished,sums,kulByMachine,diag}));
+console.log('LIVE_AUDIT '+JSON.stringify({mix,policy,kingTwoShare:Number(process.argv[6]??.6),total,finished,sums,kulByMachine,diag}));
