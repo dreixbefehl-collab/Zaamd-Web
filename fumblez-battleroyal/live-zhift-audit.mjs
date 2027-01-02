@@ -1,6 +1,6 @@
 // Audit the exact deployed owner-trial CPU service, not a variant engine.
 import {cards as baseCards} from './cards-data.mjs';
-const zechsAdaptive=process.argv[7]==='adaptive',cards={...baseCards,offlineZechsAdaptive:zechsAdaptive};
+const zechsAdaptive=process.argv[7]==='adaptive',inmaThreshold=process.argv[10]==='baseline'?null:Number(process.argv[10]??350),cards={...baseCards,offlineZechsAdaptive:zechsAdaptive,...(inmaThreshold===null?{}:{offlineInmaThreshold:inmaThreshold})};
 import {specialOwnerCpuPreviewRequest,specialTrialKey} from './cpu-service.mjs';
 import {SPECIAL_BOSS_PILOTS} from './three-player-stages.mjs';
 import {SPECIAL_PILOTS} from './deck-battle.mjs';
@@ -9,6 +9,7 @@ const skills=Object.fromEntries(Object.entries(SPECIAL_PILOTS).map(([s,p])=>[p,s
 const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const repeats=Number(process.argv[2]??5),all=SPECIAL_BOSS_PILOTS,mix=Number(process.argv[4]??.6),policy=process.argv[5]??'arkin';
 const emperorAdaptive=process.argv[9]==='emperor',empDiag={games:0,wins:0,firstOut:0,revivals:0,dice:{},stances:{},pairs:{},lastSpUsed:0,rerollChoices:{},deathReasons:{},finish50Dice:{},finish100Pairs:{},recoveryEvents:0};
+const inmaDiag={games:0,wins:0,firstOut:0,activations:0,heals:0,dice:{},stances:{},pairs:{},lowPairs:{},highPairs:{},huntPairs:{},huntDice:{},huntStances:{},finish50Pairs:{},finish100Pairs:{},finishDice:{},reroll:{}};
 const arkinDiag={games:0,wins:0,activations:0,firstOut:0,dice:{},stances:{},pairs:{},chargePairs:{},finishPairs:{},huntPairs:{},huntDice:{},huntStances:{},lastSpUsed:0};
 const kulByMachine=Object.fromEntries(['騎','王','帝'].map(m=>[m,{games:0,wins:0,firstOut:0,revivals:0,dice:{},stances:{},pairs:{},forms:{}}]));
 let seed=Number(process.argv[3]??20270102),total=0,finished=0;
@@ -35,6 +36,8 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   g.battle.offlineZechsAdaptive=zechsAdaptive;
   g.battle.offlineZechsHunt=process.argv[8]==='hunt';
   g.battle.offlineAnastasizAdaptive=emperorAdaptive;
+  g.battle.offlineInmaThreshold=inmaThreshold;
+  const inma=ids[ps.indexOf('inma')];
   const emp=ids[ps.indexOf('emperor-master')];let empDeath=null;
   const kul=ids[ps.indexOf('kul-master')],km=kul?kulByMachine[g.battle.players[kul].machine]:null,arkin=ids[ps.indexOf('arkin-master')];
   if(g.bossIds?.length!==3||!g.battle.specialTrial||!g.battle.survivalRules||!g.battle.spRerollRules)throw Error('not deployed boss setup');
@@ -42,6 +45,8 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   let activation=0,firstOut=[],death=null;
   for(let step=0;g.window&&step<6000;step++){
    const w=g.window,before=g.battle,pre=blue?before.players[blue]:null,active=pre?pre.deck.subs.filter(c=>(pre.deck.activeSubKeys??pre.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort():[];
+   if(inma&&w.kind==='duel'&&w.fixed[inma]?.dice){const p=before.players[inma],q=before.players[before.turn===inma?before.deckTarget:before.turn],pair=(p.deck.activeSubKeys?p.deck.activeSubKeys.map(k=>p.deck.subs.find(c=>c.key===k)).filter(Boolean):p.deck.subs.slice(0,2)).map(c=>c.pilot).sort().join('+'),dice=w.fixed[inma].dice; bump(inmaDiag.dice,dice);bump(inmaDiag.stances,p.stance);bump(inmaDiag.pairs,pair);if(before.turn!==inma&&before.deckTarget===inma&&before.attackTarget?.kind==='pilot'){bump(inmaDiag.huntPairs,pair);bump(inmaDiag.huntDice,dice);bump(inmaDiag.huntStances,p.stance);}else if(before.turn===inma&&q?.hp<=100&&before.attackTarget?.kind!=='pilot'){bump(q.hp<=50?inmaDiag.finish50Pairs:inmaDiag.finish100Pairs,pair);bump(inmaDiag.finishDice,dice);}else bump(p.hp<(inmaThreshold??350)?inmaDiag.lowPairs:inmaDiag.highPairs,pair);}
+   if(inma&&w.kind==='speed-reroll'&&w.fixed[inma]?.reroll){const v=w.fixed[inma].reroll;bump(inmaDiag.reroll,v==='keep'?'keep':v===inma?'self':'enemy');}
    if(emp&&w.kind==='duel'&&w.fixed[emp]?.dice){const p=before.players[emp],q=before.players[before.turn===emp?before.deckTarget:before.turn],pair=(p.deck.activeSubKeys?p.deck.activeSubKeys.map(k=>p.deck.subs.find(c=>c.key===k)).filter(Boolean):p.deck.subs.slice(0,2)).map(c=>c.pilot).join('+');bump(empDiag.dice,w.fixed[emp].dice);bump(empDiag.stances,p.stance);bump(empDiag.pairs,pair);if(before.turn===emp&&q?.hp===50)bump(empDiag.finish50Dice,w.fixed[emp].dice);if(before.turn===emp&&q?.hp===100)bump(empDiag.finish100Pairs,pair);}
    if(emp&&w.kind==='speed-reroll'&&w.fixed[emp]?.reroll){const p=before.players[emp],v=w.fixed[emp].reroll;bump(empDiag.rerollChoices,(p.spTurns===2?'last:':'early:')+(v==='keep'?'keep':v===emp?'self':'enemy'));}
    if(arkin&&w.kind==='duel'&&w.fixed[arkin]?.dice){const p=before.players[arkin],q=before.players[before.turn===arkin?before.deckTarget:before.turn],pair=p.deck.subs.filter(c=>(p.deck.activeSubKeys??p.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort().join('+');bump(arkinDiag.dice,w.fixed[arkin].dice);bump(arkinDiag.stances,p.stance);bump(arkinDiag.pairs,pair);if(q?.hp>=350&&p.hp<=q.hp)bump(arkinDiag.chargePairs,pair);if(before.turn===arkin&&q?.hp<=100)bump(arkinDiag.finishPairs,pair);if(before.turn!==arkin&&before.deckTarget===arkin&&before.attackTarget?.kind==='pilot'){bump(arkinDiag.huntPairs,pair);bump(arkinDiag.huntDice,w.fixed[arkin].dice);bump(arkinDiag.huntStances,p.stance);}}
@@ -49,6 +54,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
    r=await specialOwnerCpuPreviewRequest(tx,{id:'owner'},{mode:'read'},w.deadline,opts);
    if(r.status!==200)throw Error(JSON.stringify(r));
    const b=g.battle;if(!firstOut.length&&b.eliminated?.length)firstOut=[...b.eliminated];
+   if(inma&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind)){inmaDiag.activations+=b.events.filter(e=>e.kind==='god-eyes'&&e.id===inma&&e.special==='GodEyez').length;inmaDiag.heals+=b.events.filter(e=>e.kind==='heal'&&e.id===inma&&e.amount>0).length;}
    if(emp&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind)){empDiag.revivals+=b.events.filter(e=>e.kind==='special-revive'&&e.id===emp&&e.special==='Anastasiz').length;empDiag.lastSpUsed+=b.events.filter(e=>e.kind==='sp-spent'&&e.id===emp).length;empDiag.recoveryEvents+=b.events.filter(e=>e.kind==='heal'&&e.id===emp&&e.amount>0).length;if(!empDeath&&b.players[emp].hp===0)empDeath=b.events.findLast(e=>e.kind==='damage'&&e.id===emp&&e.lethal)?.reason??'unknown';}
    if(arkin&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind)){arkinDiag.activations+=b.events.filter(e=>e.kind==='god-eyes'&&e.id===arkin&&e.special==='ZechsFever').length;arkinDiag.lastSpUsed+=b.events.filter(e=>e.kind==='sp-spent'&&e.id===arkin).length;}
    if(km&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind))km.revivals+=b.events.filter(e=>e.kind==='special-revive'&&e.id===kul&&e.special==='Zero&Pain').length;
@@ -69,6 +75,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   }
   const winner=g.window?null:g.battle.winner;total++;if(winner){finished++;wins[byId[winner]]++;}else unfinished++;
   for(const id of ids){const s=sums[byId[id]];s.games++;s.wins+=Number(winner===id);s.firstOut+=Number(firstOut.includes(id));}
+  if(inma){inmaDiag.games++;inmaDiag.wins+=Number(winner===inma);inmaDiag.firstOut+=Number(firstOut.includes(inma));}
   if(emp){empDiag.games++;empDiag.wins+=Number(winner===emp);empDiag.firstOut+=Number(firstOut.includes(emp));if(winner&&winner!==emp)bump(empDiag.deathReasons,empDeath??'unknown');}
   if(arkin){arkinDiag.games++;arkinDiag.wins+=Number(winner===arkin);arkinDiag.firstOut+=Number(firstOut.includes(arkin));}
   if(km){km.games++;km.wins+=Number(winner===kul);km.firstOut+=Number(firstOut.includes(kul));}
@@ -77,4 +84,4 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
  console.log('GROUP '+JSON.stringify({group,wins,unfinished,games:orders.length*repeats}));
 }
 const hs=diag.hpAtFirstActivation;diag.meanHpAtFirstActivation=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;delete diag.hpAtFirstActivation;
-console.log('LIVE_AUDIT '+JSON.stringify({emperorAdaptive,empDiag,zechsAdaptive,zechsHunt:process.argv[8]==='hunt',arkinDiag,mix,policy,kingTwoShare:Number(process.argv[6]??.6),total,finished,sums,kulByMachine,diag}));
+console.log('LIVE_AUDIT '+JSON.stringify({inmaThreshold,inmaDiag,emperorAdaptive,empDiag,zechsAdaptive,zechsHunt:process.argv[8]==='hunt',arkinDiag,mix,policy,kingTwoShare:Number(process.argv[6]??.6),total,finished,sums,kulByMachine,diag}));

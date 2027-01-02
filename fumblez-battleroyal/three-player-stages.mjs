@@ -32,8 +32,8 @@ const trialBossDecks=Object.freeze({
 export function specialTrialBossMachine(pilot,machine,rng=Math.random){
  return pilot==='kul-master'?['騎','帝','王'][Math.floor(rng()*3)]:machine;
 }
-export function specialTrialBossDeck(cards,pilot,zechsAdaptive=false){
- const composition=zechsAdaptive&&pilot==='arkin-master'?{inma:4,'kul-master':4,cannon:4}:Object.hasOwn(trialBossDecks,pilot)?trialBossDecks[pilot]:null;
+export function specialTrialBossDeck(cards,pilot,zechsAdaptive=false,inmaAdaptive=false){
+ const composition=inmaAdaptive&&pilot==='inma'?{jake:4,'kul-master':4,gil:4}:zechsAdaptive&&pilot==='arkin-master'?{inma:4,'kul-master':4,cannon:4}:Object.hasOwn(trialBossDecks,pilot)?trialBossDecks[pilot]:null;
  if(!composition)return null;
  return validateDeck(cards,Object.entries(composition).flatMap(([id,n])=>Array(n).fill(id)),cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id));
 }

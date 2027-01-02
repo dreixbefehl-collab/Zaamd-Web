@@ -92,6 +92,26 @@ function zechsPlan(b,id,enemy){
  const huntPlan=hunted&&b.offlineZechsHunt===true;
  return {finish,charge,hunted,huntPlan,weights:huntPlan?[.3,.7,0]:charge?[.4,.6,0]:[.4,.4,.2],preferred:finish?'cannon':charge||huntPlan?'inma':'kul-master'};
 }
+function adaptiveInmaPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy];
+ if(!b.specialTrial||typeof b.offlineInmaThreshold!=='number'||p?.special!=='GodEyez'||!q)return null;
+ const hunt=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+ const finish=b.turn===id&&q.hp<=100&&b.attackTarget?.kind!=='pilot';
+ const fifty=finish&&q.hp<=50;
+ const hasKul=p.deck.subs.some(c=>c.pilot==='kul-master');
+ return {hunt,finish,fifty,hasKul,low:p.hp<b.offlineInmaThreshold};
+}
+export function adaptiveInmaStandby(b,id,enemy){
+ const plan=adaptiveInmaPlan(b,id,enemy);if(!plan)return null;
+ const p=b.players[id],pool=[...p.deck.subs];
+ const pick=k=>{const i=pool.findIndex(c=>c.pilot===k);return i<0?null:pool.splice(i,1)[0];};
+ const first=plan.hunt||plan.finish||!plan.low?'kul-master':'jake';
+ const backup=first==='jake'?'kul-master':'jake';
+ const a=pick(first)??pick(backup)??pick('gil');
+ const c=(plan.fifty&&a?.pilot==='kul-master'?pick('gil'):null)??pick(first)??pick(backup)??pick('gil');
+ const keys=[a,c].filter(Boolean).map(c=>c.key);
+ return keys.length===Math.min(2,p.deck.subs.length)?keys:null;
+}
 function anastasizPlan(b,id){
  return b.specialTrial&&b.offlineAnastasizAdaptive===true&&b.players[id]?.special==='Anastasiz';
 }
@@ -192,6 +212,7 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ const i=adaptiveInmaPlan(b,id,enemy);if(i){const p=b.players[id],x=i.hunt||i.finish?null:rng();return selectRoll(p.counts,p.bag,x===null?2:x<.3?1:x<.8?2:3,rng);}
  if(anastasizPlan(b,id)){
   const p=b.players[id],q=b.players[enemy],roll=b.turn===id&&q.hp===50?null:rng();
   return selectRoll(p.counts,p.bag,roll===null?2:roll<.4?1:roll<.8?2:3,rng);
@@ -226,6 +247,7 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ const i=adaptiveInmaPlan(b,id,enemy);if(i){if(i.hunt)return 'attack';if(i.finish&&i.hasKul&&canUseSp(b,id,enemy))return 'sp';return 'defense';}
  if(anastasizPlan(b,id)){
   if(p.hp>=p.maxHp)return 'defense';
   return canUseSp(b,id,enemy)?'sp':'attack';
@@ -255,6 +277,7 @@ export function chooseCpuStandby(b,id,enemy,{boss=false,practice=false,rng=Math.
 }
 export function cpuStandby(b,id,enemy,{boss=false}={}){
  const p=b.players[id],q=b.players[enemy];
+ if(adaptiveInmaPlan(b,id,enemy))return adaptiveInmaStandby(b,id,enemy);
  if(anastasizPlan(b,id))return anastasizStandby(b,id);
  if(!q||(p?.deck.subs??[]).length<=2)return null;
  const subs=cpuStandbyPool(b,id);
@@ -412,7 +435,25 @@ export function anastasizRerollDecision(b,id,cards){
  }
  return {value:best,urgent:best!=='keep'};
 }
+export function adaptiveInmaReroll(b,id,cards){
+ const pending=b.pending,other=pending.a===id?pending.b:pending.a;
+ const value=s=>{const own=s.players[id],opp=s.players[other];
+  const burn=s.events.filter(e=>e.kind==='damage'&&e.id===other&&e.reason==='normal-pilot').reduce((n,e)=>n+e.amount,0);
+  return 100000*Number(own.hp>0)+30000*Number(opp.hp===0)+100*burn+own.hp-opp.hp;
+ };
+ const samples=b.players[other].special==='Zhift'?6:1;
+ const forecast=(side,faces)=>{
+  let expected=0;
+  for(let j=0;j<samples;j++){let index=0;const rng=()=>(((j+[0,2,4][index++%3])%6)+.5)/6;expected+=value(resolveSpeedReroll(b,id,side,faces,cards,rng))/samples;}
+  return expected;
+ };
+ let best='keep',bestValue=forecast('keep',null);
+ for(const side of [id,other]){let ev=0;for(const row of bossFaceSets[pending.faces[side].length-1])ev+=row.weight*forecast(side,row.faces);if(ev>bestValue+1e-7){best=side;bestValue=ev;}}
+ return {value:best,urgent:best!=='keep'};
+}
 export function survivalRerollDecision(b,id,cards){
+ const inmaEnemy=b.pending.a===id?b.pending.b:b.pending.a;
+ if(adaptiveInmaPlan(b,id,inmaEnemy))return adaptiveInmaReroll(b,id,cards);
  if(anastasizPlan(b,id))return anastasizRerollDecision(b,id,cards);
  const pending=b.pending,other=pending.a===id?pending.b:pending.a;
  const stateValue=next=>{
