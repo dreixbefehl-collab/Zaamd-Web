@@ -288,6 +288,13 @@ export function bossPilotDefenseStance(b,id,selected,boss){
  // Only the targeted boss, never the attacker or human. DF cannot protect a pilot from HUNT.
  return b.specialTrial&&boss&&id!==b.turn&&id===b.deckTarget&&b.attackTarget?.kind==='pilot'&&selected==='defense'?'attack':selected;
 }
+export function redEmperorReservesSp(b,id,boss){
+ const p=b.players[id];
+ return !!(boss&&b.tacticalBossTrial&&anastasizPlan(b,id)&&p.cpu&&p.deck.main?.pilot==='emperor-master'&&(p.spTurns??0)>=2);
+}
+export function redEmperorReserveStance(b,id,boss,rng=Math.random){
+ return redEmperorReservesSp(b,id,boss)?(rng()<.5?'attack':'defense'):null;
+}
 export function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
  const i=adaptiveInmaPlan(b,id,enemy);if(i){if(i.hunt)return 'attack';if(i.finish&&i.hasKul&&canUseSp(b,id,enemy))return 'sp';return 'defense';}
@@ -773,7 +780,8 @@ function openWindow(g,kind,now,rng){
    else if(field==='reroll'){
     if(b.spRerollRules){
      const plan=survivalRerollDecision(b,id,g.cards);
-     if(boss||plan.urgent||plan.value==='keep')fixed[id][field]=plan.value;
+     if(redEmperorReservesSp(b,id,boss))fixed[id][field]='keep';
+     else if(boss||plan.urgent||plan.value==='keep')fixed[id][field]=plan.value;
      else {const r=ordinaryReroll(b,id,rng,plan);fixed[id][field]=r.value;updates[id].rerollBag=r.bag;}
     }
     else if(boss)fixed[id][field]=bossBurnReroll(b,id,g.cards);
@@ -781,7 +789,7 @@ function openWindow(g,kind,now,rng){
     else {const f=b.pending.faces,other=b.pending.a===id?b.pending.b:b.pending.a;fixed[id][field]=g.cpuDifficulty==='NORMAL'?'keep':f[id].includes(6)?id:!f[other].includes(6)&&f[other].includes(1)?other:'keep';}
    }
    else if(field==='target'){const fallback=boss?bossTarget(b,id,rng):g.cpuDifficulty==='NORMAL'?neighbours(activeRing(b),id).left:cpuTarget(b,id);fixed[id][field]=b.specialTrial?specialCpuTarget(b,id,fallback):fallback;}
-   else if(field==='stance'){const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);const final=bossPilotDefenseStance(b,id,b.specialTrial?specialCpuStance(b,id,enemy,selected):selected,boss);fixed[id][field]=final;updates[id].stanceBag=final==='sp'?[...p.stanceBag]:r.bag;}
+   else if(field==='stance'){const reserved=redEmperorReserveStance(b,id,boss,rng);if(reserved){fixed[id][field]=reserved;updates[id].stanceBag=[...p.stanceBag];continue;}const r=autoStance(p,rng),enemy=kind==='stance-turn'?g.target:b.turn;const selected=!canAvoidSubGil(b,id)?'defense':b.spTurnRules&&!boss?turnSpCpuStance(b,id,enemy,r.value,g.practice,rng):boss?bossStance(b,id,enemy,r.value):(b.fastRules||g.cpuDifficulty==='NORMAL')?r.value:cpuStance(b,id,enemy,r.value);const final=bossPilotDefenseStance(b,id,b.specialTrial?specialCpuStance(b,id,enemy,selected):selected,boss);fixed[id][field]=final;updates[id].stanceBag=final==='sp'?[...p.stanceBag]:r.bag;}
    else if(field==='attack')fixed[id][field]=g.practice?'machine':b.specialTrial?cpuAttackTarget(b,id,g.target,g.cards,{boss}):boss?cpuAttackTarget(b,id,g.target,g.cards,{boss:true}):g.cpuDifficulty==='NORMAL'?'machine':cpuAttackTarget(b,id,g.target,g.cards);
    else if(field==='subs'){
      const enemy=kind==='standby-turn'?g.target:b.turn;
