@@ -1,0 +1,58 @@
+// Audit the exact deployed owner-trial CPU service, not a variant engine.
+import {cards} from './cards-data.mjs';
+import {specialOwnerCpuPreviewRequest,specialTrialKey} from './cpu-service.mjs';
+import {SPECIAL_BOSS_PILOTS} from './three-player-stages.mjs';
+import {SPECIAL_PILOTS} from './deck-battle.mjs';
+import {normalWinner} from './dice.mjs';
+const skills=Object.fromEntries(Object.entries(SPECIAL_PILOTS).map(([s,p])=>[p,s]));
+const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const repeats=Number(process.argv[2]??5),all=SPECIAL_BOSS_PILOTS;
+let seed=Number(process.argv[3]??20270102),total=0,finished=0;
+const sums=Object.fromEntries(all.map(p=>[p,{games:0,wins:0,firstOut:0}]));
+const diag={games:0,firstOut:0,activationGames:0,winsActivated:0,winsUnactivated:0,activations:0,convertedWin:0,convertedTie:0,convertedLoss:0,rolledSix:0,lossBeforeAnyActivation:0,lossReasons:{},pairs:{},initialDiceCounts:{},rollSizes:{},hpAtFirstActivation:[],unfinished:0};
+const bump=(o,k)=>o[k]=(o[k]??0)+1;
+const draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
+const orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.length;k++){
+ const group=[all[i],all[j],all[k]],wins=Object.fromEntries(group.map(p=>[p,0]));
+ let unfinished=0;
+ for(const order of orders)for(let n=0;n<repeats;n++){
+  const ps=order.map(o=>group[o]),ids=['owner','bot-1','bot-2'],byId=Object.fromEntries(ids.map((id,i)=>[id,ps[i]]));
+  const data=new Map([['players',[{id:'owner',chips:30}]]]),tx={get:async k=>data.get(k),put:async(k,v)=>{data.set(k,v);},delete:async k=>data.delete(k)};
+  // Production service defaults to Math.random; forecasts and actual rolls use the same stream.
+  const rng=rngFor(++seed*971);Math.random=rng;
+  const opts={cards,allowedPilots:cards.pilots.map(p=>p.id),playerKey:'players',ownerId:'owner',specialMode:'all',newId:()=> 'match',random:rng};
+  let r=await specialOwnerCpuPreviewRequest(tx,{id:'owner'},{mode:'start',draft,special:skills[ps[0]],cpuSpecials:ps.slice(1).map(p=>skills[p]),selfBoss:ps[0],cpuBosses:ps.slice(1),selfCpu:true},0,opts);
+  if(r.status!==200)throw Error(JSON.stringify(r));
+  const key=specialTrialKey('owner','all'),blue=ids[ps.indexOf('bull-master')],g=data.get(key).match.state;
+  if(g.bossIds?.length!==3||!g.battle.specialTrial||!g.battle.survivalRules||!g.battle.spRerollRules)throw Error('not deployed boss setup');
+  for(const id of ids){const p=g.battle.players[id];if(!p.cpu||p.special!==skills[byId[id]]||p.deck.main.pilot!==byId[id])throw Error('wrong boss');}
+  let activation=0,firstOut=[],death=null;
+  for(let step=0;g.window&&step<6000;step++){
+   const w=g.window,before=g.battle,pre=blue?before.players[blue]:null,active=pre?pre.deck.subs.filter(c=>(pre.deck.activeSubKeys??pre.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort():[];
+   r=await specialOwnerCpuPreviewRequest(tx,{id:'owner'},{mode:'read'},w.deadline,opts);
+   if(r.status!==200)throw Error(JSON.stringify(r));
+   const b=g.battle;if(!firstOut.length&&b.eliminated?.length)firstOut=[...b.eliminated];
+   if(blue&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind)){
+    const es=b.events;
+    const initial=es.find(e=>e.kind==='normal-roll');
+    if(initial&&(initial.turn===blue||initial.target===blue)){
+     bump(diag.pairs,active.join('+'));bump(diag.initialDiceCounts,(initial.turn===blue?initial.turnFaces:initial.targetFaces).length);
+    }
+    for(let z=0;z<es.length;z++){const e=es[z];if(e.kind!=='god-eyes'||e.id!==blue||e.special!=='Zhift')continue;
+     if(!activation)diag.hpAtFirstActivation.push(pre.hp);
+     activation++;diag.activations++;bump(diag.rollSizes,e.faces.length);diag.rolledSix+=Number(e.faces.includes(6));
+     const roll=es.slice(z+1).find(x=>x.kind==='normal-roll');
+     if(roll){const own=roll.turn===blue?roll.turnFaces:roll.targetFaces,other=roll.turn===blue?roll.targetFaces:roll.turnFaces;const result=normalWinner(own,other);diag[result==='a'?'convertedWin':result==='b'?'convertedLoss':'convertedTie']++;}
+    }
+    if(!death&&b.players[blue].hp===0)death=es.findLast(e=>e.kind==='damage'&&e.id===blue&&e.lethal)?.reason??'unknown';
+   }
+  }
+  const winner=g.window?null:g.battle.winner;total++;if(winner){finished++;wins[byId[winner]]++;}else unfinished++;
+  for(const id of ids){const s=sums[byId[id]];s.games++;s.wins+=Number(winner===id);s.firstOut+=Number(firstOut.includes(id));}
+  if(blue){diag.games++;diag.firstOut+=Number(firstOut.includes(blue));diag.activationGames+=Number(activation>0);diag.winsActivated+=Number(winner===blue&&activation>0);diag.winsUnactivated+=Number(winner===blue&&!activation);diag.lossBeforeAnyActivation+=Number(winner&&winner!==blue&&!activation);diag.unfinished+=Number(!winner);if(winner&&winner!==blue)bump(diag.lossReasons,death??'unknown');}
+ }
+ console.log('GROUP '+JSON.stringify({group,wins,unfinished,games:orders.length*repeats}));
+}
+const hs=diag.hpAtFirstActivation;diag.meanHpAtFirstActivation=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;delete diag.hpAtFirstActivation;
+console.log('LIVE_AUDIT '+JSON.stringify({total,finished,sums,diag}));
