@@ -176,7 +176,7 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
    const other=id===a?b:a,skill=battle.players[id].special;
    if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowerThanOpponent(battle,id,other)||normalWinner(faces[id],faces[other])!=='b')continue;
    if(skill==='Zhift'){
-    const n=diceCountWinner(faces[id].length,faces[other].length)==='b'?faces[other].length%3+1:faces[id].length;
+    const n=faces[other].length%3+1;
     const newRaw={...faces,[id]:Array.from({length:n},()=>1+Math.floor(rng()*6))};
     const eligible=order.filter(slot=>(['arkin','arkin-master'].includes(slot.pilot)&&slot.user===id)||(slot.pilot==='fan'&&slot.other===id));
     const {faces:next,changes}=resolveFaces(newRaw[a],newRaw[b],eligible,a,b);
