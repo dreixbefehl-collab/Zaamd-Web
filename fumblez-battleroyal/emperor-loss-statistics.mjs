@@ -2,7 +2,8 @@
 import {cards} from './cards-data.mjs';
 import {createMatch,advanceMatch} from './deck-play.mjs';
 import {specialBossEntries,specialTrialBossDeck,specialTrialBossMachine,SPECIAL_BOSS_PILOTS} from './three-player-stages.mjs';
-import {pilotIds,SPECIAL_PILOTS} from './deck-battle.mjs';
+import {SPECIAL_PILOTS} from './deck-battle.mjs';
+import {activePilotCards} from './pilot-deck.mjs';
 const skill=Object.fromEntries(Object.entries(SPECIAL_PILOTS).map(([s,p])=>[p,s]));
 const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const mode=process.argv[3]??'baseline';
@@ -24,7 +25,7 @@ const deckFor=pilot=>variants[mode][pilot]?.flatMap(id=>Array(4).fill(id))??spec
 const all=SPECIAL_BOSS_PILOTS,summary=Object.fromEntries(all.map(p=>[p,{skill:skill[p],games:0,wins:0,unfinished:0,activations:0,gamesActivated:0,rounds:0,durationMs:0,machines:{}}])),groups=[];
 const repeats=Number(process.argv[2]??5);
 let seed=20270102,total=0,finished=0;
-const diagnostic={games:0,wins:0,losses:0,lossSubCounts:{},lossActiveCounts:{},lossSpCounts:{},lossMain:{},lossHealing:{},lossRemovedNames:{},lossNeverRevived:0,lossHadHealInDeathTurn:0,lossNoSubsAndNoMain:0,lossNoHealAndSpSpent:0,lossDrawRemaining:{},lossLethalReasons:{},lossWithKul:0,lossWithoutKul:0,lossHadHunt:0,lossHadHuntBeforeLastTurn:0};
+const diagnostic={games:0,wins:0,losses:0,lossSubCounts:{},lossActiveCounts:{},lossSpCounts:{},lossMain:{},lossHealing:{},lossRemovedNames:{},lossNeverRevived:0,lossHadHealInDeathTurn:0,lossNoSubsAndNoMain:0,lossNoHealAndSpSpent:0,lossDrawRemaining:{},lossLethalReasons:{},lossWithKul:0,lossWithoutKul:0,lossHadHunt:0,lossHealingBeforeDeathRoll:true};
 const bump=(o,k)=>o[k]=(o[k]??0)+1;
 for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.length;k++){
  const set=[all[i],all[j],all[k]],wins=Object.fromEntries(set.map(p=>[p,0]));let incomplete=0;
@@ -39,10 +40,10 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   const emp=entries.find(p=>p.pilot==='emperor-master')?.id;let death=null,healedTurn=false;
   const count=Object.fromEntries(entries.map(p=>[p.id,0]));let now=0,lastEvents=null;
   for(let n=0;g.window&&n<6000;n++){
-   const w=g.window,before=g.battle.round;now=w.deadline;if(!advanceMatch(g,now,rng))throw Error('stuck '+w.kind);
+   const w=g.window,before=g.battle.round,pre=emp?g.battle.players[emp]:null;now=w.deadline;if(!advanceMatch(g,now,rng))throw Error('stuck '+w.kind);
    if(g.battle.events!==lastEvents&&['duel','speed-reroll'].includes(w.kind)){
     for(const e of g.battle.events){if((e.kind==='god-eyes'||e.kind==='special-revive')&&e.special&&Object.hasOwn(count,e.id))count[e.id]++;if(e.kind==='heal'&&e.id===emp&&e.amount>0)healedTurn=true;}
-    if(emp&&!death&&g.battle.players[emp].hp===0){const p=g.battle.players[emp],active=pilotIds(g.battle,emp),healers=new Set(['emperor','emperor-master','kul-master','oath','jake']);death={subs:p.deck.subs.length,active:active.length-Number(!!p.deck.main&&!p.spUsed),sp:p.spTurns??0,main:p.deck.main?(p.spUsed?'spent':'active'):'removed',healing:active.some(k=>healers.has(k)),removed:p.deck.banishedNames,draw:p.deck.drawPile.length,healedTurn,lethal:g.battle.events.findLast(e=>e.kind==='damage'&&e.id===emp&&e.lethal)?.reason??'unknown',revivals:count[emp]};}
+    if(emp&&!death&&g.battle.players[emp].hp===0){const p=g.battle.players[emp],active=activePilotCards(pre.deck,pre.spUsed).map(c=>c.pilot),healers=new Set(['emperor','emperor-master','kul-master','oath','jake']);death={subs:p.deck.subs.length,active:active.length-Number(!!pre.deck.main&&!pre.spUsed),sp:p.spTurns??0,main:p.deck.main?(p.spUsed?'spent':'active'):'removed',healing:active.some(k=>healers.has(k)),removed:p.deck.banishedNames,draw:p.deck.drawPile.length,healedTurn,lethal:g.battle.events.findLast(e=>e.kind==='damage'&&e.id===emp&&e.lethal)?.reason??'unknown',revivals:count[emp]};}
     if(before!==g.battle.round)healedTurn=false;
    }
    lastEvents=g.battle.events;
