@@ -1,4 +1,4 @@
-name: Offline GodEyez frequency
+name: Offline opponent-HP skill comparison
 on:
   push:
     branches: [analysis/br-boss-stats-20270102]
@@ -14,3 +14,4 @@ jobs:
         with:
           node-version: '22'
       - run: node fumblez-battleroyal/godeyez-statistics.mjs
+      - run: node fumblez-battleroyal/boss-statistics.mjs 5

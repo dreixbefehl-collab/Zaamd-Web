@@ -7,8 +7,8 @@ export const KNIGHT_FORM_ATTACKS=Object.freeze([[250,300,350],[350,300,250],[250
 export const HP_CAP=650;
 export const SPECIAL_NAMES=Object.freeze(['GodEyez','Zero&Pain','ZechsFever','Zhift','Anastasiz']);
 export const SPECIAL_PILOTS=Object.freeze({GodEyez:'inma','Zero&Pain':'kul-master',ZechsFever:'arkin-master',Zhift:'bull-master',Anastasiz:'emperor-master'});
-function lowestLiving(s,id){return s.players[id].hp>0&&!s.ring.some(other=>s.players[other].hp>0&&s.players[other].hp<s.players[id].hp);}
-function specialReady(s,id){const p=s.players[id];return p.hp>0&&(p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:!!p.special&&lowestLiving(s,id));}
+function lowerThanOpponent(s,id,other){const p=s.players[id],q=s.players[other];return !!(p&&q&&p.hp>0&&q.hp>0&&p.hp<=q.hp);}
+function specialReady(s,id){const p=s.players[id];return p.hp>0&&(p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:!!p.special&&lowerThanOpponent(s,id,id===s.turn?s.deckTarget:id===s.deckTarget?s.turn:null));}
 function creditTrialRoll(s,id,faces,reset=false){
  if(!s.specialTrial)return;
  s.rollCredits??={};
@@ -174,7 +174,7 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
   // At most one dice intervention per genuine roll; TP first.
   for(const id of [a,b]){
    const other=id===a?b:a,skill=battle.players[id].special;
-   if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowestLiving(battle,id)||normalWinner(faces[id],faces[other])!=='b')continue;
+   if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowerThanOpponent(battle,id,other)||normalWinner(faces[id],faces[other])!=='b')continue;
    const changed=skill==='GodEyez'?[id]:skill==='ZechsFever'?[other]:[a,b];
    const next=skill==='GodEyez'?{...faces,[id]:faces[id].map(()=>1)}:skill==='ZechsFever'?{...faces,[other]:faces[other].map(()=>6)}:{[a]:[...faces[b]],[b]:[...faces[a]]};
    if(normalWinner(next[id],next[other])==='b')continue;

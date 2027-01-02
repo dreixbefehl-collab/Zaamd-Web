@@ -124,7 +124,7 @@ export function specialCpuTarget(b,id,fallback){
 export function specialCpuThreeDiceChance(b,id,enemy){
  if(!b.specialTrial)return 0;
  const p=b.players[id],q=b.players[enemy];if(!p||!q||p.hp<=0||q.hp<=0)return 0;
- if(p.special==='GodEyez'&&!activeRing(b).some(x=>b.players[x].hp<p.hp))return 2/3;
+ if(p.special==='GodEyez'&&p.hp<=q.hp)return 2/3;
  if(p.special!=='Zero&Pain'||p.specialHurt)return 0;
  const ids=pilotIds(b,id);
  if(ids.includes('oath')&&!ids.includes('kul-master'))return 0;
