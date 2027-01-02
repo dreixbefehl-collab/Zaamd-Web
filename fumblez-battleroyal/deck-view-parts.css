@@ -299,6 +299,8 @@ body.in-practice #game:has(.br-deck-choice-screen) #practiceGuide[data-paused=tr
 #game .br-god-eyes[data-fx-part]::before{content:"";position:absolute;inset:8%;z-index:-1;pointer-events:none;border:2px solid var(--special-color);border-radius:50%;opacity:.28;box-shadow:0 0 26px var(--special-color),inset 0 0 20px var(--special-color);animation:br-special-ring .85s ease-out both}
 #game .br-god-eyes[data-fx-part] .br-god-eyes-title{animation:br-special-title .4s ease-out both;font-size:clamp(24px,8vw,44px)}
 #game .br-special-dice{display:grid;justify-items:center;gap:4px;width:min(100%,300px)}
+#game .br-counter-pilots{display:flex;align-items:center;justify-content:center;gap:6px;width:70%;height:clamp(32px,8vh,60px);min-height:0;flex-shrink:1}
+#game .br-counter-pilots img{height:100%;max-width:30%;object-fit:contain}
 #game .br-god-eyes[data-skill="GodEyez"][data-fx-part="result"] .br-special-dice{filter:drop-shadow(0 0 9px #ffe881);animation:br-special-title .4s ease-out both}
 #game .br-god-eyes[data-skill="ZechsFever"][data-fx-part="result"] .br-special-dice{filter:drop-shadow(0 0 10px #ff6c36);animation:br-zechs-hit .4s ease-out both}
 #game .br-god-eyes[data-skill="Zhift"][data-fx-part="rolling"] .br-special-dice>.dice-side:first-child{animation:br-zhift-down .58s ease-in-out both}
