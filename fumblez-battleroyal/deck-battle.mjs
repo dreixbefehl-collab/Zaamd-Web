@@ -161,7 +161,7 @@ function settle(s,a,b){
  if(s.winner){s.phase='finished';s.pending=null;return s;}
  for(const id of defeated){revive(s.players[id],s.rulesVersion===2);progressSp(s,id,'respawn');}stepTurn(s);return s;
 }
-function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[]){
+function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rollEvents=[],rng=Math.random){
  const {faces,changes}=resolveFaces(raw[a],raw[b],conversionOrder,a,b);
  const winner=normalWinner(faces[a],faces[b]);
  const first={kind:'normal-roll',turn:a,target:b,rawTurn:[...raw[a]],rawTarget:[...raw[b]],turnFaces:faces[a],targetFaces:faces[b],winner:winner==='a'?a:winner==='b'?b:null};
@@ -175,7 +175,19 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
   for(const id of [a,b]){
    const other=id===a?b:a,skill=battle.players[id].special;
    if(!['GodEyez','ZechsFever','Zhift'].includes(skill)||!lowerThanOpponent(battle,id,other)||normalWinner(faces[id],faces[other])!=='b')continue;
-   const changed=skill==='GodEyez'?[id]:skill==='ZechsFever'?[other]:[a,b];
+   if(skill==='Zhift'){
+    const n=diceCountWinner(faces[id].length,faces[other].length)==='b'?faces[other].length%3+1:faces[id].length;
+    const newRaw={...faces,[id]:Array.from({length:n},()=>1+Math.floor(rng()*6))};
+    const eligible=order.filter(slot=>(['arkin','arkin-master'].includes(slot.pilot)&&slot.user===id)||(slot.pilot==='fan'&&slot.other===id));
+    const {faces:next,changes}=resolveFaces(newRaw[a],newRaw[b],eligible,a,b);
+    first.winner=null;
+    battle.events.push({kind:'god-eyes',special:skill,pilot:SPECIAL_PILOTS[skill],id,focus:id,reason:'reroll',original:[...faces[id]],faces:[...next[id]]},{kind:'normal-roll',turn:a,target:b,rawTurn:newRaw[a],rawTarget:newRaw[b],turnFaces:next[a],targetFaces:next[b],winner:null});
+    for(const change of changes)battle.events.push({kind:'pilot-conversion',...change});
+    creditTrialRoll(battle,id,next[id],true);
+    applyNormalEffects(battle,a,b,next,order,[id]);
+    return next;
+   }
+   const changed=skill==='GodEyez'?[id]:[other];
    const next=skill==='GodEyez'?{...faces,[id]:faces[id].map(()=>1)}:skill==='ZechsFever'?{...faces,[other]:faces[other].map(()=>6)}:{[a]:[...faces[b]],[b]:[...faces[a]]};
    if(normalWinner(next[id],next[other])==='b')continue;
    first.winner=null;
@@ -213,13 +225,13 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  applyNormalEffects(battle,a,b,rerolled,order,[id]);
  return rerolled;
 }
-export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false}={}){
+export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards=null,{speedReroll=false,rng=Math.random}={}){
  if(state.phase!=='ready'||target===state.turn||!activeRing(state).includes(target))throw Error('wrong_phase');
  const s=battleClone(state),a=s.turn,b=target,ids=[a,b];
  normalizeInma(s,a);normalizeInma(s,b);
  const order=groupedOrder(pilotOrder(s,a,b));
  s.events=[];
- const faces=resolveNormalRoll(s,a,b,{[a]:rawTurn,[b]:rawTarget},order,ids);
+ const faces=resolveNormalRoll(s,a,b,{[a]:rawTurn,[b]:rawTarget},order,ids,order,[],rng);
  const af=faces[a],bf=faces[b];
  if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
  const faster=stats(s,a).sp>stats(s,b).sp?a:stats(s,b).sp>stats(s,a).sp?b:null;
@@ -253,7 +265,7 @@ function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
  }
 }
 // Finish the deferred duel without repeating the first roll's effects.
-export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
+export function resolveSpeedReroll(state,actor,selection,newFaces,cards,rng=Math.random){
  if(state.phase!=='speed-reroll'||state.pending?.eligible!==actor)throw Error('invalid_speed_reroll');
  const s=battleClone(state),{a,b,faces}=s.pending;
  if(selection!=='keep'&&selection!==a&&selection!==b)throw Error('invalid_speed_reroll');
@@ -276,7 +288,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards){
    p.spTurns=(p.spTurns??0)+1;
    rollEvents.push({kind:'sp-reroll-used',id:actor,count:p.spTurns});
   }
-  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents);
+  const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents,rng);
   faces[a]=result[a];faces[b]=result[b];
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
  if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);

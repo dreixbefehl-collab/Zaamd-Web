@@ -690,7 +690,7 @@ function choice(g,id,field,rng){
 export function tickMatch(g,now,rng=Math.random){
  if(!g.window||now<g.window.deadline)return false;
  const kind=g.window.kind,b=g.battle;
- if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards);return openRollResult(g,before,now,selection==='keep');}
+ if(kind==='speed-reroll'){const actor=b.pending.eligible,selection=choice(g,actor,'reroll',rng),before=publicBoard(b);g.battle=resolveSpeedReroll(b,actor,selection,selection==='keep'?null:rollFaces(b.pending.faces[selection].length,rng),g.cards,rng);return openRollResult(g,before,now,selection==='keep');}
  if(kind==='special-revive'){const rest=g.window.showcase.remaining??[];if(rest.length){openShowcase(g,'special-revive',now,SPECIAL_REVIVE_MS,{...rest[0],remaining:rest.slice(1)});return true;}openTurn(g,now,rng);return true;}
  if(kind==='god-eyes')return showRollResult(g,g.window.before,g.window.resultEvents??b.events,now,{skipRolling:true});
  if(kind==='opening'){if(g.challengeLines?.length){openInmaLine(g,challengeLine(g,0),now);}else if(g.inmaId){const scene=inmaDialogue(g.inmaId,'intro');openInmaLine(g,scene,now);}else openTurn(g,now,rng);return true;}
@@ -729,7 +729,7 @@ export function tickMatch(g,now,rng=Math.random){
 }
 function resolveRoll(g,target,a,d,now,rng){
  const before=publicBoard(g.battle);
- g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{speedReroll:g.speedReroll&&(g.battle.fastRules||!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
+ g.battle=beginStanceDuel(g.battle,target,rollFaces(a,rng),rollFaces(d,rng),g.cards,{rng,speedReroll:g.speedReroll&&(g.battle.fastRules||!g.practice||(!g.battle.players[g.battle.turn].cpu&&stats(g.battle,g.battle.turn).sp>stats(g.battle,target).sp)||(!g.battle.players[target].cpu&&stats(g.battle,target).sp>stats(g.battle,g.battle.turn).sp))});
  return openRollResult(g,before,now);
 }
 export const SPECIAL_REVIVE_MS=3000;
