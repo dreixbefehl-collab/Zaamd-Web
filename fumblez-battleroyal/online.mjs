@@ -380,6 +380,7 @@ async function nextMatch(){
  if(activeMode==='pvp'){await perform(async()=>{const r=await pvp.ack();if(r.ok){activeMode=null;await cpu.request('cpu',{mode:'resume'});await refreshWallet();await refreshRanking();if(cpuState?.match)showBattle('cpu');else showMenu();}return r;});}
  else await perform(async()=>{if(cpuState?.challenge?.finished){const r=await cpu.request('cpu',{mode:'end'});if(r.ok){activeMode=null;await refreshWallet();await refreshRanking();showMenu();}return r;}if(cpuState?.challenge?.awaitingContinue||cpuState?.challenge&&survivalDefeated(cpuState)&&!cpuState.match.winner){if(pvpState?.kind==='waiting'){const left=await pvp.request('pvp',{mode:'leave'});if(!left.ok||left.body.kind==='match')return left;}const r=await cpu.request('cpu',{mode:'continue',matchId:cpuState.matchId});if(r.ok){queuedChoice=null;wantsMatching=false;await refreshWallet();showBattle('cpu');}return r;}const r=await cpu.next();if(r.ok){await refreshWallet();await refreshRanking();showBattle('cpu');}return r;});
 }
+const joinPvp=d=>pvp.request('pvp',{mode:'join',draft:d,...(publicSpecials?{special:cpuState?.match&&cpuState.special?cpuState.special:specialSelect.value}:{})});
 const startCpu=d=>cpu.request('cpu',{mode:'start',draft:d,...(specialTrial?{special:specialSelect.value||null}:publicSpecials?{special:specialSelect.value}:godEyesEnabled&&preferGodEyes?{godEyes:true}:{})});
 function enterCpu(withMatching){
  try{const d=draft();void perform(async()=>{
@@ -391,7 +392,7 @@ function enterCpu(withMatching){
   }
   const r=cpuState?.match?await cpu.request('cpu',{mode:'resume'}):await startCpu(d);
   if(!r.ok)return r;
-  if(withMatching){const j=await pvp.join(d);if(!j.ok)return j;if(j.body.kind==='match')return j;}
+  if(withMatching){const j=await joinPvp(d);if(!j.ok)return j;if(j.body.kind==='match')return j;}
   wantsMatching=withMatching;
   showBattle('cpu');return r;
  });}catch(e){if(/配分/.test(e.message))$('autoSettings').open=true;$('setupError').textContent=e.message;}
@@ -407,7 +408,7 @@ $('passwordForm').onsubmit=e=>{
  const password=normalizePasswordCode(passwordInput.value);
  if(password===null){passwordInput.setCustomValidity('合言葉は1〜16文字で入力しよう。');passwordInput.reportValidity();return;}
  try{const d=draft();passwordDialog.close();
-  void perform(async()=>{const r=await pvp.request('pvp',{mode:'join',draft:d,password});if(r.ok){wantsMatching=false;lastQueuePoll=clock();}return r;});
+  void perform(async()=>{const r=await pvp.request('pvp',{mode:'join',draft:d,password,...(publicSpecials?{special:cpuState?.match&&cpuState.special?cpuState.special:specialSelect.value}:{})});if(r.ok){wantsMatching=false;lastQueuePoll=clock();}return r;});
  }catch(e){passwordDialog.close();$('setupError').textContent=e.message;}
 };
 function drainOnlineWait(){
@@ -417,7 +418,7 @@ function drainOnlineWait(){
  void perform(async()=>{
   const on=wantsMatching||pvpState?.kind==='waiting';
   if(requested===on)return;
-  const r=requested?await pvp.join(cpuState.draft):await pvp.request('pvp',{mode:'leave'});
+  const r=requested?await joinPvp(cpuState.draft):await pvp.request('pvp',{mode:'leave'});
   if(r.ok){wantsMatching=requested&&r.body.kind!=='idle';lastQueuePoll=clock();}
   return r;
  }).finally(()=>{onlineWaitInFlight=false;syncOnlineWait();});
@@ -491,7 +492,7 @@ setInterval(()=>{
   return;
  }
  // Check ONLINE before a CPU deadline: matchmaking freezes the saved CPU window.
- if(!menu&&activeMode==='cpu'&&wantsMatching&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.kind==='idle'&&cpuState?.draft)return pvp.join(cpuState.draft);return r;});return;}
+ if(!menu&&activeMode==='cpu'&&wantsMatching&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(async()=>{const r=await pvp.read('pvp');if(r.ok&&r.body.kind==='idle'&&cpuState?.draft)return joinPvp(cpuState.draft);return r;});return;}
  if(!menu&&activeMode==='cpu'&&wantsMatching&&cpuState?.suspended)return;
  if(!menu&&w&&client().now()>=w.deadline+30){void perform(()=>client().read(activeMode));return;}
  if(menu&&pvpState?.kind==='waiting'&&pvpState.lobby?.privateMatch&&clock()-lastQueuePoll>=2500){lastQueuePoll=clock();void perform(()=>pvp.read('pvp'));return;}
