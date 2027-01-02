@@ -644,6 +644,43 @@ try{
   assert.ok(checks.frames.slice(0,8).every(x=>!x.ko));
   await f.screenshot({path:out+'/special-counter-ko-'+width+'.png'});await f.evaluate(()=>window.counterReview.reset());
  }
+
+ // A non-Kul Zero&Pain holder must not receive phantom healing, and mixed
+ // resurrection skills must show in the authoritative event order.
+ for(const width of [320,384,430]){
+  await f.setViewportSize({width,height:740});
+  for(const bothDead of [false,true]){
+   const result=await f.evaluate(async bothDead=>{
+    const {createMatch,publicMatch,advanceMatch,specialPresentationSteps,specialCounterDuration}=await import('/battleroyal/deck-play.mjs');
+    const {beginDuel}=await import('/battleroyal/deck-battle.mjs');
+    const {createDeckBattleView}=await import('/battleroyal/deck-battle-view.mjs');
+    const cards=await fetch('/battleroyal/cards.json').then(r=>r.json()),index=await fetch('/battleroyal/asset-index.json').then(r=>r.json());
+    const artNode=(p,t)=>Object.assign(document.createElement('img'),{src:'/battleroyal/cards/'+index.paths[t==='pilot'?'pilots/'+p.pilot+(['emperor-master','arkin-master','bull-master'].includes(p.pilot)?'.jpg':'.png'):'machines/knight.png']});
+    const g=createMatch(['me','target','third'].map(id=>({id,machine:'騎',pilot:'arts',cpu:id!=='me'})),cards,0,()=>.42,{opening:true,fastRules:true,survivalRules:true,specialTrial:true,adaptiveBossTrial:true,tacticalBossTrial:true});
+    g.battle.ring=['me','target','third'];g.battle.turn='me';g.battle.deckTarget='target';
+    for(const id of g.battle.ring){g.battle.players[id].deck.subs=[];g.battle.players[id].deck.activeSubKeys=[];}
+    const a=g.battle.players.me,b=g.battle.players.target;a.special='Zero&Pain';b.special='Anastasiz';a.hp=b.hp=50;b.specialHealed=true;
+    const before=publicMatch(g,'me');g.battle=beginDuel(g.battle,'target',[6,6],bothDead?[6,6]:[2,3],true,cards);
+    const steps=specialPresentationSteps(before,g.battle.events),frames=[];
+    let now=0;const view=createDeckBattleView({playerId:'me',clock:()=>now,artNode}),run={size:3,wins:0,threePlayerOnly:true};
+    g.window={id:++g.sequence,kind:'result',openedAt:0,deadline:0,specialRevives:steps,options:{},fixed:{},updates:{},inputs:{}};
+    for(const step of steps){
+     if(!advanceMatch(g,g.window.deadline,()=>.42))throw Error('mixed revival did not advance');
+     const p=publicMatch(g,'me');now=p.window.selectAt+(step.counterOnly?0:1800);view.render(p,run);
+     const overlay=document.querySelector('.br-special-revive'),notice=document.querySelector('.br-deck-effect-result');
+     if(overlay)await Promise.all([...overlay.querySelectorAll('img')].map(i=>i.decode()));
+     frames.push({skill:overlay?.dataset.skill??null,notice:notice?.textContent??null,owner:notice?.dataset.noticeOwner??null,ownHP:document.querySelector('.fighter[data-player="me"] .br-hp-value').textContent,targetHP:document.querySelector('.fighter[data-player="target"] .br-hp-value').textContent,duration:p.window.deadline-p.window.selectAt,ko:!!document.querySelector('.br-ko-showcase')});
+    }
+    window.mixedReview=view;return {frames,initial:g.battle.players.target.initialHp,hp:g.battle.players.target.hp,own:g.battle.players.me.hp};
+   },bothDead);
+   assert.deepEqual(result.frames.map(x=>x.skill),bothDead?['Zero&Pain','Anastasiz',null]:['Zero&Pain',null,'Anastasiz']);
+   assert.ok(result.frames.every(x=>!x.ko&&x.ownHP==='HP 50'));
+   const hit=result.frames[bothDead?2:1];assert.equal(hit.notice,'50ダメージ');assert.equal(hit.owner,'target');assert.equal(hit.duration,1400);
+   assert.equal(hit.targetHP,'HP '+(bothDead?result.initial-50:0));
+   assert.equal(result.hp,bothDead?result.initial-50:result.initial);assert.equal(result.own,50);
+   await f.screenshot({path:out+'/special-mixed-'+width+'-'+(bothDead?'simultaneous':'chained')+'.png'});await f.evaluate(()=>window.mixedReview.reset());
+  }
+ }
  // Oath: actual engine events and served renderer, every portrait seat.
  for(const width of [320,384,430]){
   await f.setViewportSize({width,height:740});
