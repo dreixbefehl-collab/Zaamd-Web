@@ -1,4 +1,4 @@
-name: Offline boss statistics
+name: Offline GodEyez frequency
 on:
   push:
     branches: [analysis/br-boss-stats-20270102]
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node fumblez-battleroyal/boss-statistics.mjs 5
+      - run: node fumblez-battleroyal/godeyez-statistics.mjs
