@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {cards} from './cards-data.mjs';
-import {newBattle} from './deck-battle.mjs';
-import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuTarget,ownTurnBurnPlan,specialCpuStance,redEmperorReservesSp,redEmperorReserveStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
+import {newBattle,resolveSpeedReroll} from './deck-battle.mjs';
+import {cpuStandby,chooseCpuStandby,bossFinishingDice,specialCpuPairScore,specialCpuForm,specialCpuThreeDiceChance,specialCpuDice,bossPilotDefenseStance,specialCpuTarget,ownTurnBurnPlan,specialCpuStance,lowHpFumbleEscape,survivalRerollDecision,redEmperorReservesSp,redEmperorReserveStance,adaptiveInmaStandby,anastasizStandby,specialReviveFrame,SPECIAL_REVIVE_MS} from './deck-play.mjs';
 function board(own='GodEyez',enemy='Zero&Pain',specialTrial=true){
  const entry=(id,pilot,special)=>({id,pilot,special,machine:'騎',deck:Array(12).fill('arts'),unlocked:cards.pilots.filter(p=>p.chipPrice>0).map(p=>p.id),cpu:true});
  const b=newBattle([entry('a','inma',own),entry('b','kul-master',enemy),entry('c','jake',null)],cards,()=>.4,{fastRules:true,spTurnRules:true,survivalRules:true,spRerollRules:true,specialTrial});
@@ -118,3 +118,17 @@ test('tactical Blue form and dice distribution independent; no off-turn burn pri
  for(const hp of [50,p.maxHp]){p.hp=hp;for(const defenseCount of [2,5,8]){p.defenseCount=defenseCount;for(const turn of ['a','b']){b.turn=turn;const counts={attack:0,defense:0};for(let i=0;i<100;i++)counts[redEmperorReserveStance(b,'a',true,()=> (i+.5)/100)]++;assert.deepEqual(counts,{attack:50,defense:50});}}}
  assert.equal(redEmperorReserveStance(b,'a',false,()=>.1),null);p.cpu=false;assert.equal(redEmperorReservesSp(b,'a',true),false);p.cpu=true;p.deck.main.pilot='inma';assert.equal(redEmperorReservesSp(b,'a',true),false);p.deck.main.pilot='emperor-master';b.tacticalBossTrial=false;assert.equal(redEmperorReservesSp(b,'a',true),false);
  });
+
+test('tactical SP CPU rerolls its own six rather than risking being stranded at 50 HP',()=>{
+ const b=board('Anastasiz',null);b.adaptiveBossTrial=true;b.tacticalBossTrial=true;
+ const p=b.players.a,q=b.players.b;
+ p.machine='帝';p.sp=7;p.hp=300;p.stance='sp';p.stanceDeclared=true;p.deck.main={key:'main',pilot:'emperor-master'};p.deck.subs=[];p.deck.activeSubKeys=[];
+ q.machine='王';q.sp=4;q.hp=500;q.attack=[250,300,350];q.stance='attack';q.stanceDeclared=true;q.deck.main={key:'main',pilot:'jake'};q.deck.subs=[];q.deck.activeSubKeys=[];
+ b.turn='a';b.deckTarget='b';b.attackTarget={kind:'machine'};b.phase='speed-reroll';b.pending={a:'a',b:'b',eligible:'a',faces:{a:[6],b:[4]}};
+ assert.equal(resolveSpeedReroll(b,'a','keep',null,cards,()=>.5).players.a.hp,50);
+ assert.deepEqual(lowHpFumbleEscape(b,'a',cards),{value:'a',urgent:true});
+ assert.equal(survivalRerollDecision(b,'a',cards).value,'a');
+ b.tacticalBossTrial=false;assert.equal(lowHpFumbleEscape(b,'a',cards),null);b.tacticalBossTrial=true;
+ b.pending.faces.a=[5];assert.equal(lowHpFumbleEscape(b,'a',cards),null);
+ b.pending.faces.a=[6];p.hp=450;assert.equal(lowHpFumbleEscape(b,'a',cards),null);
+});
