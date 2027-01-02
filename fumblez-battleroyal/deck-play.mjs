@@ -104,7 +104,7 @@ export function specialCpuPairScore(b,id,enemy,pair){
   }
   if(q.special==='Anastasiz'&&k==='bull-master')v+=25;
  }
- if(b.offlineInmaGilTactics&&main==='inma'&&p.special==='GodEyez'){if(offlineInmaGilHunt(b,id)&&p.stance==='attack'&&ids.every(k=>k==='arts'))v+=2000;else if(p.stance==='defense')v+=180*ids.filter(k=>k==='gil').length;}
+ if(b.offlineInmaGilTactics&&main==='inma'&&p.special==='GodEyez'){if(offlineInmaGilHunt(b,id)&&p.stance==='attack'&&ids.every(k=>k==='arts'))v+=2000;else if(p.stance==='defense'){v+=180*ids.filter(k=>k==='gil').length;if(b.offlineInmaMixedDefense&&ids.includes('gil')&&ids.includes('jake'))v+=500;}}
  if(ids.filter(k=>k==='inma').length>1)v-=110;
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
