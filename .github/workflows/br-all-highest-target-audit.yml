@@ -1,0 +1,21 @@
+name: Compare all five bosses highest HP targeting
+on:
+  push:
+    branches: [analysis/br-all-highest-target-20270102]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [highest, all-highest]
+        seed: [20270102, 20273119, 20270211, 20270317]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/live-zhift-audit.mjs 5 ${{ matrix.seed }} 0.6 bull 0.6 adaptive hunt emperor 0 300 ${{ matrix.policy }}

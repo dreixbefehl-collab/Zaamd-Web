@@ -201,7 +201,7 @@ export function specialCpuTarget(b,id,fallback){
  // Prefer an eligible living target before applying the usual finishing score.
  const eligible=b.adaptiveBossTrial&&['GodEyez','ZechsFever','Zhift'].includes(p.special)?enemies.filter(x=>b.players[x].hp>=p.hp):[];
  const group=eligible.length?eligible:enemies;
- if(b.adaptiveBossTrial&&['GodEyez','ZechsFever','Zhift'].includes(p.special)&&b.offlineHighestTarget===true)return [...enemies].sort((a,c)=>b.players[c].hp-b.players[a].hp||score(c)-score(a))[0]??fallback;
+ if(b.adaptiveBossTrial&&(b.offlineHighestAll===true&&['GodEyez','ZechsFever','Zhift','Zero&Pain','Anastasiz'].includes(p.special)||['GodEyez','ZechsFever','Zhift'].includes(p.special)&&b.offlineHighestTarget===true))return [...enemies].sort((a,c)=>b.players[c].hp-b.players[a].hp||score(c)-score(a))[0]??fallback;
  return group.sort((a,c)=>score(c)-score(a))[0]??fallback;
 }
 // Bias selection only when the current skill can benefit. No dice faces or

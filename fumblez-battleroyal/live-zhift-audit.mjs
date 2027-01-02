@@ -15,7 +15,7 @@ const kulByMachine=Object.fromEntries(['騎','王','帝'].map(m=>[m,{games:0,win
 let seed=Number(process.argv[3]??20270102),total=0,finished=0;
 const sums=Object.fromEntries(all.map(p=>[p,{games:0,wins:0,firstOut:0}]));
 const diag={stances:{},huntStances:{},normalStances:{},firstDuel:{},diceViolations:0,stanceViolations:0,games:0,firstOut:0,activationGames:0,winsActivated:0,winsUnactivated:0,activations:0,convertedWin:0,convertedTie:0,convertedLoss:0,rolledSix:0,lossBeforeAnyActivation:0,lossReasons:{},pairs:{},initialDiceCounts:{},rollSizes:{},hpAtFirstActivation:[],unfinished:0};
-const targetDiag=Object.fromEntries(['inma','arkin-master','bull-master'].map(p=>[p,{decisions:0,eligible:0,violations:0,noEligible:0,notHighest:0,chosen:{}}]));
+const targetDiag=Object.fromEntries(['inma','arkin-master','bull-master','kul-master','emperor-master'].map(p=>[p,{decisions:0,eligible:0,violations:0,noEligible:0,notHighest:0,chosen:{}}]));
 const bump=(o,k)=>o[k]=(o[k]??0)+1;
 const draft={machine:'士',pilot:'arts',deck:Array(12).fill('arts'),counts:[3,3,3],formCounts:[3,3,3],defenseCount:5};
 const orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
@@ -32,7 +32,8 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   if(r.status!==200)throw Error(JSON.stringify(r));
   const key=specialTrialKey('owner','all'),blue=ids[ps.indexOf('bull-master')],g=data.get(key).match.state;
   // Release engine configures all policies itself.
-  g.battle.offlineHighestTarget=process.argv[12]==='highest';
+  g.battle.offlineHighestTarget=['highest','all-highest'].includes(process.argv[12]);
+  g.battle.offlineHighestAll=process.argv[12]==='all-highest';
   const inma=ids[ps.indexOf('inma')];
   const emp=ids[ps.indexOf('emperor-master')];let empDeath=null;
   const kul=ids[ps.indexOf('kul-master')],km=kul?kulByMachine[g.battle.players[kul].machine]:null,arkin=ids[ps.indexOf('arkin-master')];
