@@ -16,6 +16,8 @@ const variants={
  'full-gil-tactics':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
  'arkin-ray-cannon':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield'],'arkin-master':['inma','ray','cannon']},
  'arkin-gil-cannon':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield'],'arkin-master':['inma','gil','cannon']},
+ 'arkin-inma-kul-gil':{inma:['kul-master','jake','gil'],'emperor-master':['kul-master','cannon','shield'],'arkin-master':['inma','gil','cannon']},
+ 'arkin-inma-kul-arts':{inma:['kul-master','jake','arts'],'emperor-master':['kul-master','cannon','shield'],'arkin-master':['inma','gil','cannon']},
  'arkin-ray-gil':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield'],'arkin-master':['inma','ray','gil']},
  'both':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
  'both-tactics':{inma:['arts','jake','gil'],'emperor-master':['kul-master','cannon','shield']},
@@ -45,7 +47,7 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   const g=createMatch(entries,cards,0,rng,{opening:true,speedReroll:true,instantChoices:true,fastRules:true,survivalRules:true,specialTrial:true,skipBossDialogue:true});
   if(['emperor-full','full-gil','full-gil-tactics'].includes(mode)||mode.startsWith('arkin-'))g.battle.offlineFullAnastasiz=true;
   if(mode==='full-gil-tactics'||mode.startsWith('arkin-'))g.battle.offlineInmaGilTactics=true;
-  g.battle.offlineInmaTargetPolicy=policy;if(['mixed-defense','jake-pair','jake-three'].includes(policy))g.battle.offlineInmaMixedDefense=true;if(['jake-pair','jake-three'].includes(policy))g.battle.offlineInmaJakePair=true;if(policy==='jake-three')g.battle.offlineInmaJakeThree=true;const byId=Object.fromEntries(entries.map(p=>[p.id,p.pilot])),hunters=new Set();
+  g.battle.offlineInmaTargetPolicy=policy;if(policy==='adaptive')g.battle.offlineInmaAdaptive=true;if(['mixed-defense','jake-pair','jake-three'].includes(policy))g.battle.offlineInmaMixedDefense=true;if(['jake-pair','jake-three'].includes(policy))g.battle.offlineInmaJakePair=true;if(policy==='jake-three')g.battle.offlineInmaJakeThree=true;const byId=Object.fromEntries(entries.map(p=>[p.id,p.pilot])),hunters=new Set();
   const emp=entries.find(p=>p.pilot==='emperor-master')?.id;let death=null,healedTurn=false;
   const count=Object.fromEntries(entries.map(p=>[p.id,0]));let now=0,lastEvents=null;
   for(let n=0;g.window&&n<6000;n++){
