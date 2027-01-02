@@ -83,6 +83,14 @@ function kulMachinePlan(b,id,enemy){
  if(!b.specialTrial||!['arkin','bull'].includes(variant)||p?.special!=='Zero&Pain'||!b.players[enemy]||!['騎','王','帝'].includes(p.machine))return null;
  return {twoShare:p.machine==='帝'?.5:p.machine==='王'&&typeof b.offlineKulKingTwoShare==='number'?b.offlineKulKingTwoShare:.4,partner:p.machine==='騎'||p.machine==='帝'&&variant==='bull'?'bull-master':'arkin-master'};
 }
+function zechsPlan(b,id,enemy){
+ const p=b.players[id],q=b.players[enemy];
+ if(!b.specialTrial||!b.offlineZechsAdaptive||p?.special!=='ZechsFever'||!q)return null;
+ const finish=b.turn===id&&q.hp<=100&&b.attackTarget?.kind!=='pilot';
+ const charge=q.hp>=350&&p.hp<=q.hp;
+ const hunted=b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot';
+ return {finish,charge,hunted,weights:charge?[.4,.6,0]:[.4,.4,.2],preferred:finish?'cannon':charge?'inma':'kul-master'};
+}
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
  const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
@@ -134,6 +142,15 @@ export function specialCpuPairScore(b,id,enemy,pair){
  if(k){const emperor=ids.filter(x=>x==='emperor-master').length,partner=ids.filter(x=>x===k.partner).length;v+=1500*(emperor+partner)+1000*Number(emperor>0&&partner>0);}
  const z=zhiftPlan(b,id,enemy);
  if(z){for(const k of ids){if(k===z.preferred)v+=2000;else if(k===(z.high?'emperor':'kul-master'))v+=300;else if(k==='gil'&&!z.gilReady)v-=200;}}
+ const a=zechsPlan(b,id,enemy);
+ if(a){
+  const counts=k=>ids.filter(x=>x===k).length,mainCannon=Number(main==='cannon');
+  const cannon=counts('cannon'),kul=counts('kul-master'),inma=counts('inma');
+  // Finishing takes priority only during own turn. Use one cannon at HP50 and two at HP100 (main if present counts).
+  if(a.finish){const need=Math.max(0,Math.ceil(q.hp/50)-mainCannon);v+=30000*Math.min(need,cannon)+10000*kul-1000*Math.max(0,cannon-need);}
+  else if(a.charge)v+=30000*inma+10000*kul;
+  else v+=30000*kul+10000*cannon;
+ }
  if(ids.filter(k=>k==='inma').length>1)v-=110;
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
@@ -163,6 +180,8 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ const a=zechsPlan(b,id,enemy);
+ if(a){const roll=rng();return selectRoll(b.players[id].counts,b.players[id].bag,roll<a.weights[0]?1:roll<a.weights[0]+a.weights[1]?2:3,rng);}
  const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
  const z=zhiftPlan(b,id,enemy);
  if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?1:z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
@@ -175,7 +194,7 @@ export function specialCpuForm(b,id,enemy){
  if(kulMachinePlan(b,id,enemy)&&b.players[id].machine==='騎')return 1;
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
- const weights=zhiftPlan(b,id,enemy)?.weights??counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
+ const weights=zechsPlan(b,id,enemy)?.weights??zhiftPlan(b,id,enemy)?.weights??counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
  let best=1,value=-Infinity;
  for(let form=1;form<=3;form++){
   const board={...b,players:{...b.players,[id]:{...p,form}}};
@@ -191,6 +210,14 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ const a=zechsPlan(b,id,enemy);
+ if(a){
+  if(a.hunted)return 'attack';
+  // Last SP charge reserved except when a normal hit threatens immediate defeat
+  // and the existing boss forecast recommends SP.
+  if(canUseSp(b,id,enemy)&&((p.spTurns??0)<2||normal==='sp'&&p.hp<=Math.max(...stanceAttackPreview(b,enemy,q.stanceDeclared?q.stance:'attack'))-stats(b,id).df))return 'sp';
+  return 'defense';
+ }
  const k=kulMachinePlan(b,id,enemy);if(k)return p.machine==='帝'?(canUseSp(b,id,enemy)?'sp':'attack'):'defense';
  const z=zhiftPlan(b,id,enemy);if(z?.gilReady)return 'defense';
  if(inmaGilHunt(b,id)&&p.deck.subs.filter(c=>c.pilot==='arts').length>=2)return 'attack';
