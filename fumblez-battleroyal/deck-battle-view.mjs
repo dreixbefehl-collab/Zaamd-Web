@@ -220,14 +220,14 @@ function render(p,run){
  const removeMs=w?.pilotRemoveMs??PILOT_REMOVE_MS;
  const pilotStage=stage==='impact'?pilotImpactStage(p.events,impactWindow.deadline-clock(),removeMs):null;
  const ordered=w?.effectSequence===2, presentation=stage==='normal'||ordered&&['impact','post'].includes(stage)?dicePresentation(p.events,w,clock(),stage):null, shownRoll=presentation?.roll??resultRoll, verdict=presentation?.key==='verdict'&&!w.godEyezPrelude, calls=presentation?.calls??[],changes=presentation?.changes??[],selfNotices=presentation?.selfNotices??[];
- if(ordered&&presentation&&w.before)board=markFumbleReady(applyPresentationBoard(w.before,presentation.frames),presentation.roll);
+ if(ordered&&presentation&&w.before)board=markFumbleReady(applyPresentationBoard(w.before,presentation.frames),presentation.roll,resultRoll);
  if(pilotStage==='remove')board=p;
   // At KO, show the recovery stage before the actual respawn; advance it on the respawn frame.
   if(stage==='ko'){const recover=p.events.filter(e=>e.kind==='sp-recovery'&&e.reason==='respawn');if(recover.length){board={...board,players:{...board.players}};for(const e of recover){const f=board.players[e.id];board.players[e.id]={...f,spUsed:e.before>0,spRecovery:e.before};}}}
  if(formStage==='ability'){const t=w.transformation;board={...board,players:{...board.players,[t.id]:{...board.players[t.id],form:t.from}}};}
  if(batch&&!batchArrived){const f=board.players[batch.id],keys=new Set(batch.cards.map(item=>item.card.key));if(f?.deck)board={...board,players:{...board.players,[batch.id]:{...f,deck:{...f.deck,subs:f.deck.subs.filter(c=>!keys.has(c.key))}}}};}
  const activated=new Set(['normal','post'].includes(stage)?calls.map(e=>e.owner):formStage==='ability'?[w.transformation.owner??w.transformation.id]:[]);
- const a=result?resultRoll.turn:board.turn,b=result?resultRoll.target:w?.kind==='target'?null:w?.target??null;
+ const a=result?resultRoll.turn:w?.showcase?.duelTurn??board.turn,b=result?resultRoll.target:w?.kind==='target'?null:w?.showcase?.duelTarget??w?.target??null;
  if(w&&!['opening','inma-dialogue','inma-warp','inma-vanish','inma-ready'].includes(w.kind)&&a!==lastTurn){lastTurn=a;battleSe.play('reveal-team');}
  const canChoose=!!w&&w.kind!=='inma-dialogue'&&Object.keys(w.options??{}).some(k=>!Object.hasOwn(w.submitted??{},k));const involved=playerId===a||playerId===b,role=playerId===a?'攻撃側':playerId===b?'攻撃対象':'他のプレイヤーの対戦';
  const godEyes=w?.kind==='god-eyes'?godEyesFrame(w,clock()):null,reviveFrame=w?.kind==='special-revive'?specialReviveFrame(w,clock()):null;
