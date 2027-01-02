@@ -133,7 +133,7 @@ function restoreAnastasiz(p){
  return {restored:restored.length,mainRestored:!!main};
 }
 function settle(s,a,b){
- if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?p.initialHp:p.maxHp;const full=s.offlineFullAnastasiz&&p.special==='Anastasiz'?restoreAnastasiz(p):{};s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full});}}
+ if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?50:p.maxHp;const full=s.offlineFullAnastasiz&&p.special==='Anastasiz'?restoreAnastasiz(p):{};s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full});}}
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
