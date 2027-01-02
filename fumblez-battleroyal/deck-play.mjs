@@ -971,6 +971,23 @@ function resolveRoll(g,target,a,d,now,rng){
 }
 export const SPECIAL_REVIVE_MS=3000;
 export function specialReviveFrame(w,now){const elapsed=now-(w.openedAt??w.selectAt??w.deadline-SPECIAL_REVIVE_MS);if(w.showcase?.counterOnly)return elapsed<1400?'counter':'recovery';return elapsed<900?'fallen':elapsed<1700?'power':!w.showcase?.counter||elapsed<3000?'restored':elapsed<4400?'counter':'recovery';}
+// Use the usual two-second pilot ability/result rhythm after the visible hit.
+export function specialCounterDuration(step){
+ const frames=effectPlan(step.counter?.events??[]).normal.filter(f=>f.changes.some(e=>e.kind==='heal'));
+ return 1400+frames.length*PILOT_EFFECT_MS;
+}
+export function specialCounterBeat(w,now){
+ const step=w?.showcase,c=step?.counter;if(!c)return null;
+ const elapsed=Math.max(0,now-(w.openedAt??w.selectAt??now));
+ if(!step.counterOnly)return elapsed<3000?null:elapsed<4400?{key:'hit',kind:'hit',hp:step.hp,amount:c.amount}:{key:'legacy-heal',kind:'heal',hp:c.ownAfter,amount:c.ownAfter-step.hp};
+ if(elapsed<1400)return {key:'hit',kind:'hit',hp:step.hp,amount:c.amount};
+ const frames=effectPlan(c.events??[]).normal.filter(f=>f.changes.some(e=>e.kind==='heal'));
+ if(!frames.length)return {key:'hit',kind:'hit',hp:step.hp,amount:c.amount};
+ const i=Math.min(frames.length-1,Math.floor((elapsed-1400)/PILOT_EFFECT_MS)),frame=frames[i],at=(elapsed-1400)-i*PILOT_EFFECT_MS;
+ const amountOf=f=>f.changes.filter(e=>e.kind==='heal'&&e.id===step.id).reduce((n,e)=>n+e.amount,0);
+ const before=step.hp+frames.slice(0,i).reduce((n,f)=>n+amountOf(f),0),amount=amountOf(frame),ability=!!frame.call&&at<PILOT_EFFECT_MS-1000;
+ return {key:i+':'+(ability?'ability':'heal'),kind:ability?'ability':'heal',hp:before+(ability?0:amount),amount,call:frame.call,elapsed:at};
+}
 export function specialDisplayReady(board,id,a,b){
  const p=board.players[id];if(!p?.special||p.hp<=0)return false;
  if(['Zero&Pain','Anastasiz'].includes(p.special))return !!p.specialReady;
@@ -1000,7 +1017,7 @@ export function canAcknowledgeElimination(g,id){
  if(['special-revive','special-ko','god-eyes'].includes(w?.kind))return false;
  return w?.kind!=='result'||!!w.before?.eliminated?.includes(id);
 }
-function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.counterOnly?(first.counter.ownAfter>first.hp?2800:1400):first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
+function openSpecialRevive(g,revives,now){const [first,...remaining]=revives;openShowcase(g,first.kind==='special-ko'?'special-ko':'special-revive',now,first.kind==='special-ko'?KO_SHOW_MS:first.counterOnly?specialCounterDuration(first):first.counter?5800:SPECIAL_REVIVE_MS,{...first,remaining});return true;}
 export const GOD_EYES_MS=3500;
 export function godEyesFrame(window,now){
  const start=window.openedAt??window.selectAt??window.deadline-GOD_EYES_MS;
