@@ -1,0 +1,25 @@
+name: Compare dice-special target priority
+on:
+  push:
+    branches: [analysis/br-dice-special-target-20270102]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [previous, fixed]
+        seed: [20270102, 20273119, 20270211, 20270317]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - if: matrix.policy == 'previous'
+        run: git show 2ab3458c69bffd05a35fe22bcc17c18eae6e9a3f:fumblez-battleroyal/deck-play.mjs > fumblez-battleroyal/deck-play.mjs
+      - run: node fumblez-battleroyal/live-zhift-audit.mjs 5 ${{ matrix.seed }} 0.6 bull 0.6 adaptive hunt emperor 0 300

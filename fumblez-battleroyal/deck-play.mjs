@@ -196,7 +196,11 @@ export function specialCpuTarget(b,id,fallback){
   const finish=!ready&&!burnRisk&&attack>=q.hp+stats(b,x).df;
   return (finish?500:0)-(ready?250:0)-(burnRisk?180:0)+(x===fallback?90:0)-q.hp/10;
  };
- return activeRing(b).filter(x=>x!==id).sort((a,c)=>score(c)-score(a))[0]??fallback;
+ const enemies=activeRing(b).filter(x=>x!==id);
+ // The three dice-conversion skills require HP no higher than the current opponent.
+ // Prefer an eligible living target before applying the usual finishing score.
+ const eligible=b.adaptiveBossTrial&&['GodEyez','ZechsFever','Zhift'].includes(p.special)?enemies.filter(x=>b.players[x].hp>=p.hp):[];
+ return (eligible.length?eligible:enemies).sort((a,c)=>score(c)-score(a))[0]??fallback;
 }
 // Bias selection only when the current skill can benefit. No dice faces or
 // unannounced opposing choices are consulted; keep the normal bag intact.
