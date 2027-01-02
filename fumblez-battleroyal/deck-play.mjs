@@ -76,7 +76,7 @@ function zhiftPlan(b,id,enemy){
  const gilGone=p.deck.banishedNames?.includes('ギル')||p.deck.banishedNames?.includes('gil');
  const high=p.hp>q.hp;
  const gilReady=high&&!hunted&&!gilGone&&p.deck.subs.filter(c=>c.pilot==='gil').length>=2;
- return {high,gilReady,gilHunted,gilGone,mix,weights:b.tacticalBossTrial?[.6,.2,.2]:high?[1,0,0]:[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
+ return {high,gilReady,gilHunted,gilGone,mix,weights:b.tacticalBossTrial?[.2,.2,.6]:high?[1,0,0]:[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
 }
 function kulMachinePlan(b,id,enemy){
  const p=b.players[id];
@@ -262,7 +262,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  if(a){const roll=rng();return selectRoll(b.players[id].counts,b.players[id].bag,roll<a.weights[0]?1:roll<a.weights[0]+a.weights[1]?2:3,rng);}
  const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
  const z=zhiftPlan(b,id,enemy);
- if(z&&b.tacticalBossTrial){const x=rng();return selectRoll(b.players[id].counts,b.players[id].bag,x<.6?1:x<.8?2:3,rng);}
+ if(z&&b.tacticalBossTrial){const x=rng();return selectRoll(b.players[id].counts,b.players[id].bag,x<.2?1:x<.4?2:3,rng);}
  if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?1:z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
  if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
  if(b.specialTrial&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
@@ -270,7 +270,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
 export function specialCpuForm(b,id,enemy,rng=Math.random){
- if(b.tacticalBossTrial&&zhiftPlan(b,id,enemy)&&b.players[id].deck.main?.pilot==='bull-master'){const x=rng();return x<.2?1:x<.8?2:3;}
+ if(b.tacticalBossTrial&&zhiftPlan(b,id,enemy)&&b.players[id].deck.main?.pilot==='bull-master'){const x=rng();return x<.6?1:x<.8?2:3;}
  if(kulMachinePlan(b,id,enemy)&&b.players[id].machine==='騎')return 1;
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
