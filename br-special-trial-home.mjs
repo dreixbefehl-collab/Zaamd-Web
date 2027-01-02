@@ -8,5 +8,5 @@ export function specialTrialHomeLink(html,origin){
  return html.replace(/<a id="battleRoyalEntrance"[^>]*>[\s\S]*?<\/a>/,m=>m+style+link+script);
 }
 export function specialTrialAssets(file){
- return /^(?:(?:online|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks|password-code)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file);
+ return /^(?:(?:online|deck-rules)\.html|(?:preview|deck-editor|deck-view-parts)\.css|cards\.json|asset-index\.json|card-back\.webp|(?:online|remote-client|battle-view|play|battle|core|dice|layout|guide|session|pilot-basics|card-picker|bgm|se|deck-editor|pilot-deck|deck-battle|deck-play|deck-battle-view|deck-view-parts|deck-visuals|deck-guide|three-player-stages|eleven-stage-challenge|inma-dialogue|pilot-marks|password-code|special-info)\.mjs|cards\/(?:machines|pilots)\/[a-z0-9-]+\.(?:png|jpg|webp))$/.test(file);
 }
