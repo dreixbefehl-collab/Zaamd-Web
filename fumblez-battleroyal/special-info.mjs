@@ -13,3 +13,17 @@ export function availableSpecials(clearedStage=0){
 export function newlyUnlockedSpecials(before,after){
  const existing=new Set(availableSpecials(before));return availableSpecials(Math.max(before,after)).filter(name=>!existing.has(name));
 }
+
+// Explicit acquisition records are independent of legacy card and rank records.
+export function ownedSpecials(values){
+ return Object.keys(SPECIAL_INFO).filter(name=>name==='GodEyez'||Array.isArray(values)&&values.includes(name));
+}
+export function specialForStage(stage){
+ return Object.values(SPECIAL_INFO).find(info=>info.stage>0&&info.stage===stage)?.name??null;
+}
+export function acquireStageSpecial(actor,stage){
+ const name=specialForStage(stage),before=ownedSpecials(actor.brSpecials);
+ if(!name||before.includes(name))return [];
+ actor.brSpecials=ownedSpecials([...before,name]);
+ return [name];
+}
