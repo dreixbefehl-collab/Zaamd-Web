@@ -105,6 +105,7 @@ export function specialCpuPairScore(b,id,enemy,pair){
   if(q.special==='Anastasiz'&&k==='bull-master')v+=25;
  }
  if(b.offlineInmaGilTactics&&main==='inma'&&p.special==='GodEyez'){if(offlineInmaGilHunt(b,id)&&p.stance==='attack'&&ids.every(k=>k==='arts'))v+=2000;else if(p.stance==='defense'){v+=180*ids.filter(k=>k==='gil').length;if(b.offlineInmaMixedDefense&&ids.includes('gil')&&ids.includes('jake'))v+=500;}}
+ if(b.offlineInmaJakePair&&p.special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&ids.every(k=>k==='jake'))v+=2000;
  if(ids.filter(k=>k==='inma').length>1)v-=110;
  if(p.special==='Anastasiz'&&ids.includes('jake')&&ids.includes('oath'))v+=35;
  return v;
@@ -135,6 +136,7 @@ export function specialCpuThreeDiceChance(b,id,enemy){
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
  if(offlineInmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
+ if(b.offlineInmaJakeThree&&b.players[id].special==='GodEyez'&&!(b.turn!==id&&b.deckTarget===id&&b.attackTarget?.kind==='pilot')&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='jake').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,3,rng);
  const chance=specialCpuThreeDiceChance(b,id,enemy);
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
