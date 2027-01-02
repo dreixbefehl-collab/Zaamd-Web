@@ -8,7 +8,7 @@ export const HP_CAP=650;
 export const SPECIAL_NAMES=Object.freeze(['GodEyez','Zero&Pain','ZechsFever','Zhift','Anastasiz']);
 export const SPECIAL_PILOTS=Object.freeze({GodEyez:'inma','Zero&Pain':'kul-master',ZechsFever:'arkin-master',Zhift:'bull-master',Anastasiz:'emperor-master'});
 function lowerThanOpponent(s,id,other){const p=s.players[id],q=s.players[other];return !!(p&&q&&p.hp>0&&q.hp>0&&p.hp<=q.hp);}
-function specialReady(s,id){const p=s.players[id];return p.hp>0&&(p.special==='Zero&Pain'?!!p.specialHurt:p.special==='Anastasiz'?!!p.specialHealed:!!p.special&&lowerThanOpponent(s,id,id===s.turn?s.deckTarget:id===s.deckTarget?s.turn:null));}
+function specialReady(s,id){const p=s.players[id];return p.hp>0&&(p.special==='Zero&Pain'?!p.specialRevived&&!!p.specialHurt:p.special==='Anastasiz'?!p.specialRevived&&!!p.specialHealed:!!p.special&&lowerThanOpponent(s,id,id===s.turn?s.deckTarget:id===s.deckTarget?s.turn:null));}
 function creditTrialRoll(s,id,faces,reset=false){
  if(!s.specialTrial)return;
  s.rollCredits??={};
@@ -103,15 +103,48 @@ function attackActivations(s,attacker,defender,faces,order){
  }
 }
 function heal(s,id,n,reason){const p=s.players[id];if(p.hp<=0)return;const amount=Math.max(0,Math.min(n,p.maxHp-p.hp));if(amount){p.hp+=amount;if(s.specialTrial)p.specialHealed=true;s.events.push({kind:'heal',id,amount,reason});}}
-function harm(s,id,n,reason,credit=null,simultaneous=false){const p=s.players[id],amount=Math.max(0,n);if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){p.hp=Math.max(0,p.hp-amount);s.events.push({kind:'damage',id,amount,reason,...(p.hp===0?{lethal:true,credit,simultaneous}: {})});}}
+// A lethal hit invalidates all pre-existing actions of this fighter, even
+// if a support skill immediately returns the machine to the fight.
+function canceled(s,id){return !!(s.tacticalBossTrial&&s.players[id].turnDefeated);}
+function harm(s,id,n,reason,credit=null,simultaneous=false){
+ const p=s.players[id],amount=Math.max(0,n);
+ if(amount&&p.hp>0&&(!s.survivalRules||activeRing(s).length>1)){
+  p.hp=Math.max(0,p.hp-amount);const lethal=p.hp===0;
+  s.events.push({kind:'damage',id,amount,reason,...(lethal?{lethal:true,credit,simultaneous}:{}),...(reason==='special-counter'?{source:credit}:{})});
+  if(lethal&&s.tacticalBossTrial&&s.specialTrial){
+   p.turnDefeated=true;
+   if(!p.specialRevived&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){
+    p.specialRevived=true;p.hp=p.special==='Zero&Pain'?50:p.initialHp;
+    const event={kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,immediate:true};s.events.push(event);
+    const other=id===s.turn?s.deckTarget??credit:s.turn;
+    if(p.special==='Zero&Pain'&&other&&other!==id&&s.players[other]?.hp>0){
+     const before=s.players[other].hp,start=s.events.length;
+     // New counter actions belong to the revived machine, not the discarded queue.
+     dealOpponentDamage(s,id,other,50,'special-counter',groupedOrder(pilotOrder(s,s.turn,id===s.turn?other:id)));
+     const counterEvents=s.events.slice(start),hit=counterEvents.find(e=>e.kind==='damage'&&e.reason==='special-counter'&&e.source===id);
+     event.counter={target:other,amount:50,before,after:Math.max(0,before-(hit?.amount??0)),ownAfter:p.hp,events:counterEvents.filter(e=>e===hit||e.counterOwner===id)};
+    }
+   }
+  }
+ }
+}
 // Legacy damage-triggered healing is per successful opponent damage event,
 // not once per roll. Self damage and zero damage never trigger recovery.
 function dealOpponentDamage(s,from,to,amount,reason,order){
  if(amount<=0||s.players[from].hp<=0||s.players[to].hp<=0)return;
+ const sourceWasDefeated=canceled(s,from),start=s.events.length;
  harm(s,to,amount,reason,from);
- if(s.players[from].hp>0&&(reason==='special-counter'||!s.survivalRules||activeRing(s).length>1))for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);heal(s,from,50*(slot.multiplicity??1),reason==='attack'?'attack-pilot':'damage-pilot');}
+ // A nested counter may kill the source. Its previously queued recovery
+ // cannot fire after that death, even if it came back with another skill.
+ if(s.events.slice(start).some(e=>e.kind==='damage'&&e.id===from&&e.lethal))return;
+ if(s.players[from].hp>0&&(reason==='special-counter'||!s.survivalRules||activeRing(s).length>1)&&(!sourceWasDefeated||reason==='special-counter'))for(const slot of order)if(slot.user===from&&['emperor','emperor-master','kul-master'].includes(slot.pilot)){
+  const at=s.events.length;
+  if(s.players[from].hp<s.players[from].maxHp)pilotActivation(s,slot);
+  heal(s,from,50*(slot.multiplicity??1),reason==='attack'?'attack-pilot':'damage-pilot');
+  if(reason==='special-counter')for(const e of s.events.slice(at))e.counterOwner=from;
+ }
 }
-function stepTurn(s,next=null){if(s.specialTrial){s.rollCredits={};for(const p of Object.values(s.players)){delete p.specialHurt;delete p.specialHealed;}}const i=s.ring.indexOf(s.turn);s.turn=next??(s.survivalRules?Array.from({length:s.ring.length},(_,j)=>s.ring[(i+j+1)%s.ring.length]).find(id=>s.players[id].hp>0):s.ring[(i+1)%s.ring.length]);s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;delete s.speedRerollUsed;}
+function stepTurn(s,next=null){if(s.specialTrial){s.rollCredits={};for(const p of Object.values(s.players)){delete p.specialHurt;delete p.specialHealed;delete p.specialRevived;delete p.turnDefeated;}}const i=s.ring.indexOf(s.turn);s.turn=next??(s.survivalRules?Array.from({length:s.ring.length},(_,j)=>s.ring[(i+j+1)%s.ring.length]).find(id=>s.players[id].hp>0):s.ring[(i+1)%s.ring.length]);s.round++;s.phase='ready';s.pending=null;s.turnDrawn=false;s.deckTarget=null;s.attackTarget=null;delete s.speedRerollUsed;}
 function resetStances(s){
  // SP keeps the pilot active through the whole duel, including any rerolls.
  // Only after all damage, recovery and attack effects have resolved is it spent.
@@ -134,7 +167,7 @@ function restoreAnastasiz(p){
  return {restored:restored.length,mainRestored:!!main};
 }
 function settle(s,a,b){
- if(s.specialTrial){
+ if(s.specialTrial&&!s.tacticalBossTrial){
   const used=new Set();
   // Resolve initial simultaneous revivals before any counter damage. Each
   // already-triggered revival is consumed once in this duel's settlement.
@@ -201,7 +234,7 @@ function resolveNormalRoll(battle,a,b,raw,order,rolled,conversionOrder=order,rol
  if(battle.specialTrial)for(const id of rolled)creditTrialRoll(battle,id,faces[id]);
  applyNormalEffects(battle,a,b,faces,order,rolled);
  if(battle.specialTrial){
-  if(battle.players[a].hp<=0||battle.players[b].hp<=0)return faces;
+  if(battle.players[a].hp<=0||battle.players[b].hp<=0||canceled(battle,a)||canceled(battle,b))return faces;
   // At most one dice intervention per genuine roll; TP first.
   for(const id of [a,b]){
    const other=id===a?b:a,skill=battle.players[id].special;
@@ -264,7 +297,7 @@ export function beginDuel(state,target,rawTurn,rawTarget,stanceRules=false,cards
  s.events=[];
  const faces=resolveNormalRoll(s,a,b,{[a]:rawTurn,[b]:rawTarget},order,ids,order,[],rng);
  const af=faces[a],bf=faces[b];
- if(ids.some(id=>s.players[id].hp===0))return settle(s,a,b);
+ if(ids.some(id=>s.players[id].hp===0||canceled(s,id)))return settle(s,a,b);
  const faster=stats(s,a).sp>stats(s,b).sp?a:stats(s,b).sp>stats(s,a).sp?b:null;
  if(stanceRules&&speedReroll&&faster&&!s.speedRerollUsed&&(!s.spTurnRules||s.players[faster].stance==='sp'&&(!s.spRerollRules||(s.players[faster].spTurns??0)<3))){s.speedRerollUsed=true;s.phase='speed-reroll';s.pending={a,b,eligible:faster,faces:{[a]:af,[b]:bf}};s.events.findLast(e=>e.kind==='normal-roll').winner=null;return s;}
  return resolveNormalAttack(s,a,b,af,bf,stanceRules,cards);
@@ -279,12 +312,12 @@ function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
  // Common fumble self damage is separate, and all normal effects settle together.
  const commonDamage=Object.fromEntries(ids.map(id=>[id,!rolled.includes(id)||pilotIds(s,id).includes('oath')?0:deckFumbleDamage(converted.faces[id])]));
  const commonDouble=(!s.survivalRules||activeRing(s).length>2)&&ids.every(id=>commonDamage[id]>=s.players[id].hp);
- for(const id of rolled){if(s.survivalRules&&activeRing(s).length===1)return;const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
+ for(const id of rolled){if(s.survivalRules&&activeRing(s).length===1)return;if(canceled(s,id)||s.players[id].hp<=0)continue;const other=id===a?b:a,damage=deckFumbleDamage(converted.faces[id]);if(!pilotIds(s,id).includes('oath'))harm(s,id,damage,'normal-self',commonDouble?null:other,commonDouble);else if(damage>0)for(const slot of order)if(slot.user===id&&slot.pilot==='oath')pilotActivation(s,slot,{preventedSelfDamage:damage});}
  // A defeated player's remaining effects are skipped; the living opponent
  // still resolves their own effects in the established order.
  for(const {user:id,other,owner,pilot,cardKey,multiplicity=1} of order){
   if(s.survivalRules&&activeRing(s).length===1)return;
-  if(s.players[id].hp<=0)continue;
+  if(s.players[id].hp<=0||canceled(s,id))continue;
   const own=converted.faces[id],op=converted.faces[other],p=s.players[id];
   const slot={user:id,owner,pilot,cardKey,multiplicity};
   if(pilot==='inma'){const card=s.players[owner],before=inmaCount(s,slot),after=rolled.reduce((count,side)=>inmaNormalCount(count,converted.faces[side],multiplicity),before);card.pilotCounters[cardKey]=after;if(after!==before)pilotActivation(s,slot,{countBefore:before,countAfter:after});}
@@ -293,7 +326,7 @@ function applyNormalEffects(s,a,b,rolledFaces,order,rolled){
   if(fires){if(s.players[other].hp>0)pilotActivation(s,slot);dealOpponentDamage(s,id,other,50*multiplicity,'normal-pilot',order);}
   // Kul card order: opponent damage, damage-triggered healing, finally self damage.
   if(s.survivalRules&&activeRing(s).length===1)return;
-  if(rolled.includes(id)&&pilot==='kul-master'){const n=kulSelfDamage(own)*multiplicity;if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
+  if(rolled.includes(id)&&pilot==='kul-master'&&!canceled(s,id)){const n=kulSelfDamage(own)*multiplicity;if(n>0&&p.hp>0)pilotActivation(s,slot);harm(s,id,n,'normal-self',s.players[other].hp>0?other:null);}
  }
 }
 // Finish the deferred duel without repeating the first roll's effects.
@@ -323,7 +356,7 @@ export function resolveSpeedReroll(state,actor,selection,newFaces,cards,rng=Math
   const result=resolveNormalRoll(s,a,b,raw,order,[selection],eligibleOrder,rollEvents,rng);
   faces[a]=result[a];faces[b]=result[b];
  }else s.events.push({kind:'normal-roll',turn:a,target:b,rawTurn:faces[a],rawTarget:faces[b],turnFaces:faces[a],targetFaces:faces[b],winner:null});
- if([a,b].some(id=>s.players[id].hp===0))return settle(s,a,b);
+ if([a,b].some(id=>s.players[id].hp===0||canceled(s,id)))return settle(s,a,b);
  return resolveNormalAttack(s,a,b,faces[a],faces[b],true,cards,carriedCritical);
 }
 function resolveNormalAttack(s,a,b,af,bf,stanceRules,cards,carriedCritical={}){
