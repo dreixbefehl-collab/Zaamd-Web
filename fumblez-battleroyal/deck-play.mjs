@@ -72,8 +72,7 @@ export function specialCpuPairScore(b,id,enemy,pair){
  let v=0;
  for(const c of pair){
   const k=c.pilot;
-  // Nonlethal burn also arms revival for the following attack.
-  if(cleanZero(q)&&burnPilots.has(k))v-=1200;
+  // Enemy burn no longer arms Zero&Pain; ordinary burn scoring applies.
   if(k==='bull-master')v+=p.machine==='騎'?80:30;
   if(k==='emperor-master'&&p.machine==='帝')v+=65;
   if(k==='arkin-master'&&p.machine==='王')v+=75;
@@ -85,7 +84,7 @@ export function specialCpuPairScore(b,id,enemy,pair){
   }
   if(p.special==='ZechsFever'){
    if(k==='inma')v+=85;
-   if(k==='cannon'&&!cleanZero(q))v+=70;
+   if(k==='cannon')v+=70;
    if(k==='arts'||k==='jake')v+=['arkin','arkin-master'].includes(main)?65:20;
   }
   if(p.special==='Zhift'){
@@ -96,7 +95,7 @@ export function specialCpuPairScore(b,id,enemy,pair){
   if(p.special==='Anastasiz'){
    if(k==='jake'||k==='oath')v+=missing>0?115:65;
    if(['emperor','emperor-master','kul-master'].includes(k))v+=healingPilots.has(main)?15:55;
-   if(healingPilots.has(main)&&['shield','cannon'].includes(k)&&!cleanZero(q))v+=80;
+   if(healingPilots.has(main)&&['shield','cannon'].includes(k))v+=80;
   }
   if(p.special==='Zero&Pain'){
    if(k==='kul-master')v+=low?75:25;
@@ -113,7 +112,7 @@ export function specialCpuTarget(b,id,fallback){
  const main=p.spUsed?null:p.deck.main?.pilot;
  const score=x=>{
   const q=b.players[x],ready=specialReviveReady(q);
-  const burnRisk=cleanZero(q)&&(burnPilots.has(main)||p.special==='ZechsFever');
+  const burnRisk=cleanZero(q)&&p.special==='ZechsFever';
   const finish=!ready&&!burnRisk&&attack>=q.hp+stats(b,x).df;
   return (finish?500:0)-(ready?250:0)-(burnRisk?180:0)+(x===fallback?90:0)-q.hp/10;
  };
@@ -195,7 +194,7 @@ export function cpuStandby(b,id,enemy,{boss=false}={}){
  if(a.pilot==='shield'&&c.pilot==='kul-master'&&finish)v+=12;
  if(a.pilot==='kul-master'&&c.pilot!=='kul-master'&&low)v-=12;
  if(a.pilot==='shield'&&c.pilot==='shield'&&finish)v+=50;
- if(boss&&b.fastRules&&finish&&!(b.specialTrial&&cleanZero(q))){
+ if(boss&&b.fastRules&&finish){
   const pair=[a.pilot,c.pilot],shields=pair.filter(x=>x==='shield').length,cannons=pair.filter(x=>x==='cannon').length;
   const main=!p.spUsed?p.deck.main?.pilot:null;
   // HP 50: cover both sides' sixes. HP 100: a single trigger from two
@@ -353,7 +352,7 @@ export function bossTarget(b,id,rng=Math.random){
 // Preserve the configured automatic bag when the boss intervenes.
 export function bossFinishingDice(b,id,enemy){
  const p=b.players[id],q=b.players[enemy];
- if(!b.fastRules||!p||!q||q.hp<=0||q.hp>100||b.specialTrial&&cleanZero(q))return null;
+ if(!b.fastRules||!p||!q||q.hp<=0||q.hp>100)return null;
  const active=pilotIds(b,id),shieldDamage=50*active.filter(x=>x==='shield').length;
  // A six must be sufficient to finish the enemy, not merely chip their HP.
  if(shieldDamage<q.hp)return null;
@@ -539,7 +538,7 @@ export function effectPlan(events,selfDamageSequence=false){const normal=[],post
  return {normal:selfDamageSequence?split(normal):normal,post:selfDamageSequence?split(post):post,impact};}
 export function normalPresentationMs(events,effectMs=PILOT_EFFECT_MS,selfDamageSequence=false){const n=effectPlan(events,selfDamageSequence).normal.length;return RESULT_NORMAL_MS+(n?RAW_DICE_MS+n*effectMs:0);}
 export function postPresentationMs(events,effectMs=PILOT_EFFECT_MS,selfDamageSequence=false){return effectPlan(events,selfDamageSequence).post.length*effectMs;}
-export function applyPresentationBoard(before,frames,changes=[]){const players=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,{...p}]));for(const frame of [...frames,{changes}]){const c=frame.call;if(c?.countAfter!==undefined&&players[c.owner]){const p=players[c.owner];p.pilotCounters={...p.pilotCounters,[c.cardKey]:c.countAfter};}for(const e of frame.changes??[]){const p=players[e.id];if(p){p.hp=Math.min(p.maxHp,Math.max(0,p.hp+(e.kind==='heal'?e.amount:-e.amount)));if(p.special==='Zero&Pain'&&e.kind==='damage'&&e.reason!=='attack'&&e.amount>0||p.special==='Anastasiz'&&e.kind==='heal'&&e.amount>0)p.specialReady=true;}}}return {...before,players};}
+export function applyPresentationBoard(before,frames,changes=[]){const players=Object.fromEntries(Object.entries(before.players).map(([id,p])=>[id,{...p}]));for(const frame of [...frames,{changes}]){const c=frame.call;if(c?.countAfter!==undefined&&players[c.owner]){const p=players[c.owner];p.pilotCounters={...p.pilotCounters,[c.cardKey]:c.countAfter};}for(const e of frame.changes??[]){const p=players[e.id];if(p){p.hp=Math.min(p.maxHp,Math.max(0,p.hp+(e.kind==='heal'?e.amount:-e.amount)));if(p.special==='Zero&Pain'&&e.kind==='damage'&&e.reason==='normal-self'&&e.amount>0||p.special==='Anastasiz'&&e.kind==='heal'&&e.amount>0)p.specialReady=true;}}}return {...before,players};}
 function legacyDicePresentation(events,w,now){const roll=events.find(e=>e.kind==='normal-roll');const effects=presentationEffects(events);if(!roll||!w?.effectSequence||!effects.length)return {key:'verdict',roll,calls:w?.effectSequence?[]:effects,changed:null};const elapsed=w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+(w.koMs??0)+(w.respawnMs??0)-(w.deadline-now);const index=Math.floor((elapsed-RAW_DICE_MS)/LEGACY_PILOT_EFFECT_MS);if(index>=effects.length)return {key:'verdict',roll,calls:[],changed:null};const a=[...(roll.rawTurn??roll.turnFaces)],b=[...(roll.rawTarget??roll.targetFaces)];for(const e of effects.slice(0,Math.max(0,index+1)))if(e.kind==='pilot-conversion'){const faces=e.id===roll.turn?a:b;for(const i of e.indices)faces[i]=e.to;}const call=effects[index];return {key:index<0?'raw':'effect-'+index,roll:{...roll,turnFaces:a,targetFaces:b,winner:null},calls:call?[call]:[],changed:call?.kind==='pilot-conversion'?call:null};}
 export function dicePresentation(events,w,now,stage='normal'){if(w?.effectSequence!==2)return legacyDicePresentation(events,w,now);const roll=events.find(e=>e.kind==='normal-roll'),plan=effectPlan(events,w.selfDamageSequence===true),left=w.deadline-now-(w.koMs??0)-(w.respawnMs??0),postMs=w.postMs??0,effectMs=w.pilotEffectMs??LEGACY_PILOT_EFFECT_MS;let key='verdict',frame=null,frames=[],frameElapsed=0;if(stage==='post'){const i=Math.max(0,Math.min(plan.post.length-1,Math.floor((postMs-left)/effectMs)));frame=plan.post[i];frames=[...plan.normal,{changes:plan.impact},...plan.post.slice(0,i+1)];key='post-'+i;frameElapsed=Math.max(0,postMs-left-i*effectMs);}else if(stage==='impact'){frames=[...plan.normal,{changes:plan.impact}];key='impact';}else if(stage==='normal'){const i=Math.floor((w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+postMs-left-RAW_DICE_MS)/effectMs);frames=plan.normal.slice(0,Math.max(0,i+1));if(plan.normal.length&&i<plan.normal.length){key=i<0?'raw':'effect-'+i;frame=plan.normal[i];frameElapsed=Math.max(0,w.normalMs+(w.impactMs??RESULT_IMPACT_MS)+postMs-left-RAW_DICE_MS-i*effectMs);}}const showcase=!!(w.pilotShowcase&&frame?.call&&frameElapsed<effectMs-1000);if(showcase)frames=frames.slice(0,-1);const a=[...(roll?.rawTurn??roll?.turnFaces??[])],b=[...(roll?.rawTarget??roll?.targetFaces??[])];for(const f of frames){const c=f.call;if(c?.kind==='pilot-conversion'){const faces=c.id===roll.turn?a:b;for(const j of c.indices)faces[j]=c.to;}}return {key:showcase?key+'-card':key,showcase,frameElapsed,effectMs,roll:key==='raw'||key.startsWith('effect-')?{...roll,turnFaces:a,targetFaces:b,winner:null}:roll,calls:frame?.call?[frame.call]:[],changed:!showcase&&frame?.call?.kind==='pilot-conversion'?frame.call:null,frames,selfNotices:showcase?[]:frame?.selfNotices??[],changes:showcase?[]:stage==='impact'?plan.impact:frame?.changes??[],hasEffects:plan.normal.length>0};}
 export function resultDuration(events,impactMs=RESULT_IMPACT_MS,{koMs=0,respawnMs=0,selfDamageSequence=false}={}){
