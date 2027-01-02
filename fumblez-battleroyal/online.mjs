@@ -111,8 +111,8 @@ if(specialTrial||!ownerPreview){
  const skillHelp=SPECIAL_INFO;
  const row=node('div',undefined,'br-special-help-row'),help=node('button','？','br-special-help');help.id='specialHelp';help.type='button';help.setAttribute('aria-label','必殺技の説明');help.setAttribute('aria-haspopup','dialog');
  const dialog=node('dialog',undefined,'br-special-help-dialog');dialog.id='specialHelpDialog';dialog.setAttribute('aria-labelledby','specialHelpTitle');
- const title=node('h2');title.id='specialHelpTitle';const intro=node('p'),condition=node('p'),effect=node('p'),common=node('p','一戦中の発動回数に制限はない。');const form=node('form');form.method='dialog';const close=node('button','閉じる');close.type='submit';form.append(close);dialog.append(title,intro,condition,effect,common,form);
- help.onclick=()=>{const name=specialSelect.value,info=skillHelp[name];if(!info)return;title.textContent=info.title;intro.textContent=info.intro;condition.textContent=info.condition;effect.textContent=info.effect;if(!dialog.open)dialog.showModal();};
+ const title=node('h2');title.id='specialHelpTitle';const intro=node('p'),condition=node('p'),common=node('p');intro.className=condition.className=common.className='br-special-copy';const form=node('form');form.method='dialog';const close=node('button','閉じる');close.type='submit';form.append(close);dialog.append(title,intro,condition,common,form);
+ help.onclick=()=>{const name=specialSelect.value,info=skillHelp[name];if(!info)return;title.textContent=info.title;intro.textContent=info.intro;condition.textContent=info.condition+info.effect;common.textContent=info.common;if(!dialog.open)dialog.showModal();};
  const syncHelp=()=>{help.disabled=!Object.hasOwn(skillHelp,specialSelect.value);};specialSelect.addEventListener('change',syncHelp);syncHelp();
  row.append(own.wrap,help);row.hidden=!specialTrial;$('godEyesSetting').after(row,dialog);
  if(specialTrial){
@@ -246,9 +246,9 @@ function showSpecialUnlocks(names,bossReward=false){
  const dialog=node('dialog',undefined,'br-special-help-dialog');
  const title=node('h2',name+'解放！');title.id='br-special-unlocked-title';
  dialog.setAttribute('aria-labelledby',title.id);
- const heading=node('h3',info.title),intro=node('p',info.intro),condition=node('p',info.condition),effect=node('p',info.effect),common=node('p',info.common);
+ const heading=node('h3',info.title),intro=node('p',info.intro),condition=node('p',info.condition+info.effect),common=node('p',info.common);intro.className=condition.className=common.className='br-special-copy';
  const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
- dialog.append(title,heading,intro,condition,effect,common,ok);
+ dialog.append(title,heading,intro,condition,common,ok);
  dialog.addEventListener('close',()=>{dialog.remove();showSpecialUnlocks(rest,bossReward);},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
