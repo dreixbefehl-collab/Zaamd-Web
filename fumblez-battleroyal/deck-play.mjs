@@ -98,7 +98,7 @@ function anastasizPlan(b,id){
 // Explicit slot order, including when only two drawn cards are available.
 export function anastasizStandby(b,id){
  const p=b.players[id],pool=[...p.deck.subs],pick=pilot=>{const i=pool.findIndex(c=>c.pilot===pilot);return i<0?null:pool.splice(i,1)[0];};
- const first=pick('shield')??pick('cannon')??pick('kul-master');
+ const first=pick('shield')??pick('kul-master')??pick('cannon');
  const second=pick('kul-master')??pick('cannon')??pick('shield');
  const keys=[first,second].filter(Boolean).map(c=>c.key);
  return keys.length===Math.min(2,p.deck.subs.length)?keys:null;
@@ -404,7 +404,7 @@ export function anastasizRerollDecision(b,id,cards){
   const samples=b.players[other].special==='Zhift'?6:1;
   for(const row of bossFaceSets[pending.faces[side].length-1]){
    for(let j=0;j<samples;j++){
-    let n=j+1;const rng=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+    let index=0;const rng=()=>(((j+[0,2,4][index++%3])%6)+.5)/6;
     expected+=row.weight*evaluate(resolveSpeedReroll(b,id,side,row.faces,cards,rng))/samples;
    }
   }
