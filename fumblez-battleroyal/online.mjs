@@ -227,24 +227,38 @@ function showMenu(){document.body.classList.remove('br-pvp-perspective');if(rele
  menu=true;$('pause').textContent='メニュー';document.body.classList.remove('in-battle');$('game').hidden=true;$('setup').hidden=false;view?.reset();syncMenu();
 }
 let shownUnlockMatch=null;
-function showSpecialUnlocks(names){
+function showBossRewardUnlock(){
+ const dialog=node('dialog',undefined,'br-special-help-dialog');
+ const title=node('h2','0コンティニュークリア\nおめでとう！');title.id='br-boss-reward-title';title.style.whiteSpace='pre-line';title.style.textAlign='center';
+ dialog.setAttribute('aria-labelledby',title.id);
+ const heading=node('h3','ボス三つ巴戦 解放！');
+ const intro=node('p','5人のボスを自由に選んで戦えるようになったぞ！');
+ const effect=node('p','ボスを自分で操作することも、CPU同士の戦いを観戦することもできる。');
+ for(const el of [heading,intro,effect])el.style.textAlign='center';
+ const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
+ dialog.append(title,heading,intro,effect,ok);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);dialog.showModal();
+}
+function showSpecialUnlocks(names,bossReward=false){
  const [name,...rest]=names,info=SPECIAL_INFO[name];
- if(!info){if(rest.length)showSpecialUnlocks(rest);return;}
+ if(!info){if(rest.length)showSpecialUnlocks(rest,bossReward);else if(bossReward)showBossRewardUnlock();return;}
  const dialog=node('dialog',undefined,'br-special-help-dialog');
  const title=node('h2',name+'解放！');title.id='br-special-unlocked-title';
  dialog.setAttribute('aria-labelledby',title.id);
  const heading=node('h3',info.title),intro=node('p',info.intro),effect=node('p',info.effect),common=node('p',info.common);
  const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
  dialog.append(title,heading,intro,effect,common,ok);
- dialog.addEventListener('close',()=>{dialog.remove();if(rest.length)showSpecialUnlocks(rest);},{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();showSpecialUnlocks(rest,bossReward);},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
 function showCardUnlock(s){
  const notice=s.last;
  const machines=notice?.unlockedMachines??[],pilots=notice?.unlocked??[],specials=(notice?.unlockedSpecials??[]).filter(name=>Object.hasOwn(SPECIAL_INFO,name));
- if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!(machines.length||pilots.length||specials.length))return;
+ const bossReward=notice?.unlockedBossPlay===true;
+ if(s.match.window||!notice?.won||notice.id!==s.matchId||shownUnlockMatch===notice.id||!(machines.length||pilots.length||specials.length||bossReward))return;
  shownUnlockMatch=notice.id;
- if(!machines.length&&!pilots.length){showSpecialUnlocks(specials);return;}
+ if(!machines.length&&!pilots.length){showSpecialUnlocks(specials,bossReward);return;}
  const dialog=node('dialog',undefined,'br-unlocked');
  const title=node('h2','解放！');
  title.id='br-unlocked-title';
@@ -259,7 +273,7 @@ function showCardUnlock(s){
  }
  const ok=node('button','OK');ok.type='button';ok.onclick=()=>dialog.close();
  dialog.append(title,images,ok);
- dialog.addEventListener('close',()=>{dialog.remove();if(specials.length)showSpecialUnlocks(specials);},{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();showSpecialUnlocks(specials,bossReward);},{once:true});
  document.body.append(dialog);dialog.showModal();
 }
 function render(){
