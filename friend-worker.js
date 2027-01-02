@@ -767,7 +767,7 @@ async function presencePage(request,env,html,headers){
    if((await env.TEST_LIMIT.limit({key:'rear-analytics-link:'+ip})).success){
     const stub=env.ROOMS.get(env.ROOMS.idFromName('connection-test-v1'));
     const access=await stub.fetch('https://internal/rear-analytics-access',{headers:{Cookie:'__Host-zaamd-player='+session}});
-    if(access.status===204){owner=true;if(path==='/rear-home'){content=withAnalyticsHomeLink(content,new URL(request.url).origin);if(env.BR_SPECIAL_TRIAL_ENABLED==='1')content=specialTrialHomeLink(content,new URL(request.url).origin);}}
+    if(access.status===204){owner=true;if(path==='/rear-home'){content=withAnalyticsHomeLink(content,new URL(request.url).origin);if(env.BR_SPECIAL_TRIAL_ENABLED==='1'&&env.BR_PUBLIC_SPECIALS_ENABLED!=='1')content=specialTrialHomeLink(content,new URL(request.url).origin);}}
    }
   }catch{}
   const now=Date.now(),preview=owner&&newYearPreviewActive(now);
