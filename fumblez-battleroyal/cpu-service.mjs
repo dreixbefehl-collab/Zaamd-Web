@@ -204,3 +204,22 @@ export async function specialOwnerCpuPreviewRequest(tx,actor,input,now,opts={}){
  const scoped={get:async k=>{if(k!==logical)throw Error('preview_read_outside_scope');return mode==='all'&&input?.mode==='start'?undefined:tx.get(actual);},put:async(k,v)=>{if(k!==logical)throw Error('preview_write_outside_scope');return tx.put(actual,v);},delete:async k=>{if(k!==logical)throw Error('preview_delete_outside_scope');return tx.delete(actual);}};
  return cpuRequest(scoped,actor,input,now,{...opts,christmasEvent:false,speedFlowEnabled:true,isolatedPreview:true,isolatedInma:mode==='all',threePlayerEnabled:true,challengeEnabled:mode==='challenge'});
 }
+
+// Public zero-continue reward: a separate, non-paying match namespace.
+// Draft, special and deck are derived exclusively from the selected bosses.
+export const bossRewardKey=id=>'br:boss-reward:v1:'+id;
+export async function bossRewardRequest(tx,actor,input,now,opts={}){
+ if(!actor||actor.brBossPlay!==true)return failure(403,'boss_reward_locked');
+ let q=input;
+ if(input?.mode==='start'){
+  if(Object.keys(input).sort().join(',')!=='bosses,mode,selfCpu'||!Array.isArray(input.bosses)||input.bosses.length!==3||input.bosses.some(p=>!SPECIAL_BOSS_PILOTS.includes(p))||typeof input.selfCpu!=='boolean')return failure(400,'invalid_boss');
+  const [selfBoss,...cpuBosses]=input.bosses;
+  const [own]=specialBossEntries({id:actor.id},opts.cards,selfBoss,cpuBosses,()=>.5);
+  const draft={machine:own.machine,pilot:own.pilot,deck:specialTrialBossDeck(opts.cards,selfBoss),defenseCount:own.defenseCount,counts:own.counts,formCounts:[3,3,3]};
+  const skillFor=pilot=>SPECIAL_NAMES.find(name=>SPECIAL_PILOTS[name]===pilot);
+  q={mode:'start',draft,special:skillFor(selfBoss),cpuSpecials:cpuBosses.map(skillFor),selfBoss,cpuBosses,selfCpu:input.selfCpu};
+ }
+ const logical=originalPreviewRunKey(actor.id),actual=bossRewardKey(actor.id);
+ const scoped={get:async k=>{if(k!==logical)throw Error('boss_reward_scope');return tx.get(actual);},put:async(k,v)=>{if(k!==logical)throw Error('boss_reward_scope');return tx.put(actual,v);},delete:async k=>{if(k!==logical)throw Error('boss_reward_scope');return tx.delete(actual);}};
+ return cpuRequest(scoped,actor,q,now,{...opts,allowedPilots:opts.cards.pilots.map(p=>p.id),specialMode:'all',christmasEvent:false,speedFlowEnabled:true,isolatedPreview:true,isolatedInma:true,threePlayerEnabled:true,challengeEnabled:false});
+}
