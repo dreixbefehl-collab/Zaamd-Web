@@ -132,7 +132,7 @@ try{
    await P.page.screenshot({path:out+'/special-trial-challenge.png'});
    await P.context.close();await preview('cpu',{mode:'end'});
    const A=await pageFor(member);await A.page.goto(A.origin+path+'online.html');
-   await A.page.waitForFunction(()=>!document.getElementById('inmaTest').disabled);
+   await A.page.waitForFunction(()=>document.getElementById('inmaTest')?.disabled===false);
    await A.page.locator('details.br-special-settings summary').tap();
    assert.equal(await A.page.locator('#allSelfControl').inputValue(),'human');
    await A.page.locator('#allSelfControl').selectOption('cpu');
