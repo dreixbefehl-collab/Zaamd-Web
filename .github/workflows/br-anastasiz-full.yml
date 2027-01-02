@@ -1,0 +1,20 @@
+name: Offline full Anastasiz comparison
+on:
+  push:
+    branches: [analysis/br-anastasiz-full-20270102]
+permissions:
+  contents: read
+jobs:
+  stats:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [emperor-burn, emperor-full]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node fumblez-battleroyal/emperor-loss-statistics.mjs 5 ${{ matrix.variant }}

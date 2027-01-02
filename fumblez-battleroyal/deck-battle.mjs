@@ -124,8 +124,16 @@ function resetStances(s){
 function revive(p,keepSp=false){Object.assign(p,respawnBasics(p.initialHp??p.maxHp),{...(keepSp?{}:{spUsed:false,spRecovery:0}),stance:'attack',stanceDeclared:false,pilotCounters:{}});}
 function progressSp(s,id,reason){const p=s.players[id];if(s.fastRules||s.rulesVersion!==2||!p?.deck.main||!p.spUsed)return;const before=p.spRecovery??1;p.spRecovery=Math.max(0,before-1);p.spUsed=p.spRecovery>0;s.events.push({kind:'sp-recovery',id,reason,before,remaining:p.spRecovery});}
 
+// Offline comparison: return eliminated cards to reserve, not the draw pile.
+function restoreAnastasiz(p){
+ const restored=p.deck.grave.filter(c=>c.key!=='main');
+ const main=p.deck.main??p.deck.grave.find(c=>c.key==='main')??null;
+ p.deck={...p.deck,main,subs:[...p.deck.subs,...restored].sort((a,b)=>(a.deckIndex??0)-(b.deckIndex??0)),grave:[],banishedNames:[]};
+ p.spUsed=false;p.spRecovery=0;p.spTurns=0;p.stanceDeclared=false;
+ return {restored:restored.length,mainRestored:!!main};
+}
 function settle(s,a,b){
- if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?p.initialHp:p.maxHp;s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp});}}
+ if(s.specialTrial)for(const id of [a,b]){const p=s.players[id];if(p.hp===0&&(p.special==='Zero&Pain'&&p.specialHurt||p.special==='Anastasiz'&&p.specialHealed)){p.hp=p.special==='Zero&Pain'?p.initialHp:p.maxHp;const full=s.offlineFullAnastasiz&&p.special==='Anastasiz'?restoreAnastasiz(p):{};s.events.push({kind:'special-revive',id,special:p.special,pilot:SPECIAL_PILOTS[p.special],hp:p.hp,...full});}}
  resetStances(s);
  const defeated=[a,b].filter(id=>s.players[id].hp===0);
  if(!defeated.length){stepTurn(s);return s;}
