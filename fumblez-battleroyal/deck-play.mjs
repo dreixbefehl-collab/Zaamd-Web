@@ -78,6 +78,11 @@ function zhiftPlan(b,id,enemy){
  const gilReady=high&&!hunted&&!gilGone&&p.deck.subs.filter(c=>c.pilot==='gil').length>=2;
  return {high,gilReady,gilHunted,gilGone,mix,weights:high?[1,0,0]:[0,mix,1-mix],preferred:high?(gilReady?'gil':'kul-master'):'emperor'};
 }
+function kulMachinePlan(b,id,enemy){
+ const p=b.players[id],variant=b.offlineKulMachinePolicy;
+ if(!b.specialTrial||!['arkin','bull'].includes(variant)||p?.special!=='Zero&Pain'||!b.players[enemy]||!['騎','王','帝'].includes(p.machine))return null;
+ return {twoShare:p.machine==='帝'?.5:.4,partner:p.machine==='騎'||p.machine==='帝'&&variant==='bull'?'bull-master':'arkin-master'};
+}
 export function specialCpuPairScore(b,id,enemy,pair){
  const p=b.players[id],q=b.players[enemy],low=p.hp<=200,missing=p.maxHp-p.hp;
  const ids=pair.map(c=>c.pilot),main=p.spUsed?null:p.deck.main?.pilot;
@@ -125,6 +130,8 @@ export function specialCpuPairScore(b,id,enemy,pair){
   else if(!hunted&&missing>=150)v+=400*jakes;
   else if(!hunted)v+=200*kuls;
  }
+ const k=kulMachinePlan(b,id,enemy);
+ if(k){const emperor=ids.filter(x=>x==='emperor-master').length,partner=ids.filter(x=>x===k.partner).length;v+=1500*(emperor+partner)+1000*Number(emperor>0&&partner>0);}
  const z=zhiftPlan(b,id,enemy);
  if(z){for(const k of ids){if(k===z.preferred)v+=2000;else if(k===(z.high?'emperor':'kul-master'))v+=300;else if(k==='gil'&&!z.gilReady)v-=200;}}
  if(ids.filter(k=>k==='inma').length>1)v-=110;
@@ -156,6 +163,7 @@ export function specialCpuThreeDiceChance(b,id,enemy){
  return p.hp<=150||p.hp<=300&&incoming>=p.hp?2/3:0;
 }
 export function specialCpuDice(b,id,enemy,rng=Math.random){
+ const k=kulMachinePlan(b,id,enemy);if(k)return selectRoll(b.players[id].counts,b.players[id].bag,rng()<k.twoShare?2:3,rng);
  const z=zhiftPlan(b,id,enemy);
  if(z)return selectRoll(b.players[id].counts,b.players[id].bag,z.high?1:z.mix===1?2:z.mix===0?3:rng()<z.mix?2:3,rng);
  if(inmaGilHunt(b,id)&&b.players[id].stance==='attack'&&activeSubCards(b.players[id].deck).filter(c=>c.pilot==='arts').length===2)return selectRoll(b.players[id].counts,b.players[id].bag,2,rng);
@@ -164,6 +172,7 @@ export function specialCpuDice(b,id,enemy,rng=Math.random){
  return chance>0&&rng()<chance?selectRoll(b.players[id].counts,b.players[id].bag,3,rng):null;
 }
 export function specialCpuForm(b,id,enemy){
+ if(kulMachinePlan(b,id,enemy)&&b.players[id].machine==='騎')return 1;
  const p=b.players[id],q=b.players[enemy],threshold=q.hp+(q.stanceDeclared&&q.stance!=='defense'?0:stats(b,enemy).df);
  const chance=specialCpuThreeDiceChance(b,id,enemy),counts=p.counts??[3,3,3];
  const weights=zhiftPlan(b,id,enemy)?.weights??counts.map((n,i)=>n*(1-chance)+(i===2?9*chance:0));
@@ -182,6 +191,7 @@ export function bossPilotDefenseStance(b,id,selected,boss){
 }
 function specialCpuStance(b,id,enemy,normal){
  const p=b.players[id],q=b.players[enemy];
+ const k=kulMachinePlan(b,id,enemy);if(k)return p.machine==='帝'?(canUseSp(b,id,enemy)?'sp':'attack'):'defense';
  const z=zhiftPlan(b,id,enemy);if(z?.gilReady)return 'defense';
  if(inmaGilHunt(b,id)&&p.deck.subs.filter(c=>c.pilot==='arts').length>=2)return 'attack';
  if(normal==='sp'||!canAvoidSubGil(b,id))return normal;

@@ -6,7 +6,8 @@ import {SPECIAL_PILOTS} from './deck-battle.mjs';
 import {normalWinner} from './dice.mjs';
 const skills=Object.fromEntries(Object.entries(SPECIAL_PILOTS).map(([s,p])=>[p,s]));
 const rngFor=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-const repeats=Number(process.argv[2]??5),all=SPECIAL_BOSS_PILOTS,mix=Number(process.argv[4]??1);
+const repeats=Number(process.argv[2]??5),all=SPECIAL_BOSS_PILOTS,mix=Number(process.argv[4]??.6),policy=process.argv[5]??'arkin';
+const kulByMachine=Object.fromEntries(['騎','王','帝'].map(m=>[m,{games:0,wins:0,firstOut:0,revivals:0,dice:{},stances:{},pairs:{},forms:{}}]));
 let seed=Number(process.argv[3]??20270102),total=0,finished=0;
 const sums=Object.fromEntries(all.map(p=>[p,{games:0,wins:0,firstOut:0}]));
 const diag={games:0,firstOut:0,activationGames:0,winsActivated:0,winsUnactivated:0,activations:0,convertedWin:0,convertedTie:0,convertedLoss:0,rolledSix:0,lossBeforeAnyActivation:0,lossReasons:{},pairs:{},initialDiceCounts:{},rollSizes:{},hpAtFirstActivation:[],unfinished:0};
@@ -26,14 +27,18 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   if(r.status!==200)throw Error(JSON.stringify(r));
   const key=specialTrialKey('owner','all'),blue=ids[ps.indexOf('bull-master')],g=data.get(key).match.state;
   g.battle.offlineZhiftTwoShare=mix;
+  g.battle.offlineKulMachinePolicy=policy;
+  const kul=ids[ps.indexOf('kul-master')],km=kul?kulByMachine[g.battle.players[kul].machine]:null;
   if(g.bossIds?.length!==3||!g.battle.specialTrial||!g.battle.survivalRules||!g.battle.spRerollRules)throw Error('not deployed boss setup');
   for(const id of ids){const p=g.battle.players[id];if(!p.cpu||p.special!==skills[byId[id]]||p.deck.main.pilot!==byId[id])throw Error('wrong boss');}
   let activation=0,firstOut=[],death=null;
   for(let step=0;g.window&&step<6000;step++){
    const w=g.window,before=g.battle,pre=blue?before.players[blue]:null,active=pre?pre.deck.subs.filter(c=>(pre.deck.activeSubKeys??pre.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort():[];
+   if(km&&w.kind==='duel'&&w.fixed[kul]?.dice){const p=before.players[kul];bump(km.dice,w.fixed[kul].dice);bump(km.stances,p.stance);bump(km.forms,p.form);bump(km.pairs,p.deck.subs.filter(c=>(p.deck.activeSubKeys??p.deck.subs.slice(0,2).map(x=>x.key)).includes(c.key)).map(c=>c.pilot).sort().join('+'));}
    r=await specialOwnerCpuPreviewRequest(tx,{id:'owner'},{mode:'read'},w.deadline,opts);
    if(r.status!==200)throw Error(JSON.stringify(r));
    const b=g.battle;if(!firstOut.length&&b.eliminated?.length)firstOut=[...b.eliminated];
+   if(km&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind))km.revivals+=b.events.filter(e=>e.kind==='special-revive'&&e.id===kul&&e.special==='Zero&Pain').length;
    if(blue&&b.events!==before.events&&['duel','speed-reroll'].includes(w.kind)){
     const es=b.events;
     const initial=es.find(e=>e.kind==='normal-roll');
@@ -51,9 +56,10 @@ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)for(let k=j+1;k<all.
   }
   const winner=g.window?null:g.battle.winner;total++;if(winner){finished++;wins[byId[winner]]++;}else unfinished++;
   for(const id of ids){const s=sums[byId[id]];s.games++;s.wins+=Number(winner===id);s.firstOut+=Number(firstOut.includes(id));}
+  if(km){km.games++;km.wins+=Number(winner===kul);km.firstOut+=Number(firstOut.includes(kul));}
   if(blue){diag.games++;diag.firstOut+=Number(firstOut.includes(blue));diag.activationGames+=Number(activation>0);diag.winsActivated+=Number(winner===blue&&activation>0);diag.winsUnactivated+=Number(winner===blue&&!activation);diag.lossBeforeAnyActivation+=Number(winner&&winner!==blue&&!activation);diag.unfinished+=Number(!winner);if(winner&&winner!==blue)bump(diag.lossReasons,death??'unknown');}
  }
  console.log('GROUP '+JSON.stringify({group,wins,unfinished,games:orders.length*repeats}));
 }
 const hs=diag.hpAtFirstActivation;diag.meanHpAtFirstActivation=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;delete diag.hpAtFirstActivation;
-console.log('LIVE_AUDIT '+JSON.stringify({mix,total,finished,sums,diag}));
+console.log('LIVE_AUDIT '+JSON.stringify({mix,policy,total,finished,sums,kulByMachine,diag}));
